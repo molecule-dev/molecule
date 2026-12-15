@@ -6,25 +6,44 @@
  * ClassMap.
  */
 import '@molecule/app-framework-conformance/ui/setup'
-import { flushSync, mount, unmount } from 'svelte'
+import { type Component, createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 import { describe, expect, it } from 'vitest'
 
 import { inlineStyleMismatch } from '@molecule/app-framework-conformance/ui'
 
 import SubscriptionPlanCard from '../SubscriptionPlanCard.svelte'
+import SubscriptionPlanCardAmount from '../SubscriptionPlanCardAmount.svelte'
+import SubscriptionPlanCardBadge from '../SubscriptionPlanCardBadge.svelte'
+import SubscriptionPlanCardDescription from '../SubscriptionPlanCardDescription.svelte'
+import SubscriptionPlanCardFeatures from '../SubscriptionPlanCardFeatures.svelte'
+import SubscriptionPlanCardFooter from '../SubscriptionPlanCardFooter.svelte'
+import SubscriptionPlanCardHeader from '../SubscriptionPlanCardHeader.svelte'
+import SubscriptionPlanCardInterval from '../SubscriptionPlanCardInterval.svelte'
+import SubscriptionPlanCardPrice from '../SubscriptionPlanCardPrice.svelte'
+import SubscriptionPlanCardTitle from '../SubscriptionPlanCardTitle.svelte'
 import type { SubscriptionPlanCardProps } from '../types.js'
 
-/** Renders a `SubscriptionPlanCard` with the given props, returning the host markup. */
-const render = (props: SubscriptionPlanCardProps): string => {
+/** A snippet rendering the given markup, the way a caller fills a slot. */
+const raw = (html: string): Snippet => createRawSnippet(() => ({ render: () => html }))
+
+/** Renders any component with the given props, returning the host markup. */
+const renderComponent = <Props extends Record<string, unknown>>(
+  component: Component<Props>,
+  props: Props,
+): string => {
   const target = document.createElement('div')
   document.body.appendChild(target)
-  const instance = mount(SubscriptionPlanCard, { target, props })
+  const instance = mount(component, { target, props })
   flushSync()
   const markup = target.innerHTML
   unmount(instance)
   target.remove()
   return markup
 }
+
+/** Renders a `SubscriptionPlanCard` with the given props, returning the host markup. */
+const render = (props: SubscriptionPlanCardProps): string =>
+  renderComponent(SubscriptionPlanCard, props)
 
 describe('SubscriptionPlanCard', () => {
   it('renders the name in an <h3>, the price, and the interval', () => {
@@ -99,5 +118,92 @@ describe('SubscriptionPlanCard', () => {
       className: 'spc-cls',
     })
     expect(markup).toContain('spc-cls')
+  })
+
+  it('renders children directly without requiring legacy props', () => {
+    const markup = render({
+      className: 'spc-custom',
+      recommended: true,
+      children: raw('<span data-custom>Custom plan</span>'),
+    })
+    expect(markup).toContain('spc-custom')
+    expect(markup).toContain('Custom plan')
+    expect(markup).not.toContain('<header')
+    expect(markup).not.toContain('<ul')
+  })
+
+  it('renders children alongside legacy content', () => {
+    const markup = render({
+      name: 'Pro',
+      price: '$19',
+      features: ['Unlimited'],
+      children: raw('<em data-extra>Billed annually</em>'),
+    })
+    expect(markup).toContain('Pro')
+    expect(markup).toContain('Billed annually')
+  })
+
+  it('renders compound sub-components with children and className', () => {
+    const parts = [
+      renderComponent(SubscriptionPlanCardHeader, {
+        className: 'spc-hdr',
+        dataMolId: 'hdr',
+        children: 'Header',
+      }),
+      renderComponent(SubscriptionPlanCardBadge, {
+        className: 'spc-bdg',
+        dataMolId: 'bdg',
+        children: 'Popular',
+      }),
+      renderComponent(SubscriptionPlanCardTitle, {
+        className: 'spc-ttl',
+        dataMolId: 'ttl',
+        children: 'Pro',
+      }),
+      renderComponent(SubscriptionPlanCardDescription, {
+        className: 'spc-desc',
+        dataMolId: 'desc',
+        children: 'For teams',
+      }),
+      renderComponent(SubscriptionPlanCardPrice, {
+        className: 'spc-pr',
+        dataMolId: 'pr',
+        children: '$19/mo',
+      }),
+      renderComponent(SubscriptionPlanCardAmount, {
+        className: 'spc-amt',
+        dataMolId: 'amt',
+        children: '$19',
+      }),
+      renderComponent(SubscriptionPlanCardInterval, {
+        className: 'spc-int',
+        dataMolId: 'int',
+        children: '/mo',
+      }),
+      renderComponent(SubscriptionPlanCardFeatures, {
+        className: 'spc-feat',
+        dataMolId: 'feat',
+        children: raw('<li>Unlimited</li>'),
+      }),
+      renderComponent(SubscriptionPlanCardFooter, {
+        className: 'spc-ftr',
+        dataMolId: 'ftr',
+        children: 'Choose',
+      }),
+    ].join('')
+    for (const token of [
+      'spc-hdr',
+      'spc-bdg',
+      'spc-ttl',
+      'spc-desc',
+      'spc-pr',
+      'spc-amt',
+      'spc-int',
+      'spc-feat',
+      'spc-ftr',
+      'For teams',
+    ]) {
+      expect(parts).toContain(token)
+    }
   })
 })

@@ -58,4 +58,6 @@ export interface StatusSummaryProps {
   footer?: unknown
   /** Extra classes. */
   className?: string
+  /** Optional children projected inside the status summary. */
+  children?: unknown
 }

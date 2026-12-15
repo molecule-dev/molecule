@@ -341,4 +341,25 @@ describe('<WordCloud>', () => {
     const small = container.querySelector('[data-mol-id="word-cloud-word-a"]')!
     expect(small.getAttribute('font-size')).toBe('10')
   })
+
+  it('renders children and merges className', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(WordCloud, { words: [{ text: 'hello', value: 1 }], className: 'custom-wc' }, () => [
+            h('g', { 'data-extra': '' }, [h('title', 'Custom layer')]),
+          ]),
+      }),
+    )
+    app.use(createI18nPlugin(i18n))
+    app.mount(host)
+    apps.push(app)
+    const svg = host.querySelector('svg')
+    expect(svg).not.toBeNull()
+    expect(svg!.getAttribute('class')).toContain('custom-wc')
+    expect(svg!.querySelector('[data-extra]')).not.toBeNull()
+    expect(svg!.textContent).toContain('Custom layer')
+  })
 })

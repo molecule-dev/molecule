@@ -234,6 +234,7 @@ export const SearchResults = <T,>(props: SearchResultsProps<T>): JSX.Element => 
           <p role="status" class={cm.srOnly} data-mol-id={`${molId()}-active`}>
             {activeText()}
           </p>
+          {props.children}
         </>
       }
     >
@@ -243,6 +244,7 @@ export const SearchResults = <T,>(props: SearchResultsProps<T>): JSX.Element => 
         </p>
         {/* The status region exists before results arrive, so it is live. */}
         <p role="status" class={cm.srOnly} data-mol-id={`${molId()}-active`} />
+        {props.children}
       </>
     </Show>
   )

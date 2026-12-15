@@ -23,10 +23,15 @@ import { getClassMap } from '@molecule/app-ui'
 import { Tooltip } from '@molecule/app-ui-vue'
 import { useLocale } from '@molecule/app-vue'
 
+import { childrenProp, content } from '../composition.js'
 import { useMinuteNow } from '../hooks/useChatTimestampsVisible.js'
 
 /** Props for {@link ChatTimestamp} — the React prop names, React's own contract. */
 export interface ChatTimestampProps {
+  /** Additional content rendered in the component. */
+  children?: VNodeChild
+  /** Extra classes on the component root. */
+  className?: string
   /** Epoch milliseconds of the message or event. */
   timestamp: number
   /**
@@ -47,6 +52,8 @@ export interface ChatTimestampProps {
 export const ChatTimestamp = defineComponent({
   name: 'ChatTimestamp',
   props: {
+    className: String,
+    children: childrenProp,
     /** Epoch milliseconds of the message or event. */
     timestamp: { type: Number, required: true },
     /**
@@ -65,7 +72,7 @@ export const ChatTimestamp = defineComponent({
       default: 'left',
     },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const now = useMinuteNow()
     // Re-renders on a locale switch, so the label and its tooltip change language at once.
@@ -73,6 +80,7 @@ export const ChatTimestamp = defineComponent({
 
     return (): VNodeChild => {
       if (!Number.isFinite(props.timestamp) || Math.abs(props.timestamp) > 8.64e15) return null
+      const children = content(slots.default, props.children)
       const label = h(
         'time',
         {
@@ -82,17 +90,29 @@ export const ChatTimestamp = defineComponent({
           'data-mol-id': 'chat-timestamp',
         },
         // The clock can lag a fresh item by up to a minute; never show a future time.
-        formatChatRelativeTime(props.timestamp, Math.max(now.value, props.timestamp), locale.value),
+        [
+          formatChatRelativeTime(
+            props.timestamp,
+            Math.max(now.value, props.timestamp),
+            locale.value,
+          ),
+          ...(props.variant === 'inline' ? children : []),
+        ],
       )
       const withTooltip = h(
         Tooltip,
         { content: formatChatFullTime(props.timestamp, locale.value), placement: 'top' },
         () => label,
       )
-      if (props.variant === 'inline') return withTooltip
+      if (props.variant === 'inline') {
+        return props.className
+          ? h('div', { class: cm.cn(props.className) }, [withTooltip])
+          : withTooltip
+      }
       return h(
         'div',
         {
+          class: cm.cn(props.className) || undefined,
           style: {
             display: 'flex',
             justifyContent: props.align === 'center' ? 'center' : 'flex-start',
@@ -100,7 +120,7 @@ export const ChatTimestamp = defineComponent({
             marginBottom: '2px',
           },
         },
-        [withTooltip],
+        [withTooltip, ...children],
       )
     }
   },

@@ -38,7 +38,7 @@
     }
   }
 
-  let { flag, onToggle, className }: FeatureFlagRowProps = $props()
+  let { flag, onToggle, children, className }: FeatureFlagRowProps = $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
@@ -91,4 +91,5 @@
       </div>
     {/each}
   </div>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

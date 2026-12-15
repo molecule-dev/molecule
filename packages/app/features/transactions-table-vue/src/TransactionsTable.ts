@@ -13,7 +13,7 @@
 import { defineComponent, h, type PropType, type VNode, type VNodeChild } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
-import { useLocale, useTranslation } from '@molecule/app-vue'
+import { toChildArray, useLocale, useTranslation } from '@molecule/app-vue'
 
 import type { CategoryStyle, TransactionRowData, TransactionsTableProps } from './types.js'
 
@@ -45,6 +45,102 @@ const slotOrProp = (
   return [prop]
 }
 
+/** Header or toolbar region above the transactions table content. */
+export const TransactionsTableHeader = defineComponent({
+  name: 'TransactionsTableHeader',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        {
+          class: cm.cn(
+            cm.sp('px', 6),
+            cm.sp('py', 4),
+            cm.flex({ align: 'center', justify: 'between', gap: 'sm' }),
+            props.className,
+          ),
+          'data-mol-id': props.dataMolId,
+        },
+        slots.default ? slots.default() : toChildArray(props.children as VNodeChild),
+      )
+  },
+})
+
+/** Scrollable body container for composed table markup. */
+export const TransactionsTableBody = defineComponent({
+  name: 'TransactionsTableBody',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        {
+          class: cm.cn(cm.transactionsTableScroller, props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        slots.default ? slots.default() : toChildArray(props.children as VNodeChild),
+      )
+  },
+})
+
+/** Centered empty-state region inside the transactions table shell. */
+export const TransactionsTableEmpty = defineComponent({
+  name: 'TransactionsTableEmpty',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        {
+          class: cm.cn(cm.sp('p', 12), cm.textCenter, cm.stack(4), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        slots.default ? slots.default() : toChildArray(props.children as VNodeChild),
+      )
+  },
+})
+
+/** Alert error-state region inside the transactions table shell. */
+export const TransactionsTableError = defineComponent({
+  name: 'TransactionsTableError',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        {
+          role: 'alert',
+          class: cm.cn(cm.sp('p', 10), cm.textCenter, props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        slots.default ? slots.default() : toChildArray(props.children as VNodeChild),
+      )
+  },
+})
+
+/** Footer region below the transactions table content (typically pagination or summary). */
+export const TransactionsTableFooter = defineComponent({
+  name: 'TransactionsTableFooter',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        {
+          class: cm.cn(cm.sp('px', 6), cm.sp('py', 4), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        slots.default ? slots.default() : toChildArray(props.children as VNodeChild),
+      )
+  },
+})
+
 /**
  * Renders a pageable financial transactions table with loading, error, and
  * empty states.
@@ -60,8 +156,13 @@ const slotOrProp = (
 export const TransactionsTable = defineComponent({
   name: 'TransactionsTable',
   props: {
+    /** Content to compose directly inside the table shell. */
+    children: null,
     /** The rows to render. */
-    transactions: { type: Array as PropType<ReadonlyArray<TransactionRowData>>, required: true },
+    transactions: {
+      type: Array as PropType<ReadonlyArray<TransactionRowData>>,
+      default: undefined,
+    },
     /** When true, renders six skeleton rows instead of the table. */
     loading: { type: Boolean, default: undefined },
     /** Error message (a node may arrive as the `error` slot). */
@@ -205,8 +306,12 @@ export const TransactionsTable = defineComponent({
         )
       }
 
+      const rows = props.transactions ?? []
+      const defaultChildren = toChildArray(
+        slots.default ? slots.default() : (props.children as VNodeChild | null | undefined),
+      )
       const emptyShown =
-        props.transactions.length === 0 && (Boolean(slots.emptyState) || Boolean(props.emptyState))
+        rows.length === 0 && (Boolean(slots.emptyState) || Boolean(props.emptyState))
       if (emptyShown) {
         return h(
           'div',
@@ -264,165 +369,180 @@ export const TransactionsTable = defineComponent({
         },
       ] as const
 
+      const showTable = props.transactions !== undefined || defaultChildren.length === 0
+
       return h('div', { class: cm.cn(cm.transactionsTableShell, className) }, [
-        h('div', { class: cm.cn(cm.transactionsTableScroller) }, [
-          h('table', { class: cm.cn(cm.w('full'), cm.transactionsTableTable) }, [
-            h('thead', null, [
-              h(
-                'tr',
-                { class: cm.cn(cm.transactionsTableHeadRow) },
-                headerLabels.map((header) =>
-                  h(
-                    'th',
-                    {
-                      key: header.key,
-                      class: cm.cn(
-                        cm.sp('px', 6),
-                        cm.sp('py', 5),
-                        cm.textSize('xs'),
-                        cm.fontWeight('bold'),
-                        cm.transactionsTableHeaderCell,
-                        header.right ? cm.textRight : '',
-                      ),
-                    },
-                    [header.label],
-                  ),
-                ),
-              ),
-            ]),
-            h(
-              'tbody',
-              { class: cm.cn(cm.transactionsTableBody) },
-              props.transactions.map((tx) => {
-                // A caller-supplied style is the caller's colour data, applied
-                // inline; a key without one falls back to the theme's neutral
-                // chip (`cm.surfaceSecondary` + `cm.textMuted`), so no inline
-                // colour overrides those classes.
-                const catStyle = props.categoryStyles?.[tx.categoryKey.toLowerCase()]
-                const neutralChip = !catStyle
-                const isIncome = tx.isIncome ?? tx.amount >= 0
-                return h(
-                  'tr',
-                  {
-                    key: tx.id,
-                    'data-mol-id': 'transactions-table-row',
-                    class: cm.cn(props.onRowClick ? cm.cursorPointer : '', cm.transactionsTableRow),
-                    onClick: props.onRowClick ? (): void => props.onRowClick?.(tx) : undefined,
-                  },
-                  [
+        ...(showTable
+          ? [
+              h('div', { class: cm.cn(cm.transactionsTableScroller) }, [
+                h('table', { class: cm.cn(cm.w('full'), cm.transactionsTableTable) }, [
+                  h('thead', null, [
                     h(
-                      'td',
-                      {
-                        class: cm.cn(
-                          cm.sp('px', 6),
-                          cm.sp('py', 5),
-                          cm.textSize('sm'),
-                          cm.transactionsTableDateCell,
+                      'tr',
+                      { class: cm.cn(cm.transactionsTableHeadRow) },
+                      headerLabels.map((header) =>
+                        h(
+                          'th',
+                          {
+                            key: header.key,
+                            class: cm.cn(
+                              cm.sp('px', 6),
+                              cm.sp('py', 5),
+                              cm.textSize('xs'),
+                              cm.fontWeight('bold'),
+                              cm.transactionsTableHeaderCell,
+                              header.right ? cm.textRight : '',
+                            ),
+                          },
+                          [header.label],
                         ),
-                      },
-                      [formatDate(tx.date)],
+                      ),
                     ),
-                    h('td', { class: cm.cn(cm.sp('px', 6), cm.sp('py', 5)) }, [
-                      h(
-                        'div',
+                  ]),
+                  h(
+                    'tbody',
+                    { class: cm.cn(cm.transactionsTableBody) },
+                    rows.map((tx) => {
+                      // A caller-supplied style is the caller's colour data, applied
+                      // inline; a key without one falls back to the theme's neutral
+                      // chip (`cm.surfaceSecondary` + `cm.textMuted`), so no inline
+                      // colour overrides those classes.
+                      const catStyle = props.categoryStyles?.[tx.categoryKey.toLowerCase()]
+                      const neutralChip = !catStyle
+                      const isIncome = tx.isIncome ?? tx.amount >= 0
+                      return h(
+                        'tr',
                         {
+                          key: tx.id,
+                          'data-mol-id': 'transactions-table-row',
                           class: cm.cn(
-                            cm.flex({ align: 'center' }),
-                            cm.transactionsTableDescriptionRow,
+                            props.onRowClick ? cm.cursorPointer : '',
+                            cm.transactionsTableRow,
                           ),
+                          onClick: props.onRowClick
+                            ? (): void => props.onRowClick?.(tx)
+                            : undefined,
                         },
                         [
                           h(
-                            'div',
+                            'td',
                             {
                               class: cm.cn(
-                                cm.w(10),
-                                cm.h(10),
-                                cm.roundedFull,
-                                cm.flex({ align: 'center', justify: 'center' }),
-                                neutralChip && [cm.surfaceSecondary, cm.textMuted],
+                                cm.sp('px', 6),
+                                cm.sp('py', 5),
+                                cm.textSize('sm'),
+                                cm.transactionsTableDateCell,
                               ),
-                              style: catStyle
-                                ? { backgroundColor: catStyle.bg, color: catStyle.color }
-                                : undefined,
                             },
-                            [
-                              // The ligature name is font data, not text; the chip names
-                              // the category.
-                              h('span', { 'aria-hidden': 'true', class: cm.iconGlyphFont }, [
-                                catStyle?.icon ?? NEUTRAL_ICON,
-                              ]),
-                            ],
+                            [formatDate(tx.date)],
+                          ),
+                          h('td', { class: cm.cn(cm.sp('px', 6), cm.sp('py', 5)) }, [
+                            h(
+                              'div',
+                              {
+                                class: cm.cn(
+                                  cm.flex({ align: 'center' }),
+                                  cm.transactionsTableDescriptionRow,
+                                ),
+                              },
+                              [
+                                h(
+                                  'div',
+                                  {
+                                    class: cm.cn(
+                                      cm.w(10),
+                                      cm.h(10),
+                                      cm.roundedFull,
+                                      cm.flex({ align: 'center', justify: 'center' }),
+                                      neutralChip && [cm.surfaceSecondary, cm.textMuted],
+                                    ),
+                                    style: catStyle
+                                      ? { backgroundColor: catStyle.bg, color: catStyle.color }
+                                      : undefined,
+                                  },
+                                  [
+                                    // The ligature name is font data, not text; the chip names
+                                    // the category.
+                                    h('span', { 'aria-hidden': 'true', class: cm.iconGlyphFont }, [
+                                      catStyle?.icon ?? NEUTRAL_ICON,
+                                    ]),
+                                  ],
+                                ),
+                                h(
+                                  'span',
+                                  {
+                                    class: cm.cn(
+                                      cm.fontWeight('bold'),
+                                      cm.transactionsTableDescription,
+                                    ),
+                                  },
+                                  [tx.description],
+                                ),
+                              ],
+                            ),
+                          ]),
+                          h('td', { class: cm.cn(cm.sp('px', 6), cm.sp('py', 5)) }, [
+                            h(
+                              'span',
+                              {
+                                class: cm.cn(
+                                  cm.sp('px', 3),
+                                  cm.sp('py', 1),
+                                  cm.fontWeight('bold'),
+                                  cm.roundedFull,
+                                  cm.transactionsTableCategoryChip,
+                                  neutralChip && [cm.surfaceSecondary, cm.textMuted],
+                                ),
+                                style: catStyle
+                                  ? { backgroundColor: catStyle.bg, color: catStyle.color }
+                                  : undefined,
+                              },
+                              [tx.categoryLabel],
+                            ),
+                          ]),
+                          h(
+                            'td',
+                            {
+                              class: cm.cn(
+                                cm.sp('px', 6),
+                                cm.sp('py', 5),
+                                cm.textSize('sm'),
+                                cm.transactionsTableAccountCell,
+                              ),
+                            },
+                            [tx.account],
                           ),
                           h(
-                            'span',
+                            'td',
                             {
-                              class: cm.cn(cm.fontWeight('bold'), cm.transactionsTableDescription),
+                              class: cm.cn(
+                                cm.sp('px', 6),
+                                cm.sp('py', 5),
+                                cm.textRight,
+                                cm.fontWeight('bold'),
+                                cm.transactionsTableAmountCell,
+                                isIncome ? cm.textPrimary : cm.transactionsTableTertiaryText,
+                              ),
                             },
-                            [tx.description],
+                            (() => {
+                              const formatted = formatAmount(tx.amount)
+                              return [formatted ? `${isIncome ? '+' : '-'}${formatted}` : '']
+                            })(),
                           ),
                         ],
-                      ),
-                    ]),
-                    h('td', { class: cm.cn(cm.sp('px', 6), cm.sp('py', 5)) }, [
-                      h(
-                        'span',
-                        {
-                          class: cm.cn(
-                            cm.sp('px', 3),
-                            cm.sp('py', 1),
-                            cm.fontWeight('bold'),
-                            cm.roundedFull,
-                            cm.transactionsTableCategoryChip,
-                            neutralChip && [cm.surfaceSecondary, cm.textMuted],
-                          ),
-                          style: catStyle
-                            ? { backgroundColor: catStyle.bg, color: catStyle.color }
-                            : undefined,
-                        },
-                        [tx.categoryLabel],
-                      ),
-                    ]),
-                    h(
-                      'td',
-                      {
-                        class: cm.cn(
-                          cm.sp('px', 6),
-                          cm.sp('py', 5),
-                          cm.textSize('sm'),
-                          cm.transactionsTableAccountCell,
-                        ),
-                      },
-                      [tx.account],
-                    ),
-                    h(
-                      'td',
-                      {
-                        class: cm.cn(
-                          cm.sp('px', 6),
-                          cm.sp('py', 5),
-                          cm.textRight,
-                          cm.fontWeight('bold'),
-                          cm.transactionsTableAmountCell,
-                          isIncome ? cm.textPrimary : cm.transactionsTableTertiaryText,
-                        ),
-                      },
-                      (() => {
-                        const formatted = formatAmount(tx.amount)
-                        return [formatted ? `${isIncome ? '+' : '-'}${formatted}` : '']
-                      })(),
-                    ),
-                  ],
-                )
-              }),
-            ),
-          ]),
-          ...(props.footer !== undefined && props.footer !== null
-            ? [props.footer]
-            : slots.footer
-              ? [slots.footer()]
-              : []),
-        ]),
+                      )
+                    }),
+                  ),
+                ]),
+                ...(props.footer !== undefined && props.footer !== null
+                  ? [props.footer]
+                  : slots.footer
+                    ? [slots.footer()]
+                    : []),
+              ]),
+            ]
+          : []),
+        ...defaultChildren,
       ])
     }
   },

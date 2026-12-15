@@ -5,6 +5,8 @@
  * @module
  */
 
+import type { VNodeChild } from 'vue'
+
 /**
  * Allowed vote values:
  * - `1`  — upvoted
@@ -57,4 +59,6 @@ export interface VoteClusterProps {
   dataMolId?: string
   /** Extra classes appended via the ClassMap `cn()` helper. */
   className?: string
+  /** Optional composable child content rendered inside the vote cluster after the down button. */
+  children?: VNodeChild
 }

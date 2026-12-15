@@ -352,6 +352,33 @@ describe('<BarcodeScanner> — render', () => {
     expect(root?.getAttribute('role')).toBe('region')
     expect(host.querySelector('[data-mol-id="barcode-scanner-video"]')).not.toBeNull()
   })
+
+  it('renders children inside the scanner container', async () => {
+    installGetUserMedia(() => Promise.reject(new DOMException('denied', 'NotAllowedError')))
+
+    const host = mount(() => (
+      <BarcodeScanner onScan={vi.fn()} barcodeDetector={null} loadZxing={null}>
+        <div data-mol-id="scanner-reticle">Aim here</div>
+      </BarcodeScanner>
+    ))
+    const root = host.querySelector('[data-mol-id="barcode-scanner"]')!
+    const reticle = root.querySelector('[data-mol-id="scanner-reticle"]')
+    expect(reticle?.textContent).toBe('Aim here')
+    expect(reticle?.parentElement).toBe(root)
+  })
+
+  it('merges className onto the root element', async () => {
+    installGetUserMedia(() => Promise.reject(new DOMException('denied', 'NotAllowedError')))
+
+    const { host } = renderScanner({
+      onScan: vi.fn(),
+      barcodeDetector: null,
+      loadZxing: null,
+      className: 'custom-scanner',
+    })
+    const root = host.querySelector('[data-mol-id="barcode-scanner"]')!
+    expect(root.className.split(/\s+/)).toContain('custom-scanner')
+  })
 })
 
 describe('<BarcodeScanner> — getUserMedia', () => {

@@ -40,6 +40,7 @@ export const SortPicker = defineComponent({
       default: 'inline',
     },
     className: String,
+    children: null,
   },
   emits: ['change'],
   setup(props, { slots, emit }) {
@@ -70,16 +71,19 @@ export const SortPicker = defineComponent({
         'aria-label': selectAriaLabel,
         onValueChange: (value: string) => emit('change', value),
       })
+      const defaultChildren = toChildArray(slots.default ? slots.default() : props.children)
 
       if (props.labelPosition === 'above') {
         return h('div', { class: cm.cn(cm.stack(1), props.className) }, [
           h('span', { class: cm.cn(cm.textSize('xs'), cm.fontWeight('semibold')) }, [labelNode]),
           select,
+          ...defaultChildren,
         ])
       }
       return h('div', { class: cm.cn(cm.flex({ align: 'center', gap: 'sm' }), props.className) }, [
         h('span', { class: cm.textSize('sm') }, [labelNode, ':']),
         select,
+        ...defaultChildren,
       ])
     }
   },

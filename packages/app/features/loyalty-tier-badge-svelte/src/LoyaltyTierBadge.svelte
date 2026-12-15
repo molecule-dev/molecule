@@ -41,6 +41,7 @@
     size = 'md',
     dataMolId,
     className,
+    children,
   }: LoyaltyTierBadgeProps = $props()
 
   const { t } = useTranslation()
@@ -162,6 +163,11 @@
       <span class={cm.cn(cm.textSize('xs'), cm.textMuted)} data-mol-id="loyalty-tier-top">
         {topTierLabel}
       </span>
+    {/if}
+    {#if typeof children === 'function'}
+      {@render children?.()}
+    {:else if children !== undefined && children !== null}
+      {children}
     {/if}
   </div>
 </div>

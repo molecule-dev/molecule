@@ -59,6 +59,8 @@ export interface NowPlayingBarProps {
   onVolumeChange?: (volume: number) => void
   /** Optional snippet rendered at the right edge (e.g. queue button, share button). */
   trailing?: Snippet
+  /** Optional composable children rendered inside the bar. */
+  children?: Snippet
   /** Extra classes merged onto the root element. */
   className?: string
 }

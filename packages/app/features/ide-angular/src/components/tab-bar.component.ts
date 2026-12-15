@@ -43,13 +43,15 @@
  * @module
  */
 
-import { Component, ElementRef, inject, ViewChild } from '@angular/core'
+import { Component, ElementRef, inject, signal, ViewChild } from '@angular/core'
 import { getIcon } from 'material-file-icons'
 
 import {
   MolPlacement,
+  placeContent,
   placeElementBefore,
   setElementPresent,
+  type SlotReader,
   usePlacement,
   useThemeMode,
   useTranslation,
@@ -205,7 +207,7 @@ const STYLES = {
   ],
   hostDirectives: [MolPlacement],
   // prettier-ignore
-  template: `@if (tabs.length > 0) {<div #root [class]="rootClass()"><div #scroll role="tablist" [class]="cm.flex({ direction: 'row', align: 'center' })" [attr.style]="scrollStyle()">@for (tab of tabs; track tab.path) {<div role="presentation" (click)="handleClick(tab)" (dblclick)="handleDoubleClick(tab)" (mouseover)="tabOver(tab, $event)" (mouseout)="tabOut(tab, $event)" (focusin)="tabFocusIn(tab)" (focusout)="tabFocusOut(tab, $event)" [attr.style]="tabStyle()" [class]="tabClass(tab)"><div role="tab" [attr.title]="tab.path" tabindex="0" [attr.aria-selected]="tab.path === activeFile ? 'true' : 'false'" aria-keyshortcuts="Delete" (keydown)="handleKeyDown(tab, $event)" [class]="tabInnerClass()"><span mol-tab-file-icon [fileName]="fileNameOf(tab)" [attr.style]="s.icon"></span><span [attr.style]="nameStyle(tab)">{{ fileNameOf(tab) }}@if (tab.isDirty) {<span [class]="cm.textWarning">{{ ' •' }}</span>}</span></div><button type="button" data-mol-id="tab-close" tabindex="-1" aria-hidden="true" (click)="closeClick(tab, $event)" (mouseover)="closeOver(tab, $event)" (mouseout)="closeOut(tab, $event)" (focusin)="closeFocusIn(tab)" (focusout)="closeFocusOut(tab)" [class]="closeClass()" [attr.style]="closeStyle(tab)" [attr.aria-label]="closeLabel(tab)"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg></button></div>}</div></div>}`,
+  template: `@if (tabs.length > 0 || composed()) {<div #root [class]="rootClass()"><div #scroll role="tablist" [class]="cm.flex({ direction: 'row', align: 'center' })" [attr.style]="scrollStyle()">@for (tab of tabs; track tab.path) {<div role="presentation" (click)="handleClick(tab)" (dblclick)="handleDoubleClick(tab)" (mouseover)="tabOver(tab, $event)" (mouseout)="tabOut(tab, $event)" (focusin)="tabFocusIn(tab)" (focusout)="tabFocusOut(tab, $event)" [attr.style]="tabStyle()" [class]="tabClass(tab)"><div role="tab" [attr.title]="tab.path" tabindex="0" [attr.aria-selected]="tab.path === activeFile ? 'true' : 'false'" aria-keyshortcuts="Delete" (keydown)="handleKeyDown(tab, $event)" [class]="tabInnerClass()"><span mol-tab-file-icon [fileName]="fileNameOf(tab)" [attr.style]="s.icon"></span><span [attr.style]="nameStyle(tab)">{{ fileNameOf(tab) }}@if (tab.isDirty) {<span [class]="cm.textWarning">{{ ' •' }}</span>}</span></div><button type="button" data-mol-id="tab-close" tabindex="-1" aria-hidden="true" (click)="closeClick(tab, $event)" (mouseover)="closeOver(tab, $event)" (mouseout)="closeOut(tab, $event)" (focusin)="closeFocusIn(tab)" (focusout)="closeFocusOut(tab)" [class]="closeClass()" [attr.style]="closeStyle(tab)" [attr.aria-label]="closeLabel(tab)"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg></button></div>}</div></div>}<span #body><ng-content></ng-content></span>`,
 })
 export class TabBar {
   /** The open editor tabs. */
@@ -253,6 +255,11 @@ export class TabBar {
   /** The bar element React renders (present only while tabs are open). */
   @ViewChild('root') private root?: ElementRef<HTMLElement>
 
+  /** A composed bar can hold content even when the editor has no tabs. */
+  protected readonly composed = signal(false)
+
+  @ViewChild('body') private body?: ElementRef<HTMLElement>
+
   /** The component's own host element, which React does not render. */
   private readonly shell: ElementRef<HTMLElement> = inject(ElementRef)
 
@@ -280,16 +287,21 @@ export class TabBar {
   private readonly clickTimers = new Map<string, ReturnType<typeof setTimeout> | null>()
 
   constructor() {
-    usePlacement(() => this.place())
+    usePlacement((hasContent) => this.place(hasContent))
   }
 
   /**
    * Renders the bar in front of the shell host and keeps the host out of the DOM
    * (React renders no element of its own around the bar, and nothing at all
-   * while no tabs are open).
+   * while no tabs or projected content are present).
+   * @param hasContent - Reads the projected nodes in the bar.
    */
-  private place(): void {
+  private place(hasContent: SlotReader): void {
     const root = this.root?.nativeElement
+    const body = this.body?.nativeElement
+    this.composed.set(hasContent(body))
+    setElementPresent(body, false)
+    placeContent(body, root ?? null)
     if (root) placeElementBefore(root, this.shell.nativeElement)
     setElementPresent(this.shell.nativeElement, false)
   }

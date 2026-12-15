@@ -10,7 +10,7 @@
 
   import type { SegmentedControlProps } from './types.js'
 
-  let { options, value, onChange, className }: SegmentedControlProps = $props()
+  let { options, value, onChange, className, children }: SegmentedControlProps = $props()
 
   const cm = $derived(getClassMap())
 </script>
@@ -37,4 +37,5 @@
       {/if}
     </button>
   {/each}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

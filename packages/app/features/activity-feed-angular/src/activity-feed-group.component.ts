@@ -21,7 +21,8 @@ import type { ActivityFeedItemData } from './types.js'
  * week" feed. The host IS the root `<section>`
  * (`section[mol-activity-feed-group]`), matching React's root exactly. The
  * heading is plain text, a template reference, or `[slot=heading]` projected
- * content.
+ * content. The component's children are projected as the element's default
+ * content, after the rows (React's `{children}`).
  */
 @Component({
   selector: 'section[mol-activity-feed-group]',
@@ -32,7 +33,7 @@ import type { ActivityFeedItemData } from './types.js'
     '[class]': 'classes()',
   },
   // prettier-ignore
-  template: `<h3 [class]="headingClasses()">@if (headingTemplate(); as headingTpl) {<ng-container [ngTemplateOutlet]="headingTpl"></ng-container>}@else if (hasTextHeading()) {<ng-container>{{ heading }}</ng-container>}<ng-content select="[slot=heading]"></ng-content></h3><div [class]="listClasses()">@for (item of items; track item.id) {<article mol-activity-feed-item [item]="item"></article>}</div>`,
+  template: `<h3 [class]="headingClasses()">@if (headingTemplate(); as headingTpl) {<ng-container [ngTemplateOutlet]="headingTpl"></ng-container>}@else if (hasTextHeading()) {<ng-container>{{ heading }}</ng-container>}<ng-content select="[slot=heading]"></ng-content></h3><div [class]="listClasses()">@for (item of items; track item.id) {<article mol-activity-feed-item [item]="item"></article>}</div><ng-content></ng-content>`,
 })
 export class ActivityFeedGroup {
   /** Group heading — typically a formatted date ("Today", "Yesterday", "Mar 12"). */

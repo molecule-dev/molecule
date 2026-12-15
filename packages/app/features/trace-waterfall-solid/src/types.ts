@@ -77,6 +77,8 @@ export interface TraceWaterfallProps {
    * Optional content shown when `spans` is empty. Solid receives it as a JSX value.
    */
   emptyState?: JSX.Element
+  /** Optional custom content rendered inside the waterfall container. */
+  children?: JSX.Element
   /** Extra classes merged onto the root via `cm.cn`. */
   className?: string
 }

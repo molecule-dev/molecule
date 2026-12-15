@@ -20,6 +20,7 @@
   import type { InboxRowProps } from './types.js'
 
   let {
+    children,
     sender,
     senderAvatarSrc,
     subject,
@@ -60,7 +61,23 @@
   /** The two ids that name the open button, while `onClick` is set. */
   const senderId = $derived(onClick ? `${nameId}-sender` : undefined)
   const subjectId = $derived(onClick ? `${nameId}-subject` : undefined)
-  const openLabelledBy = $derived(onClick ? `${nameId}-sender ${nameId}-subject` : undefined)
+  let composedSnippetPresent = $state<boolean>()
+  let senderPresent = $state<boolean>()
+  let subjectPresent = $state<boolean>()
+  let labelsPresent = $state<boolean>()
+  // The preview separator does not count as preview content.
+  let previewPresent = $state<boolean>()
+  const hasField = (value: InboxRowProps['sender'], present?: boolean): boolean =>
+    typeof value === 'function' ? present !== false : value != null && value !== ''
+  const hasChildren = $derived(hasField(children, composedSnippetPresent))
+  const hasName = $derived(hasField(sender, senderPresent) || hasField(subject, subjectPresent))
+  const showMessage = $derived(
+    !hasChildren || hasName || hasField(preview, previewPresent) || hasField(labels, labelsPresent),
+  )
+  const contentId = $derived(onClick && hasChildren && !hasName ? `${nameId}-content` : undefined)
+  const openLabelledBy = $derived(
+    contentId ?? (onClick ? `${nameId}-sender ${nameId}-subject` : undefined),
+  )
 
   /** React's row style: bold while unread. */
   const rowStyle = $derived<CSSStyle | undefined>(unread ? { fontWeight: '600' } : undefined)
@@ -82,15 +99,28 @@
     border: 'none',
     padding: '0px',
   }
-
-  // The preview span is in the page while `preview` renders something, the
-  // separator aside — React's `preview && <span>— {preview}</span>`. Its style
-  // attribute is React's `{ opacity: 0.6 }` as the CSSOM serializes it.
-  let previewPresent = $state<boolean>()
 </script>
 
 {#snippet field(value: InboxRowProps['sender'])}
   {#if typeof value === 'function'}{@render value?.()}{:else}{value ?? ''}{/if}
+{/snippet}
+
+{#snippet senderField()}
+  {#if typeof sender === 'function'}<ContentOrElse bind:present={senderPresent}
+      >{@render sender?.()}</ContentOrElse
+    >{:else}{@render field(sender)}{/if}
+{/snippet}
+
+{#snippet subjectField()}
+  {#if typeof subject === 'function'}<ContentOrElse bind:present={subjectPresent}
+      >{@render subject?.()}</ContentOrElse
+    >{:else}{@render field(subject)}{/if}
+{/snippet}
+
+{#snippet labelsField()}
+  {#if typeof labels === 'function'}<ContentOrElse bind:present={labelsPresent}
+      >{@render labels?.()}</ContentOrElse
+    >{:else}{@render field(labels)}{/if}
 {/snippet}
 
 {#snippet starButton()}
@@ -116,7 +146,7 @@
   the subject carry the two ids that name the open button. -->
 {#snippet labelRows()}
   {#if layout === 'single-line'}
-    <span id={senderId} class={cm.cn(cm.textSize('sm'), cm.shrink0)}>{@render field(sender)}</span>
+    <span id={senderId} class={cm.cn(cm.textSize('sm'), cm.shrink0)}>{@render senderField()}</span>
     {#if labels}
       <PresentWhileContent
         tag="span"
@@ -124,7 +154,7 @@
           cm.flex({ align: 'center', gap: 'xs' }),
           cm.shrink0,
           onClick ? cm.position('relative') : undefined,
-        )}>{@render field(labels)}</PresentWhileContent
+        )}>{@render labelsField()}</PresentWhileContent
       >
     {/if}
     <div
@@ -136,7 +166,7 @@
         whiteSpace: 'nowrap',
       }}
     >
-      <span id={subjectId} class={cm.textSize('sm')}>{@render field(subject)}</span
+      <span id={subjectId} class={cm.textSize('sm')}>{@render subjectField()}</span
       >{#if preview}<PresentWhileContent
           tag="span"
           class={cm.cn(cm.textSize('sm'), cm.sp('ml', 2))}
@@ -148,19 +178,19 @@
     </div>
   {:else}
     <div class={cm.flex({ align: 'baseline', gap: 'sm' })}>
-      <span id={senderId} class={cm.textSize('sm')}>{@render field(sender)}</span>
+      <span id={senderId} class={cm.textSize('sm')}>{@render senderField()}</span>
       {#if labels}
         <PresentWhileContent
           tag="span"
           class={cm.cn(
             cm.flex({ align: 'center', gap: 'xs' }),
             onClick ? cm.position('relative') : undefined,
-          )}>{@render field(labels)}</PresentWhileContent
+          )}>{@render labelsField()}</PresentWhileContent
         >
       {/if}
     </div>
     <div use:reactStyle={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-      <span id={subjectId} class={cm.textSize('sm')}>{@render field(subject)}</span
+      <span id={subjectId} class={cm.textSize('sm')}>{@render subjectField()}</span
       >{#if preview}<PresentWhileContent
           tag="span"
           class={cm.cn(cm.textSize('sm'), cm.sp('ml', 2))}
@@ -174,6 +204,7 @@
 {/snippet}
 
 <div
+  id={contentId}
   class={cm.cn(
     cm.flex({ align: 'center', gap: 'sm' }),
     cm.sp('px', 3),
@@ -205,18 +236,19 @@
   {#if onToggleStar !== undefined}
     {@render starButton()}
   {/if}
-  {#if !hideAvatar}
+  {#if !hideAvatar && (showMessage || senderAvatarSrc != null)}
     <Avatar src={senderAvatarSrc} alt={senderName} name={senderName} size="sm" />
   {/if}
-  <div
-    class={cm.cn(
-      cm.flex1,
-      layout === 'single-line' ? cm.flex({ align: 'baseline', gap: 'sm' }) : cm.stack(0),
-    )}
-    use:reactStyle={{ minWidth: '0px' }}
-  >
-    {@render labelRows()}
-  </div>
+  {#if !hasChildren || sender != null || subject != null || preview != null || labels != null}<PresentWhileContent
+      present={showMessage}
+      class={cm.cn(
+        cm.flex1,
+        layout === 'single-line' ? cm.flex({ align: 'baseline', gap: 'sm' }) : cm.stack(0),
+      )}
+      style="min-width: 0px;"
+    >
+      {@render labelRows()}
+    </PresentWhileContent>{/if}
   {#if hasAttachment}
     <span aria-label={attachmentLabel}>📎</span>
   {/if}
@@ -228,4 +260,7 @@
       >{@render field(timestamp)}</PresentWhileContent
     >
   {/if}
+  {#if typeof children === 'function'}<ContentOrElse bind:present={composedSnippetPresent}
+      >{@render children?.()}</ContentOrElse
+    >{:else if children !== undefined && children !== null}{children}{/if}
 </div>

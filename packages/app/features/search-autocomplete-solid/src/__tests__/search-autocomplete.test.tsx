@@ -103,6 +103,20 @@ const renderView = (
 }
 
 describe('SearchAutocomplete (closed state)', () => {
+  it('renders children inside the root and merges className', () => {
+    const markup = renderView({
+      value: '',
+      className: 'sa-cls',
+      children: <span>Search help</span>,
+    })
+    expect(markup).toContain('<div class="position sa-cls">')
+    expect(markup).toContain('data-input=""')
+    expect(markup).toContain('<span>Search help</span>')
+    expect(document.body.firstElementChild?.firstElementChild?.lastElementChild?.textContent).toBe(
+      'Search help',
+    )
+  })
+
   it('renders the search input carrying the value', () => {
     const container = document.createElement('div')
     document.body.appendChild(container)

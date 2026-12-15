@@ -23,7 +23,7 @@ import {
 
 import { getClassMap } from '@molecule/app-ui'
 import { Icon, Switch, vWebHover } from '@molecule/app-ui-vue'
-import { useTranslation } from '@molecule/app-vue'
+import { toChildArray, useTranslation } from '@molecule/app-vue'
 
 import { classOf, restAttrs, styleOf } from './attrs.js'
 import { buildRows, defaultShownKinds } from './rows.js'
@@ -95,8 +95,9 @@ export const MarginNotes = defineComponent({
       type: Object as PropType<MarginNotesProps['webStyle']>,
       default: undefined,
     },
+    children: null,
   },
-  setup(props, { attrs }) {
+  setup(props, { attrs, slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const pinLabel = computed(() =>
@@ -491,6 +492,7 @@ export const MarginNotes = defineComponent({
               ),
             ),
           ),
+          ...toChildArray(slots.default ? slots.default() : props.children),
           hasNotes.value
             ? h('div', {
                 class: cm.hiddenFrom('md'),

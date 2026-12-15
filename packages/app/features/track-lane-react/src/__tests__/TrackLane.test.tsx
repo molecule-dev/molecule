@@ -320,4 +320,25 @@ describe('<TrackLane>', () => {
     expect(container.querySelectorAll('[data-mol-id="track-lane-clip"]').length).toBe(0)
     expect(container.querySelector('[data-mol-id="track-lane-body"]')).not.toBeNull()
   })
+
+  it('merges className onto the root element', () => {
+    const { container } = render(
+      <Wrap>
+        <TrackLane clips={baseClips} className="tl-custom" />
+      </Wrap>,
+    )
+    const root = container.querySelector('[data-mol-id="track-lane"]')
+    expect(root?.className.split(' ')).toContain('tl-custom')
+  })
+
+  it('renders children when provided', () => {
+    const { container } = render(
+      <Wrap>
+        <TrackLane clips={baseClips}>
+          <div data-child="controls">Mute</div>
+        </TrackLane>
+      </Wrap>,
+    )
+    expect(container.querySelector('[data-child="controls"]')?.textContent).toBe('Mute')
+  })
 })

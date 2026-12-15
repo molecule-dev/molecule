@@ -9,7 +9,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createApp, defineComponent, h, nextTick, reactive, type VNode } from 'vue'
+import { createApp, defineComponent, h, nextTick, shallowReactive, type VNode } from 'vue'
 
 // A ClassMap proxy echoing each accessed member back as its token (e.g.
 // `flex`), so tests can assert which cm.* class was applied without a real
@@ -65,13 +65,16 @@ afterEach(() => {
  * change its props as React's `rerender` does.
  *
  * @param props - The badge props.
+ * @param slot - Optional default slot.
  * @returns The mounted badge.
  */
-function render(props: MuscleGroupBadgeProps): Mounted {
+function render(props: MuscleGroupBadgeProps, slot?: () => VNode): Mounted {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const state = reactive({ ...props })
-  const app = createApp(defineComponent({ render: (): VNode => h(MuscleGroupBadge, { ...state }) }))
+  const state = shallowReactive({ ...props })
+  const app = createApp(
+    defineComponent({ render: (): VNode => h(MuscleGroupBadge, { ...state }, slot) }),
+  )
   app.mount(host)
   const result: Mounted = {
     host,
@@ -117,6 +120,21 @@ describe('defaultLabelFor', () => {
 })
 
 describe('<MuscleGroupBadge>', () => {
+  it('renders children after the muscle label and merges className on the badge', () => {
+    const props: MuscleGroupBadgeProps = {
+      group: 'chest',
+      className: 'workout-target',
+      children: h('em', 'Secondary'),
+    }
+    const { host } = render(props, () => h('small', 'Primary'))
+    const root = host.firstElementChild
+    expect(root?.classList.contains('flex')).toBe(true)
+    expect(root?.classList.contains('workout-target')).toBe(true)
+    expect(root?.querySelector(':scope > svg + span + small')?.textContent).toBe('Primary')
+    expect(root?.textContent).not.toContain('Secondary')
+    expect(render(props).host.querySelector('svg + span + em')?.textContent).toBe('Secondary')
+  })
+
   it('renders the translated label by default', () => {
     const { host } = render({ group: 'chest' })
     expect(host.textContent).toContain('Chest')

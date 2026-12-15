@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { JSX } from 'solid-js'
+
 /** Props accepted by the {@link ImageGallery} component. */
 export interface ImageGalleryProps {
   /** Image URLs in display order. */
@@ -21,4 +23,6 @@ export interface ImageGalleryProps {
   alts?: string[]
   /** Extra classes on the outer wrapper. */
   className?: string
+  /** Optional custom content rendered inside the gallery. */
+  children?: JSX.Element
 }

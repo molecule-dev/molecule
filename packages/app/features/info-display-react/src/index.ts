@@ -4,7 +4,11 @@
  * Exports:
  * - `<InfoCard>` — Card-wrapped DefinitionList with title, icon, actions.
  * - `<DefinitionList>` — standalone label/value grid.
+ * - `InfoCardHeader`, `InfoCardTitle`, `InfoCardActions` and `InfoCardBody` for custom layouts.
  * - `DefinitionField` type.
+ *
+ * Both the list and the card accept children on their own or after the fields.
+ * Compose the card regions directly to choose their order and content.
  *
  * @example
  * ```tsx

@@ -94,12 +94,15 @@ beforeEach(() => {
 })
 
 /** Renders an {@link ImageCanvas} and returns the host element. */
-const render = (props: ImageCanvasProps): HTMLElement => {
+const render = (
+  props: ImageCanvasProps,
+  slots?: Record<string, () => VNodeChild[]>,
+): HTMLElement => {
   const host = document.createElement('div')
   document.body.appendChild(host)
   const app = createApp(
     defineComponent({
-      render: (): VNodeChild => h(ImageCanvas, props),
+      render: (): VNodeChild => h(ImageCanvas, props, slots),
     }),
   )
   app.mount(host)
@@ -358,5 +361,21 @@ describe('<ImageCanvas>', () => {
     HTMLCanvasElement.prototype.releasePointerCapture = vi.fn()
     HTMLCanvasElement.prototype.hasPointerCapture = vi.fn(() => false)
     expect(() => render({ src: 'data:image/png;base64,STUB' })).not.toThrow()
+  })
+
+  it('merges className onto the root element', () => {
+    stubCanvasContext()
+    const host = render({ src: 'data:image/png;base64,STUB', className: 'ic-custom' })
+    const root = host.querySelector('[data-mol-id="image-canvas"]')
+    expect(root?.className.split(' ')).toContain('ic-custom')
+  })
+
+  it('renders children when provided', () => {
+    stubCanvasContext()
+    const host = render(
+      { src: 'data:image/png;base64,STUB' },
+      { default: () => [h('div', { 'data-child': 'overlay' }, 'Crop overlay')] },
+    )
+    expect(host.querySelector('[data-child="overlay"]')?.textContent).toBe('Crop overlay')
   })
 })

@@ -24,6 +24,7 @@
     onFollow,
     className,
     dataMolId = 'author-bio-card',
+    children,
   }: AuthorBioCardProps = $props()
 
   const cm = $derived(getClassMap())
@@ -169,6 +170,7 @@
         </div>
       </div>
     </div>
+    {@render children?.()}
   </Card>
 {:else}
   <Card data-mol-id={dataMolId} {className}>
@@ -217,5 +219,6 @@
         </div>
       {/if}
     </div>
+    {@render children?.()}
   </Card>
 {/if}

@@ -44,7 +44,7 @@ vi.mock('@molecule/app-svelte', async (importOriginal) => {
   }
 })
 
-import { type ComponentProps, flushSync, mount, unmount } from 'svelte'
+import { type ComponentProps, createRawSnippet, flushSync, mount, unmount } from 'svelte'
 
 const { NotificationFeed } = await import('../components.js')
 const { fmtRelativeShort } = await import('../fmtRelativeShort.js')
@@ -108,6 +108,18 @@ describe('fmtRelativeShort', () => {
 })
 
 describe('NotificationFeed', () => {
+  it('appends children after the notification rows and merges className on the list', () => {
+    const markup = html({
+      items: [item('a')],
+      className: 'custom-feed',
+      children: createRawSnippet(() => ({ render: () => '<li>More notifications</li>' })),
+    })
+    const list = new DOMParser().parseFromString(markup, 'text/html').querySelector('ul')
+    expect(list?.className).toBe('notificationFeedList custom-feed')
+    expect(list?.children).toHaveLength(2)
+    expect(list?.lastElementChild?.outerHTML).toBe('<li>More notifications</li>')
+  })
+
   it('renders each item title, body, and icon', () => {
     const markup = html({ items: [item('a'), item('b')] })
     expect(markup).toContain('title-a')

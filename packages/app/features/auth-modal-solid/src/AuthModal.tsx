@@ -140,6 +140,10 @@ export interface AuthModalProps {
    * for). Ignored in login mode.
    */
   captchaSolved?: boolean
+  /** Extra CSS classes merged onto the modal dialog element. Optional. */
+  className?: string
+  /** Extra content rendered at the end of the modal body. Optional. */
+  children?: JSX.Element
 }
 
 /**
@@ -301,6 +305,7 @@ export const AuthModal: Component<AuthModalProps> = (props) => {
           ? t('auth.modal.signupTitle', undefined, { defaultValue: 'Create your account' })
           : t('auth.modal.loginTitle', undefined, { defaultValue: 'Log in' })
       }
+      className={props.className}
       data-mol-id="auth-modal"
     >
       <div data-mol-id="auth-modal-body" style={{ display: 'flex', 'flex-direction': 'column' }}>
@@ -462,6 +467,7 @@ export const AuthModal: Component<AuthModalProps> = (props) => {
             <Who />
           </div>
         </Show>
+        {props.children}
       </div>
     </Modal>
   )

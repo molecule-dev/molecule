@@ -48,7 +48,16 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-import { TransactionsTable } from '../transactions-table.component.js'
+import { provideDomPlacement } from '@molecule/app-angular'
+
+import {
+  TransactionsTable,
+  TransactionsTableBody,
+  TransactionsTableEmpty,
+  TransactionsTableError,
+  TransactionsTableFooter,
+  TransactionsTableHeader,
+} from '../transactions-table.component.js'
 import type { TransactionRowData } from '../types.js'
 
 /** A mounted spec host: its DOM, a props setter, and a teardown. */
@@ -86,15 +95,23 @@ let hostCount = 0
  * @param props - The props object the template reads as `p['name']`.
  * @returns The mounted host.
  */
-const render = async (props: Record<string, unknown> = {}): Promise<Mounted> => {
+const render = async (props: Record<string, unknown> = {}, content = ''): Promise<Mounted> => {
   hostCount += 1
+  const template = content ? TEMPLATE.replace('></div>', `>${content}</div>`) : TEMPLATE
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [TransactionsTable],
+    imports: [
+      TransactionsTable,
+      TransactionsTableHeader,
+      TransactionsTableBody,
+      TransactionsTableEmpty,
+      TransactionsTableError,
+      TransactionsTableFooter,
+    ],
     changeDetection: ChangeDetectionStrategy.Eager,
     host: { 'data-spec-host': String(hostCount) },
-    template: TEMPLATE,
+    template,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -102,7 +119,7 @@ const render = async (props: Record<string, unknown> = {}): Promise<Mounted> => 
     },
   )
   const appRef: ApplicationRef = await createApplication({
-    providers: [provideZonelessChangeDetection()],
+    providers: [provideZonelessChangeDetection(), provideDomPlacement()],
   })
   const ref = createComponent(Host as Type<{ p: Record<string, unknown> }>, {
     environmentInjector: appRef.injector,
@@ -249,5 +266,57 @@ describe('TransactionsTable', () => {
   it('renders a footer after the table', async () => {
     const m = await render({ transactions: rows, footer: 'Page 1' })
     expect(m.host.textContent).toContain('Page 1')
+  })
+
+  it('renders children without the default table when transactions is omitted and merges className', async () => {
+    const m = await render(
+      { className: 'composed-table' },
+      '<div data-custom="">Custom ledger</div>',
+    )
+    const markup = markupOf(m)
+    expect(markup).toContain('composed-table')
+    expect(markup).toContain('data-custom=""')
+    expect(markup).toContain('Custom ledger')
+    expect(markup).not.toContain('<table')
+  })
+
+  it('renders compound sub-components with className and dataMolId', async () => {
+    const m = await render(
+      { className: 'composed-table' },
+      `<div mol-transactions-table-header className="hdr-cls" dataMolId="tx-hdr">Ledger Header</div>
+      <div mol-transactions-table-body className="body-cls" dataMolId="tx-body">Ledger Body</div>
+      <div mol-transactions-table-empty className="empty-cls" dataMolId="tx-empty">No Entries</div>
+      <div mol-transactions-table-error className="err-cls" dataMolId="tx-err">Load Failed</div>
+      <div mol-transactions-table-footer className="ftr-cls" dataMolId="tx-ftr">Page 1 of 3</div>`,
+    )
+    const markup = markupOf(m)
+    expect(markup).toContain('data-mol-id="tx-hdr"')
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('Ledger Header')
+    expect(markup).toContain('data-mol-id="tx-body"')
+    expect(markup).toContain('body-cls')
+    expect(markup).toContain('Ledger Body')
+    expect(markup).toContain('data-mol-id="tx-empty"')
+    expect(markup).toContain('empty-cls')
+    expect(markup).toContain('No Entries')
+    expect(markup).toContain('data-mol-id="tx-err"')
+    expect(markup).toContain('role="alert"')
+    expect(markup).toContain('err-cls')
+    expect(markup).toContain('Load Failed')
+    expect(markup).toContain('data-mol-id="tx-ftr"')
+    expect(markup).toContain('ftr-cls')
+    expect(markup).toContain('Page 1 of 3')
+  })
+
+  it('appends custom children alongside transactions data', async () => {
+    const m = await render(
+      { transactions: [rows[0]], className: 'mixed-table' },
+      '<p data-summary="">1 row shown</p>',
+    )
+    const markup = markupOf(m)
+    expect(markup).toContain('mixed-table')
+    expect(markup).toContain('Groceries')
+    expect(markup).toContain('data-summary=""')
+    expect(markup).toContain('1 row shown')
   })
 })

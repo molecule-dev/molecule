@@ -50,7 +50,13 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 
 const { SettingsContent } = await import('../settings-content.component.js')
 const { SettingsLayout } = await import('../settings-layout.component.js')
-const { SettingsSection } = await import('../settings-section.component.js')
+const {
+  SettingsSection,
+  SettingsSectionDescription,
+  SettingsSectionFooter,
+  SettingsSectionHeader,
+  SettingsSectionTitle,
+} = await import('../settings-section.component.js')
 const { SettingsSidebar } = await import('../settings-sidebar.component.js')
 
 /** A mounted spec host: its DOM, a props setter, and a teardown. */
@@ -74,13 +80,13 @@ interface Mounted {
  */
 async function mount(
   template: string,
-  component: Type<unknown>,
+  component: Type<unknown> | Type<unknown>[],
   props: Record<string, unknown> = {},
 ): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [component],
+    imports: Array.isArray(component) ? component : [component],
     changeDetection: ChangeDetectionStrategy.Eager,
     template,
   })(
@@ -135,7 +141,7 @@ const mounted: Mounted[] = []
  */
 const render = async (
   template: string,
-  component: Type<unknown>,
+  component: Type<unknown> | Type<unknown>[],
   props: Record<string, unknown> = {},
 ): Promise<Mounted> => {
   const m = await mount(template, component, props)
@@ -283,6 +289,38 @@ describe('SettingsSection', () => {
     expect(tag).toContain('data-mol-id="sec-x"')
     expect(tag).toContain('sec-cls')
   })
+
+  it('supports composing with compound section sub-components without legacy slot props', async () => {
+    const m = await render(
+      `<div mol-settings-section [className]="'composed-sec'" [dataMolId]="'composed-x'"><header mol-settings-section-header [className]="'hdr-cls'" [dataMolId]="'hdr-id'"><h2 mol-settings-section-title [className]="'ttl-cls'" [dataMolId]="'ttl-id'">API Keys</h2><p mol-settings-section-description [className]="'dsc-cls'" [dataMolId]="'dsc-id'">Manage workspace keys.</p></header><div data-body="">Body content</div><footer mol-settings-section-footer [className]="'ftr-cls'" [dataMolId]="'ftr-id'"><button type="button" data-save="">Save</button></footer></div>`,
+      [
+        SettingsSection as Type<unknown>,
+        SettingsSectionHeader as Type<unknown>,
+        SettingsSectionTitle as Type<unknown>,
+        SettingsSectionDescription as Type<unknown>,
+        SettingsSectionFooter as Type<unknown>,
+      ],
+    )
+    const section = m.host.querySelector('[mol-settings-section]')
+    expect(section?.getAttribute('data-mol-id')).toBe('composed-x')
+    expect(section?.getAttribute('class')).toContain('composed-sec')
+    const header = m.host.querySelector('header[data-mol-id="hdr-id"]')
+    expect(header).not.toBeNull()
+    expect(header?.getAttribute('class')).toContain('hdr-cls')
+    const heading = m.host.querySelector('h2[data-mol-id="ttl-id"]')
+    expect(heading?.getAttribute('class')).toContain('ttl-cls')
+    expect(heading?.textContent).toBe('API Keys')
+    const desc = m.host.querySelector('p[data-mol-id="dsc-id"]')
+    expect(desc?.getAttribute('class')).toContain('dsc-cls')
+    expect(desc?.textContent).toBe('Manage workspace keys.')
+    expect(m.host.querySelector('[data-body]')).not.toBeNull()
+    const footer = m.host.querySelector('footer[data-mol-id="ftr-id"]')
+    expect(footer).not.toBeNull()
+    expect(footer?.getAttribute('class')).toContain('ftr-cls')
+    expect(m.host.querySelector('[data-save]')).not.toBeNull()
+    expect(m.host.querySelectorAll('header')).toHaveLength(1)
+    expect(m.host.querySelectorAll('footer')).toHaveLength(1)
+  })
 })
 
 describe('SettingsSidebar', () => {
@@ -375,5 +413,16 @@ describe('SettingsSidebar', () => {
     expect(link).not.toBeNull()
     link?.click()
     expect(onSelect).toHaveBeenCalledWith('billing')
+  })
+
+  it('renders custom children inside the sidebar nav', async () => {
+    const m = await render(
+      sidebarTemplate(`<a href="/help" data-custom-nav="">Help</a>`),
+      SettingsSidebar as Type<unknown>,
+      { items, activeId: 'profile', onSelect: () => {} },
+    )
+    expect(m.host.innerHTML).toContain('Profile')
+    expect(m.host.innerHTML).toContain('data-custom-nav=""')
+    expect(m.host.innerHTML).toContain('Help')
   })
 })

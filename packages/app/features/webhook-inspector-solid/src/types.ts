@@ -40,4 +40,6 @@ export interface WebhookInspectorProps {
   selectedId?: string
   /** Extra classes. */
   className?: string
+  /** Optional composable child content rendered inside the inspector after the delivery rows. */
+  children?: JSX.Element
 }

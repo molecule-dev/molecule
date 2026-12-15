@@ -215,4 +215,17 @@ describe('SettingsActionsBar', () => {
     expect(rootClass).not.toMatch(/\bsp\b/)
     expect(inline).not.toMatch(/position:\s*sticky/)
   })
+
+  it('renders custom children alongside the action buttons', () => {
+    const markup = html({
+      onSave: () => {},
+      onCancel: () => {},
+      children: raw('<button type="button" data-extra="">Reset</button>'),
+    })
+    expect(markup).toContain('data-extra=""')
+    expect(markup).toContain('Reset')
+    expect(markup).toContain('Cancel')
+    expect(markup).toContain('Save changes')
+    expect(markup.indexOf('Reset')).toBeLessThan(markup.indexOf('Cancel'))
+  })
 })

@@ -49,7 +49,13 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 }))
 
 const { AppShellBottomNav } = await import('../app-shell-bottom-nav.component.js')
-const { AppShellFooter } = await import('../app-shell-footer.component.js')
+const {
+  AppShellFooter,
+  AppShellFooterActions,
+  AppShellFooterBrand,
+  AppShellFooterCopyright,
+  AppShellFooterLinks,
+} = await import('../app-shell-footer.component.js')
 const { AppShellSideNav } = await import('../app-shell-side-nav.component.js')
 const { AppShellTopNav } = await import('../app-shell-top-nav.component.js')
 
@@ -80,7 +86,13 @@ async function mount(
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [component],
+    imports: [
+      component,
+      AppShellFooterBrand,
+      AppShellFooterCopyright,
+      AppShellFooterLinks,
+      AppShellFooterActions,
+    ],
     changeDetection: ChangeDetectionStrategy.Eager,
     template,
   })(
@@ -167,6 +179,15 @@ describe('AppShellBottomNav', () => {
     expect(m.host.innerHTML).toContain('aria-label="Bottom"')
     expect(m.host.innerHTML).toContain('bn-cls')
   })
+
+  it('renders children directly inside the bottom nav', async () => {
+    const m = await render(
+      `<nav mol-nav-bottom className="bn-custom"><button type="button">Custom tab</button></nav>`,
+      AppShellBottomNav,
+    )
+    expect(m.host.innerHTML).toContain('bn-custom')
+    expect(m.host.innerHTML).toContain('Custom tab')
+  })
 })
 
 describe('AppShellFooter', () => {
@@ -208,6 +229,29 @@ describe('AppShellFooter', () => {
   it('forwards className onto the <footer>', async () => {
     const m = await render(`<footer mol-nav-footer className="ft-cls"></footer>`, AppShellFooter)
     expect(m.host.innerHTML).toContain('ft-cls')
+  })
+
+  it('renders compound children directly inside the footer without legacy wrappers', async () => {
+    const m = await render(
+      `<footer mol-nav-footer className="custom-footer"><div mol-nav-footer-brand className="custom-brand" dataMolId="ft-brand"><strong>Acme</strong><span mol-nav-footer-copyright dataMolId="ft-copy">© 2026</span></div><nav mol-nav-footer-links dataMolId="ft-links"><a href="/privacy">Privacy</a></nav><div mol-nav-footer-actions dataMolId="ft-actions">EN</div></footer>`,
+      AppShellFooter,
+    )
+    const markup = m.host.innerHTML
+    expect(markup).toContain('custom-footer')
+    expect(markup).toContain('custom-brand')
+    expect(markup).toContain('data-mol-id="ft-brand"')
+    expect(markup).toContain('data-mol-id="ft-copy"')
+    expect(markup).toContain('data-mol-id="ft-links"')
+    expect(markup).toContain('data-mol-id="ft-actions"')
+    expect(markup).toContain('Privacy')
+  })
+
+  it('appends children after legacy footer content', async () => {
+    const m = await render(
+      `<footer mol-nav-footer copyright="© 2026 Acme"><em>Status</em></footer>`,
+      AppShellFooter,
+    )
+    expect(m.host.innerHTML).toMatch(/© 2026 Acme[\s\S]*<em>Status<\/em>/)
   })
 })
 
@@ -265,6 +309,16 @@ describe('AppShellSideNav', () => {
     expect(m.host.innerHTML).toContain('aria-label="Sidebar"')
     expect(m.host.innerHTML).toContain('sn-cls')
   })
+
+  it('renders children directly inside the sidebar', async () => {
+    const m = await render(
+      `<aside mol-nav-side className="sn-custom"><div>Custom sidebar</div></aside>`,
+      AppShellSideNav,
+    )
+    expect(m.host.innerHTML).toContain('sn-custom')
+    expect(m.host.innerHTML).toContain('Custom sidebar')
+    expect(m.host.innerHTML).not.toContain('<nav')
+  })
 })
 
 describe('AppShellTopNav', () => {
@@ -319,5 +373,14 @@ describe('AppShellTopNav', () => {
   it('forwards className onto the <header>', async () => {
     const m = await render(`<header mol-nav-top className="tn-cls"></header>`, AppShellTopNav)
     expect(m.host.innerHTML).toContain('tn-cls')
+  })
+
+  it('renders children directly inside the top nav', async () => {
+    const m = await render(
+      `<header mol-nav-top className="tn-custom"><span>Custom top</span></header>`,
+      AppShellTopNav,
+    )
+    expect(m.host.innerHTML).toContain('tn-custom')
+    expect(m.host.innerHTML).toContain('Custom top')
   })
 })

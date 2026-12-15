@@ -10,7 +10,7 @@
 
 import '@molecule/app-framework-conformance/ui/setup'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createApp, defineComponent, h, nextTick, ref } from 'vue'
+import { createApp, defineComponent, h, nextTick, ref, type VNodeChild } from 'vue'
 
 import { copyTextWithFallback } from '@molecule/app-clipboard'
 
@@ -52,8 +52,12 @@ function mount(root: ReturnType<typeof defineComponent>): HTMLElement {
  * @param props - The component's props.
  * @returns The host element the app rendered into.
  */
-function render(props: EmbedSnippetProps): HTMLElement {
-  return mount(defineComponent({ render: () => h(EmbedSnippet, props) }))
+function render(props: EmbedSnippetProps, children?: VNodeChild[]): HTMLElement {
+  return mount(
+    defineComponent({
+      render: () => h(EmbedSnippet, props, children ? { default: () => children } : undefined),
+    }),
+  )
 }
 
 afterEach(() => {
@@ -276,5 +280,18 @@ describe('<EmbedSnippet>', () => {
     const host = render({ template: TEMPLATE, className: 'my-extra-class' })
     const panel = host.querySelector('[data-mol-id="embed-snippet"]') as HTMLElement
     expect(panel.className).toContain('my-extra-class')
+  })
+
+  it('renders children inside the panel root', () => {
+    for (const host of [
+      render({ template: TEMPLATE }, [h('span', { 'data-child': 'note' }, 'Hint')]),
+      render({ template: TEMPLATE, children: h('span', { 'data-child': 'note' }, 'Hint') }),
+    ]) {
+      const panel = host.querySelector('[data-mol-id="embed-snippet"]') as HTMLElement
+      const child = panel.querySelector('[data-child="note"]') as HTMLElement
+      expect(child).not.toBeNull()
+      expect(child.textContent).toBe('Hint')
+      expect(child.parentElement).toBe(panel)
+    }
   })
 })

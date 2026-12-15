@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 
 import { getClassMap } from '@molecule/app-ui'
 import { Box } from '@molecule/app-ui-react/elements'
@@ -11,6 +11,8 @@ export interface TimelineEventProps {
   event: TimelineEventData
   /** Whether this is the last event in the list (suppresses the connector). */
   isLast?: boolean
+  /** Optional custom content rendered inside the event body column. */
+  children?: ReactNode
   /** Extra classes. */
   className?: string
 }
@@ -19,7 +21,12 @@ export interface TimelineEventProps {
  * One row of a `<Timeline>`: [rail (marker + connector)] [timestamp / title / body].
  * @param props - Component props (see {@link TimelineEventProps}).
  */
-export function TimelineEvent({ event, isLast, className }: TimelineEventProps): JSX.Element {
+export function TimelineEvent({
+  event,
+  isLast,
+  children,
+  className,
+}: TimelineEventProps): JSX.Element {
   const cm = getClassMap()
   return (
     <Box as="div" className={cm.cn(cm.flex({ align: 'stretch', gap: 'sm' }), className)}>
@@ -36,6 +43,7 @@ export function TimelineEvent({ event, isLast, className }: TimelineEventProps):
             {event.body}
           </Box>
         )}
+        {children}
       </Box>
     </Box>
   )

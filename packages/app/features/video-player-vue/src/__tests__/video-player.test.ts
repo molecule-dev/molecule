@@ -147,6 +147,25 @@ describe('VideoPlayer', () => {
     expect(markup).toContain('vp-cls')
   })
 
+  it('renders children and merges className', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(VideoPlayer, { src: 's', className: 'custom-vp' }, () => [
+            h('span', { 'data-extra': '' }, 'Chapter 1'),
+          ]),
+      }),
+    )
+    app.mount(host)
+    const markup = host.innerHTML
+    app.unmount()
+    host.remove()
+    expect(markup).toContain('custom-vp')
+    expect(markup).toContain('Chapter 1')
+  })
+
   it('clamps negative and non-finite media times to 0:00', async () => {
     const host = document.createElement('div')
     document.body.appendChild(host)

@@ -71,16 +71,17 @@ interface Mounted {
  * an Angular app would write it.
  *
  * @param props - The props object the template reads as `p['name']`.
+ * @param [content] - Markup written between the host element's tags (its `children`).
  * @returns The mounted host.
  */
-async function mount(props: Record<string, unknown>): Promise<Mounted> {
+async function mount(props: Record<string, unknown>, content = ''): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
     imports: [DayTimeline as Type<unknown>],
     changeDetection: ChangeDetectionStrategy.Eager,
     // prettier-ignore
-    template: `<div mol-day-timeline [events]="p['events']" [startHour]="p['startHour']" [endHour]="p['endHour']" [pxPerHour]="p['pxPerHour']" [showAxisLabels]="p['showAxisLabels']" [dataMolId]="p['dataMolId']" [className]="p['className']"></div>`,
+    template: `<div mol-day-timeline [events]="p['events']" [startHour]="p['startHour']" [endHour]="p['endHour']" [pxPerHour]="p['pxPerHour']" [showAxisLabels]="p['showAxisLabels']" [dataMolId]="p['dataMolId']" [className]="p['className']">${content}</div>`,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -120,8 +121,8 @@ const rootEl = (host: HTMLElement): HTMLElement => {
 
 const mounted: Mounted[] = []
 
-const render = async (props: Record<string, unknown> = {}): Promise<Mounted> => {
-  const m = await mount(props)
+const render = async (props: Record<string, unknown> = {}, content = ''): Promise<Mounted> => {
+  const m = await mount(props, content)
   mounted.push(m)
   return m
 }
@@ -314,5 +315,35 @@ describe('<DayTimeline>', () => {
     })
     expect(rootEl(m.host).getAttribute('role')).toBe('list')
     expect(m.host.querySelectorAll('[role="listitem"]')).toHaveLength(1)
+  })
+
+  it('renders children inside the list root, after the event rail', async () => {
+    const m = await render(
+      { events: [{ id: 'a', title: 'A', startHour: 9, endHour: 10 }] },
+      '<span data-child="legend">Legend</span>',
+    )
+    const root = rootEl(m.host)
+    const child = m.host.querySelector('[data-child="legend"]') as HTMLElement
+    expect(child.textContent).toBe('Legend')
+    // A direct child of the root, right after the rail: nothing wraps it.
+    expect(child.parentElement).toBe(root)
+    expect(child.previousElementSibling).toBe(
+      root.querySelector('[data-mol-id="day-timeline-rail"]'),
+    )
+    expect(root.lastElementChild).toBe(child)
+  })
+
+  it('adds no node when children are omitted', async () => {
+    const plain = await render({ events: [] })
+    const withChild = await render({ events: [] }, '<span data-child="legend">Legend</span>')
+    // Take the child away again: what is left is exactly a render without
+    // children (no wrapper, no placeholder).
+    withChild.host.querySelector('[data-child="legend"]')?.remove()
+    expect(rootEl(withChild.host).innerHTML).toBe(rootEl(plain.host).innerHTML)
+  })
+
+  it('merges className onto the list root', async () => {
+    const m = await render({ events: [], className: 'dt-extra' })
+    expect(rootEl(m.host).className.split(/\s+/)).toContain('dt-extra')
   })
 })

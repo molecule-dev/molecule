@@ -45,7 +45,13 @@ vi.mock('@molecule/app-ui-react', async (importOriginal) => ({
   }) => createElement('input', { 'data-input': '', placeholder, 'aria-label': ariaLabel }),
 }))
 
-const { NewsletterSignup } = await import('../NewsletterSignup.js')
+const {
+  NewsletterSignup,
+  NewsletterSignupDescription,
+  NewsletterSignupError,
+  NewsletterSignupSuccess,
+  NewsletterSignupTitle,
+} = await import('../index.js')
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(el)
 
@@ -93,5 +99,46 @@ describe('NewsletterSignup', () => {
       createElement(NewsletterSignup, { onSubscribe: () => {}, className: 'ns-cls' }),
     )
     expect(markup).toContain('ns-cls')
+  })
+
+  it('renders children inside the form', () => {
+    const markup = html(
+      createElement(
+        NewsletterSignup,
+        { onSubscribe: () => {} },
+        createElement('small', { 'data-consent': '' }, 'No spam ever'),
+      ),
+    )
+    expect(markup).toContain('data-consent=""')
+    expect(markup).toContain('No spam ever')
+  })
+
+  it('renders compound sub-components with children and className', () => {
+    expect(
+      html(createElement(NewsletterSignupTitle, { className: 't-cls', dataMolId: 'ns-t' }, 'News')),
+    ).toContain('t-cls')
+    expect(
+      html(
+        createElement(
+          NewsletterSignupDescription,
+          { className: 'd-cls', dataMolId: 'ns-d' },
+          'Weekly digest',
+        ),
+      ),
+    ).toContain('d-cls')
+    const err = html(
+      createElement(NewsletterSignupError, { className: 'e-cls', dataMolId: 'ns-e' }, 'Failed'),
+    )
+    expect(err).toContain('role="alert"')
+    expect(err).toContain('e-cls')
+    expect(
+      html(
+        createElement(
+          NewsletterSignupSuccess,
+          { className: 's-cls', dataMolId: 'ns-s' },
+          'Subscribed!',
+        ),
+      ),
+    ).toContain('s-cls')
   })
 })

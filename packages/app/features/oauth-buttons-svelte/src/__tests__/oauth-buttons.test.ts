@@ -11,7 +11,7 @@
  * returns the `defaultValue` with `{{provider}}` interpolated — the same
  * behavior React's stub encoded.
  */
-import { type Component, flushSync, mount, unmount } from 'svelte'
+import { type Component, createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // Stub the wired classmap so getClassMap() returns deterministic strings
@@ -259,6 +259,15 @@ describe('<OAuthButtons />', () => {
       setI18nProvider(previous)
     }
   })
+
+  it('renders children inside the button-group element', () => {
+    const children: Snippet = createRawSnippet(() => ({
+      render: () => '<button type="button" data-mol-id="custom-sso">SSO</button>',
+    }))
+    const container = render(OAuthButtons, { providers: ['google'], children })
+    const group = container.querySelector('[data-mol-id="oauth-buttons"]') as HTMLElement
+    expect(group.querySelector('[data-mol-id="custom-sso"]')?.textContent).toBe('SSO')
+  })
 })
 
 describe('<OAuthDivider />', () => {
@@ -277,5 +286,13 @@ describe('<OAuthDivider />', () => {
     const wrapper = container.querySelector('div')
     expect(wrapper?.className).toContain('cm-oauthDivider')
     expect(wrapper?.className).toContain('extra-cls')
+  })
+
+  it('renders children inside the divider wrapper', () => {
+    const children: Snippet = createRawSnippet(() => ({
+      render: () => '<span data-mol-id="divider-badge">SSO</span>',
+    }))
+    const container = render(OAuthDivider, { children })
+    expect(container.querySelector('[data-mol-id="divider-badge"]')?.textContent).toBe('SSO')
   })
 })

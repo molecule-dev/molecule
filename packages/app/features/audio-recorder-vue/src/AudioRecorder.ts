@@ -18,7 +18,7 @@ import {
   isMicrophonePermissionError,
 } from '@molecule/app-audio-recording-media-recorder'
 import { getClassMap } from '@molecule/app-ui'
-import { useTranslation } from '@molecule/app-vue'
+import { toChildArray, useTranslation } from '@molecule/app-vue'
 
 import type { AudioRecorderProps, AudioRecorderState } from './types.js'
 
@@ -46,12 +46,17 @@ function formatDuration(seconds: number): string {
  *
  * Styling is delegated to `getClassMap()` — no Tailwind / raw class names.
  *
+ * Content passed as the default slot (or a `children` prop) renders under the
+ * recorder controls.
+ *
  * @param props - Component props (see {@link AudioRecorderProps}).
  * @returns The audio recorder component.
  */
 export const AudioRecorder = defineComponent({
   name: 'AudioRecorder',
   props: {
+    // Node-valued: the caller passes the content as the default slot.
+    children: null,
     onRecorded: {
       type: Function as PropType<AudioRecorderProps['onRecorded']>,
       required: true,
@@ -65,7 +70,7 @@ export const AudioRecorder = defineComponent({
     dataMolId: String,
     className: String,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -449,6 +454,7 @@ export const AudioRecorder = defineComponent({
                 [errorMessage.value],
               )
             : null,
+          ...toChildArray(slots.default ? slots.default() : props.children),
         ],
       )
     }

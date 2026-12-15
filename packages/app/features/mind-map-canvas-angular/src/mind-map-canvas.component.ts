@@ -94,78 +94,79 @@ interface LayoutInputs {
     '[class]': 'classes()',
   },
   template: `<div
-    mol-canvas-surface
-    [width]="surfaceWidth()"
-    [height]="surfaceHeight()"
-    [ariaLabel]="canvasLabel()"
-    [initialViewport]="initialViewport"
-  >
-    @for (edge of edgeEndpoints(); track edge.id) {
-      <svg mol-canvas-edge [from]="edge.from" [to]="edge.to" [kind]="'bezier'"></svg>
-    }
-    @for (node of visibleNodes(); track node.id) {
-      @if (positionOf(node); as pos) {
-        <div
-          mol-canvas-node
-          [id]="node.id"
-          [position]="pos"
-          [size]="nodeSize()"
-          [onSelect]="selectHandler(node)"
-        >
-          <!-- React's body div carries no role; the dblclick handler opens the
-              inline editor, which the <input> receives focus for. -->
+      mol-canvas-surface
+      [width]="surfaceWidth()"
+      [height]="surfaceHeight()"
+      [ariaLabel]="canvasLabel()"
+      [initialViewport]="initialViewport"
+    >
+      @for (edge of edgeEndpoints(); track edge.id) {
+        <svg mol-canvas-edge [from]="edge.from" [to]="edge.to" [kind]="'bezier'"></svg>
+      }
+      @for (node of visibleNodes(); track node.id) {
+        @if (positionOf(node); as pos) {
           <div
-            [attr.data-mol-id]="'mind-map-node-body-' + node.id"
-            [class]="bodyClasses(node)"
-            [style]="bodyStyle(node)"
-            (dblclick)="beginEdit(node, $event)"
+            mol-canvas-node
+            [id]="node.id"
+            [position]="pos"
+            [size]="nodeSize()"
+            [onSelect]="selectHandler(node)"
           >
-            @if (editingId === node.id) {
-              <input
-                #editInput
-                [attr.aria-label]="editLabel()"
-                [attr.data-mol-id]="'mind-map-node-input-' + node.id"
-                [value]="editingDraft"
-                [attr.value]="editingDraft"
-                [style]="editInputStyle()"
-                (input)="onDraftInput($event)"
-                (blur)="commitEdit()"
-                (keydown)="onEditKeyDown($event)"
-                (pointerdown)="$event.stopPropagation()"
-              />
-            } @else {
-              <span [attr.data-mol-id]="'mind-map-node-text-' + node.id">{{ node.text }}</span>
-            }
-            @if (hasChildren(node)) {
+            <!-- React's body div carries no role; the dblclick handler opens the
+              inline editor, which the <input> receives focus for. -->
+            <div
+              [attr.data-mol-id]="'mind-map-node-body-' + node.id"
+              [class]="bodyClasses(node)"
+              [style]="bodyStyle(node)"
+              (dblclick)="beginEdit(node, $event)"
+            >
+              @if (editingId === node.id) {
+                <input
+                  #editInput
+                  [attr.aria-label]="editLabel()"
+                  [attr.data-mol-id]="'mind-map-node-input-' + node.id"
+                  [value]="editingDraft"
+                  [attr.value]="editingDraft"
+                  [style]="editInputStyle()"
+                  (input)="onDraftInput($event)"
+                  (blur)="commitEdit()"
+                  (keydown)="onEditKeyDown($event)"
+                  (pointerdown)="$event.stopPropagation()"
+                />
+              } @else {
+                <span [attr.data-mol-id]="'mind-map-node-text-' + node.id">{{ node.text }}</span>
+              }
+              @if (hasChildren(node)) {
+                <button
+                  type="button"
+                  [attr.aria-label]="node.collapsed ? expandLabel() : collapseLabel()"
+                  [attr.aria-expanded]="!node.collapsed"
+                  [attr.data-mol-id]="'mind-map-node-toggle-' + node.id"
+                  [class]="roundButtonClasses()"
+                  [style]="toggleButtonStyle()"
+                  (pointerdown)="$event.stopPropagation()"
+                  (click)="toggleNode($event, node)"
+                >
+                  {{ node.collapsed ? '+' : '−' }}
+                </button>
+              }
               <button
                 type="button"
-                [attr.aria-label]="node.collapsed ? expandLabel() : collapseLabel()"
-                [attr.aria-expanded]="!node.collapsed"
-                [attr.data-mol-id]="'mind-map-node-toggle-' + node.id"
+                [attr.aria-label]="addChildLabel()"
+                [attr.data-mol-id]="'mind-map-node-add-' + node.id"
                 [class]="roundButtonClasses()"
-                [style]="toggleButtonStyle()"
+                [style]="addButtonStyle(node)"
                 (pointerdown)="$event.stopPropagation()"
-                (click)="toggleNode($event, node)"
+                (click)="addNode($event, node)"
               >
-                {{ node.collapsed ? '+' : '−' }}
+                +
               </button>
-            }
-            <button
-              type="button"
-              [attr.aria-label]="addChildLabel()"
-              [attr.data-mol-id]="'mind-map-node-add-' + node.id"
-              [class]="roundButtonClasses()"
-              [style]="addButtonStyle(node)"
-              (pointerdown)="$event.stopPropagation()"
-              (click)="addNode($event, node)"
-            >
-              +
-            </button>
+            </div>
           </div>
-        </div>
+        }
       }
-    }
-  </div>`,
+    </div>
+    <ng-content></ng-content>`,
 })
 export class MindMapCanvas implements OnInit, OnDestroy {
   /** Root of the mind-map tree (controlled) or its initial value (uncontrolled). */

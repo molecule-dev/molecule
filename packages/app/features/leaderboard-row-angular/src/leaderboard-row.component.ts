@@ -4,15 +4,153 @@
  * @module
  */
 
-import { Component, type ElementRef, ViewChild } from '@angular/core'
+import { NgTemplateOutlet } from '@angular/common'
+import { Component, ElementRef, type TemplateRef, ViewChild } from '@angular/core'
 
-import { MolPlacement, setElementPresent, usePlacement } from '@molecule/app-angular'
+import {
+  MolPlacement,
+  placeContentBefore,
+  setElementPresent,
+  usePlacement,
+} from '@molecule/app-angular'
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
-import { Avatar } from '@molecule/app-ui-angular'
+import { asTemplate, Avatar } from '@molecule/app-ui-angular'
 
 /** The medal emoji rendered in place of the rank for the top three. */
 const MEDAL: Record<number, string> = { 1: '🥇', 2: '🥈', 3: '🥉' }
+
+/**
+ * The text React renders for a node-valued prop: a string or number as text,
+ * and nothing for a node (which renders through a template outlet instead).
+ *
+ * @param value - The prop value.
+ * @returns The text, or the empty string.
+ */
+const textOf = (value: unknown): string => {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number') return String(value)
+  return ''
+}
+
+/** The rank cell region of a leaderboard row. */
+@Component({
+  selector: 'span[mol-leaderboard-row-rank]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+    '[style.min-width]': "'32px'",
+  },
+  template: '<ng-content></ng-content>',
+})
+export class LeaderboardRowRank {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the rank styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.shrink0, cm.fontWeight('bold'), cm.textCenter, this.className)
+  }
+}
+
+/** The flexible body column for a leaderboard player's name and subtitle. */
+@Component({
+  selector: 'div[mol-leaderboard-row-body]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class LeaderboardRowBody {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the body styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex1, cm.stack(0 as const), this.className)
+  }
+}
+
+/** The display name region of a leaderboard row. */
+@Component({
+  selector: 'span[mol-leaderboard-row-name]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class LeaderboardRowName {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the name styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'), this.className)
+  }
+}
+
+/** The secondary subtitle region of a leaderboard row. */
+@Component({
+  selector: 'span[mol-leaderboard-row-subtitle]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class LeaderboardRowSubtitle {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the subtitle styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('xs'), this.className)
+  }
+}
+
+/** The score region of a leaderboard row. */
+@Component({
+  selector: 'span[mol-leaderboard-row-score]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class LeaderboardRowScore {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the score styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('sm'), cm.fontWeight('bold'), this.className)
+  }
+}
 
 /**
  * LeaderboardRow component.
@@ -34,9 +172,10 @@ const MEDAL: Record<number, string> = { 1: '🥇', 2: '🥈', 3: '🥉' }
 @Component({
   selector: 'div[mol-leaderboard-row]',
   standalone: true,
-  imports: [Avatar],
+  imports: [Avatar, NgTemplateOutlet],
   hostDirectives: [MolPlacement],
   inputs: [
+    'children',
     'rank',
     'name',
     'avatarSrc',
@@ -56,13 +195,11 @@ const MEDAL: Record<number, string> = { 1: '🥇', 2: '🥈', 3: '🥉' }
     '(keydown)': 'handleKeyDown($event)',
   },
   // prettier-ignore
-  template: `<span [class]="rankClass()" style="min-width: 32px">{{ rankText() }}</span>
-    <div mol-avatar [src]="avatarSrc" [alt]="displayName()" [name]="displayName()" [size]="'sm'"></div>
-    <div [class]="nameColumnClass()"><span [class]="nameClass()">@if (hasName) {<ng-container>{{ name }}</ng-container>}<ng-content select="[slot=name]" /></span><span #subtitleEl [class]="subtitleClass()">@if (hasSubtitle) {<ng-container>{{ subtitle }}</ng-container>}<ng-content select="[slot=subtitle]" /></span></div>
-    @if (hasDelta) {<span [class]="deltaClass()">{{ deltaArrow() + ' ' + deltaText() }}</span>}
-    <span [class]="scoreClass()">@if (hasScore) {<ng-container>{{ score }}</ng-container>}<ng-content select="[slot=score]" /></span>`,
+  template: `@if (rank !== undefined) {<span [class]="rankClass()" style="min-width: 32px">{{ rankText() }}</span>}<div #avatar mol-avatar [src]="avatarSrc" [alt]="displayName()" [name]="displayName()" [size]="'sm'"></div><div #nameColumnEl [class]="nameColumnClass()"><span #nameEl [class]="nameClass()">@if (hasName) {<ng-container>{{ name }}</ng-container>}<ng-content select="[slot=name]" /></span><span #subtitleEl [class]="subtitleClass()">@if (hasSubtitle) {<ng-container>{{ subtitle }}</ng-container>}<ng-content select="[slot=subtitle]" /></span></div>@if (hasDelta) {<span [class]="deltaClass()">{{ deltaArrow() + ' ' + deltaText() }}</span>}<span #scoreEl [class]="scoreClass()">@if (hasScore) {<ng-container>{{ score }}</ng-container>}<ng-content select="[slot=score]" /></span><span #defaultContent><ng-content></ng-content>@if (childrenTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}{{ childrenText() }}</span>`,
 })
 export class LeaderboardRow {
+  /** Content supplied as an input or projected inside the row. */
+  children?: unknown
   /** 1-based rank. */
   rank?: number
   /** Display name: text, or `[slot=name]` content. */
@@ -82,19 +219,52 @@ export class LeaderboardRow {
   /** Extra classes. */
   className?: string
 
+  @ViewChild('avatar', { read: ElementRef }) private avatar?: ElementRef<HTMLElement>
+  @ViewChild('nameColumnEl', { static: true }) private nameColumnEl?: ElementRef<HTMLDivElement>
+  @ViewChild('nameEl', { static: true }) private nameEl?: ElementRef<HTMLSpanElement>
   /** The optional subtitle span (always in the template; detached while empty). */
   @ViewChild('subtitleEl', { static: true }) private subtitleEl?: ElementRef<HTMLSpanElement>
+  @ViewChild('scoreEl', { static: true }) private scoreEl?: ElementRef<HTMLSpanElement>
+  @ViewChild('defaultContent', { static: true })
+  private defaultContent?: ElementRef<HTMLSpanElement>
 
   /**
-   * Keeps the subtitle span on the page only while it renders a text input or
-   * projected `[slot=subtitle]` content, re-decided whenever either changes (a
-   * subtitle taken away and given back included).
+   * Keeps legacy regions and projected default children synchronized with
+   * React's rendering rules on every change-detection pass.
    */
   constructor() {
     usePlacement((hasContent) => {
-      const el = this.subtitleEl?.nativeElement
-      setElementPresent(el, this.hasSubtitle || (el ? hasContent(el) : false))
+      const content = this.defaultContent?.nativeElement
+      const composed = hasContent(content)
+      const hasNameContent = this.hasName || hasContent(this.nameEl?.nativeElement)
+      const hasSubtitleContent = this.hasSubtitle || hasContent(this.subtitleEl?.nativeElement)
+      const hasScoreContent = this.hasScore || hasContent(this.scoreEl?.nativeElement)
+      const showAvatar = !composed || hasNameContent || this.avatarSrc !== undefined
+      const showNameColumn = !composed || hasNameContent || hasSubtitleContent
+      const showScore = !composed || hasScoreContent
+      setElementPresent(this.avatar?.nativeElement, showAvatar)
+      setElementPresent(this.nameColumnEl?.nativeElement, showNameColumn)
+      setElementPresent(this.subtitleEl?.nativeElement, hasSubtitleContent)
+      setElementPresent(this.scoreEl?.nativeElement, showScore)
+      setElementPresent(content, false)
+      placeContentBefore(content, content)
     })
+  }
+
+  /**
+   * Reads children passed as text.
+   * @returns The plain-text children input.
+   */
+  childrenText(): string {
+    return textOf(this.children)
+  }
+
+  /**
+   * Reads children passed as a template.
+   * @returns The template supplied as children, when present.
+   */
+  childrenTemplate(): TemplateRef<unknown> | null {
+    return asTemplate(this.children)
   }
 
   /**
@@ -224,7 +394,7 @@ export class LeaderboardRow {
    * @returns True when the name renders as text.
    */
   get hasName(): boolean {
-    return this.name !== undefined && this.name !== null
+    return this.name !== undefined && this.name !== null && this.name !== ''
   }
 
   /**
@@ -232,7 +402,7 @@ export class LeaderboardRow {
    * @returns True when the score renders as text.
    */
   get hasScore(): boolean {
-    return this.score !== undefined && this.score !== null
+    return this.score !== undefined && this.score !== null && this.score !== ''
   }
 
   /**

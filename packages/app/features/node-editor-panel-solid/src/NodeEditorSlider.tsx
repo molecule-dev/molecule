@@ -63,6 +63,7 @@ export const NodeEditorSlider: Component<NodeEditorSliderProps> = (props) => {
             gap={3}
             label={props.label}
             htmlFor={inputId}
+            className={props.className}
             trailing={
               <span class={cm.cn(cm.textSize('xs'), cm.sp('px', 2), cm.nodeEditorPanelSliderValue)}>
                 <Show when={hasValueDisplay()} fallback={props.value}>
@@ -89,6 +90,7 @@ export const NodeEditorSlider: Component<NodeEditorSliderProps> = (props) => {
               type="range"
               onChange={handleChange}
             />
+            {props.children}
           </NodeEditorSection>
         )
       }}

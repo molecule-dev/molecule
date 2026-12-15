@@ -28,6 +28,8 @@ export interface NodeEditorPanelProps {
   closeAriaLabel?: string
   /** Width class fragment; defaults to `w-80` (20rem) when omitted. */
   widthClass?: string
+  /** Extra classes merged onto the root `<aside>`. */
+  className?: string
 }
 
 /**
@@ -48,6 +50,8 @@ export interface NodeEditorSectionProps {
   htmlFor?: string
   /** Stack gap between section header and children (default 3). */
   gap?: 1 | 2 | 3 | 4 | 5 | 6 | 8
+  /** Extra classes merged onto the root wrapper. */
+  className?: string
 }
 
 /**
@@ -69,6 +73,10 @@ export interface NodeEditorSliderProps {
   step?: number
   /** Rendered as the trailing value chip; defaults to `value`. */
   valueDisplay?: JSX.Element
+  /** Optional extra content rendered inside the slider section below the track. */
+  children?: JSX.Element
+  /** Extra classes merged onto the root wrapper. */
+  className?: string
 }
 
 /**
@@ -88,6 +96,10 @@ export interface NodeEditorToggleProps {
   onChange: (next: boolean) => void
   /** Accessible label for the switch (defaults to a string title). */
   ariaLabel?: string
+  /** Optional extra content rendered under the title and subtitle. */
+  children?: JSX.Element
+  /** Extra classes merged onto the root row. */
+  className?: string
 }
 
 /** One selectable option in a {@link NodeEditorRadioGroup}. */
@@ -109,4 +121,8 @@ export interface NodeEditorRadioGroupProps<T extends string> {
   value: T
   /** Called with the option selected by a click, keyboard or assistive technology. */
   onChange: (next: T) => void
+  /** Optional extra content rendered inside the radio group after the options. */
+  children?: JSX.Element
+  /** Extra classes merged onto the root radiogroup container. */
+  className?: string
 }

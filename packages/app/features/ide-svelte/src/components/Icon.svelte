@@ -124,6 +124,7 @@
 
 <script lang="ts">
   import { getIcon } from '@molecule/app-icons'
+  import { getClassMap, hasClassMap } from '@molecule/app-ui'
 
   import { svgMarkup } from '../parts/svg-markup.js'
 
@@ -133,6 +134,7 @@
   // change re-resolves it and the markup below re-renders.
   let icon = $derived(getIcon(name))
   const isStroked = $derived(!!icon.stroke)
+  const rootClass = $derived(className && hasClassMap() ? getClassMap().cn(className) : className)
 </script>
 
 {#if icon.svg}
@@ -141,7 +143,7 @@
     height={size}
     viewBox={icon.viewBox || '0 0 20 20'}
     fill={icon.fill || 'none'}
-    class={className}
+    class={rootClass}
     {...reactAttrs(withoutEvents(rest))}
     use:spreadEvents={rest}
     use:svgMarkup={icon.svg}
@@ -156,7 +158,7 @@
     stroke-width={icon.strokeWidth}
     stroke-linecap={icon.strokeLinecap}
     stroke-linejoin={icon.strokeLinejoin}
-    class={className}
+    class={rootClass}
     {...reactAttrs(withoutEvents(rest))}
     use:spreadEvents={rest}
   >

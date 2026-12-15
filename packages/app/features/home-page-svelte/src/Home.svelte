@@ -12,6 +12,10 @@
   import { useAuth, useTranslation } from '@molecule/app-svelte'
   import { getClassMap } from '@molecule/app-ui'
 
+  import type { HomeProps } from './types.js'
+
+  let { className, children }: HomeProps = $props()
+
   const cm = getClassMap()
   const { t } = useTranslation()
   const { user } = useAuth<UserProfile>()
@@ -26,6 +30,7 @@
   )
 </script>
 
-<div class={cm.cn(cm.textCenter, cm.sp('py', 12))}>
+<div class={cm.cn(cm.textCenter, cm.sp('py', 12), className)}>
   <h2 class={cm.cn(cm.textSize('3xl'), cm.fontWeight('bold'))}>{headline}</h2>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

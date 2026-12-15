@@ -8,14 +8,16 @@
  * @module
  */
 
-import '@molecule/app-framework-conformance/ui/setup'
-import { flushSync, mount, unmount } from 'svelte'
-import { afterEach, describe, expect, it } from 'vitest'
+import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import * as UI from '@molecule/app-ui'
 
 import SafeLink from '../SafeLink.svelte'
 import Mount from './Mount.svelte'
 
 afterEach(() => {
+  vi.restoreAllMocks()
   document.body.innerHTML = ''
 })
 
@@ -36,7 +38,7 @@ const withoutAnchors = (html: string): string => html.replaceAll('<!---->', '')
 async function renderAt(
   currentPath: string,
   props: { to: string; className?: string },
-  children?: string,
+  children: string | Snippet = 'link',
 ): Promise<string> {
   const instance = mount(Mount, {
     target: document.body,
@@ -44,7 +46,8 @@ async function renderAt(
       route: currentPath,
       to: props.to,
       className: props.className,
-      text: children ?? 'link',
+      text: typeof children === 'string' ? children : undefined,
+      children: typeof children === 'function' ? children : undefined,
     },
   })
   flushSync()
@@ -64,6 +67,23 @@ describe('SafeLink', () => {
     const html = withoutAnchors(await renderAt('/dashboard', { to: '/settings' }, 'Settings'))
     expect(html).toContain('<a')
     expect(html).toContain('>Settings</a>')
+  })
+
+  it('renders composed children inside the anchor and resolves className through the ClassMap', async () => {
+    vi.spyOn(UI, 'hasClassMap').mockReturnValue(true)
+    vi.spyOn(UI, 'getClassMap').mockReturnValue(
+      UI.createEchoClassMap({ cn: (...classes) => ['resolved-link', ...classes].join(' ') }),
+    )
+    const children = createRawSnippet(() => ({ render: () => '<strong>Settings</strong>' }))
+    const html = withoutAnchors(
+      await renderAt(
+        '/dashboard',
+        { to: '/settings', className: 'nav-item nav-emphasis' },
+        children,
+      ),
+    )
+    expect(html).toContain('class="resolved-link nav-item nav-emphasis"')
+    expect(html).toContain('><strong>Settings</strong></a>')
   })
 
   it('leaves the href untouched when target differs from the current path', async () => {

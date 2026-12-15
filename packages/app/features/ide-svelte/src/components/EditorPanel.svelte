@@ -76,17 +76,18 @@
 <script lang="ts">
   import { onMount } from 'svelte'
 
-  import type { EditorPanelProps } from '@molecule/app-ide-panel-logic'
   import { getLogger } from '@molecule/app-logger'
   import { useEditor, useEditorProvider, useThemeMode, useTranslation } from '@molecule/app-svelte'
   import { getClassMap } from '@molecule/app-ui'
 
   import { useNarrowViewport } from '../hooks/useViewport.js'
+  import type { EditorPanelProps } from '../types.js'
   import TabBar from './TabBar.svelte'
 
   const logger = getLogger('editor-panel')
 
   let {
+    children,
     className,
     readOnly,
     onActiveFileChange,
@@ -299,4 +300,5 @@
       </div>
     {/if}
   </div>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

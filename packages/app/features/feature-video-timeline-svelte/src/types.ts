@@ -6,6 +6,8 @@
  * @module
  */
 
+import type { Snippet } from 'svelte'
+
 import type { Clip } from '@molecule/app-feature-track-lane-svelte'
 
 /**
@@ -77,4 +79,6 @@ export interface VideoTimelineProps {
   rulerHeight?: number
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional custom content rendered inside the timeline root. */
+  children?: Snippet | string
 }

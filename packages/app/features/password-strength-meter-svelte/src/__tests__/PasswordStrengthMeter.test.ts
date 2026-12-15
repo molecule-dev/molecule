@@ -6,8 +6,10 @@
  * bonded ClassMap and the bonded i18n provider.
  */
 import '@molecule/app-framework-conformance/ui/setup'
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { getClassMap } from '@molecule/app-ui'
 
 import PasswordStrengthMeter from '../PasswordStrengthMeter.svelte'
 import { scorePassword } from '../scorer.js'
@@ -87,6 +89,22 @@ describe('scorePassword', () => {
 })
 
 describe('<PasswordStrengthMeter>', () => {
+  it('renders children below the meter and merges className on the root', () => {
+    const host = render({
+      password: '',
+      showChecklist: true,
+      className: 'custom-meter',
+      children: createRawSnippet(() => ({ render: () => '<span>Password guidance</span>' })),
+    })
+    const cm = getClassMap()
+    const root = host.querySelector('[data-mol-id="password-strength-meter"]')
+    expect(root?.classList.value).toBe(cm.cn(cm.stack(2), 'custom-meter'))
+    expect(root?.lastElementChild?.outerHTML).toBe('<span>Password guidance</span>')
+    expect(root?.lastElementChild?.previousElementSibling?.getAttribute('data-mol-id')).toBe(
+      'password-strength-meter-checklist',
+    )
+  })
+
   it('renders five segments with role=progressbar', () => {
     const host = render({ password: '' })
     const bar = host.querySelector('[data-mol-id="password-strength-meter-bar"]')

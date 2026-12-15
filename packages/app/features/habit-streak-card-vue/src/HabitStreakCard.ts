@@ -71,6 +71,7 @@ export const HabitStreakCard = defineComponent({
     heatmap: { type: Array as PropType<StreakDay[]> },
     heatmapDays: { type: Number, default: 30 },
     className: String,
+    children: { type: null },
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -94,6 +95,11 @@ export const HabitStreakCard = defineComponent({
     return (): VNode => {
       const days = (props.heatmap ?? []).slice(-props.heatmapDays)
       const max = days.reduce((m, d) => Math.max(m, d.count), 0)
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null && props.children !== false
+          ? [props.children]
+          : []
       return h(Card, { className: props.className }, () => [
         h('div', { class: cm.stack(3) }, [
           h('header', { class: cm.flex({ align: 'center', gap: 'sm' }) }, [
@@ -162,6 +168,7 @@ export const HabitStreakCard = defineComponent({
                 ),
               )
             : null,
+          ...defaultChildren,
         ]),
       ])
     }

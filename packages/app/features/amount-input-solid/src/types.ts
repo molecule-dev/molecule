@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { JSX } from 'solid-js'
+
 /** Transaction type used to categorise an amount entry. */
 export type AmountType = 'income' | 'expense' | 'transfer' | 'other'
 
@@ -36,4 +38,9 @@ export interface AmountInputProps {
   size?: 'md' | 'lg' | 'xl'
   /** Extra classes. */
   className?: string
+  /**
+   * Extra content rendered inside the outer container, below the amount field
+   * (a hint, a keypad, quick amounts). Omitted: nothing extra is rendered.
+   */
+  children?: JSX.Element
 }

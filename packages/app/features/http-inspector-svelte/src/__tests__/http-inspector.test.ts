@@ -7,7 +7,7 @@
  * component produces.
  */
 import '@molecule/app-framework-conformance/ui/setup'
-import { flushSync, mount } from 'svelte'
+import { createRawSnippet, flushSync, mount, type Snippet } from 'svelte'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
@@ -115,5 +115,14 @@ describe('HttpInspector', () => {
 
   it('forwards className', () => {
     expect(render({ className: 'hi-cls' }).getAttribute('class')).toContain('hi-cls')
+  })
+
+  it('renders children inside the inspector', () => {
+    const child: Snippet = createRawSnippet(() => ({
+      render: () => '<span data-child="">Extra panel</span>',
+    }))
+    const el = render({ children: child })
+    expect(el.innerHTML).toContain('data-child=""')
+    expect(el.textContent).toContain('Extra panel')
   })
 })

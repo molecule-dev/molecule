@@ -31,6 +31,7 @@
     autoCopy = false,
     ariaLabel,
     dataMolId,
+    children,
     className,
   }: PasswordGeneratorProps = $props()
 
@@ -286,5 +287,10 @@
     <Button variant="solid" size="md" onClick={pickNow} data-mol-id="password-pick">
       {pickLabel}
     </Button>
+  {/if}
+  {#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
   {/if}
 </div>

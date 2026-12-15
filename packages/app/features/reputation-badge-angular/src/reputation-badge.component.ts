@@ -4,6 +4,7 @@
  * @module
  */
 
+import { NgTemplateOutlet } from '@angular/common'
 import { Component, ElementRef, inject, ViewChild } from '@angular/core'
 
 import {
@@ -68,10 +69,11 @@ function trimZero(s: string): string {
 @Component({
   selector: 'mol-reputation-badge',
   standalone: true,
-  imports: [Badge],
+  imports: [Badge, NgTemplateOutlet],
   hostDirectives: [MolPlacement],
   inputs: ['score', 'level', 'thresholds', 'variant', 'className'],
-  template: `@if (isFull()) {
+  template: `<ng-template #extraContent><ng-content></ng-content></ng-template>
+    @if (isFull()) {
       <div
         #full
         [class]="fullClasses()"
@@ -85,6 +87,7 @@ function trimZero(s: string): string {
           }}</span>
           <span mol-badge [color]="tierColor()">{{ levelLabelText() }}</span>
         </div>
+        <ng-container [ngTemplateOutlet]="extraContent"></ng-container>
       </div>
     } @else {
       <span
@@ -97,6 +100,7 @@ function trimZero(s: string): string {
           formattedScore()
         }}</span>
         <span mol-badge [color]="tierColor()">{{ levelLabelText() }}</span>
+        <ng-container [ngTemplateOutlet]="extraContent"></ng-container>
       </span>
     }`,
 })

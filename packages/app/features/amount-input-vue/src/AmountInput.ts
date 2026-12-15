@@ -27,6 +27,23 @@ import { formatCurrency } from './utils.js'
 const amountText = (amount: number | ''): string => (amount === '' ? '' : String(amount))
 
 /**
+ * The component's own children (React's `{children}`): the default slot when the
+ * caller passed one, else the `children` prop — and nothing when neither was
+ * passed, so the input renders exactly what it rendered before.
+ *
+ * @param slot - The default slot's render function, when the caller passed one.
+ * @param prop - The `children` prop.
+ * @returns The child nodes.
+ */
+const contentChildren = (
+  slot: (() => VNodeChild[]) | undefined,
+  prop: VNodeChild | undefined,
+): VNodeChild[] => {
+  if (slot) return slot()
+  return prop !== undefined && prop !== null ? [prop] : []
+}
+
+/**
  * Large transaction-style amount input with optional type toggle + currency
  * symbol. Common in budgeting, expense-reporting and financial-form UX.
  */
@@ -65,8 +82,11 @@ export const AmountInput = defineComponent({
       default: 'lg',
     },
     className: String,
+    // The component's children (React's `{children}`): node-valued, so `null`
+    // accepts any runtime type — the default slot still renders them as well.
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -148,11 +168,11 @@ export const AmountInput = defineComponent({
     }
 
     return (): VNode => {
-      const children: VNodeChild[] = []
+      const sections: VNodeChild[] = []
 
       if (props.onTypeChange) {
         const onTypeChange = props.onTypeChange
-        children.push(
+        sections.push(
           h(
             'div',
             { class: cm.flex({ align: 'center', gap: 'xs' }) },
@@ -174,7 +194,7 @@ export const AmountInput = defineComponent({
         )
       }
 
-      children.push(
+      sections.push(
         h('div', { class: cm.flex({ align: 'baseline', gap: 'xs' }) }, [
           h('span', { class: cm.cn(fontClass(), cm.fontWeight('bold')) }, props.currencySymbol),
           h('input', {
@@ -190,7 +210,10 @@ export const AmountInput = defineComponent({
         ]),
       )
 
-      return h('div', { class: cm.cn(cm.stack(3), props.className) }, children)
+      return h('div', { class: cm.cn(cm.stack(3), props.className) }, [
+        ...sections,
+        ...contentChildren(slots.default, props.children),
+      ])
     }
   },
 })

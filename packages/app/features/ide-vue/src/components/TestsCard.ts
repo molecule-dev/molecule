@@ -55,6 +55,8 @@ import { runningLabel } from '@molecule/app-ide-panel-logic/panels'
 import { getClassMap } from '@molecule/app-ui'
 import { useTranslation, type UseTranslationResult } from '@molecule/app-vue'
 
+import { childrenProp, content } from '../composition.js'
+
 /**
  * The card's button vocabulary, which is the command cards' vocabulary (see
  * molecule DESIGN.md → Command cards). Every ACTION is a button that LOOKS
@@ -102,6 +104,10 @@ export type TestsStatus = 'loading' | 'ready' | 'error' | 'unavailable'
 
 /** Props for {@link TestsCard} — the React prop names, React's own contract. */
 export interface TestsCardProps {
+  /** Additional content rendered in the component. */
+  children?: VNodeChild
+  /** Extra classes on the component root. */
+  className?: string
   /** Every discovered test (unfiltered). */
   tests: TestItem[]
   /** How the listing went. */
@@ -212,6 +218,8 @@ export const TestsCard = defineComponent({
   name: 'TestsCard',
   inheritAttrs: false,
   props: {
+    className: String,
+    children: childrenProp,
     /** Every discovered test (unfiltered). */
     tests: { type: Array as PropType<TestItem[]>, required: true },
     /** How the listing went. */
@@ -252,7 +260,7 @@ export const TestsCard = defineComponent({
     /** The agent's display name, for a run the agent started. */
     agentName: { type: String, required: false, default: undefined },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const query = ref(props.initialQuery)
@@ -329,7 +337,7 @@ export const TestsCard = defineComponent({
         'div',
         {
           'data-mol-id': 'tests-card',
-          class: cm.textSize('xs'),
+          class: cm.cn(cm.textSize('xs'), props.className),
           style: props.embedded
             ? { padding: '10px 12px' }
             : { ...cardStyle(), marginBottom: '16px' },
@@ -739,6 +747,7 @@ export const TestsCard = defineComponent({
                 ],
               )
             : null,
+          ...content(slots.default, props.children),
         ],
       )
   },

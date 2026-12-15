@@ -33,6 +33,8 @@
     captchaSolved,
     authPaths,
     upgradePaths,
+    className,
+    children,
   }: AuthModalMountProps = $props()
 
   const { refresh, isAuthenticated } = useAuth()
@@ -135,5 +137,7 @@
     {onAuthenticated}
     {captchaSlot}
     {captchaSolved}
+    {className}
+    {children}
   />
 {/if}

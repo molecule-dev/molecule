@@ -5,6 +5,8 @@
  * @module
  */
 
+import type { VNodeChild } from 'vue'
+
 /** Props accepted by the {@link DiffViewer} component. */
 export interface DiffViewerProps {
   /** Original text. */
@@ -19,4 +21,6 @@ export interface DiffViewerProps {
   filename?: string
   /** Extra classes. */
   className?: string
+  /** Extra content rendered inside the root container after the diff body. */
+  children?: VNodeChild
 }

@@ -20,10 +20,11 @@ import {
   provideZonelessChangeDetection,
 } from '@angular/core'
 import { createApplication } from '@angular/platform-browser'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { provideRouter } from '@molecule/app-angular'
 import { createMemoryRouter } from '@molecule/app-routing'
+import * as UI from '@molecule/app-ui'
 
 import { SafeLink } from '../safe-link.component.js'
 
@@ -46,7 +47,7 @@ interface Mounted {
  */
 async function renderAt(
   currentPath: string,
-  props: { to: string; className?: string },
+  props: { to: string; className?: string; class?: string },
   children?: string,
 ): Promise<Mounted> {
   const router = createMemoryRouter({ initialEntries: [currentPath] })
@@ -55,7 +56,7 @@ async function renderAt(
     standalone: true,
     imports: [SafeLink],
     changeDetection: ChangeDetectionStrategy.Eager,
-    template: `<a mol-safe-link [to]="p['to']" [replace]="p['replace']" [state]="p['state']" [className]="p['className']">${children ?? 'link'}</a>`,
+    template: `<a mol-safe-link [to]="p['to']" [replace]="p['replace']" [state]="p['state']" [class]="p['class']" [className]="p['className']">${children ?? 'link'}</a>`,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -95,6 +96,7 @@ const mounted: Mounted[] = []
 
 afterEach(async () => {
   for (const m of mounted.splice(0)) await m.destroy()
+  vi.restoreAllMocks()
   document.body.innerHTML = ''
 })
 
@@ -105,6 +107,23 @@ describe('SafeLink', () => {
     const html = anchorOf(m).outerHTML
     expect(html).toContain('<a')
     expect(html).toContain('>Settings</a>')
+  })
+
+  it('renders composed children inside the anchor and resolves className through the ClassMap', async () => {
+    vi.spyOn(UI, 'hasClassMap').mockReturnValue(true)
+    vi.spyOn(UI, 'getClassMap').mockReturnValue(
+      UI.createEchoClassMap({ cn: (...classes) => ['resolved-link', ...classes].join(' ') }),
+    )
+    const m = await renderAt(
+      '/dashboard',
+      { to: '/settings', className: 'nav-item nav-emphasis', class: 'native-class' },
+      '<strong>Settings</strong>',
+    )
+    mounted.push(m)
+    expect(Array.from(anchorOf(m).classList)).toEqual(
+      expect.arrayContaining(['native-class', 'resolved-link', 'nav-item', 'nav-emphasis']),
+    )
+    expect(anchorOf(m).innerHTML).toBe('<strong>Settings</strong>')
   })
 
   it('leaves the href untouched when target differs from the current path', async () => {

@@ -305,7 +305,8 @@ const CANVAS_STYLE = reactStyleText({ width: '100%', height: '100%' })
       >
         <span [class]="cm().textSize('sm')">{{ errorLabel() }}</span>
       </div>
-    }`,
+    }
+    <ng-content></ng-content>`,
 })
 export class ThreeViewer implements AfterViewInit, OnChanges, OnDestroy {
   /** URL or path to the 3D model file. */

@@ -121,6 +121,7 @@ export const TimeSlotPicker: Component<TimeSlotPickerProps> = (props) => {
                 }}
               </For>
             </div>
+            {props.children}
           </div>
         )
       }}

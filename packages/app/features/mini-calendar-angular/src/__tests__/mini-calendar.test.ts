@@ -93,9 +93,10 @@ interface Mounted {
  * Angular app would write it.
  *
  * @param props - The props object the template reads as `p['name']`.
+ * @param content - The host template content projected into the calendar.
  * @returns The mounted host.
  */
-async function mount(props: Record<string, unknown> = {}): Promise<Mounted> {
+async function mount(props: Record<string, unknown> = {}, content = ''): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
@@ -111,7 +112,7 @@ async function mount(props: Record<string, unknown> = {}): Promise<Mounted> {
       [isDisabled]="p['isDisabled']"
       [onSelect]="p['onSelect']"
       [onMonthChange]="p['onMonthChange']"
-    ></div>`,
+    >${content}</div>`,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -154,6 +155,18 @@ const render = async (props: Record<string, unknown> = {}): Promise<string> => {
 const march2026 = new Date(2026, 2, 15)
 
 describe('MiniCalendar', () => {
+  it('renders children after the day grid and merges className on the calendar', async () => {
+    const calendar = await mount(
+      { month: march2026, className: 'training-calendar' },
+      '<small>Training days</small>',
+    )
+    mounted.push(calendar)
+    const root = calendar.host.firstElementChild
+    expect(root?.classList.contains('stack')).toBe(true)
+    expect(root?.classList.contains('training-calendar')).toBe(true)
+    expect(root?.querySelector(':scope > div + small')?.textContent).toBe('Training days')
+  })
+
   it('renders the visible month name in the header', async () => {
     const markup = await render({ month: march2026, locale: 'en-US' })
     expect(markup).toContain('March 2026')

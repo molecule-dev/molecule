@@ -95,8 +95,9 @@ export const WebhookInspector = defineComponent({
     },
     selectedId: { type: String, default: undefined },
     className: { type: String, default: undefined },
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     /** Stable base for the per-delivery ids this render mints (React's `useId`). */
@@ -237,7 +238,16 @@ export const WebhookInspector = defineComponent({
       )
     }
 
-    return (): VNode =>
-      h('div', { class: cm.cn(cm.stack(1), props.className) }, props.deliveries.map(row))
+    return (): VNode => {
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      return h('div', { class: cm.cn(cm.stack(1), props.className) }, [
+        ...props.deliveries.map(row),
+        ...defaultChildren,
+      ])
+    }
   },
 })

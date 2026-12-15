@@ -5,6 +5,8 @@
  * @module
  */
 
+import type { VNodeChild } from 'vue'
+
 import type { Clip } from '@molecule/app-feature-track-lane-vue'
 
 /**
@@ -76,4 +78,6 @@ export interface VideoTimelineProps {
   rulerHeight?: number
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional custom content rendered inside the timeline root. */
+  children?: VNodeChild
 }

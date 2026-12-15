@@ -30,7 +30,9 @@ vi.mock('@molecule/app-vue', async (importOriginal) => ({
   }),
 }))
 
-import { createApp, defineComponent, h } from 'vue'
+import { createApp, defineComponent, h, type VNode } from 'vue'
+
+import { getClassMap } from '@molecule/app-ui'
 
 import { BadgeShelf } from '../BadgeShelf.js'
 import type { Badge, BadgeShelfProps } from '../types.js'
@@ -80,12 +82,15 @@ const mounted: { unmount: () => void }[] = []
  * Mount a {@link BadgeShelf} with these props.
  *
  * @param props - The component props.
+ * @param slot - Optional default slot content.
  * @returns The mount host.
  */
-function render(props: BadgeShelfProps): HTMLElement {
+function render(props: BadgeShelfProps, slot?: () => VNode): HTMLElement {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(BadgeShelf, props) }))
+  const app = createApp(
+    defineComponent({ render: () => h(BadgeShelf, props, slot ? { default: slot } : undefined) }),
+  )
   app.mount(host)
   mounted.push(app)
   return host
@@ -97,6 +102,24 @@ afterEach(() => {
 })
 
 describe('<BadgeShelf>', () => {
+  it('renders children and merges className on the badge shelf', () => {
+    const child = () => h('li', 'Custom badge')
+    const container = render(
+      { badges: sampleBadges.slice(0, 1), className: 'composed-shelf' },
+      child,
+    )
+    const shelf = container.querySelector('[data-mol-id="badge-shelf"]')
+    expect(shelf?.className).toBe(
+      `${getClassMap().flex({ align: 'center', gap: 'xs' })} composed-shelf`,
+    )
+    expect(shelf?.querySelector('[data-mol-id="badge-shelf-item"]')).toBeInstanceOf(HTMLElement)
+    expect(shelf?.lastElementChild?.textContent).toBe('Custom badge')
+
+    const customOnly = render({ badges: [], className: 'composed-shelf', children: child() })
+    expect(customOnly.firstElementChild?.children).toHaveLength(1)
+    expect(customOnly.firstElementChild?.lastElementChild?.textContent).toBe('Custom badge')
+  })
+
   it('returns null when no badges are supplied', () => {
     const container = render({ badges: [] })
     expect(container.firstElementChild).toBeNull()

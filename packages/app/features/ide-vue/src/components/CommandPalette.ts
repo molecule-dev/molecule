@@ -23,6 +23,7 @@ import { computed, defineComponent, h, type PropType, type VNodeChild } from 'vu
 import type { Command } from '@molecule/app-ide-panel-logic'
 import { useTranslation } from '@molecule/app-vue'
 
+import { childrenProp } from '../composition.js'
 import type { QuickPickerItem } from './QuickPicker.js'
 import { QuickPicker } from './QuickPicker.js'
 
@@ -37,12 +38,14 @@ export const CommandPalette = defineComponent({
   name: 'CommandPalette',
   inheritAttrs: false,
   props: {
+    className: String,
+    children: childrenProp,
     /** Available commands. */
     commands: { type: Array as PropType<Command[]>, required: true },
     /** Called when the palette is dismissed. */
     onDismiss: { type: Function as PropType<() => void>, required: true },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const { t } = useTranslation()
 
     // The rows QuickPicker renders: `category: label`, the shortcut as detail
@@ -64,16 +67,22 @@ export const CommandPalette = defineComponent({
     })
 
     return (): VNodeChild =>
-      h(QuickPicker, {
-        items: items.value,
-        placeholder: t('ide.commandPalette.placeholder', undefined, {
-          defaultValue: 'Type a command…',
-        }),
-        onSelect: (item: QuickPickerItem) => {
-          commandMap.value.get(item.id)?.()
-          props.onDismiss()
+      h(
+        QuickPicker,
+        {
+          children: props.children,
+          className: props.className,
+          items: items.value,
+          placeholder: t('ide.commandPalette.placeholder', undefined, {
+            defaultValue: 'Type a command…',
+          }),
+          onSelect: (item: QuickPickerItem) => {
+            commandMap.value.get(item.id)?.()
+            props.onDismiss()
+          },
+          onDismiss: props.onDismiss,
         },
-        onDismiss: props.onDismiss,
-      })
+        { default: slots.default },
+      )
   },
 })

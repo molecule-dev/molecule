@@ -271,6 +271,7 @@ function ThreadTreeNode({
  * @param props.onUpvote - Upvote-button handler.
  * @param props.onCollapse - Optional handler called on collapse / expand.
  * @param props.defaultCollapsedDepth - Depth at which nodes auto-collapse (default 4).
+ * @param props.children - Optional custom content rendered inside the root list.
  * @param props.className - Extra classes appended to the outer wrapper.
  * @param props.dataMolId - `data-mol-id` selector for AI-agent interaction.
  * @returns The rendered tree element.
@@ -281,6 +282,7 @@ export function ThreadTree({
   onUpvote,
   onCollapse,
   defaultCollapsedDepth = DEFAULT_COLLAPSED_DEPTH,
+  children,
   className,
   dataMolId,
 }: ThreadTreeProps): React.ReactElement {
@@ -320,6 +322,7 @@ export function ThreadTree({
           onUpvote={onUpvote}
         />
       ))}
+      {children}
     </Box>
   )
 }

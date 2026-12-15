@@ -8,7 +8,7 @@
  * @module
  */
 
-import { type JSX, useState } from 'react'
+import { type JSX, type ReactNode, useState } from 'react'
 
 import { resolveUserAvatar } from '@molecule/app-ide-panel-logic'
 import { useTranslation } from '@molecule/app-react'
@@ -20,6 +20,8 @@ import { Icon } from './Icon.js'
  * Props for {@link UserAvatar}.
  */
 export interface UserAvatarProps {
+  children?: ReactNode
+  className?: string
   /**
    * The signed-in user's avatar — an inline `data:image/*` URI or an `http(s)`
    * URL from their profile metadata. Unsafe / unset / oversized values are
@@ -56,7 +58,14 @@ export interface UserAvatarProps {
  * @param props - {@link UserAvatarProps}.
  * @returns The avatar image or icon fallback, optionally wrapped in a button.
  */
-export function UserAvatar({ userAvatar, name, size = 24, onClick }: UserAvatarProps): JSX.Element {
+export function UserAvatar({
+  children,
+  className,
+  userAvatar,
+  name,
+  size = 24,
+  onClick,
+}: UserAvatarProps): JSX.Element {
   const { t } = useTranslation()
   const cm = getClassMap()
   const [hover, setHover] = useState(false)
@@ -80,6 +89,7 @@ export function UserAvatar({ userAvatar, name, size = 24, onClick }: UserAvatarP
 
   const visual = src ? (
     <img
+      className={!onClick && children == null ? cm.cn(className) || undefined : undefined}
       src={src}
       alt={label}
       data-mol-id="chat-user-avatar"
@@ -100,6 +110,7 @@ export function UserAvatar({ userAvatar, name, size = 24, onClick }: UserAvatarP
     />
   ) : (
     <span
+      className={!onClick ? cm.cn(className) || undefined : undefined}
       // A solid, VISIBLE primary-tinted rounded-square tile with the person glyph in
       // the primary color — `surfaceSecondary` matched the chat surface exactly and
       // read as transparent (P3-02). The tint can't be a ClassMap class, so bg + glyph
@@ -133,11 +144,21 @@ export function UserAvatar({ userAvatar, name, size = 24, onClick }: UserAvatarP
       ) : (
         <Icon name="user" size={Math.round(size * 0.6)} aria-hidden="true" />
       )}
+      {!onClick && children}
     </span>
   )
 
   // Non-interactive (the default) — render the bare visual, unchanged.
-  if (!onClick) return visual
+  if (!onClick) {
+    if (src && children != null)
+      return (
+        <span className={cm.cn(className) || undefined}>
+          {visual}
+          {children}
+        </span>
+      )
+    return visual
+  }
 
   // Interactive — wrap in a real button so it's keyboard-focusable and
   // screen-reader-labelled. The ring is a hover/focus affordance (a property the
@@ -153,7 +174,7 @@ export function UserAvatar({ userAvatar, name, size = 24, onClick }: UserAvatarP
       onBlur={() => setHover(false)}
       data-mol-id="chat-user-avatar-button"
       aria-label={t('ide.chat.viewProfile', undefined, { defaultValue: 'View profile' })}
-      className={cm.touchTargetCompact}
+      className={cm.cn(cm.touchTargetCompact, className)}
       /* mol-bespoke-button: an AVATAR button — the control is the picture, and
          its rounded-square crop plus the 1px hover/focus ring (primary theme
          token, always present as transparent so hovering never shifts layout)
@@ -177,6 +198,7 @@ export function UserAvatar({ userAvatar, name, size = 24, onClick }: UserAvatarP
       }}
     >
       {visual}
+      {children}
     </button>
   )
 }

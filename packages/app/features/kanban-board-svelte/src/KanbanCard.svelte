@@ -12,7 +12,7 @@
   import { isSnippet, textOf } from './text.js'
   import type { KanbanCardProps } from './types.js'
 
-  let { card, onClick, onDragStart, className }: KanbanCardProps = $props()
+  let { card, onClick, onDragStart, children, className }: KanbanCardProps = $props()
 
   const cm = $derived(getClassMap())
 </script>
@@ -31,6 +31,11 @@
       <div class={cm.cn(cm.flex({ align: 'center', gap: 'sm' }))}>
         {#if isSnippet(card.footer)}{@render card.footer?.()}{:else}{textOf(card.footer)}{/if}
       </div>
+    {/if}
+    {#if typeof children === 'function'}
+      {@render children?.()}
+    {:else if children !== undefined && children !== null}
+      {children}
     {/if}
   </div>
 {/snippet}

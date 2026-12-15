@@ -4,26 +4,25 @@
   (title + actions) above a stack of rows. Same props, same DOM for the same
   input; `title`, `actions` and `emptyState` are snippet slots.
 
-  React counts its `children` to choose between the rows and `emptyState`. A
-  Svelte snippet is opaque (it has no count), so the rows are data: `items`
-  holds one entry per row and the `children` snippet renders one entry.
+  Pass `items` to render one row per entry. Without `items`, the default
+  snippet supplies the list's content directly.
 -->
 <script lang="ts" generics="T">
-  import { PresentWhileContent } from '@molecule/app-svelte'
+  import type { Snippet } from 'svelte'
+
+  import { ContentOrElse, PresentWhileContent } from '@molecule/app-svelte'
   import { getClassMap } from '@molecule/app-ui'
 
   import type { LeaderboardListProps } from './types.js'
 
-  let {
-    items = [],
-    children,
-    title,
-    actions,
-    emptyState,
-    className,
-  }: LeaderboardListProps<T> = $props()
+  let { children, title, actions, emptyState, className, ...rowProps }: LeaderboardListProps<T> =
+    $props()
 
   const cm = $derived(getClassMap())
+  const items = $derived(rowProps.items)
+  const defaultChildren = $derived(
+    'items' in rowProps ? undefined : (children as Snippet | undefined),
+  )
 </script>
 
 <div class={cm.cn(cm.stack(2), className)}>
@@ -37,7 +36,9 @@
       {#if actions}{@render actions?.()}{/if}
     </header>
   {/if}
-  {#if items.length > 0}
+  {#if defaultChildren}
+    <ContentOrElse children={defaultChildren} otherwise={emptyState} />
+  {:else if items && items.length > 0}
     <div class={cm.stack(1)}>
       {#each items as item, i (i)}{@render children?.(item, i)}{/each}
     </div>

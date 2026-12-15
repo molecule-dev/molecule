@@ -137,6 +137,7 @@ interface ChipRecord {
     @if (!isPlain()) {
       <ng-content select="[slot=afterField]"></ng-content>
     }
+    <ng-content></ng-content>
     @if (hasStatus()) {
       <div [class]="cm().cn(cm().searchStatusRow)">
         @for (chip of chipRecords(); track chip) {

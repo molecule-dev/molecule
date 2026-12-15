@@ -49,4 +49,5 @@
  */
 
 export * from './NewsletterSignup.js'
+export * from './NewsletterSignupParts.js'
 export * from './types.js'

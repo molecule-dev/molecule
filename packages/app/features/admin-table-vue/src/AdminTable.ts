@@ -101,6 +101,9 @@ export const AdminTable = defineComponent({
     footer: null,
     className: String,
     tbodyDataMolId: String,
+    // The component's children (React's `{children}`): node-valued, so `null`
+    // accepts any runtime type — the default slot still renders them as well.
+    children: null,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -322,6 +325,7 @@ export const AdminTable = defineComponent({
             h('tbody', { 'data-mol-id': props.tbodyDataMolId }, body),
           ]),
           ...slotOrProp(slots.footer, props.footer),
+          ...slotOrProp(slots.default, props.children),
         ],
       )
     }

@@ -1,4 +1,4 @@
-import { type JSX, useMemo } from 'react'
+import { type JSX, type ReactNode, useMemo } from 'react'
 
 import { getClassMap } from '@molecule/app-ui'
 import { Box, Text } from '@molecule/app-ui-react/elements'
@@ -17,6 +17,8 @@ export interface DiffViewerProps {
   filename?: string
   /** Extra classes. */
   className?: string
+  /** Extra content rendered inside the root container after the diff body. */
+  children?: ReactNode
 }
 
 interface DiffLine {
@@ -90,6 +92,7 @@ export function DiffViewer({
   showLineNumbers = true,
   filename,
   className,
+  children,
 }: DiffViewerProps): JSX.Element {
   const cm = getClassMap()
   const lines = useMemo(() => diffLines(before, after), [before, after])
@@ -161,6 +164,7 @@ export function DiffViewer({
           </Box>
         </Box>
       )}
+      {children}
     </Box>
   )
 }

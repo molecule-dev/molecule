@@ -36,4 +36,6 @@ export interface ReadingProgressBarProps {
   className?: string
   /** `data-mol-id` for AI-agent / E2E selectors. */
   dataMolId?: string
+  /** Optional projected content rendered inside the progressbar wrapper. */
+  children?: unknown
 }

@@ -25,6 +25,7 @@
     ariaLabel,
     size = 'lg',
     className,
+    children,
   }: AmountInputProps = $props()
 
   const cm = $derived(getClassMap())
@@ -130,4 +131,5 @@
       style:flex={INPUT_STYLE.flex}
     />
   </div>
+  {@render children?.()}
 </div>

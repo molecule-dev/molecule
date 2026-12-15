@@ -212,4 +212,26 @@ describe('<GraphView>', () => {
     expect(parts).toHaveLength(4)
     for (const v of parts) expect(Number.isFinite(v)).toBe(true)
   })
+
+  it('merges className onto the root element', () => {
+    const { container } = render(
+      <Wrap>
+        <GraphView nodes={[]} edges={[]} className="gv-custom" />
+      </Wrap>,
+    )
+    const root = container.querySelector('[data-mol-id="graph-view"]')
+    expect(root?.className.split(' ')).toContain('gv-custom')
+  })
+
+  it('renders children when provided', () => {
+    const { container } = render(
+      <Wrap>
+        <GraphView nodes={[node('a')]} edges={[]} layout="circular">
+          <div data-child="legend">Graph legend</div>
+        </GraphView>
+      </Wrap>,
+    )
+    const legend = container.querySelector('[data-child="legend"]')
+    expect(legend?.textContent).toBe('Graph legend')
+  })
 })

@@ -1,4 +1,4 @@
-import { type Component, createSignal, Show } from 'solid-js'
+import { type Component, createSignal, type JSX, Show } from 'solid-js'
 
 import { OAuthButtons as OAuthButtonRow, OAuthDivider } from '@molecule/app-oauth-buttons-solid'
 import { useOAuth, type UseOAuthConfig } from '@molecule/app-solid'
@@ -34,6 +34,8 @@ export interface OAuthButtonsProps {
    * surface it elsewhere.
    */
   onError?: (error: string) => void
+  /** Content rendered under the provider buttons (a terms note, an SSO link, …). */
+  children?: JSX.Element
 }
 
 /**
@@ -53,7 +55,8 @@ export interface OAuthButtonsProps {
  * (forged/expired code, state mismatch, provider rejection) renders a
  * VISIBLE inline error (`data-mol-id="oauth-error"`, `role="alert"`)
  * instead of failing silently, and a success fires `onSuccess` so the
- * host can navigate into the app.
+ * host can navigate into the app. Content passed as children renders under the
+ * provider buttons.
  *
  * @param props - Component props (see {@link OAuthButtonsProps}).
  */
@@ -97,6 +100,7 @@ export const OAuthButtons: Component<OAuthButtonsProps> = (props) => {
           iconMode={props.iconMode ?? 'brand'}
           showLabels={props.showLabels ?? false}
         />
+        {props.children}
       </div>
     </Show>
   )

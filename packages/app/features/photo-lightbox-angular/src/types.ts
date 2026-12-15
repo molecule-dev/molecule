@@ -30,4 +30,8 @@ export interface PhotoLightboxProps {
   initialIndex?: number
   /** Called whenever the active index changes (arrows, keyboard). */
   onIndexChange?: (index: number) => void
+  /** Additional content projected below the photo counter. */
+  children?: unknown
+  /** Additional classes on the dialog. */
+  className?: string
 }

@@ -78,6 +78,7 @@ const isTemplate = (value: unknown): value is TemplateRef<unknown> =>
         } @else {
           <span style="opacity: 0.5">{{ placeholderText() }}</span>
         }
+        <ng-content></ng-content>
       </span>
     } @else {
       <div #editorRoot [class]="editClasses()">

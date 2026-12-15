@@ -167,12 +167,17 @@ const SCALE_GRADIENT =
  * `--color-foreground-secondary`) so per-app theming flows through without
  * code changes.
  *
+ * Content passed as the default slot (or a `children` prop) renders at the end
+ * of the indicator, in either variant.
+ *
  * @param props - Component props (see {@link BiasIndicatorProps}).
  * @returns The indicator component.
  */
 export const BiasIndicator = defineComponent({
   name: 'BiasIndicator',
   props: {
+    // Node-valued: the caller passes the content as the default slot.
+    children: null,
     bias: {
       type: Number,
       required: true,
@@ -236,6 +241,7 @@ export const BiasIndicator = defineComponent({
             ...(hasSource
               ? [h('span', { class: cm.cn(cm.textSize('xs'), cm.textMuted) }, source)]
               : []),
+            ...toChildArray(slots.default ? slots.default() : props.children),
           ],
         )
       }
@@ -326,6 +332,7 @@ export const BiasIndicator = defineComponent({
                 ]
               : []),
           ]),
+          ...toChildArray(slots.default ? slots.default() : props.children),
         ],
       )
     }

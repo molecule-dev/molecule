@@ -196,4 +196,12 @@ describe('PaginationBar', () => {
     const markup = html(createElement(PaginationBar, { ...base, className: 'pb-cls' }))
     expect(markup).toContain('pb-cls')
   })
+
+  it('renders children inside the pagination bar', () => {
+    const markup = html(
+      createElement(PaginationBar, base, createElement('span', { 'data-jump': '1' }, 'Jump to')),
+    )
+    expect(markup).toContain('data-jump="1"')
+    expect(markup).toContain('Jump to')
+  })
 })

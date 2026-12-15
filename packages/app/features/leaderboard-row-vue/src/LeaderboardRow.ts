@@ -34,6 +34,97 @@ const slotOrProp = (
   return prop != null ? toChildArray(prop) : []
 }
 
+/** The rank cell region of a leaderboard row. */
+export const LeaderboardRowRank = defineComponent({
+  name: 'LeaderboardRowRank',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'span',
+        {
+          class: cm.cn(cm.shrink0, cm.fontWeight('bold'), cm.textCenter, props.className),
+          'data-mol-id': props.dataMolId,
+          style: { minWidth: '32px' },
+        },
+        slots.default ? slots.default() : toChildArray(props.children),
+      )
+  },
+})
+
+/** The flexible body column for a leaderboard player's name and subtitle. */
+export const LeaderboardRowBody = defineComponent({
+  name: 'LeaderboardRowBody',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        {
+          class: cm.cn(cm.flex1, cm.stack(0 as const), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        slots.default ? slots.default() : toChildArray(props.children),
+      )
+  },
+})
+
+/** The display name region of a leaderboard row. */
+export const LeaderboardRowName = defineComponent({
+  name: 'LeaderboardRowName',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'span',
+        {
+          class: cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        slots.default ? slots.default() : toChildArray(props.children),
+      )
+  },
+})
+
+/** The secondary subtitle region of a leaderboard row. */
+export const LeaderboardRowSubtitle = defineComponent({
+  name: 'LeaderboardRowSubtitle',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'span',
+        {
+          class: cm.cn(cm.textSize('xs'), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        slots.default ? slots.default() : toChildArray(props.children),
+      )
+  },
+})
+
+/** The score region of a leaderboard row. */
+export const LeaderboardRowScore = defineComponent({
+  name: 'LeaderboardRowScore',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'span',
+        {
+          class: cm.cn(cm.textSize('sm'), cm.fontWeight('bold'), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        slots.default ? slots.default() : toChildArray(props.children),
+      )
+  },
+})
+
 /**
  * Leaderboard row — rank + avatar + name + score + optional rank-delta
  * arrow. Top 3 ranks render a medal in place of the numeric rank. Ranks 1–3
@@ -50,7 +141,8 @@ const slotOrProp = (
 export const LeaderboardRow = defineComponent({
   name: 'LeaderboardRow',
   props: {
-    rank: { type: Number, required: true },
+    children: null,
+    rank: { type: Number, default: undefined },
     name: null,
     avatarSrc: { type: String, default: undefined },
     score: null,
@@ -74,9 +166,16 @@ export const LeaderboardRow = defineComponent({
     }
 
     return (): VNode => {
-      const displayName = typeof props.name === 'string' ? props.name : 'Player'
-      // React's `subtitle && …`: an empty list is absent.
+      const defaultChildren = toChildArray(slots.default ? slots.default() : props.children)
+      const hasChildren = defaultChildren.length > 0
+      const nameNodes = slotOrProp(slots.name, props.name)
       const subtitleNodes = slotOrProp(slots.subtitle, props.subtitle)
+      const scoreNodes = slotOrProp(slots.score, props.score)
+      const showRank = props.rank !== undefined
+      const showAvatar = !hasChildren || nameNodes.length > 0 || props.avatarSrc !== undefined
+      const showNameColumn = !hasChildren || nameNodes.length > 0 || subtitleNodes.length > 0
+      const showScore = !hasChildren || scoreNodes.length > 0
+      const displayName = typeof props.name === 'string' ? props.name : 'Player'
       return h(
         'div',
         {
@@ -95,27 +194,37 @@ export const LeaderboardRow = defineComponent({
           tabindex: props.onClick ? 0 : undefined,
         },
         [
-          h(
-            'span',
-            {
-              class: cm.cn(cm.shrink0, cm.fontWeight('bold'), cm.textCenter),
-              // React's `{ minWidth: 32 }` renders `min-width: 32px`.
-              style: { minWidth: '32px' },
-            },
-            MEDAL[props.rank] ?? `#${props.rank}`,
-          ),
-          h(Avatar, { src: props.avatarSrc, alt: displayName, name: displayName, size: 'sm' }),
-          h('div', { class: cm.cn(cm.flex1, cm.stack(0 as const)) }, [
-            h(
-              'span',
-              { class: cm.cn(cm.textSize('sm'), cm.fontWeight('semibold')) },
-              slotOrProp(slots.name, props.name),
-            ),
-            // React's `{subtitle && …}`: a falsy subtitle renders nothing.
-            ...(subtitleNodes.length > 0
-              ? [h('span', { class: cm.textSize('xs') }, subtitleNodes)]
-              : []),
-          ]),
+          ...(showRank
+            ? [
+                h(
+                  'span',
+                  {
+                    class: cm.cn(cm.shrink0, cm.fontWeight('bold'), cm.textCenter),
+                    // React's `{ minWidth: 32 }` renders `min-width: 32px`.
+                    style: { minWidth: '32px' },
+                  },
+                  MEDAL[props.rank as number] ?? `#${props.rank}`,
+                ),
+              ]
+            : []),
+          ...(showAvatar
+            ? [h(Avatar, { src: props.avatarSrc, alt: displayName, name: displayName, size: 'sm' })]
+            : []),
+          ...(showNameColumn
+            ? [
+                h('div', { class: cm.cn(cm.flex1, cm.stack(0 as const)) }, [
+                  h(
+                    'span',
+                    { class: cm.cn(cm.textSize('sm'), cm.fontWeight('semibold')) },
+                    nameNodes,
+                  ),
+                  // React's `{subtitle && …}`: a falsy subtitle renders nothing.
+                  ...(subtitleNodes.length > 0
+                    ? [h('span', { class: cm.textSize('xs') }, subtitleNodes)]
+                    : []),
+                ]),
+              ]
+            : []),
           // React's `rankDelta !== undefined && rankDelta !== 0`: a zero delta renders nothing.
           ...(props.rankDelta !== undefined && props.rankDelta !== 0
             ? [
@@ -132,11 +241,10 @@ export const LeaderboardRow = defineComponent({
                 ),
               ]
             : []),
-          h(
-            'span',
-            { class: cm.cn(cm.textSize('sm'), cm.fontWeight('bold')) },
-            slotOrProp(slots.score, props.score),
-          ),
+          ...(showScore
+            ? [h('span', { class: cm.cn(cm.textSize('sm'), cm.fontWeight('bold')) }, scoreNodes)]
+            : []),
+          ...defaultChildren,
         ],
       )
     }

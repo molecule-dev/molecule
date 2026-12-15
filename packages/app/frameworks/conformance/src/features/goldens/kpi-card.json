@@ -1,8 +1,16 @@
 {
  "exports": [
   "KpiCard",
+  "KpiCardActions",
+  "KpiCardFooter",
   "KpiCardGrid",
-  "KpiCardTrend"
+  "KpiCardHeader",
+  "KpiCardHeading",
+  "KpiCardIcon",
+  "KpiCardSubtitle",
+  "KpiCardTitle",
+  "KpiCardTrend",
+  "KpiCardValue"
  ],
  "values": {},
  "cases": {
@@ -127,10 +135,47 @@
     ],
     "calls": []
    },
+   "arbitrary children in the card": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cd75bbd18 cdccefb20\" data-mol-id=\"custom-metric\">\n<strong>\nActive users\n</strong>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children alongside legacy content": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c445db9b9 c80b1c428\">\nRevenue\n</span>\n</div>\n</div>\n<div class=\"c0d99ed10 c91a3f70a\">\n$48,200\n</div>\n</div>\n<em>\nEstimated\n</em>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "composed with compound sub-components as children": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"ca596e575\">\n<i aria-hidden=\"true\">\n</i>\n</span>\n<span class=\"c052585d2 c0d99ed10 c267fcecb c4647f690 cdf83deeb\">\nRevenue\n</span>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button>\nMore\n</button>\n</div>\n</div>\n<div class=\"c91a3f70a c9a4d1a6c\">\n$48,200\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c1e8176ab c42740ba6 c445db9b9 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span aria-hidden=\"true\">\n▲\n</span>\n<span>\n12.4%\n</span>\n</span>\n<span class=\"c445db9b9\">\nvs. last week\n</span>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "the default content appears and disappears": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c445db9b9 c80b1c428\">\n</span>\n</div>\n</div>\n<div class=\"c0d99ed10 c91a3f70a\">\n</div>\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<strong>\nRevenue\n</strong>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c445db9b9 c80b1c428\">\n</span>\n</div>\n</div>\n<div class=\"c0d99ed10 c91a3f70a\">\n</div>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
    "title and value, then a locale switch": {
     "snapshots": [
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c445db9b9 c80b1c428\">\nRevenue\n</span>\n</div>\n</div>\n<div class=\"c0d99ed10 c91a3f70a\">\n$48,200\n</div>\n</div>\n</div>\n@route /",
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c445db9b9 c80b1c428\">\nRevenue\n</span>\n</div>\n</div>\n<div class=\"c0d99ed10 c91a3f70a\">\n$48,200\n</div>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "composed with compound sub-components as children, then children change": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"ca596e575\">\n<i aria-hidden=\"true\">\n</i>\n</span>\n<span class=\"c052585d2 c0d99ed10 c267fcecb c4647f690 cdf83deeb\">\nRevenue\n</span>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button>\nMore\n</button>\n</div>\n</div>\n<div class=\"c91a3f70a c9a4d1a6c\">\n$48,200\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c1e8176ab c42740ba6 c445db9b9 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span aria-hidden=\"true\">\n▲\n</span>\n<span>\n12.4%\n</span>\n</span>\n<span class=\"c445db9b9\">\nvs. last week\n</span>\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"ca596e575\">\n<i aria-hidden=\"true\">\n</i>\n</span>\n<span class=\"c052585d2 c0d99ed10 c267fcecb c4647f690 cdf83deeb\">\nRevenue\n</span>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button>\nMore\n</button>\n</div>\n</div>\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"ca596e575\">\n<i aria-hidden=\"true\">\n</i>\n</span>\n<span class=\"c052585d2 c0d99ed10 c267fcecb c4647f690 cdf83deeb\">\nRevenue\n</span>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button>\nMore\n</button>\n</div>\n</div>\n<div class=\"c91a3f70a c9a4d1a6c\">\n$48,200\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c1e8176ab c42740ba6 c445db9b9 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span aria-hidden=\"true\">\n▲\n</span>\n<span>\n12.4%\n</span>\n</span>\n<span class=\"c445db9b9\">\nvs. last week\n</span>\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"ca596e575\">\n<i aria-hidden=\"true\">\n</i>\n</span>\n<span class=\"c052585d2 c0d99ed10 c267fcecb c4647f690 cdf83deeb\">\nRevenue\n</span>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button>\nMore\n</button>\n</div>\n</div>\n<div class=\"c91a3f70a c9a4d1a6c\">\n$48,200\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c1e8176ab c42740ba6 c445db9b9 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span aria-hidden=\"true\">\n▲\n</span>\n<span>\n12.4%\n</span>\n</span>\n<span class=\"c445db9b9\">\nvs. last week\n</span>\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c1e8176ab c42740ba6 c445db9b9 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span aria-hidden=\"true\">\n▲\n</span>\n<span>\n12.4%\n</span>\n</span>\n<span class=\"c445db9b9\">\nvs. last week\n</span>\n</div>\n<div class=\"c91a3f70a c9a4d1a6c\">\n$48,200\n</div>\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"ca596e575\">\n<i aria-hidden=\"true\">\n</i>\n</span>\n<span class=\"c052585d2 c0d99ed10 c267fcecb c4647f690 cdf83deeb\">\nRevenue\n</span>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button>\nMore\n</button>\n</div>\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c445db9b9 c80b1c428\">\n</span>\n</div>\n</div>\n<div class=\"c0d99ed10 c91a3f70a\">\n</div>\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"ca596e575\">\n<i aria-hidden=\"true\">\n</i>\n</span>\n<span class=\"c052585d2 c0d99ed10 c267fcecb c4647f690 cdf83deeb\">\nRevenue\n</span>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button>\nMore\n</button>\n</div>\n</div>\n<div class=\"c91a3f70a c9a4d1a6c\">\n$48,200\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c1e8176ab c42740ba6 c445db9b9 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span aria-hidden=\"true\">\n▲\n</span>\n<span>\n12.4%\n</span>\n</span>\n<span class=\"c445db9b9\">\nvs. last week\n</span>\n</div>\n</div>\n@route /"
     ],
     "calls": []
    },
@@ -227,6 +272,75 @@
     "snapshots": [
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c445db9b9 c80b1c428\">\n<strong>\nMonthly \n<em>\nrevenue\n</em>\n</strong>\n</span>\n</div>\n</div>\n<div class=\"c0d99ed10 c91a3f70a\">\n<span data-value>\n$48,200\n<i data-parity-lifetime=\"value\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n</div>\n</div>\n@route /\n@lifetime value created=1 disposed=0",
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c445db9b9 c80b1c428\">\n<strong>\nMonthly \n<em>\nrevenue\n</em>\n</strong>\n</span>\n</div>\n</div>\n<div class=\"c0d99ed10 c91a3f70a\">\n<span data-value>\n$48,200\n<i data-parity-lifetime=\"value\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n</div>\n</div>\n@route /\n@lifetime value created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "arbitrary children in the card, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cd75bbd18 cdccefb20\" data-mol-id=\"custom-metric\">\n<strong>\nActive users\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cd75bbd18 cdccefb20\" data-mol-id=\"custom-metric\">\n<strong>\nActive users\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "children alongside legacy content, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c445db9b9 c80b1c428\">\nRevenue\n</span>\n</div>\n</div>\n<div class=\"c0d99ed10 c91a3f70a\">\n$48,200\n</div>\n</div>\n<em>\nEstimated\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</em>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c445db9b9 c80b1c428\">\nRevenue\n</span>\n</div>\n</div>\n<div class=\"c0d99ed10 c91a3f70a\">\n$48,200\n</div>\n</div>\n<em>\nEstimated\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</em>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "composed with compound sub-components as children, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"ca596e575\">\n<i aria-hidden=\"true\">\n</i>\n</span>\n<span class=\"c052585d2 c0d99ed10 c267fcecb c4647f690 cdf83deeb\">\nRevenue\n</span>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button>\nMore\n</button>\n</div>\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n<div class=\"c91a3f70a c9a4d1a6c\">\n$48,200\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c1e8176ab c42740ba6 c445db9b9 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span aria-hidden=\"true\">\n▲\n</span>\n<span>\n12.4%\n</span>\n</span>\n<span class=\"c445db9b9\">\nvs. last week\n</span>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"ca596e575\">\n<i aria-hidden=\"true\">\n</i>\n</span>\n<span class=\"c052585d2 c0d99ed10 c267fcecb c4647f690 cdf83deeb\">\nRevenue\n</span>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button>\nMore\n</button>\n</div>\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n<div class=\"c91a3f70a c9a4d1a6c\">\n$48,200\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c1e8176ab c42740ba6 c445db9b9 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span aria-hidden=\"true\">\n▲\n</span>\n<span>\n12.4%\n</span>\n</span>\n<span class=\"c445db9b9\">\nvs. last week\n</span>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "KpiCardActions": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-actions\">\nMore\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-actions\">\nMore\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-actions\">\nMore\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-actions\">\nMore\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-actions\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-actions\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-actions\">\nMore\n</div>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "KpiCardFooter": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-footer\">\nvs. last week\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-footer\">\nvs. last week\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-footer\">\nvs. last week\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-footer\">\nvs. last week\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-footer\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-footer\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-footer\">\nvs. last week\n</div>\n@route /"
     ],
     "calls": []
    }
@@ -341,6 +455,126 @@
     "calls": []
    }
   },
+  "KpiCardHeader": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-header\">\nRevenue\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-header\">\nRevenue\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-header\">\nRevenue\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-header\">\nRevenue\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-header\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-header\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-header\">\nRevenue\n</div>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "KpiCardHeading": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-heading\">\nRevenue\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-heading\">\nRevenue\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-heading\">\nRevenue\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-heading\">\nRevenue\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-heading\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-heading\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-heading\">\nRevenue\n</div>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "KpiCardIcon": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<span class=\"ca596e575 cd75bbd18\" data-mol-id=\"metric-icon\">\n$\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<span class=\"ca596e575 cd75bbd18\" data-mol-id=\"metric-icon\">\n$\n</span>\n@route /",
+     "<span class=\"ca596e575 cd75bbd18\" data-mol-id=\"metric-icon\">\n$\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<span class=\"ca596e575 cd75bbd18\" data-mol-id=\"metric-icon\">\n$\n</span>\n@route /",
+     "<span class=\"ca596e575 cd75bbd18\" data-mol-id=\"metric-icon\">\n</span>\n@route /",
+     "<span class=\"ca596e575 cd75bbd18\" data-mol-id=\"metric-icon\">\n</span>\n@route /",
+     "<span class=\"ca596e575 cd75bbd18\" data-mol-id=\"metric-icon\">\n$\n</span>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "KpiCardSubtitle": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<span class=\"c445db9b9 cd75bbd18\" data-mol-id=\"metric-subtitle\">\nvs. last week\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<span class=\"c445db9b9 cd75bbd18\" data-mol-id=\"metric-subtitle\">\nvs. last week\n</span>\n@route /",
+     "<span class=\"c445db9b9 cd75bbd18\" data-mol-id=\"metric-subtitle\">\nvs. last week\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<span class=\"c445db9b9 cd75bbd18\" data-mol-id=\"metric-subtitle\">\nvs. last week\n</span>\n@route /",
+     "<span class=\"c445db9b9 cd75bbd18\" data-mol-id=\"metric-subtitle\">\n</span>\n@route /",
+     "<span class=\"c445db9b9 cd75bbd18\" data-mol-id=\"metric-subtitle\">\n</span>\n@route /",
+     "<span class=\"c445db9b9 cd75bbd18\" data-mol-id=\"metric-subtitle\">\nvs. last week\n</span>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "KpiCardTitle": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<span class=\"c052585d2 c0d99ed10 c267fcecb c4647f690 cd75bbd18 cdf83deeb\" data-mol-id=\"metric-title\">\nRevenue\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<span class=\"c052585d2 c0d99ed10 c267fcecb c4647f690 cd75bbd18 cdf83deeb\" data-mol-id=\"metric-title\">\nRevenue\n</span>\n@route /",
+     "<span class=\"c052585d2 c0d99ed10 c267fcecb c4647f690 cd75bbd18 cdf83deeb\" data-mol-id=\"metric-title\">\nRevenue\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<span class=\"c052585d2 c0d99ed10 c267fcecb c4647f690 cd75bbd18 cdf83deeb\" data-mol-id=\"metric-title\">\nRevenue\n</span>\n@route /",
+     "<span class=\"c052585d2 c0d99ed10 c267fcecb c4647f690 cd75bbd18 cdf83deeb\" data-mol-id=\"metric-title\">\n</span>\n@route /",
+     "<span class=\"c052585d2 c0d99ed10 c267fcecb c4647f690 cd75bbd18 cdf83deeb\" data-mol-id=\"metric-title\">\n</span>\n@route /",
+     "<span class=\"c052585d2 c0d99ed10 c267fcecb c4647f690 cd75bbd18 cdf83deeb\" data-mol-id=\"metric-title\">\nRevenue\n</span>\n@route /"
+    ],
+    "calls": []
+   }
+  },
   "KpiCardTrend": {
    "a positive delta": {
     "snapshots": [
@@ -396,6 +630,12 @@
     ],
     "calls": []
    },
+   "children after a zero delta": {
+    "snapshots": [
+     "<span class=\"c1e8176ab c42740ba6 c445db9b9 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-trend\">\n<span aria-hidden=\"true\">\n–\n</span>\n<span>\n0%\n</span>\n<strong>\nUnchanged\n</strong>\n</span>\n@route /"
+    ],
+    "calls": []
+   },
    "the delta changes sign": {
     "snapshots": [
      "<span class=\"c1e8176ab c42740ba6 c445db9b9 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span aria-hidden=\"true\">\n▲\n</span>\n<span>\n12%\n</span>\n</span>\n@route /",
@@ -423,6 +663,46 @@
     "snapshots": [
      "<span class=\"c1e8176ab c42740ba6 c445db9b9 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span aria-hidden=\"true\">\n▲\n</span>\n<span>\n12.3%\n</span>\n</span>\n@route /",
      "<span class=\"c1e8176ab c42740ba6 c445db9b9 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span aria-hidden=\"true\">\n▲\n</span>\n<span>\n12.3%\n</span>\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "children after a zero delta, then children emptied and refilled": {
+    "snapshots": [
+     "<span class=\"c1e8176ab c42740ba6 c445db9b9 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-trend\">\n<span aria-hidden=\"true\">\n–\n</span>\n<span>\n0%\n</span>\n<strong>\nUnchanged\n</strong>\n</span>\n@route /",
+     "<span class=\"c1e8176ab c42740ba6 c445db9b9 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-trend\">\n<span aria-hidden=\"true\">\n–\n</span>\n<span>\n0%\n</span>\n</span>\n@route /",
+     "<span class=\"c1e8176ab c42740ba6 c445db9b9 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-trend\">\n<span aria-hidden=\"true\">\n–\n</span>\n<span>\n0%\n</span>\n</span>\n@route /",
+     "<span class=\"c1e8176ab c42740ba6 c445db9b9 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-trend\">\n<span aria-hidden=\"true\">\n–\n</span>\n<span>\n0%\n</span>\n<strong>\nUnchanged\n</strong>\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "children after a zero delta, with a stateful children": {
+    "snapshots": [
+     "<span class=\"c1e8176ab c42740ba6 c445db9b9 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-trend\">\n<span aria-hidden=\"true\">\n–\n</span>\n<span>\n0%\n</span>\n<strong>\nUnchanged\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</span>\n@route /\n@lifetime children created=1 disposed=0",
+     "<span class=\"c1e8176ab c42740ba6 c445db9b9 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"metric-trend\">\n<span aria-hidden=\"true\">\n–\n</span>\n<span>\n0%\n</span>\n<strong>\nUnchanged\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</span>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "KpiCardValue": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<div class=\"c91a3f70a c9a4d1a6c cd75bbd18\" data-mol-id=\"metric-value\">\n$48,200\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c91a3f70a c9a4d1a6c cd75bbd18\" data-mol-id=\"metric-value\">\n$48,200\n</div>\n@route /",
+     "<div class=\"c91a3f70a c9a4d1a6c cd75bbd18\" data-mol-id=\"metric-value\">\n$48,200\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c91a3f70a c9a4d1a6c cd75bbd18\" data-mol-id=\"metric-value\">\n$48,200\n</div>\n@route /",
+     "<div class=\"c91a3f70a c9a4d1a6c cd75bbd18\" data-mol-id=\"metric-value\">\n</div>\n@route /",
+     "<div class=\"c91a3f70a c9a4d1a6c cd75bbd18\" data-mol-id=\"metric-value\">\n</div>\n@route /",
+     "<div class=\"c91a3f70a c9a4d1a6c cd75bbd18\" data-mol-id=\"metric-value\">\n$48,200\n</div>\n@route /"
     ],
     "calls": []
    }

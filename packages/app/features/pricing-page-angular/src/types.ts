@@ -58,6 +58,9 @@ export interface PricingPageProps<TLimits = unknown> {
 
   /** Optional className applied to the outer wrapper (the host element). */
   className?: string
+
+  /** Additional projected content after the pricing page body. */
+  children?: unknown
 }
 
 /** Props for `<PlanUpdatedPage />` (the component's inputs). */
@@ -84,4 +87,7 @@ export interface PlanUpdatedPageProps {
 
   /** Optional className applied to the outer wrapper (the host element). */
   className?: string
+
+  /** Additional projected content after the plan confirmation and its action. */
+  children?: unknown
 }

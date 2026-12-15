@@ -10,9 +10,19 @@
 
 import { type Component, For, type JSX, Show } from 'solid-js'
 
-import { Link } from '@molecule/app-solid'
+import { Link, rendersNode, resolveNode } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 
+import {
+  StorefrontFooterBottom,
+  StorefrontFooterBrand,
+  StorefrontFooterColumn,
+  StorefrontFooterColumnHeading,
+  StorefrontFooterColumns,
+  StorefrontFooterCopyright,
+  StorefrontFooterTagline,
+  StorefrontFooterTitle,
+} from './StorefrontFooterParts.jsx'
 import type { FooterColumn, StorefrontFooterProps } from './types.js'
 
 /**
@@ -24,6 +34,15 @@ import type { FooterColumn, StorefrontFooterProps } from './types.js'
 export const StorefrontFooter: Component<StorefrontFooterProps> = (props) => {
   const cm = getClassMap()
   const columns = (): FooterColumn[] => props.columns ?? []
+  const children = resolveNode(() => props.children)
+  const brand = resolveNode(() => props.brand)
+  const tagline = resolveNode(() => props.tagline)
+  const copyright = resolveNode(() => props.copyright)
+
+  const showLegacy = (): boolean =>
+    !rendersNode(children()) ||
+    props.columns !== undefined ||
+    [brand, tagline, copyright].some((node) => rendersNode(node()))
 
   return (
     <footer
@@ -35,70 +54,41 @@ export const StorefrontFooter: Component<StorefrontFooterProps> = (props) => {
         props.className,
       )}
     >
-      <div
-        class={cm.cn(
-          cm.maxW('[1280px]'),
-          cm.mxAuto,
-          cm.sp('px', 6),
-          cm.grid({ cols: 1, gap: 'xl' }),
-          cm.storefrontChromeFooterColumns,
-        )}
-      >
-        <div class={cm.cn(cm.storefrontChromeFooterBrandCol)}>
-          <div class={cm.cn(cm.textSize('xl'), cm.sp('mb', 4), cm.storefrontChromeFooterBrand)}>
-            {props.brand}
-          </div>
-          <Show when={props.tagline}>
-            <p class={cm.cn(cm.textSize('sm'), cm.storefrontChromeFooterTagline)}>
-              {props.tagline}
-            </p>
-          </Show>
-        </div>
-        <For each={columns()}>
-          {(col): JSX.Element => (
-            <div>
-              <h4
-                class={cm.cn(
-                  cm.fontWeight('bold'),
-                  cm.sp('mb', 4),
-                  cm.textSize('sm'),
-                  cm.storefrontChromeFooterHeading,
-                )}
-              >
-                {col.heading}
-              </h4>
-              <ul class={cm.stack(2)}>
-                <For each={col.links}>
-                  {(link): JSX.Element => (
-                    <li>
-                      <Link
-                        class={cm.cn(cm.textSize('sm'), cm.storefrontChromeFooterLink)}
-                        to={link.to}
-                      >
-                        {link.label}
-                      </Link>
-                    </li>
-                  )}
-                </For>
-              </ul>
-            </div>
-          )}
-        </For>
-      </div>
-      <div
-        class={cm.cn(
-          cm.maxW('[1280px]'),
-          cm.mxAuto,
-          cm.sp('px', 6),
-          cm.sp('pt', 12),
-          cm.sp('mt', 12),
-          cm.storefrontChromeFooterDivider,
-        )}
-      >
-        <p class={cm.cn(cm.textSize('sm'), cm.storefrontChromeFooterCopyright)}>
-          {props.copyright}
-        </p>
-      </div>
+      <Show when={showLegacy()}>
+        <StorefrontFooterColumns>
+          <StorefrontFooterBrand>
+            <StorefrontFooterTitle>{brand()}</StorefrontFooterTitle>
+            <Show when={rendersNode(tagline())}>
+              <StorefrontFooterTagline>{tagline()}</StorefrontFooterTagline>
+            </Show>
+          </StorefrontFooterBrand>
+          <For each={columns()}>
+            {(col): JSX.Element => (
+              <StorefrontFooterColumn>
+                <StorefrontFooterColumnHeading>{col.heading}</StorefrontFooterColumnHeading>
+                <ul class={cm.stack(2)}>
+                  <For each={col.links}>
+                    {(link): JSX.Element => (
+                      <li>
+                        <Link
+                          class={cm.cn(cm.textSize('sm'), cm.storefrontChromeFooterLink)}
+                          to={link.to}
+                        >
+                          {link.label}
+                        </Link>
+                      </li>
+                    )}
+                  </For>
+                </ul>
+              </StorefrontFooterColumn>
+            )}
+          </For>
+        </StorefrontFooterColumns>
+        <StorefrontFooterBottom>
+          <StorefrontFooterCopyright>{copyright()}</StorefrontFooterCopyright>
+        </StorefrontFooterBottom>
+      </Show>
+      {children()}
     </footer>
   )
 }

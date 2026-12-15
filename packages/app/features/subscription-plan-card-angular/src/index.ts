@@ -55,4 +55,5 @@
  */
 
 export * from './subscription-plan-card.component.js'
+export * from './subscription-plan-card-parts.component.js'
 export * from './types.js'

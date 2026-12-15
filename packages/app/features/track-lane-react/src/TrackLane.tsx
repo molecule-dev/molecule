@@ -49,6 +49,8 @@ export interface TrackLaneProps {
   onClipClick?: (clipId: string, lane?: string) => void
   /** Currently-selected clip id (renders the selection ring on that clip). */
   selectedClipId?: string
+  /** Optional custom content (e.g. mute/solo controls or overlay) rendered inside the lane. */
+  children?: ReactNode
   /** Extra classes merged onto the root element. */
   className?: string
 }
@@ -133,6 +135,7 @@ export function TrackLane(props: TrackLaneProps): JSX.Element {
     onClipResize,
     onClipClick,
     selectedClipId,
+    children,
     className,
   } = props
 
@@ -311,6 +314,7 @@ export function TrackLane(props: TrackLaneProps): JSX.Element {
           )
         })}
       </Box>
+      {children}
     </Box>
   )
 }

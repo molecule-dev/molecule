@@ -89,7 +89,7 @@ export function AdminTableRowActions<T>(props: AdminTableRowActionsProps<T>): JS
     )
 
   return (
-    <div class={cm.cn(cm.position('relative'))}>
+    <div class={cm.cn(cm.position('relative'), props.className)}>
       <Button
         variant="ghost"
         size="icon"
@@ -110,6 +110,7 @@ export function AdminTableRowActions<T>(props: AdminTableRowActionsProps<T>): JS
           more_vert
         </span>
       </Button>
+      {props.children}
       <Show when={open()}>
         <div
           ref={(element: HTMLDivElement) => {

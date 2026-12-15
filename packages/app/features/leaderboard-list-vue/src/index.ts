@@ -9,6 +9,10 @@
  * its own. It is the Vue counterpart of `@molecule/app-leaderboard-list-react`:
  * same props and the same DOM for the same input.
  *
+ * Use `LeaderboardListHeader`, `LeaderboardListTitle`, `LeaderboardListActions`,
+ * `LeaderboardListBody`, and `LeaderboardListEmptyState` to arrange regions in
+ * the list's default slot or `children` prop.
+ *
  * @example
  * ```ts
  * import { createApp, defineComponent, h } from 'vue'

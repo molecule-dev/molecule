@@ -54,6 +54,8 @@ export interface ChapterListProps {
   onSeek?: (startTime: number) => void
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional children rendered inside the root element (projected content). */
+  children?: unknown
   /** Per-row trailing template; its context has `a0` = the row's chapter. */
   rowTrailing?: TemplateRef<unknown>
 }

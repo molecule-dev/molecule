@@ -122,6 +122,7 @@ export const SecretRow: Component<SecretRowProps> = (props) => {
           {t('secretRow.delete', {}, { defaultValue: 'Delete' })}
         </Button>
       </Show>
+      {props.children}
     </div>
   )
 }

@@ -30,6 +30,7 @@
     footer,
     className,
     tbodyDataMolId,
+    children,
   }: AdminTableProps<T> = $props()
 
   const cm = $derived(getClassMap())
@@ -194,5 +195,5 @@
       {/if}
     </tbody>
   </table>
-  {@render node(footer)}
+  {@render node(footer)}{@render node(children)}
 </div>

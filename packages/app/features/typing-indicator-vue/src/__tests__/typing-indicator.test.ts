@@ -41,7 +41,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-import { createApp, defineComponent, h } from 'vue'
+import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
 import { TypingIndicator } from '../TypingIndicator.js'
 
@@ -50,10 +50,13 @@ afterEach(() => {
 })
 
 /** Renders a {@link TypingIndicator} and returns the markup it produced. */
-const render = (props: Record<string, unknown>): string => {
+const render = (
+  props: Record<string, unknown>,
+  slots?: Record<string, () => VNodeChild[]>,
+): string => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(TypingIndicator, props) }))
+  const app = createApp(defineComponent({ render: () => h(TypingIndicator, props, slots) }))
   app.mount(host)
   const markup = host.innerHTML
   app.unmount()
@@ -104,6 +107,19 @@ describe('TypingIndicator', () => {
   it('forwards className', () => {
     const markup = render({ className: 'ti-cls' })
     expect(markup).toContain('ti-cls')
+  })
+
+  it('renders custom children alongside the dots', () => {
+    const slotMarkup = render(
+      {},
+      { default: () => [h('span', { 'data-label': 'typing' }, 'Alice')] },
+    )
+    expect(slotMarkup).toContain('data-label="typing"')
+    expect(slotMarkup).toContain('Alice')
+
+    const propMarkup = render({ children: h('span', { 'data-label': 'prop' }, 'Bob') })
+    expect(propMarkup).toContain('data-label="prop"')
+    expect(propMarkup).toContain('Bob')
   })
 
   it('uses the ClassMap pulse recipe through the UI element', () => {

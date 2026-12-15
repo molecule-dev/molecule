@@ -53,8 +53,14 @@ function buildStubClassMap(): UIClassMap {
   return new Proxy({} as UIClassMap, handler)
 }
 
-/** The host template, written the way an Angular app writes the component. */
-const TEMPLATE = `<svg mol-heatmap [data]="p['data']" [range]="p['range']" [cellSize]="p['cellSize']" [gap]="p['gap']" [colorScale]="p['colorScale']" [weekStartsOn]="p['weekStartsOn']" [showWeekdayLabels]="p['showWeekdayLabels']" [showMonthLabels]="p['showMonthLabels']" [onCellClick]="p['onCellClick']" [onCellHover]="p['onCellHover']" [tooltipFormatter]="p['tooltipFormatter']" [ariaLabel]="p['ariaLabel']" [className]="p['className']"></svg>`
+/**
+ * The host template, written the way an Angular app writes the component.
+ *
+ * @param children - Optional projected SVG content.
+ * @returns The host template string.
+ */
+const heatmapTemplate = (children = ''): string =>
+  `<svg mol-heatmap [data]="p['data']" [range]="p['range']" [cellSize]="p['cellSize']" [gap]="p['gap']" [colorScale]="p['colorScale']" [weekStartsOn]="p['weekStartsOn']" [showWeekdayLabels]="p['showWeekdayLabels']" [showMonthLabels]="p['showMonthLabels']" [onCellClick]="p['onCellClick']" [onCellHover]="p['onCellHover']" [tooltipFormatter]="p['tooltipFormatter']" [ariaLabel]="p['ariaLabel']" [className]="p['className']">${children}</svg>`
 
 /** A mounted spec host: its DOM, a flush and a teardown. */
 interface Mounted {
@@ -70,15 +76,16 @@ interface Mounted {
  * Mounts the heatmap through a JIT host template.
  *
  * @param props - The props object the template reads as `p['key']`.
+ * @param children - Optional projected SVG content.
  * @returns The mounted host.
  */
-async function mount(props: Record<string, unknown> = {}): Promise<Mounted> {
+async function mount(props: Record<string, unknown> = {}, children = ''): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
     imports: [Heatmap as Type<unknown>],
     changeDetection: ChangeDetectionStrategy.Eager,
-    template: TEMPLATE,
+    template: heatmapTemplate(children),
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -112,10 +119,11 @@ const mounted: Mounted[] = []
  * Mounts a {@link Heatmap} and remembers it for teardown.
  *
  * @param props - The heatmap props.
+ * @param children - Optional projected SVG content.
  * @returns The mounted host.
  */
-const render = async (props: Record<string, unknown> = {}): Promise<Mounted> => {
-  const m = await mount(props)
+const render = async (props: Record<string, unknown> = {}, children = ''): Promise<Mounted> => {
+  const m = await mount(props, children)
   mounted.push(m)
   return m
 }
@@ -330,5 +338,21 @@ describe('<Heatmap>', () => {
     // Mon/Wed/Fri pattern (every other from index 1)
     const mon = host.querySelector('[data-mol-id="heatmap-weekday-1"]')
     expect(mon?.textContent).toBe('Mon')
+  })
+
+  it('merges className onto the svg root', async () => {
+    const { host } = await render({ data: [], range, className: 'hm-custom' })
+    const svg = host.querySelector('svg')
+    expect(svg?.getAttribute('class')).toContain('hm-custom')
+  })
+
+  it('renders children inside the svg', async () => {
+    const { host } = await render(
+      { data: [], range },
+      '<svg:text data-mol-id="heatmap-custom">Legend</svg:text>',
+    )
+    const custom = host.querySelector('[data-mol-id="heatmap-custom"]')
+    expect(custom).not.toBeNull()
+    expect(custom?.textContent).toBe('Legend')
   })
 })

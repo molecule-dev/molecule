@@ -134,6 +134,7 @@ export const ReadingProgressBar: Component<ReadingProgressBarProps> = (props) =>
       style={wrapperStyle()}
     >
       <div data-mol-id="reading-progress-bar-fill" style={fillStyle()} />
+      {props.children}
     </div>
   )
 }

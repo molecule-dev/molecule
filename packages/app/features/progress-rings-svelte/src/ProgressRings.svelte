@@ -26,6 +26,7 @@
     className,
     dataMolId,
     ariaLabel,
+    children,
   }: ProgressRingsProps = $props()
 
   const { t } = useTranslation()
@@ -106,4 +107,5 @@
       </g>
     {/if}
   {/each}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </svg>

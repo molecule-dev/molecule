@@ -19,6 +19,7 @@
     color,
     className,
     dataMolId,
+    children,
   }: ReadingProgressBarProps = $props()
 
   const cm = $derived(getClassMap())
@@ -107,4 +108,5 @@
     style:background={color ?? 'currentColor'}
     style:transition="width 80ms linear"
   ></div>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

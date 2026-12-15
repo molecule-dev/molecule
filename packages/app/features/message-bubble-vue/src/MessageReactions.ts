@@ -12,6 +12,7 @@
 import { defineComponent, h, type PropType, type VNode } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
+import { toChildArray } from '@molecule/app-vue'
 
 import type { MessageReaction } from './types.js'
 
@@ -26,10 +27,8 @@ import type { MessageReaction } from './types.js'
 export const MessageReactions = defineComponent({
   name: 'MessageReactions',
   props: {
-    reactions: {
-      type: Array as PropType<MessageReaction[]>,
-      required: true,
-    },
+    children: null,
+    reactions: Array as PropType<MessageReaction[]>,
     onToggle: {
       type: Function as PropType<(emoji: string) => void>,
       default: undefined,
@@ -40,15 +39,18 @@ export const MessageReactions = defineComponent({
     },
     className: String,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
 
-    return (): VNode =>
-      h(
+    return (): VNode => {
+      const defaultChildren = slots.default
+        ? toChildArray(slots.default())
+        : toChildArray(props.children)
+      return h(
         'div',
         { class: cm.cn(cm.flex({ align: 'center', gap: 'xs', wrap: 'wrap' }), props.className) },
         [
-          ...props.reactions.map((reaction) =>
+          ...(props.reactions ?? []).map((reaction) =>
             h(
               'button',
               {
@@ -78,7 +80,9 @@ export const MessageReactions = defineComponent({
                 '+',
               )
             : null,
+          ...defaultChildren,
         ],
       )
+    }
   },
 })

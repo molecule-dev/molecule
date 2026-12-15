@@ -24,6 +24,7 @@
     onRename,
     activeId,
     className,
+    children,
   }: LayerPanelProps = $props()
 
   const cm = $derived(getClassMap())
@@ -312,4 +313,9 @@
       {/if}
     </li>
   {/each}
+  {#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
+  {/if}
 </ul>

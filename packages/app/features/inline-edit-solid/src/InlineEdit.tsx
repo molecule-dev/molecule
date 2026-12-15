@@ -201,6 +201,7 @@ export const InlineEdit: Component<InlineEditProps> = (props) => {
           ) : (
             <span style={{ opacity: 0.5 }}>{placeholderText()}</span>
           )}
+          {props.children}
         </span>
       }
     >

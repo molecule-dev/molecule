@@ -57,7 +57,14 @@ vi.mock('@molecule/app-ui-vue', async (importOriginal) => {
 
 import { createApp, defineComponent, h } from 'vue'
 
-const { LeaderboardRow } = await import('../LeaderboardRow.js')
+const {
+  LeaderboardRow,
+  LeaderboardRowBody,
+  LeaderboardRowName,
+  LeaderboardRowRank,
+  LeaderboardRowScore,
+  LeaderboardRowSubtitle,
+} = await import('../LeaderboardRow.js')
 
 /** Dispatches a keydown with the given key on the element. */
 const pressKey = (el: Element, key: string): void => {
@@ -184,5 +191,65 @@ describe('LeaderboardRow', () => {
     expect(row?.getAttribute('tabindex')).toBeNull()
     pressKey(row!, 'Enter')
     expect(onClick).not.toHaveBeenCalled()
+  })
+
+  it('composes children and compound sub-components without legacy wrappers', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(LeaderboardRow, { className: 'custom-row' }, () => [
+            h(LeaderboardRowRank, { className: 'r-cls', dataMolId: 'lb-rank' }, () => '1'),
+            h(LeaderboardRowBody, { className: 'b-cls', dataMolId: 'lb-body' }, () => [
+              h(LeaderboardRowName, { className: 'n-cls', dataMolId: 'lb-name' }, () => 'Ada'),
+              h(
+                LeaderboardRowSubtitle,
+                { className: 's-cls', dataMolId: 'lb-sub' },
+                () => 'Team A',
+              ),
+            ]),
+            h(LeaderboardRowScore, { className: 'sc-cls', dataMolId: 'lb-score' }, () => '9,500'),
+          ]),
+      }),
+    )
+    app.mount(host)
+    apps.push(app)
+    const markup = host.innerHTML
+    expect(markup).toContain('custom-row')
+    expect(markup).toContain('r-cls')
+    expect(markup).toContain('data-mol-id="lb-rank"')
+    expect(markup).toContain('b-cls')
+    expect(markup).toContain('data-mol-id="lb-body"')
+    expect(markup).toContain('n-cls')
+    expect(markup).toContain('Ada')
+    expect(markup).toContain('s-cls')
+    expect(markup).toContain('Team A')
+    expect(markup).toContain('sc-cls')
+    expect(markup).toContain('9,500')
+    expect(markup).not.toContain('data-avatar')
+  })
+
+  it('renders custom children alongside legacy props and merges className', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(
+            LeaderboardRow,
+            { rank: 1, name: 'Ada', score: '9,500', className: 'extra-row' },
+            () => [h('em', null, 'MVP')],
+          ),
+      }),
+    )
+    app.mount(host)
+    apps.push(app)
+    const markup = host.innerHTML
+    expect(markup).toContain('extra-row')
+    expect(markup).toContain('🥇')
+    expect(markup).toContain('Ada')
+    expect(markup).toContain('9,500')
+    expect(markup).toContain('<em>MVP</em>')
   })
 })

@@ -114,6 +114,55 @@ export const kpiCardFeature: FeatureCases = {
             { type: 'props', props: { dataMolId: undefined } },
           ],
         },
+        {
+          name: 'arbitrary children in the card',
+          props: { className: 'parity-token', dataMolId: 'custom-metric' },
+          children: [{ tag: 'strong', children: ['Active users'] }],
+        },
+        {
+          name: 'children alongside legacy content',
+          slots: { title, value },
+          children: [{ tag: 'em', children: ['Estimated'] }],
+        },
+        {
+          name: 'composed with compound sub-components as children',
+          children: [
+            {
+              component: 'KpiCardHeader',
+              children: [
+                {
+                  component: 'KpiCardHeading',
+                  children: [
+                    {
+                      component: 'KpiCardIcon',
+                      children: [{ tag: 'i', attrs: { 'aria-hidden': 'true' } }],
+                    },
+                    { component: 'KpiCardTitle', props: { upperLabel: true }, children: title },
+                  ],
+                },
+                { component: 'KpiCardActions', children: [{ tag: 'button', children: ['More'] }] },
+              ],
+            },
+            { component: 'KpiCardValue', props: { emphasizeValue: true }, children: value },
+            {
+              component: 'KpiCardFooter',
+              children: [
+                { component: 'KpiCardTrend', props: { delta: 12.4 } },
+                { component: 'KpiCardSubtitle', children: ['vs. last week'] },
+              ],
+            },
+          ],
+        },
+        {
+          name: 'the default content appears and disappears',
+          interactions: [
+            {
+              type: 'children',
+              children: [{ tag: 'strong', key: 'content', children: ['Revenue'] }],
+            },
+            { type: 'children', children: null },
+          ],
+        },
       ],
     },
     {
@@ -138,6 +187,11 @@ export const kpiCardFeature: FeatureCases = {
         { name: 'an empty suffix', props: { delta: 3, suffix: '' } },
         { name: 'className', props: { delta: 1, className: 'parity-token' } },
         {
+          name: 'children after a zero delta',
+          props: { delta: 0, className: 'parity-token', dataMolId: 'metric-trend' },
+          children: [{ tag: 'strong', children: ['Unchanged'] }],
+        },
+        {
           name: 'the delta changes sign',
           props: { delta: 12 },
           interactions: [
@@ -157,6 +211,86 @@ export const kpiCardFeature: FeatureCases = {
           name: 'className changes',
           props: { delta: 1, className: 'parity-token' },
           interactions: [{ type: 'props', props: { className: 'parity-other' } }],
+        },
+      ],
+    },
+    {
+      component: 'KpiCardHeader',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'metric-header' },
+          children: ['Revenue'],
+        },
+      ],
+    },
+    {
+      component: 'KpiCardHeading',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'metric-heading' },
+          children: ['Revenue'],
+        },
+      ],
+    },
+    {
+      component: 'KpiCardIcon',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'metric-icon' },
+          children: ['$'],
+        },
+      ],
+    },
+    {
+      component: 'KpiCardTitle',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'metric-title', upperLabel: true },
+          children: ['Revenue'],
+        },
+      ],
+    },
+    {
+      component: 'KpiCardActions',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'metric-actions' },
+          children: ['More'],
+        },
+      ],
+    },
+    {
+      component: 'KpiCardValue',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'metric-value', emphasizeValue: true },
+          children: ['$48,200'],
+        },
+      ],
+    },
+    {
+      component: 'KpiCardFooter',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'metric-footer' },
+          children: ['vs. last week'],
+        },
+      ],
+    },
+    {
+      component: 'KpiCardSubtitle',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'metric-subtitle' },
+          children: ['vs. last week'],
         },
       ],
     },

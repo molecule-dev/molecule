@@ -25,7 +25,7 @@ export interface ContentPageShellProps {
   /** App-specific footer, rendered below the content. */
   footer?: ReactNode
   /** Page body. Rendered inside a surface card unless {@link bare} is set. */
-  children: ReactNode
+  children?: ReactNode
   /**
    * When true, the body is rendered without the surface card wrapper — for
    * content that brings its own surfaces (e.g. a pricing tier grid).
@@ -33,6 +33,204 @@ export interface ContentPageShellProps {
   bare?: boolean
   /** Container width passed to ClassMap `container({ size })`. Defaults to `'md'`. */
   containerSize?: 'sm' | 'md' | 'lg' | 'xl'
+  /** Extra classes merged onto the outer shell wrapper. */
+  className?: string
+}
+
+/** Props for {@link ContentPageShellHero}. */
+export interface ContentPageShellHeroProps {
+  /** Hero band content (eyebrow, title, subtitle, or custom markup). */
+  children?: ReactNode
+  /** Extra classes merged onto the hero section. */
+  className?: string
+  /** `data-mol-id` applied to the hero section. */
+  dataMolId?: string
+  /** Container width passed to ClassMap `container({ size })`. Defaults to `'md'`. */
+  containerSize?: 'sm' | 'md' | 'lg' | 'xl'
+}
+
+/** Props for {@link ContentPageShellEyebrow}. */
+export interface ContentPageShellEyebrowProps {
+  /** Eyebrow content. */
+  children?: ReactNode
+  /** Extra classes merged onto the eyebrow element. */
+  className?: string
+  /** `data-mol-id` applied to the eyebrow element. */
+  dataMolId?: string
+}
+
+/** Props for {@link ContentPageShellTitle}. */
+export interface ContentPageShellTitleProps {
+  /** Title content. */
+  children?: ReactNode
+  /** Extra classes merged onto the title heading. */
+  className?: string
+  /** `data-mol-id` applied to the title heading. */
+  dataMolId?: string
+}
+
+/** Props for {@link ContentPageShellSubtitle}. */
+export interface ContentPageShellSubtitleProps {
+  /** Subtitle content. */
+  children?: ReactNode
+  /** Extra classes merged onto the subtitle paragraph. */
+  className?: string
+  /** `data-mol-id` applied to the subtitle paragraph. */
+  dataMolId?: string
+}
+
+/** Props for {@link ContentPageShellBody}. */
+export interface ContentPageShellBodyProps {
+  /** Surface card body content. */
+  children?: ReactNode
+  /** Extra classes merged onto the surface card wrapper. */
+  className?: string
+  /** `data-mol-id` applied to the surface card wrapper. */
+  dataMolId?: string
+}
+
+const HERO_STYLE = {
+  background:
+    'linear-gradient(135deg, color-mix(in srgb, var(--mol-color-primary) 14%, var(--mol-color-background)) 0%, var(--mol-color-background) 70%)',
+  borderBottom: '1px solid color-mix(in srgb, var(--mol-color-on-surface) 8%, transparent)',
+}
+
+const HERO_GLOW_STYLE = {
+  background: 'color-mix(in srgb, var(--mol-color-primary) 22%, transparent)',
+}
+
+/**
+ * Themed hero band region for composing inside {@link ContentPageShell}.
+ * @param props - See {@link ContentPageShellHeroProps}.
+ * @returns The rendered hero band.
+ */
+export function ContentPageShellHero({
+  children,
+  className,
+  dataMolId,
+  containerSize = 'md',
+}: ContentPageShellHeroProps): JSX.Element {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="section"
+      data-mol-id={dataMolId}
+      className={cm.cn(cm.legalPagesHero, cm.sp('px', 6), cm.sp('py', 16), className)}
+      webStyle={HERO_STYLE}
+    >
+      <Box
+        as="div"
+        aria-hidden="true"
+        className={cm.legalPagesHeroGlow}
+        webStyle={HERO_GLOW_STYLE}
+      />
+      <Box
+        as="div"
+        className={cm.cn(cm.container({ size: containerSize }), cm.legalPagesHeroContent)}
+      >
+        {children}
+      </Box>
+    </Box>
+  )
+}
+
+/**
+ * Small uppercase eyebrow region for composing inside {@link ContentPageShellHero}.
+ * @param props - See {@link ContentPageShellEyebrowProps}.
+ * @returns The rendered eyebrow element.
+ */
+export function ContentPageShellEyebrow({
+  children,
+  className,
+  dataMolId,
+}: ContentPageShellEyebrowProps): JSX.Element {
+  const cm = getClassMap()
+  return (
+    <Text
+      as="p"
+      data-mol-id={dataMolId}
+      className={cm.cn(
+        cm.textSize('xs'),
+        cm.fontWeight('bold'),
+        cm.sp('mb', 3),
+        cm.legalPagesHeroEyebrow,
+        className,
+      )}
+    >
+      {children}
+    </Text>
+  )
+}
+
+/**
+ * Display heading region for composing inside {@link ContentPageShellHero}.
+ * @param props - See {@link ContentPageShellTitleProps}.
+ * @returns The rendered title heading.
+ */
+export function ContentPageShellTitle({
+  children,
+  className,
+  dataMolId,
+}: ContentPageShellTitleProps): JSX.Element {
+  const cm = getClassMap()
+  return (
+    <Text
+      as="h1"
+      data-mol-id={dataMolId}
+      className={cm.cn(
+        cm.textSize('4xl'),
+        cm.fontWeight('extrabold'),
+        cm.legalPagesHeroTitle,
+        className,
+      )}
+    >
+      {children}
+    </Text>
+  )
+}
+
+/**
+ * Supporting subtitle region for composing inside {@link ContentPageShellHero}.
+ * @param props - See {@link ContentPageShellSubtitleProps}.
+ * @returns The rendered subtitle paragraph.
+ */
+export function ContentPageShellSubtitle({
+  children,
+  className,
+  dataMolId,
+}: ContentPageShellSubtitleProps): JSX.Element {
+  const cm = getClassMap()
+  return (
+    <Text
+      as="p"
+      data-mol-id={dataMolId}
+      className={cm.cn(cm.textSize('base'), cm.sp('mt', 3), cm.legalPagesHeroSubtitle, className)}
+    >
+      {children}
+    </Text>
+  )
+}
+
+/**
+ * Surface card body region for composing inside {@link ContentPageShell}.
+ * @param props - See {@link ContentPageShellBodyProps}.
+ * @returns The rendered surface card wrapper.
+ */
+export function ContentPageShellBody({
+  children,
+  className,
+  dataMolId,
+}: ContentPageShellBodyProps): JSX.Element {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="div"
+      data-mol-id={dataMolId}
+      className={cm.cn(cm.surface, cm.sp('p', 8), cm.legalPagesContentCard, className)}
+    >
+      {children}
+    </Box>
+  )
 }
 
 /**
@@ -59,22 +257,22 @@ export function ContentPageShell({
   children,
   bare = false,
   containerSize = 'md',
+  className,
 }: ContentPageShellProps): JSX.Element {
   const eyebrow = slot(eyebrowProp)
   const title = slot(titleProp)
   const subtitle = slot(subtitleProp)
   const cm = getClassMap()
 
-  const heroStyle = {
-    background:
-      'linear-gradient(135deg, color-mix(in srgb, var(--mol-color-primary) 14%, var(--mol-color-background)) 0%, var(--mol-color-background) 70%)',
-    borderBottom: '1px solid color-mix(in srgb, var(--mol-color-on-surface) 8%, transparent)',
-  }
-
   return (
     <Box
       as="div"
-      className={cm.cn(cm.flex({ direction: 'col' }), cm.minH('screen'), cm.legalPagesShell)}
+      className={cm.cn(
+        cm.flex({ direction: 'col' }),
+        cm.minH('screen'),
+        cm.legalPagesShell,
+        className,
+      )}
     >
       {header}
 
@@ -86,15 +284,13 @@ export function ContentPageShell({
           as="section"
           data-mol-id={dataMolId}
           className={cm.cn(cm.legalPagesHero, cm.sp('px', 6), cm.sp('py', 16))}
-          webStyle={heroStyle}
+          webStyle={HERO_STYLE}
         >
           <Box
             as="div"
             aria-hidden="true"
             className={cm.legalPagesHeroGlow}
-            webStyle={{
-              background: 'color-mix(in srgb, var(--mol-color-primary) 22%, transparent)',
-            }}
+            webStyle={HERO_GLOW_STYLE}
           />
           <Box
             as="div"

@@ -135,6 +135,7 @@ export const SocialShareButtons: Component<SocialShareButtonsProps> = (props) =>
           )
         }
       </For>
+      {props.children}
     </div>
   )
 }

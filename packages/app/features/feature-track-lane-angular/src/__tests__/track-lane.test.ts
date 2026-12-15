@@ -64,20 +64,24 @@ vi.mock('@molecule/app-angular', async (importOriginal) => ({
 const { clampClipMove, clipToPixels, pixelsToTime, TrackLane } = await import('../index.js')
 
 /**
- * The host template every test mounts: one attribute-selector lane with every
- * input bound, and the template a clip label renders a control from.
+ * Builds the host template: one attribute-selector lane with every input bound,
+ * the template a clip label renders a control from, and optional projected
+ * content.
+ *
+ * @param projected - Optional HTML projected inside `<div mol-track-lane>`.
+ * @returns The Angular template string.
  */
-const TEMPLATE = `<ng-template #labelControl><button>Go</button></ng-template><div mol-track-lane [name]="p['name']" [clips]="p['clips']" [pixelsPerSecond]="p['pixelsPerSecond']" [lane]="p['lane']" [height]="p['height']" [onClipMove]="p['onClipMove']" [onClipResize]="p['onClipResize']" [onClipClick]="p['onClipClick']" [selectedClipId]="p['selectedClipId']" [className]="p['className']"></div>`
+function buildTemplate(projected = ''): string {
+  return `<ng-template #labelControl><button>Go</button></ng-template><div mol-track-lane [name]="p['name']" [clips]="p['clips']" [pixelsPerSecond]="p['pixelsPerSecond']" [lane]="p['lane']" [height]="p['height']" [onClipMove]="p['onClipMove']" [onClipResize]="p['onClipResize']" [onClipClick]="p['onClipClick']" [selectedClipId]="p['selectedClipId']" [className]="p['className']">${projected}</div>`
+}
 
 /** The props the host template binds, and the template its `ng-template` holds. */
-class SpecHost {
+interface SpecHostInstance {
   /** The props the template binds. */
-  p: Record<string, unknown> = {}
+  p: Record<string, unknown>
   /** The template a clip label renders a control from. */
   labelControl?: TemplateRef<unknown>
 }
-// The query as a property decorator applied by call, as the component above is.
-ViewChild('labelControl', { static: true })(SpecHost.prototype, 'labelControl')
 
 /** A mounted spec host: its DOM, its re-render and a teardown. */
 interface Mounted {
@@ -96,20 +100,26 @@ interface Mounted {
  * would write it.
  *
  * @param props - The props object the template reads as `p['name']`.
+ * @param projected - Optional HTML projected inside `<div mol-track-lane>`.
  * @returns The mounted host.
  */
-async function mount(props: Record<string, unknown>): Promise<Mounted> {
+async function mount(props: Record<string, unknown>, projected = ''): Promise<Mounted> {
+  class HostClass implements SpecHostInstance {
+    p: Record<string, unknown> = {}
+    labelControl?: TemplateRef<unknown>
+  }
+  ViewChild('labelControl', { static: true })(HostClass.prototype, 'labelControl')
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
     imports: [TrackLane as Type<unknown>],
     changeDetection: ChangeDetectionStrategy.Eager,
-    template: TEMPLATE,
-  })(SpecHost)
+    template: buildTemplate(projected),
+  })(HostClass)
   const appRef: ApplicationRef = await createApplication({
     providers: [provideZonelessChangeDetection()],
   })
-  const ref: ComponentRef<SpecHost> = createComponent(Host, {
+  const ref: ComponentRef<SpecHostInstance> = createComponent(Host, {
     environmentInjector: appRef.injector,
   })
   ref.instance.p = props
@@ -142,10 +152,11 @@ const mounted: Mounted[] = []
  * Mounts a `TrackLane` with the given props.
  *
  * @param props - Component props.
+ * @param projected - Optional HTML projected inside `<div mol-track-lane>`.
  * @returns The host element.
  */
-const render = async (props: Record<string, unknown>): Promise<HTMLElement> => {
-  const m = await mount(props)
+const render = async (props: Record<string, unknown>, projected = ''): Promise<HTMLElement> => {
+  const m = await mount(props, projected)
   mounted.push(m)
   return m.host
 }
@@ -554,5 +565,19 @@ describe('<TrackLane>', () => {
     const container = await render({ name: 'Empty', clips: [] })
     expect(container.querySelectorAll('[data-mol-id="track-lane-clip"]').length).toBe(0)
     expect(container.querySelector('[data-mol-id="track-lane-body"]')).not.toBeNull()
+  })
+
+  it('merges className onto the root element', async () => {
+    const container = await render({ clips: baseClips, className: 'custom-lane' })
+    const root = container.querySelector('[data-mol-id="track-lane"]')
+    expect(root?.className).toContain('custom-lane')
+  })
+
+  it('renders children when provided', async () => {
+    const container = await render(
+      { clips: baseClips },
+      '<span data-testid="extra-lane">Extra</span>',
+    )
+    expect(container.querySelector('[data-testid="extra-lane"]')?.textContent).toBe('Extra')
   })
 })

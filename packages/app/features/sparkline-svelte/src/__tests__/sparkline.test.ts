@@ -5,7 +5,7 @@
  * assertions, rendered with a real mount (jsdom) and the bonded ClassMap.
  */
 import '@molecule/app-framework-conformance/ui/setup'
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import Sparkline from '../Sparkline.svelte'
@@ -75,5 +75,13 @@ describe('Sparkline', () => {
     const markup = render({ values: [1, 2], color: '#ff0000', className: 'spk-cls' })
     expect(markup).toContain('#ff0000')
     expect(markup).toContain('spk-cls')
+  })
+
+  it('renders children inside the svg', () => {
+    const markup = render({
+      values: [1, 2, 3],
+      children: createRawSnippet(() => ({ render: () => '<title>Sales trend</title>' })),
+    })
+    expect(markup).toContain('<title>Sales trend</title>')
   })
 })

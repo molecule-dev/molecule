@@ -39,13 +39,22 @@ import type { MessageData } from './types.js'
   standalone: true,
   hostDirectives: [MolPlacement],
   imports: [NgTemplateOutlet, MessageBubble],
-  inputs: ['messages', 'selfAuthorId', 'renderDateSeparator', 'emptyState', 'className'],
+  inputs: [
+    'children',
+    'messages',
+    'selfAuthorId',
+    'renderDateSeparator',
+    'emptyState',
+    'className',
+  ],
   // prettier-ignore
-  template: `<span #empty>@if (emptyTemplate(); as emptyTpl) {<ng-container [ngTemplateOutlet]="emptyTpl" />}@else if (hasText(emptyState)) {{{ textOf(emptyState) }}}<ng-content select="[slot=emptyState]"></ng-content></span><div #list [class]="listClasses()">@for (message of messages; track message.id) {<div [class]="rowClasses()">@if (separatorTemplate(); as separatorTpl) {<ng-container [ngTemplateOutlet]="separatorTpl" [ngTemplateOutletContext]="separatorContext(message, $index)" />}<article mol-message-bubble [message]="message" [isSelf]="message.author.id === selfAuthorId"></article></div>}</div>`,
+  template: `<span #empty>@if (emptyTemplate(); as emptyTpl) {<ng-container [ngTemplateOutlet]="emptyTpl" />}@else if (hasText(emptyState)) {{{ textOf(emptyState) }}}<ng-content select="[slot=emptyState]"></ng-content></span><div #list [class]="listClasses()">@for (message of messages ?? []; track message.id) {<div [class]="rowClasses()">@if (separatorTemplate(); as separatorTpl) {<ng-container [ngTemplateOutlet]="separatorTpl" [ngTemplateOutletContext]="separatorContext(message, $index)" />}<article mol-message-bubble [message]="message" [isSelf]="message.author.id === selfAuthorId"></article></div>}<span #defaultContent><ng-content></ng-content>@if (childrenTemplate(); as childrenTpl) {<ng-container [ngTemplateOutlet]="childrenTpl" />}@else if (hasText(children)) {{{ textOf(children) }}}</span></div>`,
 })
 export class MessageList {
+  /** Composable children rendered inside the message list container. */
+  children?: TemplateRef<unknown> | string | null
   /** The messages to render, in order. */
-  messages: MessageData[] = []
+  messages?: MessageData[] = []
   /** When provided, viewer-authored messages flip alignment to the right. */
   selfAuthorId?: string
   /** Optional date separator renderer (React's render prop), as an `ng-template`. */
@@ -59,6 +68,8 @@ export class MessageList {
   @ViewChild('empty') private empty?: ElementRef<HTMLElement>
   /** The feed wrapper (detached while the empty state renders instead). */
   @ViewChild('list') private list?: ElementRef<HTMLElement>
+  /** The projected default children capture wrapper. */
+  @ViewChild('defaultContent') private defaultContent?: ElementRef<HTMLElement>
 
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef)
 
@@ -90,6 +101,14 @@ export class MessageList {
    */
   rowClasses(): string {
     return this.cm().stack(2)
+  }
+
+  /**
+   * The children input as a template, when one was passed.
+   * @returns The template, or null.
+   */
+  childrenTemplate(): TemplateRef<unknown> | null {
+    return isTemplate(this.children) ? this.children : null
   }
 
   /**
@@ -149,7 +168,10 @@ export class MessageList {
     const host = this.host.nativeElement
     const empty = this.empty?.nativeElement
     const list = this.list?.nativeElement
+    const content = this.defaultContent?.nativeElement
+    const composed = hasContent(content)
     const hasEmpty =
+      !composed &&
       (this.messages?.length ?? 0) === 0 &&
       (isTemplate(this.emptyState) || hasText(this.emptyState) || hasContent(empty))
     if (hasEmpty) {
@@ -162,6 +184,8 @@ export class MessageList {
     }
     setElementPresent(empty, false)
     setElementPresent(list, !hasEmpty)
+    setElementPresent(content, false)
+    placeContentBefore(content, content)
     // React's root is the fragment: everything renders in the host's place, and the host
     // itself leaves the page.
     placeContentBefore(host, host)

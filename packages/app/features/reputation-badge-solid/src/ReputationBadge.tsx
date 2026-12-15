@@ -130,6 +130,7 @@ export const ReputationBadge: Component<ReputationBadgeProps> = (props) => {
             </span>
             <Badge color={color()}>{label()}</Badge>
           </div>
+          {props.children}
         </div>
       ) : (
         <span
@@ -141,6 +142,7 @@ export const ReputationBadge: Component<ReputationBadgeProps> = (props) => {
             {formattedScore()}
           </span>
           <Badge color={color()}>{label()}</Badge>
+          {props.children}
         </span>
       )}
     </>

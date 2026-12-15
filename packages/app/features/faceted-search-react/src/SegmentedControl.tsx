@@ -22,6 +22,8 @@ export interface SegmentedControlProps<T extends string> {
   value: T
   onChange: (next: T) => void
   className?: string
+  /** Extra controls or content rendered inside the tablist after the segment tabs. */
+  children?: ReactNode
 }
 
 /** Pill segmented control. */
@@ -30,6 +32,7 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   className,
+  children,
 }: SegmentedControlProps<T>): JSX.Element {
   const cm = getClassMap()
   return (
@@ -59,6 +62,7 @@ export function SegmentedControl<T extends string>({
           {opt.label}
         </Pressable>
       ))}
+      {children}
     </Box>
   )
 }

@@ -7,6 +7,8 @@
  * @module
  */
 
+import type { Snippet } from 'svelte'
+
 import type { PickedFile } from '@molecule/app-filesystem'
 
 /** Discriminator for the supported survey question kinds. */
@@ -196,4 +198,6 @@ export interface SurveyQuestionProps {
   readOnly?: boolean
   /** Optional extra classes on the root wrapper. */
   className?: string
+  /** Optional children rendered inside the question container. */
+  children?: Snippet | string
 }

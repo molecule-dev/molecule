@@ -8,10 +8,12 @@
 import type { JSX } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import type { KeyboardShortcutsPanelProps, ShortcutEntry } from '@molecule/app-ide-panel-logic'
+import type { ShortcutEntry } from '@molecule/app-ide-panel-logic'
 import { useThemeMode, useTranslation } from '@molecule/app-react'
 import { getClassMap, type KitKeyboardEvent } from '@molecule/app-ui'
 import { Modal } from '@molecule/app-ui-react'
+
+import type { KeyboardShortcutsPanelProps } from '../types.js'
 
 /**
  * Groups shortcuts by category, preserving insertion order.
@@ -66,6 +68,8 @@ function KeyBadge({ children, isLight }: { children: string; isLight: boolean })
  * @returns The keyboard shortcuts panel element.
  */
 export function KeyboardShortcutsPanel({
+  children,
+  className,
   shortcuts,
   onDismiss,
 }: KeyboardShortcutsPanelProps): JSX.Element {
@@ -134,6 +138,7 @@ export function KeyboardShortcutsPanel({
 
   return (
     <Modal
+      className={cm.cn(className) || undefined}
       open
       onClose={onDismiss}
       ref={dialogRef}
@@ -288,6 +293,7 @@ export function KeyboardShortcutsPanel({
           defaultValue: 'Arrow keys to navigate · Enter to run · Esc to close',
         })}
       </div>
+      {children}
     </Modal>
   )
 }

@@ -21,6 +21,8 @@ export interface KanbanBoardProps {
   renderHeaderActions?: (column: KanbanColumnData) => ReactNode
   /** Optional per-column footer renderer (e.g. "+ Add card"). */
   renderFooter?: (column: KanbanColumnData) => ReactNode
+  /** Additional content after the columns. */
+  children?: ReactNode
   /** Extra classes on the outer board wrapper. */
   className?: string
 }
@@ -49,6 +51,7 @@ export function KanbanBoard({
   onCardClick,
   renderHeaderActions,
   renderFooter,
+  children,
   className,
 }: KanbanBoardProps): JSX.Element {
   const cm = getClassMap()
@@ -116,6 +119,7 @@ export function KanbanBoard({
           />
         </Box>
       ))}
+      {children}
     </Box>
   )
   return DragScope ? <DragScope onDragEnd={moveCard}>{board}</DragScope> : board

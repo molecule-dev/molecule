@@ -72,7 +72,8 @@ import { getClassMap } from '@molecule/app-ui'
         (input)="onMaxInput($event)"
         [class]="endpointInputClasses()"
       /><span [class]="endpointClasses()">{{ fmt(high()) }}</span>
-    </div>`,
+    </div>
+    <ng-content></ng-content>`,
 })
 export class PriceRangeSlider implements AfterViewInit, DoCheck {
   /** Minimum possible value. */

@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { VNodeChild } from 'vue'
+
 /** A single step entry in a StatusTimeline. */
 export interface StatusTimelineStep {
   /** Stable identifier for this step (used as the Vue key). */
@@ -24,4 +26,6 @@ export interface StatusTimelineProps {
   className?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
+  /** Optional children rendered inside the `<ol>` list. */
+  children?: VNodeChild
 }

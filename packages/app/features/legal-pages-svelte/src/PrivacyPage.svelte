@@ -17,6 +17,7 @@
     introDefault = 'This is the Privacy page. Replace this placeholder with real content.',
     children,
     stackGap,
+    className,
   }: PrivacyPageProps = $props()
 
   const { t } = useTranslation()
@@ -25,7 +26,7 @@
   const intro = $derived(t(introKey, {}, { defaultValue: introDefault }))
 </script>
 
-<LegalPageLayout dataMolId="page-privacy" {stackGap}>
+<LegalPageLayout dataMolId="page-privacy" {stackGap} {className}>
   {#snippet title()}{pageTitle}{/snippet}
   <ContentOrElse>
     {@render children?.()}

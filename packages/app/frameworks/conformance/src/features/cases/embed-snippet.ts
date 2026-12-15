@@ -66,9 +66,9 @@ export const embedSnippetFeature: FeatureCases = {
           interactions: [{ type: 'props', props: { className: 'second-token' } }],
         },
         {
-          name: 'children are ignored',
+          name: 'renders custom children',
           props: { template: TEMPLATE },
-          children: ['Ignored child'],
+          children: ['Custom child'],
         },
         {
           name: 'width and height controls',

@@ -34,6 +34,8 @@ export interface FeatureFlagRowProps {
   flag: FeatureFlag
   /** Called when an environment toggles. */
   onToggle: (flagKey: string, envId: string, next: boolean) => void
+  /** Optional custom content rendered inside the row. */
+  children?: ReactNode
   /** Extra classes. */
   className?: string
 }
@@ -72,7 +74,12 @@ function flagTypeLabel(type: FlagType, t: Translate): string {
  * display. Use inside a grid or table to build a flags dashboard.
  * @param props - Component props (see {@link FeatureFlagRowProps}).
  */
-export function FeatureFlagRow({ flag, onToggle, className }: FeatureFlagRowProps): JSX.Element {
+export function FeatureFlagRow({
+  flag,
+  onToggle,
+  children,
+  className,
+}: FeatureFlagRowProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
   return (
@@ -127,6 +134,7 @@ export function FeatureFlagRow({ flag, onToggle, className }: FeatureFlagRowProp
           </Box>
         ))}
       </Box>
+      {children}
     </Box>
   )
 }

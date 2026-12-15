@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 
 import { getClassMap } from '@molecule/app-ui'
 import { Avatar } from '@molecule/app-ui-react'
@@ -11,6 +11,11 @@ export interface ActivityFeedItemProps {
   item: ActivityFeedItemData
   /** Extra classes on the row wrapper. */
   className?: string
+  /**
+   * Extra content rendered inside the row, after the body column (a trailing
+   * part of the row). Omitted: nothing extra is rendered.
+   */
+  children?: ReactNode
 }
 
 /**
@@ -19,7 +24,11 @@ export interface ActivityFeedItemProps {
  * Shape: `[avatar|icon] [actor verb target · timestamp] [body]`.
  * @param props - Component props (see {@link ActivityFeedItemProps}).
  */
-export function ActivityFeedItem({ item, className }: ActivityFeedItemProps): JSX.Element {
+export function ActivityFeedItem({
+  item,
+  className,
+  children,
+}: ActivityFeedItemProps): JSX.Element {
   const cm = getClassMap()
   return (
     <Box as="article" className={cm.cn(cm.flex({ align: 'start', gap: 'sm' }), className)}>
@@ -48,6 +57,7 @@ export function ActivityFeedItem({ item, className }: ActivityFeedItemProps): JS
           </Box>
         )}
       </Box>
+      {children}
     </Box>
   )
 }

@@ -7,7 +7,7 @@
  * @module
  */
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
@@ -175,5 +175,23 @@ describe('<StageTimeline>', () => {
     const container = render({ stages: STAGES, currentIndex: 0 })
     expect(container.querySelector('[role="list"]')).not.toBeNull()
     expect(container.querySelectorAll('[role="listitem"]')).toHaveLength(STAGES.length)
+  })
+
+  it('merges className onto the root element', () => {
+    const container = render({ stages: STAGES, currentIndex: 0, className: 'custom-timeline' })
+    const root = container.querySelector('[role="list"]')!
+    expect(root.className).toContain('custom-timeline')
+  })
+
+  it('renders children inside the timeline', () => {
+    const container = render({
+      stages: STAGES,
+      currentIndex: 1,
+      children: createRawSnippet(() => ({
+        render: () => '<div data-testid="timeline-extra">Extra details</div>',
+      })),
+    })
+    const root = container.querySelector('[role="list"]')!
+    expect(root.querySelector('[data-testid="timeline-extra"]')?.textContent).toBe('Extra details')
   })
 })

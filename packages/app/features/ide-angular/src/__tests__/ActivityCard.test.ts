@@ -71,7 +71,7 @@ const ActivityCardHost = Component({
   standalone: true,
   imports: [ActivityCard],
   changeDetection: ChangeDetectionStrategy.Eager,
-  template: `<button mol-activity-card [activity]="p['activity']" [onActivityClick]="p['onActivityClick']"></button>`,
+  template: `<button mol-activity-card [activity]="p['activity']" [onActivityClick]="p['onActivityClick']" [className]="p['className']">@if (p['children']) {<strong>{{ p['children'] }}</strong>}</button>`,
 })(
   class ActivityCardHost {
     /** The props the current mount renders with. */
@@ -116,9 +116,13 @@ afterEach(async () => {
  * Render the card the way ChatPanel does.
  *
  * @param activity - The activity to render.
+ * @param props - Additional card inputs and projected text.
  * @returns The mounted host element.
  */
-async function renderCard(activity: Activity): Promise<HTMLElement> {
+async function renderCard(
+  activity: Activity,
+  props: Record<string, unknown> = {},
+): Promise<HTMLElement> {
   if (current) {
     current.appRef.destroy()
     current.container.remove()
@@ -138,7 +142,7 @@ async function renderCard(activity: Activity): Promise<HTMLElement> {
   )
   container.appendChild(ref.location.nativeElement as HTMLElement)
   appRef.attachView(ref.hostView)
-  ref.instance.p = { activity, onActivityClick: undefined }
+  ref.instance.p = { activity, onActivityClick: undefined, ...props }
   ref.changeDetectorRef.markForCheck()
   current = { appRef, ref, container }
   current.appRef.tick()
@@ -149,6 +153,16 @@ async function renderCard(activity: Activity): Promise<HTMLElement> {
 }
 
 describe('ActivityCard channel icons — IDE8', () => {
+  it('renders children and merges className on the component root', async () => {
+    const container = await renderCard(activityFor('email'), {
+      className: 'custom-card',
+      children: 'Details',
+    })
+    const card = container.querySelector('button.custom-card')
+    expect(card?.classList.contains(classMap.w('full'))).toBe(true)
+    expect(card?.lastElementChild?.textContent).toBe('Details')
+  })
+
   it('leads with the channel-specific themed SVG glyph for every type (never an emoji)', async () => {
     const seen = new Set<string>()
     for (const type of ACTIVITY_TYPES) {

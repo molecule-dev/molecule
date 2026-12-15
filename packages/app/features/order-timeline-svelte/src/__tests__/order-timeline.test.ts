@@ -8,7 +8,7 @@
  * @module
  */
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // A ClassMap proxy echoing each accessed member back as its token (e.g.
@@ -98,5 +98,14 @@ describe('OrderTimeline', () => {
   it('forwards className', () => {
     const markup = render({ milestones, className: 'ot-cls' })
     expect(markup).toContain('ot-cls')
+  })
+
+  it('renders children inside the timeline wrapper', () => {
+    const children: Snippet = createRawSnippet(() => ({
+      render: () => '<span data-tracking="123">Track package</span>',
+    }))
+    const markup = render({ milestones, children })
+    expect(markup).toContain('data-tracking="123"')
+    expect(markup).toContain('Track package')
   })
 })

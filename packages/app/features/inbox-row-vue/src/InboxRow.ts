@@ -28,6 +28,129 @@ const nodeValue = (prop: VNodeChild, slot: (() => VNodeChild[]) | undefined): VN
   // An empty list renders nothing, as React's slot() treats it.
   toChildArray(prop !== undefined ? prop : slot?.())
 
+/** The flexible column for message content. */
+export const InboxRowBody = defineComponent({
+  name: 'InboxRowBody',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return () =>
+      h(
+        'div',
+        {
+          class: cm.cn(cm.flex1, cm.stack(0), props.className),
+          'data-mol-id': props.dataMolId,
+          style: { minWidth: '0px' },
+        },
+        slots.default ? slots.default() : toChildArray(props.children),
+      )
+  },
+})
+
+/** The sender name. */
+export const InboxRowSender = defineComponent({
+  name: 'InboxRowSender',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return () =>
+      h(
+        'span',
+        { class: cm.cn(cm.textSize('sm'), props.className), 'data-mol-id': props.dataMolId },
+        slots.default ? slots.default() : toChildArray(props.children),
+      )
+  },
+})
+
+/** The subject line. */
+export const InboxRowSubject = defineComponent({
+  name: 'InboxRowSubject',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return () =>
+      h(
+        'span',
+        { class: cm.cn(cm.textSize('sm'), props.className), 'data-mol-id': props.dataMolId },
+        slots.default ? slots.default() : toChildArray(props.children),
+      )
+  },
+})
+
+/** The message preview. */
+export const InboxRowPreview = defineComponent({
+  name: 'InboxRowPreview',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return () =>
+      h(
+        'span',
+        {
+          class: cm.cn(cm.textSize('sm'), cm.sp('ml', 2), props.className),
+          'data-mol-id': props.dataMolId,
+          style: { opacity: '0.6' },
+        },
+        slots.default ? slots.default() : toChildArray(props.children),
+      )
+  },
+})
+
+/** The group of message labels. */
+export const InboxRowLabels = defineComponent({
+  name: 'InboxRowLabels',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return () =>
+      h(
+        'span',
+        {
+          class: cm.cn(
+            cm.flex({ align: 'center', gap: 'xs' }),
+            cm.position('relative'),
+            props.className,
+          ),
+          'data-mol-id': props.dataMolId,
+        },
+        slots.default ? slots.default() : toChildArray(props.children),
+      )
+  },
+})
+
+/** The selection control above the row open button. */
+export const InboxRowSelection = defineComponent({
+  name: 'InboxRowSelection',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return () =>
+      h(
+        'span',
+        { class: cm.cn(cm.position('relative'), props.className), 'data-mol-id': props.dataMolId },
+        slots.default ? slots.default() : toChildArray(props.children),
+      )
+  },
+})
+
+/** The message timestamp. */
+export const InboxRowTimestamp = defineComponent({
+  name: 'InboxRowTimestamp',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return () =>
+      h(
+        'span',
+        {
+          class: cm.cn(cm.textSize('xs'), cm.shrink0, props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        slots.default ? slots.default() : toChildArray(props.children),
+      )
+  },
+})
+
 /**
  * Inbox / email message list row — sender + subject + preview + timestamp +
  * unread/star indicators. Generalizes beyond email to any "message list" UI
@@ -39,6 +162,7 @@ const nodeValue = (prop: VNodeChild, slot: (() => VNodeChild[]) | undefined): VN
 export const InboxRow = defineComponent({
   name: 'InboxRow',
   props: {
+    children: null,
     sender: { type: null, default: undefined },
     senderAvatarSrc: { type: String, default: undefined },
     subject: { type: null, default: undefined },
@@ -69,6 +193,18 @@ export const InboxRow = defineComponent({
     const nameId = useId()
 
     return (): VNode => {
+      const defaultChildren = toChildArray(slots.default ? slots.default() : props.children)
+      const sender = nodeValue(props.sender, slots.sender)
+      const subject = nodeValue(props.subject, slots.subject)
+      const preview = nodeValue(props.preview, slots.preview)
+      const labels = nodeValue(props.labels, slots.labels)
+      const showMessage =
+        !defaultChildren.length ||
+        !!(sender.length || subject.length || preview.length || labels.length)
+      const contentId =
+        props.onClick && defaultChildren.length && !sender.length && !subject.length
+          ? `${nameId}-content`
+          : undefined
       const senderId = props.onClick ? `${nameId}-sender` : undefined
       const subjectId = props.onClick ? `${nameId}-subject` : undefined
       const openLabelledBy = props.onClick ? `${nameId}-sender ${nameId}-subject` : undefined
@@ -95,7 +231,7 @@ export const InboxRow = defineComponent({
         children.push(
           h('button', {
             type: 'button',
-            'aria-labelledby': openLabelledBy,
+            'aria-labelledby': contentId ?? openLabelledBy,
             'data-mol-id': 'inbox-row-open',
             onClick: () => props.onClick?.(),
             class: cm.cn(cm.position('absolute'), cm.inset0, cm.cursorPointer),
@@ -140,7 +276,7 @@ export const InboxRow = defineComponent({
         )
       }
 
-      if (!props.hideAvatar) {
+      if (!props.hideAvatar && (showMessage || props.senderAvatarSrc != null)) {
         children.push(
           h(Avatar, {
             src: props.senderAvatarSrc,
@@ -152,15 +288,9 @@ export const InboxRow = defineComponent({
       }
 
       const isSingleLine = props.layout === 'single-line'
-      const labels = nodeValue(props.labels, slots.labels)
       const subjectRow: VNodeChild[] = [
-        h(
-          'span',
-          { id: subjectId, class: cm.textSize('sm') },
-          nodeValue(props.subject, slots.subject),
-        ),
+        h('span', { id: subjectId, class: cm.textSize('sm') }, subject),
       ]
-      const preview = nodeValue(props.preview, slots.preview)
       if (preview.length > 0) {
         subjectRow.push(
           h(
@@ -174,13 +304,9 @@ export const InboxRow = defineComponent({
         )
       }
 
-      if (isSingleLine) {
+      if (showMessage && isSingleLine) {
         const singleRow: VNodeChild[] = [
-          h(
-            'span',
-            { id: senderId, class: cm.cn(cm.textSize('sm'), cm.shrink0) },
-            nodeValue(props.sender, slots.sender),
-          ),
+          h('span', { id: senderId, class: cm.cn(cm.textSize('sm'), cm.shrink0) }, sender),
         ]
         if (labels.length > 0) {
           singleRow.push(
@@ -222,14 +348,10 @@ export const InboxRow = defineComponent({
             singleRow,
           ),
         )
-      } else {
+      } else if (showMessage) {
         const senderRow: VNodeChild[] = [
           // The id names the open button (React's two `aria-labelledby` ids).
-          h(
-            'span',
-            { id: senderId, class: cm.textSize('sm') },
-            nodeValue(props.sender, slots.sender),
-          ),
+          h('span', { id: senderId, class: cm.textSize('sm') }, sender),
         ]
         if (labels.length > 0) {
           senderRow.push(
@@ -293,6 +415,7 @@ export const InboxRow = defineComponent({
       return h(
         'div',
         {
+          id: contentId,
           class: cm.cn(
             cm.flex({ align: 'center', gap: 'sm' }),
             cm.sp('px', 3),
@@ -302,7 +425,7 @@ export const InboxRow = defineComponent({
           ),
           style: props.unread ? { fontWeight: '600' } : undefined,
         },
-        children,
+        [...children, ...defaultChildren],
       )
     }
   },

@@ -46,8 +46,9 @@ export const TagInput = defineComponent({
     className: String,
     classNames: Object as PropType<TagInputClassNames>,
     renderTag: Function as PropType<(tag: string, index: number, remove: () => void) => VNodeChild>,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const { draft, inputProps, remove } = useTagInput(() => ({
@@ -57,8 +58,13 @@ export const TagInput = defineComponent({
       maxTags: props.maxTags,
     }))
 
-    return (): VNodeChild =>
-      h(
+    return (): VNodeChild => {
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      return h(
         'div',
         {
           class: cm.cn(
@@ -94,7 +100,9 @@ export const TagInput = defineComponent({
               props.placeholder ?? t('tagInput.placeholder', {}, { defaultValue: 'Add a tag…' }),
             class: cm.cn(cm.flex1, cm.input(), props.classNames?.input),
           }),
+          ...defaultChildren,
         ],
       )
+    }
   },
 })

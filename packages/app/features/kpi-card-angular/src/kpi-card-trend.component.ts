@@ -22,12 +22,13 @@ import type { KpiTrendDirection } from './types.js'
 @Component({
   selector: 'span[mol-kpi-card-trend]',
   standalone: true,
-  inputs: ['delta', 'direction', 'suffix', 'className'],
+  inputs: ['delta', 'direction', 'suffix', 'className', 'dataMolId'],
   host: {
     '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
   },
   // prettier-ignore
-  template: `<span aria-hidden="true">{{ arrow() }}</span><span>{{ amount() }}</span>`,
+  template: `<span aria-hidden="true">{{ arrow() }}</span><span>{{ amount() }}</span><ng-content></ng-content>`,
 })
 export class KpiCardTrend {
   /** Numeric delta to display (sign drives direction when `direction` is omitted). */
@@ -38,6 +39,8 @@ export class KpiCardTrend {
   suffix?: string
   /** Extra classes. */
   className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
 
   /**
    * The current class map.

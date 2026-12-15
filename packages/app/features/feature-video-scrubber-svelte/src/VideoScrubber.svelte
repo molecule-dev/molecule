@@ -39,6 +39,7 @@
     thumbnailHeight = DEFAULT_THUMBNAIL_HEIGHT,
     id,
     className,
+    children,
   }: VideoScrubberProps = $props()
 
   const cm = $derived(getClassMap())
@@ -237,5 +238,5 @@
           { defaultValue: '/ {{total}} frames' },
         )}</span
       >
-    </div>{/if}
+    </div>{/if}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

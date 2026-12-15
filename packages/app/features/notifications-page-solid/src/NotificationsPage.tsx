@@ -342,6 +342,7 @@ export function NotificationsPage(props: NotificationsPageProps): JSX.Element {
           </button>
         </nav>
       ) : null}
+      {props.children}
     </section>
   )
 }

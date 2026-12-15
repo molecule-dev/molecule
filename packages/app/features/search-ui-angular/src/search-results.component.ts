@@ -151,6 +151,7 @@ class ResultsRow {
         {{ activeText() }}
       </p>
     }
+    <ng-content></ng-content>
     <ng-template #rowBody let-hit>
       <span [class]="cm().flex({ align: 'baseline', wrap: 'wrap', gap: 2 })">
         <span [class]="titleClasses(hit)">

@@ -448,6 +448,7 @@ export function AudioMixer(props: AudioMixerProps): JSX.Element {
           </>
         )}
       </Show>
+      {props.children}
     </div>
   )
 }

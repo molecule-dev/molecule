@@ -12,6 +12,7 @@
 import type { JSX, ReactNode } from 'react'
 
 import { useLocale, useTranslation } from '@molecule/app-react'
+import { slot } from '@molecule/app-react/render'
 import { getClassMap } from '@molecule/app-ui'
 import { Box, Pressable, TableBox, TableCell, Text } from '@molecule/app-ui-react/elements'
 
@@ -19,7 +20,9 @@ import type { CategoryStyle, TransactionRowData } from './types.js'
 
 /** Props for the {@link TransactionsTable} component. */
 export interface TransactionsTableProps {
-  transactions: TransactionRowData[]
+  /** Content to compose directly inside the table shell. */
+  children?: ReactNode
+  transactions?: TransactionRowData[]
   loading?: boolean
   error?: ReactNode
   onRetry?: () => void
@@ -78,8 +81,149 @@ export interface TransactionsTableProps {
  */
 const NEUTRAL_ICON = 'receipt'
 
+/** Content and attributes shared by all transactions table regions. */
+export interface TransactionsTableRegionProps extends Pick<
+  TransactionsTableProps,
+  'children' | 'className'
+> {
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link TransactionsTableHeader}. */
+export type TransactionsTableHeaderProps = TransactionsTableRegionProps
+
+/** Props for {@link TransactionsTableBody}. */
+export type TransactionsTableBodyProps = TransactionsTableRegionProps
+
+/** Props for {@link TransactionsTableEmpty}. */
+export type TransactionsTableEmptyProps = TransactionsTableRegionProps
+
+/** Props for {@link TransactionsTableError}. */
+export type TransactionsTableErrorProps = TransactionsTableRegionProps
+
+/** Props for {@link TransactionsTableFooter}. */
+export type TransactionsTableFooterProps = TransactionsTableRegionProps
+
+/**
+ * Header or toolbar region above the transactions table content.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function TransactionsTableHeader({
+  children,
+  className,
+  dataMolId,
+}: TransactionsTableHeaderProps): JSX.Element {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="div"
+      className={cm.cn(
+        cm.sp('px', 6),
+        cm.sp('py', 4),
+        cm.flex({ align: 'center', justify: 'between', gap: 'sm' }),
+        className,
+      )}
+      data-mol-id={dataMolId}
+    >
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * Scrollable body container for composed table markup.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function TransactionsTableBody({
+  children,
+  className,
+  dataMolId,
+}: TransactionsTableBodyProps): JSX.Element {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="div"
+      className={cm.cn(cm.transactionsTableScroller, className)}
+      data-mol-id={dataMolId}
+    >
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * Centered empty-state region inside the transactions table shell.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function TransactionsTableEmpty({
+  children,
+  className,
+  dataMolId,
+}: TransactionsTableEmptyProps): JSX.Element {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="div"
+      className={cm.cn(cm.sp('p', 12), cm.textCenter, cm.stack(4), className)}
+      data-mol-id={dataMolId}
+    >
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * Alert error-state region inside the transactions table shell.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function TransactionsTableError({
+  children,
+  className,
+  dataMolId,
+}: TransactionsTableErrorProps): JSX.Element {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="div"
+      role="alert"
+      className={cm.cn(cm.sp('p', 10), cm.textCenter, className)}
+      data-mol-id={dataMolId}
+    >
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * Footer region below the transactions table content (typically pagination or summary).
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function TransactionsTableFooter({
+  children,
+  className,
+  dataMolId,
+}: TransactionsTableFooterProps): JSX.Element {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="div"
+      className={cm.cn(cm.sp('px', 6), cm.sp('py', 4), className)}
+      data-mol-id={dataMolId}
+    >
+      {children}
+    </Box>
+  )
+}
+
 /** Renders a pageable financial transactions table with loading, error, and empty states. */
 export function TransactionsTable({
+  children,
   transactions,
   loading,
   error,
@@ -100,6 +244,8 @@ export function TransactionsTable({
   // An explicit `formatAmount` / `formatDate` prop still wins.
   const activeLocale = useLocale()
   const cm = getClassMap()
+  const rows = transactions ?? []
+  const hasChildren = slot(children) != null
 
   const defaultAmountFormat = (n: number): string => {
     if (!Number.isFinite(n)) return ''
@@ -172,7 +318,7 @@ export function TransactionsTable({
     )
   }
 
-  if (transactions.length === 0 && emptyState) {
+  if (rows.length === 0 && emptyState) {
     return (
       <Box
         as="div"
@@ -190,190 +336,197 @@ export function TransactionsTable({
     )
   }
 
+  const showTable = transactions !== undefined || !hasChildren
+
   return (
     <Box as="div" className={cm.cn(cm.transactionsTableShell, className)}>
-      <Box as="div" className={cm.cn(cm.transactionsTableScroller)}>
-        <TableBox as="table" className={cm.cn(cm.w('full'), cm.transactionsTableTable)}>
-          <TableBox as="thead">
-            <TableBox as="tr" className={cm.cn(cm.transactionsTableHeadRow)}>
-              {(
-                [
-                  {
-                    key: 'date',
-                    label:
-                      headers?.date ??
-                      t('transactionsTable.header.date', undefined, { defaultValue: 'Date' }),
-                    right: false,
-                  },
-                  {
-                    key: 'description',
-                    label:
-                      headers?.description ??
-                      t('transactionsTable.header.description', undefined, {
-                        defaultValue: 'Description',
-                      }),
-                    right: false,
-                  },
-                  {
-                    key: 'category',
-                    label:
-                      headers?.category ??
-                      t('transactionsTable.header.category', undefined, {
-                        defaultValue: 'Category',
-                      }),
-                    right: false,
-                  },
-                  {
-                    key: 'account',
-                    label:
-                      headers?.account ??
-                      t('transactionsTable.header.account', undefined, { defaultValue: 'Account' }),
-                    right: false,
-                  },
-                  {
-                    key: 'amount',
-                    label:
-                      headers?.amount ??
-                      t('transactionsTable.header.amount', undefined, { defaultValue: 'Amount' }),
-                    right: true,
-                  },
-                ] as const
-              ).map((h) => (
-                <TableCell
-                  as="th"
-                  key={h.key}
-                  className={cm.cn(
-                    cm.sp('px', 6),
-                    cm.sp('py', 5),
-                    cm.textSize('xs'),
-                    cm.fontWeight('bold'),
-                    cm.transactionsTableHeaderCell,
-                    h.right ? cm.textRight : '',
-                  )}
-                >
-                  {h.label}
-                </TableCell>
-              ))}
-            </TableBox>
-          </TableBox>
-          <TableBox as="tbody" className={cm.cn(cm.transactionsTableBody)}>
-            {transactions.map((tx) => {
-              const catKey = tx.categoryKey.toLowerCase()
-              // A caller-supplied style is the caller's colour data, applied
-              // inline; a key without one falls back to the theme's neutral
-              // chip (`cm.surfaceSecondary` + `cm.textMuted`), so no inline
-              // colour overrides those classes.
-              const catStyle = categoryStyles?.[catKey]
-              const neutralChip = !catStyle
-              const isIncome = tx.isIncome ?? tx.amount >= 0
-              return (
-                <TableBox
-                  as="tr"
-                  key={tx.id}
-                  data-mol-id="transactions-table-row"
-                  className={cm.cn(onRowClick ? cm.cursorPointer : '', cm.transactionsTableRow)}
-                  onClick={onRowClick ? () => onRowClick(tx) : undefined}
-                >
+      {showTable && (
+        <Box as="div" className={cm.cn(cm.transactionsTableScroller)}>
+          <TableBox as="table" className={cm.cn(cm.w('full'), cm.transactionsTableTable)}>
+            <TableBox as="thead">
+              <TableBox as="tr" className={cm.cn(cm.transactionsTableHeadRow)}>
+                {(
+                  [
+                    {
+                      key: 'date',
+                      label:
+                        headers?.date ??
+                        t('transactionsTable.header.date', undefined, { defaultValue: 'Date' }),
+                      right: false,
+                    },
+                    {
+                      key: 'description',
+                      label:
+                        headers?.description ??
+                        t('transactionsTable.header.description', undefined, {
+                          defaultValue: 'Description',
+                        }),
+                      right: false,
+                    },
+                    {
+                      key: 'category',
+                      label:
+                        headers?.category ??
+                        t('transactionsTable.header.category', undefined, {
+                          defaultValue: 'Category',
+                        }),
+                      right: false,
+                    },
+                    {
+                      key: 'account',
+                      label:
+                        headers?.account ??
+                        t('transactionsTable.header.account', undefined, {
+                          defaultValue: 'Account',
+                        }),
+                      right: false,
+                    },
+                    {
+                      key: 'amount',
+                      label:
+                        headers?.amount ??
+                        t('transactionsTable.header.amount', undefined, { defaultValue: 'Amount' }),
+                      right: true,
+                    },
+                  ] as const
+                ).map((h) => (
                   <TableCell
-                    as="td"
+                    as="th"
+                    key={h.key}
                     className={cm.cn(
                       cm.sp('px', 6),
                       cm.sp('py', 5),
-                      cm.textSize('sm'),
-                      cm.transactionsTableDateCell,
+                      cm.textSize('xs'),
+                      cm.fontWeight('bold'),
+                      cm.transactionsTableHeaderCell,
+                      h.right ? cm.textRight : '',
                     )}
                   >
-                    {dateFormatter(tx.date)}
+                    {h.label}
                   </TableCell>
-                  <TableCell as="td" className={cm.cn(cm.sp('px', 6), cm.sp('py', 5))}>
-                    <Box
-                      as="div"
+                ))}
+              </TableBox>
+            </TableBox>
+            <TableBox as="tbody" className={cm.cn(cm.transactionsTableBody)}>
+              {rows.map((tx) => {
+                const catKey = tx.categoryKey.toLowerCase()
+                // A caller-supplied style is the caller's colour data, applied
+                // inline; a key without one falls back to the theme's neutral
+                // chip (`cm.surfaceSecondary` + `cm.textMuted`), so no inline
+                // colour overrides those classes.
+                const catStyle = categoryStyles?.[catKey]
+                const neutralChip = !catStyle
+                const isIncome = tx.isIncome ?? tx.amount >= 0
+                return (
+                  <TableBox
+                    as="tr"
+                    key={tx.id}
+                    data-mol-id="transactions-table-row"
+                    className={cm.cn(onRowClick ? cm.cursorPointer : '', cm.transactionsTableRow)}
+                    onClick={onRowClick ? () => onRowClick(tx) : undefined}
+                  >
+                    <TableCell
+                      as="td"
                       className={cm.cn(
-                        cm.flex({ align: 'center' }),
-                        cm.transactionsTableDescriptionRow,
+                        cm.sp('px', 6),
+                        cm.sp('py', 5),
+                        cm.textSize('sm'),
+                        cm.transactionsTableDateCell,
                       )}
                     >
-                      {/* The tile's fill is layout-neutral (`style`, drawn on every renderer);
-                          its glyph colour is paint only the web inherits (`webStyle`). */}
+                      {dateFormatter(tx.date)}
+                    </TableCell>
+                    <TableCell as="td" className={cm.cn(cm.sp('px', 6), cm.sp('py', 5))}>
                       <Box
                         as="div"
                         className={cm.cn(
-                          cm.w(10),
-                          cm.h(10),
-                          cm.roundedFull,
-                          cm.flex({ align: 'center', justify: 'center' }),
-                          neutralChip && [cm.surfaceSecondary, cm.textMuted],
+                          cm.flex({ align: 'center' }),
+                          cm.transactionsTableDescriptionRow,
                         )}
-                        style={catStyle ? { backgroundColor: catStyle.bg } : undefined}
-                        webStyle={catStyle ? { color: catStyle.color } : undefined}
                       >
-                        {/* The ligature name is font data, not text; the chip names the category. */}
-                        <Text as="span" aria-hidden="true" className={cm.iconGlyphFont}>
-                          {catStyle?.icon ?? NEUTRAL_ICON}
+                        {/* The tile's fill is layout-neutral (`style`, drawn on every renderer);
+                          its glyph colour is paint only the web inherits (`webStyle`). */}
+                        <Box
+                          as="div"
+                          className={cm.cn(
+                            cm.w(10),
+                            cm.h(10),
+                            cm.roundedFull,
+                            cm.flex({ align: 'center', justify: 'center' }),
+                            neutralChip && [cm.surfaceSecondary, cm.textMuted],
+                          )}
+                          style={catStyle ? { backgroundColor: catStyle.bg } : undefined}
+                          webStyle={catStyle ? { color: catStyle.color } : undefined}
+                        >
+                          {/* The ligature name is font data, not text; the chip names the category. */}
+                          <Text as="span" aria-hidden="true" className={cm.iconGlyphFont}>
+                            {catStyle?.icon ?? NEUTRAL_ICON}
+                          </Text>
+                        </Box>
+                        <Text
+                          as="span"
+                          className={cm.cn(cm.fontWeight('bold'), cm.transactionsTableDescription)}
+                        >
+                          {tx.description}
                         </Text>
                       </Box>
+                    </TableCell>
+                    <TableCell as="td" className={cm.cn(cm.sp('px', 6), cm.sp('py', 5))}>
                       <Text
                         as="span"
-                        className={cm.cn(cm.fontWeight('bold'), cm.transactionsTableDescription)}
+                        className={cm.cn(
+                          cm.sp('px', 3),
+                          cm.sp('py', 1),
+                          cm.fontWeight('bold'),
+                          cm.roundedFull,
+                          cm.transactionsTableCategoryChip,
+                          neutralChip && [cm.surfaceSecondary, cm.textMuted],
+                        )}
+                        style={
+                          catStyle
+                            ? { backgroundColor: catStyle.bg, color: catStyle.color }
+                            : undefined
+                        }
                       >
-                        {tx.description}
+                        {tx.categoryLabel}
                       </Text>
-                    </Box>
-                  </TableCell>
-                  <TableCell as="td" className={cm.cn(cm.sp('px', 6), cm.sp('py', 5))}>
-                    <Text
-                      as="span"
+                    </TableCell>
+                    <TableCell
+                      as="td"
                       className={cm.cn(
-                        cm.sp('px', 3),
-                        cm.sp('py', 1),
-                        cm.fontWeight('bold'),
-                        cm.roundedFull,
-                        cm.transactionsTableCategoryChip,
-                        neutralChip && [cm.surfaceSecondary, cm.textMuted],
+                        cm.sp('px', 6),
+                        cm.sp('py', 5),
+                        cm.textSize('sm'),
+                        cm.transactionsTableAccountCell,
                       )}
-                      style={
-                        catStyle
-                          ? { backgroundColor: catStyle.bg, color: catStyle.color }
-                          : undefined
-                      }
                     >
-                      {tx.categoryLabel}
-                    </Text>
-                  </TableCell>
-                  <TableCell
-                    as="td"
-                    className={cm.cn(
-                      cm.sp('px', 6),
-                      cm.sp('py', 5),
-                      cm.textSize('sm'),
-                      cm.transactionsTableAccountCell,
-                    )}
-                  >
-                    {tx.account}
-                  </TableCell>
-                  <TableCell
-                    as="td"
-                    className={cm.cn(
-                      cm.sp('px', 6),
-                      cm.sp('py', 5),
-                      cm.textRight,
-                      cm.fontWeight('bold'),
-                      cm.transactionsTableAmountCell,
-                      isIncome ? cm.textPrimary : cm.transactionsTableTertiaryText,
-                    )}
-                  >
-                    {(() => {
-                      const formatted = amountFormatter(tx.amount)
-                      return formatted ? `${isIncome ? '+' : '-'}${formatted}` : ''
-                    })()}
-                  </TableCell>
-                </TableBox>
-              )
-            })}
+                      {tx.account}
+                    </TableCell>
+                    <TableCell
+                      as="td"
+                      className={cm.cn(
+                        cm.sp('px', 6),
+                        cm.sp('py', 5),
+                        cm.textRight,
+                        cm.fontWeight('bold'),
+                        cm.transactionsTableAmountCell,
+                        isIncome ? cm.textPrimary : cm.transactionsTableTertiaryText,
+                      )}
+                    >
+                      {(() => {
+                        const formatted = amountFormatter(tx.amount)
+                        return formatted ? `${isIncome ? '+' : '-'}${formatted}` : ''
+                      })()}
+                    </TableCell>
+                  </TableBox>
+                )
+              })}
+            </TableBox>
           </TableBox>
-        </TableBox>
-        {footer ?? null}
-      </Box>
+          {footer ?? null}
+        </Box>
+      )}
+      {children}
     </Box>
   )
 }

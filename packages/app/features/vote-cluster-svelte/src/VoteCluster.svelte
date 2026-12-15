@@ -21,6 +21,7 @@
     ariaLabel,
     dataMolId,
     className,
+    children,
   }: VoteClusterProps = $props()
 
   const cm = $derived(getClassMap())
@@ -155,5 +156,5 @@
     <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"
       ><path d="M12 19l-7-9h14l-7 9z" fill="currentColor"></path></svg
     >
-  </button>
+  </button>{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

@@ -11,6 +11,7 @@
 import { defineComponent, h, type PropType, type VNode, type VNodeChild } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
+import { toChildArray } from '@molecule/app-vue'
 
 import type { AuditLogRowProps } from './types.js'
 
@@ -21,12 +22,17 @@ import type { AuditLogRowProps } from './types.js'
  * tree (`role="button"`, `tabindex="0"`) and Enter / Space activate it,
  * matching native button keyboard semantics.
  *
+ * Content passed as the default slot (or a `children` prop) renders after the
+ * entry, at the end of the row.
+ *
  * @param props - Component props (see {@link AuditLogRowProps}).
  * @returns The audit log row component.
  */
 export const AuditLogRow = defineComponent({
   name: 'AuditLogRow',
   props: {
+    // Node-valued: the caller passes the content as the default slot.
+    children: null,
     entry: { type: Object as PropType<AuditLogRowProps['entry']>, required: true },
     onClick: {
       type: Function as PropType<() => void>,
@@ -34,7 +40,7 @@ export const AuditLogRow = defineComponent({
     },
     className: { type: String, default: undefined },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
 
     // When the row is interactive, Enter / Space activate it (React's
@@ -114,6 +120,7 @@ export const AuditLogRow = defineComponent({
               : []),
             ...(traceId ? [h('span', { class: cm.textSize('xs') }, [traceId])] : []),
           ]),
+          ...toChildArray(slots.default ? slots.default() : props.children),
         ],
       )
     }

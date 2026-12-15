@@ -5,6 +5,8 @@
  * @module
  */
 
+import type { Snippet } from 'svelte'
+
 /**
  * Alphabet a join code may use.
  *
@@ -50,4 +52,6 @@ export interface JoinCodeProps {
   disabled?: boolean
   /** Optional className applied to the outer wrapper. */
   className?: string
+  /** Optional content rendered after the code slots inside the outer wrapper. */
+  children?: Snippet | string
 }

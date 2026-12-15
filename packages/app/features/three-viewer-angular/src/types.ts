@@ -34,6 +34,8 @@ export interface ThreeViewerProps {
   onLoad?: () => void
   /** Fired when loading fails. */
   onError?: (error: Error) => void
+  /** Optional custom content projected inside the viewer wrapper. */
+  children?: unknown
   /** Extra classes merged onto the outer wrapper. */
   className?: string
 }

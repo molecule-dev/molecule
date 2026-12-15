@@ -242,4 +242,19 @@ describe('<TraceWaterfall>', () => {
     expect(container.querySelector('[data-testid="custom-empty"]')).not.toBeNull()
     expect(container.querySelector('[data-mol-id="trace-waterfall-empty"]')).toBeNull()
   })
+
+  it('merges className onto the root element', () => {
+    const container = render({ spans: sampleSpans, className: 'tw-cls' })
+    const root = container.querySelector('[data-mol-id="trace-waterfall"]')
+    expect(root?.className).toContain('tw-cls')
+  })
+
+  it('renders custom children inside the waterfall', () => {
+    const container = render({
+      spans: sampleSpans,
+      children: raw('<div data-footer="trace">Summary</div>'),
+    })
+    const footer = container.querySelector('[data-mol-id="trace-waterfall"] [data-footer="trace"]')
+    expect(footer?.textContent).toBe('Summary')
+  })
 })

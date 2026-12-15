@@ -50,7 +50,13 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 
 const { ListingCard } = await import('../listing-card.component.js')
 const { ListingCardActions } = await import('../listing-card-actions.component.js')
-const { ListingCardBody } = await import('../listing-card-body.component.js')
+const {
+  ListingCardBody,
+  ListingCardMeta,
+  ListingCardPrice,
+  ListingCardSubtitle,
+  ListingCardTitle,
+} = await import('../listing-card-body.component.js')
 const { ListingCardMedia } = await import('../listing-card-media.component.js')
 const { ListingGrid } = await import('../listing-grid.component.js')
 
@@ -76,7 +82,17 @@ async function mount(template: string, props: Record<string, unknown> = {}): Pro
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [ListingCard, ListingCardActions, ListingCardBody, ListingCardMedia, ListingGrid],
+    imports: [
+      ListingCard,
+      ListingCardActions,
+      ListingCardBody,
+      ListingCardMedia,
+      ListingCardMeta,
+      ListingCardPrice,
+      ListingCardSubtitle,
+      ListingCardTitle,
+      ListingGrid,
+    ],
     changeDetection: ChangeDetectionStrategy.Eager,
     template,
   })(
@@ -205,6 +221,45 @@ describe('ListingCardBody', () => {
   it('forwards className', async () => {
     const m = await render(bodyTpl(), { title: 'T', className: 'body-cls' })
     expect(m.host.innerHTML).toContain('body-cls')
+  })
+
+  it('composes children and compound sub-components without legacy wrappers', async () => {
+    const m = await render(
+      bodyTpl(
+        `<h3 mol-listing-card-title className="title-cls" dataMolId="listing-title">Sea view</h3><p mol-listing-card-subtitle className="sub-cls" dataMolId="listing-sub">Lisbon</p><p mol-listing-card-price className="price-cls" dataMolId="listing-price">$120</p><div mol-listing-card-meta className="meta-cls" dataMolId="listing-meta">4.9 ★</div>`,
+      ),
+      { className: 'composed-body' },
+    )
+    const markup = m.host.innerHTML
+    expect(markup).toContain('composed-body')
+    expect(markup).toContain('data-mol-id="listing-title"')
+    expect(markup).toContain('title-cls')
+    expect(markup).toContain('Sea view')
+    expect(markup).toContain('data-mol-id="listing-sub"')
+    expect(markup).toContain('sub-cls')
+    expect(markup).toContain('Lisbon')
+    expect(markup).toContain('data-mol-id="listing-price"')
+    expect(markup).toContain('price-cls')
+    expect(markup).toContain('$120')
+    expect(markup).toContain('data-mol-id="listing-meta"')
+    expect(markup).toContain('meta-cls')
+    expect(markup).toContain('4.9 ★')
+    expect(markup.match(/<h3\b/g)).toHaveLength(1)
+  })
+
+  it('renders custom children alongside legacy props and merges className', async () => {
+    const m = await render(bodyTpl('<span data-extra="">Verified</span>'), {
+      title: 'Widget',
+      subtitle: 'Downtown',
+      className: 'extra-body',
+    })
+    const markup = m.host.innerHTML
+    expect(markup).toContain('extra-body')
+    expect(markup).toContain('<h3')
+    expect(markup).toContain('Widget')
+    expect(markup).toContain('Downtown')
+    expect(markup).toContain('data-extra=""')
+    expect(markup).toContain('Verified')
   })
 
   it('renders each row for content a consumer projects after the first render, and drops it again', async () => {

@@ -9,6 +9,7 @@ import { Component, type ElementRef, type TemplateRef, ViewChild } from '@angula
 
 import {
   MolPlacement,
+  placeContentBefore,
   setElementPresent,
   usePlacement,
   useTranslation,
@@ -38,13 +39,22 @@ import type { NavGroup, NavItem } from './types.js'
   standalone: true,
   imports: [NgTemplateOutlet],
   hostDirectives: [MolPlacement],
-  inputs: ['items', 'groups', 'activeId', 'onItemClick', 'header', 'footer', 'className'],
+  inputs: [
+    'children',
+    'items',
+    'groups',
+    'activeId',
+    'onItemClick',
+    'header',
+    'footer',
+    'className',
+  ],
   host: { '[class]': 'classes()' },
   template: `@if (hasHeader) {
       <ng-container>{{ header }}</ng-container>
     }
     <ng-content select="[slot=header]"></ng-content>
-    <nav [attr.aria-label]="navLabel()" [class]="navClasses()">
+    <nav #navEl [attr.aria-label]="navLabel()" [class]="navClasses()">
       @for (it of items ?? []; track it.id) {
         <ng-container
           [ngTemplateOutlet]="itemTpl"
@@ -71,6 +81,14 @@ import type { NavGroup, NavItem } from './types.js'
         </section>
       }
     </nav>
+    <span #defaultContent
+      ><ng-content></ng-content>
+      @if (isTemplate(children)) {
+        <ng-container [ngTemplateOutlet]="asTemplate(children)"></ng-container>
+      } @else if (hasChildrenText) {
+        <ng-container>{{ children }}</ng-container>
+      }
+    </span>
     <div #footerEl [class]="mountClass()">
       @if (hasTextFooter) {
         <ng-container>{{ footer }}</ng-container>
@@ -108,6 +126,8 @@ import type { NavGroup, NavItem } from './types.js'
     >`,
 })
 export class AppShellSideNav {
+  /** Composable children rendered inside the sidebar. */
+  children?: unknown
   /** Nav content: either a flat list of items or grouped sections. */
   items?: NavItem[]
   /** Grouped nav sections. */
@@ -123,6 +143,11 @@ export class AppShellSideNav {
   /** Extra classes. */
   className?: string
 
+  /** The sidebar nav element. */
+  @ViewChild('navEl', { static: true }) private navEl?: ElementRef<HTMLElement>
+  /** The projected default children capture wrapper. */
+  @ViewChild('defaultContent', { static: true })
+  private defaultContent?: ElementRef<HTMLSpanElement>
   /** The optional footer wrapper (always in the template; detached while empty). */
   @ViewChild('footerEl', { static: true }) private footerEl?: ElementRef<HTMLDivElement>
 
@@ -130,12 +155,19 @@ export class AppShellSideNav {
   private readonly i18n = useTranslation()
 
   /**
-   * Keeps the footer wrapper on the page only while it renders a text input or
-   * projected `[slot=footer]` content, re-decided whenever either changes (a
-   * footer taken away and given back included).
+   * Keeps the footer wrapper and sidebar nav on the page only when React
+   * renders them, and unwraps projected default children directly inside the aside.
    */
   constructor() {
     usePlacement((hasContent) => {
+      const content = this.defaultContent?.nativeElement
+      const composed = hasContent(content)
+      const hasLegacyNav =
+        (this.items != null && this.items.length > 0) ||
+        (this.groups != null && this.groups.length > 0)
+      setElementPresent(this.navEl?.nativeElement, !composed || hasLegacyNav)
+      setElementPresent(content, false)
+      placeContentBefore(content, content)
       const el = this.footerEl?.nativeElement
       setElementPresent(el, this.hasTextFooter || (el ? hasContent(el) : false))
     })
@@ -231,6 +263,14 @@ export class AppShellSideNav {
    */
   get hasHeader(): boolean {
     return hasText(this.header)
+  }
+
+  /**
+   * Whether a text children input renders.
+   * @returns True when the children input renders as text.
+   */
+  get hasChildrenText(): boolean {
+    return hasText(this.children)
   }
 
   /**

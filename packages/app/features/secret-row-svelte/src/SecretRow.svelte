@@ -19,7 +19,7 @@
 
   import type { SecretRowProps } from './types.js'
 
-  let { secret, onRotate, onDelete, maskChar = '•', className }: SecretRowProps = $props()
+  let { secret, onRotate, onDelete, maskChar = '•', className, children }: SecretRowProps = $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
@@ -111,4 +111,5 @@
   {#if onDelete}<Button variant="ghost" size="sm" color="error" onClick={() => onDelete?.(secret)}
       >{t('secretRow.delete', {}, { defaultValue: 'Delete' })}</Button
     >{/if}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

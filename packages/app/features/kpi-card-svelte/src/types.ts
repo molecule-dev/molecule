@@ -22,6 +22,8 @@ export type KpiCardAccentSide = 'left' | 'top' | 'none'
 
 /** Props for {@link KpiCard}. */
 export interface KpiCardProps {
+  /** Card content for a custom layout, or extra content after the metric. */
+  children?: Snippet | string
   /** Label describing the metric (usually `t('...')`) — a snippet or plain text. */
   title?: Snippet | string
   /** Large primary value — usually a string or formatted number. */
@@ -94,4 +96,33 @@ export interface KpiCardTrendProps {
   suffix?: string
   /** Extra classes. */
   className?: string
+  /** Content after the arrow and delta. */
+  children?: Snippet | string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link KpiCardHeader}. */
+export type KpiCardHeaderProps = Pick<KpiCardProps, 'children' | 'className' | 'dataMolId'>
+/** Props for {@link KpiCardHeading}. */
+export type KpiCardHeadingProps = Pick<KpiCardProps, 'children' | 'className' | 'dataMolId'>
+/** Props for {@link KpiCardIcon}. */
+export type KpiCardIconProps = Pick<KpiCardProps, 'children' | 'className' | 'dataMolId'>
+/** Props for {@link KpiCardActions}. */
+export type KpiCardActionsProps = Pick<KpiCardProps, 'children' | 'className' | 'dataMolId'>
+/** Props for {@link KpiCardFooter}. */
+export type KpiCardFooterProps = Pick<KpiCardProps, 'children' | 'className' | 'dataMolId'>
+/** Props for {@link KpiCardSubtitle}. */
+export type KpiCardSubtitleProps = Pick<KpiCardProps, 'children' | 'className' | 'dataMolId'>
+
+/** Props for {@link KpiCardTitle}. */
+export interface KpiCardTitleProps extends KpiCardHeadingProps {
+  /** Use the compact uppercase label style. */
+  upperLabel?: boolean
+}
+
+/** Props for {@link KpiCardValue}. */
+export interface KpiCardValueProps extends KpiCardHeadingProps {
+  /** Render the primary value in extrabold weight. */
+  emphasizeValue?: boolean
 }

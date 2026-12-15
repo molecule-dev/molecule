@@ -44,6 +44,8 @@ export interface KanbanBoardProps {
   renderHeaderActions?: Snippet<[KanbanColumnData]>
   /** Optional per-column footer renderer (a snippet taking the column). */
   renderFooter?: Snippet<[KanbanColumnData]>
+  /** Additional content after the columns. */
+  children?: Snippet | string
   /** Extra classes on the outer board wrapper. */
   className?: string
 }
@@ -62,6 +64,8 @@ export interface KanbanColumnProps {
   headerActions?: Snippet
   /** Optional footer (e.g. "Add card"). */
   footer?: Snippet
+  /** Additional content after the card list and footer. */
+  children?: Snippet | string
   /** Extra classes. */
   className?: string
 }
@@ -74,6 +78,8 @@ export interface KanbanCardProps {
   onClick?: (card: KanbanCardData) => void
   /** HTML5 drag start — adds the `draggable` wrapper when supplied. */
   onDragStart?: (card: KanbanCardData, event: DragEvent) => void
+  /** Additional content below the card details. */
+  children?: Snippet | string
   /** Extra classes. */
   className?: string
 }
@@ -86,6 +92,8 @@ export interface KanbanColumnHeaderProps {
   count?: number
   /** Optional right-side actions (add card button, menu). */
   actions?: Snippet
+  /** Additional content after the header actions. */
+  children?: Snippet | string
   /** Extra classes. */
   className?: string
 }

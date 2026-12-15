@@ -333,4 +333,19 @@ describe('<EmbedSnippet>', () => {
     const panel = container.querySelector('[data-mol-id="embed-snippet"]') as HTMLElement
     expect(panel.className).toContain('my-extra-class')
   })
+
+  it('renders children inside the panel root', () => {
+    const { container } = render(
+      <Wrap>
+        <EmbedSnippet template={TEMPLATE}>
+          <span data-child="note">Hint</span>
+        </EmbedSnippet>
+      </Wrap>,
+    )
+    const panel = container.querySelector('[data-mol-id="embed-snippet"]') as HTMLElement
+    const child = panel.querySelector('[data-child="note"]') as HTMLElement
+    expect(child).not.toBeNull()
+    expect(child.textContent).toBe('Hint')
+    expect(child.parentElement).toBe(panel)
+  })
 })

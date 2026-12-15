@@ -55,23 +55,24 @@ const DEFAULT_PALETTE = ['#2563eb', '#16a34a', '#dc2626', '#9333ea', '#f59e0b'] 
     'data-mol-id': 'word-cloud',
   },
   template: `@for (p of placed(); track $index) {
-    <svg:text
-      [attr.x]="p.x"
-      [attr.y]="p.y"
-      [attr.font-size]="p.fontSize"
-      [attr.fill]="fillFor(p, $index)"
-      text-anchor="middle"
-      dominant-baseline="central"
-      [attr.transform]="transformFor(p)"
-      [attr.data-mol-id]="'word-cloud-word-' + p.word.text"
-      [attr.data-value]="p.word.value"
-      [attr.data-rotation]="p.rotation"
-      [attr.tabindex]="tabIndex()"
-      [style.cursor]="onWordClick ? 'pointer' : null"
-      (click)="clickWord(p)"
-      [textContent]="p.word.text"
-    ></svg:text>
-  }`,
+      <svg:text
+        [attr.x]="p.x"
+        [attr.y]="p.y"
+        [attr.font-size]="p.fontSize"
+        [attr.fill]="fillFor(p, $index)"
+        text-anchor="middle"
+        dominant-baseline="central"
+        [attr.transform]="transformFor(p)"
+        [attr.data-mol-id]="'word-cloud-word-' + p.word.text"
+        [attr.data-value]="p.word.value"
+        [attr.data-rotation]="p.rotation"
+        [attr.tabindex]="tabIndex()"
+        [style.cursor]="onWordClick ? 'pointer' : null"
+        (click)="clickWord(p)"
+        [textContent]="p.word.text"
+      ></svg:text>
+    }
+    <ng-content></ng-content>`,
 })
 export class WordCloud {
   /** Words to render, in any order — placement is sorted internally by `value`. */

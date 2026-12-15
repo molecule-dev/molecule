@@ -1,6 +1,13 @@
 {
  "exports": [
-  "RelatedItemsCard"
+  "RelatedItemsCard",
+  "RelatedItemsCardActions",
+  "RelatedItemsCardEmpty",
+  "RelatedItemsCardHeader",
+  "RelatedItemsCardHeading",
+  "RelatedItemsCardItem",
+  "RelatedItemsCardList",
+  "RelatedItemsCardTitle"
  ],
  "values": {},
  "cases": {
@@ -173,6 +180,24 @@
      }
     ]
    },
+   "children below the legacy content": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nDeals\n</h3>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n</div>\n</header>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li>\n<span data-index=\"0\" data-item=\"Deal A\">\nDeal A\n</span>\n</li>\n<li>\n<span data-index=\"1\" data-item=\"Deal B\">\nDeal B\n</span>\n</li>\n</ul>\n<div data-footer>\nFooter note\n</div>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "arbitrary children without legacy props": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cd75bbd18 cdccefb20\" data-mol-id=\"related-custom\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div data-custom>\nCustom body\n</div>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "composed with compound sub-components as children": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nDeals\n</h3>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\nAdd\n</div>\n</header>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li>\nDeal A\n</li>\n</ul>\n<div class=\"c445db9b9\">\nNone\n</div>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
    "title and items, then a locale switch": {
     "snapshots": [
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nDeals\n</h3>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n</div>\n</header>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li>\n<span data-index=\"0\" data-item=\"Deal A\">\nDeal A\n</span>\n</li>\n<li>\n<span data-index=\"1\" data-item=\"Deal B\">\nDeal B\n</span>\n</li>\n</ul>\n</div>\n</div>\n@route /",
@@ -193,6 +218,17 @@
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nDeals\n</h3>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n</div>\n</header>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li>\n<span data-index=\"0\" data-item=\"Deal A\">\nDeal A\n</span>\n</li>\n<li>\n<span data-index=\"1\" data-item=\"Deal B\">\nDeal B\n</span>\n</li>\n</ul>\n</div>\n</div>\n@route /",
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nDeals\n</h3>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n</div>\n</header>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li data-conformance-mark=\"0\">\n<span data-index=\"0\" data-item=\"Deal A\">\nDeal A\n</span>\n</li>\n<li data-conformance-mark=\"1\">\n<span data-index=\"1\" data-item=\"Deal B\">\nDeal B\n</span>\n</li>\n</ul>\n</div>\n</div>\n@route /",
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nDeals\n</h3>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n</div>\n</header>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li data-conformance-mark=\"0\">\n<span data-index=\"0\" data-item=\"Deal B\">\nDeal B\n</span>\n</li>\n<li data-conformance-mark=\"1\">\n<span data-index=\"1\" data-item=\"Deal A\">\nDeal A\n</span>\n</li>\n</ul>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "composed with compound sub-components as children, then children change": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nDeals\n</h3>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\nAdd\n</div>\n</header>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li>\nDeal A\n</li>\n</ul>\n<div class=\"c445db9b9\">\nNone\n</div>\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nDeals\n</h3>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\nAdd\n</div>\n</header>\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nDeals\n</h3>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\nAdd\n</div>\n</header>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li>\nDeal A\n</li>\n</ul>\n<div class=\"c445db9b9\">\nNone\n</div>\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nDeals\n</h3>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\nAdd\n</div>\n</header>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li>\nDeal A\n</li>\n</ul>\n<div class=\"c445db9b9\">\nNone\n</div>\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div class=\"c445db9b9\">\nNone\n</div>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li>\nDeal A\n</li>\n</ul>\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nDeals\n</h3>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\nAdd\n</div>\n</header>\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nDeals\n</h3>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\nAdd\n</div>\n</header>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li>\nDeal A\n</li>\n</ul>\n<div class=\"c445db9b9\">\nNone\n</div>\n</div>\n</div>\n@route /"
     ],
     "calls": []
    },
@@ -286,6 +322,210 @@
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nDeals\n</h3>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n</div>\n</header>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li>\n<span data-index=\"0\" data-item=\"Deal A\">\nDeal A\n</span>\n</li>\n<li>\n<span data-index=\"1\" data-item=\"Deal B\">\nDeal B\n</span>\n</li>\n</ul>\n</div>\n</div>\n@route /",
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nDeals\n</h3>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n</div>\n</header>\n<p data-empty>\nNo related deals yet.\n<i data-parity-lifetime=\"emptyState\" data-parity-ordinal=\"1\">\n</i>\n</p>\n</div>\n</div>\n@route /\n@lifetime emptyState created=1 disposed=0",
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nDeals\n</h3>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n</div>\n</header>\n<p data-empty>\nNo related deals yet.\n<i data-parity-lifetime=\"emptyState\" data-parity-ordinal=\"1\">\non\n</i>\n</p>\n</div>\n</div>\n@route /\n@lifetime emptyState created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "children below the legacy content, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nDeals\n</h3>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n</div>\n</header>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li>\n<span data-index=\"0\" data-item=\"Deal A\">\nDeal A\n</span>\n</li>\n<li>\n<span data-index=\"1\" data-item=\"Deal B\">\nDeal B\n</span>\n</li>\n</ul>\n<div data-footer>\nFooter note\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nDeals\n</h3>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n</div>\n</header>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li>\n<span data-index=\"0\" data-item=\"Deal A\">\nDeal A\n</span>\n</li>\n<li>\n<span data-index=\"1\" data-item=\"Deal B\">\nDeal B\n</span>\n</li>\n</ul>\n<div data-footer>\nFooter note\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "arbitrary children without legacy props, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cd75bbd18 cdccefb20\" data-mol-id=\"related-custom\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div data-custom>\nCustom body\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cd75bbd18 cdccefb20\" data-mol-id=\"related-custom\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div data-custom>\nCustom body\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "composed with compound sub-components as children, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nDeals\n</h3>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\nAdd\n</div>\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</header>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li>\nDeal A\n</li>\n</ul>\n<div class=\"c445db9b9\">\nNone\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nDeals\n</h3>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\nAdd\n</div>\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</header>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li>\nDeal A\n</li>\n</ul>\n<div class=\"c445db9b9\">\nNone\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "RelatedItemsCardActions": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"ric-actions\">\nAdd\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"ric-actions\">\nAdd\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"ric-actions\">\nAdd\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"ric-actions\">\nAdd\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"ric-actions\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"ric-actions\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"ric-actions\">\nAdd\n</div>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "RelatedItemsCardEmpty": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<div class=\"c445db9b9 cd75bbd18\" data-mol-id=\"ric-empty\">\nNo related items\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c445db9b9 cd75bbd18\" data-mol-id=\"ric-empty\">\nNo related items\n</div>\n@route /",
+     "<div class=\"c445db9b9 cd75bbd18\" data-mol-id=\"ric-empty\">\nNo related items\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c445db9b9 cd75bbd18\" data-mol-id=\"ric-empty\">\nNo related items\n</div>\n@route /",
+     "<div class=\"c445db9b9 cd75bbd18\" data-mol-id=\"ric-empty\">\n</div>\n@route /",
+     "<div class=\"c445db9b9 cd75bbd18\" data-mol-id=\"ric-empty\">\n</div>\n@route /",
+     "<div class=\"c445db9b9 cd75bbd18\" data-mol-id=\"ric-empty\">\nNo related items\n</div>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "RelatedItemsCardHeader": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"ric-header\">\nHeader\n</header>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"ric-header\">\nHeader\n</header>\n@route /",
+     "<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"ric-header\">\nHeader\n</header>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"ric-header\">\nHeader\n</header>\n@route /",
+     "<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"ric-header\">\n</header>\n@route /",
+     "<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"ric-header\">\n</header>\n@route /",
+     "<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"ric-header\">\nHeader\n</header>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "RelatedItemsCardHeading": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"ric-heading\">\nHeading\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"ric-heading\">\nHeading\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"ric-heading\">\nHeading\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"ric-heading\">\nHeading\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"ric-heading\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"ric-heading\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"ric-heading\">\nHeading\n</div>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "RelatedItemsCardItem": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<li class=\"cd75bbd18\" data-mol-id=\"ric-item\">\nDeal A\n</li>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<li class=\"cd75bbd18\" data-mol-id=\"ric-item\">\nDeal A\n</li>\n@route /",
+     "<li class=\"cd75bbd18\" data-mol-id=\"ric-item\">\nDeal A\n</li>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<li class=\"cd75bbd18\" data-mol-id=\"ric-item\">\nDeal A\n</li>\n@route /",
+     "<li class=\"cd75bbd18\" data-mol-id=\"ric-item\">\n</li>\n@route /",
+     "<li class=\"cd75bbd18\" data-mol-id=\"ric-item\">\n</li>\n@route /",
+     "<li class=\"cd75bbd18\" data-mol-id=\"ric-item\">\nDeal A\n</li>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "RelatedItemsCardList": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"ric-list\">\n<li>\nItem\n</li>\n</ul>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"ric-list\">\n<li>\nItem\n</li>\n</ul>\n@route /",
+     "<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"ric-list\">\n<li>\nItem\n</li>\n</ul>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"ric-list\">\n<li>\nItem\n</li>\n</ul>\n@route /",
+     "<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"ric-list\">\n</ul>\n@route /",
+     "<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"ric-list\">\n</ul>\n@route /",
+     "<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"ric-list\">\n<li>\nItem\n</li>\n</ul>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, with a stateful children": {
+    "snapshots": [
+     "<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"ric-list\">\n<li>\nItem\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</li>\n</ul>\n@route /\n@lifetime children created=1 disposed=0",
+     "<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"ric-list\">\n<li>\nItem\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</li>\n</ul>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"ric-list\">\n<li>\nItem\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</li>\n</ul>\n@route /\n@lifetime children created=1 disposed=0",
+     "<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"ric-list\">\n<li>\nItem\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</li>\n</ul>\n@route /\n@lifetime children created=1 disposed=0",
+     "<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"ric-list\">\n<li>\nItem\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</li>\n</ul>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "RelatedItemsCardTitle": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<h3 class=\"c504afaf4 c7f74399a cd75bbd18\" data-mol-id=\"ric-title\">\nDeals\n</h3>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<h3 class=\"c504afaf4 c7f74399a cd75bbd18\" data-mol-id=\"ric-title\">\nDeals\n</h3>\n@route /",
+     "<h3 class=\"c504afaf4 c7f74399a cd75bbd18\" data-mol-id=\"ric-title\">\nDeals\n</h3>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<h3 class=\"c504afaf4 c7f74399a cd75bbd18\" data-mol-id=\"ric-title\">\nDeals\n</h3>\n@route /",
+     "<h3 class=\"c504afaf4 c7f74399a cd75bbd18\" data-mol-id=\"ric-title\">\n</h3>\n@route /",
+     "<h3 class=\"c504afaf4 c7f74399a cd75bbd18\" data-mol-id=\"ric-title\">\n</h3>\n@route /",
+     "<h3 class=\"c504afaf4 c7f74399a cd75bbd18\" data-mol-id=\"ric-title\">\nDeals\n</h3>\n@route /"
     ],
     "calls": []
    }

@@ -93,10 +93,10 @@ vi.mock('@molecule/app-ui-angular', async (importOriginal) => {
       changeDetection: ChangeDetectionStrategy.Eager,
       selector: 'mol-modal',
       standalone: true,
-      inputs: ['open', 'title', 'size', 'initialFocus'],
+      inputs: ['open', 'title', 'size', 'className', 'initialFocus'],
       outputs: ['close'],
       host: { 'data-parity-unwrap': '', style: 'display: contents' },
-      template: `@if (open) {<div role="dialog" [attr.data-initial-focus]="initialFocus ? 'true' : null"><ng-content></ng-content></div>}`,
+      template: `@if (open) {<div role="dialog" [attr.class]="className ?? null" [attr.data-initial-focus]="initialFocus ? 'true' : null"><ng-content></ng-content></div>}`,
     })(
       class MockModal {
         /** Whether the dialog is open. */
@@ -105,6 +105,8 @@ vi.mock('@molecule/app-ui-angular', async (importOriginal) => {
         title?: string
         /** Dialog width preset. */
         size?: string
+        /** Extra classes on the dialog. */
+        className?: string
         /** The control to focus when opening. */
         initialFocus?: OverlayTarget
         private wasOpen = false
@@ -450,6 +452,20 @@ describe('SearchBox', () => {
     expect(q('[data-mol-id="cat-filter"]')).toBeNull()
     expect(q('[data-mol-id="cat-count"]')).toBeNull()
   })
+
+  it('renders children below the field and merges className', async () => {
+    mounted.push(
+      await mount(
+        `<div mol-search-box [value]="''" [onChange]="p['onChange']" placeholder="Search" className="custom-box" molId="cat"><div data-box-child>Scope selector</div></div>`,
+        SearchBox as Type<unknown>,
+        { onChange: () => {} },
+      ),
+    )
+    expect(q('[data-mol-id="cat-input"]')?.parentElement?.getAttribute('class')).toContain(
+      'custom-box',
+    )
+    expect(q('[data-box-child]')?.textContent).toBe('Scope selector')
+  })
 })
 
 /** The document the result tests index (a type alias, so it is a `ClientSearchDocument`). */
@@ -748,6 +764,18 @@ describe('SearchResults', () => {
     second.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'pen' }))
     expect(onActivate.mock.calls).toEqual([[1]])
   })
+
+  it('renders children after the results and merges className', async () => {
+    mounted.push(
+      await mount(
+        `<mol-search-results [hits]="p['hits']" [view]="p['view']" [activeIndex]="-1" [onOpen]="p['onOpen']" emptyText="Nothing" className="custom-results" molId="cat"><div data-results-child>Load more</div></mol-search-results>`,
+        SearchResults as Type<unknown>,
+        { hits, view, onOpen: () => {} },
+      ),
+    )
+    expect(q('[data-mol-id="cat-results"]')?.getAttribute('class')).toContain('custom-results')
+    expect(q('[data-results-child]')?.textContent).toBe('Load more')
+  })
 })
 
 /** The document the quick-search test indexes. */
@@ -845,6 +873,39 @@ describe('QuickSearchDialog', () => {
     expect(m.host.querySelector('mol-quick-search-dialog')).toBeNull()
     expect(m.host.querySelector('[role="dialog"]')).toBeNull()
   })
+
+  it('renders children inside the dialog and forwards className', async () => {
+    const session: SearchSession<QuickDoc> = {
+      inputRef: { current: null },
+      query: signal(''),
+      setQuery: () => {},
+      clear: () => {},
+      parsed: signal(parseQuery('')),
+      hits: signal([]),
+      active: signal(false),
+      ranked: signal(false),
+      activeIndex: signal(-1),
+      setActiveIndex: () => {},
+      onKeyDown: () => {},
+      removeFilter: () => {},
+      open: () => {},
+      prefetch: () => {},
+      focus: () => {},
+    }
+    mounted.push(
+      await mount(
+        `<mol-quick-search-dialog [open]="true" [onClose]="p['onClose']" [session]="p['session']" [view]="p['view']" placeholder="Search" emptyText="Nothing" className="custom-dialog"><div data-dialog-child>Recent searches</div></mol-quick-search-dialog>`,
+        QuickSearchDialog as Type<unknown>,
+        {
+          onClose: () => {},
+          session,
+          view: (doc: QuickDoc): SearchResultView => ({ href: `/p/${doc.name}`, title: doc.name }),
+        },
+      ),
+    )
+    expect(q('[role="dialog"]')?.getAttribute('class')).toContain('custom-dialog')
+    expect(q('[data-dialog-child]')?.textContent).toBe('Recent searches')
+  })
 })
 
 describe('Highlight', () => {
@@ -890,6 +951,17 @@ describe('Highlight', () => {
     expect(span?.getAttribute('class')).toContain('resultMark')
     expect(span?.getAttribute('class')).toContain('custom-mark')
     expect(m.host.textContent).toBe('User feedback')
+  })
+
+  it('renders children after highlighted segments', async () => {
+    const m = await mount(
+      `<mol-highlight text="User feedback" [terms]="p['terms']"><span data-hl-child> (2)</span></mol-highlight>`,
+      Highlight as Type<unknown>,
+      { terms: ['feedback'] },
+    )
+    mounted.push(m)
+    expect(m.host.querySelector('[data-hl-child]')?.textContent).toBe(' (2)')
+    expect(m.host.textContent).toBe('User feedback (2)')
   })
 })
 

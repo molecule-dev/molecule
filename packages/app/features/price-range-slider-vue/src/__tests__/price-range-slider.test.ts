@@ -112,4 +112,29 @@ describe('PriceRangeSlider', () => {
     })
     expect(markup).toContain('prs-cls')
   })
+
+  it('renders children below the slider controls and merges className', () => {
+    const props: PriceRangeSliderProps = {
+      min: 0,
+      max: 10,
+      value: [1, 9],
+      className: 'prs-cls',
+      children: h('strong', 'Prop content'),
+    }
+    const container = document.createElement('template')
+    container.innerHTML = render(props, {
+      label: () => ['Price range'],
+      default: () => [h('strong', 'Custom content')],
+    })
+    const root = container.content.firstElementChild
+    expect(root?.className).toBe('stack prs-cls')
+    expect(root?.firstElementChild?.textContent).toBe('Price range')
+    expect(root?.lastElementChild?.outerHTML).toBe('<strong>Custom content</strong>')
+    expect(root?.textContent).not.toContain('Prop content')
+
+    container.innerHTML = render(props)
+    expect(container.content.firstElementChild?.lastElementChild?.outerHTML).toBe(
+      '<strong>Prop content</strong>',
+    )
+  })
 })

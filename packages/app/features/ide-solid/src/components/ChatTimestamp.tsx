@@ -30,6 +30,8 @@ import { useMinuteNow } from '../hooks/useChatTimestampsVisible.js'
 
 /** Props for {@link ChatTimestamp} — the React prop names, React's own contract. */
 export interface ChatTimestampProps {
+  children?: JSX.Element
+  className?: string
   /** Epoch milliseconds of the message or event. */
   timestamp: number
   /**
@@ -62,6 +64,7 @@ export function ChatTimestamp(props: ChatTimestampProps): JSX.Element {
     >
       {/* The clock can lag a fresh item by up to a minute; never show a future time. */}
       {formatChatRelativeTime(props.timestamp, Math.max(now(), props.timestamp), locale())}
+      {props.variant !== 'line' && props.children}
     </time>
   )
   const withTooltip = (): JSX.Element => (
@@ -73,9 +76,14 @@ export function ChatTimestamp(props: ChatTimestampProps): JSX.Element {
   return (
     <Show when={Number.isFinite(props.timestamp) && Math.abs(props.timestamp) <= 8.64e15}>
       {props.variant !== 'line' ? (
-        withTooltip()
+        props.className ? (
+          <div class={cm.cn(props.className)}>{withTooltip()}</div>
+        ) : (
+          withTooltip()
+        )
       ) : (
         <div
+          class={cm.cn(props.className) || undefined}
           style={{
             display: 'flex',
             'justify-content': props.align === 'center' ? 'center' : 'flex-start',
@@ -84,6 +92,7 @@ export function ChatTimestamp(props: ChatTimestampProps): JSX.Element {
           }}
         >
           {withTooltip()}
+          {props.children}
         </div>
       )}
     </Show>

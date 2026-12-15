@@ -63,5 +63,6 @@
 
 export * from './StorefrontAnnouncementBar.js'
 export * from './StorefrontFooter.js'
+export * from './StorefrontFooterParts.js'
 export * from './StorefrontTopNav.js'
 export * from './types.js'

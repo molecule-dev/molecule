@@ -50,6 +50,8 @@ export type ModerationBulkAction = 'approve' | 'reject' | 'escalate' | 'mute'
  * `@molecule/app-moderation-queue-react` accepts.
  */
 export interface ModerationQueueProps {
+  /** Additional content projected after the queue in every state. */
+  children?: unknown
   /** Flagged items to display. */
   items: ModerationItem[]
   /** Approve the item — content is allowed / kept. */

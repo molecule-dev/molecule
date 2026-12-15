@@ -14,7 +14,7 @@
  * children of the host element, and plain strings as the input.
  */
 export interface WikiPageHeaderProps {
-  /** Page title — a string input, or `[slot=title]` projected content. */
+  /** Page title — a string input, or `[slot=title]` projected content. Optional when composing `children`. */
   title?: unknown
   /** Optional breadcrumb trail above the title — a string input, or `[slot=breadcrumb]` content. */
   breadcrumb?: unknown
@@ -32,6 +32,58 @@ export interface WikiPageHeaderProps {
   onHistory?: (event?: unknown) => void
   /** Optional extra right-side actions — a string input, or `[slot=extraActions]` content. */
   extraActions?: unknown
+  /** Composed header content, projected via default `<ng-content>`. */
+  children?: unknown
   /** Extra classes. */
   className?: string
+}
+
+/** Props accepted by {@link WikiPageHeaderMain}. */
+export interface WikiPageHeaderMainProps {
+  /** Main row content, projected via default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes on the main row. */
+  className?: string
+  /** Optional `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link WikiPageHeaderTitle}. */
+export interface WikiPageHeaderTitleProps {
+  /** Heading content, projected via default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes on the `<h1>` element. */
+  className?: string
+  /** Optional `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link WikiPageHeaderActions}. */
+export interface WikiPageHeaderActionsProps {
+  /** Action controls, projected via default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes on the actions group. */
+  className?: string
+  /** Optional `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link WikiPageHeaderMeta}. */
+export interface WikiPageHeaderMetaProps {
+  /** Metadata row content, projected via default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes on the meta row. */
+  className?: string
+  /** Optional `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link WikiPageHeaderTags}. */
+export interface WikiPageHeaderTagsProps {
+  /** Tag chips, projected via default `<ng-content>`. */
+  children?: unknown
+  /** Extra classes on the tags group. */
+  className?: string
+  /** Optional `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
 }

@@ -34,7 +34,7 @@ import type { ExifPanelProps } from './types.js'
  * @returns The rendered panel element.
  */
 export function ExifPanel(props: ExifPanelProps): ReactElement {
-  const { exif, compact = false, showGps = true, heading, className } = props
+  const { exif, compact = false, showGps = true, heading, className, children } = props
   const cm = getClassMap()
   const { t } = useTranslation()
   // Re-renders on a locale switch, so the timestamp re-formats at once.
@@ -220,6 +220,7 @@ export function ExifPanel(props: ExifPanelProps): ReactElement {
           'exif-panel-row-copyright',
         )}
       </Box>
+      {children}
     </Box>
   )
 }

@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { Snippet } from 'svelte'
+
 /**
  * Supported social/sharing platforms for the share-buttons widget.
  */
@@ -19,6 +21,8 @@ export interface SocialShareButtonsProps {
   platforms?: SocialPlatform[]
   /** Visual size. */
   size?: 'sm' | 'md'
+  /** Content to render after the share buttons. */
+  children?: Snippet
   /** Extra classes. */
   className?: string
 }

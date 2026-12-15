@@ -31,7 +31,7 @@ import type { NavActionSpec, NavLinkSpec, ProfileMenuItem } from './types.js'
 /** Props for the {@link StorefrontTopNav} component. */
 export interface StorefrontTopNavProps {
   /** The brand mark (a node prop or the same-named slot). */
-  brand: VNodeChild
+  brand?: VNodeChild
   /** Path the brand link navigates to. Defaults to `'/'`. */
   brandTo?: string
   /** Horizontal nav links. */
@@ -39,7 +39,7 @@ export interface StorefrontTopNavProps {
   /** Icon-button actions (search, cart, …). */
   actions?: NavActionSpec[]
   /** Whether the visitor is signed in — picks the dropdown menu. */
-  isAuthenticated: boolean
+  isAuthenticated?: boolean
   /**
    * Avatar image URL. OPTIONAL enhancement only — the account/sign-in menu
    * always renders so it is reachable without one. When absent the trigger
@@ -72,6 +72,8 @@ export interface StorefrontTopNavProps {
    * (`storefrontChrome.nav.signOut`) when omitted.
    */
   signOutLabel?: VNodeChild
+  /** Extra content rendered inside the nav bar between links and actions. */
+  children?: VNodeChild
   /** Extra classes on the header. */
   className?: string
 }
@@ -89,7 +91,7 @@ export const StorefrontTopNav = defineComponent({
     brandTo: { type: String, default: '/' },
     links: { type: Array as PropType<NavLinkSpec[]>, default: () => [] },
     actions: { type: Array as PropType<NavActionSpec[]>, default: () => [] },
-    isAuthenticated: { type: Boolean, required: true },
+    isAuthenticated: { type: Boolean, default: false },
     profileImageUrl: String,
     profileInitials: String,
     profileImageAlt: String,
@@ -98,6 +100,7 @@ export const StorefrontTopNav = defineComponent({
     unauthedMenu: { type: Array as PropType<ProfileMenuItem[]>, default: () => [] },
     onSignOut: Function as PropType<() => void>,
     signOutLabel: null,
+    children: null,
     className: String,
   },
   setup(props, { slots }) {
@@ -252,6 +255,7 @@ export const StorefrontTopNav = defineComponent({
     }
 
     return (): VNode => {
+      const defaultChildren = toChildArray(slots.default ? slots.default() : props.children)
       const menu = props.isAuthenticated ? props.authedMenu : props.unauthedMenu
       // An emptied label renders nothing in React, which then shows the default.
       const signOutNodes = toChildArray(slotOrProp(slots.signOutLabel, props.signOutLabel))
@@ -347,6 +351,7 @@ export const StorefrontTopNav = defineComponent({
                     props.links.map(renderLink),
                   )
                 : null,
+              ...defaultChildren,
               h(
                 'div',
                 {

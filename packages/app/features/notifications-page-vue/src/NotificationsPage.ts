@@ -83,10 +83,12 @@ export const NotificationsPage = defineComponent({
     },
     /** Extra classes appended to the outer wrapper. */
     className: { type: String, required: false, default: undefined },
+    /** Content appended after the notifications and pagination. */
+    children: null,
     /** `data-mol-id` selector for AI-agent interaction. */
     dataMolId: { type: String, required: false, default: undefined },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const http = useHttpClient()
@@ -397,6 +399,7 @@ export const NotificationsPage = defineComponent({
                 ],
               )
             : null,
+          ...(slots.default?.() ?? (props.children != null ? [props.children] : [])),
         ],
       )
   },

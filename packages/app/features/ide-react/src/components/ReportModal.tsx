@@ -15,7 +15,7 @@
  * @module
  */
 
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 import { useCallback, useRef, useState } from 'react'
 
 import { DEFAULT_PRODUCT_NAME } from '@molecule/app-ai-chat'
@@ -43,6 +43,8 @@ const logger = getLogger('report-modal')
  * @returns The rendered report modal.
  */
 export function ReportModal({
+  children,
+  className,
   projectId,
   conversationId,
   initialTitle,
@@ -51,6 +53,8 @@ export function ReportModal({
   productName = DEFAULT_PRODUCT_NAME,
   appVersion,
 }: {
+  children?: ReactNode
+  className?: string
   projectId: string
   conversationId?: string | null
   initialTitle?: string
@@ -120,7 +124,7 @@ export function ReportModal({
       title={t('ide.chat.report.heading', undefined, { defaultValue: 'Report a bug' })}
       initialFocus={titleRef}
       showCloseButton={false}
-      className={cm.textSize('sm')}
+      className={cm.cn(cm.textSize('sm'), className)}
       data-mol-id="report-modal"
     >
       <div className={cm.textMuted} style={{ marginBottom: 12, lineHeight: 1.4 }}>
@@ -245,6 +249,7 @@ export function ReportModal({
             : t('ide.chat.report.submit', undefined, { defaultValue: 'Submit report' })}
         </button>
       </div>
+      {children}
     </Modal>
   )
 }

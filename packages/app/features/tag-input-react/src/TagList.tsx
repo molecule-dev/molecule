@@ -18,6 +18,8 @@ export interface TagListProps extends ForwardedElementProps<
   itemClassName?: string
   /** Optional tag content; the component still renders every value. */
   renderTag?: (tag: string, index: number) => ReactNode
+  /** Additional list items or custom content rendered after the value tags. */
+  children?: ReactNode
 }
 
 /**
@@ -31,6 +33,7 @@ export function TagList({
   className,
   itemClassName,
   renderTag,
+  children,
   ...listProps
 }: TagListProps): JSX.Element {
   const cm = getClassMap()
@@ -45,6 +48,7 @@ export function TagList({
           {renderTag ? renderTag(tag, index) : <TagChip>{tag}</TagChip>}
         </Box>
       ))}
+      {children}
     </Box>
   )
 }

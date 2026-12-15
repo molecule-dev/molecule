@@ -301,4 +301,25 @@ describe('<ThreadTree>', () => {
     ) as HTMLUListElement
     expect(toggleEl.getAttribute('aria-controls')).toBe(reopened.id)
   })
+
+  it('merges className onto the root element', () => {
+    render(
+      <Wrap>
+        <ThreadTree comments={SAMPLE} className="tt-custom" />
+      </Wrap>,
+    )
+    const root = document.querySelector('[data-mol-id="thread-tree"]')
+    expect(root?.className.split(' ')).toContain('tt-custom')
+  })
+
+  it('renders children when provided', () => {
+    render(
+      <Wrap>
+        <ThreadTree comments={SAMPLE}>
+          <li data-child="footer">Load more replies</li>
+        </ThreadTree>
+      </Wrap>,
+    )
+    expect(document.querySelector('[data-child="footer"]')?.textContent).toBe('Load more replies')
+  })
 })

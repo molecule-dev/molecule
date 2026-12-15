@@ -103,7 +103,8 @@ let nextDescId = 0
         [attr.preserveAspectRatio]="'xMidYMid meet'"
         data-mol-id="qr-code-logo"
       ></svg:image>
-    }`,
+    }
+    <ng-content></ng-content>`,
 })
 export class QrCode {
   /** String value to encode (URL, ticket id, ballot link, etc.). */

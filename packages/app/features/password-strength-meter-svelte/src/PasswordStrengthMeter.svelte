@@ -89,6 +89,7 @@
     showLabel = true,
     showChecklist = false,
     className,
+    children,
   }: PasswordStrengthMeterProps = $props()
 
   const cm = $derived(getClassMap())
@@ -247,5 +248,5 @@
         </li>
       {/each}
     </ul>
-  {/if}
+  {/if}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

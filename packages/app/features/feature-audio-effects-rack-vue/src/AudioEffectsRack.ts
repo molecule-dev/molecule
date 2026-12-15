@@ -582,8 +582,9 @@ export const AudioEffectsRack = defineComponent({
       default: undefined,
     },
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -782,6 +783,14 @@ export const AudioEffectsRack = defineComponent({
               ),
             )
 
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? Array.isArray(props.children)
+            ? props.children
+            : [props.children]
+          : []
+
       return h(
         'div',
         {
@@ -798,7 +807,7 @@ export const AudioEffectsRack = defineComponent({
           onPointerup: handlePointerUp,
           onPointercancel: handlePointerUp,
         },
-        [header, body],
+        [header, body, ...defaultChildren],
       )
     }
   },

@@ -22,7 +22,8 @@
   } from './types.js'
   import { reactInputValue } from './value.js'
 
-  let { question, value, onChange, onSubmit, readOnly, className }: SurveyQuestionProps = $props()
+  let { question, value, onChange, onSubmit, readOnly, className, children }: SurveyQuestionProps =
+    $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
@@ -524,4 +525,5 @@
       >
     </div>
   {/if}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

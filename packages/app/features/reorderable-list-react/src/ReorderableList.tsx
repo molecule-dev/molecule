@@ -30,6 +30,8 @@ export interface ReorderableListProps<T> {
   renderHandle?: () => ReactNode
   /** Extra classes. */
   className?: string
+  /** Optional custom content rendered inside the root list element after the items. */
+  children?: ReactNode
 }
 
 /**
@@ -55,6 +57,7 @@ export function ReorderableList<T>({
   renderItem,
   renderHandle,
   className,
+  children,
 }: ReorderableListProps<T>): ReactElement {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -228,6 +231,7 @@ export function ReorderableList<T>({
           row
         )
       })}
+      {children}
     </Box>
   )
   return DragScope ? (

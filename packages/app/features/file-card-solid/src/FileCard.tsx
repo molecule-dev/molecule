@@ -351,6 +351,7 @@ export const FileCard: Component<FileCardProps> = (props) => {
       </div>
       {selectButton()}
       {actions()}
+      {props.children}
     </div>
   )
 
@@ -391,6 +392,7 @@ export const FileCard: Component<FileCardProps> = (props) => {
       {meta()}
       {selectButton()}
       {actions()}
+      {props.children}
     </div>
   )
 

@@ -90,6 +90,7 @@ export function LoyaltyTierBadge({
   size = 'md',
   dataMolId,
   className,
+  children,
 }: LoyaltyTierBadgeProps): React.ReactElement {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -237,6 +238,7 @@ export function LoyaltyTierBadge({
             </Text>
           )
         )}
+        {children}
       </Box>
     </Box>
   )

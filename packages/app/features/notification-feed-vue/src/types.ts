@@ -7,6 +7,8 @@
  * @module
  */
 
+import type { VNodeChild } from 'vue'
+
 /**
  * A single item rendered inside a NotificationFeed list.
  */
@@ -31,6 +33,8 @@ export interface FeedItem {
  * Props for the NotificationFeed component.
  */
 export interface NotificationFeedProps {
+  /** Additional list items rendered after the notifications. */
+  children?: VNodeChild
   /** Items to render, top to bottom. */
   items: ReadonlyArray<FeedItem>
   /** Aria-label for the underlying `<ul>`. */

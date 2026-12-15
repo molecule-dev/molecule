@@ -151,8 +151,9 @@ export const VoteCluster = defineComponent({
     ariaLabel: String,
     dataMolId: String,
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -208,6 +209,11 @@ export const VoteCluster = defineComponent({
       )
 
       const disabled = props.disabled === true
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
 
       return h(
         'div',
@@ -259,6 +265,7 @@ export const VoteCluster = defineComponent({
             },
             [downArrow(20)],
           ),
+          ...defaultChildren,
         ],
       )
     }

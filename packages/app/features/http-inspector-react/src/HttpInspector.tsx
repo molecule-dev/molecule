@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
 import type { ColorVariant } from '@molecule/app-ui'
@@ -36,6 +36,8 @@ export interface HttpInspectorProps {
   sending?: boolean
   response?: HttpResponse | null
   className?: string
+  /** Optional custom content rendered inside the inspector. */
+  children?: ReactNode
 }
 
 const METHODS: HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']
@@ -82,6 +84,7 @@ export function HttpInspector({
   sending,
   response,
   className,
+  children,
 }: HttpInspectorProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -204,6 +207,7 @@ export function HttpInspector({
           </Text>
         </Box>
       )}
+      {children}
     </Box>
   )
 }

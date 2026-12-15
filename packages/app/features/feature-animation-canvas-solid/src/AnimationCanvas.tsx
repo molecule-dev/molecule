@@ -139,6 +139,7 @@ export const AnimationCanvas: Component<AnimationCanvasProps> = (props) => {
           </Show>
         )}
       </For>
+      {props.children}
     </svg>
   )
 }

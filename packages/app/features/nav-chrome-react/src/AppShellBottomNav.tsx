@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
 import { getClassMap } from '@molecule/app-ui'
@@ -8,7 +8,10 @@ import type { NavItem } from './types.js'
 
 /** Props for {@link AppShellBottomNav}. */
 export interface AppShellBottomNavProps {
-  items: NavItem[]
+  /** Composable children rendered inside the bottom nav bar. */
+  children?: ReactNode
+  /** Tab items (optional when composing with `children`). */
+  items?: NavItem[]
   activeId?: string
   onItemClick?: (item: NavItem) => void
   /** Extra classes. */
@@ -22,7 +25,8 @@ export interface AppShellBottomNavProps {
  * @param props - Component props (see {@link AppShellBottomNavProps}).
  */
 export function AppShellBottomNav({
-  items,
+  children,
+  items = [],
   activeId,
   onItemClick,
   className,
@@ -55,6 +59,7 @@ export function AppShellBottomNav({
           <Box as="span">{it.label}</Box>
         </Pressable>
       ))}
+      {children}
     </Box>
   )
 }

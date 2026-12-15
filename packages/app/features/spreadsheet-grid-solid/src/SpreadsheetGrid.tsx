@@ -430,7 +430,7 @@ export const SpreadsheetGrid: Component<SpreadsheetGridProps> = (props) => {
       aria-rowcount={props.rows}
       aria-colcount={props.columns}
       aria-label={t('spreadsheetGrid.label', undefined, { defaultValue: 'Spreadsheet' })}
-      class={layout().rootClasses}
+      class={cm.cn(layout().rootClasses, props.className)}
       style={layout().rootStyle}
       onKeyDown={(event) => handleKeyDown(event)}
       onPaste={(event) => handlePasteEvent(event)}
@@ -499,6 +499,7 @@ export const SpreadsheetGrid: Component<SpreadsheetGridProps> = (props) => {
       <span class={layout().totalClasses} style={layout().totalStyle} aria-hidden="true">
         {layout().totalText}
       </span>
+      {props.children}
     </div>
   )
 }

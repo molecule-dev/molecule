@@ -67,6 +67,8 @@ export interface PianoRollProps {
   onNoteResize?: (noteId: string, durationBeats: number) => void
   /** Called when the user right-clicks a note. */
   onNoteDelete?: (noteId: string) => void
+  /** Optional custom content (e.g. playhead overlay or velocity lane) projected inside the piano roll. */
+  children?: unknown
   /** Extra classes merged onto the root element. */
   className?: string
 }

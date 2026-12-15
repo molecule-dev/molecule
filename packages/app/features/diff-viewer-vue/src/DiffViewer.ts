@@ -87,8 +87,9 @@ export const DiffViewer = defineComponent({
     showLineNumbers: { type: Boolean, default: true },
     filename: String,
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
 
     /**
@@ -132,6 +133,11 @@ export const DiffViewer = defineComponent({
 
     return (): VNode => {
       const lines = diffLines(props.before, props.after)
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
       return h('div', { class: cm.cn(cm.stack(0), props.className) }, [
         props.filename
           ? h(
@@ -169,6 +175,7 @@ export const DiffViewer = defineComponent({
                   .map((l, i) => row(l.text, l.type === 'add' ? 'add' : 'context', i + 1)),
               ),
             ]),
+        ...defaultChildren,
       ])
     }
   },

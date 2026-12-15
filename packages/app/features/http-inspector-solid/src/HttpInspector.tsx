@@ -180,6 +180,7 @@ export const HttpInspector: Component<HttpInspectorProps> = (props) => {
           </pre>
         </div>
       </Show>
+      {props.children}
     </div>
   )
 }

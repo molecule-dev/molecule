@@ -29,6 +29,7 @@
     alphabet = 'alphanumeric',
     disabled,
     className,
+    children,
   }: JoinCodeProps = $props()
 
   const cm = $derived(getClassMap())
@@ -77,7 +78,7 @@
    */
   function slotInputs(): HTMLInputElement[] {
     if (!root) return []
-    return Array.from(root.querySelectorAll('input'))
+    return Array.from(root.querySelectorAll('input[data-mol-id^="join-code-slot-"]'))
   }
 
   /**
@@ -250,4 +251,9 @@
       style="width: 3rem"
     />
   {/each}
+  {#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
+  {/if}
 </div>

@@ -37,6 +37,7 @@ export const KanbanColumnHeader: Component<KanbanColumnHeaderProps> = (props) =>
         ) : null}
       </div>
       {props.actions}
+      {props.children}
     </header>
   )
 }

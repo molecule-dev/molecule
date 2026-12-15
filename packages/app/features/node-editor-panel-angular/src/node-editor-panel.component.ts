@@ -37,7 +37,7 @@ import { getClassMap } from '@molecule/app-ui'
   selector: 'aside[mol-node-editor-panel]',
   standalone: true,
   hostDirectives: [MolPlacement],
-  inputs: ['title', 'children', 'footer', 'onClose', 'closeAriaLabel', 'widthClass'],
+  inputs: ['title', 'children', 'footer', 'onClose', 'closeAriaLabel', 'widthClass', 'className'],
   host: {
     '[class]': 'classes()',
   },
@@ -81,6 +81,8 @@ export class NodeEditorPanel {
   closeAriaLabel?: string
   /** Width class fragment (React's default `w-80` applied at read time). */
   widthClass?: string
+  /** Extra classes merged onto the root `<aside>`. */
+  className?: string
 
   /** The optional footer wrapper (its projected nodes decide whether it shows). */
   @ViewChild('footerEl', { static: true }) private footerEl?: ElementRef<HTMLElement>
@@ -157,6 +159,7 @@ export class NodeEditorPanel {
       cm.flex({ direction: 'col' }),
       this.widthClass ? this.widthClass : cm.w(80),
       cm.nodeEditorPanelAside,
+      this.className,
     )
   }
 

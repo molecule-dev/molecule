@@ -4,10 +4,12 @@
  * @module
  */
 
-import { Component, type ElementRef, ViewChild } from '@angular/core'
+import { NgTemplateOutlet } from '@angular/common'
+import { Component, type ElementRef, type TemplateRef, ViewChild } from '@angular/core'
 
 import {
   MolPlacement,
+  placeContentBefore,
   setElementPresent,
   type SlotReader,
   usePlacement,
@@ -25,6 +27,178 @@ import { getClassMap } from '@molecule/app-ui'
  */
 const textOf = (value: unknown): string =>
   typeof value === 'string' || typeof value === 'number' ? String(value) : ''
+
+/**
+ * Returns `value` as a `TemplateRef` when a caller passed one, else `null`.
+ *
+ * @param value - The prop value.
+ * @returns The template ref or `null`.
+ */
+const asTemplate = (value: unknown): TemplateRef<unknown> | null =>
+  value !== null && typeof value === 'object' && 'createEmbeddedView' in value
+    ? (value as TemplateRef<unknown>)
+    : null
+
+/** The flexible body column of a {@link MedicationRow}. */
+@Component({
+  selector: 'div[mol-medication-row-body]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class MedicationRowBody {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the body styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex1, cm.stack(1), this.className)
+  }
+}
+
+/** The header line of a {@link MedicationRow} (name, dosage, form). */
+@Component({
+  selector: 'header[mol-medication-row-header]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class MedicationRowHeader {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the header styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ align: 'baseline', gap: 'sm', wrap: 'wrap' }), this.className)
+  }
+}
+
+/** The medication name heading inside a {@link MedicationRowHeader}. */
+@Component({
+  selector: 'h3[mol-medication-row-name]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class MedicationRowName {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the name heading styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('base'), cm.fontWeight('bold'), this.className)
+  }
+}
+
+/** The dosage readout inside a {@link MedicationRowHeader}. */
+@Component({
+  selector: 'span[mol-medication-row-dosage]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class MedicationRowDosage {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the dosage styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('sm'), cm.fontWeight('medium'), this.className)
+  }
+}
+
+/** The instructions paragraph of a {@link MedicationRow}. */
+@Component({
+  selector: 'p[mol-medication-row-instructions]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class MedicationRowInstructions {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the instructions styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('sm'), this.className)
+  }
+}
+
+/** The metadata row of a {@link MedicationRow} (prescriber, supply, refills). */
+@Component({
+  selector: 'div[mol-medication-row-meta]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class MedicationRowMeta {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the meta styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ align: 'center', gap: 'sm', wrap: 'wrap' }), this.className)
+  }
+}
+
+/** The right-side actions container of a {@link MedicationRow}. */
+@Component({
+  selector: 'div[mol-medication-row-actions]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class MedicationRowActions {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the actions styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.shrink0, this.className)
+  }
+}
 
 /**
  * MedicationRow component.
@@ -46,7 +220,9 @@ const textOf = (value: unknown): string =>
   selector: 'div[mol-medication-row]',
   standalone: true,
   hostDirectives: [MolPlacement],
+  imports: [NgTemplateOutlet],
   inputs: [
+    'children',
     'name',
     'dosage',
     'form',
@@ -62,9 +238,11 @@ const textOf = (value: unknown): string =>
     '[class]': 'cardClasses()',
   },
   // prettier-ignore
-  template: `<div [class]="rowClass()">@if (color) {<span aria-hidden="true" [class]="dotClass()" [style.width]="'24px'" [style.height]="'24px'" [style.background]="color"></span>}<div [class]="bodyClass()"><header [class]="headerClass()"><h3 [class]="nameClass()">@if (nameText()) {<ng-container>{{ nameText() }}</ng-container>}<ng-content select="[slot=name]"></ng-content></h3><span #dosageWrap [class]="dosageClass()">@if (dosageText()) {<ng-container>{{ dosageText() }}</ng-container>}<ng-content select="[slot=dosage]"></ng-content></span><span #formWrap [class]="smallClass()">@if (formText()) {<ng-container>{{ formText() }}</ng-container>}<ng-content select="[slot=form]"></ng-content></span></header><p #instructionsWrap [class]="instructionsClass()">@if (instructionsText()) {<ng-container>{{ instructionsText() }}</ng-container>}<ng-content select="[slot=instructions]"></ng-content></p><div [class]="metaClass()"><span #prescriberWrap [class]="smallClass()">{{ prescribedBy() }}@if (prescriberText()) {<ng-container>{{ prescriberText() }}</ng-container>}<ng-content select="[slot=prescriber]"></ng-content></span>@if (supplyDays !== undefined) {<span [class]="supplyClass()">· {{ supplyText() }}</span>}@if (refills !== undefined) {<span [class]="smallClass()">· {{ refillsText() }}</span>}</div></div><div #actionsWrap [class]="actionsClass()">@if (actionsText()) {<ng-container>{{ actionsText() }}</ng-container>}<ng-content select="[slot=actions]"></ng-content></div></div>`,
+  template: `<div [class]="rowClass()">@if (color) {<span aria-hidden="true" [class]="dotClass()" [style.width]="'24px'" [style.height]="'24px'" [style.background]="color"></span>}<div #bodyWrap [class]="bodyClass()"><header [class]="headerClass()"><h3 #nameWrap [class]="nameClass()">@if (nameText()) {<ng-container>{{ nameText() }}</ng-container>}<ng-content select="[slot=name]"></ng-content></h3><span #dosageWrap [class]="dosageClass()">@if (dosageText()) {<ng-container>{{ dosageText() }}</ng-container>}<ng-content select="[slot=dosage]"></ng-content></span><span #formWrap [class]="smallClass()">@if (formText()) {<ng-container>{{ formText() }}</ng-container>}<ng-content select="[slot=form]"></ng-content></span></header><p #instructionsWrap [class]="instructionsClass()">@if (instructionsText()) {<ng-container>{{ instructionsText() }}</ng-container>}<ng-content select="[slot=instructions]"></ng-content></p><div [class]="metaClass()"><span #prescriberWrap [class]="smallClass()">{{ prescribedBy() }}@if (prescriberText()) {<ng-container>{{ prescriberText() }}</ng-container>}<ng-content select="[slot=prescriber]"></ng-content></span>@if (supplyDays !== undefined) {<span [class]="supplyClass()">· {{ supplyText() }}</span>}@if (refills !== undefined) {<span [class]="smallClass()">· {{ refillsText() }}</span>}</div></div><div #actionsWrap [class]="actionsClass()">@if (actionsText()) {<ng-container>{{ actionsText() }}</ng-container>}<ng-content select="[slot=actions]"></ng-content></div><span #defaultContent><ng-content></ng-content>@if (childrenTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}{{ childrenText() }}</span></div>`,
 })
 export class MedicationRow {
+  /** Content supplied as an input or projected inside the row. */
+  children?: unknown
   /** Drug name — a string input, or `[slot=name]` projected content. */
   name?: unknown
   /** Dosage display — a string input, or `[slot=dosage]` projected content. */
@@ -86,6 +264,10 @@ export class MedicationRow {
   /** Extra classes on the card. */
   className?: string
 
+  /** The legacy body column. */
+  @ViewChild('bodyWrap') private bodyWrap?: ElementRef<HTMLElement>
+  /** The drug name heading. */
+  @ViewChild('nameWrap') private nameWrap?: ElementRef<HTMLElement>
   /** The optional dosage span. */
   @ViewChild('dosageWrap') private dosageWrap?: ElementRef<HTMLElement>
   /** The optional form span. */
@@ -96,6 +278,8 @@ export class MedicationRow {
   @ViewChild('prescriberWrap') private prescriberWrap?: ElementRef<HTMLElement>
   /** The optional actions wrapper. */
   @ViewChild('actionsWrap') private actionsWrap?: ElementRef<HTMLElement>
+  /** The default projected children capture wrapper. */
+  @ViewChild('defaultContent') private defaultContent?: ElementRef<HTMLElement>
 
   /** The i18n provider above the row. */
   private readonly i18n = useTranslation()
@@ -292,23 +476,58 @@ export class MedicationRow {
   }
 
   /**
+   * The children input's text, when supplied as a plain string or number.
+   * @returns The text, or `''` for projected/template children.
+   */
+  childrenText(): string {
+    return textOf(this.children)
+  }
+
+  /**
+   * The children input as a `TemplateRef`, when supplied as one.
+   * @returns The template ref, or `null`.
+   */
+  childrenTemplate(): TemplateRef<unknown> | null {
+    return asTemplate(this.children)
+  }
+
+  /**
    * Applies React's conditions: a wrapper renders when its input holds a value
    * or its projected slot holds content (`{expr && <…>}`).
    *
    * @param hasContent - Reads whether a slot has content.
    */
   private reconcile(hasContent: SlotReader): void {
+    const content = this.defaultContent?.nativeElement
+    const composed = hasContent(content)
+    const name = this.nameWrap?.nativeElement
     const dosage = this.dosageWrap?.nativeElement
     const form = this.formWrap?.nativeElement
     const instructions = this.instructionsWrap?.nativeElement
     const prescriber = this.prescriberWrap?.nativeElement
     const actions = this.actionsWrap?.nativeElement
-    setElementPresent(dosage, Boolean(this.dosage) || hasContent(dosage))
-    setElementPresent(form, Boolean(this.form) || hasContent(form))
-    setElementPresent(instructions, Boolean(this.instructions) || hasContent(instructions))
+    const hasDosage = Boolean(this.dosage) || hasContent(dosage)
+    const hasForm = Boolean(this.form) || hasContent(form)
+    const hasInstructions = Boolean(this.instructions) || hasContent(instructions)
     // The prescriber span always renders its label first, so the slot read
     // skips that one leading node.
-    setElementPresent(prescriber, Boolean(this.prescriber) || hasContent(prescriber, 1))
+    const hasPrescriber = Boolean(this.prescriber) || hasContent(prescriber, 1)
+    const hasName = Boolean(this.name) || hasContent(name)
+    const hasLegacyBody =
+      hasName ||
+      hasDosage ||
+      hasForm ||
+      hasInstructions ||
+      hasPrescriber ||
+      this.supplyDays !== undefined ||
+      this.refills !== undefined
+    setElementPresent(this.bodyWrap?.nativeElement, !composed || hasLegacyBody)
+    setElementPresent(dosage, hasDosage)
+    setElementPresent(form, hasForm)
+    setElementPresent(instructions, hasInstructions)
+    setElementPresent(prescriber, hasPrescriber)
     setElementPresent(actions, Boolean(this.actions) || hasContent(actions))
+    setElementPresent(content, false)
+    placeContentBefore(content, content)
   }
 }

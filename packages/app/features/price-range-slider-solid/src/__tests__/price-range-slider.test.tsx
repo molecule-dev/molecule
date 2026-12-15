@@ -99,4 +99,20 @@ describe('PriceRangeSlider', () => {
     const markup = renderMarkup(base({ className: 'prs-cls' }))
     expect(markup).toContain('prs-cls')
   })
+
+  it('renders children below the slider controls and merges className', () => {
+    const markup = renderMarkup(
+      base({
+        label: 'Price range',
+        className: 'prs-cls',
+        children: <strong>Custom content</strong>,
+      }),
+    )
+    const container = document.createElement('template')
+    container.innerHTML = markup
+    const root = container.content.firstElementChild
+    expect(root?.className).toBe('stack prs-cls')
+    expect(root?.firstElementChild?.textContent).toBe('Price range')
+    expect(root?.lastElementChild?.outerHTML).toBe('<strong>Custom content</strong>')
+  })
 })

@@ -60,27 +60,28 @@ import type { OAuthButtonsLayout } from './types.js'
     '[attr.data-layout]': 'layoutVariant()',
   },
   template: `@for (provider of ordered(); track provider) {
-    <button
-      type="button"
-      (click)="activate(provider)"
-      [attr.aria-label]="buttonLabel(provider)"
-      [class]="cm().oauthButton"
-      [attr.data-mol-id]="'oauth-button-' + provider"
-      [attr.data-provider]="provider"
-      [style]="buttonStyleText(provider)"
-    >
-      <span [class]="cm().oauthButtonIcon"
-        ><mol-oauth-provider-logo
-          [provider]="provider"
-          [size]="logoSize()"
-          [mode]="logoMode()"
-          [ariaLabel]="''"
-      /></span>
-      @if (showLabels) {
-        <span [class]="cm().oauthProviderLabel">{{ providerText(provider) }}</span>
-      }
-    </button>
-  }`,
+      <button
+        type="button"
+        (click)="activate(provider)"
+        [attr.aria-label]="buttonLabel(provider)"
+        [class]="cm().oauthButton"
+        [attr.data-mol-id]="'oauth-button-' + provider"
+        [attr.data-provider]="provider"
+        [style]="buttonStyleText(provider)"
+      >
+        <span [class]="cm().oauthButtonIcon"
+          ><mol-oauth-provider-logo
+            [provider]="provider"
+            [size]="logoSize()"
+            [mode]="logoMode()"
+            [ariaLabel]="''"
+        /></span>
+        @if (showLabels) {
+          <span [class]="cm().oauthProviderLabel">{{ providerText(provider) }}</span>
+        }
+      </button>
+    }
+    <ng-content></ng-content>`,
 })
 export class OAuthButtons {
   /**

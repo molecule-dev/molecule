@@ -36,4 +36,6 @@ export interface LogViewerProps {
   className?: string
   /** Empty-state content (may arrive as the `emptyState` slot). */
   emptyState?: VNodeChild
+  /** Optional content rendered inside the log list wrapper after entries. */
+  children?: VNodeChild
 }

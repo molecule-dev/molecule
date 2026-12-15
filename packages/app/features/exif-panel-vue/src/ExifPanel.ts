@@ -58,8 +58,9 @@ export const ExifPanel = defineComponent({
     },
     heading: String,
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     // Re-renders on a locale switch, so the timestamp re-formats at once.
@@ -216,6 +217,12 @@ export const ExifPanel = defineComponent({
         ),
       ].filter((row): row is VNode => row !== null)
 
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+
       return h(
         'aside',
         {
@@ -250,6 +257,7 @@ export const ExifPanel = defineComponent({
             ],
           ),
           h('dl', { 'data-mol-id': 'exif-panel-list' }, rows),
+          ...defaultChildren,
         ],
       )
     }

@@ -20,7 +20,7 @@
  * @module
  */
 
-import { type Component, createSignal, onCleanup, onMount, Show } from 'solid-js'
+import { type Component, createSignal, type JSX, onCleanup, onMount, Show } from 'solid-js'
 
 import { useAuth } from '@molecule/app-solid'
 
@@ -73,6 +73,10 @@ export interface AuthModalMountProps {
   authPaths?: Readonly<Record<string, AuthModalMode>>
   /** Override the upgrade paths opened in a new tab (defaults to `/pricing`,`/billing`). */
   upgradePaths?: readonly string[]
+  /** Extra CSS classes merged onto the modal dialog element when opened. Optional. */
+  className?: string
+  /** Extra content rendered at the end of the modal body when opened. Optional. */
+  children?: JSX.Element
 }
 
 /**
@@ -163,7 +167,10 @@ export const AuthModalMount: Component<AuthModalMountProps> = (props) => {
         onAuthenticated={props.onAuthenticated}
         captchaSlot={props.captchaSlot}
         captchaSolved={props.captchaSolved}
-      />
+        className={props.className}
+      >
+        {props.children}
+      </AuthModal>
     </Show>
   )
 }

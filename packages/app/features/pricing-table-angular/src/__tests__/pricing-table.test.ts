@@ -117,7 +117,7 @@ async function mount(props: Record<string, unknown>): Promise<Mounted> {
       [plans]="p['plans']"
       [features]="p['features']"
       [className]="p['className']"
-    ></div>`,
+    >@if (p['children']) {<p data-composed>{{ p['children'] }}</p>}</div>`,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -218,6 +218,22 @@ describe('PricingTable', () => {
   it('forwards className', async () => {
     const markup = await render({ plans, features, className: 'pt-cls' })
     expect(markup).toContain('pt-cls')
+  })
+
+  it('renders PricingTable children and merges className on the wrapper', async () => {
+    const markup = await render({
+      plans,
+      features,
+      className: 'custom-table',
+      children: 'Comparison notes',
+    })
+    const template = document.createElement('template')
+    template.innerHTML = markup
+    const wrapper = template.content.firstElementChild
+    expect(wrapper?.classList.contains('stack')).toBe(true)
+    expect(wrapper?.classList.contains('custom-table')).toBe(true)
+    expect(wrapper?.lastElementChild?.outerHTML).toBe('<p data-composed="">Comparison notes</p>')
+    expect(wrapper?.lastElementChild?.previousElementSibling?.tagName).toBe('TABLE')
   })
 
   it('keys every feature row, so React logs no missing-key warning', async () => {

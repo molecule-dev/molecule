@@ -71,6 +71,7 @@ export const Timeline: Component<TimelineProps> = (props) => {
               </div>
             )}
           </For>
+          {props.children}
         </div>
       }
     >

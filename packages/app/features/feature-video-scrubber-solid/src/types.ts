@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { JSX } from 'solid-js'
+
 /**
  * One pre-computed thumbnail at a given time. The scrubber renders a
  * filmstrip row of thumbnails by picking, for each visible tick, the
@@ -44,4 +46,6 @@ export interface VideoScrubberProps {
   id?: string
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional custom content rendered inside the scrubber root. */
+  children?: JSX.Element
 }

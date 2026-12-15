@@ -11,7 +11,7 @@ import type { JSX } from 'solid-js'
  * `@molecule/app-leaderboard-list-react` accepts.
  */
 export interface LeaderboardListProps {
-  /** Pre-rendered leaderboard rows. Map your entries so the empty case is detectable. */
+  /** Pre-rendered rows or an arrangement of leaderboard list regions. */
   children?: JSX.Element
   /** Optional title above the list. */
   title?: JSX.Element
@@ -22,3 +22,27 @@ export interface LeaderboardListProps {
   /** Extra classes. */
   className?: string
 }
+
+interface RegionProps {
+  /** Content of the region. */
+  children?: JSX.Element
+  /** Extra classes on the region. */
+  className?: string
+  /** Stable element identifier. */
+  dataMolId?: string
+}
+
+/** Props for {@link LeaderboardListHeader}. */
+export interface LeaderboardListHeaderProps extends RegionProps {}
+
+/** Props for {@link LeaderboardListTitle}. */
+export interface LeaderboardListTitleProps extends RegionProps {}
+
+/** Props for {@link LeaderboardListActions}. */
+export interface LeaderboardListActionsProps extends RegionProps {}
+
+/** Props for {@link LeaderboardListBody}. */
+export interface LeaderboardListBodyProps extends RegionProps {}
+
+/** Props for {@link LeaderboardListEmptyState}. */
+export interface LeaderboardListEmptyStateProps extends RegionProps {}

@@ -72,10 +72,10 @@ afterEach(() => {
 })
 
 /** Renders a {@link ReorderableList} and returns the markup it produced. */
-const render = (props: ListProps): string => {
+const render = (props: ListProps, slots?: Record<string, () => unknown>): string => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(ReorderableList, props) }))
+  const app = createApp(defineComponent({ render: () => h(ReorderableList, props, slots) }))
   app.mount(host)
   const markup = host.innerHTML
   app.unmount()
@@ -164,5 +164,14 @@ describe('ReorderableList', () => {
     expect(rows).toHaveLength(2)
     for (const row of rows)
       expect(row).toMatch(/<span id="[^"]*"[^>]*>Item \d of \d<\/span><\/li>$/)
+  })
+
+  it('renders children inside the list', () => {
+    const markup = render(
+      { items, onReorder: () => {}, renderItem },
+      { default: () => h('li', { 'data-testid': 'footer-row' }, 'Add item') },
+    )
+    expect(markup).toContain('data-testid="footer-row"')
+    expect(markup).toContain('Add item')
   })
 })

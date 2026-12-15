@@ -103,4 +103,14 @@ describe('OrderTimeline', () => {
     )).innerHTML
     expect(markup).toContain('ot-cls')
   })
+
+  it('renders children inside the timeline wrapper', () => {
+    const markup = mount(() => (
+      <OrderTimeline milestones={milestones}>
+        <span data-tracking="123">Track package</span>
+      </OrderTimeline>
+    )).innerHTML
+    expect(markup).toContain('data-tracking="123"')
+    expect(markup).toContain('Track package')
+  })
 })

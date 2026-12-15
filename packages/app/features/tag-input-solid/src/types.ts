@@ -44,6 +44,8 @@ export interface TagListProps extends Omit<
   itemClassName?: string
   /** Optional tag content; the component still renders every value. */
   renderTag?: (tag: string, index: number) => JSX.Element
+  /** Additional list items or custom content rendered after the value tags. */
+  children?: JSX.Element
 }
 
 /** Per-slot class overrides for {@link TagInput}. */
@@ -77,6 +79,8 @@ export interface TagInputProps {
   classNames?: TagInputClassNames
   /** Optional custom tag renderer; receives the tag, its index, and a callback to remove it. */
   renderTag?: (tag: string, index: number, remove: () => void) => JSX.Element
+  /** Additional content rendered inside the tag input container after the text field. */
+  children?: JSX.Element
 }
 
 /** Options for {@link useTagInput}. */

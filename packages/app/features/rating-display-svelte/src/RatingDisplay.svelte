@@ -26,6 +26,7 @@
     onChange,
     ariaLabel,
     className,
+    children,
   }: RatingDisplayProps = $props()
 
   /**
@@ -112,4 +113,5 @@
       <span class={cm.textSize('sm')}>({reviewCount})</span>
     {/if}
   {/if}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </span>

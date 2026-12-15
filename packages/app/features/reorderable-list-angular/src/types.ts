@@ -33,4 +33,6 @@ export interface ReorderableListProps<T> {
   renderHandle?: TemplateRef<unknown>
   /** Extra classes on the list. */
   className?: string
+  /** Optional projected content rendered inside the root list element after the items. */
+  children?: unknown
 }

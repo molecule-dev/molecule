@@ -27,7 +27,16 @@
  */
 
 import type { SimpleChanges, TemplateRef } from '@angular/core'
-import { type AfterViewInit, Component, type OnChanges, type OnInit, signal } from '@angular/core'
+import {
+  type AfterViewInit,
+  Component,
+  inject,
+  Injector,
+  type OnChanges,
+  type OnInit,
+  runInInjectionContext,
+  signal,
+} from '@angular/core'
 
 import { DEFAULT_AGENT_NAME, DEFAULT_PRODUCT_NAME } from '@molecule/app-ai-chat'
 import { useHttpClient } from '@molecule/app-angular'
@@ -46,7 +55,11 @@ import type { ChatInnerProps, ChatNativeTests } from './chat-panel/chat-inner-st
  * `/projects/:projectId/chat` when it is missing) plus the outer-only
  * conversation-control and modal props.
  */
-export type ChatPanelProps = Omit<ChatInnerProps, 'endpoint'> & {
+export type ChatPanelProps = Omit<ChatInnerProps, 'endpoint' | 'projectId'> & {
+  /** Project whose chat is shown alongside the projected content. */
+  projectId?: string
+  /** Content projected into the component. */
+  children?: unknown
   /** The chat endpoint; defaults to `/projects/:id/chat`. */
   endpoint?: string
   /** Hide the conversation-selector header. */
@@ -158,11 +171,11 @@ export type ChatPanelProps = Omit<ChatInnerProps, 'endpoint'> & {
     '[class]': 'rootClass()',
   },
   // prettier-ignore
-  template: `@if (renderConversationHeader !== false && !hideConversationMenu) {<div mol-chat-header [conversations]="conversations()" [filteredConversations]="filteredConvs()" [activeConversationId]="activeConversationId()" [showDropdown]="showDropdown()" [convSearch]="convSearch()" [canEdit]="canEditAllowed()" [shareAllowed]="shareAllowed()" [onToggle]="handleToggleDropdown" [onNewChat]="handleNewChat" [onSelect]="handleSelectConversation" [onSearch]="handleConvSearch" [onOpenShare]="bumpShareSignal" [onOpenReport]="bumpReportSignal" [onOpenSettings]="bumpSettingsSignal" [onClose]="closeDropdown"></div>}@for (k of [activeChatKey()]; track k) {<div mol-chat-inner [projectId]="projectId" [endpoint]="chatEndpoint()" [initialMessage]="initialMessage" [onInitialMessageSent]="onInitialMessageSent" [isPro]="isPro" [isAnonymous]="isAnonymous" [canEdit]="canEditAllowed()" [canSendTeamMessages]="canSendTeamMessagesAllowed()" [canShare]="shareAllowed()" [shareLinksAllowed]="shareLinksAllowed" [shareLinksRefreshSignal]="shareLinksRefreshSignal" [shareModalContent]="shareModalContent" [buildUpgradeCta]="buildUpgradeCta" [buildHelpUpgradeSection]="buildHelpUpgradeSection" [activeFile]="activeFile" [openTabs]="openTabs" [onFileOpen]="onFileOpen" [onFileDoubleClick]="onFileDoubleClick" [onFileDiff]="onFileDiff" [onFileRevert]="onFileRevert" [onFileChange]="onFileChange" [onFileDeleted]="onFileDeleted" [onCommit]="onCommit" [onConversationId]="reportConversationId" [onActivityClick]="onActivityClick" [onRenderError]="onRenderError" [onProfileClick]="onProfileClick" [currentUserId]="currentUserId" [onReadyToBuild]="onReadyToBuild" [awaitingSandboxBoot]="awaitingSandboxBoot" [onClientAction]="onClientAction" [onTurnComplete]="onTurnComplete" [onLoadingChange]="onLoadingChange" [onNavigatePreview]="onNavigatePreview" [onRegisterPushHandler]="onRegisterPushHandler" [onRegisterHistoryReconcile]="onRegisterHistoryReconcile" [autoSubmitSignal]="autoSubmitSignal" [openSettingsSignal]="effectiveSettingsSignal()" [onManageCustomModels]="onManageCustomModels" [modelSelectionSignal]="modelSelectionSignal" [openReportSignal]="effectiveReportSignal()" [openShareSignal]="effectiveShareSignal()" [initialInputValue]="initialInputValue" [pendingMessage]="pendingMessage" [pendingMessageKey]="pendingMessageKey" [pendingMessageSuppressUser]="pendingMessageSuppressUser" [pendingMessageUserInitiated]="pendingMessageUserInitiated" [userEditedFile]="userEditedFile" [userEditedFileKey]="userEditedFileKey" [gitStatusTick]="gitStatusTick" [discovery]="hideConversationMenu" [userAvatar]="userAvatar" [agentName]="agentNameResolved()" [productName]="productNameResolved()" [version]="version" [extraCommands]="extraCommands" [feedbackUrl]="feedbackUrl" [listTests]="listTests" [runTests]="runTests" [watchTestRuns]="watchTestRuns" [nativeTests]="nativeTests" [canRunTests]="canRunTests" [testsAvailable]="testsAvailable" [skipToolCall]="skipToolCall"></div>}`,
+  template: `@if (projectId != null) {@if (renderConversationHeader !== false && !hideConversationMenu) {<div mol-chat-header [conversations]="conversations()" [filteredConversations]="filteredConvs()" [activeConversationId]="activeConversationId()" [showDropdown]="showDropdown()" [convSearch]="convSearch()" [canEdit]="canEditAllowed()" [shareAllowed]="shareAllowed()" [onToggle]="handleToggleDropdown" [onNewChat]="handleNewChat" [onSelect]="handleSelectConversation" [onSearch]="handleConvSearch" [onOpenShare]="bumpShareSignal" [onOpenReport]="bumpReportSignal" [onOpenSettings]="bumpSettingsSignal" [onClose]="closeDropdown"></div>}@for (k of [activeChatKey()]; track k) {<div mol-chat-inner [projectId]="projectId" [endpoint]="chatEndpoint()" [initialMessage]="initialMessage" [onInitialMessageSent]="onInitialMessageSent" [isPro]="isPro" [isAnonymous]="isAnonymous" [canEdit]="canEditAllowed()" [canSendTeamMessages]="canSendTeamMessagesAllowed()" [canShare]="shareAllowed()" [shareLinksAllowed]="shareLinksAllowed" [shareLinksRefreshSignal]="shareLinksRefreshSignal" [shareModalContent]="shareModalContent" [buildUpgradeCta]="buildUpgradeCta" [buildHelpUpgradeSection]="buildHelpUpgradeSection" [activeFile]="activeFile" [openTabs]="openTabs" [onFileOpen]="onFileOpen" [onFileDoubleClick]="onFileDoubleClick" [onFileDiff]="onFileDiff" [onFileRevert]="onFileRevert" [onFileChange]="onFileChange" [onFileDeleted]="onFileDeleted" [onCommit]="onCommit" [onConversationId]="reportConversationId" [onActivityClick]="onActivityClick" [onRenderError]="onRenderError" [onProfileClick]="onProfileClick" [currentUserId]="currentUserId" [onReadyToBuild]="onReadyToBuild" [awaitingSandboxBoot]="awaitingSandboxBoot" [onClientAction]="onClientAction" [onTurnComplete]="onTurnComplete" [onLoadingChange]="onLoadingChange" [onNavigatePreview]="onNavigatePreview" [onRegisterPushHandler]="onRegisterPushHandler" [onRegisterHistoryReconcile]="onRegisterHistoryReconcile" [autoSubmitSignal]="autoSubmitSignal" [openSettingsSignal]="effectiveSettingsSignal()" [onManageCustomModels]="onManageCustomModels" [modelSelectionSignal]="modelSelectionSignal" [openReportSignal]="effectiveReportSignal()" [openShareSignal]="effectiveShareSignal()" [initialInputValue]="initialInputValue" [pendingMessage]="pendingMessage" [pendingMessageKey]="pendingMessageKey" [pendingMessageSuppressUser]="pendingMessageSuppressUser" [pendingMessageUserInitiated]="pendingMessageUserInitiated" [userEditedFile]="userEditedFile" [userEditedFileKey]="userEditedFileKey" [gitStatusTick]="gitStatusTick" [discovery]="hideConversationMenu" [userAvatar]="userAvatar" [agentName]="agentNameResolved()" [productName]="productNameResolved()" [version]="version" [extraCommands]="extraCommands" [feedbackUrl]="feedbackUrl" [listTests]="listTests" [runTests]="runTests" [watchTestRuns]="watchTestRuns" [nativeTests]="nativeTests" [canRunTests]="canRunTests" [testsAvailable]="testsAvailable" [skipToolCall]="skipToolCall"></div>}}<ng-content></ng-content>`,
 })
 export class ChatPanel implements OnInit, OnChanges, AfterViewInit {
   /** The project the conversation belongs to. */
-  projectId = ''
+  projectId?: string
 
   /** The chat endpoint; defaults to `/projects/:id/chat`. */
   endpoint?: string
@@ -375,7 +388,12 @@ export class ChatPanel implements OnInit, OnChanges, AfterViewInit {
   private readonly cm = getClassMap()
 
   /** The bond's HTTP client (the conversation list reads and creates). */
-  private readonly http = useHttpClient()
+  private readonly injector = inject(Injector)
+
+  /** Resolve the HTTP bond only when a project needs it. */
+  private get http(): ReturnType<typeof useHttpClient> {
+    return runInInjectionContext(this.injector, useHttpClient)
+  }
 
   /** React's `internalActiveConversationId` (the uncontrolled mode). */
   private readonly internalActiveConversationId = signal<string | null>(null)
@@ -410,6 +428,12 @@ export class ChatPanel implements OnInit, OnChanges, AfterViewInit {
    * from the same key.
    */
   ngOnInit(): void {
+    this.restoreConversation()
+  }
+
+  /** Restore the saved conversation when the first project becomes available. */
+  private restoreConversation(): void {
+    if (this.projectId == null) return
     const storageKey = chatConversationStorageKey(this.projectId)
     let savedId: string | null = null
     try {
@@ -437,6 +461,7 @@ export class ChatPanel implements OnInit, OnChanges, AfterViewInit {
   ngOnChanges(changes: SimpleChanges): void {
     const project = changes['projectId']
     if (!project || project.firstChange || project.previousValue === project.currentValue) return
+    if (project.previousValue == null && this.projectId != null) this.restoreConversation()
     if (this.renderConversationHeader === false) return
     queueMicrotask(() => {
       void this.fetchConversations()
@@ -665,6 +690,7 @@ export class ChatPanel implements OnInit, OnChanges, AfterViewInit {
    * @param id - The conversation id, or null.
    */
   private readonly persistConversationId = (id: string | null): void => {
+    if (this.projectId == null) return
     this.internalActiveConversationId.set(id)
     try {
       if (id) localStorage.setItem(chatConversationStorageKey(this.projectId), id)
@@ -679,6 +705,7 @@ export class ChatPanel implements OnInit, OnChanges, AfterViewInit {
    * list is display-only, so a failed fetch is swallowed with its reason.
    */
   private async fetchConversations(): Promise<void> {
+    if (this.projectId == null) return
     try {
       const res = await this.http.get<{ conversations: ConversationSummary[] }>(
         `/projects/${this.projectId}/conversations`,

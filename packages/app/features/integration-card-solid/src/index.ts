@@ -2,7 +2,7 @@
  * Solid integration / connection card.
  *
  * Exports `IntegrationCard` — icon + title + description + status label +
- * action button. Props: `icon?`, `title`, `description?`, `status?`
+ * action button. Props: `icon?`, `title?`, `description?`, `status?`
  * (default `'disconnected'`), `action?` (`{ label, onClick?, href?,
  * loading?, disabled? }`), `variant?` (`'card'` default | `'cta'` gradient
  * promo), `className?`, `dataMolId?`. It is the Solid counterpart of
@@ -29,6 +29,9 @@
  * ```
  *
  * @remarks
+ * Compose children directly in the card using `IntegrationCardIcon`, `IntegrationCardBody`,
+ * `IntegrationCardTitle`, `IntegrationCardDescription` and `IntegrationCardActions`.
+ * When both forms are supplied, children follow the legacy content.
  * - The status label text ('Connected', 'Connecting…', 'Error', 'Not connected') routes
  *   through `t()` under `integrationCard.status.*`, translated by the
  *   `@molecule/app-locales-integration-card` companion bond. There is no override prop.
@@ -46,4 +49,5 @@
  */
 
 export * from './IntegrationCard.jsx'
+export * from './IntegrationCardRegions.jsx'
 export * from './types.js'

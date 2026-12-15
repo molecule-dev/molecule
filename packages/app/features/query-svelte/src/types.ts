@@ -57,7 +57,7 @@ export interface QueryContentProps<T> {
    */
   empty?: {
     when: (data: NonNullable<T>) => boolean
-    render: NonNullable<QueryContentProps<T>['children']>
+    render: Exclude<NonNullable<QueryContentProps<T>['children']>, string>
   }
 
   /**
@@ -73,8 +73,10 @@ export interface QueryContentProps<T> {
    * loaded branch and excludes data retained from a previous query key.
    */
   recordKey?: PropertyKey
+  /** Extra classes; when provided, wraps the rendered branch in a `<div>` carrying them. */
+  className?: string
   /** Mounted only with a real document, including false, zero and an empty list. */
-  children: Snippet<[QueryContentContext<T>]>
+  children?: Snippet<[QueryContentContext<T>]> | string
   /** Initial idle/loading content. Render a status snippet, never a fake item or action. */
   pending?: Snippet | null
   /** Content for a loaded null record or an HTTP 404 error. Distinct from an unfinished request. */

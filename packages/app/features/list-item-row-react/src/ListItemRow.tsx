@@ -23,8 +23,10 @@ export interface ListItemRowClassNames {
 
 /** Props for {@link ListItemRow}. */
 export interface ListItemRowProps {
+  /** Content to compose directly inside the row. */
+  children?: ReactNode
   /** Title — first line. */
-  title: ReactNode
+  title?: ReactNode
   /** Optional second line (excerpt, description). */
   subtitle?: ReactNode
   /** Optional third line (metadata — timestamps, counts, tags). */
@@ -59,6 +61,186 @@ export interface ListItemRowProps {
   classNames?: ListItemRowClassNames
 }
 
+/** Props for {@link ListItemRowLeading}. */
+export interface ListItemRowLeadingProps {
+  /** Region content. */
+  children?: ReactNode
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link ListItemRowBody}. */
+export interface ListItemRowBodyProps {
+  /** Region content. */
+  children?: ReactNode
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link ListItemRowTitle}. */
+export interface ListItemRowTitleProps {
+  /** Region content. */
+  children?: ReactNode
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link ListItemRowSubtitle}. */
+export interface ListItemRowSubtitleProps {
+  /** Region content. */
+  children?: ReactNode
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link ListItemRowMetadata}. */
+export interface ListItemRowMetadataProps {
+  /** Region content. */
+  children?: ReactNode
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link ListItemRowActions}. */
+export interface ListItemRowActionsProps {
+  /** Region content. */
+  children?: ReactNode
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/**
+ * Leading media/icon region of a list-item row.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function ListItemRowLeading({
+  children,
+  className,
+  dataMolId,
+}: ListItemRowLeadingProps): JSX.Element {
+  const cm = getClassMap()
+  return (
+    <Box as="div" className={cm.cn(cm.shrink0, className)} data-mol-id={dataMolId}>
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * Flexible text column region of a list-item row.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function ListItemRowBody({
+  children,
+  className,
+  dataMolId,
+}: ListItemRowBodyProps): JSX.Element {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="div"
+      className={cm.cn(cm.flex1, cm.stack(0 as const), className)}
+      data-mol-id={dataMolId}
+    >
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * Primary title line of a list-item row.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function ListItemRowTitle({
+  children,
+  className,
+  dataMolId,
+}: ListItemRowTitleProps): JSX.Element {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="div"
+      className={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'), className)}
+      data-mol-id={dataMolId}
+    >
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * Secondary subtitle line of a list-item row.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function ListItemRowSubtitle({
+  children,
+  className,
+  dataMolId,
+}: ListItemRowSubtitleProps): JSX.Element {
+  const cm = getClassMap()
+  return (
+    <Box as="div" className={cm.cn(cm.textSize('sm'), className)} data-mol-id={dataMolId}>
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * Tertiary metadata line of a list-item row.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function ListItemRowMetadata({
+  children,
+  className,
+  dataMolId,
+}: ListItemRowMetadataProps): JSX.Element {
+  const cm = getClassMap()
+  return (
+    <Box as="div" className={cm.cn(cm.textSize('xs'), className)} data-mol-id={dataMolId}>
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * Trailing actions region positioned above the row open target.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function ListItemRowActions({
+  children,
+  className,
+  dataMolId,
+}: ListItemRowActionsProps): JSX.Element {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="div"
+      className={cm.cn(cm.shrink0, cm.position('relative'), className)}
+      data-mol-id={dataMolId}
+    >
+      {children}
+    </Box>
+  )
+}
+
 /**
  * Generic "thumbnail + text + actions" row — used everywhere:
  * navigation lists, mobile menus, inbox-style threads, search
@@ -78,6 +260,7 @@ export interface ListItemRowProps {
  * @param props - Component props (see {@link ListItemRowProps}).
  */
 export function ListItemRow({
+  children,
   title,
   subtitle,
   metadata,
@@ -98,10 +281,17 @@ export function ListItemRow({
   const nameId = useId()
   const isLink = Boolean(href && !disabled)
   const hasOpenTarget = isLink || Boolean(onClick)
+  const hasChildren = slot(children) != null
+  const hasTitle = slot(title) != null
+  const showTextColumn =
+    !hasChildren || hasTitle || slot(subtitle) != null || slot(metadata) != null
+  const contentId = hasOpenTarget && hasChildren && !hasTitle ? `${nameId}-content` : undefined
+  const openLabelledBy = contentId ?? nameId
 
   return (
     <Box
       as="div"
+      id={contentId}
       aria-current={selected ? true : undefined}
       aria-disabled={disabled}
       className={cm.cn(
@@ -117,7 +307,7 @@ export function ListItemRow({
       {isLink ? (
         <Anchor
           href={href!}
-          aria-labelledby={nameId}
+          aria-labelledby={openLabelledBy}
           data-mol-id="list-item-row-open"
           onClick={onClick ? () => onClick() : undefined}
           className={cm.cn(cm.position('absolute'), cm.inset0, cm.cursorPointer)}
@@ -127,7 +317,7 @@ export function ListItemRow({
           <Pressable
             as="button"
             type="button"
-            aria-labelledby={nameId}
+            aria-labelledby={openLabelledBy}
             data-mol-id="list-item-row-open"
             disabled={disabled}
             onClick={() => {
@@ -150,31 +340,34 @@ export function ListItemRow({
           {leading}
         </Box>
       )}
-      <Box as="div" className={cm.cn(cm.flex1, cm.stack(0 as const))}>
-        <Box
-          as="div"
-          id={hasOpenTarget ? nameId : undefined}
-          className={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'), classNames?.title)}
-        >
-          {title}
+      {showTextColumn && (
+        <Box as="div" className={cm.cn(cm.flex1, cm.stack(0 as const))}>
+          <Box
+            as="div"
+            id={hasOpenTarget ? nameId : undefined}
+            className={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'), classNames?.title)}
+          >
+            {title}
+          </Box>
+          {subtitle && (
+            <Box as="div" className={cm.cn(cm.textSize('sm'), classNames?.subtitle)}>
+              {subtitle}
+            </Box>
+          )}
+          {metadata && (
+            <Box as="div" className={cm.cn(cm.textSize('xs'), classNames?.metadata)}>
+              {metadata}
+            </Box>
+          )}
         </Box>
-        {subtitle && (
-          <Box as="div" className={cm.cn(cm.textSize('sm'), classNames?.subtitle)}>
-            {subtitle}
-          </Box>
-        )}
-        {metadata && (
-          <Box as="div" className={cm.cn(cm.textSize('xs'), classNames?.metadata)}>
-            {metadata}
-          </Box>
-        )}
-      </Box>
+      )}
       {(toggle || actions) && (
         <Box as="div" className={cm.cn(cm.shrink0, cm.position('relative'), classNames?.actions)}>
           {toggle && <OptimisticToggleButton {...toggle} />}
           {actions}
         </Box>
       )}
+      {children}
     </Box>
   )
 }

@@ -7,7 +7,15 @@
  * @module
  */
 
-import { defineComponent, h, type PropType, ref, shallowRef, type VNode } from 'vue'
+import {
+  defineComponent,
+  h,
+  type PropType,
+  ref,
+  shallowRef,
+  type VNode,
+  type VNodeChild,
+} from 'vue'
 
 import {
   createWhiteboardInteraction,
@@ -88,6 +96,8 @@ export interface WhiteboardCanvasProps {
   ariaLabel?: string
   /** Extra classes merged onto the wrapper. */
   className?: string
+  /** Optional composable child content rendered inside the canvas layer after the tool layer. */
+  children?: VNodeChild
 }
 
 /**
@@ -129,8 +139,9 @@ export const WhiteboardCanvas = defineComponent({
     readOnly: { type: Boolean, default: false },
     ariaLabel: { type: String, default: undefined },
     className: { type: String, default: undefined },
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -257,6 +268,12 @@ export const WhiteboardCanvas = defineComponent({
         ),
       )
 
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+
       return h(
         CanvasSurface,
         {
@@ -295,6 +312,7 @@ export const WhiteboardCanvas = defineComponent({
               ...stickyNodes,
             ],
           ),
+          ...defaultChildren,
         ],
       )
     }

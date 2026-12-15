@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { JSX } from 'solid-js'
+
 import type { CanvasViewport } from '@molecule/app-canvas-logic'
 import type { MindMapLayout, MindMapNode } from '@molecule/app-canvas-logic/mind-map'
 
@@ -48,4 +50,6 @@ export interface MindMapCanvasProps {
   onNodeEdit?: (id: string, text: string) => void
   /** Extra classes merged onto the outer wrapper. */
   className?: string
+  /** Optional overlay or toolbar content rendered inside the outer wrapper after the canvas surface. */
+  children?: JSX.Element
 }

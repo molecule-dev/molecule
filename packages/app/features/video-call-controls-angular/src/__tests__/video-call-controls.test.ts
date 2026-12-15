@@ -116,7 +116,8 @@ vi.mock('@molecule/app-ui-angular', async (importOriginal) => {
   }
 })
 
-const { ParticipantTile } = await import('../participant-tile.component.js')
+const { ParticipantTile, ParticipantTileMedia, ParticipantTileName, ParticipantTileStatus } =
+  await import('../participant-tile.component.js')
 const { VideoCallControls } = await import('../video-call-controls.component.js')
 
 /** A mounted spec host: its DOM, a props setter, and a teardown. */
@@ -140,13 +141,13 @@ interface Mounted {
  */
 async function mount(
   template: string,
-  component: Type<unknown>,
+  component: Type<unknown> | Type<unknown>[],
   props: Record<string, unknown> = {},
 ): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [component],
+    imports: Array.isArray(component) ? component : [component],
     changeDetection: ChangeDetectionStrategy.Eager,
     template,
   })(
@@ -330,6 +331,44 @@ describe('ParticipantTile', () => {
     await m.setProps({ on: false })
     expect(m.host.querySelector('[data-video]')).toBeNull()
   })
+
+  it('renders children without empty legacy chrome and merges className', async () => {
+    const markup = await tile(
+      { className: 'composed-tile' },
+      '<span data-custom="">Custom overlay</span>',
+    )
+    expect(markup).toContain('composed-tile')
+    expect(markup).toContain('data-custom=""')
+    expect(markup).toContain('Custom overlay')
+    expect(markup).not.toContain('bgScrim')
+  })
+
+  it('renders compound sub-components with className and dataMolId', async () => {
+    const m = await mount(
+      `<div mol-participant-tile className="composed-tile">
+        <div mol-participant-tile-media className="media-cls" dataMolId="pt-media"><video data-video=""></video></div>
+        <div mol-participant-tile-name className="name-cls" dataMolId="pt-name">Alice</div>
+        <div mol-participant-tile-status className="status-cls" dataMolId="pt-status">LIVE</div>
+      </div>`,
+      [
+        ParticipantTile as Type<unknown>,
+        ParticipantTileMedia as Type<unknown>,
+        ParticipantTileName as Type<unknown>,
+        ParticipantTileStatus as Type<unknown>,
+      ],
+    )
+    mounted.push(m)
+    const markup = m.host.innerHTML
+    expect(markup).toContain('data-mol-id="pt-media"')
+    expect(markup).toContain('media-cls')
+    expect(markup).toContain('data-video=""')
+    expect(markup).toContain('data-mol-id="pt-name"')
+    expect(markup).toContain('name-cls')
+    expect(markup).toContain('Alice')
+    expect(markup).toContain('data-mol-id="pt-status"')
+    expect(markup).toContain('status-cls')
+    expect(markup).toContain('LIVE')
+  })
 })
 
 describe('VideoCallControls', () => {
@@ -370,5 +409,24 @@ describe('VideoCallControls', () => {
   it('forwards className', async () => {
     const markup = await bar({ ...base, className: 'vcc-cls' })
     expect(markup).toContain('vcc-cls')
+  })
+
+  it('renders children directly without default buttons and merges className', async () => {
+    const markup = await bar(
+      { className: 'composed-bar' },
+      '<button type="button" data-custom-ctrl="">Chat</button>',
+    )
+    expect(markup).toContain('composed-bar')
+    expect(markup).toContain('data-custom-ctrl=""')
+    expect(markup).toContain('Chat')
+    expect(markup).not.toContain('Leave')
+  })
+
+  it('renders children alongside legacy controls before Leave', async () => {
+    const markup = await bar(base, '<span data-child-ctrl="">Participants</span>')
+    expect(markup).toContain('data-child-ctrl=""')
+    expect(markup).toContain('Participants')
+    expect(markup).toContain('Leave')
+    expect(markup.indexOf('Participants')).toBeLessThan(markup.indexOf('Leave'))
   })
 })

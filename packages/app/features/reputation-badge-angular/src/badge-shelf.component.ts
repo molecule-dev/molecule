@@ -22,8 +22,8 @@ import type { Badge } from './types.js'
  * BadgeShelf component.
  *
  * Horizontal row of small badge icons earned by a user. React's root is the
- * `<ul>` itself and nothing at all when no badges are supplied, so the `<ul>`
- * renders in front of the host's place while there is something to show and
+ * `<ul>` itself, so the `<ul>` renders in front of the host's place while
+ * there are badges or projected list items to show and
  * the host itself leaves the page (`placeElementBefore` + `setElementPresent`).
  *
  * Each icon shows its name in a native `title` tooltip. Clicking a badge
@@ -35,73 +35,77 @@ import type { Badge } from './types.js'
   standalone: true,
   hostDirectives: [MolPlacement],
   inputs: ['badges', 'limit', 'onClick', 'className'],
-  template: `@if (hasBadges()) {
-    <ul #root [class]="rootClasses()" [attr.aria-label]="shelfLabel()" data-mol-id="badge-shelf">
-      @for (badge of visible(); track badge.id) {
-        <li [class]="itemClasses()" [attr.data-badge-id]="badge.id" data-mol-id="badge-shelf-item">
-          @if (isInteractive()) {
-            <button
-              type="button"
-              [class]="buttonClasses()"
-              (click)="invoke(badge)"
-              [attr.title]="tooltip(badge)"
-              [attr.aria-label]="badge.name"
-              data-mol-id="badge-shelf-button"
-            >
-              @if (badge.iconSrc) {
-                <img
-                  [src]="badge.iconSrc"
-                  alt=""
-                  [class]="iconClasses()"
-                  style="width: 24px; height: 24px"
-                  data-mol-id="badge-shelf-icon-img"
-                />
-              } @else {
-                <span aria-hidden="true" data-mol-id="badge-shelf-icon-glyph">{{
-                  badge.icon ?? '*'
-                }}</span>
-              }
-            </button>
-          } @else {
-            <span [attr.title]="tooltip(badge)" [attr.aria-label]="badge.name" role="img">
-              @if (badge.iconSrc) {
-                <img
-                  [src]="badge.iconSrc"
-                  alt=""
-                  [class]="iconClasses()"
-                  style="width: 24px; height: 24px"
-                  data-mol-id="badge-shelf-icon-img"
-                />
-              } @else {
-                <span aria-hidden="true" data-mol-id="badge-shelf-icon-glyph">{{
-                  badge.icon ?? '*'
-                }}</span>
-              }
-            </span>
-          }
-        </li>
-      }
-      @if (overflow() > 0) {
-        <li [class]="itemClasses()" data-mol-id="badge-shelf-overflow">
-          @if (isInteractive()) {
-            <button
-              type="button"
-              [class]="overflowButtonClasses()"
-              (click)="invokeOverflow()"
-              [attr.aria-label]="overflowLabel()"
-              data-mol-id="badge-shelf-overflow-button"
-            >
-              +{{ overflow() }}
-            </button>
-          } @else {
-            <span [class]="overflowTextClasses()" [attr.aria-label]="overflowLabel()"
-              >+{{ overflow() }}</span
-            >
-          }
-        </li>
-      }
-    </ul>
-  }`,
+  template: `<ul
+    #root
+    [class]="rootClasses()"
+    [attr.aria-label]="shelfLabel()"
+    data-mol-id="badge-shelf"
+  >
+    @for (badge of visible(); track badge.id) {
+      <li [class]="itemClasses()" [attr.data-badge-id]="badge.id" data-mol-id="badge-shelf-item">
+        @if (isInteractive()) {
+          <button
+            type="button"
+            [class]="buttonClasses()"
+            (click)="invoke(badge)"
+            [attr.title]="tooltip(badge)"
+            [attr.aria-label]="badge.name"
+            data-mol-id="badge-shelf-button"
+          >
+            @if (badge.iconSrc) {
+              <img
+                [src]="badge.iconSrc"
+                alt=""
+                [class]="iconClasses()"
+                style="width: 24px; height: 24px"
+                data-mol-id="badge-shelf-icon-img"
+              />
+            } @else {
+              <span aria-hidden="true" data-mol-id="badge-shelf-icon-glyph">{{
+                badge.icon ?? '*'
+              }}</span>
+            }
+          </button>
+        } @else {
+          <span [attr.title]="tooltip(badge)" [attr.aria-label]="badge.name" role="img">
+            @if (badge.iconSrc) {
+              <img
+                [src]="badge.iconSrc"
+                alt=""
+                [class]="iconClasses()"
+                style="width: 24px; height: 24px"
+                data-mol-id="badge-shelf-icon-img"
+              />
+            } @else {
+              <span aria-hidden="true" data-mol-id="badge-shelf-icon-glyph">{{
+                badge.icon ?? '*'
+              }}</span>
+            }
+          </span>
+        }
+      </li>
+    }
+    @if (overflow() > 0) {
+      <li [class]="itemClasses()" data-mol-id="badge-shelf-overflow">
+        @if (isInteractive()) {
+          <button
+            type="button"
+            [class]="overflowButtonClasses()"
+            (click)="invokeOverflow()"
+            [attr.aria-label]="overflowLabel()"
+            data-mol-id="badge-shelf-overflow-button"
+          >
+            +{{ overflow() }}
+          </button>
+        } @else {
+          <span [class]="overflowTextClasses()" [attr.aria-label]="overflowLabel()"
+            >+{{ overflow() }}</span
+          >
+        }
+      </li>
+    }
+    <ng-content></ng-content>
+  </ul>`,
 })
 export class BadgeShelf {
   /** Earned badges to display, ordered most-prominent-first. */
@@ -116,17 +120,19 @@ export class BadgeShelf {
   /** The i18n handle (locale-reactive), read in an injection context. */
   private readonly i18n = useTranslation()
 
-  /** React's root (`<ul>`), while at least one badge renders. */
+  /** The shelf's `<ul>`, which holds projected list items. */
   @ViewChild('root') private root?: ElementRef<HTMLElement>
 
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef)
 
   constructor() {
-    // React's root is the `<ul>` itself (`badges: []` renders nothing): it renders in
-    // front of the host's place and the host leaves the page.
-    usePlacement(() => {
+    usePlacement((hasContent) => {
       const root = this.root?.nativeElement
-      if (root) placeElementBefore(root, this.host.nativeElement)
+      if (this.hasBadges() || hasContent(root)) {
+        placeElementBefore(root, this.host.nativeElement)
+      } else {
+        setElementPresent(root, false)
+      }
       setElementPresent(this.host.nativeElement, false)
     })
   }
@@ -140,7 +146,7 @@ export class BadgeShelf {
   }
 
   /**
-   * Whether React renders the `<ul>` at all (`badges.length > 0`).
+   * Whether the shelf has earned badges to render.
    * @returns True when at least one badge was supplied.
    */
   hasBadges(): boolean {

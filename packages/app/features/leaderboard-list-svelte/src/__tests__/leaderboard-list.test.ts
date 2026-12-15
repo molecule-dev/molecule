@@ -13,6 +13,7 @@ import { setMoleculeContext } from '@molecule/app-svelte'
 import { getClassMap } from '@molecule/app-ui'
 
 import LeaderboardList from '../LeaderboardList.svelte'
+import ComposedLeaderboardList from './ComposedLeaderboardList.svelte'
 
 /** A snippet rendering the given markup, the way a caller fills a slot. */
 const raw = (html: string): Snippet => createRawSnippet(() => ({ render: () => html }))
@@ -98,6 +99,14 @@ describe('LeaderboardList', () => {
     expect(empty.wrapper!.querySelector('[data-empty]')).not.toBeNull()
     expect(empty.wrapper?.innerHTML).toContain('No entries')
     await unmount(empty.instance)
+
+    const pending = await render(
+      { items: undefined, children: row },
+      { emptyState: '<p data-empty>No entries</p>' },
+    )
+    expect(pending.wrapper?.querySelector('[data-empty]')?.textContent).toBe('No entries')
+    expect(pending.wrapper?.querySelector('[data-row]')).toBeNull()
+    await unmount(pending.instance)
   })
 
   it('renders the emptyState, and no row stack, when items is empty', async () => {
@@ -115,5 +124,58 @@ describe('LeaderboardList', () => {
     const cls = await render({ className: 'll-cls', rows: ['a'] })
     expect(cls.wrapper?.getAttribute('class')).toBe(cm.cn(cm.stack(2), 'll-cls'))
     await unmount(cls.instance)
+  })
+
+  it('composes header, title, actions, and body as direct regions', async () => {
+    const instance = mount(ComposedLeaderboardList, { target: document.body })
+    flushSync()
+    const root = document.body.querySelector('.list-extra')
+    expect(root?.className).toBe(cm.cn(cm.stack(2), 'list-extra'))
+    expect(root?.querySelector(':scope > header.header-extra')?.className).toBe(
+      cm.cn(cm.flex({ align: 'center', justify: 'between', gap: 'sm' }), 'header-extra'),
+    )
+    expect(root?.querySelector('header > h3.title-extra')?.textContent?.trim()).toBe('Leaderboard')
+    expect(
+      root
+        ?.querySelector('header > .actions-extra[data-mol-id="ranking-actions"]')
+        ?.textContent?.trim(),
+    ).toBe('This week')
+    const body = root?.querySelector(':scope > .body-extra[data-mol-id="ranking-body"]')
+    expect(body?.className).toBe(cm.cn(cm.stack(1), 'body-extra'))
+    expect(body?.textContent?.trim()).toBe('Ada')
+    await unmount(instance)
+  })
+
+  it('renders a composed empty state beside legacy header content', async () => {
+    const instance = mount(ComposedLeaderboardList, {
+      target: document.body,
+      props: { empty: true },
+    })
+    flushSync()
+    expect(document.body.querySelector('header')?.textContent).toContain('Top players')
+    expect(document.body.querySelector('header')?.textContent).toContain('This week')
+    expect(
+      document.body
+        .querySelector('header + .empty-extra[data-mol-id="ranking-empty"]')
+        ?.textContent?.trim(),
+    ).toBe('No ranked players')
+    expect(document.body.textContent).not.toContain('Legacy empty state')
+
+    const toggle = document.body.querySelector<HTMLButtonElement>('[data-toggle-region]')
+    const toggleRegion = async (): Promise<void> => {
+      flushSync(() => toggle?.click())
+      await Promise.resolve()
+      flushSync()
+    }
+    await toggleRegion()
+    expect(document.body.querySelector('[data-mol-id="ranking-empty"]')).toBeNull()
+    expect(document.body.textContent).toContain('Legacy empty state')
+
+    await toggleRegion()
+    expect(document.body.querySelector('[data-mol-id="ranking-empty"]')?.textContent?.trim()).toBe(
+      'No ranked players',
+    )
+    expect(document.body.textContent).not.toContain('Legacy empty state')
+    await unmount(instance)
   })
 })

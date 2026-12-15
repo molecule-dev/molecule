@@ -35,6 +35,7 @@
     readOnly,
     ariaLabel,
     className,
+    children,
   }: WhiteboardCanvasProps = $props()
 
   const cm = $derived(getClassMap())
@@ -167,4 +168,5 @@
       </div>
     {/each}
   </div>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </CanvasSurface>

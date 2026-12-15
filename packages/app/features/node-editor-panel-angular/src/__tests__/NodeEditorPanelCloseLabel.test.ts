@@ -90,4 +90,28 @@ describe('NodeEditorPanel close label', () => {
   it('keeps an explicit label in every locale', async () => {
     expect(await closeLabel('de', 'Hide properties')).toBe('Hide properties')
   })
+
+  it('merges className onto the panel root', async () => {
+    setProvider(createSimpleI18nProvider('en', []))
+    const Host = Component({
+      selector: `mol-spec-host-${nextHostId++}`,
+      standalone: true,
+      imports: [NodeEditorPanel],
+      changeDetection: ChangeDetectionStrategy.Eager,
+      template: `<aside mol-node-editor-panel title="Node" className="custom-panel"></aside>`,
+    })(class SpecHost {})
+    const appRef = await createApplication({
+      providers: [provideZonelessChangeDetection(), provideDomPlacement()],
+    })
+    const ref = createComponent(Host, { environmentInjector: appRef.injector })
+    const host = ref.location.nativeElement as HTMLElement
+    document.body.appendChild(host)
+    appRef.attachView(ref.hostView)
+    appRef.tick()
+    teardown = () => {
+      appRef.destroy()
+      host.remove()
+    }
+    expect(host.querySelector('aside')?.className).toContain('custom-panel')
+  })
 })

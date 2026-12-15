@@ -36,9 +36,10 @@ export const TypingIndicator = defineComponent({
     dotSize: { type: Number as PropType<number>, default: 6 },
     durationMs: { type: Number as PropType<number>, default: 1200 },
     ariaLabel: { type: String as PropType<string | undefined> },
+    children: null,
     className: String as PropType<string | undefined>,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const { t } = useTranslation()
     const cm = getClassMap()
 
@@ -61,6 +62,11 @@ export const TypingIndicator = defineComponent({
       // the per-dot stagger delay, so the dots flash in sequence for a
       // reduced-motion user and the rendered frame depends on when it is painted.
       const css = `@keyframes ${keyName} { 0%, ${restAt * 100}%, 100% { opacity: ${dimOpacity}; transform: scale(${dimScale}); } ${peakAt * 100}% { opacity: 1; transform: scale(1); } } @media (prefers-reduced-motion: reduce) { [data-typing-dot] { animation: none !important; } }`
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
       return h(
         'span',
         {
@@ -87,6 +93,7 @@ export const TypingIndicator = defineComponent({
               },
             })
           }),
+          ...defaultChildren,
         ],
       )
     }

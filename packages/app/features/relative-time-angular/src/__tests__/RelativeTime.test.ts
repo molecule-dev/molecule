@@ -38,6 +38,8 @@ setProvider(provider)
 
 /** A mounted spec host: its text, a change-detection pass and a teardown. */
 interface Mounted {
+  /** The mounted host element. */
+  readonly host: HTMLElement
   /** The `<time>` element's text. */
   readonly label: string | null
   /** Refreshes the view after a bonded provider change. */
@@ -61,13 +63,13 @@ afterEach(async () => {
  * @param props - The props the template binds (`date`, `locale`).
  * @returns The mounted host.
  */
-async function mount(props: Record<string, unknown>): Promise<Mounted> {
+async function mount(props: Record<string, unknown>, projected = ''): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
     imports: [RelativeTime],
     changeDetection: ChangeDetectionStrategy.Eager,
-    template: `<time mol-relative-time [date]="p['date']" [now]="p['now']" [locale]="p['locale']" [formatStyle]="p['formatStyle']" [formatOptions]="p['formatOptions']" [titleLocale]="p['titleLocale']"></time>`,
+    template: `<time mol-relative-time [date]="p['date']" [now]="p['now']" [locale]="p['locale']" [formatStyle]="p['formatStyle']" [formatOptions]="p['formatOptions']" [titleLocale]="p['titleLocale']" [className]="p['className']">${projected}</time>`,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -85,6 +87,7 @@ async function mount(props: Record<string, unknown>): Promise<Mounted> {
   appRef.attachView(ref.hostView)
   appRef.tick()
   return {
+    host,
     get label(): string | null {
       return host.querySelector('time')?.textContent ?? null
     },
@@ -171,5 +174,18 @@ describe('RelativeTime locale', () => {
     })
     mounted.push(merged)
     expect(merged.label).toBe('5m ago')
+  })
+
+  it('renders children inside the time element', async () => {
+    const m = await mount({ date: FIVE_MINUTES_AGO }, '<span data-testid="suffix"> (edited)</span>')
+    mounted.push(m)
+    const time = m.host.querySelector('time')
+    expect(time?.querySelector('[data-testid="suffix"]')?.textContent).toBe(' (edited)')
+  })
+
+  it('applies className onto the root element', async () => {
+    const m = await mount({ date: FIVE_MINUTES_AGO, className: 'custom-rt' })
+    mounted.push(m)
+    expect(m.host.querySelector('time')?.getAttribute('class')).toContain('custom-rt')
   })
 })

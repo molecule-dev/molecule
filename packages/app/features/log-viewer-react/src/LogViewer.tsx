@@ -34,6 +34,8 @@ export interface LogViewerProps {
   className?: string
   /** Empty-state content. */
   emptyState?: ReactNode
+  /** Optional content rendered inside the log list wrapper after entries. */
+  children?: ReactNode
 }
 
 /** Severity badge tones: trace neutral → fatal red (themed). */
@@ -59,6 +61,7 @@ export function LogViewer({
   onToggle,
   className,
   emptyState: emptyStateProp,
+  children,
 }: LogViewerProps): JSX.Element {
   const emptyState = slot(emptyStateProp)
   const cm = getClassMap()
@@ -145,6 +148,7 @@ export function LogViewer({
           </Disclosure>
         )
       })}
+      {children}
     </Box>
   )
 }

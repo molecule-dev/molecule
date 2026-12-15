@@ -72,10 +72,52 @@ export interface ListingCardActionsProps {
   className?: string
 }
 
+/** Props for {@link ListingCardTitle}. */
+export interface ListingCardTitleProps {
+  /** Title content. */
+  children?: NodeValue
+  /** Extra classes. */
+  className?: string
+  /** Optional `data-mol-id` identifier. */
+  dataMolId?: string
+}
+
+/** Props for {@link ListingCardSubtitle}. */
+export interface ListingCardSubtitleProps {
+  /** Subtitle content. */
+  children?: NodeValue
+  /** Extra classes. */
+  className?: string
+  /** Optional `data-mol-id` identifier. */
+  dataMolId?: string
+}
+
+/** Props for {@link ListingCardPrice}. */
+export interface ListingCardPriceProps {
+  /** Price or metric content. */
+  children?: NodeValue
+  /** Extra classes. */
+  className?: string
+  /** Optional `data-mol-id` identifier. */
+  dataMolId?: string
+}
+
+/** Props for {@link ListingCardMeta}. */
+export interface ListingCardMetaProps {
+  /** Metadata row content (rating, availability, badges). */
+  children?: NodeValue
+  /** Extra classes. */
+  className?: string
+  /** Optional `data-mol-id` identifier. */
+  dataMolId?: string
+}
+
 /** Props for {@link ListingCardBody}. */
 export interface ListingCardBodyProps {
+  /** Composed body content (e.g. `ListingCardTitle`, `ListingCardSubtitle`, `ListingCardPrice`, `ListingCardMeta`). */
+  children?: NodeValue
   /** Primary title / name. */
-  title: NodeValue
+  title?: NodeValue
   /** Secondary line (subtitle, location, category). */
   subtitle?: NodeValue
   /** Price / metric line. */

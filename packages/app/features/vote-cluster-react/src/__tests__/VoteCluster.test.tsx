@@ -92,6 +92,17 @@ describe('<VoteCluster>', () => {
       const group = container.querySelector('[role="group"]')
       expect(group?.getAttribute('data-mol-id')).toBe('post-vote')
     })
+
+    it('renders children and merges className', () => {
+      const { container } = render(
+        <VoteCluster score={7} className="custom-vc" onVote={() => {}}>
+          <span data-extra="">Hot</span>
+        </VoteCluster>,
+      )
+      const group = container.querySelector('[role="group"]')
+      expect(group?.getAttribute('class')).toContain('custom-vc')
+      expect(group?.innerHTML).toContain('Hot')
+    })
   })
 
   describe('uncontrolled mode', () => {

@@ -43,6 +43,8 @@ export interface TagListProps extends Omit<HTMLAttributes, 'innerHTML' | 'textCo
   itemClassName?: string
   /** Optional tag content; the component still renders every value. */
   renderTag?: (tag: string, index: number) => VNodeChild
+  /** Additional list items or custom content rendered after the value tags (or the default slot). */
+  children?: VNodeChild
 }
 
 /** Per-slot class overrides for {@link TagInput}. */
@@ -76,6 +78,8 @@ export interface TagInputProps {
   classNames?: TagInputClassNames
   /** Optional custom tag renderer; receives the tag, its index, and a callback to remove it. */
   renderTag?: (tag: string, index: number, remove: () => void) => VNodeChild
+  /** Additional content rendered inside the tag input container after the text field (or the default slot). */
+  children?: VNodeChild
 }
 
 /** Options for {@link useTagInput}. */

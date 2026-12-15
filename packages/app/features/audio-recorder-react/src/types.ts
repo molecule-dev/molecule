@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { ReactNode } from 'react'
+
 import type { AudioRecording as RecordedAudio } from '@molecule/app-audio-recording'
 
 /** Recorder lifecycle states. */
@@ -35,4 +37,9 @@ export interface AudioRecorderProps {
   dataMolId?: string
   /** Extra classes appended via the ClassMap `cn()` helper. */
   className?: string
+  /**
+   * Content rendered under the recorder controls (a hint, a preview of the last
+   * take, …).
+   */
+  children?: ReactNode
 }

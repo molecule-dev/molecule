@@ -69,13 +69,14 @@ interface Mounted {
  * Mounts a {@link ModerationQueue} with the given props.
  *
  * @param props - The component props.
+ * @param content - The default slot.
  * @returns The mounted queue.
  */
-const render = (props: ModerationQueueProps): Mounted => {
+const render = (props: ModerationQueueProps, content?: () => VNodeChild): Mounted => {
   const host = document.createElement('div')
   document.body.appendChild(host)
   const state = shallowReactive<{ props: ModerationQueueProps }>({ props })
-  const app = createApp(defineComponent({ render: () => h(ModerationQueue, state.props) }))
+  const app = createApp(defineComponent({ render: () => h(ModerationQueue, state.props, content) }))
   app.mount(host)
   return {
     host,
@@ -97,10 +98,11 @@ const mounted: Mounted[] = []
  * Mounts a queue and tracks it for teardown.
  *
  * @param props - The component props.
+ * @param content - The default slot.
  * @returns The mounted queue.
  */
-const mount = (props: ModerationQueueProps): Mounted => {
-  const m = render(props)
+const mount = (props: ModerationQueueProps, content?: () => VNodeChild): Mounted => {
+  const m = render(props, content)
   mounted.push(m)
   return m
 }
@@ -157,6 +159,27 @@ describe('severityColor', () => {
 })
 
 describe('<ModerationQueue> empty + loading states', () => {
+  it('renders children and merges className in loading, empty, and populated states', async () => {
+    const props = { items: [], ...handlers, children: 'From prop', className: 'custom-queue' }
+    const view = mount(props, () => h('aside', 'Queue details'))
+    for (const state of [
+      { items: [], loading: true },
+      { items: [], loading: false },
+      { items: baseItems },
+    ]) {
+      await view.setProps(state)
+      const root = view.host.firstElementChild
+      expect(root?.classList.contains('custom-queue')).toBe(true)
+      expect(root?.classList.contains(state.items.length ? 'stack' : 'flex')).toBe(true)
+      expect(root?.lastElementChild?.outerHTML).toBe('<aside>Queue details</aside>')
+      expect(root?.lastElementChild?.previousElementSibling?.tagName).toBe(
+        state.items.length ? 'UL' : 'SPAN',
+      )
+      expect(root?.textContent).not.toContain('From prop')
+    }
+    expect(mount(props).host.firstElementChild?.textContent).toContain('From prop')
+  })
+
   it('renders the loading state when loading is true', () => {
     const { host } = mount({ items: [], loading: true, ...handlers })
     expect(host.querySelector('[data-mol-id="moderation-queue-loading"]')).not.toBeNull()

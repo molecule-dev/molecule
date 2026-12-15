@@ -68,6 +68,7 @@ const field = (value: VNodeChild): VNodeChild[] => (value == null ? [] : [value]
 export const NotificationCenter = defineComponent({
   name: 'NotificationCenter',
   props: {
+    children: null,
     items: {
       type: Array as PropType<NotificationItem[]>,
       required: true,
@@ -243,6 +244,7 @@ export const NotificationCenter = defineComponent({
                 ),
               ])
             : h('ul', { class: cm.stack(0 as const) }, props.items.map(itemRow)),
+          ...(slots.default?.() ?? field(props.children)),
           props.onViewAll && hasItems
             ? h('footer', { class: cm.cn(cm.sp('p', 2), cm.textCenter) }, [
                 h(Button, { variant: 'ghost', size: 'sm', onClick: props.onViewAll }, () =>

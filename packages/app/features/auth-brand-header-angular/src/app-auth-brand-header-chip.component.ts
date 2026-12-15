@@ -10,7 +10,8 @@ import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
 /**
- * The gradient material-symbols chip shown above the wordmark.
+ * The gradient material-symbols chip shown above the wordmark. Content projected
+ * between the host element's tags renders inside the chip after its icon.
  *
  * The host IS the outer `<div>` (`div[mol-auth-brand-header-chip]`), matching
  * React's root exactly; the `<span>` icon markup is the template.
@@ -18,13 +19,17 @@ import { getClassMap } from '@molecule/app-ui'
 @Component({
   selector: 'div[mol-auth-brand-header-chip]',
   standalone: true,
-  inputs: ['icon', 'chipGradient', 'chipShape'],
+  inputs: ['icon', 'chipGradient', 'chipShape', 'className'],
   host: {
     '[class]': 'classes()',
     '[style.background]': 'background()',
   },
-  template:
-    '<span [class]="iconClasses()" style="font-variation-settings: \'FILL\' 1" aria-hidden="true">{{ icon }}</span>',
+  template: `<span
+      [class]="iconClasses()"
+      style="font-variation-settings: 'FILL' 1"
+      aria-hidden="true"
+      >{{ icon }}</span
+    ><ng-content></ng-content>`,
 })
 export class AuthBrandHeaderChip {
   /** Material-symbol icon name shown inside the chip. */
@@ -33,6 +38,8 @@ export class AuthBrandHeaderChip {
   chipGradient?: string
   /** Chip corner shape; defaults to `'round'` at read time. */
   chipShape?: 'round' | 'square'
+  /** Extra classes appended to the chip (the host element). */
+  className?: string
 
   /**
    * The current class map.
@@ -66,6 +73,7 @@ export class AuthBrandHeaderChip {
       this.shape() === 'square' ? cm.authBrandHeaderChipSquare : '',
       this.chipGradient ? '' : cm.bgPrimary,
       cm.authBrandHeaderChipShadow,
+      this.className,
     )
   }
 

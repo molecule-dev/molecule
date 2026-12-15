@@ -173,6 +173,8 @@ function Harness(props: {
   rows?: number
   columns?: number
   onCellChangeSpy?: (ref: string, value: unknown) => void
+  className?: string
+  children?: ReactNode
 }): React.ReactElement {
   const [cells, setCells] = useState<CellMap>(props.initialCells ?? new Map())
   const [selection, setSelection] = useState<SpreadsheetSelection>({ r1: 0, c1: 0, r2: 0, c2: 0 })
@@ -198,7 +200,10 @@ function Harness(props: {
       viewportHeight={200}
       cellWidth={80}
       cellHeight={24}
-    />
+      className={props.className}
+    >
+      {props.children}
+    </SpreadsheetGrid>
   )
 }
 
@@ -523,5 +528,31 @@ describe('<SpreadsheetGrid> keyboard focus (a11y)', () => {
     // in-cell editor for the selected cell.
     fireEvent.keyDown(a1, { key: 'Enter' })
     expect(container.querySelector('[data-mol-id="spreadsheet-grid-editor-A1"]')).not.toBeNull()
+  })
+})
+
+describe('<SpreadsheetGrid> composability', () => {
+  it('merges className onto the grid root', () => {
+    const { container } = render(
+      <Wrap>
+        <Harness rows={3} columns={3} className="custom-grid-cls" />
+      </Wrap>,
+    )
+    const grid = container.querySelector('[role="grid"]')!
+    expect(grid.className).toContain('custom-grid-cls')
+  })
+
+  it('renders children inside the grid container', () => {
+    const { container } = render(
+      <Wrap>
+        <Harness rows={3} columns={3}>
+          <div data-testid="grid-overlay">Grid overlay</div>
+        </Harness>
+      </Wrap>,
+    )
+    const grid = container.querySelector('[role="grid"]')!
+    const overlay = grid.querySelector('[data-testid="grid-overlay"]')
+    expect(overlay).not.toBeNull()
+    expect(overlay?.textContent).toBe('Grid overlay')
   })
 })

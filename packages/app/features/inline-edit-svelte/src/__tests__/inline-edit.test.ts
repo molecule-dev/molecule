@@ -75,4 +75,14 @@ describe('InlineEdit (read state)', () => {
     const markup = render({ value: 'x', className: 'ie-cls' })
     expect(markup).toContain('ie-cls')
   })
+
+  it('renders children in the read state', () => {
+    const child: Snippet = createRawSnippet(() => ({
+      render: () => '<span data-child="">Edit icon</span>',
+    }))
+    const markup = render({ value: 'Hello', children: child })
+    expect(markup).toContain('Hello')
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Edit icon')
+  })
 })

@@ -34,6 +34,14 @@ vi.mock('@molecule/app-ui-react', async (importOriginal) => ({
 
 const { ProgressBar } = await import('../ProgressBar.js')
 const { ProgressCard } = await import('../ProgressCard.js')
+const {
+  ProgressCardDescription,
+  ProgressCardFooter,
+  ProgressCardHeader,
+  ProgressCardHeading,
+  ProgressCardTitle,
+  ProgressCardValue,
+} = await import('../ProgressCardParts.js')
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(el)
 
@@ -128,6 +136,17 @@ describe('ProgressBar', () => {
     const markup = html(createElement(ProgressBar, { value: 10, className: 'pb-cls' }))
     expect(markup).toContain('pb-cls')
   })
+
+  it('renders children below the track', () => {
+    const markup = html(
+      createElement(ProgressBar, {
+        value: 50,
+        children: createElement('div', { 'data-pb-child': '' }, 'Extra info'),
+      }),
+    )
+    expect(markup).toContain('data-pb-child=""')
+    expect(markup).toContain('Extra info')
+  })
 })
 
 describe('ProgressCard', () => {
@@ -189,5 +208,66 @@ describe('ProgressCard', () => {
   it('forwards className onto the Card', () => {
     const markup = html(createElement(ProgressCard, { title: 'T', value: 40, className: 'pc-cls' }))
     expect(markup).toContain('pc-cls')
+  })
+
+  it('renders custom children without legacy title or value props', () => {
+    const markup = html(
+      createElement(ProgressCard, {
+        className: 'custom-pc',
+        children: createElement('div', { 'data-custom': '' }, 'Custom body'),
+      }),
+    )
+    expect(markup).toContain('custom-pc')
+    expect(markup).toContain('Custom body')
+    expect(markup).not.toContain('<h3')
+    expect(markup).not.toContain('role="progressbar"')
+  })
+
+  it('composes compound sub-components with className and dataMolId', () => {
+    const markup = html(
+      createElement(
+        ProgressCard,
+        null,
+        createElement(
+          ProgressCardHeader,
+          { className: 'hdr-cls', dataMolId: 'pc-hdr' },
+          createElement(
+            ProgressCardHeading,
+            { className: 'hdg-cls', dataMolId: 'pc-hdg' },
+            createElement(
+              ProgressCardTitle,
+              { id: 't1', className: 'ttl-cls', dataMolId: 'pc-ttl' },
+              'Quota',
+            ),
+            createElement(
+              ProgressCardDescription,
+              { id: 'd1', className: 'dsc-cls', dataMolId: 'pc-dsc' },
+              'Used space',
+            ),
+          ),
+          createElement(ProgressCardValue, { className: 'val-cls', dataMolId: 'pc-val' }, '75%'),
+        ),
+        createElement(ProgressBar, { value: 75, labelledBy: 't1', describedBy: 'd1' }),
+        createElement(
+          ProgressCardFooter,
+          { className: 'ftr-cls', dataMolId: 'pc-ftr' },
+          'Resets monthly',
+        ),
+      ),
+    )
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('data-mol-id="pc-hdr"')
+    expect(markup).toContain('hdg-cls')
+    expect(markup).toContain('data-mol-id="pc-hdg"')
+    expect(markup).toContain('ttl-cls')
+    expect(markup).toContain('data-mol-id="pc-ttl"')
+    expect(markup).toContain('dsc-cls')
+    expect(markup).toContain('data-mol-id="pc-dsc"')
+    expect(markup).toContain('val-cls')
+    expect(markup).toContain('data-mol-id="pc-val"')
+    expect(markup).toContain('ftr-cls')
+    expect(markup).toContain('data-mol-id="pc-ftr"')
+    expect(markup).toContain('aria-labelledby="t1"')
+    expect(markup).toContain('aria-describedby="d1"')
   })
 })

@@ -32,6 +32,8 @@ export interface FeedItem {
  * `@molecule/app-notification-feed-react` accepts.
  */
 export interface NotificationFeedProps {
+  /** Additional list items projected after the notifications. */
+  children?: unknown
   /** Items to render, top to bottom. */
   items: ReadonlyArray<FeedItem>
   /** Aria-label for the underlying `<ul>`. */

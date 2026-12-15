@@ -135,7 +135,7 @@ const statusTone = (code: number): ColorVariant => {
         >@if (resp.durationMs !== undefined) {<span [class]="textXsClasses()">{{ resp.durationMs }}ms</span>}</div
       ><pre [class]="preClasses()" [style]="preStyle()">@if (resp.body !== '') {<ng-container>{{ resp.body }}</ng-container>}</pre>
     </div>
-  }`,
+  }<ng-content></ng-content>`,
 })
 export class HttpInspector {
   /** The request's HTTP method. */

@@ -61,6 +61,18 @@ afterEach(() => {
 })
 
 describe('PresenceDot', () => {
+  it('renders children inside the presence dot and merges className on the root', () => {
+    const template = document.createElement('template')
+    template.innerHTML = renderDot({
+      status: 'online',
+      className: 'dot-cls',
+      children: raw('<em>Available</em>'),
+    })
+    const root = template.content.querySelector('[role="status"]')
+    expect(root?.classList.value).toBe(classMap.cn(classMap.progressColor('success'), 'dot-cls'))
+    expect(root?.firstElementChild?.outerHTML).toBe('<em>Available</em>')
+  })
+
   it('renders role="status" with a default presence aria-label', () => {
     const markup = renderDot({ status: 'online' })
     expect(markup).toContain('role="status"')

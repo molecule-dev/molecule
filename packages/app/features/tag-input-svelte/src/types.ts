@@ -42,6 +42,8 @@ export interface TagListProps extends Omit<HTMLAttributes<HTMLUListElement>, 'ch
   itemClassName?: string
   /** Optional tag content; the component still renders every value. */
   renderTag?: Snippet<[string, number]>
+  /** Additional list items or custom content rendered after the value tags. */
+  children?: Snippet | string
 }
 
 /** Per-slot class overrides for {@link TagInput}. */
@@ -75,6 +77,8 @@ export interface TagInputProps {
   classNames?: TagInputClassNames
   /** Optional custom tag renderer; receives the tag, its index, and a remove callback. */
   renderTag?: Snippet<[string, number, () => void]>
+  /** Additional content rendered inside the tag input container after the text field. */
+  children?: Snippet | string
 }
 
 /** Options for {@link useTagInput}. */

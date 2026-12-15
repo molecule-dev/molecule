@@ -41,7 +41,7 @@ import { variantBackground } from './variant-background.js'
     '[style.top]': 'cornerValue("top")',
     '[style.right]': 'cornerValue("right")',
   },
-  template: '',
+  template: '<ng-content></ng-content>',
 })
 export class NotificationDot {
   /** When false, nothing is rendered (defaults to true at read time). */

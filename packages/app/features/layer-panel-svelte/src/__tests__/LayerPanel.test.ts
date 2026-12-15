@@ -9,10 +9,11 @@
  */
 
 import '@molecule/app-framework-conformance/ui/setup'
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { formatOpacityPercent, type Layer, moveLayer } from '../index.js'
+import LayerPanel from '../LayerPanel.svelte'
 import Harness from './Harness.svelte'
 
 const mounted: Array<ReturnType<typeof mount>> = []
@@ -144,6 +145,33 @@ describe('<LayerPanel> rendering', () => {
       initial: [{ id: 'plain', name: 'Plain', visible: true, locked: false }],
     })
     expect(host.querySelector('[data-mol-id="layer-panel-meta-plain"]')).toBeNull()
+  })
+
+  it('renders children and merges className onto the panel root', () => {
+    const footer = createRawSnippet(() => ({
+      render: () => '<li data-testid="layer-panel-footer">Add layer</li>',
+    }))
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    mounted.push(
+      mount(LayerPanel, {
+        target: host,
+        props: {
+          layers: makeLayers(),
+          onReorder: vi.fn(),
+          onVisibilityToggle: vi.fn(),
+          onLockToggle: vi.fn(),
+          onSelect: vi.fn(),
+          onRename: vi.fn(),
+          className: 'custom-layer-panel',
+          children: footer,
+        },
+      }),
+    )
+    flushSync()
+    const root = host.querySelector('[data-mol-id="layer-panel"]')
+    expect(root?.className).toContain('custom-layer-panel')
+    expect(root?.querySelector('[data-testid="layer-panel-footer"]')?.textContent).toBe('Add layer')
   })
 })
 

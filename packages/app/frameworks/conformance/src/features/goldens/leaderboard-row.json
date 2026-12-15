@@ -1,6 +1,11 @@
 {
  "exports": [
-  "LeaderboardRow"
+  "LeaderboardRow",
+  "LeaderboardRowBody",
+  "LeaderboardRowName",
+  "LeaderboardRowRank",
+  "LeaderboardRowScore",
+  "LeaderboardRowSubtitle"
  ],
  "values": {},
  "cases": {
@@ -216,10 +221,41 @@
      }
     ]
    },
+   "children compose the row without legacy wrappers": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c4fdf1417 c8e3cd4a1 c9566e21c caa6eb57d cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 c16e96f28 ca596e575\" style=\"min-width: 32px\">\n🥇\n</span>\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\nAda\n</span>\n<span class=\"c4647f690\">\nTeam Phoenix\n</span>\n</div>\n<span class=\"c0d99ed10 c445db9b9\">\n9,500\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "custom children follow legacy row content": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c8e3cd4a1 c9566e21c caa6eb57d cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 c16e96f28 ca596e575\" style=\"min-width: 32px\">\n🥇\n</span>\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<div class=\"c1d1b1057 c1e8176ab c9052b18c c9773cd2b cbf033fe8 ccae02ff2 ce823b5bf cf74bfc1b\">\n<span class=\"c445db9b9 c80b1c428\">\nA\n</span>\n</div>\n</div>\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\nAda\n</span>\n</div>\n<span class=\"c0d99ed10 c445db9b9\">\n9,500\n</span>\n<em>\nMVP\n</em>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "adding and removing children restores the original row": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c8e3cd4a1 c9566e21c caa6eb57d cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 c16e96f28 ca596e575\" style=\"min-width: 32px\">\n#4\n</span>\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<div class=\"c1d1b1057 c1e8176ab c9052b18c c9773cd2b cbf033fe8 ccae02ff2 ce823b5bf cf74bfc1b\">\n<span class=\"c445db9b9 c80b1c428\">\nA\n</span>\n</div>\n</div>\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\nAda\n</span>\n</div>\n<span class=\"c0d99ed10 c445db9b9\">\n100\n</span>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c8e3cd4a1 c9566e21c caa6eb57d cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 c16e96f28 ca596e575\" style=\"min-width: 32px\">\n#4\n</span>\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<div class=\"c1d1b1057 c1e8176ab c9052b18c c9773cd2b cbf033fe8 ccae02ff2 ce823b5bf cf74bfc1b\">\n<span class=\"c445db9b9 c80b1c428\">\nA\n</span>\n</div>\n</div>\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\nAda\n</span>\n</div>\n<span class=\"c0d99ed10 c445db9b9\">\n100\n</span>\n<em>\nExtra\n</em>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c8e3cd4a1 c9566e21c caa6eb57d cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 c16e96f28 ca596e575\" style=\"min-width: 32px\">\n#4\n</span>\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<div class=\"c1d1b1057 c1e8176ab c9052b18c c9773cd2b cbf033fe8 ccae02ff2 ce823b5bf cf74bfc1b\">\n<span class=\"c445db9b9 c80b1c428\">\nA\n</span>\n</div>\n</div>\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\nAda\n</span>\n</div>\n<span class=\"c0d99ed10 c445db9b9\">\n100\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
    "name, score and avatar, then a locale switch": {
     "snapshots": [
      "<div class=\"c1e8176ab c42740ba6 c8e3cd4a1 c9566e21c caa6eb57d cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 c16e96f28 ca596e575\" style=\"min-width: 32px\">\n#5\n</span>\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<img alt=\"Zoe\" class=\"c1d1b1057 cb3f945f3 cbf033fe8 cc068d510\" src=\"/avatars/zoe.png\">\n</img>\n</div>\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\nZoe\n</span>\n</div>\n<span class=\"c0d99ed10 c445db9b9\">\n1,200\n</span>\n</div>\n@route /",
      "<div class=\"c1e8176ab c42740ba6 c8e3cd4a1 c9566e21c caa6eb57d cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 c16e96f28 ca596e575\" style=\"min-width: 32px\">\n#5\n</span>\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<img alt=\"Zoe\" class=\"c1d1b1057 cb3f945f3 cbf033fe8 cc068d510\" src=\"/avatars/zoe.png\">\n</img>\n</div>\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\nZoe\n</span>\n</div>\n<span class=\"c0d99ed10 c445db9b9\">\n1,200\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children compose the row without legacy wrappers, then children change": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c4fdf1417 c8e3cd4a1 c9566e21c caa6eb57d cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 c16e96f28 ca596e575\" style=\"min-width: 32px\">\n🥇\n</span>\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\nAda\n</span>\n<span class=\"c4647f690\">\nTeam Phoenix\n</span>\n</div>\n<span class=\"c0d99ed10 c445db9b9\">\n9,500\n</span>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c4fdf1417 c8e3cd4a1 c9566e21c caa6eb57d cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 c16e96f28 ca596e575\" style=\"min-width: 32px\">\n🥇\n</span>\n<span class=\"c0d99ed10 c16e96f28 ca596e575\" style=\"min-width: 32px\">\n🥇\n</span>\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\nAda\n</span>\n<span class=\"c4647f690\">\nTeam Phoenix\n</span>\n</div>\n<span class=\"c0d99ed10 c445db9b9\">\n9,500\n</span>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c4fdf1417 c8e3cd4a1 c9566e21c caa6eb57d cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 c16e96f28 ca596e575\" style=\"min-width: 32px\">\n🥇\n</span>\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\nAda\n</span>\n<span class=\"c4647f690\">\nTeam Phoenix\n</span>\n</div>\n<span class=\"c0d99ed10 c445db9b9\">\n9,500\n</span>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c4fdf1417 c8e3cd4a1 c9566e21c caa6eb57d cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 c445db9b9\">\n9,500\n</span>\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\nAda\n</span>\n<span class=\"c4647f690\">\nTeam Phoenix\n</span>\n</div>\n<span class=\"c0d99ed10 c16e96f28 ca596e575\" style=\"min-width: 32px\">\n🥇\n</span>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c4fdf1417 c8e3cd4a1 c9566e21c caa6eb57d cc2d72006 ccae02ff2 cd9b20003\">\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<div class=\"c1d1b1057 c1e8176ab c9052b18c c9773cd2b cbf033fe8 ccae02ff2 ce823b5bf cf74bfc1b\">\n<span class=\"c445db9b9 c80b1c428\">\nP\n</span>\n</div>\n</div>\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\n</span>\n</div>\n<span class=\"c0d99ed10 c445db9b9\">\n</span>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c4fdf1417 c8e3cd4a1 c9566e21c caa6eb57d cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 c16e96f28 ca596e575\" style=\"min-width: 32px\">\n🥇\n</span>\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\nAda\n</span>\n<span class=\"c4647f690\">\nTeam Phoenix\n</span>\n</div>\n<span class=\"c0d99ed10 c445db9b9\">\n9,500\n</span>\n</div>\n@route /"
     ],
     "calls": []
    },
@@ -268,6 +304,215 @@
     "snapshots": [
      "<div class=\"c1e8176ab c42740ba6 c8e3cd4a1 c9566e21c caa6eb57d cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 c16e96f28 ca596e575\" style=\"min-width: 32px\">\n#4\n</span>\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<div class=\"c1d1b1057 c1e8176ab c9052b18c c9773cd2b cbf033fe8 ccae02ff2 ce823b5bf cf74bfc1b\">\n<span class=\"c445db9b9 c80b1c428\">\nA\n</span>\n</div>\n</div>\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\nA\n</span>\n<span class=\"c4647f690\">\n<em>\nTeam Phoenix\n<i data-parity-lifetime=\"subtitle\" data-parity-ordinal=\"1\">\n</i>\n</em>\n</span>\n</div>\n<span class=\"c0d99ed10 c445db9b9\">\n9\n</span>\n</div>\n@route /\n@lifetime subtitle created=1 disposed=0",
      "<div class=\"c1e8176ab c42740ba6 c8e3cd4a1 c9566e21c caa6eb57d cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 c16e96f28 ca596e575\" style=\"min-width: 32px\">\n#4\n</span>\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<div class=\"c1d1b1057 c1e8176ab c9052b18c c9773cd2b cbf033fe8 ccae02ff2 ce823b5bf cf74bfc1b\">\n<span class=\"c445db9b9 c80b1c428\">\nA\n</span>\n</div>\n</div>\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\nA\n</span>\n<span class=\"c4647f690\">\n<em>\nTeam Phoenix\n<i data-parity-lifetime=\"subtitle\" data-parity-ordinal=\"1\">\non\n</i>\n</em>\n</span>\n</div>\n<span class=\"c0d99ed10 c445db9b9\">\n9\n</span>\n</div>\n@route /\n@lifetime subtitle created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "children compose the row without legacy wrappers, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c4fdf1417 c8e3cd4a1 c9566e21c caa6eb57d cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 c16e96f28 ca596e575\" style=\"min-width: 32px\">\n🥇\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\nAda\n</span>\n<span class=\"c4647f690\">\nTeam Phoenix\n</span>\n</div>\n<span class=\"c0d99ed10 c445db9b9\">\n9,500\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 c4fdf1417 c8e3cd4a1 c9566e21c caa6eb57d cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 c16e96f28 ca596e575\" style=\"min-width: 32px\">\n🥇\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\nAda\n</span>\n<span class=\"c4647f690\">\nTeam Phoenix\n</span>\n</div>\n<span class=\"c0d99ed10 c445db9b9\">\n9,500\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "custom children follow legacy row content, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c8e3cd4a1 c9566e21c caa6eb57d cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 c16e96f28 ca596e575\" style=\"min-width: 32px\">\n🥇\n</span>\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<div class=\"c1d1b1057 c1e8176ab c9052b18c c9773cd2b cbf033fe8 ccae02ff2 ce823b5bf cf74bfc1b\">\n<span class=\"c445db9b9 c80b1c428\">\nA\n</span>\n</div>\n</div>\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\nAda\n</span>\n</div>\n<span class=\"c0d99ed10 c445db9b9\">\n9,500\n</span>\n<em>\nMVP\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</em>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 c8e3cd4a1 c9566e21c caa6eb57d cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 c16e96f28 ca596e575\" style=\"min-width: 32px\">\n🥇\n</span>\n<div class=\"c8f19053a c9052b18c ca596e575 cbf672402 ccae02ff2 cd54f183b cfc82911d\">\n<div class=\"c1d1b1057 c1e8176ab c9052b18c c9773cd2b cbf033fe8 ccae02ff2 ce823b5bf cf74bfc1b\">\n<span class=\"c445db9b9 c80b1c428\">\nA\n</span>\n</div>\n</div>\n<div class=\"c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\">\n<span class=\"c445db9b9 c7f74399a\">\nAda\n</span>\n</div>\n<span class=\"c0d99ed10 c445db9b9\">\n9,500\n</span>\n<em>\nMVP\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</em>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "LeaderboardRowBody": {
+   "renders children with className and dataMolId": {
+    "snapshots": [
+     "<div class=\"c0c328561 c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"leaderboard-region\">\n<strong>\nBody\n</strong>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c0c328561 c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"leaderboard-region\">\n<strong>\nBody\n</strong>\n</div>\n@route /",
+     "<div class=\"c0c328561 c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"leaderboard-region\">\n<strong>\nBody\n</strong>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c0c328561 c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"leaderboard-region\">\n<strong>\nBody\n</strong>\n</div>\n@route /",
+     "<div class=\"c0c328561 c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"leaderboard-region\">\n</div>\n@route /",
+     "<div class=\"c0c328561 c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"leaderboard-region\">\n</div>\n@route /",
+     "<div class=\"c0c328561 c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"leaderboard-region\">\n<strong>\nBody\n</strong>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c0c328561 c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"leaderboard-region\">\n<strong>\nBody\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c0c328561 c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"leaderboard-region\">\n<strong>\nBody\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c0c328561 c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"leaderboard-region\">\n<strong>\nBody\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c0c328561 c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"leaderboard-region\">\n<strong>\nBody\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c0c328561 c2cbb8333 c9766e542 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"leaderboard-region\">\n<strong>\nBody\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "LeaderboardRowName": {
+   "renders children with className and dataMolId": {
+    "snapshots": [
+     "<span class=\"c0c328561 c445db9b9 c7f74399a\" data-mol-id=\"leaderboard-region\">\n<strong>\nName\n</strong>\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch": {
+    "snapshots": [
+     "<span class=\"c0c328561 c445db9b9 c7f74399a\" data-mol-id=\"leaderboard-region\">\n<strong>\nName\n</strong>\n</span>\n@route /",
+     "<span class=\"c0c328561 c445db9b9 c7f74399a\" data-mol-id=\"leaderboard-region\">\n<strong>\nName\n</strong>\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then children emptied and refilled": {
+    "snapshots": [
+     "<span class=\"c0c328561 c445db9b9 c7f74399a\" data-mol-id=\"leaderboard-region\">\n<strong>\nName\n</strong>\n</span>\n@route /",
+     "<span class=\"c0c328561 c445db9b9 c7f74399a\" data-mol-id=\"leaderboard-region\">\n</span>\n@route /",
+     "<span class=\"c0c328561 c445db9b9 c7f74399a\" data-mol-id=\"leaderboard-region\">\n</span>\n@route /",
+     "<span class=\"c0c328561 c445db9b9 c7f74399a\" data-mol-id=\"leaderboard-region\">\n<strong>\nName\n</strong>\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, with a stateful children": {
+    "snapshots": [
+     "<span class=\"c0c328561 c445db9b9 c7f74399a\" data-mol-id=\"leaderboard-region\">\n<strong>\nName\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</span>\n@route /\n@lifetime children created=1 disposed=0",
+     "<span class=\"c0c328561 c445db9b9 c7f74399a\" data-mol-id=\"leaderboard-region\">\n<strong>\nName\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</span>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<span class=\"c0c328561 c445db9b9 c7f74399a\" data-mol-id=\"leaderboard-region\">\n<strong>\nName\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</span>\n@route /\n@lifetime children created=1 disposed=0",
+     "<span class=\"c0c328561 c445db9b9 c7f74399a\" data-mol-id=\"leaderboard-region\">\n<strong>\nName\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</span>\n@route /\n@lifetime children created=1 disposed=0",
+     "<span class=\"c0c328561 c445db9b9 c7f74399a\" data-mol-id=\"leaderboard-region\">\n<strong>\nName\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</span>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "LeaderboardRowRank": {
+   "renders children with className and dataMolId": {
+    "snapshots": [
+     "<span class=\"c0c328561 c0d99ed10 c16e96f28 ca596e575\" data-mol-id=\"leaderboard-region\" style=\"min-width: 32px\">\n<strong>\nRank\n</strong>\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch": {
+    "snapshots": [
+     "<span class=\"c0c328561 c0d99ed10 c16e96f28 ca596e575\" data-mol-id=\"leaderboard-region\" style=\"min-width: 32px\">\n<strong>\nRank\n</strong>\n</span>\n@route /",
+     "<span class=\"c0c328561 c0d99ed10 c16e96f28 ca596e575\" data-mol-id=\"leaderboard-region\" style=\"min-width: 32px\">\n<strong>\nRank\n</strong>\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then children emptied and refilled": {
+    "snapshots": [
+     "<span class=\"c0c328561 c0d99ed10 c16e96f28 ca596e575\" data-mol-id=\"leaderboard-region\" style=\"min-width: 32px\">\n<strong>\nRank\n</strong>\n</span>\n@route /",
+     "<span class=\"c0c328561 c0d99ed10 c16e96f28 ca596e575\" data-mol-id=\"leaderboard-region\" style=\"min-width: 32px\">\n</span>\n@route /",
+     "<span class=\"c0c328561 c0d99ed10 c16e96f28 ca596e575\" data-mol-id=\"leaderboard-region\" style=\"min-width: 32px\">\n</span>\n@route /",
+     "<span class=\"c0c328561 c0d99ed10 c16e96f28 ca596e575\" data-mol-id=\"leaderboard-region\" style=\"min-width: 32px\">\n<strong>\nRank\n</strong>\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, with a stateful children": {
+    "snapshots": [
+     "<span class=\"c0c328561 c0d99ed10 c16e96f28 ca596e575\" data-mol-id=\"leaderboard-region\" style=\"min-width: 32px\">\n<strong>\nRank\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</span>\n@route /\n@lifetime children created=1 disposed=0",
+     "<span class=\"c0c328561 c0d99ed10 c16e96f28 ca596e575\" data-mol-id=\"leaderboard-region\" style=\"min-width: 32px\">\n<strong>\nRank\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</span>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<span class=\"c0c328561 c0d99ed10 c16e96f28 ca596e575\" data-mol-id=\"leaderboard-region\" style=\"min-width: 32px\">\n<strong>\nRank\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</span>\n@route /\n@lifetime children created=1 disposed=0",
+     "<span class=\"c0c328561 c0d99ed10 c16e96f28 ca596e575\" data-mol-id=\"leaderboard-region\" style=\"min-width: 32px\">\n<strong>\nRank\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</span>\n@route /\n@lifetime children created=1 disposed=0",
+     "<span class=\"c0c328561 c0d99ed10 c16e96f28 ca596e575\" data-mol-id=\"leaderboard-region\" style=\"min-width: 32px\">\n<strong>\nRank\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</span>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "LeaderboardRowScore": {
+   "renders children with className and dataMolId": {
+    "snapshots": [
+     "<span class=\"c0c328561 c0d99ed10 c445db9b9\" data-mol-id=\"leaderboard-region\">\n<strong>\nScore\n</strong>\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch": {
+    "snapshots": [
+     "<span class=\"c0c328561 c0d99ed10 c445db9b9\" data-mol-id=\"leaderboard-region\">\n<strong>\nScore\n</strong>\n</span>\n@route /",
+     "<span class=\"c0c328561 c0d99ed10 c445db9b9\" data-mol-id=\"leaderboard-region\">\n<strong>\nScore\n</strong>\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then children emptied and refilled": {
+    "snapshots": [
+     "<span class=\"c0c328561 c0d99ed10 c445db9b9\" data-mol-id=\"leaderboard-region\">\n<strong>\nScore\n</strong>\n</span>\n@route /",
+     "<span class=\"c0c328561 c0d99ed10 c445db9b9\" data-mol-id=\"leaderboard-region\">\n</span>\n@route /",
+     "<span class=\"c0c328561 c0d99ed10 c445db9b9\" data-mol-id=\"leaderboard-region\">\n</span>\n@route /",
+     "<span class=\"c0c328561 c0d99ed10 c445db9b9\" data-mol-id=\"leaderboard-region\">\n<strong>\nScore\n</strong>\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, with a stateful children": {
+    "snapshots": [
+     "<span class=\"c0c328561 c0d99ed10 c445db9b9\" data-mol-id=\"leaderboard-region\">\n<strong>\nScore\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</span>\n@route /\n@lifetime children created=1 disposed=0",
+     "<span class=\"c0c328561 c0d99ed10 c445db9b9\" data-mol-id=\"leaderboard-region\">\n<strong>\nScore\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</span>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<span class=\"c0c328561 c0d99ed10 c445db9b9\" data-mol-id=\"leaderboard-region\">\n<strong>\nScore\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</span>\n@route /\n@lifetime children created=1 disposed=0",
+     "<span class=\"c0c328561 c0d99ed10 c445db9b9\" data-mol-id=\"leaderboard-region\">\n<strong>\nScore\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</span>\n@route /\n@lifetime children created=1 disposed=0",
+     "<span class=\"c0c328561 c0d99ed10 c445db9b9\" data-mol-id=\"leaderboard-region\">\n<strong>\nScore\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</span>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "LeaderboardRowSubtitle": {
+   "renders children with className and dataMolId": {
+    "snapshots": [
+     "<span class=\"c0c328561 c4647f690\" data-mol-id=\"leaderboard-region\">\n<strong>\nSubtitle\n</strong>\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch": {
+    "snapshots": [
+     "<span class=\"c0c328561 c4647f690\" data-mol-id=\"leaderboard-region\">\n<strong>\nSubtitle\n</strong>\n</span>\n@route /",
+     "<span class=\"c0c328561 c4647f690\" data-mol-id=\"leaderboard-region\">\n<strong>\nSubtitle\n</strong>\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then children emptied and refilled": {
+    "snapshots": [
+     "<span class=\"c0c328561 c4647f690\" data-mol-id=\"leaderboard-region\">\n<strong>\nSubtitle\n</strong>\n</span>\n@route /",
+     "<span class=\"c0c328561 c4647f690\" data-mol-id=\"leaderboard-region\">\n</span>\n@route /",
+     "<span class=\"c0c328561 c4647f690\" data-mol-id=\"leaderboard-region\">\n</span>\n@route /",
+     "<span class=\"c0c328561 c4647f690\" data-mol-id=\"leaderboard-region\">\n<strong>\nSubtitle\n</strong>\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, with a stateful children": {
+    "snapshots": [
+     "<span class=\"c0c328561 c4647f690\" data-mol-id=\"leaderboard-region\">\n<strong>\nSubtitle\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</span>\n@route /\n@lifetime children created=1 disposed=0",
+     "<span class=\"c0c328561 c4647f690\" data-mol-id=\"leaderboard-region\">\n<strong>\nSubtitle\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</span>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<span class=\"c0c328561 c4647f690\" data-mol-id=\"leaderboard-region\">\n<strong>\nSubtitle\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</span>\n@route /\n@lifetime children created=1 disposed=0",
+     "<span class=\"c0c328561 c4647f690\" data-mol-id=\"leaderboard-region\">\n<strong>\nSubtitle\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</span>\n@route /\n@lifetime children created=1 disposed=0",
+     "<span class=\"c0c328561 c4647f690\" data-mol-id=\"leaderboard-region\">\n<strong>\nSubtitle\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</span>\n@route /\n@lifetime children created=1 disposed=0"
     ],
     "calls": []
    }

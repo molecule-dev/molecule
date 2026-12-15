@@ -98,7 +98,7 @@ vi.mock('@molecule/app-ui-angular', async (importOriginal) => {
   }
 })
 
-const { InboxRow } = await import('../inbox-row.component.js')
+const { InboxRow, InboxRowSubject } = await import('../inbox-row.component.js')
 
 /** A mounted spec host: its DOM, a props setter, and a teardown. */
 interface Mounted {
@@ -122,7 +122,7 @@ async function mount(template: string, props: Record<string, unknown> = {}): Pro
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [InboxRow],
+    imports: [InboxRow, InboxRowSubject],
     changeDetection: ChangeDetectionStrategy.Eager,
     template,
   })(
@@ -195,6 +195,29 @@ afterEach(async () => {
 })
 
 describe('InboxRow', () => {
+  it('renders compound children directly inside the styled row', async () => {
+    const m = await render(
+      { className: 'custom-row' },
+      '<span mol-inbox-row-subject className="custom-subject" dataMolId="composed-subject">Lunch?</span>',
+    )
+    const markup = m.host.innerHTML
+    expect(markup).toContain('custom-row')
+    expect(markup).toContain('cm-textSize custom-subject')
+    expect(markup).toContain('data-mol-id="composed-subject"')
+    expect(markup).toContain('Lunch?')
+    expect(markup).not.toContain('min-width')
+    expect(markup).not.toContain('data-avatar')
+  })
+
+  it('appends children after legacy message content', async () => {
+    const m = await render(
+      { sender: 'Ada', subject: 'Review', timestamp: '09:00' },
+      '<em>Follow up</em>',
+    )
+    const markup = m.host.innerHTML
+    expect(markup).toMatch(/Ada[\s\S]*Review[\s\S]*09:00[\s\S]*<em>Follow up<\/em>/)
+  })
+
   it('renders the sender and subject', async () => {
     const m = await render({ sender: 'Alice', subject: 'Lunch?' })
     const text = m.host.textContent ?? ''

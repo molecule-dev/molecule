@@ -24,7 +24,6 @@
 import type { JSX } from 'solid-js'
 import { createEffect, createMemo, createSignal, Match, Show, Switch } from 'solid-js'
 
-import type { ToolCallCardProps } from '@molecule/app-ide-panel-logic'
 import type { AskUserPlanReview, ToolOutput } from '@molecule/app-ide-panel-logic/panels'
 import {
   basename,
@@ -50,6 +49,7 @@ import { getClassMap } from '@molecule/app-ui'
 import { useBackgroundTaskCommands } from '../context/background-task-commands.js'
 import { useCoarsePointer, useNarrowViewport } from '../hooks/useViewport.js'
 import { MarkdownContent } from '../parts/MarkdownContent.jsx'
+import type { ToolCallCardProps } from '../types.js'
 
 /** The card's logger (React's `getLogger('tool-call-card')`). */
 const logger = getLogger('tool-call-card')
@@ -994,6 +994,7 @@ function SubagentCard(props: { card: ToolCallCardProps; t: Translate }): JSX.Ele
           )}
         </div>
       )}
+      {props.card.children}
     </div>
   )
 }
@@ -1145,6 +1146,7 @@ function SavePlanRow(props: { card: ToolCallCardProps; t: Translate }): JSX.Elem
           </svg>
         )}
       </button>
+      {props.card.children}
     </div>
   )
 }
@@ -1247,7 +1249,10 @@ function AskUserCard(props: { card: ToolCallCardProps; t: Translate }): JSX.Elem
   }
 
   return (
-    <Show when={askInput().question} fallback={null}>
+    <Show
+      when={askInput().question}
+      fallback={customToolContent(props.card.children, props.card.className)}
+    >
       <div
         class={props.card.className}
         style={styleOf({
@@ -1846,6 +1851,7 @@ function AskUserCard(props: { card: ToolCallCardProps; t: Translate }): JSX.Elem
             {askInput().hint}
           </div>
         )}
+        {props.card.children}
       </div>
     </Show>
   )
@@ -2408,6 +2414,7 @@ function ToolCallRow(props: { card: ToolCallCardProps; t: Translate }): JSX.Elem
           )}
         </div>
       )}
+      {props.card.children}
     </div>
   )
 }
@@ -2415,6 +2422,16 @@ function ToolCallRow(props: { card: ToolCallCardProps; t: Translate }): JSX.Elem
 // ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
+
+/**
+ * Renders host content when the tool has no built-in card.
+ * @param children - The host's content.
+ * @param className - Classes for the content's root.
+ * @returns A root only when the host provided content.
+ */
+function customToolContent(children: JSX.Element, className?: string): JSX.Element {
+  return children == null ? null : <div class={className}>{children}</div>
+}
 
 /**
  * Compact tool-call row with status dot, label, summary, and expandable detail pane.
@@ -2429,7 +2446,9 @@ export function ToolCallCard(props: ToolCallCardProps): JSX.Element {
     <Switch fallback={<ToolCallRow card={props} t={t} />}>
       {/* ── update_task_list: drawn once, pinned above the composer (PlanCard) —
            not repeated in the transcript on every update. */}
-      <Match when={props.name === 'update_task_list'}>{null}</Match>
+      <Match when={props.name === 'update_task_list'}>
+        {customToolContent(props.children, props.className)}
+      </Match>
       {/* ── spawn_agent: subagent card — explore report / judge verdict / build summary ── */}
       <Match when={props.name === 'spawn_agent'}>
         <SubagentCard card={props} t={t} />

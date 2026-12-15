@@ -34,4 +34,9 @@ export interface AuditLogRowProps {
   onClick?: () => void
   /** Extra classes. */
   className?: string
+  /**
+   * Content rendered after the entry, at the end of the row (a status badge, an
+   * action, …): a snippet, or plain text.
+   */
+  children?: Snippet | string
 }

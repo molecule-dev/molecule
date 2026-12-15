@@ -147,7 +147,14 @@ vi.mock('@molecule/app-ui-angular', async (importOriginal) => {
   return { ...(await importOriginal<Record<string, unknown>>()), Button, Flex, Spinner, Modal }
 })
 
-const { ContentPageShell } = await import('../content-page-shell.component.js')
+const {
+  ContentPageShell,
+  ContentPageShellBody,
+  ContentPageShellEyebrow,
+  ContentPageShellHero,
+  ContentPageShellSubtitle,
+  ContentPageShellTitle,
+} = await import('../content-page-shell.component.js')
 const { LegalContentPage } = await import('../legal-content-page.component.js')
 const { LegalModalLinks } = await import('../legal-modal-links.component.js')
 const { LegalModals } = await import('../legal-modals.component.js')
@@ -795,5 +802,83 @@ describe('LegalContentPage (standalone bonded pages)', () => {
       expect(markup).toContain('Privacy Policy for Acme.')
       expect(markup).not.toContain('{{appName}}')
     })
+  })
+})
+
+describe('composability (children + className + ContentPageShell sub-components)', () => {
+  it('renders children and merges className across legal page components', async () => {
+    const shell = await html(
+      `<div mol-content-page-shell className="shell-cls"><p>Body</p></div>`,
+      [ContentPageShell],
+    )
+    expect(shell).toContain('shell-cls')
+
+    const content = await html(
+      `<div mol-legal-content-page [kind]="'privacy'" [appName]="'Acme'" className="lcp-cls"><p data-extra="">Extra note</p></div>`,
+      [LegalContentPage],
+    )
+    expect(content).toContain('lcp-cls')
+    expect(content).toContain('Extra note')
+
+    const links = await html(
+      `<mol-legal-modal-links [appName]="'Acme'" linkClassName="base-link" className="extra-link"><span data-cookie="">Cookies</span></mol-legal-modal-links>`,
+      [LegalModalLinks],
+    )
+    expect(links).toContain('base-link')
+    expect(links).toContain('extra-link')
+    expect(links).toContain('Cookies')
+
+    const layout = await html(
+      `<main mol-legal-page-layout className="layout-cls"><span slot="title">Legal</span><section mol-legal-page-section className="sec-cls"><span slot="title">Section</span><p>Copy</p></section></main>`,
+      [LegalPageLayout, LegalPageSection],
+    )
+    expect(layout).toContain('layout-cls')
+    expect(layout).toContain('sec-cls')
+
+    const updated = await html(
+      `<mol-plan-updated-page className="plan-cls"><p data-receipt="">Receipt sent</p></mol-plan-updated-page>`,
+      [PlanUpdatedPage],
+    )
+    expect(updated).toContain('plan-cls')
+    expect(updated).toContain('Receipt sent')
+
+    expect(
+      await html(`<mol-privacy-page className="priv-cls"></mol-privacy-page>`, [PrivacyPage]),
+    ).toContain('priv-cls')
+    expect(
+      await html(`<mol-terms-page className="terms-cls"></mol-terms-page>`, [TermsPage]),
+    ).toContain('terms-cls')
+  })
+
+  it('composes ContentPageShell compound sub-components with children and className', async () => {
+    const markup = await html(
+      `<div mol-content-page-shell [bare]="true" className="custom-shell">
+        <section mol-content-page-shell-hero className="hero-cls" dataMolId="cps-hero" containerSize="lg">
+          <p mol-content-page-shell-eyebrow className="eyebrow-cls" dataMolId="cps-eyebrow">Legal</p>
+          <h1 mol-content-page-shell-title className="title-cls" dataMolId="cps-title">Policies</h1>
+          <p mol-content-page-shell-subtitle className="sub-cls" dataMolId="cps-sub">Updated today</p>
+        </section>
+        <div mol-content-page-shell-body className="body-cls" dataMolId="cps-body"><p>Details</p></div>
+      </div>`,
+      [
+        ContentPageShell,
+        ContentPageShellHero,
+        ContentPageShellEyebrow,
+        ContentPageShellTitle,
+        ContentPageShellSubtitle,
+        ContentPageShellBody,
+      ],
+    )
+    expect(markup).toContain('custom-shell')
+    expect(markup).toContain('hero-cls')
+    expect(markup).toContain('data-mol-id="cps-hero"')
+    expect(markup).toContain('eyebrow-cls')
+    expect(markup).toContain('Legal')
+    expect(markup).toContain('title-cls')
+    expect(markup).toContain('Policies')
+    expect(markup).toContain('sub-cls')
+    expect(markup).toContain('Updated today')
+    expect(markup).toContain('body-cls')
+    expect(markup).toContain('Details')
   })
 })

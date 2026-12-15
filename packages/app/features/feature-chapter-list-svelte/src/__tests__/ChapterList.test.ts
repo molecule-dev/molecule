@@ -240,4 +240,48 @@ describe('<ChapterList>', () => {
     expect(customs.length).toBe(4)
     expect(customs[1]!.textContent).toBe('c2')
   })
+
+  it('renders children inside the chapter list', () => {
+    const container = render({
+      chapters: baseChapters,
+      currentTime: 0,
+      children: createRawSnippet(() => ({
+        render: () => '<li data-mol-id="custom-footer">More chapters</li>',
+      })),
+    })
+    const root = container.querySelector('[data-mol-id="chapter-list"]')!
+    const footer = root.querySelector('[data-mol-id="custom-footer"]')
+    expect(footer).not.toBeNull()
+    expect(footer?.parentElement).toBe(root)
+
+    const empty = render({
+      chapters: [],
+      currentTime: 0,
+      children: createRawSnippet(() => ({
+        render: () => '<div data-mol-id="custom-empty-footer">Add chapter</div>',
+      })),
+    })
+    const emptyRoot = empty.querySelector('[data-mol-id="chapter-list"]')!
+    const emptyFooter = emptyRoot.querySelector('[data-mol-id="custom-empty-footer"]')
+    expect(emptyFooter).not.toBeNull()
+    expect(emptyFooter?.parentElement).toBe(emptyRoot)
+  })
+
+  it('merges className onto the root element', () => {
+    const container = render({
+      chapters: baseChapters,
+      currentTime: 0,
+      className: 'custom-chapters',
+    })
+    const root = container.querySelector('[data-mol-id="chapter-list"]')!
+    expect(root.className.split(/\s+/)).toContain('custom-chapters')
+
+    const empty = render({
+      chapters: [],
+      currentTime: 0,
+      className: 'custom-empty-chapters',
+    })
+    const emptyRoot = empty.querySelector('[data-mol-id="chapter-list"]')!
+    expect(emptyRoot.className.split(/\s+/)).toContain('custom-empty-chapters')
+  })
 })

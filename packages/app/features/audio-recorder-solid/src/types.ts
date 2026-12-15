@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { JSX } from 'solid-js'
+
 import type { AudioRecording as SharedAudioRecording } from '@molecule/app-audio-recording'
 
 /** Recorder lifecycle states. */
@@ -40,4 +42,6 @@ export interface AudioRecorderProps {
   dataMolId?: string
   /** Extra classes appended via the ClassMap `cn()` helper. */
   className?: string
+  /** Content rendered under the recorder controls (a hint, a preview of the last take, …). */
+  children?: JSX.Element
 }

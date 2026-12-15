@@ -30,6 +30,7 @@
     onPause,
     onEnded,
     className,
+    children,
   }: VideoPlayerProps = $props()
 
   const cm = $derived(getClassMap())
@@ -238,4 +239,5 @@
       aria-label={t('video.fullscreen', {}, { defaultValue: 'Fullscreen' })}>⛶</Button
     >
   </div>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

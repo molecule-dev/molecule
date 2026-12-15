@@ -21,6 +21,7 @@
     pageSizeOptions,
     showingKey = 'pagination.showing',
     showingDefault = 'Showing {{start}} to {{end}} of {{total}} items',
+    children,
     className,
   }: PaginationBarProps = $props()
 
@@ -119,5 +120,10 @@
       options={selectOptions}
       aria-label={t('pagination.pageSize', {}, { defaultValue: 'Page size' })}
     />
+  {/if}
+  {#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
   {/if}
 </div>

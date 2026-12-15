@@ -25,6 +25,7 @@ import { variantBackground } from './variantBackground.js'
 export const NotificationDot = defineComponent({
   name: 'NotificationDot',
   props: {
+    children: null,
     visible: { type: Boolean, default: true },
     variant: {
       type: String as PropType<NonNullable<NotificationDotProps['variant']>>,
@@ -37,7 +38,7 @@ export const NotificationDot = defineComponent({
     },
     className: { type: String, default: undefined },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
 
     return (): VNode | null => {
@@ -52,11 +53,15 @@ export const NotificationDot = defineComponent({
               height: `${props.size}px`,
             }
           : { display: 'inline-block', width: `${props.size}px`, height: `${props.size}px` }
-      return h('span', {
-        'aria-hidden': 'true',
-        class: cm.cn(cm.roundedFull, variantBackground(cm, props.variant), props.className),
-        style,
-      })
+      return h(
+        'span',
+        {
+          'aria-hidden': 'true',
+          class: cm.cn(cm.roundedFull, variantBackground(cm, props.variant), props.className),
+          style,
+        },
+        slots.default?.() ?? (props.children == null ? [] : [props.children]),
+      )
     }
   },
 })

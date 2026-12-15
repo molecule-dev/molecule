@@ -60,7 +60,16 @@ const GLOW_STYLE = 'background: color-mix(in srgb, var(--mol-color-primary) 22%,
 @Component({
   selector: 'div[mol-legal-content-page]',
   standalone: true,
-  inputs: ['kind', 'appName', 'loadContent', 'header', 'footer', 'eyebrowKey', 'eyebrowDefault'],
+  inputs: [
+    'kind',
+    'appName',
+    'loadContent',
+    'header',
+    'footer',
+    'eyebrowKey',
+    'eyebrowDefault',
+    'className',
+  ],
   host: { '[class]': 'classes()' },
   template: `<ng-content select="[slot=header]"></ng-content>
     <section
@@ -78,6 +87,7 @@ const GLOW_STYLE = 'background: color-mix(in srgb, var(--mol-color-primary) 22%,
       <div [class]="bodyClasses()">
         <div [class]="cardClasses()">
           <div [class]="cm().cn(cm().prose)" [innerHTML]="trustedHtml()"></div>
+          <ng-content></ng-content>
         </div>
       </div>
     </main>
@@ -98,6 +108,8 @@ export class LegalContentPage implements OnChanges {
   eyebrowKey?: string
   /** Default eyebrow text (defaults to `Legal` at read time). */
   eyebrowDefault?: string
+  /** Extra classes merged onto the outer shell wrapper. */
+  className?: string
 
   /** React's inline hero style. */
   protected readonly heroStyle = HERO_STYLE
@@ -128,7 +140,12 @@ export class LegalContentPage implements OnChanges {
    */
   classes(): string {
     const cm = this.cm()
-    return cm.cn(cm.flex({ direction: 'col' }), cm.minH('screen'), cm.legalPagesShell)
+    return cm.cn(
+      cm.flex({ direction: 'col' }),
+      cm.minH('screen'),
+      cm.legalPagesShell,
+      this.className,
+    )
   }
 
   /**

@@ -10,9 +10,9 @@
 import { defineComponent, h, type PropType, type VNode } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
-import { useTranslation } from '@molecule/app-vue'
+import { toChildArray, useTranslation } from '@molecule/app-vue'
 
-import { nodeList, slotOrProp } from './internal.js'
+import { nodeList } from './internal.js'
 import type { NavItem } from './types.js'
 
 /**
@@ -26,6 +26,7 @@ import type { NavItem } from './types.js'
 export const AppShellTopNav = defineComponent({
   name: 'AppShellTopNav',
   props: {
+    children: null,
     logo: null,
     items: Array as PropType<NavItem[]>,
     activeId: String,
@@ -58,8 +59,19 @@ export const AppShellTopNav = defineComponent({
         [...nodeList(it.icon), h('span', [it.label]), ...nodeList(it.badge)],
       )
 
-    return (): VNode =>
-      h(
+    return (): VNode => {
+      const defaultChildren = slots.default
+        ? toChildArray(slots.default())
+        : toChildArray(props.children)
+      const logoNodes = toChildArray(slots.logo ? slots.logo() : props.logo)
+      const rightNodes = toChildArray(slots.right ? slots.right() : props.right)
+      const hasLegacy =
+        logoNodes.length > 0 ||
+        (props.items != null && props.items.length > 0) ||
+        rightNodes.length > 0
+      const showLegacy = defaultChildren.length === 0 || hasLegacy
+
+      return h(
         'header',
         {
           class: cm.cn(
@@ -70,23 +82,29 @@ export const AppShellTopNav = defineComponent({
           ),
         },
         [
-          h('div', { class: cm.flex({ align: 'center', gap: 'lg' }) }, [
-            ...slotOrProp(slots.logo, props.logo),
-            props.items && props.items.length > 0
-              ? h(
-                  'nav',
-                  {
-                    class: cm.flex({ align: 'center', gap: 'sm' }),
-                    'aria-label': t('navChrome.aria.main', undefined, { defaultValue: 'Main' }),
-                  },
-                  props.items.map(renderItem),
-                )
-              : null,
-          ]),
-          h('div', { class: cm.flex({ align: 'center', gap: 'sm' }) }, [
-            ...slotOrProp(slots.right, props.right),
-          ]),
+          ...(showLegacy
+            ? [
+                h('div', { class: cm.flex({ align: 'center', gap: 'lg' }) }, [
+                  ...logoNodes,
+                  props.items && props.items.length > 0
+                    ? h(
+                        'nav',
+                        {
+                          class: cm.flex({ align: 'center', gap: 'sm' }),
+                          'aria-label': t('navChrome.aria.main', undefined, {
+                            defaultValue: 'Main',
+                          }),
+                        },
+                        props.items.map(renderItem),
+                      )
+                    : null,
+                ]),
+                h('div', { class: cm.flex({ align: 'center', gap: 'sm' }) }, rightNodes),
+              ]
+            : []),
+          ...defaultChildren,
         ],
       )
+    }
   },
 })

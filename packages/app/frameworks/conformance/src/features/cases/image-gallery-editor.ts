@@ -210,6 +210,99 @@ export const imageGalleryEditorFeature: FeatureCases = {
           callbacks: ['onChange'],
           interactions: [{ type: 'props', props: { statusMessage: '' } }],
         },
+        {
+          name: 'compound regions without a slot array',
+          props: { className: 'custom-gallery' },
+          children: [
+            {
+              component: 'ImageGalleryEditorHeader',
+              children: [
+                { tag: 'strong', children: ['Holiday photos'] },
+                { component: 'ImageGalleryEditorCounter', children: ['3 photos'] },
+              ],
+            },
+            { component: 'ImageGalleryEditorDropZoneTitle', children: ['Choose a photo'] },
+            { component: 'ImageGalleryEditorDropZoneHint', children: ['PNG and JPEG'] },
+            { component: 'ImageGalleryEditorStatus', children: ['Saved'] },
+          ],
+        },
+        {
+          name: 'custom children alongside the editable gallery',
+          props: { slots: [null], statusMessage: 'Saved', className: 'custom-gallery' },
+          callbacks: ['onChange'],
+          children: [{ tag: 'strong', children: ['Photo credits'] }],
+        },
+        {
+          name: 'add and remove a gallery around custom content',
+          children: ['Photo credits'],
+          interactions: [
+            { type: 'props', props: { slots: ['a.png'] } },
+            { type: 'props', props: { slots: undefined } },
+          ],
+        },
+        {
+          name: 'the default picker returns when the composed body clears',
+          interactions: [
+            { type: 'children', children: [{ tag: 'strong', children: ['Photo credits'] }] },
+            { type: 'children', children: [] },
+            { type: 'children', children: ['Restored credits'] },
+          ],
+        },
+      ],
+    },
+    {
+      component: 'ImageGalleryEditorHeader',
+      cases: [
+        { name: 'defaults', children: ['Heading and photo counter row'] },
+        {
+          name: 'className and dataMolId',
+          props: { className: 'custom-region', dataMolId: 'region' },
+          children: [{ tag: 'em', children: ['Heading and photo counter row'] }],
+        },
+      ],
+    },
+    {
+      component: 'ImageGalleryEditorCounter',
+      cases: [
+        { name: 'defaults', children: ['Photo count'] },
+        {
+          name: 'className and dataMolId',
+          props: { className: 'custom-region', dataMolId: 'region' },
+          children: [{ tag: 'em', children: ['Photo count'] }],
+        },
+      ],
+    },
+    {
+      component: 'ImageGalleryEditorDropZoneTitle',
+      cases: [
+        { name: 'defaults', children: ['Drop zone heading'] },
+        {
+          name: 'className and dataMolId',
+          props: { className: 'custom-region', dataMolId: 'region' },
+          children: [{ tag: 'em', children: ['Drop zone heading'] }],
+        },
+      ],
+    },
+    {
+      component: 'ImageGalleryEditorDropZoneHint',
+      cases: [
+        { name: 'defaults', children: ['Drop zone instructions'] },
+        {
+          name: 'className and dataMolId',
+          props: { className: 'custom-region', dataMolId: 'region' },
+          children: [{ tag: 'em', children: ['Drop zone instructions'] }],
+        },
+      ],
+    },
+    {
+      component: 'ImageGalleryEditorStatus',
+      cases: [
+        { name: 'defaults', children: ['Gallery status message'] },
+        {
+          name: 'className and dataMolId',
+          props: { className: 'custom-region', dataMolId: 'region' },
+          children: [{ tag: 'em', children: ['Gallery status message'] }],
+        },
       ],
     },
   ],

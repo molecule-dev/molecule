@@ -9,6 +9,8 @@ import type { JSX } from 'solid-js'
 
 /** Props accepted by the {@link NotificationBadge} component. */
 export interface NotificationBadgeProps {
+  /** Content displayed after the count. */
+  children?: JSX.Element
   /** Numeric count — renders as a pill. When 0 and `hideOnZero` is true, the badge isn't rendered. */
   count: number
   /** Hide the badge when `count` is 0. Defaults to true. */
@@ -23,6 +25,8 @@ export interface NotificationBadgeProps {
 
 /** Props accepted by the {@link NotificationDot} component. */
 export interface NotificationDotProps {
+  /** Decorative content inside the dot. */
+  children?: JSX.Element
   /** When false, nothing is rendered. */
   visible?: boolean
   /** Color variant. */
@@ -38,7 +42,7 @@ export interface NotificationDotProps {
 /** Props accepted by the {@link NotificationWrapper} component. */
 export interface NotificationWrapperProps {
   /** The child that should receive the badge (icon button, avatar, nav item). */
-  children: JSX.Element
+  children?: JSX.Element
   /** Notification count. */
   count: number
   /** Hide the badge when count is 0. Defaults to true. */

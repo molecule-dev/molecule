@@ -2,11 +2,15 @@
  * Svelte leaderboard row.
  *
  * Exports `<LeaderboardRow>` — rank + avatar + name + score with optional
- * rank-delta indicator, subtitle, and current-user highlight. Props: `rank`,
- * `name`, `score`, `avatarSrc?`, `rankDelta?`, `subtitle?`, `isMe?`,
- * `onClick?`, `className?` — the node props are snippets. It is the Svelte
- * counterpart of `@molecule/app-leaderboard-row-react`: same props and the
- * same DOM for the same input.
+ * rank-delta indicator, subtitle, and current-user highlight. Pass `children`
+ * to compose custom row content without legacy slot props, or combine with
+ * `LeaderboardRowRank`, `LeaderboardRowBody`, `LeaderboardRowName`,
+ * `LeaderboardRowSubtitle`, and `LeaderboardRowScore` (each accepts `children`,
+ * `className`, and `dataMolId`). Props: `children?`, `rank?`, `name?`,
+ * `score?`, `avatarSrc?`, `rankDelta?`, `subtitle?`, `isMe?`, `onClick?`,
+ * `className?` — the node props are snippets. It is the Svelte counterpart of
+ * `@molecule/app-leaderboard-row-react`: same props and the same DOM for the
+ * same input.
  *
  * @example
  * ```svelte

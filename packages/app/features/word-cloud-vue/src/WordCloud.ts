@@ -221,8 +221,9 @@ export const WordCloud = defineComponent({
     onWordClick: { type: Function as PropType<(word: Word) => void>, default: undefined },
     ariaLabel: { type: String as PropType<string>, default: undefined },
     className: { type: String as PropType<string>, default: undefined },
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -269,6 +270,12 @@ export const WordCloud = defineComponent({
         return h('text', attrs, p.word.text)
       })
 
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+
       return h(
         'svg',
         {
@@ -280,7 +287,7 @@ export const WordCloud = defineComponent({
           'data-mol-id': 'word-cloud',
           class: cm.cn(props.className),
         },
-        words,
+        [...words, ...defaultChildren],
       )
     }
   },

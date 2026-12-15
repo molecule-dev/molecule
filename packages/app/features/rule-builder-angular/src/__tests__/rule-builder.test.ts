@@ -25,6 +25,7 @@ import { createApplication } from '@angular/platform-browser'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { provideDomPlacement } from '@molecule/app-angular'
+import { getClassMap } from '@molecule/app-ui'
 
 import type { Rule, RuleGroup, RuleLeaf, RuleSchema } from '../types.js'
 import { emptyGroup, emptyLeaf } from '../utilities.js'
@@ -46,15 +47,16 @@ interface Mounted {
  * Angular app writes it.
  *
  * @param props - The props object the template reads as `p['name']`.
+ * @param children - Markup projected into the rule builder.
  * @returns The mounted host.
  */
-async function mount(props: Record<string, unknown>): Promise<Mounted> {
+async function mount(props: Record<string, unknown>, children = ''): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
     imports: [RuleBuilder as Type<unknown>],
     changeDetection: ChangeDetectionStrategy.Eager,
-    template: `<div mol-rule-builder [schema]="p['schema']" [rules]="p['rules']" [onChange]="p['onChange']" [className]="p['className']"></div>`,
+    template: `<div mol-rule-builder [schema]="p['schema']" [rules]="p['rules']" [onChange]="p['onChange']" [className]="p['className']">${children}</div>`,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -141,15 +143,33 @@ const schema: RuleSchema = {
  * Mounts the builder with the given props and records it for teardown.
  *
  * @param props - The component props.
+ * @param children - Markup projected into the rule builder.
  * @returns The mounted host.
  */
-const render = async (props: Record<string, unknown>): Promise<Mounted> => {
-  const m = await mount(props)
+const render = async (props: Record<string, unknown>, children?: string): Promise<Mounted> => {
+  const m = await mount(props, children)
   mounted.push(m)
   return m
 }
 
 describe('<RuleBuilder>', () => {
+  it('renders children and merges className on the rule builder', async () => {
+    const root = emptyGroup('AND')
+    const className = 'composed-builder'
+    const { host } = await render(
+      { schema, rules: root, onChange: () => {}, className },
+      '<span>Rule summary</span>',
+    )
+    const builder = host.querySelector('[data-mol-id="rule-builder"]')
+    const cm = getClassMap()
+    const classes = cm.cn(cm.flex({ direction: 'col', gap: 'sm' }), className).split(' ')
+    expect(Array.from(builder?.classList ?? []).sort()).toEqual(classes.sort())
+    expect(builder?.firstElementChild?.getAttribute('data-mol-id')).toBe(
+      `rule-builder-group-${root.id}`,
+    )
+    expect(builder?.lastElementChild?.textContent).toBe('Rule summary')
+  })
+
   it('renders a labelled application root with the AND toggle', async () => {
     const m = await render({ schema, rules: emptyGroup('AND'), onChange: () => {} })
     expect(m.host.querySelector('[data-mol-id="rule-builder"]')).not.toBeNull()

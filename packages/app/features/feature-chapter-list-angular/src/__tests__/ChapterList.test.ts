@@ -121,17 +121,24 @@ async function mountSpec(template: string, props: Record<string, unknown> = {}):
   }
 }
 
-/** The template that binds every {@link ChapterList} input. */
-const LIST_TEMPLATE = `<mol-chapter-list
+/**
+ * Builds the template that binds every {@link ChapterList} input.
+ *
+ * @param inner - Optional projected child markup.
+ * @returns The Angular host template.
+ */
+function listTemplate(inner = ''): string {
+  return `<mol-chapter-list
   [chapters]="p['chapters']"
   [currentTime]="p['currentTime']"
   [onSeek]="p['onSeek']"
   [className]="p['className']"
   [rowTrailing]="p['withTrailing'] ? row : null"
-></mol-chapter-list>
+>${inner}</mol-chapter-list>
 <ng-template #row let-chapter="a0"
   ><span data-mol-id="custom-trailing">{{ chapter.id }}</span></ng-template
 >`
+}
 
 const mounted: Mounted[] = []
 
@@ -190,10 +197,11 @@ async function renderInList(
  * Mount a {@link ChapterList} with these props.
  *
  * @param props - The component props.
+ * @param inner - Optional projected child markup.
  * @returns The mounted host.
  */
-async function render(props: Record<string, unknown>): Promise<Mounted> {
-  const m = await mountSpec(LIST_TEMPLATE, props)
+async function render(props: Record<string, unknown>, inner = ''): Promise<Mounted> {
+  const m = await mountSpec(listTemplate(inner), props)
   mounted.push(m)
   return m
 }
@@ -363,5 +371,43 @@ describe('<ChapterList>', () => {
     expect(children()).toEqual(['i', 'div', 'i'])
     m.set({ chapters: baseChapters })
     expect(children()).toEqual(['i', 'ul', 'i'])
+  })
+
+  it('renders children inside the chapter list', async () => {
+    const { host } = await render(
+      { chapters: baseChapters, currentTime: 0 },
+      '<li data-mol-id="custom-footer">More chapters</li>',
+    )
+    const root = host.querySelector('[data-mol-id="chapter-list"]')!
+    const footer = root.querySelector('[data-mol-id="custom-footer"]')
+    expect(footer).not.toBeNull()
+    expect(footer?.parentElement).toBe(root)
+
+    const empty = await render(
+      { chapters: [], currentTime: 0 },
+      '<div data-mol-id="custom-empty-footer">Add chapter</div>',
+    )
+    const emptyRoot = empty.host.querySelector('[data-mol-id="chapter-list"]')!
+    const emptyFooter = emptyRoot.querySelector('[data-mol-id="custom-empty-footer"]')
+    expect(emptyFooter).not.toBeNull()
+    expect(emptyFooter?.parentElement).toBe(emptyRoot)
+  })
+
+  it('merges className onto the root element', async () => {
+    const { host } = await render({
+      chapters: baseChapters,
+      currentTime: 0,
+      className: 'custom-chapters',
+    })
+    const root = host.querySelector('[data-mol-id="chapter-list"]')!
+    expect(root.className.split(/\s+/)).toContain('custom-chapters')
+
+    const empty = await render({
+      chapters: [],
+      currentTime: 0,
+      className: 'custom-empty-chapters',
+    })
+    const emptyRoot = empty.host.querySelector('[data-mol-id="chapter-list"]')!
+    expect(emptyRoot.className.split(/\s+/)).toContain('custom-empty-chapters')
   })
 })

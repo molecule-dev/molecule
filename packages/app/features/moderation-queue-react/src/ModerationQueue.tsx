@@ -48,6 +48,8 @@ export type ModerationBulkAction = 'approve' | 'reject' | 'escalate' | 'mute'
  * Props for the ModerationQueue component.
  */
 export interface ModerationQueueProps {
+  /** Additional content rendered after the queue in every state. */
+  children?: ReactNode
   /** Flagged items to display. */
   items: ModerationItem[]
   /** Approve the item — content is allowed / kept. */
@@ -115,6 +117,7 @@ export function ModerationQueue({
   onBulkAction,
   loading,
   emptyState,
+  children,
   className,
 }: ModerationQueueProps): JSX.Element {
   const cm = getClassMap()
@@ -165,6 +168,7 @@ export function ModerationQueue({
         <Text as="span">
           {t('moderationQueue.loading', {}, { defaultValue: 'Loading moderation queue…' })}
         </Text>
+        {children}
       </Box>
     )
   }
@@ -182,6 +186,7 @@ export function ModerationQueue({
             {t('moderationQueue.empty', {}, { defaultValue: 'No items awaiting moderation.' })}
           </Text>
         )}
+        {children}
       </Box>
     )
   }
@@ -306,6 +311,7 @@ export function ModerationQueue({
           />
         ))}
       </Box>
+      {children}
     </Box>
   )
 }

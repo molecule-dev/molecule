@@ -50,11 +50,10 @@ function isNotFoundError(error: unknown): boolean {
  * @param props - Query state, loaded content and optional status fallbacks.
  * @returns Loaded content or the appropriate fallback, switching as the state changes.
  */
-export function QueryContent<T, Id extends string | number>(
-  props: QueryRecordContentProps<T, Id>,
-): JSX.Element
-export function QueryContent<T>(props: QueryContentProps<T>): JSX.Element
-export function QueryContent<T, Id extends string | number = string | number>(
+export const QueryContent: {
+  <T, Id extends string | number>(props: QueryRecordContentProps<T, Id>): JSX.Element
+  <T>(props: QueryContentProps<T>): JSX.Element
+} = function QueryContent<T, Id extends string | number = string | number>(
   props: QueryContentProps<T> | QueryRecordContentProps<T, Id>,
 ): JSX.Element {
   // Solid's props object carries only the props that were passed, so the presence
@@ -124,7 +123,12 @@ export function QueryContent<T, Id extends string | number = string | number>(
       return props.empty?.when(data) ? props.empty.render(() => props.query.data!) : null
     return null
   })
-  return (
+  const renderPlain = (data: () => NonNullable<T>): JSX.Element => {
+    if (!plain) return null
+    const child = plain.children
+    return typeof child === 'function' ? child(data) : (child ?? null)
+  }
+  const renderBranch = (): JSX.Element => (
     <Show when={loaded()} fallback={fallback()}>
       {(box) =>
         record ? (
@@ -141,11 +145,16 @@ export function QueryContent<T, Id extends string | number = string | number>(
           // `keyed` remounts the loaded branch when the record changes, the way React's
           // keyed Fragment does; without a record key the branch stays mounted across
           // documents (and a `0`/`''` key still renders its branch through the fallback).
-          <Show when={mountedRecord()} keyed fallback={plain.children(() => box().data)}>
-            {plain.children(() => box().data)}
+          <Show when={mountedRecord()} keyed fallback={renderPlain(() => box().data)}>
+            {renderPlain(() => box().data)}
           </Show>
         ) : null
       }
+    </Show>
+  )
+  return (
+    <Show when={props.className} fallback={renderBranch()}>
+      {(cls) => <div class={cls()}>{renderBranch()}</div>}
     </Show>
   )
 }

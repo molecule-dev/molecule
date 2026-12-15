@@ -59,6 +59,14 @@ vi.mock('@molecule/app-ui-solid', async (importOriginal) => ({
 }))
 
 const { QuizCard } = await import('../QuizCard.jsx')
+const {
+  QuizCardExplanation,
+  QuizCardFooter,
+  QuizCardHeader,
+  QuizCardOptions,
+  QuizCardProgress,
+  QuizCardQuestion,
+} = await import('../QuizCardParts.jsx')
 
 const disposers: Array<() => void> = []
 
@@ -129,5 +137,64 @@ describe('QuizCard', () => {
       <QuizCard question="Q" options={options} className="qc-cls" />
     )).innerHTML
     expect(markup).toContain('qc-cls')
+  })
+
+  it('renders children below the legacy quiz content', () => {
+    const markup = mount(() => (
+      <QuizCard question="Q" options={options}>
+        <div data-extra="">Hint</div>
+      </QuizCard>
+    )).innerHTML
+    expect(markup).toContain('Q')
+    expect(markup).toContain('data-extra=""')
+    expect(markup).toContain('Hint')
+  })
+
+  it('renders custom children without legacy question or options props', () => {
+    const markup = mount(() => (
+      <QuizCard className="custom-quiz">
+        <div data-custom="">Custom prompt</div>
+      </QuizCard>
+    )).innerHTML
+    expect(markup).toContain('custom-quiz')
+    expect(markup).toContain('Custom prompt')
+    expect(markup).not.toContain('<h2')
+    expect(markup).not.toContain('Submit answer')
+  })
+
+  it('composes compound sub-components with className and dataMolId', () => {
+    const markup = mount(() => (
+      <QuizCard>
+        <QuizCardHeader className="hdr-cls" dataMolId="qc-hdr">
+          <QuizCardProgress className="prg-cls" dataMolId="qc-prg">
+            1 / 5
+          </QuizCardProgress>
+        </QuizCardHeader>
+        <QuizCardQuestion className="qst-cls" dataMolId="qc-qst">
+          Question?
+        </QuizCardQuestion>
+        <QuizCardOptions className="opt-cls" dataMolId="qc-opt">
+          Choice A
+        </QuizCardOptions>
+        <QuizCardExplanation className="exp-cls" dataMolId="qc-exp">
+          Because.
+        </QuizCardExplanation>
+        <QuizCardFooter className="ftr-cls" dataMolId="qc-ftr">
+          Next
+        </QuizCardFooter>
+      </QuizCard>
+    )).innerHTML
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('data-mol-id="qc-hdr"')
+    expect(markup).toContain('prg-cls')
+    expect(markup).toContain('data-mol-id="qc-prg"')
+    expect(markup).toContain('qst-cls')
+    expect(markup).toContain('data-mol-id="qc-qst"')
+    expect(markup).toContain('opt-cls')
+    expect(markup).toContain('data-mol-id="qc-opt"')
+    expect(markup).toContain('exp-cls')
+    expect(markup).toContain('data-mol-id="qc-exp"')
+    expect(markup).toContain('ftr-cls')
+    expect(markup).toContain('data-mol-id="qc-ftr"')
   })
 })

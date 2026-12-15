@@ -21,6 +21,7 @@
     ariaLabel,
     labelPosition = 'inline',
     className,
+    children,
   }: SortPickerProps = $props()
 
   const { t } = useTranslation()
@@ -64,12 +65,22 @@
   <div class={cm.cn(cm.stack(1), className)}>
     <span {@attach trackLabel} class={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'))}
       >{#if labelSnippet}{@render labelSnippet?.()}{/if}{#if !labelSnippet || !labelRenders}{labelText}{/if}</span
-    ><Select {options} {value} onValueChange={handleValueChange} aria-label={selectAriaLabel} />
+    ><Select
+      {options}
+      {value}
+      onValueChange={handleValueChange}
+      aria-label={selectAriaLabel}
+    />{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </div>
 {:else}
   <div class={cm.cn(cm.flex({ align: 'center', gap: 'sm' }), className)}>
     <span {@attach trackLabel} class={cm.textSize('sm')}
       >{#if labelSnippet}{@render labelSnippet?.()}{/if}{#if !labelSnippet || !labelRenders}{labelText}{/if}:</span
-    ><Select {options} {value} onValueChange={handleValueChange} aria-label={selectAriaLabel} />
+    ><Select
+      {options}
+      {value}
+      onValueChange={handleValueChange}
+      aria-label={selectAriaLabel}
+    />{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </div>
 {/if}

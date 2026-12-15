@@ -69,7 +69,6 @@ export const NewsletterSignup = defineComponent({
   props: {
     onSubscribe: {
       type: Function as PropType<(email: string) => void | Promise<void>>,
-      required: true,
     },
     // Node-valued props: declared with `null` (any runtime type, no
     // validation — a VNode, a string, or `null` to hide).
@@ -82,6 +81,7 @@ export const NewsletterSignup = defineComponent({
       type: String as PropType<'inline' | 'stacked'>,
       default: 'inline',
     },
+    children: null,
     className: String,
   },
   setup(props, { slots }) {
@@ -120,7 +120,7 @@ export const NewsletterSignup = defineComponent({
       submitting.value = true
       error.value = null
       try {
-        await props.onSubscribe(email.value)
+        await props.onSubscribe?.(email.value)
         submitted.value = true
         email.value = ''
       } catch (err: unknown) {
@@ -141,6 +141,9 @@ export const NewsletterSignup = defineComponent({
 
       const title = nodeOrSlot(props.title, slots.title)
       const description = nodeOrSlot(props.description, slots.description)
+      const defaultChildren = slots.default
+        ? toChildArray(slots.default())
+        : toChildArray(props.children)
       const inline = props.layout === 'inline'
 
       return h('form', { onSubmit: handle, class: cm.cn(cm.stack(2), props.className) }, [
@@ -177,6 +180,7 @@ export const NewsletterSignup = defineComponent({
                   ]),
           ),
         ]),
+        ...defaultChildren,
         ...(error.value ? [h('p', { class: cm.textSize('sm') }, error.value)] : []),
       ])
     }

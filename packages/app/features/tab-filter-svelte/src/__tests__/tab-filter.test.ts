@@ -113,6 +113,19 @@ describe('TabFilter', () => {
     const markup = html({ tabs, activeId: 'all', onChange: () => {}, className: 'tf-cls' })
     expect(markup).toContain('tf-cls')
   })
+
+  it('renders custom children inside the tablist', () => {
+    const markup = html({
+      tabs,
+      activeId: 'all',
+      onChange: () => {},
+      children: createRawSnippet(() => ({
+        render: () => '<span data-extra="slot">Extra</span>',
+      })),
+    })
+    expect(markup).toContain('data-extra="slot"')
+    expect(markup).toContain('Extra')
+  })
 })
 
 it.each(['notes', 'drafts'])(

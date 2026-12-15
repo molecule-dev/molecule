@@ -31,6 +31,7 @@
     className,
     style,
     webStyle,
+    children,
     ...rest
   }: MarginNotesProps = $props()
 
@@ -387,6 +388,11 @@
       </div>
     {/each}
   </div>
+  {#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
+  {/if}
   {#if hasNotes}
     <!-- Room for the phone bar, so it never covers the last paragraph. -->
     <div

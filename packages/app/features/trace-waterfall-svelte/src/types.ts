@@ -77,6 +77,8 @@ export interface TraceWaterfallProps {
    * Optional content shown when `spans` is empty. Svelte receives it as a snippet.
    */
   emptyState?: Snippet
+  /** Optional custom content rendered inside the waterfall container. */
+  children?: Snippet | string
   /** Extra classes merged onto the root via `cm.cn`. */
   className?: string
 }

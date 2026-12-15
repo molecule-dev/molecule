@@ -119,6 +119,7 @@ export const HabitStreakCard: Component<HabitStreakCardProps> = (props) => {
             </For>
           </div>
         )}
+        {props.children}
       </div>
     </Card>
   )

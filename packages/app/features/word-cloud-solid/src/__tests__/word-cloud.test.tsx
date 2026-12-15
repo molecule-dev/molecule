@@ -347,4 +347,19 @@ describe('<WordCloud>', () => {
     const small = container.querySelector('[data-mol-id="word-cloud-word-a"]')!
     expect(small.getAttribute('font-size')).toBe('10')
   })
+
+  it('renders children and merges className', () => {
+    const container = mount(() => (
+      <WordCloud words={[{ text: 'hello', value: 1 }]} className="custom-wc">
+        <g data-extra="">
+          <title>Custom layer</title>
+        </g>
+      </WordCloud>
+    ))
+    const svg = container.querySelector('svg')
+    expect(svg).not.toBeNull()
+    expect(svg!.getAttribute('class')).toContain('custom-wc')
+    expect(svg!.querySelector('[data-extra]')).not.toBeNull()
+    expect(svg!.textContent).toContain('Custom layer')
+  })
 })

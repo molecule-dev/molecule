@@ -133,6 +133,77 @@ export const pageChromeFeature: FeatureCases = {
             { type: 'props', props: { className: 'to-token', dataMolId: 'hero-after' } },
           ],
         },
+        {
+          name: 'composed with children directly',
+          props: { className: 'parity-token' },
+          children: [{ tag: 'div', attrs: { 'data-composed': '' }, children: ['Custom hero'] }],
+        },
+        {
+          name: 'legacy slots alongside children',
+          slots: { title: heroTitle },
+          children: [{ tag: 'div', attrs: { 'data-extra': '' }, children: ['Extra'] }],
+        },
+      ],
+    },
+    {
+      component: 'HeroSectionContent',
+      cases: [
+        { name: 'default start alignment', children: ['Column'] },
+        {
+          name: 'center alignment with className and dataMolId',
+          props: { align: 'center', className: 'parity-token', dataMolId: 'hs-content' },
+          children: ['Column'],
+        },
+      ],
+    },
+    {
+      component: 'HeroSectionEyebrow',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'hs-eyebrow' },
+          children: eyebrow,
+        },
+      ],
+    },
+    {
+      component: 'HeroSectionTitle',
+      cases: [
+        {
+          name: 'renders headline children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'hs-title' },
+          children: heroTitle,
+        },
+      ],
+    },
+    {
+      component: 'HeroSectionDescription',
+      cases: [
+        {
+          name: 'renders description children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'hs-description' },
+          children: description,
+        },
+      ],
+    },
+    {
+      component: 'HeroSectionActions',
+      cases: [
+        {
+          name: 'renders actions children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'hs-actions' },
+          children: primaryAction,
+        },
+      ],
+    },
+    {
+      component: 'HeroSectionMedia',
+      cases: [
+        {
+          name: 'renders media children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'hs-media' },
+          children: media,
+        },
       ],
     },
     {
@@ -197,6 +268,77 @@ export const pageChromeFeature: FeatureCases = {
           interactions: [
             { type: 'props', props: { className: 'to-token', dataMolId: 'header-after' } },
           ],
+        },
+        {
+          name: 'composed with children directly',
+          props: { className: 'parity-token' },
+          children: [{ tag: 'div', attrs: { 'data-composed': '' }, children: ['Custom header'] }],
+        },
+        {
+          name: 'legacy slots alongside children',
+          slots: { title: headerTitle },
+          children: [{ tag: 'div', attrs: { 'data-extra': '' }, children: ['Extra'] }],
+        },
+      ],
+    },
+    {
+      component: 'PageHeaderRow',
+      cases: [
+        {
+          name: 'renders row children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'ph-row' },
+          children: [{ tag: 'span', children: ['Row'] }],
+        },
+      ],
+    },
+    {
+      component: 'PageHeaderHeading',
+      cases: [
+        {
+          name: 'renders heading group children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'ph-heading' },
+          children: [{ tag: 'span', children: ['Heading'] }],
+        },
+      ],
+    },
+    {
+      component: 'PageHeaderTitle',
+      cases: [
+        { name: 'normal emphasis', children: headerTitle },
+        {
+          name: 'extrabold emphasis with className and dataMolId',
+          props: { emphasis: 'extrabold', className: 'parity-token', dataMolId: 'ph-title' },
+          children: headerTitle,
+        },
+      ],
+    },
+    {
+      component: 'PageHeaderSubtitle',
+      cases: [
+        {
+          name: 'renders subtitle children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'ph-subtitle' },
+          children: subtitle,
+        },
+      ],
+    },
+    {
+      component: 'PageHeaderActions',
+      cases: [
+        {
+          name: 'renders actions children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'ph-actions' },
+          children: actions,
+        },
+      ],
+    },
+    {
+      component: 'PageHeaderMeta',
+      cases: [
+        {
+          name: 'renders meta children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'ph-meta' },
+          children: meta,
         },
       ],
     },

@@ -286,7 +286,47 @@ export const transactionsTableFeature: FeatureCases = {
           props: { transactions: [groceries], emptyState: 'Nothing here yet' },
           interactions: [{ type: 'props', props: { transactions: [] } }],
         },
+        {
+          name: 'children compose the table shell without the default table',
+          props: { className: 'parity-token' },
+          children: [
+            {
+              component: 'TransactionsTableHeader',
+              children: [{ tag: 'h2', children: ['Recent transactions'] }],
+            },
+            {
+              component: 'TransactionsTableBody',
+              children: [{ tag: 'p', attrs: { 'data-body': '' }, children: ['Custom ledger'] }],
+            },
+            {
+              component: 'TransactionsTableFooter',
+              children: [{ tag: 'span', children: ['Page 1 of 3'] }],
+            },
+          ],
+        },
+        {
+          name: 'custom children follow the table when transactions are supplied',
+          props: { transactions: [groceries] },
+          children: [{ tag: 'p', attrs: { 'data-summary': '' }, children: ['1 row shown'] }],
+        },
+        {
+          name: 'adding and removing children without transactions restores the default table',
+          interactions: [
+            { type: 'children', children: [{ tag: 'p', children: ['Composed'] }] },
+            { type: 'children', children: [] },
+          ],
+        },
       ],
     },
+    ...['Header', 'Body', 'Empty', 'Error', 'Footer'].map((region) => ({
+      component: `TransactionsTable${region}`,
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'tx-region' },
+          children: [{ tag: 'span', children: [region] }],
+        },
+      ],
+    })),
   ],
 }

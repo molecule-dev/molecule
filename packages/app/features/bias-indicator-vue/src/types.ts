@@ -45,4 +45,9 @@ export interface BiasIndicatorProps {
   className?: string
   /** `data-mol-id` for AI-agent / E2E selectors. */
   dataMolId?: string
+  /**
+   * Content rendered at the end of the indicator, in either variant (a
+   * methodology link, a legend, …): the default slot, or this prop.
+   */
+  children?: VNodeChild
 }

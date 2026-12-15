@@ -100,6 +100,7 @@ export const SegmentedControl: Component<SegmentedControlProps> = (props) => {
           )
         }}
       </For>
+      {props.children}
     </div>
   )
 }

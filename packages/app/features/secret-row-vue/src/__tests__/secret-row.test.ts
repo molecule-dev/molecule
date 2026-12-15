@@ -63,17 +63,17 @@ vi.mock('@molecule/app-clipboard', async (importOriginal) => ({
 
 const { SecretRow } = await import('../SecretRow.js')
 
-import { createApp, defineComponent, h, nextTick } from 'vue'
+import { createApp, defineComponent, h, nextTick, type VNode } from 'vue'
 
 const copyTextWithFallbackMock = vi.mocked(copyTextWithFallback)
 
 import type { SecretRowData, SecretRowProps } from '../types.js'
 
 /** Renders a {@link SecretRow} and returns the markup it produced. */
-const render = (props: SecretRowProps): string => {
+const render = (props: SecretRowProps, slot?: () => VNode): string => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(SecretRow, props) }))
+  const app = createApp(defineComponent({ render: () => h(SecretRow, props, slot) }))
   app.mount(host)
   const markup = host.innerHTML
   app.unmount()
@@ -114,6 +114,17 @@ const buttonWithText = (host: HTMLElement, text: string): HTMLButtonElement => {
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
 
 describe('SecretRow', () => {
+  it('renders children inside the root and merges className', () => {
+    const props = { secret: secret(), className: 'sr-cls', children: h('span', 'Secret help') }
+    const markup = render(props)
+    expect(markup).toContain('<div class="flex-[object Object] sp-py-2 sr-cls">')
+    expect(markup).toContain('>Copy</button>')
+    expect(markup).toMatch(/<span>Secret help<\/span><\/div>$/)
+    const slotted = render(props, () => h('span', 'Secret hint'))
+    expect(slotted).toMatch(/<span>Secret hint<\/span><\/div>$/)
+    expect(slotted).not.toContain('Secret help')
+  })
+
   beforeEach(() => {
     copyTextWithFallbackMock.mockReset()
     copyTextWithFallbackMock.mockResolvedValue(true)

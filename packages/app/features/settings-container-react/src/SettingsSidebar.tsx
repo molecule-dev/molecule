@@ -16,9 +16,11 @@ export interface SettingsSidebarItem {
 
 /** Props accepted by the {@link SettingsSidebar} component. */
 export interface SettingsSidebarProps {
-  items: SettingsSidebarItem[]
-  activeId: string
+  items?: SettingsSidebarItem[]
+  activeId?: string
   onSelect?: (id: string) => void
+  /** Custom nav items or extra content rendered inside the sidebar `<nav>`. */
+  children?: ReactNode
   /** Optional footer inside the sidebar (sign-out, plan indicator). */
   footer?: ReactNode
   /**
@@ -40,9 +42,10 @@ export interface SettingsSidebarProps {
  * @param props - Component props (see {@link SettingsSidebarProps}).
  */
 export function SettingsSidebar({
-  items,
+  items = [],
   activeId,
   onSelect,
+  children,
   footer: footerProp,
   ariaLabel,
   className,
@@ -95,6 +98,7 @@ export function SettingsSidebar({
           </Pressable>
         )
       })}
+      {children}
       {footer && (
         <Box as="div" className={cm.sp('mt', 4)}>
           {footer}

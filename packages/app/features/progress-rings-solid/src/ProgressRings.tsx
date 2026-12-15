@@ -124,6 +124,7 @@ export const ProgressRings: Component<ProgressRingsProps> = (props) => {
           </Show>
         )}
       </Index>
+      {props.children}
     </svg>
   )
 }

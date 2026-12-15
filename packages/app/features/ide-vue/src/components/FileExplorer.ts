@@ -49,6 +49,7 @@ import {
 import { getClassMap } from '@molecule/app-ui'
 import { useThemeMode, useTranslation } from '@molecule/app-vue'
 
+import { childrenProp, content } from '../composition.js'
 import { useCoarsePointer } from '../hooks/useViewport.js'
 import {
   type ContextMenuAction,
@@ -784,6 +785,8 @@ export const FileExplorer = defineComponent({
   name: 'FileExplorer',
   inheritAttrs: false,
   props: {
+    className: String,
+    children: childrenProp,
     /** Read-only mode (a project viewer): the context menu omits every mutating entry. */
     readOnly: { type: Boolean, required: false, default: false },
     /** The tree to render. */
@@ -840,8 +843,6 @@ export const FileExplorer = defineComponent({
     },
     /** Collapses every directory. */
     onCollapseAll: { type: Function as PropType<() => void>, required: false, default: undefined },
-    /** Extra classes on the scroll container. */
-    className: { type: String, required: false, default: undefined },
     /** Storage key for persisting expand/collapse state across reloads. */
     persistKey: { type: String, required: false, default: undefined },
     /** Path of the currently active file — highlighted in the tree. */
@@ -853,7 +854,7 @@ export const FileExplorer = defineComponent({
       default: undefined,
     },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const themeMode = useThemeMode()
@@ -1748,6 +1749,7 @@ export const FileExplorer = defineComponent({
                 onClose: handleCloseContextMenu,
               })
             : null,
+          ...content(slots.default, props.children),
         ],
       )
     }

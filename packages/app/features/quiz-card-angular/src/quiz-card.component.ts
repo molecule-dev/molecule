@@ -9,6 +9,7 @@ import { Component, type ElementRef, signal, TemplateRef, ViewChild } from '@ang
 
 import {
   MolPlacement,
+  placeContentBefore,
   setElementPresent,
   type SlotReader,
   usePlacement,
@@ -54,13 +55,13 @@ import type { QuizOption } from './types.js'
     '[class]': 'cardClasses()',
   },
   // prettier-ignore
-  template: `<div #stack [class]="stackClasses()"><header #header [class]="headerClasses()"><span #progressEl [class]="progressClasses()">@if (isText(progress)) {<ng-container>{{ progress }}</ng-container>}<ng-container [ngTemplateOutlet]="templateOf(progress)"></ng-container><ng-content select="[slot=progress]"></ng-content></span>@if (isText(timer)) {<ng-container>{{ timer }}</ng-container>}<ng-container [ngTemplateOutlet]="templateOf(timer)"></ng-container><ng-content select="[slot=timer]"></ng-content></header><h2 [class]="questionClasses()">@if (isText(question)) {<ng-container>{{ question }}</ng-container>}<ng-container [ngTemplateOutlet]="templateOf(question)"></ng-container><ng-content select="[slot=question]"></ng-content></h2><div [class]="optionsClasses()">@for (option of options; track option.id) {<button type="button" (click)="select(option)" [disabled]="submitted()" [attr.aria-pressed]="isSelected(option) ? 'true' : 'false'" data-mol-id="quiz-card-option" [attr.data-correct]="isCorrect(option) ? 'true' : null" [attr.data-wrong]="isWrong(option) ? 'true' : null" [class]="optionClasses(option)" [style]="optionStyle(option)"><span>@if (isText(option.label)) {<ng-container>{{ option.label }}</ng-container>}@else {<ng-container [ngTemplateOutlet]="templateOf(option.label)"></ng-container>}</span>@if (isCorrect(option)) {<span aria-hidden="true">✓</span>}@if (isWrong(option)) {<span aria-hidden="true">×</span>}</button>}</div>@if (!submitted()) {<button mol-button [variant]="'solid'" [color]="'primary'" (click)="submit()" [disabled]="!selected()">{{ submitLabel() }}</button>}<p #explanationEl [class]="explanationClasses()">@if (isText(explanation)) {<ng-container>{{ explanation }}</ng-container>}<ng-container [ngTemplateOutlet]="templateOf(explanation)"></ng-container><ng-content select="[slot=explanation]"></ng-content></p></div>`,
+  template: `<div #stack [class]="stackClasses()"><header #header [class]="headerClasses()"><span #progressEl [class]="progressClasses()">@if (isText(progress)) {<ng-container>{{ progress }}</ng-container>}<ng-container [ngTemplateOutlet]="templateOf(progress)"></ng-container><ng-content select="[slot=progress]"></ng-content></span><span #timerEl>@if (isText(timer)) {<ng-container>{{ timer }}</ng-container>}<ng-container [ngTemplateOutlet]="templateOf(timer)"></ng-container><ng-content select="[slot=timer]"></ng-content></span></header><h2 #questionEl [class]="questionClasses()">@if (isText(question)) {<ng-container>{{ question }}</ng-container>}<ng-container [ngTemplateOutlet]="templateOf(question)"></ng-container><ng-content select="[slot=question]"></ng-content></h2><div #optionsEl [class]="optionsClasses()">@for (option of options ?? []; track option.id) {<button type="button" (click)="select(option)" [disabled]="submitted()" [attr.aria-pressed]="isSelected(option) ? 'true' : 'false'" data-mol-id="quiz-card-option" [attr.data-correct]="isCorrect(option) ? 'true' : null" [attr.data-wrong]="isWrong(option) ? 'true' : null" [class]="optionClasses(option)" [style]="optionStyle(option)"><span>@if (isText(option.label)) {<ng-container>{{ option.label }}</ng-container>}@else {<ng-container [ngTemplateOutlet]="templateOf(option.label)"></ng-container>}</span>@if (isCorrect(option)) {<span aria-hidden="true">✓</span>}@if (isWrong(option)) {<span aria-hidden="true">×</span>}</button>}</div>@if (showLegacy && !submitted()) {<button mol-button [variant]="'solid'" [color]="'primary'" (click)="submit()" [disabled]="!selected()">{{ submitLabel() }}</button>}<p #explanationEl [class]="explanationClasses()">@if (isText(explanation)) {<ng-container>{{ explanation }}</ng-container>}<ng-container [ngTemplateOutlet]="templateOf(explanation)"></ng-container><ng-content select="[slot=explanation]"></ng-content></p><ng-content></ng-content></div>`,
 })
 export class QuizCard {
   /** The question text — a string input, or `[slot=question]` projected content. */
   question?: unknown
   /** The answer options, rendered in order and keyed by `id`. */
-  options: QuizOption[] = []
+  options?: QuizOption[]
   /** Id of the correct option — when provided, submit reveals correct/incorrect. */
   correctId?: string
   /** Called when the user submits an answer. */
@@ -74,10 +75,21 @@ export class QuizCard {
   /** Extra classes on the card. */
   className?: string
 
+  /** The header row (detached when composing purely with children). */
+  @ViewChild('header') private headerEl?: ElementRef<HTMLElement>
   /** The progress span (always in the template; detached when empty). */
   @ViewChild('progressEl') private progressEl?: ElementRef<HTMLSpanElement>
+  /** The timer capture span (places timer content bare in the header, then detaches). */
+  @ViewChild('timerEl') private timerEl?: ElementRef<HTMLSpanElement>
+  /** The question heading (detached when composing purely with children). */
+  @ViewChild('questionEl') private questionEl?: ElementRef<HTMLHeadingElement>
+  /** The options container (detached when composing purely with children). */
+  @ViewChild('optionsEl') private optionsEl?: ElementRef<HTMLDivElement>
   /** The explanation paragraph (always in the template; detached when React renders none). */
   @ViewChild('explanationEl') private explanationEl?: ElementRef<HTMLParagraphElement>
+
+  /** Whether any legacy slot/prop is present (placement decides). */
+  private readonly legacyShown = signal(false)
 
   /** The i18n provider above the card (the submit label). */
   private readonly i18n = useTranslation()
@@ -276,6 +288,47 @@ export class QuizCard {
   }
 
   /**
+   * Whether any legacy quiz content should render.
+   * @returns True when legacy props or projected legacy slots are present.
+   */
+  get showLegacy(): boolean {
+    return (
+      this.options !== undefined ||
+      this.hasQuestion(false) ||
+      this.hasProgress(false) ||
+      this.hasTimer(false) ||
+      this.hasExplanation(false) ||
+      this.legacyShown()
+    )
+  }
+
+  /**
+   * Whether the question renders.
+   * @param projected - Whether `[slot=question]` content is projected.
+   * @returns True when a text, template or projected question exists.
+   */
+  hasQuestion(projected: boolean): boolean {
+    return (
+      (this.isText(this.question) && this.question !== '') ||
+      this.templateOf(this.question) !== null ||
+      projected
+    )
+  }
+
+  /**
+   * Whether the timer renders.
+   * @param projected - Whether `[slot=timer]` content is projected.
+   * @returns True when a text, template or projected timer exists.
+   */
+  hasTimer(projected: boolean): boolean {
+    return (
+      (this.isText(this.timer) && this.timer !== '') ||
+      this.templateOf(this.timer) !== null ||
+      projected
+    )
+  }
+
+  /**
    * Whether the progress row renders at all — React's `{progress && …}`.
    * @param projected - Whether `[slot=progress]` content is projected.
    * @returns True when a text, template or projected progress row exists.
@@ -334,12 +387,29 @@ export class QuizCard {
    * @param hasContent - Reads whether a slot has content.
    */
   private syncWrappers(hasContent: SlotReader): void {
+    const header = this.headerEl?.nativeElement
     const progress = this.progressEl?.nativeElement
-    setElementPresent(progress, this.hasProgress(!!progress && hasContent(progress)))
+    const timer = this.timerEl?.nativeElement
+    const questionEl = this.questionEl?.nativeElement
+    const optionsEl = this.optionsEl?.nativeElement
     const explanation = this.explanationEl?.nativeElement
-    setElementPresent(
-      explanation,
-      this.submittedState() && this.hasExplanation(!!explanation && hasContent(explanation)),
-    )
+    const showProgress = this.hasProgress(!!progress && hasContent(progress))
+    const showTimer = this.hasTimer(!!timer && hasContent(timer))
+    const showQuestion = this.hasQuestion(!!questionEl && hasContent(questionEl))
+    const showExplanationContent = this.hasExplanation(!!explanation && hasContent(explanation))
+    const showLegacy =
+      this.options !== undefined ||
+      showQuestion ||
+      showProgress ||
+      showTimer ||
+      showExplanationContent
+    this.legacyShown.set(showLegacy)
+    placeContentBefore(timer, timer)
+    setElementPresent(timer, false)
+    setElementPresent(header, showLegacy)
+    setElementPresent(progress, showLegacy && showProgress)
+    setElementPresent(questionEl, showLegacy)
+    setElementPresent(optionsEl, showLegacy)
+    setElementPresent(explanation, showLegacy && this.submittedState() && showExplanationContent)
   }
 }

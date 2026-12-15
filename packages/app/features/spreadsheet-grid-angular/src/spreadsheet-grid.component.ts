@@ -91,6 +91,7 @@ const isTemplate = (value: unknown): value is TemplateRef<unknown> =>
     'viewportHeight',
     'dataMolId',
     'renderCell',
+    'className',
   ],
   host: {
     role: 'grid',
@@ -99,14 +100,14 @@ const isTemplate = (value: unknown): value is TemplateRef<unknown> =>
     '[attr.aria-rowcount]': 'rows',
     '[attr.aria-colcount]': 'columns',
     '[attr.aria-label]': 'label()',
-    '[class]': 'plan.rootClasses',
+    '[class]': 'rootClasses()',
     '[style]': 'plan.rootStyle',
     '(keydown)': 'onKeydown($event)',
     '(paste)': 'onPaste($event)',
     '(mouseup)': 'onMouseUp()',
   },
   // prettier-ignore
-  template: `<ng-template #cellTpl let-cell><div role="gridcell" [attr.data-mol-id]="'spreadsheet-grid-cell-' + cell.ref" [attr.tabindex]="cell.anchor ? 0 : -1" [attr.aria-selected]="cell.selected ? 'true' : null" [class]="cell.classes" [style]="cell.style" (mousedown)="onCellMouseDown(cell, $event)" (mouseenter)="onCellMouseEnter(cell, $event)" (dblclick)="beginEdit(cell.row, cell.col)">@if (editorAt(cell.row, cell.col); as open) {<input [attr.data-mol-id]="'spreadsheet-grid-editor-' + cell.ref" [class]="plan.editorClasses" [attr.value]="open.draft" (input)="onDraftInput($event)" (blur)="commitEdit()" (keydown)="onEditorKeydown($event)" [attr.aria-label]="cellEditorLabel(cell.ref)" />} @else {<div [class]="plan.contentClasses">@if (renderCellTemplate(); as cellRenderer) {<ng-container [ngTemplateOutlet]="cellRenderer" [ngTemplateOutletContext]="cellContext(cell)"></ng-container>} @else {<ng-container>{{ cell.text }}</ng-container>}</div>}</div></ng-template><div aria-hidden="true" [class]="plan.cornerClasses" [style]="plan.cornerStyle"></div><div role="row" aria-rowindex="1" [class]="plan.headerLaneClasses" [style]="plan.headerLaneStyle">@for (header of plan.frozenHeaderCells; track header.key) {<div role="columnheader" [attr.aria-colindex]="header.index + 1" [class]="header.classes" [style]="header.style">{{ header.text }}</div>}<div [style]="plan.headerScrollerStyle">@for (header of plan.scrollingHeaderCells; track header.key) {<div role="columnheader" [attr.aria-colindex]="header.index + 1" [class]="header.classes" [style]="header.style">{{ header.text }}</div>}</div></div><div aria-hidden="true" [class]="plan.gutterLaneClasses" [style]="plan.gutterLaneStyle">@for (label of plan.frozenGutterCells; track label.key) {<div [class]="label.classes" [style]="label.style">{{ label.text }}</div>}<div [style]="plan.gutterScrollerStyle">@for (label of plan.scrollingGutterCells; track label.key) {<div [class]="label.classes" [style]="label.style">{{ label.text }}</div>}</div></div>@if (plan.showFrozenRows) {<div [style]="plan.frozenRowsRegionStyle"><div [style]="plan.frozenRowsInnerStyle">@for (cell of plan.frozenRowsCells; track cell.ref) {<ng-container [ngTemplateOutlet]="cellTpl" [ngTemplateOutletContext]="{ $implicit: cell }"></ng-container>}</div></div>}@if (plan.showFrozenCols) {<div [style]="plan.frozenColsRegionStyle"><div [style]="plan.frozenColsInnerStyle">@for (cell of plan.frozenColsCells; track cell.ref) {<ng-container [ngTemplateOutlet]="cellTpl" [ngTemplateOutletContext]="{ $implicit: cell }"></ng-container>}</div></div>}@if (plan.showFrozenCorner) {<div [style]="plan.frozenCornerStyle">@for (cell of plan.frozenCornerCells; track cell.ref) {<ng-container [ngTemplateOutlet]="cellTpl" [ngTemplateOutletContext]="{ $implicit: cell }"></ng-container>}</div>}<div data-mol-id="spreadsheet-grid-scroll" [style]="plan.scrollRegionStyle" (scroll)="onScroll($event)"><div [style]="plan.scrollSpacerStyle">@for (cell of plan.mainCells; track cell.ref) {<ng-container [ngTemplateOutlet]="cellTpl" [ngTemplateOutletContext]="{ $implicit: cell }"></ng-container>}</div></div><span [class]="plan.totalClasses" [style]="plan.totalStyle" aria-hidden="true">{{ plan.totalText }}</span>`,
+  template: `<ng-template #cellTpl let-cell><div role="gridcell" [attr.data-mol-id]="'spreadsheet-grid-cell-' + cell.ref" [attr.tabindex]="cell.anchor ? 0 : -1" [attr.aria-selected]="cell.selected ? 'true' : null" [class]="cell.classes" [style]="cell.style" (mousedown)="onCellMouseDown(cell, $event)" (mouseenter)="onCellMouseEnter(cell, $event)" (dblclick)="beginEdit(cell.row, cell.col)">@if (editorAt(cell.row, cell.col); as open) {<input [attr.data-mol-id]="'spreadsheet-grid-editor-' + cell.ref" [class]="plan.editorClasses" [attr.value]="open.draft" (input)="onDraftInput($event)" (blur)="commitEdit()" (keydown)="onEditorKeydown($event)" [attr.aria-label]="cellEditorLabel(cell.ref)" />} @else {<div [class]="plan.contentClasses">@if (renderCellTemplate(); as cellRenderer) {<ng-container [ngTemplateOutlet]="cellRenderer" [ngTemplateOutletContext]="cellContext(cell)"></ng-container>} @else {<ng-container>{{ cell.text }}</ng-container>}</div>}</div></ng-template><div aria-hidden="true" [class]="plan.cornerClasses" [style]="plan.cornerStyle"></div><div role="row" aria-rowindex="1" [class]="plan.headerLaneClasses" [style]="plan.headerLaneStyle">@for (header of plan.frozenHeaderCells; track header.key) {<div role="columnheader" [attr.aria-colindex]="header.index + 1" [class]="header.classes" [style]="header.style">{{ header.text }}</div>}<div [style]="plan.headerScrollerStyle">@for (header of plan.scrollingHeaderCells; track header.key) {<div role="columnheader" [attr.aria-colindex]="header.index + 1" [class]="header.classes" [style]="header.style">{{ header.text }}</div>}</div></div><div aria-hidden="true" [class]="plan.gutterLaneClasses" [style]="plan.gutterLaneStyle">@for (label of plan.frozenGutterCells; track label.key) {<div [class]="label.classes" [style]="label.style">{{ label.text }}</div>}<div [style]="plan.gutterScrollerStyle">@for (label of plan.scrollingGutterCells; track label.key) {<div [class]="label.classes" [style]="label.style">{{ label.text }}</div>}</div></div>@if (plan.showFrozenRows) {<div [style]="plan.frozenRowsRegionStyle"><div [style]="plan.frozenRowsInnerStyle">@for (cell of plan.frozenRowsCells; track cell.ref) {<ng-container [ngTemplateOutlet]="cellTpl" [ngTemplateOutletContext]="{ $implicit: cell }"></ng-container>}</div></div>}@if (plan.showFrozenCols) {<div [style]="plan.frozenColsRegionStyle"><div [style]="plan.frozenColsInnerStyle">@for (cell of plan.frozenColsCells; track cell.ref) {<ng-container [ngTemplateOutlet]="cellTpl" [ngTemplateOutletContext]="{ $implicit: cell }"></ng-container>}</div></div>}@if (plan.showFrozenCorner) {<div [style]="plan.frozenCornerStyle">@for (cell of plan.frozenCornerCells; track cell.ref) {<ng-container [ngTemplateOutlet]="cellTpl" [ngTemplateOutletContext]="{ $implicit: cell }"></ng-container>}</div>}<div data-mol-id="spreadsheet-grid-scroll" [style]="plan.scrollRegionStyle" (scroll)="onScroll($event)"><div [style]="plan.scrollSpacerStyle">@for (cell of plan.mainCells; track cell.ref) {<ng-container [ngTemplateOutlet]="cellTpl" [ngTemplateOutletContext]="{ $implicit: cell }"></ng-container>}</div></div><span [class]="plan.totalClasses" [style]="plan.totalStyle" aria-hidden="true">{{ plan.totalText }}</span><ng-content></ng-content>`,
 })
 export class SpreadsheetGrid implements DoCheck {
   /** Total number of rows in the grid. */
@@ -141,6 +142,8 @@ export class SpreadsheetGrid implements DoCheck {
   dataMolId?: string
   /** Optional cell renderer (`ng-template`): `$implicit`/`a0` value, `a1` ref. */
   renderCell?: TemplateRef<unknown> | null
+  /** Extra classes merged onto the grid root element. */
+  className?: string
 
   /** The grid's horizontal scroll offset. */
   protected readonly scrollLeft = signal(0)
@@ -195,6 +198,15 @@ export class SpreadsheetGrid implements DoCheck {
    */
   cm(): UIClassMap {
     return getClassMap()
+  }
+
+  /**
+   * Computes the grid root's class list, merging any caller-supplied `className`.
+   *
+   * @returns The merged class string.
+   */
+  rootClasses(): string {
+    return this.cm().cn(this.plan.rootClasses, this.className)
   }
 
   /**

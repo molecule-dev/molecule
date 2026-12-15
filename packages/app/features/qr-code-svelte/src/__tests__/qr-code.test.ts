@@ -8,7 +8,7 @@
  * @module
  */
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
@@ -227,5 +227,14 @@ describe('<QrCode>', () => {
     const container = renderQrCode({ value: 'x', className: 'my-extra' })
     const svg = container.querySelector('svg')!
     expect(svg.getAttribute('class')).toContain('my-extra')
+  })
+
+  it('renders children inside the root SVG', () => {
+    const children = createRawSnippet(() => ({
+      render: () => '<g data-testid="qr-overlay"></g>',
+    }))
+    const container = renderQrCode({ value: 'x', children })
+    const svg = container.querySelector('svg')!
+    expect(svg.querySelector('[data-testid="qr-overlay"]')).not.toBeNull()
   })
 })

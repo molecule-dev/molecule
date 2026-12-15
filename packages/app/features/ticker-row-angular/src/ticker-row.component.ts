@@ -4,10 +4,19 @@
  * @module
  */
 
-import { Component, type ElementRef, ViewChild } from '@angular/core'
+import { NgTemplateOutlet } from '@angular/common'
+import {
+  Component,
+  ElementRef,
+  inject,
+  Renderer2,
+  type TemplateRef,
+  ViewChild,
+} from '@angular/core'
 
 import {
   MolPlacement,
+  placeContentBefore,
   setElementPresent,
   useLocale,
   usePlacement,
@@ -15,6 +24,7 @@ import {
 } from '@molecule/app-angular'
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
+import { asTemplate } from '@molecule/app-ui-angular'
 
 /**
  * Next value of the module-wide row-id counter.
@@ -33,6 +43,213 @@ let nextNameId = 0
  * @returns The id this instance's open button is named by.
  */
 const nameId = (): string => `_r_${(nextNameId++).toString(32)}_`
+
+/** Leading icon or logo region of a ticker row. */
+@Component({
+  selector: 'div[mol-ticker-row-icon]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class TickerRowIcon {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Computes the region classes.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.shrink0, this.className)
+  }
+}
+
+/** Flexible column holding the ticker symbol and full name. */
+@Component({
+  selector: 'div[mol-ticker-row-body]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class TickerRowBody {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Computes the region classes.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex1, cm.stack(0), this.className)
+  }
+}
+
+/** Bold ticker symbol text inside {@link TickerRowBody}. */
+@Component({
+  selector: 'span[mol-ticker-row-symbol]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class TickerRowSymbol {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Computes the region classes.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('sm'), cm.fontWeight('bold'), this.className)
+  }
+}
+
+/** Secondary asset name text inside {@link TickerRowBody}. */
+@Component({
+  selector: 'span[mol-ticker-row-name]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class TickerRowName {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Computes the region classes.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('xs'), this.className)
+  }
+}
+
+/** Non-shrinking container for a sparkline chart. */
+@Component({
+  selector: 'div[mol-ticker-row-sparkline]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class TickerRowSparkline {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Computes the region classes.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.shrink0, this.className)
+  }
+}
+
+/** Centered stack holding the price and change indicator. */
+@Component({
+  selector: 'div[mol-ticker-row-quote]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class TickerRowQuote {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Computes the region classes.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textCenter, cm.stack(0), this.className)
+  }
+}
+
+/** Current price readout inside {@link TickerRowQuote}. */
+@Component({
+  selector: 'span[mol-ticker-row-price]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class TickerRowPrice {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Computes the region classes.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'), this.className)
+  }
+}
+
+/** Period change indicator inside {@link TickerRowQuote}. */
+@Component({
+  selector: 'span[mol-ticker-row-change]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class TickerRowChange {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Computes the region classes.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'), this.className)
+  }
+}
+
+/** Trailing metadata or action region raised above the row's open button. */
+@Component({
+  selector: 'div[mol-ticker-row-meta]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class TickerRowMeta {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Computes the region classes.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('xs'), cm.shrink0, cm.position('relative'), this.className)
+  }
+}
 
 /**
  * TickerRow component.
@@ -56,7 +273,9 @@ const nameId = (): string => `_r_${(nextNameId++).toString(32)}_`
   selector: 'div[mol-ticker-row]',
   standalone: true,
   hostDirectives: [MolPlacement],
+  imports: [NgTemplateOutlet],
   inputs: [
+    'children',
     'symbol',
     'name',
     'icon',
@@ -72,9 +291,11 @@ const nameId = (): string => `_r_${(nextNameId++).toString(32)}_`
     '[class]': 'classes()',
   },
   // prettier-ignore
-  template: `@if (onClick) {<button type="button" [attr.aria-labelledby]="instanceNameId" data-mol-id="ticker-row-open" (click)="handleClick()" [class]="openButtonClasses()" [style.background]="'transparent'" [style.border]="'none'" [style.padding]="'0px'"></button>}<div #iconDiv [class]="iconClasses()">@if (hasIcon) {<ng-container>{{ icon }}</ng-container>}<ng-content select="[slot=icon]" /></div><div [class]="symbolClasses()"><span [attr.id]="symbolId()" [class]="symbolTextClasses()">@if (hasSymbol) {<ng-container>{{ symbol }}</ng-container>}<ng-content select="[slot=symbol]" /></span><span #nameSpan [class]="nameClasses()">@if (hasName) {<ng-container>{{ name }}</ng-container>}<ng-content select="[slot=name]" /></span></div><div #sparkDiv [class]="sparkClasses()">@if (hasSparkline) {<ng-container>{{ sparkline }}</ng-container>}<ng-content select="[slot=sparkline]" /></div><div [class]="priceClasses()"><span [class]="priceTextClasses()">@if (hasPrice) {<ng-container>{{ price }}</ng-container>}<ng-content select="[slot=price]" /></span>@if (showChange) {<span [class]="changeTextClasses()"><span aria-hidden="true">{{ arrow() }}</span><span [class]="srOnlyClasses()">{{ directionLabel() }}</span>{{ ' ' }}@if (hasChangeDisplay) {<ng-container>{{ changeDisplay }}</ng-container>}@else {<ng-container>{{ formattedChange() }}</ng-container>}</span>}</div><div #metaDiv [class]="metaClasses()">@if (hasMeta) {<ng-container>{{ meta }}</ng-container>}<ng-content select="[slot=meta]" /></div>`,
+  template: `@if (onClick) {<button #openButton type="button" [attr.aria-labelledby]="instanceNameId" data-mol-id="ticker-row-open" (click)="handleClick()" [class]="openButtonClasses()" [style.background]="'transparent'" [style.border]="'none'" [style.padding]="'0px'"></button>}<div #iconDiv [class]="iconClasses()">@if (hasIcon) {<ng-container>{{ icon }}</ng-container>}<ng-content select="[slot=icon]" /></div><div #identityDiv [class]="symbolClasses()"><span #symbolSpan [attr.id]="symbolId()" [class]="symbolTextClasses()">@if (hasSymbol) {<ng-container>{{ symbol }}</ng-container>}<ng-content select="[slot=symbol]" /></span><span #nameSpan [class]="nameClasses()">@if (hasName) {<ng-container>{{ name }}</ng-container>}<ng-content select="[slot=name]" /></span></div><div #sparkDiv [class]="sparkClasses()">@if (hasSparkline) {<ng-container>{{ sparkline }}</ng-container>}<ng-content select="[slot=sparkline]" /></div><div #pricingDiv [class]="priceClasses()"><span #priceSpan [class]="priceTextClasses()">@if (hasPrice) {<ng-container>{{ price }}</ng-container>}<ng-content select="[slot=price]" /></span>@if (showChange) {<span [class]="changeTextClasses()"><span aria-hidden="true">{{ arrow() }}</span><span [class]="srOnlyClasses()">{{ directionLabel() }}</span>{{ ' ' }}@if (hasChangeDisplay) {<ng-container>{{ changeDisplay }}</ng-container>}@else {<ng-container>{{ formattedChange() }}</ng-container>}</span>}</div><div #metaDiv [class]="metaClasses()">@if (hasMeta) {<ng-container>{{ meta }}</ng-container>}<ng-content select="[slot=meta]" /></div><span #defaultContent><ng-content></ng-content>@if (childrenTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}{{ childrenText() }}</span>`,
 })
 export class TickerRow {
+  /** Content supplied as an input or projected inside the row. */
+  children?: unknown
   /** Symbol / ticker display ("BTC", "AAPL"): text, or `[slot=symbol]` content. */
   symbol?: unknown
   /** Full name display: text, or `[slot=name]` content. */
@@ -102,15 +323,32 @@ export class TickerRow {
 
   /** This instance's name id (the open button's `aria-labelledby`). */
   private readonly instanceNameId = nameId()
+  /** Host element reference. */
+  private readonly host = inject(ElementRef<HTMLElement>)
+  /** Renderer for updating host and button aria attributes cleanly. */
+  private readonly renderer = inject(Renderer2)
 
+  /** The row's open action button, when `onClick` is supplied. */
+  @ViewChild('openButton') private openButton?: ElementRef<HTMLButtonElement>
   /** The icon wrapper div (its text input or projected slot decides its presence). */
   @ViewChild('iconDiv', { static: true }) private iconDiv?: ElementRef<HTMLDivElement>
+  /** The identity wrapper div (omitted in children-only composition). */
+  @ViewChild('identityDiv', { static: true }) private identityDiv?: ElementRef<HTMLDivElement>
+  /** The symbol span. */
+  @ViewChild('symbolSpan', { static: true }) private symbolSpan?: ElementRef<HTMLSpanElement>
   /** The name span (its text input or projected slot decides its presence). */
   @ViewChild('nameSpan', { static: true }) private nameSpan?: ElementRef<HTMLSpanElement>
   /** The sparkline wrapper div (its text input or projected slot decides its presence). */
   @ViewChild('sparkDiv', { static: true }) private sparkDiv?: ElementRef<HTMLDivElement>
+  /** The pricing wrapper div (omitted in children-only composition). */
+  @ViewChild('pricingDiv', { static: true }) private pricingDiv?: ElementRef<HTMLDivElement>
+  /** The price span. */
+  @ViewChild('priceSpan', { static: true }) private priceSpan?: ElementRef<HTMLSpanElement>
   /** The meta wrapper div (its text input or projected slot decides its presence). */
   @ViewChild('metaDiv', { static: true }) private metaDiv?: ElementRef<HTMLDivElement>
+  /** Capture wrapper for default projected content, unwrapped into the host. */
+  @ViewChild('defaultContent', { static: true })
+  private defaultContent?: ElementRef<HTMLSpanElement>
 
   /**
    * Keeps each optional wrapper on the page only while it renders a text input
@@ -120,15 +358,63 @@ export class TickerRow {
    */
   constructor() {
     usePlacement((hasContent) => {
+      const content = this.defaultContent?.nativeElement
+      const composed = hasContent(content)
       const icon = this.iconDiv?.nativeElement
       setElementPresent(icon, this.hasIcon || (icon ? hasContent(icon) : false))
+      const symbolEl = this.symbolSpan?.nativeElement
       const name = this.nameSpan?.nativeElement
-      setElementPresent(name, this.hasName || (name ? hasContent(name) : false))
+      const hasNameSlot = this.hasName || (name ? hasContent(name) : false)
+      setElementPresent(name, hasNameSlot)
+      const hasIdentity =
+        (this.hasSymbol && this.symbol !== '') ||
+        (symbolEl ? hasContent(symbolEl) : false) ||
+        hasNameSlot
+      setElementPresent(this.identityDiv?.nativeElement, !composed || hasIdentity)
       const spark = this.sparkDiv?.nativeElement
       setElementPresent(spark, this.hasSparkline || (spark ? hasContent(spark) : false))
+      const priceEl = this.priceSpan?.nativeElement
+      const hasPricing =
+        (this.hasPrice && this.price !== '') ||
+        (priceEl ? hasContent(priceEl) : false) ||
+        this.showChange
+      setElementPresent(this.pricingDiv?.nativeElement, !composed || hasPricing)
       const meta = this.metaDiv?.nativeElement
       setElementPresent(meta, this.hasMeta || (meta ? hasContent(meta) : false))
+      setElementPresent(content, false)
+      placeContentBefore(content, content)
+
+      const contentId = `${this.instanceNameId}-content`
+      const root = this.host.nativeElement
+      const button = this.openButton?.nativeElement
+      const labelFromRow = !!button && composed && !hasIdentity
+      if (labelFromRow && !root.id) this.renderer.setAttribute(root, 'id', contentId)
+      if (!labelFromRow && root.id === contentId) this.renderer.removeAttribute(root, 'id')
+      if (button) {
+        const labelledBy = labelFromRow ? root.id : this.instanceNameId
+        if (button.getAttribute('aria-labelledby') !== labelledBy) {
+          this.renderer.setAttribute(button, 'aria-labelledby', labelledBy)
+        }
+      }
     })
+  }
+
+  /**
+   * Returns `children` when passed as a `TemplateRef`.
+   * @returns The template ref, or null.
+   */
+  childrenTemplate(): TemplateRef<unknown> | null {
+    return asTemplate(this.children)
+  }
+
+  /**
+   * Returns `children` as text when passed as a string or number.
+   * @returns The text string.
+   */
+  childrenText(): string {
+    if (typeof this.children === 'string') return this.children
+    if (typeof this.children === 'number') return String(this.children)
+    return ''
   }
 
   /**

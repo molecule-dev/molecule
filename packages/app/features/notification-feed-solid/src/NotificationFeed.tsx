@@ -133,6 +133,7 @@ export const NotificationFeed: Component<NotificationFeedProps> = (props) => {
           </li>
         )}
       </For>
+      {props.children}
     </ul>
   )
 }

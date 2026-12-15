@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSimpleI18nProvider } from '@molecule/app-i18n'
 import { setIconSet } from '@molecule/app-icons'
 import { I18nProvider } from '@molecule/app-react'
-import { setClassMap, type UIClassMap } from '@molecule/app-ui'
+import { getClassMap, setClassMap, type UIClassMap } from '@molecule/app-ui'
 
 import { RuleBuilder } from '../RuleBuilder.js'
 import type { Rule, RuleGroup, RuleLeaf, RuleSchema } from '../types.js'
@@ -80,6 +80,25 @@ const schema: RuleSchema = {
 }
 
 describe('<RuleBuilder>', () => {
+  it('renders children and merges className on the rule builder', () => {
+    const root = emptyGroup('AND')
+    const { container } = render(
+      <Wrap>
+        <RuleBuilder schema={schema} rules={root} onChange={() => {}} className="composed-builder">
+          <span>Rule summary</span>
+        </RuleBuilder>
+      </Wrap>,
+    )
+    const builder = container.querySelector('[data-mol-id="rule-builder"]')
+    expect(builder?.className).toBe(
+      `${getClassMap().flex({ direction: 'col', gap: 'sm' })} composed-builder`,
+    )
+    expect(builder?.firstElementChild?.getAttribute('data-mol-id')).toBe(
+      `rule-builder-group-${root.id}`,
+    )
+    expect(builder?.lastElementChild?.textContent).toBe('Rule summary')
+  })
+
   it('renders a labelled application root with the AND toggle', () => {
     const { container, getByText } = render(
       <Wrap>

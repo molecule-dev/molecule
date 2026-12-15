@@ -1,10 +1,12 @@
 /**
- * Types of the Vue channel-strip mixer — the same shapes
+ * Types of the Svelte channel-strip mixer — the same shapes
  * `@molecule/app-feature-audio-mixer-react` exports, so a consumer switches
  * framework by changing only the package name.
  *
  * @module
  */
+
+import type { Snippet } from 'svelte'
 
 /**
  * A single send target on a channel — points at another channel/bus by
@@ -102,4 +104,6 @@ export interface AudioMixerProps {
   faderHeight?: number
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional children rendered inside the mixer console. */
+  children?: Snippet | string
 }

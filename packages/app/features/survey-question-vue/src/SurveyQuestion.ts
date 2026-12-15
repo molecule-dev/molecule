@@ -14,6 +14,7 @@ import {
   type Ref,
   ref,
   type VNode,
+  type VNodeChild,
   watch,
   withDirectives,
 } from 'vue'
@@ -83,6 +84,8 @@ export interface SurveyQuestionProps {
   readOnly?: boolean
   /** Optional extra classes on the root wrapper. */
   className?: string
+  /** Optional children rendered inside the question container. */
+  children?: VNodeChild
 }
 
 /** What every per-kind control builder receives. */
@@ -792,8 +795,9 @@ export const SurveyQuestion = defineComponent({
       default: undefined,
     },
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const error = ref<string | null>(null)
@@ -843,6 +847,13 @@ export const SurveyQuestion = defineComponent({
       const context: ControlContext = { cm, t, setValue, readOnly: props.readOnly }
       const prefix = `survey-question-${question.id}`
       const control = renderControl(question, props.value, context, root, textarea)
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? Array.isArray(props.children)
+            ? props.children
+            : [props.children]
+          : []
       return h(
         'div',
         {
@@ -909,6 +920,7 @@ export const SurveyQuestion = defineComponent({
                 ),
               ])
             : null,
+          ...defaultChildren,
         ],
       )
     }

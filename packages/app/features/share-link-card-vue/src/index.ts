@@ -52,4 +52,5 @@
  */
 
 export * from './ShareLinkCard.js'
+export * from './ShareLinkCardParts.js'
 export * from './types.js'

@@ -74,4 +74,16 @@ describe('DiffViewer', () => {
     const markup = html(createElement(DiffViewer, { before, after, className: 'dv-cls' }))
     expect(markup).toContain('dv-cls')
   })
+
+  it('renders children inside the root container', () => {
+    const markup = html(
+      createElement(
+        DiffViewer,
+        { before, after },
+        createElement('span', { 'data-child': 'footer' }, 'Footer'),
+      ),
+    )
+    expect(markup).toContain('data-child="footer"')
+    expect(markup).toContain('Footer')
+  })
 })

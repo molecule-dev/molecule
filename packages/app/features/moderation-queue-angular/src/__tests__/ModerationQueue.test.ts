@@ -149,10 +149,12 @@ const handlers = { onApprove: (): void => {}, onReject: (): void => {} }
  * and returns a setter for its inputs.
  *
  * @param props - The component props.
+ * @param content - Content projected into the queue.
  * @returns The mounted host and a setter that re-renders with new props.
  */
 async function renderInList(
   props: Record<string, unknown>,
+  content = '',
 ): Promise<Mounted & { set(next: Record<string, unknown>): void }> {
   specHostCount += 1
   const SpecHost = Component({
@@ -161,7 +163,7 @@ async function renderInList(
     imports: [ModerationQueue as Type<unknown>],
     changeDetection: ChangeDetectionStrategy.Eager,
     host: { 'data-spec-host': String(specHostCount) },
-    template: `<i>a</i><div mol-moderation-queue [items]="p['items']" [loading]="p['loading']" [onApprove]="p['onApprove']" [onReject]="p['onReject']"></div><i>b</i>`,
+    template: `<i>a</i><div mol-moderation-queue ${CORE_BINDINGS}>${content}</div><i>b</i>`,
   })(
     class SpecListHost {
       /** The props the template binds. */
@@ -253,6 +255,30 @@ describe('severityColor', () => {
 })
 
 describe('<ModerationQueue> empty + loading states', () => {
+  it('renders children and merges className in loading, empty, and populated states', async () => {
+    const view = await renderInList(
+      { items: [], ...handlers, className: 'custom-queue' },
+      '<aside>Queue details</aside>',
+    )
+    for (const props of [
+      { items: [], loading: true },
+      { items: [], loading: false },
+      { items: baseItems },
+    ]) {
+      view.set(props)
+      const root = view.host.children[1]
+      expect(root?.classList.contains('custom-queue')).toBe(true)
+      expect(
+        root?.classList.contains(props.items.length ? 'cm-stack-2' : 'cm-flex-center-center-'),
+      ).toBe(true)
+      expect(root?.lastElementChild?.tagName).toBe('ASIDE')
+      expect(root?.lastElementChild?.textContent).toBe('Queue details')
+      expect(root?.lastElementChild?.previousElementSibling?.tagName).toBe(
+        props.items.length ? 'UL' : 'SPAN',
+      )
+    }
+  })
+
   it('renders the loading state when loading is true', async () => {
     const m = await render(TEMPLATE, { items: [], loading: true, ...handlers })
     expect(m.host.querySelector('[data-mol-id="moderation-queue-loading"]')).not.toBeNull()

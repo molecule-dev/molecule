@@ -51,6 +51,8 @@ export interface SearchBoxProps {
   molId?: string
   /** Visual density: `'plain'` renders only the search field (icon, input, clear button). Defaults to `'default'`. */
   variant?: 'default' | 'plain'
+  /** Optional content rendered directly under the field, before the status row. */
+  children?: ReactNode
   /** Extra classes composed onto the field. */
   className?: string
 }
@@ -81,6 +83,7 @@ export function SearchBox({
   afterField,
   molId = 'search',
   variant = 'default',
+  children,
   className,
 }: SearchBoxProps): React.JSX.Element {
   const cm = getClassMap()
@@ -180,6 +183,7 @@ export function SearchBox({
         </Box>
       </Box>
       {isPlain ? null : afterField}
+      {children}
       {hasStatus ? (
         <Box as="div" className={cm.searchStatusRow}>
           {filters.map((f, i) => {

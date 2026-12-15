@@ -41,6 +41,8 @@ vi.mock('@molecule/app-ui-react', async (importOriginal) => ({
   ),
 }))
 
+import { getClassMap } from '@molecule/app-ui'
+
 import { ReputationBadge } from '../ReputationBadge.js'
 
 /**
@@ -74,6 +76,26 @@ function buildStubClassMap(): Record<string, unknown> {
 }
 
 describe('<ReputationBadge>', () => {
+  it('renders children and merges className in both reputation badge variants', () => {
+    const { container, rerender } = render(
+      <ReputationBadge score={42} className="composed-badge">
+        <span>Custom reputation</span>
+      </ReputationBadge>,
+    )
+    const badge = () => container.querySelector('[data-mol-id="reputation-badge"]')
+    const cm = getClassMap()
+    expect(badge()?.className).toBe(`${cm.flex({ align: 'center', gap: 'xs' })} composed-badge`)
+    expect(badge()?.lastElementChild?.textContent).toBe('Custom reputation')
+
+    rerender(
+      <ReputationBadge score={42} variant="full" className="composed-badge">
+        <span>Custom reputation</span>
+      </ReputationBadge>,
+    )
+    expect(badge()?.className).toBe(`${cm.stack(1)} composed-badge`)
+    expect(badge()?.lastElementChild?.textContent).toBe('Custom reputation')
+  })
+
   describe('compact variant (default)', () => {
     it('renders the score and a level badge with tier color', () => {
       const { container, getByTestId } = render(<ReputationBadge score={1500} />)

@@ -52,6 +52,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 const { KpiCard } = await import('../KpiCard.jsx')
 const { KpiCardGrid } = await import('../KpiCardGrid.jsx')
 const { KpiCardTrend } = await import('../KpiCardTrend.jsx')
+const { KpiCardHeader, KpiCardTitle, KpiCardValue } = await import('../index.js')
 
 const disposers: Array<() => void> = []
 
@@ -74,6 +75,17 @@ const mount = (view: () => JSX.Element): HTMLElement => {
 }
 
 describe('KpiCardTrend', () => {
+  it('renders children after the trend delta', () => {
+    const root = mount(() => (
+      <KpiCardTrend delta={0} className="custom-trend" dataMolId="trend">
+        Unchanged
+      </KpiCardTrend>
+    )).querySelector('[data-mol-id="trend"]')
+    expect(root?.classList.contains('custom-trend')).toBe(true)
+    expect(root?.textContent).toBe('–0%Unchanged')
+    expect(root?.lastChild?.textContent).toBe('Unchanged')
+  })
+
   it('derives "up" (▲) from a positive delta', () => {
     expect(mount(() => <KpiCardTrend delta={12.3} />).innerHTML).toContain('▲')
   })
@@ -149,6 +161,33 @@ describe('KpiCardGrid', () => {
 })
 
 describe('KpiCard', () => {
+  it('renders compound children directly inside the card', () => {
+    const root = mount(() => (
+      <KpiCard className="custom-card">
+        <KpiCardHeader dataMolId="header" className="custom-header">
+          <KpiCardTitle upperLabel>Active users</KpiCardTitle>
+        </KpiCardHeader>
+        <KpiCardValue emphasizeValue>0</KpiCardValue>
+      </KpiCard>
+    )).querySelector('.custom-card')
+    expect(root?.children).toHaveLength(2)
+    expect(root?.firstElementChild?.getAttribute('data-mol-id')).toBe('header')
+    expect(root?.firstElementChild?.classList.contains('custom-header')).toBe(true)
+    expect(root?.firstElementChild?.textContent).toBe('Active users')
+    expect(root?.lastElementChild?.classList.contains('cm-fontWeight-extrabold')).toBe(true)
+    expect(root?.lastElementChild?.textContent).toBe('0')
+  })
+
+  it('renders children alongside legacy card content', () => {
+    const root = mount(() => (
+      <KpiCard title="Active users" value={0}>
+        Estimated
+      </KpiCard>
+    )).firstElementChild
+    expect(root?.firstElementChild?.textContent).toBe('Active users0')
+    expect(root?.textContent).toBe('Active users0Estimated')
+  })
+
   it('renders title and value', () => {
     const markup = mount(() => <KpiCard title="Revenue" value="$1,200" />).innerHTML
     expect(markup).toContain('Revenue')

@@ -25,6 +25,7 @@
     onWordClick,
     ariaLabel,
     className,
+    children,
   }: WordCloudProps = $props()
 
   const cm = $derived(getClassMap())
@@ -70,5 +71,5 @@
       onclick={onWordClick ? () => onWordClick?.(p.word) : undefined}
       style={onWordClick ? 'cursor: pointer' : undefined}>{p.word.text}</text
     >
-  {/each}
+  {/each}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </svg>

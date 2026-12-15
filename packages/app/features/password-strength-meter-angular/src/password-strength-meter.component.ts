@@ -150,7 +150,7 @@ function ruleLabelForField(field: keyof PasswordChecklist, translate: TranslateF
       ><span aria-hidden="true" [attr.style]="markerStyle(field)">{{ ruleOk(field) ? '✓' : '✗' }}</span
       ><span>{{ ruleLabel(field) }}</span></li>
     }</ul>
-  }`,
+  }<ng-content></ng-content>`,
 })
 export class PasswordStrengthMeter implements OnInit, OnChanges {
   /** Password value to score (controlled by the parent form). */

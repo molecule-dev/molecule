@@ -11,16 +11,18 @@
 import { defineComponent, h, type PropType, type VNode, type VNodeChild } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
-import { Link } from '@molecule/app-vue'
+import { Link, toChildArray } from '@molecule/app-vue'
 
 import { nodeList, slotOrProp } from './internal.js'
 
 /** Props for the {@link StorefrontAnnouncementBar} component. */
 export interface StorefrontAnnouncementBarProps {
-  /** The promo message. Passed as a prop or as the same-named slot. */
-  message: VNodeChild
+  /** The promo message. Passed as a prop or as the same-named slot. Optional when composing with `children`. */
+  message?: VNodeChild
   /** Optional call to action, rendered as a router link after the message. */
   cta?: { to: string; label: VNodeChild }
+  /** Custom or additional announcement content rendered inside the bar. */
+  children?: VNodeChild
   /** Extra classes on the bar. */
   className?: string
 }
@@ -38,17 +40,18 @@ export const StorefrontAnnouncementBar = defineComponent({
     // VNode, a string, or a number).
     message: null,
     cta: Object as PropType<{ to: string; label: VNodeChild }>,
+    children: null,
     className: String,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
 
     return (): VNode => {
-      const children: VNodeChild[] = [...slotOrProp(slots.message, props.message)]
+      const content: VNodeChild[] = [...slotOrProp(slots.message, props.message)]
       const cta = props.cta
       if (cta) {
-        children.push(' ')
-        children.push(
+        content.push(' ')
+        content.push(
           h(
             Link,
             {
@@ -60,6 +63,7 @@ export const StorefrontAnnouncementBar = defineComponent({
           ),
         )
       }
+      content.push(...toChildArray(slots.default ? slots.default() : props.children))
       return h(
         'div',
         {
@@ -72,7 +76,7 @@ export const StorefrontAnnouncementBar = defineComponent({
             props.className,
           ),
         },
-        children,
+        content,
       )
     }
   },

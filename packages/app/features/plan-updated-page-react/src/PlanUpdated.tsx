@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 import { useAuth, useTranslation, useVerifyPaymentReturn } from '@molecule/app-react'
 import { getClassMap } from '@molecule/app-ui'
 import { Button, Flex, Icon, Spinner } from '@molecule/app-ui-react'
@@ -39,6 +41,10 @@ export interface PlanUpdatedProps {
    * know is configured, or a manual back-office flow).
    */
   verify?: boolean
+  /** Additional content after the page's built-in content. */
+  children?: ReactNode
+  /** Additional classes on the page root. */
+  className?: string
 }
 
 /**
@@ -72,6 +78,8 @@ export function PlanUpdated({
   receiptHref = '/billing',
   provider,
   verify = true,
+  children,
+  className,
 }: PlanUpdatedProps = {}): React.JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -82,19 +90,25 @@ export function PlanUpdated({
 
   if (!state.initialized || verification.status === 'verifying') {
     return (
-      <Flex align="center" justify="center" className={cm.sp('py', 12)}>
+      <Flex align="center" justify="center" className={cm.cn(cm.sp('py', 12), className)}>
         <Spinner />
+        {children}
       </Flex>
     )
   }
 
+  const pageClasses = cm.cn(
+    cm.maxW('xl'),
+    cm.mxAuto,
+    cm.textCenter,
+    cm.sp('px', 6),
+    cm.sp('py', 16),
+    className,
+  )
+
   if (verification.status === 'failed') {
     return (
-      <Box
-        as="section"
-        className={cm.cn(cm.maxW('xl'), cm.mxAuto, cm.textCenter, cm.sp('px', 6), cm.sp('py', 16))}
-        data-mol-id="plan-updated-page"
-      >
+      <Box as="section" className={pageClasses} data-mol-id="plan-updated-page">
         <Text
           as="h2"
           className={cm.cn(cm.textSize('2xl'), cm.fontWeight('bold'), cm.sp('mb', 4))}
@@ -112,16 +126,13 @@ export function PlanUpdated({
         >
           {t('planUpdated.retry', undefined, { defaultValue: 'Try again' })}
         </Button>
+        {children}
       </Box>
     )
   }
 
   return (
-    <Box
-      as="section"
-      className={cm.cn(cm.maxW('xl'), cm.mxAuto, cm.textCenter, cm.sp('px', 6), cm.sp('py', 16))}
-      data-mol-id="plan-updated-page"
-    >
+    <Box as="section" className={pageClasses} data-mol-id="plan-updated-page">
       <Box
         as="div"
         className={cm.cn(
@@ -189,6 +200,7 @@ export function PlanUpdated({
           </Link>
         </Box>
       )}
+      {children}
     </Box>
   )
 }

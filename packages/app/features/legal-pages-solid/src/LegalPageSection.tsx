@@ -26,7 +26,7 @@ export const LegalPageSection: Component<LegalPageSectionProps> = (props) => {
   const stackGap = (): SpacingScale => props.stackGap ?? 2
 
   return (
-    <section class={cm.stack(stackGap())}>
+    <section class={cm.cn(cm.stack(stackGap()), props.className)}>
       <h2 class={cm.cn(cm.textSize('xl'), cm.fontWeight('semibold'))}>{props.title}</h2>
       {props.children}
     </section>

@@ -25,7 +25,15 @@ import { getClassMap } from '@molecule/app-ui'
 @Component({
   selector: 'main[mol-legal-page-layout]',
   standalone: true,
-  inputs: ['dataMolId', 'title', 'containerSize', 'stackGap', 'mainClassName', 'bodyClassName'],
+  inputs: [
+    'dataMolId',
+    'title',
+    'containerSize',
+    'stackGap',
+    'mainClassName',
+    'bodyClassName',
+    'className',
+  ],
   host: {
     '[class]': 'mainClasses()',
     '[attr.data-mol-id]': 'dataMolId ?? null',
@@ -46,6 +54,8 @@ export class LegalPageLayout {
   mainClassName?: string
   /** Override the body wrapper's className. */
   bodyClassName?: string
+  /** Extra classes merged onto the root `<main>` element. */
+  className?: string
 
   /**
    * The current class map.
@@ -61,9 +71,10 @@ export class LegalPageLayout {
    */
   mainClasses(): string {
     const cm = this.cm()
-    return (
+    return cm.cn(
       this.mainClassName ??
-      cm.cn(cm.container({ size: this.containerSize ?? 'md' }), cm.sp('py', 12))
+        cm.cn(cm.container({ size: this.containerSize ?? 'md' }), cm.sp('py', 12)),
+      this.className,
     )
   }
 

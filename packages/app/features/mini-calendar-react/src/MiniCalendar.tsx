@@ -1,4 +1,4 @@
-import { type JSX, useState } from 'react'
+import { type JSX, type ReactNode, useState } from 'react'
 
 import { useLocale, useTranslation } from '@molecule/app-react'
 import { getClassMap } from '@molecule/app-ui'
@@ -25,6 +25,8 @@ export interface MiniCalendarProps {
   isDisabled?: (date: Date) => boolean
   /** Extra classes. */
   className?: string
+  /** Content displayed below the day grid. */
+  children?: ReactNode
 }
 
 /**
@@ -75,6 +77,7 @@ export function MiniCalendar({
   locale,
   isDisabled,
   className,
+  children,
 }: MiniCalendarProps): JSX.Element {
   const { t } = useTranslation()
   // Re-renders on a locale switch, so the formatted names change language at
@@ -176,6 +179,7 @@ export function MiniCalendar({
           )
         })}
       </Box>
+      {children}
     </Box>
   )
 }

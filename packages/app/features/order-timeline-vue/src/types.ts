@@ -33,6 +33,8 @@ export interface OrderTimelineProps {
   eta?: VNodeChild
   /** Layout orientation. Defaults to `'horizontal'`. */
   orientation?: 'horizontal' | 'vertical'
+  /** Optional composable children rendered inside the timeline wrapper. */
+  children?: VNodeChild
   /** Extra classes on the outer wrapper. */
   className?: string
 }

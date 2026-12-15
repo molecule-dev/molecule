@@ -33,7 +33,7 @@
  * @module
  */
 
-import type { CSSProperties, JSX } from 'react'
+import type { CSSProperties, JSX, ReactNode } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import type { TestItem, TestKind, TestSelection, TestStatus } from '@molecule/app-ide-panel-logic'
@@ -117,6 +117,8 @@ export type TestsStatus = 'loading' | 'ready' | 'error' | 'unavailable'
 
 /** Props for {@link TestsCard}. */
 export interface TestsCardProps {
+  children?: ReactNode
+  className?: string
   /** Every discovered test (unfiltered). */
   tests: TestItem[]
   /** How the listing went. */
@@ -202,6 +204,8 @@ function statusLabel(t: UseTranslationResult['t'], status: TestStatus): string {
  * @returns The rendered tests card.
  */
 export function TestsCard({
+  children,
+  className,
   tests,
   status,
   run,
@@ -281,7 +285,7 @@ export function TestsCard({
   return (
     <div
       data-mol-id="tests-card"
-      className={cm.textSize('xs')}
+      className={cm.cn(cm.textSize('xs'), className)}
       style={embedded ? { padding: '10px 12px' } : { ...chatCardStyle(), marginBottom: 16 }}
     >
       <div
@@ -592,6 +596,7 @@ export function TestsCard({
           })}
         </div>
       )}
+      {children}
     </div>
   )
 }

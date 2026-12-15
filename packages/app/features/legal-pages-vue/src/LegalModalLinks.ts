@@ -9,7 +9,7 @@ import { defineComponent, h, type PropType, ref, type VNodeChild } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
 import { Modal } from '@molecule/app-ui-vue'
-import { useTranslation } from '@molecule/app-vue'
+import { toChildArray, useTranslation } from '@molecule/app-vue'
 
 import type { LegalModalLinksProps, LegalModalsApi, UseLegalModalsOptions } from './types.js'
 import { escapeHtml, nodeOrSlot } from './utilities.js'
@@ -130,12 +130,14 @@ export const LegalModalLinks = defineComponent({
   name: 'LegalModalLinks',
   props: {
     linkClassName: String,
+    className: String,
     show: {
       type: String as PropType<'both' | 'privacy' | 'terms'>,
       default: 'both',
     },
     privacyLabel: null,
     termsLabel: null,
+    children: null,
     appName: String,
     loadContent: {
       type: Function as PropType<(key: 'privacyPolicy' | 'termsOfService') => Promise<void> | void>,
@@ -143,6 +145,7 @@ export const LegalModalLinks = defineComponent({
     },
   },
   setup(props: LegalModalLinksProps, { slots }) {
+    const cm = getClassMap()
     const { t } = useTranslation()
     const { openPrivacy, openTerms, modals } = useLegalModals({
       appName: props.appName,
@@ -152,12 +155,17 @@ export const LegalModalLinks = defineComponent({
     return (): VNodeChild[] => {
       const privacyLabel = nodeOrSlot(slots.privacyLabel, props.privacyLabel)
       const termsLabel = nodeOrSlot(slots.termsLabel, props.termsLabel)
+      const extra = toChildArray(slots.default ? slots.default() : props.children)
+      const buttonClass =
+        props.linkClassName || props.className
+          ? cm.cn(props.linkClassName, props.className)
+          : undefined
 
       return [
         props.show !== 'terms'
           ? h(
               'button',
-              { type: 'button', class: props.linkClassName, onClick: openPrivacy },
+              { type: 'button', class: buttonClass, onClick: openPrivacy },
               privacyLabel.length > 0
                 ? privacyLabel
                 : [t('footer.privacyPolicy', {}, { defaultValue: 'Privacy Policy' })],
@@ -166,12 +174,13 @@ export const LegalModalLinks = defineComponent({
         props.show !== 'privacy'
           ? h(
               'button',
-              { type: 'button', class: props.linkClassName, onClick: openTerms },
+              { type: 'button', class: buttonClass, onClick: openTerms },
               termsLabel.length > 0
                 ? termsLabel
                 : [t('footer.termsOfService', {}, { defaultValue: 'Terms of Service' })],
             )
           : null,
+        ...extra,
         h(modals),
       ]
     }

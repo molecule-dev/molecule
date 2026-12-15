@@ -9,6 +9,10 @@
  *
  * Stateless about persistence — the consumer owns the slot array and handles
  * uploads via `onPickFiles`. The editor owns the lifetime of default local previews.
+ * The default picker stays available with an empty gallery. Supply `slots` to keep the picker
+ * and thumbnail grid alongside custom children, or compose your own gallery
+ * with `ImageGalleryEditorHeader`, `ImageGalleryEditorCounter`, `ImageGalleryEditorDropZoneTitle`,
+ * `ImageGalleryEditorDropZoneHint` and `ImageGalleryEditorStatus`. Children follow any built-in content.
  *
  * @example
  * ```ts
@@ -60,4 +64,5 @@
  */
 
 export * from './ImageGalleryEditor.js'
+export * from './regions.js'
 export * from './types.js'

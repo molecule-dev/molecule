@@ -121,4 +121,22 @@ describe('DrawingToolbar', () => {
     })
     expect(markup).toContain('dt-cls')
   })
+
+  it('renders children after the tool buttons', () => {
+    const markup = render({
+      tools,
+      selectedId: 'select',
+      onSelect: () => {},
+      children: raw('<span data-child="stroke">2px</span>'),
+    })
+    expect(markup).toContain('data-child="stroke"')
+    expect(markup).toContain('2px')
+    const textMarkup = render({
+      tools,
+      selectedId: 'select',
+      onSelect: () => {},
+      children: '2px',
+    })
+    expect(textMarkup).toContain('2px')
+  })
 })

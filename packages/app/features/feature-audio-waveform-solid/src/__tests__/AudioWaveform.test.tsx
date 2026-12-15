@@ -250,4 +250,29 @@ describe('<AudioWaveform>', () => {
     expect(baseGroup?.getAttribute('fill')).toBe('#123456')
     expect(progressGroup?.getAttribute('fill')).toBe('#abcdef')
   })
+
+  it('renders children inside the waveform container', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      renderSolid(
+        () => (
+          <AudioWaveform peaks={peaks} duration={60}>
+            <span data-mol-id="waveform-caption">00:30 / 01:00</span>
+          </AudioWaveform>
+        ),
+        container,
+      ),
+    )
+    const root = container.querySelector('[data-mol-id="audio-waveform"]')!
+    const caption = root.querySelector('[data-mol-id="waveform-caption"]')
+    expect(caption?.textContent).toBe('00:30 / 01:00')
+    expect(caption?.parentElement).toBe(root)
+  })
+
+  it('merges className onto the root element', () => {
+    const container = render({ peaks, duration: 60, className: 'custom-waveform' })
+    const root = container.querySelector('[data-mol-id="audio-waveform"]')!
+    expect(root.className.split(/\s+/)).toContain('custom-waveform')
+  })
 })

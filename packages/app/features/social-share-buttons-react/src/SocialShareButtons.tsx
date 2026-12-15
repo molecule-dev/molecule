@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react'
+import React, { type ReactNode, useCallback, useState } from 'react'
 
 import { copyTextWithFallback } from '@molecule/app-clipboard'
 import { useTranslation } from '@molecule/app-react'
@@ -21,6 +21,8 @@ export interface SocialShareButtonsProps {
   platforms?: SocialPlatform[]
   /** Visual size. */
   size?: 'sm' | 'md'
+  /** Content to render after the share buttons. */
+  children?: ReactNode
   /** Extra classes. */
   className?: string
 }
@@ -114,6 +116,7 @@ export function SocialShareButtons({
   title,
   platforms = DEFAULT_PLATFORMS,
   size = 'sm',
+  children,
   className,
 }: SocialShareButtonsProps): React.JSX.Element {
   const cm = getClassMap()
@@ -151,6 +154,7 @@ export function SocialShareButtons({
           </Anchor>
         )
       })}
+      {children}
     </Box>
   )
 }

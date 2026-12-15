@@ -59,6 +59,12 @@ export interface AnnotationPinProps {
    * `false` the wrapper uses raw `px` values. Defaults to `true`.
    */
   normalised?: boolean
+  /**
+   * Extra content rendered inside the pin's wrapper, right after the marker
+   * button and before the popup. Omitted: the wrapper holds only the marker
+   * (and the popup while selected).
+   */
+  children?: JSX.Element
 }
 
 /**

@@ -83,13 +83,19 @@ export const NoteCard: Component<NoteCardProps> = (props) => {
               {title()}
             </h3>
           ) : null}
-          <div
-            id={hasTitle() ? undefined : props.onClick ? nameId : undefined}
-            class={cm.textSize('sm')}
-            style={{ 'white-space': 'pre-wrap' }}
-          >
-            {props.body}
-          </div>
+          <ResolveNode node={props.body}>
+            {(body, hasBody) => (
+              <Show when={hasBody()}>
+                <div
+                  id={hasTitle() ? undefined : props.onClick ? nameId : undefined}
+                  class={cm.textSize('sm')}
+                  style={{ 'white-space': 'pre-wrap' }}
+                >
+                  {body()}
+                </div>
+              </Show>
+            )}
+          </ResolveNode>
         </>
       )}
     </ResolveNode>
@@ -135,6 +141,7 @@ export const NoteCard: Component<NoteCardProps> = (props) => {
         </span>
       ) : null}
       {content}
+      {props.children}
       <ResolveNode node={props.actions}>
         {(actions, hasActions) => (
           <Show when={props.modifiedAt || hasActions()}>

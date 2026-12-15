@@ -43,4 +43,5 @@
 
 export * from './ProgressBar.jsx'
 export * from './ProgressCard.jsx'
+export * from './ProgressCardParts.jsx'
 export * from './types.js'

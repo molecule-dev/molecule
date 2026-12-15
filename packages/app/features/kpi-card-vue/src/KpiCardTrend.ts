@@ -9,6 +9,7 @@
 import { defineComponent, h, type PropType, type VNode } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
+import { toChildArray } from '@molecule/app-vue'
 
 import type { KpiTrendDirection } from './types.js'
 
@@ -44,8 +45,10 @@ export const KpiCardTrend = defineComponent({
       default: '%',
     },
     className: String,
+    children: null,
+    dataMolId: String,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
 
     /**
@@ -66,10 +69,12 @@ export const KpiCardTrend = defineComponent({
             cm.fontWeight('semibold'),
             props.className,
           ),
+          'data-mol-id': props.dataMolId,
         },
         [
           h('span', { 'aria-hidden': 'true' }, arrow(direction())),
           h('span', {}, `${Math.abs(props.delta)}${props.suffix}`),
+          ...toChildArray(slots.default ? slots.default() : props.children),
         ],
       )
   },

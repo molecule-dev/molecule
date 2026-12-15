@@ -61,6 +61,10 @@ export interface AuthModalProps {
    * mode.
    */
   captchaSolved?: boolean
+  /** Extra CSS classes merged onto the modal dialog element. Optional. */
+  className?: string
+  /** Extra content rendered at the end of the modal body. Optional. */
+  children?: ReactNodeProp
 }
 
 /** Props accepted by the {@link AuthModalMount} component. */
@@ -101,4 +105,8 @@ export interface AuthModalMountProps {
   authPaths?: Readonly<Record<string, AuthModalMode>>
   /** Override the upgrade paths opened in a new tab (defaults to `/pricing`,`/billing`). */
   upgradePaths?: readonly string[]
+  /** Extra CSS classes merged onto the modal dialog element when opened. Optional. */
+  className?: string
+  /** Extra content rendered at the end of the modal body when opened. Optional. */
+  children?: AuthModalProps['children']
 }

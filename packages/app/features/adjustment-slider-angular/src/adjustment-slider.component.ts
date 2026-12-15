@@ -90,7 +90,8 @@ import { clampStep, defaultFormatter, defaultResetValue, keyboardNudge } from '.
         data-mol-id="adjustment-slider-input"
         style="width: 100%"
       />
-    </div>`,
+    </div>
+    <ng-content></ng-content>`,
 })
 export class AdjustmentSlider implements AfterViewChecked {
   /** Visible label (rendered to the left of the slider). */

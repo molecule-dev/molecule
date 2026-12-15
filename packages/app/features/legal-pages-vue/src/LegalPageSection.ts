@@ -27,19 +27,21 @@ export const LegalPageSection = defineComponent({
   name: 'LegalPageSection',
   props: {
     title: null,
+    children: null,
     stackGap: {
       type: Number as PropType<SpacingScale>,
       default: 2,
     },
+    className: String,
   },
   setup(props: LegalPageSectionProps, { slots }) {
     const cm = getClassMap()
 
     return (): VNode => {
       const title = nodeOrSlot(slots.title, props.title)
-      const body: VNodeChild[] = toChildArray(slots.default?.())
+      const body: VNodeChild[] = toChildArray(slots.default ? slots.default() : props.children)
 
-      return h('section', { class: cm.stack(props.stackGap ?? 2) }, [
+      return h('section', { class: cm.cn(cm.stack(props.stackGap ?? 2), props.className) }, [
         h('h2', { class: cm.cn(cm.textSize('xl'), cm.fontWeight('semibold')) }, title),
         ...body,
       ])

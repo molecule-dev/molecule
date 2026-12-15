@@ -12,7 +12,7 @@ import { defineComponent, h, type PropType, type VNode, type VNodeChild } from '
 import { getClassMap } from '@molecule/app-ui'
 import { Button, Card } from '@molecule/app-ui-vue'
 
-import type { PricingFeature, PricingPlan } from './types.js'
+import type { PricingFeature, PricingPlan, PricingTableProps } from './types.js'
 
 /** React's inline styles, spelled as React serializes them (numbers gain `px`). */
 const wrapperStyle = 'overflow-x: auto'
@@ -51,8 +51,9 @@ export const PricingTable = defineComponent({
     plans: { type: Array as PropType<PricingPlan[]>, required: true },
     features: { type: Array as PropType<PricingFeature[]>, required: true },
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props: PricingTableProps, { slots }) {
     const cm = getClassMap()
 
     return (): VNode => {
@@ -133,6 +134,12 @@ export const PricingTable = defineComponent({
         return rows
       }
 
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children != null
+          ? [props.children]
+          : []
+
       return h('div', { class: cm.cn(cm.stack(0), props.className), style: wrapperStyle }, [
         h('table', { style: tableStyle }, [
           h('thead', [
@@ -146,6 +153,7 @@ export const PricingTable = defineComponent({
             props.features.flatMap((feature, index) => featureRows(feature, index)),
           ),
         ]),
+        ...defaultChildren,
       ])
     }
   },

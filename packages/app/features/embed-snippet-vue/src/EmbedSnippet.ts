@@ -117,8 +117,9 @@ export const EmbedSnippet = defineComponent({
       default: 'embed-snippet',
     },
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const copied = ref(false)
@@ -305,6 +306,12 @@ export const EmbedSnippet = defineComponent({
         )
       }
 
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+
       return h(
         'section',
         {
@@ -367,6 +374,7 @@ export const EmbedSnippet = defineComponent({
             },
             [h('code', {}, rendered)],
           ),
+          ...defaultChildren,
         ],
       )
     }

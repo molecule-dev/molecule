@@ -173,6 +173,7 @@ export const AdjustmentSlider: Component<AdjustmentSliderProps> = (props) => {
           style={{ width: '100%' }}
         />
       </div>
+      {props.children}
     </div>
   )
 }

@@ -166,9 +166,9 @@ const mounted: Mounted[] = []
  * @param props - The row's props.
  * @returns The mounted host.
  */
-const render = async (props: Record<string, unknown> = {}): Promise<Mounted> => {
+const render = async (props: Record<string, unknown> = {}, projected = ''): Promise<Mounted> => {
   const m = await mount(
-    `<div mol-feature-flag-row [flag]="p['flag']" [onToggle]="p['onToggle']" [className]="p['className']"></div>`,
+    `<div mol-feature-flag-row [flag]="p['flag']" [onToggle]="p['onToggle']" [className]="p['className']">${projected}</div>`,
     props,
   )
   mounted.push(m)
@@ -247,6 +247,14 @@ describe('FeatureFlagRow', () => {
   it('forwards className', async () => {
     const m = await render({ flag, onToggle: () => {}, className: 'ffr-cls' })
     expect(rowEl(m.host).className.split(' ')).toContain('ffr-cls')
+  })
+
+  it('renders children when provided', async () => {
+    const m = await render(
+      { flag, onToggle: () => {} },
+      '<span data-child="extra">Extra action</span>',
+    )
+    expect(rowEl(m.host).querySelector('[data-child="extra"]')?.textContent).toBe('Extra action')
   })
 })
 

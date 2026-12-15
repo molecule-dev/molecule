@@ -104,8 +104,9 @@ export const HttpInspector = defineComponent({
       type: String,
       default: undefined,
     },
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const { t } = useTranslation()
 
     /**
@@ -252,6 +253,12 @@ export const HttpInspector = defineComponent({
           ]),
         )
       }
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null && props.children !== false
+          ? [props.children]
+          : []
+      children.push(...defaultChildren)
       return h('div', { class: cm.cn(cm.stack(3), props.className) }, children)
     }
   },

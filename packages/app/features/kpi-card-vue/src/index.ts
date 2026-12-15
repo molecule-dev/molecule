@@ -1,14 +1,19 @@
 /**
  * Vue KPI / metric card primitives.
  *
+ * Compose custom cards in the default slot. Use `KpiCardHeader`,
+ * `KpiCardHeading`, `KpiCardIcon`, `KpiCardTitle`, and `KpiCardActions` for
+ * the label row. Use `KpiCardValue` for the metric and `KpiCardFooter` with
+ * `KpiCardTrend` and `KpiCardSubtitle` for context.
+ *
  * Exports:
- * - `<KpiCard>` — single metric card. Props: `title`, `value`, `subtitle?`, `icon?`,
+ * - `<KpiCard>` — single metric card. Props: `children?`, `title?`, `value?`, `subtitle?`, `icon?`,
  *   `trend?`, `action?`, `accentSide?` (`'left' | 'top' | 'none'`, default `'none'`),
  *   `accentColor?` (ClassMap accent color, default the ClassMap's own),
  *   `upperLabel?`, `emphasizeValue?`, `hoverLift?`, `className?`, `dataMolId?`.
  * - `<KpiCardTrend>` — arrow + delta for the `trend` slot. Props: `delta`,
  *   `direction?` (derived from the sign of `delta` when omitted), `suffix?`
- *   (default `'%'`), `className?`.
+ *   (default `'%'`), `children?`, `className?`, `dataMolId?`.
  * - `<KpiCardGrid>` — grid container. Props: `columns?` (2–6, default 4),
  *   `gap?`, `className?`.
  * - `KpiTrendDirection`, `KpiCardAccentSide` types.
@@ -26,9 +31,8 @@
  *   bond is Tailwind-based AND the theme defines the `primary` /
  *   `on-surface-variant` color tokens; under a non-Tailwind ClassMap these props
  *   are inert.
- * - `<KpiCardTrend>` renders only the arrow glyph + number — it does NOT color
- *   the delta by direction. Pass `className` with a semantic text color (e.g.
- *   success/error) yourself if you want red/green deltas.
+ * - `<KpiCardTrend>` renders the arrow and delta followed by its children.
+ *   Pass a semantic text color through `className` to color the indicator.
  * - `<KpiCardGrid columns={n}>` renders a responsive n-column grid (via
  *   `cm.grid`): it starts at 1 column on phones and steps up to `n` at larger
  *   breakpoints, so cards don't overflow on mobile. Override `className` if you
@@ -69,5 +73,6 @@
 
 export * from './KpiCard.js'
 export * from './KpiCardGrid.js'
+export * from './KpiCardParts.js'
 export * from './KpiCardTrend.js'
 export * from './types.js'

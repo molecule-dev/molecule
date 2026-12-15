@@ -88,6 +88,18 @@ const render = (
 ): string => mount(component, props, children).innerHTML
 
 describe('NotificationBadge', () => {
+  it('renders children after the count inside the styled badge', () => {
+    const props = { count: 3, className: 'custom' }
+    const slotted = mount(NotificationBadge, props, () => [h('b', 'new')])
+    const viaProp = mount(NotificationBadge, { ...props, children: h('b', 'new') })
+    for (const root of [slotted.firstElementChild, viaProp.firstElementChild]) {
+      expect(root?.classList.contains('custom')).toBe(true)
+      expect(root?.classList.contains('cm-roundedFull')).toBe(true)
+      expect(root?.textContent).toBe('3new')
+      expect(root?.lastElementChild?.localName).toBe('b')
+    }
+  })
+
   it('renders the count', () => {
     expect(render(NotificationBadge, { count: 5 })).toContain('>5<')
   })
@@ -153,6 +165,17 @@ describe('NotificationBadge', () => {
 })
 
 describe('NotificationDot', () => {
+  it('renders decorative children inside the styled dot', () => {
+    const props = { className: 'custom' }
+    const slotted = mount(NotificationDot, props, () => [h('b', '!')])
+    const viaProp = mount(NotificationDot, { ...props, children: h('b', '!') })
+    for (const root of [slotted.firstElementChild, viaProp.firstElementChild]) {
+      expect(root?.classList.contains('custom')).toBe(true)
+      expect(root?.classList.contains('cm-roundedFull')).toBe(true)
+      expect(root?.querySelector(':scope > b')?.textContent).toBe('!')
+    }
+  })
+
   it('renders by default (visible defaults to true)', () => {
     expect(render(NotificationDot, {})).toContain('<span')
   })
@@ -200,6 +223,16 @@ describe('NotificationDot', () => {
 })
 
 describe('NotificationWrapper', () => {
+  it('places children before the badge inside the styled wrapper', () => {
+    const root = mount(NotificationWrapper, { count: 3, className: 'custom' }, () => [
+      h('b', 'Inbox'),
+    ]).firstElementChild
+    expect(root?.classList.contains('custom')).toBe(true)
+    expect(root?.classList.contains('cm-position')).toBe(true)
+    expect(root?.firstElementChild?.localName).toBe('b')
+    expect(root?.textContent).toBe('Inbox3')
+  })
+
   it('renders its child', () => {
     const markup = render(NotificationWrapper, { count: 3 }, () => [
       h('button', { 'data-child': '' }, 'inbox'),

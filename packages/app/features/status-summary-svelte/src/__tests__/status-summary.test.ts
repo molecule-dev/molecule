@@ -54,12 +54,13 @@ const markerI18n: I18nProvider = {
  */
 async function render(
   props: StatusSummaryProps,
-  slots: { header?: string; footer?: string } = {},
+  slots: { header?: string; footer?: string; children?: string } = {},
   config: MoleculeConfig = {},
 ): Promise<Mounted> {
   const targetProps: StatusSummaryProps = { ...props }
   if (slots.header !== undefined) targetProps.header = raw(slots.header)
   if (slots.footer !== undefined) targetProps.footer = raw(slots.footer)
+  if (slots.children !== undefined) targetProps.children = raw(slots.children)
   const instance = mount(Host<StatusSummaryProps>, {
     target: document.body,
     props: {
@@ -155,6 +156,13 @@ describe('StatusSummary', () => {
   it('forwards className', async () => {
     const { instance, markup } = await render({ groups, className: 'sts-cls' })
     expect(markup).toContain('sts-cls')
+    await unmount(instance)
+  })
+
+  it('renders children inside the status summary', async () => {
+    const { instance, markup } = await render({ groups }, { children: '<p data-child>Notice</p>' })
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Notice')
     await unmount(instance)
   })
 })

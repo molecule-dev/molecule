@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { useEffect, useMemo } from 'react'
 
 import type { I18nProvider } from '@molecule/app-i18n'
@@ -28,6 +28,8 @@ export interface PasswordStrengthMeterProps {
   showChecklist?: boolean
   /** Extra classes appended to the outer wrapper. */
   className?: string
+  /** Additional content below the strength indicator and checklist. */
+  children?: ReactNode
 }
 
 /** All five score buckets in order — used to derive segment fill state. */
@@ -157,6 +159,7 @@ export function PasswordStrengthMeter(props: PasswordStrengthMeterProps): ReactE
     showLabel = true,
     showChecklist = false,
     className,
+    children,
   } = props
 
   const { t } = useTranslation()
@@ -263,6 +266,7 @@ export function PasswordStrengthMeter(props: PasswordStrengthMeterProps): ReactE
           })}
         </Box>
       )}
+      {children}
     </Box>
   )
 }

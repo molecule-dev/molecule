@@ -46,4 +46,16 @@ export * from './components/ToolCallCard.js'
 export * from './components/UserAvatar.js'
 export * from './components/WorkspaceLayout.js'
 export * from './hooks/index.js'
+export type {
+  CommandPaletteProps,
+  DeviceFrameSelectorProps,
+  EditorPanelProps,
+  FileExplorerProps,
+  KeyboardShortcutsPanelProps,
+  QuickOpenProps,
+  ResizeHandleProps,
+  SearchPanelProps,
+  TabBarProps,
+  ToolCallCardProps,
+} from './types.js'
 export * from '@molecule/app-ide-panel-logic'

@@ -19,7 +19,7 @@ export const MessageAttachments: Component<MessageAttachmentsProps> = (props): J
   const cm = getClassMap()
   return (
     <div class={cm.cn(cm.stack(1), props.className)}>
-      <For each={props.attachments}>
+      <For each={props.attachments ?? []}>
         {(attachment) => (
           <div class={cm.flex({ align: 'center', gap: 'sm' })}>
             {attachment.icon}
@@ -31,6 +31,7 @@ export const MessageAttachments: Component<MessageAttachmentsProps> = (props): J
           </div>
         )}
       </For>
+      {props.children}
     </div>
   )
 }

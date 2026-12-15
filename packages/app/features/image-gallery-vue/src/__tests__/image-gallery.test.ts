@@ -44,7 +44,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-import { createApp, defineComponent, h } from 'vue'
+import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
 import { ImageGallery } from '../ImageGallery.js'
 import type { ImageGalleryProps } from '../types.js'
@@ -53,11 +53,17 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-/** Renders an {@link ImageGallery} and returns the markup it produced. */
-const render = (props: ImageGalleryProps): string => {
+/**
+ * Renders an {@link ImageGallery} and returns the markup it produced.
+ *
+ * @param props - The gallery props.
+ * @param slots - Optional slots.
+ * @returns The rendered markup.
+ */
+const render = (props: ImageGalleryProps, slots?: Record<string, () => VNodeChild[]>): string => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(ImageGallery, props) }))
+  const app = createApp(defineComponent({ render: () => h(ImageGallery, props, slots) }))
   app.mount(host)
   const markup = host.innerHTML
   app.unmount()
@@ -140,5 +146,19 @@ describe('ImageGallery', () => {
   it('forwards className', () => {
     const markup = render({ images: ['/a.jpg'], className: 'ig-cls' })
     expect(markup).toContain('ig-cls')
+  })
+
+  it('renders children inside the gallery', () => {
+    const viaSlot = render(
+      { images: ['/a.jpg'] },
+      { default: () => [h('span', { 'data-child': '' }, 'Caption')] },
+    )
+    expect(viaSlot).toContain('data-child=""')
+    expect(viaSlot).toContain('Caption')
+    const viaProp = render({
+      images: ['/a.jpg'],
+      children: h('span', { 'data-child': '' }, 'PropCaption'),
+    })
+    expect(viaProp).toContain('PropCaption')
   })
 })

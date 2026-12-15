@@ -57,7 +57,7 @@ export const FilterPill: Component<FilterPillProps> = (props) => {
       ref={(element) => {
         wrapper = element
       }}
-      class={cm.cn(cm.position('relative'))}
+      class={cm.cn(cm.position('relative'), props.className)}
     >
       <button
         type="button"

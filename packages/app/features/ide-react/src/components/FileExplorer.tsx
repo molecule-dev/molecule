@@ -9,7 +9,7 @@ import type { JSX } from 'react'
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import { copyTextWithFallback } from '@molecule/app-clipboard'
-import type { FileExplorerProps, FileNode } from '@molecule/app-ide-panel-logic'
+import type { FileNode } from '@molecule/app-ide-panel-logic'
 import {
   type ExpandState,
   loadExpandState,
@@ -21,6 +21,7 @@ import { useStableCallback } from '@molecule/app-react/render'
 import { getClassMap } from '@molecule/app-ui'
 
 import { useCoarsePointer } from '../hooks/useViewport.js'
+import type { FileExplorerProps } from '../types.js'
 import type { ContextMenuAction } from './FileExplorerContextMenu.js'
 import { FileExplorerContextMenu } from './FileExplorerContextMenu.js'
 
@@ -756,6 +757,7 @@ const FileTreeItem = memo(function FileTreeItem({
  * @returns The rendered file explorer element.
  */
 export function FileExplorer({
+  children,
   files,
   onFileSelect,
   onFileDoubleClick,
@@ -1638,6 +1640,7 @@ export function FileExplorer({
           onClose={handleCloseContextMenu}
         />
       )}
+      {children}
     </div>
   )
 }

@@ -81,4 +81,11 @@ describe('RatingDisplay', () => {
     expect(markup.match(/aria-pressed="true"/g) ?? []).toHaveLength(2)
     expect(markup.match(/aria-pressed="false"/g) ?? []).toHaveLength(3)
   })
+
+  it('renders children inside the root element', () => {
+    const markup = html(
+      createElement(RatingDisplay, { value: 4.5 }, createElement('span', null, 'Verified')),
+    )
+    expect(markup).toContain('<span>Verified</span>')
+  })
 })

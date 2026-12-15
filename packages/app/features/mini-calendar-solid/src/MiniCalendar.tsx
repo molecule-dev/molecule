@@ -178,6 +178,7 @@ export const MiniCalendar: Component<MiniCalendarProps> = (props) => {
           </button>
         ))}
       </div>
+      {props.children}
     </div>
   )
 }

@@ -9,9 +9,12 @@
   the whole row with an empty, transparent native button that activates it.
 -->
 <script lang="ts">
-  import { PresentWhileContent } from '@molecule/app-svelte'
+  import { setContext } from 'svelte'
+
+  import { ContentOrElse, PresentWhileContent } from '@molecule/app-svelte'
   import { getClassMap } from '@molecule/app-ui'
 
+  import { jobListingRowContext, type RowContext } from './context.js'
   import type { JobListingRowProps } from './types.js'
 
   let {
@@ -25,6 +28,8 @@
     actions,
     tags,
     onClick,
+    ariaLabel,
+    children,
     className,
   }: JobListingRowProps = $props()
 
@@ -33,9 +38,25 @@
   // The row's accessible name lives on the title: the open button points at
   // the `<h3>` with aria-labelledby.
   const nameId = $props.id()
+  const composedTitleId = `${nameId}-composed`
+  let childrenPresent = $state<boolean>()
+  const hasChildren = $derived(
+    typeof children === 'function' ? childrenPresent !== false : Boolean(children),
+  )
+  const showTitle = $derived(!hasChildren || Boolean(title))
+  const showMeta = $derived(!hasChildren || Boolean(location || type || salary || postedAt))
+  const contentId = $derived(onClick && !showTitle ? `${nameId}-content` : undefined)
+
+  setContext<RowContext>(jobListingRowContext, {
+    get clickable() {
+      return Boolean(onClick)
+    },
+    composedTitleId,
+  })
 </script>
 
 <div
+  id={contentId}
   class={cm.cn(
     cm.flex({ align: 'start', gap: 'md' }),
     cm.sp('p', 3),
@@ -53,7 +74,8 @@
          identical, textually equal to React. -->
     <button
       type="button"
-      aria-labelledby={nameId}
+      aria-label={ariaLabel}
+      aria-labelledby={ariaLabel === undefined ? (showTitle ? nameId : contentId) : undefined}
       data-mol-id="job-listing-row-open"
       onclick={() => onClick?.()}
       class={cm.cn(cm.position('absolute'), cm.inset0, cm.cursorPointer)}
@@ -65,49 +87,55 @@
       {#if typeof leading === 'function'}{@render leading?.()}{:else}{leading}{/if}
     </PresentWhileContent>
   {/if}
-  <div class={cm.cn(cm.flex1, cm.stack(1))}>
-    <h3 id={nameId} class={cm.cn(cm.textSize('base'), cm.fontWeight('semibold'))}>
-      {#if typeof title === 'function'}{@render title?.()}{:else}{title}{/if}
-    </h3>
-    {#if company}
-      <PresentWhileContent tag="span" class={cm.textSize('sm')}>
-        {#if typeof company === 'function'}{@render company?.()}{:else}{company}{/if}
-      </PresentWhileContent>
-    {/if}
-    <div class={cm.flex({ align: 'center', gap: 'sm', wrap: 'wrap' })}>
-      {#if location}
-        <span class={cm.textSize('xs')}>
-          📍 {#if typeof location === 'function'}{@render location?.()}{:else}{location}{/if}
-        </span>
+  {#if showTitle || company || showMeta || tags}
+    <div class={cm.cn(cm.flex1, cm.stack(1))}>
+      {#if showTitle}
+        <h3 id={nameId} class={cm.cn(cm.textSize('base'), cm.fontWeight('semibold'))}>
+          {#if typeof title === 'function'}{@render title?.()}{:else}{title}{/if}
+        </h3>
       {/if}
-      {#if type}
-        <span class={cm.textSize('xs')}>
-          · {#if typeof type === 'function'}{@render type?.()}{:else}{type}{/if}
-        </span>
+      {#if company}
+        <PresentWhileContent tag="span" class={cm.textSize('sm')}>
+          {#if typeof company === 'function'}{@render company?.()}{:else}{company}{/if}
+        </PresentWhileContent>
       {/if}
-      {#if salary}
-        <span class={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'))}>
-          · {#if typeof salary === 'function'}{@render salary?.()}{:else}{salary}{/if}
-        </span>
+      {#if showMeta}
+        <div class={cm.flex({ align: 'center', gap: 'sm', wrap: 'wrap' })}>
+          {#if location}
+            <span class={cm.textSize('xs')}>
+              📍 {#if typeof location === 'function'}{@render location?.()}{:else}{location}{/if}
+            </span>
+          {/if}
+          {#if type}
+            <span class={cm.textSize('xs')}>
+              · {#if typeof type === 'function'}{@render type?.()}{:else}{type}{/if}
+            </span>
+          {/if}
+          {#if salary}
+            <span class={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'))}>
+              · {#if typeof salary === 'function'}{@render salary?.()}{:else}{salary}{/if}
+            </span>
+          {/if}
+          {#if postedAt}
+            <span class={cm.textSize('xs')}>
+              · {#if typeof postedAt === 'function'}{@render postedAt?.()}{:else}{postedAt}{/if}
+            </span>
+          {/if}
+        </div>
       {/if}
-      {#if postedAt}
-        <span class={cm.textSize('xs')}>
-          · {#if typeof postedAt === 'function'}{@render postedAt?.()}{:else}{postedAt}{/if}
-        </span>
+      {#if tags}
+        <PresentWhileContent
+          class={cm.cn(
+            cm.flex({ align: 'center', gap: 'xs', wrap: 'wrap' }),
+            onClick ? cm.position('relative') : undefined,
+          )}
+          style="align-self: flex-start"
+        >
+          {#if typeof tags === 'function'}{@render tags?.()}{:else}{tags}{/if}
+        </PresentWhileContent>
       {/if}
     </div>
-    {#if tags}
-      <PresentWhileContent
-        class={cm.cn(
-          cm.flex({ align: 'center', gap: 'xs', wrap: 'wrap' }),
-          onClick ? cm.position('relative') : undefined,
-        )}
-        style="align-self: flex-start"
-      >
-        {#if typeof tags === 'function'}{@render tags?.()}{:else}{tags}{/if}
-      </PresentWhileContent>
-    {/if}
-  </div>
+  {/if}
   {#if actions}
     <PresentWhileContent
       class={cm.cn(
@@ -118,5 +146,10 @@
     >
       {#if typeof actions === 'function'}{@render actions?.()}{:else}{actions}{/if}
     </PresentWhileContent>
+  {/if}
+  {#if typeof children === 'function'}
+    <ContentOrElse bind:present={childrenPresent}>{@render children?.()}</ContentOrElse>
+  {:else if children !== undefined && children !== null}
+    {children}
   {/if}
 </div>

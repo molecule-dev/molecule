@@ -67,13 +67,13 @@ const mounted: Mounted[] = []
  * @param props - The inputs the template binds as `p['name']`.
  * @returns The mounted host.
  */
-async function render(props: Record<string, unknown> = {}): Promise<Mounted> {
+async function render(props: Record<string, unknown> = {}, content = ''): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
     imports: [Sparkline as Type<unknown>],
     changeDetection: ChangeDetectionStrategy.Eager,
-    template: `<mol-sparkline [values]="p['values']" [variant]="p['variant']" [width]="p['width']" [height]="p['height']" [color]="p['color']" [ariaLabel]="p['ariaLabel']" [className]="p['className']" />`,
+    template: `<mol-sparkline [values]="p['values']" [variant]="p['variant']" [width]="p['width']" [height]="p['height']" [color]="p['color']" [ariaLabel]="p['ariaLabel']" [className]="p['className']">${content}</mol-sparkline>`,
   })(
     class SpecHost {
       /** The inputs the template binds. */
@@ -196,6 +196,11 @@ describe('Sparkline', () => {
     const markup = m.host.innerHTML
     expect(markup).toContain('#ff0000')
     expect(markup).toContain('spk-cls')
+  })
+
+  it('renders children inside the svg', async () => {
+    const m = await render({ values: [1, 2, 3] }, '<svg:title>Sales trend</svg:title>')
+    expect(m.host.innerHTML).toContain('<title>Sales trend</title>')
   })
 
   it("renders React's elements with no host or capture element of its own", async () => {

@@ -47,7 +47,7 @@ import type { ProgressRing, ProgressRingsProps } from './types.js'
     '[attr.viewBox]': 'viewBox()',
   },
   // prettier-ignore
-  template: `@for (ring of rings; track $index) {@if (radius($index) > 0) {<svg:g role="img" [attr.aria-label]="ringLabel($index, ring.label)"><svg:circle [attr.cx]="center()" [attr.cy]="center()" [attr.r]="radius($index)" fill="none" [attr.stroke]="ring.color" [attr.stroke-opacity]="0.18" [attr.stroke-width]="strokeWidthValue()" /><svg:circle [attr.cx]="center()" [attr.cy]="center()" [attr.r]="radius($index)" fill="none" [attr.stroke]="ring.color" [attr.stroke-width]="strokeWidthValue()" [attr.stroke-linecap]="cornerRadiusValue()" [attr.stroke-dasharray]="dasharray($index)" [attr.transform]="transform()" /></svg:g>}}`,
+  template: `@for (ring of rings; track $index) {@if (radius($index) > 0) {<svg:g role="img" [attr.aria-label]="ringLabel($index, ring.label)"><svg:circle [attr.cx]="center()" [attr.cy]="center()" [attr.r]="radius($index)" fill="none" [attr.stroke]="ring.color" [attr.stroke-opacity]="0.18" [attr.stroke-width]="strokeWidthValue()" /><svg:circle [attr.cx]="center()" [attr.cy]="center()" [attr.r]="radius($index)" fill="none" [attr.stroke]="ring.color" [attr.stroke-width]="strokeWidthValue()" [attr.stroke-linecap]="cornerRadiusValue()" [attr.stroke-dasharray]="dasharray($index)" [attr.transform]="transform()" /></svg:g>}}<ng-content></ng-content>`,
 })
 export class ProgressRings {
   /** One or more rings. 1 ring = single circle; 2+ = concentric stack. */

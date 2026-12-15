@@ -68,11 +68,12 @@ export const IntegrationCard = defineComponent({
     // Node-valued props: declared with `null` (any runtime type, no
     // validation — a VNode, a string, or `null` to omit).
     icon: null,
+    children: null,
     title: null,
     description: null,
     status: {
       type: String as PropType<IntegrationStatus>,
-      default: 'disconnected',
+      default: undefined,
     },
     action: {
       type: Object as PropType<IntegrationCardAction | null>,
@@ -118,7 +119,7 @@ export const IntegrationCard = defineComponent({
       h(
         Card,
         {
-          className: props.className,
+          className: cm.cn(props.className),
           'data-mol-id': props.dataMolId,
           style:
             props.variant === 'cta'
@@ -132,24 +133,38 @@ export const IntegrationCard = defineComponent({
           default: () => {
             const icon = nodeValue(props.icon, slots.icon)
             const description = nodeValue(props.description, slots.description)
+            const title = nodeValue(props.title, slots.title)
+            const children = toChildArray(slots.default ? slots.default() : props.children)
+            if (
+              children.length &&
+              !title.length &&
+              !icon.length &&
+              !description.length &&
+              props.status == null &&
+              !props.action
+            )
+              return children
             return [
               h('div', { class: cm.flex({ align: 'start', gap: 'md' }) }, [
                 icon.length > 0 ? h('div', { class: cm.shrink0 }, icon) : null,
                 h('div', { class: cm.cn(cm.flex1, cm.stack(2)) }, [
-                  h(
-                    'h3',
-                    { class: cm.cn(cm.textSize('base'), cm.fontWeight('semibold')) },
-                    nodeValue(props.title, slots.title),
-                  ),
+                  !children.length || title.length > 0
+                    ? h(
+                        'h3',
+                        { class: cm.cn(cm.textSize('base'), cm.fontWeight('semibold')) },
+                        title,
+                      )
+                    : null,
                   description.length > 0 ? h('p', { class: cm.textSize('sm') }, description) : null,
                   h('div', { class: cm.flex({ align: 'center', justify: 'between', gap: 'sm' }) }, [
                     h('span', { class: cm.cn(cm.textSize('xs'), cm.fontWeight('semibold')) }, [
-                      statusLabel(props.status, t),
+                      statusLabel(props.status ?? 'disconnected', t),
                     ]),
                     actionNode(),
                   ]),
                 ]),
               ]),
+              ...children,
             ]
           },
         },

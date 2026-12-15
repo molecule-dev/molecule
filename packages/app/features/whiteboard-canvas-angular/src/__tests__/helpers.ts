@@ -38,15 +38,19 @@ const CANVAS_BIND =
  * Mounts the whiteboard canvas through a JIT host template.
  *
  * @param props - The props object the template reads as `p['name']`.
+ * @param projected - Optional HTML content projected into `<ng-content>`.
  * @returns The mounted host.
  */
-export async function mountCanvas(props: Record<string, unknown>): Promise<Mounted> {
+export async function mountCanvas(
+  props: Record<string, unknown>,
+  projected = '',
+): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
     imports: [WhiteboardCanvas],
     changeDetection: ChangeDetectionStrategy.Eager,
-    template: `<div mol-whiteboard-canvas ${CANVAS_BIND}></div>`,
+    template: `<div mol-whiteboard-canvas ${CANVAS_BIND}>${projected}</div>`,
   })(
     class SpecHost {
       /** The props the template binds. */

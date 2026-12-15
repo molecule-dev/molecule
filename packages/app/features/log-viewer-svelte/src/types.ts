@@ -36,4 +36,6 @@ export interface LogViewerProps {
   className?: string
   /** Empty-state content. */
   emptyState?: Snippet
+  /** Optional content rendered inside the log list wrapper after entries. */
+  children?: Snippet | string
 }

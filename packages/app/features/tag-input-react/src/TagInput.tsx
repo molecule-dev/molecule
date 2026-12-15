@@ -38,6 +38,8 @@ export interface TagInputProps {
   classNames?: TagInputClassNames
   /** Optional custom tag renderer; receives the tag, its index, and a callback to remove it. */
   renderTag?: (tag: string, index: number, remove: () => void) => ReactNode
+  /** Additional content rendered inside the tag input container after the text field. */
+  children?: ReactNode
 }
 
 /**
@@ -63,6 +65,7 @@ export function TagInput({
   className,
   classNames,
   renderTag,
+  children,
 }: TagInputProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -94,6 +97,7 @@ export function TagInput({
         placeholder={placeholder ?? t('tagInput.placeholder', {}, { defaultValue: 'Add a tag…' })}
         className={cm.cn(cm.flex1, cm.input(), classNames?.input)}
       />
+      {children}
     </Box>
   )
 }

@@ -181,6 +181,7 @@ const DEFAULT_VIEWPORT: CanvasViewport = { x: 0, y: 0, zoom: 1 }
         ></div>
       }
     </div>
+    <ng-content></ng-content>
   </div>`,
 })
 export class WhiteboardCanvas implements OnInit, OnDestroy {

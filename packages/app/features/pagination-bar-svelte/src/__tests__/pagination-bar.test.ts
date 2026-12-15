@@ -7,7 +7,14 @@
  * @module
  */
 
-import { type ComponentProps, flushSync, mount, unmount } from 'svelte'
+import {
+  type ComponentProps,
+  createRawSnippet,
+  flushSync,
+  mount,
+  type Snippet,
+  unmount,
+} from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // A ClassMap proxy echoing each accessed member back as its token (e.g.
@@ -169,5 +176,14 @@ describe('PaginationBar', () => {
   it('forwards className', () => {
     const host = render({ ...base, className: 'pb-cls' })
     expect(host.innerHTML).toContain('pb-cls')
+  })
+
+  it('renders children inside the pagination bar', () => {
+    const children: Snippet = createRawSnippet(() => ({
+      render: () => '<span data-jump="1">Jump to</span>',
+    }))
+    const host = render({ ...base, children })
+    expect(host.innerHTML).toContain('data-jump="1"')
+    expect(host.innerHTML).toContain('Jump to')
   })
 })

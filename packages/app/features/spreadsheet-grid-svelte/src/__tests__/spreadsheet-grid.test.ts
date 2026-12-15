@@ -7,7 +7,7 @@
  * @module
  */
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { copyTextWithFallback } from '@molecule/app-clipboard'
@@ -65,6 +65,10 @@ interface GridOptions {
   columns?: number
   /** Records every committed edit. */
   spy?: (ref: string, value: unknown) => void
+  /** Optional extra root classes. */
+  className?: string
+  /** Optional children snippet or string. */
+  children?: Snippet | string
 }
 
 /**
@@ -408,5 +412,27 @@ describe('<SpreadsheetGrid> keyboard focus (a11y)', () => {
     // in-cell editor for the selected cell.
     fire(a1, new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     expect(container.querySelector('[data-mol-id="spreadsheet-grid-editor-A1"]')).not.toBeNull()
+  })
+})
+
+describe('<SpreadsheetGrid> composability', () => {
+  it('merges className onto the grid root', () => {
+    const container = mountGrid({ rows: 3, columns: 3, className: 'custom-grid-cls' })
+    const grid = container.querySelector('[role="grid"]')!
+    expect(grid.className).toContain('custom-grid-cls')
+  })
+
+  it('renders children inside the grid container', () => {
+    const container = mountGrid({
+      rows: 3,
+      columns: 3,
+      children: createRawSnippet(() => ({
+        render: () => '<div data-testid="grid-overlay">Grid overlay</div>',
+      })),
+    })
+    const grid = container.querySelector('[role="grid"]')!
+    const overlay = grid.querySelector('[data-testid="grid-overlay"]')
+    expect(overlay).not.toBeNull()
+    expect(overlay?.textContent).toBe('Grid overlay')
   })
 })

@@ -37,6 +37,7 @@ export const TermsPage: Component<TermsPageProps> = (props) => {
         },
       )}
       stackGap={props.stackGap}
+      className={props.className}
     >
       <ResolveNode node={props.children}>
         {(content, hasContent) => (

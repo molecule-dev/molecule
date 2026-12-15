@@ -69,7 +69,7 @@ vi.mock('@molecule/app-ui-vue', async (importOriginal) => {
   }
 })
 
-import { createApp, defineComponent, h } from 'vue'
+import { createApp, defineComponent, h, type VNode } from 'vue'
 
 import type { SearchAutocompleteProps } from '../types.js'
 
@@ -83,16 +83,19 @@ afterEach(() => {
  * Renders a `SearchAutocomplete` and returns the markup it produced.
  * @param props - The component props (`value` required, the rest optional —
  * the helper supplies `onChange` and `onSelect` itself).
+ * @param slot - Optional default slot.
  * @returns The rendered markup.
  */
 const render = (
   props: Partial<SearchAutocompleteProps> & Pick<SearchAutocompleteProps, 'value'>,
+  slot?: () => VNode,
 ): string => {
   const host = document.createElement('div')
   document.body.appendChild(host)
   const app = createApp(
     defineComponent({
-      render: () => h(SearchAutocomplete, { onChange: () => {}, onSelect: () => {}, ...props }),
+      render: () =>
+        h(SearchAutocomplete, { onChange: () => {}, onSelect: () => {}, ...props }, slot),
     }),
   )
   app.mount(host)
@@ -103,6 +106,17 @@ const render = (
 }
 
 describe('SearchAutocomplete (closed state)', () => {
+  it('renders children inside the root and merges className', () => {
+    const props = { value: '', className: 'sa-cls', children: h('span', 'Search help') }
+    const markup = render(props)
+    expect(markup).toContain('<div class="position sa-cls">')
+    expect(markup).toContain('data-input=""')
+    expect(markup).toMatch(/<span>Search help<\/span><\/div>$/)
+    const slotted = render(props, () => h('span', 'Search hint'))
+    expect(slotted).toMatch(/<span>Search hint<\/span><\/div>$/)
+    expect(slotted).not.toContain('Search help')
+  })
+
   it('renders the search input carrying the value', () => {
     const markup = render({ value: 'react' })
     expect(markup).toContain('data-input')

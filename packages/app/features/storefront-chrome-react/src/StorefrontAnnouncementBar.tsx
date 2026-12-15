@@ -11,8 +11,10 @@ import { Box, Link } from '@molecule/app-ui-react/elements'
 
 /** Props for the {@link StorefrontAnnouncementBar} component. */
 export interface StorefrontAnnouncementBarProps {
-  message: ReactNode
+  message?: ReactNode
   cta?: { to: string; label: ReactNode }
+  /** Custom or additional announcement content rendered inside the bar. */
+  children?: ReactNode
   className?: string
 }
 
@@ -20,6 +22,7 @@ export interface StorefrontAnnouncementBarProps {
 export function StorefrontAnnouncementBar({
   message,
   cta,
+  children,
   className,
 }: StorefrontAnnouncementBarProps): JSX.Element {
   const cm = getClassMap()
@@ -48,6 +51,7 @@ export function StorefrontAnnouncementBar({
           </Link>
         </>
       ) : null}
+      {children}
     </Box>
   )
 }

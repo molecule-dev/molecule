@@ -9,6 +9,9 @@
   Svelte), or plain text; every accessible string goes through `t()` so a
   locale switch re-renders it. Events are keyed by their `id`, so a re-passed
   or re-ordered event list keeps each card's DOM the way React's `key` does.
+
+  `children` render inside the timeline's root, after the event rail, as
+  further grid items of that root.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte'
@@ -27,6 +30,7 @@
     showAxisLabels = true,
     dataMolId,
     className,
+    children,
   }: DayTimelineProps = $props()
 
   const cm = $derived(getClassMap())
@@ -254,4 +258,5 @@
       </div>
     {/each}
   </div>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

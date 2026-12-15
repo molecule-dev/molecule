@@ -34,7 +34,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-import { createApp, defineComponent, h, nextTick } from 'vue'
+import { createApp, defineComponent, h, nextTick, type VNodeChild } from 'vue'
 
 import { createSimpleI18nProvider, type I18nProvider } from '@molecule/app-i18n'
 import { I18nKey } from '@molecule/app-vue'
@@ -73,10 +73,18 @@ const markerProvider = (): I18nProvider =>
  * @param provider - The i18n provider to install above the panel.
  * @returns The mounted host element.
  */
-const render = (props: ExifPanelProps, provider: I18nProvider = i18nProvider): HTMLElement => {
+const render = (
+  props: ExifPanelProps,
+  provider: I18nProvider = i18nProvider,
+  children?: VNodeChild[],
+): HTMLElement => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(ExifPanel, props) }))
+  const app = createApp(
+    defineComponent({
+      render: () => h(ExifPanel, props, children ? { default: () => children } : undefined),
+    }),
+  )
   app.provide(I18nKey, provider)
   app.mount(host)
   return host
@@ -233,5 +241,18 @@ describe('<ExifPanel>', () => {
     const host = render({ exif: fullExif, className: 'my-extra-class' })
     const panel = host.querySelector('[data-mol-id="exif-panel"]')
     expect(panel?.className).toContain('my-extra-class')
+  })
+
+  it('renders children inside the panel root', () => {
+    for (const host of [
+      render({ exif: fullExif }, i18nProvider, [h('span', { 'data-child': 'extra' }, 'Histogram')]),
+      render({ exif: fullExif, children: h('span', { 'data-child': 'extra' }, 'Histogram') }),
+    ]) {
+      const panel = host.querySelector('[data-mol-id="exif-panel"]') as HTMLElement
+      const child = panel.querySelector('[data-child="extra"]') as HTMLElement
+      expect(child).not.toBeNull()
+      expect(child.textContent).toBe('Histogram')
+      expect(child.parentElement).toBe(panel)
+    }
   })
 })

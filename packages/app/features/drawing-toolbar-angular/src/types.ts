@@ -38,4 +38,6 @@ export interface DrawingToolbarProps {
   orientation?: 'horizontal' | 'vertical'
   /** Extra classes. */
   className?: string
+  /** Extra controls projected after the tool buttons. */
+  children?: unknown
 }

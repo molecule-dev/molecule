@@ -41,6 +41,7 @@ interface GeneratedPassword {
  * @param props.autoCopy
  * @param props.ariaLabel
  * @param props.dataMolId
+ * @param props.children
  * @param props.className
  * @returns The rendered password generator.
  */
@@ -51,6 +52,7 @@ export function PasswordGenerator({
   autoCopy = false,
   ariaLabel,
   dataMolId,
+  children,
   className,
 }: PasswordGeneratorProps): JSX.Element {
   const cm = getClassMap()
@@ -286,6 +288,7 @@ export function PasswordGenerator({
           {t('password-generator.pick', {}, { defaultValue: 'Use this password' })}
         </Button>
       )}
+      {children}
     </Box>
   )
 }

@@ -8,7 +8,7 @@
  * @module
  */
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { setIconSet } from '@molecule/app-icons'
@@ -92,6 +92,19 @@ describe('PhotoLightbox', () => {
     expect(markup).toContain('role="dialog"')
     expect(markup).toContain('aria-modal="true"')
     expect(markup).toContain('src="/1.jpg"')
+  })
+
+  it('renders children and merges className on the dialog', () => {
+    const markup = render({
+      photos,
+      open: true,
+      onClose: () => {},
+      className: 'extra-class',
+      children: createRawSnippet(() => ({ render: () => '<span>More details</span>' })),
+    })
+    expect(markup).toContain('class="modal extra-class"')
+    expect(markup).toContain('<span>More details</span>')
+    expect(markup.indexOf('More details')).toBeGreaterThan(markup.indexOf('1 / 3'))
   })
 
   it('respects initialIndex', () => {

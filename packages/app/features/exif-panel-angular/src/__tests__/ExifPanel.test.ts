@@ -163,8 +163,12 @@ async function mount(
  * @param props - The props to bind.
  * @returns The mounted host.
  */
-const render = (props: Record<string, unknown>): Promise<Mounted> =>
-  mount(template, ExifPanel as Type<unknown>, props)
+const render = (props: Record<string, unknown>, content = ''): Promise<Mounted> => {
+  const tpl = content
+    ? `<aside mol-exif-panel [exif]="p['exif']" [compact]="p['compact']" [showGps]="p['showGps']" [heading]="p['heading']" [className]="p['className']">${content}</aside>`
+    : template
+  return mount(tpl, ExifPanel as Type<unknown>, props)
+}
 
 const fullExif: ExifData = {
   make: 'Canon',
@@ -320,5 +324,14 @@ describe('<ExifPanel>', () => {
     const { host } = await render({ exif: fullExif, className: 'my-extra-class' })
     const panel = host.querySelector('[data-mol-id="exif-panel"]')
     expect(panel?.className).toContain('my-extra-class')
+  })
+
+  it('renders children inside the panel root', async () => {
+    const { host } = await render({ exif: fullExif }, '<span data-child="extra">Histogram</span>')
+    const panel = host.querySelector('[data-mol-id="exif-panel"]') as HTMLElement
+    const child = panel.querySelector('[data-child="extra"]') as HTMLElement
+    expect(child).not.toBeNull()
+    expect(child.textContent).toBe('Histogram')
+    expect(child.parentElement).toBe(panel)
   })
 })

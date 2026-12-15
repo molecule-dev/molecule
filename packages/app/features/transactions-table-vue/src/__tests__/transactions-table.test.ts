@@ -36,7 +36,14 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 
 import { createApp, defineComponent, h } from 'vue'
 
-import { TransactionsTable } from '../TransactionsTable.js'
+import {
+  TransactionsTable,
+  TransactionsTableBody,
+  TransactionsTableEmpty,
+  TransactionsTableError,
+  TransactionsTableFooter,
+  TransactionsTableHeader,
+} from '../TransactionsTable.js'
 import type { TransactionRowData, TransactionsTableProps } from '../types.js'
 
 afterEach(() => {
@@ -178,5 +185,104 @@ describe('TransactionsTable', () => {
   it('renders a footer after the table', () => {
     const markup = render({ transactions: rows, footer: h('nav', 'Page 1') })
     expect(markup).toContain('<nav>Page 1</nav>')
+  })
+
+  it('renders children without the default table when transactions is omitted and merges className', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(TransactionsTable, { className: 'composed-table' }, () => [
+            h('div', { 'data-custom': '' }, 'Custom ledger'),
+          ]),
+      }),
+    )
+    app.mount(host)
+    const markup = host.innerHTML
+    app.unmount()
+    host.remove()
+    expect(markup).toContain('composed-table')
+    expect(markup).toContain('data-custom=""')
+    expect(markup).toContain('Custom ledger')
+    expect(markup).not.toContain('<table')
+  })
+
+  it('renders compound sub-components with className and dataMolId', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(TransactionsTable, { className: 'composed-table' }, () => [
+            h(
+              TransactionsTableHeader,
+              { className: 'hdr-cls', dataMolId: 'tx-hdr' },
+              () => 'Ledger Header',
+            ),
+            h(
+              TransactionsTableBody,
+              { className: 'body-cls', dataMolId: 'tx-body' },
+              () => 'Ledger Body',
+            ),
+            h(
+              TransactionsTableEmpty,
+              { className: 'empty-cls', dataMolId: 'tx-empty' },
+              () => 'No Entries',
+            ),
+            h(
+              TransactionsTableError,
+              { className: 'err-cls', dataMolId: 'tx-err' },
+              () => 'Load Failed',
+            ),
+            h(
+              TransactionsTableFooter,
+              { className: 'ftr-cls', dataMolId: 'tx-ftr' },
+              () => 'Page 1 of 3',
+            ),
+          ]),
+      }),
+    )
+    app.mount(host)
+    const markup = host.innerHTML
+    app.unmount()
+    host.remove()
+    expect(markup).toContain('data-mol-id="tx-hdr"')
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('Ledger Header')
+    expect(markup).toContain('data-mol-id="tx-body"')
+    expect(markup).toContain('body-cls')
+    expect(markup).toContain('Ledger Body')
+    expect(markup).toContain('data-mol-id="tx-empty"')
+    expect(markup).toContain('empty-cls')
+    expect(markup).toContain('No Entries')
+    expect(markup).toContain('data-mol-id="tx-err"')
+    expect(markup).toContain('role="alert"')
+    expect(markup).toContain('err-cls')
+    expect(markup).toContain('Load Failed')
+    expect(markup).toContain('data-mol-id="tx-ftr"')
+    expect(markup).toContain('ftr-cls')
+    expect(markup).toContain('Page 1 of 3')
+  })
+
+  it('appends custom children alongside transactions data', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(TransactionsTable, { transactions: [rows[0]], className: 'mixed-table' }, () => [
+            h('p', { 'data-summary': '' }, '1 row shown'),
+          ]),
+      }),
+    )
+    app.mount(host)
+    const markup = host.innerHTML
+    app.unmount()
+    host.remove()
+    expect(markup).toContain('mixed-table')
+    expect(markup).toContain('Groceries')
+    expect(markup).toContain('data-summary=""')
+    expect(markup).toContain('1 row shown')
   })
 })

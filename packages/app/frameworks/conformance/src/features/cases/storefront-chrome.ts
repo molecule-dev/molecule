@@ -116,6 +116,11 @@ export const storefrontChromeFeature: FeatureCases = {
           props: { message: 'Sale' },
           interactions: [{ type: 'props', props: { cta: { to: '/sale', label: 'Save now' } } }],
         },
+        {
+          name: 'children only without message',
+          props: { className: 'parity-token' },
+          children: [{ tag: 'strong', children: ['Limited offer'] }],
+        },
       ],
     },
     {
@@ -296,6 +301,11 @@ export const storefrontChromeFeature: FeatureCases = {
             { type: 'props', props: { profileInitials: undefined, profileImageUrl: '/me.png' } },
           ],
         },
+        {
+          name: 'children inside the nav bar',
+          props: { brand: 'Bazaar', isAuthenticated: false },
+          children: [{ tag: 'div', attrs: { 'data-slot': 'nav-extra' }, children: ['Promo'] }],
+        },
       ],
     },
     {
@@ -369,6 +379,121 @@ export const storefrontChromeFeature: FeatureCases = {
               },
             ],
           },
+        },
+        {
+          name: 'children only without legacy props',
+          props: { className: 'parity-token' },
+          children: [{ tag: 'div', attrs: { 'data-custom': '' }, children: ['Custom footer'] }],
+        },
+        {
+          name: 'children alongside legacy content',
+          props: { brand: 'Bazaar', copyright: '© Bazaar' },
+          children: [{ tag: 'div', attrs: { 'data-extra': '' }, children: ['Extra row'] }],
+        },
+        {
+          name: 'composed with compound sub-components as children',
+          children: [
+            {
+              component: 'StorefrontFooterColumns',
+              children: [
+                {
+                  component: 'StorefrontFooterBrand',
+                  children: [
+                    { component: 'StorefrontFooterTitle', children: ['Bazaar'] },
+                    { component: 'StorefrontFooterTagline', children: ['Thoughtful goods'] },
+                  ],
+                },
+                {
+                  component: 'StorefrontFooterColumn',
+                  children: [{ component: 'StorefrontFooterColumnHeading', children: ['Shop'] }],
+                },
+              ],
+            },
+            {
+              component: 'StorefrontFooterBottom',
+              children: [{ component: 'StorefrontFooterCopyright', children: ['© Bazaar'] }],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      component: 'StorefrontFooterColumns',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'footer-columns' },
+          children: ['Columns'],
+        },
+      ],
+    },
+    {
+      component: 'StorefrontFooterBrand',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'footer-brand' },
+          children: ['Bazaar'],
+        },
+      ],
+    },
+    {
+      component: 'StorefrontFooterTitle',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'footer-title' },
+          children: ['Bazaar'],
+        },
+      ],
+    },
+    {
+      component: 'StorefrontFooterTagline',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'footer-tagline' },
+          children: ['Thoughtful goods'],
+        },
+      ],
+    },
+    {
+      component: 'StorefrontFooterColumn',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'footer-column' },
+          children: ['Shop'],
+        },
+      ],
+    },
+    {
+      component: 'StorefrontFooterColumnHeading',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'footer-heading' },
+          children: ['Shop'],
+        },
+      ],
+    },
+    {
+      component: 'StorefrontFooterBottom',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'footer-bottom' },
+          children: ['© Bazaar'],
+        },
+      ],
+    },
+    {
+      component: 'StorefrontFooterCopyright',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'footer-copyright' },
+          children: ['© Bazaar'],
         },
       ],
     },

@@ -25,6 +25,7 @@ import type { OAuthDividerProps } from './types.js'
 export function OAuthDivider({
   labelKey = 'oauth.orContinueWith',
   labelDefault = 'or continue with',
+  children,
   className,
 }: OAuthDividerProps = {}): JSX.Element {
   const cm = getClassMap()
@@ -36,6 +37,7 @@ export function OAuthDivider({
     >
       <Box as="span" className={cm.cn(cm.flex1, cm.separator())} />
       <Text as="span">{t(labelKey, {}, { defaultValue: labelDefault })}</Text>
+      {children}
       <Box as="span" className={cm.cn(cm.flex1, cm.separator())} />
     </Box>
   )

@@ -37,4 +37,8 @@ export interface OnboardingModalProps {
   allowSkip?: boolean
   /** Initial step index (uncontrolled). */
   defaultStep?: number
+  /** Optional composable children projected into the modal body. */
+  children?: unknown
+  /** Extra classes merged onto the modal content container. */
+  className?: string
 }

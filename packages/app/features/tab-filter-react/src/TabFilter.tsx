@@ -36,6 +36,8 @@ export interface TabFilterProps {
    * Pass `false` for the older bare-text-only style (no background).
    */
   filled?: boolean
+  /** Optional custom content rendered inside the tablist. */
+  children?: ReactNode
   /** Extra classes. */
   className?: string
 }
@@ -56,12 +58,52 @@ export function TabFilter({
   onChange,
   scrollable = true,
   filled = true,
+  children,
   className,
 }: TabFilterProps): ReactElement {
   const cm = getClassMap()
   const visibleTabs = defaultTab
     ? [defaultTab, ...tabs.filter((tab) => tab.id !== defaultTab.id)]
     : tabs
+  const tabButtons = visibleTabs.map((t) => {
+    const active = t.id === activeId
+    return (
+      <Pressable
+        as="button"
+        key={t.id}
+        type="button"
+        role="tab"
+        aria-selected={active}
+        // `tabsTrigger` resolves its selected styling from `data-state`,
+        // so the pill's fill/hover comes from the design system rather
+        // than from hand-written classes.
+        data-state={active ? 'active' : 'inactive'}
+        data-mol-id={`tab-filter-${t.id}`}
+        disabled={t.disabled}
+        onClick={() => onChange(t.id)}
+        className={cm.cn(
+          cm.tabsTrigger({
+            variant: filled ? 'solid-rounded' : 'soft-rounded',
+            size: 'md',
+          }),
+          active ? cm.fontWeight('semibold') : cm.fontWeight('medium'),
+          cm.touchTargetCompact,
+        )}
+      >
+        {/* Inner row owns the gap — `tabsTrigger` is already `inline-flex`,
+            so a second display utility on the button would fight it. */}
+        <Box as="span" className={cm.flex({ align: 'center', gap: 'xs' })}>
+          {t.icon}
+          <Box as="span">{t.label}</Box>
+          {t.count !== undefined && (
+            <Text as="span" className={cm.cn(cm.textSize('xs'), cm.fontWeight('medium'))}>
+              ({t.count.toLocaleString()})
+            </Text>
+          )}
+        </Box>
+      </Pressable>
+    )
+  })
   return (
     <Box
       as="div"
@@ -69,45 +111,14 @@ export function TabFilter({
       className={cm.cn(cm.flex({ align: 'center', gap: 'xs' }), className)}
       webStyle={scrollable ? { overflowX: 'auto', whiteSpace: 'nowrap' } : undefined}
     >
-      {visibleTabs.map((t) => {
-        const active = t.id === activeId
-        return (
-          <Pressable
-            as="button"
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            // `tabsTrigger` resolves its selected styling from `data-state`,
-            // so the pill's fill/hover comes from the design system rather
-            // than from hand-written classes.
-            data-state={active ? 'active' : 'inactive'}
-            data-mol-id={`tab-filter-${t.id}`}
-            disabled={t.disabled}
-            onClick={() => onChange(t.id)}
-            className={cm.cn(
-              cm.tabsTrigger({
-                variant: filled ? 'solid-rounded' : 'soft-rounded',
-                size: 'md',
-              }),
-              active ? cm.fontWeight('semibold') : cm.fontWeight('medium'),
-              cm.touchTargetCompact,
-            )}
-          >
-            {/* Inner row owns the gap — `tabsTrigger` is already `inline-flex`,
-                so a second display utility on the button would fight it. */}
-            <Box as="span" className={cm.flex({ align: 'center', gap: 'xs' })}>
-              {t.icon}
-              <Box as="span">{t.label}</Box>
-              {t.count !== undefined && (
-                <Text as="span" className={cm.cn(cm.textSize('xs'), cm.fontWeight('medium'))}>
-                  ({t.count.toLocaleString()})
-                </Text>
-              )}
-            </Box>
-          </Pressable>
-        )
-      })}
+      {children !== undefined && children !== null ? (
+        <>
+          {tabButtons}
+          {children}
+        </>
+      ) : (
+        tabButtons
+      )}
     </Box>
   )
 }

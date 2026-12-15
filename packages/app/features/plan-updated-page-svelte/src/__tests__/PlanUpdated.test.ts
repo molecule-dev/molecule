@@ -8,7 +8,7 @@
  * @module
  */
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { readable } from 'svelte/store'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -99,6 +99,16 @@ describe('PlanUpdated', () => {
     const markup = html()
     expect(markup).toContain('data-mol-id="plan-updated-page"')
     expect(markup).toContain('Thank you!')
+  })
+
+  it('renders children and merges className on the page root', () => {
+    const markup = html({
+      className: 'extra-class',
+      children: createRawSnippet(() => ({ render: () => '<span>More details</span>' })),
+    })
+    expect(markup).toContain('class="maxW mxAuto textCenter sp sp extra-class"')
+    expect(markup).toContain('<span>More details</span>')
+    expect(markup.indexOf('More details')).toBeGreaterThan(markup.indexOf('View receipt'))
   })
 
   // Until the purchase is confirmed server-side the plan is NOT granted, so a

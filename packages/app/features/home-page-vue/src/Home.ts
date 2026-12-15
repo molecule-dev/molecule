@@ -15,11 +15,19 @@
  * @module
  */
 
-import { defineComponent, h, onMounted, onUnmounted, ref } from 'vue'
+import { defineComponent, h, onMounted, onUnmounted, ref, type VNodeChild } from 'vue'
 
 import type { UserProfile } from '@molecule/app-auth'
 import { getClassMap } from '@molecule/app-ui'
 import { useAuth, useI18nProvider } from '@molecule/app-vue'
+
+/** Props for {@link Home}. */
+export interface HomeProps {
+  /** Extra classes merged onto the root container. */
+  className?: string
+  /** Optional custom content rendered below the greeting headline. */
+  children?: VNodeChild
+}
 
 /**
  * Authenticated home page — a personalized greeting headline.
@@ -32,7 +40,11 @@ import { useAuth, useI18nProvider } from '@molecule/app-vue'
  */
 export const Home = defineComponent({
   name: 'Home',
-  setup() {
+  props: {
+    className: String,
+    children: null,
+  },
+  setup(props, { slots }) {
     const cm = getClassMap()
     const provider = useI18nProvider()
     const auth = useAuth<UserProfile>()
@@ -67,8 +79,15 @@ export const Home = defineComponent({
       // not `Hello,  World!`).
       const headline = `${provider.t('home.greeting')}${user?.name || user?.email || provider.t('home.world')}!`
 
-      return h('div', { class: cm.cn(cm.textCenter, cm.sp('py', 12)) }, [
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null && props.children !== false
+          ? [props.children]
+          : []
+
+      return h('div', { class: cm.cn(cm.textCenter, cm.sp('py', 12), props.className) }, [
         h('h2', { class: cm.cn(cm.textSize('3xl'), cm.fontWeight('bold')) }, headline),
+        ...defaultChildren,
       ])
     }
   },

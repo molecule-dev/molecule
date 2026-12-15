@@ -250,6 +250,16 @@ describe('MessageMeta', () => {
     })
     expect(m.host.innerHTML).toContain('meta-cls')
   })
+
+  it('renders children', async () => {
+    const m = await render(
+      `<div mol-message-meta className="meta-custom"><span data-child="">Edited</span></div>`,
+      MessageMeta,
+    )
+    expect(m.host.innerHTML).toContain('meta-custom')
+    expect(m.host.innerHTML).toContain('data-child=""')
+    expect(m.host.innerHTML).toContain('Edited')
+  })
 })
 
 describe('MessageAttachments', () => {
@@ -301,6 +311,16 @@ describe('MessageAttachments', () => {
     )
     expect(m.host.innerHTML).toContain('att-cls')
   })
+
+  it('renders children', async () => {
+    const m = await render(
+      `<div mol-message-attachments className="att-custom"><div data-child="">Custom attachment</div></div>`,
+      MessageAttachments,
+    )
+    expect(m.host.innerHTML).toContain('att-custom')
+    expect(m.host.innerHTML).toContain('data-child=""')
+    expect(m.host.innerHTML).toContain('Custom attachment')
+  })
 })
 
 describe('MessageReactions', () => {
@@ -341,6 +361,16 @@ describe('MessageReactions', () => {
       className: 'rx-cls',
     })
     expect(m.host.innerHTML).toContain('rx-cls')
+  })
+
+  it('renders children', async () => {
+    const m = await render(
+      `<div mol-message-reactions className="rx-custom"><span data-child="">Custom chip</span></div>`,
+      MessageReactions,
+    )
+    expect(m.host.innerHTML).toContain('rx-custom')
+    expect(m.host.innerHTML).toContain('data-child=""')
+    expect(m.host.innerHTML).toContain('Custom chip')
   })
 })
 
@@ -432,6 +462,16 @@ describe('ThreadIndicator', () => {
     await m.setProps({ lastReplyAt: null })
     expect(tags(m.host.querySelector('button')!)).toEqual(['span'])
   })
+
+  it('renders children', async () => {
+    const m = await render(
+      `<button mol-thread-indicator [replyCount]="2" className="thr-custom"><span data-child="">Unread</span></button>`,
+      ThreadIndicator,
+    )
+    expect(m.host.innerHTML).toContain('thr-custom')
+    expect(m.host.innerHTML).toContain('data-child=""')
+    expect(m.host.innerHTML).toContain('Unread')
+  })
 })
 
 describe('MessageBubble', () => {
@@ -474,6 +514,23 @@ describe('MessageBubble', () => {
       className: 'bub-cls',
     })
     expect(m.host.innerHTML).toContain('bub-cls')
+  })
+
+  it('renders children', async () => {
+    const m = await render(
+      `<article mol-message-bubble [message]="p['message']" className="bub-custom"><div data-child="">Extra bubble</div></article>`,
+      MessageBubble,
+      { message: msg('a') },
+    )
+    expect(m.host.innerHTML).toContain('bub-custom')
+    expect(m.host.innerHTML).toContain('data-child=""')
+    expect(m.host.innerHTML).toContain('Extra bubble')
+
+    const composed = await render(
+      `<article mol-message-bubble [isSelf]="true"><p>Composed bubble</p></article>`,
+      MessageBubble,
+    )
+    expect(composed.host.innerHTML).toContain('Composed bubble')
   })
 })
 
@@ -569,6 +626,16 @@ describe('MessageList', () => {
     await m.setProps({ messages: [msg('a')] })
     expect(tags()).toEqual(['i', 'div', 'i'])
   })
+
+  it('renders children', async () => {
+    const m = await render(
+      `<mol-message-list className="list-custom"><div data-child="">Typing indicator</div></mol-message-list>`,
+      MessageList,
+    )
+    expect(m.host.innerHTML).toContain('list-custom')
+    expect(m.host.innerHTML).toContain('data-child=""')
+    expect(m.host.innerHTML).toContain('Typing indicator')
+  })
 })
 
 describe('MessageComposer', () => {
@@ -618,5 +685,16 @@ describe('MessageComposer', () => {
       className: 'comp-cls',
     })
     expect(m.host.innerHTML).toContain('comp-cls')
+  })
+
+  it('renders children', async () => {
+    const m = await render(
+      `<div mol-message-composer [onSubmit]="p['onSubmit']" className="comp-custom"><span data-child="">Voice</span></div>`,
+      MessageComposer,
+      { onSubmit: () => {} },
+    )
+    expect(m.host.innerHTML).toContain('comp-custom')
+    expect(m.host.innerHTML).toContain('data-child=""')
+    expect(m.host.innerHTML).toContain('Voice')
   })
 })

@@ -10,7 +10,7 @@
  * renders the real Svelte `Button` over the stubbed map.
  */
 
-import { flushSync, mount, tick, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { copyTextWithFallback } from '@molecule/app-clipboard'
@@ -121,6 +121,14 @@ beforeEach(() => {
 })
 
 describe('SecretRow', () => {
+  it('renders children inside the root and merges className', () => {
+    const children = createRawSnippet(() => ({ render: () => '<span>Secret help</span>' }))
+    const root = mountRow({ secret: secret(), className: 'sr-cls', children }).firstElementChild
+    expect(root?.className).toBe('flex-[object Object] sp-py-2 sr-cls')
+    expect(root?.textContent).toContain('Copy')
+    expect(root?.lastElementChild?.outerHTML).toBe('<span>Secret help</span>')
+  })
+
   it('renders the secret key and description', () => {
     const markup = render({ secret: secret({ description: 'Stripe API key' }) })
     expect(markup).toContain('STRIPE_API_KEY')

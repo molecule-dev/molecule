@@ -96,7 +96,9 @@ export const QueryContent = Object.assign(
     props: QueryContentProps<T> | QueryRecordContentProps<T, Id>,
     ctx: { slots: QueryContentSlots<T> },
   ): VNodeChild {
-    const { query, recordKey, pending, missing, error, empty } = props
+    const { query, recordKey, className, pending, missing, error, empty } = props
+    const wrap = (node: VNodeChild): VNodeChild =>
+      className ? h('div', { class: className }, node != null ? [node] : []) : node
     const hasMissingFallback = missing !== undefined || typeof ctx.slots.missing === 'function'
     // Vue keeps every declared prop on the props object, so the presence test is the value's type.
     const identified = typeof (props as { getRecordId?: unknown }).getRecordId === 'function'
@@ -108,26 +110,29 @@ export const QueryContent = Object.assign(
     ) {
       if (query.status === 'error') {
         if (hasMissingFallback && isNotFoundError(query.error))
-          return missing ?? ctx.slots.missing?.() ?? null
-        if (error) return error(query.error ?? new Error('The query failed without an error.'))
+          return wrap(missing ?? ctx.slots.missing?.() ?? null)
+        if (error)
+          return wrap(error(query.error ?? new Error('The query failed without an error.')))
       }
-      return pending ?? ctx.slots.pending?.() ?? null
+      return wrap(pending ?? ctx.slots.pending?.() ?? null)
     }
-    if (data === null) return missing ?? ctx.slots.missing?.() ?? null
+    if (data === null) return wrap(missing ?? ctx.slots.missing?.() ?? null)
     if (identified) {
       const record = props as QueryRecordContentProps<T, Id>
       const id = record.getRecordId(data)
       // No identity means no record-specific action: the branch stays pending.
-      if (id == null || id === '') return pending ?? ctx.slots.pending?.() ?? null
+      if (id == null || id === '') return wrap(pending ?? ctx.slots.pending?.() ?? null)
       const content = empty?.when(data)
         ? (empty.render?.(data) ?? null)
         : (record.children(data, id) ?? null)
-      return withRecordKey(recordKey, h(Fragment, { key: id }, [content]))
+      return wrap(withRecordKey(recordKey, h(Fragment, { key: id }, [content])))
     }
     const plain = props as QueryContentProps<T>
-    if (empty?.when(data)) return withRecordKey(recordKey, empty.render?.(data) ?? null)
-    if (plain.children) return withRecordKey(recordKey, plain.children(data))
-    return withRecordKey(recordKey, ctx.slots.default?.({ data }) ?? null)
+    if (empty?.when(data)) return wrap(withRecordKey(recordKey, empty.render?.(data) ?? null))
+    if (typeof plain.children === 'function')
+      return wrap(withRecordKey(recordKey, plain.children(data)))
+    if (plain.children !== undefined) return wrap(withRecordKey(recordKey, plain.children))
+    return wrap(withRecordKey(recordKey, ctx.slots.default?.({ data }) ?? null))
   },
   // Declared so Vue extracts these from attrs instead of inheriting them onto
   // whatever the branches render.
@@ -141,6 +146,7 @@ export const QueryContent = Object.assign(
       'empty',
       'recordKey',
       'getRecordId',
+      'className',
     ],
   },
 )

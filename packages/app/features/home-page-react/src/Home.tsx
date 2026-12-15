@@ -1,9 +1,17 @@
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 
 import type { UserProfile } from '@molecule/app-auth'
 import { useAuth, useTranslation } from '@molecule/app-react'
 import { getClassMap } from '@molecule/app-ui'
 import { Box, Text } from '@molecule/app-ui-react/elements'
+
+/** Props for {@link Home}. */
+export interface HomeProps {
+  /** Extra classes merged onto the root container. */
+  className?: string
+  /** Optional custom content rendered below the greeting headline. */
+  children?: ReactNode
+}
 
 /**
  * Authenticated home page — a personalized greeting headline.
@@ -16,8 +24,9 @@ import { Box, Text } from '@molecule/app-ui-react/elements'
  * fully translated out of the box. Apps can override `home.greeting`
  * per-app (e.g. note-taking's "Hello, {{name}}.") simply by including
  * the key in their own locale `ui.ts`.
+ * @param props - Component props (see {@link HomeProps}).
  */
-export function Home(): JSX.Element {
+export function Home({ className, children }: HomeProps = {}): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
   const { user } = useAuth<UserProfile>()
@@ -28,10 +37,11 @@ export function Home(): JSX.Element {
   const headline = `${t('home.greeting')}${user?.name || user?.email || t('home.world')}!`
 
   return (
-    <Box as="div" className={cm.cn(cm.textCenter, cm.sp('py', 12))}>
+    <Box as="div" className={cm.cn(cm.textCenter, cm.sp('py', 12), className)}>
       <Text as="h2" className={cm.cn(cm.textSize('3xl'), cm.fontWeight('bold'))}>
         {headline}
       </Text>
+      {children}
     </Box>
   )
 }

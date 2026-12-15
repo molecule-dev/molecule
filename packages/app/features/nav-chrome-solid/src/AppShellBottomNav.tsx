@@ -20,7 +20,7 @@ import type { AppShellBottomNavProps } from './types.js'
 export const AppShellBottomNav: Component<AppShellBottomNavProps> = (props) => {
   const { t } = useTranslation()
   const cm = getClassMap()
-  const items = (): AppShellBottomNavProps['items'] => props.items ?? []
+  const items = (): NonNullable<AppShellBottomNavProps['items']> => props.items ?? []
   /** The nav region's accessible name (locale-reactive). */
   const navLabel = (): string => t('navChrome.aria.bottom', undefined, { defaultValue: 'Bottom' })
 
@@ -46,6 +46,7 @@ export const AppShellBottomNav: Component<AppShellBottomNavProps> = (props) => {
           </button>
         )}
       </For>
+      {props.children}
     </nav>
   )
 }

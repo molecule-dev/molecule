@@ -37,6 +37,8 @@ export interface StepperProps {
   onStepClick?: (stepId: string, index: number) => void
   /** Extra classes. */
   className?: string
+  /** Optional children rendered inside the stepper container. */
+  children?: ReactNode
 }
 
 /**
@@ -56,6 +58,7 @@ export function Stepper({
   orientation = 'horizontal',
   onStepClick,
   className,
+  children,
 }: StepperProps): JSX.Element {
   const cm = getClassMap()
   /**
@@ -95,6 +98,7 @@ export function Stepper({
             </Box>
           ))}
         </Box>
+        {children}
       </Box>
     )
   }
@@ -134,6 +138,7 @@ export function Stepper({
             </Pressable>
           )
         })}
+        {children}
       </Box>
     )
   }
@@ -199,6 +204,7 @@ export function Stepper({
           </Box>
         )
       })}
+      {children}
     </Box>
   )
 }

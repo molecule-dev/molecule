@@ -42,6 +42,9 @@ export function formatHour(hour: number): string {
  * gridlines and one absolutely-positioned card per event. Node-valued event
  * fields (`title`, `subtitle`) are `ng-template` references rendered through
  * {@link NgTemplateOutlet}; string / number fields render as text.
+ *
+ * Content projected between the host element's tags (`children`) renders inside
+ * that root, after the event rail, as further grid items of it.
  */
 @Component({
   selector: 'div[mol-day-timeline]',
@@ -96,6 +99,7 @@ export function formatHour(hour: number): string {
         </div>
       }
     </div>
+    <ng-content></ng-content>
   `,
 })
 export class DayTimeline {

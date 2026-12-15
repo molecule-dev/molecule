@@ -47,12 +47,14 @@ export const PrivacyPage = defineComponent({
       type: Number as PropType<SpacingScale>,
       default: undefined,
     },
+    children: null,
+    className: String,
   },
   setup(props: PrivacyPageProps, { slots }) {
     const { t } = useTranslation()
 
     return (): VNode => {
-      const body: VNodeChild[] = toChildArray(slots.default?.())
+      const body: VNodeChild[] = toChildArray(slots.default ? slots.default() : props.children)
 
       return h(
         LegalPageLayout,
@@ -66,6 +68,7 @@ export const PrivacyPage = defineComponent({
             },
           ),
           stackGap: props.stackGap,
+          className: props.className,
         },
         {
           default: () =>

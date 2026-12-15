@@ -82,18 +82,20 @@ interface Mounted {
  *
  * @param component - The component class under test.
  * @param props - The props object the template reads as `p['key']`.
+ * @param content - Optional projected child markup.
  * @returns The mounted host.
  */
 async function mount(
   component: Type<unknown>,
   props: Record<string, unknown> = {},
+  content = '',
 ): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
     imports: [component],
     changeDetection: ChangeDetectionStrategy.Eager,
-    template: TEMPLATE,
+    template: content ? TEMPLATE.replace('</div>', `${content}</div>`) : TEMPLATE,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -133,10 +135,11 @@ const mounted: Mounted[] = []
  * Mounts a {@link VideoScrubber} and returns its host element.
  *
  * @param props - The scrubber props.
+ * @param content - Optional projected child markup.
  * @returns The host element holding the rendered component.
  */
-async function render(props: Record<string, unknown>): Promise<HTMLElement> {
-  const instance = await mount(VideoScrubber, props)
+async function render(props: Record<string, unknown>, content = ''): Promise<HTMLElement> {
+  const instance = await mount(VideoScrubber, props, content)
   mounted.push(instance)
   return instance.host
 }
@@ -744,5 +747,20 @@ describe('<VideoScrubber>', () => {
     const root = container.querySelector('[data-mol-id="video-scrubber"]')
     expect(root?.getAttribute('data-fps')).toBe('24')
     expect(root?.getAttribute('data-frame')).toBe('24')
+  })
+
+  it('renders custom children inside the root element', async () => {
+    const container = await render(
+      { duration: 60, currentTime: 0 },
+      '<span data-testid="scrubber-child">Extra overlay</span>',
+    )
+    const root = container.querySelector('[data-mol-id="video-scrubber"]')
+    expect(root?.querySelector('[data-testid="scrubber-child"]')?.textContent).toBe('Extra overlay')
+  })
+
+  it('merges className onto the root element', async () => {
+    const container = await render({ duration: 60, currentTime: 0, className: 'custom-scrubber' })
+    const root = container.querySelector('[data-mol-id="video-scrubber"]')
+    expect(root?.className).toContain('custom-scrubber')
   })
 })

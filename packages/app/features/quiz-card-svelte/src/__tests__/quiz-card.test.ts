@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import QuizCard from '../QuizCard.svelte'
 import type { QuizCardProps } from '../types.js'
+import QuizCardComposition from './QuizCardComposition.svelte'
 
 /** A snippet rendering the given markup, the way a caller fills a slot. */
 const raw = (html: string): Snippet => createRawSnippet(() => ({ render: () => html }))
@@ -80,5 +81,47 @@ describe('QuizCard', () => {
   it('forwards className onto the Card', () => {
     const markup = render({ question: 'Q', options, className: 'qc-cls' })
     expect(markup).toContain('qc-cls')
+  })
+
+  it('renders children below the legacy quiz content', () => {
+    const markup = render({
+      question: 'Q',
+      options,
+      children: raw('<div data-extra="">Hint</div>'),
+    })
+    expect(markup).toContain('Q')
+    expect(markup).toContain('data-extra=""')
+    expect(markup).toContain('Hint')
+  })
+
+  it('renders custom children without legacy question or options props', () => {
+    const markup = render({
+      className: 'custom-quiz',
+      children: raw('<div data-custom="">Custom prompt</div>'),
+    })
+    expect(markup).toContain('custom-quiz')
+    expect(markup).toContain('Custom prompt')
+    expect(markup).not.toContain('<h2')
+    expect(markup).not.toContain('Submit answer')
+  })
+
+  it('composes compound sub-components with className and dataMolId', () => {
+    const instance = mount(QuizCardComposition, { target: document.body, props: {} })
+    flushSync()
+    const markup = document.body.innerHTML
+    unmount(instance)
+    document.body.innerHTML = ''
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('data-mol-id="qc-hdr"')
+    expect(markup).toContain('prg-cls')
+    expect(markup).toContain('data-mol-id="qc-prg"')
+    expect(markup).toContain('qst-cls')
+    expect(markup).toContain('data-mol-id="qc-qst"')
+    expect(markup).toContain('opt-cls')
+    expect(markup).toContain('data-mol-id="qc-opt"')
+    expect(markup).toContain('exp-cls')
+    expect(markup).toContain('data-mol-id="qc-exp"')
+    expect(markup).toContain('ftr-cls')
+    expect(markup).toContain('data-mol-id="qc-ftr"')
   })
 })

@@ -18,7 +18,7 @@
     brandTo = '/',
     links = [],
     actions = [],
-    isAuthenticated,
+    isAuthenticated = false,
     profileImageUrl,
     profileInitials,
     profileImageAlt,
@@ -27,6 +27,7 @@
     unauthedMenu = [],
     onSignOut,
     signOutLabel,
+    children,
     className,
   }: StorefrontTopNavProps = $props()
 
@@ -119,7 +120,7 @@
         class={cm.cn(cm.textSize('2xl'), cm.textPrimary, cm.storefrontChromeTopNavBrand)}
         data-mol-id="brand-logo-01"
         to={brandTo}
-        >{#if typeof brand === 'function'}{@render brand?.()}{:else}{brand}{/if}</Link
+        >{#if typeof brand === 'function'}{@render brand?.()}{:else if brand != null}{brand}{/if}</Link
       >
     </div>
 
@@ -137,6 +138,8 @@
         {/each}
       </ul>
     {/if}
+
+    {#if typeof children === 'function'}{@render children?.()}{:else if children != null}{children}{/if}
 
     <div class={cm.cn(cm.flex({ align: 'center', gap: 4 }))} data-mol-id="nav-actions-01">
       {#each actions as action (action.to)}

@@ -19,6 +19,7 @@
     actions,
     showLabels = false,
     className,
+    children,
   }: FilterBarProps = $props()
 
   const cm = $derived(getClassMap())
@@ -160,4 +161,5 @@
     </Button>
   {/if}
   {#if actions}{@render actions?.()}{/if}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

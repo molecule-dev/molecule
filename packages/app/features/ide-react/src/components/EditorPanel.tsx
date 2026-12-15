@@ -9,13 +9,13 @@ import { useEffect, useRef, useState } from 'react'
 import { useCallback } from 'react'
 
 import type { EditorConfig, FixWithAIRequest } from '@molecule/app-code-editor'
-import type { EditorPanelProps } from '@molecule/app-ide-panel-logic'
 import { getLogger } from '@molecule/app-logger'
 import { useEditor, useEditorProvider, useThemeMode, useTranslation } from '@molecule/app-react'
 import { useEffectEvent } from '@molecule/app-react/render'
 import { getClassMap } from '@molecule/app-ui'
 
 import { useNarrowViewport } from '../hooks/useViewport.js'
+import type { EditorPanelProps } from '../types.js'
 import { TabBar } from './TabBar.js'
 
 const logger = getLogger('editor-panel')
@@ -77,6 +77,7 @@ function injectCountdownStyle(): void {
  * @returns The rendered editor panel element.
  */
 export function EditorPanel({
+  children,
   className,
   readOnly,
   onActiveFileChange,
@@ -351,6 +352,7 @@ export function EditorPanel({
           </div>
         )}
       </div>
+      {children}
     </div>
   )
 }

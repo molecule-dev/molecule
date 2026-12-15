@@ -107,6 +107,168 @@ export const jobListingRowFeature: FeatureCases = {
             { type: 'props', props: { leading: '', company: 'Acme Corp', salary: '$120k' } },
           ],
         },
+        {
+          name: 'children only',
+          props: { className: 'parity-token' },
+          children: [{ tag: 'strong', children: ['Custom listing'] }],
+        },
+        {
+          name: 'legacy fields alongside children',
+          props: { company: 'Acme Corp', location: 'Remote' },
+          slots: { title: [{ tag: 'strong', children: ['Staff Engineer'] }] },
+          children: [{ tag: 'span', children: ['Recently updated'] }],
+        },
+        {
+          name: 'composed job listing with clickable title and separate actions',
+          callbacks: ['onClick'],
+          children: [
+            { component: 'JobListingRowLeading', children: leading },
+            {
+              component: 'JobListingRowBody',
+              children: [
+                { component: 'JobListingRowTitle', children: ['Staff Engineer'] },
+                { component: 'JobListingRowCompany', children: ['Acme Corp'] },
+                {
+                  component: 'JobListingRowMeta',
+                  children: [
+                    { component: 'JobListingRowLocation', children: ['Remote'] },
+                    { component: 'JobListingRowType', children: ['Full-time'] },
+                    { component: 'JobListingRowSalary', children: ['$120k'] },
+                    { component: 'JobListingRowPostedAt', children: ['Yesterday'] },
+                  ],
+                },
+                { component: 'JobListingRowTags', children: tags },
+              ],
+            },
+            { component: 'JobListingRowActions', children: actions },
+          ],
+          interactions: [
+            { type: 'click', selector: '[data-actions]' },
+            { type: 'click', selector: '[data-tag]' },
+            { type: 'click', selector: '[data-mol-id="job-listing-row-open"]' },
+          ],
+        },
+        {
+          name: 'explicit accessible name with custom children',
+          props: { ariaLabel: 'Open listing' },
+          callbacks: ['onClick'],
+          children: [{ tag: 'span', children: ['Custom listing'] }],
+        },
+        {
+          name: 'default accessible name with custom children points at row content',
+          callbacks: ['onClick'],
+          children: [{ tag: 'span', children: ['Custom listing'] }],
+        },
+      ],
+    },
+    {
+      component: 'JobListingRowLeading',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'listing-leading' },
+          children: leading,
+        },
+      ],
+    },
+    {
+      component: 'JobListingRowBody',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'listing-body' },
+          children: [{ tag: 'span', children: ['Job listing body'] }],
+        },
+      ],
+    },
+    {
+      component: 'JobListingRowTitle',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'listing-title' },
+          children: [{ tag: 'strong', children: ['Senior Engineer'] }],
+        },
+      ],
+    },
+    {
+      component: 'JobListingRowCompany',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'listing-company' },
+          children: ['Acme Corp'],
+        },
+      ],
+    },
+    {
+      component: 'JobListingRowMeta',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'listing-meta' },
+          children: [{ tag: 'span', children: ['Office'] }],
+        },
+      ],
+    },
+    {
+      component: 'JobListingRowLocation',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'listing-location' },
+          children: ['Remote'],
+        },
+      ],
+    },
+    {
+      component: 'JobListingRowType',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'listing-type' },
+          children: ['Full-time'],
+        },
+      ],
+    },
+    {
+      component: 'JobListingRowSalary',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'listing-salary' },
+          children: ['$120k'],
+        },
+      ],
+    },
+    {
+      component: 'JobListingRowPostedAt',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'listing-posted-at' },
+          children: ['Yesterday'],
+        },
+      ],
+    },
+    {
+      component: 'JobListingRowTags',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'listing-tags' },
+          children: tags,
+        },
+      ],
+    },
+    {
+      component: 'JobListingRowActions',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'listing-actions' },
+          children: actions,
+        },
       ],
     },
   ],

@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { JSX } from 'solid-js'
+
 /** HTTP method verb for a request. */
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS'
 
@@ -48,4 +50,6 @@ export interface HttpInspectorProps {
   response?: HttpResponse | null
   /** Extra classes on the outer wrapper. */
   className?: string
+  /** Optional custom content rendered inside the inspector. */
+  children?: JSX.Element
 }

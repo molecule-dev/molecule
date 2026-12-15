@@ -29,7 +29,7 @@ import { getClassMap, type UIClassMap } from '@molecule/app-ui'
     '[class]': 'classes()',
   },
   template: `<span [class]="lineClasses()"></span><span>{{ labelText() }}</span
-    ><span [class]="lineClasses()"></span>`,
+    ><ng-content></ng-content><span [class]="lineClasses()"></span>`,
 })
 export class OAuthDivider {
   /** i18n key for the divider label (default `'oauth.orContinueWith'`). */

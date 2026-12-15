@@ -75,15 +75,16 @@ const mounted: Mounted[] = []
  * Angular app would write it.
  *
  * @param props - The inputs the template binds as `p['name']`.
+ * @param projected - Optional SVG markup projected into `<ng-content>`.
  * @returns The mounted host.
  */
-async function render(props: Record<string, unknown> = {}): Promise<Mounted> {
+async function render(props: Record<string, unknown> = {}, projected = ''): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
     imports: [WordCloud as Type<unknown>],
     changeDetection: ChangeDetectionStrategy.Eager,
-    template: `<svg mol-word-cloud [words]="p['words']" [width]="p['width']" [height]="p['height']" [minFontSize]="p['minFontSize']" [maxFontSize]="p['maxFontSize']" [colorScale]="p['colorScale']" [orientation]="p['orientation']" [onWordClick]="p['onWordClick']" [ariaLabel]="p['ariaLabel']" [className]="p['className']"></svg>`,
+    template: `<svg mol-word-cloud [words]="p['words']" [width]="p['width']" [height]="p['height']" [minFontSize]="p['minFontSize']" [maxFontSize]="p['maxFontSize']" [colorScale]="p['colorScale']" [orientation]="p['orientation']" [onWordClick]="p['onWordClick']" [ariaLabel]="p['ariaLabel']" [className]="p['className']">${projected}</svg>`,
   })(
     class SpecHost {
       /** The inputs the template binds. */
@@ -376,5 +377,17 @@ describe('<WordCloud>', () => {
     expect(big.getAttribute('font-size')).toBe('50')
     const small = m.host.querySelector('[data-mol-id="word-cloud-word-a"]')!
     expect(small.getAttribute('font-size')).toBe('10')
+  })
+
+  it('renders children and merges className', async () => {
+    const m = await render(
+      { words: [{ text: 'hello', value: 1 }], className: 'custom-wc' },
+      '<svg:g data-extra=""><svg:title>Custom layer</svg:title></svg:g>',
+    )
+    const svg = m.host.querySelector('svg')
+    expect(svg).not.toBeNull()
+    expect(svg!.getAttribute('class')).toContain('custom-wc')
+    expect(svg!.querySelector('[data-extra]')).not.toBeNull()
+    expect(svg!.textContent).toContain('Custom layer')
   })
 })

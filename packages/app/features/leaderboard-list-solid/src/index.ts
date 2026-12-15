@@ -9,6 +9,10 @@
  * own. It is the Solid counterpart of `@molecule/app-leaderboard-list-react`:
  * same props and the same DOM for the same input.
  *
+ * Use `LeaderboardListHeader`, `LeaderboardListTitle`, `LeaderboardListActions`,
+ * `LeaderboardListBody`, and `LeaderboardListEmptyState` to arrange those regions
+ * directly inside the list.
+ *
  * @example
  * ```tsx
  * import { LeaderboardList } from '@molecule/app-leaderboard-list-solid'

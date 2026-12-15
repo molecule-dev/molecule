@@ -230,6 +230,7 @@ export function MuscleGroupBadge({
   accentColor,
   dataMolId,
   className,
+  children,
 }: MuscleGroupBadgeProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -278,6 +279,7 @@ export function MuscleGroupBadge({
       >
         {resolvedLabel}
       </Text>
+      {children}
     </Box>
   )
 }

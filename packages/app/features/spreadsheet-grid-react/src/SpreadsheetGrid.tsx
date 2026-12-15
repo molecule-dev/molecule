@@ -1,4 +1,12 @@
-import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  type ReactElement,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 
 import { copyTextWithFallback } from '@molecule/app-clipboard'
 import { useTranslation } from '@molecule/app-react'
@@ -64,6 +72,10 @@ export interface SpreadsheetGridProps {
    * (`'=A1+B1'` → evaluated number) or custom formatting.
    */
   renderCell?: (value: CellValue | undefined, ref: CellRef) => ReactElement | string
+  /** Extra classes merged onto the grid root element. */
+  className?: string
+  /** Optional children rendered inside the grid container. */
+  children?: ReactNode
 }
 
 /**
@@ -102,6 +114,8 @@ export function SpreadsheetGrid(props: SpreadsheetGridProps): ReactElement {
     viewportHeight = 360,
     dataMolId,
     renderCell,
+    className,
+    children,
   } = props
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -444,7 +458,7 @@ export function SpreadsheetGrid(props: SpreadsheetGridProps): ReactElement {
       aria-rowcount={rows}
       aria-colcount={columns}
       aria-label={t('spreadsheetGrid.label', undefined, { defaultValue: 'Spreadsheet' })}
-      className={cm.cn(cm.spreadsheetGridRoot, cm.spreadsheetGridRootBorder)}
+      className={cm.cn(cm.spreadsheetGridRoot, cm.spreadsheetGridRootBorder, className)}
       webStyle={containerStyle}
       onKeyDown={handleKeyDown}
       onPasteText={handlePaste}
@@ -748,6 +762,7 @@ export function SpreadsheetGrid(props: SpreadsheetGridProps): ReactElement {
       >
         {totalGridWidth}×{totalGridHeight}
       </Text>
+      {children}
     </Box>
   )
 }

@@ -9,7 +9,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp, defineComponent, h } from 'vue'
+import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
 import { setClassMap, type UIClassMap } from '@molecule/app-ui'
@@ -55,12 +55,12 @@ const apps: ReturnType<typeof createApp>[] = []
  * @param props - The waveform props.
  * @returns The host element holding the rendered component.
  */
-function render(props: AudioWaveformProps): HTMLElement {
+function render(props: AudioWaveformProps, slot?: () => VNodeChild[]): HTMLElement {
   const host = document.createElement('div')
   document.body.appendChild(host)
   const app = createApp(
     defineComponent({
-      render: () => h(AudioWaveform, props),
+      render: () => h(AudioWaveform, props, slot ? { default: slot } : undefined),
     }),
   )
   app.mount(host)
@@ -256,5 +256,21 @@ describe('<AudioWaveform>', () => {
     const progressGroup = container.querySelector('[data-mol-id="audio-waveform-bars-progress"]')
     expect(baseGroup?.getAttribute('fill')).toBe('#123456')
     expect(progressGroup?.getAttribute('fill')).toBe('#abcdef')
+  })
+
+  it('renders children inside the waveform container', () => {
+    const container = render({ peaks, duration: 60 }, () => [
+      h('span', { 'data-mol-id': 'waveform-caption' }, '00:30 / 01:00'),
+    ])
+    const root = container.querySelector('[data-mol-id="audio-waveform"]')!
+    const caption = root.querySelector('[data-mol-id="waveform-caption"]')
+    expect(caption?.textContent).toBe('00:30 / 01:00')
+    expect(caption?.parentElement).toBe(root)
+  })
+
+  it('merges className onto the root element', () => {
+    const container = render({ peaks, duration: 60, className: 'custom-waveform' })
+    const root = container.querySelector('[data-mol-id="audio-waveform"]')!
+    expect(root.className.split(/\s+/)).toContain('custom-waveform')
   })
 })

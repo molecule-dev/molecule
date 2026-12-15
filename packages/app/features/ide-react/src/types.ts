@@ -7,6 +7,7 @@
 import type { ErrorInfo, ReactNode } from 'react'
 
 import type { ChatStreamEvent } from '@molecule/app-ai-chat'
+import type * as PanelLogic from '@molecule/app-ide-panel-logic'
 import type {
   Activity as ActivityFromCard,
   ChatEventCardAction,
@@ -38,7 +39,8 @@ export interface WorkspaceLayoutProps {
  * actions, etc.).
  */
 export interface ChatPanelProps {
-  projectId: string
+  children?: ReactNode
+  projectId?: string
   endpoint?: string
   /** If provided, auto-send this message once on mount (e.g., prompt from landing page). */
   initialMessage?: string
@@ -452,6 +454,7 @@ export interface ChatPanelProps {
 
 /** Props for the {@link PreviewPanel} — the live app preview (iframe + device frame + URL bar). */
 export interface PreviewPanelProps {
+  children?: ReactNode
   /** Custom loading indicator shown while the dev server is starting. */
   loadingIndicator?: ReactNode
   /**
@@ -569,6 +572,7 @@ export interface QuickPickerItem {
  * Properties for the reusable quick picker overlay.
  */
 export interface QuickPickerProps {
+  children?: ReactNode
   /** Items to display and filter. */
   items: QuickPickerItem[]
   /** Placeholder text for the search input. */
@@ -583,3 +587,38 @@ export interface QuickPickerProps {
   initialQuery?: string
   className?: string
 }
+
+interface PanelContent {
+  children?: ReactNode
+  className?: string
+}
+
+/** CommandPalette configuration and content. */
+export type CommandPaletteProps = PanelLogic.CommandPaletteProps & PanelContent
+
+/** DeviceFrameSelector configuration and content. */
+export type DeviceFrameSelectorProps = PanelLogic.DeviceFrameSelectorProps & PanelContent
+
+/** EditorPanel configuration and content. */
+export type EditorPanelProps = PanelLogic.EditorPanelProps & PanelContent
+
+/** FileExplorer configuration and content. */
+export type FileExplorerProps = PanelLogic.FileExplorerProps & PanelContent
+
+/** KeyboardShortcutsPanel configuration and content. */
+export type KeyboardShortcutsPanelProps = PanelLogic.KeyboardShortcutsPanelProps & PanelContent
+
+/** QuickOpen configuration and content. */
+export type QuickOpenProps = PanelLogic.QuickOpenProps & PanelContent
+
+/** ResizeHandle configuration and content. */
+export type ResizeHandleProps = PanelLogic.ResizeHandleProps & PanelContent
+
+/** SearchPanel configuration and content. */
+export type SearchPanelProps = PanelLogic.SearchPanelProps & PanelContent
+
+/** TabBar configuration and content. */
+export type TabBarProps = PanelLogic.TabBarProps & PanelContent
+
+/** ToolCallCard configuration and content. */
+export type ToolCallCardProps = PanelLogic.ToolCallCardProps & PanelContent

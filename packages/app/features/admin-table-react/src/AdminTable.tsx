@@ -46,6 +46,11 @@ export interface AdminTableProps<T> {
   className?: string
   /** Optional `data-mol-id` to attach to the rendered `<tbody>` for tests/AI. */
   tbodyDataMolId?: string
+  /**
+   * Extra content rendered inside the card, below the table and the `footer`.
+   * Omitted: nothing extra is rendered.
+   */
+  children?: ReactNode
 }
 
 /** Admin-style data table. */
@@ -64,6 +69,7 @@ export function AdminTable<T>({
   footer,
   className,
   tbodyDataMolId,
+  children,
 }: AdminTableProps<T>): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -230,6 +236,7 @@ export function AdminTable<T>({
         </TableBox>
       </TableBox>
       {footer ?? null}
+      {children}
     </Box>
   )
 }

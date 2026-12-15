@@ -41,8 +41,17 @@
   const tintTone = (color: string | undefined): ColorVariant | undefined =>
     color === undefined ? undefined : TINT_TONES[color.trim().toLowerCase()]
 
-  let { title, body, color, pinned, modifiedAt, actions, onClick, className }: NoteCardProps =
-    $props()
+  let {
+    title,
+    body,
+    color,
+    pinned,
+    modifiedAt,
+    actions,
+    onClick,
+    children,
+    className,
+  }: NoteCardProps = $props()
 
   // The open button's accessible name comes from the title when there is one,
   // else the body — `$props.id()` is this instance's stable id (React's
@@ -87,13 +96,16 @@
       {#if typeof title === 'function'}{@render title?.()}{:else}{title}{/if}
     </PresentWhileContent>
   {/if}
-  <div
-    class={cm.textSize('sm')}
-    style="white-space: pre-wrap"
-    id={title ? undefined : onClick ? nameId : undefined}
-  >
-    {#if typeof body === 'function'}{@render body?.()}{:else}{body}{/if}
-  </div>
+  {#if body}
+    <PresentWhileContent
+      tag="div"
+      class={cm.textSize('sm')}
+      style="white-space: pre-wrap"
+      id={title ? undefined : onClick ? nameId : undefined}
+    >
+      {#if typeof body === 'function'}{@render body?.()}{:else}{body}{/if}
+    </PresentWhileContent>
+  {/if}
 {/snippet}
 
 <article
@@ -124,6 +136,7 @@
     >
   {/if}
   {@render content()}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   {#if modifiedAt || actions}
     <PresentWhileContent
       tag="footer"

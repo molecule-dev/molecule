@@ -61,6 +61,7 @@ export function OAuthButtons({
   iconMode = 'brand',
   brandButtons = false,
   showLabels = false,
+  children,
   className,
 }: OAuthButtonsProps): JSX.Element | null {
   const cm = getClassMap()
@@ -141,6 +142,7 @@ export function OAuthButtons({
           </Pressable>
         )
       })}
+      {children}
     </Box>
   )
 }

@@ -53,6 +53,7 @@ import { getLogger } from '@molecule/app-logger'
 import { getClassMap } from '@molecule/app-ui'
 import { useThemeMode, useTranslation, type UseTranslationResult } from '@molecule/app-vue'
 
+import { childrenProp, content } from '../composition.js'
 import { backgroundTaskCommandsKey } from '../context/background-task-commands.js'
 import { useCoarsePointer, useNarrowViewport } from '../hooks/useViewport.js'
 import { MarkdownContent } from '../parts/MarkdownContent.js'
@@ -763,6 +764,8 @@ export const ToolCallCard = defineComponent({
   name: 'ToolCallCard',
   inheritAttrs: false,
   props: {
+    className: String,
+    children: childrenProp,
     /** The tool call's id (the turn's own identifier for it). */
     id: { type: String, required: true },
     /** The tool name (`exec_command`, `read_file`, …). */
@@ -817,10 +820,8 @@ export const ToolCallCard = defineComponent({
     },
     /** Why skipping is unavailable to this viewer, already translated; `null` when it is. */
     skipDisabledReason: { type: String as PropType<string | null | undefined>, required: false },
-    /** Extra class names for the card root. */
-    className: { type: String, required: false },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const mode = useThemeMode()
@@ -926,7 +927,13 @@ export const ToolCallCard = defineComponent({
     const isUndone = computed(() => props.isUndone ?? isUndoneLocal.value)
 
     /** The className React would put on the card root. */
-    const rootClass = computed(() => props.className)
+    const rootClass = computed(() => cm.cn(props.className) || undefined)
+
+    /** A hidden tool row still hosts explicitly supplied content. */
+    const renderChildrenOnly = (): VNodeChild => {
+      const children = content(slots.default, props.children)
+      return children.length ? h('div', { class: rootClass.value }, children) : null
+    }
 
     return (): VNodeChild => {
       const name = props.name
@@ -1045,7 +1052,7 @@ export const ToolCallCard = defineComponent({
 
       // ── update_task_list: drawn once, pinned above the composer (PlanCard) —
       // not repeated in the transcript on every update.
-      if (name === 'update_task_list') return null
+      if (name === 'update_task_list') return renderChildrenOnly()
 
       // ── spawn_agent: subagent card — explore report / judge verdict / build summary ──
       if (name === 'spawn_agent') {
@@ -1283,6 +1290,7 @@ export const ToolCallCard = defineComponent({
                     : null,
                 ])
               : null,
+            ...content(slots.default, props.children),
           ],
         )
       }
@@ -1402,6 +1410,7 @@ export const ToolCallCard = defineComponent({
                 : null,
             ],
           ),
+          ...content(slots.default, props.children),
         ])
       }
 
@@ -1421,7 +1430,7 @@ export const ToolCallCard = defineComponent({
         // Don't render until the question has streamed in. `tool_use_start`
         // surfaces the card the instant the call begins — before its input
         // arrives — which would otherwise flash an empty question + option list.
-        if (!askInput.question) return null
+        if (!askInput.question) return renderChildrenOnly()
 
         const borderClr = light ? '#d0d7de' : '#3d444d'
         const labelChar = (i: number): string => String.fromCharCode(65 + i) // A, B, C, …
@@ -2123,6 +2132,7 @@ export const ToolCallCard = defineComponent({
                   askInput.hint,
                 )
               : null,
+            ...content(slots.default, props.children),
           ],
         )
       }
@@ -2567,6 +2577,7 @@ export const ToolCallCard = defineComponent({
                   ],
             )
           : null,
+        ...content(slots.default, props.children),
       ])
     }
   },

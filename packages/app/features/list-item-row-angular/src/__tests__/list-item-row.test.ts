@@ -47,7 +47,9 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .join(' ')
         }
         const token = String(prop)
-        if (token === 'buttonIconLeft' || token === 'buttonIconRight') return token
+        if (token === 'buttonIconLeft' || token === 'buttonIconRight' || token === 'srOnly') {
+          return token
+        }
         return (..._args: unknown[]) => token
       },
     }
@@ -55,7 +57,15 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { ListItemRow } = await import('../list-item-row.component.js')
+const {
+  ListItemRow,
+  ListItemRowActions,
+  ListItemRowBody,
+  ListItemRowLeading,
+  ListItemRowMetadata,
+  ListItemRowSubtitle,
+  ListItemRowTitle,
+} = await import('../list-item-row.component.js')
 
 /** A mounted spec host: its DOM, a props setter, and a teardown. */
 interface Mounted {
@@ -343,6 +353,76 @@ describe('ListItemRow', () => {
     expect(leading()?.parentElement?.getAttribute('class')).toBe('shrink0')
     await m.setProps({ on: false })
     expect(leading()).toBeNull()
+  })
+
+  it('composes children and compound sub-components without legacy wrappers', async () => {
+    const Host = Component({
+      selector: 'mol-spec-composed-row',
+      standalone: true,
+      imports: [
+        ListItemRow as Type<unknown>,
+        ListItemRowLeading as Type<unknown>,
+        ListItemRowBody as Type<unknown>,
+        ListItemRowTitle as Type<unknown>,
+        ListItemRowSubtitle as Type<unknown>,
+        ListItemRowMetadata as Type<unknown>,
+        ListItemRowActions as Type<unknown>,
+      ],
+      changeDetection: ChangeDetectionStrategy.Eager,
+      template: `<div mol-list-item-row className="custom-row"><div mol-list-item-row-leading className="l-cls" dataMolId="lir-lead">Icon</div><div mol-list-item-row-body className="b-cls" dataMolId="lir-body"><div mol-list-item-row-title className="t-cls" dataMolId="lir-title">Alpha</div><div mol-list-item-row-subtitle className="s-cls" dataMolId="lir-sub">Edited today</div><div mol-list-item-row-metadata className="m-cls" dataMolId="lir-meta">3 members</div></div><div mol-list-item-row-actions className="a-cls" dataMolId="lir-act">Open</div></div>`,
+    })(class ComposedRowHost {})
+    const appRef: ApplicationRef = await createApplication({
+      providers: [provideZonelessChangeDetection(), provideDomPlacement()],
+    })
+    const ref = createComponent(Host, { environmentInjector: appRef.injector })
+    const host = ref.location.nativeElement as HTMLElement
+    document.body.appendChild(host)
+    appRef.attachView(ref.hostView)
+    appRef.tick()
+    mounted.push({
+      host,
+      appRef,
+      setProps: async () => undefined,
+      destroy: async () => {
+        appRef.destroy()
+        host.remove()
+      },
+    })
+    const markup = host.innerHTML
+    expect(markup).toContain('custom-row')
+    expect(markup).toContain('l-cls')
+    expect(markup).toContain('data-mol-id="lir-lead"')
+    expect(markup).toContain('b-cls')
+    expect(markup).toContain('t-cls')
+    expect(markup).toContain('Alpha')
+    expect(markup).toContain('s-cls')
+    expect(markup).toContain('Edited today')
+    expect(markup).toContain('m-cls')
+    expect(markup).toContain('3 members')
+    expect(markup).toContain('a-cls')
+    expect(markup).toContain('Open')
+  })
+
+  it('renders custom children alongside legacy props and names the open control', async () => {
+    const composed = await mount(
+      `<div mol-list-item-row [onClick]="p['onClick']"><span>Composed Row</span></div>`,
+      ListItemRow as Type<unknown>,
+      { onClick: () => {} },
+    )
+    mounted.push(composed)
+    const btn = openButton(composed)
+    const id = btn.getAttribute('aria-labelledby')
+    expect(id).not.toBeNull()
+    expect(rowOf(composed).getAttribute('id')).toBe(id)
+
+    const mixed = await mount(
+      `<div mol-list-item-row title="Inbox" className="mixed-row"><em>Unread</em></div>`,
+      ListItemRow as Type<unknown>,
+    )
+    mounted.push(mixed)
+    expect(mixed.host.innerHTML).toContain('mixed-row')
+    expect(mixed.host.innerHTML).toContain('Inbox')
+    expect(mixed.host.innerHTML).toContain('<em>Unread</em>')
   })
 })
 

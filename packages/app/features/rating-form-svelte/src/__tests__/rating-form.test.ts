@@ -8,7 +8,7 @@
  * @module
  */
 
-import { mount, unmount } from 'svelte'
+import { createRawSnippet, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // A ClassMap proxy echoing each accessed member back as its token (e.g.
@@ -129,5 +129,14 @@ describe('RatingForm', () => {
       .target.innerHTML
     expect(markup).toContain('Post review')
     expect(markup).toContain('rf-cls')
+  })
+
+  it('renders children inside the form', () => {
+    const children = createRawSnippet(() => ({
+      render: () => '<p data-testid="extra-note">Anonymous</p>',
+    }))
+    const markup = render({ children }).target.innerHTML
+    expect(markup).toContain('data-testid="extra-note"')
+    expect(markup).toContain('Anonymous')
   })
 })

@@ -61,6 +61,7 @@ export const ActivityFeed: Component<ActivityFeedProps> = (props) => {
         {(row): JSX.Element => <ActivityFeedItem item={itemFor(row.id)} />}
       </For>
       {props.footer}
+      {props.children}
     </div>
   )
 
@@ -70,6 +71,7 @@ export const ActivityFeed: Component<ActivityFeedProps> = (props) => {
         {(empty, hasEmpty) => (
           <Show when={hasEmpty()} fallback={list()}>
             {empty()}
+            {props.children}
           </Show>
         )}
       </ResolveNode>

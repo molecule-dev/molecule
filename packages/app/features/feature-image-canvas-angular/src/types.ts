@@ -122,6 +122,8 @@ export interface ImageCanvasProps {
   width?: number
   /** Pixel height of the canvas. Defaults to `512`. */
   height?: number
+  /** Optional custom content (e.g. crop frame or overlay HUD) projected inside the canvas region. */
+  children?: unknown
   /** Extra classes merged onto the root element. */
   className?: string
 }

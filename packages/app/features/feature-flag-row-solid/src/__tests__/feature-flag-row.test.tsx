@@ -152,6 +152,16 @@ describe('FeatureFlagRow', () => {
     const markup = html({ flag, onToggle: () => {}, className: 'ffr-cls' })
     expect(markup).toContain('ffr-cls')
   })
+
+  it('renders children when provided', () => {
+    const markup = html({
+      flag,
+      onToggle: () => {},
+      children: <span data-child="extra">Extra action</span>,
+    })
+    expect(markup).toContain('data-child="extra"')
+    expect(markup).toContain('Extra action')
+  })
 })
 
 describe('FeatureFlagRow i18n', () => {

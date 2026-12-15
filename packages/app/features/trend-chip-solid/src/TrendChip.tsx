@@ -77,6 +77,7 @@ export const TrendChip: Component<TrendChipProps> = (props) => {
               {abs()}
               {props.suffix ?? '%'}
             </span>
+            {props.children}
           </span>
         )
       }}

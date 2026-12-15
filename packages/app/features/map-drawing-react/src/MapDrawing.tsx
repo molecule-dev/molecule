@@ -99,6 +99,8 @@ export interface MapDrawingProps {
   height?: number | string
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional content rendered inside the root container after the drawing surface. */
+  children?: ReactNode
 }
 
 /**
@@ -139,6 +141,7 @@ export function MapDrawing(props: MapDrawingProps): ReactElement {
     width = '100%',
     height = 400,
     className,
+    children,
   } = props
 
   const mapSlot = slot(mapSlotProp)
@@ -405,6 +408,7 @@ export function MapDrawing(props: MapDrawingProps): ReactElement {
           ) : null}
         </Svg>
       </Box>
+      {children}
     </Box>
   )
 }

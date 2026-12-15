@@ -51,7 +51,16 @@ let nextToggleId = 0
   standalone: true,
   hostDirectives: [MolPlacement],
   imports: [Switch],
-  inputs: ['title', 'subtitle', 'icon', 'checked', 'onChange', 'ariaLabel'],
+  inputs: [
+    'title',
+    'subtitle',
+    'icon',
+    'checked',
+    'onChange',
+    'ariaLabel',
+    'children',
+    'className',
+  ],
   host: {
     '[class]': 'classes()',
   },
@@ -74,6 +83,7 @@ let nextToggleId = 0
           }
           <ng-content select="[slot=subtitle]" />
         </p>
+        <ng-content></ng-content>
       </div>
     </div>
     <mol-switch
@@ -96,6 +106,10 @@ export class NodeEditorToggle implements AfterViewChecked {
   onChange?: (next: boolean) => void
   /** Accessible label for the switch (overrides the title paragraph as its name). */
   ariaLabel?: string
+  /** Optional extra content is projected; the input is accepted for prop parity. */
+  children?: unknown
+  /** Extra classes merged onto the root row. */
+  className?: string
 
   /** The instance's id base for the title and subtitle paragraphs (where React's binding calls `useId()`). */
   private readonly instanceId = nextToggleId++
@@ -205,6 +219,7 @@ export class NodeEditorToggle implements AfterViewChecked {
       cm.sp('p', 4),
       cm.flex({ align: 'center', justify: 'between' }),
       cm.nodeEditorPanelToggleRow,
+      this.className,
     )
   }
 

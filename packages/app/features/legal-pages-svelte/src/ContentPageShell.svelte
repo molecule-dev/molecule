@@ -20,6 +20,7 @@
     children,
     bare = false,
     containerSize = 'md',
+    className,
   }: ContentPageShellProps = $props()
 
   const cm = $derived(getClassMap())
@@ -30,7 +31,7 @@
   let titleRenders = $state<boolean>()
 </script>
 
-<div class={cm.cn(cm.flex({ direction: 'col' }), cm.minH('screen'), cm.legalPagesShell)}>
+<div class={cm.cn(cm.flex({ direction: 'col' }), cm.minH('screen'), cm.legalPagesShell, className)}>
   {#if header}{@render header?.()}{/if}
 
   {#if title}

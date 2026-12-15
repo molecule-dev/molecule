@@ -10,6 +10,7 @@ import { defineComponent, h, type PropType, toRaw, type VNode, type VNodeChild }
 
 import { getClassMap } from '@molecule/app-ui'
 import { Card } from '@molecule/app-ui-vue'
+import { toChildArray } from '@molecule/app-vue'
 
 import { DefinitionList } from './DefinitionList.js'
 import type { DefinitionField } from './types.js'
@@ -47,9 +48,9 @@ export const InfoCard = defineComponent({
     title: null,
     icon: null,
     actions: null,
+    children: null,
     fields: {
       type: Array as PropType<DefinitionField[]>,
-      required: true,
     },
     columns: {
       type: Number as PropType<1 | 2 | 3>,
@@ -64,24 +65,112 @@ export const InfoCard = defineComponent({
     return (): VNode =>
       h(
         Card,
-        { className: props.className, 'data-mol-id': props.dataMolId },
+        { className: cm.cn(props.className), 'data-mol-id': props.dataMolId },
         {
-          default: () =>
-            h('div', { class: cm.stack(3) }, [
-              h('header', { class: cm.flex({ justify: 'between', align: 'center', gap: 'sm' }) }, [
-                h('div', { class: cm.flex({ align: 'center', gap: 'sm' }) }, [
-                  ...slotOrProp(slots.icon, props.icon),
-                  h(
-                    'h3',
-                    { class: cm.cn(cm.textSize('base'), cm.fontWeight('semibold')) },
-                    slotOrProp(slots.title, props.title),
-                  ),
-                ]),
-                ...slotOrProp(slots.actions, props.actions),
-              ]),
-              h(DefinitionList, { fields: props.fields, columns: props.columns }),
-            ]),
+          default: () => {
+            const title = toChildArray(slotOrProp(slots.title, props.title))
+            const icon = toChildArray(slotOrProp(slots.icon, props.icon))
+            const actions = toChildArray(slotOrProp(slots.actions, props.actions))
+            const content = slotOrProp(slots.default, props.children)
+            const showList = props.fields != null || toChildArray(content).length === 0
+            return [
+              showList || title.length > 0 || icon.length > 0 || actions.length > 0
+                ? h('div', { class: cm.stack(3) }, [
+                    h(
+                      'header',
+                      { class: cm.flex({ justify: 'between', align: 'center', gap: 'sm' }) },
+                      [
+                        h('div', { class: cm.flex({ align: 'center', gap: 'sm' }) }, [
+                          ...icon,
+                          (showList || title.length > 0) &&
+                            h(
+                              'h3',
+                              { class: cm.cn(cm.textSize('base'), cm.fontWeight('semibold')) },
+                              title,
+                            ),
+                        ]),
+                        ...actions,
+                      ],
+                    ),
+                    showList && h(DefinitionList, { fields: props.fields, columns: props.columns }),
+                  ])
+                : null,
+              ...content,
+            ]
+          },
         },
+      )
+  },
+})
+
+/** Heading and actions row for a composed InfoCard. */
+export const InfoCardHeader = defineComponent({
+  name: 'InfoCardHeader',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'header',
+        {
+          class: cm.cn(
+            cm.flex({ justify: 'between', align: 'center', gap: 'sm' }),
+            props.className,
+          ),
+          'data-mol-id': props.dataMolId,
+        },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/** Card heading for a composed InfoCard. */
+export const InfoCardTitle = defineComponent({
+  name: 'InfoCardTitle',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'h3',
+        {
+          class: cm.cn(cm.textSize('base'), cm.fontWeight('semibold'), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/** Action controls for a composed InfoCard. */
+export const InfoCardActions = defineComponent({
+  name: 'InfoCardActions',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        {
+          class: cm.cn(cm.flex({ align: 'center', gap: 'sm' }), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/** Stacked card content for a composed InfoCard. */
+export const InfoCardBody = defineComponent({
+  name: 'InfoCardBody',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        { class: cm.cn(cm.stack(3), props.className), 'data-mol-id': props.dataMolId },
+        slotOrProp(slots.default, props.children),
       )
   },
 })

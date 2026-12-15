@@ -166,6 +166,16 @@ describe('TabFilter', () => {
     const host = await render({ tabs, activeId: 'all', onChange: () => {}, className: 'tf-cls' })
     expect(host.innerHTML).toContain('tf-cls')
   })
+
+  it('renders custom children inside the tablist', async () => {
+    const m = await mount(
+      `<div mol-tab-filter [tabs]="p['tabs']" [activeId]="'all'" [onChange]="p['onChange']"><span data-extra="slot">Extra</span></div>`,
+      { tabs, onChange: () => {} },
+    )
+    mounted.push(m)
+    expect(m.host.innerHTML).toContain('data-extra="slot"')
+    expect(m.host.innerHTML).toContain('Extra')
+  })
 })
 
 it.each(['notes', 'drafts'])(

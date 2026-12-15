@@ -50,7 +50,7 @@ export const PlanUpdatedPage: Component<PlanUpdatedPageProps> = (props) => {
     <Show
       when={!waiting()}
       fallback={
-        <Flex align="center" justify="center" className={cm.sp('py', 12)}>
+        <Flex align="center" justify="center" className={cm.cn(cm.sp('py', 12), props.className)}>
           <Spinner />
         </Flex>
       }
@@ -58,7 +58,10 @@ export const PlanUpdatedPage: Component<PlanUpdatedPageProps> = (props) => {
       <Show
         when={!failed()}
         fallback={
-          <main data-mol-id="page-plan-updated" class={cm.cn(cm.textCenter, cm.sp('py', 12))}>
+          <main
+            data-mol-id="page-plan-updated"
+            class={cm.cn(cm.textCenter, cm.sp('py', 12), props.className)}
+          >
             <h2
               class={cm.cn(cm.textSize('2xl'), cm.fontWeight('bold'), cm.sp('mb', 8))}
               data-mol-id="plan-updated-error"
@@ -70,10 +73,14 @@ export const PlanUpdatedPage: Component<PlanUpdatedPageProps> = (props) => {
             <Button onClick={verification.retry} data-mol-id="plan-updated-retry">
               {t('planUpdated.retry', undefined, { defaultValue: 'Try again' })}
             </Button>
+            {props.children}
           </main>
         }
       >
-        <main data-mol-id="page-plan-updated" class={cm.cn(cm.textCenter, cm.sp('py', 12))}>
+        <main
+          data-mol-id="page-plan-updated"
+          class={cm.cn(cm.textCenter, cm.sp('py', 12), props.className)}
+        >
           <h2 class={cm.cn(cm.textSize('2xl'), cm.fontWeight('bold'), cm.sp('mb', 2))}>
             {t(
               props.messageKey ?? 'planUpdated.message',
@@ -103,6 +110,7 @@ export const PlanUpdatedPage: Component<PlanUpdatedPageProps> = (props) => {
               )}
             </Button>
           </Link>
+          {props.children}
         </main>
       </Show>
     </Show>

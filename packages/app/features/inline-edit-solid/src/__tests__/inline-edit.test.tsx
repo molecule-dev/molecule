@@ -98,4 +98,22 @@ describe('InlineEdit (read state)', () => {
     const markup = html({ value: 'x', onSubmit: () => {}, className: 'ie-cls' })
     expect(markup).toContain('ie-cls')
   })
+
+  it('renders children in the read state', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <InlineEdit value="Hello" onSubmit={() => {}}>
+            <span data-child="">Edit icon</span>
+          </InlineEdit>
+        ),
+        container,
+      ),
+    )
+    expect(container.innerHTML).toContain('Hello')
+    expect(container.innerHTML).toContain('data-child=""')
+    expect(container.innerHTML).toContain('Edit icon')
+  })
 })

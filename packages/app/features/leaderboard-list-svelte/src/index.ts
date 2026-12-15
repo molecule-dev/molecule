@@ -10,6 +10,10 @@
  * Svelte counterpart of `@molecule/app-leaderboard-list-react`: same props
  * and the same DOM for the same input.
  *
+ * Leave out `items` to render a default snippet directly in the list. Use
+ * `LeaderboardListHeader`, `LeaderboardListTitle`, `LeaderboardListActions`,
+ * `LeaderboardListBody`, and `LeaderboardListEmptyState` to arrange its regions.
+ *
  * @example
  * ```svelte
  * <script lang="ts">
@@ -33,9 +37,11 @@
  * ```
  *
  * @remarks
- * - `emptyState` renders only when `items` is empty or absent, as React's
- *   renders when `children` is. A snippet cannot be counted, so the rows are
- *   data.
+ * - Bind `items` whenever `children` declares row parameters, including while
+ *   `items` is `undefined`. Omitting the binding invokes the default snippet
+ *   without arguments.
+ * - `emptyState` renders when the bound array is empty or undefined, or when
+ *   the default snippet renders no content.
  * - No `data-mol-id` prop; styling resolves through `getClassMap()`.
  *
  * @module

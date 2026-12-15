@@ -9,7 +9,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createApp, defineComponent, h, type PropType } from 'vue'
+import { createApp, defineComponent, h, type PropType, type VNodeChild } from 'vue'
 
 import type { HttpInspectorProps } from '../types.js'
 
@@ -126,15 +126,19 @@ afterEach(() => {
  * Renders an {@link HttpInspector} and returns the root element it produced.
  *
  * @param props - The component props.
+ * @param slots - Optional slots.
  * @returns The rendered root element.
  */
-const render = (props: HttpInspectorProps): HTMLElement => {
+const render = (
+  props: HttpInspectorProps,
+  slots?: Record<string, () => VNodeChild[]>,
+): HTMLElement => {
   const container = document.createElement('div')
   document.body.appendChild(container)
   host = container
   const app = createApp(
     defineComponent({
-      setup: () => () => h(HttpInspector, props),
+      setup: () => () => h(HttpInspector, props, slots),
     }),
   )
   app.mount(container)
@@ -209,5 +213,18 @@ describe('HttpInspector', () => {
   it('forwards className', () => {
     const markup = render({ ...base, className: 'hi-cls' }).outerHTML
     expect(markup).toContain('hi-cls')
+  })
+
+  it('renders children inside the inspector', () => {
+    const viaSlot = render(base, {
+      default: () => [h('span', { 'data-child': '' }, 'Extra panel')],
+    }).outerHTML
+    expect(viaSlot).toContain('data-child=""')
+    expect(viaSlot).toContain('Extra panel')
+    const viaProp = render({
+      ...base,
+      children: h('span', { 'data-child': '' }, 'Prop panel'),
+    }).outerHTML
+    expect(viaProp).toContain('Prop panel')
   })
 })

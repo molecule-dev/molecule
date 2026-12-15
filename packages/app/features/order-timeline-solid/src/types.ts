@@ -30,6 +30,8 @@ export interface OrderTimelineProps {
   eta?: JSX.Element
   /** Layout orientation. Defaults to `'horizontal'`. */
   orientation?: 'horizontal' | 'vertical'
+  /** Optional composable children rendered inside the timeline wrapper. */
+  children?: JSX.Element
   /** Extra classes on the outer wrapper. */
   className?: string
 }

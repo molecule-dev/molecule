@@ -83,8 +83,9 @@ export const AppFooter = defineComponent({
     },
     className: String,
     dataMolId: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t, locale, setLocale, locales } = useTranslation()
     const { state: versionState } = useVersion()
@@ -177,6 +178,12 @@ export const AppFooter = defineComponent({
               h(Link, { to: props.termsTo, class: cm.footerButton }, () => termsLabel),
             ]
 
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+
       // A fragment, exactly like React's `<>…</>`: the footer, the privacy /
       // terms modals and the language modal are SIBLINGS — no wrapper element.
       return [
@@ -217,6 +224,7 @@ export const AppFooter = defineComponent({
               ],
             ),
             h('span', { class: cm.footerLink }, version),
+            ...defaultChildren,
           ],
         ),
         ...(props.legalMode === 'modal'

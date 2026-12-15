@@ -91,4 +91,13 @@ describe('HelpButton', () => {
     const markup = html(createElement(HelpButton, { className: 'hb-cls' }))
     expect(markup).toContain('hb-cls')
   })
+
+  it('renders children inside the button', () => {
+    const markup = html(
+      createElement(HelpButton, {}, createElement('span', { 'data-child': '' }, 'Docs')),
+    )
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Docs')
+    expect(markup).not.toContain('?')
+  })
 })

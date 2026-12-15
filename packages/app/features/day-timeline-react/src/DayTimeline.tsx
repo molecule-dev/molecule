@@ -35,6 +35,9 @@ export function formatHour(hour: number): string {
  * scope here (parents wire those via `event.onClick` and external pointer
  * handlers if needed).
  *
+ * `children` render inside the timeline's root, after the event rail, as
+ * further grid items of that root.
+ *
  * @param props - Component props.
  * @returns The rendered timeline element.
  *
@@ -59,6 +62,7 @@ export function DayTimeline({
   showAxisLabels = true,
   dataMolId,
   className,
+  children,
 }: DayTimelineProps): ReactElement {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -153,6 +157,7 @@ export function DayTimeline({
           <DayEvent key={ev.id} event={ev} startHour={safeStart} pxPerHour={pxPerHour} t={t} />
         ))}
       </Box>
+      {children}
     </Box>
   )
 }

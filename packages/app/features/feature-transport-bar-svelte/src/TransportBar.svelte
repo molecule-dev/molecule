@@ -128,6 +128,8 @@
       data-mol-id="transport-bar-time-display"
       class={cm.cn(cm.textSize('sm'), cm.sp('px', 2))}
     >
-      {@render content(slotValue)}
+      {#if timeDisplay !== undefined && timeDisplay !== null}{@render content(
+          timeDisplay,
+        )}{:else if typeof children === 'function'}{@render children?.()}{:else}{children}{/if}
     </PresentWhileContent>{:else if typeof slotValue === 'number'}{slotValue}{/if}
 </div>

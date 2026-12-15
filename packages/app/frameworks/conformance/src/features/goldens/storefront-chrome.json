@@ -2,6 +2,14 @@
  "exports": [
   "StorefrontAnnouncementBar",
   "StorefrontFooter",
+  "StorefrontFooterBottom",
+  "StorefrontFooterBrand",
+  "StorefrontFooterColumn",
+  "StorefrontFooterColumnHeading",
+  "StorefrontFooterColumns",
+  "StorefrontFooterCopyright",
+  "StorefrontFooterTagline",
+  "StorefrontFooterTitle",
   "StorefrontTopNav"
  ],
  "values": {},
@@ -60,10 +68,32 @@
     ],
     "calls": []
    },
+   "children only without message": {
+    "snapshots": [
+     "<div class=\"c16e96f28 c300bd604 c445db9b9 c5977d894 c80b1c428 c8f3cd634 c92985a9a cd75bbd18\">\n<strong>\nLimited offer\n</strong>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
    "message only, then a locale switch": {
     "snapshots": [
      "<div class=\"c16e96f28 c300bd604 c445db9b9 c5977d894 c80b1c428 c8f3cd634 c92985a9a\">\nFree shipping on orders over $75\n</div>\n@route /",
      "<div class=\"c16e96f28 c300bd604 c445db9b9 c5977d894 c80b1c428 c8f3cd634 c92985a9a\">\nFree shipping on orders over $75\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children only without message, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c16e96f28 c300bd604 c445db9b9 c5977d894 c80b1c428 c8f3cd634 c92985a9a cd75bbd18\">\n<strong>\nLimited offer\n</strong>\n</div>\n@route /",
+     "<div class=\"c16e96f28 c300bd604 c445db9b9 c5977d894 c80b1c428 c8f3cd634 c92985a9a cd75bbd18\">\n</div>\n@route /",
+     "<div class=\"c16e96f28 c300bd604 c445db9b9 c5977d894 c80b1c428 c8f3cd634 c92985a9a cd75bbd18\">\n</div>\n@route /",
+     "<div class=\"c16e96f28 c300bd604 c445db9b9 c5977d894 c80b1c428 c8f3cd634 c92985a9a cd75bbd18\">\n<strong>\nLimited offer\n</strong>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children only without message, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c16e96f28 c300bd604 c445db9b9 c5977d894 c80b1c428 c8f3cd634 c92985a9a cd75bbd18\">\n<strong>\nLimited offer\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c16e96f28 c300bd604 c445db9b9 c5977d894 c80b1c428 c8f3cd634 c92985a9a cd75bbd18\">\n<strong>\nLimited offer\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
     ],
     "calls": []
    }
@@ -133,10 +163,39 @@
     ],
     "calls": []
    },
+   "children only without legacy props": {
+    "snapshots": [
+     "<footer class=\"c1a510b5b c300bd604 c6c80a9ce ca123d6e8 cbf033fe8 cce395da2 cd75bbd18 cf0ca6c6e cfff1a8b1\">\n<div data-custom>\nCustom footer\n</div>\n</footer>\n@route /"
+    ],
+    "calls": []
+   },
+   "children alongside legacy content": {
+    "snapshots": [
+     "<footer class=\"c1a510b5b c300bd604 c6c80a9ce ca123d6e8 cbf033fe8 cce395da2 cf0ca6c6e cfff1a8b1\">\n<div class=\"c1f0eeedd c8ec4f977 c913cd95a c9f66f1da ca216a595 caf871a91 cd5d4be14\">\n<div class=\"c9d969ce6 ccdb596d1\">\n<div class=\"c4547f4fd c8f7225b7 c92985a9a cf912fafe\">\nBazaar\n</div>\n</div>\n</div>\n<div class=\"c03f3ed94 c1e5111a7 c1f0eeedd c6c80a9ce c913cd95a cd5d4be14 cf0ca6c6e\">\n<p class=\"c14bee9f3 c445db9b9\">\n© Bazaar\n</p>\n</div>\n<div data-extra>\nExtra row\n</div>\n</footer>\n@route /"
+    ],
+    "calls": []
+   },
+   "composed with compound sub-components as children": {
+    "snapshots": [
+     "<footer class=\"c1a510b5b c300bd604 c6c80a9ce ca123d6e8 cbf033fe8 cce395da2 cf0ca6c6e cfff1a8b1\">\n<div class=\"c1f0eeedd c8ec4f977 c913cd95a c9f66f1da ca216a595 caf871a91 cd5d4be14\">\n<div class=\"c9d969ce6 ccdb596d1\">\n<div class=\"c4547f4fd c8f7225b7 c92985a9a cf912fafe\">\nBazaar\n</div>\n<p class=\"c14bee9f3 c30a73a3b c445db9b9 c6feccde8\">\nThoughtful goods\n</p>\n</div>\n<div>\n<h4 class=\"c0d99ed10 c445db9b9 c8f7225b7 c92985a9a\">\nShop\n</h4>\n</div>\n</div>\n<div class=\"c03f3ed94 c1e5111a7 c1f0eeedd c6c80a9ce c913cd95a cd5d4be14 cf0ca6c6e\">\n<p class=\"c14bee9f3 c445db9b9\">\n© Bazaar\n</p>\n</div>\n</footer>\n@route /"
+    ],
+    "calls": []
+   },
    "brand and copyright, then a locale switch": {
     "snapshots": [
      "<footer class=\"c1a510b5b c300bd604 c6c80a9ce ca123d6e8 cbf033fe8 cce395da2 cf0ca6c6e cfff1a8b1\">\n<div class=\"c1f0eeedd c8ec4f977 c913cd95a c9f66f1da ca216a595 caf871a91 cd5d4be14\">\n<div class=\"c9d969ce6 ccdb596d1\">\n<div class=\"c4547f4fd c8f7225b7 c92985a9a cf912fafe\">\nBazaar\n</div>\n</div>\n</div>\n<div class=\"c03f3ed94 c1e5111a7 c1f0eeedd c6c80a9ce c913cd95a cd5d4be14 cf0ca6c6e\">\n<p class=\"c14bee9f3 c445db9b9\">\n© Bazaar\n</p>\n</div>\n</footer>\n@route /",
      "<footer class=\"c1a510b5b c300bd604 c6c80a9ce ca123d6e8 cbf033fe8 cce395da2 cf0ca6c6e cfff1a8b1\">\n<div class=\"c1f0eeedd c8ec4f977 c913cd95a c9f66f1da ca216a595 caf871a91 cd5d4be14\">\n<div class=\"c9d969ce6 ccdb596d1\">\n<div class=\"c4547f4fd c8f7225b7 c92985a9a cf912fafe\">\nBazaar\n</div>\n</div>\n</div>\n<div class=\"c03f3ed94 c1e5111a7 c1f0eeedd c6c80a9ce c913cd95a cd5d4be14 cf0ca6c6e\">\n<p class=\"c14bee9f3 c445db9b9\">\n© Bazaar\n</p>\n</div>\n</footer>\n@route /"
+    ],
+    "calls": []
+   },
+   "composed with compound sub-components as children, then children change": {
+    "snapshots": [
+     "<footer class=\"c1a510b5b c300bd604 c6c80a9ce ca123d6e8 cbf033fe8 cce395da2 cf0ca6c6e cfff1a8b1\">\n<div class=\"c1f0eeedd c8ec4f977 c913cd95a c9f66f1da ca216a595 caf871a91 cd5d4be14\">\n<div class=\"c9d969ce6 ccdb596d1\">\n<div class=\"c4547f4fd c8f7225b7 c92985a9a cf912fafe\">\nBazaar\n</div>\n<p class=\"c14bee9f3 c30a73a3b c445db9b9 c6feccde8\">\nThoughtful goods\n</p>\n</div>\n<div>\n<h4 class=\"c0d99ed10 c445db9b9 c8f7225b7 c92985a9a\">\nShop\n</h4>\n</div>\n</div>\n<div class=\"c03f3ed94 c1e5111a7 c1f0eeedd c6c80a9ce c913cd95a cd5d4be14 cf0ca6c6e\">\n<p class=\"c14bee9f3 c445db9b9\">\n© Bazaar\n</p>\n</div>\n</footer>\n@route /",
+     "<footer class=\"c1a510b5b c300bd604 c6c80a9ce ca123d6e8 cbf033fe8 cce395da2 cf0ca6c6e cfff1a8b1\">\n<div class=\"c1f0eeedd c8ec4f977 c913cd95a c9f66f1da ca216a595 caf871a91 cd5d4be14\">\n<div class=\"c9d969ce6 ccdb596d1\">\n<div class=\"c4547f4fd c8f7225b7 c92985a9a cf912fafe\">\nBazaar\n</div>\n<p class=\"c14bee9f3 c30a73a3b c445db9b9 c6feccde8\">\nThoughtful goods\n</p>\n</div>\n<div>\n<h4 class=\"c0d99ed10 c445db9b9 c8f7225b7 c92985a9a\">\nShop\n</h4>\n</div>\n</div>\n<div class=\"c1f0eeedd c8ec4f977 c913cd95a c9f66f1da ca216a595 caf871a91 cd5d4be14\">\n<div class=\"c9d969ce6 ccdb596d1\">\n<div class=\"c4547f4fd c8f7225b7 c92985a9a cf912fafe\">\nBazaar\n</div>\n<p class=\"c14bee9f3 c30a73a3b c445db9b9 c6feccde8\">\nThoughtful goods\n</p>\n</div>\n<div>\n<h4 class=\"c0d99ed10 c445db9b9 c8f7225b7 c92985a9a\">\nShop\n</h4>\n</div>\n</div>\n<div class=\"c03f3ed94 c1e5111a7 c1f0eeedd c6c80a9ce c913cd95a cd5d4be14 cf0ca6c6e\">\n<p class=\"c14bee9f3 c445db9b9\">\n© Bazaar\n</p>\n</div>\n</footer>\n@route /",
+     "<footer class=\"c1a510b5b c300bd604 c6c80a9ce ca123d6e8 cbf033fe8 cce395da2 cf0ca6c6e cfff1a8b1\">\n<div class=\"c1f0eeedd c8ec4f977 c913cd95a c9f66f1da ca216a595 caf871a91 cd5d4be14\">\n<div class=\"c9d969ce6 ccdb596d1\">\n<div class=\"c4547f4fd c8f7225b7 c92985a9a cf912fafe\">\nBazaar\n</div>\n<p class=\"c14bee9f3 c30a73a3b c445db9b9 c6feccde8\">\nThoughtful goods\n</p>\n</div>\n<div>\n<h4 class=\"c0d99ed10 c445db9b9 c8f7225b7 c92985a9a\">\nShop\n</h4>\n</div>\n</div>\n<div class=\"c03f3ed94 c1e5111a7 c1f0eeedd c6c80a9ce c913cd95a cd5d4be14 cf0ca6c6e\">\n<p class=\"c14bee9f3 c445db9b9\">\n© Bazaar\n</p>\n</div>\n</footer>\n@route /",
+     "<footer class=\"c1a510b5b c300bd604 c6c80a9ce ca123d6e8 cbf033fe8 cce395da2 cf0ca6c6e cfff1a8b1\">\n<div class=\"c03f3ed94 c1e5111a7 c1f0eeedd c6c80a9ce c913cd95a cd5d4be14 cf0ca6c6e\">\n<p class=\"c14bee9f3 c445db9b9\">\n© Bazaar\n</p>\n</div>\n<div class=\"c1f0eeedd c8ec4f977 c913cd95a c9f66f1da ca216a595 caf871a91 cd5d4be14\">\n<div class=\"c9d969ce6 ccdb596d1\">\n<div class=\"c4547f4fd c8f7225b7 c92985a9a cf912fafe\">\nBazaar\n</div>\n<p class=\"c14bee9f3 c30a73a3b c445db9b9 c6feccde8\">\nThoughtful goods\n</p>\n</div>\n<div>\n<h4 class=\"c0d99ed10 c445db9b9 c8f7225b7 c92985a9a\">\nShop\n</h4>\n</div>\n</div>\n</footer>\n@route /",
+     "<footer class=\"c1a510b5b c300bd604 c6c80a9ce ca123d6e8 cbf033fe8 cce395da2 cf0ca6c6e cfff1a8b1\">\n<div class=\"c1f0eeedd c8ec4f977 c913cd95a c9f66f1da ca216a595 caf871a91 cd5d4be14\">\n<div class=\"c9d969ce6 ccdb596d1\">\n<div class=\"c4547f4fd c8f7225b7 c92985a9a cf912fafe\">\n</div>\n</div>\n</div>\n<div class=\"c03f3ed94 c1e5111a7 c1f0eeedd c6c80a9ce c913cd95a cd5d4be14 cf0ca6c6e\">\n<p class=\"c14bee9f3 c445db9b9\">\n</p>\n</div>\n</footer>\n@route /",
+     "<footer class=\"c1a510b5b c300bd604 c6c80a9ce ca123d6e8 cbf033fe8 cce395da2 cf0ca6c6e cfff1a8b1\">\n<div class=\"c1f0eeedd c8ec4f977 c913cd95a c9f66f1da ca216a595 caf871a91 cd5d4be14\">\n<div class=\"c9d969ce6 ccdb596d1\">\n<div class=\"c4547f4fd c8f7225b7 c92985a9a cf912fafe\">\nBazaar\n</div>\n<p class=\"c14bee9f3 c30a73a3b c445db9b9 c6feccde8\">\nThoughtful goods\n</p>\n</div>\n<div>\n<h4 class=\"c0d99ed10 c445db9b9 c8f7225b7 c92985a9a\">\nShop\n</h4>\n</div>\n</div>\n<div class=\"c03f3ed94 c1e5111a7 c1f0eeedd c6c80a9ce c913cd95a cd5d4be14 cf0ca6c6e\">\n<p class=\"c14bee9f3 c445db9b9\">\n© Bazaar\n</p>\n</div>\n</footer>\n@route /"
     ],
     "calls": []
    },
@@ -169,6 +228,219 @@
     "snapshots": [
      "<footer class=\"c1a510b5b c300bd604 c6c80a9ce ca123d6e8 cbf033fe8 cce395da2 cf0ca6c6e cfff1a8b1\">\n<div class=\"c1f0eeedd c8ec4f977 c913cd95a c9f66f1da ca216a595 caf871a91 cd5d4be14\">\n<div class=\"c9d969ce6 ccdb596d1\">\n<div class=\"c4547f4fd c8f7225b7 c92985a9a cf912fafe\">\n<span data-brand>\nBazaar\n</span>\n</div>\n</div>\n</div>\n<div class=\"c03f3ed94 c1e5111a7 c1f0eeedd c6c80a9ce c913cd95a cd5d4be14 cf0ca6c6e\">\n<p class=\"c14bee9f3 c445db9b9\">\n<span data-copyright>\n© Bazaar\n<i data-parity-lifetime=\"copyright\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</p>\n</div>\n</footer>\n@route /\n@lifetime copyright created=1 disposed=0",
      "<footer class=\"c1a510b5b c300bd604 c6c80a9ce ca123d6e8 cbf033fe8 cce395da2 cf0ca6c6e cfff1a8b1\">\n<div class=\"c1f0eeedd c8ec4f977 c913cd95a c9f66f1da ca216a595 caf871a91 cd5d4be14\">\n<div class=\"c9d969ce6 ccdb596d1\">\n<div class=\"c4547f4fd c8f7225b7 c92985a9a cf912fafe\">\n<span data-brand>\nBazaar\n</span>\n</div>\n</div>\n</div>\n<div class=\"c03f3ed94 c1e5111a7 c1f0eeedd c6c80a9ce c913cd95a cd5d4be14 cf0ca6c6e\">\n<p class=\"c14bee9f3 c445db9b9\">\n<span data-copyright>\n© Bazaar\n<i data-parity-lifetime=\"copyright\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</p>\n</div>\n</footer>\n@route /\n@lifetime copyright created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "children only without legacy props, with a stateful children": {
+    "snapshots": [
+     "<footer class=\"c1a510b5b c300bd604 c6c80a9ce ca123d6e8 cbf033fe8 cce395da2 cd75bbd18 cf0ca6c6e cfff1a8b1\">\n<div data-custom>\nCustom footer\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n</footer>\n@route /\n@lifetime children created=1 disposed=0",
+     "<footer class=\"c1a510b5b c300bd604 c6c80a9ce ca123d6e8 cbf033fe8 cce395da2 cd75bbd18 cf0ca6c6e cfff1a8b1\">\n<div data-custom>\nCustom footer\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n</footer>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "children alongside legacy content, with a stateful children": {
+    "snapshots": [
+     "<footer class=\"c1a510b5b c300bd604 c6c80a9ce ca123d6e8 cbf033fe8 cce395da2 cf0ca6c6e cfff1a8b1\">\n<div class=\"c1f0eeedd c8ec4f977 c913cd95a c9f66f1da ca216a595 caf871a91 cd5d4be14\">\n<div class=\"c9d969ce6 ccdb596d1\">\n<div class=\"c4547f4fd c8f7225b7 c92985a9a cf912fafe\">\nBazaar\n</div>\n</div>\n</div>\n<div class=\"c03f3ed94 c1e5111a7 c1f0eeedd c6c80a9ce c913cd95a cd5d4be14 cf0ca6c6e\">\n<p class=\"c14bee9f3 c445db9b9\">\n© Bazaar\n</p>\n</div>\n<div data-extra>\nExtra row\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n</footer>\n@route /\n@lifetime children created=1 disposed=0",
+     "<footer class=\"c1a510b5b c300bd604 c6c80a9ce ca123d6e8 cbf033fe8 cce395da2 cf0ca6c6e cfff1a8b1\">\n<div class=\"c1f0eeedd c8ec4f977 c913cd95a c9f66f1da ca216a595 caf871a91 cd5d4be14\">\n<div class=\"c9d969ce6 ccdb596d1\">\n<div class=\"c4547f4fd c8f7225b7 c92985a9a cf912fafe\">\nBazaar\n</div>\n</div>\n</div>\n<div class=\"c03f3ed94 c1e5111a7 c1f0eeedd c6c80a9ce c913cd95a cd5d4be14 cf0ca6c6e\">\n<p class=\"c14bee9f3 c445db9b9\">\n© Bazaar\n</p>\n</div>\n<div data-extra>\nExtra row\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n</footer>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "composed with compound sub-components as children, with a stateful children": {
+    "snapshots": [
+     "<footer class=\"c1a510b5b c300bd604 c6c80a9ce ca123d6e8 cbf033fe8 cce395da2 cf0ca6c6e cfff1a8b1\">\n<div class=\"c1f0eeedd c8ec4f977 c913cd95a c9f66f1da ca216a595 caf871a91 cd5d4be14\">\n<div class=\"c9d969ce6 ccdb596d1\">\n<div class=\"c4547f4fd c8f7225b7 c92985a9a cf912fafe\">\nBazaar\n</div>\n<p class=\"c14bee9f3 c30a73a3b c445db9b9 c6feccde8\">\nThoughtful goods\n</p>\n</div>\n<div>\n<h4 class=\"c0d99ed10 c445db9b9 c8f7225b7 c92985a9a\">\nShop\n</h4>\n</div>\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n<div class=\"c03f3ed94 c1e5111a7 c1f0eeedd c6c80a9ce c913cd95a cd5d4be14 cf0ca6c6e\">\n<p class=\"c14bee9f3 c445db9b9\">\n© Bazaar\n</p>\n</div>\n</footer>\n@route /\n@lifetime children created=1 disposed=0",
+     "<footer class=\"c1a510b5b c300bd604 c6c80a9ce ca123d6e8 cbf033fe8 cce395da2 cf0ca6c6e cfff1a8b1\">\n<div class=\"c1f0eeedd c8ec4f977 c913cd95a c9f66f1da ca216a595 caf871a91 cd5d4be14\">\n<div class=\"c9d969ce6 ccdb596d1\">\n<div class=\"c4547f4fd c8f7225b7 c92985a9a cf912fafe\">\nBazaar\n</div>\n<p class=\"c14bee9f3 c30a73a3b c445db9b9 c6feccde8\">\nThoughtful goods\n</p>\n</div>\n<div>\n<h4 class=\"c0d99ed10 c445db9b9 c8f7225b7 c92985a9a\">\nShop\n</h4>\n</div>\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n<div class=\"c03f3ed94 c1e5111a7 c1f0eeedd c6c80a9ce c913cd95a cd5d4be14 cf0ca6c6e\">\n<p class=\"c14bee9f3 c445db9b9\">\n© Bazaar\n</p>\n</div>\n</footer>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "StorefrontFooterBottom": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<div class=\"c03f3ed94 c1e5111a7 c1f0eeedd c6c80a9ce c913cd95a cd5d4be14 cd75bbd18 cf0ca6c6e\" data-mol-id=\"footer-bottom\">\n© Bazaar\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c03f3ed94 c1e5111a7 c1f0eeedd c6c80a9ce c913cd95a cd5d4be14 cd75bbd18 cf0ca6c6e\" data-mol-id=\"footer-bottom\">\n© Bazaar\n</div>\n@route /",
+     "<div class=\"c03f3ed94 c1e5111a7 c1f0eeedd c6c80a9ce c913cd95a cd5d4be14 cd75bbd18 cf0ca6c6e\" data-mol-id=\"footer-bottom\">\n© Bazaar\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c03f3ed94 c1e5111a7 c1f0eeedd c6c80a9ce c913cd95a cd5d4be14 cd75bbd18 cf0ca6c6e\" data-mol-id=\"footer-bottom\">\n© Bazaar\n</div>\n@route /",
+     "<div class=\"c03f3ed94 c1e5111a7 c1f0eeedd c6c80a9ce c913cd95a cd5d4be14 cd75bbd18 cf0ca6c6e\" data-mol-id=\"footer-bottom\">\n</div>\n@route /",
+     "<div class=\"c03f3ed94 c1e5111a7 c1f0eeedd c6c80a9ce c913cd95a cd5d4be14 cd75bbd18 cf0ca6c6e\" data-mol-id=\"footer-bottom\">\n</div>\n@route /",
+     "<div class=\"c03f3ed94 c1e5111a7 c1f0eeedd c6c80a9ce c913cd95a cd5d4be14 cd75bbd18 cf0ca6c6e\" data-mol-id=\"footer-bottom\">\n© Bazaar\n</div>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "StorefrontFooterBrand": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<div class=\"c9d969ce6 ccdb596d1 cd75bbd18\" data-mol-id=\"footer-brand\">\nBazaar\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c9d969ce6 ccdb596d1 cd75bbd18\" data-mol-id=\"footer-brand\">\nBazaar\n</div>\n@route /",
+     "<div class=\"c9d969ce6 ccdb596d1 cd75bbd18\" data-mol-id=\"footer-brand\">\nBazaar\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c9d969ce6 ccdb596d1 cd75bbd18\" data-mol-id=\"footer-brand\">\nBazaar\n</div>\n@route /",
+     "<div class=\"c9d969ce6 ccdb596d1 cd75bbd18\" data-mol-id=\"footer-brand\">\n</div>\n@route /",
+     "<div class=\"c9d969ce6 ccdb596d1 cd75bbd18\" data-mol-id=\"footer-brand\">\n</div>\n@route /",
+     "<div class=\"c9d969ce6 ccdb596d1 cd75bbd18\" data-mol-id=\"footer-brand\">\nBazaar\n</div>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "StorefrontFooterColumn": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<div class=\"cd75bbd18\" data-mol-id=\"footer-column\">\nShop\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<div class=\"cd75bbd18\" data-mol-id=\"footer-column\">\nShop\n</div>\n@route /",
+     "<div class=\"cd75bbd18\" data-mol-id=\"footer-column\">\nShop\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"cd75bbd18\" data-mol-id=\"footer-column\">\nShop\n</div>\n@route /",
+     "<div class=\"cd75bbd18\" data-mol-id=\"footer-column\">\n</div>\n@route /",
+     "<div class=\"cd75bbd18\" data-mol-id=\"footer-column\">\n</div>\n@route /",
+     "<div class=\"cd75bbd18\" data-mol-id=\"footer-column\">\nShop\n</div>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "StorefrontFooterColumnHeading": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<h4 class=\"c0d99ed10 c445db9b9 c8f7225b7 c92985a9a cd75bbd18\" data-mol-id=\"footer-heading\">\nShop\n</h4>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<h4 class=\"c0d99ed10 c445db9b9 c8f7225b7 c92985a9a cd75bbd18\" data-mol-id=\"footer-heading\">\nShop\n</h4>\n@route /",
+     "<h4 class=\"c0d99ed10 c445db9b9 c8f7225b7 c92985a9a cd75bbd18\" data-mol-id=\"footer-heading\">\nShop\n</h4>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<h4 class=\"c0d99ed10 c445db9b9 c8f7225b7 c92985a9a cd75bbd18\" data-mol-id=\"footer-heading\">\nShop\n</h4>\n@route /",
+     "<h4 class=\"c0d99ed10 c445db9b9 c8f7225b7 c92985a9a cd75bbd18\" data-mol-id=\"footer-heading\">\n</h4>\n@route /",
+     "<h4 class=\"c0d99ed10 c445db9b9 c8f7225b7 c92985a9a cd75bbd18\" data-mol-id=\"footer-heading\">\n</h4>\n@route /",
+     "<h4 class=\"c0d99ed10 c445db9b9 c8f7225b7 c92985a9a cd75bbd18\" data-mol-id=\"footer-heading\">\nShop\n</h4>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "StorefrontFooterColumns": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<div class=\"c1f0eeedd c8ec4f977 c913cd95a c9f66f1da ca216a595 caf871a91 cd5d4be14 cd75bbd18\" data-mol-id=\"footer-columns\">\nColumns\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c1f0eeedd c8ec4f977 c913cd95a c9f66f1da ca216a595 caf871a91 cd5d4be14 cd75bbd18\" data-mol-id=\"footer-columns\">\nColumns\n</div>\n@route /",
+     "<div class=\"c1f0eeedd c8ec4f977 c913cd95a c9f66f1da ca216a595 caf871a91 cd5d4be14 cd75bbd18\" data-mol-id=\"footer-columns\">\nColumns\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c1f0eeedd c8ec4f977 c913cd95a c9f66f1da ca216a595 caf871a91 cd5d4be14 cd75bbd18\" data-mol-id=\"footer-columns\">\nColumns\n</div>\n@route /",
+     "<div class=\"c1f0eeedd c8ec4f977 c913cd95a c9f66f1da ca216a595 caf871a91 cd5d4be14 cd75bbd18\" data-mol-id=\"footer-columns\">\n</div>\n@route /",
+     "<div class=\"c1f0eeedd c8ec4f977 c913cd95a c9f66f1da ca216a595 caf871a91 cd5d4be14 cd75bbd18\" data-mol-id=\"footer-columns\">\n</div>\n@route /",
+     "<div class=\"c1f0eeedd c8ec4f977 c913cd95a c9f66f1da ca216a595 caf871a91 cd5d4be14 cd75bbd18\" data-mol-id=\"footer-columns\">\nColumns\n</div>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "StorefrontFooterCopyright": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<p class=\"c14bee9f3 c445db9b9 cd75bbd18\" data-mol-id=\"footer-copyright\">\n© Bazaar\n</p>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<p class=\"c14bee9f3 c445db9b9 cd75bbd18\" data-mol-id=\"footer-copyright\">\n© Bazaar\n</p>\n@route /",
+     "<p class=\"c14bee9f3 c445db9b9 cd75bbd18\" data-mol-id=\"footer-copyright\">\n© Bazaar\n</p>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<p class=\"c14bee9f3 c445db9b9 cd75bbd18\" data-mol-id=\"footer-copyright\">\n© Bazaar\n</p>\n@route /",
+     "<p class=\"c14bee9f3 c445db9b9 cd75bbd18\" data-mol-id=\"footer-copyright\">\n</p>\n@route /",
+     "<p class=\"c14bee9f3 c445db9b9 cd75bbd18\" data-mol-id=\"footer-copyright\">\n</p>\n@route /",
+     "<p class=\"c14bee9f3 c445db9b9 cd75bbd18\" data-mol-id=\"footer-copyright\">\n© Bazaar\n</p>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "StorefrontFooterTagline": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<p class=\"c14bee9f3 c30a73a3b c445db9b9 c6feccde8 cd75bbd18\" data-mol-id=\"footer-tagline\">\nThoughtful goods\n</p>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<p class=\"c14bee9f3 c30a73a3b c445db9b9 c6feccde8 cd75bbd18\" data-mol-id=\"footer-tagline\">\nThoughtful goods\n</p>\n@route /",
+     "<p class=\"c14bee9f3 c30a73a3b c445db9b9 c6feccde8 cd75bbd18\" data-mol-id=\"footer-tagline\">\nThoughtful goods\n</p>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<p class=\"c14bee9f3 c30a73a3b c445db9b9 c6feccde8 cd75bbd18\" data-mol-id=\"footer-tagline\">\nThoughtful goods\n</p>\n@route /",
+     "<p class=\"c14bee9f3 c30a73a3b c445db9b9 c6feccde8 cd75bbd18\" data-mol-id=\"footer-tagline\">\n</p>\n@route /",
+     "<p class=\"c14bee9f3 c30a73a3b c445db9b9 c6feccde8 cd75bbd18\" data-mol-id=\"footer-tagline\">\n</p>\n@route /",
+     "<p class=\"c14bee9f3 c30a73a3b c445db9b9 c6feccde8 cd75bbd18\" data-mol-id=\"footer-tagline\">\nThoughtful goods\n</p>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "StorefrontFooterTitle": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<div class=\"c4547f4fd c8f7225b7 c92985a9a cd75bbd18 cf912fafe\" data-mol-id=\"footer-title\">\nBazaar\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c4547f4fd c8f7225b7 c92985a9a cd75bbd18 cf912fafe\" data-mol-id=\"footer-title\">\nBazaar\n</div>\n@route /",
+     "<div class=\"c4547f4fd c8f7225b7 c92985a9a cd75bbd18 cf912fafe\" data-mol-id=\"footer-title\">\nBazaar\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c4547f4fd c8f7225b7 c92985a9a cd75bbd18 cf912fafe\" data-mol-id=\"footer-title\">\nBazaar\n</div>\n@route /",
+     "<div class=\"c4547f4fd c8f7225b7 c92985a9a cd75bbd18 cf912fafe\" data-mol-id=\"footer-title\">\n</div>\n@route /",
+     "<div class=\"c4547f4fd c8f7225b7 c92985a9a cd75bbd18 cf912fafe\" data-mol-id=\"footer-title\">\n</div>\n@route /",
+     "<div class=\"c4547f4fd c8f7225b7 c92985a9a cd75bbd18 cf912fafe\" data-mol-id=\"footer-title\">\nBazaar\n</div>\n@route /"
     ],
     "calls": []
    }
@@ -345,10 +617,25 @@
     ],
     "calls": []
    },
+   "children inside the nav bar": {
+    "snapshots": [
+     "<header class=\"c20246dc6 c2a82350d c432f8f52 c5494c1c8 ccdb16f4c ce2ca5664 ce3fd289a cf59f8f3e cfceca889\" data-mol-id=\"nav-shell-01\">\n<nav class=\"c1e8176ab c1f0eeedd c42740ba6 c913cd95a c937ba156 c9573e081 cbf033fe8 ccae02ff2 cd5d4be14 cd9b20003\" data-mol-id=\"nav-layout-01\">\n<div class=\"c1e8176ab c42740ba6 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"brand-container-01\">\n<a class=\"c201466f5 cda72d38d cf912fafe\" data-mol-id=\"brand-logo-01\" href=\"/\">\nBazaar\n</a>\n</div>\n<div data-slot=\"nav-extra\">\nPromo\n</div>\n<div class=\"c1e8176ab c42740ba6 c9366def6 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"nav-actions-01\">\n<div class=\"cfc82911d\" data-mol-id=\"profile-wrapper-01\">\n<button aria-expanded=\"false\" aria-haspopup=\"menu\" aria-label=\"Account menu\" class=\"c13d4ff0f c1af9479c c1e8176ab c1f523237 c42740ba6 c4a6e980a c9052b18c c9773cd2b c9f45aa9d cbf672402 ccae02ff2 cd54f183b cd9b20003\" data-mol-id=\"profile-trigger-01\" style=\"overflow-x: hidden; overflow-y: hidden\" type=\"button\">\n<span aria-hidden=\"true\" class=\"caeede141 ce823b5bf\" data-icon=\"person\">\nperson\n</span>\n</button>\n</div>\n</div>\n</nav>\n</header>\n@route /"
+    ],
+    "calls": []
+   },
    "brand with the defaults, then a locale switch": {
     "snapshots": [
      "<header class=\"c20246dc6 c2a82350d c432f8f52 c5494c1c8 ccdb16f4c ce2ca5664 ce3fd289a cf59f8f3e cfceca889\" data-mol-id=\"nav-shell-01\">\n<nav class=\"c1e8176ab c1f0eeedd c42740ba6 c913cd95a c937ba156 c9573e081 cbf033fe8 ccae02ff2 cd5d4be14 cd9b20003\" data-mol-id=\"nav-layout-01\">\n<div class=\"c1e8176ab c42740ba6 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"brand-container-01\">\n<a class=\"c201466f5 cda72d38d cf912fafe\" data-mol-id=\"brand-logo-01\" href=\"/\">\nBazaar\n</a>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9366def6 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"nav-actions-01\">\n<div class=\"cfc82911d\" data-mol-id=\"profile-wrapper-01\">\n<button aria-expanded=\"false\" aria-haspopup=\"menu\" aria-label=\"Account menu\" class=\"c13d4ff0f c1af9479c c1e8176ab c1f523237 c42740ba6 c4a6e980a c9052b18c c9773cd2b c9f45aa9d cbf672402 ccae02ff2 cd54f183b cd9b20003\" data-mol-id=\"profile-trigger-01\" style=\"overflow-x: hidden; overflow-y: hidden\" type=\"button\">\n<span aria-hidden=\"true\" class=\"caeede141 ce823b5bf\" data-icon=\"person\">\nperson\n</span>\n</button>\n</div>\n</div>\n</nav>\n</header>\n@route /",
      "<header class=\"c20246dc6 c2a82350d c432f8f52 c5494c1c8 ccdb16f4c ce2ca5664 ce3fd289a cf59f8f3e cfceca889\" data-mol-id=\"nav-shell-01\">\n<nav class=\"c1e8176ab c1f0eeedd c42740ba6 c913cd95a c937ba156 c9573e081 cbf033fe8 ccae02ff2 cd5d4be14 cd9b20003\" data-mol-id=\"nav-layout-01\">\n<div class=\"c1e8176ab c42740ba6 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"brand-container-01\">\n<a class=\"c201466f5 cda72d38d cf912fafe\" data-mol-id=\"brand-logo-01\" href=\"/\">\nBazaar\n</a>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9366def6 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"nav-actions-01\">\n<div class=\"cfc82911d\" data-mol-id=\"profile-wrapper-01\">\n<button aria-expanded=\"false\" aria-haspopup=\"menu\" aria-label=\"⟦Account menu⟧\" class=\"c13d4ff0f c1af9479c c1e8176ab c1f523237 c42740ba6 c4a6e980a c9052b18c c9773cd2b c9f45aa9d cbf672402 ccae02ff2 cd54f183b cd9b20003\" data-mol-id=\"profile-trigger-01\" style=\"overflow-x: hidden; overflow-y: hidden\" type=\"button\">\n<span aria-hidden=\"true\" class=\"caeede141 ce823b5bf\" data-icon=\"person\">\nperson\n</span>\n</button>\n</div>\n</div>\n</nav>\n</header>\n@route /"
+    ],
+    "calls": []
+   },
+   "children inside the nav bar, then children emptied and refilled": {
+    "snapshots": [
+     "<header class=\"c20246dc6 c2a82350d c432f8f52 c5494c1c8 ccdb16f4c ce2ca5664 ce3fd289a cf59f8f3e cfceca889\" data-mol-id=\"nav-shell-01\">\n<nav class=\"c1e8176ab c1f0eeedd c42740ba6 c913cd95a c937ba156 c9573e081 cbf033fe8 ccae02ff2 cd5d4be14 cd9b20003\" data-mol-id=\"nav-layout-01\">\n<div class=\"c1e8176ab c42740ba6 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"brand-container-01\">\n<a class=\"c201466f5 cda72d38d cf912fafe\" data-mol-id=\"brand-logo-01\" href=\"/\">\nBazaar\n</a>\n</div>\n<div data-slot=\"nav-extra\">\nPromo\n</div>\n<div class=\"c1e8176ab c42740ba6 c9366def6 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"nav-actions-01\">\n<div class=\"cfc82911d\" data-mol-id=\"profile-wrapper-01\">\n<button aria-expanded=\"false\" aria-haspopup=\"menu\" aria-label=\"Account menu\" class=\"c13d4ff0f c1af9479c c1e8176ab c1f523237 c42740ba6 c4a6e980a c9052b18c c9773cd2b c9f45aa9d cbf672402 ccae02ff2 cd54f183b cd9b20003\" data-mol-id=\"profile-trigger-01\" style=\"overflow-x: hidden; overflow-y: hidden\" type=\"button\">\n<span aria-hidden=\"true\" class=\"caeede141 ce823b5bf\" data-icon=\"person\">\nperson\n</span>\n</button>\n</div>\n</div>\n</nav>\n</header>\n@route /",
+     "<header class=\"c20246dc6 c2a82350d c432f8f52 c5494c1c8 ccdb16f4c ce2ca5664 ce3fd289a cf59f8f3e cfceca889\" data-mol-id=\"nav-shell-01\">\n<nav class=\"c1e8176ab c1f0eeedd c42740ba6 c913cd95a c937ba156 c9573e081 cbf033fe8 ccae02ff2 cd5d4be14 cd9b20003\" data-mol-id=\"nav-layout-01\">\n<div class=\"c1e8176ab c42740ba6 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"brand-container-01\">\n<a class=\"c201466f5 cda72d38d cf912fafe\" data-mol-id=\"brand-logo-01\" href=\"/\">\nBazaar\n</a>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9366def6 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"nav-actions-01\">\n<div class=\"cfc82911d\" data-mol-id=\"profile-wrapper-01\">\n<button aria-expanded=\"false\" aria-haspopup=\"menu\" aria-label=\"Account menu\" class=\"c13d4ff0f c1af9479c c1e8176ab c1f523237 c42740ba6 c4a6e980a c9052b18c c9773cd2b c9f45aa9d cbf672402 ccae02ff2 cd54f183b cd9b20003\" data-mol-id=\"profile-trigger-01\" style=\"overflow-x: hidden; overflow-y: hidden\" type=\"button\">\n<span aria-hidden=\"true\" class=\"caeede141 ce823b5bf\" data-icon=\"person\">\nperson\n</span>\n</button>\n</div>\n</div>\n</nav>\n</header>\n@route /",
+     "<header class=\"c20246dc6 c2a82350d c432f8f52 c5494c1c8 ccdb16f4c ce2ca5664 ce3fd289a cf59f8f3e cfceca889\" data-mol-id=\"nav-shell-01\">\n<nav class=\"c1e8176ab c1f0eeedd c42740ba6 c913cd95a c937ba156 c9573e081 cbf033fe8 ccae02ff2 cd5d4be14 cd9b20003\" data-mol-id=\"nav-layout-01\">\n<div class=\"c1e8176ab c42740ba6 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"brand-container-01\">\n<a class=\"c201466f5 cda72d38d cf912fafe\" data-mol-id=\"brand-logo-01\" href=\"/\">\nBazaar\n</a>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9366def6 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"nav-actions-01\">\n<div class=\"cfc82911d\" data-mol-id=\"profile-wrapper-01\">\n<button aria-expanded=\"false\" aria-haspopup=\"menu\" aria-label=\"Account menu\" class=\"c13d4ff0f c1af9479c c1e8176ab c1f523237 c42740ba6 c4a6e980a c9052b18c c9773cd2b c9f45aa9d cbf672402 ccae02ff2 cd54f183b cd9b20003\" data-mol-id=\"profile-trigger-01\" style=\"overflow-x: hidden; overflow-y: hidden\" type=\"button\">\n<span aria-hidden=\"true\" class=\"caeede141 ce823b5bf\" data-icon=\"person\">\nperson\n</span>\n</button>\n</div>\n</div>\n</nav>\n</header>\n@route /",
+     "<header class=\"c20246dc6 c2a82350d c432f8f52 c5494c1c8 ccdb16f4c ce2ca5664 ce3fd289a cf59f8f3e cfceca889\" data-mol-id=\"nav-shell-01\">\n<nav class=\"c1e8176ab c1f0eeedd c42740ba6 c913cd95a c937ba156 c9573e081 cbf033fe8 ccae02ff2 cd5d4be14 cd9b20003\" data-mol-id=\"nav-layout-01\">\n<div class=\"c1e8176ab c42740ba6 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"brand-container-01\">\n<a class=\"c201466f5 cda72d38d cf912fafe\" data-mol-id=\"brand-logo-01\" href=\"/\">\nBazaar\n</a>\n</div>\n<div data-slot=\"nav-extra\">\nPromo\n</div>\n<div class=\"c1e8176ab c42740ba6 c9366def6 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"nav-actions-01\">\n<div class=\"cfc82911d\" data-mol-id=\"profile-wrapper-01\">\n<button aria-expanded=\"false\" aria-haspopup=\"menu\" aria-label=\"Account menu\" class=\"c13d4ff0f c1af9479c c1e8176ab c1f523237 c42740ba6 c4a6e980a c9052b18c c9773cd2b c9f45aa9d cbf672402 ccae02ff2 cd54f183b cd9b20003\" data-mol-id=\"profile-trigger-01\" style=\"overflow-x: hidden; overflow-y: hidden\" type=\"button\">\n<span aria-hidden=\"true\" class=\"caeede141 ce823b5bf\" data-icon=\"person\">\nperson\n</span>\n</button>\n</div>\n</div>\n</nav>\n</header>\n@route /"
     ],
     "calls": []
    },
@@ -383,6 +670,13 @@
      "<header class=\"c20246dc6 c2a82350d c432f8f52 c5494c1c8 ccdb16f4c ce2ca5664 ce3fd289a cf59f8f3e cfceca889\" data-mol-id=\"nav-shell-01\">\n<nav class=\"c1e8176ab c1f0eeedd c42740ba6 c913cd95a c937ba156 c9573e081 cbf033fe8 ccae02ff2 cd5d4be14 cd9b20003\" data-mol-id=\"nav-layout-01\">\n<div class=\"c1e8176ab c42740ba6 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"brand-container-01\">\n<a class=\"c201466f5 cda72d38d cf912fafe\" data-mol-id=\"brand-logo-01\" href=\"/\">\nBazaar\n</a>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9366def6 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"nav-actions-01\">\n<div class=\"cfc82911d\" data-mol-id=\"profile-wrapper-01\">\n<button aria-expanded=\"false\" aria-haspopup=\"menu\" aria-label=\"Your account\" class=\"c13d4ff0f c1af9479c c1e8176ab c1f523237 c42740ba6 c4a6e980a c9052b18c c9773cd2b c9f45aa9d cbf672402 ccae02ff2 cd54f183b cd9b20003\" data-mol-id=\"profile-trigger-01\" style=\"overflow-x: hidden; overflow-y: hidden\" type=\"button\">\n<span aria-hidden=\"true\" class=\"caeede141 ce823b5bf\" data-icon=\"person\">\nperson\n</span>\n</button>\n</div>\n</div>\n</nav>\n</header>\n@route /",
      "<header class=\"c20246dc6 c2a82350d c432f8f52 c5494c1c8 ccdb16f4c ce2ca5664 ce3fd289a cf59f8f3e cfceca889\" data-mol-id=\"nav-shell-01\">\n<nav class=\"c1e8176ab c1f0eeedd c42740ba6 c913cd95a c937ba156 c9573e081 cbf033fe8 ccae02ff2 cd5d4be14 cd9b20003\" data-mol-id=\"nav-layout-01\">\n<div class=\"c1e8176ab c42740ba6 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"brand-container-01\">\n<a class=\"c201466f5 cda72d38d cf912fafe\" data-mol-id=\"brand-logo-01\" href=\"/\">\nBazaar\n</a>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9366def6 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"nav-actions-01\">\n<div class=\"cfc82911d\" data-mol-id=\"profile-wrapper-01\">\n<button aria-expanded=\"true\" aria-haspopup=\"menu\" aria-label=\"Your account\" class=\"c13d4ff0f c1af9479c c1e8176ab c1f523237 c42740ba6 c4a6e980a c9052b18c c9773cd2b c9f45aa9d cbf672402 ccae02ff2 cd54f183b cd9b20003\" data-mol-id=\"profile-trigger-01\" style=\"overflow-x: hidden; overflow-y: hidden\" type=\"button\">\n<span aria-hidden=\"true\" class=\"caeede141 ce823b5bf\" data-icon=\"person\">\nperson\n</span>\n</button>\n<div class=\"c0dd268bc c1f523237 c2a82350d c311021b4 c432f8f52 c56791575 c5e7000ad c77082913 c98fc271b ca76eb0c4 cf48f3038\" data-mol-id=\"profile-dropdown-01\">\n<a class=\"c12a694ec c445db9b9 c617c4452 c8f3cd634 caa6eb57d ceb0cbd62\" data-mol-id=\"nav-account\" href=\"/settings\">\nMy Account\n</a>\n<a class=\"c12a694ec c445db9b9 c617c4452 c8f3cd634 caa6eb57d ceb0cbd62\" href=\"/orders\">\nOrders\n</a>\n<hr class=\"c6cc022b1 c77082913\">\n</hr>\n<button class=\"c106553d7 c13d4ff0f c1e8176ab c2ae0ba0d c352ceae2 c3c56a5ea c445db9b9 c64e6d975 c7d370ab9 c8b4b949e c8d3cd30e c978a2871 cbf033fe8 cca586305 ccae02ff2 ce0805772 cea5cdeac cfc82911d\" data-mol-id=\"profile-link-signout\" type=\"button\">\n<strong>\nLog out\n<i data-parity-lifetime=\"signOutLabel\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</button>\n</div>\n</div>\n</div>\n</nav>\n</header>\n@route /\n@lifetime signOutLabel created=1 disposed=0",
      "<header class=\"c20246dc6 c2a82350d c432f8f52 c5494c1c8 ccdb16f4c ce2ca5664 ce3fd289a cf59f8f3e cfceca889\" data-mol-id=\"nav-shell-01\">\n<nav class=\"c1e8176ab c1f0eeedd c42740ba6 c913cd95a c937ba156 c9573e081 cbf033fe8 ccae02ff2 cd5d4be14 cd9b20003\" data-mol-id=\"nav-layout-01\">\n<div class=\"c1e8176ab c42740ba6 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"brand-container-01\">\n<a class=\"c201466f5 cda72d38d cf912fafe\" data-mol-id=\"brand-logo-01\" href=\"/\">\nBazaar\n</a>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9366def6 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"nav-actions-01\">\n<div class=\"cfc82911d\" data-mol-id=\"profile-wrapper-01\">\n<button aria-expanded=\"true\" aria-haspopup=\"menu\" aria-label=\"Your account\" class=\"c13d4ff0f c1af9479c c1e8176ab c1f523237 c42740ba6 c4a6e980a c9052b18c c9773cd2b c9f45aa9d cbf672402 ccae02ff2 cd54f183b cd9b20003\" data-mol-id=\"profile-trigger-01\" style=\"overflow-x: hidden; overflow-y: hidden\" type=\"button\">\n<span aria-hidden=\"true\" class=\"caeede141 ce823b5bf\" data-icon=\"person\">\nperson\n</span>\n</button>\n<div class=\"c0dd268bc c1f523237 c2a82350d c311021b4 c432f8f52 c56791575 c5e7000ad c77082913 c98fc271b ca76eb0c4 cf48f3038\" data-mol-id=\"profile-dropdown-01\">\n<a class=\"c12a694ec c445db9b9 c617c4452 c8f3cd634 caa6eb57d ceb0cbd62\" data-mol-id=\"nav-account\" href=\"/settings\">\nMy Account\n</a>\n<a class=\"c12a694ec c445db9b9 c617c4452 c8f3cd634 caa6eb57d ceb0cbd62\" href=\"/orders\">\nOrders\n</a>\n<hr class=\"c6cc022b1 c77082913\">\n</hr>\n<button class=\"c106553d7 c13d4ff0f c1e8176ab c2ae0ba0d c352ceae2 c3c56a5ea c445db9b9 c64e6d975 c7d370ab9 c8b4b949e c8d3cd30e c978a2871 cbf033fe8 cca586305 ccae02ff2 ce0805772 cea5cdeac cfc82911d\" data-mol-id=\"profile-link-signout\" type=\"button\">\n<strong>\nLog out\n<i data-parity-lifetime=\"signOutLabel\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</button>\n</div>\n</div>\n</div>\n</nav>\n</header>\n@route /\n@lifetime signOutLabel created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "children inside the nav bar, with a stateful children": {
+    "snapshots": [
+     "<header class=\"c20246dc6 c2a82350d c432f8f52 c5494c1c8 ccdb16f4c ce2ca5664 ce3fd289a cf59f8f3e cfceca889\" data-mol-id=\"nav-shell-01\">\n<nav class=\"c1e8176ab c1f0eeedd c42740ba6 c913cd95a c937ba156 c9573e081 cbf033fe8 ccae02ff2 cd5d4be14 cd9b20003\" data-mol-id=\"nav-layout-01\">\n<div class=\"c1e8176ab c42740ba6 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"brand-container-01\">\n<a class=\"c201466f5 cda72d38d cf912fafe\" data-mol-id=\"brand-logo-01\" href=\"/\">\nBazaar\n</a>\n</div>\n<div data-slot=\"nav-extra\">\nPromo\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9366def6 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"nav-actions-01\">\n<div class=\"cfc82911d\" data-mol-id=\"profile-wrapper-01\">\n<button aria-expanded=\"false\" aria-haspopup=\"menu\" aria-label=\"Account menu\" class=\"c13d4ff0f c1af9479c c1e8176ab c1f523237 c42740ba6 c4a6e980a c9052b18c c9773cd2b c9f45aa9d cbf672402 ccae02ff2 cd54f183b cd9b20003\" data-mol-id=\"profile-trigger-01\" style=\"overflow-x: hidden; overflow-y: hidden\" type=\"button\">\n<span aria-hidden=\"true\" class=\"caeede141 ce823b5bf\" data-icon=\"person\">\nperson\n</span>\n</button>\n</div>\n</div>\n</nav>\n</header>\n@route /\n@lifetime children created=1 disposed=0",
+     "<header class=\"c20246dc6 c2a82350d c432f8f52 c5494c1c8 ccdb16f4c ce2ca5664 ce3fd289a cf59f8f3e cfceca889\" data-mol-id=\"nav-shell-01\">\n<nav class=\"c1e8176ab c1f0eeedd c42740ba6 c913cd95a c937ba156 c9573e081 cbf033fe8 ccae02ff2 cd5d4be14 cd9b20003\" data-mol-id=\"nav-layout-01\">\n<div class=\"c1e8176ab c42740ba6 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"brand-container-01\">\n<a class=\"c201466f5 cda72d38d cf912fafe\" data-mol-id=\"brand-logo-01\" href=\"/\">\nBazaar\n</a>\n</div>\n<div data-slot=\"nav-extra\">\nPromo\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9366def6 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"nav-actions-01\">\n<div class=\"cfc82911d\" data-mol-id=\"profile-wrapper-01\">\n<button aria-expanded=\"false\" aria-haspopup=\"menu\" aria-label=\"Account menu\" class=\"c13d4ff0f c1af9479c c1e8176ab c1f523237 c42740ba6 c4a6e980a c9052b18c c9773cd2b c9f45aa9d cbf672402 ccae02ff2 cd54f183b cd9b20003\" data-mol-id=\"profile-trigger-01\" style=\"overflow-x: hidden; overflow-y: hidden\" type=\"button\">\n<span aria-hidden=\"true\" class=\"caeede141 ce823b5bf\" data-icon=\"person\">\nperson\n</span>\n</button>\n</div>\n</div>\n</nav>\n</header>\n@route /\n@lifetime children created=1 disposed=0"
     ],
     "calls": []
    }

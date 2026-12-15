@@ -12,8 +12,15 @@
   import type { NodeEditorPanelProps } from './types.js'
   import { renders } from './utilities.js'
 
-  let { title, children, footer, onClose, closeAriaLabel, widthClass }: NodeEditorPanelProps =
-    $props()
+  let {
+    title,
+    children,
+    footer,
+    onClose,
+    closeAriaLabel,
+    widthClass,
+    className,
+  }: NodeEditorPanelProps = $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
@@ -24,6 +31,7 @@
     cm.flex({ direction: 'col' }),
     widthClass ? widthClass : cm.w(80),
     cm.nodeEditorPanelAside,
+    className,
   )}
 >
   <div

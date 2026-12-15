@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
 import { getClassMap } from '@molecule/app-ui'
@@ -22,6 +22,10 @@ export interface MapDrawingToolbarProps {
   hasDraft: boolean
   /** Called when the user clicks the cancel-draft button. */
   onCancelDraft: () => void
+  /** Extra classes merged onto the toolbar element. */
+  className?: string
+  /** Optional custom toolbar controls rendered after the built-in action buttons. */
+  children?: ReactNode
 }
 
 /**
@@ -41,6 +45,8 @@ export function MapDrawingToolbar(props: MapDrawingToolbarProps): ReactElement {
     hasSelection,
     hasDraft,
     onCancelDraft,
+    className,
+    children,
   } = props
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -63,7 +69,7 @@ export function MapDrawingToolbar(props: MapDrawingToolbarProps): ReactElement {
       role="toolbar"
       aria-label={ariaLabel}
       data-mol-id="map-drawing-toolbar"
-      className={cm.cn(cm.flex({ align: 'center', gap: 'xs' }), cm.sp('p', 1))}
+      className={cm.cn(cm.flex({ align: 'center', gap: 'xs' }), cm.sp('p', 1), className)}
     >
       {tools.map((tool) => {
         const active = activeTool === tool
@@ -115,6 +121,7 @@ export function MapDrawingToolbar(props: MapDrawingToolbarProps): ReactElement {
       >
         {labels.delete}
       </Pressable>
+      {children}
     </Box>
   )
 }

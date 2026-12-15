@@ -4,9 +4,13 @@
   props, same DOM for the same input.
 -->
 <script lang="ts">
+  import { getClassMap } from '@molecule/app-ui'
+
   import type { FileIconProps } from './types.js'
 
-  let { kind, size = 24, ariaLabel }: FileIconProps = $props()
+  let { kind, size = 24, ariaLabel, className, children }: FileIconProps = $props()
+
+  const cm = $derived(getClassMap())
 </script>
 
 <svg
@@ -22,6 +26,7 @@
   role={ariaLabel ? 'img' : undefined}
   aria-label={ariaLabel}
   aria-hidden={ariaLabel ? undefined : true}
+  class={className ? cm.cn(className) : undefined}
   data-mol-id="file-icon-{kind}"
 >
   {#if kind === 'image'}<rect x="3" y="5" width="18" height="14" rx="2" /><circle
@@ -56,5 +61,7 @@
       d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
     />{:else}<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path
       d="M14 3v6h6"
-    /><path d="M9 14h6" /><path d="M9 17h4" />{/if}
+    /><path d="M9 14h6" /><path
+      d="M9 17h4"
+    />{/if}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </svg>

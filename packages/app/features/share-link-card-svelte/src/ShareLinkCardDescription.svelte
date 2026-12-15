@@ -1,0 +1,14 @@
+<!-- Supporting description text for ShareLinkCard. -->
+<script lang="ts">
+  import { getClassMap } from '@molecule/app-ui'
+
+  import type { ShareLinkCardDescriptionProps } from './types.js'
+
+  let { children, className, dataMolId }: ShareLinkCardDescriptionProps = $props()
+
+  const cm = $derived(getClassMap())
+</script>
+
+<p class={cm.cn(cm.textSize('sm'), className)} data-mol-id={dataMolId}>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children != null}{children}{/if}
+</p>

@@ -102,4 +102,13 @@ describe('RatingDisplay', () => {
     expect(container.innerHTML.match(/aria-pressed="true"/g) ?? []).toHaveLength(2)
     expect(container.innerHTML.match(/aria-pressed="false"/g) ?? []).toHaveLength(3)
   })
+
+  it('renders children inside the root element', () => {
+    const container = mount(() => (
+      <RatingDisplay value={4.5}>
+        <span>Verified</span>
+      </RatingDisplay>
+    ))
+    expect(container.innerHTML).toContain('<span>Verified</span>')
+  })
 })

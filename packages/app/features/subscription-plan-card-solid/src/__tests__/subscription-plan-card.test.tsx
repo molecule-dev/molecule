@@ -80,6 +80,17 @@ vi.mock('@molecule/app-ui-solid', async (importOriginal) => ({
 }))
 
 const { SubscriptionPlanCard } = await import('../SubscriptionPlanCard.jsx')
+const {
+  SubscriptionPlanCardAmount,
+  SubscriptionPlanCardBadge,
+  SubscriptionPlanCardDescription,
+  SubscriptionPlanCardFeatures,
+  SubscriptionPlanCardFooter,
+  SubscriptionPlanCardHeader,
+  SubscriptionPlanCardInterval,
+  SubscriptionPlanCardPrice,
+  SubscriptionPlanCardTitle,
+} = await import('../SubscriptionPlanCardParts.jsx')
 
 const disposers: Array<() => void> = []
 
@@ -161,5 +172,73 @@ describe('SubscriptionPlanCard', () => {
       <SubscriptionPlanCard name="P" price="$1" features={[]} className="spc-cls" />
     ))
     expect(container.innerHTML).toContain('spc-cls')
+  })
+
+  it('renders children directly without requiring legacy props', () => {
+    const container = mount(() => (
+      <SubscriptionPlanCard className="spc-custom" recommended>
+        <span data-custom="">Custom plan</span>
+      </SubscriptionPlanCard>
+    ))
+    expect(container.innerHTML).toContain('spc-custom')
+    expect(container.innerHTML).toContain('Custom plan')
+    expect(container.innerHTML).not.toContain('<header')
+    expect(container.innerHTML).not.toContain('<ul')
+  })
+
+  it('renders children alongside legacy content', () => {
+    const container = mount(() => (
+      <SubscriptionPlanCard name="Pro" price="$19" features={['Unlimited']}>
+        <em data-extra="">Billed annually</em>
+      </SubscriptionPlanCard>
+    ))
+    expect(container.innerHTML).toContain('Pro')
+    expect(container.innerHTML).toContain('Billed annually')
+  })
+
+  it('renders compound sub-components with children and className', () => {
+    const container = mount(() => (
+      <SubscriptionPlanCard className="spc-root">
+        <SubscriptionPlanCardHeader className="spc-hdr" dataMolId="hdr">
+          <SubscriptionPlanCardBadge className="spc-bdg" dataMolId="bdg">
+            Popular
+          </SubscriptionPlanCardBadge>
+          <SubscriptionPlanCardTitle className="spc-ttl" dataMolId="ttl">
+            Pro
+          </SubscriptionPlanCardTitle>
+          <SubscriptionPlanCardDescription className="spc-desc" dataMolId="desc">
+            For teams
+          </SubscriptionPlanCardDescription>
+        </SubscriptionPlanCardHeader>
+        <SubscriptionPlanCardPrice className="spc-pr" dataMolId="pr">
+          <SubscriptionPlanCardAmount className="spc-amt" dataMolId="amt">
+            $19
+          </SubscriptionPlanCardAmount>
+          <SubscriptionPlanCardInterval className="spc-int" dataMolId="int">
+            /mo
+          </SubscriptionPlanCardInterval>
+        </SubscriptionPlanCardPrice>
+        <SubscriptionPlanCardFeatures className="spc-feat" dataMolId="feat">
+          <li>Unlimited</li>
+        </SubscriptionPlanCardFeatures>
+        <SubscriptionPlanCardFooter className="spc-ftr" dataMolId="ftr">
+          Choose
+        </SubscriptionPlanCardFooter>
+      </SubscriptionPlanCard>
+    ))
+    for (const token of [
+      'spc-hdr',
+      'spc-bdg',
+      'spc-ttl',
+      'spc-desc',
+      'spc-pr',
+      'spc-amt',
+      'spc-int',
+      'spc-feat',
+      'spc-ftr',
+      'For teams',
+    ]) {
+      expect(container.innerHTML).toContain(token)
+    }
   })
 })

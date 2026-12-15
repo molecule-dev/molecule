@@ -141,4 +141,14 @@ describe('ImageGallery', () => {
     const markup = mount(() => <ImageGallery images={['/a.jpg']} className="ig-cls" />).innerHTML
     expect(markup).toContain('ig-cls')
   })
+
+  it('renders children inside the gallery', () => {
+    const markup = mount(() => (
+      <ImageGallery images={['/a.jpg']}>
+        <span data-child="">Caption</span>
+      </ImageGallery>
+    )).innerHTML
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Caption')
+  })
 })

@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { JSX } from 'solid-js'
+
 /** Props accepted by the {@link Sparkline} component. */
 export interface SparklineProps {
   /** Numeric series — length determines the segment count. */
@@ -23,4 +25,6 @@ export interface SparklineProps {
   ariaLabel?: string
   /** Extra classes. */
   className?: string
+  /** Optional SVG children rendered inside the `<svg>` element. */
+  children?: JSX.Element
 }

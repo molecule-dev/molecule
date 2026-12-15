@@ -26,12 +26,17 @@ import { getClassMap, type UIClassMap } from '@molecule/app-ui'
 @Component({
   selector: 'div[mol-home-page]',
   standalone: true,
+  inputs: ['className'],
   host: {
     '[class]': 'classes()',
   },
-  template: `<h2 [class]="headlineClasses()">{{ headline() }}</h2>`,
+  template: `<h2 [class]="headlineClasses()">{{ headline() }}</h2>
+    <ng-content></ng-content>`,
 })
 export class Home {
+  /** Extra classes merged onto the root container. */
+  className?: string
+
   /** The auth composable — the session's user as a signal. */
   private readonly auth = useAuth<UserProfile>()
 
@@ -51,7 +56,7 @@ export class Home {
    * @returns The class string.
    */
   classes(): string {
-    return this.cm().cn(this.cm().textCenter, this.cm().sp('py', 12))
+    return this.cm().cn(this.cm().textCenter, this.cm().sp('py', 12), this.className)
   }
 
   /**

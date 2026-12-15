@@ -49,7 +49,8 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { JobListingRow } = await import('../job-listing-row.component.js')
+const { JobListingRow, JobListingRowActions, JobListingRowBody, JobListingRowTitle } =
+  await import('../job-listing-row.component.js')
 
 /** A mounted spec host: its DOM, a props setter, and a teardown. */
 interface Mounted {
@@ -66,19 +67,19 @@ interface Mounted {
  * exactly the way an Angular app would write it.
  *
  * @param template - The host template (the component element + projected content).
- * @param component - The component class under test.
+ * @param component - The component classes under test.
  * @param props - The props object the template reads as `p['name']`.
  * @returns The mounted host.
  */
 async function mount(
   template: string,
-  component: Type<unknown>,
+  component: Type<unknown> | Type<unknown>[],
   props: Record<string, unknown> = {},
 ): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [component],
+    imports: Array.isArray(component) ? component : [component],
     changeDetection: ChangeDetectionStrategy.Eager,
     template,
   })(
@@ -132,6 +133,94 @@ afterEach(async () => {
 })
 
 describe('JobListingRow', () => {
+  it('renders children directly in the styled row without legacy fields', async () => {
+    const m = await mount(
+      '<div mol-job-listing-row className="custom-row">Custom listing</div>',
+      JobListingRow,
+    )
+    mounted.push(m)
+    const row = m.host.firstElementChild!
+    expect(row.textContent).toBe('Custom listing')
+    expect(row.childElementCount).toBe(0)
+    expect(row.classList.contains('custom-row')).toBe(true)
+    expect(row.classList.contains('flex')).toBe(true)
+  })
+
+  it('renders legacy fields alongside children', async () => {
+    const m = await mount(
+      '<div mol-job-listing-row company="Acme"><strong slot="title">Engineer</strong>Custom listing</div>',
+      JobListingRow,
+    )
+    mounted.push(m)
+    const row = m.host.firstElementChild!
+    expect(row.querySelector('h3')?.textContent?.trim()).toBe('Engineer')
+    expect(row.textContent?.replace(/\s+/g, '')).toBe('EngineerAcmeCustomlisting')
+  })
+
+  it('uses a composed title to name the open button and keeps actions clickable', async () => {
+    const open = vi.fn()
+    const apply = vi.fn()
+    const m = await mount(
+      `<div mol-job-listing-row [onClick]="p['open']">
+        <div mol-job-listing-row-body>
+          <h3 mol-job-listing-row-title className="custom-title" dataMolId="listing-title">Senior Engineer</h3>
+        </div>
+        <div mol-job-listing-row-actions dataMolId="listing-actions">
+          <button type="button" (click)="p['apply']()">Apply</button>
+        </div>
+      </div>`,
+      [JobListingRow, JobListingRowBody, JobListingRowTitle, JobListingRowActions],
+      { apply },
+    )
+    mounted.push(m)
+    const title = m.host.querySelector('h3[data-mol-id="listing-title"]')
+    const actions = m.host.querySelector('[data-mol-id="listing-actions"]')
+    expect(openButton(m.host)).toBeNull()
+    expect(actions?.classList.contains('position')).toBe(false)
+    await m.setProps({ open })
+    const button = openButton(m.host)
+    expect(title?.textContent?.trim()).toBe('Senior Engineer')
+    expect(title?.classList.contains('custom-title')).toBe(true)
+    expect(title?.classList.contains('fontWeight')).toBe(true)
+    expect(
+      document.getElementById(button.getAttribute('aria-labelledby') ?? '')?.contains(title),
+    ).toBe(true)
+    expect(actions?.classList.contains('position')).toBe(true)
+    actions?.querySelector('button')?.click()
+    expect(apply).toHaveBeenCalledOnce()
+    expect(open).not.toHaveBeenCalled()
+    button.click()
+    expect(open).toHaveBeenCalledOnce()
+    await m.setProps({ open: undefined })
+    expect(openButton(m.host)).toBeNull()
+    expect(actions?.classList.contains('position')).toBe(false)
+  })
+
+  it('uses a default accessible name for clickable rows with arbitrary children', async () => {
+    const m = await mount(
+      `<div mol-job-listing-row [onClick]="p['open']">Custom listing</div>`,
+      JobListingRow,
+      { open: vi.fn() },
+    )
+    mounted.push(m)
+    const button = openButton(m.host)
+    expect(
+      document.getElementById(button.getAttribute('aria-labelledby') ?? '')?.textContent,
+    ).toContain('Custom listing')
+  })
+
+  it('uses ariaLabel for clickable rows with arbitrary children', async () => {
+    const m = await mount(
+      '<div mol-job-listing-row [onClick]="p[\'open\']" ariaLabel="Open listing">Custom listing</div>',
+      JobListingRow,
+      { open: vi.fn() },
+    )
+    mounted.push(m)
+    const button = openButton(m.host)
+    expect(button.getAttribute('aria-label')).toBe('Open listing')
+    expect(button.hasAttribute('aria-labelledby')).toBe(false)
+  })
+
   it('renders the title inside an <h3>', async () => {
     const m = await render({ title: 'Senior Engineer' })
     expect(m.host.innerHTML).toContain('<h3')

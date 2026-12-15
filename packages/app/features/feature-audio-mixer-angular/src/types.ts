@@ -102,4 +102,6 @@ export interface AudioMixerProps {
   faderHeight?: number
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional children rendered inside the mixer console. */
+  children?: unknown
 }

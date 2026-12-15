@@ -7,7 +7,7 @@
  * @module
  */
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
@@ -369,5 +369,24 @@ describe('<AudioEffectsRack>', () => {
       'compressor',
       'reverb',
     ])
+  })
+
+  it('renders children inside the rack', () => {
+    const container = renderRack({
+      effects: baseEffects,
+      children: createRawSnippet(() => ({
+        render: () => '<span data-mol-id="rack-footer">Master bypass</span>',
+      })),
+    })
+    const root = container.querySelector('[data-mol-id="audio-effects-rack"]')!
+    const footer = root.querySelector('[data-mol-id="rack-footer"]')
+    expect(footer?.textContent).toBe('Master bypass')
+    expect(footer?.parentElement).toBe(root)
+  })
+
+  it('merges className onto the root element', () => {
+    const container = renderRack({ effects: baseEffects, className: 'custom-rack' })
+    const root = container.querySelector('[data-mol-id="audio-effects-rack"]')!
+    expect(root.className.split(/\s+/)).toContain('custom-rack')
   })
 })

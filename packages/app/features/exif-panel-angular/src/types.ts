@@ -66,4 +66,6 @@ export interface ExifPanelProps {
   heading?: string
   /** Extra classes appended to the panel root. */
   className?: string
+  /** Extra content projected inside the panel root after the metadata list. */
+  children?: unknown
 }

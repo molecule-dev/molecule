@@ -8,7 +8,7 @@
  * @module
  */
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { TimeSlot } from '../types.js'
@@ -57,6 +57,7 @@ interface RenderProps {
   layout?: 'list' | 'grid'
   columns?: 2 | 3 | 4
   title?: string
+  children?: Snippet | string
   className?: string
 }
 
@@ -128,6 +129,18 @@ describe('TimeSlotPicker', () => {
   it('forwards className', async () => {
     const { markup, done } = render({ slots, className: 'tsp-cls' })
     expect(markup).toContain('tsp-cls')
+    await done()
+  })
+
+  it('renders custom children inside the picker', async () => {
+    const { markup, done } = render({
+      slots,
+      children: createRawSnippet(() => ({
+        render: () => '<p data-note="tz">All times UTC</p>',
+      })),
+    })
+    expect(markup).toContain('data-note="tz"')
+    expect(markup).toContain('All times UTC')
     await done()
   })
 })

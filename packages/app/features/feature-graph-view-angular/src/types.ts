@@ -101,6 +101,8 @@ export interface GraphViewProps {
   edgeRenderer?: GraphEdgeRenderer
   /** Force-layout tunables; ignored for non-force layouts. */
   forceOptions?: ForceLayoutOptions
+  /** Optional custom content (e.g. legend or overlay controls) projected inside the graph container. */
+  children?: unknown
   /** Extra classes merged onto the outer wrapper. */
   className?: string
 }

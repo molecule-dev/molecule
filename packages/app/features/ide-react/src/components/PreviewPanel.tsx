@@ -82,6 +82,7 @@ const REACT_HOOKS: PrimitiveHooks = { useCallback, useEffect, useRef, useState }
  * @returns The rendered preview panel element.
  */
 export function PreviewPanel({
+  children,
   loadingIndicator,
   restartingIndicator,
   className,
@@ -632,6 +633,7 @@ export function PreviewPanel({
           </div>
         )}
       </div>
+      {children}
     </div>
   )
 }

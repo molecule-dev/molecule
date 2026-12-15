@@ -112,4 +112,14 @@ describe('TimeSlotPicker', () => {
     ))
     expect(container.innerHTML).toContain('tsp-cls')
   })
+
+  it('renders custom children inside the picker', () => {
+    const container = mount(() => (
+      <TimeSlotPicker slots={slots} onSelect={() => {}}>
+        <p data-note="tz">All times UTC</p>
+      </TimeSlotPicker>
+    ))
+    expect(container.innerHTML).toContain('data-note="tz"')
+    expect(container.innerHTML).toContain('All times UTC')
+  })
 })

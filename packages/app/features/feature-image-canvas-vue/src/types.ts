@@ -5,6 +5,8 @@
  * @module
  */
 
+import type { VNodeChild } from 'vue'
+
 /**
  * A two-dimensional offset, in CSS pixels, applied to the rendered image
  * relative to the centre of the canvas. Positive `x` shifts the image
@@ -122,6 +124,8 @@ export interface ImageCanvasProps {
   width?: number
   /** Pixel height of the canvas. Defaults to `512`. */
   height?: number
+  /** Optional custom content (e.g. crop frame or overlay HUD) rendered inside the canvas region. */
+  children?: VNodeChild
   /** Extra classes merged onto the root element. */
   className?: string
 }

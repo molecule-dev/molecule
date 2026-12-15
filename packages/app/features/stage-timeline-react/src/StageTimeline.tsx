@@ -49,6 +49,7 @@ export function StageTimeline({
   currentIndex,
   dataMolId,
   className,
+  children,
 }: StageTimelineProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -61,7 +62,9 @@ export function StageTimeline({
         role="list"
         aria-label={t('stageTimeline.group', {}, { defaultValue: 'Stage timeline' })}
         data-mol-id={dataMolId ?? 'stage-timeline'}
-      />
+      >
+        {children}
+      </Box>
     )
   }
 
@@ -129,6 +132,7 @@ export function StageTimeline({
           t={t}
         />
       ))}
+      {children}
     </Box>
   )
 }

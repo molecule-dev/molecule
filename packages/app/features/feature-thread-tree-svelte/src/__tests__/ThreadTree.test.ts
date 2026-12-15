@@ -8,7 +8,7 @@
  * @module
  */
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // A ClassMap proxy echoing each accessed member back as its token (e.g.
@@ -243,5 +243,19 @@ describe('<ThreadTree>', () => {
       '[data-mol-id="thread-tree-comment-c1"] > ul',
     ) as HTMLUListElement
     expect(toggleEl.getAttribute('aria-controls')).toBe(reopened.id)
+  })
+
+  it('merges className onto the root element', () => {
+    draw({ comments: SAMPLE, className: 'tt-custom' })
+    const root = document.querySelector('[data-mol-id="thread-tree"]')
+    expect(root?.className.split(' ')).toContain('tt-custom')
+  })
+
+  it('renders children when provided', () => {
+    const children = createRawSnippet(() => ({
+      render: () => '<li data-child="footer">Load more replies</li>',
+    }))
+    draw({ comments: SAMPLE, children })
+    expect(document.querySelector('[data-child="footer"]')?.textContent).toBe('Load more replies')
   })
 })

@@ -179,6 +179,7 @@ export const EmojiReactions: Component<EmojiReactionsProps> = (props) => {
           </Show>
         </span>
       </Show>
+      {props.children}
     </div>
   )
 }

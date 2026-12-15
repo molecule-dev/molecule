@@ -59,7 +59,7 @@ export interface QueryContentProps<T> {
    */
   empty?: {
     when: (data: NonNullable<T>) => boolean
-    render: NonNullable<QueryContentProps<T>['children']>
+    render: Extract<QueryContentProps<T>['children'], (...args: never[]) => unknown>
   }
 
   /** State from useQuery, or any compatible query observer. */
@@ -70,12 +70,14 @@ export interface QueryContentProps<T> {
    * loaded branch and excludes data retained from a previous query key.
    */
   recordKey?: PropertyKey
+  /** Extra classes; when provided, wraps the rendered branch in a `<div>` carrying them. */
+  className?: string
   /**
    * Mounted only with a real document, including false, zero and an empty
-   * list. A render function (React's render-prop name) or the default slot,
-   * which receives the document as its scoped-slot prop `{ data }`.
+   * list. A render function (React's render-prop name), static content, or the
+   * default slot, which receives the document as its scoped-slot prop `{ data }`.
    */
-  children: (data: QueryContentContext<T>) => VNodeChild
+  children?: VNodeChild | ((data: QueryContentContext<T>) => VNodeChild)
   /** Initial idle/loading content. Render a status node, never a fake item or action. */
   pending?: VNodeChild
   /** Content for a loaded null record or an HTTP 404 error. Distinct from an unfinished request. */

@@ -87,6 +87,7 @@ export const StatusSummary = defineComponent({
     header: null,
     footer: null,
     className: { type: String, default: undefined },
+    children: null,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -190,6 +191,7 @@ export const StatusSummary = defineComponent({
             ),
           ]),
         ),
+        ...nodeValue(props.children, slots.default),
         ...nodeValue(props.footer, slots.footer),
       ])
     }

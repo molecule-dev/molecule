@@ -32,6 +32,7 @@
     extras,
     orientation = 'horizontal',
     className,
+    children,
   }: DrawingToolbarProps = $props()
 
   const { t } = useTranslation()
@@ -61,4 +62,5 @@
     </Button>
   {/each}
   {#if typeof extras === 'function'}{@render extras?.()}{:else if extras != null}{extras}{/if}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

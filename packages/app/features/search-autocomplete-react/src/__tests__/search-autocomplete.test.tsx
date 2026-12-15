@@ -64,6 +64,19 @@ const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string => renderT
 // The suggestion popover only opens on focus/typing — SSR covers the closed
 // input surface.
 describe('SearchAutocomplete (closed state)', () => {
+  it('renders children inside the root and merges className', () => {
+    const markup = html(
+      createElement(
+        SearchAutocomplete,
+        { value: '', onChange: () => {}, onSelect: () => {}, className: 'sa-cls' },
+        createElement('span', null, 'Search help'),
+      ),
+    )
+    expect(markup).toContain('<div class="position sa-cls">')
+    expect(markup).toContain('data-input=""')
+    expect(markup).toMatch(/<span>Search help<\/span><\/div>$/)
+  })
+
   it('renders the search input carrying the value', () => {
     const markup = html(
       createElement(SearchAutocomplete, { value: 'react', onChange: () => {}, onSelect: () => {} }),

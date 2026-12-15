@@ -49,9 +49,11 @@
   let props: Omit<QueryContentProps<T>, 'children'> & {
     /** Extracts the ID from the loaded document; null, undefined and '' are pending. */
     getRecordId?: (data: QueryContentContext<T>) => string | number | null | undefined
-    /** Receives the document, and the verified ID when `getRecordId` is set. */
-    children: Snippet<[QueryContentContext<T>, (string | number)?]>
+    /** Receives the document, and the verified ID when `getRecordId` is set, or static content. */
+    children?: Snippet<[QueryContentContext<T>, (string | number)?]> | Snippet | string
   } = $props()
+
+  const className = $derived(props.className)
 
   /**
    * The state as a readable store, whichever prop form arrived: the store
@@ -79,47 +81,61 @@
   })
 </script>
 
-{#if $view.data === undefined || ($view.isPreviousData && (identified || props.recordKey !== undefined || $view.data === null || (props.empty?.when($view.data) ?? false)))}
-  {#if $view.status === 'error'}
-    {#if props.missing !== undefined && isNotFoundError($view.error)}
-      {#if props.missing}{@render props.missing?.()}{/if}
-    {:else if props.error}
-      {@render props.error?.($view.error ?? new Error('The query failed without an error.'))}
+{#snippet branch()}
+  {#if $view.data === undefined || ($view.isPreviousData && (identified || props.recordKey !== undefined || $view.data === null || (props.empty?.when($view.data) ?? false)))}
+    {#if $view.status === 'error'}
+      {#if props.missing !== undefined && isNotFoundError($view.error)}
+        {#if props.missing}{@render props.missing?.()}{/if}
+      {:else if props.error}
+        {@render props.error?.($view.error ?? new Error('The query failed without an error.'))}
+      {:else if props.pending}
+        {@render props.pending?.()}
+      {/if}
     {:else if props.pending}
       {@render props.pending?.()}
     {/if}
-  {:else if props.pending}
-    {@render props.pending?.()}
-  {/if}
-{:else if $view.data === null}
-  {#if props.missing}{@render props.missing?.()}{/if}
-{:else if identified}
-  {#if recordId === undefined}
-    {#if props.pending}{@render props.pending?.()}{/if}
-  {:else}
-    <!-- Keyed by the ID inside the viewer key, so either change starts the
-         loaded branch fresh (React's nested keyed Fragments). -->
-    {#key props.recordKey}
-      {#key recordId}
-        {#if props.empty?.when($view.data)}
-          {@render props.empty.render?.($view.data)}
-        {:else}
-          {@render props.children?.($view.data, recordId)}
-        {/if}
-      {/key}
-    {/key}
-  {/if}
-{:else if props.recordKey !== undefined}
-  <!-- Keyed, so a changed record starts the loaded branch fresh (React's keyed Fragment). -->
-  {#key props.recordKey}
-    {#if props.empty?.when($view.data)}
-      {@render props.empty.render?.($view.data)}
+  {:else if $view.data === null}
+    {#if props.missing}{@render props.missing?.()}{/if}
+  {:else if identified}
+    {#if recordId === undefined}
+      {#if props.pending}{@render props.pending?.()}{/if}
     {:else}
-      {@render props.children?.($view.data)}
+      <!-- Keyed by the ID inside the viewer key, so either change starts the
+           loaded branch fresh (React's nested keyed Fragments). -->
+      {#key props.recordKey}
+        {#key recordId}
+          {#if props.empty?.when($view.data)}
+            {@render props.empty.render?.($view.data)}
+          {:else if typeof props.children === 'function'}
+            {@render props.children?.($view.data, recordId)}
+          {:else if props.children !== undefined && props.children !== null}
+            {props.children}
+          {/if}
+        {/key}
+      {/key}
     {/if}
-  {/key}
-{:else if props.empty?.when($view.data)}
-  {@render props.empty.render?.($view.data)}
+  {:else if props.recordKey !== undefined}
+    <!-- Keyed, so a changed record starts the loaded branch fresh (React's keyed Fragment). -->
+    {#key props.recordKey}
+      {#if props.empty?.when($view.data)}
+        {@render props.empty.render?.($view.data)}
+      {:else if typeof props.children === 'function'}
+        {@render props.children?.($view.data)}
+      {:else if props.children !== undefined && props.children !== null}
+        {props.children}
+      {/if}
+    {/key}
+  {:else if props.empty?.when($view.data)}
+    {@render props.empty.render?.($view.data)}
+  {:else if typeof props.children === 'function'}
+    {@render props.children?.($view.data)}
+  {:else if props.children !== undefined && props.children !== null}
+    {props.children}
+  {/if}
+{/snippet}
+
+{#if className}
+  <div class={className}>{@render branch?.()}</div>
 {:else}
-  {@render props.children?.($view.data)}
+  {@render branch?.()}
 {/if}

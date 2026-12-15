@@ -7,6 +7,15 @@
  * `@molecule/app-job-listing-row-react`: the same props (React names) and the
  * same DOM for the same input.
  *
+ * Build a custom listing with `JobListingRowLeading`, `JobListingRowBody`,
+ * `JobListingRowTitle`, `JobListingRowCompany`, `JobListingRowMeta`,
+ * `JobListingRowLocation`, `JobListingRowType`, `JobListingRowSalary`,
+ * `JobListingRowPostedAt`, `JobListingRowTags`, and `JobListingRowActions`.
+ * A composed `JobListingRowTitle` names the row's open button when the legacy
+ * title is absent. Use `ariaLabel` to override the accessible name. Put links,
+ * buttons, and other controls in `JobListingRowActions` or `JobListingRowTags`
+ * to keep them available above a clickable row's open button.
+ *
  * @example
  * ```tsx
  * import { JobListingRow } from '@molecule/app-job-listing-row-solid'

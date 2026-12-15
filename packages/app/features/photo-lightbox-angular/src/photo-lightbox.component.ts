@@ -55,12 +55,13 @@ const isTemplate = (value: unknown): value is TemplateRef<unknown> =>
   selector: 'div[mol-photo-lightbox]',
   standalone: true,
   imports: [Button, Modal, NgTemplateOutlet],
-  inputs: ['photos', 'open', 'onClose', 'initialIndex', 'onIndexChange'],
+  inputs: ['photos', 'open', 'onClose', 'initialIndex', 'onIndexChange', 'className'],
   hostDirectives: [MolPlacement],
   template: `@if (isVisible()) {
     <mol-modal
       [open]="true"
       [size]="'full'"
+      [className]="className"
       [attr.aria-label]="ariaLabel()"
       [closeLabel]="closeLabel()"
       (close)="close($event)"
@@ -133,6 +134,7 @@ const isTemplate = (value: unknown): value is TemplateRef<unknown> =>
       >
         {{ index() + 1 }} / {{ total() }}
       </div>
+      <ng-content></ng-content>
     </mol-modal>
   }`,
 })
@@ -147,6 +149,8 @@ export class PhotoLightbox implements OnChanges {
   initialIndex?: number
   /** Called whenever the active index changes (arrows, keyboard). */
   onIndexChange?: (index: number) => void
+  /** Additional classes on the dialog. */
+  className?: string
 
   /** React's previous-arrow style. */
   readonly previousStyle: Record<string, unknown> = {

@@ -51,9 +51,10 @@ import {
     'captchaSolved',
     'authPaths',
     'upgradePaths',
+    'className',
   ],
   // prettier-ignore
-  template: `@if (open()) {<mol-auth-modal [open]="true" [onClose]="close" [initialMode]="mode()" [oauthConfig]="oauthConfig" [onBeforeAuth]="onBeforeAuth" [onAuthenticated]="onAuthenticated" [captchaSolved]="captchaSolved"><ng-container ngProjectAs="[slot=captchaSlot]"><ng-content select="[slot=captchaSlot]"></ng-content></ng-container></mol-auth-modal>}`,
+  template: `@if (open()) {<mol-auth-modal [open]="true" [onClose]="close" [initialMode]="mode()" [oauthConfig]="oauthConfig" [onBeforeAuth]="onBeforeAuth" [onAuthenticated]="onAuthenticated" [captchaSlot]="captchaSlot" [captchaSolved]="captchaSolved" [className]="className"><ng-container ngProjectAs="[slot=captchaSlot]"><ng-content select="[slot=captchaSlot]"></ng-content></ng-container><ng-content></ng-content></mol-auth-modal>}`,
 })
 export class AuthModalMount implements OnInit, OnDestroy {
   /** OAuth config from the app's `config.ts` (drives the popup OAuth buttons). */
@@ -84,6 +85,8 @@ export class AuthModalMount implements OnInit, OnDestroy {
   authPaths?: Readonly<Record<string, AuthModalMode>>
   /** Override the upgrade paths opened in a new tab (defaults to `/pricing`,`/billing`). */
   upgradePaths?: readonly string[]
+  /** Extra CSS classes merged onto the modal dialog element when opened. Optional. */
+  className?: string
 
   private readonly auth = useAuth()
 

@@ -13,6 +13,7 @@
   import type { MessageComposerProps } from './types.js'
 
   let {
+    children,
     onSubmit,
     placeholder,
     submitOnEnter = true,
@@ -65,4 +66,5 @@
   />
   {#if trailing}{@render trailing?.()}{/if}
   <Button onClick={submit} disabled={disabled || !value.trim()}>{sendText}</Button>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

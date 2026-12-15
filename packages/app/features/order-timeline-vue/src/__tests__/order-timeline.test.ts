@@ -36,7 +36,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-import { createApp, defineComponent, h } from 'vue'
+import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
 import { OrderTimeline } from '../OrderTimeline.js'
 import type { OrderMilestone, OrderTimelineProps } from '../types.js'
@@ -45,11 +45,17 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-/** Renders an {@link OrderTimeline} and returns the markup it produced. */
-const render = (props: OrderTimelineProps): string => {
+/**
+ * Renders an {@link OrderTimeline} and returns the markup it produced.
+ *
+ * @param props - The component props.
+ * @param slots - Optional Vue slots map.
+ * @returns The rendered HTML markup.
+ */
+const render = (props: OrderTimelineProps, slots?: Record<string, () => VNodeChild[]>): string => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(OrderTimeline, props) }))
+  const app = createApp(defineComponent({ render: () => h(OrderTimeline, props, slots) }))
   app.mount(host)
   const markup = host.innerHTML
   app.unmount()
@@ -98,5 +104,16 @@ describe('OrderTimeline', () => {
   it('forwards className', () => {
     const markup = render({ milestones, className: 'ot-cls' })
     expect(markup).toContain('ot-cls')
+  })
+
+  it('renders children inside the timeline wrapper', () => {
+    const markup = render(
+      { milestones },
+      {
+        default: () => [h('span', { 'data-tracking': '123' }, 'Track package')],
+      },
+    )
+    expect(markup).toContain('data-tracking="123"')
+    expect(markup).toContain('Track package')
   })
 })

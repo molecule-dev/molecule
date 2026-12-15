@@ -473,6 +473,7 @@ export const ThreeViewer: Component<ThreeViewerProps> = (props) => {
           </span>
         </div>
       </Show>
+      {props.children}
     </div>
   )
 }

@@ -45,6 +45,7 @@ function formatDuration(seconds: number): string {
  * fallbacks; drop in a companion locale bond to translate.
  *
  * Styling is delegated to `getClassMap()` — no Tailwind / raw class names.
+ * Content passed as children renders under the recorder controls.
  *
  * @param props - Component props (see {@link AudioRecorderProps}).
  * @returns The rendered recorder.
@@ -408,6 +409,7 @@ export const AudioRecorder: Component<AudioRecorderProps> = (props) => {
           {errorMessage()}
         </div>
       </Show>
+      {props.children}
     </div>
   )
 }

@@ -15,15 +15,15 @@
   import { getIcon } from 'material-file-icons'
   import { createRawSnippet } from 'svelte'
 
-  import type { QuickOpenProps } from '@molecule/app-ide-panel-logic'
   import { getLogger } from '@molecule/app-logger'
   import { useHttpClient, useTranslation } from '@molecule/app-svelte'
 
+  import type { QuickOpenProps } from '../types.js'
   import QuickPicker, { type QuickPickerItem } from './QuickPicker.svelte'
 
   const logger = getLogger('quick-open')
 
-  let { projectId, onFileOpen, onDismiss }: QuickOpenProps = $props()
+  let { projectId, onFileOpen, onDismiss, children, className }: QuickOpenProps = $props()
 
   const { t } = useTranslation()
   const http = useHttpClient()
@@ -91,6 +91,8 @@
 </script>
 
 <QuickPicker
+  {children}
+  {className}
   {items}
   placeholder={t('ide.quickOpen.placeholder', undefined, { defaultValue: 'Search files by name…' })}
   onSelect={(item: QuickPickerItem) => {

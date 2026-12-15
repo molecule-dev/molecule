@@ -41,6 +41,11 @@ export interface BiasIndicatorProps {
   className?: string
   /** `data-mol-id` for AI-agent / E2E selectors. */
   dataMolId?: string
+  /**
+   * Content rendered at the end of the indicator, in either variant (a
+   * methodology link, a legend, …).
+   */
+  children?: ReactNode
 }
 
 /**
@@ -192,6 +197,7 @@ const TIER_FALLBACK: Record<ReliabilityTier, string> = {
  * @param props.sourceLabel - Optional source caption.
  * @param props.className - Extra classes.
  * @param props.dataMolId - `data-mol-id` for AI / E2E selectors.
+ * @param props.children - Content rendered at the end of the indicator, in either variant.
  * @returns The rendered indicator.
  */
 export function BiasIndicator({
@@ -201,6 +207,7 @@ export function BiasIndicator({
   sourceLabel: sourceLabelProp,
   className,
   dataMolId,
+  children,
 }: BiasIndicatorProps): ReactElement {
   const sourceLabel = slot(sourceLabelProp)
   const cm = getClassMap()
@@ -233,6 +240,7 @@ export function BiasIndicator({
             {sourceLabel}
           </Text>
         )}
+        {children}
       </Box>
     )
   }
@@ -311,6 +319,7 @@ export function BiasIndicator({
           </Box>
         )}
       </Box>
+      {children}
     </Box>
   )
 }

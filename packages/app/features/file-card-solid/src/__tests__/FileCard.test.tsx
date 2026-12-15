@@ -44,6 +44,7 @@ import type { SizeUnit } from '../format.js'
 import type { FileCardProps, FileKind, FileSummary } from '../types.js'
 
 const { FileCard } = await import('../FileCard.jsx')
+const { FileIcon } = await import('../FileIcon.jsx')
 const { bytes, relativeBucket, sizeParts } = await import('../format.js')
 
 const baseFile: FileSummary = {
@@ -439,5 +440,64 @@ describe('<FileCard> size unit keys', () => {
     setProvider(provider)
     const container = mount({ file: { ...baseFile, size: 482_137 } })
     expect(container.querySelector('[data-mol-id="file-card-size"]')?.textContent).toBe('471 Ko')
+  })
+
+  it('renders custom children inside FileCard in grid and row layouts', () => {
+    const gridContainer = document.createElement('div')
+    document.body.appendChild(gridContainer)
+    disposers.push(
+      render(
+        () => (
+          <FileCard file={baseFile}>
+            <span data-testid="card-child">Grid badge</span>
+          </FileCard>
+        ),
+        gridContainer,
+      ),
+    )
+    expect(gridContainer.querySelector('[data-testid="card-child"]')?.textContent).toBe(
+      'Grid badge',
+    )
+
+    const rowContainer = document.createElement('div')
+    document.body.appendChild(rowContainer)
+    disposers.push(
+      render(
+        () => (
+          <FileCard file={baseFile} layout="row">
+            <span data-testid="card-row-child">Row badge</span>
+          </FileCard>
+        ),
+        rowContainer,
+      ),
+    )
+    expect(rowContainer.querySelector('[data-testid="card-row-child"]')?.textContent).toBe(
+      'Row badge',
+    )
+  })
+
+  it('merges className onto FileCard root element', () => {
+    const container = mount({ file: baseFile, className: 'custom-file-card' })
+    const root = container.querySelector('[data-mol-id="file-card-f-1"]')
+    expect(root?.className).toContain('custom-file-card')
+  })
+
+  it('renders custom children and merges className on FileIcon', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <FileIcon kind="document" className="custom-file-icon">
+            <circle data-testid="icon-child" cx="12" cy="12" r="2" />
+          </FileIcon>
+        ),
+        container,
+      ),
+    )
+    const svg = container.querySelector('[data-mol-id="file-icon-document"]')
+    expect(svg).not.toBeNull()
+    expect(svg!.getAttribute('class')).toContain('custom-file-icon')
+    expect(svg!.querySelector('[data-testid="icon-child"]')).not.toBeNull()
   })
 })

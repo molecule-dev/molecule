@@ -75,7 +75,8 @@ import { getClassMap, type UIClassMap } from '@molecule/app-ui'
       [iconMode]="iconMode"
       [showLabels]="showLabels"
       (success)="handleRowSuccess()"
-    ></div>`,
+    ></div>
+    <ng-content></ng-content>`,
 })
 export class OAuthButtons {
   /** The current `oauthConfig` input, as a signal the hook follows. */

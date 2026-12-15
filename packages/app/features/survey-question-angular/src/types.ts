@@ -197,4 +197,6 @@ export interface SurveyQuestionProps {
   readOnly?: boolean
   /** Optional extra classes on the root wrapper. */
   className?: string
+  /** Optional children projected inside the question container. */
+  children?: unknown
 }

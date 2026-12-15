@@ -255,4 +255,15 @@ describe('RatingForm', () => {
     expect(markup).toContain('Post review')
     expect(markup).toContain('rf-cls')
   })
+
+  it('renders children inside the form', async () => {
+    const m = await mount(
+      `<form mol-rating-form [onSubmit]="p['onSubmit']"><p data-testid="extra-note">Anonymous</p></form>`,
+      RatingForm as Type<unknown>,
+      { onSubmit: () => {} },
+    )
+    mounted.push(m)
+    expect(m.markup).toContain('data-testid="extra-note"')
+    expect(m.markup).toContain('Anonymous')
+  })
 })

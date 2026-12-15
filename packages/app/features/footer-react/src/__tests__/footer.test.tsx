@@ -123,4 +123,16 @@ describe('AppFooter', () => {
     expect(markup).toContain('data-mol-id="footer-x"')
     expect(markup).toContain('ft-cls')
   })
+
+  it('renders custom children inside the footer element', () => {
+    const markup = html(
+      createElement(
+        AppFooter,
+        { appName: 'Acme', aboutHref: '/about' },
+        createElement('span', { 'data-testid': 'footer-child' }, 'Custom link'),
+      ),
+    )
+    expect(markup).toContain('data-testid="footer-child"')
+    expect(markup).toContain('Custom link')
+  })
 })

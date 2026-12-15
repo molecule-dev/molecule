@@ -7,7 +7,7 @@
  * @module
  */
 
-import { defineComponent, h, type PropType, type VNode } from 'vue'
+import { defineComponent, h, type PropType, type VNode, type VNodeChild } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
 import { useTranslation } from '@molecule/app-vue'
@@ -31,8 +31,9 @@ export const Sparkline = defineComponent({
     color: { type: String as PropType<string>, default: undefined },
     ariaLabel: { type: String as PropType<string>, default: undefined },
     className: { type: String as PropType<string | undefined>, default: undefined },
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -48,9 +49,9 @@ export const Sparkline = defineComponent({
       const range = max - min || 1
       const stepX = values.length === 1 ? 0 : width / (values.length - 1)
       const y = (v: number): number => height - ((v - min) / range) * height
-      const children: VNode[] = []
+      const nodes: VNodeChild[] = []
       if (variant === 'line') {
-        children.push(
+        nodes.push(
           h('polyline', {
             fill: 'none',
             stroke: color,
@@ -62,7 +63,7 @@ export const Sparkline = defineComponent({
         const w = Math.max(2, width / values.length - 2)
         values.forEach((v, i) => {
           const barHeight = ((v - min) / range) * height
-          children.push(
+          nodes.push(
             h('rect', {
               x: i * (w + 2),
               y: height - barHeight,
@@ -74,9 +75,17 @@ export const Sparkline = defineComponent({
         })
       } else if (variant === 'dot') {
         values.forEach((v, i) => {
-          children.push(h('circle', { cx: i * stepX, cy: y(v), r: 1.5, fill: color }))
+          nodes.push(h('circle', { cx: i * stepX, cy: y(v), r: 1.5, fill: color }))
         })
       }
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? Array.isArray(props.children)
+            ? props.children
+            : [props.children]
+          : []
+      nodes.push(...defaultChildren)
       return h(
         'svg',
         {
@@ -89,7 +98,7 @@ export const Sparkline = defineComponent({
             t('sparkline.aria.trendSparkline', undefined, { defaultValue: 'Trend sparkline' }),
           class: cm.cn(props.className),
         },
-        children,
+        nodes,
       )
     }
   },

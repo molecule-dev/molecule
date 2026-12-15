@@ -101,6 +101,7 @@ export const NowPlayingBar = defineComponent({
       default: undefined,
     },
     trailing: null,
+    children: null,
     className: String,
   },
   setup(props, { slots }) {
@@ -149,6 +150,7 @@ export const NowPlayingBar = defineComponent({
         cm.sp('p', 3),
         props.className,
       )
+      const defaultChildren = toChildArray(slots.default ? slots.default() : props.children)
 
       if (props.track == null) {
         const emptyLabel = t('nowPlaying.empty', {}, { defaultValue: 'Nothing playing' })
@@ -170,6 +172,7 @@ export const NowPlayingBar = defineComponent({
               },
               [emptyLabel],
             ),
+            ...defaultChildren,
           ],
         )
       }
@@ -381,6 +384,7 @@ export const NowPlayingBar = defineComponent({
                 ),
               ]
             : []),
+          ...defaultChildren,
         ],
       )
     }

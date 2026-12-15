@@ -186,6 +186,80 @@ export const shareLinkCardFeature: FeatureCases = {
           },
           slots: { title: ['Share this project'], description: ['Anyone with the link.'], qr },
         },
+        {
+          name: 'children only without url',
+          props: { className: 'parity-token', dataMolId: 'share-children' },
+          children: [{ tag: 'span', attrs: { 'data-custom': '' }, children: ['Custom share'] }],
+        },
+        {
+          name: 'children alongside legacy content',
+          props: { url: 'https://x.test/p/abc123' },
+          children: [{ tag: 'em', children: ['Expires soon'] }],
+        },
+        {
+          name: 'composed with compound sub-components as children',
+          children: [
+            {
+              component: 'ShareLinkCardHeader',
+              children: [
+                { component: 'ShareLinkCardTitle', children: ['Share this project'] },
+                { component: 'ShareLinkCardDescription', children: ['Anyone with the link.'] },
+              ],
+            },
+            { component: 'ShareLinkCardQr', children: qr },
+            { component: 'ShareLinkCardFooter', children: ['Footer content'] },
+          ],
+        },
+      ],
+    },
+    {
+      component: 'ShareLinkCardHeader',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'share-header' },
+          children: ['Share header'],
+        },
+      ],
+    },
+    {
+      component: 'ShareLinkCardTitle',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'share-title' },
+          children: ['Share this project'],
+        },
+      ],
+    },
+    {
+      component: 'ShareLinkCardDescription',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'share-description' },
+          children: ['Anyone with the link.'],
+        },
+      ],
+    },
+    {
+      component: 'ShareLinkCardQr',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'share-qr' },
+          children: qr,
+        },
+      ],
+    },
+    {
+      component: 'ShareLinkCardFooter',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'share-footer' },
+          children: ['Password protect'],
+        },
       ],
     },
   ],

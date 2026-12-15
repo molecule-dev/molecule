@@ -134,8 +134,10 @@ export const VideoTimeline = defineComponent({
       type: String as PropType<string | undefined>,
       default: undefined,
     },
+    /** Optional custom content rendered inside the timeline root. */
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -352,6 +354,12 @@ export const VideoTimeline = defineComponent({
         ]),
       )
 
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+
       return h(
         'div',
         {
@@ -511,6 +519,7 @@ export const VideoTimeline = defineComponent({
             ),
             [[vWebWheelZoom, props.onZoomChange ? stepZoom : undefined]],
           ),
+          ...defaultChildren,
         ],
       )
     }

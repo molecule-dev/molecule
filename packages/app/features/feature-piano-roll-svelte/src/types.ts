@@ -5,6 +5,8 @@
  * @module
  */
 
+import type { Snippet } from 'svelte'
+
 /**
  * A single MIDI note rendered on the piano roll. `pitch` is a standard MIDI
  * pitch number in the closed interval `[0, 127]` where `60` represents middle C
@@ -67,6 +69,8 @@ export interface PianoRollProps {
   onNoteResize?: (noteId: string, durationBeats: number) => void
   /** Called when the user right-clicks a note. */
   onNoteDelete?: (noteId: string) => void
+  /** Optional custom content (e.g. playhead overlay or velocity lane) rendered inside the piano roll. */
+  children?: Snippet | string
   /** Extra classes merged onto the root element. */
   className?: string
 }

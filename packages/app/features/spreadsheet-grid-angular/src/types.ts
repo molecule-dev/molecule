@@ -80,4 +80,8 @@ export interface SpreadsheetGridProps {
    * `a1` the A1 reference. Defaults to plain text.
    */
   renderCell?: TemplateRef<unknown> | null
+  /** Extra classes merged onto the grid root element. */
+  className?: string
+  /** Optional children projected inside the grid container. */
+  children?: unknown
 }

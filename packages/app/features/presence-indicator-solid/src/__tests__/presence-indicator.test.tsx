@@ -58,6 +58,17 @@ function mount(view: () => JSX.Element): HTMLElement {
 }
 
 describe('PresenceDot', () => {
+  it('renders children inside the presence dot and merges className on the root', () => {
+    const host = mount(() => (
+      <PresenceDot status="online" className="dot-cls">
+        <em>Available</em>
+      </PresenceDot>
+    ))
+    const root = host.querySelector('[role="status"]')
+    expect(root?.classList.value).toBe('progressColor-success dot-cls')
+    expect(root?.firstElementChild?.outerHTML).toBe('<em>Available</em>')
+  })
+
   it('renders role="status" with a default presence aria-label', () => {
     const markup = mount(() => <PresenceDot status="online" />).innerHTML
     expect(markup).toContain('role="status"')

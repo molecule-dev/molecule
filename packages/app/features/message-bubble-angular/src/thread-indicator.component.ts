@@ -36,16 +36,18 @@ import { hasText, isTemplate, textOf } from './nodes.js'
   standalone: true,
   hostDirectives: [MolPlacement],
   imports: [NgTemplateOutlet],
-  inputs: ['replyCount', 'lastReplyAt', 'onOpen', 'className'],
+  inputs: ['children', 'replyCount', 'lastReplyAt', 'onOpen', 'className'],
   host: {
     type: 'button',
     '[class]': 'classes()',
     '(click)': 'open($event)',
   },
   // prettier-ignore
-  template: `<span [class]="cm().fontWeight('semibold')">{{ replies() }}</span><span #lastReply>{{ '· ' }}@if (lastReplyTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}@else if (hasText(lastReplyAt)) {{{ textOf(lastReplyAt) }}}<span #lastProjected><ng-content select="[slot=lastReplyAt]"></ng-content></span></span>`,
+  template: `<span [class]="cm().fontWeight('semibold')">{{ replies() }}</span><span #lastReply>{{ '· ' }}@if (lastReplyTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}@else if (hasText(lastReplyAt)) {{{ textOf(lastReplyAt) }}}<span #lastProjected><ng-content select="[slot=lastReplyAt]"></ng-content></span></span><ng-content></ng-content>@if (childrenTemplate(); as childrenTpl) {<ng-container [ngTemplateOutlet]="childrenTpl" />}@else if (hasText(children)) {{{ textOf(children) }}}`,
 })
 export class ThreadIndicator {
+  /** Composable children rendered inside the thread indicator button. */
+  children?: TemplateRef<unknown> | string | null
   /** Number of replies. */
   replyCount = 0
   /** Last-reply timestamp display: text, an `ng-template`, or projected content. */
@@ -105,6 +107,14 @@ export class ThreadIndicator {
         defaultValue_one: '{{count}} reply',
       },
     )
+  }
+
+  /**
+   * The children input as a template, when the caller passed a node.
+   * @returns The template, or null.
+   */
+  childrenTemplate(): TemplateRef<unknown> | null {
+    return isTemplate(this.children) ? this.children : null
   }
 
   /**

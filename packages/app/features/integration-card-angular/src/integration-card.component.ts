@@ -5,7 +5,7 @@
  */
 
 import { NgTemplateOutlet } from '@angular/common'
-import { Component, ElementRef, type TemplateRef, ViewChild } from '@angular/core'
+import { Component, ElementRef, inject, type TemplateRef, ViewChild } from '@angular/core'
 
 import {
   MolPlacement,
@@ -76,7 +76,7 @@ const hasText = (value: unknown): boolean =>
     '[attr.data-mol-id]': 'dataMolId ?? null',
   },
   // prettier-ignore
-  template: `<div [class]="rowClasses()"><div #iconWrap [class]="iconClasses()">@if (hasIconText()) {<ng-container>{{ icon }}</ng-container>}@if (iconTemplate(); as iconTpl) {<ng-container [ngTemplateOutlet]="iconTpl" />}<ng-content select="[slot=icon]"></ng-content></div><div [class]="bodyClasses()"><h3 [class]="titleClasses()">@if (hasTitleText()) {<ng-container>{{ title }}</ng-container>}@if (titleTemplate(); as titleTpl) {<ng-container [ngTemplateOutlet]="titleTpl" />}<ng-content select="[slot=title]"></ng-content></h3><p #descriptionWrap [class]="descriptionClasses()">@if (hasDescriptionText()) {<ng-container>{{ description }}</ng-container>}@if (descriptionTemplate(); as descriptionTpl) {<ng-container [ngTemplateOutlet]="descriptionTpl" />}<ng-content select="[slot=description]"></ng-content></p><div #statusRow [class]="statusRowClasses()"><span [class]="statusClasses()">{{ statusLabel() }}</span><a #actionAnchor [attr.href]="action?.href ?? null"></a><button #actionButton mol-button [disabled]="buttonDisabled()" (click)="runAction($event)">@if (showEllipsis()) {<ng-container>…</ng-container>}@else if (actionLabelTemplate(); as labelTpl) {<ng-container [ngTemplateOutlet]="labelTpl" />}@else {<ng-container>{{ actionLabelText() }}</ng-container>}</button></div></div></div>`,
+  template: `<div #legacyRow [class]="rowClasses()"><div #iconWrap [class]="iconClasses()">@if (hasIconText()) {<ng-container>{{ icon }}</ng-container>}@if (iconTemplate(); as iconTpl) {<ng-container [ngTemplateOutlet]="iconTpl" />}<ng-content select="[slot=icon]"></ng-content></div><div [class]="bodyClasses()"><h3 #titleWrap [class]="titleClasses()">@if (hasTitleText()) {<ng-container>{{ title }}</ng-container>}@if (titleTemplate(); as titleTpl) {<ng-container [ngTemplateOutlet]="titleTpl" />}<ng-content select="[slot=title]"></ng-content></h3><p #descriptionWrap [class]="descriptionClasses()">@if (hasDescriptionText()) {<ng-container>{{ description }}</ng-container>}@if (descriptionTemplate(); as descriptionTpl) {<ng-container [ngTemplateOutlet]="descriptionTpl" />}<ng-content select="[slot=description]"></ng-content></p><div #statusRow [class]="statusRowClasses()"><span [class]="statusClasses()">{{ statusLabel() }}</span><a #actionAnchor [attr.href]="action?.href ?? null"></a><button #actionButton mol-button [disabled]="buttonDisabled()" (click)="runAction($event)">@if (showEllipsis()) {<ng-container>…</ng-container>}@else if (actionLabelTemplate(); as labelTpl) {<ng-container [ngTemplateOutlet]="labelTpl" />}@else {<ng-container>{{ actionLabelText() }}</ng-container>}</button></div></div></div><ng-content></ng-content>`,
 })
 export class IntegrationCard {
   /** Leading icon / logo — a string input, or `[slot=icon]` projected content. */
@@ -95,6 +95,10 @@ export class IntegrationCard {
   className?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef)
+  @ViewChild('legacyRow') private legacyRow?: ElementRef<HTMLElement>
+  @ViewChild('titleWrap') private titleWrap?: ElementRef<HTMLElement>
 
   /** The optional icon wrapper (detached when React would render none). */
   @ViewChild('iconWrap') private iconWrap?: ElementRef<HTMLElement>
@@ -345,8 +349,28 @@ export class IntegrationCard {
    * @param hasContent - Reads whether a slot has content.
    */
   private reconcile(hasContent: SlotReader): void {
-    setElementPresent(this.iconWrap?.nativeElement, this.showIcon(hasContent))
-    setElementPresent(this.descriptionWrap?.nativeElement, this.showDescription(hasContent))
+    // The row (or its placement anchor) is the host's first node. The
+    // remaining nodes belong to the consumer's default projection.
+    const hasChildren = hasContent(this.host.nativeElement, 1)
+    const hasTitle = this.hasTitleText() || hasContent(this.titleWrap?.nativeElement)
+    const hasIcon = hasChildren
+      ? this.hasIconText() || hasContent(this.iconWrap?.nativeElement)
+      : this.showIcon(hasContent)
+    const hasDescription = hasChildren
+      ? this.hasDescriptionText() || hasContent(this.descriptionWrap?.nativeElement)
+      : this.showDescription(hasContent)
+    setElementPresent(this.iconWrap?.nativeElement, hasIcon)
+    setElementPresent(this.descriptionWrap?.nativeElement, hasDescription)
+    setElementPresent(this.titleWrap?.nativeElement, !hasChildren || hasTitle)
+    setElementPresent(
+      this.legacyRow?.nativeElement,
+      !hasChildren ||
+        hasTitle ||
+        hasIcon ||
+        hasDescription ||
+        this.status != null ||
+        this.action != null,
+    )
     this.syncAction()
   }
 

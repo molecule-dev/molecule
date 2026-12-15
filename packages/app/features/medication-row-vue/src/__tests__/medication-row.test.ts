@@ -69,7 +69,16 @@ vi.mock('@molecule/app-ui-vue', async (importOriginal) => {
 
 import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
-import { MedicationRow } from '../MedicationRow.js'
+import {
+  MedicationRow,
+  MedicationRowActions,
+  MedicationRowBody,
+  MedicationRowDosage,
+  MedicationRowHeader,
+  MedicationRowInstructions,
+  MedicationRowMeta,
+  MedicationRowName,
+} from '../MedicationRow.js'
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -139,5 +148,44 @@ describe('MedicationRow', () => {
   it('forwards className onto the Card', () => {
     const markup = render({ name: 'X', className: 'mr-cls' }).innerHTML
     expect(markup).toContain('mr-cls')
+  })
+
+  it('renders compound children directly inside the row without legacy wrappers', () => {
+    const markup = render(
+      { className: 'custom-row' },
+      {
+        default: () => [
+          h(MedicationRowBody, { className: 'custom-body', dataMolId: 'med-body' }, () => [
+            h(MedicationRowHeader, null, () => [
+              h(MedicationRowName, null, () => 'Metformin'),
+              h(MedicationRowDosage, null, () => '500mg'),
+            ]),
+            h(MedicationRowInstructions, null, () => 'Take with dinner'),
+            h(MedicationRowMeta, null, () => 'Dr. Lee'),
+          ]),
+          h(MedicationRowActions, { dataMolId: 'med-actions' }, () => [
+            h('button', { type: 'button' }, 'Taken'),
+          ]),
+        ],
+      },
+    ).innerHTML
+    expect(markup).toContain('custom-row')
+    expect(markup).toContain('custom-body')
+    expect(markup).toContain('data-mol-id="med-body"')
+    expect(markup).toContain('data-mol-id="med-actions"')
+    expect(markup).toContain('Metformin')
+    expect(markup).toContain('500mg')
+    expect(markup).toContain('Take with dinner')
+    expect(markup).toContain('Dr. Lee')
+    expect(markup).toContain('Taken')
+    expect(markup.match(/<h3/g)?.length).toBe(1)
+  })
+
+  it('appends children after legacy medication content', () => {
+    const markup = render(
+      { name: 'Ibuprofen', dosage: '200mg' },
+      { default: () => [h('em', null, 'Extra note')] },
+    ).innerHTML
+    expect(markup).toMatch(/Ibuprofen[\s\S]*200mg[\s\S]*<em>Extra note<\/em>/)
   })
 })

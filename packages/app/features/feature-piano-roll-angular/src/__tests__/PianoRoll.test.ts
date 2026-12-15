@@ -104,15 +104,16 @@ let specHostCount = 0
  * @param props - The props object the template reads as `p['name']`.
  * @returns The mounted host.
  */
-async function mount(props: PianoRollProps): Promise<Mounted> {
+async function mount(props: PianoRollProps, projected = ''): Promise<Mounted> {
   specHostCount += 1
+  const template = projected ? TEMPLATE.replace('</div>', `${projected}</div>`) : TEMPLATE
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
     imports: [PianoRoll as Type<unknown>],
     changeDetection: ChangeDetectionStrategy.Eager,
     host: { [`data-spec-host-${specHostCount}`]: '' },
-    template: TEMPLATE,
+    template,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -145,8 +146,8 @@ async function mount(props: PianoRollProps): Promise<Mounted> {
  * @param props - Component props.
  * @returns The host element.
  */
-async function render(props: PianoRollProps): Promise<HTMLElement> {
-  const spec = await mount(props)
+async function render(props: PianoRollProps, projected = ''): Promise<HTMLElement> {
+  const spec = await mount(props, projected)
   mounted.push(spec)
   return spec.host
 }
@@ -694,5 +695,16 @@ describe('<PianoRoll>', () => {
       expect(event.defaultPrevented).toBe(false)
     }
     expect(onNoteAdd).not.toHaveBeenCalled()
+  })
+
+  it('merges className onto the root element', async () => {
+    const container = await render({ notes: [], className: 'pr-custom' })
+    const root = container.querySelector('[data-mol-id="piano-roll"]')
+    expect(root?.className.split(' ')).toContain('pr-custom')
+  })
+
+  it('renders children when provided', async () => {
+    const container = await render({ notes: [] }, '<div data-child="playhead">Playhead</div>')
+    expect(container.querySelector('[data-child="playhead"]')?.textContent).toBe('Playhead')
   })
 })

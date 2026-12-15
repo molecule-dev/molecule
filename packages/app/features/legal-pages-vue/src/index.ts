@@ -10,8 +10,10 @@
  *   the branded `<ContentPageShell>`.
  * - In-place modals: `<LegalModalLinks>` + `useLegalModals()` — Privacy/Terms
  *   triggers that open modals instead of navigating.
- * - Primitives: `<ContentPageShell>` (hero band + surface card),
- *   `<LegalPageLayout>`, `<LegalPageSection>`.
+ * - Primitives: `<ContentPageShell>` (hero band + surface card) plus composable
+ *   regions `<ContentPageShellHero>`, `<ContentPageShellEyebrow>`,
+ *   `<ContentPageShellTitle>`, `<ContentPageShellSubtitle>`, and
+ *   `<ContentPageShellBody>`, `<LegalPageLayout>`, `<LegalPageSection>`.
  *
  * This is the Vue counterpart of `@molecule/app-legal-pages-react`: the same
  * export names, the same props (React names), the same ClassMap tokens and the

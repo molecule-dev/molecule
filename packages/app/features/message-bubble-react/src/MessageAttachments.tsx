@@ -1,3 +1,5 @@
+import type { JSX, ReactNode } from 'react'
+
 import { getClassMap } from '@molecule/app-ui'
 import { Box, Text } from '@molecule/app-ui-react/elements'
 
@@ -8,14 +10,17 @@ export interface MessageAttachment {
   /** Size label (e.g. "2.3 MB"). */
   size?: string
   /** Action slot — typically a download button. */
-  action?: React.ReactNode
+  action?: ReactNode
   /** Optional leading icon. */
-  icon?: React.ReactNode
+  icon?: ReactNode
 }
 
 /** Props for {@link MessageAttachments}. */
 export interface MessageAttachmentsProps {
-  attachments: MessageAttachment[]
+  /** Composable children rendered inside the attachment list. */
+  children?: ReactNode
+  /** Attachment items (optional when composing with `children`). */
+  attachments?: MessageAttachment[]
   /** Extra classes on the outer wrapper. */
   className?: string
 }
@@ -26,9 +31,10 @@ export interface MessageAttachmentsProps {
  * @param props - Component props (see {@link MessageAttachmentsProps}).
  */
 export function MessageAttachments({
-  attachments,
+  children,
+  attachments = [],
   className,
-}: MessageAttachmentsProps): React.JSX.Element {
+}: MessageAttachmentsProps): JSX.Element {
   const cm = getClassMap()
   return (
     <Box as="div" className={cm.cn(cm.stack(1 as const), className)}>
@@ -48,6 +54,7 @@ export function MessageAttachments({
           {a.action}
         </Box>
       ))}
+      {children}
     </Box>
   )
 }

@@ -104,7 +104,11 @@ async function mountHost(host: Type<unknown>): Promise<Mounted> {
  * @param emptyState - Markup for the `emptyState` node, when it is supplied.
  * @returns The mounted host.
  */
-async function render(props: Record<string, unknown> = {}, emptyState?: string): Promise<Mounted> {
+async function render(
+  props: Record<string, unknown> = {},
+  emptyState?: string,
+  content = '',
+): Promise<Mounted> {
   const Host = Component({
     changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'mol-spec-host',
@@ -119,7 +123,7 @@ async function render(props: Record<string, unknown> = {}, emptyState?: string):
         [onSpanClick]="p['onSpanClick']"
         [className]="p['className']"
         ${emptyState === undefined ? '' : '[emptyState]="emptyTpl"'}
-      ></mol-trace-waterfall>
+      >${content}</mol-trace-waterfall>
     `,
   })(
     class SpecHost {
@@ -398,6 +402,20 @@ describe('<TraceWaterfall>', () => {
       .host
     expect(container.querySelector('[data-testid="custom-empty"]')).not.toBeNull()
     expect(container.querySelector('[data-mol-id="trace-waterfall-empty"]')).toBeNull()
+  })
+
+  it('merges className onto the root element', async () => {
+    const container = (await render({ spans: sampleSpans, className: 'tw-cls' })).host
+    const root = container.querySelector('[data-mol-id="trace-waterfall"]')
+    expect(root?.className).toContain('tw-cls')
+  })
+
+  it('renders custom children inside the waterfall', async () => {
+    const container = (
+      await render({ spans: sampleSpans }, undefined, '<div data-footer="trace">Summary</div>')
+    ).host
+    const footer = container.querySelector('[data-mol-id="trace-waterfall"] [data-footer="trace"]')
+    expect(footer?.textContent).toBe('Summary')
   })
 
   it("renders React's elements with no host or capture element of its own", async () => {

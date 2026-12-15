@@ -23,6 +23,158 @@ const HERO_STYLE =
 /** React's inline style for the hero's glow. */
 const GLOW_STYLE = 'background: color-mix(in srgb, var(--mol-color-primary) 22%, transparent)'
 
+/** Themed hero band region for composing inside {@link ContentPageShell}. */
+@Component({
+  selector: 'section[mol-content-page-shell-hero]',
+  standalone: true,
+  inputs: ['className', 'dataMolId', 'containerSize'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+    '[style]': 'heroStyle',
+  },
+  // prettier-ignore
+  template: `<div aria-hidden="true" [class]="cm().cn(cm().legalPagesHeroGlow)" [style]="glowStyle"></div><div [class]="contentClasses()"><ng-content></ng-content></div>`,
+})
+export class ContentPageShellHero {
+  /** Extra classes merged onto the hero section. */
+  className?: string
+  /** `data-mol-id` applied to the hero section. */
+  dataMolId?: string
+  /** Container width (`'md'` when unset). */
+  containerSize?: 'sm' | 'md' | 'lg' | 'xl'
+  /** React's inline hero style. */
+  protected readonly heroStyle = HERO_STYLE
+  /** React's inline glow style. */
+  protected readonly glowStyle = GLOW_STYLE
+  /**
+   * The current class map.
+   * @returns The UIClassMap.
+   */
+  cm(): UIClassMap {
+    return getClassMap()
+  }
+  /**
+   * Merges the hero styles with the caller's classes.
+   * @returns The hero section classes.
+   */
+  classes(): string {
+    const cm = this.cm()
+    return cm.cn(cm.legalPagesHero, cm.sp('px', 6), cm.sp('py', 16), this.className)
+  }
+  /**
+   * The inner hero container classes.
+   * @returns The inner container classes.
+   */
+  contentClasses(): string {
+    const cm = this.cm()
+    return cm.cn(cm.container({ size: this.containerSize ?? 'md' }), cm.legalPagesHeroContent)
+  }
+}
+
+/** Small uppercase eyebrow region for composing inside {@link ContentPageShellHero}. */
+@Component({
+  selector: 'p[mol-content-page-shell-eyebrow]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class ContentPageShellEyebrow {
+  /** Extra classes merged onto the eyebrow element. */
+  className?: string
+  /** `data-mol-id` applied to the eyebrow element. */
+  dataMolId?: string
+  /**
+   * Merges the eyebrow styles with the caller's classes.
+   * @returns The eyebrow classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(
+      cm.textSize('xs'),
+      cm.fontWeight('bold'),
+      cm.sp('mb', 3),
+      cm.legalPagesHeroEyebrow,
+      this.className,
+    )
+  }
+}
+
+/** Display heading region for composing inside {@link ContentPageShellHero}. */
+@Component({
+  selector: 'h1[mol-content-page-shell-title]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class ContentPageShellTitle {
+  /** Extra classes merged onto the title heading. */
+  className?: string
+  /** `data-mol-id` applied to the title heading. */
+  dataMolId?: string
+  /**
+   * Merges the title styles with the caller's classes.
+   * @returns The title heading classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(
+      cm.textSize('4xl'),
+      cm.fontWeight('extrabold'),
+      cm.legalPagesHeroTitle,
+      this.className,
+    )
+  }
+}
+
+/** Supporting subtitle region for composing inside {@link ContentPageShellHero}. */
+@Component({
+  selector: 'p[mol-content-page-shell-subtitle]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class ContentPageShellSubtitle {
+  /** Extra classes merged onto the subtitle paragraph. */
+  className?: string
+  /** `data-mol-id` applied to the subtitle paragraph. */
+  dataMolId?: string
+  /**
+   * Merges the subtitle styles with the caller's classes.
+   * @returns The subtitle paragraph classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('base'), cm.sp('mt', 3), cm.legalPagesHeroSubtitle, this.className)
+  }
+}
+
+/** Surface card body region for composing inside {@link ContentPageShell}. */
+@Component({
+  selector: 'div[mol-content-page-shell-body]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class ContentPageShellBody {
+  /** Extra classes merged onto the surface card wrapper. */
+  className?: string
+  /** `data-mol-id` applied to the surface card wrapper. */
+  dataMolId?: string
+  /**
+   * Merges the body card styles with the caller's classes.
+   * @returns The surface card classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.surface, cm.sp('p', 8), cm.legalPagesContentCard, this.className)
+  }
+}
+
 /**
  * ContentPageShell component.
  *
@@ -51,6 +203,7 @@ const GLOW_STYLE = 'background: color-mix(in srgb, var(--mol-color-primary) 22%,
     'footer',
     'bare',
     'containerSize',
+    'className',
   ],
   host: { '[class]': 'classes()' },
   // prettier-ignore
@@ -73,6 +226,8 @@ export class ContentPageShell {
   bare = false
   /** Container width (`'md'` when unset). */
   containerSize?: 'sm' | 'md' | 'lg' | 'xl'
+  /** Extra classes merged onto the outer shell wrapper. */
+  className?: string
 
   /** React's inline hero style. */
   protected readonly heroStyle = HERO_STYLE
@@ -114,7 +269,12 @@ export class ContentPageShell {
    */
   classes(): string {
     const cm = this.cm()
-    return cm.cn(cm.flex({ direction: 'col' }), cm.minH('screen'), cm.legalPagesShell)
+    return cm.cn(
+      cm.flex({ direction: 'col' }),
+      cm.minH('screen'),
+      cm.legalPagesShell,
+      this.className,
+    )
   }
 
   /**

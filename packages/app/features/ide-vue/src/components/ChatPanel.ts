@@ -17,9 +17,10 @@
 
 import { computed, defineComponent, h, type PropType, type VNodeChild } from 'vue'
 
-import { getClassMap } from '@molecule/app-ui'
+import { getClassMap, type UIClassMap } from '@molecule/app-ui'
 import { useHttpClient, useTranslation } from '@molecule/app-vue'
 
+import { childrenProp, content } from '../composition.js'
 import { useCoarsePointer, useNarrowViewport } from '../hooks/useViewport.js'
 import { ChatInner } from './chat-panel/ChatInner.js'
 import type { ChatPanelCtx, ChatPanelEnv, ChatPanelProps } from './chat-panel/context.js'
@@ -28,14 +29,39 @@ import { createChatHeader } from './chat-panel/use-chat-header.js'
 
 export type { ChatPanelProps } from './chat-panel/context.js'
 
+type ProjectChatProps = ChatPanelProps & { projectId: string }
+
+/**
+ * Checks whether a panel can mount the project's conversation and editor services.
+ *
+ * @param props - The current panel props.
+ * @returns Whether a project is present.
+ */
+function hasProject(props: ChatPanelProps): props is ProjectChatProps {
+  return props.projectId !== undefined
+}
+
+/**
+ * Styles the same chat surface with or without a mounted conversation.
+ *
+ * @param cm - The active ClassMap.
+ * @param className - Extra classes supplied by the host.
+ * @returns The panel's root classes.
+ */
+function panelClass(cm: UIClassMap, className?: string): string {
+  return cm.cn(cm.flex({ direction: 'col' }), cm.h('full'), cm.surface, cm.borderR, className)
+}
+
 /**
  * The outer chat panel: the conversation-selector header above the inner chat.
  */
 export const ChatPanel = defineComponent({
   name: 'ChatPanel',
   props: {
+    className: String,
+    children: childrenProp,
     /** The project the conversation belongs to. */
-    projectId: { type: String, required: true },
+    projectId: String,
     /** The chat endpoint; defaults to `/projects/:id/chat`. */
     endpoint: { type: String, default: undefined },
     /** A message to auto-send once on mount. */
@@ -244,10 +270,28 @@ export const ChatPanel = defineComponent({
       type: Function as PropType<ChatPanelProps['skipToolCall']>,
       default: undefined,
     },
-    /** Extra classes appended to the panel's root. */
-    className: { type: String, default: undefined },
   },
-  setup(props) {
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNodeChild =>
+      hasProject(props)
+        ? h(ProjectChatPanel, { panel: props }, slots)
+        : h(
+            'div',
+            { class: panelClass(cm, props.className) },
+            content(slots.default, props.children),
+          )
+  },
+})
+
+/** Mount project services only while a project is supplied. */
+const ProjectChatPanel = defineComponent({
+  name: 'ProjectChatPanel',
+  props: {
+    panel: { type: Object as PropType<ProjectChatProps>, required: true },
+  },
+  setup(options, { slots }) {
+    const props = options.panel
     const { t } = useTranslation()
     const cm = getClassMap()
     const isNarrow = useNarrowViewport()
@@ -286,13 +330,7 @@ export const ChatPanel = defineComponent({
       h(
         'div',
         {
-          className: cm.cn(
-            cm.flex({ direction: 'col' }),
-            cm.h('full'),
-            cm.surface,
-            cm.borderR,
-            props.className,
-          ),
+          class: panelClass(cm, props.className),
         },
         [
           renderChatHeader(ctx),
@@ -363,6 +401,7 @@ export const ChatPanel = defineComponent({
             testsAvailable: props.testsAvailable,
             skipToolCall: props.skipToolCall,
           }),
+          ...content(slots.default, props.children),
         ],
       )
   },

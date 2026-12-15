@@ -32,6 +32,102 @@ const slotOrProp = (
   return prop ? toChildArray(prop) : []
 }
 
+/** Leading media/icon region of a list-item row. */
+export const ListItemRowLeading = defineComponent({
+  name: 'ListItemRowLeading',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        { class: cm.cn(cm.shrink0, props.className), 'data-mol-id': props.dataMolId },
+        slots.default ? slots.default() : toChildArray(props.children),
+      )
+  },
+})
+
+/** Flexible text column region of a list-item row. */
+export const ListItemRowBody = defineComponent({
+  name: 'ListItemRowBody',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        { class: cm.cn(cm.flex1, cm.stack(0), props.className), 'data-mol-id': props.dataMolId },
+        slots.default ? slots.default() : toChildArray(props.children),
+      )
+  },
+})
+
+/** Primary title line of a list-item row. */
+export const ListItemRowTitle = defineComponent({
+  name: 'ListItemRowTitle',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        {
+          class: cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        slots.default ? slots.default() : toChildArray(props.children),
+      )
+  },
+})
+
+/** Secondary subtitle line of a list-item row. */
+export const ListItemRowSubtitle = defineComponent({
+  name: 'ListItemRowSubtitle',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        { class: cm.cn(cm.textSize('sm'), props.className), 'data-mol-id': props.dataMolId },
+        slots.default ? slots.default() : toChildArray(props.children),
+      )
+  },
+})
+
+/** Tertiary metadata line of a list-item row. */
+export const ListItemRowMetadata = defineComponent({
+  name: 'ListItemRowMetadata',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        { class: cm.cn(cm.textSize('xs'), props.className), 'data-mol-id': props.dataMolId },
+        slots.default ? slots.default() : toChildArray(props.children),
+      )
+  },
+})
+
+/** Trailing actions region positioned above the row open target. */
+export const ListItemRowActions = defineComponent({
+  name: 'ListItemRowActions',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        {
+          class: cm.cn(cm.shrink0, cm.position('relative'), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        slots.default ? slots.default() : toChildArray(props.children),
+      )
+  },
+})
+
 /**
  * Generic "thumbnail + text + actions" row — used everywhere: navigation
  * lists, mobile menus, inbox-style threads, search results, picker dialogs,
@@ -52,6 +148,7 @@ const slotOrProp = (
 export const ListItemRow = defineComponent({
   name: 'ListItemRow',
   props: {
+    children: null,
     title: null,
     subtitle: null,
     metadata: null,
@@ -92,13 +189,21 @@ export const ListItemRow = defineComponent({
     const nameId = useId()
 
     return (): VNode => {
+      const defaultChildren = toChildArray(slots.default ? slots.default() : props.children)
+      const hasChildren = defaultChildren.length > 0
       const leading = slotOrProp(slots.leading, props.leading as VNodeChild | null | undefined)
+      const title = slotOrProp(slots.title, props.title as VNodeChild | null | undefined)
       const subtitle = slotOrProp(slots.subtitle, props.subtitle as VNodeChild | null | undefined)
       const metadata = slotOrProp(slots.metadata, props.metadata as VNodeChild | null | undefined)
       const actions = slotOrProp(slots.actions, props.actions as VNodeChild | null | undefined)
       const toggle = props.toggle
       const isLink = Boolean(props.href && !props.disabled)
       const hasOpenTarget = isLink || Boolean(props.onClick)
+      const showTextColumn =
+        !hasChildren || title.length > 0 || subtitle.length > 0 || metadata.length > 0
+      const contentId =
+        hasOpenTarget && hasChildren && title.length === 0 ? `${nameId}-content` : undefined
+      const openLabelledBy = contentId ?? nameId
 
       // The row's open control, rendered first like React's: an empty,
       // transparent anchor (when `href` is set and enabled) or native button
@@ -106,7 +211,7 @@ export const ListItemRow = defineComponent({
       const openControl: VNodeChild | undefined = isLink
         ? h('a', {
             href: props.href,
-            'aria-labelledby': nameId,
+            'aria-labelledby': openLabelledBy,
             'data-mol-id': 'list-item-row-open',
             onClick: props.onClick ? () => props.onClick?.() : undefined,
             class: cm.cn(cm.position('absolute'), cm.inset0, cm.cursorPointer),
@@ -114,7 +219,7 @@ export const ListItemRow = defineComponent({
         : props.onClick
           ? h('button', {
               type: 'button',
-              'aria-labelledby': nameId,
+              'aria-labelledby': openLabelledBy,
               'data-mol-id': 'list-item-row-open',
               disabled: props.disabled,
               onClick: () => {
@@ -134,22 +239,42 @@ export const ListItemRow = defineComponent({
         ...(leading.length > 0
           ? [h('div', { class: cm.cn(cm.shrink0, props.classNames?.leading) }, leading)]
           : []),
-        h('div', { class: cm.cn(cm.flex1, cm.stack(0)) }, [
-          h(
-            'div',
-            {
-              id: hasOpenTarget ? nameId : undefined,
-              class: cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'), props.classNames?.title),
-            },
-            slotOrProp(slots.title, props.title as VNodeChild | null | undefined),
-          ),
-          ...(subtitle.length > 0
-            ? [h('div', { class: cm.cn(cm.textSize('sm'), props.classNames?.subtitle) }, subtitle)]
-            : []),
-          ...(metadata.length > 0
-            ? [h('div', { class: cm.cn(cm.textSize('xs'), props.classNames?.metadata) }, metadata)]
-            : []),
-        ]),
+        ...(showTextColumn
+          ? [
+              h('div', { class: cm.cn(cm.flex1, cm.stack(0)) }, [
+                h(
+                  'div',
+                  {
+                    id: hasOpenTarget ? nameId : undefined,
+                    class: cm.cn(
+                      cm.textSize('sm'),
+                      cm.fontWeight('semibold'),
+                      props.classNames?.title,
+                    ),
+                  },
+                  title,
+                ),
+                ...(subtitle.length > 0
+                  ? [
+                      h(
+                        'div',
+                        { class: cm.cn(cm.textSize('sm'), props.classNames?.subtitle) },
+                        subtitle,
+                      ),
+                    ]
+                  : []),
+                ...(metadata.length > 0
+                  ? [
+                      h(
+                        'div',
+                        { class: cm.cn(cm.textSize('xs'), props.classNames?.metadata) },
+                        metadata,
+                      ),
+                    ]
+                  : []),
+              ]),
+            ]
+          : []),
         ...(toggle || actions.length > 0
           ? [
               h(
@@ -159,11 +284,13 @@ export const ListItemRow = defineComponent({
               ),
             ]
           : []),
+        ...defaultChildren,
       ]
 
       return h(
         'div',
         {
+          id: contentId,
           'aria-current': props.selected ? 'true' : undefined,
           'aria-disabled': props.disabled,
           class: cm.cn(

@@ -25,4 +25,6 @@ export interface InlineEditProps {
   placeholder?: string
   /** Extra classes. */
   className?: string
+  /** Optional custom content rendered inside the read-state trigger. */
+  children?: VNodeChild
 }

@@ -40,3 +40,83 @@ export interface FooterColumn {
   heading: VNodeChild
   links: { to: string; label: VNodeChild }[]
 }
+
+/** Props for {@link StorefrontFooterColumns}. */
+export interface StorefrontFooterColumnsProps {
+  /** Footer columns grid content. */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link StorefrontFooterBrand}. */
+export interface StorefrontFooterBrandProps {
+  /** Brand column content (e.g. title and tagline). */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link StorefrontFooterTitle}. */
+export interface StorefrontFooterTitleProps {
+  /** Brand title / logo mark content. */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link StorefrontFooterTagline}. */
+export interface StorefrontFooterTaglineProps {
+  /** Tagline copy under the brand mark. */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link StorefrontFooterColumn}. */
+export interface StorefrontFooterColumnProps {
+  /** Single footer link column content. */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link StorefrontFooterColumnHeading}. */
+export interface StorefrontFooterColumnHeadingProps {
+  /** Heading for a footer link column. */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link StorefrontFooterBottom}. */
+export interface StorefrontFooterBottomProps {
+  /** Bottom divider row content (e.g. copyright and legal links). */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link StorefrontFooterCopyright}. */
+export interface StorefrontFooterCopyrightProps {
+  /** Copyright text content. */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}

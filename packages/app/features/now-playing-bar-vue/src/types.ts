@@ -56,6 +56,8 @@ export interface NowPlayingBarProps {
    * button). Passed as a prop or as the same-named slot — both work.
    */
   trailing?: VNodeChild
+  /** Optional composable children rendered inside the bar. */
+  children?: VNodeChild
   /** Extra classes merged onto the root element. */
   className?: string
 }

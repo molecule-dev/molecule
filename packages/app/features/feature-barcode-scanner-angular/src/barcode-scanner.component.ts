@@ -196,7 +196,8 @@ interface ScanDeps {
       >
         <span [class]="statusTextClasses()">{{ label }}</span>
       </div>
-    }`,
+    }
+    <ng-content></ng-content>`,
 })
 export class BarcodeScanner {
   /** Symbologies the scanner should accept; defaults to `DEFAULT_FORMATS`. */

@@ -41,7 +41,7 @@ import type { KanbanCardData, KanbanColumnData } from './types.js'
     '[class]': 'classes()',
   },
   // prettier-ignore
-  template: `@for (column of columns; track column.id) {<div [class]="columnWrapperClasses()"><section mol-kanban-column [column]="column" [onCardClick]="onCardClick" [onDrop]="dropHandlerFor()" [onCardDragStart]="cardDragHandler" [headerActions]="renderHeaderActions" [footer]="renderFooter"></section></div>}`,
+  template: `@for (column of columns; track column.id) {<div [class]="columnWrapperClasses()"><section mol-kanban-column [column]="column" [onCardClick]="onCardClick" [onDrop]="dropHandlerFor()" [onCardDragStart]="cardDragHandler" [headerActions]="renderHeaderActions" [footer]="renderFooter"></section></div>}<ng-content></ng-content>`,
 })
 export class KanbanBoard {
   /** Columns to render, left to right. */

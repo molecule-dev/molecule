@@ -6,6 +6,8 @@
  * @module
  */
 
+import type { VNodeChild } from 'vue'
+
 /**
  * Named easing presets. Each preset corresponds to a fixed cubic-Bezier
  * control-point quadruple `[c1x, c1y, c2x, c2y]`.
@@ -119,4 +121,6 @@ export interface AnimationCanvasProps {
   height: number
   /** Extra classes merged onto the outer wrapper. */
   className?: string
+  /** Optional children rendered inside the canvas SVG. */
+  children?: VNodeChild
 }

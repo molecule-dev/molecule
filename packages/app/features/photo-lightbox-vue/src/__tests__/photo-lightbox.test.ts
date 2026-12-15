@@ -48,7 +48,7 @@ vi.mock('@molecule/app-vue', async (importOriginal) => ({
   }),
 }))
 
-import { createApp, defineComponent, h } from 'vue'
+import { createApp, defineComponent, h, type VNode } from 'vue'
 
 import type { PhotoLightboxProps } from '../types.js'
 
@@ -63,10 +63,10 @@ afterEach(() => {
 })
 
 /** Renders a {@link PhotoLightbox} and returns the markup it produced. */
-const render = (props: PhotoLightboxProps): string => {
+const render = (props: PhotoLightboxProps, children?: () => VNode): string => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(PhotoLightbox, props) }))
+  const app = createApp(defineComponent({ render: () => h(PhotoLightbox, props, children) }))
   apps.push(app)
   app.mount(host)
   return (
@@ -95,6 +95,15 @@ describe('PhotoLightbox', () => {
     expect(markup).toContain('role="dialog"')
     expect(markup).toContain('aria-modal="true"')
     expect(markup).toContain('src="/1.jpg"')
+  })
+
+  it('renders children and merges className on the dialog', () => {
+    const markup = render({ photos, open: true, onClose: () => {}, className: 'extra-class' }, () =>
+      h('span', 'More details'),
+    )
+    expect(markup).toContain('class="modal extra-class"')
+    expect(markup).toContain('<span>More details</span>')
+    expect(markup.indexOf('More details')).toBeGreaterThan(markup.indexOf('1 / 3'))
   })
 
   it('respects initialIndex', () => {

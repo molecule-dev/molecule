@@ -288,6 +288,7 @@ export const JoinCode: Component<JoinCodeProps> = (props) => {
           )
         }}
       </For>
+      {props.children}
     </div>
   )
 }

@@ -21,9 +21,10 @@
 -->
 
 <script module lang="ts">
-  import type { ResizeHandleProps } from '@molecule/app-ide-panel-logic'
   import { useTranslation } from '@molecule/app-svelte'
   import { getClassMap } from '@molecule/app-ui'
+
+  import type { ResizeHandleProps } from '../types.js'
 
   /**
    * Width (px) of the invisible grab zone — far wider than the visible line so it
@@ -40,6 +41,7 @@
 
 <script lang="ts">
   let {
+    children,
     onResize,
     direction = 'horizontal',
     className,
@@ -194,4 +196,5 @@
     class={cm.cn(highlighted ? cm.bgPrimary : cm.bgBorder)}
     style={lineStyle}
   ></div>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

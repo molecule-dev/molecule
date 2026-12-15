@@ -37,9 +37,10 @@ export const NotificationFeed = defineComponent({
     items: { type: Array as PropType<ReadonlyArray<FeedItem>>, required: true },
     ariaLabel: String,
     className: String,
+    children: null,
     dataMolId: String,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
 
     /**
@@ -99,13 +100,20 @@ export const NotificationFeed = defineComponent({
           'aria-label': props.ariaLabel,
           'data-mol-id': props.dataMolId,
         },
-        props.items.map((item) =>
-          h('li', { key: item.id }, [
-            item.href
-              ? h(Link, { to: item.href, class: cm.displayBlock }, { default: () => [card(item)] })
-              : card(item),
-          ]),
-        ),
+        [
+          ...props.items.map((item) =>
+            h('li', { key: item.id }, [
+              item.href
+                ? h(
+                    Link,
+                    { to: item.href, class: cm.displayBlock },
+                    { default: () => [card(item)] },
+                  )
+                : card(item),
+            ]),
+          ),
+          ...(slots.default?.() ?? (props.children != null ? [props.children] : [])),
+        ],
       )
   },
 })

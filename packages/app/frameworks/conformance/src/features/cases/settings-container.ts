@@ -166,6 +166,64 @@ export const settingsContainerFeature: FeatureCases = {
           props: { title: 'Profile', className: 'parity-token', dataMolId: 'section-x' },
           interactions: [{ type: 'props', props: { className: 'next-token', dataMolId: 'y' } }],
         },
+        {
+          name: 'composed with children directly',
+          children: [{ tag: 'div', attrs: { 'data-custom': '' }, children: ['Custom section'] }],
+        },
+      ],
+    },
+    {
+      component: 'SettingsSectionHeader',
+      cases: [
+        {
+          name: 'renders children',
+          children: [{ tag: 'span', attrs: { 'data-hdr': '' }, children: ['Header'] }],
+        },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-hdr', dataMolId: 'ss-hdr' },
+          children: ['Header'],
+        },
+      ],
+    },
+    {
+      component: 'SettingsSectionTitle',
+      cases: [
+        { name: 'renders children', children: ['Profile'] },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-title', dataMolId: 'ss-title' },
+          children: ['Profile'],
+        },
+      ],
+    },
+    {
+      component: 'SettingsSectionDescription',
+      cases: [
+        { name: 'renders children', children: ['Update your display name.'] },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-desc', dataMolId: 'ss-desc' },
+          children: ['Update your display name.'],
+        },
+      ],
+    },
+    {
+      component: 'SettingsSectionFooter',
+      cases: [
+        {
+          name: 'renders children',
+          children: [
+            { tag: 'button', attrs: { type: 'button', 'data-save': '' }, children: ['Save'] },
+          ],
+        },
+        {
+          name: 'className and data-mol-id',
+          props: { className: 'parity-footer', dataMolId: 'ss-footer' },
+          children: [
+            { tag: 'button', attrs: { type: 'button', 'data-save': '' }, children: ['Save'] },
+          ],
+        },
       ],
     },
     {
@@ -235,6 +293,11 @@ export const settingsContainerFeature: FeatureCases = {
             { type: 'click', selector: 'nav > button:nth-of-type(2)' },
             { type: 'click', selector: 'nav > button:nth-of-type(2)' },
           ],
+        },
+        {
+          name: 'custom children alongside items',
+          props: { items, activeId: 'profile' },
+          children: [{ tag: 'a', attrs: { href: '/help', 'data-help': '' }, children: ['Help'] }],
         },
       ],
       keyedLists: [

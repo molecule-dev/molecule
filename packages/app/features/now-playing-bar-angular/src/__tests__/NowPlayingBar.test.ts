@@ -79,7 +79,7 @@ interface Mounted {
 }
 
 /** The template every test's host writes, the way an Angular app would. */
-const TEMPLATE = `<div mol-now-playing-bar [track]="p['track']" [isPlaying]="p['isPlaying']" [onPlay]="p['onPlay']" [onPause]="p['onPause']" [onPrev]="p['onPrev']" [onNext]="p['onNext']" [currentTime]="p['currentTime']" [duration]="p['duration']" [onSeek]="p['onSeek']" [volume]="p['volume']" [onVolumeChange]="p['onVolumeChange']"></div>`
+const TEMPLATE = `<div mol-now-playing-bar [track]="p['track']" [isPlaying]="p['isPlaying']" [onPlay]="p['onPlay']" [onPause]="p['onPause']" [onPrev]="p['onPrev']" [onNext]="p['onNext']" [currentTime]="p['currentTime']" [duration]="p['duration']" [onSeek]="p['onSeek']" [volume]="p['volume']" [onVolumeChange]="p['onVolumeChange']" [className]="p['className']"></div>`
 
 /**
  * Mounts the component through a JIT host template.
@@ -540,5 +540,75 @@ describe('<NowPlayingBar>', () => {
     })
     expect(host.querySelector('img')).toBeNull()
     expect(host.querySelector('[data-mol-id="now-playing-bar-artwork"]')).not.toBeNull()
+  })
+
+  it('renders children and merges className onto the root element', async () => {
+    const Host = Component({
+      selector: 'mol-children-host',
+      standalone: true,
+      imports: [NowPlayingBar as Type<unknown>],
+      changeDetection: ChangeDetectionStrategy.Eager,
+      template: `<div mol-now-playing-bar [track]="p['track']" [isPlaying]="false" [onPlay]="p['onPlay']" [onPause]="p['onPause']" [currentTime]="0" [duration]="180" [onSeek]="p['onSeek']" [className]="'custom-bar'"><span data-mol-id="custom-child">Extra</span></div>`,
+    })(
+      class SpecHost {
+        /** The props the template binds. */
+        p: Record<string, unknown> = { track: baseTrack, ...required }
+      },
+    )
+    const appRef = await createApplication({
+      providers: [provideZonelessChangeDetection(), provideDomPlacement()],
+    })
+    const ref = createComponent(Host, { environmentInjector: appRef.injector })
+    const host = ref.location.nativeElement as HTMLElement
+    document.body.appendChild(host)
+    appRef.attachView(ref.hostView)
+    appRef.tick()
+    mounted.push({
+      host,
+      tick: () => appRef.tick(),
+      setProps: async () => {},
+      destroy: async () => {
+        appRef.destroy()
+        host.remove()
+      },
+    })
+    const root = host.querySelector('[data-mol-id="now-playing-bar"]')!
+    expect(root.className).toContain('custom-bar')
+    expect(root.querySelector('[data-mol-id="custom-child"]')?.textContent).toBe('Extra')
+  })
+
+  it('renders children in the empty state', async () => {
+    const Host = Component({
+      selector: 'mol-empty-children-host',
+      standalone: true,
+      imports: [NowPlayingBar as Type<unknown>],
+      changeDetection: ChangeDetectionStrategy.Eager,
+      template: `<div mol-now-playing-bar [track]="null" [isPlaying]="false" [onPlay]="p['onPlay']" [onPause]="p['onPause']" [currentTime]="0" [duration]="0" [onSeek]="p['onSeek']" [className]="'empty-bar'"><span data-mol-id="empty-child">Browse</span></div>`,
+    })(
+      class SpecHost {
+        /** The props the template binds. */
+        p: Record<string, unknown> = { ...required }
+      },
+    )
+    const appRef = await createApplication({
+      providers: [provideZonelessChangeDetection(), provideDomPlacement()],
+    })
+    const ref = createComponent(Host, { environmentInjector: appRef.injector })
+    const host = ref.location.nativeElement as HTMLElement
+    document.body.appendChild(host)
+    appRef.attachView(ref.hostView)
+    appRef.tick()
+    mounted.push({
+      host,
+      tick: () => appRef.tick(),
+      setProps: async () => {},
+      destroy: async () => {
+        appRef.destroy()
+        host.remove()
+      },
+    })
+    const root = host.querySelector('[data-mol-id="now-playing-bar"]')!
+    expect(root.className).toContain('empty-bar')
+    expect(root.querySelector('[data-mol-id="empty-child"]')?.textContent).toBe('Browse')
   })
 })

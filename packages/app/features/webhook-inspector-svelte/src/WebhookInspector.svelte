@@ -14,7 +14,8 @@
 
   import type { WebhookDelivery, WebhookInspectorProps } from './types.js'
 
-  let { deliveries, onRetry, onSelect, selectedId, className }: WebhookInspectorProps = $props()
+  let { deliveries, onRetry, onSelect, selectedId, className, children }: WebhookInspectorProps =
+    $props()
 
   /** Stable base for the per-delivery ids this render mints (React's `useId`). */
   const idPrefix: string = $props.id()
@@ -150,5 +151,5 @@
         </span>
       {/if}
     </div>
-  {/each}
+  {/each}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

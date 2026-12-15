@@ -117,4 +117,15 @@ describe('EmojiReactions', () => {
     const markup = render({ reactions, className: 'er-cls' })
     expect(markup).toContain('er-cls')
   })
+
+  it('renders children inside the reaction bar', () => {
+    const summary: Snippet = createRawSnippet(() => ({
+      render: () => '<span data-child="summary">4 total</span>',
+    }))
+    const markup = render({ reactions, children: summary })
+    expect(markup).toContain('data-child="summary"')
+    expect(markup).toContain('4 total')
+    const textMarkup = render({ reactions, children: '4 total' })
+    expect(textMarkup).toContain('4 total')
+  })
 })

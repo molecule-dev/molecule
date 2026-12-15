@@ -9,9 +9,9 @@
  * @module
  */
 
-import type { Component, JSX } from 'solid-js'
+import { type Component, type JSX, Show } from 'solid-js'
 
-import { PresentWhileNode, useTranslation } from '@molecule/app-solid'
+import { rendersNode, ResolveNode, resolveNode, useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 import { Button, Card } from '@molecule/app-ui-solid'
 
@@ -51,6 +51,9 @@ const statusLabel = (
 export const IntegrationCard: Component<IntegrationCardProps> = (props) => {
   const cm = getClassMap()
   const { t } = useTranslation()
+  const icon = resolveNode(() => props.icon)
+  const title = resolveNode(() => props.title)
+  const description = resolveNode(() => props.description)
 
   /** React's `status = 'disconnected'` default parameter. */
   const status = (): IntegrationStatus => props.status ?? 'disconnected'
@@ -81,7 +84,7 @@ export const IntegrationCard: Component<IntegrationCardProps> = (props) => {
 
   return (
     <Card
-      className={props.className}
+      className={cm.cn(props.className)}
       data-mol-id={props.dataMolId}
       style={
         variant() === 'cta'
@@ -92,23 +95,43 @@ export const IntegrationCard: Component<IntegrationCardProps> = (props) => {
           : undefined
       }
     >
-      <div class={cm.flex({ align: 'start', gap: 'md' })}>
-        <PresentWhileNode node={props.icon}>
-          {(icon) => <div class={cm.shrink0}>{icon()}</div>}
-        </PresentWhileNode>
-        <div class={cm.cn(cm.flex1, cm.stack(2))}>
-          <h3 class={cm.cn(cm.textSize('base'), cm.fontWeight('semibold'))}>{props.title}</h3>
-          <PresentWhileNode node={props.description}>
-            {(description) => <p class={cm.textSize('sm')}>{description()}</p>}
-          </PresentWhileNode>
-          <div class={cm.flex({ align: 'center', justify: 'between', gap: 'sm' })}>
-            <span class={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'))}>
-              {statusLabel(status(), t)}
-            </span>
-            {actionNode()}
-          </div>
-        </div>
-      </div>
+      <ResolveNode node={props.children}>
+        {(children, hasChildren) => (
+          <>
+            <Show
+              when={
+                !hasChildren() ||
+                rendersNode(title()) ||
+                rendersNode(icon()) ||
+                rendersNode(description()) ||
+                props.status != null ||
+                props.action != null
+              }
+            >
+              <div class={cm.flex({ align: 'start', gap: 'md' })}>
+                <Show when={rendersNode(icon())}>
+                  <div class={cm.shrink0}>{icon()}</div>
+                </Show>
+                <div class={cm.cn(cm.flex1, cm.stack(2))}>
+                  <Show when={!hasChildren() || rendersNode(title())}>
+                    <h3 class={cm.cn(cm.textSize('base'), cm.fontWeight('semibold'))}>{title()}</h3>
+                  </Show>
+                  <Show when={rendersNode(description())}>
+                    <p class={cm.textSize('sm')}>{description()}</p>
+                  </Show>
+                  <div class={cm.flex({ align: 'center', justify: 'between', gap: 'sm' })}>
+                    <span class={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'))}>
+                      {statusLabel(status(), t)}
+                    </span>
+                    {actionNode()}
+                  </div>
+                </div>
+              </div>
+            </Show>
+            {children()}
+          </>
+        )}
+      </ResolveNode>
     </Card>
   )
 }

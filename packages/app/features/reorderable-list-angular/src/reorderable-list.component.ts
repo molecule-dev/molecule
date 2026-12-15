@@ -56,61 +56,62 @@ let nextListId = 1
     '[class]': 'classes()',
   },
   template: `@for (item of items; track item.id; let i = $index) {
-    <li
-      [attr.draggable]="rowDraggable()"
-      (dragstart)="onRowDragStart(item.id, $event)"
-      (dragend)="reset()"
-      (dragover)="onDragOver(item.id, $event)"
-      (drop)="onDrop(item.id, $event)"
-      [class]="rowClasses()"
-      [style.opacity]="isDragging(item.id) ? 0.4 : 1"
-      [style.border-top]="isOver(item.id) ? '2px solid currentColor' : ''"
-    >
-      @if (renderHandle) {
-        <span
-          draggable="true"
-          (dragstart)="onDragStart(item.id, $event)"
-          (dragend)="reset()"
-          [class]="handleClasses()"
-          [attr.aria-label]="dragHandleLabel()"
-          ><ng-container [ngTemplateOutlet]="renderHandle"></ng-container
-        ></span>
-      }
-      <div [class]="contentClasses()">
-        <ng-container
-          [ngTemplateOutlet]="renderItem ?? null"
-          [ngTemplateOutletContext]="rowContext(item, i)"
-        ></ng-container>
-      </div>
-      <div [class]="controlsClasses()">
-        <button
-          type="button"
-          [attr.data-mol-id]="'reorderable-move-up-' + item.id"
-          (click)="moveFromButton(item.id, i, -1, 'up')"
-          (keydown)="onButtonKeyDown(item.id, i, 'up', $event)"
-          [disabled]="i === 0"
-          [attr.aria-label]="moveUpLabel()"
-          [attr.aria-describedby]="positionId(i)"
-          [class]="buttonClasses()"
-        >
-          <span aria-hidden="true">↑</span>
-        </button>
-        <button
-          type="button"
-          [attr.data-mol-id]="'reorderable-move-down-' + item.id"
-          (click)="moveFromButton(item.id, i, 1, 'down')"
-          (keydown)="onButtonKeyDown(item.id, i, 'down', $event)"
-          [disabled]="i === items.length - 1"
-          [attr.aria-label]="moveDownLabel()"
-          [attr.aria-describedby]="positionId(i)"
-          [class]="buttonClasses()"
-        >
-          <span aria-hidden="true">↓</span>
-        </button>
-      </div>
-      <span [attr.id]="positionId(i)" [class]="srOnlyClasses()">{{ positionLabel(i) }}</span>
-    </li>
-  }`,
+      <li
+        [attr.draggable]="rowDraggable()"
+        (dragstart)="onRowDragStart(item.id, $event)"
+        (dragend)="reset()"
+        (dragover)="onDragOver(item.id, $event)"
+        (drop)="onDrop(item.id, $event)"
+        [class]="rowClasses()"
+        [style.opacity]="isDragging(item.id) ? 0.4 : 1"
+        [style.border-top]="isOver(item.id) ? '2px solid currentColor' : ''"
+      >
+        @if (renderHandle) {
+          <span
+            draggable="true"
+            (dragstart)="onDragStart(item.id, $event)"
+            (dragend)="reset()"
+            [class]="handleClasses()"
+            [attr.aria-label]="dragHandleLabel()"
+            ><ng-container [ngTemplateOutlet]="renderHandle"></ng-container
+          ></span>
+        }
+        <div [class]="contentClasses()">
+          <ng-container
+            [ngTemplateOutlet]="renderItem ?? null"
+            [ngTemplateOutletContext]="rowContext(item, i)"
+          ></ng-container>
+        </div>
+        <div [class]="controlsClasses()">
+          <button
+            type="button"
+            [attr.data-mol-id]="'reorderable-move-up-' + item.id"
+            (click)="moveFromButton(item.id, i, -1, 'up')"
+            (keydown)="onButtonKeyDown(item.id, i, 'up', $event)"
+            [disabled]="i === 0"
+            [attr.aria-label]="moveUpLabel()"
+            [attr.aria-describedby]="positionId(i)"
+            [class]="buttonClasses()"
+          >
+            <span aria-hidden="true">↑</span>
+          </button>
+          <button
+            type="button"
+            [attr.data-mol-id]="'reorderable-move-down-' + item.id"
+            (click)="moveFromButton(item.id, i, 1, 'down')"
+            (keydown)="onButtonKeyDown(item.id, i, 'down', $event)"
+            [disabled]="i === items.length - 1"
+            [attr.aria-label]="moveDownLabel()"
+            [attr.aria-describedby]="positionId(i)"
+            [class]="buttonClasses()"
+          >
+            <span aria-hidden="true">↓</span>
+          </button>
+        </div>
+        <span [attr.id]="positionId(i)" [class]="srOnlyClasses()">{{ positionLabel(i) }}</span>
+      </li>
+    }
+    <ng-content></ng-content>`,
 })
 export class ReorderableList<T = unknown> implements OnChanges {
   /** Items in display order (React's `items`). */

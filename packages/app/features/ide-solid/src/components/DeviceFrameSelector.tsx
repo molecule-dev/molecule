@@ -21,12 +21,12 @@ import type { JSX } from 'solid-js'
 import { createEffect, createMemo, createSignal, For, onCleanup } from 'solid-js'
 
 import type { IconName } from '@molecule/app-icons'
-import type { DeviceFrameSelectorProps } from '@molecule/app-ide-panel-logic'
 import { DEVICE_FRAMES, DEVICE_META } from '@molecule/app-ide-panel-logic'
 import { useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 import { Tooltip } from '@molecule/app-ui-solid'
 
+import type { DeviceFrameSelectorProps } from '../types.js'
 import { Icon } from './Icon.jsx'
 
 /** One device frame (the shared frame union, read off the panel-logic list). */
@@ -56,6 +56,7 @@ export interface DeviceFrameSelectorWithActionsProps extends DeviceFrameSelector
  * @returns The rendered device-frame selector element.
  */
 export function DeviceFrameSelector(props: DeviceFrameSelectorWithActionsProps): JSX.Element {
+  const content = createMemo(() => props.children)
   const { t } = useTranslation()
   const cm = getClassMap()
 
@@ -265,6 +266,7 @@ export function DeviceFrameSelector(props: DeviceFrameSelectorWithActionsProps):
 
   return (
     <div
+      class={content() == null ? undefined : cm.cn(props.className) || undefined}
       ref={(el) => {
         rootRef = el
       }}
@@ -413,6 +415,7 @@ export function DeviceFrameSelector(props: DeviceFrameSelectorWithActionsProps):
           </For>
         </div>
       )}
+      {content()}
     </div>
   )
 }

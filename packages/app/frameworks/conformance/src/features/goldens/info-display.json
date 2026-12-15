@@ -1,7 +1,11 @@
 {
  "exports": [
   "DefinitionList",
-  "InfoCard"
+  "InfoCard",
+  "InfoCardActions",
+  "InfoCardBody",
+  "InfoCardHeader",
+  "InfoCardTitle"
  ],
  "values": {},
  "cases": {
@@ -72,10 +76,29 @@
     ],
     "calls": []
    },
+   "children extend or supply the fields": {
+    "snapshots": [
+     "<dl class=\"c2cbb8333 c7c6389c5 c9666e3af cbaac6b89 ccae02ff2\">\n<div class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<dt class=\"c1e8176ab c42740ba6 c4647f690 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span>\nIndustry\n</span>\n</dt>\n<dd class=\"c445db9b9\">\nTechnology\n</dd>\n</div>\n<div class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<dt class=\"c1e8176ab c42740ba6 c4647f690 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span>\nFounded\n</span>\n</dt>\n<dd class=\"c445db9b9\">\n2018\n</dd>\n</div>\n<div>\n<dt>\nTeam\n</dt>\n<dd>\nSales\n</dd>\n</div>\n</dl>\n@route /",
+     "<dl class=\"c2cbb8333 c7c6389c5 c9666e3af cbaac6b89 ccae02ff2\">\n<div>\n<dt>\nTeam\n</dt>\n<dd>\nSales\n</dd>\n</div>\n</dl>\n@route /",
+     "<dl class=\"c2cbb8333 c7c6389c5 c9666e3af cbaac6b89 ccae02ff2\">\n<div>\n<dt>\nRegion\n</dt>\n<dd>\nEMEA\n</dd>\n</div>\n</dl>\n@route /"
+    ],
+    "calls": []
+   },
    "default columns stack the fields, then a locale switch": {
     "snapshots": [
      "<dl class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<dt class=\"c1e8176ab c42740ba6 c4647f690 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span>\nIndustry\n</span>\n</dt>\n<dd class=\"c445db9b9\">\nTechnology\n</dd>\n</div>\n<div class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<dt class=\"c1e8176ab c42740ba6 c4647f690 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span>\nFounded\n</span>\n</dt>\n<dd class=\"c445db9b9\">\n2018\n</dd>\n</div>\n</dl>\n@route /",
      "<dl class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<dt class=\"c1e8176ab c42740ba6 c4647f690 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span>\nIndustry\n</span>\n</dt>\n<dd class=\"c445db9b9\">\nTechnology\n</dd>\n</div>\n<div class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<dt class=\"c1e8176ab c42740ba6 c4647f690 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span>\nFounded\n</span>\n</dt>\n<dd class=\"c445db9b9\">\n2018\n</dd>\n</div>\n</dl>\n@route /"
+    ],
+    "calls": []
+   },
+   "children extend or supply the fields, then children emptied and refilled": {
+    "snapshots": [
+     "<dl class=\"c2cbb8333 c7c6389c5 c9666e3af cbaac6b89 ccae02ff2\">\n<div class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<dt class=\"c1e8176ab c42740ba6 c4647f690 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span>\nIndustry\n</span>\n</dt>\n<dd class=\"c445db9b9\">\nTechnology\n</dd>\n</div>\n<div class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<dt class=\"c1e8176ab c42740ba6 c4647f690 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span>\nFounded\n</span>\n</dt>\n<dd class=\"c445db9b9\">\n2018\n</dd>\n</div>\n<div>\n<dt>\nTeam\n</dt>\n<dd>\nSales\n</dd>\n</div>\n</dl>\n@route /",
+     "<dl class=\"c2cbb8333 c7c6389c5 c9666e3af cbaac6b89 ccae02ff2\">\n<div>\n<dt>\nTeam\n</dt>\n<dd>\nSales\n</dd>\n</div>\n</dl>\n@route /",
+     "<dl class=\"c2cbb8333 c7c6389c5 c9666e3af cbaac6b89 ccae02ff2\">\n<div>\n<dt>\nRegion\n</dt>\n<dd>\nEMEA\n</dd>\n</div>\n</dl>\n@route /",
+     "<dl class=\"c2cbb8333 c7c6389c5 c9666e3af cbaac6b89 ccae02ff2\">\n</dl>\n@route /",
+     "<dl class=\"c2cbb8333 c7c6389c5 c9666e3af cbaac6b89 ccae02ff2\">\n</dl>\n@route /",
+     "<dl class=\"c2cbb8333 c7c6389c5 c9666e3af cbaac6b89 ccae02ff2\">\n<div>\n<dt>\nTeam\n</dt>\n<dd>\nSales\n</dd>\n</div>\n</dl>\n@route /"
     ],
     "calls": []
    }
@@ -146,10 +169,58 @@
     ],
     "calls": []
    },
+   "composed regions without legacy props": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 ccf44c99b cdccefb20\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nCompany\n</h3>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button>\nEdit\n</button>\n</div>\n</header>\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\nOverview\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children follow legacy fields and a named title": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nCompany\n</h3>\n</div>\n</header>\n<dl class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<dt class=\"c1e8176ab c42740ba6 c4647f690 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span>\nIndustry\n</span>\n</dt>\n<dd class=\"c445db9b9\">\nTechnology\n</dd>\n</div>\n<div class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<dt class=\"c1e8176ab c42740ba6 c4647f690 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span>\nFounded\n</span>\n</dt>\n<dd class=\"c445db9b9\">\n2018\n</dd>\n</div>\n</dl>\n</div>\n<p>\nNotes\n</p>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nCompany\n</h3>\n</div>\n</header>\n</div>\n<p>\nNotes\n</p>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "title remains a heading beside children without fields": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nCompany\n</h3>\n</div>\n</header>\n</div>\nNotes\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "no fields or children retains the legacy header and list": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\n</h3>\n</div>\n</header>\n<dl class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n</dl>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "a title alone retains the empty field list": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nCompany\n</h3>\n</div>\n</header>\n<dl class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n</dl>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "icon and actions keep their header without an empty heading": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<i data-icon>\n</i>\n</div>\n<button>\nEdit\n</button>\n</header>\n</div>\nNotes\n</div>\n@route /"
+    ],
+    "calls": []
+   },
    "title and fields, then a locale switch": {
     "snapshots": [
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nCompany Details\n</h3>\n</div>\n</header>\n<dl class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<dt class=\"c1e8176ab c42740ba6 c4647f690 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span>\nIndustry\n</span>\n</dt>\n<dd class=\"c445db9b9\">\nTechnology\n</dd>\n</div>\n<div class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<dt class=\"c1e8176ab c42740ba6 c4647f690 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span>\nFounded\n</span>\n</dt>\n<dd class=\"c445db9b9\">\n2018\n</dd>\n</div>\n</dl>\n</div>\n</div>\n@route /",
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nCompany Details\n</h3>\n</div>\n</header>\n<dl class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<dt class=\"c1e8176ab c42740ba6 c4647f690 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span>\nIndustry\n</span>\n</dt>\n<dd class=\"c445db9b9\">\nTechnology\n</dd>\n</div>\n<div class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<dt class=\"c1e8176ab c42740ba6 c4647f690 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span>\nFounded\n</span>\n</dt>\n<dd class=\"c445db9b9\">\n2018\n</dd>\n</div>\n</dl>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "composed regions without legacy props, then children change": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 ccf44c99b cdccefb20\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nCompany\n</h3>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button>\nEdit\n</button>\n</div>\n</header>\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\nOverview\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 ccf44c99b cdccefb20\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nCompany\n</h3>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button>\nEdit\n</button>\n</div>\n</header>\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nCompany\n</h3>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button>\nEdit\n</button>\n</div>\n</header>\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\nOverview\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 ccf44c99b cdccefb20\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nCompany\n</h3>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button>\nEdit\n</button>\n</div>\n</header>\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\nOverview\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 ccf44c99b cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\nOverview\n</div>\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nCompany\n</h3>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button>\nEdit\n</button>\n</div>\n</header>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 ccf44c99b cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\n</h3>\n</div>\n</header>\n<dl class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n</dl>\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 ccf44c99b cdccefb20\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nCompany\n</h3>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button>\nEdit\n</button>\n</div>\n</header>\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\nOverview\n</div>\n</div>\n@route /"
     ],
     "calls": []
    },
@@ -198,6 +269,191 @@
     "snapshots": [
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\n<span data-title>\nCompany \n<b>\nDetails\n</b>\n<i data-parity-lifetime=\"title\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</h3>\n</div>\n</header>\n<dl class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<dt class=\"c1e8176ab c42740ba6 c4647f690 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span>\nIndustry\n</span>\n</dt>\n<dd class=\"c445db9b9\">\nTechnology\n</dd>\n</div>\n<div class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<dt class=\"c1e8176ab c42740ba6 c4647f690 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span>\nFounded\n</span>\n</dt>\n<dd class=\"c445db9b9\">\n2018\n</dd>\n</div>\n</dl>\n</div>\n</div>\n@route /\n@lifetime title created=1 disposed=0",
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\n<span data-title>\nCompany \n<b>\nDetails\n</b>\n<i data-parity-lifetime=\"title\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</h3>\n</div>\n</header>\n<dl class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<dt class=\"c1e8176ab c42740ba6 c4647f690 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span>\nIndustry\n</span>\n</dt>\n<dd class=\"c445db9b9\">\nTechnology\n</dd>\n</div>\n<div class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<dt class=\"c1e8176ab c42740ba6 c4647f690 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span>\nFounded\n</span>\n</dt>\n<dd class=\"c445db9b9\">\n2018\n</dd>\n</div>\n</dl>\n</div>\n</div>\n@route /\n@lifetime title created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "composed regions without legacy props, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 ccf44c99b cdccefb20\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nCompany\n</h3>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button>\nEdit\n</button>\n</div>\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</header>\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\nOverview\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 ccf44c99b cdccefb20\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nCompany\n</h3>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button>\nEdit\n</button>\n</div>\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</header>\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\nOverview\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "children follow legacy fields and a named title, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nCompany\n</h3>\n</div>\n</header>\n<dl class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<div class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<dt class=\"c1e8176ab c42740ba6 c4647f690 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span>\nIndustry\n</span>\n</dt>\n<dd class=\"c445db9b9\">\nTechnology\n</dd>\n</div>\n<div class=\"c2cbb8333 c9766e542 cbaac6b89 ccae02ff2\">\n<dt class=\"c1e8176ab c42740ba6 c4647f690 c7f74399a c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span>\nFounded\n</span>\n</dt>\n<dd class=\"c445db9b9\">\n2018\n</dd>\n</div>\n</dl>\n</div>\n<p>\nNotes\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</p>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nCompany\n</h3>\n</div>\n</header>\n</div>\n<p>\nNotes\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</p>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c504afaf4 c7f74399a\">\nCompany\n</h3>\n</div>\n</header>\n</div>\n<p>\nNotes\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</p>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "icon and actions keep their header without an empty heading, with a stateful icon": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<i data-icon>\n<i data-parity-lifetime=\"icon\" data-parity-ordinal=\"1\">\n</i>\n</i>\n</div>\n<button>\nEdit\n</button>\n</header>\n</div>\nNotes\n</div>\n@route /\n@lifetime icon created=1 disposed=0",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<i data-icon>\n<i data-parity-lifetime=\"icon\" data-parity-ordinal=\"1\">\non\n</i>\n</i>\n</div>\n<button>\nEdit\n</button>\n</header>\n</div>\nNotes\n</div>\n@route /\n@lifetime icon created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "icon and actions keep their header without an empty heading, with a stateful actions": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<i data-icon>\n</i>\n</div>\n<button>\nEdit\n<i data-parity-lifetime=\"actions\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</header>\n</div>\nNotes\n</div>\n@route /\n@lifetime actions created=1 disposed=0",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<i data-icon>\n</i>\n</div>\n<button>\nEdit\n<i data-parity-lifetime=\"actions\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</header>\n</div>\nNotes\n</div>\n@route /\n@lifetime actions created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "InfoCardActions": {
+   "renders children and forwards root attributes": {
+    "snapshots": [
+     "<div class=\"c0c328561 c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"company-region\">\n<strong>\nCompany\n</strong>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children and forwards root attributes, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c0c328561 c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"company-region\">\n<strong>\nCompany\n</strong>\n</div>\n@route /",
+     "<div class=\"c0c328561 c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"company-region\">\n<strong>\nCompany\n</strong>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children and forwards root attributes, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c0c328561 c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"company-region\">\n<strong>\nCompany\n</strong>\n</div>\n@route /",
+     "<div class=\"c0c328561 c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"company-region\">\n</div>\n@route /",
+     "<div class=\"c0c328561 c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"company-region\">\n</div>\n@route /",
+     "<div class=\"c0c328561 c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"company-region\">\n<strong>\nCompany\n</strong>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children and forwards root attributes, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c0c328561 c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"company-region\">\n<strong>\nCompany\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c0c328561 c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"company-region\">\n<strong>\nCompany\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children and forwards root attributes, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c0c328561 c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"company-region\">\n<strong>\nCompany\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c0c328561 c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"company-region\">\n<strong>\nCompany\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c0c328561 c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"company-region\">\n<strong>\nCompany\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "InfoCardBody": {
+   "renders children and forwards root attributes": {
+    "snapshots": [
+     "<div class=\"c0c328561 c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\" data-mol-id=\"company-region\">\n<strong>\nCompany\n</strong>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children and forwards root attributes, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c0c328561 c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\" data-mol-id=\"company-region\">\n<strong>\nCompany\n</strong>\n</div>\n@route /",
+     "<div class=\"c0c328561 c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\" data-mol-id=\"company-region\">\n<strong>\nCompany\n</strong>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children and forwards root attributes, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c0c328561 c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\" data-mol-id=\"company-region\">\n<strong>\nCompany\n</strong>\n</div>\n@route /",
+     "<div class=\"c0c328561 c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\" data-mol-id=\"company-region\">\n</div>\n@route /",
+     "<div class=\"c0c328561 c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\" data-mol-id=\"company-region\">\n</div>\n@route /",
+     "<div class=\"c0c328561 c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\" data-mol-id=\"company-region\">\n<strong>\nCompany\n</strong>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children and forwards root attributes, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c0c328561 c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\" data-mol-id=\"company-region\">\n<strong>\nCompany\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c0c328561 c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\" data-mol-id=\"company-region\">\n<strong>\nCompany\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children and forwards root attributes, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c0c328561 c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\" data-mol-id=\"company-region\">\n<strong>\nCompany\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c0c328561 c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\" data-mol-id=\"company-region\">\n<strong>\nCompany\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c0c328561 c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\" data-mol-id=\"company-region\">\n<strong>\nCompany\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "InfoCardHeader": {
+   "renders children and forwards root attributes": {
+    "snapshots": [
+     "<header class=\"c0c328561 c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\" data-mol-id=\"company-region\">\n<strong>\nCompany\n</strong>\n</header>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children and forwards root attributes, then a locale switch": {
+    "snapshots": [
+     "<header class=\"c0c328561 c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\" data-mol-id=\"company-region\">\n<strong>\nCompany\n</strong>\n</header>\n@route /",
+     "<header class=\"c0c328561 c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\" data-mol-id=\"company-region\">\n<strong>\nCompany\n</strong>\n</header>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children and forwards root attributes, then children emptied and refilled": {
+    "snapshots": [
+     "<header class=\"c0c328561 c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\" data-mol-id=\"company-region\">\n<strong>\nCompany\n</strong>\n</header>\n@route /",
+     "<header class=\"c0c328561 c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\" data-mol-id=\"company-region\">\n</header>\n@route /",
+     "<header class=\"c0c328561 c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\" data-mol-id=\"company-region\">\n</header>\n@route /",
+     "<header class=\"c0c328561 c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\" data-mol-id=\"company-region\">\n<strong>\nCompany\n</strong>\n</header>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children and forwards root attributes, with a stateful children": {
+    "snapshots": [
+     "<header class=\"c0c328561 c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\" data-mol-id=\"company-region\">\n<strong>\nCompany\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</header>\n@route /\n@lifetime children created=1 disposed=0",
+     "<header class=\"c0c328561 c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\" data-mol-id=\"company-region\">\n<strong>\nCompany\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</header>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children and forwards root attributes, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<header class=\"c0c328561 c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\" data-mol-id=\"company-region\">\n<strong>\nCompany\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</header>\n@route /\n@lifetime children created=1 disposed=0",
+     "<header class=\"c0c328561 c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\" data-mol-id=\"company-region\">\n<strong>\nCompany\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</header>\n@route /\n@lifetime children created=1 disposed=0",
+     "<header class=\"c0c328561 c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\" data-mol-id=\"company-region\">\n<strong>\nCompany\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</header>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "InfoCardTitle": {
+   "renders children and forwards root attributes": {
+    "snapshots": [
+     "<h3 class=\"c0c328561 c504afaf4 c7f74399a\" data-mol-id=\"company-region\">\n<strong>\nCompany\n</strong>\n</h3>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children and forwards root attributes, then a locale switch": {
+    "snapshots": [
+     "<h3 class=\"c0c328561 c504afaf4 c7f74399a\" data-mol-id=\"company-region\">\n<strong>\nCompany\n</strong>\n</h3>\n@route /",
+     "<h3 class=\"c0c328561 c504afaf4 c7f74399a\" data-mol-id=\"company-region\">\n<strong>\nCompany\n</strong>\n</h3>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children and forwards root attributes, then children emptied and refilled": {
+    "snapshots": [
+     "<h3 class=\"c0c328561 c504afaf4 c7f74399a\" data-mol-id=\"company-region\">\n<strong>\nCompany\n</strong>\n</h3>\n@route /",
+     "<h3 class=\"c0c328561 c504afaf4 c7f74399a\" data-mol-id=\"company-region\">\n</h3>\n@route /",
+     "<h3 class=\"c0c328561 c504afaf4 c7f74399a\" data-mol-id=\"company-region\">\n</h3>\n@route /",
+     "<h3 class=\"c0c328561 c504afaf4 c7f74399a\" data-mol-id=\"company-region\">\n<strong>\nCompany\n</strong>\n</h3>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children and forwards root attributes, with a stateful children": {
+    "snapshots": [
+     "<h3 class=\"c0c328561 c504afaf4 c7f74399a\" data-mol-id=\"company-region\">\n<strong>\nCompany\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</h3>\n@route /\n@lifetime children created=1 disposed=0",
+     "<h3 class=\"c0c328561 c504afaf4 c7f74399a\" data-mol-id=\"company-region\">\n<strong>\nCompany\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</h3>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children and forwards root attributes, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<h3 class=\"c0c328561 c504afaf4 c7f74399a\" data-mol-id=\"company-region\">\n<strong>\nCompany\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</h3>\n@route /\n@lifetime children created=1 disposed=0",
+     "<h3 class=\"c0c328561 c504afaf4 c7f74399a\" data-mol-id=\"company-region\">\n<strong>\nCompany\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</h3>\n@route /\n@lifetime children created=1 disposed=0",
+     "<h3 class=\"c0c328561 c504afaf4 c7f74399a\" data-mol-id=\"company-region\">\n<strong>\nCompany\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</h3>\n@route /\n@lifetime children created=1 disposed=0"
     ],
     "calls": []
    }

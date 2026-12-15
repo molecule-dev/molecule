@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { useId, useRef, useState } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
@@ -76,6 +76,8 @@ export interface PianoRollProps {
   onNoteResize?: (noteId: string, durationBeats: number) => void
   /** Called when the user right-clicks a note. */
   onNoteDelete?: (noteId: string) => void
+  /** Optional custom content (e.g. playhead overlay or velocity lane) rendered inside the piano roll. */
+  children?: ReactNode
   /** Extra classes merged onto the root element. */
   className?: string
 }
@@ -295,6 +297,7 @@ export function PianoRoll(props: PianoRollProps): ReactElement {
     onNoteMove,
     onNoteResize,
     onNoteDelete,
+    children,
     className,
   } = props
 
@@ -789,6 +792,7 @@ export function PianoRoll(props: PianoRollProps): ReactElement {
           )
         })}
       </Box>
+      {children}
     </ScrollArea>
   )
 }

@@ -9,7 +9,7 @@
 
   import type { MessageReactionsProps } from './types.js'
 
-  let { reactions, onToggle, onAdd, className }: MessageReactionsProps = $props()
+  let { children, reactions = [], onToggle, onAdd, className }: MessageReactionsProps = $props()
 
   const cm = $derived(getClassMap())
 </script>
@@ -41,4 +41,5 @@
       +
     </button>
   {/if}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

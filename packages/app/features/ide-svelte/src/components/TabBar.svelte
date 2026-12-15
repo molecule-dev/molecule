@@ -30,13 +30,13 @@
   import { SvelteMap } from 'svelte/reactivity'
 
   import type { EditorTab } from '@molecule/app-code-editor'
-  import type { TabBarProps } from '@molecule/app-ide-panel-logic'
   import { useThemeMode, useTranslation } from '@molecule/app-svelte'
   import { getClassMap, type UIClassMap } from '@molecule/app-ui'
   import { reactStyle } from '@molecule/app-ui-svelte'
 
   import { useCoarsePointer } from '../hooks/useViewport.js'
   import Markup from '../parts/Markup.svelte'
+  import type { TabBarProps } from '../types.js'
 
   // Status colors — dark/light variants for readability
 
@@ -158,8 +158,16 @@
 </script>
 
 <script lang="ts">
-  let { tabs, activeFile, onSelect, onClose, onDoubleClick, fileStatuses, className }: TabBarProps =
-    $props()
+  let {
+    tabs,
+    activeFile,
+    onSelect,
+    onClose,
+    onDoubleClick,
+    fileStatuses,
+    children,
+    className,
+  }: TabBarProps = $props()
 
   const { t } = useTranslation()
   const mode = useThemeMode()
@@ -333,7 +341,7 @@
   }
 </script>
 
-{#if tabs.length > 0}
+{#if tabs.length > 0 || children != null}
   <div class={cm.cn(cm.shrink0, cm.surfaceSecondary, cm.borderB, className)}>
     <div
       bind:this={scrollEl}
@@ -451,5 +459,6 @@
         </div>
       {/each}
     </div>
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </div>
 {/if}

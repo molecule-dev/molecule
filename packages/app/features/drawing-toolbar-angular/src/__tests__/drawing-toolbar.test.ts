@@ -182,4 +182,13 @@ describe('DrawingToolbar', () => {
     })
     expect(host.innerHTML).toContain('dt-cls')
   })
+
+  it('renders children after the tool buttons', async () => {
+    const host = await render(
+      { tools, selectedId: 'select', onSelect: () => {} },
+      '<span data-child="stroke">2px</span>',
+    )
+    expect(host.innerHTML).toContain('data-child="stroke"')
+    expect(host.innerHTML).toContain('2px')
+  })
 })

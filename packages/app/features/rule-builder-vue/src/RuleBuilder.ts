@@ -62,9 +62,10 @@ export const RuleBuilder = defineComponent({
       type: Function as PropType<(next: Rule) => void>,
       required: true,
     },
+    children: null,
     className: String,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -400,8 +401,13 @@ export const RuleBuilder = defineComponent({
       )
     }
 
-    return (): VNode =>
-      h(
+    return (): VNode => {
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      return h(
         'div',
         {
           class: cm.cn(cm.flex({ direction: 'col', gap: 'sm' }), props.className),
@@ -414,7 +420,9 @@ export const RuleBuilder = defineComponent({
             (next) => props.onChange(next),
             () => props.onChange(emptyGroup()),
           ),
+          ...defaultChildren,
         ],
       )
+    }
   },
 })

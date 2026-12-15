@@ -44,6 +44,8 @@ const logger = getLogger('report-modal')
 
 /** Props for {@link ReportModal} — the React prop names, React's own contract. */
 export interface ReportModalProps {
+  children?: JSX.Element
+  className?: string
   /** The project the report is about (the POST route's id). */
   projectId: string
   /** The conversation to attach for context; omit for none. */
@@ -147,7 +149,7 @@ export function ReportModal(props: ReportModalProps): JSX.Element {
       onClose={props.onClose}
       title={t('ide.chat.report.heading', undefined, { defaultValue: 'Report a bug' })}
       showCloseButton={false}
-      className={cm.textSize('sm')}
+      className={cm.cn(cm.textSize('sm'), props.className)}
       data-mol-id="report-modal"
       initialFocus={titleTarget}
     >
@@ -290,6 +292,7 @@ export function ReportModal(props: ReportModalProps): JSX.Element {
             : t('ide.chat.report.submit', undefined, { defaultValue: 'Submit report' })}
         </button>
       </div>
+      {props.children}
     </Modal>
   )
 }

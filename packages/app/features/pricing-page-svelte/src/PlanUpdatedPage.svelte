@@ -10,7 +10,7 @@
 
   import type { PlanUpdatedPageProps } from './types.js'
 
-  let { planName, ctaLabel, onCta, ctaHref, className }: PlanUpdatedPageProps = $props()
+  let { planName, ctaLabel, onCta, ctaHref, className, children }: PlanUpdatedPageProps = $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
@@ -63,5 +63,9 @@
           ></button
         >{/if}</PresentWhileContent
     >
+  {/if}{#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
   {/if}
 </section>

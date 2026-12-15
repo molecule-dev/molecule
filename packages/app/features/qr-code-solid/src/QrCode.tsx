@@ -98,6 +98,7 @@ export const QrCode: Component<QrCodeProps> = (props) => {
           data-mol-id="qr-code-logo"
         />
       ) : null}
+      {props.children}
     </svg>
   )
 }

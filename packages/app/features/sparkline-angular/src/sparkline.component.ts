@@ -85,6 +85,7 @@ interface DotSpec {
           <circle [attr.cx]="dot.cx" [attr.cy]="dot.cy" [attr.r]="1.5" [attr.fill]="colorValue()" />
         }
       }
+      <ng-content></ng-content>
     </svg>
   }`,
 })

@@ -42,6 +42,7 @@ export const TimelineRail = defineComponent({
       type: Boolean as PropType<boolean>,
       default: true,
     },
+    children: null,
     className: {
       type: String,
       default: undefined,
@@ -52,13 +53,22 @@ export const TimelineRail = defineComponent({
 
     return (): VNode => {
       const marker = slotOrProp(slots.marker, props.marker)
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      const markerContent =
+        marker.length > 0 || defaultChildren.length > 0
+          ? [...marker, ...defaultChildren]
+          : [h('span', { 'aria-hidden': 'true' }, '•')]
       return h(
         'div',
         {
           class: cm.cn(cm.flex({ direction: 'col', align: 'center' }), cm.shrink0, props.className),
         },
         [
-          h('div', {}, marker.length > 0 ? marker : [h('span', { 'aria-hidden': 'true' }, '•')]),
+          h('div', {}, markerContent),
           ...(props.connector
             ? [
                 h('div', {

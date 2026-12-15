@@ -62,7 +62,7 @@ export const NewsletterSignup: Component<NewsletterSignupProps> = (props) => {
     setSubmitting(true)
     setError(null)
     try {
-      await props.onSubscribe(email())
+      await props.onSubscribe?.(email())
       setSubmitted(true)
       setEmail('')
     } catch (err: unknown) {
@@ -114,6 +114,7 @@ export const NewsletterSignup: Component<NewsletterSignupProps> = (props) => {
               : (props.buttonLabel ?? t('newsletter.subscribe', {}, { defaultValue: 'Subscribe' }))}
           </Button>
         </div>
+        {props.children}
         {error() && <p class={cm.textSize('sm')}>{error()}</p>}
       </form>
     </Show>

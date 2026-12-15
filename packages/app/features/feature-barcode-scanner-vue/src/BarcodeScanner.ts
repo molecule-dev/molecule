@@ -272,8 +272,10 @@ export const BarcodeScanner = defineComponent({
     barcodeDetector: null,
     /** Injected `@zxing/library` fallback loader (a function or `null`). */
     loadZxing: null,
+    /** Optional children rendered inside the scanner overlay container. */
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t, locale } = useTranslation()
 
@@ -612,6 +614,14 @@ export const BarcodeScanner = defineComponent({
         { defaultValue: 'Barcode scanner camera view' },
       )
 
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? Array.isArray(props.children)
+            ? props.children
+            : [props.children]
+          : []
+
       return h(
         'div',
         {
@@ -646,6 +656,7 @@ export const BarcodeScanner = defineComponent({
                 ],
               )
             : null,
+          ...defaultChildren,
         ],
       )
     }

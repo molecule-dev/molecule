@@ -74,6 +74,7 @@ export const Sparkline: Component<SparklineProps> = (props) => {
             {(item, i) => <circle cx={i * stepX()} cy={y(item())} r={1.5} fill={color()} />}
           </Index>
         </Show>
+        {props.children}
       </svg>
     </Show>
   )

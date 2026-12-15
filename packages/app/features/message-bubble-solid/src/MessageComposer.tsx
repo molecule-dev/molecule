@@ -74,6 +74,7 @@ export const MessageComposer: Component<MessageComposerProps> = (props): JSX.Ele
       <Button onClick={submit} disabled={props.disabled || !value().trim()}>
         {t('composer.send', {}, { defaultValue: 'Send' })}
       </Button>
+      {props.children}
     </div>
   )
 }

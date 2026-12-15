@@ -53,13 +53,15 @@ export const ChapterList = defineComponent({
       type: String as PropType<string | undefined>,
       default: undefined,
     },
+    /** Optional children rendered inside the root element. */
+    children: null,
     /** Optional trailing node for each row, called with that chapter. */
     rowTrailing: {
       type: Function as PropType<((chapter: Chapter) => VNodeChild) | undefined>,
       default: undefined,
     },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -165,6 +167,13 @@ export const ChapterList = defineComponent({
 
     return (): VNode => {
       const regionLabel = t('chapterList.aria.region', {}, { defaultValue: 'Chapters' })
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? Array.isArray(props.children)
+            ? (props.children as VNodeChild[])
+            : [props.children as VNodeChild]
+          : []
 
       if (props.chapters.length === 0) {
         const emptyLabel = t(
@@ -189,6 +198,7 @@ export const ChapterList = defineComponent({
               },
               [emptyLabel],
             ),
+            ...defaultChildren,
           ],
         )
       }
@@ -204,55 +214,58 @@ export const ChapterList = defineComponent({
           class: cm.cn(cm.stack(0), props.className),
           style: { listStyle: 'none', padding: '0px', margin: '0px' },
         },
-        props.chapters.map((chapter, index) => {
-          const isActive = index === activeIndex
-          const seekLabel = t(
-            'chapterList.aria.seek',
-            { title: chapter.title, timestamp: formatTimestamp(chapter.startTime) },
-            { defaultValue: 'Jump to {{title}} at {{timestamp}}' },
-          )
-          const current = isActive ? 'true' : undefined
-          return h(
-            'li',
-            {
-              key: chapter.id,
-              'data-mol-id': 'chapter-list-row',
-              'data-active': isActive ? 'true' : 'false',
-              'data-chapter-id': chapter.id,
-            },
-            [
-              props.onSeek
-                ? h(
-                    'button',
-                    {
-                      type: 'button',
-                      onClick: () => props.onSeek?.(chapter.startTime),
-                      'aria-label': seekLabel,
-                      'aria-current': current,
-                      'data-mol-id': 'chapter-list-row-button',
-                      class: cm.cn(cm.cursorPointer),
-                      style: {
-                        display: 'block',
-                        width: '100%',
-                        textAlign: 'left',
-                        background: 'transparent',
-                        border: 'none',
-                        padding: '0px',
+        [
+          ...props.chapters.map((chapter, index) => {
+            const isActive = index === activeIndex
+            const seekLabel = t(
+              'chapterList.aria.seek',
+              { title: chapter.title, timestamp: formatTimestamp(chapter.startTime) },
+              { defaultValue: 'Jump to {{title}} at {{timestamp}}' },
+            )
+            const current = isActive ? 'true' : undefined
+            return h(
+              'li',
+              {
+                key: chapter.id,
+                'data-mol-id': 'chapter-list-row',
+                'data-active': isActive ? 'true' : 'false',
+                'data-chapter-id': chapter.id,
+              },
+              [
+                props.onSeek
+                  ? h(
+                      'button',
+                      {
+                        type: 'button',
+                        onClick: () => props.onSeek?.(chapter.startTime),
+                        'aria-label': seekLabel,
+                        'aria-current': current,
+                        'data-mol-id': 'chapter-list-row-button',
+                        class: cm.cn(cm.cursorPointer),
+                        style: {
+                          display: 'block',
+                          width: '100%',
+                          textAlign: 'left',
+                          background: 'transparent',
+                          border: 'none',
+                          padding: '0px',
+                        },
                       },
-                    },
-                    [rowContent(chapter, isActive)],
-                  )
-                : h(
-                    'div',
-                    {
-                      'aria-current': current,
-                      'data-mol-id': 'chapter-list-row-static',
-                    },
-                    [rowContent(chapter, isActive)],
-                  ),
-            ],
-          )
-        }),
+                      [rowContent(chapter, isActive)],
+                    )
+                  : h(
+                      'div',
+                      {
+                        'aria-current': current,
+                        'data-mol-id': 'chapter-list-row-static',
+                      },
+                      [rowContent(chapter, isActive)],
+                    ),
+              ],
+            )
+          }),
+          ...defaultChildren,
+        ],
       )
     }
   },

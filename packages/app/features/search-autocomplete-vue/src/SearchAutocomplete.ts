@@ -96,8 +96,9 @@ export const SearchAutocomplete = defineComponent({
       default: 1,
     },
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const internal = shallowRef<SuggestionItem[]>([])
@@ -240,6 +241,11 @@ export const SearchAutocomplete = defineComponent({
     }
 
     return (): VNode => {
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
       const current = list()
       const expanded = isExpanded()
       return h(
@@ -337,6 +343,7 @@ export const SearchAutocomplete = defineComponent({
                 ),
               )
             : null,
+          ...defaultChildren,
         ],
       )
     }

@@ -1,6 +1,9 @@
 {
  "exports": [
   "ParticipantTile",
+  "ParticipantTileMedia",
+  "ParticipantTileName",
+  "ParticipantTileStatus",
   "VideoCallControls"
  ],
  "values": {},
@@ -112,10 +115,41 @@
     ],
     "calls": []
    },
+   "children compose the tile without empty legacy chrome": {
+    "snapshots": [
+     "<div class=\"c4b92e3a8 cecceecb0 cfc82911d\" style=\"aspect-ratio: 16 / 9; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; border-top-left-radius: 8px; border-top-right-radius: 8px; overflow-x: hidden; overflow-y: hidden\">\n<div class=\"c0dd268bc c1e8176ab c42740ba6 c63a6bab3 c9773cd2b ccae02ff2 cd9b20003\">\n<video data-video>\n</video>\n</div>\n<div class=\"c0fa6e067 cc63f2c4d\" style=\"border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; bottom: 8px; font-size: 12px; left: 8px; padding-bottom: 2px; padding-left: 6px; padding-right: 6px; padding-top: 2px; position: absolute\">\nAlice\n</div>\n<div class=\"c0dd268bc c1e8176ab c42740ba6 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\" style=\"bottom: 8px; right: 8px\">\nLIVE\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "custom children follow populated legacy chrome": {
+    "snapshots": [
+     "<div class=\"c4b92e3a8 cfc82911d\" style=\"aspect-ratio: 16 / 9; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; border-top-left-radius: 8px; border-top-right-radius: 8px; overflow-x: hidden; overflow-y: hidden\">\n<div class=\"c0fa6e067 cc63f2c4d\" style=\"border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; bottom: 8px; font-size: 12px; left: 8px; padding-bottom: 2px; padding-left: 6px; padding-right: 6px; padding-top: 2px; position: absolute\">\nAlice\n</div>\n<div style=\"bottom: 8px; column-gap: 6px; display: flex; position: absolute; right: 8px; row-gap: 6px\">\n<span aria-label=\"Muted\" style=\"font-size: 12px\">\n🔇\n</span>\n</div>\n<span data-overlay>\nHD\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "adding and removing children restores legacy overlays": {
+    "snapshots": [
+     "<div class=\"c4b92e3a8 cfc82911d\" style=\"aspect-ratio: 16 / 9; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; border-top-left-radius: 8px; border-top-right-radius: 8px; overflow-x: hidden; overflow-y: hidden\">\n<div style=\"align-items: center; bottom: 0px; display: flex; justify-content: center; left: 0px; position: absolute; right: 0px; top: 0px\">\n</div>\n<div class=\"c0fa6e067 cc63f2c4d\" style=\"border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; bottom: 8px; font-size: 12px; left: 8px; padding-bottom: 2px; padding-left: 6px; padding-right: 6px; padding-top: 2px; position: absolute\">\n</div>\n<div style=\"bottom: 8px; column-gap: 6px; display: flex; position: absolute; right: 8px; row-gap: 6px\">\n</div>\n</div>\n@route /",
+     "<div class=\"c4b92e3a8 cfc82911d\" style=\"aspect-ratio: 16 / 9; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; border-top-left-radius: 8px; border-top-right-radius: 8px; overflow-x: hidden; overflow-y: hidden\">\n<span>\nCustom\n</span>\n</div>\n@route /",
+     "<div class=\"c4b92e3a8 cfc82911d\" style=\"aspect-ratio: 16 / 9; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; border-top-left-radius: 8px; border-top-right-radius: 8px; overflow-x: hidden; overflow-y: hidden\">\n<div style=\"align-items: center; bottom: 0px; display: flex; justify-content: center; left: 0px; position: absolute; right: 0px; top: 0px\">\n</div>\n<div class=\"c0fa6e067 cc63f2c4d\" style=\"border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; bottom: 8px; font-size: 12px; left: 8px; padding-bottom: 2px; padding-left: 6px; padding-right: 6px; padding-top: 2px; position: absolute\">\n</div>\n<div style=\"bottom: 8px; column-gap: 6px; display: flex; position: absolute; right: 8px; row-gap: 6px\">\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
    "name only, then a locale switch": {
     "snapshots": [
      "<div class=\"c4b92e3a8 cfc82911d\" style=\"aspect-ratio: 16 / 9; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; border-top-left-radius: 8px; border-top-right-radius: 8px; overflow-x: hidden; overflow-y: hidden\">\n<div style=\"align-items: center; bottom: 0px; display: flex; justify-content: center; left: 0px; position: absolute; right: 0px; top: 0px\">\n</div>\n<div class=\"c0fa6e067 cc63f2c4d\" style=\"border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; bottom: 8px; font-size: 12px; left: 8px; padding-bottom: 2px; padding-left: 6px; padding-right: 6px; padding-top: 2px; position: absolute\">\nAlice\n</div>\n<div style=\"bottom: 8px; column-gap: 6px; display: flex; position: absolute; right: 8px; row-gap: 6px\">\n</div>\n</div>\n@route /",
      "<div class=\"c4b92e3a8 cfc82911d\" style=\"aspect-ratio: 16 / 9; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; border-top-left-radius: 8px; border-top-right-radius: 8px; overflow-x: hidden; overflow-y: hidden\">\n<div style=\"align-items: center; bottom: 0px; display: flex; justify-content: center; left: 0px; position: absolute; right: 0px; top: 0px\">\n</div>\n<div class=\"c0fa6e067 cc63f2c4d\" style=\"border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; bottom: 8px; font-size: 12px; left: 8px; padding-bottom: 2px; padding-left: 6px; padding-right: 6px; padding-top: 2px; position: absolute\">\nAlice\n</div>\n<div style=\"bottom: 8px; column-gap: 6px; display: flex; position: absolute; right: 8px; row-gap: 6px\">\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children compose the tile without empty legacy chrome, then children change": {
+    "snapshots": [
+     "<div class=\"c4b92e3a8 cecceecb0 cfc82911d\" style=\"aspect-ratio: 16 / 9; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; border-top-left-radius: 8px; border-top-right-radius: 8px; overflow-x: hidden; overflow-y: hidden\">\n<div class=\"c0dd268bc c1e8176ab c42740ba6 c63a6bab3 c9773cd2b ccae02ff2 cd9b20003\">\n<video data-video>\n</video>\n</div>\n<div class=\"c0fa6e067 cc63f2c4d\" style=\"border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; bottom: 8px; font-size: 12px; left: 8px; padding-bottom: 2px; padding-left: 6px; padding-right: 6px; padding-top: 2px; position: absolute\">\nAlice\n</div>\n<div class=\"c0dd268bc c1e8176ab c42740ba6 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\" style=\"bottom: 8px; right: 8px\">\nLIVE\n</div>\n</div>\n@route /",
+     "<div class=\"c4b92e3a8 cecceecb0 cfc82911d\" style=\"aspect-ratio: 16 / 9; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; border-top-left-radius: 8px; border-top-right-radius: 8px; overflow-x: hidden; overflow-y: hidden\">\n<div class=\"c0dd268bc c1e8176ab c42740ba6 c63a6bab3 c9773cd2b ccae02ff2 cd9b20003\">\n<video data-video>\n</video>\n</div>\n<div class=\"c0dd268bc c1e8176ab c42740ba6 c63a6bab3 c9773cd2b ccae02ff2 cd9b20003\">\n<video data-video>\n</video>\n</div>\n<div class=\"c0fa6e067 cc63f2c4d\" style=\"border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; bottom: 8px; font-size: 12px; left: 8px; padding-bottom: 2px; padding-left: 6px; padding-right: 6px; padding-top: 2px; position: absolute\">\nAlice\n</div>\n<div class=\"c0dd268bc c1e8176ab c42740ba6 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\" style=\"bottom: 8px; right: 8px\">\nLIVE\n</div>\n</div>\n@route /",
+     "<div class=\"c4b92e3a8 cecceecb0 cfc82911d\" style=\"aspect-ratio: 16 / 9; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; border-top-left-radius: 8px; border-top-right-radius: 8px; overflow-x: hidden; overflow-y: hidden\">\n<div class=\"c0dd268bc c1e8176ab c42740ba6 c63a6bab3 c9773cd2b ccae02ff2 cd9b20003\">\n<video data-video>\n</video>\n</div>\n<div class=\"c0fa6e067 cc63f2c4d\" style=\"border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; bottom: 8px; font-size: 12px; left: 8px; padding-bottom: 2px; padding-left: 6px; padding-right: 6px; padding-top: 2px; position: absolute\">\nAlice\n</div>\n<div class=\"c0dd268bc c1e8176ab c42740ba6 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\" style=\"bottom: 8px; right: 8px\">\nLIVE\n</div>\n</div>\n@route /",
+     "<div class=\"c4b92e3a8 cecceecb0 cfc82911d\" style=\"aspect-ratio: 16 / 9; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; border-top-left-radius: 8px; border-top-right-radius: 8px; overflow-x: hidden; overflow-y: hidden\">\n<div class=\"c0dd268bc c1e8176ab c42740ba6 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\" style=\"bottom: 8px; right: 8px\">\nLIVE\n</div>\n<div class=\"c0fa6e067 cc63f2c4d\" style=\"border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; bottom: 8px; font-size: 12px; left: 8px; padding-bottom: 2px; padding-left: 6px; padding-right: 6px; padding-top: 2px; position: absolute\">\nAlice\n</div>\n<div class=\"c0dd268bc c1e8176ab c42740ba6 c63a6bab3 c9773cd2b ccae02ff2 cd9b20003\">\n<video data-video>\n</video>\n</div>\n</div>\n@route /",
+     "<div class=\"c4b92e3a8 cecceecb0 cfc82911d\" style=\"aspect-ratio: 16 / 9; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; border-top-left-radius: 8px; border-top-right-radius: 8px; overflow-x: hidden; overflow-y: hidden\">\n<div style=\"align-items: center; bottom: 0px; display: flex; justify-content: center; left: 0px; position: absolute; right: 0px; top: 0px\">\n</div>\n<div class=\"c0fa6e067 cc63f2c4d\" style=\"border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; bottom: 8px; font-size: 12px; left: 8px; padding-bottom: 2px; padding-left: 6px; padding-right: 6px; padding-top: 2px; position: absolute\">\n</div>\n<div style=\"bottom: 8px; column-gap: 6px; display: flex; position: absolute; right: 8px; row-gap: 6px\">\n</div>\n</div>\n@route /",
+     "<div class=\"c4b92e3a8 cecceecb0 cfc82911d\" style=\"aspect-ratio: 16 / 9; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; border-top-left-radius: 8px; border-top-right-radius: 8px; overflow-x: hidden; overflow-y: hidden\">\n<div class=\"c0dd268bc c1e8176ab c42740ba6 c63a6bab3 c9773cd2b ccae02ff2 cd9b20003\">\n<video data-video>\n</video>\n</div>\n<div class=\"c0fa6e067 cc63f2c4d\" style=\"border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; bottom: 8px; font-size: 12px; left: 8px; padding-bottom: 2px; padding-left: 6px; padding-right: 6px; padding-top: 2px; position: absolute\">\nAlice\n</div>\n<div class=\"c0dd268bc c1e8176ab c42740ba6 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\" style=\"bottom: 8px; right: 8px\">\nLIVE\n</div>\n</div>\n@route /"
     ],
     "calls": []
    },
@@ -171,6 +205,137 @@
     "snapshots": [
      "<div class=\"c311bf57c c4b92e3a8 cecceecb0 cfc82911d\" style=\"aspect-ratio: 16 / 9; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; border-top-left-radius: 8px; border-top-right-radius: 8px; outline-color: currentcolor; outline-style: solid; outline-width: 3px; overflow-x: hidden; overflow-y: hidden\">\n<div style=\"align-items: center; bottom: 0px; display: flex; justify-content: center; left: 0px; position: absolute; right: 0px; top: 0px\">\n<video data-video>\n<i data-parity-lifetime=\"videoSlot\" data-parity-ordinal=\"1\">\n</i>\n</video>\n</div>\n<div class=\"c0fa6e067 cc63f2c4d\" style=\"border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; bottom: 8px; font-size: 12px; left: 8px; padding-bottom: 2px; padding-left: 6px; padding-right: 6px; padding-top: 2px; position: absolute\">\nAlice (you)\n</div>\n<div style=\"bottom: 8px; column-gap: 6px; display: flex; position: absolute; right: 8px; row-gap: 6px\">\n<span aria-label=\"Muted\" style=\"font-size: 12px\">\n🔇\n</span>\n<span aria-label=\"Hand raised\" style=\"font-size: 12px\">\n✋\n</span>\n</div>\n</div>\n@route /\n@lifetime videoSlot created=1 disposed=0",
      "<div class=\"c311bf57c c4b92e3a8 cecceecb0 cfc82911d\" style=\"aspect-ratio: 16 / 9; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; border-top-left-radius: 8px; border-top-right-radius: 8px; outline-color: currentcolor; outline-style: solid; outline-width: 3px; overflow-x: hidden; overflow-y: hidden\">\n<div style=\"align-items: center; bottom: 0px; display: flex; justify-content: center; left: 0px; position: absolute; right: 0px; top: 0px\">\n<video data-video>\n<i data-parity-lifetime=\"videoSlot\" data-parity-ordinal=\"1\">\non\n</i>\n</video>\n</div>\n<div class=\"c0fa6e067 cc63f2c4d\" style=\"border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; bottom: 8px; font-size: 12px; left: 8px; padding-bottom: 2px; padding-left: 6px; padding-right: 6px; padding-top: 2px; position: absolute\">\nAlice (you)\n</div>\n<div style=\"bottom: 8px; column-gap: 6px; display: flex; position: absolute; right: 8px; row-gap: 6px\">\n<span aria-label=\"Muted\" style=\"font-size: 12px\">\n🔇\n</span>\n<span aria-label=\"Hand raised\" style=\"font-size: 12px\">\n✋\n</span>\n</div>\n</div>\n@route /\n@lifetime videoSlot created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "children compose the tile without empty legacy chrome, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c4b92e3a8 cecceecb0 cfc82911d\" style=\"aspect-ratio: 16 / 9; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; border-top-left-radius: 8px; border-top-right-radius: 8px; overflow-x: hidden; overflow-y: hidden\">\n<div class=\"c0dd268bc c1e8176ab c42740ba6 c63a6bab3 c9773cd2b ccae02ff2 cd9b20003\">\n<video data-video>\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</video>\n</div>\n<div class=\"c0fa6e067 cc63f2c4d\" style=\"border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; bottom: 8px; font-size: 12px; left: 8px; padding-bottom: 2px; padding-left: 6px; padding-right: 6px; padding-top: 2px; position: absolute\">\nAlice\n</div>\n<div class=\"c0dd268bc c1e8176ab c42740ba6 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\" style=\"bottom: 8px; right: 8px\">\nLIVE\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c4b92e3a8 cecceecb0 cfc82911d\" style=\"aspect-ratio: 16 / 9; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; border-top-left-radius: 8px; border-top-right-radius: 8px; overflow-x: hidden; overflow-y: hidden\">\n<div class=\"c0dd268bc c1e8176ab c42740ba6 c63a6bab3 c9773cd2b ccae02ff2 cd9b20003\">\n<video data-video>\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</video>\n</div>\n<div class=\"c0fa6e067 cc63f2c4d\" style=\"border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; bottom: 8px; font-size: 12px; left: 8px; padding-bottom: 2px; padding-left: 6px; padding-right: 6px; padding-top: 2px; position: absolute\">\nAlice\n</div>\n<div class=\"c0dd268bc c1e8176ab c42740ba6 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\" style=\"bottom: 8px; right: 8px\">\nLIVE\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "custom children follow populated legacy chrome, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c4b92e3a8 cfc82911d\" style=\"aspect-ratio: 16 / 9; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; border-top-left-radius: 8px; border-top-right-radius: 8px; overflow-x: hidden; overflow-y: hidden\">\n<div class=\"c0fa6e067 cc63f2c4d\" style=\"border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; bottom: 8px; font-size: 12px; left: 8px; padding-bottom: 2px; padding-left: 6px; padding-right: 6px; padding-top: 2px; position: absolute\">\nAlice\n</div>\n<div style=\"bottom: 8px; column-gap: 6px; display: flex; position: absolute; right: 8px; row-gap: 6px\">\n<span aria-label=\"Muted\" style=\"font-size: 12px\">\n🔇\n</span>\n</div>\n<span data-overlay>\nHD\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c4b92e3a8 cfc82911d\" style=\"aspect-ratio: 16 / 9; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; border-top-left-radius: 8px; border-top-right-radius: 8px; overflow-x: hidden; overflow-y: hidden\">\n<div class=\"c0fa6e067 cc63f2c4d\" style=\"border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; bottom: 8px; font-size: 12px; left: 8px; padding-bottom: 2px; padding-left: 6px; padding-right: 6px; padding-top: 2px; position: absolute\">\nAlice\n</div>\n<div style=\"bottom: 8px; column-gap: 6px; display: flex; position: absolute; right: 8px; row-gap: 6px\">\n<span aria-label=\"Muted\" style=\"font-size: 12px\">\n🔇\n</span>\n</div>\n<span data-overlay>\nHD\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "ParticipantTileMedia": {
+   "renders children with className and dataMolId": {
+    "snapshots": [
+     "<div class=\"c00d29a20 c0dd268bc c1e8176ab c42740ba6 c63a6bab3 c9773cd2b ccae02ff2 cd9b20003\" data-mol-id=\"pt-region\">\n<span>\nMedia\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c00d29a20 c0dd268bc c1e8176ab c42740ba6 c63a6bab3 c9773cd2b ccae02ff2 cd9b20003\" data-mol-id=\"pt-region\">\n<span>\nMedia\n</span>\n</div>\n@route /",
+     "<div class=\"c00d29a20 c0dd268bc c1e8176ab c42740ba6 c63a6bab3 c9773cd2b ccae02ff2 cd9b20003\" data-mol-id=\"pt-region\">\n<span>\nMedia\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c00d29a20 c0dd268bc c1e8176ab c42740ba6 c63a6bab3 c9773cd2b ccae02ff2 cd9b20003\" data-mol-id=\"pt-region\">\n<span>\nMedia\n</span>\n</div>\n@route /",
+     "<div class=\"c00d29a20 c0dd268bc c1e8176ab c42740ba6 c63a6bab3 c9773cd2b ccae02ff2 cd9b20003\" data-mol-id=\"pt-region\">\n</div>\n@route /",
+     "<div class=\"c00d29a20 c0dd268bc c1e8176ab c42740ba6 c63a6bab3 c9773cd2b ccae02ff2 cd9b20003\" data-mol-id=\"pt-region\">\n</div>\n@route /",
+     "<div class=\"c00d29a20 c0dd268bc c1e8176ab c42740ba6 c63a6bab3 c9773cd2b ccae02ff2 cd9b20003\" data-mol-id=\"pt-region\">\n<span>\nMedia\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c00d29a20 c0dd268bc c1e8176ab c42740ba6 c63a6bab3 c9773cd2b ccae02ff2 cd9b20003\" data-mol-id=\"pt-region\">\n<span>\nMedia\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c00d29a20 c0dd268bc c1e8176ab c42740ba6 c63a6bab3 c9773cd2b ccae02ff2 cd9b20003\" data-mol-id=\"pt-region\">\n<span>\nMedia\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c00d29a20 c0dd268bc c1e8176ab c42740ba6 c63a6bab3 c9773cd2b ccae02ff2 cd9b20003\" data-mol-id=\"pt-region\">\n<span>\nMedia\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c00d29a20 c0dd268bc c1e8176ab c42740ba6 c63a6bab3 c9773cd2b ccae02ff2 cd9b20003\" data-mol-id=\"pt-region\">\n<span>\nMedia\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c00d29a20 c0dd268bc c1e8176ab c42740ba6 c63a6bab3 c9773cd2b ccae02ff2 cd9b20003\" data-mol-id=\"pt-region\">\n<span>\nMedia\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "ParticipantTileName": {
+   "renders children with className and dataMolId": {
+    "snapshots": [
+     "<div class=\"c00d29a20 c0fa6e067 cc63f2c4d\" data-mol-id=\"pt-region\" style=\"border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; bottom: 8px; font-size: 12px; left: 8px; padding-bottom: 2px; padding-left: 6px; padding-right: 6px; padding-top: 2px; position: absolute\">\n<span>\nName\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c00d29a20 c0fa6e067 cc63f2c4d\" data-mol-id=\"pt-region\" style=\"border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; bottom: 8px; font-size: 12px; left: 8px; padding-bottom: 2px; padding-left: 6px; padding-right: 6px; padding-top: 2px; position: absolute\">\n<span>\nName\n</span>\n</div>\n@route /",
+     "<div class=\"c00d29a20 c0fa6e067 cc63f2c4d\" data-mol-id=\"pt-region\" style=\"border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; bottom: 8px; font-size: 12px; left: 8px; padding-bottom: 2px; padding-left: 6px; padding-right: 6px; padding-top: 2px; position: absolute\">\n<span>\nName\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c00d29a20 c0fa6e067 cc63f2c4d\" data-mol-id=\"pt-region\" style=\"border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; bottom: 8px; font-size: 12px; left: 8px; padding-bottom: 2px; padding-left: 6px; padding-right: 6px; padding-top: 2px; position: absolute\">\n<span>\nName\n</span>\n</div>\n@route /",
+     "<div class=\"c00d29a20 c0fa6e067 cc63f2c4d\" data-mol-id=\"pt-region\" style=\"border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; bottom: 8px; font-size: 12px; left: 8px; padding-bottom: 2px; padding-left: 6px; padding-right: 6px; padding-top: 2px; position: absolute\">\n</div>\n@route /",
+     "<div class=\"c00d29a20 c0fa6e067 cc63f2c4d\" data-mol-id=\"pt-region\" style=\"border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; bottom: 8px; font-size: 12px; left: 8px; padding-bottom: 2px; padding-left: 6px; padding-right: 6px; padding-top: 2px; position: absolute\">\n</div>\n@route /",
+     "<div class=\"c00d29a20 c0fa6e067 cc63f2c4d\" data-mol-id=\"pt-region\" style=\"border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; bottom: 8px; font-size: 12px; left: 8px; padding-bottom: 2px; padding-left: 6px; padding-right: 6px; padding-top: 2px; position: absolute\">\n<span>\nName\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c00d29a20 c0fa6e067 cc63f2c4d\" data-mol-id=\"pt-region\" style=\"border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; bottom: 8px; font-size: 12px; left: 8px; padding-bottom: 2px; padding-left: 6px; padding-right: 6px; padding-top: 2px; position: absolute\">\n<span>\nName\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c00d29a20 c0fa6e067 cc63f2c4d\" data-mol-id=\"pt-region\" style=\"border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; bottom: 8px; font-size: 12px; left: 8px; padding-bottom: 2px; padding-left: 6px; padding-right: 6px; padding-top: 2px; position: absolute\">\n<span>\nName\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c00d29a20 c0fa6e067 cc63f2c4d\" data-mol-id=\"pt-region\" style=\"border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; bottom: 8px; font-size: 12px; left: 8px; padding-bottom: 2px; padding-left: 6px; padding-right: 6px; padding-top: 2px; position: absolute\">\n<span>\nName\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c00d29a20 c0fa6e067 cc63f2c4d\" data-mol-id=\"pt-region\" style=\"border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; bottom: 8px; font-size: 12px; left: 8px; padding-bottom: 2px; padding-left: 6px; padding-right: 6px; padding-top: 2px; position: absolute\">\n<span>\nName\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c00d29a20 c0fa6e067 cc63f2c4d\" data-mol-id=\"pt-region\" style=\"border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; bottom: 8px; font-size: 12px; left: 8px; padding-bottom: 2px; padding-left: 6px; padding-right: 6px; padding-top: 2px; position: absolute\">\n<span>\nName\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "ParticipantTileStatus": {
+   "renders children with className and dataMolId": {
+    "snapshots": [
+     "<div class=\"c00d29a20 c0dd268bc c1e8176ab c42740ba6 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"pt-region\" style=\"bottom: 8px; right: 8px\">\n<span>\nStatus\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c00d29a20 c0dd268bc c1e8176ab c42740ba6 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"pt-region\" style=\"bottom: 8px; right: 8px\">\n<span>\nStatus\n</span>\n</div>\n@route /",
+     "<div class=\"c00d29a20 c0dd268bc c1e8176ab c42740ba6 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"pt-region\" style=\"bottom: 8px; right: 8px\">\n<span>\nStatus\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c00d29a20 c0dd268bc c1e8176ab c42740ba6 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"pt-region\" style=\"bottom: 8px; right: 8px\">\n<span>\nStatus\n</span>\n</div>\n@route /",
+     "<div class=\"c00d29a20 c0dd268bc c1e8176ab c42740ba6 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"pt-region\" style=\"bottom: 8px; right: 8px\">\n</div>\n@route /",
+     "<div class=\"c00d29a20 c0dd268bc c1e8176ab c42740ba6 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"pt-region\" style=\"bottom: 8px; right: 8px\">\n</div>\n@route /",
+     "<div class=\"c00d29a20 c0dd268bc c1e8176ab c42740ba6 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"pt-region\" style=\"bottom: 8px; right: 8px\">\n<span>\nStatus\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c00d29a20 c0dd268bc c1e8176ab c42740ba6 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"pt-region\" style=\"bottom: 8px; right: 8px\">\n<span>\nStatus\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c00d29a20 c0dd268bc c1e8176ab c42740ba6 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"pt-region\" style=\"bottom: 8px; right: 8px\">\n<span>\nStatus\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c00d29a20 c0dd268bc c1e8176ab c42740ba6 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"pt-region\" style=\"bottom: 8px; right: 8px\">\n<span>\nStatus\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c00d29a20 c0dd268bc c1e8176ab c42740ba6 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"pt-region\" style=\"bottom: 8px; right: 8px\">\n<span>\nStatus\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c00d29a20 c0dd268bc c1e8176ab c42740ba6 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\" data-mol-id=\"pt-region\" style=\"bottom: 8px; right: 8px\">\n<span>\nStatus\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
     ],
     "calls": []
    }
@@ -361,10 +526,39 @@
     ],
     "calls": []
    },
+   "children compose the controls bar without default buttons": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c861b31a6 c9566e21c c9773cd2b c9cd623cf ccae02ff2 cd9b20003\">\n<button data-custom type=\"button\">\nChat\n</button>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "custom children render before Leave alongside legacy controls": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c c9773cd2b c9cd623cf ccae02ff2 cd9b20003\">\n<button aria-busy=\"false\" aria-pressed=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\n🎙\n</button>\n<button aria-busy=\"false\" aria-pressed=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\n📹\n</button>\n<span data-child>\nParticipants\n</span>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1e8176ab c1f523237 c2f011182 c42b7ac33 c45cfc6cf c4b0fcccf c553b152a c7fa4cf55 c85d185d6 c8afefbb7 c8b197f7c c9773cd2b c9866e6d5 cc06b624c ccbae0bb0 cd6f299bb cd6fe318b cee061da5 cf0915c40 cf204def4\" type=\"button\">\nLeave\n</button>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "adding and removing children restores default controls": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c c9773cd2b c9cd623cf ccae02ff2 cd9b20003\">\n<button aria-busy=\"false\" aria-pressed=\"true\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\n🔇\n</button>\n<button aria-busy=\"false\" aria-pressed=\"true\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\n🚫\n</button>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1e8176ab c1f523237 c2f011182 c42b7ac33 c45cfc6cf c4b0fcccf c553b152a c7fa4cf55 c85d185d6 c8afefbb7 c8b197f7c c9773cd2b c9866e6d5 cc06b624c ccbae0bb0 cd6f299bb cd6fe318b cee061da5 cf0915c40 cf204def4\" type=\"button\">\nLeave\n</button>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c c9773cd2b c9cd623cf ccae02ff2 cd9b20003\">\n<button type=\"button\">\nChat\n</button>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c c9773cd2b c9cd623cf ccae02ff2 cd9b20003\">\n<button aria-busy=\"false\" aria-pressed=\"true\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\n🔇\n</button>\n<button aria-busy=\"false\" aria-pressed=\"true\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\n🚫\n</button>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1e8176ab c1f523237 c2f011182 c42b7ac33 c45cfc6cf c4b0fcccf c553b152a c7fa4cf55 c85d185d6 c8afefbb7 c8b197f7c c9773cd2b c9866e6d5 cc06b624c ccbae0bb0 cd6f299bb cd6fe318b cee061da5 cf0915c40 cf204def4\" type=\"button\">\nLeave\n</button>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
    "defaults, then a locale switch": {
     "snapshots": [
      "<div class=\"c1e8176ab c42740ba6 c9566e21c c9773cd2b c9cd623cf ccae02ff2 cd9b20003\">\n<button aria-busy=\"false\" aria-pressed=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\n🎙\n</button>\n<button aria-busy=\"false\" aria-pressed=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\n📹\n</button>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1e8176ab c1f523237 c2f011182 c42b7ac33 c45cfc6cf c4b0fcccf c553b152a c7fa4cf55 c85d185d6 c8afefbb7 c8b197f7c c9773cd2b c9866e6d5 cc06b624c ccbae0bb0 cd6f299bb cd6fe318b cee061da5 cf0915c40 cf204def4\" type=\"button\">\nLeave\n</button>\n</div>\n@route /",
      "<div class=\"c1e8176ab c42740ba6 c9566e21c c9773cd2b c9cd623cf ccae02ff2 cd9b20003\">\n<button aria-busy=\"false\" aria-pressed=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\n⟦🎙⟧\n</button>\n<button aria-busy=\"false\" aria-pressed=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\n⟦📹⟧\n</button>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1e8176ab c1f523237 c2f011182 c42b7ac33 c45cfc6cf c4b0fcccf c553b152a c7fa4cf55 c85d185d6 c8afefbb7 c8b197f7c c9773cd2b c9866e6d5 cc06b624c ccbae0bb0 cd6f299bb cd6fe318b cee061da5 cf0915c40 cf204def4\" type=\"button\">\n⟦Leave⟧\n</button>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children compose the controls bar without default buttons, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c861b31a6 c9566e21c c9773cd2b c9cd623cf ccae02ff2 cd9b20003\">\n<button data-custom type=\"button\">\nChat\n</button>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c861b31a6 c9566e21c c9773cd2b c9cd623cf ccae02ff2 cd9b20003\">\n<button aria-busy=\"false\" aria-pressed=\"true\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\n🔇\n</button>\n<button aria-busy=\"false\" aria-pressed=\"true\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\n🚫\n</button>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1e8176ab c1f523237 c2f011182 c42b7ac33 c45cfc6cf c4b0fcccf c553b152a c7fa4cf55 c85d185d6 c8afefbb7 c8b197f7c c9773cd2b c9866e6d5 cc06b624c ccbae0bb0 cd6f299bb cd6fe318b cee061da5 cf0915c40 cf204def4\" type=\"button\">\nLeave\n</button>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c861b31a6 c9566e21c c9773cd2b c9cd623cf ccae02ff2 cd9b20003\">\n<button aria-busy=\"false\" aria-pressed=\"true\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\n🔇\n</button>\n<button aria-busy=\"false\" aria-pressed=\"true\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\n🚫\n</button>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1e8176ab c1f523237 c2f011182 c42b7ac33 c45cfc6cf c4b0fcccf c553b152a c7fa4cf55 c85d185d6 c8afefbb7 c8b197f7c c9773cd2b c9866e6d5 cc06b624c ccbae0bb0 cd6f299bb cd6fe318b cee061da5 cf0915c40 cf204def4\" type=\"button\">\nLeave\n</button>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c861b31a6 c9566e21c c9773cd2b c9cd623cf ccae02ff2 cd9b20003\">\n<button data-custom type=\"button\">\nChat\n</button>\n</div>\n@route /"
     ],
     "calls": []
    },
@@ -388,6 +582,20 @@
     "snapshots": [
      "<div class=\"c1e8176ab c42740ba6 c9566e21c c9773cd2b c9cd623cf ccae02ff2 cd9b20003\">\n<button aria-busy=\"false\" aria-pressed=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\n🎙\n</button>\n<button aria-busy=\"false\" aria-pressed=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\n📹\n</button>\n<button aria-busy=\"false\" aria-pressed=\"true\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\n🖥\n</button>\n<span data-extra>\nChat\n<i data-parity-lifetime=\"extraControls\" data-parity-ordinal=\"1\">\n</i>\n</span>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1e8176ab c1f523237 c2f011182 c42b7ac33 c45cfc6cf c4b0fcccf c553b152a c7fa4cf55 c85d185d6 c8afefbb7 c8b197f7c c9773cd2b c9866e6d5 cc06b624c ccbae0bb0 cd6f299bb cd6fe318b cee061da5 cf0915c40 cf204def4\" type=\"button\">\nLeave\n</button>\n</div>\n@route /\n@lifetime extraControls created=1 disposed=0",
      "<div class=\"c1e8176ab c42740ba6 c9566e21c c9773cd2b c9cd623cf ccae02ff2 cd9b20003\">\n<button aria-busy=\"false\" aria-pressed=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\n🎙\n</button>\n<button aria-busy=\"false\" aria-pressed=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\n📹\n</button>\n<button aria-busy=\"false\" aria-pressed=\"true\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\n🖥\n</button>\n<span data-extra>\nChat\n<i data-parity-lifetime=\"extraControls\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1e8176ab c1f523237 c2f011182 c42b7ac33 c45cfc6cf c4b0fcccf c553b152a c7fa4cf55 c85d185d6 c8afefbb7 c8b197f7c c9773cd2b c9866e6d5 cc06b624c ccbae0bb0 cd6f299bb cd6fe318b cee061da5 cf0915c40 cf204def4\" type=\"button\">\nLeave\n</button>\n</div>\n@route /\n@lifetime extraControls created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "children compose the controls bar without default buttons, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c861b31a6 c9566e21c c9773cd2b c9cd623cf ccae02ff2 cd9b20003\">\n<button data-custom type=\"button\">\nChat\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 c861b31a6 c9566e21c c9773cd2b c9cd623cf ccae02ff2 cd9b20003\">\n<button data-custom type=\"button\">\nChat\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "custom children render before Leave alongside legacy controls, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c c9773cd2b c9cd623cf ccae02ff2 cd9b20003\">\n<button aria-busy=\"false\" aria-pressed=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\n🎙\n</button>\n<button aria-busy=\"false\" aria-pressed=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\n📹\n</button>\n<span data-child>\nParticipants\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1e8176ab c1f523237 c2f011182 c42b7ac33 c45cfc6cf c4b0fcccf c553b152a c7fa4cf55 c85d185d6 c8afefbb7 c8b197f7c c9773cd2b c9866e6d5 cc06b624c ccbae0bb0 cd6f299bb cd6fe318b cee061da5 cf0915c40 cf204def4\" type=\"button\">\nLeave\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c c9773cd2b c9cd623cf ccae02ff2 cd9b20003\">\n<button aria-busy=\"false\" aria-pressed=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\n🎙\n</button>\n<button aria-busy=\"false\" aria-pressed=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\n📹\n</button>\n<span data-child>\nParticipants\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1e8176ab c1f523237 c2f011182 c42b7ac33 c45cfc6cf c4b0fcccf c553b152a c7fa4cf55 c85d185d6 c8afefbb7 c8b197f7c c9773cd2b c9866e6d5 cc06b624c ccbae0bb0 cd6f299bb cd6fe318b cee061da5 cf0915c40 cf204def4\" type=\"button\">\nLeave\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
     ],
     "calls": []
    }

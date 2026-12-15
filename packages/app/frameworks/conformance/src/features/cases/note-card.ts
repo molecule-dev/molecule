@@ -90,6 +90,66 @@ export const noteCardFeature: FeatureCases = {
             { type: 'props', props: { body: 'Second draft', modifiedAt: 'just now' } },
           ],
         },
+        {
+          name: 'composed with children directly',
+          props: { className: 'parity-token' },
+          children: [{ tag: 'p', attrs: { 'data-composed': '' }, children: ['Custom note'] }],
+        },
+        {
+          name: 'legacy slots alongside children',
+          props: { title: 'Groceries', body: 'Milk' },
+          children: [{ tag: 'span', attrs: { 'data-extra': '' }, children: ['Urgent'] }],
+        },
+      ],
+    },
+    {
+      component: 'NoteCardTitle',
+      cases: [
+        {
+          name: 'renders heading children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'nc-title' },
+          children: ['Meeting notes'],
+        },
+      ],
+    },
+    {
+      component: 'NoteCardBody',
+      cases: [
+        {
+          name: 'renders body children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'nc-body' },
+          children: ['Follow up with design team'],
+        },
+      ],
+    },
+    {
+      component: 'NoteCardFooter',
+      cases: [
+        {
+          name: 'renders footer children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'nc-footer' },
+          children: [{ tag: 'span', children: ['Jun 5, 2026'] }],
+        },
+      ],
+    },
+    {
+      component: 'NoteCardMeta',
+      cases: [
+        {
+          name: 'renders metadata children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'nc-meta' },
+          children: ['edited 2h ago'],
+        },
+      ],
+    },
+    {
+      component: 'NoteCardActions',
+      cases: [
+        {
+          name: 'renders actions children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'nc-actions' },
+          children: actions,
+        },
       ],
     },
   ],

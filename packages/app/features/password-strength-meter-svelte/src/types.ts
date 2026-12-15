@@ -6,6 +6,8 @@
  * @module
  */
 
+import type { Snippet } from 'svelte'
+
 import type { PasswordScore } from './scorer.js'
 
 /**
@@ -27,4 +29,6 @@ export interface PasswordStrengthMeterProps {
   showChecklist?: boolean
   /** Extra classes appended to the outer wrapper. */
   className?: string
+  /** Additional content below the strength indicator and checklist. */
+  children?: Snippet
 }

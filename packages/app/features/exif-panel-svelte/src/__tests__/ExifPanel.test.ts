@@ -7,7 +7,7 @@
  * @module
  */
 import '@molecule/app-framework-conformance/ui/setup'
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
@@ -208,5 +208,16 @@ describe('<ExifPanel>', () => {
   it('appends the className prop to the panel root', () => {
     const panel = render({ exif: fullExif, className: 'my-extra-class' })
     expect(panel?.className).toContain('my-extra-class')
+  })
+
+  it('renders children inside the panel root', () => {
+    const extra: Snippet = createRawSnippet(() => ({
+      render: () => '<span data-child="extra">Histogram</span>',
+    }))
+    const panel = render({ exif: fullExif, children: extra }) as HTMLElement
+    const child = panel.querySelector('[data-child="extra"]') as HTMLElement
+    expect(child).not.toBeNull()
+    expect(child.textContent).toBe('Histogram')
+    expect(child.parentElement).toBe(panel)
   })
 })

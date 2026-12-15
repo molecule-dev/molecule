@@ -11,11 +11,13 @@
 
   let {
     open,
+    className,
     'aria-label': ariaLabel,
     children,
     initialFocus,
   }: {
     open: boolean
+    className?: string
     'aria-label'?: string
     children?: Snippet
     initialFocus?: OverlayTarget
@@ -27,7 +29,12 @@
 </script>
 
 {#if open}
-  <div role="dialog" aria-label={ariaLabel} data-initial-focus={initialFocus ? 'true' : undefined}>
+  <div
+    role="dialog"
+    class={className}
+    aria-label={ariaLabel}
+    data-initial-focus={initialFocus ? 'true' : undefined}
+  >
     {@render children?.()}
   </div>
 {/if}

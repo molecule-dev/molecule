@@ -102,6 +102,7 @@ export const SettingsActionsBar: Component<SettingsActionsBarProps> = (props) =>
         </PresentWhileNode>
       </div>
       <div class={cm.flex({ align: 'center', gap: 'sm' })}>
+        {props.children}
         <Show when={props.onCancel}>
           <Button
             variant="ghost"

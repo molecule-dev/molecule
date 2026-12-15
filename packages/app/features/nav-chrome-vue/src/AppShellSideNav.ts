@@ -26,6 +26,7 @@ import type { NavGroup, NavItem } from './types.js'
 export const AppShellSideNav = defineComponent({
   name: 'AppShellSideNav',
   props: {
+    children: null,
     items: Array as PropType<NavItem[]>,
     groups: Array as PropType<NavGroup[]>,
     activeId: String,
@@ -79,40 +80,51 @@ export const AppShellSideNav = defineComponent({
      */
     const mountClass = (): string => cm.cn(cm.sp('mt', 'auto' as never))
 
-    return (): VNode =>
-      h('aside', { class: cm.cn(cm.stack(4), props.className) }, [
+    return (): VNode => {
+      const defaultChildren = slots.default
+        ? toChildArray(slots.default())
+        : toChildArray(props.children)
+      const hasLegacyNav =
+        (props.items != null && props.items.length > 0) ||
+        (props.groups != null && props.groups.length > 0)
+      const showLegacyNav = defaultChildren.length === 0 || hasLegacyNav
+      return h('aside', { class: cm.cn(cm.stack(4), props.className) }, [
         ...slotOrProp(slots.header, props.header),
-        h(
-          'nav',
-          {
-            'aria-label': t('navChrome.aria.sidebar', undefined, { defaultValue: 'Sidebar' }),
-            class: cm.stack(4),
-          },
-          [
-            ...(props.items ?? []).map(renderItem),
-            ...(props.groups ?? []).map((g: NavGroup) =>
-              h('section', { key: g.id, class: cm.stack(1) }, [
-                ...(g.heading
-                  ? [
-                      h(
-                        'h3',
-                        {
-                          class: cm.cn(
-                            cm.textSize('xs'),
-                            cm.fontWeight('semibold'),
-                            cm.sp('px', 3),
+        showLegacyNav
+          ? h(
+              'nav',
+              {
+                'aria-label': t('navChrome.aria.sidebar', undefined, { defaultValue: 'Sidebar' }),
+                class: cm.stack(4),
+              },
+              [
+                ...(props.items ?? []).map(renderItem),
+                ...(props.groups ?? []).map((g: NavGroup) =>
+                  h('section', { key: g.id, class: cm.stack(1) }, [
+                    ...(g.heading
+                      ? [
+                          h(
+                            'h3',
+                            {
+                              class: cm.cn(
+                                cm.textSize('xs'),
+                                cm.fontWeight('semibold'),
+                                cm.sp('px', 3),
+                              ),
+                            },
+                            nodeList(g.heading),
                           ),
-                        },
-                        nodeList(g.heading),
-                      ),
-                    ]
-                  : []),
-                ...g.items.map(renderItem),
-              ]),
-            ),
-          ],
-        ),
+                        ]
+                      : []),
+                    ...g.items.map(renderItem),
+                  ]),
+                ),
+              ],
+            )
+          : null,
+        ...defaultChildren,
         ...renderFooter(),
       ])
+    }
   },
 })

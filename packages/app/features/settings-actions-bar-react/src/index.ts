@@ -6,7 +6,8 @@
  * `onCancel?` (Cancel hidden when omitted), `loading?` (disables Save and
  * shows "Saving…"), `disabled?`, `savedAt?` (epoch ms → "Saved 3m ago"),
  * `error?` (inline ReactNode), `sticky?` (default true), `leading?`
- * (slot before the status), `className?`.
+ * (slot before the status), `children?` (extra action elements or content
+ * beside the Cancel/Save buttons), `className?`.
  *
  * @example
  * ```tsx

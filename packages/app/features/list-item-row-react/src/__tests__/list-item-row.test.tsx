@@ -25,7 +25,15 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { ListItemRow } = await import('../ListItemRow.js')
+const {
+  ListItemRow,
+  ListItemRowActions,
+  ListItemRowBody,
+  ListItemRowLeading,
+  ListItemRowMetadata,
+  ListItemRowSubtitle,
+  ListItemRowTitle,
+} = await import('../ListItemRow.js')
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(el)
 
@@ -245,6 +253,69 @@ describe('ListItemRow', () => {
     expect(container.querySelector('[data-actions]')?.parentElement?.className).toContain(
       'cn-actions',
     )
+  })
+
+  it('composes children and compound sub-components without legacy wrappers', () => {
+    const markup = html(
+      createElement(
+        ListItemRow,
+        { className: 'custom-row' },
+        createElement(ListItemRowLeading, { className: 'l-cls', dataMolId: 'lir-lead' }, 'Icon'),
+        createElement(
+          ListItemRowBody,
+          { className: 'b-cls', dataMolId: 'lir-body' },
+          createElement(ListItemRowTitle, { className: 't-cls', dataMolId: 'lir-title' }, 'Alpha'),
+          createElement(
+            ListItemRowSubtitle,
+            { className: 's-cls', dataMolId: 'lir-sub' },
+            'Edited today',
+          ),
+          createElement(
+            ListItemRowMetadata,
+            { className: 'm-cls', dataMolId: 'lir-meta' },
+            '3 members',
+          ),
+        ),
+        createElement(ListItemRowActions, { className: 'a-cls', dataMolId: 'lir-act' }, 'Open'),
+      ),
+    )
+    expect(markup).toContain('custom-row')
+    expect(markup).toContain('l-cls')
+    expect(markup).toContain('data-mol-id="lir-lead"')
+    expect(markup).toContain('b-cls')
+    expect(markup).toContain('t-cls')
+    expect(markup).toContain('Alpha')
+    expect(markup).toContain('s-cls')
+    expect(markup).toContain('Edited today')
+    expect(markup).toContain('m-cls')
+    expect(markup).toContain('3 members')
+    expect(markup).toContain('a-cls')
+    expect(markup).toContain('Open')
+  })
+
+  it('renders custom children alongside legacy props and names the open control', () => {
+    const composed = mountEl(
+      createElement(
+        ListItemRow,
+        { onClick: () => {} },
+        createElement(ListItemRowTitle, null, 'Composed Row'),
+      ),
+    )
+    const btn = openButton(composed)
+    const id = btn.getAttribute('aria-labelledby')
+    expect(id).not.toBeNull()
+    expect(composed.firstElementChild?.getAttribute('id')).toBe(id)
+
+    const mixed = html(
+      createElement(
+        ListItemRow,
+        { title: 'Inbox', className: 'mixed-row' },
+        createElement('em', null, 'Unread'),
+      ),
+    )
+    expect(mixed).toContain('mixed-row')
+    expect(mixed).toContain('Inbox')
+    expect(mixed).toContain('<em>Unread</em>')
   })
 })
 

@@ -252,8 +252,9 @@ export const MuscleGroupBadge = defineComponent({
     accentColor: { type: String, default: undefined },
     dataMolId: { type: String, default: undefined },
     className: { type: String, default: undefined },
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -302,6 +303,7 @@ export const MuscleGroupBadge = defineComponent({
             },
             [resolvedLabel],
           ),
+          ...(slots.default?.() ?? (props.children != null ? [props.children] : [])),
         ],
       )
     }

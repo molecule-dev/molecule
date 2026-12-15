@@ -39,7 +39,7 @@ import { hasText, isNodeTemplate, nodeText } from './internal.js'
   inputs: ['message', 'cta', 'className'],
   host: { '[class]': 'classes()' },
   // prettier-ignore
-  template: `@if (messageTemplate(); as msgTpl) {<ng-container [ngTemplateOutlet]="msgTpl"></ng-container>}<span #messageSlot><ng-content select="[slot=message]"></ng-content></span>@if (hasTextMessage()) {<ng-container>{{ message }}</ng-container>}@if (hasCta()) {<ng-container>{{ ' ' }}</ng-container><a [molLink]="ctaTo()" [class]="linkClasses()" data-mol-id="announcement-link">@if (ctaLabelTemplate(); as label) {<ng-container [ngTemplateOutlet]="label"></ng-container>}@if (hasTextCtaLabel()) {<ng-container>{{ ctaLabelText() }}</ng-container>}</a>}`,
+  template: `@if (messageTemplate(); as msgTpl) {<ng-container [ngTemplateOutlet]="msgTpl"></ng-container>}<span #messageSlot><ng-content select="[slot=message]"></ng-content></span>@if (hasTextMessage()) {<ng-container>{{ message }}</ng-container>}@if (hasCta()) {<ng-container>{{ ' ' }}</ng-container><a [molLink]="ctaTo()" [class]="linkClasses()" data-mol-id="announcement-link">@if (ctaLabelTemplate(); as label) {<ng-container [ngTemplateOutlet]="label"></ng-container>}@if (hasTextCtaLabel()) {<ng-container>{{ ctaLabelText() }}</ng-container>}</a>}<ng-content></ng-content>`,
 })
 export class StorefrontAnnouncementBar {
   /** The promo message — a text input, or `[slot=message]` projected content. */

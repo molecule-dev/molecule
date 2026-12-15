@@ -79,7 +79,8 @@ interface ExifRow {
           </dd>
         </div>
       }
-    </dl>`,
+    </dl>
+    <ng-content></ng-content>`,
 })
 export class ExifPanel {
   /** Parsed EXIF metadata. */

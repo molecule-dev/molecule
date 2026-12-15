@@ -56,7 +56,7 @@ import { Button } from '@molecule/app-ui-angular'
     '[class]': 'classes()',
   },
   // prettier-ignore
-  template: `<ng-content select="[slot=breadcrumb]" /><div [class]="cm().flex({ justify: 'between', align: 'start', gap: 'md', wrap: 'wrap' })"><h1 [class]="titleClass()">@if (hasTitle) {<ng-container>{{ title }}</ng-container>}<ng-content select="[slot=title]" /></h1><div [class]="cm().flex({ align: 'center', gap: 'sm' })">@if (onEdit) {<button mol-button [variant]="'ghost'" [size]="'sm'" (click)="onEdit($event)">{{ editLabel() }}</button>}@if (onHistory) {<button mol-button [variant]="'ghost'" [size]="'sm'" (click)="onHistory($event)">{{ historyLabel() }}</button>}@if (hasExtraActions) {<ng-container>{{ extraActions }}</ng-container>}<ng-content select="[slot=extraActions]" /></div></div><div [class]="cm().flex({ align: 'center', gap: 'sm', wrap: 'wrap' })"><span #versionEl [class]="versionClass()">@if (hasVersion) {<ng-container>{{ version }}</ng-container>}<ng-content select="[slot=version]" /></span><span #updatedAtEl [class]="metaTextClass()">{{ updatedAtLabel() }} @if (hasUpdatedAt) {<ng-container>{{ updatedAt }}</ng-container>}<ng-content select="[slot=updatedAt]" /></span><span #updatedByEl [class]="metaTextClass()">· @if (hasUpdatedBy) {<ng-container>{{ updatedBy }}</ng-container>}<ng-content select="[slot=updatedBy]" /></span><span #tagsEl [class]="tagsClass()">@if (hasTags) {<ng-container>{{ tags }}</ng-container>}<ng-content select="[slot=tags]" /></span></div>`,
+  template: `<ng-content select="[slot=breadcrumb]" /><div #mainRowEl [class]="cm().flex({ justify: 'between', align: 'start', gap: 'md', wrap: 'wrap' })"><h1 #titleEl [class]="titleClass()">@if (hasTitle) {<ng-container>{{ title }}</ng-container>}<ng-content select="[slot=title]" /></h1><div #actionsEl [class]="cm().flex({ align: 'center', gap: 'sm' })">@if (onEdit) {<button mol-button [variant]="'ghost'" [size]="'sm'" (click)="onEdit($event)">{{ editLabel() }}</button>}@if (onHistory) {<button mol-button [variant]="'ghost'" [size]="'sm'" (click)="onHistory($event)">{{ historyLabel() }}</button>}@if (hasExtraActions) {<ng-container>{{ extraActions }}</ng-container>}<ng-content select="[slot=extraActions]" /></div></div><div #metaRowEl [class]="cm().flex({ align: 'center', gap: 'sm', wrap: 'wrap' })"><span #versionEl [class]="versionClass()">@if (hasVersion) {<ng-container>{{ version }}</ng-container>}<ng-content select="[slot=version]" /></span><span #updatedAtEl [class]="metaTextClass()">{{ updatedAtLabel() }} @if (hasUpdatedAt) {<ng-container>{{ updatedAt }}</ng-container>}<ng-content select="[slot=updatedAt]" /></span><span #updatedByEl [class]="metaTextClass()">· @if (hasUpdatedBy) {<ng-container>{{ updatedBy }}</ng-container>}<ng-content select="[slot=updatedBy]" /></span><span #tagsEl [class]="tagsClass()">@if (hasTags) {<ng-container>{{ tags }}</ng-container>}<ng-content select="[slot=tags]" /></span></div><ng-content></ng-content>`,
 })
 export class WikiPageHeader {
   /** Page title — a string input, or `[slot=title]` projected content. */
@@ -83,6 +83,14 @@ export class WikiPageHeader {
   /** Extra classes. */
   className?: string
 
+  /** The legacy title/actions row (detached when composing with children only). */
+  @ViewChild('mainRowEl', { static: true }) private mainRowEl?: ElementRef<HTMLDivElement>
+  /** The legacy heading element holding the title slot. */
+  @ViewChild('titleEl', { static: true }) private titleEl?: ElementRef<HTMLHeadingElement>
+  /** The legacy actions group holding Edit/History and extraActions. */
+  @ViewChild('actionsEl', { static: true }) private actionsEl?: ElementRef<HTMLDivElement>
+  /** The legacy metadata row (detached when composing with children only). */
+  @ViewChild('metaRowEl', { static: true }) private metaRowEl?: ElementRef<HTMLDivElement>
   /** The version span (its text input or projected slot decides its presence). */
   @ViewChild('versionEl', { static: true }) private versionEl?: ElementRef<HTMLSpanElement>
   /** The updated-at span (its text input or projected slot decides its presence). */
@@ -96,28 +104,47 @@ export class WikiPageHeader {
   private readonly i18n = useTranslation()
 
   /**
-   * Keeps each optional meta span on the page only while it renders a text
-   * input or projected `[slot=<name>]` content, re-decided whenever either
-   * changes (a slot taken away and given back included). React renders no span
-   * when its prop is falsy. The updated-at and updated-by spans own leading
-   * text (`Updated`, `·`) before their slot, which is not content.
+   * Keeps each optional meta span and the legacy rows on the page only while
+   * they render a text input or projected `[slot=<name>]` content, re-decided
+   * whenever either changes (a slot taken away and given back included). React
+   * renders no span when its prop is falsy. The updated-at and updated-by spans
+   * own leading text (`Updated`, `·`) before their slot, which is not content.
    */
   constructor() {
     usePlacement((hasContent) => {
       const version = this.versionEl?.nativeElement
-      setElementPresent(version, this.hasVersion || (version ? hasContent(version) : false))
+      const versionPresent = this.hasVersion || (version ? hasContent(version) : false)
+      setElementPresent(version, versionPresent)
       const updatedAt = this.updatedAtEl?.nativeElement
-      setElementPresent(
-        updatedAt,
-        this.hasUpdatedAt || (updatedAt ? hasContent(updatedAt, 1) : false),
-      )
+      const updatedAtPresent = this.hasUpdatedAt || (updatedAt ? hasContent(updatedAt, 1) : false)
+      setElementPresent(updatedAt, updatedAtPresent)
       const updatedBy = this.updatedByEl?.nativeElement
-      setElementPresent(
-        updatedBy,
-        this.hasUpdatedBy || (updatedBy ? hasContent(updatedBy, 1) : false),
-      )
+      const updatedByPresent = this.hasUpdatedBy || (updatedBy ? hasContent(updatedBy, 1) : false)
+      setElementPresent(updatedBy, updatedByPresent)
       const tags = this.tagsEl?.nativeElement
-      setElementPresent(tags, this.hasTags || (tags ? hasContent(tags) : false))
+      const tagsPresent = this.hasTags || (tags ? hasContent(tags) : false)
+      setElementPresent(tags, tagsPresent)
+
+      const titleEl = this.titleEl?.nativeElement
+      const actionsEl = this.actionsEl?.nativeElement
+      const hasLegacy =
+        this.hasTitle ||
+        this.hasBreadcrumb ||
+        this.hasVersion ||
+        this.hasUpdatedAt ||
+        this.hasUpdatedBy ||
+        this.hasTags ||
+        this.onEdit !== undefined ||
+        this.onHistory !== undefined ||
+        this.hasExtraActions ||
+        (titleEl ? hasContent(titleEl) : false) ||
+        (actionsEl ? hasContent(actionsEl) : false) ||
+        versionPresent ||
+        updatedAtPresent ||
+        updatedByPresent ||
+        tagsPresent
+      setElementPresent(this.mainRowEl?.nativeElement, hasLegacy)
+      setElementPresent(this.metaRowEl?.nativeElement, hasLegacy)
     })
   }
 
@@ -199,7 +226,7 @@ export class WikiPageHeader {
    * @returns True when the title input renders as text.
    */
   get hasTitle(): boolean {
-    return this.title !== undefined && this.title !== null
+    return this.title !== undefined && this.title !== null && this.title !== ''
   }
 
   /**
@@ -247,6 +274,154 @@ export class WikiPageHeader {
    * @returns True when the extraActions input renders as text.
    */
   get hasExtraActions(): boolean {
-    return this.extraActions !== undefined && this.extraActions !== null
+    return this.extraActions !== undefined && this.extraActions !== null && this.extraActions !== ''
+  }
+}
+
+/**
+ * Top flex row pairing title and actions for a composed {@link WikiPageHeader}.
+ */
+@Component({
+  selector: 'div[mol-wiki-page-header-main]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class WikiPageHeaderMain {
+  /** Extra classes on the main row. */
+  className?: string
+  /** Optional `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the main row class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(
+      cm.flex({ justify: 'between', align: 'start', gap: 'md', wrap: 'wrap' }),
+      this.className,
+    )
+  }
+}
+
+/**
+ * Primary heading for a composed {@link WikiPageHeader}.
+ */
+@Component({
+  selector: 'h1[mol-wiki-page-header-title]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class WikiPageHeaderTitle {
+  /** Extra classes on the `<h1>` element. */
+  className?: string
+  /** Optional `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the title class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('3xl'), cm.fontWeight('bold'), this.className)
+  }
+}
+
+/**
+ * Right-aligned action controls group for a composed {@link WikiPageHeader}.
+ */
+@Component({
+  selector: 'div[mol-wiki-page-header-actions]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class WikiPageHeaderActions {
+  /** Extra classes on the actions group. */
+  className?: string
+  /** Optional `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the actions group class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ align: 'center', gap: 'sm' }), this.className)
+  }
+}
+
+/**
+ * Metadata row (version, updated info, tags) for a composed {@link WikiPageHeader}.
+ */
+@Component({
+  selector: 'div[mol-wiki-page-header-meta]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class WikiPageHeaderMeta {
+  /** Extra classes on the meta row. */
+  className?: string
+  /** Optional `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the meta row class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ align: 'center', gap: 'sm', wrap: 'wrap' }), this.className)
+  }
+}
+
+/**
+ * Tag chips container for a composed {@link WikiPageHeader}.
+ */
+@Component({
+  selector: 'span[mol-wiki-page-header-tags]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class WikiPageHeaderTags {
+  /** Extra classes on the tags group. */
+  className?: string
+  /** Optional `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the tags group class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ align: 'center', gap: 'xs' }), this.className)
   }
 }

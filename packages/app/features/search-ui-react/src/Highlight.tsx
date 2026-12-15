@@ -1,4 +1,4 @@
-import { Fragment } from 'react'
+import { Fragment, type ReactNode } from 'react'
 
 import { highlightMatches } from '@molecule/app-client-search'
 import { getClassMap } from '@molecule/app-ui'
@@ -12,6 +12,8 @@ export interface HighlightProps {
   terms: string[]
   /** Element tag used for matched segments. Defaults to `'mark'`. */
   as?: 'mark' | 'span'
+  /** Optional trailing content rendered after the highlighted text. */
+  children?: ReactNode
   /** Extra classes composed onto each matched segment. */
   className?: string
 }
@@ -27,6 +29,7 @@ export function Highlight({
   text,
   terms,
   as = 'mark',
+  children,
   className,
 }: HighlightProps): React.JSX.Element {
   const cm = getClassMap()
@@ -42,6 +45,7 @@ export function Highlight({
           <Fragment key={i}>{seg.text}</Fragment>
         ),
       )}
+      {children}
     </>
   )
 }

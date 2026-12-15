@@ -111,4 +111,26 @@ describe('RelativeTime locale', () => {
     })
     expect(label(merged)).toBe('5m ago')
   })
+
+  it('renders children inside the time element', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    disposers.push(
+      render(
+        () => (
+          <RelativeTime date={FIVE_MINUTES_AGO}>
+            <span data-testid="suffix"> (edited)</span>
+          </RelativeTime>
+        ),
+        host,
+      ),
+    )
+    const time = host.querySelector('time')
+    expect(time?.querySelector('[data-testid="suffix"]')?.textContent).toBe(' (edited)')
+  })
+
+  it('applies className onto the root element', async () => {
+    const host = await mount({ date: FIVE_MINUTES_AGO, className: 'custom-rt' })
+    expect(host.querySelector('time')?.getAttribute('class')).toContain('custom-rt')
+  })
 })

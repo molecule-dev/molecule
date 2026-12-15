@@ -1,6 +1,11 @@
 /**
  * Angular KPI / metric card primitives.
  *
+ * Compose custom cards with plain projected content. Use `KpiCardHeader`,
+ * `KpiCardHeading`, `KpiCardIcon`, `KpiCardTitle`, and `KpiCardActions` for
+ * the label row. Use `KpiCardValue` for the metric and `KpiCardFooter` with
+ * `KpiCardTrend` and `KpiCardSubtitle` for context.
+ *
  * Exports:
  * - `<KpiCard>` (`div[mol-kpi-card]`) — single metric card. Inputs: `accentSide?`
  *   (`'left' | 'top' | 'none'`, default `'none'`), `accentColor?` (ClassMap
@@ -9,7 +14,8 @@
  *   trend and action are projected content (`[slot=title]`, `[slot=value]`, …).
  * - `<KpiCardTrend>` (`span[mol-kpi-card-trend]`) — arrow + delta for the
  *   `trend` slot. Inputs: `delta`, `direction?` (derived from the sign of
- *   `delta` when omitted), `suffix?` (default `'%'`), `className?`.
+ *   `delta` when omitted), `suffix?` (default `'%'`), `className?`, `dataMolId?`.
+ *   Default projected content follows the arrow and delta.
  * - `<KpiCardGrid>` (`div[mol-kpi-card-grid]`) — grid container. Inputs:
  *   `columns?` (2–6, default 4), `gap?`, `className?`; the cards are projected
  *   content.
@@ -28,9 +34,8 @@
  *   bond is Tailwind-based AND the theme defines the `primary` /
  *   `on-surface-variant` color tokens; under a non-Tailwind ClassMap these props
  *   are inert.
- * - `<KpiCardTrend>` renders only the arrow glyph + number — it does NOT color
- *   the delta by direction. Pass `className` with a semantic text color (e.g.
- *   success/error) yourself if you want red/green deltas.
+ * - `<KpiCardTrend>` renders the arrow and delta followed by its children.
+ *   Pass a semantic text color through `className` to color the indicator.
  * - `<KpiCardGrid columns={n}>` renders a responsive n-column grid (via
  *   `cm.grid`): it starts at 1 column on phones and steps up to `n` at larger
  *   breakpoints, so cards don't overflow on mobile. Override `className` if you
@@ -71,5 +76,6 @@
 
 export * from './kpi-card.component.js'
 export * from './kpi-card-grid.component.js'
+export * from './kpi-card-parts.component.js'
 export * from './kpi-card-trend.component.js'
 export * from './types.js'

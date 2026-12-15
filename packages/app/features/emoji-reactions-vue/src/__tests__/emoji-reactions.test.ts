@@ -64,10 +64,14 @@ afterEach(() => {
 })
 
 /** Renders an {@link EmojiReactions} and returns the markup it produced. */
-const render = (props: EmojiReactionsProps): string => {
+const render = (props: EmojiReactionsProps, children?: VNodeChild[]): string => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(EmojiReactions, props) }))
+  const app = createApp(
+    defineComponent({
+      render: () => h(EmojiReactions, props, children ? { default: () => children } : undefined),
+    }),
+  )
   app.mount(host)
   const markup = host.innerHTML
   app.unmount()
@@ -155,5 +159,17 @@ describe('EmojiReactions', () => {
   it('forwards className', () => {
     const markup = render({ reactions, className: 'er-cls' })
     expect(markup).toContain('er-cls')
+  })
+
+  it('renders children inside the reaction bar', () => {
+    const viaSlot = render({ reactions }, [h('span', { 'data-child': 'summary' }, '4 total')])
+    expect(viaSlot).toContain('data-child="summary"')
+    expect(viaSlot).toContain('4 total')
+    const viaProp = render({
+      reactions,
+      children: h('span', { 'data-child': 'summary' }, '4 total'),
+    })
+    expect(viaProp).toContain('data-child="summary"')
+    expect(viaProp).toContain('4 total')
   })
 })

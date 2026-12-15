@@ -20,7 +20,16 @@
  * @module
  */
 
-import { defineComponent, h, onMounted, onUnmounted, type PropType, ref, type VNode } from 'vue'
+import {
+  defineComponent,
+  h,
+  onMounted,
+  onUnmounted,
+  type PropType,
+  ref,
+  type VNode,
+  type VNodeChild,
+} from 'vue'
 
 import { useAuth } from '@molecule/app-vue'
 
@@ -73,6 +82,10 @@ export interface AuthModalMountProps {
   authPaths?: Readonly<Record<string, AuthModalMode>>
   /** Override the upgrade paths opened in a new tab (defaults to `/pricing`,`/billing`). */
   upgradePaths?: readonly string[]
+  /** Extra CSS classes merged onto the modal dialog element when opened. Optional. */
+  className?: string
+  /** Extra content rendered at the end of the modal body when opened (or via the default slot). Optional. */
+  children?: VNodeChild
 }
 
 /**
@@ -96,8 +109,10 @@ export const AuthModalMount = defineComponent({
       default: undefined,
     },
     upgradePaths: { type: Array as PropType<readonly string[]>, default: undefined },
+    className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const { refresh, isAuthenticated } = useAuth()
     const open = ref(false)
     const mode = ref<AuthModalMode>('signup')
@@ -171,20 +186,29 @@ export const AuthModalMount = defineComponent({
     })
 
     // Mounted only while open so the auth composables don't run on every app render.
-    return (): VNode | null =>
-      open.value
-        ? h(AuthModal, {
-            open: open.value,
-            onClose: () => {
-              open.value = false
-            },
-            initialMode: mode.value,
-            oauthConfig: props.oauthConfig,
-            onBeforeAuth: props.onBeforeAuth,
-            onAuthenticated: props.onAuthenticated,
-            captchaSlot: props.captchaSlot,
-            captchaSolved: props.captchaSolved,
-          })
-        : null
+    return (): VNode | null => {
+      if (!open.value) return null
+      const forwardedSlots: Record<string, () => VNodeChild[]> = {}
+      if (slots.default) forwardedSlots.default = () => slots.default!()
+      if (slots.captchaSlot) forwardedSlots.captchaSlot = () => slots.captchaSlot!()
+      return h(
+        AuthModal,
+        {
+          open: open.value,
+          onClose: () => {
+            open.value = false
+          },
+          initialMode: mode.value,
+          oauthConfig: props.oauthConfig,
+          onBeforeAuth: props.onBeforeAuth,
+          onAuthenticated: props.onAuthenticated,
+          captchaSlot: props.captchaSlot,
+          captchaSolved: props.captchaSolved,
+          className: props.className,
+          children: props.children,
+        },
+        Object.keys(forwardedSlots).length > 0 ? forwardedSlots : undefined,
+      )
+    }
   },
 })

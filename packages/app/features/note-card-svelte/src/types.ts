@@ -13,8 +13,8 @@ export interface NoteCardProps {
    * snippet.
    */
   title?: Snippet | string
-  /** Note body text; a node arrives as a snippet. */
-  body: Snippet | string
+  /** Note body text; a node arrives as a snippet (optional when composing with `children`). */
+  body?: Snippet | string
   /**
    * Background tint (CSS colour). The documented note tints (yellow
    * `#fef9c3`, green `#dcfce7`, blue `#dbeafe`, red `#fee2e2`, amber
@@ -40,6 +40,58 @@ export interface NoteCardProps {
    * do not fire this.
    */
   onClick?: () => void
+  /** Composable children (e.g. `<NoteCardTitle>`, `<NoteCardBody>`, `<NoteCardFooter>`). */
+  children?: Snippet | string
   /** Extra classes. */
   className?: string
+}
+
+/** Props for {@link NoteCardTitle}. */
+export interface NoteCardTitleProps {
+  /** Heading content. */
+  children?: Snippet | string
+  /** Extra classes on the heading. */
+  className?: string
+  /** Optional `data-mol-id` attribute. */
+  dataMolId?: string
+}
+
+/** Props for {@link NoteCardBody}. */
+export interface NoteCardBodyProps {
+  /** Body content. */
+  children?: Snippet | string
+  /** Extra classes on the body container. */
+  className?: string
+  /** Optional `data-mol-id` attribute. */
+  dataMolId?: string
+}
+
+/** Props for {@link NoteCardFooter}. */
+export interface NoteCardFooterProps {
+  /** Footer contents (e.g. `<NoteCardMeta>` and `<NoteCardActions>`). */
+  children?: Snippet | string
+  /** Extra classes on the footer. */
+  className?: string
+  /** Optional `data-mol-id` attribute. */
+  dataMolId?: string
+}
+
+/** Props for {@link NoteCardMeta}. */
+export interface NoteCardMetaProps {
+  /** Metadata text (e.g. last-modified timestamp). */
+  children?: Snippet | string
+  /** Extra classes on the metadata span. */
+  className?: string
+  /** Optional `data-mol-id` attribute. */
+  dataMolId?: string
+}
+
+/** Props for {@link NoteCardActions}. */
+export interface NoteCardActionsProps {
+  /** Action controls (buttons, menus). */
+  children?: Snippet | string
+  /** Extra classes on the actions wrapper. */
+  className?: string
+  /** Optional `data-mol-id` attribute. */
+  dataMolId?: string
 }

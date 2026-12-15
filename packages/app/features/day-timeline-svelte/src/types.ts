@@ -48,4 +48,10 @@ export interface DayTimelineProps {
   dataMolId?: string
   /** Extra classes appended via the ClassMap `cn()` helper. */
   className?: string
+  /**
+   * Extra content inside the timeline's root, after the event rail (a legend,
+   * an add-event row): a snippet (the default content), or plain text.
+   * Omitted: nothing extra renders.
+   */
+  children?: Snippet | string
 }

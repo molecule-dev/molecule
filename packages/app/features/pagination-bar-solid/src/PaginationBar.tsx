@@ -130,6 +130,7 @@ export const PaginationBar: Component<PaginationBarProps> = (props) => {
           aria-label={t('pagination.pageSize', {}, { defaultValue: 'Page size' })}
         />
       </Show>
+      {props.children}
     </div>
   )
 }

@@ -26,6 +26,8 @@ export type KpiCardAccentSide = 'left' | 'top' | 'none'
  * host template as `[slot=<name>]` content, not as values.
  */
 export interface KpiCardProps {
+  /** Card content, projected without a slot name. */
+  children?: unknown
   /** Label describing the metric — projected as `[slot=title]` content. */
   title?: unknown
   /** Large primary value — projected as `[slot=value]` content. */
@@ -101,4 +103,42 @@ export interface KpiCardTrendProps {
   suffix?: string
   /** Extra classes. */
   className?: string
+  /** Content projected after the arrow and delta. */
+  children?: unknown
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+interface KpiCardRegionProps {
+  /** Content projected into the region. */
+  children?: unknown
+  /** Extra classes on the region. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link KpiCardHeader}. */
+export type KpiCardHeaderProps = KpiCardRegionProps
+/** Props for {@link KpiCardHeading}. */
+export type KpiCardHeadingProps = KpiCardRegionProps
+/** Props for {@link KpiCardIcon}. */
+export type KpiCardIconProps = KpiCardRegionProps
+/** Props for {@link KpiCardActions}. */
+export type KpiCardActionsProps = KpiCardRegionProps
+/** Props for {@link KpiCardFooter}. */
+export type KpiCardFooterProps = KpiCardRegionProps
+/** Props for {@link KpiCardSubtitle}. */
+export type KpiCardSubtitleProps = KpiCardRegionProps
+
+/** Props for {@link KpiCardTitle}. */
+export interface KpiCardTitleProps extends KpiCardRegionProps {
+  /** Use the compact uppercase label style. */
+  upperLabel?: boolean
+}
+
+/** Props for {@link KpiCardValue}. */
+export interface KpiCardValueProps extends KpiCardRegionProps {
+  /** Render the primary value in extrabold weight. */
+  emphasizeValue?: boolean
 }

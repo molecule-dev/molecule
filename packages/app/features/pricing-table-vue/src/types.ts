@@ -42,4 +42,6 @@ export interface PricingTableProps {
   features: PricingFeature[]
   /** Extra classes on the outer wrapper. */
   className?: string
+  /** Additional content after the comparison table, inside its wrapper. */
+  children?: VNodeChild
 }

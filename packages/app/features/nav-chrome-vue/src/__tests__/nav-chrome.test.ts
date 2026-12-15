@@ -38,7 +38,13 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 }))
 
 const { AppShellBottomNav } = await import('../AppShellBottomNav.js')
-const { AppShellFooter } = await import('../AppShellFooter.js')
+const {
+  AppShellFooter,
+  AppShellFooterActions,
+  AppShellFooterBrand,
+  AppShellFooterCopyright,
+  AppShellFooterLinks,
+} = await import('../AppShellFooter.js')
 const { AppShellSideNav } = await import('../AppShellSideNav.js')
 const { AppShellTopNav } = await import('../AppShellTopNav.js')
 
@@ -97,6 +103,16 @@ describe('AppShellBottomNav', () => {
     expect(markup).toContain('aria-label="Bottom"')
     expect(markup).toContain('bn-cls')
   })
+
+  it('renders children directly inside the bottom nav', () => {
+    const markup = render(
+      AppShellBottomNav,
+      { className: 'bn-custom' },
+      { default: () => [h('button', { type: 'button' }, 'Custom tab')] },
+    )
+    expect(markup).toContain('bn-custom')
+    expect(markup).toContain('Custom tab')
+  })
 })
 
 describe('AppShellFooter', () => {
@@ -132,6 +148,41 @@ describe('AppShellFooter', () => {
   it('forwards className onto the <footer>', () => {
     const markup = render(AppShellFooter, { className: 'ft-cls' })
     expect(markup).toContain('ft-cls')
+  })
+
+  it('renders compound children directly inside the footer without legacy wrappers', () => {
+    const markup = render(
+      AppShellFooter,
+      { className: 'custom-footer' },
+      {
+        default: () => [
+          h(AppShellFooterBrand, { className: 'custom-brand', dataMolId: 'ft-brand' }, () => [
+            h('strong', null, 'Acme'),
+            h(AppShellFooterCopyright, { dataMolId: 'ft-copy' }, () => '© 2026'),
+          ]),
+          h(AppShellFooterLinks, { dataMolId: 'ft-links' }, () => [
+            h('a', { href: '/privacy' }, 'Privacy'),
+          ]),
+          h(AppShellFooterActions, { dataMolId: 'ft-actions' }, () => 'EN'),
+        ],
+      },
+    )
+    expect(markup).toContain('custom-footer')
+    expect(markup).toContain('custom-brand')
+    expect(markup).toContain('data-mol-id="ft-brand"')
+    expect(markup).toContain('data-mol-id="ft-copy"')
+    expect(markup).toContain('data-mol-id="ft-links"')
+    expect(markup).toContain('data-mol-id="ft-actions"')
+    expect(markup).toContain('Privacy')
+  })
+
+  it('appends children after legacy footer content', () => {
+    const markup = render(
+      AppShellFooter,
+      { copyright: '© 2026 Acme' },
+      { default: () => [h('em', null, 'Status')] },
+    )
+    expect(markup).toMatch(/© 2026 Acme[\s\S]*<em>Status<\/em>/)
   })
 })
 
@@ -182,6 +233,17 @@ describe('AppShellSideNav', () => {
     expect(markup).toContain('aria-label="Sidebar"')
     expect(markup).toContain('sn-cls')
   })
+
+  it('renders children directly inside the sidebar', () => {
+    const markup = render(
+      AppShellSideNav,
+      { className: 'sn-custom' },
+      { default: () => [h('div', null, 'Custom sidebar')] },
+    )
+    expect(markup).toContain('sn-custom')
+    expect(markup).toContain('Custom sidebar')
+    expect(markup).not.toContain('<nav')
+  })
 })
 
 describe('AppShellTopNav', () => {
@@ -221,5 +283,15 @@ describe('AppShellTopNav', () => {
   it('forwards className onto the <header>', () => {
     const markup = render(AppShellTopNav, { className: 'tn-cls' })
     expect(markup).toContain('tn-cls')
+  })
+
+  it('renders children directly inside the top nav', () => {
+    const markup = render(
+      AppShellTopNav,
+      { className: 'tn-custom' },
+      { default: () => [h('span', null, 'Custom top')] },
+    )
+    expect(markup).toContain('tn-custom')
+    expect(markup).toContain('Custom top')
   })
 })

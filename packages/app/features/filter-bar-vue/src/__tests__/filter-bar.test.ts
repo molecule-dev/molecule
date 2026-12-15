@@ -237,4 +237,16 @@ describe('FilterBar', () => {
     const markup = html({ fields, values: {}, onChange: () => {}, className: 'fb-cls' })
     expect(markup).toContain('fb-cls')
   })
+
+  it('renders custom children inside the root element', () => {
+    const fields: FilterField[] = [{ id: 'q', type: 'text', label: 'Search' }]
+    const markup = html({
+      fields,
+      values: {},
+      onChange: () => {},
+      children: h('span', { 'data-testid': 'fb-child' }, 'Custom filter') as VNode,
+    })
+    expect(markup).toContain('data-testid="fb-child"')
+    expect(markup).toContain('Custom filter')
+  })
 })

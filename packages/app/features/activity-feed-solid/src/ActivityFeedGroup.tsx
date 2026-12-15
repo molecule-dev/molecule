@@ -60,6 +60,7 @@ export const ActivityFeedGroup: Component<ActivityFeedGroupProps> = (props) => {
           {(row): JSX.Element => <ActivityFeedItem item={itemFor(row.id)} />}
         </For>
       </div>
+      {props.children}
     </section>
   )
 }

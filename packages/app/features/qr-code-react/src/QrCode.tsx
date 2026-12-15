@@ -3,7 +3,7 @@ import { type JSX, useId } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
 import { getClassMap } from '@molecule/app-ui'
-import { Path, Rect, Svg, SvgImage } from '@molecule/app-ui-react/elements'
+import { Path, Rect, type ShapeNode, Svg, SvgImage } from '@molecule/app-ui-react/elements'
 
 /** QR error-correction level. `L` ≈ 7%, `M` ≈ 15%, `Q` ≈ 25%, `H` ≈ 30%. */
 export type QrErrorCorrectionLevel = 'L' | 'M' | 'Q' | 'H'
@@ -58,6 +58,8 @@ export interface QrCodeProps {
   ariaLabel?: string
   /** Extra classes merged onto the SVG root via `cm.cn`. */
   className?: string
+  /** Optional custom SVG content rendered inside the root SVG. */
+  children?: ShapeNode
 }
 
 /**
@@ -121,6 +123,7 @@ export function QrCode({
   logo,
   ariaLabel,
   className,
+  children,
 }: QrCodeProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -185,6 +188,7 @@ export function QrCode({
           data-mol-id="qr-code-logo"
         />
       ) : null}
+      {children}
     </Svg>
   )
 }

@@ -53,6 +53,8 @@ export interface ThreadTreeProps {
    * Defaults to `4`. Pass `Infinity` to start fully expanded.
    */
   defaultCollapsedDepth?: number
+  /** Optional custom content rendered inside the root list. */
+  children?: JSX.Element
   /** Extra classes appended to the outer wrapper. */
   className?: string
   /** `data-mol-id` selector for AI-agent interaction. */

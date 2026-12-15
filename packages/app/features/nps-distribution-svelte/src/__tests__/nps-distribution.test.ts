@@ -8,7 +8,7 @@
  * @module
  */
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // A ClassMap proxy echoing each accessed member back as its token (e.g.
@@ -138,5 +138,17 @@ describe('<NpsDistribution>', () => {
     const row0 = host.querySelector('[data-nps-score="0"]')
     expect(row0).not.toBeNull()
     expect(row0?.textContent).toContain('0')
+  })
+
+  it('renders children and merges className onto the root element', () => {
+    const children: Snippet = createRawSnippet(() => ({
+      render: () => '<div data-mol-id="nps-footnote">Quarterly summary</div>',
+    }))
+    const host = render({ scores: [10, 9], className: 'custom-nps', children })
+    const wrapper = host.firstElementChild as HTMLElement
+    expect(wrapper.className).toContain('custom-nps')
+    expect(wrapper.querySelector('[data-mol-id="nps-footnote"]')?.textContent).toBe(
+      'Quarterly summary',
+    )
   })
 })

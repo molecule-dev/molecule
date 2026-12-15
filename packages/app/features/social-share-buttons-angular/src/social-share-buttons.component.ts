@@ -82,29 +82,30 @@ function shareUrl(platform: SocialPlatform, url: string, title?: string): string
     '[class]': 'classes()',
   },
   template: `@for (platform of platformsList(); track platform) {
-    @if (platform === 'copy') {
-      <button
-        mol-button
-        [variant]="'outline'"
-        [size]="size ?? 'sm'"
-        [attr.aria-label]="label(platform)"
-        (click)="copy()"
-      >
-        {{ buttonLabel() }}
-      </button>
-    } @else {
-      <a
-        [href]="shareUrlFor(platform)"
-        target="_blank"
-        rel="noreferrer noopener"
-        [attr.aria-label]="label(platform)"
-      >
-        <button mol-button [variant]="'outline'" [size]="size ?? 'sm'">
-          {{ icon(platform) }}
+      @if (platform === 'copy') {
+        <button
+          mol-button
+          [variant]="'outline'"
+          [size]="size ?? 'sm'"
+          [attr.aria-label]="label(platform)"
+          (click)="copy()"
+        >
+          {{ buttonLabel() }}
         </button>
-      </a>
+      } @else {
+        <a
+          [href]="shareUrlFor(platform)"
+          target="_blank"
+          rel="noreferrer noopener"
+          [attr.aria-label]="label(platform)"
+        >
+          <button mol-button [variant]="'outline'" [size]="size ?? 'sm'">
+            {{ icon(platform) }}
+          </button>
+        </a>
+      }
     }
-  }`,
+    <ng-content></ng-content>`,
 })
 export class SocialShareButtons implements OnDestroy {
   /** URL to share. */

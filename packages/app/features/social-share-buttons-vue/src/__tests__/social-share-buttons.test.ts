@@ -87,9 +87,10 @@ vi.mock('@molecule/app-clipboard', async (importOriginal) => ({
   copyTextWithFallback: vi.fn(async () => true),
 }))
 
-import { createApp, defineComponent, h } from 'vue'
+import { createApp, defineComponent, h, type VNode } from 'vue'
 
 import { copyTextWithFallback } from '@molecule/app-clipboard'
+import { getClassMap } from '@molecule/app-ui'
 
 import { SocialShareButtons } from '../SocialShareButtons.js'
 import type { SocialShareButtonsProps } from '../types.js'
@@ -106,10 +107,15 @@ afterEach(() => {
 })
 
 /** Mounts the row and leaves it live, for the tests that click into it. */
-const mountRow = (props: SocialShareButtonsProps): { host: HTMLElement; unmount: () => void } => {
+const mountRow = (
+  props: SocialShareButtonsProps,
+  defaultSlot?: () => VNode,
+): { host: HTMLElement; unmount: () => void } => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(SocialShareButtons, props) }))
+  const app = createApp(
+    defineComponent({ render: () => h(SocialShareButtons, props, defaultSlot) }),
+  )
   app.mount(host)
   return {
     host,
@@ -159,6 +165,32 @@ describe('SocialShareButtons', () => {
   it('forwards className', () => {
     const markup = render({ url: 'https://x.test', className: 'ssb-cls' })
     expect(markup).toContain('ssb-cls')
+  })
+
+  it('renders children after the share buttons and merges className', () => {
+    const props: SocialShareButtonsProps = {
+      url: 'https://x.test',
+      platforms: ['copy'],
+      children: h('span', 'More ways to share'),
+      className: 'ssb-cls',
+    }
+    const cm = getClassMap()
+    const { host, unmount } = mountRow(props)
+    const root = host.firstElementChild
+    expect(root?.className).toBe(`${cm.flex({ align: 'center', gap: 'xs' })} ssb-cls`)
+    expect(root?.firstElementChild?.getAttribute('aria-label')).toBe('Copy')
+    expect(root?.lastElementChild?.localName).toBe('span')
+    expect(root?.lastElementChild?.textContent).toBe('More ways to share')
+    unmount()
+
+    const fromSlot = mountRow({ ...props, children: 'Unused fallback' }, () =>
+      h('span', 'More ways to share'),
+    )
+    expect(fromSlot.host.firstElementChild?.lastElementChild?.textContent).toBe(
+      'More ways to share',
+    )
+    expect(fromSlot.host.textContent).not.toContain('Unused fallback')
+    fromSlot.unmount()
   })
 
   it('copies the url when the copy button is clicked', async () => {

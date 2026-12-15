@@ -55,12 +55,14 @@ export const SortPicker: Component<SortPickerProps> = (props) => {
               <div class={cm.cn(cm.flex({ align: 'center', gap: 'sm' }), props.className)}>
                 <span class={cm.textSize('sm')}>{labelNode()}:</span>
                 {select()}
+                {props.children}
               </div>
             }
           >
             <div class={cm.cn(cm.stack(1), props.className)}>
               <span class={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'))}>{labelNode()}</span>
               {select()}
+              {props.children}
             </div>
           </Show>
         )

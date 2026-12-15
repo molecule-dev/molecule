@@ -57,7 +57,9 @@ export function resolveSocialHref(key: SocialKey, value: string): string {
  *   beneath the bio paragraph.
  *
  * The host IS the Card `div` (`div[mol-author-bio-card]`), matching React's
- * root exactly — same classes, same `data-mol-id`. All user-facing strings
+ * root exactly — same classes, same `data-mol-id`. Content projected between
+ * the host element's tags renders under the author row, inside the card. All
+ * user-facing strings
  * (Follow / Following labels, social aria-labels) route through
  * `useTranslation()` so apps can override text via the companion locale bond
  * `@molecule/app-locales-author-bio-card`.
@@ -96,7 +98,7 @@ export function resolveSocialHref(key: SocialKey, value: string): string {
     </div>
     @if (onFollow) {<div [class]="shrink0Classes()"><button mol-button [variant]="following ? 'outline' : 'solid'" [color]="'primary'" [size]="'sm'" (click)="toggleFollow()" [attr.data-mol-id]="id('follow')" [attr.aria-pressed]="following ? 'true' : 'false'">{{ followLabel() }}</button></div>}
   </div>
-}`,
+}<ng-content></ng-content>`,
 })
 export class AuthorBioCard {
   /** Author identity + bio + socials. */

@@ -92,4 +92,17 @@ describe('LogViewer', () => {
     const markup = html(createElement(LogViewer, { entries, className: 'lv-cls' }))
     expect(markup).toContain('lv-cls')
   })
+
+  it('renders children and merges className onto the list wrapper', () => {
+    const markup = html(
+      createElement(
+        LogViewer,
+        { entries, className: 'lv-custom' },
+        createElement('div', { 'data-testid': 'lv-footer' }, 'Load more'),
+      ),
+    )
+    expect(markup).toContain('lv-custom')
+    expect(markup).toContain('data-testid="lv-footer"')
+    expect(markup).toContain('Load more')
+  })
 })

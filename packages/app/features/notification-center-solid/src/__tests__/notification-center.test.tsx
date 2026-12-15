@@ -87,6 +87,28 @@ function mount(view: () => JSX.Element): HTMLElement {
 }
 
 describe('NotificationCenter', () => {
+  it('renders children between the list and footer in the styled panel', () => {
+    const root = mount(() => (
+      <NotificationCenter items={items} onViewAll={() => {}} className="custom">
+        <b>More</b>
+      </NotificationCenter>
+    )).firstElementChild
+    expect(root?.classList.contains('custom')).toBe(true)
+    expect(root?.classList.contains('stack')).toBe(true)
+    expect(root?.querySelector(':scope > ul + b + footer')?.tagName).toBe('FOOTER')
+    expect(root?.querySelector(':scope > b')?.textContent).toBe('More')
+  })
+
+  it('keeps the empty state visible beside composed panel content', () => {
+    const root = mount(() => (
+      <NotificationCenter items={[]} emptyState="">
+        <b>More</b>
+      </NotificationCenter>
+    )).firstElementChild
+    expect(root?.querySelector(':scope > div')?.textContent).toBe('No notifications')
+    expect(root?.querySelector(':scope > div + b')?.textContent).toBe('More')
+  })
+
   it('renders the default title and a custom title', () => {
     expect(mount(() => <NotificationCenter items={items} />).innerHTML).toContain('Notifications')
     expect(mount(() => <NotificationCenter items={items} title="Alerts" />).innerHTML).toContain(

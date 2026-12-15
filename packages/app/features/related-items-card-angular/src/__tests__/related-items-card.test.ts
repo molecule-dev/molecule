@@ -50,6 +50,15 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 }))
 
 const { RelatedItemsCard } = await import('../related-items-card.component.js')
+const {
+  RelatedItemsCardActions,
+  RelatedItemsCardEmpty,
+  RelatedItemsCardHeader,
+  RelatedItemsCardHeading,
+  RelatedItemsCardItem,
+  RelatedItemsCardList,
+  RelatedItemsCardTitle,
+} = await import('../related-items-card-parts.component.js')
 
 /** A mounted spec host: its DOM and a teardown. */
 interface Mounted {
@@ -72,13 +81,13 @@ interface Mounted {
  */
 async function mount(
   template: string,
-  component: Type<unknown>,
+  component: Type<unknown> | Type<unknown>[],
   props: Record<string, unknown> = {},
 ): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [component],
+    imports: Array.isArray(component) ? component : [component],
     changeDetection: ChangeDetectionStrategy.Eager,
     template,
   })(
@@ -274,5 +283,68 @@ describe('RelatedItemsCard', () => {
     // The list returns and the empty state hides; nothing is added beside the card.
     expect(shape()).toBe('I,DIV,I')
     expect(empty()).toBeNull()
+  })
+
+  it('renders children below the legacy related items content', async () => {
+    const m = await render({ title: 'Deals', items }, '<div data-footer>Footer note</div>')
+    expect(m.host.innerHTML).toContain('Deals')
+    expect(m.host.innerHTML).toContain('data-footer')
+    expect(m.host.innerHTML).toContain('Footer note')
+  })
+
+  it('renders custom children without legacy title, items, or renderItem props', async () => {
+    const m = await mount(
+      `<div mol-related-items-card [className]="p['className']" [dataMolId]="p['dataMolId']"><div data-custom>Custom body</div></div>`,
+      RelatedItemsCard as Type<unknown>,
+      { className: 'custom-ric', dataMolId: 'ric-custom' },
+    )
+    mounted.push(m)
+    expect(m.host.innerHTML).toContain('custom-ric')
+    expect(m.host.innerHTML).toContain('data-mol-id="ric-custom"')
+    expect(m.host.innerHTML).toContain('Custom body')
+    expect(m.host.innerHTML).not.toContain('<header')
+    expect(m.host.innerHTML).not.toContain('<ul')
+  })
+
+  it('composes compound sub-components with className and dataMolId', async () => {
+    const m = await mount(
+      `<div mol-related-items-card>
+        <header mol-related-items-card-header className="hdr-cls" dataMolId="ric-hdr">
+          <div mol-related-items-card-heading className="hdg-cls" dataMolId="ric-hdg">
+            <h3 mol-related-items-card-title className="ttl-cls" dataMolId="ric-ttl">Deals</h3>
+          </div>
+          <div mol-related-items-card-actions className="act-cls" dataMolId="ric-act">Add</div>
+        </header>
+        <ul mol-related-items-card-list className="lst-cls" dataMolId="ric-lst">
+          <li mol-related-items-card-item className="itm-cls" dataMolId="ric-itm">Deal A</li>
+        </ul>
+        <div mol-related-items-card-empty className="emp-cls" dataMolId="ric-emp">None</div>
+      </div>`,
+      [
+        RelatedItemsCard as Type<unknown>,
+        RelatedItemsCardHeader as Type<unknown>,
+        RelatedItemsCardHeading as Type<unknown>,
+        RelatedItemsCardTitle as Type<unknown>,
+        RelatedItemsCardActions as Type<unknown>,
+        RelatedItemsCardList as Type<unknown>,
+        RelatedItemsCardItem as Type<unknown>,
+        RelatedItemsCardEmpty as Type<unknown>,
+      ],
+    )
+    mounted.push(m)
+    expect(m.host.innerHTML).toContain('hdr-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="ric-hdr"')
+    expect(m.host.innerHTML).toContain('hdg-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="ric-hdg"')
+    expect(m.host.innerHTML).toContain('ttl-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="ric-ttl"')
+    expect(m.host.innerHTML).toContain('act-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="ric-act"')
+    expect(m.host.innerHTML).toContain('lst-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="ric-lst"')
+    expect(m.host.innerHTML).toContain('itm-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="ric-itm"')
+    expect(m.host.innerHTML).toContain('emp-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="ric-emp"')
   })
 })

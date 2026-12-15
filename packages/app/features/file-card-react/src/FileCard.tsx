@@ -53,6 +53,8 @@ export interface FileCardProps {
   className?: string
   /** Override the root `data-mol-id` (defaults to `file-card-${file.id}`). */
   dataMolId?: string
+  /** Optional custom content rendered inside the file card root. */
+  children?: ReactNode
 }
 
 /** The translation function shape we use here — matches `useTranslation().t`. */
@@ -196,6 +198,7 @@ function sizeUnitText(size: SizeParts, t: TFn): string {
  * @param props.now - Reference "now" for relative-time formatting.
  * @param props.className - Extra root classes.
  * @param props.dataMolId - Override the root `data-mol-id`.
+ * @param props.children - Optional custom content rendered inside the file card.
  * @returns The file card element.
  */
 export function FileCard({
@@ -208,6 +211,7 @@ export function FileCard({
   now,
   className,
   dataMolId,
+  children,
 }: FileCardProps): JSX.Element {
   const actions = slot(actionsProp)
   const cm = getClassMap()
@@ -344,6 +348,7 @@ export function FileCard({
             {actions}
           </Box>
         )}
+        {children}
       </Box>
     )
   }
@@ -433,6 +438,7 @@ export function FileCard({
           {actions}
         </Box>
       )}
+      {children}
     </Box>
   )
 }

@@ -38,6 +38,7 @@ import { getLogger } from '@molecule/app-logger'
 import { getClassMap } from '@molecule/app-ui'
 import { useEditor, useEditorProvider, useThemeMode, useTranslation } from '@molecule/app-vue'
 
+import { childrenProp, content } from '../composition.js'
 import { useNarrowViewport } from '../hooks/useViewport.js'
 import { TabBar } from './TabBar.js'
 
@@ -99,8 +100,8 @@ export const EditorPanel = defineComponent({
   name: 'EditorPanel',
   inheritAttrs: false,
   props: {
-    /** Extra classes for the panel's root element. */
-    className: { type: String, required: false, default: undefined },
+    className: String,
+    children: childrenProp,
     /**
      * Render the editor read-only (Monaco `readOnly`) — for read-only project
      * VIEWERS, whose file writes the server rejects anyway.
@@ -151,7 +152,7 @@ export const EditorPanel = defineComponent({
       default: undefined,
     },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const editorProvider = useEditorProvider()
@@ -442,6 +443,7 @@ export const EditorPanel = defineComponent({
                 : null,
             ],
           ),
+          ...content(slots.default, props.children),
         ],
       )
   },

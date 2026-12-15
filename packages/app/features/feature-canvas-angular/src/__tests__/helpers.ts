@@ -126,10 +126,11 @@ export const mountNode = (props: Record<string, unknown>, inner = ''): Promise<M
  * Mounts a `CanvasEdge`.
  *
  * @param props - The edge's props.
+ * @param inner - Projected children.
  * @returns The mounted host.
  */
-export const mountEdge = (props: Record<string, unknown>): Promise<Mounted> =>
-  mount(CanvasEdge, 'svg', `mol-canvas-edge ${EDGE_BIND}`, props)
+export const mountEdge = (props: Record<string, unknown>, inner = ''): Promise<Mounted> =>
+  mount(CanvasEdge, 'svg', `mol-canvas-edge ${EDGE_BIND}`, props, inner)
 
 /**
  * Dispatches a real pointer event, as a browser does.

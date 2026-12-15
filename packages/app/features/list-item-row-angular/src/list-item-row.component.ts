@@ -4,19 +4,179 @@
  * @module
  */
 
-import { Component, type ElementRef, ViewChild } from '@angular/core'
+import { NgTemplateOutlet } from '@angular/common'
+import {
+  Component,
+  ElementRef,
+  inject,
+  Renderer2,
+  type TemplateRef,
+  ViewChild,
+} from '@angular/core'
 
 import {
   MolPlacement,
+  placeContentBefore,
   setElementPresent,
   type SlotReader,
   usePlacement,
 } from '@molecule/app-angular'
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
-import { OptimisticToggleButton } from '@molecule/app-ui-angular'
+import { asTemplate, OptimisticToggleButton } from '@molecule/app-ui-angular'
 
 import type { ListItemRowClassNames, ListItemRowProps } from './types.js'
+
+/**
+ * The text React renders for a node-valued prop: a string or number as text,
+ * and nothing for a node (which renders through a template outlet instead).
+ *
+ * @param value - The prop value.
+ * @returns The text, or the empty string.
+ */
+const textOf = (value: unknown): string => {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number') return String(value)
+  return ''
+}
+
+/** Leading media/icon region of a list-item row. */
+@Component({
+  selector: 'div[mol-list-item-row-leading]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class ListItemRowLeading {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the leading styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.shrink0, this.className)
+  }
+}
+
+/** Flexible text column region of a list-item row. */
+@Component({
+  selector: 'div[mol-list-item-row-body]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class ListItemRowBody {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the body styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex1, cm.stack(0), this.className)
+  }
+}
+
+/** Primary title line of a list-item row. */
+@Component({
+  selector: 'div[mol-list-item-row-title]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class ListItemRowTitle {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the title styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'), this.className)
+  }
+}
+
+/** Secondary subtitle line of a list-item row. */
+@Component({
+  selector: 'div[mol-list-item-row-subtitle]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class ListItemRowSubtitle {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the subtitle styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('sm'), this.className)
+  }
+}
+
+/** Tertiary metadata line of a list-item row. */
+@Component({
+  selector: 'div[mol-list-item-row-metadata]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class ListItemRowMetadata {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the metadata styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('xs'), this.className)
+  }
+}
+
+/** Trailing actions region positioned above the row open target. */
+@Component({
+  selector: 'div[mol-list-item-row-actions]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class ListItemRowActions {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the actions styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.shrink0, cm.position('relative'), this.className)
+  }
+}
 
 /**
  * ListItemRow component.
@@ -48,8 +208,9 @@ import type { ListItemRowClassNames, ListItemRowProps } from './types.js'
   selector: 'div[mol-list-item-row]',
   standalone: true,
   hostDirectives: [MolPlacement],
-  imports: [OptimisticToggleButton],
+  imports: [NgTemplateOutlet, OptimisticToggleButton],
   inputs: [
+    'children',
     'title',
     'subtitle',
     'metadata',
@@ -72,6 +233,7 @@ import type { ListItemRowClassNames, ListItemRowProps } from './types.js'
   },
   template: `@if (isLink()) {
       <a
+        #openControl
         [attr.href]="href"
         [attr.aria-labelledby]="nameId"
         data-mol-id="list-item-row-open"
@@ -80,6 +242,7 @@ import type { ListItemRowClassNames, ListItemRowProps } from './types.js'
       ></a>
     } @else if (onClick) {
       <button
+        #openControl
         type="button"
         [attr.aria-labelledby]="nameId"
         [attr.disabled]="disabled ? '' : null"
@@ -95,8 +258,8 @@ import type { ListItemRowClassNames, ListItemRowProps } from './types.js'
       }
       <ng-content select="[slot=leading]"></ng-content>
     </div>
-    <div [class]="stackClass()">
-      <div [attr.id]="hasOpenAction() ? nameId : null" [class]="titleClass()">
+    <div #textColumn [class]="stackClass()">
+      <div #titleWrap [attr.id]="hasOpenAction() ? nameId : null" [class]="titleClass()">
         @if (titleText()) {
           {{ titleText() }}
         }
@@ -138,9 +301,18 @@ import type { ListItemRowClassNames, ListItemRowProps } from './types.js'
         {{ actionsText() }}
       }
       <ng-content select="[slot=actions]"></ng-content>
-    </div>`,
+    </div>
+    <span #defaultContent
+      ><ng-content></ng-content>
+      @if (childrenTemplate(); as tpl) {
+        <ng-container [ngTemplateOutlet]="tpl" />
+      }
+      {{ childrenText() }}</span
+    >`,
 })
 export class ListItemRow {
+  /** Content supplied as an input or projected inside the row. */
+  children?: unknown
   /** Title — first line (string/number renders as text; nodes are `[slot=title]` content). */
   title?: unknown
   /** Optional second line (string/number as text; nodes are `[slot=subtitle]` content). */
@@ -178,17 +350,44 @@ export class ListItemRow {
   /** The title line's id — the open button's `aria-labelledby` (React's `useId`). */
   readonly nameId = `list-item-row-title-${ListItemRow.nextNameId++}`
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef)
+  private readonly renderer = inject(Renderer2)
+
+  /** The full-row open button or anchor, when active. */
+  @ViewChild('openControl') openControl?: ElementRef<HTMLElement>
   /** The leading wrapper (absent when no leading value and the slot is empty). */
   @ViewChild('leadingWrap') leadingWrap?: ElementRef<HTMLElement>
+  /** The middle text column (absent when purely composed with children). */
+  @ViewChild('textColumn') textColumn?: ElementRef<HTMLElement>
+  /** The title line inside the text column. */
+  @ViewChild('titleWrap') titleWrap?: ElementRef<HTMLElement>
   /** The subtitle line (absent when no subtitle value and the slot is empty). */
   @ViewChild('subtitleWrap') subtitleWrap?: ElementRef<HTMLElement>
   /** The metadata line (absent when no metadata value and the slot is empty). */
   @ViewChild('metadataWrap') metadataWrap?: ElementRef<HTMLElement>
   /** The actions wrapper (absent when no actions value and the slot is empty). */
   @ViewChild('actionsWrap') actionsWrap?: ElementRef<HTMLElement>
+  /** Capture point for default projected children. */
+  @ViewChild('defaultContent') defaultContent?: ElementRef<HTMLElement>
 
   constructor() {
     usePlacement((hasContent) => this.reconcile(hasContent))
+  }
+
+  /**
+   * Reads children passed as text.
+   * @returns The plain-text children input.
+   */
+  childrenText(): string {
+    return textOf(this.children)
+  }
+
+  /**
+   * Reads children passed as a template.
+   * @returns The template supplied as children, when present.
+   */
+  childrenTemplate(): TemplateRef<unknown> | null {
+    return asTemplate(this.children)
   }
 
   /**
@@ -388,16 +587,39 @@ export class ListItemRow {
    * @param hasContent - Reads whether a slot has content.
    */
   private reconcile(hasContent: SlotReader): void {
+    const content = this.defaultContent?.nativeElement
+    const composed = hasContent(content)
     const leading = this.leadingWrap?.nativeElement
+    const titleEl = this.titleWrap?.nativeElement
     const subtitle = this.subtitleWrap?.nativeElement
     const metadata = this.metadataWrap?.nativeElement
     const actions = this.actionsWrap?.nativeElement
+    const hasTitle = this.titleText() !== '' || hasContent(titleEl)
+    const hasSubtitle = this.subtitleText() !== '' || hasContent(subtitle)
+    const hasMetadata = this.metadataText() !== '' || hasContent(metadata)
+    const showTextColumn = !composed || hasTitle || hasSubtitle || hasMetadata
     setElementPresent(leading, this.leadingText() !== '' || hasContent(leading))
-    setElementPresent(subtitle, this.subtitleText() !== '' || hasContent(subtitle))
-    setElementPresent(metadata, this.metadataText() !== '' || hasContent(metadata))
+    setElementPresent(this.textColumn?.nativeElement, showTextColumn)
+    setElementPresent(subtitle, hasSubtitle)
+    setElementPresent(metadata, hasMetadata)
     setElementPresent(
       actions,
       this.actionsText() !== '' || hasContent(actions) || Boolean(this.toggle),
     )
+    setElementPresent(content, false)
+    placeContentBefore(content, content)
+
+    const contentId = `${this.nameId}-content`
+    const root = this.host.nativeElement
+    const open = this.openControl?.nativeElement
+    const labelFromRow = !!open && composed && !hasTitle
+    if (labelFromRow && !root.id) this.renderer.setAttribute(root, 'id', contentId)
+    if (!labelFromRow && root.id === contentId) this.renderer.removeAttribute(root, 'id')
+    if (open) {
+      const labelledBy = labelFromRow ? root.id : this.nameId
+      if (open.getAttribute('aria-labelledby') !== labelledBy) {
+        this.renderer.setAttribute(open, 'aria-labelledby', labelledBy)
+      }
+    }
   }
 }

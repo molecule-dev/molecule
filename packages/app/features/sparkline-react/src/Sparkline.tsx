@@ -2,7 +2,7 @@ import type { ReactElement } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
 import { getClassMap } from '@molecule/app-ui'
-import { Circle, Polyline, Rect, Svg } from '@molecule/app-ui-react/elements'
+import { Circle, Polyline, Rect, type ShapeNode, Svg } from '@molecule/app-ui-react/elements'
 
 /** Props for the {@link Sparkline} component. */
 export interface SparklineProps {
@@ -23,6 +23,8 @@ export interface SparklineProps {
   ariaLabel?: string
   /** Extra classes. */
   className?: string
+  /** Optional SVG children rendered inside the `<svg>` element. */
+  children?: ShapeNode
 }
 
 /**
@@ -39,6 +41,7 @@ export function Sparkline({
   color = 'currentColor',
   ariaLabel,
   className,
+  children,
 }: SparklineProps): ReactElement | null {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -76,6 +79,7 @@ export function Sparkline({
         })}
       {variant === 'dot' &&
         values.map((v, i) => <Circle key={i} cx={i * stepX} cy={y(v)} r={1.5} fill={color} />)}
+      {children}
     </Svg>
   )
 }

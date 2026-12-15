@@ -554,4 +554,26 @@ describe('<ThreeViewer>', () => {
     )
     expect(controlsInstances[0].autoRotate).toBe(true)
   })
+
+  it('merges className onto the outer wrapper', () => {
+    const { container } = render(
+      <Wrap>
+        <ThreeViewer src="/models/x.glb" className="tv-cls" />
+      </Wrap>,
+    )
+    const root = container.querySelector('[data-mol-id="three-viewer"]')
+    expect(root?.className).toContain('tv-cls')
+  })
+
+  it('renders custom children inside the viewer container', () => {
+    const { container } = render(
+      <Wrap>
+        <ThreeViewer src="/models/x.glb">
+          <div data-hud="overlay">HUD</div>
+        </ThreeViewer>
+      </Wrap>,
+    )
+    const hud = container.querySelector('[data-mol-id="three-viewer"] [data-hud="overlay"]')
+    expect(hud?.textContent).toBe('HUD')
+  })
 })

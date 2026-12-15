@@ -51,6 +51,7 @@ export const GpaCard = defineComponent({
     trend: { type: String as PropType<GpaTrend>, default: undefined },
     trendLabel: null,
     className: String,
+    children: null,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -146,6 +147,7 @@ export const GpaCard = defineComponent({
                       ],
                     )
                   : null,
+                ...slotOrProp(slots.default, props.children),
               ],
             ),
           ],

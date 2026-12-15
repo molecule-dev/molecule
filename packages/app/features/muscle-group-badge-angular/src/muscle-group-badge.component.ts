@@ -222,7 +222,8 @@ function translatedLabel(t: TranslateFunction, group: MuscleGroup): string {
         }
       }
     </svg>
-    <span [class]="labelClasses()" data-mol-id="muscle-group-label">{{ resolvedLabel() }}</span>`,
+    <span [class]="labelClasses()" data-mol-id="muscle-group-label">{{ resolvedLabel() }}</span>
+    <ng-content></ng-content>`,
 })
 export class MuscleGroupBadge {
   /** The muscle group represented by this badge. */

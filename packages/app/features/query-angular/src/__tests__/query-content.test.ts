@@ -464,3 +464,27 @@ it("renders React's elements with no host or capture element of its own", async 
   await view.settle()
   expect(children()).toEqual(['i', 'article', 'i'])
 })
+
+it('wraps rendered content when className is provided', async () => {
+  const Host = hostOf(
+    `<mol-query-content [query]="model.query" className="qc-wrap" [children]="content"></mol-query-content>
+    <ng-template #content let-doc><p>{{ doc.name }}</p></ng-template>`,
+    { query: { data: { name: 'Alpha' }, status: 'success', error: undefined } },
+    [QueryContent],
+  )
+  const view = await mounted(mountComponent<object>(Host))
+  const wrapper = view.host.firstElementChild as HTMLElement | null
+  expect(wrapper?.tagName).toBe('DIV')
+  expect(wrapper?.className).toBe('qc-wrap')
+  expect(wrapper?.textContent).toBe('Alpha')
+})
+
+it('renders static children when the document loads', async () => {
+  const Host = hostOf(
+    `<mol-query-content [query]="model.query"><p>Loaded static content</p></mol-query-content>`,
+    { query: { data: { name: 'Alpha' }, status: 'success', error: undefined } },
+    [QueryContent],
+  )
+  const view = await mounted(mountComponent<object>(Host))
+  expect(view.host.textContent).toBe('Loaded static content')
+})

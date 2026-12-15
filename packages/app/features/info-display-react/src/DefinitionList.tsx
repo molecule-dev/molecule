@@ -16,7 +16,9 @@ export interface DefinitionField {
 /** Props for {@link DefinitionList}. */
 export interface DefinitionListProps {
   /** Fields to render. */
-  fields: DefinitionField[]
+  fields?: DefinitionField[]
+  /** Content following the fields. */
+  children?: ReactNode
   /** Grid column count. */
   columns?: 1 | 2 | 3
   /** Extra classes. */
@@ -30,7 +32,8 @@ export interface DefinitionListProps {
  * @param props - Component props (see {@link DefinitionListProps}).
  */
 export function DefinitionList({
-  fields,
+  fields = [],
+  children,
   columns = 1,
   className,
 }: DefinitionListProps): JSX.Element {
@@ -61,6 +64,7 @@ export function DefinitionList({
           </Box>
         </Box>
       ))}
+      {children}
     </Box>
   )
 }

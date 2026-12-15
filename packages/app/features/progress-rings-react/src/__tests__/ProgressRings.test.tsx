@@ -235,4 +235,24 @@ describe('<ProgressRings>', () => {
       expect(arc?.getAttribute('stroke-linecap')).toBe('round')
     })
   })
+
+  describe('composability', () => {
+    it('renders children inside the root SVG', () => {
+      const { container } = render(
+        <ProgressRings rings={[{ value: 1, max: 2, color: '#a' }]}>
+          <text data-testid="ring-overlay">50%</text>
+        </ProgressRings>,
+      )
+      const svg = container.querySelector('svg')
+      const child = svg?.querySelector('[data-testid="ring-overlay"]')
+      expect(child?.textContent).toBe('50%')
+    })
+
+    it('merges className onto the root element', () => {
+      const { container } = render(
+        <ProgressRings className="custom-rings" rings={[{ value: 1, max: 2, color: '#a' }]} />,
+      )
+      expect(container.querySelector('svg')?.getAttribute('class')).toContain('custom-rings')
+    })
+  })
 })

@@ -369,4 +369,40 @@ describe('<NowPlayingBar>', () => {
     expect(host.querySelector('img')).toBeNull()
     expect(host.querySelector('[data-mol-id="now-playing-bar-artwork"]')).not.toBeNull()
   })
+
+  it('renders children and merges className onto the root element', () => {
+    const host = mount(() => (
+      <NowPlayingBar
+        track={baseTrack}
+        isPlaying={false}
+        currentTime={0}
+        duration={180}
+        className="custom-bar"
+        {...required}
+      >
+        <span data-mol-id="custom-child">Extra</span>
+      </NowPlayingBar>
+    ))
+    const root = host.querySelector('[data-mol-id="now-playing-bar"]')!
+    expect(root.className).toContain('custom-bar')
+    expect(root.querySelector('[data-mol-id="custom-child"]')?.textContent).toBe('Extra')
+  })
+
+  it('renders children in the empty state', () => {
+    const host = mount(() => (
+      <NowPlayingBar
+        track={null}
+        isPlaying={false}
+        currentTime={0}
+        duration={0}
+        className="empty-bar"
+        {...required}
+      >
+        <span data-mol-id="empty-child">Browse</span>
+      </NowPlayingBar>
+    ))
+    const root = host.querySelector('[data-mol-id="now-playing-bar"]')!
+    expect(root.className).toContain('empty-bar')
+    expect(root.querySelector('[data-mol-id="empty-child"]')?.textContent).toBe('Browse')
+  })
 })

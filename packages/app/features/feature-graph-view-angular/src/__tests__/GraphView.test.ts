@@ -264,4 +264,24 @@ describe('<GraphView>', () => {
     expect(parts).toHaveLength(4)
     for (const v of parts) expect(Number.isFinite(v)).toBe(true)
   })
+
+  it('merges className onto the root element', async () => {
+    const m = await render({ nodes: [], edges: [], className: 'gv-custom' })
+    const root = m.host.querySelector('[data-mol-id="graph-view"]')
+    expect(root?.className.split(' ')).toContain('gv-custom')
+  })
+
+  it('renders children when provided', async () => {
+    const template =
+      `<div mol-graph-view [nodes]="p['nodes']" [edges]="p['edges']" [layout]="p['layout']">` +
+      `<div data-child="legend">Graph legend</div></div>`
+    const m = await mount(template, GraphView as Type<unknown>, {
+      nodes: [node('a')],
+      edges: [],
+      layout: 'circular',
+    })
+    mounted.push(m)
+    const legend = m.host.querySelector('[data-child="legend"]')
+    expect(legend?.textContent).toBe('Graph legend')
+  })
 })

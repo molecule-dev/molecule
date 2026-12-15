@@ -111,6 +111,13 @@ import { copyTextWithFallback } from '@molecule/app-clipboard'
 
 const { CopyLinkField } = await import('../copy-link-field.component.js')
 const { ShareLinkCard } = await import('../share-link-card.component.js')
+const {
+  ShareLinkCardDescription,
+  ShareLinkCardFooter,
+  ShareLinkCardHeader,
+  ShareLinkCardQr,
+  ShareLinkCardTitle,
+} = await import('../share-link-card-parts.component.js')
 
 const copyTextWithFallbackMock = vi.mocked(copyTextWithFallback)
 
@@ -140,13 +147,14 @@ interface Mounted {
  */
 async function mount(
   template: string,
-  component: Type<unknown>,
+  component: Type<unknown> | Type<unknown>[],
   props: Record<string, unknown> = {},
 ): Promise<Mounted> {
+  const imports = Array.isArray(component) ? component : [component]
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [component],
+    imports,
     changeDetection: ChangeDetectionStrategy.Eager,
     template,
   })(
@@ -336,6 +344,62 @@ describe('ShareLinkCard', () => {
     const card = m.host.querySelector('[data-mol-id="share-x"]')
     expect(card).not.toBeNull()
     expect(card?.getAttribute('class')).toContain('slc-cls')
+  })
+
+  it('renders children directly without requiring url', async () => {
+    const m = await renderCard(
+      { className: 'slc-custom', dataMolId: 'share-custom' },
+      '<span data-custom>Custom share</span>',
+    )
+    const card = m.host.querySelector('[data-mol-id="share-custom"]')
+    expect(card?.getAttribute('class')).toContain('slc-custom')
+    expect(m.host.querySelector('[data-custom]')?.textContent).toBe('Custom share')
+    expect(m.host.querySelector('input')).toBeNull()
+  })
+
+  it('renders children alongside legacy content', async () => {
+    const m = await renderCard(
+      { url: 'https://x.test/share' },
+      '<em data-extra>Expires in 7 days</em>',
+    )
+    expect(m.host.querySelector('input')?.getAttribute('value')).toBe('https://x.test/share')
+    expect(m.host.querySelector('[data-extra]')?.textContent).toBe('Expires in 7 days')
+  })
+
+  it('renders compound sub-components with children and className', async () => {
+    const m = await mount(
+      `<div mol-share-link-card className="slc-root">
+        <header mol-share-link-card-header className="slc-hdr" dataMolId="hdr">
+          <h3 mol-share-link-card-title className="slc-title" dataMolId="ttl">Share</h3>
+          <p mol-share-link-card-description className="slc-desc" dataMolId="desc">Anyone with the link</p>
+        </header>
+        <div mol-share-link-card-qr className="slc-qr" dataMolId="qr">QR</div>
+        <div mol-share-link-card-footer className="slc-ftr" dataMolId="ftr">Done</div>
+      </div>`,
+      [
+        ShareLinkCard as Type<unknown>,
+        ShareLinkCardHeader as Type<unknown>,
+        ShareLinkCardTitle as Type<unknown>,
+        ShareLinkCardDescription as Type<unknown>,
+        ShareLinkCardQr as Type<unknown>,
+        ShareLinkCardFooter as Type<unknown>,
+      ],
+    )
+    mounted.push(m)
+    expect(m.host.querySelector('header[data-mol-id="hdr"]')?.getAttribute('class')).toContain(
+      'slc-hdr',
+    )
+    expect(m.host.querySelector('h3[data-mol-id="ttl"]')?.getAttribute('class')).toContain(
+      'slc-title',
+    )
+    expect(m.host.querySelector('p[data-mol-id="desc"]')?.getAttribute('class')).toContain(
+      'slc-desc',
+    )
+    expect(m.host.querySelector('div[data-mol-id="qr"]')?.getAttribute('class')).toContain('slc-qr')
+    expect(m.host.querySelector('div[data-mol-id="ftr"]')?.getAttribute('class')).toContain(
+      'slc-ftr',
+    )
+    expect(m.host.textContent).toContain('Anyone with the link')
   })
 
   it('keeps a consumer list in order when an item is inserted in the middle of the title slot', async () => {

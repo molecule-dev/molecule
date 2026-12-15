@@ -24,6 +24,8 @@ export interface NodeEditorSectionProps {
   htmlFor?: string
   /** Stack gap between section header and children (default 3). */
   gap?: 1 | 2 | 3 | 4 | 5 | 6 | 8
+  /** Extra classes merged onto the root wrapper. */
+  className?: string
 }
 
 /** Labeled section. */
@@ -33,10 +35,11 @@ export function NodeEditorSection({
   trailing,
   htmlFor,
   gap = 3,
+  className,
 }: NodeEditorSectionProps): JSX.Element {
   const cm = getClassMap()
   return (
-    <Box as="div" className={cm.stack(gap)}>
+    <Box as="div" className={cm.cn(cm.stack(gap), className)}>
       <Box as="div" className={cm.flex({ justify: 'between', align: 'center' })}>
         <Text
           as="label"

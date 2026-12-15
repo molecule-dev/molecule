@@ -41,33 +41,34 @@ const SCROLL_STYLE = { overflowX: 'auto', whiteSpace: 'nowrap' } as const
     '[style]': 'inlineStyleText()',
   },
   template: `@for (tab of visibleTabs(); track tab.id) {
-    <button
-      type="button"
-      role="tab"
-      [attr.aria-selected]="isActive(tab)"
-      [attr.data-state]="isActive(tab) ? 'active' : 'inactive'"
-      [attr.data-mol-id]="'tab-filter-' + tab.id"
-      [disabled]="tab.disabled ?? false"
-      (click)="select(tab)"
-      [class]="tabClasses(tab)"
-    >
-      <span [class]="rowClasses()">
-        @if (asTemplate(tab.icon); as iconTemplate) {
-          <ng-container [ngTemplateOutlet]="iconTemplate" />
-        }
-        <span>
-          @if (asTemplate(tab.label); as labelTemplate) {
-            <ng-container [ngTemplateOutlet]="labelTemplate" />
-          } @else {
-            {{ tab.label }}
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="isActive(tab)"
+        [attr.data-state]="isActive(tab) ? 'active' : 'inactive'"
+        [attr.data-mol-id]="'tab-filter-' + tab.id"
+        [disabled]="tab.disabled ?? false"
+        (click)="select(tab)"
+        [class]="tabClasses(tab)"
+      >
+        <span [class]="rowClasses()">
+          @if (asTemplate(tab.icon); as iconTemplate) {
+            <ng-container [ngTemplateOutlet]="iconTemplate" />
+          }
+          <span>
+            @if (asTemplate(tab.label); as labelTemplate) {
+              <ng-container [ngTemplateOutlet]="labelTemplate" />
+            } @else {
+              {{ tab.label }}
+            }
+          </span>
+          @if (tab.count !== undefined) {
+            <span [class]="countClasses()">{{ formatCount(tab.count) }}</span>
           }
         </span>
-        @if (tab.count !== undefined) {
-          <span [class]="countClasses()">{{ formatCount(tab.count) }}</span>
-        }
-      </span>
-    </button>
-  }`,
+      </button>
+    }
+    <ng-content></ng-content>`,
 })
 export class TabFilter {
   /** Tabs to render. */

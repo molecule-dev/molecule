@@ -29,6 +29,7 @@ import { hasText, isTemplate, textOf } from './nodes.js'
   standalone: true,
   imports: [NgTemplateOutlet, Button, Textarea],
   inputs: [
+    'children',
     'onSubmit',
     'placeholder',
     'submitOnEnter',
@@ -41,9 +42,11 @@ import { hasText, isTemplate, textOf } from './nodes.js'
     '[class]': 'classes()',
   },
   // prettier-ignore
-  template: `@if (leadingTemplate(); as leadTpl) {<ng-container [ngTemplateOutlet]="leadTpl" />}@else if (hasText(leading)) {{{ textOf(leading) }}}<ng-content select="[slot=leading]"></ng-content><div mol-textarea [className]="cm().flex1" [value]="value()" (change)="onInput($event)" [placeholder]="placeholderText()" [disabled]="!!disabled" (keydown)="onKey($event)"></div>@if (trailingTemplate(); as trailTpl) {<ng-container [ngTemplateOutlet]="trailTpl" />}@else if (hasText(trailing)) {{{ textOf(trailing) }}}<ng-content select="[slot=trailing]"></ng-content><button mol-button type="button" (click)="submit()" [disabled]="disabled || !value().trim()">{{ sendText() }}</button>`,
+  template: `@if (leadingTemplate(); as leadTpl) {<ng-container [ngTemplateOutlet]="leadTpl" />}@else if (hasText(leading)) {{{ textOf(leading) }}}<ng-content select="[slot=leading]"></ng-content><div mol-textarea [className]="cm().flex1" [value]="value()" (change)="onInput($event)" [placeholder]="placeholderText()" [disabled]="!!disabled" (keydown)="onKey($event)"></div>@if (trailingTemplate(); as trailTpl) {<ng-container [ngTemplateOutlet]="trailTpl" />}@else if (hasText(trailing)) {{{ textOf(trailing) }}}<ng-content select="[slot=trailing]"></ng-content><button mol-button type="button" (click)="submit()" [disabled]="disabled || !value().trim()">{{ sendText() }}</button><ng-content></ng-content>@if (childrenTemplate(); as childrenTpl) {<ng-container [ngTemplateOutlet]="childrenTpl" />}@else if (hasText(children)) {{{ textOf(children) }}}`,
 })
 export class MessageComposer {
+  /** Optional extra controls rendered at the end of the composer bar. */
+  children?: TemplateRef<unknown> | string | null
   /** Called when the user submits (React's `onSubmit`). */
   onSubmit?: (value: string) => void
   /** Optional placeholder. */
@@ -121,6 +124,14 @@ export class MessageComposer {
    */
   trailingTemplate(): TemplateRef<unknown> | null {
     return isTemplate(this.trailing) ? this.trailing : null
+  }
+
+  /**
+   * The children input as a template, when the caller passed a node.
+   * @returns The template, or null.
+   */
+  childrenTemplate(): TemplateRef<unknown> | null {
+    return isTemplate(this.children) ? this.children : null
   }
 
   /**

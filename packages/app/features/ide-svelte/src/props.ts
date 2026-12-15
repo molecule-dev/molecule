@@ -34,6 +34,10 @@ import type { ChatItemErrorInfo, UpgradeCtaContext } from './types.js'
 
 /** Props for `ActivityCard` — the React prop names, React's own contract. */
 export interface ActivityCardProps {
+  /** Additional content inside the component. */
+  children?: Snippet | string
+  /** Extra classes merged onto the root element. */
+  className?: string
   /** The captured activity to render. */
   activity: Activity
   /**
@@ -57,6 +61,10 @@ export type TestsStatus = 'loading' | 'ready' | 'error' | 'unavailable'
 
 /** Props for `TestsCard` — the React prop names, React's own contract. */
 export interface TestsCardProps {
+  /** Additional content inside the component. */
+  children?: Snippet | string
+  /** Extra classes merged onto the root element. */
+  className?: string
   /** Every discovered test (unfiltered). */
   tests: TestItem[]
   /** How the listing went. */
@@ -98,6 +106,10 @@ export interface TestsCardProps {
 
 /** Props for `UserAvatar` — the React prop names, React's own contract. */
 export interface UserAvatarProps {
+  /** Additional content inside the component. */
+  children?: Snippet | string
+  /** Extra classes merged onto the root element. */
+  className?: string
   /**
    * The signed-in user's avatar — an inline `data:image/*` URI or an
    * `http(s)` URL from their profile metadata. Unsafe / unset / oversized
@@ -129,8 +141,10 @@ export interface UserAvatarProps {
  * unless the host drives it through the controlled props.
  */
 export interface ChatPanelProps {
-  /** The project the conversation belongs to. */
-  projectId: string
+  /** Additional content inside the component. */
+  children?: Snippet | string
+  /** The project to load. Omit to use the panel with host content alone. */
+  projectId?: string
   /** The chat endpoint; defaults to `/projects/:id/chat`. */
   endpoint?: string
   /** Auto-sends this message once on mount (a prompt handed over from the landing page). */
@@ -292,6 +306,8 @@ export interface ChatPanelProps {
  * Svelte snippets where React takes `ReactNode`.
  */
 export interface PreviewPanelProps {
+  /** Additional content inside the component. */
+  children?: Snippet | string
   /** Custom loading indicator shown while the dev server is starting. */
   loadingIndicator?: Snippet
   /**
@@ -361,6 +377,10 @@ export interface PreviewPanelProps {
 
 /** Props for `ChatTimestamp` — the React prop names, React's own contract. */
 export interface ChatTimestampProps {
+  /** Additional content inside the component. */
+  children?: Snippet | string
+  /** Extra classes merged onto the root element. */
+  className?: string
   /** Epoch milliseconds of the message or event. */
   timestamp: number
   /**
@@ -409,6 +429,8 @@ export interface QuickPickerItem {
  * React prop names.
  */
 export interface QuickPickerProps {
+  /** Additional content inside the component. */
+  children?: Snippet | string
   /** Items to display and filter. */
   items: QuickPickerItem[]
   /** Placeholder text for the search input. */
@@ -431,7 +453,7 @@ export interface SidebarTabsProps {
   /** Called when the user switches tabs. */
   onTabChange: (tab: 'files' | 'search') => void
   /** Tab content rendered below the tab buttons (the `children` snippet). */
-  children?: Snippet
+  children?: Snippet | string
   className?: string
 }
 

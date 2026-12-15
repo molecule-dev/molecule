@@ -15,7 +15,8 @@
   import { findActiveChapterIndex, formatTimestamp } from './timestamps.js'
   import type { Chapter, ChapterListProps } from './types.js'
 
-  let { chapters, currentTime, onSeek, className, rowTrailing }: ChapterListProps = $props()
+  let { chapters, currentTime, onSeek, className, children, rowTrailing }: ChapterListProps =
+    $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
@@ -118,6 +119,7 @@
     class={cm.cn(cm.sp('p', 3), className)}
   >
     <p class={cm.cn(cm.textSize('sm'))} data-mol-id="chapter-list-empty">{emptyLabel}</p>
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </div>
 {:else}
   <ul
@@ -153,5 +155,6 @@
         {/if}
       </li>
     {/each}
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </ul>
 {/if}

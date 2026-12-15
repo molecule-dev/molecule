@@ -80,8 +80,10 @@ export const SpreadsheetGrid = defineComponent({
     viewportHeight: { type: Number, default: 360 },
     dataMolId: String,
     renderCell: Function as PropType<SpreadsheetGridProps['renderCell']>,
+    className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const scrollLeft = ref(0)
@@ -364,6 +366,13 @@ export const SpreadsheetGrid = defineComponent({
 
     return (): VNode => {
       const layout = computeLayout(geometry(), cm)
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? Array.isArray(props.children)
+            ? props.children
+            : [props.children]
+          : []
 
       return h(
         'div',
@@ -374,7 +383,7 @@ export const SpreadsheetGrid = defineComponent({
           'aria-rowcount': props.rows,
           'aria-colcount': props.columns,
           'aria-label': t('spreadsheetGrid.label', undefined, { defaultValue: 'Spreadsheet' }),
-          class: layout.rootClasses,
+          class: cm.cn(layout.rootClasses, props.className),
           style: layout.rootStyle,
           onKeydown: handleKeyDown,
           onPaste: handlePasteEvent,
@@ -486,6 +495,7 @@ export const SpreadsheetGrid = defineComponent({
             },
             layout.totalText,
           ),
+          ...defaultChildren,
         ],
       )
     }

@@ -285,4 +285,19 @@ describe('<JoinCode>', () => {
     expect(getSlot(2).value).toBe('L')
     expect(getSlot(3).value).toBe('L')
   })
+
+  it('renders children and merges className onto the outer wrapper', () => {
+    const host = mount(() =>
+      h(
+        JoinCode,
+        { length: 4, className: 'custom-join-code' },
+        { default: () => h('span', { 'data-testid': 'join-code-extra' }, 'Extra action') },
+      ),
+    )
+    const group = host.querySelector('[role="group"]')
+    expect(group?.className).toContain('custom-join-code')
+    expect(group?.querySelector('[data-testid="join-code-extra"]')?.textContent).toBe(
+      'Extra action',
+    )
+  })
 })

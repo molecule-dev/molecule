@@ -7,6 +7,8 @@
  * @module
  */
 
+import type { JSX } from 'solid-js'
+
 /**
  * A single item rendered inside a NotificationFeed list.
  */
@@ -31,6 +33,8 @@ export interface FeedItem {
  * Props for the NotificationFeed component.
  */
 export interface NotificationFeedProps {
+  /** Additional list items rendered after the notifications. */
+  children?: JSX.Element
   /** Items to render, top to bottom. */
   items: ReadonlyArray<FeedItem>
   /** Aria-label for the underlying `<ul>`. */

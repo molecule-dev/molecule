@@ -107,6 +107,13 @@ import { copyTextWithFallback } from '@molecule/app-clipboard'
 
 const { CopyLinkField } = await import('../CopyLinkField.js')
 const { ShareLinkCard } = await import('../ShareLinkCard.js')
+const {
+  ShareLinkCardDescription,
+  ShareLinkCardFooter,
+  ShareLinkCardHeader,
+  ShareLinkCardQr,
+  ShareLinkCardTitle,
+} = await import('../ShareLinkCardParts.js')
 
 const copyTextWithFallbackMock = vi.mocked(copyTextWithFallback)
 
@@ -271,5 +278,52 @@ describe('ShareLinkCard', () => {
     })
     expect(markup).toContain('data-mol-id="share-x"')
     expect(markup).toContain('slc-cls')
+  })
+
+  it('renders children directly without requiring url', () => {
+    const markup = render(
+      ShareLinkCard,
+      { className: 'slc-custom', dataMolId: 'share-custom' },
+      { default: () => [h('span', { 'data-custom': '' }, 'Custom share')] },
+    )
+    expect(markup).toContain('slc-custom')
+    expect(markup).toContain('data-custom=""')
+    expect(markup).toContain('Custom share')
+    expect(markup).not.toContain('<input')
+  })
+
+  it('renders children alongside legacy content', () => {
+    const markup = render(
+      ShareLinkCard,
+      { url: 'https://x.test/share' },
+      { default: () => [h('em', { 'data-extra': '' }, 'Expires in 7 days')] },
+    )
+    expect(markup).toContain('value="https://x.test/share"')
+    expect(markup).toContain('Expires in 7 days')
+  })
+
+  it('renders compound sub-components with children and className', () => {
+    const markup = render(
+      ShareLinkCard,
+      { className: 'slc-root' },
+      {
+        default: () => [
+          h(ShareLinkCardHeader, { className: 'slc-hdr', dataMolId: 'hdr' }, () => [
+            h(ShareLinkCardTitle, { className: 'slc-title', dataMolId: 'ttl' }, () => ['Share']),
+            h(ShareLinkCardDescription, { className: 'slc-desc', dataMolId: 'desc' }, () => [
+              'Anyone with the link',
+            ]),
+          ]),
+          h(ShareLinkCardQr, { className: 'slc-qr', dataMolId: 'qr' }, () => ['QR']),
+          h(ShareLinkCardFooter, { className: 'slc-ftr', dataMolId: 'ftr' }, () => ['Done']),
+        ],
+      },
+    )
+    expect(markup).toContain('slc-hdr')
+    expect(markup).toContain('slc-title')
+    expect(markup).toContain('slc-desc')
+    expect(markup).toContain('slc-qr')
+    expect(markup).toContain('slc-ftr')
+    expect(markup).toContain('Anyone with the link')
   })
 })

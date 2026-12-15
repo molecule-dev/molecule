@@ -5,7 +5,14 @@
  */
 
 import { NgTemplateOutlet } from '@angular/common'
-import { Component, type ElementRef, type TemplateRef, ViewChild } from '@angular/core'
+import {
+  Component,
+  ElementRef,
+  inject,
+  Renderer2,
+  type TemplateRef,
+  ViewChild,
+} from '@angular/core'
 
 import {
   MolPlacement,
@@ -51,6 +58,175 @@ const textOf = (value: unknown): string => {
   return ''
 }
 
+/** The flexible column for message content. */
+@Component({
+  selector: 'div[mol-inbox-row-body]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+    '[style.min-width]': '"0px"',
+  },
+  template: '<ng-content></ng-content>',
+})
+export class InboxRowBody {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the body styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex1, cm.stack(0), this.className)
+  }
+}
+
+/** The sender name. */
+@Component({
+  selector: 'span[mol-inbox-row-sender]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class InboxRowSender {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the sender styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('sm'), this.className)
+  }
+}
+
+/** The subject line. */
+@Component({
+  selector: 'span[mol-inbox-row-subject]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class InboxRowSubject {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the subject styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('sm'), this.className)
+  }
+}
+
+/** The message preview. */
+@Component({
+  selector: 'span[mol-inbox-row-preview]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+    '[style.opacity]': '0.6',
+  },
+  template: '<ng-content></ng-content>',
+})
+export class InboxRowPreview {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the preview styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('sm'), cm.sp('ml', 2), this.className)
+  }
+}
+
+/** The group of message labels. */
+@Component({
+  selector: 'span[mol-inbox-row-labels]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class InboxRowLabels {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the labels styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ align: 'center', gap: 'xs' }), cm.position('relative'), this.className)
+  }
+}
+
+/** The selection control above the row open button. */
+@Component({
+  selector: 'span[mol-inbox-row-selection]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class InboxRowSelection {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the selection styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.position('relative'), this.className)
+  }
+}
+
+/** The message timestamp. */
+@Component({
+  selector: 'span[mol-inbox-row-timestamp]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class InboxRowTimestamp {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the timestamp styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('xs'), cm.shrink0, this.className)
+  }
+}
+
 /**
  * InboxRow component.
  *
@@ -83,6 +259,7 @@ const textOf = (value: unknown): string => {
   hostDirectives: [MolPlacement],
   imports: [Avatar, NgTemplateOutlet],
   inputs: [
+    'children',
     'sender',
     'senderAvatarSrc',
     'subject',
@@ -108,9 +285,11 @@ const textOf = (value: unknown): string => {
   // render. Everything is glued, and the preview's `— ` prefix is an explicit
   // interpolation.
   // prettier-ignore
-  template: `@if (onClick) {<button type="button" [attr.aria-labelledby]="openLabelledBy()" data-mol-id="inbox-row-open" (click)="handleClick()" [class]="openButtonClasses()" [style.background]="'transparent'" [style.border]="'none'" [style.padding]="'0px'"></button>}<span #selectionWrap [class]="selectionClasses()"><ng-content select="[slot=selectionSlot]"></ng-content>@if (selectionTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}</span>@if (onToggleStar !== undefined) {<button type="button" (click)="toggleStar($event)" [attr.aria-pressed]="starred ?? null" data-mol-id="inbox-row-star" [attr.aria-label]="starLabel()" [class]="starClasses()" [style.background]="'none'" [style.border]="'none'" [style.font-size]="'16px'">★</button>}@if (!hideAvatar) {<div mol-avatar [src]="senderAvatarSrc" [alt]="senderName()" [name]="senderName()" [size]="'sm'"></div>}<div [class]="stackClasses()" [style.min-width]="'0px'"><div #senderRow [class]="senderRowClasses()"><span [attr.id]="senderId()" [class]="senderSpanClasses()">{{ senderText() }}<ng-content select="[slot=sender]"></ng-content>@if (senderTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}</span><span #labelsWrap [class]="labelsClasses()"><ng-content select="[slot=labels]"></ng-content>@if (labelsTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}{{ labelsText() }}</span></div><div [class]="subjectRowClasses()" [style.min-width]="subjectRowMinWidth()" [style.overflow]="'hidden'" [style.text-overflow]="'ellipsis'" [style.white-space]="'nowrap'"><span [attr.id]="subjectId()" [class]="cm().textSize('sm')">{{ subjectText() }}<ng-content select="[slot=subject]"></ng-content>@if (subjectTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}</span><span #previewWrap [class]="previewClasses()" [style.opacity]="'0.6'">{{ '— ' }}<ng-content select="[slot=preview]"></ng-content>@if (previewTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}{{ previewText() }}</span></div></div>@if (hasAttachment) {<span [attr.aria-label]="attachmentLabel()">📎</span>}@if (unread) {<span aria-hidden="true" [class]="cm().bgTone('info')" [style.width]="'8px'" [style.height]="'8px'" [style.border-radius]="'50%'"></span>}<span #timestampWrap [class]="timestampClasses()"><ng-content select="[slot=timestamp]"></ng-content>@if (timestampTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}{{ timestampText() }}</span>`,
+  template: `@if (onClick) {<button #openButton type="button" [attr.aria-labelledby]="openLabelledBy()" data-mol-id="inbox-row-open" (click)="handleClick()" [class]="openButtonClasses()" [style.background]="'transparent'" [style.border]="'none'" [style.padding]="'0px'"></button>}<span #selectionWrap [class]="selectionClasses()"><ng-content select="[slot=selectionSlot]"></ng-content>@if (selectionTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}</span>@if (onToggleStar !== undefined) {<button type="button" (click)="toggleStar($event)" [attr.aria-pressed]="starred ?? null" data-mol-id="inbox-row-star" [attr.aria-label]="starLabel()" [class]="starClasses()" [style.background]="'none'" [style.border]="'none'" [style.font-size]="'16px'">★</button>}@if (!hideAvatar) {<div #avatar mol-avatar [src]="senderAvatarSrc" [alt]="senderName()" [name]="senderName()" [size]="'sm'"></div>}<div #message [class]="stackClasses()" [style.min-width]="'0px'"><div #senderRow [class]="senderRowClasses()"><span #senderWrap [attr.id]="senderId()" [class]="senderSpanClasses()">{{ senderText() }}<ng-content select="[slot=sender]"></ng-content>@if (senderTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}</span><span #labelsWrap [class]="labelsClasses()"><ng-content select="[slot=labels]"></ng-content>@if (labelsTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}{{ labelsText() }}</span></div><div [class]="subjectRowClasses()" [style.min-width]="subjectRowMinWidth()" [style.overflow]="'hidden'" [style.text-overflow]="'ellipsis'" [style.white-space]="'nowrap'"><span #subjectWrap [attr.id]="subjectId()" [class]="cm().textSize('sm')">{{ subjectText() }}<ng-content select="[slot=subject]"></ng-content>@if (subjectTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}</span><span #previewWrap [class]="previewClasses()" [style.opacity]="'0.6'">{{ '— ' }}<ng-content select="[slot=preview]"></ng-content>@if (previewTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}{{ previewText() }}</span></div></div>@if (hasAttachment) {<span [attr.aria-label]="attachmentLabel()">📎</span>}@if (unread) {<span aria-hidden="true" [class]="cm().bgTone('info')" [style.width]="'8px'" [style.height]="'8px'" [style.border-radius]="'50%'"></span>}<span #timestampWrap [class]="timestampClasses()"><ng-content select="[slot=timestamp]"></ng-content>@if (timestampTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}{{ timestampText() }}</span><span #defaultContent><ng-content></ng-content>@if (childrenTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}{{ childrenText() }}</span>`,
 })
 export class InboxRow {
+  /** Content supplied as an input or projected inside the row. */
+  children?: unknown
   /** Sender display (a `[slot=sender]` projection or a `TemplateRef`; a plain string names the avatar too). */
   sender?: unknown
   /** Avatar URL fallback for sender. */
@@ -144,6 +323,31 @@ export class InboxRow {
 
   /** This instance's row id (the open button's two naming ids' base). */
   private readonly rowId = rowId()
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef)
+  private readonly renderer = inject(Renderer2)
+
+  @ViewChild('openButton') private openButton?: ElementRef<HTMLButtonElement>
+  @ViewChild('avatar', { read: ElementRef }) private avatar?: ElementRef<HTMLElement>
+  @ViewChild('message') private message?: ElementRef<HTMLElement>
+  @ViewChild('senderWrap') private senderWrap?: ElementRef<HTMLElement>
+  @ViewChild('subjectWrap') private subjectWrap?: ElementRef<HTMLElement>
+  @ViewChild('defaultContent') private defaultContent?: ElementRef<HTMLElement>
+
+  /**
+   * Reads children passed as text.
+   * @returns The plain-text children input.
+   */
+  childrenText(): string {
+    return textOf(this.children)
+  }
+
+  /**
+   * Reads children passed as a template.
+   * @returns The template supplied as children, when present.
+   */
+  childrenTemplate(): TemplateRef<unknown> | null {
+    return asTemplate(this.children)
+  }
 
   /** The sender+labels wrapper (unwrapped when `layout === 'single-line'`). */
   @ViewChild('senderRow') senderRow?: ElementRef<HTMLElement>
@@ -520,6 +724,32 @@ export class InboxRow {
    * @param hasContent - Reads whether a slot has content.
    */
   private syncWrappers(hasContent: SlotReader): void {
+    const content = this.defaultContent?.nativeElement
+    const composed = hasContent(content)
+    const hasName =
+      hasContent(this.senderWrap?.nativeElement) || hasContent(this.subjectWrap?.nativeElement)
+    const showMessage =
+      !composed ||
+      hasName ||
+      hasContent(this.labelsWrap?.nativeElement) ||
+      hasContent(this.previewWrap?.nativeElement, 1)
+    setElementPresent(this.message?.nativeElement, showMessage)
+    setElementPresent(this.avatar?.nativeElement, showMessage || this.senderAvatarSrc != null)
+    setElementPresent(content, false)
+    placeContentBefore(content, content)
+
+    // When the caller composes the whole message, its content names the open button.
+    const contentId = `${this.rowId}-content`
+    const root = this.host.nativeElement
+    const button = this.openButton?.nativeElement
+    const labelFromRow = !!button && composed && !hasName
+    if (labelFromRow && !root.id) this.renderer.setAttribute(root, 'id', contentId)
+    if (!labelFromRow && root.id === contentId) this.renderer.removeAttribute(root, 'id')
+    if (button) {
+      const labelledBy = labelFromRow ? root.id : `${this.rowId}-sender ${this.rowId}-subject`
+      if (button.getAttribute('aria-labelledby') !== labelledBy)
+        this.renderer.setAttribute(button, 'aria-labelledby', labelledBy)
+    }
     const selection = this.selectionWrap?.nativeElement
     if (selection) setElementPresent(selection, this.selectionPresent(hasContent))
     const labels = this.labelsWrap?.nativeElement

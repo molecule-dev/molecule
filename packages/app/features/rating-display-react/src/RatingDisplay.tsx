@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 import { useState } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
@@ -31,6 +31,8 @@ export interface RatingDisplayProps {
   ariaLabel?: string
   /** Extra classes. */
   className?: string
+  /** Optional custom content rendered inside the root element after the stars and review count. */
+  children?: ReactNode
 }
 
 const SIZE_PX = { sm: 12, md: 16, lg: 20 } as const
@@ -85,6 +87,7 @@ export function RatingDisplay({
   onChange,
   ariaLabel,
   className,
+  children,
 }: RatingDisplayProps): JSX.Element {
   const { t } = useTranslation()
   const cm = getClassMap()
@@ -138,6 +141,7 @@ export function RatingDisplay({
             ({reviewCount})
           </Text>
         ))}
+      {children}
     </Box>
   )
 }

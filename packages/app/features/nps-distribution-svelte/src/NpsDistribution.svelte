@@ -24,6 +24,7 @@
     showScore = true,
     detractorMax = 6,
     passiveMax = 8,
+    children,
     className,
     dataMolId,
   }: NpsDistributionProps = $props()
@@ -124,5 +125,10 @@
       </span>
       <span class={cm.cn(cm.textSize('xs'))} style="opacity: 0.7">{responsesLabel}</span>
     </div>
+  {/if}
+  {#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
   {/if}
 </div>

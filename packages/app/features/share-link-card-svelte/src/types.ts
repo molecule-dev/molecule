@@ -12,8 +12,8 @@ export interface ShareLinkCardProps {
   title?: Snippet
   /** Supporting copy under the title (a snippet slot). */
   description?: Snippet
-  /** The URL users can copy/share. */
-  url: string
+  /** The URL users can copy/share. Optional when composing freely with `children`. */
+  url?: string
   /** Optional QR rendering slot — pass your own QR component from the app side. */
   qr?: Snippet
   /** Whether the QR is visible. Defaults to false. */
@@ -27,6 +27,58 @@ export interface ShareLinkCardProps {
     /** Row label (a string or a snippet); defaults to a translated "Password protect". */
     label?: string | Snippet
   }
+  /** Custom or additional card content rendered inside the card stack. */
+  children?: Snippet | string
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link ShareLinkCardHeader}. */
+export interface ShareLinkCardHeaderProps {
+  /** Header content (e.g. title and description). */
+  children?: Snippet | string
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link ShareLinkCardTitle}. */
+export interface ShareLinkCardTitleProps {
+  /** Title content. */
+  children?: Snippet | string
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link ShareLinkCardDescription}. */
+export interface ShareLinkCardDescriptionProps {
+  /** Supporting copy. */
+  children?: Snippet | string
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link ShareLinkCardQr}. */
+export interface ShareLinkCardQrProps {
+  /** QR code content. */
+  children?: Snippet | string
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link ShareLinkCardFooter}. */
+export interface ShareLinkCardFooterProps {
+  /** Footer content (e.g. toggles or secondary actions). */
+  children?: Snippet | string
   /** Extra classes. */
   className?: string
   /** `data-mol-id` for AI-agent selectors. */

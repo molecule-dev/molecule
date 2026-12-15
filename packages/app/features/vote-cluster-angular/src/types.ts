@@ -57,4 +57,6 @@ export interface VoteClusterProps {
   dataMolId?: string
   /** Extra classes appended via the ClassMap `cn()` helper. */
   className?: string
+  /** Optional composable child content projected inside the vote cluster after the down button. */
+  children?: unknown
 }

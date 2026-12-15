@@ -8,6 +8,7 @@
 import { type Component, splitProps } from 'solid-js'
 
 import { Link, useLocation } from '@molecule/app-solid'
+import { getClassMap, hasClassMap } from '@molecule/app-ui'
 
 import type { SafeLinkProps } from './types.js'
 
@@ -29,13 +30,14 @@ import type { SafeLinkProps } from './types.js'
  */
 export const SafeLink: Component<SafeLinkProps> = (props) => {
   const location = useLocation()
-  const [local, rest] = splitProps(props, ['to', 'replace', 'state', 'className', 'children'])
+  const [, rest] = splitProps(props, ['to', 'replace', 'state', 'className', 'children'])
+  const cm = hasClassMap() ? getClassMap() : undefined
 
   /**
    * The destination with the same-path `#top` fragment applied.
    */
   const target = (): string => {
-    const to = local.to
+    const to = props.to
     const pathname = location().pathname
     const samePath = pathname === to || pathname + '/' === to
     return samePath ? `${to.replace(/\/$/, '')}#top` : to
@@ -44,12 +46,14 @@ export const SafeLink: Component<SafeLinkProps> = (props) => {
   return (
     <Link
       to={target()}
-      replace={local.replace}
-      state={local.state}
-      class={local.className}
+      replace={props.replace}
+      state={props.state}
+      class={
+        props.className === undefined ? undefined : (cm?.cn(props.className) ?? props.className)
+      }
       {...rest}
     >
-      {local.children}
+      {props.children}
     </Link>
   )
 }

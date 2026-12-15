@@ -266,6 +266,7 @@ export const SearchAutocomplete: Component<SearchAutocompleteProps> = (props) =>
           </For>
         </ul>
       </Show>
+      {props.children}
     </div>
   )
 }

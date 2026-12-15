@@ -38,13 +38,13 @@ const isTemplate = (value: unknown): value is TemplateRef<unknown> =>
   selector: 'div[mol-node-editor-radio-group]',
   standalone: true,
   imports: [MolRadioChecked, NgTemplateOutlet],
-  inputs: ['options', 'value', 'onChange'],
+  inputs: ['options', 'value', 'onChange', 'children', 'className'],
   host: {
     role: 'radiogroup',
     '[class]': 'classes()',
   },
   // prettier-ignore
-  template: `@for (option of options; track option.value) {<label [attr.data-mol-id]="'node-editor-radio-' + option.value" [class]="optionClasses(option)"><input type="radio" [name]="name" [attr.value]="option.value" [molRadioChecked]="option.value === value" (change)="select(option.value, $event)" [class]="srOnlyClass()" /><span [class]="optionLabelClasses(option)">@if (isTemplate(option.label)) {<ng-container [ngTemplateOutlet]="asTemplate(option.label)"></ng-container>} @else {{{ option.label }}}</span><div aria-hidden="true" [class]="ringClasses(option)">@if (option.value === value) {<div [class]="dotClasses()"></div>}</div></label>}`,
+  template: `@for (option of options; track option.value) {<label [attr.data-mol-id]="'node-editor-radio-' + option.value" [class]="optionClasses(option)"><input type="radio" [name]="name" [attr.value]="option.value" [molRadioChecked]="option.value === value" (change)="select(option.value, $event)" [class]="srOnlyClass()" /><span [class]="optionLabelClasses(option)">@if (isTemplate(option.label)) {<ng-container [ngTemplateOutlet]="asTemplate(option.label)"></ng-container>} @else {{{ option.label }}}</span><div aria-hidden="true" [class]="ringClasses(option)">@if (option.value === value) {<div [class]="dotClasses()"></div>}</div></label>}<ng-content></ng-content>`,
 })
 export class NodeEditorRadioGroup {
   /** The selectable options. */
@@ -53,6 +53,10 @@ export class NodeEditorRadioGroup {
   value!: string
   /** Called with the option selected by a click, keyboard or assistive technology. */
   onChange?: (next: string) => void
+  /** Optional extra content is projected; the input is accepted for prop parity. */
+  children?: unknown
+  /** Extra classes merged onto the root radiogroup container. */
+  className?: string
 
   /**
    * The group's generated name, one per instance (see {@link generatedName}).
@@ -98,7 +102,7 @@ export class NodeEditorRadioGroup {
    * @returns The class string.
    */
   classes(): string {
-    return this.cm().grid({ cols: 1, gap: 2 })
+    return this.cm().cn(this.cm().grid({ cols: 1, gap: 2 }), this.className)
   }
 
   /**

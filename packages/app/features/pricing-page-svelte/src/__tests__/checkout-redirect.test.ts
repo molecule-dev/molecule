@@ -5,7 +5,7 @@
  *
  * @module
  */
-import { mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const state = vi.hoisted(() => ({
@@ -57,6 +57,7 @@ vi.mock('@molecule/app-billing-svelte', async (importOriginal) => ({
   }),
 }))
 
+const { default: PlanUpdatedPage } = await import('../PlanUpdatedPage.svelte')
 const { default: PricingPage } = await import('../PricingPage.svelte')
 
 const proTier = {
@@ -113,5 +114,46 @@ describe('PricingPage checkout redirect safety', () => {
         value: originalLocation,
       })
     }
+  })
+})
+
+describe('Pricing page composition', () => {
+  it('renders PricingPage children and applies className to the root', () => {
+    host = document.createElement('div')
+    mounted = mount(PricingPage, {
+      target: host,
+      props: {
+        tiers: [],
+        className: 'custom-page',
+        children: createRawSnippet(() => ({
+          render: () => '<p data-composed>Billing details</p>',
+        })),
+      },
+    })
+    flushSync()
+
+    const section = host.querySelector('[data-mol-id="pricing-page"]')
+    expect(section?.classList.contains('custom-page')).toBe(true)
+    expect(section?.lastElementChild?.matches('[data-composed]')).toBe(true)
+    expect(section?.lastElementChild?.textContent).toBe('Billing details')
+  })
+
+  it('renders PlanUpdatedPage children and applies className to the root', () => {
+    host = document.createElement('div')
+    mounted = mount(PlanUpdatedPage, {
+      target: host,
+      props: {
+        className: 'custom-page',
+        children: createRawSnippet(() => ({
+          render: () => '<p data-composed>Receipt details</p>',
+        })),
+      },
+    })
+    flushSync()
+
+    const section = host.querySelector('[data-mol-id="plan-updated-page"]')
+    expect(section?.classList.contains('custom-page')).toBe(true)
+    expect(section?.lastElementChild?.matches('[data-composed]')).toBe(true)
+    expect(section?.lastElementChild?.textContent).toBe('Receipt details')
   })
 })

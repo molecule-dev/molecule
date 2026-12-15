@@ -37,3 +37,4 @@
  */
 
 export * from './NewsletterSignup.js'
+export * from './NewsletterSignupParts.js'

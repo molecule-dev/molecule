@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 
 import { getClassMap } from '@molecule/app-ui'
 import { Box, Text } from '@molecule/app-ui-react/elements'
@@ -18,6 +18,10 @@ export interface KpiCardTrendProps {
   suffix?: string
   /** Extra classes. */
   className?: string
+  /** Content after the arrow and delta. */
+  children?: ReactNode
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
 }
 
 /**
@@ -31,6 +35,8 @@ export function KpiCardTrend({
   direction,
   suffix = '%',
   className,
+  children,
+  dataMolId,
 }: KpiCardTrendProps): JSX.Element {
   const cm = getClassMap()
   const dir: KpiTrendDirection = direction ?? (delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat')
@@ -38,6 +44,7 @@ export function KpiCardTrend({
   return (
     <Box
       as="span"
+      data-mol-id={dataMolId}
       className={cm.cn(
         cm.flex({ align: 'center', gap: 'xs' }),
         cm.textSize('sm'),
@@ -52,6 +59,7 @@ export function KpiCardTrend({
         {Math.abs(delta)}
         {suffix}
       </Text>
+      {children}
     </Box>
   )
 }

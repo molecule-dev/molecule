@@ -12,10 +12,129 @@
 import type { Component, JSX } from 'solid-js'
 import { createUniqueId } from 'solid-js'
 
-import { PresentWhileNode, useLocale, useTranslation } from '@molecule/app-solid'
+import {
+  PresentWhileNode,
+  rendersNode,
+  resolveNode,
+  useLocale,
+  useTranslation,
+} from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 
-import type { TickerRowProps } from './types.js'
+import type {
+  TickerRowBodyProps,
+  TickerRowChangeProps,
+  TickerRowIconProps,
+  TickerRowMetaProps,
+  TickerRowNameProps,
+  TickerRowPriceProps,
+  TickerRowProps,
+  TickerRowQuoteProps,
+  TickerRowSparklineProps,
+  TickerRowSymbolProps,
+} from './types.js'
+
+/** Leading icon or logo region of a ticker row. */
+export const TickerRowIcon: Component<TickerRowIconProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <div class={cm.cn(cm.shrink0, props.className)} data-mol-id={props.dataMolId}>
+      {props.children}
+    </div>
+  )
+}
+
+/** Flexible column holding the ticker symbol and full name. */
+export const TickerRowBody: Component<TickerRowBodyProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <div class={cm.cn(cm.flex1, cm.stack(0), props.className)} data-mol-id={props.dataMolId}>
+      {props.children}
+    </div>
+  )
+}
+
+/** Bold ticker symbol text inside {@link TickerRowBody}. */
+export const TickerRowSymbol: Component<TickerRowSymbolProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <span
+      class={cm.cn(cm.textSize('sm'), cm.fontWeight('bold'), props.className)}
+      data-mol-id={props.dataMolId}
+    >
+      {props.children}
+    </span>
+  )
+}
+
+/** Secondary asset name text inside {@link TickerRowBody}. */
+export const TickerRowName: Component<TickerRowNameProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <span class={cm.cn(cm.textSize('xs'), props.className)} data-mol-id={props.dataMolId}>
+      {props.children}
+    </span>
+  )
+}
+
+/** Non-shrinking container for a sparkline chart. */
+export const TickerRowSparkline: Component<TickerRowSparklineProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <div class={cm.cn(cm.shrink0, props.className)} data-mol-id={props.dataMolId}>
+      {props.children}
+    </div>
+  )
+}
+
+/** Centered stack holding the price and change indicator. */
+export const TickerRowQuote: Component<TickerRowQuoteProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <div class={cm.cn(cm.textCenter, cm.stack(0), props.className)} data-mol-id={props.dataMolId}>
+      {props.children}
+    </div>
+  )
+}
+
+/** Current price readout inside {@link TickerRowQuote}. */
+export const TickerRowPrice: Component<TickerRowPriceProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <span
+      class={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'), props.className)}
+      data-mol-id={props.dataMolId}
+    >
+      {props.children}
+    </span>
+  )
+}
+
+/** Period change indicator inside {@link TickerRowQuote}. */
+export const TickerRowChange: Component<TickerRowChangeProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <span
+      class={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'), props.className)}
+      data-mol-id={props.dataMolId}
+    >
+      {props.children}
+    </span>
+  )
+}
+
+/** Trailing metadata or action region raised above the row's open button. */
+export const TickerRowMeta: Component<TickerRowMetaProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <div
+      class={cm.cn(cm.textSize('xs'), cm.shrink0, cm.position('relative'), props.className)}
+      data-mol-id={props.dataMolId}
+    >
+      {props.children}
+    </div>
+  )
+}
 
 /**
  * Financial ticker row — symbol + price + change% + optional sparkline.
@@ -40,8 +159,21 @@ export const TickerRow: Component<TickerRowProps> = (props) => {
   const locale = useLocale()
   /** The id that names the open button (Solid's `createUniqueId`), on the symbol. */
   const nameId = createUniqueId()
+  const content = resolveNode(() => props.children)
+  const symbolNode = resolveNode(() => props.symbol)
+  const nameNode = resolveNode(() => props.name)
+  const priceNode = resolveNode(() => props.price)
   const hasChangePct = (): boolean =>
     props.changePct !== undefined && Number.isFinite(props.changePct)
+  const hasIdentity = (): boolean => rendersNode(symbolNode()) || rendersNode(nameNode())
+  const showIdentity = (): boolean => !rendersNode(content()) || hasIdentity()
+  const showPricing = (): boolean =>
+    !rendersNode(content()) ||
+    rendersNode(priceNode()) ||
+    props.changeDisplay !== undefined ||
+    hasChangePct()
+  const contentId = (): string | undefined =>
+    props.onClick && rendersNode(content()) && !hasIdentity() ? `${nameId}-content` : undefined
   const positive = (): boolean => hasChangePct() && props.changePct! > 0
   const negative = (): boolean => hasChangePct() && props.changePct! < 0
   const colorClass = (): string | undefined =>
@@ -77,6 +209,7 @@ export const TickerRow: Component<TickerRowProps> = (props) => {
   })
   return (
     <div
+      id={contentId()}
       class={cm.cn(
         cm.flex({ align: 'center', gap: 'sm' }),
         cm.sp('py', 2),
@@ -90,7 +223,7 @@ export const TickerRow: Component<TickerRowProps> = (props) => {
         // symbol. A sibling of the row's other content, not their wrapper.
         <button
           type="button"
-          aria-labelledby={nameId}
+          aria-labelledby={contentId() ?? nameId}
           data-mol-id="ticker-row-open"
           onClick={() => props.onClick?.()}
           class={cm.cn(cm.position('absolute'), cm.inset0, cm.cursorPointer)}
@@ -100,30 +233,34 @@ export const TickerRow: Component<TickerRowProps> = (props) => {
       <PresentWhileNode node={props.icon}>
         {(icon) => <div class={cm.shrink0}>{icon()}</div>}
       </PresentWhileNode>
-      <div class={cm.cn(cm.flex1, cm.stack(0))}>
-        {/* The id names the open button (React's `aria-labelledby`). */}
-        <span
-          id={props.onClick ? nameId : undefined}
-          class={cm.cn(cm.textSize('sm'), cm.fontWeight('bold'))}
-        >
-          {props.symbol}
-        </span>
-        {props.name && <span class={cm.textSize('xs')}>{props.name}</span>}
-      </div>
+      {showIdentity() && (
+        <div class={cm.cn(cm.flex1, cm.stack(0))}>
+          {/* The id names the open button (React's `aria-labelledby`). */}
+          <span
+            id={props.onClick ? nameId : undefined}
+            class={cm.cn(cm.textSize('sm'), cm.fontWeight('bold'))}
+          >
+            {symbolNode()}
+          </span>
+          {rendersNode(nameNode()) && <span class={cm.textSize('xs')}>{nameNode()}</span>}
+        </div>
+      )}
       <PresentWhileNode node={props.sparkline}>
         {(sparkline) => <div class={cm.shrink0}>{sparkline()}</div>}
       </PresentWhileNode>
-      <div class={cm.cn(cm.textCenter, cm.stack(0))}>
-        <span class={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'))}>{props.price}</span>
-        {(props.changeDisplay !== undefined || hasChangePct()) && (
-          <span class={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'), colorClass())}>
-            <span aria-hidden="true">{arrow()}</span>
-            {/* The direction in words for screen readers; the arrow is read
-                aloud as a glyph otherwise. */}
-            <span class={cm.cn(cm.srOnly)}>{directionLabel()}</span> {changeText()}
-          </span>
-        )}
-      </div>
+      {showPricing() && (
+        <div class={cm.cn(cm.textCenter, cm.stack(0))}>
+          <span class={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'))}>{priceNode()}</span>
+          {(props.changeDisplay !== undefined || hasChangePct()) && (
+            <span class={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'), colorClass())}>
+              <span aria-hidden="true">{arrow()}</span>
+              {/* The direction in words for screen readers; the arrow is read
+                  aloud as a glyph otherwise. */}
+              <span class={cm.cn(cm.srOnly)}>{directionLabel()}</span> {changeText()}
+            </span>
+          )}
+        </div>
+      )}
       <PresentWhileNode node={props.meta}>
         {(meta) => (
           // Raised above the open button in its positioned wrapper while the row
@@ -140,6 +277,7 @@ export const TickerRow: Component<TickerRowProps> = (props) => {
           </div>
         )}
       </PresentWhileNode>
+      {content()}
     </div>
   )
 }

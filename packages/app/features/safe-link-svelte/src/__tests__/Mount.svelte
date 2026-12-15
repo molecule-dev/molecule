@@ -1,11 +1,10 @@
 <!--
   Test mount wrapper for the SafeLink unit tests: provides the molecule
   context with a memory router seeded at `route`, then renders `SafeLink` with
-  the text child compiled from a real template — so the anchor's content is
-  bare text exactly as the React suite renders it.
+  text or snippet children, the same content the React suite renders.
 -->
 <script lang="ts">
-  import { untrack } from 'svelte'
+  import { type Snippet, untrack } from 'svelte'
 
   import { createMemoryRouter } from '@molecule/app-routing'
   import { setMoleculeContext } from '@molecule/app-svelte'
@@ -17,7 +16,8 @@
     to,
     className,
     text,
-  }: { route: string; to: string; className?: string; text: string } = $props()
+    children,
+  }: { route: string; to: string; className?: string; text?: string; children?: Snippet } = $props()
 
   // The router is fixed for the wrapper's lifetime (one mount per test), so
   // the initial route value is read untracked on purpose.
@@ -26,4 +26,6 @@
   })
 </script>
 
-<SafeLink {to} {className}>{text}</SafeLink>
+<SafeLink {to} {className}
+  >{#if children}{@render children?.()}{:else}{text}{/if}</SafeLink
+>

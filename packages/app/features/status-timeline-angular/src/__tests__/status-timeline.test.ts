@@ -59,8 +59,8 @@ interface Mounted {
   destroy(): Promise<void>
 }
 
-const TEMPLATE =
-  '<ol mol-status-timeline [steps]="p[\'steps\']" [currentKey]="p[\'currentKey\']" [ariaLabel]="p[\'ariaLabel\']" [className]="p[\'className\']" [dataMolId]="p[\'dataMolId\']"></ol>'
+const template = (projected = ''): string =>
+  `<ol mol-status-timeline [steps]="p['steps']" [currentKey]="p['currentKey']" [ariaLabel]="p['ariaLabel']" [className]="p['className']" [dataMolId]="p['dataMolId']">${projected}</ol>`
 
 /**
  * Mounts one standalone component through a JIT host template, written
@@ -122,8 +122,8 @@ const listEl = (host: HTMLElement): HTMLElement => {
 
 const mounted: Mounted[] = []
 
-const render = async (props: Record<string, unknown>): Promise<Mounted> => {
-  const m = await mount(TEMPLATE, StatusTimeline as Type<unknown>, props)
+const render = async (props: Record<string, unknown>, projected = ''): Promise<Mounted> => {
+  const m = await mount(template(projected), StatusTimeline as Type<unknown>, props)
   mounted.push(m)
   return m
 }
@@ -179,5 +179,12 @@ describe('StatusTimeline', () => {
     const m = await render({ steps, currentKey: 'done', className: 'stl-cls' })
     const markup = listEl(m.host).outerHTML
     expect(markup).toContain('stl-cls')
+  })
+
+  it('renders children inside the timeline list', async () => {
+    const m = await render({ steps, currentKey: 'review' }, '<li data-extra>Archived</li>')
+    const markup = listEl(m.host).outerHTML
+    expect(markup).toContain('data-extra')
+    expect(markup).toContain('Archived')
   })
 })

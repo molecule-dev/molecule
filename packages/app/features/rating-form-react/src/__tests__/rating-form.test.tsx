@@ -102,4 +102,16 @@ describe('RatingForm', () => {
     expect(markup).toContain('Post review')
     expect(markup).toContain('rf-cls')
   })
+
+  it('renders children inside the form', () => {
+    const markup = html(
+      createElement(
+        RatingForm,
+        { onSubmit: () => {} },
+        createElement('p', { 'data-testid': 'extra-note' }, 'Anonymous'),
+      ),
+    )
+    expect(markup).toContain('data-testid="extra-note"')
+    expect(markup).toContain('Anonymous')
+  })
 })

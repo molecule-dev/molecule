@@ -50,7 +50,15 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-import { MessagePreview } from '../message-preview.component.js'
+import {
+  MessagePreview,
+  MessagePreviewAvatar,
+  MessagePreviewBody,
+  MessagePreviewHeader,
+  MessagePreviewName,
+  MessagePreviewText,
+  MessagePreviewTimestamp,
+} from '../message-preview.component.js'
 
 /** A mounted row: the element, a cleanup, and the app reference for CD. */
 interface Row {
@@ -244,5 +252,63 @@ describe('MessagePreview keyboard accessibility', () => {
     expect(children()).toEqual(['i', 'div', 'i'])
     m.set('/threads/1')
     expect(children()).toEqual(['i', 'a', 'i'])
+  })
+
+  it('renders compound children directly inside the row without legacy wrappers', async () => {
+    const Host = Component({
+      selector: 'mol-spec-composed-host',
+      standalone: true,
+      imports: [
+        MessagePreview,
+        MessagePreviewAvatar,
+        MessagePreviewBody,
+        MessagePreviewHeader,
+        MessagePreviewName,
+        MessagePreviewTimestamp,
+        MessagePreviewText,
+      ],
+      changeDetection: ChangeDetectionStrategy.Eager,
+      template:
+        '<mol-message-preview className="custom-row"><div mol-message-preview-avatar dataMolId="mp-avatar">MP</div><div mol-message-preview-body className="custom-body" dataMolId="mp-body"><div mol-message-preview-header><span mol-message-preview-name>Maya Patel</span><span mol-message-preview-timestamp>2m</span></div><p mol-message-preview-text>Thanks!</p></div></mol-message-preview>',
+    })(class SpecComposedHost {})
+    const appRef: ApplicationRef = await createApplication({
+      providers: [provideZonelessChangeDetection(), provideDomPlacement()],
+    })
+    const ref = createComponent(Host, { environmentInjector: appRef.injector })
+    const host = ref.location.nativeElement as HTMLElement
+    document.body.appendChild(host)
+    appRef.attachView(ref.hostView)
+    appRef.tick()
+    expect(host.innerHTML).toContain('custom-row')
+    expect(host.innerHTML).toContain('custom-body')
+    expect(host.innerHTML).toContain('data-mol-id="mp-avatar"')
+    expect(host.innerHTML).toContain('data-mol-id="mp-body"')
+    expect(host.innerHTML).toContain('Maya Patel')
+    expect(host.innerHTML).toContain('Thanks!')
+    expect(host.querySelectorAll('.messagePreviewAvatar').length).toBe(0)
+    appRef.destroy()
+    host.remove()
+  })
+
+  it('appends children after legacy message preview content', async () => {
+    const Host = Component({
+      selector: 'mol-spec-mixed-host',
+      standalone: true,
+      imports: [MessagePreview],
+      changeDetection: ChangeDetectionStrategy.Eager,
+      template:
+        '<mol-message-preview name="Maya Patel" preview="Thanks!" timestamp="2m"><em>Pinned</em></mol-message-preview>',
+    })(class SpecMixedHost {})
+    const appRef: ApplicationRef = await createApplication({
+      providers: [provideZonelessChangeDetection(), provideDomPlacement()],
+    })
+    const ref = createComponent(Host, { environmentInjector: appRef.injector })
+    const host = ref.location.nativeElement as HTMLElement
+    document.body.appendChild(host)
+    appRef.attachView(ref.hostView)
+    appRef.tick()
+    expect(host.innerHTML).toMatch(/Maya Patel[\s\S]*Thanks![\s\S]*<em>Pinned<\/em>/)
+    appRef.destroy()
+    host.remove()
   })
 })

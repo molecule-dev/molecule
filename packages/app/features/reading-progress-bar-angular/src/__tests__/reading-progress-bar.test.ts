@@ -92,14 +92,14 @@ let hostCount = 0
  * @param props - The props object the template reads as `p['name']`.
  * @returns The mounted host.
  */
-async function mount(props: Record<string, unknown> = {}): Promise<Mounted> {
+async function mount(props: Record<string, unknown> = {}, template = TEMPLATE): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
     imports: [ReadingProgressBar as Type<unknown>],
     changeDetection: ChangeDetectionStrategy.Eager,
     host: { 'data-spec-host': String(++hostCount) },
-    template: TEMPLATE,
+    template,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -140,8 +140,11 @@ const mounted: Mounted[] = []
  * @param props - The bar's props.
  * @returns The mounted host.
  */
-const renderBar = async (props: Record<string, unknown> = {}): Promise<Mounted> => {
-  const m = await mount(props)
+const renderBar = async (
+  props: Record<string, unknown> = {},
+  template?: string,
+): Promise<Mounted> => {
+  const m = await mount(props, template)
   mounted.push(m)
   return m
 }
@@ -366,5 +369,20 @@ describe('<ReadingProgressBar>', () => {
     const removedResize = removeSpy.mock.calls.some(([type]) => type === 'resize')
     expect(removedScroll).toBe(true)
     expect(removedResize).toBe(true)
+  })
+
+  it('renders children inside the progressbar', async () => {
+    await renderBar(
+      {},
+      `<div mol-reading-progress-bar><span data-testid="progress-label">Reading</span></div>`,
+    )
+    flushFrames()
+    expect(bar().querySelector('[data-testid="progress-label"]')?.textContent).toBe('Reading')
+  })
+
+  it('merges className onto the root element', async () => {
+    await renderBar({ className: 'custom-rpb' })
+    flushFrames()
+    expect(bar().getAttribute('class')).toContain('custom-rpb')
   })
 })

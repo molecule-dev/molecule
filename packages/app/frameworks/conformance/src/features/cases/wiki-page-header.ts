@@ -91,6 +91,87 @@ export const wikiPageHeaderFeature: FeatureCases = {
           props: { title: 'T' },
           interactions: [{ type: 'props', props: { updatedBy: 'Sam' } }],
         },
+        {
+          name: 'children alongside legacy content',
+          props: { title: 'Guide', className: 'parity-token' },
+          children: [{ tag: 'p', attrs: { 'data-extra-child': '' }, children: ['Extra notice'] }],
+        },
+        {
+          name: 'composed with children and compound sub-components',
+          props: { className: 'parity-token' },
+          children: [
+            {
+              component: 'WikiPageHeaderMain',
+              children: [
+                { component: 'WikiPageHeaderTitle', children: ['API Reference'] },
+                {
+                  component: 'WikiPageHeaderActions',
+                  children: [{ tag: 'button', attrs: { type: 'button' }, children: ['Share'] }],
+                },
+              ],
+            },
+            {
+              component: 'WikiPageHeaderMeta',
+              children: [
+                { tag: 'span', children: ['v4'] },
+                {
+                  component: 'WikiPageHeaderTags',
+                  children: [{ tag: 'span', children: ['docs'] }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      component: 'WikiPageHeaderMain',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'wph-main' },
+          children: [{ tag: 'span', children: ['Main row'] }],
+        },
+      ],
+    },
+    {
+      component: 'WikiPageHeaderTitle',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'wph-title' },
+          children: ['API Reference'],
+        },
+      ],
+    },
+    {
+      component: 'WikiPageHeaderActions',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'wph-actions' },
+          children: [{ tag: 'button', attrs: { type: 'button' }, children: ['Share'] }],
+        },
+      ],
+    },
+    {
+      component: 'WikiPageHeaderMeta',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'wph-meta' },
+          children: [{ tag: 'span', children: ['v4'] }],
+        },
+      ],
+    },
+    {
+      component: 'WikiPageHeaderTags',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'wph-tags' },
+          children: [{ tag: 'span', children: ['docs'] }],
+        },
       ],
     },
   ],

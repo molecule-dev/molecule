@@ -70,7 +70,8 @@ const DEFAULT_TOOLS: DrawingTool[] = [
         }
       </button>
     }
-    <ng-content select="[slot=extras]"></ng-content>`,
+    <ng-content select="[slot=extras]"></ng-content>
+    <ng-content></ng-content>`,
 })
 export class DrawingToolbar {
   /** Tools to render (the standard set until an input says otherwise). */

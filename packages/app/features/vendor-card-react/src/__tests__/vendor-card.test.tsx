@@ -32,7 +32,15 @@ vi.mock('@molecule/app-ui-react', async (importOriginal) => ({
     createElement('div', { 'data-card': '', className }, children),
 }))
 
-const { VendorCard } = await import('../VendorCard.js')
+const {
+  VendorCard,
+  VendorCardActions,
+  VendorCardBody,
+  VendorCardDescription,
+  VendorCardHeader,
+  VendorCardMeta,
+  VendorCardTitle,
+} = await import('../VendorCard.js')
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(el)
 
@@ -77,5 +85,77 @@ describe('VendorCard', () => {
   it('forwards className onto the Card', () => {
     const markup = html(createElement(VendorCard, { name: 'V', className: 'vc-cls' }))
     expect(markup).toContain('vc-cls')
+  })
+
+  it('renders children without legacy layout and merges className', () => {
+    const markup = html(
+      createElement(
+        VendorCard,
+        { className: 'composed-card' },
+        createElement('p', { 'data-custom': '' }, 'Custom vendor'),
+      ),
+    )
+    expect(markup).toContain('composed-card')
+    expect(markup).toContain('data-custom=""')
+    expect(markup).toContain('Custom vendor')
+    expect(markup).not.toContain('data-avatar')
+  })
+
+  it('renders compound sub-components with className and dataMolId', () => {
+    const markup = html(
+      createElement(
+        VendorCard,
+        { className: 'composed-card' },
+        createElement(
+          VendorCardBody,
+          { className: 'body-cls', dataMolId: 'vc-body' },
+          createElement(
+            VendorCardHeader,
+            { className: 'hdr-cls', dataMolId: 'vc-hdr' },
+            createElement(
+              VendorCardTitle,
+              { className: 'title-cls', dataMolId: 'vc-title' },
+              'Acme',
+            ),
+            createElement(
+              VendorCardDescription,
+              { className: 'desc-cls', dataMolId: 'vc-desc' },
+              'Fast shipping',
+            ),
+          ),
+          createElement(VendorCardMeta, { className: 'meta-cls', dataMolId: 'vc-meta' }, '4.9 ★'),
+          createElement(VendorCardActions, { className: 'act-cls', dataMolId: 'vc-act' }, 'Follow'),
+        ),
+      ),
+    )
+    expect(markup).toContain('data-mol-id="vc-body"')
+    expect(markup).toContain('body-cls')
+    expect(markup).toContain('data-mol-id="vc-hdr"')
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('data-mol-id="vc-title"')
+    expect(markup).toContain('title-cls')
+    expect(markup).toContain('Acme')
+    expect(markup).toContain('data-mol-id="vc-desc"')
+    expect(markup).toContain('desc-cls')
+    expect(markup).toContain('Fast shipping')
+    expect(markup).toContain('data-mol-id="vc-meta"')
+    expect(markup).toContain('meta-cls')
+    expect(markup).toContain('4.9 ★')
+    expect(markup).toContain('data-mol-id="vc-act"')
+    expect(markup).toContain('act-cls')
+    expect(markup).toContain('Follow')
+  })
+
+  it('appends custom children alongside legacy vendor props', () => {
+    const markup = html(
+      createElement(
+        VendorCard,
+        { name: 'Acme Supplies' },
+        createElement('span', { 'data-extra': '' }, 'Verified partner'),
+      ),
+    )
+    expect(markup).toContain('Acme Supplies')
+    expect(markup).toContain('data-extra=""')
+    expect(markup).toContain('Verified partner')
   })
 })

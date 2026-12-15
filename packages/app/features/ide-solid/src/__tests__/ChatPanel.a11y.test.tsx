@@ -176,6 +176,23 @@ function queuedEditor(container: HTMLElement): HTMLTextAreaElement | undefined {
 }
 
 describe('ChatPanel — accessibility', () => {
+  it('renders a composed chat panel without project services', () => {
+    const container = document.createElement('div')
+    mounted.dispose = render(
+      () => (
+        <ChatPanel className="custom-chat">
+          <strong>Offline</strong>
+        </ChatPanel>
+      ),
+      container,
+    )
+    const root = container.firstElementChild
+    expect(root?.classList.contains('custom-chat')).toBe(true)
+    expect(root?.className).toContain(classMap.surface)
+    expect(root?.children).toHaveLength(1)
+    expect(root?.firstElementChild?.outerHTML).toBe('<strong>Offline</strong>')
+  })
+
   it('moves focus into the queued-message editor when it opens', async () => {
     const container = await renderChatPanel([QUEUED_MESSAGE])
     const edit = await vi.waitFor(() => {

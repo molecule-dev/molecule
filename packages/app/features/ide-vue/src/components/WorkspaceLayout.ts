@@ -35,6 +35,7 @@ import { clampPanelSize, livePanelSize } from '@molecule/app-ide-panel-logic'
 import { getClassMap } from '@molecule/app-ui'
 import { useWorkspace } from '@molecule/app-vue'
 
+import { childrenProp, content } from '../composition.js'
 import { ResizeHandle } from './ResizeHandle.js'
 
 /** Props for {@link WorkspaceLayout} — the React prop names, React's own contract. */
@@ -88,8 +89,8 @@ export const WorkspaceLayout = defineComponent({
   name: 'WorkspaceLayout',
   inheritAttrs: false,
   props: {
-    /** Extra classes from the host, on the root. */
-    className: { type: String, required: false, default: undefined },
+    className: String,
+    children: childrenProp,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -129,7 +130,7 @@ export const WorkspaceLayout = defineComponent({
     }
 
     return (): VNodeChild => {
-      const panels = toPanels(slots.default?.() ?? [])
+      const panels = toPanels(content(slots.default, props.children))
       const panelConfigs = layout.value.panels
         .filter((panel) => panel.visible !== false)
         .slice(0, panels.length)

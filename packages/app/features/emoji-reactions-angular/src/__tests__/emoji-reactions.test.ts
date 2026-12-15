@@ -128,10 +128,10 @@ const mounted: Mounted[] = []
  * @param template - An optional `renderTooltip` template element.
  * @returns The host template.
  */
-const bar = (props: string[], template = ''): string =>
+const bar = (props: string[], template = '', content = ''): string =>
   `${template}<div mol-emoji-reactions ${props
     .map((name) => `[${name}]="p['${name}']"`)
-    .join(' ')}></div>`
+    .join(' ')}>${content}</div>`
 
 /** The props every render binds. */
 const ALL = ['reactions', 'onToggle', 'quickPicks', 'onAdd', 'className', 'renderTooltip']
@@ -140,10 +140,11 @@ const ALL = ['reactions', 'onToggle', 'quickPicks', 'onAdd', 'className', 'rende
  * Renders an {@link EmojiReactions} with the given props.
  *
  * @param props - The bar's props.
+ * @param content - Projected content inside the host element.
  * @returns The mounted host.
  */
-const render = async (props: Record<string, unknown>): Promise<Mounted> => {
-  const m = await mount(bar(ALL), EmojiReactions as Type<unknown>, props)
+const render = async (props: Record<string, unknown>, content = ''): Promise<Mounted> => {
+  const m = await mount(bar(ALL, '', content), EmojiReactions as Type<unknown>, props)
   mounted.push(m)
   return m
 }
@@ -233,5 +234,11 @@ describe('EmojiReactions', () => {
   it('forwards className', async () => {
     const { host } = await render({ reactions, className: 'er-cls' })
     expect(host.innerHTML).toContain('er-cls')
+  })
+
+  it('renders children inside the reaction bar', async () => {
+    const { host } = await render({ reactions }, '<span data-child="summary">4 total</span>')
+    expect(host.innerHTML).toContain('data-child="summary"')
+    expect(host.innerHTML).toContain('4 total')
   })
 })

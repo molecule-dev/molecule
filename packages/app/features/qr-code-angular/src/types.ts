@@ -58,4 +58,6 @@ export interface QrCodeProps {
   ariaLabel?: string
   /** Extra classes merged onto the SVG root via `cm.cn`. */
   className?: string
+  /** Optional projected SVG content rendered inside the root SVG. */
+  children?: unknown
 }

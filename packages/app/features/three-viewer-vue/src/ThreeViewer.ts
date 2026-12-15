@@ -262,9 +262,10 @@ export const ThreeViewer = defineComponent({
     cameraTarget: Object as PropType<[number, number, number]>,
     onLoad: Function as PropType<() => void>,
     onError: Function as PropType<(error: Error) => void>,
+    children: null,
     className: String,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -437,8 +438,13 @@ export const ThreeViewer = defineComponent({
       pointerEvents: 'none',
     }
 
-    return (): VNode =>
-      h(
+    return (): VNode => {
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      return h(
         'div',
         {
           'data-mol-id': 'three-viewer',
@@ -484,7 +490,9 @@ export const ThreeViewer = defineComponent({
                 ],
               )
             : null,
+          ...defaultChildren,
         ],
       )
+    }
   },
 })

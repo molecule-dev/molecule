@@ -86,11 +86,20 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-/** Renders an {@link OnboardingModal} and returns the markup and text it produced. */
-const render = (props: OnboardingModalProps): { html: string; text: string } => {
+/**
+ * Renders an {@link OnboardingModal} and returns the markup and text it produced.
+ *
+ * @param props - The component props.
+ * @param slots - Optional Vue slots map.
+ * @returns The rendered HTML and text content.
+ */
+const render = (
+  props: OnboardingModalProps,
+  slots?: Record<string, () => VNodeChild[]>,
+): { html: string; text: string } => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(OnboardingModal, props) }))
+  const app = createApp(defineComponent({ render: () => h(OnboardingModal, props, slots) }))
   app.mount(host)
   const result = { html: host.innerHTML, text: host.textContent ?? '' }
   app.unmount()
@@ -172,5 +181,17 @@ describe('OnboardingModal', () => {
       new RegExp(`<h2[^>]*id="${secondLabel}"[^>]*>([\\s\\S]*?)</h2>`),
     )
     expect(secondHeading?.[1]).toContain('Connect')
+  })
+
+  it('renders children and merges className onto the modal content', () => {
+    const markup = render(
+      { open: true, onClose: () => {}, steps, className: 'custom-onboarding' },
+      {
+        default: () => [h('p', { 'data-extra': 'tip' }, 'Tip text')],
+      },
+    ).html
+    expect(markup).toContain('custom-onboarding')
+    expect(markup).toContain('data-extra="tip"')
+    expect(markup).toContain('Tip text')
   })
 })

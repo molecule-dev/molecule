@@ -17,7 +17,7 @@
  */
 
 import '@molecule/app-framework-conformance/ui/setup'
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
@@ -97,6 +97,19 @@ function renderCard(props: ActivityCardProps): HTMLElement {
 }
 
 describe('ActivityCard channel icons — IDE8', () => {
+  it('renders children and merges className on the component root', () => {
+    const host = renderCard({
+      activity: activityFor('email'),
+      className: 'custom-activity',
+      children: createRawSnippet(() => ({ render: () => '<strong>Delivery details</strong>' })),
+    })
+    const root = host.firstElementChild
+    expect(root?.classList.contains('custom-activity')).toBe(true)
+    expect(root?.classList.contains(classMap.w('full'))).toBe(true)
+    expect(root?.lastElementChild?.textContent).toBe('Delivery details')
+    expect(root?.textContent).toContain('email captured')
+  })
+
   it('leads with the channel-specific themed SVG glyph for every type (never an emoji)', () => {
     const seen = new Set<string>()
     for (const type of ACTIVITY_TYPES) {

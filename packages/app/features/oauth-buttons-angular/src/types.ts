@@ -98,6 +98,8 @@ export interface OAuthButtonsProps {
    * pixel-identical row across providers).
    */
   showLabels?: boolean
+  /** Optional composable children projected into the button-group element. */
+  children?: unknown
   /** Extra class composed onto the button-group element. */
   className?: string
 }
@@ -116,6 +118,8 @@ export interface OAuthDividerProps {
    * `'or continue with'`.
    */
   labelDefault?: string
+  /** Optional composable children projected into the divider. */
+  children?: unknown
   /** Extra class composed onto the divider wrapper. */
   className?: string
 }

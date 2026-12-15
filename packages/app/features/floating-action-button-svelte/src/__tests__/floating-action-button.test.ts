@@ -156,4 +156,25 @@ describe('FloatingActionButton', () => {
     // tailwind-merge a conflicting caller class wins (default is overridable).
     expect(cls.indexOf('fab-override')).toBeGreaterThan(cls.indexOf('gradientPrimary'))
   })
+
+  it('renders custom children in both button and link modes', () => {
+    const btnMarkup = html({
+      label: 'Add',
+      onClick: () => {},
+      children: raw('<span data-testid="fab-child">+</span>'),
+    })
+    expect(btnMarkup).toContain('data-testid="fab-child"')
+    expect(btnMarkup).toContain('+')
+
+    const anchor = root(
+      {
+        label: 'Add',
+        href: '/new',
+        children: raw('<span data-testid="fab-link-child">Go</span>'),
+      },
+      { router: createMemoryRouter() },
+    )
+    expect(anchor.innerHTML).toContain('data-testid="fab-link-child"')
+    expect(anchor.innerHTML).toContain('Go')
+  })
 })

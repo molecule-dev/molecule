@@ -32,15 +32,22 @@ export interface AuthBrandHeaderChipProps {
   chipGradient?: string
   /** Chip corner shape. `'round'` = `rounded-full`, `'square'` = `rounded-2xl`. */
   chipShape?: 'round' | 'square'
+  /** Extra classes appended to the chip. */
+  className?: string
+  /** Content rendered inside the chip after its icon (a badge, an overlay, …). */
+  children?: ReactNode
 }
 
 /**
- * Renders the gradient material-symbols chip shown above the wordmark.
+ * Renders the gradient material-symbols chip shown above the wordmark. Content
+ * passed as children renders inside the chip after its icon.
  */
 export function AuthBrandHeaderChip({
   icon,
   chipGradient,
   chipShape = 'round',
+  className,
+  children,
 }: AuthBrandHeaderChipProps): JSX.Element {
   const cm = getClassMap()
   // When no `chipGradient` is supplied, fall back to `bg-primary` so the
@@ -56,6 +63,7 @@ export function AuthBrandHeaderChip({
     chipShape === 'square' ? cm.authBrandHeaderChipSquare : '',
     chipGradient ? '' : cm.bgPrimary,
     cm.authBrandHeaderChipShadow,
+    className,
   )
   return (
     <Box
@@ -69,6 +77,7 @@ export function AuthBrandHeaderChip({
         filled
         aria-hidden
       />
+      {children}
     </Box>
   )
 }

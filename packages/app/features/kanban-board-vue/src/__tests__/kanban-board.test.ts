@@ -10,6 +10,8 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { getClassMap } from '@molecule/app-ui'
+
 // A ClassMap proxy echoing each accessed member back as its token (e.g.
 // `stack`), so tests can assert which cm.* call was applied without a real
 // bond — the same mock the React tests use. `cn(...)` joins tokens, calling any
@@ -113,6 +115,18 @@ const column = (id: string, cards: KanbanCardData[] = []): KanbanColumnData => (
 })
 
 describe('KanbanColumnHeader', () => {
+  it('renders column header children and merges className', () => {
+    const cm = getClassMap()
+    const markup = html(
+      KanbanColumnHeader,
+      { title: 'To do', className: 'header-extra', children: 'Fallback' },
+      { default: () => ['More'] },
+    )
+    expect(markup).toContain(`class="${cm.cn(cm.flex(), cm.sp('pb', 2), 'header-extra')}"`)
+    expect(markup).toMatch(/To do.*More<\/header>/)
+    expect(markup).not.toContain('Fallback')
+  })
+
   it('renders the title', () => {
     const markup = html(KanbanColumnHeader, { title: 'To do' })
     expect(markup).toContain('To do')
@@ -144,6 +158,17 @@ describe('KanbanColumnHeader', () => {
 })
 
 describe('KanbanCard', () => {
+  it('renders card children and merges className', () => {
+    const markup = html(KanbanCard, {
+      card: card('a'),
+      className: 'card-extra',
+      onDragStart: vi.fn(),
+      children: 'More',
+    })
+    expect(markup).toContain('cursorPointer card-extra')
+    expect(markup).toMatch(/title-a<\/h4>.*More<\/div>/)
+  })
+
   it('renders the card title', () => {
     const markup = html(KanbanCard, { card: card('a') })
     expect(markup).toContain('title-a')
@@ -179,6 +204,16 @@ describe('KanbanCard', () => {
 })
 
 describe('KanbanColumn', () => {
+  it('renders column children and merges className', () => {
+    const markup = html(
+      KanbanColumn,
+      { column: column('a'), className: 'column-extra' },
+      { default: () => ['More'] },
+    )
+    expect(markup).toContain('class="stack column-extra"')
+    expect(markup).toMatch(/col-a.*More<\/section>/)
+  })
+
   it('renders the column title in its header', () => {
     const markup = html(KanbanColumn, { column: column('x') })
     expect(markup).toContain('col-x')
@@ -220,6 +255,17 @@ describe('KanbanColumn', () => {
 })
 
 describe('KanbanBoard', () => {
+  it('renders board children and merges className', () => {
+    const cm = getClassMap()
+    const markup = html(
+      KanbanBoard,
+      { columns: [column('a')], className: 'board-extra' },
+      { default: () => ['More'] },
+    )
+    expect(markup).toContain(`class="${cm.cn(cm.flex(), 'board-extra')}"`)
+    expect(markup).toMatch(/col-a.*More<\/div>/)
+  })
+
   const columns = [column('todo', [card('a')]), column('done', [card('b'), card('c')])]
 
   it('renders one column per column with its title', () => {

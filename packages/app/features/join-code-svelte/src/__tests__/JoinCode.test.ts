@@ -8,7 +8,7 @@
  * @module
  */
 
-import { type Component, flushSync, mount, unmount } from 'svelte'
+import { type Component, createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // A ClassMap proxy echoing each accessed member back as its token, the same
@@ -266,5 +266,17 @@ describe('<JoinCode>', () => {
     expect(getSlot(1).value).toBe('E')
     expect(getSlot(2).value).toBe('L')
     expect(getSlot(3).value).toBe('L')
+  })
+
+  it('renders children and merges className onto the outer wrapper', () => {
+    const extra = createRawSnippet(() => ({
+      render: () => '<span data-testid="join-code-extra">Extra action</span>',
+    }))
+    const host = render(JoinCode, { length: 4, className: 'custom-join-code', children: extra })
+    const group = host.querySelector('[role="group"]')
+    expect(group?.className).toContain('custom-join-code')
+    expect(group?.querySelector('[data-testid="join-code-extra"]')?.textContent).toBe(
+      'Extra action',
+    )
   })
 })

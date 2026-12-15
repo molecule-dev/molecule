@@ -59,7 +59,15 @@ vi.mock('@molecule/app-ui-solid', async (importOriginal) => {
   }
 })
 
-const { VendorCard } = await import('../VendorCard.jsx')
+const {
+  VendorCard,
+  VendorCardActions,
+  VendorCardBody,
+  VendorCardDescription,
+  VendorCardHeader,
+  VendorCardMeta,
+  VendorCardTitle,
+} = await import('../VendorCard.jsx')
 
 const disposers: Array<() => void> = []
 
@@ -113,5 +121,70 @@ describe('VendorCard', () => {
   it('forwards className onto the Card', () => {
     const container = mount(() => <VendorCard name="V" className="vc-cls" />)
     expect(container.innerHTML).toContain('vc-cls')
+  })
+
+  it('renders children without legacy layout and merges className', () => {
+    const container = mount(() => (
+      <VendorCard className="composed-card">
+        <p data-custom="">Custom vendor</p>
+      </VendorCard>
+    ))
+    const markup = container.innerHTML
+    expect(markup).toContain('composed-card')
+    expect(markup).toContain('data-custom=""')
+    expect(markup).toContain('Custom vendor')
+    expect(markup).not.toContain('data-avatar')
+  })
+
+  it('renders compound sub-components with className and dataMolId', () => {
+    const container = mount(() => (
+      <VendorCard className="composed-card">
+        <VendorCardBody className="body-cls" dataMolId="vc-body">
+          <VendorCardHeader className="hdr-cls" dataMolId="vc-hdr">
+            <VendorCardTitle className="title-cls" dataMolId="vc-title">
+              Acme
+            </VendorCardTitle>
+            <VendorCardDescription className="desc-cls" dataMolId="vc-desc">
+              Fast shipping
+            </VendorCardDescription>
+          </VendorCardHeader>
+          <VendorCardMeta className="meta-cls" dataMolId="vc-meta">
+            4.9 ★
+          </VendorCardMeta>
+          <VendorCardActions className="act-cls" dataMolId="vc-act">
+            Follow
+          </VendorCardActions>
+        </VendorCardBody>
+      </VendorCard>
+    ))
+    const markup = container.innerHTML
+    expect(markup).toContain('data-mol-id="vc-body"')
+    expect(markup).toContain('body-cls')
+    expect(markup).toContain('data-mol-id="vc-hdr"')
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('data-mol-id="vc-title"')
+    expect(markup).toContain('title-cls')
+    expect(markup).toContain('Acme')
+    expect(markup).toContain('data-mol-id="vc-desc"')
+    expect(markup).toContain('desc-cls')
+    expect(markup).toContain('Fast shipping')
+    expect(markup).toContain('data-mol-id="vc-meta"')
+    expect(markup).toContain('meta-cls')
+    expect(markup).toContain('4.9 ★')
+    expect(markup).toContain('data-mol-id="vc-act"')
+    expect(markup).toContain('act-cls')
+    expect(markup).toContain('Follow')
+  })
+
+  it('appends custom children alongside legacy vendor props', () => {
+    const container = mount(() => (
+      <VendorCard name="Acme Supplies">
+        <span data-extra="">Verified partner</span>
+      </VendorCard>
+    ))
+    const markup = container.innerHTML
+    expect(markup).toContain('Acme Supplies')
+    expect(markup).toContain('data-extra=""')
+    expect(markup).toContain('Verified partner')
   })
 })

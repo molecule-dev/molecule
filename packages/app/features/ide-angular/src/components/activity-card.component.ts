@@ -44,6 +44,10 @@ import { Icon } from './icon.component.js'
 
 /** Props for `ActivityCard` — the React prop names, React's own contract. */
 export interface ActivityCardProps {
+  /** Additional classes on the rendered root. */
+  className?: string
+  /** Content projected into the component. */
+  children?: unknown
   /** The captured activity to render. */
   activity: Activity
   /** Called when the card is clicked — should open the Activity panel filtered to this activity. */
@@ -57,7 +61,7 @@ export interface ActivityCardProps {
   selector: 'button[mol-activity-card]',
   standalone: true,
   imports: [Icon],
-  inputs: ['activity', 'onActivityClick'],
+  inputs: ['activity', 'onActivityClick', 'className'],
   // The inline styles are bound per property (`[style.x]`), so each value is
   // applied through the DOM's own CSS parser exactly the way React applies
   // its style object — `1` in the flex shorthand, a hex colour and an rgba()
@@ -89,9 +93,13 @@ export interface ActivityCardProps {
   // prettier-ignore
   template: `<svg mol-icon [name]="iconName()" [size]="iconSize" aria-hidden="true" [style.flex-shrink]="'0'"></svg>
     <span [class]="cm.textSize('xs')" [style.flex]="'1'" [style.min-width]="'0px'" [style.overflow]="'hidden'" [style.text-overflow]="'ellipsis'" [style.white-space]="'nowrap'">{{ summaryLine() }}</span>
-    <span [attr.data-mol-id]="statusId()" [style.flex-shrink]="'0'" [style.font-size]="'10px'" [style.font-weight]="'600'" [style.text-transform]="'uppercase'" [style.letter-spacing]="'0.04em'" [style.padding]="'2px 7px'" [style.border-radius]="'999px'" [style.color]="pill().fg" [style.background]="pill().bg">{{ statusLabel() }}</span>`,
+    <span [attr.data-mol-id]="statusId()" [style.flex-shrink]="'0'" [style.font-size]="'10px'" [style.font-weight]="'600'" [style.text-transform]="'uppercase'" [style.letter-spacing]="'0.04em'" [style.padding]="'2px 7px'" [style.border-radius]="'999px'" [style.color]="pill().fg" [style.background]="pill().bg">{{ statusLabel() }}</span>
+    <ng-content></ng-content>`,
 })
 export class ActivityCard {
+  /** Additional classes on the rendered root. */
+  className?: string
+
   /** The captured activity to render. */
   activity!: Activity
 
@@ -156,7 +164,7 @@ export class ActivityCard {
    * @returns The resolved class string.
    */
   protected rootClass(): string {
-    return this.cm.cn(this.cm.textSize('xs'), this.cm.w('full'))
+    return this.cm.cn(this.cm.textSize('xs'), this.cm.w('full'), this.className)
   }
 
   /**

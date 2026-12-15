@@ -24,6 +24,7 @@
     maxDurationSeconds = 0,
     dataMolId,
     className,
+    children,
   }: AudioRecorderProps = $props()
 
   const cm = $derived(getClassMap())
@@ -366,5 +367,5 @@
     >
       {errorMessage}
     </div>
-  {/if}
+  {/if}{@render children?.()}
 </div>

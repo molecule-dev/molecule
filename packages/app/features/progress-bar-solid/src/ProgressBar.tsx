@@ -77,6 +77,7 @@ export const ProgressBar: Component<ProgressBarProps> = (props) => {
                     style={{ width: `${fillPercent(props.value, max())}%` }}
                   />
                 </div>
+                {props.children}
               </div>
             )
           }}

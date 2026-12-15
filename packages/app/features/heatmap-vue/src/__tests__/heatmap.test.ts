@@ -53,12 +53,13 @@ const mounted: Mounted[] = []
  * Renders a {@link Heatmap} with the given props.
  *
  * @param props - The component's props.
+ * @param slots - Optional slots.
  * @returns The mounted host and app.
  */
-const render = (props: HeatmapProps): Mounted => {
+const render = (props: HeatmapProps, slots?: Record<string, () => VNodeChild[]>): Mounted => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: (): VNodeChild => h(Heatmap, props) }))
+  const app = createApp(defineComponent({ render: (): VNodeChild => h(Heatmap, props, slots) }))
   app.mount(host)
   const entry: Mounted = { host, app }
   mounted.push(entry)
@@ -276,5 +277,29 @@ describe('<Heatmap>', () => {
     // Mon/Wed/Fri pattern (every other from index 1)
     const mon = host.querySelector('[data-mol-id="heatmap-weekday-1"]')
     expect(mon?.textContent).toBe('Mon')
+  })
+
+  it('merges className onto the svg root', () => {
+    const { host } = render({ data: [], range, className: 'hm-custom' })
+    const svg = host.querySelector('svg')
+    expect(svg?.getAttribute('class')).toContain('hm-custom')
+  })
+
+  it('renders children inside the svg', () => {
+    const { host } = render(
+      { data: [], range },
+      { default: () => [h('text', { 'data-mol-id': 'heatmap-custom' }, 'Legend')] },
+    )
+    const custom = host.querySelector('[data-mol-id="heatmap-custom"]')
+    expect(custom).not.toBeNull()
+    expect(custom?.textContent).toBe('Legend')
+    const viaProp = render({
+      data: [],
+      range,
+      children: h('text', { 'data-mol-id': 'heatmap-prop' }, 'PropLegend'),
+    })
+    expect(viaProp.host.querySelector('[data-mol-id="heatmap-prop"]')?.textContent).toBe(
+      'PropLegend',
+    )
   })
 })

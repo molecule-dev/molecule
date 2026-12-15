@@ -74,7 +74,7 @@ function isSameDay(a: Date, b: Date): boolean {
     '[class]': 'classes()',
   },
   // prettier-ignore
-  template: `<header [class]="headerClasses()"><button mol-button [variant]="'ghost'" [size]="'sm'" [attr.aria-label]="previousLabel()" (click)="navigate(-1)">‹</button><span [class]="monthClasses()">{{ monthLabel() }}</span><button mol-button [variant]="'ghost'" [size]="'sm'" [attr.aria-label]="nextLabel()" (click)="navigate(1)">›</button></header><div [class]="gridClasses()">@for (d of weekdayHeader(); track $index) {<span [class]="weekdayClasses()">{{ weekdayLabel(d) }}</span>}@for (d of days(); track $index) {<button type="button" (click)="selectDay(d)" [disabled]="disabled(d)" [attr.aria-current]="isSelected(d) ? 'date' : null" [class]="dayClasses(d)" [attr.style]="outOfMonth(d) ? 'opacity: 0.3' : null">{{ d.getDate() }}</button>}</div>`,
+  template: `<header [class]="headerClasses()"><button mol-button [variant]="'ghost'" [size]="'sm'" [attr.aria-label]="previousLabel()" (click)="navigate(-1)">‹</button><span [class]="monthClasses()">{{ monthLabel() }}</span><button mol-button [variant]="'ghost'" [size]="'sm'" [attr.aria-label]="nextLabel()" (click)="navigate(1)">›</button></header><div [class]="gridClasses()">@for (d of weekdayHeader(); track $index) {<span [class]="weekdayClasses()">{{ weekdayLabel(d) }}</span>}@for (d of days(); track $index) {<button type="button" (click)="selectDay(d)" [disabled]="disabled(d)" [attr.aria-current]="isSelected(d) ? 'date' : null" [class]="dayClasses(d)" [attr.style]="outOfMonth(d) ? 'opacity: 0.3' : null">{{ d.getDate() }}</button>}</div><ng-content></ng-content>`,
 })
 export class MiniCalendar implements OnInit, MiniCalendarProps {
   /** Controlled selected date (ISO yyyy-mm-dd or Date). */

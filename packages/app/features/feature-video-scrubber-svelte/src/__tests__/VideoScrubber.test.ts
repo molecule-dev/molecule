@@ -8,7 +8,7 @@
  * @module
  */
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 import { fromStore, writable } from 'svelte/store'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -687,5 +687,20 @@ describe('<VideoScrubber>', () => {
     const root = container.querySelector('[data-mol-id="video-scrubber"]')
     expect(root?.getAttribute('data-fps')).toBe('24')
     expect(root?.getAttribute('data-frame')).toBe('24')
+  })
+
+  it('renders custom children inside the root element', () => {
+    const child: Snippet = createRawSnippet(() => ({
+      render: () => '<span data-testid="scrubber-child">Extra overlay</span>',
+    }))
+    const container = render({ duration: 60, currentTime: 0, children: child })
+    const root = container.querySelector('[data-mol-id="video-scrubber"]')
+    expect(root?.querySelector('[data-testid="scrubber-child"]')?.textContent).toBe('Extra overlay')
+  })
+
+  it('merges className onto the root element', () => {
+    const container = render({ duration: 60, currentTime: 0, className: 'custom-scrubber' })
+    const root = container.querySelector('[data-mol-id="video-scrubber"]')
+    expect(root?.className).toContain('custom-scrubber')
   })
 })

@@ -26,4 +26,6 @@ export interface ReorderableListProps<T> {
   renderHandle?: Snippet
   /** Extra classes on the list. */
   className?: string
+  /** Optional custom content rendered inside the root list element after the items. */
+  children?: Snippet | string
 }

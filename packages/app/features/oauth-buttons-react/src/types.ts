@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { ReactNode } from 'react'
+
 import type { OAuthProviderId } from '@molecule/app-oauth-logos-react'
 
 export type { OAuthProviderId }
@@ -98,6 +100,8 @@ export interface OAuthButtonsProps {
    * pixel-identical row across providers).
    */
   showLabels?: boolean
+  /** Optional composable children rendered inside the button-group element. */
+  children?: ReactNode
   /** Extra class composed onto the button-group element. */
   className?: string
 }
@@ -116,6 +120,8 @@ export interface OAuthDividerProps {
    * `'or continue with'`.
    */
   labelDefault?: string
+  /** Optional composable children rendered inside the divider. */
+  children?: ReactNode
   /** Extra class composed onto the divider wrapper. */
   className?: string
 }

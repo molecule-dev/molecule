@@ -24,6 +24,8 @@ export interface SettingsActionsBarProps {
   sticky?: boolean
   /** Additional content rendered before the buttons (status indicator, last-edited info). */
   leading?: ReactNode
+  /** Additional action elements or custom content rendered alongside the action buttons. */
+  children?: ReactNode
   /** Custom label for the Save button (overrides the translated default `'Save changes'`). */
   saveLabel?: string
   /** Custom label for the Save button while `loading` is true (overrides `'Saving…'`). */
@@ -74,6 +76,7 @@ export function SettingsActionsBar({
   error: errorProp,
   sticky = true,
   leading,
+  children,
   saveLabel,
   savingLabel,
   cancelLabel,
@@ -125,6 +128,7 @@ export function SettingsActionsBar({
         )}
       </Box>
       <Box as="div" className={cm.flex({ align: 'center', gap: 'sm' })}>
+        {children}
         {onCancel && (
           <Button variant="ghost" onClick={onCancel} disabled={loading}>
             {cancelLabel ?? t('settingsActions.cancel', {}, { defaultValue: 'Cancel' })}

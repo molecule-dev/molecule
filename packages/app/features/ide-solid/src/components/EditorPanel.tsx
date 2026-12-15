@@ -27,12 +27,12 @@
 import { createEffect, createSignal, type JSX, onCleanup, onMount, Show } from 'solid-js'
 
 import type { EditorConfig, EditorTab } from '@molecule/app-code-editor'
-import type { EditorPanelProps } from '@molecule/app-ide-panel-logic'
 import { getLogger } from '@molecule/app-logger'
 import { useEditor, useEditorProvider, useThemeMode, useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 
 import { useNarrowViewport } from '../hooks/useViewport.js'
+import type { EditorPanelProps } from '../types.js'
 import { TabBar } from './TabBar.jsx'
 
 const logger = getLogger('editor-panel')
@@ -370,6 +370,7 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
           </div>
         </Show>
       </div>
+      {props.children}
     </div>
   )
 }

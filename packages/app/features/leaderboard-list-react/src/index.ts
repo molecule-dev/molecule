@@ -7,6 +7,11 @@
  * `<LeaderboardRow>` from `@molecule/app-leaderboard-row-react` — this container
  * adds no rank/podium logic of its own.
  *
+ * Use `LeaderboardListHeader`, `LeaderboardListTitle`, `LeaderboardListActions`,
+ * `LeaderboardListBody`, and `LeaderboardListEmptyState` to arrange those regions
+ * directly inside the list. Render the composed empty state when your own row
+ * collection is empty.
+ *
  * @remarks
  * - `emptyState` renders only when `children` is an empty array or nullish; if you
  *   pass a fragment or a single element the list always renders. Map your entries

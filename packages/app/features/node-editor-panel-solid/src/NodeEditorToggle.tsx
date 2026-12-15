@@ -41,6 +41,7 @@ export const NodeEditorToggle: Component<NodeEditorToggleProps> = (props) => {
             cm.sp('p', 4),
             cm.flex({ align: 'center', justify: 'between' }),
             cm.nodeEditorPanelToggleRow,
+            props.className,
           )}
         >
           <div class={cm.cn(cm.flex({ align: 'center' }), cm.nodeEditorPanelToggleGroup)}>
@@ -65,6 +66,7 @@ export const NodeEditorToggle: Component<NodeEditorToggleProps> = (props) => {
                   {subtitle()}
                 </p>
               </Show>
+              {props.children}
             </div>
           </div>
           <Switch

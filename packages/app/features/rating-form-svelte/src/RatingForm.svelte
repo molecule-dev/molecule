@@ -25,6 +25,7 @@
     commentPlaceholder,
     submitLabel,
     className,
+    children,
   }: RatingFormProps = $props()
 
   const cm = $derived(getClassMap())
@@ -199,6 +200,7 @@
     rows={4}
     aria-label={commentLabel}
   />
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   <Button type="submit" variant="solid" color="primary" disabled={submitting || !rating}>
     {#if submitting}
       {submittingText}

@@ -11,10 +11,12 @@ export type IntegrationStatus = 'connected' | 'disconnected' | 'pending' | 'erro
 
 /** Props for {@link IntegrationCard}. */
 export interface IntegrationCardProps {
+  /** Additional content rendered directly inside the card. */
+  children?: ReactNode
   /** Leading icon / logo for the integration. */
   icon?: ReactNode
   /** Integration title. */
-  title: ReactNode
+  title?: ReactNode
   /** Supporting description. */
   description?: ReactNode
   /** Current connection status. */
@@ -35,6 +37,36 @@ export interface IntegrationCardProps {
   dataMolId?: string
 }
 
+/** Integration icon or logo. */
+export type IntegrationCardIconProps = Pick<
+  IntegrationCardProps,
+  'children' | 'className' | 'dataMolId'
+>
+
+/** Main content column. */
+export type IntegrationCardBodyProps = Pick<
+  IntegrationCardProps,
+  'children' | 'className' | 'dataMolId'
+>
+
+/** Integration heading. */
+export type IntegrationCardTitleProps = Pick<
+  IntegrationCardProps,
+  'children' | 'className' | 'dataMolId'
+>
+
+/** Supporting description. */
+export type IntegrationCardDescriptionProps = Pick<
+  IntegrationCardProps,
+  'children' | 'className' | 'dataMolId'
+>
+
+/** Connection status and actions. */
+export type IntegrationCardActionsProps = Pick<
+  IntegrationCardProps,
+  'children' | 'className' | 'dataMolId'
+>
+
 /**
  * Card for an integration / external connection (Slack, Stripe, Google
  * Drive, bank-link CTAs, etc.). Shows icon + title + description +
@@ -45,15 +77,25 @@ export function IntegrationCard({
   icon: iconProp,
   title,
   description: descriptionProp,
-  status = 'disconnected',
+  status,
   action,
   variant = 'card',
   className,
   dataMolId,
+  children,
 }: IntegrationCardProps): JSX.Element {
   const icon = slot(iconProp)
   const description = slot(descriptionProp)
   const cm = getClassMap()
+  const hasChildren = slot(children) !== undefined
+  const hasTitle = slot(title) !== undefined
+  const showLegacy =
+    !hasChildren ||
+    hasTitle ||
+    icon != null ||
+    description != null ||
+    status != null ||
+    action != null
   const actionNode = action ? (
     action.href ? (
       <Anchor href={action.href}>
@@ -68,7 +110,7 @@ export function IntegrationCard({
   return (
     <Card
       data-mol-id={dataMolId}
-      className={className}
+      className={cm.cn(className)}
       style={
         variant === 'cta'
           ? {
@@ -78,27 +120,32 @@ export function IntegrationCard({
           : undefined
       }
     >
-      <Box as="div" className={cm.flex({ align: 'start', gap: 'md' })}>
-        {icon && (
-          <Box as="div" className={cm.shrink0}>
-            {icon}
-          </Box>
-        )}
-        <Box as="div" className={cm.cn(cm.flex1, cm.stack(2))}>
-          <Text as="h3" className={cm.cn(cm.textSize('base'), cm.fontWeight('semibold'))}>
-            {title}
-          </Text>
-          {description && (
-            <Text as="p" className={cm.textSize('sm')}>
-              {description}
-            </Text>
+      {showLegacy && (
+        <Box as="div" className={cm.flex({ align: 'start', gap: 'md' })}>
+          {icon && (
+            <Box as="div" className={cm.shrink0}>
+              {icon}
+            </Box>
           )}
-          <Box as="div" className={cm.flex({ align: 'center', justify: 'between', gap: 'sm' })}>
-            <StatusLabel status={status} />
-            {actionNode}
+          <Box as="div" className={cm.cn(cm.flex1, cm.stack(2))}>
+            {(!hasChildren || hasTitle) && (
+              <Text as="h3" className={cm.cn(cm.textSize('base'), cm.fontWeight('semibold'))}>
+                {title}
+              </Text>
+            )}
+            {description && (
+              <Text as="p" className={cm.textSize('sm')}>
+                {description}
+              </Text>
+            )}
+            <Box as="div" className={cm.flex({ align: 'center', justify: 'between', gap: 'sm' })}>
+              <StatusLabel status={status ?? 'disconnected'} />
+              {actionNode}
+            </Box>
           </Box>
         </Box>
-      </Box>
+      )}
+      {children}
     </Card>
   )
 }

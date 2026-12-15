@@ -1,5 +1,7 @@
 /** Public whiteboard document and tool types. */
 
+import type { Snippet } from 'svelte'
+
 import type { CanvasViewport, ViewportLimits } from '@molecule/app-feature-canvas-svelte'
 
 export type {
@@ -78,4 +80,6 @@ export interface WhiteboardCanvasProps {
   ariaLabel?: string
   /** Extra classes merged onto the wrapper. */
   className?: string
+  /** Optional composable child content rendered inside the canvas layer after the tool layer. */
+  children?: Snippet | string
 }

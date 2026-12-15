@@ -93,6 +93,7 @@ export const NoteCard = defineComponent({
     modifiedAt: null,
     actions: null,
     onClick: { type: Function as PropType<NoteCardProps['onClick']>, default: undefined },
+    children: null,
     className: { type: String, default: undefined },
   },
   setup(props, { slots }) {
@@ -102,13 +103,18 @@ export const NoteCard = defineComponent({
 
     return (): VNode => {
       const title = slotOrTruthy(slots.title, props.title)
+      const body = slotOrTruthy(slots.body, props.body)
       const modifiedAt = slotOrTruthy(slots.modifiedAt, props.modifiedAt)
       const actions = slotOrTruthy(slots.actions, props.actions)
       // An empty list (a `v-for` over no rows, or `[]` as the prop) renders
       // nothing in React, so the element wrapping it is absent too.
       const hasTitle = toChildArray(title).length > 0
+      const hasBody = toChildArray(body).length > 0
       const hasModified = toChildArray(modifiedAt).length > 0
       const hasActions = toChildArray(actions).length > 0
+      const defaultChildren = slots.default
+        ? toChildArray(slots.default())
+        : toChildArray(props.children)
       const labelId = props.onClick ? nameId : undefined
       // The card's paper: the light tint of the note colour's tone, or the
       // warning paper when no colour is given. A colour with no tone is
@@ -120,15 +126,17 @@ export const NoteCard = defineComponent({
         hasTitle
           ? h('h3', { id: labelId, class: cm.cn(cm.textSize('sm'), cm.fontWeight('bold')) }, title)
           : null,
-        h(
-          'div',
-          {
-            id: hasTitle ? undefined : labelId,
-            class: cm.textSize('sm'),
-            style: { whiteSpace: 'pre-wrap' },
-          },
-          slotOrTruthy(slots.body, props.body),
-        ),
+        hasBody
+          ? h(
+              'div',
+              {
+                id: hasTitle ? undefined : labelId,
+                class: cm.textSize('sm'),
+                style: { whiteSpace: 'pre-wrap' },
+              },
+              body,
+            )
+          : null,
       ]
       return h(
         'article',
@@ -176,6 +184,7 @@ export const NoteCard = defineComponent({
               )
             : null,
           ...content,
+          ...defaultChildren,
           hasModified || hasActions
             ? h(
                 'footer',

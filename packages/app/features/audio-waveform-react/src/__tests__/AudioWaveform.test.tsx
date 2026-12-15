@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSimpleI18nProvider } from '@molecule/app-i18n'
 import { I18nProvider } from '@molecule/app-react'
 import { setClassMap, type UIClassMap } from '@molecule/app-ui'
+import { Text } from '@molecule/app-ui-react/elements'
 
 import { AudioWaveform, clamp, seekTimeFromClick, type WaveformRegion } from '../AudioWaveform.js'
 
@@ -283,5 +284,31 @@ describe('<AudioWaveform>', () => {
     const progressGroup = container.querySelector('[data-mol-id="audio-waveform-bars-progress"]')
     expect(baseGroup?.getAttribute('fill')).toBe('#123456')
     expect(progressGroup?.getAttribute('fill')).toBe('#abcdef')
+  })
+
+  it('renders children inside the waveform container', () => {
+    const { container } = render(
+      <Wrap>
+        <AudioWaveform peaks={peaks} duration={60}>
+          <Text as="span" data-mol-id="waveform-caption">
+            00:30 / 01:00
+          </Text>
+        </AudioWaveform>
+      </Wrap>,
+    )
+    const root = container.querySelector('[data-mol-id="audio-waveform"]')!
+    const caption = root.querySelector('[data-mol-id="waveform-caption"]')
+    expect(caption?.textContent).toBe('00:30 / 01:00')
+    expect(caption?.parentElement).toBe(root)
+  })
+
+  it('merges className onto the root element', () => {
+    const { container } = render(
+      <Wrap>
+        <AudioWaveform peaks={peaks} duration={60} className="custom-waveform" />
+      </Wrap>,
+    )
+    const root = container.querySelector('[data-mol-id="audio-waveform"]')!
+    expect(root.className.split(/\s+/)).toContain('custom-waveform')
   })
 })

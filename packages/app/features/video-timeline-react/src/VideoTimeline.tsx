@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 import { useMemo, useRef } from 'react'
 
 import type { Clip } from '@molecule/app-feature-track-lane-react'
@@ -88,6 +88,8 @@ export interface VideoTimelineProps {
   rulerHeight?: number
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional custom content rendered inside the timeline root. */
+  children?: ReactNode
 }
 
 /** Default horizontal scale. */
@@ -257,6 +259,7 @@ export function VideoTimeline(props: VideoTimelineProps): JSX.Element {
     laneHeaderWidth = DEFAULT_LANE_HEADER_WIDTH,
     rulerHeight = DEFAULT_RULER_HEIGHT,
     className,
+    children,
   } = props
 
   const cm = getClassMap()
@@ -548,6 +551,7 @@ export function VideoTimeline(props: VideoTimelineProps): JSX.Element {
           />
         </Box>
       </ScrollArea>
+      {children}
     </Box>
   )
 }

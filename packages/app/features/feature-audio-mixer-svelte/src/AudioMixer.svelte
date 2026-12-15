@@ -19,6 +19,7 @@
     onMasterChange,
     faderHeight = 180,
     className,
+    children,
   }: AudioMixerProps = $props()
 
   const cm = $derived(getClassMap())
@@ -77,5 +78,5 @@
       onChange={onMasterChange}
       isMaster={true}
     />
-  {/if}
+  {/if}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

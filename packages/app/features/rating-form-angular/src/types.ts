@@ -29,4 +29,6 @@ export interface RatingFormProps {
   submitLabel?: TemplateRef<unknown> | string | number | null
   /** Extra classes. */
   className?: string
+  /** Optional projected form content rendered between the comment field and submit button. */
+  children?: unknown
 }

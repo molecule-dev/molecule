@@ -58,8 +58,50 @@ export interface ListingCardActionsProps {
   className?: string
 }
 
+/** Props for {@link ListingCardTitle}. */
+export interface ListingCardTitleProps {
+  /** Title content — default slot or `children` prop. */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** Optional `data-mol-id` identifier. */
+  dataMolId?: string
+}
+
+/** Props for {@link ListingCardSubtitle}. */
+export interface ListingCardSubtitleProps {
+  /** Subtitle content — default slot or `children` prop. */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** Optional `data-mol-id` identifier. */
+  dataMolId?: string
+}
+
+/** Props for {@link ListingCardPrice}. */
+export interface ListingCardPriceProps {
+  /** Price or metric content — default slot or `children` prop. */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** Optional `data-mol-id` identifier. */
+  dataMolId?: string
+}
+
+/** Props for {@link ListingCardMeta}. */
+export interface ListingCardMetaProps {
+  /** Metadata row content — default slot or `children` prop. */
+  children?: VNodeChild
+  /** Extra classes. */
+  className?: string
+  /** Optional `data-mol-id` identifier. */
+  dataMolId?: string
+}
+
 /** Props for {@link ListingCardBody}. */
 export interface ListingCardBodyProps {
+  /** Composed body content — default slot or `children` prop. */
+  children?: VNodeChild
   /** Primary title / name (a node, or its same-named slot). */
   title?: VNodeChild
   /** Secondary line (subtitle, location, category), a node or its same-named slot. */

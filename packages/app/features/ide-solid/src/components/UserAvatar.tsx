@@ -18,7 +18,7 @@
  */
 
 import type { JSX } from 'solid-js'
-import { createSignal } from 'solid-js'
+import { createMemo, createSignal } from 'solid-js'
 
 import { resolveUserAvatar } from '@molecule/app-ide-panel-logic'
 import { useTranslation } from '@molecule/app-solid'
@@ -30,6 +30,8 @@ import { Icon } from './Icon.jsx'
  * Props for {@link UserAvatar} — the React prop names, React's own contract.
  */
 export interface UserAvatarProps {
+  children?: JSX.Element
+  className?: string
   /**
    * The signed-in user's avatar — an inline `data:image/*` URI or an `http(s)`
    * URL from their profile metadata. Unsafe / unset / oversized values are
@@ -67,6 +69,8 @@ const TILE_BACKGROUND =
  * @returns The avatar image or icon fallback, optionally wrapped in a button.
  */
 export function UserAvatar(props: UserAvatarProps): JSX.Element {
+  const content = createMemo(() => props.children)
+  const image = createMemo(() => resolveUserAvatar(props.userAvatar))
   const cm = getClassMap()
   const { t } = useTranslation()
   // The hover/focus ring state (React's `useState(false)` + the four
@@ -78,7 +82,7 @@ export function UserAvatar(props: UserAvatarProps): JSX.Element {
   // the props).
   const visual = (): JSX.Element => {
     const size = props.size ?? 24
-    const src = resolveUserAvatar(props.userAvatar)
+    const src = image()
     // A whitespace-only (or empty) name is no name: it initials to nothing, and
     // the label below drops to '' so the fallback tile renders decorative
     // (aria-hidden, no image role) instead of announcing a blank.
@@ -99,6 +103,9 @@ export function UserAvatar(props: UserAvatarProps): JSX.Element {
     if (src !== null) {
       return (
         <img
+          class={
+            !props.onClick && content() == null ? cm.cn(props.className) || undefined : undefined
+          }
           src={src}
           alt={label}
           data-mol-id="chat-user-avatar"
@@ -116,6 +123,7 @@ export function UserAvatar(props: UserAvatarProps): JSX.Element {
 
     return (
       <span
+        class={!props.onClick ? cm.cn(props.className) || undefined : undefined}
         data-mol-id="chat-user-avatar"
         // A glyph with no name to announce (a whitespace-only author name) is
         // decorative chrome: no image role, no label — axe `role-img-alt`.
@@ -148,6 +156,7 @@ export function UserAvatar(props: UserAvatarProps): JSX.Element {
         ) : (
           <Icon name="user" size={Math.round(size * 0.6)} aria-hidden="true" />
         )}
+        {!props.onClick && content()}
       </span>
     )
   }
@@ -162,7 +171,16 @@ export function UserAvatar(props: UserAvatarProps): JSX.Element {
         const onClick = props.onClick
 
         // Non-interactive (the default) — the bare visual, unchanged.
-        if (!onClick) return visual()
+        if (!onClick) {
+          if (image() && content() != null)
+            return (
+              <span class={cm.cn(props.className) || undefined}>
+                {visual()}
+                {content()}
+              </span>
+            )
+          return visual()
+        }
 
         // Interactive — a real button so it's keyboard-focusable and
         // screen-reader-labelled. The 1px border is always present
@@ -183,7 +201,7 @@ export function UserAvatar(props: UserAvatarProps): JSX.Element {
             onBlur={() => setHover(false)}
             data-mol-id="chat-user-avatar-button"
             aria-label={t('ide.chat.viewProfile', undefined, { defaultValue: 'View profile' })}
-            class={cm.touchTargetCompact}
+            class={cm.cn(cm.touchTargetCompact, props.className)}
             style={{
               padding: '0px',
               margin: '0px',
@@ -206,6 +224,7 @@ export function UserAvatar(props: UserAvatarProps): JSX.Element {
             }}
           >
             {visual()}
+            {content()}
           </button>
         )
       })()}

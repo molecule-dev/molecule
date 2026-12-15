@@ -17,6 +17,7 @@ import SettingsLayout from '../SettingsLayout.svelte'
 import SettingsSection from '../SettingsSection.svelte'
 import SettingsSidebar from '../SettingsSidebar.svelte'
 import type { SettingsSidebarItem } from '../types.js'
+import ComposedSection from './ComposedSection.svelte'
 import Host from './Host.svelte'
 
 /** A snippet rendering the given markup, the way a caller fills a slot. */
@@ -143,6 +144,29 @@ describe('SettingsSection', () => {
     expect(card).not.toBeNull()
     expect(card?.getAttribute('class')).toContain('sec-cls')
   })
+
+  it('supports composing with compound section sub-components without legacy slot props', () => {
+    const body = render(ComposedSection, {})
+    const card = body.querySelector('[data-mol-id="composed-x"]')
+    expect(card).not.toBeNull()
+    expect(card?.getAttribute('class')).toContain('composed-sec')
+    const header = body.querySelector('header[data-mol-id="hdr-id"]')
+    expect(header).not.toBeNull()
+    expect(header?.getAttribute('class')).toContain('hdr-cls')
+    const heading = body.querySelector('h2[data-mol-id="ttl-id"]')
+    expect(heading?.getAttribute('class')).toContain('ttl-cls')
+    expect(heading?.textContent).toBe('API Keys')
+    const desc = body.querySelector('p[data-mol-id="dsc-id"]')
+    expect(desc?.getAttribute('class')).toContain('dsc-cls')
+    expect(desc?.textContent?.trim()).toBe('Manage workspace keys.')
+    expect(body.querySelector('[data-body]')).not.toBeNull()
+    const footer = body.querySelector('footer[data-mol-id="ftr-id"]')
+    expect(footer).not.toBeNull()
+    expect(footer?.getAttribute('class')).toContain('ftr-cls')
+    expect(body.querySelector('[data-save]')).not.toBeNull()
+    expect(body.querySelectorAll('header')).toHaveLength(1)
+    expect(body.querySelectorAll('footer')).toHaveLength(1)
+  })
 })
 
 describe('SettingsSidebar', () => {
@@ -219,5 +243,17 @@ describe('SettingsSidebar', () => {
     expect(link).not.toBeNull()
     link?.click()
     expect(onSelect).toHaveBeenCalledWith('billing')
+  })
+
+  it('renders custom children inside the sidebar nav', () => {
+    const body = render(SettingsSidebar, {
+      items,
+      activeId: 'profile',
+      onSelect: () => {},
+      children: raw('<a href="/help" data-custom-nav="">Help</a>'),
+    })
+    expect(body.innerHTML).toContain('Profile')
+    expect(body.innerHTML).toContain('data-custom-nav=""')
+    expect(body.innerHTML).toContain('Help')
   })
 })

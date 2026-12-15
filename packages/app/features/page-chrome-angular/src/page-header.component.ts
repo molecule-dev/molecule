@@ -4,9 +4,10 @@
  * @module
  */
 
-import { Component, type ElementRef, ViewChild } from '@angular/core'
+import { Component, ElementRef, inject, ViewChild } from '@angular/core'
 
 import {
+  heldElement,
   MolPlacement,
   setElementPresent,
   type SlotReader,
@@ -14,6 +15,222 @@ import {
 } from '@molecule/app-angular'
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
+
+/** Two-column main row for composing a {@link PageHeader}. */
+@Component({
+  selector: 'div[mol-page-header-row]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class PageHeaderRow {
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * The current class map.
+   * @returns The UIClassMap.
+   */
+  cm(): UIClassMap {
+    return getClassMap()
+  }
+
+  /**
+   * Computes the row's class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    return this.cm().cn(
+      this.cm().flex({ justify: 'between', align: 'start', gap: 'md' }),
+      this.className,
+    )
+  }
+}
+
+/** Leading icon + title group for composing a {@link PageHeaderRow}. */
+@Component({
+  selector: 'div[mol-page-header-heading]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class PageHeaderHeading {
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * The current class map.
+   * @returns The UIClassMap.
+   */
+  cm(): UIClassMap {
+    return getClassMap()
+  }
+
+  /**
+   * Computes the heading group's class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    return this.cm().cn(this.cm().flex({ align: 'center', gap: 'sm' }), this.className)
+  }
+}
+
+/** Primary heading (`<h1>`) for composing a {@link PageHeader}. */
+@Component({
+  selector: 'h1[mol-page-header-title]',
+  standalone: true,
+  inputs: ['emphasis', 'className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class PageHeaderTitle {
+  /** Title emphasis level (`'normal'` by default). */
+  emphasis?: 'normal' | 'extrabold'
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * The current class map.
+   * @returns The UIClassMap.
+   */
+  cm(): UIClassMap {
+    return getClassMap()
+  }
+
+  /**
+   * Computes the heading's class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    return this.cm().cn(
+      this.cm().textSize(this.emphasis === 'extrabold' ? '4xl' : '3xl'),
+      this.cm().fontWeight(this.emphasis === 'extrabold' ? 'extrabold' : 'bold'),
+      this.className,
+    )
+  }
+}
+
+/** Supporting subheading paragraph for composing a {@link PageHeader}. */
+@Component({
+  selector: 'p[mol-page-header-subtitle]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class PageHeaderSubtitle {
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * The current class map.
+   * @returns The UIClassMap.
+   */
+  cm(): UIClassMap {
+    return getClassMap()
+  }
+
+  /**
+   * Computes the subtitle's class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    return this.cm().cn(this.cm().textSize('base'), this.className)
+  }
+}
+
+/** Right-aligned actions cluster for composing a {@link PageHeader}. */
+@Component({
+  selector: 'div[mol-page-header-actions]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class PageHeaderActions {
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * The current class map.
+   * @returns The UIClassMap.
+   */
+  cm(): UIClassMap {
+    return getClassMap()
+  }
+
+  /**
+   * Computes the actions cluster's class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    return this.cm().cn(this.cm().flex({ align: 'center', gap: 'sm' }), this.className)
+  }
+}
+
+/** Metadata row for composing a {@link PageHeader}. */
+@Component({
+  selector: 'div[mol-page-header-meta]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class PageHeaderMeta {
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * The current class map.
+   * @returns The UIClassMap.
+   */
+  cm(): UIClassMap {
+    return getClassMap()
+  }
+
+  /**
+   * Computes the meta row's class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    return this.cm().cn(
+      this.cm().flex({ align: 'center', gap: 'sm', wrap: 'wrap' }),
+      this.className,
+    )
+  }
+}
 
 /**
  * PageHeader component.
@@ -35,36 +252,35 @@ import { getClassMap } from '@molecule/app-ui'
   selector: 'header[mol-page-header]',
   standalone: true,
   hostDirectives: [MolPlacement],
-  inputs: ['emphasis', 'className', 'dataMolId'],
+  inputs: ['emphasis', 'children', 'className', 'dataMolId'],
   host: {
     '[class]': 'classes()',
     '[attr.data-mol-id]': 'dataMolId ?? null',
   },
-  template: `<ng-content select="[slot=breadcrumbs]"></ng-content>
-    <div [class]="rowClasses()">
-      <div [class]="leftClasses()">
-        <ng-content select="[slot=icon]"></ng-content>
-        <div [class]="stackClasses()">
-          <h1 [class]="titleClasses()"><ng-content select="[slot=title]"></ng-content></h1>
-          <p #subtitleEl [class]="subtitleClasses()">
-            <ng-content select="[slot=subtitle]"></ng-content>
-          </p>
-        </div>
-      </div>
-      <div #actionsEl [class]="leftClasses()">
-        <ng-content select="[slot=actions]"></ng-content>
-      </div>
-    </div>
-    <div #metaEl [class]="metaClasses()"><ng-content select="[slot=meta]"></ng-content></div>`,
+  // prettier-ignore
+  template: `<ng-content select="[slot=breadcrumbs]"></ng-content><div #rowEl [class]="rowClasses()"><div #leftEl [class]="leftClasses()"><ng-content select="[slot=icon]"></ng-content><div #stackEl [class]="stackClasses()"><h1 #titleEl [class]="titleClasses()"><ng-content select="[slot=title]"></ng-content></h1><p #subtitleEl [class]="subtitleClasses()"><ng-content select="[slot=subtitle]"></ng-content></p></div></div><div #actionsEl [class]="leftClasses()"><ng-content select="[slot=actions]"></ng-content></div></div><div #metaEl [class]="metaClasses()"><ng-content select="[slot=meta]"></ng-content></div><ng-content></ng-content>`,
 })
 export class PageHeader {
+  /** The host element: the root `<header>` React renders. */
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef)
+
   /** Title emphasis level (`'normal'` by default at read time). */
   emphasis?: 'normal' | 'extrabold'
+  /** Composable children are projected; input accepted for prop parity. */
+  children?: unknown
   /** Extra classes on the outer wrapper. */
   className?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
 
+  /** The main two-column row (detached when composing purely with children). */
+  @ViewChild('rowEl') rowEl?: ElementRef<HTMLElement>
+  /** The left icon + title stack wrapper. */
+  @ViewChild('leftEl') leftEl?: ElementRef<HTMLElement>
+  /** The title/subtitle stack. */
+  @ViewChild('stackEl') stackEl?: ElementRef<HTMLElement>
+  /** The title heading. */
+  @ViewChild('titleEl') titleEl?: ElementRef<HTMLElement>
   /** The subtitle paragraph (React renders it only while a subtitle exists). */
   @ViewChild('subtitleEl') subtitleEl?: ElementRef<HTMLElement>
   /** The action row (React renders it only while an action exists). */
@@ -150,11 +366,51 @@ export class PageHeader {
    * @param hasContent - Reads whether a slot has content.
    */
   private sync(hasContent: SlotReader): void {
+    const row = this.rowEl?.nativeElement
+    const left = this.leftEl?.nativeElement
+    const stack = this.stackEl?.nativeElement
+    const title = this.titleEl?.nativeElement
     const subtitle = this.subtitleEl?.nativeElement
-    setElementPresent(subtitle, hasContent(subtitle))
     const actions = this.actionsEl?.nativeElement
-    setElementPresent(actions, hasContent(actions))
     const meta = this.metaEl?.nativeElement
-    setElementPresent(meta, hasContent(meta))
+
+    const isContent = (node: Node): boolean => {
+      if (node.nodeType === Node.COMMENT_NODE) return false
+      if (node.nodeType === Node.TEXT_NODE) return (node.textContent ?? '').length > 0
+      return true
+    }
+
+    let seenRow = false
+    let seenMeta = false
+    let hasBreadcrumbs = false
+    let hasDefaultChildren = false
+    for (const node of Array.from(this.host.nativeElement.childNodes)) {
+      if (node === row || heldElement(node) === row) {
+        seenRow = true
+        continue
+      }
+      if (node === meta || heldElement(node) === meta) {
+        seenMeta = true
+        continue
+      }
+      if (!isContent(node)) continue
+      if (!seenRow) hasBreadcrumbs = true
+      else if (seenMeta) hasDefaultChildren = true
+    }
+
+    const hasIcon = left
+      ? Array.from(left.childNodes).some((node) => node !== stack && isContent(node))
+      : false
+    const hasTitle = hasContent(title)
+    const hasSubtitle = hasContent(subtitle)
+    const hasActions = hasContent(actions)
+    const hasMeta = hasContent(meta)
+    const hasLegacy = hasBreadcrumbs || hasIcon || hasTitle || hasSubtitle || hasActions || hasMeta
+    const showLegacy = hasLegacy || !hasDefaultChildren
+
+    setElementPresent(row, showLegacy)
+    setElementPresent(subtitle, showLegacy && hasSubtitle)
+    setElementPresent(actions, showLegacy && hasActions)
+    setElementPresent(meta, showLegacy && hasMeta)
   }
 }

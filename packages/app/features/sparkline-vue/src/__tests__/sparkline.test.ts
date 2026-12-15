@@ -49,10 +49,14 @@ afterEach(() => {
  * @param props - The sparkline props.
  * @returns The markup of the mounted sparkline.
  */
-const render = (props: SparklineProps): string => {
+const render = (props: SparklineProps, slot?: () => unknown): string => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(Sparkline, props) }))
+  const app = createApp(
+    defineComponent({
+      render: () => (slot ? h(Sparkline, props, { default: slot }) : h(Sparkline, props)),
+    }),
+  )
   app.mount(host)
   const markup = host.innerHTML
   app.unmount()
@@ -103,5 +107,12 @@ describe('Sparkline', () => {
     const markup = render({ values: [1, 2], color: '#ff0000', className: 'spk-cls' })
     expect(markup).toContain('#ff0000')
     expect(markup).toContain('spk-cls')
+  })
+
+  it('renders children inside the svg', () => {
+    const fromSlot = render({ values: [1, 2, 3] }, () => [h('title', 'Sales trend')])
+    expect(fromSlot).toContain('<title>Sales trend</title>')
+    const fromProp = render({ values: [1, 2, 3], children: h('title', 'Sales trend') })
+    expect(fromProp).toContain('<title>Sales trend</title>')
   })
 })

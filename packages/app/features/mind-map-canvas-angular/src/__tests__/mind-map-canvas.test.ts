@@ -93,10 +93,11 @@ interface Mounted {
  * Angular app would write it.
  *
  * @param props - The props object the template reads as `p['name']`.
+ * @param content - Optional inner template content projected into `<ng-content>`.
  * @returns The mounted host.
  */
-async function mountCanvas(props: Record<string, unknown> = {}): Promise<Mounted> {
-  const template = `<div mol-mind-map ${BIND}></div>`
+async function mountCanvas(props: Record<string, unknown> = {}, content = ''): Promise<Mounted> {
+  const template = `<div mol-mind-map ${BIND}>${content}</div>`
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
@@ -296,5 +297,16 @@ describe('<MindMapCanvas>', () => {
       .style.left
     horizontal.destroy()
     expect(radialA).not.toEqual(horizontalA)
+  })
+
+  it('renders children and merges className onto the canvas wrapper', async () => {
+    const mounted = await mountCanvas(
+      { root: sample(), className: 'custom-mind-map' },
+      '<div data-testid="mind-map-overlay">Minimap</div>',
+    )
+    const root = mounted.host.querySelector('[data-mol-id="mind-map-canvas"]')
+    expect(root?.className).toContain('custom-mind-map')
+    expect(root?.querySelector('[data-testid="mind-map-overlay"]')?.textContent).toBe('Minimap')
+    mounted.destroy()
   })
 })

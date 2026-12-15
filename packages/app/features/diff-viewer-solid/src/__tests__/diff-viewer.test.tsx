@@ -108,4 +108,14 @@ describe('DiffViewer', () => {
     ))
     expect(markup).toContain('dv-cls')
   })
+
+  it('renders children inside the root container', () => {
+    const markup = renderMarkup(() => (
+      <DiffViewer before={before} after={after}>
+        <span data-child="footer">Footer</span>
+      </DiffViewer>
+    ))
+    expect(markup).toContain('data-child="footer"')
+    expect(markup).toContain('Footer')
+  })
 })

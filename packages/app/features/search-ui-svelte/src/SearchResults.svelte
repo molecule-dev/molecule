@@ -31,6 +31,7 @@
     action,
     emptyText,
     molId = 'search',
+    children,
     className,
   }: SearchResultsProps<T> = $props()
 
@@ -173,3 +174,4 @@
   </ul>
   <p role="status" class={cm.srOnly} data-mol-id={`${molId}-active`}>{activeHitText()}</p>
 {/if}
+{#if typeof children === 'function'}{@render children?.()}{:else if children != null}{children}{/if}

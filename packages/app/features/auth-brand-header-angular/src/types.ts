@@ -24,6 +24,13 @@ export interface AuthBrandHeaderChipProps {
   chipGradient?: string
   /** Chip corner shape. `'round'` = `rounded-full`, `'square'` = `rounded-2xl`. */
   chipShape?: 'round' | 'square'
+  /** Extra classes appended to the chip. */
+  className?: string
+  /**
+   * Content rendered inside the chip after its icon (a badge, an overlay, …):
+   * the content projected between the host element's tags.
+   */
+  children?: unknown
 }
 
 /**

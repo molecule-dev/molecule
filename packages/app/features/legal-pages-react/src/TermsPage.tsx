@@ -21,6 +21,8 @@ export interface TermsPageProps {
   children?: ReactNode
   /** Stack gap between body children. */
   stackGap?: SpacingScale
+  /** Extra classes merged onto the root `<main>` element. */
+  className?: string
 }
 
 /**
@@ -38,6 +40,7 @@ export function TermsPage({
   introDefault = 'This is the Terms page. Replace this placeholder with real content.',
   children: childrenProp,
   stackGap,
+  className,
 }: TermsPageProps): JSX.Element {
   const children = slot(childrenProp)
   const { t } = useTranslation()
@@ -46,6 +49,7 @@ export function TermsPage({
       dataMolId="page-terms"
       title={t(titleKey, {}, { defaultValue: titleDefault })}
       stackGap={stackGap}
+      className={className}
     >
       {children ?? <Text as="p">{t(introKey, {}, { defaultValue: introDefault })}</Text>}
     </LegalPageLayout>

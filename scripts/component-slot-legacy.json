@@ -3180,17 +3180,6 @@
       "symbol"
     ]
   },
-  "packages/app/features/ticker-row-svelte": {
-    "TickerRow": [
-      "changeDisplay",
-      "icon",
-      "meta",
-      "name",
-      "price",
-      "sparkline",
-      "symbol"
-    ]
-  },
   "packages/app/features/ticker-row-vue": {
     "TickerRow": [
       "changeDisplay",
@@ -3400,15 +3389,6 @@
       "name"
     ]
   },
-  "packages/app/features/vendor-card-svelte": {
-    "VendorCard": [
-      "actions",
-      "badges",
-      "description",
-      "memberSince",
-      "name"
-    ]
-  },
   "packages/app/features/vendor-card-vue": {
     "VendorCard": [
       "actions",
@@ -3429,16 +3409,6 @@
     ]
   },
   "packages/app/features/video-call-controls-solid": {
-    "ParticipantTile": [
-      "avatarSlot",
-      "name",
-      "videoSlot"
-    ],
-    "VideoCallControls": [
-      "extraControls"
-    ]
-  },
-  "packages/app/features/video-call-controls-svelte": {
     "ParticipantTile": [
       "avatarSlot",
       "name",

@@ -8,15 +8,18 @@
  * @module
  */
 
+import type { JSX } from 'solid-js'
 import { render } from 'solid-js/web'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createMemoryRouter } from '@molecule/app-routing'
 import { MoleculeProvider } from '@molecule/app-solid'
+import * as UI from '@molecule/app-ui'
 
 import { SafeLink } from '../SafeLink.jsx'
 
 afterEach(() => {
+  vi.restoreAllMocks()
   document.body.innerHTML = ''
 })
 
@@ -34,7 +37,7 @@ afterEach(() => {
 function renderAt(
   currentPath: string,
   props: { to: string; className?: string },
-  children?: string,
+  children?: JSX.Element,
 ): string {
   const router = createMemoryRouter({ initialEntries: [currentPath] })
   const host = document.createElement('div')
@@ -64,6 +67,20 @@ describe('SafeLink', () => {
     const html = renderAt('/dashboard', { to: '/settings' }, 'Settings')
     expect(html).toContain('<a')
     expect(html).toContain('>Settings</a>')
+  })
+
+  it('renders composed children inside the anchor and resolves className through the ClassMap', () => {
+    vi.spyOn(UI, 'hasClassMap').mockReturnValue(true)
+    vi.spyOn(UI, 'getClassMap').mockReturnValue(
+      UI.createEchoClassMap({ cn: (...classes) => ['resolved-link', ...classes].join(' ') }),
+    )
+    const html = renderAt(
+      '/dashboard',
+      { to: '/settings', className: 'nav-item nav-emphasis' },
+      <strong>Settings</strong>,
+    )
+    expect(html).toContain('class="resolved-link nav-item nav-emphasis"')
+    expect(html).toContain('><strong>Settings</strong></a>')
   })
 
   it('leaves the href untouched when target differs from the current path', () => {

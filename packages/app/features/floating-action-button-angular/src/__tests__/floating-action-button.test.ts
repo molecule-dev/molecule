@@ -226,6 +226,20 @@ describe('FloatingActionButton', () => {
     expect(cls.indexOf('fab-override')).toBeGreaterThan(cls.indexOf('gradientPrimary'))
   })
 
+  it('renders custom children in both button and link modes', async () => {
+    const btn = await render(
+      `<div mol-floating-action-button [label]="p['label']" [onClick]="p['onClick']"><span data-testid="fab-child">+</span></div>`,
+      { label: 'Add', onClick: () => {} },
+    )
+    expect(root(btn.host).querySelector('[data-testid="fab-child"]')?.textContent).toBe('+')
+
+    const link = await render(
+      `<div mol-floating-action-button [label]="p['label']" [href]="p['href']"><span data-testid="fab-link-child">Go</span></div>`,
+      { label: 'Add', href: '/new' },
+    )
+    expect(root(link.host).querySelector('[data-testid="fab-link-child"]')?.textContent).toBe('Go')
+  })
+
   it('shows and removes the icon wrapper in the pass where the consumer @if adds and removes its content', async () => {
     const m = await mount(
       `<div mol-floating-action-button [label]="p['label']" [onClick]="p['onClick']">@if (p['on']) {<span slot="icon" data-icon>+</span>}</div>`,

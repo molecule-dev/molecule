@@ -4,12 +4,156 @@
  * @module
  */
 
-import { Component, type ElementRef, ViewChild } from '@angular/core'
+import { NgTemplateOutlet } from '@angular/common'
+import { Component, type ElementRef, type TemplateRef, ViewChild } from '@angular/core'
 
-import { MolPlacement, setElementPresent, usePlacement } from '@molecule/app-angular'
+import {
+  MolPlacement,
+  placeContentBefore,
+  setElementPresent,
+  usePlacement,
+} from '@molecule/app-angular'
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
-import { Avatar } from '@molecule/app-ui-angular'
+import { asTemplate, Avatar } from '@molecule/app-ui-angular'
+
+/** Main flexible body column of a vendor card. */
+@Component({
+  selector: 'div[mol-vendor-card-body]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class VendorCardBody {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Computes the region classes.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex1, cm.stack(2), this.className)
+  }
+}
+
+/** Semantic header grouping the vendor title and description. */
+@Component({
+  selector: 'header[mol-vendor-card-header]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class VendorCardHeader {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Computes the region classes.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.stack(0), this.className)
+  }
+}
+
+/** Vendor name heading inside {@link VendorCardHeader}. */
+@Component({
+  selector: 'h3[mol-vendor-card-title]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class VendorCardTitle {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Computes the region classes.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('lg'), cm.fontWeight('bold'), this.className)
+  }
+}
+
+/** Vendor tagline or short description inside {@link VendorCardHeader}. */
+@Component({
+  selector: 'p[mol-vendor-card-description]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class VendorCardDescription {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Computes the region classes.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('sm'), this.className)
+  }
+}
+
+/** Wrapping metadata row for ratings, tenure, and badges. */
+@Component({
+  selector: 'div[mol-vendor-card-meta]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class VendorCardMeta {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Computes the region classes.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ align: 'center', gap: 'sm', wrap: 'wrap' }), this.className)
+  }
+}
+
+/** Action row for follow, message, or shop controls. */
+@Component({
+  selector: 'div[mol-vendor-card-actions]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class VendorCardActions {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Computes the region classes.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ align: 'center', gap: 'sm' }), this.className)
+  }
+}
 
 /**
  * VendorCard component.
@@ -36,8 +180,9 @@ import { Avatar } from '@molecule/app-ui-angular'
   selector: 'div[mol-vendor-card]',
   standalone: true,
   hostDirectives: [MolPlacement],
-  imports: [Avatar],
+  imports: [Avatar, NgTemplateOutlet],
   inputs: [
+    'children',
     'name',
     'logoSrc',
     'description',
@@ -52,17 +197,19 @@ import { Avatar } from '@molecule/app-ui-angular'
     '[class]': 'classes()',
   },
   // prettier-ignore
-  template: `<div [class]="cm().flex({ align: 'start', gap: 'md' })">
+  template: `<div #legacyRow [class]="cm().flex({ align: 'start', gap: 'md' })">
     <div mol-avatar [src]="logoSrc" [alt]="displayName()" [name]="displayName()" [size]="'lg'"></div>
     <div [class]="cm().cn(cm().flex1, cm().stack(2))">
       <header>
-        <h3 [class]="cm().cn(cm().textSize('lg'), cm().fontWeight('bold'))">@if (hasName) {<ng-container>{{ name }}</ng-container>}<ng-content select="[slot=name]" /></h3><p #descriptionEl [class]="cm().textSize('sm')">@if (hasDescription) {<ng-container>{{ description }}</ng-container>}<ng-content select="[slot=description]" /></p>
+        <h3 #nameEl [class]="cm().cn(cm().textSize('lg'), cm().fontWeight('bold'))">@if (hasName) {<ng-container>{{ name }}</ng-container>}<ng-content select="[slot=name]" /></h3><p #descriptionEl [class]="cm().textSize('sm')">@if (hasDescription) {<ng-container>{{ description }}</ng-container>}<ng-content select="[slot=description]" /></p>
       </header>
-      <div [class]="cm().flex({ align: 'center', gap: 'sm', wrap: 'wrap' })">@if (hasRating) {<span [class]="ratingClass()"><span aria-hidden="true">★</span><span [class]="cm().fontWeight('semibold')">{{ ratingText() }}</span>@if (hasReviewCount) {<span>{{ reviewText() }}</span>}</span>}<span #memberSinceEl [class]="cm().textSize('xs')">· @if (hasMemberSince) {<ng-container>{{ memberSince }}</ng-container>}<ng-content select="[slot=memberSince]" /></span>@if (hasBadges) {<ng-container>{{ badges }}</ng-container>}<ng-content select="[slot=badges]" /></div><div #actionsEl [class]="cm().flex({ align: 'center', gap: 'sm' })">@if (hasActions) {<ng-container>{{ actions }}</ng-container>}<ng-content select="[slot=actions]" /></div>
+      <div [class]="cm().flex({ align: 'center', gap: 'sm', wrap: 'wrap' })">@if (hasRating) {<span [class]="ratingClass()"><span aria-hidden="true">★</span><span [class]="cm().fontWeight('semibold')">{{ ratingText() }}</span>@if (hasReviewCount) {<span>{{ reviewText() }}</span>}</span>}<span #memberSinceEl [class]="cm().textSize('xs')">· @if (hasMemberSince) {<ng-container>{{ memberSince }}</ng-container>}<ng-content select="[slot=memberSince]" /></span><span #badgesWrap>@if (hasBadges) {<ng-container>{{ badges }}</ng-container>}<ng-content select="[slot=badges]" /></span></div><div #actionsEl [class]="cm().flex({ align: 'center', gap: 'sm' })">@if (hasActions) {<ng-container>{{ actions }}</ng-container>}<ng-content select="[slot=actions]" /></div>
     </div>
-  </div>`,
+  </div><span #defaultContent><ng-content></ng-content>@if (childrenTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}{{ childrenText() }}</span>`,
 })
 export class VendorCard {
+  /** Content supplied as an input or projected inside the card. */
+  children?: unknown
   /** Vendor / seller display name: text, or `[slot=name]` content. */
   name?: unknown
   /** Optional logo URL — falls back to Avatar text initials. */
@@ -82,14 +229,23 @@ export class VendorCard {
   /** Extra classes. */
   className?: string
 
+  /** The legacy flex row (omitted in children-only composition). */
+  @ViewChild('legacyRow', { static: true }) private legacyRow?: ElementRef<HTMLDivElement>
+  /** The name heading. */
+  @ViewChild('nameEl', { static: true }) private nameEl?: ElementRef<HTMLHeadingElement>
   /** The description paragraph (its text input or projected slot decides its presence). */
   @ViewChild('descriptionEl', { static: true })
   private descriptionEl?: ElementRef<HTMLParagraphElement>
   /** The member-since span (its text input or projected slot decides its presence). */
   @ViewChild('memberSinceEl', { static: true })
   private memberSinceEl?: ElementRef<HTMLSpanElement>
+  /** Capture wrapper for badges, unwrapped directly into the meta row. */
+  @ViewChild('badgesWrap', { static: true }) private badgesWrap?: ElementRef<HTMLSpanElement>
   /** The actions row (its text input or projected slot decides its presence). */
   @ViewChild('actionsEl', { static: true }) private actionsEl?: ElementRef<HTMLDivElement>
+  /** Capture wrapper for default projected content, unwrapped into the host. */
+  @ViewChild('defaultContent', { static: true })
+  private defaultContent?: ElementRef<HTMLSpanElement>
 
   /**
    * Keeps each optional wrapper on the page only while it renders a text input
@@ -99,19 +255,56 @@ export class VendorCard {
    */
   constructor() {
     usePlacement((hasContent) => {
+      const content = this.defaultContent?.nativeElement
+      const composed = hasContent(content)
+      const nameEl = this.nameEl?.nativeElement
+      const hasNameSlot =
+        (this.hasName && this.name !== '') || (nameEl ? hasContent(nameEl) : false)
       const description = this.descriptionEl?.nativeElement
-      setElementPresent(
-        description,
-        this.hasDescription || (description ? hasContent(description) : false),
-      )
+      const hasDesc = this.hasDescription || (description ? hasContent(description) : false)
+      setElementPresent(description, hasDesc)
       const memberSince = this.memberSinceEl?.nativeElement
-      setElementPresent(
-        memberSince,
-        this.hasMemberSince || (memberSince ? hasContent(memberSince, 1) : false),
-      )
+      const hasMS = this.hasMemberSince || (memberSince ? hasContent(memberSince, 1) : false)
+      setElementPresent(memberSince, hasMS)
+      const badges = this.badgesWrap?.nativeElement
+      const hasBadgesContent = this.hasBadges || (badges ? hasContent(badges) : false)
+      setElementPresent(badges, false)
+      placeContentBefore(badges, badges)
       const actions = this.actionsEl?.nativeElement
-      setElementPresent(actions, this.hasActions || (actions ? hasContent(actions) : false))
+      const hasAct = this.hasActions || (actions ? hasContent(actions) : false)
+      setElementPresent(actions, hasAct)
+
+      const hasLegacy =
+        hasNameSlot ||
+        hasDesc ||
+        this.logoSrc !== undefined ||
+        this.hasRating ||
+        this.hasReviewCount ||
+        hasMS ||
+        hasBadgesContent ||
+        hasAct
+      setElementPresent(this.legacyRow?.nativeElement, !composed || hasLegacy)
+      setElementPresent(content, false)
+      placeContentBefore(content, content)
     })
+  }
+
+  /**
+   * Returns `children` when passed as a `TemplateRef`.
+   * @returns The template ref, or null.
+   */
+  childrenTemplate(): TemplateRef<unknown> | null {
+    return asTemplate(this.children)
+  }
+
+  /**
+   * Returns `children` as text when passed as a string or number.
+   * @returns The text string.
+   */
+  childrenText(): string {
+    if (typeof this.children === 'string') return this.children
+    if (typeof this.children === 'number') return String(this.children)
+    return ''
   }
 
   /**

@@ -62,6 +62,85 @@ export const leaderboardListFeature: FeatureCases = {
           children: rows,
           interactions: [{ type: 'props', props: { className: 'parity-other' } }],
         },
+        {
+          name: 'composed leaderboard regions',
+          props: { className: 'parity-list' },
+          children: [
+            {
+              component: 'LeaderboardListHeader',
+              props: { className: 'parity-header', dataMolId: 'ranking-header' },
+              children: [
+                { component: 'LeaderboardListTitle', children: ['Leaderboard'] },
+                {
+                  component: 'LeaderboardListActions',
+                  children: [{ tag: 'button', attrs: { type: 'button' }, children: ['This week'] }],
+                },
+              ],
+            },
+            { component: 'LeaderboardListBody', children: rows },
+          ],
+        },
+        {
+          name: 'composed empty state with a legacy header',
+          slots: { title, emptyState },
+          children: [
+            {
+              component: 'LeaderboardListEmptyState',
+              props: { className: 'parity-empty' },
+              children: ['No ranked players'],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      component: 'LeaderboardListHeader',
+      cases: [
+        {
+          name: 'custom header',
+          props: { className: 'parity-region', dataMolId: 'ranking-header' },
+          children: [{ component: 'LeaderboardListTitle', children: ['Leaderboard'] }],
+        },
+      ],
+    },
+    {
+      component: 'LeaderboardListTitle',
+      cases: [
+        {
+          name: 'custom title',
+          props: { className: 'parity-region', dataMolId: 'ranking-title' },
+          children: [{ tag: 'strong', children: ['Top players'] }],
+        },
+      ],
+    },
+    {
+      component: 'LeaderboardListActions',
+      cases: [
+        {
+          name: 'custom actions',
+          props: { className: 'parity-region', dataMolId: 'ranking-actions' },
+          children: [{ tag: 'button', attrs: { type: 'button' }, children: ['This week'] }],
+        },
+      ],
+    },
+    {
+      component: 'LeaderboardListBody',
+      cases: [
+        {
+          name: 'custom body',
+          props: { className: 'parity-region', dataMolId: 'ranking-body' },
+          children: rows,
+        },
+      ],
+    },
+    {
+      component: 'LeaderboardListEmptyState',
+      cases: [
+        {
+          name: 'custom empty state',
+          props: { className: 'parity-region', dataMolId: 'ranking-empty' },
+          children: emptyState,
+        },
       ],
     },
   ],

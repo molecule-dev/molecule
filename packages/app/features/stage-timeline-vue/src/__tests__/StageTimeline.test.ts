@@ -53,10 +53,14 @@ const apps: ReturnType<typeof createApp>[] = []
  * @param props - The component props.
  * @returns The container holding the rendered DOM.
  */
-function render(props: StageTimelineProps): HTMLElement {
+function render(props: StageTimelineProps, slot?: () => unknown): HTMLElement {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(StageTimeline, props) }))
+  const app = createApp(
+    defineComponent({
+      render: () => (slot ? h(StageTimeline, props, { default: slot }) : h(StageTimeline, props)),
+    }),
+  )
   app.mount(host)
   apps.push(app)
   return host
@@ -175,5 +179,19 @@ describe('<StageTimeline>', () => {
     const container = render({ stages: STAGES, currentIndex: 0 })
     expect(container.querySelector('[role="list"]')).not.toBeNull()
     expect(container.querySelectorAll('[role="listitem"]')).toHaveLength(STAGES.length)
+  })
+
+  it('merges className onto the root element', () => {
+    const container = render({ stages: STAGES, currentIndex: 0, className: 'custom-timeline' })
+    const root = container.querySelector('[role="list"]')!
+    expect(root.className).toContain('custom-timeline')
+  })
+
+  it('renders children inside the timeline', () => {
+    const container = render({ stages: STAGES, currentIndex: 1 }, () => [
+      h('div', { 'data-testid': 'timeline-extra' }, 'Extra details'),
+    ])
+    const root = container.querySelector('[role="list"]')!
+    expect(root.querySelector('[data-testid="timeline-extra"]')?.textContent).toBe('Extra details')
   })
 })

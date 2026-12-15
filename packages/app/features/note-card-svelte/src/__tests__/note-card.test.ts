@@ -38,7 +38,14 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-import NoteCard from '../NoteCard.svelte'
+import {
+  NoteCard,
+  NoteCardActions,
+  NoteCardBody,
+  NoteCardFooter,
+  NoteCardMeta,
+  NoteCardTitle,
+} from '../index.js'
 import type { NoteCardProps } from '../types.js'
 
 /** A snippet rendering the given markup, the way a caller fills a slot. */
@@ -170,5 +177,52 @@ describe('NoteCard', () => {
     const untitled = renderTarget({ body: 'Remember the milk', onClick: () => {} })
     const fallback = openButton(untitled)
     expect(labelledBy(untitled, fallback)?.textContent).toBe('Remember the milk')
+  })
+
+  it('renders children directly without requiring body', () => {
+    const markup = render({
+      className: 'custom-note',
+      children: raw('<p data-composed="">Custom note content</p>'),
+    })
+    expect(markup).toContain('custom-note')
+    expect(markup).toContain('data-composed=""')
+    expect(markup).toContain('Custom note content')
+    expect(markup).not.toContain('pre-wrap')
+  })
+
+  it('renders compound sub-components with children and className', () => {
+    const renderPart = (
+      comp: Parameters<typeof mount>[0],
+      props: Record<string, unknown>,
+    ): string => {
+      const target = document.createElement('div')
+      document.body.appendChild(target)
+      instances.push(mount(comp, { target, props }))
+      flushSync()
+      return target.innerHTML
+    }
+    expect(
+      renderPart(NoteCardTitle, { className: 't-cls', dataMolId: 'nc-t', children: 'Ideas' }),
+    ).toContain('t-cls')
+    const body = renderPart(NoteCardBody, {
+      className: 'b-cls',
+      dataMolId: 'nc-b',
+      children: 'Line 1',
+    })
+    expect(body).toContain('b-cls')
+    expect(body).toContain('pre-wrap')
+    expect(
+      renderPart(NoteCardFooter, { className: 'f-cls', dataMolId: 'nc-f', children: 'Footer' }),
+    ).toContain('f-cls')
+    expect(
+      renderPart(NoteCardMeta, { className: 'm-cls', dataMolId: 'nc-m', children: '2h ago' }),
+    ).toContain('m-cls')
+    const actions = renderPart(NoteCardActions, {
+      className: 'a-cls',
+      dataMolId: 'nc-a',
+      children: 'Edit',
+    })
+    expect(actions).toContain('a-cls')
+    expect(actions).toContain('position')
   })
 })

@@ -8,11 +8,11 @@ import { getIcon } from 'material-file-icons'
 import type { JSX } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
-import type { TabBarProps } from '@molecule/app-ide-panel-logic'
 import { useThemeMode, useTranslation } from '@molecule/app-react'
 import { getClassMap } from '@molecule/app-ui'
 
 import { useCoarsePointer } from '../hooks/useViewport.js'
+import type { TabBarProps } from '../types.js'
 
 // ---------------------------------------------------------------------------
 // Status colors — dark/light variants for readability
@@ -331,6 +331,7 @@ function TabItem({
  * @returns The rendered tab bar element, or null if no tabs are open.
  */
 export function TabBar({
+  children,
   tabs,
   activeFile,
   onSelect,
@@ -353,7 +354,7 @@ export function TabBar({
     el?.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' })
   }, [activeFile])
 
-  if (tabs.length === 0) return null
+  if (tabs.length === 0 && children == null) return null
 
   return (
     <div className={cm.cn(cm.shrink0, cm.surfaceSecondary, cm.borderB, className)}>
@@ -392,6 +393,7 @@ export function TabBar({
           />
         ))}
       </div>
+      {children}
     </div>
   )
 }

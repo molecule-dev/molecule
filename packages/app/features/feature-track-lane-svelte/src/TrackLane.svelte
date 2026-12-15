@@ -30,6 +30,7 @@
     onClipClick,
     selectedClipId,
     className,
+    children,
   }: TrackLaneProps = $props()
 
   const cm = $derived(getClassMap())
@@ -219,4 +220,5 @@
       </div>
     {/each}
   </div>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

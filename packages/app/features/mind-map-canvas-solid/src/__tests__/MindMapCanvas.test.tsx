@@ -228,4 +228,15 @@ describe('<MindMapCanvas>', () => {
       .left
     expect(radialA).not.toEqual(horizontalA)
   })
+
+  it('renders children and merges className onto the canvas wrapper', () => {
+    const host = mount(() => (
+      <MindMapCanvas root={sample()} className="custom-mind-map">
+        <div data-testid="mind-map-overlay">Minimap</div>
+      </MindMapCanvas>
+    ))
+    const root = host.querySelector('[data-mol-id="mind-map-canvas"]')
+    expect(root?.className).toContain('custom-mind-map')
+    expect(root?.querySelector('[data-testid="mind-map-overlay"]')?.textContent).toBe('Minimap')
+  })
 })

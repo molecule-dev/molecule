@@ -341,4 +341,38 @@ describe('<ThreeViewer>', () => {
     mount({ src: '/models/x.glb', autoRotate: true })
     expect(controlsInstances[0].autoRotate).toBe(true)
   })
+
+  it('merges className onto the outer wrapper', () => {
+    const { host } = mount({ src: '/models/x.glb', className: 'tv-cls' })
+    const root = host.querySelector('[data-mol-id="three-viewer"]')
+    expect(root?.className).toContain('tv-cls')
+  })
+
+  it('renders custom children inside the viewer container', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render: (): VNodeChild =>
+          h(
+            ThreeViewer,
+            { src: '/models/x.glb' },
+            { default: () => h('div', { 'data-hud': 'overlay' }, 'HUD') },
+          ),
+      }),
+    )
+    app.provide(I18nKey, i18nProvider)
+    app.mount(host)
+    const hud = host.querySelector('[data-mol-id="three-viewer"] [data-hud="overlay"]')
+    expect(hud?.textContent).toBe('HUD')
+    app.unmount()
+    host.remove()
+
+    const { host: propHost } = mount({
+      src: '/models/x.glb',
+      children: h('div', { 'data-hud': 'prop' }, 'HUD prop'),
+    })
+    const propHud = propHost.querySelector('[data-mol-id="three-viewer"] [data-hud="prop"]')
+    expect(propHud?.textContent).toBe('HUD prop')
+  })
 })

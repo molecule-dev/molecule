@@ -24,6 +24,7 @@
     debounceMs = 200,
     minChars = 1,
     className,
+    children,
   }: SearchAutocompleteProps = $props()
 
   const cm = $derived(getClassMap())
@@ -244,4 +245,5 @@
       {/each}
     </ul>
   {/if}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

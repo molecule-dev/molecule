@@ -231,4 +231,22 @@ describe('FilterBar', () => {
     const markup = html({ fields, values: {}, onChange: () => {}, className: 'fb-cls' })
     expect(markup).toContain('fb-cls')
   })
+
+  it('renders custom children inside the root element', () => {
+    const fields: FilterField[] = [{ id: 'q', type: 'text', label: 'Search' }]
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <FilterBar fields={fields} values={{}} onChange={() => {}}>
+            <span data-testid="fb-child">Custom filter</span>
+          </FilterBar>
+        ),
+        container,
+      ),
+    )
+    expect(container.innerHTML).toContain('data-testid="fb-child"')
+    expect(container.innerHTML).toContain('Custom filter')
+  })
 })

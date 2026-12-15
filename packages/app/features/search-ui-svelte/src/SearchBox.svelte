@@ -30,6 +30,7 @@
     afterField,
     molId = 'search',
     variant = 'default',
+    children,
     className,
   }: SearchBoxProps = $props()
 
@@ -182,6 +183,7 @@
     </span>
   </div>
   {#if !isPlain && afterField}{@render afterField?.()}{/if}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children != null}{children}{/if}
   {#if hasStatus}
     <div class={cm.searchStatusRow}>
       {#each filters as f, i (`${f.field}:${f.values.join(',')}:${i}`)}

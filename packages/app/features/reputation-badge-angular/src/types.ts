@@ -74,6 +74,8 @@ export interface ReputationBadgeProps {
    * - `'full'` — stacked layout with a "Reputation" caption above the row.
    */
   variant?: 'compact' | 'full'
+  /** Additional content projected after the score and level. */
+  children?: unknown
   /** Extra classes merged onto the outer wrapper. */
   className?: string
 }
@@ -97,6 +99,8 @@ export interface BadgeShelfProps {
    * trailing overflow chip is clicked, signalling "expand all").
    */
   onClick?: (badge: Badge | null) => void
+  /** Additional list items projected after the earned badges. */
+  children?: unknown
   /** Extra classes merged onto the outer row. */
   className?: string
 }

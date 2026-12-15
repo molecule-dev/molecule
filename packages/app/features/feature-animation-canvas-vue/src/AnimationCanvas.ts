@@ -65,8 +65,9 @@ export const AnimationCanvas = defineComponent({
       type: String as PropType<string>,
       default: undefined,
     },
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -95,6 +96,14 @@ export const AnimationCanvas = defineComponent({
 
       const ariaLabel = t('animationCanvas.aria.canvas', {}, { defaultValue: 'Animation canvas' })
 
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? Array.isArray(props.children)
+            ? props.children
+            : [props.children]
+          : []
+
       return h(
         'svg',
         {
@@ -113,30 +122,33 @@ export const AnimationCanvas = defineComponent({
             height: `${props.height}px`,
           },
         },
-        shapes.map((shape) => {
-          const size = DEFAULT_SHAPE_SIZE
-          const transform = `translate(${shape.x} ${shape.y}) rotate(${shape.rotation}) scale(${shape.scale})`
-          return h(
-            'g',
-            {
-              key: shape.id,
-              'data-mol-id': `animation-canvas-shape-${shape.id}`,
-              'data-shape-id': shape.id,
-              transform,
-              opacity: shape.opacity,
-            },
-            [
-              h('rect', {
-                x: -size / 2,
-                y: -size / 2,
-                width: size,
-                height: size,
-                fill: 'currentColor',
-                'data-mol-id': `animation-canvas-shape-fill-${shape.id}`,
-              }),
-            ],
-          )
-        }),
+        [
+          ...shapes.map((shape) => {
+            const size = DEFAULT_SHAPE_SIZE
+            const transform = `translate(${shape.x} ${shape.y}) rotate(${shape.rotation}) scale(${shape.scale})`
+            return h(
+              'g',
+              {
+                key: shape.id,
+                'data-mol-id': `animation-canvas-shape-${shape.id}`,
+                'data-shape-id': shape.id,
+                transform,
+                opacity: shape.opacity,
+              },
+              [
+                h('rect', {
+                  x: -size / 2,
+                  y: -size / 2,
+                  width: size,
+                  height: size,
+                  fill: 'currentColor',
+                  'data-mol-id': `animation-canvas-shape-fill-${shape.id}`,
+                }),
+              ],
+            )
+          }),
+          ...defaultChildren,
+        ],
       )
     }
   },

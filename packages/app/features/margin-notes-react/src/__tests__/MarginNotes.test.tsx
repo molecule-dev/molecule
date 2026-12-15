@@ -188,4 +188,17 @@ describe('<MarginNotes>', () => {
     expect(errors).toEqual([])
     expect(screen.getAllByText('PROMPT-ONE')[0].closest('aside')?.hidden).toBe(true)
   })
+
+  it('renders children and merges className onto the layout root', () => {
+    const { container } = render(
+      withI18n(
+        <MarginNotes {...doc} className="custom-margin-notes">
+          <footer data-testid="margin-notes-footer">Endnotes</footer>
+        </MarginNotes>,
+      ),
+    )
+    const root = container.querySelector<HTMLElement>('[data-mol-id="margin-notes"]')
+    expect(root?.className).toContain('custom-margin-notes')
+    expect(root?.querySelector('[data-testid="margin-notes-footer"]')?.textContent).toBe('Endnotes')
+  })
 })

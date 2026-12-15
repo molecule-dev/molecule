@@ -8,6 +8,9 @@
  * (`@molecule/app-leaderboard-row-react` in React apps; your own Angular
  * rows otherwise) — this container adds no rank/podium logic of its own.
  *
+ * Project `LeaderboardListHeader`, `LeaderboardListTitle`, `LeaderboardListActions`,
+ * `LeaderboardListBody`, and `LeaderboardListEmptyState` to arrange custom regions.
+ *
  * @example
  * ```ts
  * import { Component } from '@angular/core'

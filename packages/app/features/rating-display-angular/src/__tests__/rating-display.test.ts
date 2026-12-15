@@ -181,4 +181,14 @@ describe('RatingDisplay', () => {
     expect(m.host.innerHTML.match(/aria-pressed="true"/g) ?? []).toHaveLength(2)
     expect(m.host.innerHTML.match(/aria-pressed="false"/g) ?? []).toHaveLength(3)
   })
+
+  it('renders children inside the root element', async () => {
+    const m = await mount(
+      `<span mol-rating-display [value]="p['value']"><span>Verified</span></span>`,
+      RatingDisplay as Type<unknown>,
+      { value: 4.5 },
+    )
+    mounted.push(m)
+    expect(m.host.innerHTML).toContain('<span>Verified</span>')
+  })
 })

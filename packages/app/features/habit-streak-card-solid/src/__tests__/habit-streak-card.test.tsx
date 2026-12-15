@@ -168,4 +168,14 @@ describe('HabitStreakCard', () => {
     )).innerHTML
     expect(markup).toContain('hsc-cls')
   })
+
+  it('renders children inside the card', () => {
+    const markup = mount(() => (
+      <HabitStreakCard name="M" currentStreak={1}>
+        <span data-child="">Custom note</span>
+      </HabitStreakCard>
+    )).innerHTML
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Custom note')
+  })
 })

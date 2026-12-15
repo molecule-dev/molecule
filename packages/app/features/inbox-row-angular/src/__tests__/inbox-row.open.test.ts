@@ -173,6 +173,24 @@ afterEach(async () => {
 })
 
 describe('InboxRow open button', () => {
+  it('keeps unsaved child input when the labels slot changes', async () => {
+    const m = await mount(
+      '<div mol-inbox-row>@if (p["labelled"]) {<span slot="labels">Work</span>}<input aria-label="Draft" /></div>',
+    )
+    mountedApps.push(m)
+    const container = m.host
+    const draft = container.querySelector('input')
+    if (!draft) throw new Error('the draft input did not render')
+    draft.value = 'Unsaved text'
+    await m.setProps({ labelled: true })
+    expect(container.textContent).toContain('Work')
+    expect(container.querySelector('input')).toBe(draft)
+    await m.setProps({ labelled: false })
+    expect(container.textContent).not.toContain('Work')
+    expect(container.querySelector('input')).toBe(draft)
+    expect(draft.value).toBe('Unsaved text')
+  })
+
   it('clicking the open button calls onClick', async () => {
     const onClick = vi.fn()
     const { button } = await render({ sender: 'Alice', subject: 'Lunch?', onClick })

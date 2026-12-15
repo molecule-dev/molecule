@@ -67,7 +67,7 @@ afterEach(async () => {
  * @param props - The props object the template reads as `p['name']`.
  * @returns The mounted host.
  */
-async function render(props: Record<string, unknown>): Promise<Mounted> {
+async function render(props: Record<string, unknown>, projected = ''): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
@@ -81,7 +81,7 @@ async function render(props: Record<string, unknown>): Promise<Mounted> {
       [onSubmit]="p['onSubmit']"
       [readOnly]="p['readOnly']"
       [className]="p['className']"
-    ></div>`,
+    >${projected}</div>`,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -487,6 +487,22 @@ describe('<SurveyQuestion>', () => {
         (b) => b.textContent === 'Submit',
       )
       expect(submitBtn).toBeUndefined()
+    })
+  })
+
+  describe('composability', () => {
+    it('merges className onto the root wrapper', async () => {
+      const q: ShortTextQuestion = { id: 'cls1', kind: 'short-text', prompt: 'p' }
+      const m = await render({ question: q, className: 'custom-survey-cls' })
+      const root = m.host.querySelector('[data-mol-id="survey-question-cls1"]')!
+      expect(root.className).toContain('custom-survey-cls')
+    })
+
+    it('renders children inside the question container', async () => {
+      const q: ShortTextQuestion = { id: 'ch1', kind: 'short-text', prompt: 'p' }
+      const m = await render({ question: q }, '<div data-testid="question-extra">Extra note</div>')
+      const root = m.host.querySelector('[data-mol-id="survey-question-ch1"]')!
+      expect(root.querySelector('[data-testid="question-extra"]')?.textContent).toBe('Extra note')
     })
   })
 })

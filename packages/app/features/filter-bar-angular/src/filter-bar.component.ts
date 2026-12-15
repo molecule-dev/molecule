@@ -65,6 +65,7 @@ import type { FilterField, FilterValues } from './types.js'
       </button>
     }
     <span #actionsSlot><ng-content select="[slot=actions]"></ng-content></span>
+    <ng-content></ng-content>
 
     <ng-template #control let-f>
       @if (f.type === 'text') {

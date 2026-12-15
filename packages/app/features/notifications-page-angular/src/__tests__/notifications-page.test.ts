@@ -24,6 +24,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { provideMolecule } from '@molecule/app-angular'
 import type { HttpClient, HttpResponse } from '@molecule/app-http'
 import { createMemoryRouter } from '@molecule/app-routing'
+import { getClassMap } from '@molecule/app-ui'
 
 import { NotificationsPage } from '../notifications-page.component.js'
 import type {
@@ -134,8 +135,13 @@ async function flush(): Promise<void> {
  *
  * @param client - The HTTP client the page reads.
  * @param props - The page's props.
+ * @param projectableNodes - Nodes to project into the page.
  */
-async function mountPage(client: HttpClient, props: NotificationsPageProps = {}): Promise<void> {
+async function mountPage(
+  client: HttpClient,
+  props: NotificationsPageProps = {},
+  projectableNodes?: Node[][],
+): Promise<void> {
   const appRef: ApplicationRef = await createApplication({
     providers: [
       provideZonelessChangeDetection(),
@@ -144,6 +150,7 @@ async function mountPage(client: HttpClient, props: NotificationsPageProps = {})
   })
   const ref = createComponent(NotificationsPage as Type<unknown>, {
     environmentInjector: appRef.injector,
+    projectableNodes,
   })
   for (const [name, value] of Object.entries(props)) ref.setInput(name, value)
   const target = ref.location.nativeElement as HTMLElement
@@ -198,6 +205,17 @@ afterEach(async () => {
 })
 
 describe('<NotificationsPage>', () => {
+  it('renders children after the page content and merges className on the section', async () => {
+    const child = document.createElement('strong')
+    child.textContent = 'Extra content'
+    await mountPage(buildMockHttpClient(), { className: 'custom-page' }, [[child]])
+    const page = document.querySelector('[data-mol-id="notifications-page"]')
+    expect(page?.tagName).toBe('SECTION')
+    expect(page?.lastElementChild?.textContent).toBe('Extra content')
+    expect(page?.classList.contains('custom-page')).toBe(true)
+    expect(page?.classList.contains(getClassMap().maxW('4xl'))).toBe(true)
+  })
+
   it('hits the default endpoint with limit/offset and renders items', async () => {
     const get = vi.fn().mockResolvedValue(ok(makeResult(SAMPLE_ITEMS)))
     const client = buildMockHttpClient({ get })

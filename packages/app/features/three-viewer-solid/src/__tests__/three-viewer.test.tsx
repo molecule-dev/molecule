@@ -350,4 +350,20 @@ describe('<ThreeViewer>', () => {
     mount({ src: '/models/x.glb', autoRotate: true })
     expect(controlsInstances[0].autoRotate).toBe(true)
   })
+
+  it('merges className onto the outer wrapper', () => {
+    const { host } = mount({ src: '/models/x.glb', className: 'tv-cls' })
+    const root = host.querySelector('[data-mol-id="three-viewer"]')
+    expect(root?.className).toContain('tv-cls')
+  })
+
+  it('renders custom children inside the viewer container', () => {
+    const host = mountView(() => (
+      <ThreeViewer src="/models/x.glb">
+        <div data-hud="overlay">HUD</div>
+      </ThreeViewer>
+    ))
+    const hud = host.querySelector('[data-mol-id="three-viewer"] [data-hud="overlay"]')
+    expect(hud?.textContent).toBe('HUD')
+  })
 })

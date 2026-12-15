@@ -20,6 +20,7 @@
     prefix,
     variant = 'subtle',
     ariaLabel,
+    children,
     className,
   }: TrendChipProps = $props()
 
@@ -66,5 +67,6 @@
     {#if typeof prefix === 'function'}{@render prefix?.()}{:else}{prefix}{/if}
   {/if}
   <span aria-hidden="true">{ARROW[dir]}</span>
-  <span>{abs}{suffix}</span>
+  <span>{abs}{suffix}</span
+  >{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </span>

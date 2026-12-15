@@ -185,6 +185,7 @@ export const OrderTimeline: Component<OrderTimelineProps> = (props) => {
       <PresentWhileNode node={props.eta}>
         {(eta) => <div class={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'))}>{eta()}</div>}
       </PresentWhileNode>
+      {props.children}
     </div>
   )
 }

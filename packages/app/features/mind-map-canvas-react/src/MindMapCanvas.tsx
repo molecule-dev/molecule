@@ -1,4 +1,4 @@
-import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type JSX, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { type CanvasViewport, createCanvasInteraction } from '@molecule/app-canvas-logic'
 import {
@@ -60,6 +60,8 @@ export interface MindMapCanvasProps {
   onNodeEdit?: (id: string, text: string) => void
   /** Extra classes merged onto the outer wrapper. */
   className?: string
+  /** Optional overlay or toolbar content rendered inside the outer wrapper after the canvas surface. */
+  children?: ReactNode
 }
 
 /**
@@ -113,6 +115,7 @@ export function MindMapCanvas(props: MindMapCanvasProps): JSX.Element {
     onNodeClick,
     onNodeEdit,
     className,
+    children,
   } = props
 
   const controlled = typeof onChange === 'function'
@@ -386,6 +389,7 @@ export function MindMapCanvas(props: MindMapCanvasProps): JSX.Element {
           )
         })}
       </CanvasSurface>
+      {children}
     </Box>
   )
 }

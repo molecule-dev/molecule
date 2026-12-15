@@ -65,18 +65,21 @@ interface Mounted {
  *
  * @param component - The component class under test.
  * @param props - The props object the template reads as `p['name']`.
+ * @param content - Optional inner template content projected into `<ng-content>`.
  * @returns The mounted host.
  */
 async function mount(
   component: Type<unknown>,
   props: Record<string, unknown> = {},
+  content = '',
 ): Promise<Mounted> {
+  const template = content ? TEMPLATE.replace('></div>', `>${content}</div>`) : TEMPLATE
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
     imports: [component],
     changeDetection: ChangeDetectionStrategy.Eager,
-    template: TEMPLATE,
+    template,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -108,10 +111,11 @@ const mounted: Mounted[] = []
  * Mounts a {@link LoyaltyTierBadge} and remembers it for teardown.
  *
  * @param props - The badge props.
+ * @param content - Optional inner template content projected into `<ng-content>`.
  * @returns The mounted host.
  */
-const render = async (props: Record<string, unknown> = {}): Promise<Mounted> => {
-  const m = await mount(LoyaltyTierBadge as Type<unknown>, props)
+const render = async (props: Record<string, unknown> = {}, content = ''): Promise<Mounted> => {
+  const m = await mount(LoyaltyTierBadge as Type<unknown>, props, content)
   mounted.push(m)
   return m
 }
@@ -211,5 +215,15 @@ describe('<LoyaltyTierBadge>', () => {
   it('exposes role="group" with a translated aria-label', async () => {
     const m = await render({ tier: 'gold' })
     expect(m.host.querySelector('[role="group"]')?.getAttribute('aria-label')).toBe('Gold tier')
+  })
+
+  it('renders children and merges className onto the badge root', async () => {
+    const m = await render(
+      { tier: 'gold', className: 'custom-tier-badge' },
+      '<span data-testid="tier-perk">Free breakfast</span>',
+    )
+    const root = m.host.querySelector('[role="group"]')
+    expect(root?.className).toContain('custom-tier-badge')
+    expect(root?.querySelector('[data-testid="tier-perk"]')?.textContent).toBe('Free breakfast')
   })
 })

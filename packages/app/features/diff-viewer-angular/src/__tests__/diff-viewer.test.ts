@@ -108,8 +108,11 @@ const TEMPLATE = `<div mol-diff-viewer [before]="p['before']" [after]="p['after'
 const mounted: Mounted[] = []
 
 /** Mounts a {@link DiffViewer} and returns the markup it produced. */
-const render = async (props: Record<string, unknown> = {}): Promise<string> => {
-  const m = await mount(TEMPLATE, DiffViewer as Type<unknown>, props)
+const render = async (props: Record<string, unknown> = {}, content = ''): Promise<string> => {
+  const tpl = content
+    ? `<div mol-diff-viewer [before]="p['before']" [after]="p['after']" [mode]="p['mode']" [showLineNumbers]="p['showLineNumbers']" [filename]="p['filename']" [className]="p['className']">${content}</div>`
+    : TEMPLATE
+  const m = await mount(tpl, DiffViewer as Type<unknown>, props)
   mounted.push(m)
   return m.host.innerHTML
 }
@@ -162,5 +165,11 @@ describe('DiffViewer', () => {
   it('forwards className', async () => {
     const markup = await render({ before, after, className: 'dv-cls' })
     expect(markup).toContain('dv-cls')
+  })
+
+  it('renders children inside the root container', async () => {
+    const markup = await render({ before, after }, '<span data-child="footer">Footer</span>')
+    expect(markup).toContain('data-child="footer"')
+    expect(markup).toContain('Footer')
   })
 })

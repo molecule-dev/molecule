@@ -25,6 +25,7 @@
     tooltipFormatter,
     ariaLabel,
     className,
+    children,
   }: HeatmapProps = $props()
 
   const cm = $derived(getClassMap())
@@ -292,4 +293,5 @@
       <title>{entry.label}</title>
     </rect>
   {/each}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </svg>

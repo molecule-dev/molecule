@@ -48,13 +48,14 @@ export const NodeEditorSection = defineComponent({
     trailing: null,
     htmlFor: String,
     gap: { type: Number as () => NodeEditorSectionProps['gap'], default: 3 },
+    className: String,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
 
     return (): VNode => {
       const trailing = trailingNodes(slots.trailing, props.trailing)
-      return h('div', { class: cm.stack(props.gap ?? 3) }, [
+      return h('div', { class: cm.cn(cm.stack(props.gap ?? 3), props.className) }, [
         h('div', { class: cm.flex({ justify: 'between', align: 'center' }) }, [
           h(
             'label',

@@ -13,7 +13,16 @@
   import type { NodeEditorToggleProps } from './types.js'
   import { renders } from './utilities.js'
 
-  let { title, subtitle, icon, checked, onChange, ariaLabel }: NodeEditorToggleProps = $props()
+  let {
+    title,
+    subtitle,
+    icon,
+    checked,
+    onChange,
+    ariaLabel,
+    children,
+    className,
+  }: NodeEditorToggleProps = $props()
 
   const cm = $derived(getClassMap())
 
@@ -35,6 +44,7 @@
     cm.sp('p', 4),
     cm.flex({ align: 'center', justify: 'between' }),
     cm.nodeEditorPanelToggleRow,
+    className,
   )}
 >
   <div class={cm.cn(cm.flex({ align: 'center' }), cm.nodeEditorPanelToggleGroup)}>
@@ -62,6 +72,7 @@
           </ContentOrElse>
         </PresentWhileContent>
       {/if}
+      {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
     </div>
   </div>
   <Switch

@@ -73,13 +73,13 @@ export const RelatedItemsCard = defineComponent({
     icon: null,
     /** Items to render. */
     items: {
-      type: Array as PropType<readonly unknown[]>,
-      required: true,
+      type: Array as PropType<readonly unknown[] | undefined>,
+      default: undefined,
     },
     /** Render function for each item. */
     renderItem: {
-      type: Function as PropType<ItemRenderer>,
-      required: true,
+      type: Function as PropType<ItemRenderer | undefined>,
+      default: undefined,
     },
     /** Called when an item row is clicked (if applicable). */
     onItemClick: {
@@ -105,6 +105,8 @@ export const RelatedItemsCard = defineComponent({
       type: String as PropType<string | undefined>,
       default: undefined,
     },
+    /** Custom card composition or additional content rendered below the list/empty state. */
+    children: null,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -114,6 +116,20 @@ export const RelatedItemsCard = defineComponent({
       const icon = slotOrProp(slots.icon, props.icon)
       const headerActions = slotOrProp(slots.headerActions, props.headerActions)
       const emptyState = slotOrProp(slots.emptyState, props.emptyState)
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      const showHeader =
+        props.title !== undefined ||
+        slots.title !== undefined ||
+        props.icon !== undefined ||
+        slots.icon !== undefined ||
+        props.headerActions !== undefined ||
+        slots.headerActions !== undefined ||
+        props.viewAllHref !== undefined ||
+        props.items !== undefined
 
       const headerStart = h('div', { class: cm.flex({ align: 'center', gap: 'sm' }) }, [
         ...icon,
@@ -133,35 +149,39 @@ export const RelatedItemsCard = defineComponent({
       ])
 
       const body: VNodeChild[] =
-        props.items.length === 0
-          ? emptyState
-          : [
-              h(
-                'ul',
-                { class: cm.stack(2) },
-                props.items.map((item, i) =>
-                  h('li', { key: i }, [
-                    props.onItemClick
-                      ? h(
-                          'div',
-                          {
-                            role: 'button',
-                            tabindex: 0,
-                            class: cm.cursorPointer,
-                            onClick: (): void => props.onItemClick?.(item, i),
-                            onKeydown: (event: KeyboardEvent): void => {
-                              if (event.key !== 'Enter' && event.key !== ' ') return
-                              event.preventDefault()
-                              props.onItemClick?.(item, i)
+        props.items !== undefined
+          ? props.items.length === 0
+            ? emptyState
+            : [
+                h(
+                  'ul',
+                  { class: cm.stack(2) },
+                  props.items.map((item, i) =>
+                    h('li', { key: i }, [
+                      props.onItemClick
+                        ? h(
+                            'div',
+                            {
+                              role: 'button',
+                              tabindex: 0,
+                              class: cm.cursorPointer,
+                              onClick: (): void => props.onItemClick?.(item, i),
+                              onKeydown: (event: KeyboardEvent): void => {
+                                if (event.key !== 'Enter' && event.key !== ' ') return
+                                event.preventDefault()
+                                props.onItemClick?.(item, i)
+                              },
                             },
-                          },
-                          [renderRow(props.renderItem, item, i)],
-                        )
-                      : renderRow(props.renderItem, item, i),
-                  ]),
+                            [props.renderItem ? renderRow(props.renderItem, item, i) : null],
+                          )
+                        : props.renderItem
+                          ? renderRow(props.renderItem, item, i)
+                          : null,
+                    ]),
+                  ),
                 ),
-              ),
-            ]
+              ]
+          : emptyState
 
       return h(
         Card,
@@ -169,11 +189,15 @@ export const RelatedItemsCard = defineComponent({
         {
           default: () => [
             h('div', { class: cm.stack(3) }, [
-              h('header', { class: cm.flex({ justify: 'between', align: 'center', gap: 'sm' }) }, [
-                headerStart,
-                headerEnd,
-              ]),
+              showHeader
+                ? h(
+                    'header',
+                    { class: cm.flex({ justify: 'between', align: 'center', gap: 'sm' }) },
+                    [headerStart, headerEnd],
+                  )
+                : null,
               ...body,
+              ...defaultChildren,
             ]),
           ],
         },

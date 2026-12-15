@@ -19,6 +19,7 @@ import {
   type ComponentRef,
   createComponent,
   provideZonelessChangeDetection,
+  type Type,
 } from '@angular/core'
 import { createApplication } from '@angular/platform-browser'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -27,6 +28,17 @@ import { provideDomPlacement } from '@molecule/app-angular'
 import { inlineStyleMismatch } from '@molecule/app-framework-conformance/ui'
 
 import { SubscriptionPlanCard } from '../subscription-plan-card.component.js'
+import {
+  SubscriptionPlanCardAmount,
+  SubscriptionPlanCardBadge,
+  SubscriptionPlanCardDescription,
+  SubscriptionPlanCardFeatures,
+  SubscriptionPlanCardFooter,
+  SubscriptionPlanCardHeader,
+  SubscriptionPlanCardInterval,
+  SubscriptionPlanCardPrice,
+  SubscriptionPlanCardTitle,
+} from '../subscription-plan-card-parts.component.js'
 
 /** A mounted spec host: its DOM, a props setter and a teardown. */
 interface Mounted {
@@ -46,11 +58,15 @@ interface Mounted {
  * @param content - Extra projected content (a `slot="description"` node).
  * @returns The mounted host.
  */
-async function mount(props: Record<string, unknown>, content = ''): Promise<Mounted> {
+async function mount(
+  props: Record<string, unknown>,
+  content = '',
+  extraImports: Type<unknown>[] = [],
+): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [SubscriptionPlanCard],
+    imports: [SubscriptionPlanCard, ...extraImports],
     changeDetection: ChangeDetectionStrategy.Eager,
     template: `<div
       mol-subscription-plan-card
@@ -103,8 +119,12 @@ async function mount(props: Record<string, unknown>, content = ''): Promise<Moun
 const mounted: Mounted[] = []
 
 /** Mounts one card and tracks it for teardown. */
-const render = async (props: Record<string, unknown>, content = ''): Promise<Mounted> => {
-  const m = await mount(props, content)
+const render = async (
+  props: Record<string, unknown>,
+  content = '',
+  extraImports: Type<unknown>[] = [],
+): Promise<Mounted> => {
+  const m = await mount(props, content, extraImports)
   mounted.push(m)
   return m
 }
@@ -176,6 +196,70 @@ describe('SubscriptionPlanCard', () => {
   it('forwards className', async () => {
     const m = await render({ name: 'P', price: '$1', features: [], className: 'spc-cls' })
     expect(m.host.innerHTML).toContain('spc-cls')
+  })
+
+  it('renders children directly without requiring legacy props', async () => {
+    const m = await render(
+      { className: 'spc-custom', recommended: true },
+      '<span data-custom>Custom plan</span>',
+    )
+    expect(m.host.innerHTML).toContain('spc-custom')
+    expect(m.host.innerHTML).toContain('Custom plan')
+    expect(m.host.querySelector('header')).toBeNull()
+    expect(m.host.querySelector('ul')).toBeNull()
+  })
+
+  it('renders children alongside legacy content', async () => {
+    const m = await render(
+      { name: 'Pro', price: '$19', features: ['Unlimited'] },
+      '<em data-extra>Billed annually</em>',
+    )
+    expect(m.host.innerHTML).toContain('Pro')
+    expect(m.host.innerHTML).toContain('Billed annually')
+  })
+
+  it('renders compound sub-components with children and className', async () => {
+    const m = await render(
+      { className: 'spc-root' },
+      `<header mol-subscription-plan-card-header className="spc-hdr" dataMolId="hdr">
+        <span mol-subscription-plan-card-badge className="spc-bdg" dataMolId="bdg">Popular</span>
+        <h3 mol-subscription-plan-card-title className="spc-ttl" dataMolId="ttl">Pro</h3>
+        <p mol-subscription-plan-card-description className="spc-desc" dataMolId="desc">For teams</p>
+      </header>
+      <div mol-subscription-plan-card-price className="spc-pr" dataMolId="pr">
+        <span mol-subscription-plan-card-amount className="spc-amt" dataMolId="amt">$19</span>
+        <span mol-subscription-plan-card-interval className="spc-int" dataMolId="int">/mo</span>
+      </div>
+      <ul mol-subscription-plan-card-features className="spc-feat" dataMolId="feat">
+        <li>Unlimited</li>
+      </ul>
+      <div mol-subscription-plan-card-footer className="spc-ftr" dataMolId="ftr">Choose</div>`,
+      [
+        SubscriptionPlanCardHeader as Type<unknown>,
+        SubscriptionPlanCardBadge as Type<unknown>,
+        SubscriptionPlanCardTitle as Type<unknown>,
+        SubscriptionPlanCardDescription as Type<unknown>,
+        SubscriptionPlanCardPrice as Type<unknown>,
+        SubscriptionPlanCardAmount as Type<unknown>,
+        SubscriptionPlanCardInterval as Type<unknown>,
+        SubscriptionPlanCardFeatures as Type<unknown>,
+        SubscriptionPlanCardFooter as Type<unknown>,
+      ],
+    )
+    for (const token of [
+      'spc-hdr',
+      'spc-bdg',
+      'spc-ttl',
+      'spc-desc',
+      'spc-pr',
+      'spc-amt',
+      'spc-int',
+      'spc-feat',
+      'spc-ftr',
+      'For teams',
+    ]) {
+      expect(m.host.innerHTML).toContain(token)
+    }
   })
 
   it('shows and removes the description wrapper in the pass where the consumer @if adds and removes its content', async () => {

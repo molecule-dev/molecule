@@ -15,6 +15,8 @@
  * slot for it).
  */
 export interface TickerRowProps {
+  /** Content to compose directly inside the row. */
+  children?: unknown
   /** Symbol / ticker display ("BTC", "AAPL"): text, or `[slot=symbol]` content. */
   symbol?: unknown
   /** Full name display ("Bitcoin", "Apple Inc."): text, or `[slot=name]` content. */
@@ -34,10 +36,44 @@ export interface TickerRowProps {
   /**
    * Click handler (React's `onClick`). While it is set the whole row is
    * clickable through a transparent native button laid over it, named by the
-   * symbol; the inner controls (the `meta` slot) sit above that button and
+   * symbol (or the composed row when no symbol is given); the inner controls
+   * (the `meta` slot or `<div mol-ticker-row-meta>`) sit above that button and
    * keep their own clicks. The handler runs with no arguments.
    */
   onClick?: () => void
   /** Extra classes. */
   className?: string
 }
+
+/** Content and attributes shared by all ticker row regions. */
+export interface TickerRowRegionProps extends Pick<TickerRowProps, 'children' | 'className'> {
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link TickerRowIcon}. */
+export type TickerRowIconProps = TickerRowRegionProps
+
+/** Props for {@link TickerRowBody}. */
+export type TickerRowBodyProps = TickerRowRegionProps
+
+/** Props for {@link TickerRowSymbol}. */
+export type TickerRowSymbolProps = TickerRowRegionProps
+
+/** Props for {@link TickerRowName}. */
+export type TickerRowNameProps = TickerRowRegionProps
+
+/** Props for {@link TickerRowSparkline}. */
+export type TickerRowSparklineProps = TickerRowRegionProps
+
+/** Props for {@link TickerRowQuote}. */
+export type TickerRowQuoteProps = TickerRowRegionProps
+
+/** Props for {@link TickerRowPrice}. */
+export type TickerRowPriceProps = TickerRowRegionProps
+
+/** Props for {@link TickerRowChange}. */
+export type TickerRowChangeProps = TickerRowRegionProps
+
+/** Props for {@link TickerRowMeta}. */
+export type TickerRowMetaProps = TickerRowRegionProps

@@ -5,8 +5,15 @@
  */
 
 import { NgTemplateOutlet } from '@angular/common'
-import { Component, type TemplateRef } from '@angular/core'
+import { Component, type ElementRef, type TemplateRef, ViewChild } from '@angular/core'
 
+import {
+  MolPlacement,
+  placeContent,
+  placeContentBefore,
+  setElementPresent,
+  usePlacement,
+} from '@molecule/app-angular'
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { Avatar } from '@molecule/app-ui-angular'
@@ -28,23 +35,45 @@ import type { MessageData } from './types.js'
 @Component({
   selector: 'article[mol-message-bubble]',
   standalone: true,
+  hostDirectives: [MolPlacement],
   imports: [NgTemplateOutlet, Avatar, MessageMeta],
-  inputs: ['message', 'isSelf', 'showMeta', 'className'],
+  inputs: ['children', 'message', 'isSelf', 'showMeta', 'className'],
   host: {
     '[class]': 'classes()',
   },
   // prettier-ignore
-  template: `<div [class]="leadingClasses()"><div mol-avatar [src]="message.author.avatarSrc" [alt]="message.author.name" [name]="message.author.name" [size]="avatarSize()"></div></div><div [class]="bodyColumnClasses()">@if (showsMeta()) {<div mol-message-meta [author]="message.author.name" [timestamp]="message.timestamp"></div>}<div [class]="bodyClasses()">@if (fieldTemplate(message.body); as bodyTpl) {<ng-container [ngTemplateOutlet]="bodyTpl" />}@else if (hasNode(message.body)) {{{ fieldText(message.body) }}}</div>@if (message.attachments) {<div [class]="attachmentClasses()">@if (fieldTemplate(message.attachments); as attachmentsTpl) {<ng-container [ngTemplateOutlet]="attachmentsTpl" />}@else if (hasNode(message.attachments)) {{{ fieldText(message.attachments) }}}</div>}@if (message.reactions) {<div [class]="attachmentClasses()">@if (fieldTemplate(message.reactions); as reactionsTpl) {<ng-container [ngTemplateOutlet]="reactionsTpl" />}@else if (hasNode(message.reactions)) {{{ fieldText(message.reactions) }}}</div>}@if (message.thread) {<div [class]="attachmentClasses()">@if (fieldTemplate(message.thread); as threadTpl) {<ng-container [ngTemplateOutlet]="threadTpl" />}@else if (hasNode(message.thread)) {{{ fieldText(message.thread) }}}</div>}</div>`,
+  template: `@if (message) {<div [class]="leadingClasses()"><div mol-avatar [src]="message.author.avatarSrc" [alt]="message.author.name" [name]="message.author.name" [size]="avatarSize()"></div></div><div #bodyCol [class]="bodyColumnClasses()">@if (showsMeta()) {<div mol-message-meta [author]="message.author.name" [timestamp]="message.timestamp"></div>}<div [class]="bodyClasses()">@if (fieldTemplate(message.body); as bodyTpl) {<ng-container [ngTemplateOutlet]="bodyTpl" />}@else if (hasNode(message.body)) {{{ fieldText(message.body) }}}</div>@if (message.attachments) {<div [class]="attachmentClasses()">@if (fieldTemplate(message.attachments); as attachmentsTpl) {<ng-container [ngTemplateOutlet]="attachmentsTpl" />}@else if (hasNode(message.attachments)) {{{ fieldText(message.attachments) }}}</div>}@if (message.reactions) {<div [class]="attachmentClasses()">@if (fieldTemplate(message.reactions); as reactionsTpl) {<ng-container [ngTemplateOutlet]="reactionsTpl" />}@else if (hasNode(message.reactions)) {{{ fieldText(message.reactions) }}}</div>}@if (message.thread) {<div [class]="attachmentClasses()">@if (fieldTemplate(message.thread); as threadTpl) {<ng-container [ngTemplateOutlet]="threadTpl" />}@else if (hasNode(message.thread)) {{{ fieldText(message.thread) }}}</div>}</div>}<span #defaultContent><ng-content></ng-content>@if (fieldTemplate(children); as childrenTpl) {<ng-container [ngTemplateOutlet]="childrenTpl" />}@else if (hasNode(children)) {{{ fieldText(children) }}}</span>`,
 })
 export class MessageBubble {
-  /** The message to render (required, as in React's props). */
-  message!: MessageData
+  /** Composable children rendered inside the bubble. */
+  children?: TemplateRef<unknown> | string | null
+  /** The message to render (optional when composing with `children`). */
+  message?: MessageData
   /** Whether the current viewer is the message author (affects alignment). */
   isSelf?: boolean
   /** Render the author row (avatar + name + time). Defaults to true. */
   showMeta?: boolean
   /** Extra classes. */
   className?: string
+
+  /** The body column inside the structured message layout. */
+  @ViewChild('bodyCol') private bodyCol?: ElementRef<HTMLDivElement>
+  /** The projected default children capture wrapper. */
+  @ViewChild('defaultContent', { static: true })
+  private defaultContent?: ElementRef<HTMLSpanElement>
+
+  constructor() {
+    usePlacement(() => {
+      const content = this.defaultContent?.nativeElement
+      const bodyCol = this.bodyCol?.nativeElement
+      setElementPresent(content, false)
+      if (bodyCol) {
+        placeContent(content, bodyCol)
+      } else {
+        placeContentBefore(content, content)
+      }
+    })
+  }
 
   /**
    * The current class map.

@@ -172,4 +172,19 @@ describe('HabitStreakCard', () => {
     const markup = render({ name: 'M', currentStreak: 1, className: 'hsc-cls' })
     expect(markup).toContain('hsc-cls')
   })
+
+  it('renders children inside the card', () => {
+    const viaSlot = render(
+      { name: 'M', currentStreak: 1 },
+      { default: () => [h('span', { 'data-child': '' }, 'Custom note')] },
+    )
+    expect(viaSlot).toContain('data-child=""')
+    expect(viaSlot).toContain('Custom note')
+    const viaProp = render({
+      name: 'M',
+      currentStreak: 1,
+      children: h('span', { 'data-child': '' }, 'Prop note'),
+    })
+    expect(viaProp).toContain('Prop note')
+  })
 })

@@ -45,6 +45,23 @@ type ActionSet = AdminTableRowAction<AnyRow>[]
 const call = <R>(fn: (row: AnyRow) => R, row: unknown): R => (fn as (r: unknown) => R)(row)
 
 /**
+ * The component's own children (React's `{children}`): the default slot when the
+ * caller passed one, else the `children` prop — and nothing when neither was
+ * passed, so the wrapper renders exactly what it rendered before.
+ *
+ * @param slot - The default slot's render function, when the caller passed one.
+ * @param prop - The `children` prop.
+ * @returns The child nodes.
+ */
+const contentChildren = (
+  slot: (() => VNodeChild[]) | undefined,
+  prop: VNodeChild | undefined,
+): VNodeChild[] => {
+  if (slot) return slot()
+  return prop !== undefined && prop !== null ? [prop] : []
+}
+
+/**
  * Three-dots row actions menu.
  *
  * @param props - Component props (see {@link AdminTableRowActionsProps}).
@@ -58,8 +75,12 @@ export const AdminTableRowActions = defineComponent({
     actions: { type: Array as PropType<ActionSet>, required: true },
     ariaLabel: { type: String, default: undefined },
     stopActionPropagation: Boolean,
+    className: String,
+    // The component's children (React's `{children}`): node-valued, so `null`
+    // accepts any runtime type — the default slot still renders them as well.
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const open = ref(false)
@@ -156,7 +177,7 @@ export const AdminTableRowActions = defineComponent({
         )
       })
 
-      return h('div', { class: cm.cn(cm.position('relative')) }, [
+      return h('div', { class: cm.cn(cm.position('relative'), props.className) }, [
         h(
           Button,
           {
@@ -185,6 +206,7 @@ export const AdminTableRowActions = defineComponent({
             ),
           ],
         ),
+        ...contentChildren(slots.default, props.children),
         open.value
           ? h(
               'div',

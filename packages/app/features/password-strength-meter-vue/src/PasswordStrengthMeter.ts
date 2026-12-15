@@ -160,8 +160,9 @@ export const PasswordStrengthMeter = defineComponent({
       default: false,
     },
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const { t } = useTranslation()
 
     // React fires `onScore` from an effect whose dependencies are the score and
@@ -177,6 +178,11 @@ export const PasswordStrengthMeter = defineComponent({
 
     return (): VNode => {
       const cm = getClassMap()
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children != null
+          ? [props.children]
+          : []
       const { score, checklist } = scorePassword(props.password)
       const labelText = labelTextForScore(score, t)
 
@@ -281,6 +287,7 @@ export const PasswordStrengthMeter = defineComponent({
                 }),
               )
             : null,
+          ...defaultChildren,
         ],
       )
     }

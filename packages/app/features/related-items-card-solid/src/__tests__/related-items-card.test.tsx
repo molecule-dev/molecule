@@ -48,6 +48,15 @@ vi.mock('@molecule/app-ui-solid', async (importOriginal) => ({
 }))
 
 import { RelatedItemsCard } from '../RelatedItemsCard.jsx'
+import {
+  RelatedItemsCardActions,
+  RelatedItemsCardEmpty,
+  RelatedItemsCardHeader,
+  RelatedItemsCardHeading,
+  RelatedItemsCardItem,
+  RelatedItemsCardList,
+  RelatedItemsCardTitle,
+} from '../RelatedItemsCardParts.jsx'
 
 const disposers: Array<() => void> = []
 
@@ -140,5 +149,68 @@ describe('RelatedItemsCard', () => {
     ))
     expect(container.innerHTML).toContain('data-mol-id="ric-x"')
     expect(container.innerHTML).toContain('ric-cls')
+  })
+
+  it('renders children below the legacy related items content', () => {
+    const container = mount(() => (
+      <RelatedItemsCard title="Deals" items={items} renderItem={renderItem}>
+        <div data-footer="">Footer note</div>
+      </RelatedItemsCard>
+    ))
+    expect(container.innerHTML).toContain('Deals')
+    expect(container.innerHTML).toContain('data-footer=""')
+    expect(container.innerHTML).toContain('Footer note')
+  })
+
+  it('renders custom children without legacy title, items, or renderItem props', () => {
+    const container = mount(() => (
+      <RelatedItemsCard className="custom-ric" dataMolId="ric-custom">
+        <div data-custom="">Custom body</div>
+      </RelatedItemsCard>
+    ))
+    expect(container.innerHTML).toContain('custom-ric')
+    expect(container.innerHTML).toContain('data-mol-id="ric-custom"')
+    expect(container.innerHTML).toContain('Custom body')
+    expect(container.innerHTML).not.toContain('<header')
+    expect(container.innerHTML).not.toContain('<ul')
+  })
+
+  it('composes compound sub-components with className and dataMolId', () => {
+    const container = mount(() => (
+      <RelatedItemsCard>
+        <RelatedItemsCardHeader className="hdr-cls" dataMolId="ric-hdr">
+          <RelatedItemsCardHeading className="hdg-cls" dataMolId="ric-hdg">
+            <RelatedItemsCardTitle className="ttl-cls" dataMolId="ric-ttl">
+              Deals
+            </RelatedItemsCardTitle>
+          </RelatedItemsCardHeading>
+          <RelatedItemsCardActions className="act-cls" dataMolId="ric-act">
+            Add
+          </RelatedItemsCardActions>
+        </RelatedItemsCardHeader>
+        <RelatedItemsCardList className="lst-cls" dataMolId="ric-lst">
+          <RelatedItemsCardItem className="itm-cls" dataMolId="ric-itm">
+            Deal A
+          </RelatedItemsCardItem>
+        </RelatedItemsCardList>
+        <RelatedItemsCardEmpty className="emp-cls" dataMolId="ric-emp">
+          None
+        </RelatedItemsCardEmpty>
+      </RelatedItemsCard>
+    ))
+    expect(container.innerHTML).toContain('hdr-cls')
+    expect(container.innerHTML).toContain('data-mol-id="ric-hdr"')
+    expect(container.innerHTML).toContain('hdg-cls')
+    expect(container.innerHTML).toContain('data-mol-id="ric-hdg"')
+    expect(container.innerHTML).toContain('ttl-cls')
+    expect(container.innerHTML).toContain('data-mol-id="ric-ttl"')
+    expect(container.innerHTML).toContain('act-cls')
+    expect(container.innerHTML).toContain('data-mol-id="ric-act"')
+    expect(container.innerHTML).toContain('lst-cls')
+    expect(container.innerHTML).toContain('data-mol-id="ric-lst"')
+    expect(container.innerHTML).toContain('itm-cls')
+    expect(container.innerHTML).toContain('data-mol-id="ric-itm"')
+    expect(container.innerHTML).toContain('emp-cls')
+    expect(container.innerHTML).toContain('data-mol-id="ric-emp"')
   })
 })

@@ -372,6 +372,18 @@ describe('AppFooter', () => {
     expect(footer.getAttribute('class')).toContain('ft-cls')
   })
 
+  it('renders custom children inside the footer element', async () => {
+    const m = await mount(
+      `<mol-app-footer [appName]="p['appName']" [aboutHref]="p['aboutHref']"><span data-testid="footer-child">Custom link</span></mol-app-footer>`,
+      AppFooter as Type<unknown>,
+      { appName: 'Acme', aboutHref: '/about' },
+    )
+    mounted.push(m)
+    expect(m.host.querySelector('footer [data-testid="footer-child"]')?.textContent).toBe(
+      'Custom link',
+    )
+  })
+
   it("renders React's elements with no host or capture element of its own", async () => {
     const m = await renderInList('modal')
     const children = (): string[] =>

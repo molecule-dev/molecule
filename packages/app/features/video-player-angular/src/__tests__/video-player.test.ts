@@ -114,15 +114,16 @@ afterEach(async () => {
  * would write it.
  *
  * @param props - The prop values the template binds.
+ * @param projected - Optional HTML content projected into `<ng-content>`.
  * @returns The mounted host.
  */
-async function mount(props: Record<string, unknown> = {}): Promise<Mounted> {
+async function mount(props: Record<string, unknown> = {}, projected = ''): Promise<Mounted> {
   const Host = Component({
     selector: `mol-spec-host-${specHostCount++}`,
     standalone: true,
     imports: [VideoPlayer],
     changeDetection: ChangeDetectionStrategy.Eager,
-    template: `<div mol-video-player [src]="p['src']" [poster]="p['poster']" [captionsSrc]="p['captionsSrc']" [captionsLang]="p['captionsLang']" [captionsLabel]="p['captionsLabel']" [autoPlay]="p['autoPlay']" [defaultMuted]="p['defaultMuted']" [className]="p['className']"></div>`,
+    template: `<div mol-video-player [src]="p['src']" [poster]="p['poster']" [captionsSrc]="p['captionsSrc']" [captionsLang]="p['captionsLang']" [captionsLabel]="p['captionsLabel']" [autoPlay]="p['autoPlay']" [defaultMuted]="p['defaultMuted']" [className]="p['className']">${projected}</div>`,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -209,6 +210,14 @@ describe('VideoPlayer', () => {
   it('forwards className', async () => {
     const markup = (await mount({ src: 's', className: 'vp-cls' })).markup()
     expect(markup).toContain('vp-cls')
+  })
+
+  it('renders children and merges className', async () => {
+    const markup = (
+      await mount({ src: 's', className: 'custom-vp' }, '<span data-extra="">Chapter 1</span>')
+    ).markup()
+    expect(markup).toContain('custom-vp')
+    expect(markup).toContain('Chapter 1')
   })
 
   it('clamps negative and non-finite media times to 0:00', async () => {

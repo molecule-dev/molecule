@@ -15,6 +15,7 @@
   import type { MedicationRowProps } from './types.js'
 
   let {
+    children,
     name,
     dosage,
     form,
@@ -38,9 +39,27 @@
     t('medication.refills', { refills: refills ?? 0 }, { defaultValue: '{{refills}} refills' }),
   )
 
-  // The prescriber span is in the page while `prescriber` renders something,
-  // the label aside — React's `prescriber && <span>Prescribed by {prescriber}</span>`.
+  // Track snippet presence so empty snippets match React's `slot(...) != null`.
+  let composedSnippetPresent = $state<boolean>()
+  let namePresent = $state<boolean>()
+  let dosagePresent = $state<boolean>()
+  let formPresent = $state<boolean>()
+  let instructionsPresent = $state<boolean>()
   let prescriberPresent = $state<boolean>()
+
+  const hasField = (value: MedicationRowProps['name'], present?: boolean): boolean =>
+    typeof value === 'function' ? present !== false : value != null && value !== ''
+  const hasChildren = $derived(hasField(children, composedSnippetPresent))
+  const hasLegacyBody = $derived(
+    hasField(name, namePresent) ||
+      hasField(dosage, dosagePresent) ||
+      hasField(form, formPresent) ||
+      hasField(instructions, instructionsPresent) ||
+      hasField(prescriber, prescriberPresent) ||
+      supplyDays !== undefined ||
+      refills !== undefined,
+  )
+  const showLegacyBody = $derived(!hasChildren || hasLegacyBody)
 </script>
 
 <Card {className}>
@@ -52,50 +71,76 @@
         use:reactStyle={{ width: '24px', height: '24px', background: color }}
       ></span>
     {/if}
-    <div class={cm.cn(cm.flex1, cm.stack(1))}>
-      <header class={cm.flex({ align: 'baseline', gap: 'sm', wrap: 'wrap' })}>
-        <h3 class={cm.cn(cm.textSize('base'), cm.fontWeight('bold'))}>
-          {#if typeof name === 'function'}{@render name?.()}{:else}{name}{/if}
-        </h3>
-        {#if dosage}
-          <PresentWhileContent tag="span" class={cm.cn(cm.textSize('sm'), cm.fontWeight('medium'))}>
-            {#if typeof dosage === 'function'}{@render dosage?.()}{:else}{dosage}{/if}
-          </PresentWhileContent>
-        {/if}
-        {#if form}
-          <PresentWhileContent tag="span" class={cm.textSize('xs')}>
-            {#if typeof form === 'function'}{@render form?.()}{:else}{form}{/if}
-          </PresentWhileContent>
-        {/if}
-      </header>
-      {#if instructions}
-        <PresentWhileContent tag="p" class={cm.textSize('sm')}>
-          {#if typeof instructions === 'function'}{@render instructions?.()}{:else}{instructions}{/if}
-        </PresentWhileContent>
-      {/if}
-      <div class={cm.flex({ align: 'center', gap: 'sm', wrap: 'wrap' })}>
-        {#if prescriber}
-          {#if typeof prescriber === 'function'}
-            <PresentWhileContent tag="span" class={cm.textSize('xs')} present={prescriberPresent}
-              >{prescribedBy}
-              <ContentOrElse bind:present={prescriberPresent}
-                >{@render prescriber?.()}</ContentOrElse
+    {#if !hasChildren || name != null || dosage != null || form != null || instructions != null || prescriber != null || supplyDays !== undefined || refills !== undefined}
+      <PresentWhileContent present={showLegacyBody} class={cm.cn(cm.flex1, cm.stack(1))}>
+        <header class={cm.flex({ align: 'baseline', gap: 'sm', wrap: 'wrap' })}>
+          <h3 class={cm.cn(cm.textSize('base'), cm.fontWeight('bold'))}>
+            {#if typeof name === 'function'}<ContentOrElse bind:present={namePresent}
+                >{@render name?.()}</ContentOrElse
+              >{:else}{name}{/if}
+          </h3>
+          {#if dosage}
+            {#if typeof dosage === 'function'}
+              <PresentWhileContent
+                tag="span"
+                class={cm.cn(cm.textSize('sm'), cm.fontWeight('medium'))}
+                present={dosagePresent}
+                ><ContentOrElse bind:present={dosagePresent}>{@render dosage?.()}</ContentOrElse
+                ></PresentWhileContent
+              >
+            {:else}
+              <span class={cm.cn(cm.textSize('sm'), cm.fontWeight('medium'))}>{dosage}</span>
+            {/if}
+          {/if}
+          {#if form}
+            {#if typeof form === 'function'}
+              <PresentWhileContent tag="span" class={cm.textSize('xs')} present={formPresent}
+                ><ContentOrElse bind:present={formPresent}>{@render form?.()}</ContentOrElse
+                ></PresentWhileContent
+              >
+            {:else}
+              <span class={cm.textSize('xs')}>{form}</span>
+            {/if}
+          {/if}
+        </header>
+        {#if instructions}
+          {#if typeof instructions === 'function'}
+            <PresentWhileContent tag="p" class={cm.textSize('sm')} present={instructionsPresent}
+              ><ContentOrElse bind:present={instructionsPresent}
+                >{@render instructions?.()}</ContentOrElse
               ></PresentWhileContent
             >
           {:else}
-            <span class={cm.textSize('xs')}>{prescribedBy} {prescriber}</span>
+            <p class={cm.textSize('sm')}>{instructions}</p>
           {/if}
         {/if}
-        {#if supplyDays !== undefined}
-          <span class={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'))}>· {supplyText}</span>
-        {/if}
-        {#if refills !== undefined}
-          <span class={cm.textSize('xs')}>· {refillsText}</span>
-        {/if}
-      </div>
-    </div>
+        <div class={cm.flex({ align: 'center', gap: 'sm', wrap: 'wrap' })}>
+          {#if prescriber}
+            {#if typeof prescriber === 'function'}
+              <PresentWhileContent tag="span" class={cm.textSize('xs')} present={prescriberPresent}
+                >{prescribedBy}
+                <ContentOrElse bind:present={prescriberPresent}
+                  >{@render prescriber?.()}</ContentOrElse
+                ></PresentWhileContent
+              >
+            {:else}
+              <span class={cm.textSize('xs')}>{prescribedBy} {prescriber}</span>
+            {/if}
+          {/if}
+          {#if supplyDays !== undefined}
+            <span class={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'))}>· {supplyText}</span>
+          {/if}
+          {#if refills !== undefined}
+            <span class={cm.textSize('xs')}>· {refillsText}</span>
+          {/if}
+        </div>
+      </PresentWhileContent>
+    {/if}
     {#if actions}
       <PresentWhileContent class={cm.shrink0}>{@render actions?.()}</PresentWhileContent>
     {/if}
+    {#if typeof children === 'function'}<ContentOrElse bind:present={composedSnippetPresent}
+        >{@render children?.()}</ContentOrElse
+      >{:else if children !== undefined && children !== null}{children}{/if}
   </div>
 </Card>

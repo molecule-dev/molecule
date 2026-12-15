@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
 import { getClassMap } from '@molecule/app-ui'
@@ -17,6 +17,8 @@ export interface TypingIndicatorProps {
    * (prop > `t()` > default).
    */
   ariaLabel?: string
+  /** Optional custom content rendered alongside the dots inside the status element. */
+  children?: ReactNode
   /** Extra classes. */
   className?: string
 }
@@ -31,6 +33,7 @@ export function TypingIndicator({
   dotSize = 6,
   durationMs = 1200,
   ariaLabel,
+  children,
   className,
 }: TypingIndicatorProps): JSX.Element | null {
   const { t } = useTranslation()
@@ -45,6 +48,7 @@ export function TypingIndicator({
       className={cm.cn(cm.flex({ align: 'center', gap: 'xs' }), className)}
     >
       <PulseDots size={dotSize} durationMs={durationMs} />
+      {children}
     </Box>
   )
 }

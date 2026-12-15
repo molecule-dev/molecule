@@ -92,6 +92,7 @@ export const KanbanBoard: Component<KanbanBoardProps> = (props) => {
           </div>
         )}
       </For>
+      {props.children}
     </div>
   )
 }

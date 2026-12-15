@@ -55,7 +55,7 @@ export const diffViewerFeature: FeatureCases = {
           props: { before, after, filename: 'app.ts', className: 'parity-token' },
         },
         { name: 'className passthrough', props: { before, after, className: 'parity-token' } },
-        { name: 'children are ignored', props: { before, after }, children: ['Ignored child'] },
+        { name: 'renders custom children', props: { before, after }, children: ['Custom child'] },
         {
           name: 'texts change',
           props: { before: 'a\nb\nc', after: 'a\nB\nc' },

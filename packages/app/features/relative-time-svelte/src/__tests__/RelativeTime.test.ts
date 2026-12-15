@@ -9,7 +9,7 @@
  * @module
  */
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
@@ -114,5 +114,19 @@ describe('RelativeTime locale', () => {
       formatOptions: { numeric: 'always' },
     })
     expect(label(merged)).toBe('5m ago')
+  })
+
+  it('renders children inside the time element', async () => {
+    const children = createRawSnippet(() => ({
+      render: () => '<span data-testid="suffix"> (edited)</span>',
+    }))
+    const host = await mountComponent({ date: FIVE_MINUTES_AGO, children })
+    const time = host.querySelector('time')
+    expect(time?.querySelector('[data-testid="suffix"]')?.textContent).toBe(' (edited)')
+  })
+
+  it('applies className onto the root element', async () => {
+    const host = await mountComponent({ date: FIVE_MINUTES_AGO, className: 'custom-rt' })
+    expect(host.querySelector('time')?.getAttribute('class')).toContain('custom-rt')
   })
 })

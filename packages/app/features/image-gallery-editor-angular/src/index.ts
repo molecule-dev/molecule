@@ -10,6 +10,10 @@
  *
  * Stateless about persistence — the consumer owns the slot array and handles
  * uploads via `onPickFiles`. The editor owns the lifetime of default local previews.
+ * The default picker stays available with an empty gallery. Supply `slots` to keep the picker
+ * and thumbnail grid alongside custom children, or compose your own gallery
+ * with `ImageGalleryEditorHeader`, `ImageGalleryEditorCounter`, `ImageGalleryEditorDropZoneTitle`,
+ * `ImageGalleryEditorDropZoneHint` and `ImageGalleryEditorStatus`. Children follow any built-in content.
  * Angular templates can bind the `onChange` input or listen to the `change` output.
  *
  * @example
@@ -73,4 +77,5 @@
  */
 
 export * from './image-gallery-editor.component.js'
+export * from './regions.component.js'
 export * from './types.js'

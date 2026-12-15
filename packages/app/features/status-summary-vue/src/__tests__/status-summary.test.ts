@@ -150,4 +150,10 @@ describe('StatusSummary', () => {
     const markup = render({ groups, className: 'sts-cls' })
     expect(markup).toContain('sts-cls')
   })
+
+  it('renders children inside the status summary', () => {
+    const markup = render({ groups }, { default: () => [h('p', { 'data-child': '' }, 'Notice')] })
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Notice')
+  })
 })

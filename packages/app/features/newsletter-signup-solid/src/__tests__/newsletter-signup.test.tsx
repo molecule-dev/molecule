@@ -68,7 +68,13 @@ vi.mock('@molecule/app-ui-solid', async (importOriginal) => ({
   ),
 }))
 
-const { NewsletterSignup } = await import('../NewsletterSignup.jsx')
+const {
+  NewsletterSignup,
+  NewsletterSignupDescription,
+  NewsletterSignupError,
+  NewsletterSignupSuccess,
+  NewsletterSignupTitle,
+} = await import('../index.js')
 
 const disposers: Array<() => void> = []
 
@@ -127,5 +133,46 @@ describe('NewsletterSignup', () => {
       <NewsletterSignup onSubscribe={() => {}} className="ns-cls" />
     )).innerHTML
     expect(markup).toContain('ns-cls')
+  })
+
+  it('renders children inside the form', () => {
+    const markup = mount(() => (
+      <NewsletterSignup onSubscribe={() => {}}>
+        <small data-consent="">No spam ever</small>
+      </NewsletterSignup>
+    )).innerHTML
+    expect(markup).toContain('data-consent=""')
+    expect(markup).toContain('No spam ever')
+  })
+
+  it('renders compound sub-components with children and className', () => {
+    expect(
+      mount(() => (
+        <NewsletterSignupTitle className="t-cls" dataMolId="ns-t">
+          News
+        </NewsletterSignupTitle>
+      )).innerHTML,
+    ).toContain('t-cls')
+    expect(
+      mount(() => (
+        <NewsletterSignupDescription className="d-cls" dataMolId="ns-d">
+          Weekly digest
+        </NewsletterSignupDescription>
+      )).innerHTML,
+    ).toContain('d-cls')
+    const err = mount(() => (
+      <NewsletterSignupError className="e-cls" dataMolId="ns-e">
+        Failed
+      </NewsletterSignupError>
+    )).innerHTML
+    expect(err).toContain('role="alert"')
+    expect(err).toContain('e-cls')
+    expect(
+      mount(() => (
+        <NewsletterSignupSuccess className="s-cls" dataMolId="ns-s">
+          Subscribed!
+        </NewsletterSignupSuccess>
+      )).innerHTML,
+    ).toContain('s-cls')
   })
 })

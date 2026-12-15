@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 
 import { useRichTranslation, useTranslation, useVersion } from '@molecule/app-react'
 import { getClassMap } from '@molecule/app-ui'
@@ -46,6 +46,8 @@ export interface AppFooterProps {
   className?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
+  /** Optional custom content rendered inside the `<footer>` element. */
+  children?: ReactNode
 }
 
 const isExternalHref = (href: string): boolean => /^https?:\/\//i.test(href)
@@ -70,6 +72,7 @@ export function AppFooter({
   termsTo = '/terms',
   className,
   dataMolId,
+  children,
 }: AppFooterProps): React.JSX.Element {
   const cm = getClassMap()
   const { t, locale, setLocale, locales } = useTranslation()
@@ -171,6 +174,7 @@ export function AppFooter({
         <Text as="span" className={cm.footerLink}>
           {version}
         </Text>
+        {children}
       </Box>
       {legalMode === 'modal' && (
         <>

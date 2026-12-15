@@ -5,9 +5,9 @@
  * @module
  */
 
-import { type Component, createSignal, For } from 'solid-js'
+import { type Component, createSignal, For, Show } from 'solid-js'
 
-import { PresentWhileNode, useTranslation } from '@molecule/app-solid'
+import { ResolveNode, useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 import { Button, Card } from '@molecule/app-ui-solid'
 
@@ -80,7 +80,7 @@ export const QuizCard: Component<QuizCardProps> = (props) => {
    */
   const keyedOptions = (): OptionRow[] => {
     const seen = new Set<string>()
-    const rows = props.options.map((option) => {
+    const rows = (props.options ?? []).map((option) => {
       seen.add(option.id)
       let row = records.get(option.id)
       if (!row) {
@@ -99,7 +99,7 @@ export const QuizCard: Component<QuizCardProps> = (props) => {
    * @returns The option, or undefined when it vanished.
    */
   const optionFor = (id: string): QuizOption | undefined =>
-    props.options.find((option) => option.id === id)
+    (props.options ?? []).find((option) => option.id === id)
 
   /** Validates the selection and fires onAnswer with the correctness flag. */
   const submit = (): void => {
@@ -111,63 +111,109 @@ export const QuizCard: Component<QuizCardProps> = (props) => {
 
   return (
     <Card className={props.className}>
-      <div class={cm.stack(4)}>
-        <header class={cm.flex({ justify: 'between', align: 'center', gap: 'sm' })}>
-          <PresentWhileNode node={props.progress}>
-            {(progress) => (
-              <span class={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'))}>{progress()}</span>
+      <ResolveNode node={props.question}>
+        {(question, hasQuestion) => (
+          <ResolveNode node={props.progress}>
+            {(progress, hasProgress) => (
+              <ResolveNode node={props.timer}>
+                {(timer, hasTimer) => (
+                  <ResolveNode node={props.explanation}>
+                    {(explanation, hasExplanation) => {
+                      const showLegacy = (): boolean =>
+                        props.options !== undefined ||
+                        hasQuestion() ||
+                        hasProgress() ||
+                        hasTimer() ||
+                        hasExplanation()
+                      return (
+                        <div class={cm.stack(4)}>
+                          <Show when={showLegacy()}>
+                            <header
+                              class={cm.flex({ justify: 'between', align: 'center', gap: 'sm' })}
+                            >
+                              <Show when={hasProgress()}>
+                                <span class={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'))}>
+                                  {progress()}
+                                </span>
+                              </Show>
+                              {timer()}
+                            </header>
+                            <h2 class={cm.cn(cm.textSize('lg'), cm.fontWeight('bold'))}>
+                              {question()}
+                            </h2>
+                            <div class={cm.stack(2)}>
+                              <For each={keyedOptions()}>
+                                {(row) => {
+                                  const option = (): QuizOption =>
+                                    optionFor(row.id) ?? { id: row.id, label: '' }
+                                  const isSelected = (): boolean => option().id === selected()
+                                  const isCorrect = (): boolean =>
+                                    submitted() &&
+                                    !!props.correctId &&
+                                    option().id === props.correctId
+                                  const isWrong = (): boolean =>
+                                    submitted() &&
+                                    !!props.correctId &&
+                                    isSelected() &&
+                                    option().id !== props.correctId
+                                  return (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        if (!submitted()) setSelected(option().id)
+                                      }}
+                                      disabled={submitted()}
+                                      aria-pressed={isSelected()}
+                                      data-mol-id="quiz-card-option"
+                                      data-correct={isCorrect() ? 'true' : undefined}
+                                      data-wrong={isWrong() ? 'true' : undefined}
+                                      class={cm.cn(
+                                        cm.flex({ align: 'center', gap: 'sm' }),
+                                        cm.sp('px', 3),
+                                        cm.sp('py', 2),
+                                        cm.textSize('sm'),
+                                        cm.cursorPointer,
+                                        cm.touchTargetCompact,
+                                        isSelected()
+                                          ? cm.fontWeight('semibold')
+                                          : cm.fontWeight('medium'),
+                                      )}
+                                      style={optionStyle(isCorrect(), isWrong(), isSelected())}
+                                    >
+                                      <span>{option().label}</span>
+                                      {isCorrect() && <span aria-hidden="true">✓</span>}
+                                      {isWrong() && <span aria-hidden="true">×</span>}
+                                    </button>
+                                  )
+                                }}
+                              </For>
+                            </div>
+                            {!submitted() ? (
+                              <Button
+                                variant="solid"
+                                color="primary"
+                                onClick={submit}
+                                disabled={!selected()}
+                              >
+                                {t('quizCard.submit', {}, { defaultValue: 'Submit answer' })}
+                              </Button>
+                            ) : (
+                              <Show when={hasExplanation()}>
+                                <p class={cm.textSize('sm')}>{explanation()}</p>
+                              </Show>
+                            )}
+                          </Show>
+                          {props.children}
+                        </div>
+                      )
+                    }}
+                  </ResolveNode>
+                )}
+              </ResolveNode>
             )}
-          </PresentWhileNode>
-          {props.timer}
-        </header>
-        <h2 class={cm.cn(cm.textSize('lg'), cm.fontWeight('bold'))}>{props.question}</h2>
-        <div class={cm.stack(2)}>
-          <For each={keyedOptions()}>
-            {(row) => {
-              const option = (): QuizOption => optionFor(row.id) ?? { id: row.id, label: '' }
-              const isSelected = (): boolean => option().id === selected()
-              const isCorrect = (): boolean =>
-                submitted() && !!props.correctId && option().id === props.correctId
-              const isWrong = (): boolean =>
-                submitted() && !!props.correctId && isSelected() && option().id !== props.correctId
-              return (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!submitted()) setSelected(option().id)
-                  }}
-                  disabled={submitted()}
-                  aria-pressed={isSelected()}
-                  data-mol-id="quiz-card-option"
-                  data-correct={isCorrect() ? 'true' : undefined}
-                  data-wrong={isWrong() ? 'true' : undefined}
-                  class={cm.cn(
-                    cm.flex({ align: 'center', gap: 'sm' }),
-                    cm.sp('px', 3),
-                    cm.sp('py', 2),
-                    cm.textSize('sm'),
-                    cm.cursorPointer,
-                    cm.touchTargetCompact,
-                    isSelected() ? cm.fontWeight('semibold') : cm.fontWeight('medium'),
-                  )}
-                  style={optionStyle(isCorrect(), isWrong(), isSelected())}
-                >
-                  <span>{option().label}</span>
-                  {isCorrect() && <span aria-hidden="true">✓</span>}
-                  {isWrong() && <span aria-hidden="true">×</span>}
-                </button>
-              )
-            }}
-          </For>
-        </div>
-        {!submitted() ? (
-          <Button variant="solid" color="primary" onClick={submit} disabled={!selected()}>
-            {t('quizCard.submit', {}, { defaultValue: 'Submit answer' })}
-          </Button>
-        ) : (
-          props.explanation && <p class={cm.textSize('sm')}>{props.explanation}</p>
+          </ResolveNode>
         )}
-      </div>
+      </ResolveNode>
     </Card>
   )
 }

@@ -32,8 +32,10 @@ export interface CategoryStyle {
 
 /** Props for the `TransactionsTable` component. */
 export interface TransactionsTableProps {
+  /** Content to compose directly inside the table shell. */
+  children?: Snippet | string | number
   /** The rows to render. */
-  transactions: TransactionRowData[]
+  transactions?: TransactionRowData[]
   /** When true, renders six skeleton rows instead of the table. */
   loading?: boolean
   /** Error message node. */
@@ -88,3 +90,27 @@ export interface TransactionsTableProps {
   /** Extra classes on the outer shell. */
   className?: string
 }
+
+/** Content and attributes shared by all transactions table regions. */
+export interface TransactionsTableRegionProps extends Pick<
+  TransactionsTableProps,
+  'children' | 'className'
+> {
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for `TransactionsTableHeader`. */
+export type TransactionsTableHeaderProps = TransactionsTableRegionProps
+
+/** Props for `TransactionsTableBody`. */
+export type TransactionsTableBodyProps = TransactionsTableRegionProps
+
+/** Props for `TransactionsTableEmpty`. */
+export type TransactionsTableEmptyProps = TransactionsTableRegionProps
+
+/** Props for `TransactionsTableError`. */
+export type TransactionsTableErrorProps = TransactionsTableRegionProps
+
+/** Props for `TransactionsTableFooter`. */
+export type TransactionsTableFooterProps = TransactionsTableRegionProps

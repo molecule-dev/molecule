@@ -7,6 +7,7 @@
 
 import { computed, defineComponent, h, type VNode } from 'vue'
 
+import { getClassMap, hasClassMap } from '@molecule/app-ui'
 import { Link, useLocation } from '@molecule/app-vue'
 
 /**
@@ -40,6 +41,7 @@ export const SafeLink = defineComponent({
     // absent-prop semantics.
     state: null,
     className: String,
+    children: null,
   },
   setup(props, { attrs, slots }) {
     const location = useLocation()
@@ -53,18 +55,26 @@ export const SafeLink = defineComponent({
       return samePath ? `${to.replace(/\/$/, '')}#top` : to
     })
 
-    return (): VNode =>
-      h(
+    return (): VNode => {
+      const { className } = props
+      const cm = className !== undefined && hasClassMap() ? getClassMap() : undefined
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children != null
+          ? [props.children]
+          : []
+      return h(
         Link,
         {
           to: target.value,
           replace: props.replace,
           state: props.state,
-          class: props.className,
+          class: cm?.cn(className) ?? className,
           ...attrs,
         },
-        slots,
+        { ...slots, default: () => defaultChildren },
       )
+    }
   },
 })
 

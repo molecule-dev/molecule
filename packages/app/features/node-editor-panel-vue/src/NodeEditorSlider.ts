@@ -16,6 +16,7 @@ import { toChildArray } from '@molecule/app-vue'
 
 import { NodeEditorSection } from './NodeEditorSection.js'
 import type { NodeEditorSliderProps } from './types.js'
+import { slotOrProp } from './utilities.js'
 
 /**
  * Vue range slider — the Vue counterpart of
@@ -37,6 +38,8 @@ export const NodeEditorSlider = defineComponent({
     max: { type: Number, default: 1 },
     step: { type: Number, default: 0.1 },
     valueDisplay: null,
+    children: null,
+    className: String,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -63,7 +66,7 @@ export const NodeEditorSlider = defineComponent({
 
       return h(
         NodeEditorSection,
-        { gap: 3, htmlFor: inputId },
+        { gap: 3, htmlFor: inputId, className: props.className },
         {
           label: () => (slots.label ? slots.label() : [props.label]),
           trailing: () => [
@@ -98,6 +101,7 @@ export const NodeEditorSlider = defineComponent({
               defaultValue: String(props.value),
               onChange: handleChange,
             }),
+            ...slotOrProp(slots.default, props.children),
           ],
         },
       )

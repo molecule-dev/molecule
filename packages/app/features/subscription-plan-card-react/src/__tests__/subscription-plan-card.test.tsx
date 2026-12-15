@@ -56,6 +56,17 @@ vi.mock('@molecule/app-react/link', async (importOriginal) => ({
 }))
 
 const { SubscriptionPlanCard } = await import('../SubscriptionPlanCard.js')
+const {
+  SubscriptionPlanCardAmount,
+  SubscriptionPlanCardBadge,
+  SubscriptionPlanCardDescription,
+  SubscriptionPlanCardFeatures,
+  SubscriptionPlanCardFooter,
+  SubscriptionPlanCardHeader,
+  SubscriptionPlanCardInterval,
+  SubscriptionPlanCardPrice,
+  SubscriptionPlanCardTitle,
+} = await import('../SubscriptionPlanCardParts.js')
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(el)
 
@@ -146,5 +157,97 @@ describe('SubscriptionPlanCard', () => {
       }),
     )
     expect(markup).toContain('spc-cls')
+  })
+
+  it('renders children directly without requiring legacy props', () => {
+    const markup = html(
+      createElement(
+        SubscriptionPlanCard,
+        { className: 'spc-custom', recommended: true },
+        createElement('span', { 'data-custom': '' }, 'Custom plan'),
+      ),
+    )
+    expect(markup).toContain('spc-custom')
+    expect(markup).toContain('Custom plan')
+    expect(markup).not.toContain('<header')
+    expect(markup).not.toContain('<ul')
+  })
+
+  it('renders children alongside legacy content', () => {
+    const markup = html(
+      createElement(
+        SubscriptionPlanCard,
+        { name: 'Pro', price: '$19', features: ['Unlimited'] },
+        createElement('em', { 'data-extra': '' }, 'Billed annually'),
+      ),
+    )
+    expect(markup).toContain('Pro')
+    expect(markup).toContain('Billed annually')
+  })
+
+  it('renders compound sub-components with children and className', () => {
+    const markup = html(
+      createElement(
+        SubscriptionPlanCard,
+        { className: 'spc-root' },
+        createElement(
+          SubscriptionPlanCardHeader,
+          { className: 'spc-hdr', dataMolId: 'hdr' },
+          createElement(
+            SubscriptionPlanCardBadge,
+            { className: 'spc-bdg', dataMolId: 'bdg' },
+            'Popular',
+          ),
+          createElement(
+            SubscriptionPlanCardTitle,
+            { className: 'spc-ttl', dataMolId: 'ttl' },
+            'Pro',
+          ),
+          createElement(
+            SubscriptionPlanCardDescription,
+            { className: 'spc-desc', dataMolId: 'desc' },
+            'For teams',
+          ),
+        ),
+        createElement(
+          SubscriptionPlanCardPrice,
+          { className: 'spc-pr', dataMolId: 'pr' },
+          createElement(
+            SubscriptionPlanCardAmount,
+            { className: 'spc-amt', dataMolId: 'amt' },
+            '$19',
+          ),
+          createElement(
+            SubscriptionPlanCardInterval,
+            { className: 'spc-int', dataMolId: 'int' },
+            '/mo',
+          ),
+        ),
+        createElement(
+          SubscriptionPlanCardFeatures,
+          { className: 'spc-feat', dataMolId: 'feat' },
+          createElement('li', null, 'Unlimited'),
+        ),
+        createElement(
+          SubscriptionPlanCardFooter,
+          { className: 'spc-ftr', dataMolId: 'ftr' },
+          'Choose',
+        ),
+      ),
+    )
+    for (const token of [
+      'spc-hdr',
+      'spc-bdg',
+      'spc-ttl',
+      'spc-desc',
+      'spc-pr',
+      'spc-amt',
+      'spc-int',
+      'spc-feat',
+      'spc-ftr',
+      'For teams',
+    ]) {
+      expect(markup).toContain(token)
+    }
   })
 })

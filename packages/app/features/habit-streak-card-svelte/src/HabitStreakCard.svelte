@@ -23,6 +23,7 @@
     heatmap,
     heatmapDays = 30,
     className,
+    children,
   }: HabitStreakCardProps = $props()
 
   const cm = $derived(getClassMap())
@@ -110,5 +111,6 @@
         {/each}
       </div>
     {/if}
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </div>
 </Card>

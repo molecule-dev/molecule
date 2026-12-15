@@ -9,7 +9,7 @@
 import { defineComponent, h, type PropType, type VNode } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
-import { useTranslation } from '@molecule/app-vue'
+import { toChildArray, useTranslation } from '@molecule/app-vue'
 
 import { computeNps } from './computeNps.js'
 import type { NpsTier } from './types.js'
@@ -47,10 +47,11 @@ export const NpsDistribution = defineComponent({
     showScore: { type: Boolean, default: true },
     detractorMax: { type: Number, default: 6 },
     passiveMax: { type: Number, default: 8 },
+    children: null,
     className: String,
     dataMolId: String,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const { t } = useTranslation()
     const cm = getClassMap()
 
@@ -184,6 +185,7 @@ export const NpsDistribution = defineComponent({
             rows,
           ),
           scoreLine,
+          ...toChildArray(slots.default ? slots.default() : props.children),
         ],
       )
     }

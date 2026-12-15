@@ -15,7 +15,7 @@ import { getClassMap } from '@molecule/app-ui'
 import { KanbanCard } from './KanbanCard.js'
 import { KanbanColumnHeader } from './KanbanColumnHeader.js'
 import type { KanbanCardData, KanbanColumnData } from './types.js'
-import { nodesOf } from './utilities.js'
+import { nodesOf, slotOrProp } from './utilities.js'
 
 /** A card click handler taking the card and the column it sits in. */
 type CardClickHandler = (card: KanbanCardData, column: KanbanColumnData) => void
@@ -69,6 +69,8 @@ export const KanbanColumn = defineComponent({
       type: null,
       default: undefined,
     },
+    /** Additional content after the card list and footer. */
+    children: null,
     /** Extra classes. */
     className: {
       type: String as PropType<string | undefined>,
@@ -117,6 +119,7 @@ export const KanbanColumn = defineComponent({
             ),
           ),
           ...footer,
+          ...slotOrProp(slots.default, props.children),
         ],
       )
     }

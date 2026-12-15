@@ -5,9 +5,16 @@
  */
 
 import { NgTemplateOutlet } from '@angular/common'
-import { Component, Input, TemplateRef } from '@angular/core'
+import { Component, type ElementRef, Input, TemplateRef, ViewChild } from '@angular/core'
 
-import { useLocale, useTranslation } from '@molecule/app-angular'
+import {
+  MolPlacement,
+  placeContentBefore,
+  setElementPresent,
+  useLocale,
+  usePlacement,
+  useTranslation,
+} from '@molecule/app-angular'
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
@@ -31,6 +38,130 @@ interface HeaderCell {
  */
 const NEUTRAL_ICON = 'receipt'
 
+/** Header or toolbar region above the transactions table content. */
+@Component({
+  selector: 'div[mol-transactions-table-header]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class TransactionsTableHeader {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Computes the region classes.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(
+      cm.sp('px', 6),
+      cm.sp('py', 4),
+      cm.flex({ align: 'center', justify: 'between', gap: 'sm' }),
+      this.className,
+    )
+  }
+}
+
+/** Scrollable body container for composed table markup. */
+@Component({
+  selector: 'div[mol-transactions-table-body]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class TransactionsTableBody {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Computes the region classes.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.transactionsTableScroller, this.className)
+  }
+}
+
+/** Centered empty-state region inside the transactions table shell. */
+@Component({
+  selector: 'div[mol-transactions-table-empty]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class TransactionsTableEmpty {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Computes the region classes.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.sp('p', 12), cm.textCenter, cm.stack(4), this.className)
+  }
+}
+
+/** Alert error-state region inside the transactions table shell. */
+@Component({
+  selector: 'div[mol-transactions-table-error]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[attr.role]': '"alert"',
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: '<ng-content></ng-content>',
+})
+export class TransactionsTableError {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Computes the region classes.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.sp('p', 10), cm.textCenter, this.className)
+  }
+}
+
+/** Footer region below the transactions table content (typically pagination or summary). */
+@Component({
+  selector: 'div[mol-transactions-table-footer]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class TransactionsTableFooter {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Computes the region classes.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.sp('px', 6), cm.sp('py', 4), this.className)
+  }
+}
+
 /**
  * TransactionsTable component.
  *
@@ -45,6 +176,7 @@ const NEUTRAL_ICON = 'receipt'
 @Component({
   selector: 'div[mol-transactions-table]',
   standalone: true,
+  hostDirectives: [MolPlacement],
   imports: [NgTemplateOutlet],
   host: {
     '[class]': 'shellClasses()',
@@ -55,7 +187,7 @@ const NEUTRAL_ICON = 'receipt'
   // only at block-level boundaries, so no run of spaces draws between the
   // inline siblings React renders glued together.
   // prettier-ignore
-  template: `@if (loading) {@for (i of skeletonRows; track i) {<div aria-hidden="true" [class]="skeletonClasses()"></div>}}@else if (errorShown()) {<p [class]="errorTextClasses()">@if (isNode(error)) {<ng-container [ngTemplateOutlet]="error" />}@else {<ng-container>{{ textOf(error) }}</ng-container>}</p>@if (onRetry) {<button type="button" data-mol-id="transactions-table-retry" (click)="onRetry($event)" [class]="retryClasses()">@if (retryTemplate(); as tmpl) {<ng-container [ngTemplateOutlet]="tmpl" />}@else {<ng-container>{{ textOf(retryText()) }}</ng-container>}</button>}}@else if (emptyShown()) {@if (isNode(emptyState)) {<ng-container [ngTemplateOutlet]="emptyState" />}@else {<ng-container>{{ textOf(emptyState) }}</ng-container>}}@else {<div [class]="scrollerClasses()"><table [class]="tableClasses()"><thead><tr [class]="headRowClasses()">@for (header of headerCells(); track header.key) {<th [class]="headerCellClasses(header.right)">@if (isNode(header.label)) {<ng-container [ngTemplateOutlet]="header.label" />}@else {<ng-container>{{ textOf(header.label) }}</ng-container>}</th>}</tr></thead><tbody [class]="bodyClasses()">@for (tx of transactions; track tx.id) {<tr data-mol-id="transactions-table-row" [class]="rowClasses()" (click)="clickRow(tx)"><td [class]="dateCellClasses()">{{ formatDateValue(tx.date) }}</td><td [class]="cellClasses()"><div [class]="descriptionRowClasses()"><div [class]="iconTileClasses(categoryStyle(tx))" [style.background-color]="categoryStyle(tx)?.bg" [style.color]="categoryStyle(tx)?.color"><span aria-hidden="true" [class]="iconGlyphClasses()">{{ categoryStyle(tx)?.icon ?? neutralIcon }}</span></div><span [class]="descriptionClasses()">@if (isNode(tx.description)) {<ng-container [ngTemplateOutlet]="tx.description" />}@else {<ng-container>{{ textOf(tx.description) }}</ng-container>}</span></div></td><td [class]="cellClasses()"><span [class]="chipClasses(categoryStyle(tx))" [style.background-color]="categoryStyle(tx)?.bg" [style.color]="categoryStyle(tx)?.color">@if (isNode(tx.categoryLabel)) {<ng-container [ngTemplateOutlet]="tx.categoryLabel" />}@else {<ng-container>{{ textOf(tx.categoryLabel) }}</ng-container>}</span></td><td [class]="accountCellClasses()">@if (isNode(tx.account)) {<ng-container [ngTemplateOutlet]="tx.account" />}@else {<ng-container>{{ textOf(tx.account) }}</ng-container>}</td><td [class]="amountCellClasses(tx)">{{ amountText(tx) }}</td></tr>}</tbody></table>@if (footer !== undefined && footer !== null) {@if (isNode(footer)) {<ng-container [ngTemplateOutlet]="footer" />}@else {<ng-container>{{ textOf(footer) }}</ng-container>}}</div>}`,
+  template: `@if (loading) {@for (i of skeletonRows; track i) {<div aria-hidden="true" [class]="skeletonClasses()"></div>}}@else if (errorShown()) {<p [class]="errorTextClasses()">@if (isNode(error)) {<ng-container [ngTemplateOutlet]="error" />}@else {<ng-container>{{ textOf(error) }}</ng-container>}</p>@if (onRetry) {<button type="button" data-mol-id="transactions-table-retry" (click)="onRetry($event)" [class]="retryClasses()">@if (retryTemplate(); as tmpl) {<ng-container [ngTemplateOutlet]="tmpl" />}@else {<ng-container>{{ textOf(retryText()) }}</ng-container>}</button>}}@else if (emptyShown()) {@if (isNode(emptyState)) {<ng-container [ngTemplateOutlet]="emptyState" />}@else {<ng-container>{{ textOf(emptyState) }}</ng-container>}}@else {<div #tableScroller [class]="scrollerClasses()"><table [class]="tableClasses()"><thead><tr [class]="headRowClasses()">@for (header of headerCells(); track header.key) {<th [class]="headerCellClasses(header.right)">@if (isNode(header.label)) {<ng-container [ngTemplateOutlet]="header.label" />}@else {<ng-container>{{ textOf(header.label) }}</ng-container>}</th>}</tr></thead><tbody [class]="bodyClasses()">@for (tx of rows(); track tx.id) {<tr data-mol-id="transactions-table-row" [class]="rowClasses()" (click)="clickRow(tx)"><td [class]="dateCellClasses()">{{ formatDateValue(tx.date) }}</td><td [class]="cellClasses()"><div [class]="descriptionRowClasses()"><div [class]="iconTileClasses(categoryStyle(tx))" [style.background-color]="categoryStyle(tx)?.bg" [style.color]="categoryStyle(tx)?.color"><span aria-hidden="true" [class]="iconGlyphClasses()">{{ categoryStyle(tx)?.icon ?? neutralIcon }}</span></div><span [class]="descriptionClasses()">@if (isNode(tx.description)) {<ng-container [ngTemplateOutlet]="tx.description" />}@else {<ng-container>{{ textOf(tx.description) }}</ng-container>}</span></div></td><td [class]="cellClasses()"><span [class]="chipClasses(categoryStyle(tx))" [style.background-color]="categoryStyle(tx)?.bg" [style.color]="categoryStyle(tx)?.color">@if (isNode(tx.categoryLabel)) {<ng-container [ngTemplateOutlet]="tx.categoryLabel" />}@else {<ng-container>{{ textOf(tx.categoryLabel) }}</ng-container>}</span></td><td [class]="accountCellClasses()">@if (isNode(tx.account)) {<ng-container [ngTemplateOutlet]="tx.account" />}@else {<ng-container>{{ textOf(tx.account) }}</ng-container>}</td><td [class]="amountCellClasses(tx)">{{ amountText(tx) }}</td></tr>}</tbody></table>@if (footer !== undefined && footer !== null) {@if (isNode(footer)) {<ng-container [ngTemplateOutlet]="footer" />}@else {<ng-container>{{ textOf(footer) }}</ng-container>}}</div><span #defaultContent><ng-content></ng-content>@if (isNode(children)) {<ng-container [ngTemplateOutlet]="children" />}@else {{{ textOf(children) }}}</span>}`,
 })
 export class TransactionsTable {
   /** The skeleton row indexes (React renders six of them). */
@@ -64,8 +196,10 @@ export class TransactionsTable {
   /** The neutral chip's icon (the template cannot see a module constant). */
   readonly neutralIcon = NEUTRAL_ICON
 
+  /** Content supplied as an input or projected inside the table shell. */
+  @Input() children?: TableNode
   /** The rows to render. */
-  @Input({ required: true }) transactions!: TransactionRowData[]
+  @Input() transactions?: TransactionRowData[]
   /** When true, renders six skeleton rows instead of the table. */
   @Input() loading?: boolean
   /** Error message node. */
@@ -125,6 +259,35 @@ export class TransactionsTable {
   /** The app's active locale — the default formatters' locale. */
   private readonly activeLocale = useLocale()
 
+  /** The table scroller wrapper (omitted when composing children without `transactions`). */
+  @ViewChild('tableScroller') private tableScroller?: ElementRef<HTMLDivElement>
+  /** Capture wrapper for default projected content, unwrapped into the host. */
+  @ViewChild('defaultContent') private defaultContent?: ElementRef<HTMLSpanElement>
+
+  /**
+   * Unwraps default projected content into the shell and omits the default
+   * table when `transactions` is omitted and children are composed directly.
+   */
+  constructor() {
+    usePlacement((hasContent) => {
+      const content = this.defaultContent?.nativeElement
+      if (!content) return
+      const composed = hasContent(content)
+      const scroller = this.tableScroller?.nativeElement
+      setElementPresent(scroller, this.transactions !== undefined || !composed)
+      setElementPresent(content, false)
+      placeContentBefore(content, content)
+    })
+  }
+
+  /**
+   * The transaction rows, defaulting to an empty list when omitted.
+   * @returns The row array.
+   */
+  rows(): TransactionRowData[] {
+    return this.transactions ?? []
+  }
+
   /**
    * The current class map.
    * @returns The UIClassMap.
@@ -142,11 +305,11 @@ export class TransactionsTable {
   }
 
   /**
-   * React's `transactions.length === 0 && emptyState`.
+   * React's `rows.length === 0 && emptyState`.
    * @returns True when the empty branch renders.
    */
   emptyShown(): boolean {
-    return this.transactions.length === 0 && Boolean(this.emptyState)
+    return this.rows().length === 0 && Boolean(this.emptyState)
   }
 
   /**

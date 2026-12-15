@@ -12,7 +12,7 @@
   import type { NodeEditorRadioGroupProps } from './types.js'
   import { generatedName, radioValue, reflectChecked } from './utilities.js'
 
-  let { options, value, onChange }: NodeEditorRadioGroupProps = $props()
+  let { options, value, onChange, children, className }: NodeEditorRadioGroupProps = $props()
 
   const cm = $derived(getClassMap())
   // One name per group: the browser's arrow keys and screen readers treat the
@@ -38,7 +38,7 @@
   }
 </script>
 
-<div role="radiogroup" class={cm.cn(cm.grid({ cols: 1, gap: 2 }))}>
+<div role="radiogroup" class={cm.cn(cm.grid({ cols: 1, gap: 2 }), className)}>
   {#each options as option (option.value)}
     <label
       data-mol-id={`node-editor-radio-${option.value}`}
@@ -82,4 +82,5 @@
       </div>
     </label>
   {/each}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

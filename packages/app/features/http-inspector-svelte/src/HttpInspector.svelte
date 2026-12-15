@@ -26,6 +26,7 @@
     sending,
     response,
     className,
+    children,
   }: HttpInspectorProps = $props()
 
   const cm = $derived(getClassMap())
@@ -163,4 +164,5 @@
         style="overflow-x: auto">{#if response.body !== ''}{response.body}{/if}</pre>
     </div>
   {/if}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

@@ -35,25 +35,29 @@ import type { StatusTimelineStep } from './types.js'
     '[attr.data-mol-id]': 'dataMolId ?? null',
   },
   template: `@for (step of steps; track step.key; let i = $index) {
-    <li [class]="cm().flex({ align: 'center', gap: 'sm' })">
-      <span
-        [class]="
-          cm().cn(
-            cm().roundedFull,
-            cm().statusTimelineDot,
-            reached(i) ? cm().bgPrimary : cm().statusTimelineDotIdle
-          )
-        "
-        aria-hidden="true"
-      ></span>
-      <span
-        [class]="
-          cm().cn(reached(i) ? '' : cm().textMuted, isCurrent(i) ? cm().fontWeight('semibold') : '')
-        "
-        >{{ step.label }}</span
-      >
-    </li>
-  }`,
+      <li [class]="cm().flex({ align: 'center', gap: 'sm' })">
+        <span
+          [class]="
+            cm().cn(
+              cm().roundedFull,
+              cm().statusTimelineDot,
+              reached(i) ? cm().bgPrimary : cm().statusTimelineDotIdle
+            )
+          "
+          aria-hidden="true"
+        ></span>
+        <span
+          [class]="
+            cm().cn(
+              reached(i) ? '' : cm().textMuted,
+              isCurrent(i) ? cm().fontWeight('semibold') : ''
+            )
+          "
+          >{{ step.label }}</span
+        >
+      </li>
+    }
+    <ng-content></ng-content>`,
 })
 export class StatusTimeline {
   /** Ordered list of steps from earliest to latest. */

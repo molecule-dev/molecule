@@ -217,4 +217,10 @@ describe('StatusSummary', () => {
     const m = await render({ groups, className: 'sts-cls' })
     expect(m.host.innerHTML).toContain('sts-cls')
   })
+
+  it('renders children inside the status summary', async () => {
+    const m = await render({ groups }, '<p data-child>Notice</p>')
+    expect(m.host.innerHTML).toContain('data-child')
+    expect(m.host.innerHTML).toContain('Notice')
+  })
 })

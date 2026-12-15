@@ -7,13 +7,21 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
 
+  import { ContentOrElse } from '@molecule/app-svelte'
   import { getClassMap } from '@molecule/app-ui'
 
   import type { MessageMetaProps } from './types.js'
 
-  let { author, timestamp, className }: MessageMetaProps = $props()
+  let { children, author, timestamp, className }: MessageMetaProps = $props()
 
   const cm = $derived(getClassMap())
+  let composedSnippetPresent = $state<boolean>()
+  const hasChildren = $derived(
+    typeof children === 'function'
+      ? composedSnippetPresent !== false
+      : children != null && children !== '',
+  )
+  const showLegacy = $derived(!hasChildren || author !== undefined || timestamp !== undefined)
 
   /**
    * Whether a value is a snippet rather than plain text.
@@ -37,10 +45,15 @@
 </script>
 
 <div class={cm.cn(cm.flex({ align: 'baseline', gap: 'sm' }), cm.textSize('xs'), className)}>
-  <span class={cm.fontWeight('semibold')}
-    >{#if isSnippet(author)}{@render author?.()}{:else}{textOf(author)}{/if}</span
-  >
-  <span
-    >{#if isSnippet(timestamp)}{@render timestamp?.()}{:else}{textOf(timestamp)}{/if}</span
-  >
+  {#if showLegacy}
+    <span class={cm.fontWeight('semibold')}
+      >{#if isSnippet(author)}{@render author?.()}{:else}{textOf(author)}{/if}</span
+    >
+    <span
+      >{#if isSnippet(timestamp)}{@render timestamp?.()}{:else}{textOf(timestamp)}{/if}</span
+    >
+  {/if}
+  {#if typeof children === 'function'}<ContentOrElse bind:present={composedSnippetPresent}
+      >{@render children?.()}</ContentOrElse
+    >{:else if children !== undefined && children !== null}{children}{/if}
 </div>

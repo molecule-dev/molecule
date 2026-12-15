@@ -17,6 +17,7 @@
     strokeWidth = 2,
     stroke = 'currentColor',
     ariaLabel,
+    children,
     className,
   }: CanvasEdgeProps = $props()
 
@@ -64,4 +65,5 @@
     stroke-linejoin="round"
     data-mol-id="canvas-edge-path"
   />
+  {#if children}{@render children?.()}{/if}
 </svg>

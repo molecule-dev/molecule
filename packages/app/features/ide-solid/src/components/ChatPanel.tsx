@@ -41,7 +41,38 @@ export type { ChatPanelProps } from './chat-panel/context.js'
  * @param props - React's chat-panel props (see {@link ChatPanelProps}).
  * @returns The rendered chat panel element.
  */
-export function ChatPanel(props: ChatPanelProps): JSX.Element {
+export function ChatPanel(
+  props: ChatPanelProps | { projectId?: undefined; children: JSX.Element; className?: string },
+): JSX.Element {
+  const cm = getClassMap()
+  return (
+    <Show
+      when={props.projectId !== undefined}
+      fallback={
+        <div
+          class={cm.cn(
+            cm.flex({ direction: 'col' }),
+            cm.h('full'),
+            cm.surface,
+            cm.borderR,
+            props.className,
+          )}
+        >
+          {props.children}
+        </div>
+      }
+    >
+      <ProjectChatPanel {...props} projectId={props.projectId!} />
+    </Show>
+  )
+}
+
+/**
+ * Renders the project-backed conversation and its controls.
+ * @param props - The project and its chat options.
+ * @returns The project chat panel.
+ */
+function ProjectChatPanel(props: ChatPanelProps): JSX.Element {
   const { t } = useTranslation()
   const cm = getClassMap()
   const http = useHttpClient()
@@ -321,6 +352,7 @@ export function ChatPanel(props: ChatPanelProps): JSX.Element {
           skipToolCall={props.skipToolCall}
         />
       </Show>
+      {props.children}
     </div>
   )
 

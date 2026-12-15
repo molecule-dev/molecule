@@ -13,7 +13,7 @@
 
   import type { ThreadIndicatorProps } from './types.js'
 
-  let { replyCount, lastReplyAt, onOpen, className }: ThreadIndicatorProps = $props()
+  let { children, replyCount, lastReplyAt, onOpen, className }: ThreadIndicatorProps = $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
@@ -65,4 +65,5 @@
       >{#if isSnippet(lastReplyAt)}{DOT}{@render lastReplyAt?.()}{:else}{`· ${textOf(lastReplyAt)}`}{/if}</span
     >
   {/if}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </button>

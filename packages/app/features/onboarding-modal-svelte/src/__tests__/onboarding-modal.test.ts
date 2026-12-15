@@ -155,4 +155,17 @@ describe('OnboardingModal', () => {
     )
     expect(secondHeading?.[1]).toContain('Connect')
   })
+
+  it('renders children and merges className onto the modal content', () => {
+    const markup = renderMarkup({
+      open: true,
+      onClose: noop,
+      steps,
+      className: 'custom-onboarding',
+      children: raw('<p data-extra="tip">Tip text</p>'),
+    })
+    expect(markup).toContain('custom-onboarding')
+    expect(markup).toContain('data-extra="tip"')
+    expect(markup).toContain('Tip text')
+  })
 })

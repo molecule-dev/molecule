@@ -5,6 +5,8 @@
  * @module
  */
 
+import type { VNodeChild } from 'vue'
+
 /** Standard anatomical muscle groups recognized by the badge. */
 export type MuscleGroup =
   | 'chest'
@@ -39,4 +41,6 @@ export interface MuscleGroupBadgeProps {
   dataMolId?: string
   /** Extra classes appended via the ClassMap `cn()` helper. */
   className?: string
+  /** Content displayed after the muscle group label. The default slot takes precedence. */
+  children?: VNodeChild
 }

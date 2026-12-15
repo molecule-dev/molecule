@@ -57,6 +57,7 @@ import type { SizeUnit } from '../format.js'
 import type { FileKind, FileSummary } from '../types.js'
 
 const { FileCard } = await import('../file-card.component.js')
+const { FileIcon } = await import('../file-icon.component.js')
 const { bytes, relativeBucket, sizeParts } = await import('../format.js')
 
 const baseFile: FileSummary = {
@@ -518,5 +519,38 @@ describe('<FileCard> size unit keys', () => {
     setProvider(provider)
     const m = await render({ file: { ...baseFile, size: 482_137 } })
     expect(m.host.querySelector('[data-mol-id="file-card-size"]')?.textContent).toBe('471 Ko')
+  })
+
+  it('renders custom children inside FileCard in grid and row layouts', async () => {
+    const grid = await render(
+      { file: baseFile },
+      '<span data-testid="card-child">Grid badge</span>',
+    )
+    expect(grid.host.querySelector('[data-testid="card-child"]')?.textContent).toBe('Grid badge')
+
+    const row = await render(
+      { file: baseFile, layout: 'row' },
+      '<span data-testid="card-row-child">Row badge</span>',
+    )
+    expect(row.host.querySelector('[data-testid="card-row-child"]')?.textContent).toBe('Row badge')
+  })
+
+  it('merges className onto FileCard root element', async () => {
+    const m = await render({ file: baseFile, className: 'custom-file-card' })
+    const root = m.host.querySelector('[data-mol-id="file-card-f-1"]')
+    expect(root?.className).toContain('custom-file-card')
+  })
+
+  it('renders custom children and merges className on FileIcon', async () => {
+    const m = await mount(
+      `<svg mol-file-icon [kind]="p['kind']" [className]="p['className']"><svg:circle data-testid="icon-child" cx="12" cy="12" r="2" /></svg>`,
+      FileIcon as Type<unknown>,
+      { kind: 'document', className: 'custom-file-icon' },
+    )
+    mounted.push(m)
+    const svg = m.host.querySelector('[data-mol-id="file-icon-document"]')
+    expect(svg).not.toBeNull()
+    expect(svg!.getAttribute('class')).toContain('custom-file-icon')
+    expect(svg!.querySelector('[data-testid="icon-child"]')).not.toBeNull()
   })
 })

@@ -20,7 +20,7 @@ export const MessageReactions: Component<MessageReactionsProps> = (props): JSX.E
   const cm = getClassMap()
   return (
     <div class={cm.cn(cm.flex({ align: 'center', gap: 'xs', wrap: 'wrap' }), props.className)}>
-      <For each={props.reactions}>
+      <For each={props.reactions ?? []}>
         {(reaction) => (
           <button
             type="button"
@@ -48,6 +48,7 @@ export const MessageReactions: Component<MessageReactionsProps> = (props): JSX.E
           +
         </button>
       </Show>
+      {props.children}
     </div>
   )
 }

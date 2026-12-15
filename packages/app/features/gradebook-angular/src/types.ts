@@ -64,6 +64,8 @@ export interface GpaCardProps {
   trendLabel?: GradeNode
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional custom content rendered inside the card. */
+  children?: unknown
 }
 
 /**
@@ -79,6 +81,8 @@ export interface GradebookProps {
   onCellClick?: (grade: Grade, column: GradebookColumn) => void
   /** Extra classes merged onto the root `<table>` wrapper. */
   className?: string
+  /** Optional custom content rendered inside the root element. */
+  children?: unknown
 }
 
 /** Column identifiers exposed via `onCellClick`. */

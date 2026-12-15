@@ -131,6 +131,7 @@ export const RatingDisplay: Component<RatingDisplayProps> = (props) => {
           </button>
         </Show>
       </Show>
+      {props.children}
     </span>
   )
 }

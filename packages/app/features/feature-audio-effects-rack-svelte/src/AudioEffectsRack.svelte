@@ -23,7 +23,15 @@
     resolveParamValue,
   } from './utilities.js'
 
-  let { effects, onChange, onReorder, onAdd, onRemove, className }: AudioEffectsRackProps = $props()
+  let {
+    effects,
+    onChange,
+    onReorder,
+    onAdd,
+    onRemove,
+    className,
+    children,
+  }: AudioEffectsRackProps = $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
@@ -324,5 +332,5 @@
               </label>{/each}
           </div>
         </div>{/each}
-    </div>{/if}
+    </div>{/if}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

@@ -75,6 +75,7 @@ export const TransportBar = defineComponent({
       default: undefined,
     },
     timeDisplay: { default: undefined },
+    children: { default: undefined },
     className: { type: String, default: undefined },
   },
   setup(props, { slots }) {
@@ -113,7 +114,13 @@ export const TransportBar = defineComponent({
       if (displayNodes.length > 0) {
         return { value: display, nodes: displayNodes, renders: Boolean(display) }
       }
-      const children = toChildArray(slots.default ? slots.default() : [])
+      const defaultSlotNodes = slots.default ? toChildArray(slots.default()) : []
+      const children =
+        defaultSlotNodes.length > 0
+          ? defaultSlotNodes
+          : props.children !== undefined
+            ? toChildArray(props.children)
+            : []
       const value = children.length === 1 ? children[0] : children.length > 1 ? children : undefined
       return { value, nodes: value ? children : [], renders: Boolean(value) }
     }

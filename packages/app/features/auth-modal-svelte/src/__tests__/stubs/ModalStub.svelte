@@ -14,11 +14,20 @@
     onClose?: (event?: unknown) => void
     title?: string
     initialFocus?: OverlayTarget
+    className?: string
     children?: Snippet
     [key: string]: unknown
   }
 
-  let { open, onClose: _onClose, title: _title, initialFocus, children, ...rest }: Props = $props()
+  let {
+    open,
+    onClose: _onClose,
+    title: _title,
+    initialFocus,
+    className,
+    children,
+    ...rest
+  }: Props = $props()
 
   $effect(() => {
     if (open) untrack(() => initialFocus?.current?.focus())
@@ -26,7 +35,12 @@
 </script>
 
 {#if open}
-  <div data-modal="" data-initial-focus={initialFocus ? 'true' : undefined} {...rest}>
+  <div
+    data-modal=""
+    data-initial-focus={initialFocus ? 'true' : undefined}
+    class={className || undefined}
+    {...rest}
+  >
     {@render children?.()}
   </div>
 {/if}

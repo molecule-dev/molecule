@@ -71,8 +71,10 @@ export const PhotoLightbox = defineComponent({
       type: Function as PropType<(index: number) => void>,
       default: undefined,
     },
+    children: null,
+    className: String,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const index = ref(props.initialIndex)
@@ -100,6 +102,11 @@ export const PhotoLightbox = defineComponent({
       const total = props.photos.length
       if (!props.open || total === 0) return null
       const photo = props.photos[index.value]
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children != null
+          ? [props.children]
+          : []
 
       return h(
         Modal,
@@ -108,6 +115,7 @@ export const PhotoLightbox = defineComponent({
           onClose: props.onClose,
           onKeyDown: navigate,
           size: 'full',
+          className: props.className,
           closeLabel: t('lightbox.close', {}, { defaultValue: 'Close' }),
           'aria-label':
             photo.alt ??
@@ -168,6 +176,7 @@ export const PhotoLightbox = defineComponent({
               ' / ',
               total,
             ]),
+            ...defaultChildren,
           ],
         },
       )

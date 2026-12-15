@@ -233,6 +233,53 @@ describe('<LayerPanel> rendering', () => {
     mounted.push(m)
     expect(m.host.querySelector('[data-mol-id="layer-panel-meta-plain"]')).toBeNull()
   })
+
+  it('renders children and merges className onto the panel root', async () => {
+    const Host = Component({
+      selector: 'mol-spec-children-host',
+      standalone: true,
+      imports: [LayerPanel],
+      changeDetection: ChangeDetectionStrategy.Eager,
+      template: `<ul
+        mol-layer-panel
+        [layers]="layers"
+        [onReorder]="noop"
+        [onVisibilityToggle]="noop"
+        [onLockToggle]="noop"
+        [onSelect]="noop"
+        [onRename]="noop"
+        className="custom-layer-panel"
+      ><li data-testid="layer-panel-footer">Add layer</li></ul>`,
+    })(
+      class SpecChildrenHost {
+        /** Sample layers. */
+        readonly layers = makeLayers()
+        /** No-op callback stub. */
+        readonly noop = (): void => {}
+      },
+    )
+    const appRef: ApplicationRef = await createApplication({
+      providers: [provideZonelessChangeDetection()],
+    })
+    const ref: ComponentRef<unknown> = createComponent(Host, {
+      environmentInjector: appRef.injector,
+    })
+    const host = ref.location.nativeElement as HTMLElement
+    document.body.appendChild(host)
+    appRef.attachView(ref.hostView)
+    appRef.tick()
+    mounted.push({
+      host,
+      tick: () => appRef.tick(),
+      destroy: async () => {
+        appRef.destroy()
+        host.remove()
+      },
+    })
+    const root = host.querySelector('[data-mol-id="layer-panel"]')
+    expect(root?.className).toContain('custom-layer-panel')
+    expect(root?.querySelector('[data-testid="layer-panel-footer"]')?.textContent).toBe('Add layer')
+  })
 })
 
 describe('<LayerPanel> selection', () => {

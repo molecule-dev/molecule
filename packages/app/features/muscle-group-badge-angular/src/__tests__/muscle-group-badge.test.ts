@@ -67,16 +67,17 @@ let mountCount = 0
  * Angular app would write it.
  *
  * @param props - The inputs the template binds as `p['name']`.
+ * @param content - The host template content projected into the badge.
  * @returns The mounted host.
  */
-async function render(props: Record<string, unknown> = {}): Promise<Mounted> {
+async function render(props: Record<string, unknown> = {}, content = ''): Promise<Mounted> {
   mountCount += 1
   const Host = Component({
     selector: `mol-spec-host-${mountCount}`,
     standalone: true,
     imports: [MuscleGroupBadge as Type<unknown>],
     changeDetection: ChangeDetectionStrategy.Eager,
-    template: `<span mol-muscle-group-badge [group]="p['group']" [label]="p['label']" [variant]="p['variant']" [size]="p['size']" [accentColor]="p['accentColor']" [dataMolId]="p['dataMolId']" [className]="p['className']"></span>`,
+    template: `<span mol-muscle-group-badge [group]="p['group']" [label]="p['label']" [variant]="p['variant']" [size]="p['size']" [accentColor]="p['accentColor']" [dataMolId]="p['dataMolId']" [className]="p['className']">${content}</span>`,
   })(
     class SpecHost {
       /** The inputs the template binds. */
@@ -139,6 +140,17 @@ describe('defaultLabelFor', () => {
 })
 
 describe('<MuscleGroupBadge>', () => {
+  it('renders children after the muscle label and merges className on the badge', async () => {
+    const { host } = await render(
+      { group: 'chest', className: 'workout-target' },
+      '<small>Primary</small>',
+    )
+    const root = host.firstElementChild
+    expect(root?.classList.contains('flex')).toBe(true)
+    expect(root?.classList.contains('workout-target')).toBe(true)
+    expect(root?.querySelector(':scope > svg + span + small')?.textContent).toBe('Primary')
+  })
+
   it('renders the translated label by default', async () => {
     const m = await render({ group: 'chest' })
     expect(m.host.textContent).toContain('Chest')

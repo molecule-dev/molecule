@@ -29,6 +29,7 @@
     logo,
     ariaLabel,
     className,
+    children,
   }: QrCodeProps = $props()
 
   const cm = $derived(getClassMap())
@@ -102,4 +103,5 @@
       data-mol-id="qr-code-logo"
     />
   {/if}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </svg>

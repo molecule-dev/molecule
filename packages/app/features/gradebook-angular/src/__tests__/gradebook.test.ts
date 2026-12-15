@@ -298,6 +298,39 @@ describe('<Gradebook>', () => {
     expect(onCellClick.mock.calls[1][0].id).toBe('g2')
     expect(onCellClick.mock.calls[1][1]).toBe('numeric')
   })
+
+  it('renders custom children in both populated and empty states', async () => {
+    const populated = await mount(
+      Gradebook,
+      `<div mol-gradebook [grades]="p['grades']" [gpaScale]="p['gpaScale']"><div data-testid="gb-child">Extra note</div></div>`,
+      { grades: baseGrades, gpaScale: '4.0' },
+    )
+    mounted.push(populated)
+    expect(
+      populated.host.querySelector('[data-mol-id="gradebook"] [data-testid="gb-child"]')
+        ?.textContent,
+    ).toBe('Extra note')
+
+    const empty = await mount(
+      Gradebook,
+      `<div mol-gradebook [grades]="p['grades']" [gpaScale]="p['gpaScale']"><div data-testid="gb-empty-child">Add first grade</div></div>`,
+      { grades: [], gpaScale: '4.0' },
+    )
+    mounted.push(empty)
+    expect(
+      empty.host.querySelector('[data-mol-id="gradebook-empty"] [data-testid="gb-empty-child"]')
+        ?.textContent,
+    ).toBe('Add first grade')
+  })
+
+  it('merges className onto Gradebook root element', async () => {
+    const m = await renderGradebook({
+      grades: baseGrades,
+      gpaScale: '4.0',
+      className: 'custom-gb',
+    })
+    expect(m.host.querySelector('[data-mol-id="gradebook"]')?.className).toContain('custom-gb')
+  })
 })
 
 describe('<GpaCard>', () => {
@@ -367,5 +400,25 @@ describe('<GpaCard>', () => {
     await m.setProps({ show: true })
     expect(label()).not.toBeNull()
     expect(label()!.textContent).toBe('vs last semester')
+  })
+
+  it('renders custom children inside GpaCard', async () => {
+    const m = await mount(
+      GpaCard,
+      `<div mol-gpa-card [gpa]="3.8" scale="4.0"><div data-testid="gpa-child">Dean list</div></div>`,
+    )
+    mounted.push(m)
+    expect(
+      m.host.querySelector('[data-mol-id="gpa-card"] [data-testid="gpa-child"]')?.textContent,
+    ).toBe('Dean list')
+  })
+
+  it('merges className onto GpaCard root element', async () => {
+    const m = await renderGpaCard({
+      gpa: 3.8,
+      scale: '4.0',
+      className: 'custom-gpa-card',
+    })
+    expect(m.host.firstElementChild?.className).toContain('custom-gpa-card')
   })
 })

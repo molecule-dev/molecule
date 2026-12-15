@@ -17,6 +17,7 @@
     maxThumbnails = 4,
     alts,
     className,
+    children,
   }: ImageGalleryProps = $props()
 
   const { t } = useTranslation()
@@ -107,5 +108,6 @@
         {/if}
       </div>
     {/if}
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </div>
 {/if}

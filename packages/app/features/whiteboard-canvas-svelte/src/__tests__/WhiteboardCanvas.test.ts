@@ -8,6 +8,7 @@
  * @module
  */
 
+import { createRawSnippet } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
@@ -278,5 +279,26 @@ describe('<WhiteboardCanvas>', () => {
     expect(container.querySelectorAll('[data-mol-id="whiteboard-canvas-shape"]').length).toBe(1)
     expect(container.querySelectorAll('[data-mol-id="whiteboard-canvas-sticky"]').length).toBe(1)
     expect(container.textContent).toContain('hello')
+  })
+
+  it('renders children and merges className', () => {
+    const extraSnippet = createRawSnippet(() => ({
+      render: () => '<div data-extra="">Custom overlay</div>',
+    }))
+    const mounted = mountComponent(WhiteboardCanvas, {
+      tool: 'select' as const,
+      strokes: [],
+      shapes: [],
+      stickyNotes: [],
+      onChange: vi.fn(),
+      width: 400,
+      height: 300,
+      className: 'custom-wb',
+      children: extraSnippet,
+    })
+    const container = mounted.container
+    const surface = container.querySelector('[data-mol-id="canvas-surface"]')
+    expect(surface?.getAttribute('class')).toContain('custom-wb')
+    expect(container.innerHTML).toContain('Custom overlay')
   })
 })

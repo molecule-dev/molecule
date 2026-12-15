@@ -55,14 +55,20 @@ export interface MessageAttachment {
 
 /** Props accepted by {@link MessageAttachments} — the same props React's accepts. */
 export interface MessageAttachmentsProps {
-  attachments: MessageAttachment[]
+  /** Composable children rendered inside the attachment list. */
+  children?: MessageNode
+  /** Attachment items (optional when composing with `children`). */
+  attachments?: MessageAttachment[]
   /** Extra classes on the outer wrapper. */
   className?: string
 }
 
 /** Props accepted by {@link MessageBubble} — the same props React's accepts. */
 export interface MessageBubbleProps {
-  message: MessageData
+  /** Composable children rendered inside the bubble. */
+  children?: MessageNode
+  /** Message data (optional when composing directly with `children`). */
+  message?: MessageData
   /** Whether the current viewer is the message author (affects alignment). */
   isSelf?: boolean
   /** Render the author row (avatar + name + time). Defaults to true. */
@@ -73,6 +79,8 @@ export interface MessageBubbleProps {
 
 /** Props accepted by {@link MessageComposer} — the same props React's accepts. */
 export interface MessageComposerProps {
+  /** Optional extra controls rendered at the end of the composer bar. */
+  children?: MessageNode
   /** Called when the user submits. */
   onSubmit: (value: string) => void
   /** Optional placeholder. */
@@ -91,7 +99,10 @@ export interface MessageComposerProps {
 
 /** Props accepted by {@link MessageList} — the same props React's accepts. */
 export interface MessageListProps {
-  messages: MessageData[]
+  /** Composable children rendered inside the message list container. */
+  children?: MessageNode
+  /** Messages to render (optional when composing with `children`). */
+  messages?: MessageData[]
   /** When provided, viewer-authored messages flip alignment to the right. */
   selfAuthorId?: string
   /** Optional date separator renderer (an `ng-template` receiving the message). */
@@ -104,10 +115,12 @@ export interface MessageListProps {
 
 /** Props accepted by {@link MessageMeta} — the same props React's accepts. */
 export interface MessageMetaProps {
-  /** Author display name (text, or an `ng-template`). */
-  author: MessageNode
-  /** Timestamp display (text, or an `ng-template`). */
-  timestamp: MessageNode
+  /** Composable children rendered inside the metadata row. */
+  children?: MessageNode
+  /** Author display name (text, or an `ng-template`; optional when composing with `children`). */
+  author?: MessageNode
+  /** Timestamp display (text, or an `ng-template`; optional when composing with `children`). */
+  timestamp?: MessageNode
   /** Extra classes. */
   className?: string
 }
@@ -124,7 +137,10 @@ export interface MessageReaction {
 
 /** Props accepted by {@link MessageReactions} — the same props React's accepts. */
 export interface MessageReactionsProps {
-  reactions: MessageReaction[]
+  /** Composable children rendered inside the reactions row. */
+  children?: MessageNode
+  /** Reaction chips to render (optional when composing with `children`). */
+  reactions?: MessageReaction[]
   /** Called when a reaction chip is toggled. */
   onToggle?: (emoji: string) => void
   /** Called when the "+" button is clicked (receives the click event, as React passes it). */
@@ -135,6 +151,8 @@ export interface MessageReactionsProps {
 
 /** Props accepted by {@link ThreadIndicator} — the same props React's accepts. */
 export interface ThreadIndicatorProps {
+  /** Composable children rendered inside the thread indicator button. */
+  children?: MessageNode
   /** Number of replies. */
   replyCount: number
   /** Last-reply timestamp display (text, or an `ng-template`). */

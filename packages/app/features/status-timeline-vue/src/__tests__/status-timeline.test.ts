@@ -44,10 +44,14 @@ afterEach(() => {
 })
 
 /** Renders a {@link StatusTimeline} and returns the markup it produced. */
-const render = (props: StatusTimelineProps): string => {
+const render = (props: StatusTimelineProps, slot?: () => unknown): string => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(StatusTimeline, props) }))
+  const app = createApp(
+    defineComponent({
+      render: () => (slot ? h(StatusTimeline, props, { default: slot }) : h(StatusTimeline, props)),
+    }),
+  )
   app.mount(host)
   const markup = host.innerHTML
   app.unmount()
@@ -97,5 +101,13 @@ describe('StatusTimeline', () => {
   it('forwards className', () => {
     const markup = render({ steps, currentKey: 'done', className: 'stl-cls' })
     expect(markup).toContain('stl-cls')
+  })
+
+  it('renders children inside the timeline list', () => {
+    const markup = render({ steps, currentKey: 'review' }, () => [
+      h('li', { 'data-extra': '' }, 'Archived'),
+    ])
+    expect(markup).toContain('data-extra=""')
+    expect(markup).toContain('Archived')
   })
 })

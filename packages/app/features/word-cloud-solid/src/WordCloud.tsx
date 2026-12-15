@@ -266,6 +266,7 @@ export const WordCloud: Component<WordCloudProps> = (props) => {
           )
         }}
       </For>
+      {props.children}
     </svg>
   )
 }

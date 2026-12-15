@@ -49,4 +49,6 @@ export interface HttpInspectorProps {
   response?: HttpResponse | null
   /** Extra classes on the outer wrapper. */
   className?: string
+  /** Optional custom content projected inside the inspector. */
+  children?: unknown
 }

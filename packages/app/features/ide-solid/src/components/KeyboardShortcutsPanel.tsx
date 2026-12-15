@@ -7,10 +7,12 @@
 import type { Accessor, JSX } from 'solid-js'
 import { createEffect, createMemo, createSignal, For } from 'solid-js'
 
-import type { KeyboardShortcutsPanelProps, ShortcutEntry } from '@molecule/app-ide-panel-logic'
+import type { ShortcutEntry } from '@molecule/app-ide-panel-logic'
 import { useThemeMode, useTranslation } from '@molecule/app-solid'
 import { getClassMap, type KitKeyboardEvent, type OverlayTarget } from '@molecule/app-ui'
 import { Modal } from '@molecule/app-ui-solid'
+
+import type { KeyboardShortcutsPanelProps } from '../types.js'
 
 /**
  * A React-keyed view of a list: the keys to iterate and the latest item per
@@ -270,6 +272,7 @@ export function KeyboardShortcutsPanel(props: KeyboardShortcutsPanelProps): JSX.
 
   return (
     <Modal
+      className={cm.cn(props.className) || undefined}
       open
       onClose={props.onDismiss}
       ref={(element) => {
@@ -382,6 +385,7 @@ export function KeyboardShortcutsPanel(props: KeyboardShortcutsPanelProps): JSX.
           defaultValue: 'Arrow keys to navigate · Enter to run · Esc to close',
         })}
       </div>
+      {props.children}
     </Modal>
   )
 }

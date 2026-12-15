@@ -103,13 +103,16 @@ export function useLegalModals(options: UseLegalModalsOptions = {}): LegalModals
  * @returns The trigger button(s) and their modals.
  */
 export const LegalModalLinks: Component<LegalModalLinksProps> = (props) => {
+  const cm = getClassMap()
   const { t } = useTranslation()
   const { openPrivacy, openTerms, modals } = useLegalModals(props)
   const show = (): 'both' | 'privacy' | 'terms' => props.show ?? 'both'
+  const buttonClass = (): string | undefined =>
+    props.linkClassName || props.className ? cm.cn(props.linkClassName, props.className) : undefined
   return (
     <>
       <Show when={show() !== 'terms'}>
-        <button type="button" class={props.linkClassName} onClick={openPrivacy}>
+        <button type="button" class={buttonClass()} onClick={openPrivacy}>
           <ResolveNode node={props.privacyLabel}>
             {(privacyLabel, hasPrivacyLabel) => (
               <Show
@@ -123,7 +126,7 @@ export const LegalModalLinks: Component<LegalModalLinksProps> = (props) => {
         </button>
       </Show>
       <Show when={show() !== 'privacy'}>
-        <button type="button" class={props.linkClassName} onClick={openTerms}>
+        <button type="button" class={buttonClass()} onClick={openTerms}>
           <ResolveNode node={props.termsLabel}>
             {(termsLabel, hasTermsLabel) => (
               <Show
@@ -136,6 +139,7 @@ export const LegalModalLinks: Component<LegalModalLinksProps> = (props) => {
           </ResolveNode>
         </button>
       </Show>
+      {props.children}
       {modals}
     </>
   )

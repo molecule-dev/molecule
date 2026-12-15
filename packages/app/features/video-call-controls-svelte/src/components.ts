@@ -6,4 +6,7 @@
  */
 
 export { default as ParticipantTile } from './ParticipantTile.svelte'
+export { default as ParticipantTileMedia } from './ParticipantTileMedia.svelte'
+export { default as ParticipantTileName } from './ParticipantTileName.svelte'
+export { default as ParticipantTileStatus } from './ParticipantTileStatus.svelte'
 export { default as VideoCallControls } from './VideoCallControls.svelte'

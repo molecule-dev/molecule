@@ -384,6 +384,7 @@ export const Heatmap: Component<HeatmapProps> = (props: HeatmapProps): JSX.Eleme
           )
         }}
       </For>
+      {props.children}
     </svg>
   )
 }

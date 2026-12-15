@@ -142,7 +142,45 @@ export const leaderboardRowFeature: FeatureCases = {
           callbacks: ['onClick'],
           interactions: [{ type: 'click', selector: 'span' }],
         },
+        {
+          name: 'children compose the row without legacy wrappers',
+          props: { className: 'custom-row' },
+          children: [
+            { component: 'LeaderboardRowRank', children: ['🥇'] },
+            {
+              component: 'LeaderboardRowBody',
+              children: [
+                { component: 'LeaderboardRowName', children: ['Ada'] },
+                { component: 'LeaderboardRowSubtitle', children: ['Team Phoenix'] },
+              ],
+            },
+            { component: 'LeaderboardRowScore', children: ['9,500'] },
+          ],
+        },
+        {
+          name: 'custom children follow legacy row content',
+          props: { rank: 1, name: 'Ada', score: '9,500' },
+          children: [{ tag: 'em', children: ['MVP'] }],
+        },
+        {
+          name: 'adding and removing children restores the original row',
+          props: { rank: 4, name: 'Ada', score: '100' },
+          interactions: [
+            { type: 'children', children: [{ tag: 'em', children: ['Extra'] }] },
+            { type: 'children', children: [] },
+          ],
+        },
       ],
     },
+    ...['Rank', 'Body', 'Name', 'Subtitle', 'Score'].map((region) => ({
+      component: `LeaderboardRow${region}`,
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'custom-region', dataMolId: 'leaderboard-region' },
+          children: [{ tag: 'strong', children: [region] }],
+        },
+      ],
+    })),
   ],
 }

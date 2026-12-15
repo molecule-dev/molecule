@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
 import { getClassMap } from '@molecule/app-ui'
@@ -39,6 +39,11 @@ export interface AmountInputProps {
   size?: 'md' | 'lg' | 'xl'
   /** Extra classes. */
   className?: string
+  /**
+   * Extra content rendered inside the outer container, below the amount field
+   * (a hint, a keypad, quick amounts). Omitted: nothing extra is rendered.
+   */
+  children?: ReactNode
 }
 
 /**
@@ -58,6 +63,7 @@ export function AmountInput({
   ariaLabel,
   size = 'lg',
   className,
+  children,
 }: AmountInputProps): ReactElement {
   const { t } = useTranslation()
   const cm = getClassMap()
@@ -131,6 +137,7 @@ export function AmountInput({
           webStyle={{ border: 'none', outline: 'none', background: 'transparent' }}
         />
       </Box>
+      {children}
     </Box>
   )
 }

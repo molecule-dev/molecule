@@ -31,4 +31,6 @@ export interface DrawingToolbarProps {
   orientation?: 'horizontal' | 'vertical'
   /** Extra classes. */
   className?: string
+  /** Extra controls rendered after the tool buttons. */
+  children?: JSX.Element
 }

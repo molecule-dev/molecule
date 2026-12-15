@@ -27,7 +27,7 @@ import {
   type Point,
 } from '@molecule/app-feature-canvas-vue'
 import { getClassMap } from '@molecule/app-ui'
-import { useTranslation } from '@molecule/app-vue'
+import { toChildArray, useTranslation } from '@molecule/app-vue'
 
 import {
   computeHorizontalTreePositions,
@@ -86,8 +86,9 @@ export const MindMapCanvas = defineComponent({
       default: undefined,
     },
     className: { type: String, default: undefined },
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -373,6 +374,8 @@ export const MindMapCanvas = defineComponent({
         )
       })
 
+      const defaultChildren = toChildArray(slots.default ? slots.default() : props.children)
+
       return h(
         'div',
         {
@@ -396,6 +399,7 @@ export const MindMapCanvas = defineComponent({
               ...nodeChildren,
             ],
           ),
+          ...defaultChildren,
         ],
       )
     }

@@ -38,6 +38,7 @@ export const SettingsSidebar = defineComponent({
     onSelect: Function as PropType<SettingsSidebarProps['onSelect']>,
     // Node-valued prop: declared with `null` (any runtime type, no validation
     // — a VNode, a string, or `null` to omit).
+    children: null,
     footer: null,
     ariaLabel: { type: String, default: undefined },
     className: String as PropType<SettingsSidebarProps['className']>,
@@ -85,8 +86,13 @@ export const SettingsSidebar = defineComponent({
       )
     }
 
-    return (): VNode =>
-      h(
+    return (): VNode => {
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      return h(
         'nav',
         {
           class: cm.cn(cm.stack(1 as const), props.className),
@@ -95,11 +101,13 @@ export const SettingsSidebar = defineComponent({
             t('settingsContainer.aria.settings', undefined, { defaultValue: 'Settings' }),
         },
         [
-          ...props.items.map(item),
+          ...(props.items ?? []).map(item),
+          ...defaultChildren,
           ...(hasNode(props.footer, slots.footer)
             ? [h('div', { class: cm.sp('mt', 4) }, nodeValue(props.footer, slots.footer))]
             : []),
         ] as VNodeChild[],
       )
+    }
   },
 })

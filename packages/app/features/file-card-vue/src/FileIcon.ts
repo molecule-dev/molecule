@@ -7,7 +7,9 @@
  * @module
  */
 
-import { defineComponent, h, type PropType, type VNode } from 'vue'
+import { defineComponent, h, type PropType, type VNode, type VNodeChild } from 'vue'
+
+import { getClassMap } from '@molecule/app-ui'
 
 import type { FileKind } from './types.js'
 
@@ -81,10 +83,21 @@ export const FileIcon = defineComponent({
       type: String,
       default: undefined,
     },
+    className: {
+      type: String,
+      default: undefined,
+    },
+    children: null,
   },
-  setup(props) {
-    return (): VNode =>
-      h(
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode => {
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      return h(
         'svg',
         {
           xmlns: 'http://www.w3.org/2000/svg',
@@ -99,9 +112,11 @@ export const FileIcon = defineComponent({
           role: props.ariaLabel ? 'img' : undefined,
           'aria-label': props.ariaLabel,
           'aria-hidden': props.ariaLabel ? undefined : true,
+          class: props.className ? cm.cn(props.className) : undefined,
           'data-mol-id': `file-icon-${props.kind}`,
         },
-        PATHS[props.kind],
+        defaultChildren.length > 0 ? [...PATHS[props.kind], ...defaultChildren] : PATHS[props.kind],
       )
+    }
   },
 })

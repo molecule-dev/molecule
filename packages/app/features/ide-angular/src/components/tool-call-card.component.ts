@@ -28,9 +28,17 @@
  * @module
  */
 
-import { Component, computed, inject, signal } from '@angular/core'
+import { Component, computed, ElementRef, inject, signal, ViewChild } from '@angular/core'
 
-import { useHostPresence, useThemeMode, useTranslation } from '@molecule/app-angular'
+import {
+  MolPlacement,
+  placeContent,
+  setElementPresent,
+  useHostPresence,
+  usePlacement,
+  useThemeMode,
+  useTranslation,
+} from '@molecule/app-angular'
 import type { ToolCallCardProps } from '@molecule/app-ide-panel-logic'
 import {
   type AskUserInput,
@@ -420,6 +428,7 @@ const STYLES = {
  */
 @Component({
   selector: 'div[mol-tool-call-card]',
+  hostDirectives: [MolPlacement],
   standalone: true,
   imports: [MarkdownContent],
   inputs: [
@@ -548,7 +557,7 @@ const STYLES = {
         </div>
       }
     }
-  }`,
+  }<span #body><ng-content></ng-content></span>`,
 })
 export class ToolCallCard {
   /** The tool call's id (the turn's own identifier for it). */
@@ -629,9 +638,19 @@ export class ToolCallCard {
   /** The checkmark path (the picked-answer glyph). */
   protected readonly checkPath = CHECK_PATH
 
-  /** Keeps the host out of the DOM for a call React renders nothing for. */
+  @ViewChild('body') private body?: ElementRef<HTMLElement>
+
+  /** Keeps a suppressed call visible only when the caller supplied content. */
   constructor() {
-    useHostPresence(() => !this.rendersNothing())
+    const host = inject(ElementRef<HTMLElement>).nativeElement
+    const composed = signal(false)
+    usePlacement((hasContent) => {
+      const body = this.body?.nativeElement
+      composed.set(hasContent(body))
+      setElementPresent(body, false)
+      placeContent(body, host)
+    })
+    useHostPresence(() => !this.rendersNothing() || composed())
   }
 
   /** Whether the expanded pane is open. */
@@ -692,7 +711,7 @@ export class ToolCallCard {
    * @returns The class text, or null.
    */
   protected rootClass(): string | null {
-    return this.rendersNothing() ? null : (this.className ?? null)
+    return this.cm.cn(this.className) || null
   }
 
   /**

@@ -275,4 +275,25 @@ describe('<ReadingProgressBar>', () => {
     expect(removedScroll).toBe(true)
     expect(removedResize).toBe(true)
   })
+
+  it('renders children inside the progressbar', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    disposers.push(
+      render(
+        () => (
+          <ReadingProgressBar>
+            <span data-testid="progress-label">Reading</span>
+          </ReadingProgressBar>
+        ),
+        host,
+      ),
+    )
+    expect(bar().querySelector('[data-testid="progress-label"]')?.textContent).toBe('Reading')
+  })
+
+  it('merges className onto the root element', () => {
+    renderBar({ className: 'custom-rpb' })
+    expect(bar().getAttribute('class')).toContain('custom-rpb')
+  })
 })

@@ -364,6 +364,7 @@ export const MindMapCanvas: Component<MindMapCanvasProps> = (props) => {
           }}
         </For>
       </CanvasSurface>
+      {props.children}
     </div>
   )
 }

@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { JSX } from 'solid-js'
+
 /**
  * Reputation level identifiers — used to pick a tier color/label.
  *
@@ -74,6 +76,8 @@ export interface ReputationBadgeProps {
    * - `'full'` — stacked layout with a "Reputation" caption above the row.
    */
   variant?: 'compact' | 'full'
+  /** Additional content rendered after the score and level. */
+  children?: JSX.Element
   /** Extra classes merged onto the outer wrapper. */
   className?: string
 }
@@ -97,6 +101,8 @@ export interface BadgeShelfProps {
    * trailing overflow chip is clicked, signalling "expand all").
    */
   onClick?: (badge: Badge | null) => void
+  /** Additional list items rendered after the earned badges. */
+  children?: JSX.Element
   /** Extra classes merged onto the outer row. */
   className?: string
 }

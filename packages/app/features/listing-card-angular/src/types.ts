@@ -68,8 +68,50 @@ export interface ListingCardActionsProps {
   className?: string
 }
 
+/** Props for {@link ListingCardTitle}. */
+export interface ListingCardTitleProps {
+  /** Title content, projected as default content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** Optional `data-mol-id` identifier. */
+  dataMolId?: string
+}
+
+/** Props for {@link ListingCardSubtitle}. */
+export interface ListingCardSubtitleProps {
+  /** Subtitle content, projected as default content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** Optional `data-mol-id` identifier. */
+  dataMolId?: string
+}
+
+/** Props for {@link ListingCardPrice}. */
+export interface ListingCardPriceProps {
+  /** Price or metric content, projected as default content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** Optional `data-mol-id` identifier. */
+  dataMolId?: string
+}
+
+/** Props for {@link ListingCardMeta}. */
+export interface ListingCardMetaProps {
+  /** Metadata row content, projected as default content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** Optional `data-mol-id` identifier. */
+  dataMolId?: string
+}
+
 /** Props for {@link ListingCardBody}. Node rows are projected content (`[slot=<name>]`) or text inputs. */
 export interface ListingCardBodyProps {
+  /** Composed body content, projected as default content. */
+  children?: unknown
   /** Primary title / name, a text input or `[slot=title]` content. */
   title?: unknown
   /** Secondary line (subtitle, location, category), a text input or `[slot=subtitle]` content. */

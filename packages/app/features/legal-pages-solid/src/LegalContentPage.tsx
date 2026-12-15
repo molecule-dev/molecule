@@ -81,8 +81,10 @@ export const LegalContentPage: Component<LegalContentPageProps> = (props) => {
         { defaultValue: props.eyebrowDefault ?? 'Legal' },
       )}
       title={t(TITLE[props.kind].key, {}, { defaultValue: TITLE[props.kind].def })}
+      className={props.className}
     >
       <div class={cm.prose} innerHTML={html()} />
+      {props.children}
     </ContentPageShell>
   )
 }

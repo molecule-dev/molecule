@@ -91,9 +91,10 @@ export const SocialShareButtons = defineComponent({
       type: String as PropType<'sm' | 'md'>,
       default: 'sm',
     },
+    children: null,
     className: String,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -141,39 +142,45 @@ export const SocialShareButtons = defineComponent({
 
     onUnmounted(() => clearTimeout(timer))
 
-    return (): VNode =>
-      h(
-        'div',
-        { class: cm.cn(cm.flex({ align: 'center', gap: 'xs' }), props.className) },
-        props.platforms.map((platform) => {
-          const label = labelFor(platform)
-          if (platform === 'copy') {
-            return h(
-              Button,
-              {
-                key: platform,
-                variant: 'outline',
-                size: props.size,
-                onClick: copy,
-                'aria-label': label,
-              },
-              () => [
-                copied.value ? t('share.copied', {}, { defaultValue: 'Copied!' }) : ICON[platform],
-              ],
-            )
-          }
+    return (): VNode => {
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      const buttons = props.platforms.map((platform) => {
+        const label = labelFor(platform)
+        if (platform === 'copy') {
           return h(
-            'a',
+            Button,
             {
               key: platform,
-              href: shareUrl(platform, props.url, props.title),
-              target: '_blank',
-              rel: 'noreferrer noopener',
+              variant: 'outline',
+              size: props.size,
+              onClick: copy,
               'aria-label': label,
             },
-            [h(Button, { variant: 'outline', size: props.size }, () => [ICON[platform]])],
+            () => [
+              copied.value ? t('share.copied', {}, { defaultValue: 'Copied!' }) : ICON[platform],
+            ],
           )
-        }),
-      )
+        }
+        return h(
+          'a',
+          {
+            key: platform,
+            href: shareUrl(platform, props.url, props.title),
+            target: '_blank',
+            rel: 'noreferrer noopener',
+            'aria-label': label,
+          },
+          [h(Button, { variant: 'outline', size: props.size }, () => [ICON[platform]])],
+        )
+      })
+      return h('div', { class: cm.cn(cm.flex({ align: 'center', gap: 'xs' }), props.className) }, [
+        ...buttons,
+        ...defaultChildren,
+      ])
+    }
   },
 })

@@ -19,6 +19,7 @@
     layout = 'list',
     columns = 2,
     title,
+    children,
     className,
   }: TimeSlotPickerProps = $props()
 
@@ -90,4 +91,5 @@
       </button>
     {/each}
   </div>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

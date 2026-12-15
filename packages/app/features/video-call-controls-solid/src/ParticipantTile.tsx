@@ -10,10 +10,15 @@
 
 import type { Component, JSX } from 'solid-js'
 
-import { useTranslation } from '@molecule/app-solid'
+import { rendersNode, resolveNode, useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 
-import type { ParticipantTileProps } from './types.js'
+import type {
+  ParticipantTileMediaProps,
+  ParticipantTileNameProps,
+  ParticipantTileProps,
+  ParticipantTileStatusProps,
+} from './types.js'
 
 /** The centered media layer's inline style, exactly as React writes it. */
 const CENTER_STYLE =
@@ -26,8 +31,61 @@ const BADGE_STYLE =
 /** The indicators row's inline style, exactly as React writes it. */
 const INDICATORS_STYLE = 'position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px'
 
+/** The status region's inline position offset, matching React's `style={{ right: 8, bottom: 8 }}`. */
+const STATUS_STYLE = 'right: 8px; bottom: 8px'
+
 /** One indicator glyph's inline style, exactly as React writes it. */
 const ICON_STYLE = 'font-size: 12px'
+
+/** Centered full-bleed stage for a participant's video stream or avatar fallback. */
+export const ParticipantTileMedia: Component<ParticipantTileMediaProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <div
+      class={cm.cn(
+        cm.position('absolute'),
+        cm.inset0,
+        cm.flex({ align: 'center', justify: 'center' }),
+        props.className,
+      )}
+      data-mol-id={props.dataMolId}
+    >
+      {props.children}
+    </div>
+  )
+}
+
+/** Bottom-left scrim overlay badge for the participant's display name. */
+export const ParticipantTileName: Component<ParticipantTileNameProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <div
+      class={cm.cn(cm.bgScrim, cm.textOnTone, props.className)}
+      data-mol-id={props.dataMolId}
+      style={BADGE_STYLE}
+    >
+      {props.children}
+    </div>
+  )
+}
+
+/** Bottom-right status indicator group for mute, hand-raised, or custom badges. */
+export const ParticipantTileStatus: Component<ParticipantTileStatusProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <div
+      class={cm.cn(
+        cm.position('absolute'),
+        cm.flex({ align: 'center', gap: 'xs' }),
+        props.className,
+      )}
+      data-mol-id={props.dataMolId}
+      style={STATUS_STYLE}
+    >
+      {props.children}
+    </div>
+  )
+}
 
 /**
  * Single participant tile for a video grid. Apps supply the video element via
@@ -45,8 +103,18 @@ const ICON_STYLE = 'font-size: 12px'
 export const ParticipantTile: Component<ParticipantTileProps> = (props) => {
   const cm = getClassMap()
   const { t } = useTranslation()
+  const content = resolveNode(() => props.children)
+  const nameNode = resolveNode(() => props.name)
+  const videoNode = resolveNode(() => props.videoSlot)
+  const avatarNode = resolveNode(() => props.avatarSlot)
   /** React's `audioEnabled = true` default. */
   const audioEnabled = (): boolean => props.audioEnabled ?? true
+  const hasChildren = (): boolean => rendersNode(content())
+  const showMedia = (): boolean =>
+    !hasChildren() || rendersNode(videoNode()) || rendersNode(avatarNode())
+  const showNameBadge = (): boolean =>
+    !hasChildren() || rendersNode(nameNode()) || Boolean(props.isLocal)
+  const showStatus = (): boolean => !hasChildren() || !audioEnabled() || Boolean(props.handRaised)
   const classes = (): string =>
     cm.cn(
       cm.position('relative'),
@@ -62,29 +130,37 @@ export const ParticipantTile: Component<ParticipantTileProps> = (props) => {
       ...(props.speaking ? ['outline: 3px solid currentColor'] : []),
     ].join('; ')
   /** React's `videoSlot ?? avatarSlot`: the video wins when supplied. */
-  const media = (): JSX.Element => (props.videoSlot ?? props.avatarSlot) as JSX.Element
+  const media = (): JSX.Element => (videoNode() ?? avatarNode()) as JSX.Element
   return (
     <div class={classes()} style={rootStyle()}>
-      <div style={CENTER_STYLE}>{media()}</div>
-      <div class={cm.cn(cm.bgScrim, cm.textOnTone)} style={BADGE_STYLE}>
-        {props.name}
-        {props.isLocal ? ` ${t('call.label.you', {}, { defaultValue: '(you)' })}` : ''}
-      </div>
-      <div style={INDICATORS_STYLE}>
-        {!audioEnabled() && (
-          <span aria-label={t('call.aria.muted', {}, { defaultValue: 'Muted' })} style={ICON_STYLE}>
-            🔇
-          </span>
-        )}
-        {props.handRaised && (
-          <span
-            aria-label={t('call.aria.handRaised', {}, { defaultValue: 'Hand raised' })}
-            style={ICON_STYLE}
-          >
-            ✋
-          </span>
-        )}
-      </div>
+      {showMedia() && <div style={CENTER_STYLE}>{media()}</div>}
+      {showNameBadge() && (
+        <div class={cm.cn(cm.bgScrim, cm.textOnTone)} style={BADGE_STYLE}>
+          {nameNode()}
+          {props.isLocal ? ` ${t('call.label.you', {}, { defaultValue: '(you)' })}` : ''}
+        </div>
+      )}
+      {showStatus() && (
+        <div style={INDICATORS_STYLE}>
+          {!audioEnabled() && (
+            <span
+              aria-label={t('call.aria.muted', {}, { defaultValue: 'Muted' })}
+              style={ICON_STYLE}
+            >
+              🔇
+            </span>
+          )}
+          {props.handRaised && (
+            <span
+              aria-label={t('call.aria.handRaised', {}, { defaultValue: 'Hand raised' })}
+              style={ICON_STYLE}
+            >
+              ✋
+            </span>
+          )}
+        </div>
+      )}
+      {content()}
     </div>
   )
 }

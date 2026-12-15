@@ -8,16 +8,19 @@
  * @module
  */
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
 import type { Router } from '@molecule/app-routing'
 import { createMemoryRouter } from '@molecule/app-routing'
+import * as UI from '@molecule/app-ui'
 import { createRouterPlugin } from '@molecule/app-vue'
 
 import { SafeLink } from '../SafeLink.js'
+import type { SafeLinkProps } from '../types.js'
 
 afterEach(() => {
+  vi.restoreAllMocks()
   document.body.innerHTML = ''
 })
 
@@ -33,7 +36,7 @@ afterEach(() => {
  */
 function renderAt(
   currentPath: string,
-  props: { to: string; className?: string },
+  props: SafeLinkProps & { class?: string },
   children?: VNodeChild,
 ): string {
   const router: Router = createMemoryRouter({ initialEntries: [currentPath] })
@@ -64,6 +67,28 @@ describe('SafeLink', () => {
     const html = renderAt('/dashboard', { to: '/settings' }, 'Settings')
     expect(html).toContain('<a')
     expect(html).toContain('>Settings</a>')
+  })
+
+  it('renders composed children inside the anchor and resolves className through the ClassMap', () => {
+    vi.spyOn(UI, 'hasClassMap').mockReturnValue(true)
+    vi.spyOn(UI, 'getClassMap').mockReturnValue(
+      UI.createEchoClassMap({ cn: (...classes) => ['resolved-link', ...classes].join(' ') }),
+    )
+    const props = { to: '/settings', className: 'nav-item nav-emphasis' }
+    const propOnly = renderAt('/dashboard', { ...props, children: h('strong', 'Settings') })
+    const withSlot = renderAt(
+      '/dashboard',
+      { ...props, children: 'Unused prop content' },
+      h('strong', 'Settings'),
+    )
+    for (const html of [propOnly, withSlot]) {
+      expect(html).toContain('class="resolved-link nav-item nav-emphasis"')
+      expect(html).toContain('><strong>Settings</strong></a>')
+      expect(html).not.toContain('Unused prop content')
+      expect(html).not.toContain('children=')
+    }
+    const nativeClass = renderAt('/dashboard', { ...props, class: 'native-class' }, 'Settings')
+    expect(nativeClass).toContain('class="native-class"')
   })
 
   it('leaves the href untouched when target differs from the current path', () => {

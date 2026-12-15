@@ -33,6 +33,8 @@ export interface ProgressBarProps {
   color?: 'primary' | 'success' | 'warning' | 'error' | 'info'
   /** Extra classes on the outer wrapper. */
   className?: string
+  /** Optional content rendered below the track, projected as the element's default content. */
+  children?: unknown
 }
 
 /**
@@ -43,14 +45,14 @@ export interface ProgressBarProps {
  * the host element.
  */
 export interface ProgressCardProps {
-  /** Card title — a string input, or `[slot=title]` projected content. */
+  /** Card title — a string input, or `[slot=title]` projected content (optional when composing with `children`). */
   title?: unknown
   /** Optional supporting description below the title — a string input, or `[slot=description]` content. */
   description?: unknown
   /** Optional icon shown in the card header — `[slot=icon]` projected content (or a string input). */
   icon?: unknown
-  /** Current value. */
-  value: number
+  /** Current value (optional when composing with `children`). */
+  value?: number
   /** Maximum (defaults to 100). */
   max?: number
   /** Value display on the right of the header — a string input, or `[slot=valueLabel]` content. */
@@ -59,6 +61,70 @@ export interface ProgressCardProps {
   color?: 'primary' | 'success' | 'warning' | 'error' | 'info'
   /** Extra classes on the Card wrapper. */
   className?: string
-  /** Additional content rendered below the bar, projected as the element's default content. */
+  /** Custom card composition or additional content rendered below the bar, projected as the element's default content. */
   children?: unknown
+}
+
+/** Props accepted by {@link ProgressCardHeader}. */
+export interface ProgressCardHeaderProps {
+  /** Projected content of the header row. */
+  children?: unknown
+  /** Extra classes on the header row. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link ProgressCardHeading}. */
+export interface ProgressCardHeadingProps {
+  /** Projected content of the heading group. */
+  children?: unknown
+  /** Extra classes on the heading group. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link ProgressCardTitle}. */
+export interface ProgressCardTitleProps {
+  /** Optional element id (e.g. for linking a `ProgressBar`'s `labelledBy`). */
+  id?: string
+  /** Projected content of the title heading. */
+  children?: unknown
+  /** Extra classes on the title heading. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link ProgressCardDescription}. */
+export interface ProgressCardDescriptionProps {
+  /** Optional element id (e.g. for linking a `ProgressBar`'s `describedBy`). */
+  id?: string
+  /** Projected content of the description paragraph. */
+  children?: unknown
+  /** Extra classes on the description paragraph. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link ProgressCardValue}. */
+export interface ProgressCardValueProps {
+  /** Projected content of the value display. */
+  children?: unknown
+  /** Extra classes on the value display. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link ProgressCardFooter}. */
+export interface ProgressCardFooterProps {
+  /** Projected content of the footer row. */
+  children?: unknown
+  /** Extra classes on the footer row. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
 }

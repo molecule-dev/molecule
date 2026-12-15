@@ -50,7 +50,14 @@ vi.mock('@molecule/app-ui-solid', async (importOriginal) => {
   }
 })
 
-const { LeaderboardRow } = await import('../LeaderboardRow.jsx')
+const {
+  LeaderboardRow,
+  LeaderboardRowBody,
+  LeaderboardRowName,
+  LeaderboardRowRank,
+  LeaderboardRowScore,
+  LeaderboardRowSubtitle,
+} = await import('../LeaderboardRow.jsx')
 
 const disposers: Array<() => void> = []
 
@@ -166,5 +173,53 @@ describe('LeaderboardRow', () => {
     expect(row?.getAttribute('tabindex')).toBeNull()
     pressKey(row!, 'Enter')
     expect(onClick).not.toHaveBeenCalled()
+  })
+
+  it('composes children and compound sub-components without legacy wrappers', () => {
+    const container = mount(() => (
+      <LeaderboardRow className="custom-row">
+        <LeaderboardRowRank className="r-cls" dataMolId="lb-rank">
+          1
+        </LeaderboardRowRank>
+        <LeaderboardRowBody className="b-cls" dataMolId="lb-body">
+          <LeaderboardRowName className="n-cls" dataMolId="lb-name">
+            Ada
+          </LeaderboardRowName>
+          <LeaderboardRowSubtitle className="s-cls" dataMolId="lb-sub">
+            Team A
+          </LeaderboardRowSubtitle>
+        </LeaderboardRowBody>
+        <LeaderboardRowScore className="sc-cls" dataMolId="lb-score">
+          9,500
+        </LeaderboardRowScore>
+      </LeaderboardRow>
+    ))
+    const markup = container.innerHTML
+    expect(markup).toContain('custom-row')
+    expect(markup).toContain('r-cls')
+    expect(markup).toContain('data-mol-id="lb-rank"')
+    expect(markup).toContain('b-cls')
+    expect(markup).toContain('data-mol-id="lb-body"')
+    expect(markup).toContain('n-cls')
+    expect(markup).toContain('Ada')
+    expect(markup).toContain('s-cls')
+    expect(markup).toContain('Team A')
+    expect(markup).toContain('sc-cls')
+    expect(markup).toContain('9,500')
+    expect(markup).not.toContain('data-avatar')
+  })
+
+  it('renders custom children alongside legacy props and merges className', () => {
+    const container = mount(() => (
+      <LeaderboardRow rank={1} name="Ada" score="9,500" className="extra-row">
+        <em>MVP</em>
+      </LeaderboardRow>
+    ))
+    const markup = container.innerHTML
+    expect(markup).toContain('extra-row')
+    expect(markup).toContain('🥇')
+    expect(markup).toContain('Ada')
+    expect(markup).toContain('9,500')
+    expect(markup).toContain('<em>MVP</em>')
   })
 })

@@ -47,6 +47,7 @@ vi.mock('@molecule/app-billing-vue', async (importOriginal) => ({
   }),
 }))
 
+const { PlanUpdatedPage } = await import('../PlanUpdatedPage.js')
 const { PricingPage } = await import('../PricingPage.js')
 
 const proTier = {
@@ -105,5 +106,44 @@ describe('PricingPage checkout redirect safety', () => {
         value: originalLocation,
       })
     }
+  })
+})
+
+describe('Pricing page composition', () => {
+  it('renders PricingPage children and applies className to the root', () => {
+    host = document.createElement('div')
+    app = createApp({
+      render: () =>
+        h(
+          PricingPage,
+          { tiers: [], className: 'custom-page' },
+          {
+            default: () => h('p', { 'data-composed': '' }, 'Billing details'),
+          },
+        ),
+    })
+    app.mount(host)
+
+    const section = host.querySelector('[data-mol-id="pricing-page"]')
+    expect(section?.classList.contains('custom-page')).toBe(true)
+    expect(section?.lastElementChild?.matches('[data-composed]')).toBe(true)
+    expect(section?.lastElementChild?.textContent).toBe('Billing details')
+  })
+
+  it('renders PlanUpdatedPage children and applies className to the root', () => {
+    host = document.createElement('div')
+    app = createApp({
+      render: () =>
+        h(PlanUpdatedPage, {
+          className: 'custom-page',
+          children: h('p', { 'data-composed': '' }, 'Receipt details'),
+        }),
+    })
+    app.mount(host)
+
+    const section = host.querySelector('[data-mol-id="plan-updated-page"]')
+    expect(section?.classList.contains('custom-page')).toBe(true)
+    expect(section?.lastElementChild?.matches('[data-composed]')).toBe(true)
+    expect(section?.lastElementChild?.textContent).toBe('Receipt details')
   })
 })

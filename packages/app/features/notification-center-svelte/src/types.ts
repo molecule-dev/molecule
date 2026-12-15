@@ -29,6 +29,8 @@ export interface NotificationItem {
 
 /** Props accepted by the {@link NotificationCenter} component (the same React prop names). */
 export interface NotificationCenterProps {
+  /** Additional panel content after the list or empty state. */
+  children?: Snippet | string
   /** Items to render. */
   items: NotificationItem[]
   /** Called when "Mark all as read" is clicked. Hides the link if omitted. */

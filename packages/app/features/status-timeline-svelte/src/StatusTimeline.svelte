@@ -9,7 +9,8 @@
 
   import type { StatusTimelineProps } from './types.js'
 
-  let { steps, currentKey, ariaLabel, className, dataMolId }: StatusTimelineProps = $props()
+  let { steps, currentKey, ariaLabel, className, dataMolId, children }: StatusTimelineProps =
+    $props()
 
   const cm = $derived(getClassMap())
   const currentIdx = $derived(steps.findIndex((s) => s.key === currentKey))
@@ -37,4 +38,5 @@
       >
     </li>
   {/each}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </ol>

@@ -21,6 +21,8 @@ export interface PriceRangeSliderProps {
   formatValue?: (n: number) => string
   /** Optional label above. */
   label?: React.ReactNode
+  /** Additional content below the slider controls. */
+  children?: React.ReactNode
   /** Extra classes. */
   className?: string
 }
@@ -39,6 +41,7 @@ export function PriceRangeSlider({
   step = 1,
   formatValue,
   label: labelProp,
+  children,
   className,
 }: PriceRangeSliderProps): React.ReactElement {
   const label = slot(labelProp)
@@ -81,6 +84,7 @@ export function PriceRangeSlider({
           {fmt(high)}
         </Text>
       </Box>
+      {children}
     </Box>
   )
 }

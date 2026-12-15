@@ -7,7 +7,7 @@
  * @module
  */
 
-import { createRawSnippet, mount, type Snippet, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createMemoryRouter, type Router } from '@molecule/app-routing'
@@ -82,6 +82,7 @@ const root = (props: HelpButtonProps = {}, router?: Router): HTMLElement => {
       ? mount(HelpButtonRouterHost, { target, props: { router, button: props } })
       : mount(HelpButton, { target, props }),
   )
+  flushSync()
   const el = target.firstElementChild
   if (!(el instanceof HTMLElement)) throw new Error('no HelpButton root rendered')
   return el
@@ -125,5 +126,12 @@ describe('HelpButton', () => {
   it('forwards className', () => {
     const markup = html({ className: 'hb-cls' })
     expect(markup).toContain('hb-cls')
+  })
+
+  it('renders children inside the button', () => {
+    const markup = html({ children: raw('<span data-child="">Docs</span>') })
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Docs')
+    expect(markup).not.toContain('?')
   })
 })

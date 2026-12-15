@@ -9,7 +9,7 @@
 import { defineComponent, h, type PropType, type VNode, type VNodeChild } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
-import { useTranslation } from '@molecule/app-vue'
+import { toChildArray, useTranslation } from '@molecule/app-vue'
 
 import type { GpaScale, Grade, GradebookColumn } from './types.js'
 import { computePercentage, formatGpa } from './utilities.js'
@@ -36,8 +36,9 @@ export const Gradebook = defineComponent({
       default: undefined,
     },
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -88,6 +89,11 @@ export const Gradebook = defineComponent({
 
       const regionLabel = t('gradebook.aria.region', {}, { defaultValue: 'Gradebook' })
       const emptyText = t('gradebook.empty', {}, { defaultValue: 'No grades yet.' })
+      const defaultChildren = slots.default
+        ? toChildArray(slots.default())
+        : props.children != null
+          ? toChildArray(props.children)
+          : []
 
       if (props.grades.length === 0) {
         return h(
@@ -98,7 +104,7 @@ export const Gradebook = defineComponent({
             role: 'region',
             'aria-label': regionLabel,
           },
-          [h('span', { class: cm.textSize('sm') }, emptyText)],
+          [h('span', { class: cm.textSize('sm') }, emptyText), ...defaultChildren],
         )
       }
 
@@ -203,6 +209,7 @@ export const Gradebook = defineComponent({
             ]),
             h('tbody', {}, rows),
           ]),
+          ...defaultChildren,
         ],
       )
     }

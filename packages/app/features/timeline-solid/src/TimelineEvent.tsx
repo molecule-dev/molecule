@@ -27,6 +27,7 @@ export const TimelineEvent: Component<TimelineEventProps> = (props) => {
         <Show when={props.event.body}>
           <div class={cm.textSize('sm')}>{props.event.body}</div>
         </Show>
+        {props.children}
       </div>
     </div>
   )

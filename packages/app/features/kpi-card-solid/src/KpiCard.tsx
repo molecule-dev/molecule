@@ -7,11 +7,20 @@
  */
 
 import { type Component, Show } from 'solid-js'
+import { Dynamic } from 'solid-js/web'
 
-import { ResolveNode } from '@molecule/app-solid'
+import { rendersNode, resolveNode } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 import { Card } from '@molecule/app-ui-solid'
 
+import {
+  KpiCardFooter,
+  KpiCardHeader,
+  KpiCardHeading,
+  KpiCardSubtitle,
+  KpiCardTitle,
+  KpiCardValue,
+} from './KpiCardParts.jsx'
 import type { KpiCardProps } from './types.js'
 
 /**
@@ -35,46 +44,43 @@ export const KpiCard: Component<KpiCardProps> = (props) => {
         ? cm.cn(cm.kpiCardAccentTop, accent())
         : ''
   const liftClass = (): string => (props.hoverLift ? cm.kpiCardHoverLift : '')
-  const titleClasses = (): string =>
-    props.upperLabel
-      ? cm.cn(cm.cn(cm.textSize('xs'), cm.fontWeight('bold'), cm.kpiCardTitleUppercase))
-      : cm.cn(cm.textSize('sm'), cm.fontWeight('medium'))
-  const valueClasses = (): string =>
-    cm.cn(
-      cm.textSize('3xl'),
-      props.emphasizeValue ? cm.fontWeight('extrabold') : cm.fontWeight('bold'),
-    )
+  const children = resolveNode(() => props.children)
+  const title = resolveNode(() => props.title)
+  const value = resolveNode(() => props.value)
+  const icon = resolveNode(() => props.icon)
+  const action = resolveNode(() => props.action)
+  const trend = resolveNode(() => props.trend)
+  const subtitle = resolveNode(() => props.subtitle)
+  const showLegacy = (): boolean =>
+    !rendersNode(children()) ||
+    [title, value, icon, action, trend, subtitle].some((node) => rendersNode(node()))
+
   return (
     <Card
       className={cm.cn(accentClass(), liftClass(), props.className)}
       data-mol-id={props.dataMolId}
     >
-      <div class={cm.stack(3)}>
-        <div class={cm.flex({ justify: 'between', align: 'center', gap: 'sm' })}>
-          <div class={cm.flex({ align: 'center', gap: 'sm' })}>
-            {props.icon}
-            <span class={titleClasses()}>{props.title}</span>
-          </div>
-          {props.action}
-        </div>
-        <div class={valueClasses()}>{props.value}</div>
-        <ResolveNode node={props.trend}>
-          {(trend, hasTrend) => (
-            <ResolveNode node={props.subtitle}>
-              {(subtitle, hasSubtitle) => (
-                <Show when={hasTrend() || hasSubtitle()}>
-                  <div class={cm.flex({ align: 'center', gap: 'sm' })}>
-                    {trend()}
-                    <Show when={hasSubtitle()}>
-                      <span class={cm.textSize('sm')}>{subtitle()}</span>
-                    </Show>
-                  </div>
-                </Show>
-              )}
-            </ResolveNode>
-          )}
-        </ResolveNode>
-      </div>
+      <Show when={showLegacy()}>
+        <Dynamic component="div" class={cm.stack(3)}>
+          <KpiCardHeader>
+            <KpiCardHeading>
+              {icon()}
+              <KpiCardTitle upperLabel={props.upperLabel}>{title()}</KpiCardTitle>
+            </KpiCardHeading>
+            {action()}
+          </KpiCardHeader>
+          <KpiCardValue emphasizeValue={props.emphasizeValue}>{value()}</KpiCardValue>
+          <Show when={rendersNode(trend()) || rendersNode(subtitle())}>
+            <KpiCardFooter>
+              {trend()}
+              <Show when={rendersNode(subtitle())}>
+                <KpiCardSubtitle>{subtitle()}</KpiCardSubtitle>
+              </Show>
+            </KpiCardFooter>
+          </Show>
+        </Dynamic>
+      </Show>
+      {children()}
     </Card>
   )
 }

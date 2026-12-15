@@ -34,4 +34,6 @@ export interface EmojiReactionsProps {
    * a chip keeps the default title in Svelte.
    */
   renderTooltip?: Snippet<[EmojiReaction]>
+  /** Extra controls or content rendered inside the reaction bar after the chips. */
+  children?: Snippet | string
 }

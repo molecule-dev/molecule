@@ -80,4 +80,16 @@ describe('TimeSlotPicker', () => {
     )
     expect(markup).toContain('tsp-cls')
   })
+
+  it('renders custom children inside the picker', () => {
+    const markup = html(
+      createElement(
+        TimeSlotPicker,
+        { slots, onSelect: () => {} },
+        createElement('p', { 'data-note': 'tz' }, 'All times UTC'),
+      ),
+    )
+    expect(markup).toContain('data-note="tz"')
+    expect(markup).toContain('All times UTC')
+  })
 })

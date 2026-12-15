@@ -65,4 +65,14 @@ describe('NodeEditorPanel close label', () => {
   it('keeps an explicit label in every locale', () => {
     expect(closeLabel('de', 'Hide properties')).toBe('Hide properties')
   })
+
+  it('merges className onto the panel root', () => {
+    const provider = createSimpleI18nProvider('en', [])
+    const { container } = render(
+      <I18nProvider provider={provider}>
+        <NodeEditorPanel title="Node" className="custom-panel" />
+      </I18nProvider>,
+    )
+    expect(container.querySelector('aside')?.className).toContain('custom-panel')
+  })
 })

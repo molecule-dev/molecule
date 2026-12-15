@@ -19,7 +19,7 @@ import {
 import type { ClientSearchFilter } from '@molecule/app-client-search'
 import { getClassMap } from '@molecule/app-ui'
 import { Icon, Tooltip } from '@molecule/app-ui-vue'
-import { useTranslation } from '@molecule/app-vue'
+import { toChildArray, useTranslation } from '@molecule/app-vue'
 
 import { Kbd } from './Kbd.js'
 import type { SearchBoxProps } from './types.js'
@@ -78,6 +78,7 @@ export const SearchBox = defineComponent({
     afterField: null,
     molId: { type: String, default: 'search' },
     variant: { type: String as PropType<SearchBoxProps['variant']>, default: 'default' },
+    children: null,
     className: String,
   },
   setup(props, { slots }) {
@@ -280,6 +281,7 @@ export const SearchBox = defineComponent({
           h('span', { class: cm.searchFieldActions }, actions),
         ]),
         ...(isPlain ? [] : nodeOrSlot(slots.afterField, props.afterField)),
+        ...toChildArray(slots.default ? slots.default() : props.children),
         statusRow,
       ])
     }

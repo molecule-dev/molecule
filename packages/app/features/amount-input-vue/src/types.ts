@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { VNodeChild } from 'vue'
+
 /** Transaction type used to categorise an amount entry. */
 export type AmountType = 'income' | 'expense' | 'transfer' | 'other'
 
@@ -36,4 +38,10 @@ export interface AmountInputProps {
   size?: 'md' | 'lg' | 'xl'
   /** Extra classes. */
   className?: string
+  /**
+   * Extra content rendered inside the outer container, below the amount field
+   * (a hint, a keypad, quick amounts) — the default slot, or this prop. Omitted:
+   * nothing extra is rendered.
+   */
+  children?: VNodeChild
 }

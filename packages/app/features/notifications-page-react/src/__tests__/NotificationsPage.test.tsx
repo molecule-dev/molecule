@@ -9,7 +9,7 @@ import type { HttpClient, HttpResponse } from '@molecule/app-http'
 import { createSimpleI18nProvider } from '@molecule/app-i18n'
 import { HttpProvider, I18nProvider, RouterProvider } from '@molecule/app-react'
 import { createMemoryRouter } from '@molecule/app-routing'
-import { setClassMap, type UIClassMap } from '@molecule/app-ui'
+import { getClassMap, setClassMap, type UIClassMap } from '@molecule/app-ui'
 
 import { NotificationsPage } from '../NotificationsPage.js'
 import type { NotificationsPageItem, NotificationsPageResult } from '../types.js'
@@ -160,6 +160,22 @@ afterEach(() => {
 })
 
 describe('<NotificationsPage>', () => {
+  it('renders children after the page content and merges className on the section', async () => {
+    render(
+      <Wrap client={buildMockHttpClient()}>
+        <NotificationsPage className="custom-page">
+          <strong>Extra content</strong>
+        </NotificationsPage>
+      </Wrap>,
+    )
+    await screen.findByText('New notifications will appear here.')
+    const page = screen.getByText('Extra content').parentElement
+    expect(page?.tagName).toBe('SECTION')
+    expect(page?.lastElementChild?.textContent).toBe('Extra content')
+    expect(page?.classList.contains('custom-page')).toBe(true)
+    expect(page?.classList.contains(getClassMap().maxW('4xl'))).toBe(true)
+  })
+
   it('hits the default endpoint with limit/offset and renders items', async () => {
     const get = vi.fn().mockResolvedValue(ok(makeResult(SAMPLE_ITEMS)))
     const client = buildMockHttpClient({ get })

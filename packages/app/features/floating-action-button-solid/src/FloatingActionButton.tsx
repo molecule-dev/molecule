@@ -81,6 +81,7 @@ export const FloatingActionButton: Component<FloatingActionButtonProps> = (props
           style={style()}
         >
           {props.icon}
+          {props.children}
         </button>
       }
     >
@@ -93,6 +94,7 @@ export const FloatingActionButton: Component<FloatingActionButtonProps> = (props
           style={style()}
         >
           {props.icon}
+          {props.children}
         </Link>
       )}
     </Show>

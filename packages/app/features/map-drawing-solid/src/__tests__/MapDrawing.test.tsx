@@ -50,6 +50,7 @@ vi.mock('@molecule/app-solid', async (importOriginal) => ({
 
 const { closeRing, identityBackend, pointInRect } = await import('../geometry.js')
 const { MapDrawing } = await import('../MapDrawing.jsx')
+const { MapDrawingToolbar } = await import('../MapDrawingToolbar.jsx')
 
 /** The disposers of the components rendered by the current test. */
 const disposers: Array<() => void> = []
@@ -490,5 +491,54 @@ describe('<MapDrawing> line drawing', () => {
         [50, 50],
       ],
     })
+  })
+})
+
+describe('<MapDrawing> composability', () => {
+  it('renders children and merges className onto MapDrawing', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <MapDrawing onChange={vi.fn()} className="custom-map-drawing">
+            <div data-testid="map-drawing-legend">Legend</div>
+          </MapDrawing>
+        ),
+        container,
+      ),
+    )
+    const root = container.querySelector('[data-mol-id="map-drawing"]')
+    expect(root?.className).toContain('custom-map-drawing')
+    expect(root?.querySelector('[data-testid="map-drawing-legend"]')?.textContent).toBe('Legend')
+  })
+
+  it('renders children and merges className onto MapDrawingToolbar', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <MapDrawingToolbar
+            tools={['polygon', 'pin']}
+            activeTool="polygon"
+            onActiveToolChange={vi.fn()}
+            onDeleteSelected={vi.fn()}
+            hasSelection={false}
+            hasDraft={false}
+            onCancelDraft={vi.fn()}
+            className="custom-map-toolbar"
+          >
+            <button type="button" data-testid="toolbar-extra">
+              Export
+            </button>
+          </MapDrawingToolbar>
+        ),
+        container,
+      ),
+    )
+    const toolbar = container.querySelector('[data-mol-id="map-drawing-toolbar"]')
+    expect(toolbar?.className).toContain('custom-map-toolbar')
+    expect(toolbar?.querySelector('[data-testid="toolbar-extra"]')?.textContent).toBe('Export')
   })
 })

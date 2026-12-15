@@ -13,7 +13,13 @@
 
   import type { OrderMilestone, OrderTimelineProps } from './types.js'
 
-  let { milestones, eta, orientation = 'horizontal', className }: OrderTimelineProps = $props()
+  let {
+    milestones,
+    eta,
+    orientation = 'horizontal',
+    children,
+    className,
+  }: OrderTimelineProps = $props()
 
   const cm = $derived(getClassMap())
   const vertical = $derived(orientation === 'vertical')
@@ -136,5 +142,10 @@
     <PresentWhileContent class={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'))}>
       {#if typeof eta === 'string'}{eta}{:else}{@render eta?.()}{/if}
     </PresentWhileContent>
+  {/if}
+  {#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
   {/if}
 </div>

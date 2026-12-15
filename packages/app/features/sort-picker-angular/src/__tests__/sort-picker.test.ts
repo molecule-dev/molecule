@@ -25,6 +25,7 @@ import { createApplication } from '@angular/platform-browser'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { provideDomPlacement } from '@molecule/app-angular'
+import { getClassMap } from '@molecule/app-ui'
 
 // Proxy ClassMap echoing each accessed member back as its token (e.g.
 // `textSize`), so tests can assert which cm.* class was applied without a real
@@ -105,14 +106,14 @@ interface Mounted {
  * app would write it.
  *
  * @param props - The props the host binds.
- * @param labelHtml - Projected `[slot=label]` content, when the case passes one.
+ * @param contentHtml - Projected content in the named label or default slot.
  * @returns The mounted host.
  */
-async function mount(props: Record<string, unknown> = {}, labelHtml = ''): Promise<Mounted> {
+async function mount(props: Record<string, unknown> = {}, contentHtml = ''): Promise<Mounted> {
   const template =
     `<div mol-sort-picker [value]="p['value']" [options]="p['options']" [label]="p['label']" ` +
     `[ariaLabel]="p['ariaLabel']" [labelPosition]="p['labelPosition']" [className]="p['className']">` +
-    `${labelHtml}</div>`
+    `${contentHtml}</div>`
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
@@ -156,14 +157,14 @@ async function mount(props: Record<string, unknown> = {}, labelHtml = ''): Promi
 const mounted: Mounted[] = []
 
 /**
- * Renders the picker with the given props and projected label content.
+ * Renders the picker with the given props and projected content.
  *
  * @param props - The picker props.
- * @param labelHtml - Projected `[slot=label]` content.
+ * @param contentHtml - Projected content in the named label or default slot.
  * @returns The mounted host.
  */
-const render = async (props: Record<string, unknown> = {}, labelHtml = ''): Promise<Mounted> => {
-  const m = await mount(props, labelHtml)
+const render = async (props: Record<string, unknown> = {}, contentHtml = ''): Promise<Mounted> => {
+  const m = await mount(props, contentHtml)
   mounted.push(m)
   return m
 }
@@ -205,6 +206,26 @@ describe('SortPicker', () => {
   it('forwards className', async () => {
     const m = await render({ value: 'recent', options, className: 'sp-cls' })
     expect(m.picker.getAttribute('class') ?? '').toContain('sp-cls')
+  })
+
+  it('renders children after the select and merges className with the wrapper classes', async () => {
+    const cm = getClassMap()
+    const { picker, setProps } = await render(
+      { value: 'recent', options, ariaLabel: 'Order', className: 'sp-cls' },
+      '<strong slot="label">Order</strong><em>Sort details</em>',
+    )
+    for (const [labelPosition, layoutClass] of [
+      ['inline', cm.flex({ align: 'center', gap: 'sm' })],
+      ['above', cm.stack(1)],
+    ] as const) {
+      await setProps({ labelPosition })
+      const select = picker.querySelector('select')
+      expect(Array.from(picker.classList).sort()).toEqual([layoutClass, 'sp-cls'].sort())
+      expect(picker.firstElementChild?.querySelector('strong')?.textContent).toBe('Order')
+      expect(select?.getAttribute('aria-label')).toBe('Order')
+      expect(picker.children[1]?.contains(select)).toBe(true)
+      expect(picker.children[2]?.outerHTML).toBe('<em>Sort details</em>')
+    }
   })
 
   it('renders a ReactNode label as JSX nodes, never "[object Object]"', async () => {

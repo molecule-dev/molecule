@@ -24,6 +24,8 @@ export interface NodeEditorPanelProps {
   closeAriaLabel?: string
   /** Tailwind width class fragment; defaults to `w-80` (20rem). */
   widthClass?: string
+  /** Extra classes merged onto the root `<aside>`. */
+  className?: string
 }
 
 /** Properties panel chrome. */
@@ -34,6 +36,7 @@ export function NodeEditorPanel({
   onClose,
   closeAriaLabel,
   widthClass,
+  className,
 }: NodeEditorPanelProps): JSX.Element {
   const footer = slot(footerProp)
   const cm = getClassMap()
@@ -45,6 +48,7 @@ export function NodeEditorPanel({
         cm.flex({ direction: 'col' }),
         widthClass ? widthClass : cm.w(80),
         cm.nodeEditorPanelAside,
+        className,
       )}
     >
       <Box

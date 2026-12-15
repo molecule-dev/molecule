@@ -30,6 +30,18 @@ const { PresenceDot } = await import('../PresenceDot.js')
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(el)
 
 describe('PresenceDot', () => {
+  it('renders children inside the presence dot and merges className on the root', () => {
+    const markup = html(
+      createElement(
+        PresenceDot,
+        { status: 'online', className: 'dot-cls' },
+        createElement('em', null, 'Available'),
+      ),
+    )
+    expect(markup).toContain('class="progressColor-success dot-cls"')
+    expect(markup).toMatch(/<span[^>]*><em>Available<\/em><\/span>/)
+  })
+
   it('renders role="status" with a default presence aria-label', () => {
     const markup = html(createElement(PresenceDot, { status: 'online' }))
     expect(markup).toContain('role="status"')

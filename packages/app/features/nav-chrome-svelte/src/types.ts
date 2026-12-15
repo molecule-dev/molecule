@@ -54,6 +54,8 @@ export interface FooterLink {
 
 /** Props for {@link AppShellTopNav}. */
 export interface AppShellTopNavProps {
+  /** Composable children rendered inside the top navigation bar. */
+  children?: Snippet | string
   /** Left-side brand / logo slot. */
   logo?: Snippet | string
   /** Centre nav items (usually the primary app sections). */
@@ -70,8 +72,10 @@ export interface AppShellTopNavProps {
 
 /** Props for {@link AppShellBottomNav}. */
 export interface AppShellBottomNavProps {
-  /** Tab items (typically 3–5 primary destinations). */
-  items: NavItem[]
+  /** Composable children rendered inside the bottom nav bar. */
+  children?: Snippet | string
+  /** Tab items (typically 3–5 primary destinations; optional when composing with `children`). */
+  items?: NavItem[]
   /** Which item is currently active (by `id`). */
   activeId?: string
   /** Called when an item is clicked. */
@@ -82,6 +86,8 @@ export interface AppShellBottomNavProps {
 
 /** Props for {@link AppShellSideNav}. */
 export interface AppShellSideNavProps {
+  /** Composable children rendered inside the sidebar. */
+  children?: Snippet | string
   /** Nav content: either a flat list of items or grouped sections. */
   items?: NavItem[]
   /** Grouped nav sections. */
@@ -100,6 +106,8 @@ export interface AppShellSideNavProps {
 
 /** Props for {@link AppShellFooter}. */
 export interface AppShellFooterProps {
+  /** Content to compose directly inside the footer. */
+  children?: Snippet | string
   /** Optional brand / logo. */
   logo?: Snippet | string
   /** Optional copyright text. */
@@ -110,4 +118,44 @@ export interface AppShellFooterProps {
   right?: Snippet | string
   /** Extra classes. */
   className?: string
+}
+
+/** Props for {@link AppShellFooterBrand}. */
+export interface AppShellFooterBrandProps {
+  /** Region content. */
+  children?: Snippet | string
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link AppShellFooterCopyright}. */
+export interface AppShellFooterCopyrightProps {
+  /** Region content. */
+  children?: Snippet | string
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link AppShellFooterLinks}. */
+export interface AppShellFooterLinksProps {
+  /** Region content. */
+  children?: Snippet | string
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link AppShellFooterActions}. */
+export interface AppShellFooterActionsProps {
+  /** Region content. */
+  children?: Snippet | string
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
 }

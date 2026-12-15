@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 
 import { getClassMap } from '@molecule/app-ui'
 import { Box, Text } from '@molecule/app-ui-react/elements'
@@ -23,6 +23,8 @@ export interface StatusTimelineProps {
   className?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
+  /** Optional children rendered inside the `<ol>` list. */
+  children?: ReactNode
 }
 
 /**
@@ -40,6 +42,7 @@ export function StatusTimeline({
   ariaLabel,
   className,
   dataMolId,
+  children,
 }: StatusTimelineProps): JSX.Element {
   const cm = getClassMap()
   const currentIdx = steps.findIndex((s) => s.key === currentKey)
@@ -76,6 +79,7 @@ export function StatusTimeline({
           </Box>
         )
       })}
+      {children}
     </Box>
   )
 }

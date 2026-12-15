@@ -6,7 +6,7 @@
 import { defineComponent, h, type VNode } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
-import { useTranslation } from '@molecule/app-vue'
+import { toChildArray, useTranslation } from '@molecule/app-vue'
 
 /**
  * Renders a horizontal rule with centered label text — the "or
@@ -25,9 +25,10 @@ export const OAuthDivider = defineComponent({
   props: {
     labelKey: { type: String, default: 'oauth.orContinueWith' },
     labelDefault: { type: String, default: 'or continue with' },
+    children: null,
     className: String,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     return (): VNode =>
@@ -39,6 +40,7 @@ export const OAuthDivider = defineComponent({
         [
           h('span', { class: cm.cn(cm.flex1, cm.separator()) }),
           h('span', t(props.labelKey, {}, { defaultValue: props.labelDefault })),
+          ...toChildArray(slots.default ? slots.default() : props.children),
           h('span', { class: cm.cn(cm.flex1, cm.separator()) }),
         ],
       )

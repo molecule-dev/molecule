@@ -76,6 +76,7 @@ export const MarginNotes: Component<MarginNotesProps> = (props) => {
     'className',
     'style',
     'webStyle',
+    'children',
   ])
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -444,6 +445,7 @@ export const MarginNotes: Component<MarginNotesProps> = (props) => {
           }}
         </For>
       </div>
+      {props.children}
       <Show when={hasNotes()}>
         {/* Room for the phone bar, so it never covers the last paragraph. */}
         <div

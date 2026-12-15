@@ -16,6 +16,7 @@
     onCardClick,
     renderHeaderActions,
     renderFooter,
+    children,
     className,
   }: KanbanBoardProps = $props()
 
@@ -78,4 +79,9 @@
       </KanbanColumn>
     </div>
   {/each}
+  {#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
+  {/if}
 </div>

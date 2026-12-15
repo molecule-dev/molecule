@@ -17,10 +17,10 @@
 import { getIcon } from 'material-file-icons'
 import { createEffect, createMemo, createSignal, type JSX, onCleanup } from 'solid-js'
 
-import type { QuickOpenProps } from '@molecule/app-ide-panel-logic'
 import { getLogger } from '@molecule/app-logger'
 import { useHttpClient, useTranslation } from '@molecule/app-solid'
 
+import type { QuickOpenProps } from '../types.js'
 import type { QuickPickerItem } from './QuickPicker.jsx'
 import { QuickPicker } from './QuickPicker.jsx'
 
@@ -83,6 +83,7 @@ export function QuickOpen(props: QuickOpenProps): JSX.Element {
 
   return (
     <QuickPicker
+      className={props.className}
       items={items()}
       placeholder={t('ide.quickOpen.placeholder', undefined, {
         defaultValue: 'Search files by name…',
@@ -93,6 +94,8 @@ export function QuickOpen(props: QuickOpenProps): JSX.Element {
       }}
       onDismiss={props.onDismiss}
       loading={loading()}
-    />
+    >
+      {props.children}
+    </QuickPicker>
   )
 }

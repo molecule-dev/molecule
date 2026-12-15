@@ -53,4 +53,5 @@
  */
 
 export * from './share-link-card.component.js'
+export * from './share-link-card-parts.component.js'
 export * from './types.js'

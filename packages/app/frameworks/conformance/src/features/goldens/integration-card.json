@@ -1,6 +1,11 @@
 {
  "exports": [
-  "IntegrationCard"
+  "IntegrationCard",
+  "IntegrationCardActions",
+  "IntegrationCardBody",
+  "IntegrationCardDescription",
+  "IntegrationCardIcon",
+  "IntegrationCardTitle"
  ],
  "values": {},
  "cases": {
@@ -245,10 +250,45 @@
     ],
     "calls": []
    },
+   "compound children alone": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 ccf44c99b cdccefb20\" data-mol-id=\"custom\">\n<div class=\"ca596e575\">\nLogo\n</div>\n<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\">\nCalendar\n</h3>\n<p class=\"c445db9b9\">\nUpcoming events\n</p>\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<button>\nConnect\n</button>\n</div>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children after legacy content": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c42740ba6 c9366def6 cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\">\nCalendar\n</h3>\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<span class=\"c4647f690 c7f74399a\">\nNot connected\n</span>\n</div>\n</div>\n</div>\nMore details\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "explicit status alongside children": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c42740ba6 c9366def6 cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<span class=\"c4647f690 c7f74399a\">\nConnected\n</span>\n</div>\n</div>\n</div>\nMore details\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "empty legacy slots alongside children": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\nMore details\n</div>\n@route /"
+    ],
+    "calls": []
+   },
    "title only, then a locale switch": {
     "snapshots": [
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c42740ba6 c9366def6 cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\">\nSlack\n</h3>\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<span class=\"c4647f690 c7f74399a\">\nNot connected\n</span>\n</div>\n</div>\n</div>\n</div>\n@route /",
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c42740ba6 c9366def6 cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\">\nSlack\n</h3>\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<span class=\"c4647f690 c7f74399a\">\n⟦Not connected⟧\n</span>\n</div>\n</div>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "compound children alone, then children change": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 ccf44c99b cdccefb20\" data-mol-id=\"custom\">\n<div class=\"ca596e575\">\nLogo\n</div>\n<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\">\nCalendar\n</h3>\n<p class=\"c445db9b9\">\nUpcoming events\n</p>\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<button>\nConnect\n</button>\n</div>\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 ccf44c99b cdccefb20\" data-mol-id=\"custom\">\n<div class=\"ca596e575\">\nLogo\n</div>\n<div class=\"ca596e575\">\nLogo\n</div>\n<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\">\nCalendar\n</h3>\n<p class=\"c445db9b9\">\nUpcoming events\n</p>\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<button>\nConnect\n</button>\n</div>\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 ccf44c99b cdccefb20\" data-mol-id=\"custom\">\n<div class=\"ca596e575\">\nLogo\n</div>\n<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\">\nCalendar\n</h3>\n<p class=\"c445db9b9\">\nUpcoming events\n</p>\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<button>\nConnect\n</button>\n</div>\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 ccf44c99b cdccefb20\" data-mol-id=\"custom\">\n<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\">\nCalendar\n</h3>\n<p class=\"c445db9b9\">\nUpcoming events\n</p>\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<button>\nConnect\n</button>\n</div>\n</div>\n<div class=\"ca596e575\">\nLogo\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 ccf44c99b cdccefb20\" data-mol-id=\"custom\">\n<div class=\"c42740ba6 c9366def6 cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\">\n</h3>\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<span class=\"c4647f690 c7f74399a\">\nNot connected\n</span>\n</div>\n</div>\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 ccf44c99b cdccefb20\" data-mol-id=\"custom\">\n<div class=\"ca596e575\">\nLogo\n</div>\n<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\">\nCalendar\n</h3>\n<p class=\"c445db9b9\">\nUpcoming events\n</p>\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<button>\nConnect\n</button>\n</div>\n</div>\n</div>\n@route /"
     ],
     "calls": []
    },
@@ -311,6 +351,208 @@
     "snapshots": [
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c42740ba6 c9366def6 cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<div class=\"ca596e575\">\n<span data-icon>\n🔌\n</span>\n</div>\n<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\">\n<strong data-node=\"title\">\nSlack\n</strong>\n</h3>\n<p class=\"c445db9b9\">\n<em data-node=\"description\">\nTeam notifications\n<i data-parity-lifetime=\"description\" data-parity-ordinal=\"1\">\n</i>\n</em>\n</p>\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<span class=\"c4647f690 c7f74399a\">\nNot connected\n</span>\n</div>\n</div>\n</div>\n</div>\n@route /\n@lifetime description created=1 disposed=0",
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c42740ba6 c9366def6 cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<div class=\"ca596e575\">\n<span data-icon>\n🔌\n</span>\n</div>\n<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\">\n<strong data-node=\"title\">\nSlack\n</strong>\n</h3>\n<p class=\"c445db9b9\">\n<em data-node=\"description\">\nTeam notifications\n<i data-parity-lifetime=\"description\" data-parity-ordinal=\"1\">\non\n</i>\n</em>\n</p>\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<span class=\"c4647f690 c7f74399a\">\nNot connected\n</span>\n</div>\n</div>\n</div>\n</div>\n@route /\n@lifetime description created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "compound children alone, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 ccf44c99b cdccefb20\" data-mol-id=\"custom\">\n<div class=\"ca596e575\">\nLogo\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\">\nCalendar\n</h3>\n<p class=\"c445db9b9\">\nUpcoming events\n</p>\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<button>\nConnect\n</button>\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 ccf44c99b cdccefb20\" data-mol-id=\"custom\">\n<div class=\"ca596e575\">\nLogo\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n<div class=\"c2cbb8333 c9566e21c cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\">\nCalendar\n</h3>\n<p class=\"c445db9b9\">\nUpcoming events\n</p>\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<button>\nConnect\n</button>\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "IntegrationCardActions": {
+   "renders children and merges classes": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ca2cca595 ccae02ff2 cd9b20003\" data-mol-id=\"region\">\n<strong>\nCalendar\n</strong>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children and merges classes, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ca2cca595 ccae02ff2 cd9b20003\" data-mol-id=\"region\">\n<strong>\nCalendar\n</strong>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ca2cca595 ccae02ff2 cd9b20003\" data-mol-id=\"region\">\n<strong>\nCalendar\n</strong>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children and merges classes, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ca2cca595 ccae02ff2 cd9b20003\" data-mol-id=\"region\">\n<strong>\nCalendar\n</strong>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ca2cca595 ccae02ff2 cd9b20003\" data-mol-id=\"region\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ca2cca595 ccae02ff2 cd9b20003\" data-mol-id=\"region\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ca2cca595 ccae02ff2 cd9b20003\" data-mol-id=\"region\">\n<strong>\nCalendar\n</strong>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children and merges classes, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ca2cca595 ccae02ff2 cd9b20003\" data-mol-id=\"region\">\n<strong>\nCalendar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ca2cca595 ccae02ff2 cd9b20003\" data-mol-id=\"region\">\n<strong>\nCalendar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children and merges classes, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ca2cca595 ccae02ff2 cd9b20003\" data-mol-id=\"region\">\n<strong>\nCalendar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ca2cca595 ccae02ff2 cd9b20003\" data-mol-id=\"region\">\n<strong>\nCalendar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ca2cca595 ccae02ff2 cd9b20003\" data-mol-id=\"region\">\n<strong>\nCalendar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "IntegrationCardBody": {
+   "renders children and merges classes": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9566e21c ca2cca595 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"region\">\n<strong>\nCalendar\n</strong>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children and merges classes, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9566e21c ca2cca595 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"region\">\n<strong>\nCalendar\n</strong>\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c9566e21c ca2cca595 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"region\">\n<strong>\nCalendar\n</strong>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children and merges classes, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9566e21c ca2cca595 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"region\">\n<strong>\nCalendar\n</strong>\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c9566e21c ca2cca595 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"region\">\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c9566e21c ca2cca595 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"region\">\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c9566e21c ca2cca595 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"region\">\n<strong>\nCalendar\n</strong>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children and merges classes, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9566e21c ca2cca595 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"region\">\n<strong>\nCalendar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c2cbb8333 c9566e21c ca2cca595 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"region\">\n<strong>\nCalendar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children and merges classes, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9566e21c ca2cca595 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"region\">\n<strong>\nCalendar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c2cbb8333 c9566e21c ca2cca595 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"region\">\n<strong>\nCalendar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c2cbb8333 c9566e21c ca2cca595 cb5823274 cbaac6b89 ccae02ff2\" data-mol-id=\"region\">\n<strong>\nCalendar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "IntegrationCardDescription": {
+   "renders children and merges classes": {
+    "snapshots": [
+     "<p class=\"c445db9b9 ca2cca595\" data-mol-id=\"region\">\n<strong>\nCalendar\n</strong>\n</p>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children and merges classes, then a locale switch": {
+    "snapshots": [
+     "<p class=\"c445db9b9 ca2cca595\" data-mol-id=\"region\">\n<strong>\nCalendar\n</strong>\n</p>\n@route /",
+     "<p class=\"c445db9b9 ca2cca595\" data-mol-id=\"region\">\n<strong>\nCalendar\n</strong>\n</p>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children and merges classes, then children emptied and refilled": {
+    "snapshots": [
+     "<p class=\"c445db9b9 ca2cca595\" data-mol-id=\"region\">\n<strong>\nCalendar\n</strong>\n</p>\n@route /",
+     "<p class=\"c445db9b9 ca2cca595\" data-mol-id=\"region\">\n</p>\n@route /",
+     "<p class=\"c445db9b9 ca2cca595\" data-mol-id=\"region\">\n</p>\n@route /",
+     "<p class=\"c445db9b9 ca2cca595\" data-mol-id=\"region\">\n<strong>\nCalendar\n</strong>\n</p>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children and merges classes, with a stateful children": {
+    "snapshots": [
+     "<p class=\"c445db9b9 ca2cca595\" data-mol-id=\"region\">\n<strong>\nCalendar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</p>\n@route /\n@lifetime children created=1 disposed=0",
+     "<p class=\"c445db9b9 ca2cca595\" data-mol-id=\"region\">\n<strong>\nCalendar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</p>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children and merges classes, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<p class=\"c445db9b9 ca2cca595\" data-mol-id=\"region\">\n<strong>\nCalendar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</p>\n@route /\n@lifetime children created=1 disposed=0",
+     "<p class=\"c445db9b9 ca2cca595\" data-mol-id=\"region\">\n<strong>\nCalendar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</p>\n@route /\n@lifetime children created=1 disposed=0",
+     "<p class=\"c445db9b9 ca2cca595\" data-mol-id=\"region\">\n<strong>\nCalendar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</p>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "IntegrationCardIcon": {
+   "renders children and merges classes": {
+    "snapshots": [
+     "<div class=\"ca2cca595 ca596e575\" data-mol-id=\"region\">\n<strong>\nCalendar\n</strong>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children and merges classes, then a locale switch": {
+    "snapshots": [
+     "<div class=\"ca2cca595 ca596e575\" data-mol-id=\"region\">\n<strong>\nCalendar\n</strong>\n</div>\n@route /",
+     "<div class=\"ca2cca595 ca596e575\" data-mol-id=\"region\">\n<strong>\nCalendar\n</strong>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children and merges classes, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"ca2cca595 ca596e575\" data-mol-id=\"region\">\n<strong>\nCalendar\n</strong>\n</div>\n@route /",
+     "<div class=\"ca2cca595 ca596e575\" data-mol-id=\"region\">\n</div>\n@route /",
+     "<div class=\"ca2cca595 ca596e575\" data-mol-id=\"region\">\n</div>\n@route /",
+     "<div class=\"ca2cca595 ca596e575\" data-mol-id=\"region\">\n<strong>\nCalendar\n</strong>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children and merges classes, with a stateful children": {
+    "snapshots": [
+     "<div class=\"ca2cca595 ca596e575\" data-mol-id=\"region\">\n<strong>\nCalendar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"ca2cca595 ca596e575\" data-mol-id=\"region\">\n<strong>\nCalendar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children and merges classes, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"ca2cca595 ca596e575\" data-mol-id=\"region\">\n<strong>\nCalendar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"ca2cca595 ca596e575\" data-mol-id=\"region\">\n<strong>\nCalendar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"ca2cca595 ca596e575\" data-mol-id=\"region\">\n<strong>\nCalendar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "IntegrationCardTitle": {
+   "renders children and merges classes": {
+    "snapshots": [
+     "<h3 class=\"c504afaf4 c7f74399a ca2cca595\" data-mol-id=\"region\">\n<strong>\nCalendar\n</strong>\n</h3>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children and merges classes, then a locale switch": {
+    "snapshots": [
+     "<h3 class=\"c504afaf4 c7f74399a ca2cca595\" data-mol-id=\"region\">\n<strong>\nCalendar\n</strong>\n</h3>\n@route /",
+     "<h3 class=\"c504afaf4 c7f74399a ca2cca595\" data-mol-id=\"region\">\n<strong>\nCalendar\n</strong>\n</h3>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children and merges classes, then children emptied and refilled": {
+    "snapshots": [
+     "<h3 class=\"c504afaf4 c7f74399a ca2cca595\" data-mol-id=\"region\">\n<strong>\nCalendar\n</strong>\n</h3>\n@route /",
+     "<h3 class=\"c504afaf4 c7f74399a ca2cca595\" data-mol-id=\"region\">\n</h3>\n@route /",
+     "<h3 class=\"c504afaf4 c7f74399a ca2cca595\" data-mol-id=\"region\">\n</h3>\n@route /",
+     "<h3 class=\"c504afaf4 c7f74399a ca2cca595\" data-mol-id=\"region\">\n<strong>\nCalendar\n</strong>\n</h3>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children and merges classes, with a stateful children": {
+    "snapshots": [
+     "<h3 class=\"c504afaf4 c7f74399a ca2cca595\" data-mol-id=\"region\">\n<strong>\nCalendar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</h3>\n@route /\n@lifetime children created=1 disposed=0",
+     "<h3 class=\"c504afaf4 c7f74399a ca2cca595\" data-mol-id=\"region\">\n<strong>\nCalendar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</h3>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children and merges classes, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<h3 class=\"c504afaf4 c7f74399a ca2cca595\" data-mol-id=\"region\">\n<strong>\nCalendar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</h3>\n@route /\n@lifetime children created=1 disposed=0",
+     "<h3 class=\"c504afaf4 c7f74399a ca2cca595\" data-mol-id=\"region\">\n<strong>\nCalendar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</h3>\n@route /\n@lifetime children created=1 disposed=0",
+     "<h3 class=\"c504afaf4 c7f74399a ca2cca595\" data-mol-id=\"region\">\n<strong>\nCalendar\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</h3>\n@route /\n@lifetime children created=1 disposed=0"
     ],
     "calls": []
    }

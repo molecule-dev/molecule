@@ -36,6 +36,7 @@
     onNodeClick,
     onNodeEdit,
     className,
+    children,
   }: MindMapCanvasProps = $props()
 
   const cm = $derived(getClassMap())
@@ -283,4 +284,9 @@
       {/if}
     {/each}
   </CanvasSurface>
+  {#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
+  {/if}
 </div>

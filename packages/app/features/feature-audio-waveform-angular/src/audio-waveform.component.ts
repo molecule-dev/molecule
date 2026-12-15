@@ -157,7 +157,8 @@ interface RegionRect {
           </g>
         }
       </svg>
-    }`,
+    }
+    <ng-content></ng-content>`,
 })
 export class AudioWaveform {
   /** Pre-computed peak amplitudes in playback order (clamped into `[0, 1]`). */

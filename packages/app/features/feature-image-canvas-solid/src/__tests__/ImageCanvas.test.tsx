@@ -364,4 +364,23 @@ describe('<ImageCanvas>', () => {
     HTMLCanvasElement.prototype.hasPointerCapture = vi.fn(() => false)
     expect(() => mount(() => <ImageCanvas src="data:image/png;base64,STUB" />)).not.toThrow()
   })
+
+  it('merges className onto the root element', () => {
+    stubCanvasContext()
+    const container = mount(() => (
+      <ImageCanvas src="data:image/png;base64,STUB" className="ic-custom" />
+    ))
+    const root = container.querySelector('[data-mol-id="image-canvas"]')
+    expect(root?.className.split(' ')).toContain('ic-custom')
+  })
+
+  it('renders children when provided', () => {
+    stubCanvasContext()
+    const container = mount(() => (
+      <ImageCanvas src="data:image/png;base64,STUB">
+        <div data-child="overlay">Crop overlay</div>
+      </ImageCanvas>
+    ))
+    expect(container.querySelector('[data-child="overlay"]')?.textContent).toBe('Crop overlay')
+  })
 })

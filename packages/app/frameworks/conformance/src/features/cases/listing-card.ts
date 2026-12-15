@@ -268,8 +268,41 @@ export const listingCardFeature: FeatureCases = {
           props: { title: 'Widget', className: 'parity-token' },
           interactions: [{ type: 'props', props: { className: 'other-token' } }],
         },
+        {
+          name: 'children compose the body without legacy wrappers',
+          props: { className: 'custom-body' },
+          children: [
+            { component: 'ListingCardTitle', children: ['Sea view'] },
+            { component: 'ListingCardSubtitle', children: ['Lisbon'] },
+            { component: 'ListingCardPrice', children: ['$120'] },
+            { component: 'ListingCardMeta', children: ['4.9 ★'] },
+          ],
+        },
+        {
+          name: 'custom children follow legacy body content',
+          props: { title: 'Widget', subtitle: 'Downtown' },
+          children: [{ tag: 'span', attrs: { 'data-extra': '' }, children: ['Verified'] }],
+        },
+        {
+          name: 'adding and removing children restores the original body',
+          props: { title: 'Widget' },
+          interactions: [
+            { type: 'children', children: [{ tag: 'em', children: ['Extra'] }] },
+            { type: 'children', children: [] },
+          ],
+        },
       ],
     },
+    ...['Title', 'Subtitle', 'Price', 'Meta'].map((region) => ({
+      component: `ListingCard${region}`,
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'custom-region', dataMolId: 'listing-region' },
+          children: [{ tag: 'strong', children: [region] }],
+        },
+      ],
+    })),
     {
       component: 'ListingCardActions',
       cases: [

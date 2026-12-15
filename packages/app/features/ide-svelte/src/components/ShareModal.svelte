@@ -19,38 +19,10 @@
   ClassMap can't express. All user-facing text goes through `t()`.
 -->
 <script module lang="ts">
-  import type { Snippet } from 'svelte'
+  import type * as types from '../types.js'
 
-  import type { ShareLinkResult, ShareRole } from '@molecule/app-ide-panel-logic'
-
-  /** Props for {@link ShareModal} — the React prop names, React's own contract. */
-  export interface ShareModalProps {
-    /** The project whose public link the modal manages. */
-    projectId: string
-    /** Role pre-selected in the create control (read ONCE by the manager). */
-    initialRole?: ShareRole
-    /**
-     * The roles this host's backend actually grants through a public link, in
-     * the order to offer them. Defaults to `[viewer]`.
-     */
-    roles?: readonly ShareRole[]
-    /** Whether the CALLER may manage share links at all. Defaults `true`. */
-    canManage?: boolean
-    /** Whether the caller may CREATE a link. Defaults to `canManage`. */
-    canCreate?: boolean
-    /** Whether the caller may REVOKE a link. Defaults to `canManage`. */
-    canRevoke?: boolean
-    /** Whether to render the public-link section. Defaults to `true`. */
-    showLinks?: boolean
-    /** Changing this value re-fetches the link list. */
-    refreshSignal?: number
-    /** Host sections rendered below the links, inside the dialog. */
-    children?: Snippet
-    /** Called when the modal should close (Escape, the backdrop, Done). */
-    onClose: () => void
-    /** Called after a link is created, with the created link. */
-    onCreated?: (result: ShareLinkResult) => void
-  }
+  /** Props for {@link ShareModal}. */
+  export type ShareModalProps = types.ShareModalProps
   let done = $state<HTMLButtonElement | null>(null)
   const doneTarget: OverlayTarget = {
     get current() {
@@ -77,6 +49,7 @@
     showLinks,
     refreshSignal,
     children,
+    className,
     onClose,
     onCreated,
   }: ShareModalProps = $props()
@@ -98,7 +71,7 @@
   title={t('ide.chat.share.heading', undefined, { defaultValue: 'Share project' })}
   showCloseButton={false}
   initialFocus={doneTarget}
-  className={cm.textSize('sm')}
+  className={cm.cn(cm.textSize('sm'), className)}
   data-mol-id="share-modal"
 >
   {#if linksShown}
@@ -123,7 +96,7 @@
     />
   {/if}
 
-  {#if children}{@render children?.()}{/if}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 
   <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px">
     <button

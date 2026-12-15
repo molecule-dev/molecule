@@ -28,10 +28,10 @@ export interface QuizOption {
  * `[slot=explanation]` content, or as plain strings.
  */
 export interface QuizCardProps {
-  /** The question text, projected as `[slot=question]` content or a string. */
+  /** The question text, projected as `[slot=question]` content or a string (optional when composing with `children`). */
   question?: unknown
-  /** Answer options. */
-  options: QuizOption[]
+  /** Answer options (optional when composing with `children`). */
+  options?: QuizOption[]
   /** Id of the correct option — when provided, the component reveals correct/incorrect on submit. */
   correctId?: string
   /** Called when the user submits an answer. */
@@ -44,4 +44,66 @@ export interface QuizCardProps {
   explanation?: unknown
   /** Extra classes. */
   className?: string
+  /** Custom card composition or additional content rendered below the quiz body, projected as default content. */
+  children?: unknown
+}
+
+/** Props accepted by {@link QuizCardHeader}. */
+export interface QuizCardHeaderProps {
+  /** Projected content of the header row. */
+  children?: unknown
+  /** Extra classes on the header row. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link QuizCardProgress}. */
+export interface QuizCardProgressProps {
+  /** Projected content of the progress display. */
+  children?: unknown
+  /** Extra classes on the progress display. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link QuizCardQuestion}. */
+export interface QuizCardQuestionProps {
+  /** Projected content of the question heading. */
+  children?: unknown
+  /** Extra classes on the question heading. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link QuizCardOptions}. */
+export interface QuizCardOptionsProps {
+  /** Projected option elements inside the options container. */
+  children?: unknown
+  /** Extra classes on the options container. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link QuizCardExplanation}. */
+export interface QuizCardExplanationProps {
+  /** Projected content of the explanation paragraph. */
+  children?: unknown
+  /** Extra classes on the explanation paragraph. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link QuizCardFooter}. */
+export interface QuizCardFooterProps {
+  /** Projected content of the footer row. */
+  children?: unknown
+  /** Extra classes on the footer row. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
 }

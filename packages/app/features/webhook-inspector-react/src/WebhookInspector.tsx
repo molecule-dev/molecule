@@ -39,6 +39,8 @@ export interface WebhookInspectorProps {
   selectedId?: string
   /** Extra classes. */
   className?: string
+  /** Optional composable child content rendered inside the inspector after the delivery rows. */
+  children?: ReactNode
 }
 
 /**
@@ -69,6 +71,7 @@ export function WebhookInspector({
   onSelect,
   selectedId,
   className,
+  children,
 }: WebhookInspectorProps): ReactNode {
   const { t } = useTranslation()
   const cm = getClassMap()
@@ -198,6 +201,7 @@ export function WebhookInspector({
           </Box>
         )
       })}
+      {children}
     </Box>
   )
 }

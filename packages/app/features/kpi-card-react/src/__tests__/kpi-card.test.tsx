@@ -59,10 +59,25 @@ vi.mock('@molecule/app-ui-react', async (importOriginal) => ({
 const { KpiCard } = await import('../KpiCard.js')
 const { KpiCardTrend } = await import('../KpiCardTrend.js')
 const { KpiCardGrid } = await import('../KpiCardGrid.js')
+const { KpiCardHeader, KpiCardTitle, KpiCardValue } = await import('../index.js')
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(el)
 
 describe('KpiCardTrend', () => {
+  it('renders children after the trend delta', () => {
+    const markup = html(
+      createElement(KpiCardTrend, {
+        delta: 0,
+        className: 'custom-trend',
+        dataMolId: 'trend',
+        children: createElement('strong', null, 'Unchanged'),
+      }),
+    )
+    expect(markup).toContain('custom-trend')
+    expect(markup).toContain('data-mol-id="trend"')
+    expect(markup).toContain('0%</span><strong>Unchanged</strong>')
+  })
+
   it('derives "up" (▲) from a positive delta', () => {
     expect(html(createElement(KpiCardTrend, { delta: 12.3 }))).toContain('▲')
   })
@@ -130,6 +145,41 @@ describe('KpiCardGrid', () => {
 })
 
 describe('KpiCard', () => {
+  it('renders compound children directly inside the card', () => {
+    const markup = html(
+      createElement(
+        KpiCard,
+        { className: 'custom-card' },
+        createElement(
+          KpiCardHeader,
+          { className: 'custom-header', dataMolId: 'header' },
+          createElement(KpiCardTitle, { upperLabel: true }, 'Active users'),
+        ),
+        createElement(KpiCardValue, { emphasizeValue: true }, '0'),
+      ),
+    )
+    expect(markup).toContain('custom-card')
+    expect(markup).toContain('custom-header')
+    expect(markup).toContain('data-mol-id="header"')
+    expect(markup).toContain('cm-fontWeight-extrabold')
+    expect(markup).toContain('>Active users</span>')
+    expect(markup).toContain('>0</div>')
+    expect(markup).not.toContain('cm-stack')
+  })
+
+  it('renders children alongside legacy card content', () => {
+    const markup = html(
+      createElement(KpiCard, {
+        title: 'Active users',
+        value: 0,
+        children: createElement('em', null, 'Estimated'),
+      }),
+    )
+    expect(markup).toContain('>Active users</span>')
+    expect(markup).toContain('>0</div>')
+    expect(markup).toContain('</div><em>Estimated</em>')
+  })
+
   it('renders title and value', () => {
     const markup = html(createElement(KpiCard, { title: 'Revenue', value: '$1,200' }))
     expect(markup).toContain('Revenue')

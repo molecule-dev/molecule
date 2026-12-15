@@ -2,6 +2,7 @@ import { Component, DestroyRef, ElementRef, inject, type OnInit, Renderer2 } fro
 
 import { useLocation, useRouterInstance } from '@molecule/app-angular'
 import { followRouterLink } from '@molecule/app-routing'
+import { getClassMap, hasClassMap } from '@molecule/app-ui'
 
 /**
  * SafeLink component — the Angular counterpart of
@@ -29,7 +30,7 @@ import { followRouterLink } from '@molecule/app-routing'
   inputs: ['to', 'replace', 'state', 'className'],
   host: {
     '[attr.href]': 'target()',
-    '[class]': 'className',
+    '[class]': 'classes()',
   },
   template: `<ng-content></ng-content>`,
 })
@@ -48,6 +49,16 @@ export class SafeLink implements OnInit {
   private readonly element = inject<ElementRef<HTMLAnchorElement>>(ElementRef)
   private readonly renderer = inject(Renderer2)
   private readonly destroyRef = inject(DestroyRef)
+
+  /**
+   * Resolves the supplied classes when the app has a ClassMap bonded.
+   * @returns The anchor's classes.
+   */
+  classes(): string | undefined {
+    const { className } = this
+    const cm = className !== undefined && hasClassMap() ? getClassMap() : undefined
+    return cm?.cn(className) ?? className
+  }
 
   /**
    * The anchor's destination with the same-path `#top` fragment applied (a

@@ -24,8 +24,8 @@ export interface SubscriptionPlanCardProps {
   price?: unknown
   /** Billing interval label — a string input, or `[slot=interval]` content. */
   interval?: unknown
-  /** Bullet feature list; a node entry is a projected template. */
-  features: unknown[]
+  /** Bullet feature list; a node entry is a projected template. Optional when composing freely with `children`. */
+  features?: unknown[]
   /** Primary CTA button label — a string input, or `[slot=ctaLabel]` content. */
   ctaLabel?: unknown
   /** Click / nav handler (receives the click event, as React's CTA does). */
@@ -36,6 +36,98 @@ export interface SubscriptionPlanCardProps {
   recommended?: boolean
   /** Optional badge content — a string input, or `[slot=badge]` content. */
   badge?: unknown
+  /** Custom or additional card content projected as default content. */
+  children?: unknown
   /** Extra classes on the card. */
   className?: string
+}
+
+/** Props for {@link SubscriptionPlanCardHeader}. */
+export interface SubscriptionPlanCardHeaderProps {
+  /** Header content projected as default content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link SubscriptionPlanCardBadge}. */
+export interface SubscriptionPlanCardBadgeProps {
+  /** Badge content projected as default content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link SubscriptionPlanCardTitle}. */
+export interface SubscriptionPlanCardTitleProps {
+  /** Plan title content projected as default content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link SubscriptionPlanCardDescription}. */
+export interface SubscriptionPlanCardDescriptionProps {
+  /** Supporting plan description content projected as default content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link SubscriptionPlanCardPrice}. */
+export interface SubscriptionPlanCardPriceProps {
+  /** Price row content projected as default content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link SubscriptionPlanCardAmount}. */
+export interface SubscriptionPlanCardAmountProps {
+  /** Primary price amount content projected as default content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link SubscriptionPlanCardInterval}. */
+export interface SubscriptionPlanCardIntervalProps {
+  /** Billing interval content projected as default content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link SubscriptionPlanCardFeatures}. */
+export interface SubscriptionPlanCardFeaturesProps {
+  /** Feature list items projected as default content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link SubscriptionPlanCardFooter}. */
+export interface SubscriptionPlanCardFooterProps {
+  /** Footer / CTA actions content projected as default content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
 }

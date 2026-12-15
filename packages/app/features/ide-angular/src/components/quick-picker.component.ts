@@ -66,6 +66,8 @@ export interface QuickPickerItem {
  * React prop names.
  */
 export interface QuickPickerProps {
+  /** Content projected into the component. */
+  children?: unknown
   /** Items to display and filter. */
   items: QuickPickerItem[]
   /** Placeholder text for the search input. */
@@ -120,7 +122,7 @@ const STYLES = {
   inputs: ['items', 'placeholder', 'onSelect', 'onDismiss', 'loading', 'initialQuery', 'className'],
   hostDirectives: [MolPlacement],
   // prettier-ignore
-  template: `<mol-modal [open]="true" [initialFocus]="inputTarget" [showCloseButton]="false" [centered]="!isNarrow()" (close)="onDismiss()" [attr.aria-label]="t('ide.quickPicker.label', undefined, { defaultValue: 'Quick picker' })" [className]="className" [style]="panelStyle()"><input #input type="text" [value]="query" [attr.value]="query" (input)="onSearch($event)" (keydown)="handleKeyDown($event)" [attr.placeholder]="placeholderText()" [attr.style]="inputStyle()" /><div #list [attr.style]="listStyle()">@if (loading) {<div [attr.style]="s.stateRow">{{ t('ide.quickPicker.loading', undefined, { defaultValue: 'Loading…' }) }}</div>} @else if (filtered().length === 0) {<div [attr.style]="s.stateRow">{{ t('ide.quickPicker.noResults', undefined, { defaultValue: 'No matching results' }) }}</div>} @else {@for (item of filtered(); track item.id; let i = $index) {<button type="button" [attr.data-mol-id]="'quick-picker-item-' + item.id" (click)="pick(item)" (keydown)="handleKeyDown($event)" (mouseenter)="highlight(i)" [class]="cm.touchTargetCompact" [attr.style]="rowStyle(item, i)">@if (item.icon != null) {@if (isTemplate(item.icon)) {<ng-container [ngTemplateOutlet]="templateOf(item.icon)"></ng-container>}@else {{{ textOf(item.icon) }}}}<span [attr.style]="s.label">{{ item.label }}</span>@if (item.detail) {<span [attr.style]="s.detail">{{ item.detail }}</span>}</button>}}</div></mol-modal>`,
+  template: `<mol-modal [open]="true" [initialFocus]="inputTarget" [showCloseButton]="false" [centered]="!isNarrow()" (close)="onDismiss()" [attr.aria-label]="t('ide.quickPicker.label', undefined, { defaultValue: 'Quick picker' })" [className]="className" [style]="panelStyle()"><input #input type="text" [value]="query" [attr.value]="query" (input)="onSearch($event)" (keydown)="handleKeyDown($event)" [attr.placeholder]="placeholderText()" [attr.style]="inputStyle()" /><div #list [attr.style]="listStyle()">@if (loading) {<div [attr.style]="s.stateRow">{{ t('ide.quickPicker.loading', undefined, { defaultValue: 'Loading…' }) }}</div>} @else if (filtered().length === 0) {<div [attr.style]="s.stateRow">{{ t('ide.quickPicker.noResults', undefined, { defaultValue: 'No matching results' }) }}</div>} @else {@for (item of filtered(); track item.id; let i = $index) {<button type="button" [attr.data-mol-id]="'quick-picker-item-' + item.id" (click)="pick(item)" (keydown)="handleKeyDown($event)" (mouseenter)="highlight(i)" [class]="cm.touchTargetCompact" [attr.style]="rowStyle(item, i)">@if (item.icon != null) {@if (isTemplate(item.icon)) {<ng-container [ngTemplateOutlet]="templateOf(item.icon)"></ng-container>}@else {{{ textOf(item.icon) }}}}<span [attr.style]="s.label">{{ item.label }}</span>@if (item.detail) {<span [attr.style]="s.detail">{{ item.detail }}</span>}</button>}}</div><ng-content></ng-content></mol-modal>`,
 })
 export class QuickPicker implements OnInit, OnChanges {
   /** The items to display and filter. */

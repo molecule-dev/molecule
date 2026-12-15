@@ -166,6 +166,7 @@ export const AppFooter: Component<AppFooterProps> = (props) => {
           <Icon name="globe" size={14} /> {currentLocaleName()}
         </button>
         <span class={cm.footerLink}>{version()}</span>
+        {props.children}
       </footer>
       {legalMode() === 'modal' && (
         <>

@@ -45,6 +45,60 @@ export interface ContentPageShellProps {
   bare?: boolean
   /** Container width passed to ClassMap `container({ size })`. Defaults to `'md'`. */
   containerSize?: 'sm' | 'md' | 'lg' | 'xl'
+  /** Extra classes merged onto the outer shell wrapper. */
+  className?: string
+}
+
+/** Props accepted by {@link ContentPageShellHero}. */
+export interface ContentPageShellHeroProps {
+  /** Hero band content (default projection). */
+  children?: unknown
+  /** Extra classes merged onto the hero section. */
+  className?: string
+  /** `data-mol-id` applied to the hero section. */
+  dataMolId?: string
+  /** Container width passed to ClassMap `container({ size })`. Defaults to `'md'`. */
+  containerSize?: 'sm' | 'md' | 'lg' | 'xl'
+}
+
+/** Props accepted by {@link ContentPageShellEyebrow}. */
+export interface ContentPageShellEyebrowProps {
+  /** Eyebrow content (default projection). */
+  children?: unknown
+  /** Extra classes merged onto the eyebrow element. */
+  className?: string
+  /** `data-mol-id` applied to the eyebrow element. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link ContentPageShellTitle}. */
+export interface ContentPageShellTitleProps {
+  /** Title content (default projection). */
+  children?: unknown
+  /** Extra classes merged onto the title heading. */
+  className?: string
+  /** `data-mol-id` applied to the title heading. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link ContentPageShellSubtitle}. */
+export interface ContentPageShellSubtitleProps {
+  /** Subtitle content (default projection). */
+  children?: unknown
+  /** Extra classes merged onto the subtitle paragraph. */
+  className?: string
+  /** `data-mol-id` applied to the subtitle paragraph. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link ContentPageShellBody}. */
+export interface ContentPageShellBodyProps {
+  /** Surface card body content (default projection). */
+  children?: unknown
+  /** Extra classes merged onto the surface card wrapper. */
+  className?: string
+  /** `data-mol-id` applied to the surface card wrapper. */
+  dataMolId?: string
 }
 
 /**
@@ -71,6 +125,10 @@ export interface LegalContentPageProps {
   eyebrowKey?: string
   /** Default eyebrow text. Defaults to `Legal`. */
   eyebrowDefault?: string
+  /** Additional content rendered inside the page body after the legal copy (default projection). */
+  children?: unknown
+  /** Extra classes merged onto the outer shell wrapper. */
+  className?: string
 }
 
 /** Shared options for the legal-modal hook + component. */
@@ -128,12 +186,16 @@ export interface LegalModalsApi {
 export interface LegalModalLinksProps extends UseLegalModalsOptions {
   /** className applied to each trigger `<button>` (match the footer's link style). */
   linkClassName?: string
+  /** Extra classes merged onto each trigger `<button>`. */
+  className?: string
   /** Which links to render. Defaults to `'both'`. */
   show?: 'both' | 'privacy' | 'terms'
   /** Override the Privacy label, projected as `[slot=privacyLabel]` content. */
   privacyLabel?: unknown
   /** Override the Terms label, projected as `[slot=termsLabel]` content. */
   termsLabel?: unknown
+  /** Additional links or content rendered beside the triggers (default projection). */
+  children?: unknown
 }
 
 /**
@@ -155,6 +217,8 @@ export interface LegalPageLayoutProps {
   mainClassName?: string
   /** Override the body wrapper's className. */
   bodyClassName?: string
+  /** Extra classes merged onto the root `<main>` element. */
+  className?: string
 }
 
 /**
@@ -168,6 +232,8 @@ export interface LegalPageSectionProps {
   children?: unknown
   /** Stack gap between heading and body (ClassMap `stack()`). Defaults to 2. */
   stackGap?: SpacingScale
+  /** Extra classes merged onto the root `<section>` element. */
+  className?: string
 }
 
 /** Props accepted by {@link PlanUpdatedPage}. */
@@ -196,6 +262,10 @@ export interface PlanUpdatedPageProps {
    * only for apps that grant the plan some other way.
    */
   verify?: boolean
+  /** Additional content rendered inside the page body (default projection). */
+  children?: unknown
+  /** Extra classes merged onto the root container. */
+  className?: string
 }
 
 /**
@@ -215,6 +285,8 @@ export interface PrivacyPageProps {
   children?: unknown
   /** Stack gap between body children. */
   stackGap?: SpacingScale
+  /** Extra classes merged onto the root `<main>` element. */
+  className?: string
 }
 
 /**
@@ -234,4 +306,6 @@ export interface TermsPageProps {
   children?: unknown
   /** Stack gap between body children. */
   stackGap?: SpacingScale
+  /** Extra classes merged onto the root `<main>` element. */
+  className?: string
 }

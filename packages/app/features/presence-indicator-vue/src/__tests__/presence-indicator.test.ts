@@ -63,6 +63,20 @@ const render = (
 }
 
 describe('PresenceDot', () => {
+  it('renders children inside the presence dot and merges className on the root', () => {
+    const props = { status: 'online', className: 'dot-cls' }
+    const withSlot = render(
+      PresenceDot,
+      { ...props, children: 'Fallback' },
+      { default: () => [h('em', 'Available')] },
+    )
+    const withProp = render(PresenceDot, { ...props, children: h('em', 'Available') })
+    for (const markup of [withSlot, withProp]) {
+      expect(markup).toContain('class="progressColor-success dot-cls"')
+      expect(markup).toMatch(/<span[^>]*><em>Available<\/em><\/span>/)
+    }
+  })
+
   it('renders role="status" with a default presence aria-label', () => {
     const markup = render(PresenceDot, { status: 'online' })
     expect(markup).toContain('role="status"')

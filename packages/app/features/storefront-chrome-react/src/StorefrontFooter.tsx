@@ -6,17 +6,32 @@
 
 import type { ReactElement, ReactNode } from 'react'
 
+import { slot } from '@molecule/app-react/render'
 import { getClassMap } from '@molecule/app-ui'
-import { Box, Link, Text } from '@molecule/app-ui-react/elements'
+import { Box, Link } from '@molecule/app-ui-react/elements'
 
+import {
+  StorefrontFooterBottom,
+  StorefrontFooterBrand,
+  StorefrontFooterColumn,
+  StorefrontFooterColumnHeading,
+  StorefrontFooterColumns,
+  StorefrontFooterCopyright,
+  StorefrontFooterTagline,
+  StorefrontFooterTitle,
+} from './StorefrontFooterParts.js'
 import type { FooterColumn } from './types.js'
 
 /** Props for the {@link StorefrontFooter} component. */
 export interface StorefrontFooterProps {
-  brand: ReactNode
+  /** Brand mark. Optional when composing freely with `children`. */
+  brand?: ReactNode
   tagline?: ReactNode
   columns?: FooterColumn[]
-  copyright: ReactNode
+  /** Copyright line. Optional when composing freely with `children`. */
+  copyright?: ReactNode
+  /** Custom or additional footer content rendered inside the footer element. */
+  children?: ReactNode
   className?: string
 }
 
@@ -24,11 +39,15 @@ export interface StorefrontFooterProps {
 export function StorefrontFooter({
   brand,
   tagline,
-  columns = [],
+  columns,
   copyright,
+  children,
   className,
 }: StorefrontFooterProps): ReactElement {
   const cm = getClassMap()
+  const hasLegacy =
+    slot(brand) != null || slot(tagline) != null || columns !== undefined || slot(copyright) != null
+  const showLegacy = slot(children) == null || hasLegacy
   return (
     <Box
       as="footer"
@@ -40,72 +59,37 @@ export function StorefrontFooter({
         className,
       )}
     >
-      <Box
-        as="div"
-        className={cm.cn(
-          cm.maxW('[1280px]'),
-          cm.mxAuto,
-          cm.sp('px', 6),
-          cm.grid({ cols: 1, gap: 'xl' }),
-          cm.storefrontChromeFooterColumns,
-        )}
-      >
-        <Box as="div" className={cm.cn(cm.storefrontChromeFooterBrandCol)}>
-          <Box
-            as="div"
-            className={cm.cn(cm.textSize('xl'), cm.sp('mb', 4), cm.storefrontChromeFooterBrand)}
-          >
-            {brand}
-          </Box>
-          {tagline ? (
-            <Text as="p" className={cm.cn(cm.textSize('sm'), cm.storefrontChromeFooterTagline)}>
-              {tagline}
-            </Text>
-          ) : null}
-        </Box>
-        {columns.map((col, i) => (
-          <Box as="div" key={i}>
-            <Text
-              as="h4"
-              className={cm.cn(
-                cm.fontWeight('bold'),
-                cm.sp('mb', 4),
-                cm.textSize('sm'),
-                cm.storefrontChromeFooterHeading,
-              )}
-            >
-              {col.heading}
-            </Text>
-            <Box as="ul" className={cm.stack(2)}>
-              {col.links.map((link) => (
-                <Box as="li" key={link.to}>
-                  <Link
-                    className={cm.cn(cm.textSize('sm'), cm.storefrontChromeFooterLink)}
-                    to={link.to}
-                  >
-                    {link.label}
-                  </Link>
+      {showLegacy && (
+        <>
+          <StorefrontFooterColumns>
+            <StorefrontFooterBrand>
+              <StorefrontFooterTitle>{brand}</StorefrontFooterTitle>
+              {tagline ? <StorefrontFooterTagline>{tagline}</StorefrontFooterTagline> : null}
+            </StorefrontFooterBrand>
+            {(columns ?? []).map((col, i) => (
+              <StorefrontFooterColumn key={i}>
+                <StorefrontFooterColumnHeading>{col.heading}</StorefrontFooterColumnHeading>
+                <Box as="ul" className={cm.stack(2)}>
+                  {col.links.map((link) => (
+                    <Box as="li" key={link.to}>
+                      <Link
+                        className={cm.cn(cm.textSize('sm'), cm.storefrontChromeFooterLink)}
+                        to={link.to}
+                      >
+                        {link.label}
+                      </Link>
+                    </Box>
+                  ))}
                 </Box>
-              ))}
-            </Box>
-          </Box>
-        ))}
-      </Box>
-      <Box
-        as="div"
-        className={cm.cn(
-          cm.maxW('[1280px]'),
-          cm.mxAuto,
-          cm.sp('px', 6),
-          cm.sp('pt', 12),
-          cm.sp('mt', 12),
-          cm.storefrontChromeFooterDivider,
-        )}
-      >
-        <Text as="p" className={cm.cn(cm.textSize('sm'), cm.storefrontChromeFooterCopyright)}>
-          {copyright}
-        </Text>
-      </Box>
+              </StorefrontFooterColumn>
+            ))}
+          </StorefrontFooterColumns>
+          <StorefrontFooterBottom>
+            <StorefrontFooterCopyright>{copyright}</StorefrontFooterCopyright>
+          </StorefrontFooterBottom>
+        </>
+      )}
+      {children}
     </Box>
   )
 }

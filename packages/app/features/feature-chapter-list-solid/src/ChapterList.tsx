@@ -232,6 +232,7 @@ export const ChapterList: Component<ChapterListProps> = (props) => {
           <p class={cm.cn(cm.textSize('sm'))} data-mol-id="chapter-list-empty">
             {emptyLabel()}
           </p>
+          {props.children}
         </div>
       ) : (
         <ul
@@ -291,6 +292,7 @@ export const ChapterList: Component<ChapterListProps> = (props) => {
               )
             }}
           </For>
+          {props.children}
         </ul>
       )}
     </>

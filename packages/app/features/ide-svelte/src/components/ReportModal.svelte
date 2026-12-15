@@ -36,27 +36,16 @@
 
   const logger = getLogger('report-modal')
 
-  /** Props for {@link ReportModal} — the React prop names, React's own contract. */
-  export interface ReportModalProps {
-    /** The project the report is about (the POST route's id). */
-    projectId: string
-    /** The conversation to attach for context; omit for none. */
-    conversationId?: string | null
-    /** Seeds the title field (from `/report <title>`); read ONCE at mount. */
-    initialTitle?: string
-    /** Called when the modal should close (Escape, the backdrop, Cancel). */
-    onClose: () => void
-    /** Hands the recorded report back to the host on a successful POST. */
-    onSubmitted: (result: ReportResult) => void
-    /** The product's name, shown in the subheading. */
-    productName?: string
-    /** The running build version, attached to the report's diagnostics. */
-    appVersion?: string
-  }
+  import type * as types from '../types.js'
+
+  /** Props for {@link ReportModal}. */
+  export type ReportModalProps = types.ReportModalProps
 </script>
 
 <script lang="ts">
   let {
+    children,
+    className,
     projectId,
     conversationId,
     initialTitle,
@@ -149,7 +138,7 @@
   {onClose}
   title={t('ide.chat.report.heading', undefined, { defaultValue: 'Report a bug' })}
   showCloseButton={false}
-  className={cm.textSize('sm')}
+  className={cm.cn(cm.textSize('sm'), className)}
   data-mol-id="report-modal"
   initialFocus={titleTarget}
 >
@@ -281,4 +270,5 @@
         : t('ide.chat.report.submit', undefined, { defaultValue: 'Submit report' })}
     </button>
   </div>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </Modal>

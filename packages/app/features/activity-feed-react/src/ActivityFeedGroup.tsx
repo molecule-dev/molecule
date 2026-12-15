@@ -14,6 +14,11 @@ export interface ActivityFeedGroupProps {
   items: ActivityFeedItemData[]
   /** Extra classes. */
   className?: string
+  /**
+   * Extra content rendered inside the section, after the heading and the rows.
+   * Omitted: nothing extra is rendered.
+   */
+  children?: ReactNode
 }
 
 /**
@@ -26,6 +31,7 @@ export function ActivityFeedGroup({
   heading,
   items,
   className,
+  children,
 }: ActivityFeedGroupProps): JSX.Element {
   const cm = getClassMap()
   return (
@@ -38,6 +44,7 @@ export function ActivityFeedGroup({
           <ActivityFeedItem key={it.id} item={it} />
         ))}
       </Box>
+      {children}
     </Box>
   )
 }

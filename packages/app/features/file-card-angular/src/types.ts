@@ -62,6 +62,8 @@ export interface FileCardProps {
   className?: string
   /** Override the root `data-mol-id` (defaults to `file-card-${file.id}`). */
   dataMolId?: string
+  /** Optional custom content rendered inside the file card root. */
+  children?: unknown
 }
 
 /** Props for `<FileIcon>`. */
@@ -72,4 +74,8 @@ export interface FileIconProps {
   size?: number
   /** Optional aria-label. When omitted the icon is `aria-hidden`. */
   ariaLabel?: string
+  /** Extra classes merged onto the root SVG element. */
+  className?: string
+  /** Optional custom SVG child shapes rendered inside the icon. */
+  children?: unknown
 }

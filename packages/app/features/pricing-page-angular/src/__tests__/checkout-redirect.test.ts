@@ -18,6 +18,8 @@ import {
 import { createApplication } from '@angular/platform-browser'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { provideDomPlacement } from '@molecule/app-angular'
+
 const state = vi.hoisted(() => ({
   checkoutResponse: null as { checkoutUrl?: string; updated?: boolean } | null,
 }))
@@ -59,6 +61,7 @@ vi.mock('@molecule/app-billing-angular', async (importOriginal) => ({
   }),
 }))
 
+const { PlanUpdatedPage } = await import('../plan-updated-page.component.js')
 const { PricingPage } = await import('../pricing-page.component.js')
 
 const proTier = {
@@ -136,5 +139,54 @@ describe('PricingPage checkout redirect safety', () => {
         value: originalLocation,
       })
     }
+  })
+})
+
+/** Mounts a page through a consumer template so Angular resolves projection slots. */
+async function mountPage(template: string): Promise<HTMLElement> {
+  const Host: Type<unknown> = Component({
+    selector: 'pricing-page-composition-host',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.Eager,
+    imports: [PricingPage, PlanUpdatedPage],
+    template,
+  })(class {})
+  appRef = await createApplication({
+    providers: [provideZonelessChangeDetection(), provideDomPlacement()],
+  })
+  host = document.createElement('div')
+  document.body.appendChild(host)
+  ref = createComponent(Host, { environmentInjector: appRef.injector, hostElement: host })
+  appRef.attachView(ref.hostView)
+  appRef.tick()
+  await appRef.whenStable()
+  return host
+}
+
+describe('Pricing page composition', () => {
+  it('renders PricingPage children and applies className to the root', async () => {
+    const page = await mountPage(`
+      <section mol-pricing-page [tiers]="[]" className="custom-page">
+        <p data-composed>Billing details</p>
+      </section>
+    `)
+
+    const section = page.querySelector('[data-mol-id="pricing-page"]')
+    expect(section?.classList.contains('custom-page')).toBe(true)
+    expect(section?.lastElementChild?.matches('[data-composed]')).toBe(true)
+    expect(section?.lastElementChild?.textContent).toBe('Billing details')
+  })
+
+  it('renders PlanUpdatedPage children and applies className to the root', async () => {
+    const page = await mountPage(`
+      <section mol-plan-updated-page className="custom-page">
+        <p data-composed>Receipt details</p>
+      </section>
+    `)
+
+    const section = page.querySelector('[data-mol-id="plan-updated-page"]')
+    expect(section?.classList.contains('custom-page')).toBe(true)
+    expect(section?.lastElementChild?.matches('[data-composed]')).toBe(true)
+    expect(section?.lastElementChild?.textContent).toBe('Receipt details')
   })
 })

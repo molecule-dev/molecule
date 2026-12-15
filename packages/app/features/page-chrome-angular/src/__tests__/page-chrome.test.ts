@@ -70,8 +70,22 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { HeroSection } = await import('../hero-section.component.js')
-const { PageHeader } = await import('../page-header.component.js')
+const {
+  HeroSection,
+  HeroSectionActions,
+  HeroSectionContent,
+  HeroSectionDescription,
+  HeroSectionEyebrow,
+  HeroSectionMedia,
+  HeroSectionTitle,
+  PageHeader,
+  PageHeaderActions,
+  PageHeaderHeading,
+  PageHeaderMeta,
+  PageHeaderRow,
+  PageHeaderSubtitle,
+  PageHeaderTitle,
+} = await import('../index.js')
 
 /** Every class token the markup carries, in document order. */
 function classTokens(markup: string): string[] {
@@ -258,6 +272,60 @@ describe('HeroSection', () => {
     expect(m.host.querySelector('[data-media]')).toBeNull()
     expect(m.host.querySelectorAll('[mol-hero-section] > div')).toHaveLength(1)
   })
+
+  it('renders children directly without requiring title', async () => {
+    const m = await render(
+      `<section mol-hero-section [className]="p['className']"><div data-composed="">Custom hero</div></section>`,
+      { className: 'custom-hero' },
+    )
+    expect(openTag(m.host, '[mol-hero-section]')).toContain('custom-hero')
+    expect(m.host.innerHTML).toContain('data-composed=""')
+    expect(m.host.innerHTML).not.toContain('<h1')
+  })
+
+  it('renders compound sub-components with children and className', async () => {
+    const c = await mount(
+      `<div mol-hero-section-content align="center" className="c-cls" dataMolId="hs-c">Col</div>`,
+      HeroSectionContent as Type<unknown>,
+    )
+    mounted.push(c)
+    expect(c.host.innerHTML).toContain('c-cls')
+
+    const e = await mount(
+      `<div mol-hero-section-eyebrow className="e-cls" dataMolId="hs-e">NEW</div>`,
+      HeroSectionEyebrow as Type<unknown>,
+    )
+    mounted.push(e)
+    expect(e.host.innerHTML).toContain('e-cls')
+
+    const t = await mount(
+      `<h1 mol-hero-section-title className="t-cls" dataMolId="hs-t">Headline</h1>`,
+      HeroSectionTitle as Type<unknown>,
+    )
+    mounted.push(t)
+    expect(t.host.innerHTML).toContain('t-cls')
+
+    const d = await mount(
+      `<p mol-hero-section-description className="d-cls" dataMolId="hs-d">Ship faster</p>`,
+      HeroSectionDescription as Type<unknown>,
+    )
+    mounted.push(d)
+    expect(d.host.innerHTML).toContain('d-cls')
+
+    const a = await mount(
+      `<div mol-hero-section-actions className="a-cls" dataMolId="hs-a">Go</div>`,
+      HeroSectionActions as Type<unknown>,
+    )
+    mounted.push(a)
+    expect(a.host.innerHTML).toContain('a-cls')
+
+    const med = await mount(
+      `<div mol-hero-section-media className="m-cls" dataMolId="hs-m">Img</div>`,
+      HeroSectionMedia as Type<unknown>,
+    )
+    mounted.push(med)
+    expect(med.host.innerHTML).toContain('m-cls')
+  })
 })
 
 describe('PageHeader', () => {
@@ -347,5 +415,60 @@ describe('PageHeader', () => {
     m.setProps({ on: false })
     expect(m.host.querySelector('p')).toBeNull()
     expect(m.host.querySelector('[data-sub]')).toBeNull()
+  })
+
+  it('renders children directly without requiring title', async () => {
+    const m = await render(
+      `<header mol-page-header [className]="p['className']"><div data-composed="">Custom header</div></header>`,
+      { className: 'custom-ph' },
+    )
+    expect(openTag(m.host, '[mol-page-header]')).toContain('custom-ph')
+    expect(m.host.innerHTML).toContain('data-composed=""')
+    expect(m.host.innerHTML).not.toContain('<h1')
+  })
+
+  it('renders compound sub-components with children and className', async () => {
+    const r = await mount(
+      `<div mol-page-header-row className="r-cls" dataMolId="ph-r">Row</div>`,
+      PageHeaderRow as Type<unknown>,
+    )
+    mounted.push(r)
+    expect(r.host.innerHTML).toContain('r-cls')
+
+    const h = await mount(
+      `<div mol-page-header-heading className="h-cls" dataMolId="ph-h">Head</div>`,
+      PageHeaderHeading as Type<unknown>,
+    )
+    mounted.push(h)
+    expect(h.host.innerHTML).toContain('h-cls')
+
+    const t = await mount(
+      `<h1 mol-page-header-title emphasis="extrabold" className="t-cls" dataMolId="ph-t">Projects</h1>`,
+      PageHeaderTitle as Type<unknown>,
+    )
+    mounted.push(t)
+    expect(t.host.innerHTML).toContain('t-cls')
+    expect(t.host.innerHTML).toContain('cm-fontWeight-extrabold')
+
+    const s = await mount(
+      `<p mol-page-header-subtitle className="s-cls" dataMolId="ph-s">Sub</p>`,
+      PageHeaderSubtitle as Type<unknown>,
+    )
+    mounted.push(s)
+    expect(s.host.innerHTML).toContain('s-cls')
+
+    const a = await mount(
+      `<div mol-page-header-actions className="a-cls" dataMolId="ph-a">Act</div>`,
+      PageHeaderActions as Type<unknown>,
+    )
+    mounted.push(a)
+    expect(a.host.innerHTML).toContain('a-cls')
+
+    const meta = await mount(
+      `<div mol-page-header-meta className="m-cls" dataMolId="ph-m">Meta</div>`,
+      PageHeaderMeta as Type<unknown>,
+    )
+    mounted.push(meta)
+    expect(meta.host.innerHTML).toContain('m-cls')
   })
 })

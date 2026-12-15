@@ -412,8 +412,9 @@ export const AudioMixer = defineComponent({
       default: 180,
     },
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -477,6 +478,15 @@ export const AudioMixer = defineComponent({
           }),
         )
       }
+
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? Array.isArray(props.children)
+            ? props.children
+            : [props.children]
+          : []
+      children.push(...defaultChildren)
 
       return h(
         'div',

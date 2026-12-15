@@ -9,6 +9,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { h } from 'vue'
 
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -94,5 +95,25 @@ describe('<CanvasEdge>', () => {
     // margin defaults to max(20, 8) = 20 → svg origin = (30, 40).
     expect(left).toBe('30px')
     expect(top).toBe('40px')
+  })
+
+  it('renders children inside the edge svg', () => {
+    mounted = mountComponent(CanvasEdge, { from: { x: 0, y: 0 }, to: { x: 100, y: 100 } }, () => [
+      h('g', { 'data-mol-id': 'edge-overlay' }),
+    ])
+    const svg = mounted.container.querySelector('[data-mol-id="canvas-edge"]')!
+    const overlay = svg.querySelector('[data-mol-id="edge-overlay"]')
+    expect(overlay).not.toBeNull()
+    expect(overlay?.parentElement).toBe(svg)
+  })
+
+  it('merges className onto the root svg', () => {
+    mounted = mountComponent(CanvasEdge, {
+      from: { x: 0, y: 0 },
+      to: { x: 100, y: 100 },
+      className: 'custom-edge',
+    })
+    const svg = mounted.container.querySelector('[data-mol-id="canvas-edge"]')!
+    expect(svg.getAttribute('class')?.split(/\s+/)).toContain('custom-edge')
   })
 })

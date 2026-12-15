@@ -38,12 +38,17 @@ import { getClassMap, type OverlayTarget } from '@molecule/app-ui'
 import { Modal } from '@molecule/app-ui-vue'
 import { useHttpClient, useThemeMode, useTranslation } from '@molecule/app-vue'
 
+import { childrenProp, content } from '../composition.js'
 import { useCoarsePointer, useNarrowViewport } from '../hooks/useViewport.js'
 
 const logger = getLogger('report-modal')
 
 /** Props for {@link ReportModal} — the React prop names, React's own contract. */
 export interface ReportModalProps {
+  /** Additional content rendered in the component. */
+  children?: VNodeChild
+  /** Extra classes on the component root. */
+  className?: string
   /** The project the report is about (the POST route's id). */
   projectId: string
   /** The conversation to attach for context; omit for none. */
@@ -95,6 +100,8 @@ export const ReportModal = defineComponent({
   name: 'ReportModal',
   inheritAttrs: false,
   props: {
+    className: String,
+    children: childrenProp,
     /** The project the report is about (the POST route's id). */
     projectId: { type: String, required: true },
     /** The conversation to attach for context; omit for none. */
@@ -117,7 +124,7 @@ export const ReportModal = defineComponent({
     /** The running build version, attached to the report's diagnostics. */
     appVersion: { type: String, required: false, default: undefined },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const http = useHttpClient()
     const { t } = useTranslation()
@@ -189,7 +196,7 @@ export const ReportModal = defineComponent({
           onClose: props.onClose,
           title: t('ide.chat.report.heading', undefined, { defaultValue: 'Report a bug' }),
           showCloseButton: false,
-          className: cm.textSize('sm'),
+          className: cm.cn(cm.textSize('sm'), props.className),
           'data-mol-id': 'report-modal',
           initialFocus: titleTarget,
         },
@@ -399,6 +406,7 @@ export const ReportModal = defineComponent({
                 ),
               ],
             ),
+            ...content(slots.default, props.children),
           ],
         },
       )

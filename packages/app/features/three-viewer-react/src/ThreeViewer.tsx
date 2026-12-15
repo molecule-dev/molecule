@@ -1,4 +1,4 @@
-import { type JSX, useEffect, useRef, useState } from 'react'
+import { type JSX, type ReactNode, useEffect, useRef, useState } from 'react'
 import {
   AmbientLight,
   Box3,
@@ -53,6 +53,8 @@ export interface ThreeViewerProps {
   onLoad?: () => void
   /** Fired when loading fails. */
   onError?: (error: Error) => void
+  /** Optional custom content rendered inside the viewer wrapper. */
+  children?: ReactNode
   /** Extra classes merged onto the outer wrapper. */
   className?: string
 }
@@ -275,6 +277,7 @@ export function ThreeViewer(props: ThreeViewerProps): JSX.Element {
     cameraTarget,
     onLoad,
     onError,
+    children,
     className,
   } = props
 
@@ -480,6 +483,7 @@ export function ThreeViewer(props: ThreeViewerProps): JSX.Element {
           </span>
         </div>
       )}
+      {children}
     </div>
   )
 }

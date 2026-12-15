@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { Snippet } from 'svelte'
+
 /** Props accepted by the {@link PaginationBar} component. */
 export interface PaginationBarProps {
   /** Current page (1-indexed). */
@@ -24,6 +26,8 @@ export interface PaginationBarProps {
   showingKey?: string
   /** Default English fallback for the showing text. */
   showingDefault?: string
+  /** Optional composable children rendered inside the pagination bar. */
+  children?: Snippet
   /** Extra classes on the outer wrapper. */
   className?: string
 }

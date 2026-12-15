@@ -21,6 +21,8 @@
     max = 1,
     step = 0.1,
     valueDisplay,
+    children,
+    className,
   }: NodeEditorSliderProps = $props()
 
   const cm = $derived(getClassMap())
@@ -96,7 +98,7 @@
   </span>
 {/snippet}
 
-<NodeEditorSection {label} {trailing} htmlFor={inputId}>
+<NodeEditorSection {label} {trailing} htmlFor={inputId} {className}>
   <input
     class={cm.cn(cm.w('full'), cm.h(1.5), cm.cursorPointer, cm.nodeEditorPanelSliderTrack)}
     id={inputId}
@@ -110,4 +112,5 @@
     use:rangeValue={value}
     onchange={handleChange}
   />
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </NodeEditorSection>

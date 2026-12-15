@@ -78,14 +78,14 @@ let hostCount = 0
  * @param props - The props object the template reads as `p['name']`.
  * @returns The mounted host.
  */
-async function render(props: Record<string, unknown>): Promise<Mounted> {
+async function render(props: Record<string, unknown>, content = ''): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
     imports: [TimeSlotPicker],
     changeDetection: ChangeDetectionStrategy.Eager,
     host: { 'data-spec-host': String(++hostCount) },
-    template: `<div mol-time-slot-picker [slots]="p['slots']" [selectedId]="p['selectedId']" [onSelect]="p['onSelect']" [layout]="p['layout']" [columns]="p['columns']" [title]="p['title']" [className]="p['className']"></div>`,
+    template: `<div mol-time-slot-picker [slots]="p['slots']" [selectedId]="p['selectedId']" [onSelect]="p['onSelect']" [layout]="p['layout']" [columns]="p['columns']" [title]="p['title']" [className]="p['className']">${content}</div>`,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -159,5 +159,11 @@ describe('TimeSlotPicker', () => {
   it('forwards className', async () => {
     const m = await render({ slots, onSelect: () => {}, className: 'tsp-cls' })
     expect(m.host.innerHTML).toContain('tsp-cls')
+  })
+
+  it('renders custom children inside the picker', async () => {
+    const m = await render({ slots, onSelect: () => {} }, '<p data-note="tz">All times UTC</p>')
+    expect(m.host.innerHTML).toContain('data-note="tz"')
+    expect(m.host.innerHTML).toContain('All times UTC')
   })
 })

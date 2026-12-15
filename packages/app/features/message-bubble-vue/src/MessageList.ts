@@ -10,6 +10,7 @@
 import { defineComponent, Fragment, h, type PropType, type VNode, type VNodeChild } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
+import { toChildArray } from '@molecule/app-vue'
 
 import { MessageBubble } from './MessageBubble.js'
 import type { MessageData } from './types.js'
@@ -42,10 +43,8 @@ const slotChildren = (
 export const MessageList = defineComponent({
   name: 'MessageList',
   props: {
-    messages: {
-      type: Array as PropType<MessageData[]>,
-      required: true,
-    },
+    children: null,
+    messages: Array as PropType<MessageData[]>,
     selfAuthorId: String,
     renderDateSeparator: {
       type: Function as PropType<(message: MessageData, i: number) => VNodeChild>,
@@ -58,10 +57,16 @@ export const MessageList = defineComponent({
     const cm = getClassMap()
 
     return (): VNode => {
+      const defaultChildren = slots.default
+        ? toChildArray(slots.default())
+        : toChildArray(props.children)
+      const messages = props.messages ?? []
       const empty = slotChildren(slots.emptyState, props.emptyState)
-      if (props.messages.length === 0 && empty.length > 0) return h(Fragment, empty)
+      if (messages.length === 0 && empty.length > 0 && defaultChildren.length === 0) {
+        return h(Fragment, empty)
+      }
       return h('div', { class: cm.cn(cm.stack(3), props.className) }, [
-        ...props.messages.map((message, index) => {
+        ...messages.map((message, index) => {
           const separator = props.renderDateSeparator?.(message, index)
           return h('div', { key: message.id, class: cm.stack(2) }, [
             ...(separator != null ? [separator] : []),
@@ -71,6 +76,7 @@ export const MessageList = defineComponent({
             }),
           ])
         }),
+        ...defaultChildren,
       ])
     }
   },

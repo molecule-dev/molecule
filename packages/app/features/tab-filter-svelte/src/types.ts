@@ -38,6 +38,8 @@ export interface TabFilterProps {
    * polished flagship apps. Pass `false` for the older bare-text-only style.
    */
   filled?: boolean
+  /** Optional custom content rendered inside the tablist. */
+  children?: Snippet | string
   /** Extra classes. */
   className?: string
 }

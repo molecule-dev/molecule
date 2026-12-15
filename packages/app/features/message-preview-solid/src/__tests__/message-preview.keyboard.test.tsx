@@ -44,7 +44,15 @@ vi.mock('@molecule/app-solid', async (importOriginal) => ({
 
 import type { MessagePreviewProps } from '../types.js'
 
-const { MessagePreview } = await import('../MessagePreview.jsx')
+const {
+  MessagePreview,
+  MessagePreviewAvatar,
+  MessagePreviewBody,
+  MessagePreviewHeader,
+  MessagePreviewName,
+  MessagePreviewText,
+  MessagePreviewTimestamp,
+} = await import('../MessagePreview.jsx')
 
 const disposers: Array<() => void> = []
 
@@ -99,5 +107,50 @@ describe('MessagePreview keyboard accessibility', () => {
     document.body.appendChild(container)
     disposers.push(render(() => <MessagePreview {...props} />, container))
     expect(container.querySelector('[role="button"]')).toBeNull()
+  })
+
+  it('renders compound children directly inside the row without legacy wrappers', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <MessagePreview className="custom-row">
+            <MessagePreviewAvatar dataMolId="mp-avatar">MP</MessagePreviewAvatar>
+            <MessagePreviewBody className="custom-body" dataMolId="mp-body">
+              <MessagePreviewHeader>
+                <MessagePreviewName>Maya Patel</MessagePreviewName>
+                <MessagePreviewTimestamp>2m</MessagePreviewTimestamp>
+              </MessagePreviewHeader>
+              <MessagePreviewText>Thanks!</MessagePreviewText>
+            </MessagePreviewBody>
+          </MessagePreview>
+        ),
+        container,
+      ),
+    )
+    expect(container.innerHTML).toContain('custom-row')
+    expect(container.innerHTML).toContain('custom-body')
+    expect(container.innerHTML).toContain('data-mol-id="mp-avatar"')
+    expect(container.innerHTML).toContain('data-mol-id="mp-body"')
+    expect(container.innerHTML).toContain('Maya Patel')
+    expect(container.innerHTML).toContain('Thanks!')
+    expect(container.querySelectorAll('.messagePreviewAvatar').length).toBe(0)
+  })
+
+  it('appends children after legacy message preview content', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <MessagePreview name="Maya Patel" preview="Thanks!" timestamp="2m">
+            <em>Pinned</em>
+          </MessagePreview>
+        ),
+        container,
+      ),
+    )
+    expect(container.innerHTML).toMatch(/Maya Patel[\s\S]*Thanks![\s\S]*<em>Pinned<\/em>/)
   })
 })

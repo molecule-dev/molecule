@@ -34,7 +34,7 @@
 
   import Icon from './Icon.svelte'
 
-  let { userAvatar, name, size = 24, onClick }: UserAvatarProps = $props()
+  let { userAvatar, name, size = 24, onClick, children, className }: UserAvatarProps = $props()
 
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -75,9 +75,10 @@
   )
 </script>
 
-{#snippet avatarVisual()}
+{#snippet avatarVisual(rootClass?: string)}
   {#if src !== null}
     <img
+      class={rootClass}
       {src}
       alt={label}
       data-mol-id="chat-user-avatar"
@@ -85,6 +86,7 @@
     />
   {:else}
     <span
+      class={rootClass}
       data-mol-id="chat-user-avatar"
       aria-hidden={label ? undefined : true}
       role={label ? 'img' : undefined}
@@ -100,7 +102,7 @@
         </span>
       {:else}
         <Icon name="user" size={glyphSize} aria-hidden="true" />
-      {/if}
+      {/if}{#if !onClick}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}{/if}
     </span>
   {/if}
 {/snippet}
@@ -115,11 +117,15 @@
     onblur={() => (hover = false)}
     data-mol-id="chat-user-avatar-button"
     aria-label={t('ide.chat.viewProfile', undefined, { defaultValue: 'View profile' })}
-    class={cm.touchTargetCompact}
+    class={cm.cn(cm.touchTargetCompact, className)}
     style={buttonStyle}
   >
-    {@render avatarVisual()}
+    {@render avatarVisual()}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </button>
+{:else if src !== null && children != null}
+  <span class={cm.cn(className) || undefined}>
+    {@render avatarVisual()}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
+  </span>
 {:else}
-  {@render avatarVisual()}
+  {@render avatarVisual(cm.cn(className) || undefined)}
 {/if}

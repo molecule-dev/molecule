@@ -260,6 +260,39 @@ describe('PasswordGenerator', () => {
       const root = host.querySelector('[data-mol-component="password-generator"]')
       expect(root?.getAttribute('data-mol-id')).toBe('signup-pwgen')
     })
+
+    it('renders children and merges className onto the root element', async () => {
+      const Host = Component({
+        selector: 'mol-pwgen-children-host',
+        standalone: true,
+        imports: [PasswordGenerator],
+        changeDetection: ChangeDetectionStrategy.Eager,
+        template: `<div mol-password-generator [className]="'custom-pwgen'"><div data-mol-id="password-strength">Strong</div></div>`,
+      })(class SpecHost {})
+      const appRef: ApplicationRef = await createApplication({
+        providers: [provideZonelessChangeDetection()],
+      })
+      const ref = createComponent(Host, { environmentInjector: appRef.injector })
+      const host = ref.location.nativeElement as HTMLElement
+      document.body.appendChild(host)
+      appRef.attachView(ref.hostView)
+      appRef.tick()
+      mounted.push({
+        host,
+        setProps: () => {},
+        tick: () => {
+          ref.changeDetectorRef.markForCheck()
+          appRef.tick()
+        },
+        destroy: async () => {
+          appRef.destroy()
+          host.remove()
+        },
+      })
+      const root = host.querySelector('[data-mol-component="password-generator"]') as HTMLElement
+      expect(root.className).toContain('custom-pwgen')
+      expect(root.querySelector('[data-mol-id="password-strength"]')?.textContent).toBe('Strong')
+    })
   })
 
   describe('regenerate', () => {

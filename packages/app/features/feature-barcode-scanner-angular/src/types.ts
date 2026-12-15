@@ -105,6 +105,8 @@ export interface BarcodeScannerProps {
   height?: number
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional children rendered inside the scanner overlay container. */
+  children?: unknown
   /**
    * The `BarcodeDetector` constructor used for native detection. Omit to
    * read the browser's `globalThis.BarcodeDetector` (the W3C Shape

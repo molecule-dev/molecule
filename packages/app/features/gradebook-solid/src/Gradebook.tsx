@@ -89,6 +89,7 @@ export const Gradebook: Component<GradebookProps> = (props) => {
           aria-label={regionLabel()}
         >
           <span class={cm.textSize('sm')}>{emptyText()}</span>
+          {props.children}
         </div>
       }
     >
@@ -162,6 +163,7 @@ export const Gradebook: Component<GradebookProps> = (props) => {
             </For>
           </tbody>
         </table>
+        {props.children}
       </div>
     </Show>
   )

@@ -1,6 +1,17 @@
 {
  "exports": [
-  "JobListingRow"
+  "JobListingRow",
+  "JobListingRowActions",
+  "JobListingRowBody",
+  "JobListingRowCompany",
+  "JobListingRowLeading",
+  "JobListingRowLocation",
+  "JobListingRowMeta",
+  "JobListingRowPostedAt",
+  "JobListingRowSalary",
+  "JobListingRowTags",
+  "JobListingRowTitle",
+  "JobListingRowType"
  ],
  "values": {},
  "cases": {
@@ -74,12 +85,69 @@
     ],
     "calls": []
    },
+   "children only": {
+    "snapshots": [
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 cf322c086\">\n<strong>\nCustom listing\n</strong>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "legacy fields alongside children": {
+    "snapshots": [
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\" id=\"#id0\">\n<strong>\nStaff Engineer\n</strong>\n</h3>\n<span class=\"c445db9b9\">\nAcme Corp\n</span>\n<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd9b20003 ceacde2ad\">\n<span class=\"c4647f690\">\n📍 Remote\n</span>\n</div>\n</div>\n<span>\nRecently updated\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "composed job listing with clickable title and separate actions": {
+    "snapshots": [
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086 cfc82911d\" id=\"#id0\">\n<button aria-labelledby=\"#id0\" class=\"c0dd268bc c13d4ff0f c63a6bab3\" data-mol-id=\"job-listing-row-open\" style=\"background-attachment: scroll; background-blend-mode: normal; background-clip: border-box; background-color: transparent; background-image: none; background-origin: padding-box; background-position-x: 0%; background-position-y: 0%; background-repeat-x: repeat; background-repeat-y: repeat; background-size: auto; border-bottom-color: currentcolor; border-bottom-style: none; border-bottom-width: medium; border-image-outset: 0; border-image-repeat: stretch; border-image-slice: 100%; border-image-source: none; border-image-width: 1; border-left-color: currentcolor; border-left-style: none; border-left-width: medium; border-right-color: currentcolor; border-right-style: none; border-right-width: medium; border-top-color: currentcolor; border-top-style: none; border-top-width: medium; padding-bottom: 0px; padding-left: 0px; padding-right: 0px; padding-top: 0px\" type=\"button\">\n</button>\n<div class=\"ca596e575\">\n<span data-leading>\nAC\n</span>\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\" id=\"#id1\">\nStaff Engineer\n</h3>\n<span class=\"c445db9b9\">\nAcme Corp\n</span>\n<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd9b20003 ceacde2ad\">\n<span class=\"c4647f690\">\n📍 Remote\n</span>\n<span class=\"c4647f690\">\n· Full-time\n</span>\n<span class=\"c4647f690 c7f74399a\">\n· $120k\n</span>\n<span class=\"c4647f690\">\n· Yesterday\n</span>\n</div>\n<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd9b20003 ceacde2ad cfc82911d\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd9b20003 cfc82911d\">\n<button data-actions type=\"button\">\nApply\n</button>\n</div>\n</div>\n@route /",
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086 cfc82911d\" id=\"#id0\">\n<button aria-labelledby=\"#id0\" class=\"c0dd268bc c13d4ff0f c63a6bab3\" data-mol-id=\"job-listing-row-open\" style=\"background-attachment: scroll; background-blend-mode: normal; background-clip: border-box; background-color: transparent; background-image: none; background-origin: padding-box; background-position-x: 0%; background-position-y: 0%; background-repeat-x: repeat; background-repeat-y: repeat; background-size: auto; border-bottom-color: currentcolor; border-bottom-style: none; border-bottom-width: medium; border-image-outset: 0; border-image-repeat: stretch; border-image-slice: 100%; border-image-source: none; border-image-width: 1; border-left-color: currentcolor; border-left-style: none; border-left-width: medium; border-right-color: currentcolor; border-right-style: none; border-right-width: medium; border-top-color: currentcolor; border-top-style: none; border-top-width: medium; padding-bottom: 0px; padding-left: 0px; padding-right: 0px; padding-top: 0px\" type=\"button\">\n</button>\n<div class=\"ca596e575\">\n<span data-leading>\nAC\n</span>\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\" id=\"#id1\">\nStaff Engineer\n</h3>\n<span class=\"c445db9b9\">\nAcme Corp\n</span>\n<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd9b20003 ceacde2ad\">\n<span class=\"c4647f690\">\n📍 Remote\n</span>\n<span class=\"c4647f690\">\n· Full-time\n</span>\n<span class=\"c4647f690 c7f74399a\">\n· $120k\n</span>\n<span class=\"c4647f690\">\n· Yesterday\n</span>\n</div>\n<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd9b20003 ceacde2ad cfc82911d\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd9b20003 cfc82911d\">\n<button data-actions type=\"button\">\nApply\n</button>\n</div>\n</div>\n@route /",
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086 cfc82911d\" id=\"#id0\">\n<button aria-labelledby=\"#id0\" class=\"c0dd268bc c13d4ff0f c63a6bab3\" data-mol-id=\"job-listing-row-open\" style=\"background-attachment: scroll; background-blend-mode: normal; background-clip: border-box; background-color: transparent; background-image: none; background-origin: padding-box; background-position-x: 0%; background-position-y: 0%; background-repeat-x: repeat; background-repeat-y: repeat; background-size: auto; border-bottom-color: currentcolor; border-bottom-style: none; border-bottom-width: medium; border-image-outset: 0; border-image-repeat: stretch; border-image-slice: 100%; border-image-source: none; border-image-width: 1; border-left-color: currentcolor; border-left-style: none; border-left-width: medium; border-right-color: currentcolor; border-right-style: none; border-right-width: medium; border-top-color: currentcolor; border-top-style: none; border-top-width: medium; padding-bottom: 0px; padding-left: 0px; padding-right: 0px; padding-top: 0px\" type=\"button\">\n</button>\n<div class=\"ca596e575\">\n<span data-leading>\nAC\n</span>\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\" id=\"#id1\">\nStaff Engineer\n</h3>\n<span class=\"c445db9b9\">\nAcme Corp\n</span>\n<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd9b20003 ceacde2ad\">\n<span class=\"c4647f690\">\n📍 Remote\n</span>\n<span class=\"c4647f690\">\n· Full-time\n</span>\n<span class=\"c4647f690 c7f74399a\">\n· $120k\n</span>\n<span class=\"c4647f690\">\n· Yesterday\n</span>\n</div>\n<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd9b20003 ceacde2ad cfc82911d\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd9b20003 cfc82911d\">\n<button data-actions type=\"button\">\nApply\n</button>\n</div>\n</div>\n@route /",
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086 cfc82911d\" id=\"#id0\">\n<button aria-labelledby=\"#id0\" class=\"c0dd268bc c13d4ff0f c63a6bab3\" data-mol-id=\"job-listing-row-open\" style=\"background-attachment: scroll; background-blend-mode: normal; background-clip: border-box; background-color: transparent; background-image: none; background-origin: padding-box; background-position-x: 0%; background-position-y: 0%; background-repeat-x: repeat; background-repeat-y: repeat; background-size: auto; border-bottom-color: currentcolor; border-bottom-style: none; border-bottom-width: medium; border-image-outset: 0; border-image-repeat: stretch; border-image-slice: 100%; border-image-source: none; border-image-width: 1; border-left-color: currentcolor; border-left-style: none; border-left-width: medium; border-right-color: currentcolor; border-right-style: none; border-right-width: medium; border-top-color: currentcolor; border-top-style: none; border-top-width: medium; padding-bottom: 0px; padding-left: 0px; padding-right: 0px; padding-top: 0px\" type=\"button\">\n</button>\n<div class=\"ca596e575\">\n<span data-leading>\nAC\n</span>\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\" id=\"#id1\">\nStaff Engineer\n</h3>\n<span class=\"c445db9b9\">\nAcme Corp\n</span>\n<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd9b20003 ceacde2ad\">\n<span class=\"c4647f690\">\n📍 Remote\n</span>\n<span class=\"c4647f690\">\n· Full-time\n</span>\n<span class=\"c4647f690 c7f74399a\">\n· $120k\n</span>\n<span class=\"c4647f690\">\n· Yesterday\n</span>\n</div>\n<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd9b20003 ceacde2ad cfc82911d\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd9b20003 cfc82911d\">\n<button data-actions type=\"button\">\nApply\n</button>\n</div>\n</div>\n@route /"
+    ],
+    "calls": [
+     {
+      "name": "onClick",
+      "args": []
+     }
+    ]
+   },
+   "explicit accessible name with custom children": {
+    "snapshots": [
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086 cfc82911d\" id=\"#id0\">\n<button aria-label=\"Open listing\" class=\"c0dd268bc c13d4ff0f c63a6bab3\" data-mol-id=\"job-listing-row-open\" style=\"background-attachment: scroll; background-blend-mode: normal; background-clip: border-box; background-color: transparent; background-image: none; background-origin: padding-box; background-position-x: 0%; background-position-y: 0%; background-repeat-x: repeat; background-repeat-y: repeat; background-size: auto; border-bottom-color: currentcolor; border-bottom-style: none; border-bottom-width: medium; border-image-outset: 0; border-image-repeat: stretch; border-image-slice: 100%; border-image-source: none; border-image-width: 1; border-left-color: currentcolor; border-left-style: none; border-left-width: medium; border-right-color: currentcolor; border-right-style: none; border-right-width: medium; border-top-color: currentcolor; border-top-style: none; border-top-width: medium; padding-bottom: 0px; padding-left: 0px; padding-right: 0px; padding-top: 0px\" type=\"button\">\n</button>\n<span>\nCustom listing\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "default accessible name with custom children points at row content": {
+    "snapshots": [
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086 cfc82911d\" id=\"#id0\">\n<button aria-labelledby=\"#id0\" class=\"c0dd268bc c13d4ff0f c63a6bab3\" data-mol-id=\"job-listing-row-open\" style=\"background-attachment: scroll; background-blend-mode: normal; background-clip: border-box; background-color: transparent; background-image: none; background-origin: padding-box; background-position-x: 0%; background-position-y: 0%; background-repeat-x: repeat; background-repeat-y: repeat; background-size: auto; border-bottom-color: currentcolor; border-bottom-style: none; border-bottom-width: medium; border-image-outset: 0; border-image-repeat: stretch; border-image-slice: 100%; border-image-source: none; border-image-width: 1; border-left-color: currentcolor; border-left-style: none; border-left-width: medium; border-right-color: currentcolor; border-right-style: none; border-right-width: medium; border-top-color: currentcolor; border-top-style: none; border-top-width: medium; padding-bottom: 0px; padding-left: 0px; padding-right: 0px; padding-top: 0px\" type=\"button\">\n</button>\n<span>\nCustom listing\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
    "title only, then a locale switch": {
     "snapshots": [
      "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\" id=\"#id0\">\nSenior Frontend Engineer\n</h3>\n<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd9b20003 ceacde2ad\">\n</div>\n</div>\n</div>\n@route /",
      "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\" id=\"#id0\">\nSenior Frontend Engineer\n</h3>\n<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd9b20003 ceacde2ad\">\n</div>\n</div>\n</div>\n@route /"
     ],
     "calls": []
+   },
+   "composed job listing with clickable title and separate actions, then children change": {
+    "snapshots": [
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086 cfc82911d\" id=\"#id0\">\n<button aria-labelledby=\"#id0\" class=\"c0dd268bc c13d4ff0f c63a6bab3\" data-mol-id=\"job-listing-row-open\" style=\"background-attachment: scroll; background-blend-mode: normal; background-clip: border-box; background-color: transparent; background-image: none; background-origin: padding-box; background-position-x: 0%; background-position-y: 0%; background-repeat-x: repeat; background-repeat-y: repeat; background-size: auto; border-bottom-color: currentcolor; border-bottom-style: none; border-bottom-width: medium; border-image-outset: 0; border-image-repeat: stretch; border-image-slice: 100%; border-image-source: none; border-image-width: 1; border-left-color: currentcolor; border-left-style: none; border-left-width: medium; border-right-color: currentcolor; border-right-style: none; border-right-width: medium; border-top-color: currentcolor; border-top-style: none; border-top-width: medium; padding-bottom: 0px; padding-left: 0px; padding-right: 0px; padding-top: 0px\" type=\"button\">\n</button>\n<div class=\"ca596e575\">\n<span data-leading>\nAC\n</span>\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\" id=\"#id1\">\nStaff Engineer\n</h3>\n<span class=\"c445db9b9\">\nAcme Corp\n</span>\n<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd9b20003 ceacde2ad\">\n<span class=\"c4647f690\">\n📍 Remote\n</span>\n<span class=\"c4647f690\">\n· Full-time\n</span>\n<span class=\"c4647f690 c7f74399a\">\n· $120k\n</span>\n<span class=\"c4647f690\">\n· Yesterday\n</span>\n</div>\n<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd9b20003 ceacde2ad cfc82911d\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd9b20003 cfc82911d\">\n<button data-actions type=\"button\">\nApply\n</button>\n</div>\n</div>\n@route /",
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086 cfc82911d\" id=\"#id0\">\n<button aria-labelledby=\"#id0\" class=\"c0dd268bc c13d4ff0f c63a6bab3\" data-mol-id=\"job-listing-row-open\" style=\"background-attachment: scroll; background-blend-mode: normal; background-clip: border-box; background-color: transparent; background-image: none; background-origin: padding-box; background-position-x: 0%; background-position-y: 0%; background-repeat-x: repeat; background-repeat-y: repeat; background-size: auto; border-bottom-color: currentcolor; border-bottom-style: none; border-bottom-width: medium; border-image-outset: 0; border-image-repeat: stretch; border-image-slice: 100%; border-image-source: none; border-image-width: 1; border-left-color: currentcolor; border-left-style: none; border-left-width: medium; border-right-color: currentcolor; border-right-style: none; border-right-width: medium; border-top-color: currentcolor; border-top-style: none; border-top-width: medium; padding-bottom: 0px; padding-left: 0px; padding-right: 0px; padding-top: 0px\" type=\"button\">\n</button>\n<div class=\"ca596e575\">\n<span data-leading>\nAC\n</span>\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\" id=\"#id1\">\nStaff Engineer\n</h3>\n<span class=\"c445db9b9\">\nAcme Corp\n</span>\n<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd9b20003 ceacde2ad\">\n<span class=\"c4647f690\">\n📍 Remote\n</span>\n<span class=\"c4647f690\">\n· Full-time\n</span>\n<span class=\"c4647f690 c7f74399a\">\n· $120k\n</span>\n<span class=\"c4647f690\">\n· Yesterday\n</span>\n</div>\n<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd9b20003 ceacde2ad cfc82911d\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd9b20003 cfc82911d\">\n<button data-actions type=\"button\">\nApply\n</button>\n</div>\n</div>\n@route /",
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086 cfc82911d\" id=\"#id0\">\n<button aria-labelledby=\"#id0\" class=\"c0dd268bc c13d4ff0f c63a6bab3\" data-mol-id=\"job-listing-row-open\" style=\"background-attachment: scroll; background-blend-mode: normal; background-clip: border-box; background-color: transparent; background-image: none; background-origin: padding-box; background-position-x: 0%; background-position-y: 0%; background-repeat-x: repeat; background-repeat-y: repeat; background-size: auto; border-bottom-color: currentcolor; border-bottom-style: none; border-bottom-width: medium; border-image-outset: 0; border-image-repeat: stretch; border-image-slice: 100%; border-image-source: none; border-image-width: 1; border-left-color: currentcolor; border-left-style: none; border-left-width: medium; border-right-color: currentcolor; border-right-style: none; border-right-width: medium; border-top-color: currentcolor; border-top-style: none; border-top-width: medium; padding-bottom: 0px; padding-left: 0px; padding-right: 0px; padding-top: 0px\" type=\"button\">\n</button>\n<div class=\"ca596e575\">\n<span data-leading>\nAC\n</span>\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\" id=\"#id1\">\nStaff Engineer\n</h3>\n<span class=\"c445db9b9\">\nAcme Corp\n</span>\n<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd9b20003 ceacde2ad\">\n<span class=\"c4647f690\">\n📍 Remote\n</span>\n<span class=\"c4647f690\">\n· Full-time\n</span>\n<span class=\"c4647f690 c7f74399a\">\n· $120k\n</span>\n<span class=\"c4647f690\">\n· Yesterday\n</span>\n</div>\n<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd9b20003 ceacde2ad cfc82911d\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd9b20003 cfc82911d\">\n<button data-actions type=\"button\">\nApply\n</button>\n</div>\n</div>\n@route /",
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086 cfc82911d\" id=\"#id0\">\n<button aria-labelledby=\"#id0\" class=\"c0dd268bc c13d4ff0f c63a6bab3\" data-mol-id=\"job-listing-row-open\" style=\"background-attachment: scroll; background-blend-mode: normal; background-clip: border-box; background-color: transparent; background-image: none; background-origin: padding-box; background-position-x: 0%; background-position-y: 0%; background-repeat-x: repeat; background-repeat-y: repeat; background-size: auto; border-bottom-color: currentcolor; border-bottom-style: none; border-bottom-width: medium; border-image-outset: 0; border-image-repeat: stretch; border-image-slice: 100%; border-image-source: none; border-image-width: 1; border-left-color: currentcolor; border-left-style: none; border-left-width: medium; border-right-color: currentcolor; border-right-style: none; border-right-width: medium; border-top-color: currentcolor; border-top-style: none; border-top-width: medium; padding-bottom: 0px; padding-left: 0px; padding-right: 0px; padding-top: 0px\" type=\"button\">\n</button>\n<div class=\"ca596e575\">\n<span data-leading>\nAC\n</span>\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\" id=\"#id1\">\nStaff Engineer\n</h3>\n<span class=\"c445db9b9\">\nAcme Corp\n</span>\n<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd9b20003 ceacde2ad\">\n<span class=\"c4647f690\">\n📍 Remote\n</span>\n<span class=\"c4647f690\">\n· Full-time\n</span>\n<span class=\"c4647f690 c7f74399a\">\n· $120k\n</span>\n<span class=\"c4647f690\">\n· Yesterday\n</span>\n</div>\n<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd9b20003 ceacde2ad cfc82911d\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd9b20003 cfc82911d\">\n<button data-actions type=\"button\">\nApply\n</button>\n</div>\n</div>\n@route /",
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086 cfc82911d\" id=\"#id0\">\n<button aria-labelledby=\"#id0\" class=\"c0dd268bc c13d4ff0f c63a6bab3\" data-mol-id=\"job-listing-row-open\" style=\"background-attachment: scroll; background-blend-mode: normal; background-clip: border-box; background-color: transparent; background-image: none; background-origin: padding-box; background-position-x: 0%; background-position-y: 0%; background-repeat-x: repeat; background-repeat-y: repeat; background-size: auto; border-bottom-color: currentcolor; border-bottom-style: none; border-bottom-width: medium; border-image-outset: 0; border-image-repeat: stretch; border-image-slice: 100%; border-image-source: none; border-image-width: 1; border-left-color: currentcolor; border-left-style: none; border-left-width: medium; border-right-color: currentcolor; border-right-style: none; border-right-width: medium; border-top-color: currentcolor; border-top-style: none; border-top-width: medium; padding-bottom: 0px; padding-left: 0px; padding-right: 0px; padding-top: 0px\" type=\"button\">\n</button>\n<div class=\"ca596e575\">\n<span data-leading>\nAC\n</span>\n</div>\n<div class=\"ca596e575\">\n<span data-leading>\nAC\n</span>\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\" id=\"#id1\">\nStaff Engineer\n</h3>\n<span class=\"c445db9b9\">\nAcme Corp\n</span>\n<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd9b20003 ceacde2ad\">\n<span class=\"c4647f690\">\n📍 Remote\n</span>\n<span class=\"c4647f690\">\n· Full-time\n</span>\n<span class=\"c4647f690 c7f74399a\">\n· $120k\n</span>\n<span class=\"c4647f690\">\n· Yesterday\n</span>\n</div>\n<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd9b20003 ceacde2ad cfc82911d\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd9b20003 cfc82911d\">\n<button data-actions type=\"button\">\nApply\n</button>\n</div>\n</div>\n@route /",
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086 cfc82911d\" id=\"#id0\">\n<button aria-labelledby=\"#id0\" class=\"c0dd268bc c13d4ff0f c63a6bab3\" data-mol-id=\"job-listing-row-open\" style=\"background-attachment: scroll; background-blend-mode: normal; background-clip: border-box; background-color: transparent; background-image: none; background-origin: padding-box; background-position-x: 0%; background-position-y: 0%; background-repeat-x: repeat; background-repeat-y: repeat; background-size: auto; border-bottom-color: currentcolor; border-bottom-style: none; border-bottom-width: medium; border-image-outset: 0; border-image-repeat: stretch; border-image-slice: 100%; border-image-source: none; border-image-width: 1; border-left-color: currentcolor; border-left-style: none; border-left-width: medium; border-right-color: currentcolor; border-right-style: none; border-right-width: medium; border-top-color: currentcolor; border-top-style: none; border-top-width: medium; padding-bottom: 0px; padding-left: 0px; padding-right: 0px; padding-top: 0px\" type=\"button\">\n</button>\n<div class=\"ca596e575\">\n<span data-leading>\nAC\n</span>\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\" id=\"#id1\">\nStaff Engineer\n</h3>\n<span class=\"c445db9b9\">\nAcme Corp\n</span>\n<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd9b20003 ceacde2ad\">\n<span class=\"c4647f690\">\n📍 Remote\n</span>\n<span class=\"c4647f690\">\n· Full-time\n</span>\n<span class=\"c4647f690 c7f74399a\">\n· $120k\n</span>\n<span class=\"c4647f690\">\n· Yesterday\n</span>\n</div>\n<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd9b20003 ceacde2ad cfc82911d\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd9b20003 cfc82911d\">\n<button data-actions type=\"button\">\nApply\n</button>\n</div>\n</div>\n@route /",
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086 cfc82911d\" id=\"#id0\">\n<button aria-labelledby=\"#id0\" class=\"c0dd268bc c13d4ff0f c63a6bab3\" data-mol-id=\"job-listing-row-open\" style=\"background-attachment: scroll; background-blend-mode: normal; background-clip: border-box; background-color: transparent; background-image: none; background-origin: padding-box; background-position-x: 0%; background-position-y: 0%; background-repeat-x: repeat; background-repeat-y: repeat; background-size: auto; border-bottom-color: currentcolor; border-bottom-style: none; border-bottom-width: medium; border-image-outset: 0; border-image-repeat: stretch; border-image-slice: 100%; border-image-source: none; border-image-width: 1; border-left-color: currentcolor; border-left-style: none; border-left-width: medium; border-right-color: currentcolor; border-right-style: none; border-right-width: medium; border-top-color: currentcolor; border-top-style: none; border-top-width: medium; padding-bottom: 0px; padding-left: 0px; padding-right: 0px; padding-top: 0px\" type=\"button\">\n</button>\n<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd9b20003 cfc82911d\">\n<button data-actions type=\"button\">\nApply\n</button>\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\" id=\"#id1\">\nStaff Engineer\n</h3>\n<span class=\"c445db9b9\">\nAcme Corp\n</span>\n<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd9b20003 ceacde2ad\">\n<span class=\"c4647f690\">\n📍 Remote\n</span>\n<span class=\"c4647f690\">\n· Full-time\n</span>\n<span class=\"c4647f690 c7f74399a\">\n· $120k\n</span>\n<span class=\"c4647f690\">\n· Yesterday\n</span>\n</div>\n<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd9b20003 ceacde2ad cfc82911d\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n</div>\n<div class=\"ca596e575\">\n<span data-leading>\nAC\n</span>\n</div>\n</div>\n@route /",
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086 cfc82911d\">\n<button aria-labelledby=\"#id0\" class=\"c0dd268bc c13d4ff0f c63a6bab3\" data-mol-id=\"job-listing-row-open\" style=\"background-attachment: scroll; background-blend-mode: normal; background-clip: border-box; background-color: transparent; background-image: none; background-origin: padding-box; background-position-x: 0%; background-position-y: 0%; background-repeat-x: repeat; background-repeat-y: repeat; background-size: auto; border-bottom-color: currentcolor; border-bottom-style: none; border-bottom-width: medium; border-image-outset: 0; border-image-repeat: stretch; border-image-slice: 100%; border-image-source: none; border-image-width: 1; border-left-color: currentcolor; border-left-style: none; border-left-width: medium; border-right-color: currentcolor; border-right-style: none; border-right-width: medium; border-top-color: currentcolor; border-top-style: none; border-top-width: medium; padding-bottom: 0px; padding-left: 0px; padding-right: 0px; padding-top: 0px\" type=\"button\">\n</button>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\" id=\"#id0\">\n</h3>\n<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd9b20003 ceacde2ad\">\n</div>\n</div>\n</div>\n@route /",
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086 cfc82911d\" id=\"#id0\">\n<button aria-labelledby=\"#id0\" class=\"c0dd268bc c13d4ff0f c63a6bab3\" data-mol-id=\"job-listing-row-open\" style=\"background-attachment: scroll; background-blend-mode: normal; background-clip: border-box; background-color: transparent; background-image: none; background-origin: padding-box; background-position-x: 0%; background-position-y: 0%; background-repeat-x: repeat; background-repeat-y: repeat; background-size: auto; border-bottom-color: currentcolor; border-bottom-style: none; border-bottom-width: medium; border-image-outset: 0; border-image-repeat: stretch; border-image-slice: 100%; border-image-source: none; border-image-width: 1; border-left-color: currentcolor; border-left-style: none; border-left-width: medium; border-right-color: currentcolor; border-right-style: none; border-right-width: medium; border-top-color: currentcolor; border-top-style: none; border-top-width: medium; padding-bottom: 0px; padding-left: 0px; padding-right: 0px; padding-top: 0px\" type=\"button\">\n</button>\n<div class=\"ca596e575\">\n<span data-leading>\nAC\n</span>\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\" id=\"#id1\">\nStaff Engineer\n</h3>\n<span class=\"c445db9b9\">\nAcme Corp\n</span>\n<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd9b20003 ceacde2ad\">\n<span class=\"c4647f690\">\n📍 Remote\n</span>\n<span class=\"c4647f690\">\n· Full-time\n</span>\n<span class=\"c4647f690 c7f74399a\">\n· $120k\n</span>\n<span class=\"c4647f690\">\n· Yesterday\n</span>\n</div>\n<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd9b20003 ceacde2ad cfc82911d\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd9b20003 cfc82911d\">\n<button data-actions type=\"button\">\nApply\n</button>\n</div>\n</div>\n@route /"
+    ],
+    "calls": [
+     {
+      "name": "onClick",
+      "args": []
+     }
+    ]
    },
    "leading, tags and actions, then leading emptied and refilled": {
     "snapshots": [
@@ -197,6 +265,412 @@
      "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086 cfc82911d\">\n<button aria-labelledby=\"#id0\" class=\"c0dd268bc c13d4ff0f c63a6bab3\" data-mol-id=\"job-listing-row-open\" style=\"background-attachment: scroll; background-blend-mode: normal; background-clip: border-box; background-color: transparent; background-image: none; background-origin: padding-box; background-position-x: 0%; background-position-y: 0%; background-repeat-x: repeat; background-repeat-y: repeat; background-size: auto; border-bottom-color: currentcolor; border-bottom-style: none; border-bottom-width: medium; border-image-outset: 0; border-image-repeat: stretch; border-image-slice: 100%; border-image-source: none; border-image-width: 1; border-left-color: currentcolor; border-left-style: none; border-left-width: medium; border-right-color: currentcolor; border-right-style: none; border-right-width: medium; border-top-color: currentcolor; border-top-style: none; border-top-width: medium; padding-bottom: 0px; padding-left: 0px; padding-right: 0px; padding-top: 0px\" type=\"button\">\n</button>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\" id=\"#id0\">\nT\n</h3>\n<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd9b20003 ceacde2ad\">\n</div>\n<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd9b20003 ceacde2ad cfc82911d\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n<i data-parity-lifetime=\"tags\" data-parity-ordinal=\"1\">\n</i>\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd9b20003 cfc82911d\">\n<button data-actions type=\"button\">\nApply\n</button>\n</div>\n</div>\n@route /\n@lifetime tags created=1 disposed=0",
      "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086 cfc82911d\">\n<button aria-labelledby=\"#id0\" class=\"c0dd268bc c13d4ff0f c63a6bab3\" data-mol-id=\"job-listing-row-open\" style=\"background-attachment: scroll; background-blend-mode: normal; background-clip: border-box; background-color: transparent; background-image: none; background-origin: padding-box; background-position-x: 0%; background-position-y: 0%; background-repeat-x: repeat; background-repeat-y: repeat; background-size: auto; border-bottom-color: currentcolor; border-bottom-style: none; border-bottom-width: medium; border-image-outset: 0; border-image-repeat: stretch; border-image-slice: 100%; border-image-source: none; border-image-width: 1; border-left-color: currentcolor; border-left-style: none; border-left-width: medium; border-right-color: currentcolor; border-right-style: none; border-right-width: medium; border-top-color: currentcolor; border-top-style: none; border-top-width: medium; padding-bottom: 0px; padding-left: 0px; padding-right: 0px; padding-top: 0px\" type=\"button\">\n</button>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\" id=\"#id0\">\nT\n</h3>\n<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd9b20003 ceacde2ad\">\n</div>\n<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd9b20003 ceacde2ad cfc82911d\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n<i data-parity-lifetime=\"tags\" data-parity-ordinal=\"1\">\n</i>\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd9b20003 cfc82911d\">\n<button data-actions type=\"button\">\nApply\n</button>\n</div>\n</div>\n@route /\n@lifetime tags created=1 disposed=0",
      "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086 cfc82911d\">\n<button aria-labelledby=\"#id0\" class=\"c0dd268bc c13d4ff0f c63a6bab3\" data-mol-id=\"job-listing-row-open\" style=\"background-attachment: scroll; background-blend-mode: normal; background-clip: border-box; background-color: transparent; background-image: none; background-origin: padding-box; background-position-x: 0%; background-position-y: 0%; background-repeat-x: repeat; background-repeat-y: repeat; background-size: auto; border-bottom-color: currentcolor; border-bottom-style: none; border-bottom-width: medium; border-image-outset: 0; border-image-repeat: stretch; border-image-slice: 100%; border-image-source: none; border-image-width: 1; border-left-color: currentcolor; border-left-style: none; border-left-width: medium; border-right-color: currentcolor; border-right-style: none; border-right-width: medium; border-top-color: currentcolor; border-top-style: none; border-top-width: medium; padding-bottom: 0px; padding-left: 0px; padding-right: 0px; padding-top: 0px\" type=\"button\">\n</button>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\" id=\"#id0\">\nT\n</h3>\n<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd9b20003 ceacde2ad\">\n</div>\n<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd9b20003 ceacde2ad cfc82911d\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n<i data-parity-lifetime=\"tags\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd9b20003 cfc82911d\">\n<button data-actions type=\"button\">\nApply\n</button>\n</div>\n</div>\n@route /\n@lifetime tags created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "children only, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 cf322c086\">\n<strong>\nCustom listing\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 cf322c086\">\n<strong>\nCustom listing\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "legacy fields alongside children, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\" id=\"#id0\">\n<strong>\nStaff Engineer\n</strong>\n</h3>\n<span class=\"c445db9b9\">\nAcme Corp\n</span>\n<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd9b20003 ceacde2ad\">\n<span class=\"c4647f690\">\n📍 Remote\n</span>\n</div>\n</div>\n<span>\nRecently updated\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\" id=\"#id0\">\n<strong>\nStaff Engineer\n</strong>\n</h3>\n<span class=\"c445db9b9\">\nAcme Corp\n</span>\n<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd9b20003 ceacde2ad\">\n<span class=\"c4647f690\">\n📍 Remote\n</span>\n</div>\n</div>\n<span>\nRecently updated\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "legacy fields alongside children, with a stateful title": {
+    "snapshots": [
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\" id=\"#id0\">\n<strong>\nStaff Engineer\n<i data-parity-lifetime=\"title\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</h3>\n<span class=\"c445db9b9\">\nAcme Corp\n</span>\n<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd9b20003 ceacde2ad\">\n<span class=\"c4647f690\">\n📍 Remote\n</span>\n</div>\n</div>\n<span>\nRecently updated\n</span>\n</div>\n@route /\n@lifetime title created=1 disposed=0",
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\" id=\"#id0\">\n<strong>\nStaff Engineer\n<i data-parity-lifetime=\"title\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</h3>\n<span class=\"c445db9b9\">\nAcme Corp\n</span>\n<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd9b20003 ceacde2ad\">\n<span class=\"c4647f690\">\n📍 Remote\n</span>\n</div>\n</div>\n<span>\nRecently updated\n</span>\n</div>\n@route /\n@lifetime title created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "composed job listing with clickable title and separate actions, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086 cfc82911d\" id=\"#id0\">\n<button aria-labelledby=\"#id0\" class=\"c0dd268bc c13d4ff0f c63a6bab3\" data-mol-id=\"job-listing-row-open\" style=\"background-attachment: scroll; background-blend-mode: normal; background-clip: border-box; background-color: transparent; background-image: none; background-origin: padding-box; background-position-x: 0%; background-position-y: 0%; background-repeat-x: repeat; background-repeat-y: repeat; background-size: auto; border-bottom-color: currentcolor; border-bottom-style: none; border-bottom-width: medium; border-image-outset: 0; border-image-repeat: stretch; border-image-slice: 100%; border-image-source: none; border-image-width: 1; border-left-color: currentcolor; border-left-style: none; border-left-width: medium; border-right-color: currentcolor; border-right-style: none; border-right-width: medium; border-top-color: currentcolor; border-top-style: none; border-top-width: medium; padding-bottom: 0px; padding-left: 0px; padding-right: 0px; padding-top: 0px\" type=\"button\">\n</button>\n<div class=\"ca596e575\">\n<span data-leading>\nAC\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\" id=\"#id1\">\nStaff Engineer\n</h3>\n<span class=\"c445db9b9\">\nAcme Corp\n</span>\n<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd9b20003 ceacde2ad\">\n<span class=\"c4647f690\">\n📍 Remote\n</span>\n<span class=\"c4647f690\">\n· Full-time\n</span>\n<span class=\"c4647f690 c7f74399a\">\n· $120k\n</span>\n<span class=\"c4647f690\">\n· Yesterday\n</span>\n</div>\n<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd9b20003 ceacde2ad cfc82911d\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd9b20003 cfc82911d\">\n<button data-actions type=\"button\">\nApply\n</button>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086 cfc82911d\" id=\"#id0\">\n<button aria-labelledby=\"#id0\" class=\"c0dd268bc c13d4ff0f c63a6bab3\" data-mol-id=\"job-listing-row-open\" style=\"background-attachment: scroll; background-blend-mode: normal; background-clip: border-box; background-color: transparent; background-image: none; background-origin: padding-box; background-position-x: 0%; background-position-y: 0%; background-repeat-x: repeat; background-repeat-y: repeat; background-size: auto; border-bottom-color: currentcolor; border-bottom-style: none; border-bottom-width: medium; border-image-outset: 0; border-image-repeat: stretch; border-image-slice: 100%; border-image-source: none; border-image-width: 1; border-left-color: currentcolor; border-left-style: none; border-left-width: medium; border-right-color: currentcolor; border-right-style: none; border-right-width: medium; border-top-color: currentcolor; border-top-style: none; border-top-width: medium; padding-bottom: 0px; padding-left: 0px; padding-right: 0px; padding-top: 0px\" type=\"button\">\n</button>\n<div class=\"ca596e575\">\n<span data-leading>\nAC\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\" id=\"#id1\">\nStaff Engineer\n</h3>\n<span class=\"c445db9b9\">\nAcme Corp\n</span>\n<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd9b20003 ceacde2ad\">\n<span class=\"c4647f690\">\n📍 Remote\n</span>\n<span class=\"c4647f690\">\n· Full-time\n</span>\n<span class=\"c4647f690 c7f74399a\">\n· $120k\n</span>\n<span class=\"c4647f690\">\n· Yesterday\n</span>\n</div>\n<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd9b20003 ceacde2ad cfc82911d\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd9b20003 cfc82911d\">\n<button data-actions type=\"button\">\nApply\n</button>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086 cfc82911d\" id=\"#id0\">\n<button aria-labelledby=\"#id0\" class=\"c0dd268bc c13d4ff0f c63a6bab3\" data-mol-id=\"job-listing-row-open\" style=\"background-attachment: scroll; background-blend-mode: normal; background-clip: border-box; background-color: transparent; background-image: none; background-origin: padding-box; background-position-x: 0%; background-position-y: 0%; background-repeat-x: repeat; background-repeat-y: repeat; background-size: auto; border-bottom-color: currentcolor; border-bottom-style: none; border-bottom-width: medium; border-image-outset: 0; border-image-repeat: stretch; border-image-slice: 100%; border-image-source: none; border-image-width: 1; border-left-color: currentcolor; border-left-style: none; border-left-width: medium; border-right-color: currentcolor; border-right-style: none; border-right-width: medium; border-top-color: currentcolor; border-top-style: none; border-top-width: medium; padding-bottom: 0px; padding-left: 0px; padding-right: 0px; padding-top: 0px\" type=\"button\">\n</button>\n<div class=\"ca596e575\">\n<span data-leading>\nAC\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\" id=\"#id1\">\nStaff Engineer\n</h3>\n<span class=\"c445db9b9\">\nAcme Corp\n</span>\n<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd9b20003 ceacde2ad\">\n<span class=\"c4647f690\">\n📍 Remote\n</span>\n<span class=\"c4647f690\">\n· Full-time\n</span>\n<span class=\"c4647f690 c7f74399a\">\n· $120k\n</span>\n<span class=\"c4647f690\">\n· Yesterday\n</span>\n</div>\n<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd9b20003 ceacde2ad cfc82911d\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd9b20003 cfc82911d\">\n<button data-actions type=\"button\">\nApply\n</button>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086 cfc82911d\" id=\"#id0\">\n<button aria-labelledby=\"#id0\" class=\"c0dd268bc c13d4ff0f c63a6bab3\" data-mol-id=\"job-listing-row-open\" style=\"background-attachment: scroll; background-blend-mode: normal; background-clip: border-box; background-color: transparent; background-image: none; background-origin: padding-box; background-position-x: 0%; background-position-y: 0%; background-repeat-x: repeat; background-repeat-y: repeat; background-size: auto; border-bottom-color: currentcolor; border-bottom-style: none; border-bottom-width: medium; border-image-outset: 0; border-image-repeat: stretch; border-image-slice: 100%; border-image-source: none; border-image-width: 1; border-left-color: currentcolor; border-left-style: none; border-left-width: medium; border-right-color: currentcolor; border-right-style: none; border-right-width: medium; border-top-color: currentcolor; border-top-style: none; border-top-width: medium; padding-bottom: 0px; padding-left: 0px; padding-right: 0px; padding-top: 0px\" type=\"button\">\n</button>\n<div class=\"ca596e575\">\n<span data-leading>\nAC\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\" id=\"#id1\">\nStaff Engineer\n</h3>\n<span class=\"c445db9b9\">\nAcme Corp\n</span>\n<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd9b20003 ceacde2ad\">\n<span class=\"c4647f690\">\n📍 Remote\n</span>\n<span class=\"c4647f690\">\n· Full-time\n</span>\n<span class=\"c4647f690 c7f74399a\">\n· $120k\n</span>\n<span class=\"c4647f690\">\n· Yesterday\n</span>\n</div>\n<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd9b20003 ceacde2ad cfc82911d\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd9b20003 cfc82911d\">\n<button data-actions type=\"button\">\nApply\n</button>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086 cfc82911d\" id=\"#id0\">\n<button aria-labelledby=\"#id0\" class=\"c0dd268bc c13d4ff0f c63a6bab3\" data-mol-id=\"job-listing-row-open\" style=\"background-attachment: scroll; background-blend-mode: normal; background-clip: border-box; background-color: transparent; background-image: none; background-origin: padding-box; background-position-x: 0%; background-position-y: 0%; background-repeat-x: repeat; background-repeat-y: repeat; background-size: auto; border-bottom-color: currentcolor; border-bottom-style: none; border-bottom-width: medium; border-image-outset: 0; border-image-repeat: stretch; border-image-slice: 100%; border-image-source: none; border-image-width: 1; border-left-color: currentcolor; border-left-style: none; border-left-width: medium; border-right-color: currentcolor; border-right-style: none; border-right-width: medium; border-top-color: currentcolor; border-top-style: none; border-top-width: medium; padding-bottom: 0px; padding-left: 0px; padding-right: 0px; padding-top: 0px\" type=\"button\">\n</button>\n<div class=\"ca596e575\">\n<span data-leading>\nAC\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2\">\n<h3 class=\"c504afaf4 c7f74399a\" id=\"#id1\">\nStaff Engineer\n</h3>\n<span class=\"c445db9b9\">\nAcme Corp\n</span>\n<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd9b20003 ceacde2ad\">\n<span class=\"c4647f690\">\n📍 Remote\n</span>\n<span class=\"c4647f690\">\n· Full-time\n</span>\n<span class=\"c4647f690 c7f74399a\">\n· $120k\n</span>\n<span class=\"c4647f690\">\n· Yesterday\n</span>\n</div>\n<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd9b20003 ceacde2ad cfc82911d\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n</div>\n<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd9b20003 cfc82911d\">\n<button data-actions type=\"button\">\nApply\n</button>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": [
+     {
+      "name": "onClick",
+      "args": []
+     }
+    ]
+   },
+   "explicit accessible name with custom children, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086 cfc82911d\" id=\"#id0\">\n<button aria-label=\"Open listing\" class=\"c0dd268bc c13d4ff0f c63a6bab3\" data-mol-id=\"job-listing-row-open\" style=\"background-attachment: scroll; background-blend-mode: normal; background-clip: border-box; background-color: transparent; background-image: none; background-origin: padding-box; background-position-x: 0%; background-position-y: 0%; background-repeat-x: repeat; background-repeat-y: repeat; background-size: auto; border-bottom-color: currentcolor; border-bottom-style: none; border-bottom-width: medium; border-image-outset: 0; border-image-repeat: stretch; border-image-slice: 100%; border-image-source: none; border-image-width: 1; border-left-color: currentcolor; border-left-style: none; border-left-width: medium; border-right-color: currentcolor; border-right-style: none; border-right-width: medium; border-top-color: currentcolor; border-top-style: none; border-top-width: medium; padding-bottom: 0px; padding-left: 0px; padding-right: 0px; padding-top: 0px\" type=\"button\">\n</button>\n<span>\nCustom listing\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086 cfc82911d\" id=\"#id0\">\n<button aria-label=\"Open listing\" class=\"c0dd268bc c13d4ff0f c63a6bab3\" data-mol-id=\"job-listing-row-open\" style=\"background-attachment: scroll; background-blend-mode: normal; background-clip: border-box; background-color: transparent; background-image: none; background-origin: padding-box; background-position-x: 0%; background-position-y: 0%; background-repeat-x: repeat; background-repeat-y: repeat; background-size: auto; border-bottom-color: currentcolor; border-bottom-style: none; border-bottom-width: medium; border-image-outset: 0; border-image-repeat: stretch; border-image-slice: 100%; border-image-source: none; border-image-width: 1; border-left-color: currentcolor; border-left-style: none; border-left-width: medium; border-right-color: currentcolor; border-right-style: none; border-right-width: medium; border-top-color: currentcolor; border-top-style: none; border-top-width: medium; padding-bottom: 0px; padding-left: 0px; padding-right: 0px; padding-top: 0px\" type=\"button\">\n</button>\n<span>\nCustom listing\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "default accessible name with custom children points at row content, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086 cfc82911d\" id=\"#id0\">\n<button aria-labelledby=\"#id0\" class=\"c0dd268bc c13d4ff0f c63a6bab3\" data-mol-id=\"job-listing-row-open\" style=\"background-attachment: scroll; background-blend-mode: normal; background-clip: border-box; background-color: transparent; background-image: none; background-origin: padding-box; background-position-x: 0%; background-position-y: 0%; background-repeat-x: repeat; background-repeat-y: repeat; background-size: auto; border-bottom-color: currentcolor; border-bottom-style: none; border-bottom-width: medium; border-image-outset: 0; border-image-repeat: stretch; border-image-slice: 100%; border-image-source: none; border-image-width: 1; border-left-color: currentcolor; border-left-style: none; border-left-width: medium; border-right-color: currentcolor; border-right-style: none; border-right-width: medium; border-top-color: currentcolor; border-top-style: none; border-top-width: medium; padding-bottom: 0px; padding-left: 0px; padding-right: 0px; padding-top: 0px\" type=\"button\">\n</button>\n<span>\nCustom listing\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c42740ba6 c9366def6 c9cd623cf cc2d72006 ccae02ff2 cd9b20003 cf322c086 cfc82911d\" id=\"#id0\">\n<button aria-labelledby=\"#id0\" class=\"c0dd268bc c13d4ff0f c63a6bab3\" data-mol-id=\"job-listing-row-open\" style=\"background-attachment: scroll; background-blend-mode: normal; background-clip: border-box; background-color: transparent; background-image: none; background-origin: padding-box; background-position-x: 0%; background-position-y: 0%; background-repeat-x: repeat; background-repeat-y: repeat; background-size: auto; border-bottom-color: currentcolor; border-bottom-style: none; border-bottom-width: medium; border-image-outset: 0; border-image-repeat: stretch; border-image-slice: 100%; border-image-source: none; border-image-width: 1; border-left-color: currentcolor; border-left-style: none; border-left-width: medium; border-right-color: currentcolor; border-right-style: none; border-right-width: medium; border-top-color: currentcolor; border-top-style: none; border-top-width: medium; padding-bottom: 0px; padding-left: 0px; padding-right: 0px; padding-top: 0px\" type=\"button\">\n</button>\n<span>\nCustom listing\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "JobListingRowActions": {
+   "renders children with className and dataMolId": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"listing-actions\">\n<button data-actions type=\"button\">\nApply\n</button>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"listing-actions\">\n<button data-actions type=\"button\">\nApply\n</button>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"listing-actions\">\n<button data-actions type=\"button\">\nApply\n</button>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"listing-actions\">\n<button data-actions type=\"button\">\nApply\n</button>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"listing-actions\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"listing-actions\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"listing-actions\">\n<button data-actions type=\"button\">\nApply\n</button>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"listing-actions\">\n<button data-actions type=\"button\">\nApply\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"listing-actions\">\n<button data-actions type=\"button\">\nApply\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"listing-actions\">\n<button data-actions type=\"button\">\nApply\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"listing-actions\">\n<button data-actions type=\"button\">\nApply\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c ca596e575 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"listing-actions\">\n<button data-actions type=\"button\">\nApply\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "JobListingRowBody": {
+   "renders children with className and dataMolId": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"listing-body\">\n<span>\nJob listing body\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"listing-body\">\n<span>\nJob listing body\n</span>\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"listing-body\">\n<span>\nJob listing body\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"listing-body\">\n<span>\nJob listing body\n</span>\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"listing-body\">\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"listing-body\">\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"listing-body\">\n<span>\nJob listing body\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"listing-body\">\n<span>\nJob listing body\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"listing-body\">\n<span>\nJob listing body\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"listing-body\">\n<span>\nJob listing body\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"listing-body\">\n<span>\nJob listing body\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c2cbb8333 c9866e6d5 cb5823274 cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"listing-body\">\n<span>\nJob listing body\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "JobListingRowCompany": {
+   "renders children with className and dataMolId": {
+    "snapshots": [
+     "<span class=\"c445db9b9 cd75bbd18\" data-mol-id=\"listing-company\">\nAcme Corp\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch": {
+    "snapshots": [
+     "<span class=\"c445db9b9 cd75bbd18\" data-mol-id=\"listing-company\">\nAcme Corp\n</span>\n@route /",
+     "<span class=\"c445db9b9 cd75bbd18\" data-mol-id=\"listing-company\">\nAcme Corp\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then children emptied and refilled": {
+    "snapshots": [
+     "<span class=\"c445db9b9 cd75bbd18\" data-mol-id=\"listing-company\">\nAcme Corp\n</span>\n@route /",
+     "<span class=\"c445db9b9 cd75bbd18\" data-mol-id=\"listing-company\">\n</span>\n@route /",
+     "<span class=\"c445db9b9 cd75bbd18\" data-mol-id=\"listing-company\">\n</span>\n@route /",
+     "<span class=\"c445db9b9 cd75bbd18\" data-mol-id=\"listing-company\">\nAcme Corp\n</span>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "JobListingRowLeading": {
+   "renders children with className and dataMolId": {
+    "snapshots": [
+     "<div class=\"ca596e575 cd75bbd18\" data-mol-id=\"listing-leading\">\n<span data-leading>\nAC\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch": {
+    "snapshots": [
+     "<div class=\"ca596e575 cd75bbd18\" data-mol-id=\"listing-leading\">\n<span data-leading>\nAC\n</span>\n</div>\n@route /",
+     "<div class=\"ca596e575 cd75bbd18\" data-mol-id=\"listing-leading\">\n<span data-leading>\nAC\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"ca596e575 cd75bbd18\" data-mol-id=\"listing-leading\">\n<span data-leading>\nAC\n</span>\n</div>\n@route /",
+     "<div class=\"ca596e575 cd75bbd18\" data-mol-id=\"listing-leading\">\n</div>\n@route /",
+     "<div class=\"ca596e575 cd75bbd18\" data-mol-id=\"listing-leading\">\n</div>\n@route /",
+     "<div class=\"ca596e575 cd75bbd18\" data-mol-id=\"listing-leading\">\n<span data-leading>\nAC\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, with a stateful children": {
+    "snapshots": [
+     "<div class=\"ca596e575 cd75bbd18\" data-mol-id=\"listing-leading\">\n<span data-leading>\nAC\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"ca596e575 cd75bbd18\" data-mol-id=\"listing-leading\">\n<span data-leading>\nAC\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"ca596e575 cd75bbd18\" data-mol-id=\"listing-leading\">\n<span data-leading>\nAC\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"ca596e575 cd75bbd18\" data-mol-id=\"listing-leading\">\n<span data-leading>\nAC\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"ca596e575 cd75bbd18\" data-mol-id=\"listing-leading\">\n<span data-leading>\nAC\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "JobListingRowLocation": {
+   "renders children with className and dataMolId": {
+    "snapshots": [
+     "<span class=\"c4647f690 cd75bbd18\" data-mol-id=\"listing-location\">\n📍 Remote\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch": {
+    "snapshots": [
+     "<span class=\"c4647f690 cd75bbd18\" data-mol-id=\"listing-location\">\n📍 Remote\n</span>\n@route /",
+     "<span class=\"c4647f690 cd75bbd18\" data-mol-id=\"listing-location\">\n📍 Remote\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then children emptied and refilled": {
+    "snapshots": [
+     "<span class=\"c4647f690 cd75bbd18\" data-mol-id=\"listing-location\">\n📍 Remote\n</span>\n@route /",
+     "<span class=\"c4647f690 cd75bbd18\" data-mol-id=\"listing-location\">\n📍\n</span>\n@route /",
+     "<span class=\"c4647f690 cd75bbd18\" data-mol-id=\"listing-location\">\n📍\n</span>\n@route /",
+     "<span class=\"c4647f690 cd75bbd18\" data-mol-id=\"listing-location\">\n📍 Remote\n</span>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "JobListingRowMeta": {
+   "renders children with className and dataMolId": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ceacde2ad\" data-mol-id=\"listing-meta\">\n<span>\nOffice\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ceacde2ad\" data-mol-id=\"listing-meta\">\n<span>\nOffice\n</span>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ceacde2ad\" data-mol-id=\"listing-meta\">\n<span>\nOffice\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ceacde2ad\" data-mol-id=\"listing-meta\">\n<span>\nOffice\n</span>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ceacde2ad\" data-mol-id=\"listing-meta\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ceacde2ad\" data-mol-id=\"listing-meta\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ceacde2ad\" data-mol-id=\"listing-meta\">\n<span>\nOffice\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ceacde2ad\" data-mol-id=\"listing-meta\">\n<span>\nOffice\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ceacde2ad\" data-mol-id=\"listing-meta\">\n<span>\nOffice\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ceacde2ad\" data-mol-id=\"listing-meta\">\n<span>\nOffice\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ceacde2ad\" data-mol-id=\"listing-meta\">\n<span>\nOffice\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ceacde2ad\" data-mol-id=\"listing-meta\">\n<span>\nOffice\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "JobListingRowPostedAt": {
+   "renders children with className and dataMolId": {
+    "snapshots": [
+     "<span class=\"c4647f690 cd75bbd18\" data-mol-id=\"listing-posted-at\">\n· Yesterday\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch": {
+    "snapshots": [
+     "<span class=\"c4647f690 cd75bbd18\" data-mol-id=\"listing-posted-at\">\n· Yesterday\n</span>\n@route /",
+     "<span class=\"c4647f690 cd75bbd18\" data-mol-id=\"listing-posted-at\">\n· Yesterday\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then children emptied and refilled": {
+    "snapshots": [
+     "<span class=\"c4647f690 cd75bbd18\" data-mol-id=\"listing-posted-at\">\n· Yesterday\n</span>\n@route /",
+     "<span class=\"c4647f690 cd75bbd18\" data-mol-id=\"listing-posted-at\">\n·\n</span>\n@route /",
+     "<span class=\"c4647f690 cd75bbd18\" data-mol-id=\"listing-posted-at\">\n·\n</span>\n@route /",
+     "<span class=\"c4647f690 cd75bbd18\" data-mol-id=\"listing-posted-at\">\n· Yesterday\n</span>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "JobListingRowSalary": {
+   "renders children with className and dataMolId": {
+    "snapshots": [
+     "<span class=\"c4647f690 c7f74399a cd75bbd18\" data-mol-id=\"listing-salary\">\n· $120k\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch": {
+    "snapshots": [
+     "<span class=\"c4647f690 c7f74399a cd75bbd18\" data-mol-id=\"listing-salary\">\n· $120k\n</span>\n@route /",
+     "<span class=\"c4647f690 c7f74399a cd75bbd18\" data-mol-id=\"listing-salary\">\n· $120k\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then children emptied and refilled": {
+    "snapshots": [
+     "<span class=\"c4647f690 c7f74399a cd75bbd18\" data-mol-id=\"listing-salary\">\n· $120k\n</span>\n@route /",
+     "<span class=\"c4647f690 c7f74399a cd75bbd18\" data-mol-id=\"listing-salary\">\n·\n</span>\n@route /",
+     "<span class=\"c4647f690 c7f74399a cd75bbd18\" data-mol-id=\"listing-salary\">\n·\n</span>\n@route /",
+     "<span class=\"c4647f690 c7f74399a cd75bbd18\" data-mol-id=\"listing-salary\">\n· $120k\n</span>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "JobListingRowTags": {
+   "renders children with className and dataMolId": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ceacde2ad\" data-mol-id=\"listing-tags\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ceacde2ad\" data-mol-id=\"listing-tags\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ceacde2ad\" data-mol-id=\"listing-tags\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then children change": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ceacde2ad\" data-mol-id=\"listing-tags\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ceacde2ad\" data-mol-id=\"listing-tags\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n</span>\n<span data-tag>\nRemote\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ceacde2ad\" data-mol-id=\"listing-tags\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ceacde2ad\" data-mol-id=\"listing-tags\" style=\"align-self: flex-start\">\n<span data-tag>\nReact\n</span>\n<span data-tag>\nRemote\n</span>\n</div>\n@route /",
+     "<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ceacde2ad\" data-mol-id=\"listing-tags\" style=\"align-self: flex-start\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ceacde2ad\" data-mol-id=\"listing-tags\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ceacde2ad\" data-mol-id=\"listing-tags\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ceacde2ad\" data-mol-id=\"listing-tags\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ceacde2ad\" data-mol-id=\"listing-tags\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ceacde2ad\" data-mol-id=\"listing-tags\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1e8176ab c9866e6d5 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003 ceacde2ad\" data-mol-id=\"listing-tags\" style=\"align-self: flex-start\">\n<span data-tag>\nRemote\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n<span data-tag>\nReact\n</span>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "JobListingRowTitle": {
+   "renders children with className and dataMolId": {
+    "snapshots": [
+     "<h3 class=\"c504afaf4 c7f74399a cd75bbd18\" data-mol-id=\"listing-title\">\n<strong>\nSenior Engineer\n</strong>\n</h3>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch": {
+    "snapshots": [
+     "<h3 class=\"c504afaf4 c7f74399a cd75bbd18\" data-mol-id=\"listing-title\">\n<strong>\nSenior Engineer\n</strong>\n</h3>\n@route /",
+     "<h3 class=\"c504afaf4 c7f74399a cd75bbd18\" data-mol-id=\"listing-title\">\n<strong>\nSenior Engineer\n</strong>\n</h3>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then children emptied and refilled": {
+    "snapshots": [
+     "<h3 class=\"c504afaf4 c7f74399a cd75bbd18\" data-mol-id=\"listing-title\">\n<strong>\nSenior Engineer\n</strong>\n</h3>\n@route /",
+     "<h3 class=\"c504afaf4 c7f74399a cd75bbd18\" data-mol-id=\"listing-title\">\n</h3>\n@route /",
+     "<h3 class=\"c504afaf4 c7f74399a cd75bbd18\" data-mol-id=\"listing-title\">\n</h3>\n@route /",
+     "<h3 class=\"c504afaf4 c7f74399a cd75bbd18\" data-mol-id=\"listing-title\">\n<strong>\nSenior Engineer\n</strong>\n</h3>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, with a stateful children": {
+    "snapshots": [
+     "<h3 class=\"c504afaf4 c7f74399a cd75bbd18\" data-mol-id=\"listing-title\">\n<strong>\nSenior Engineer\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</h3>\n@route /\n@lifetime children created=1 disposed=0",
+     "<h3 class=\"c504afaf4 c7f74399a cd75bbd18\" data-mol-id=\"listing-title\">\n<strong>\nSenior Engineer\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</h3>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<h3 class=\"c504afaf4 c7f74399a cd75bbd18\" data-mol-id=\"listing-title\">\n<strong>\nSenior Engineer\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</h3>\n@route /\n@lifetime children created=1 disposed=0",
+     "<h3 class=\"c504afaf4 c7f74399a cd75bbd18\" data-mol-id=\"listing-title\">\n<strong>\nSenior Engineer\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</h3>\n@route /\n@lifetime children created=1 disposed=0",
+     "<h3 class=\"c504afaf4 c7f74399a cd75bbd18\" data-mol-id=\"listing-title\">\n<strong>\nSenior Engineer\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</h3>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "JobListingRowType": {
+   "renders children with className and dataMolId": {
+    "snapshots": [
+     "<span class=\"c4647f690 cd75bbd18\" data-mol-id=\"listing-type\">\n· Full-time\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then a locale switch": {
+    "snapshots": [
+     "<span class=\"c4647f690 cd75bbd18\" data-mol-id=\"listing-type\">\n· Full-time\n</span>\n@route /",
+     "<span class=\"c4647f690 cd75bbd18\" data-mol-id=\"listing-type\">\n· Full-time\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "renders children with className and dataMolId, then children emptied and refilled": {
+    "snapshots": [
+     "<span class=\"c4647f690 cd75bbd18\" data-mol-id=\"listing-type\">\n· Full-time\n</span>\n@route /",
+     "<span class=\"c4647f690 cd75bbd18\" data-mol-id=\"listing-type\">\n·\n</span>\n@route /",
+     "<span class=\"c4647f690 cd75bbd18\" data-mol-id=\"listing-type\">\n·\n</span>\n@route /",
+     "<span class=\"c4647f690 cd75bbd18\" data-mol-id=\"listing-type\">\n· Full-time\n</span>\n@route /"
     ],
     "calls": []
    }

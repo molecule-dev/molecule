@@ -10,7 +10,7 @@
   import ActivityFeedItem from './ActivityFeedItem.svelte'
   import type { ActivityFeedGroupProps } from './types.js'
 
-  let { heading, items, className }: ActivityFeedGroupProps = $props()
+  let { heading, items, className, children }: ActivityFeedGroupProps = $props()
 
   const cm = $derived(getClassMap())
 </script>
@@ -24,4 +24,5 @@
       <ActivityFeedItem {item} />
     {/each}
   </div>
+  {@render children?.()}
 </section>

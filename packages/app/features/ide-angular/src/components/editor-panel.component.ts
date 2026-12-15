@@ -183,7 +183,8 @@ const STYLES = {
           <div [attr.style]="toastProgressStyle()"></div>
         </div>
       }
-    </div>`,
+    </div>
+    <ng-content></ng-content>`,
 })
 export class EditorPanel implements DoCheck, AfterViewInit, OnDestroy {
   /** Extra classes for the panel's root element. */

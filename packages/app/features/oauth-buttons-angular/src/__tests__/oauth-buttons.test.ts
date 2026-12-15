@@ -279,6 +279,17 @@ describe('OAuthButtons', () => {
       setI18nProvider(previous)
     }
   })
+
+  it('renders children inside the button-group element', async () => {
+    const fixture = await renderFixture(
+      `<div mol-oauth-buttons [providers]="p['providers']"><button type="button" data-mol-id="custom-sso">SSO</button></div>`,
+      { providers: ['google'] },
+      [OAuthButtons],
+    )
+    const group = fixture.host.querySelector('[data-mol-id="oauth-buttons"]') as HTMLElement
+    expect(group.querySelector('[data-mol-id="custom-sso"]')?.textContent).toBe('SSO')
+    await fixture.destroy()
+  })
 })
 
 describe('OAuthDivider', () => {
@@ -303,6 +314,16 @@ describe('OAuthDivider', () => {
     expect(tokenClasses.map((cls) => wrapper.classList.contains(cls))).toEqual(
       tokenClasses.map(() => true),
     )
+    await fixture.destroy()
+  })
+
+  it('renders children inside the divider wrapper', async () => {
+    const fixture = await renderFixture(
+      `<div mol-oauth-divider><span data-mol-id="divider-badge">SSO</span></div>`,
+      {},
+      [OAuthDivider],
+    )
+    expect(fixture.host.querySelector('[data-mol-id="divider-badge"]')?.textContent).toBe('SSO')
     await fixture.destroy()
   })
 })

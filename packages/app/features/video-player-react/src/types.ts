@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 /** Props for the `VideoPlayer` component. */
 export interface VideoPlayerProps {
   /** Video URL. */
@@ -24,4 +26,6 @@ export interface VideoPlayerProps {
   onEnded?: () => void
   /** Extra classes. */
   className?: string
+  /** Optional composable child content rendered inside the player container after the controls. */
+  children?: ReactNode
 }

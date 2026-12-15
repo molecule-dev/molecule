@@ -102,6 +102,7 @@ export const DrawingToolbar: Component<DrawingToolbarProps> = (props) => {
         }}
       </For>
       {props.extras}
+      {props.children}
     </div>
   )
 }

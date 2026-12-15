@@ -45,6 +45,7 @@ export interface QuickPickerItem {
  * React prop names.
  */
 export interface QuickPickerProps {
+  children?: JSX.Element
   /** Items to display and filter. */
   items: QuickPickerItem[]
   /** Placeholder text for the search input. */
@@ -314,6 +315,7 @@ export function QuickPicker(props: QuickPickerProps): JSX.Element {
           </For>
         )}
       </div>
+      {props.children}
     </Modal>
   )
 }

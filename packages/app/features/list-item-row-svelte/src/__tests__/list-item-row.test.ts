@@ -45,6 +45,12 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 }))
 
 import ListItemRow from '../ListItemRow.svelte'
+import ListItemRowActions from '../ListItemRowActions.svelte'
+import ListItemRowBody from '../ListItemRowBody.svelte'
+import ListItemRowLeading from '../ListItemRowLeading.svelte'
+import ListItemRowMetadata from '../ListItemRowMetadata.svelte'
+import ListItemRowSubtitle from '../ListItemRowSubtitle.svelte'
+import ListItemRowTitle from '../ListItemRowTitle.svelte'
 
 /** A snippet rendering the given markup, the way a caller fills a node prop. */
 const raw = (html: string): Snippet => createRawSnippet(() => ({ render: () => html }))
@@ -239,6 +245,57 @@ describe('ListItemRow', () => {
     expect(target.querySelector('.cn-subtitle')?.textContent).toBe('Sub text')
     expect(target.querySelector('.cn-metadata')?.textContent).toBe('Meta text')
     expect(target.querySelector('[data-actions]')?.parentElement?.className).toContain('cn-actions')
+  })
+
+  it('composes children and compound sub-components without legacy wrappers', () => {
+    const rowMarkup = render({
+      className: 'custom-row',
+      children: raw('<div data-custom="">Alpha</div>'),
+    })
+    expect(rowMarkup).toContain('custom-row')
+    expect(rowMarkup).toContain('Alpha')
+
+    const parts = [
+      { Comp: ListItemRowLeading, cls: 'l-cls', id: 'lir-lead', text: 'Icon' },
+      { Comp: ListItemRowBody, cls: 'b-cls', id: 'lir-body', text: 'Body' },
+      { Comp: ListItemRowTitle, cls: 't-cls', id: 'lir-title', text: 'Alpha' },
+      { Comp: ListItemRowSubtitle, cls: 's-cls', id: 'lir-sub', text: 'Edited today' },
+      { Comp: ListItemRowMetadata, cls: 'm-cls', id: 'lir-meta', text: '3 members' },
+      { Comp: ListItemRowActions, cls: 'a-cls', id: 'lir-act', text: 'Open' },
+    ]
+    for (const { Comp, cls, id, text } of parts) {
+      const target = document.createElement('div')
+      document.body.appendChild(target)
+      const instance = mount(Comp, {
+        target,
+        props: { className: cls, dataMolId: id, children: text },
+      })
+      flushSync()
+      mounted.push(() => unmount(instance))
+      expect(target.innerHTML).toContain(cls)
+      expect(target.innerHTML).toContain(`data-mol-id="${id}"`)
+      expect(target.innerHTML).toContain(text)
+    }
+  })
+
+  it('renders custom children alongside legacy props and names the open control', () => {
+    const composed = mountRow({
+      onClick: () => {},
+      children: raw('<span>Composed Row</span>'),
+    })
+    const btn = openButton(composed)
+    const id = btn.getAttribute('aria-labelledby')
+    expect(id).not.toBeNull()
+    expect(composed.firstElementChild?.getAttribute('id')).toBe(id)
+
+    const mixed = render({
+      title: 'Inbox',
+      className: 'mixed-row',
+      children: raw('<em>Unread</em>'),
+    })
+    expect(mixed).toContain('mixed-row')
+    expect(mixed).toContain('Inbox')
+    expect(mixed).toContain('<em>Unread</em>')
   })
 })
 

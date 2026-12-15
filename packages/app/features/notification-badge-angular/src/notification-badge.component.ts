@@ -36,7 +36,7 @@ import { variantBackground } from './variant-background.js'
     '[style.min-width]': '"20px"',
     '[style.height]': '"20px"',
   },
-  template: `{{ display() }}`,
+  template: `{{ display() }}<ng-content></ng-content>`,
 })
 export class NotificationBadge {
   /** Numeric count — renders as a pill. */

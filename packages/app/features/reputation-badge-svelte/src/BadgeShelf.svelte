@@ -2,9 +2,8 @@
   BadgeShelf: the Svelte counterpart of
   `@molecule/app-reputation-badge-react`'s `BadgeShelf` — a row of earned-badge
   icons with a trailing `+N` overflow chip. Same props, same ClassMap tokens,
-  same i18n keys, same DOM for the same input: no badges renders nothing at
-  all, and `onClick` turns each icon (and the overflow chip, with `null`) into a
-  button.
+  same i18n keys, and same DOM for the same input. `onClick` turns each icon
+  (and the overflow chip, with `null`) into a button.
 -->
 <script lang="ts">
   import { useTranslation } from '@molecule/app-svelte'
@@ -12,7 +11,7 @@
 
   import type { Badge, BadgeShelfProps } from './types.js'
 
-  let { badges, limit = 5, onClick, className }: BadgeShelfProps = $props()
+  let { badges, limit = 5, onClick, children, className }: BadgeShelfProps = $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
@@ -60,7 +59,7 @@
   {/if}
 {/snippet}
 
-{#if badges && badges.length > 0}
+{#if (badges?.length ?? 0) > 0 || children != null}
   <ul
     class={cm.cn(cm.flex({ align: 'center', gap: 'xs' }), className)}
     data-mol-id="badge-shelf"
@@ -115,6 +114,11 @@
           >
         {/if}
       </li>
+    {/if}
+    {#if typeof children === 'function'}
+      {@render children?.()}
+    {:else if children !== undefined && children !== null}
+      {children}
     {/if}
   </ul>
 {/if}

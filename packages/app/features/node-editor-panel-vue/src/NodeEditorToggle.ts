@@ -37,6 +37,8 @@ export const NodeEditorToggle = defineComponent({
       required: true,
     },
     ariaLabel: String,
+    children: null,
+    className: String,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -63,6 +65,7 @@ export const NodeEditorToggle = defineComponent({
             cm.sp('p', 4),
             cm.flex({ align: 'center', justify: 'between' }),
             cm.nodeEditorPanelToggleRow,
+            props.className,
           ),
         },
         [
@@ -92,6 +95,7 @@ export const NodeEditorToggle = defineComponent({
                     subtitleNodes,
                   )
                 : null,
+              ...slotOrProp(slots.default, props.children),
             ]),
           ]),
           h(Switch, {

@@ -18,7 +18,7 @@ import {
 
 import { getClassMap } from '@molecule/app-ui'
 import { vWebHover } from '@molecule/app-ui-vue'
-import { useTranslation } from '@molecule/app-vue'
+import { toChildArray, useTranslation } from '@molecule/app-vue'
 
 import { Highlight } from './Highlight.js'
 import type { SearchResultHit, SearchResultLinkProps, SearchResultView } from './types.js'
@@ -74,9 +74,10 @@ export const SearchResults = defineComponent({
     },
     emptyText: { type: String, required: true },
     molId: { type: String, default: 'search' },
+    children: null,
     className: String,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     // The rendered rows, by the id of the hit each one shows.
@@ -98,6 +99,7 @@ export const SearchResults = defineComponent({
     watch([activeId, () => props.activeIndex], keepInView, { flush: 'post' })
 
     return (): VNodeChild => {
+      const defaultChildren = toChildArray(slots.default ? slots.default() : props.children)
       if (!props.hits.length) {
         return [
           h('p', { class: cm.resultEmpty, 'data-mol-id': `${props.molId}-empty` }, [
@@ -105,6 +107,7 @@ export const SearchResults = defineComponent({
           ]),
           // The status region exists before results arrive, so it is live.
           h('p', { role: 'status', class: cm.srOnly, 'data-mol-id': `${props.molId}-active` }),
+          ...defaultChildren,
         ]
       }
 
@@ -225,6 +228,7 @@ export const SearchResults = defineComponent({
         h('p', { role: 'status', class: cm.srOnly, 'data-mol-id': `${props.molId}-active` }, [
           activeText,
         ]),
+        ...defaultChildren,
       ]
     }
   },

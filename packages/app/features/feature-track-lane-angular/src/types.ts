@@ -57,4 +57,6 @@ export interface TrackLaneProps {
   selectedClipId?: string
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional custom content projected inside the track lane via `<ng-content>`. */
+  children?: unknown
 }

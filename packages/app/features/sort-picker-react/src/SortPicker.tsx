@@ -43,6 +43,8 @@ export interface SortPickerProps<T extends string = string> {
   labelPosition?: 'inline' | 'above'
   /** Extra classes. */
   className?: string
+  /** Additional content rendered after the select. */
+  children?: ReactNode
 }
 
 /**
@@ -60,6 +62,7 @@ export function SortPicker<T extends string = string>({
   ariaLabel,
   labelPosition = 'inline',
   className,
+  children,
 }: SortPickerProps<T>): ReactElement {
   const label = slot(labelProp)
   const cm = getClassMap()
@@ -88,6 +91,7 @@ export function SortPicker<T extends string = string>({
           {labelNode}
         </Box>
         {select}
+        {children}
       </Box>
     )
   }
@@ -97,6 +101,7 @@ export function SortPicker<T extends string = string>({
         {labelNode}:
       </Box>
       {select}
+      {children}
     </Box>
   )
 }

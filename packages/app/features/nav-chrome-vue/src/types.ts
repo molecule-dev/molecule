@@ -56,6 +56,8 @@ export interface FooterLink {
  * accepted as a prop or as the same-named slot; both work.
  */
 export interface AppShellTopNavProps {
+  /** Composable children rendered inside the top navigation bar. */
+  children?: VNodeChild
   /** Left-side brand / logo slot. */
   logo?: VNodeChild
   /** Centre nav items (usually the primary app sections). */
@@ -74,8 +76,10 @@ export interface AppShellTopNavProps {
  * Props for {@link AppShellBottomNav}.
  */
 export interface AppShellBottomNavProps {
-  /** Tab items (typically 3–5 primary destinations). */
-  items: NavItem[]
+  /** Composable children rendered inside the bottom nav bar. */
+  children?: VNodeChild
+  /** Tab items (typically 3–5 primary destinations; optional when composing with `children`). */
+  items?: NavItem[]
   /** Which item is currently active (by `id`). */
   activeId?: string
   /** Called when an item is clicked. */
@@ -89,6 +93,8 @@ export interface AppShellBottomNavProps {
  * are accepted as a prop or as the same-named slot; both work.
  */
 export interface AppShellSideNavProps {
+  /** Composable children rendered inside the sidebar. */
+  children?: VNodeChild
   /** Nav content: either a flat list of items or grouped sections. */
   items?: NavItem[]
   /** Grouped nav sections. */
@@ -110,6 +116,8 @@ export interface AppShellSideNavProps {
  * `right`) are accepted as a prop or as the same-named slot; both work.
  */
 export interface AppShellFooterProps {
+  /** Content to compose directly inside the footer. */
+  children?: VNodeChild
   /** Optional brand / logo. */
   logo?: VNodeChild
   /** Optional copyright text. */
@@ -120,4 +128,44 @@ export interface AppShellFooterProps {
   right?: VNodeChild
   /** Extra classes. */
   className?: string
+}
+
+/** Props for {@link AppShellFooterBrand}. */
+export interface AppShellFooterBrandProps {
+  /** Region content. */
+  children?: VNodeChild
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link AppShellFooterCopyright}. */
+export interface AppShellFooterCopyrightProps {
+  /** Region content. */
+  children?: VNodeChild
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link AppShellFooterLinks}. */
+export interface AppShellFooterLinksProps {
+  /** Region content. */
+  children?: VNodeChild
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link AppShellFooterActions}. */
+export interface AppShellFooterActionsProps {
+  /** Region content. */
+  children?: VNodeChild
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
 }

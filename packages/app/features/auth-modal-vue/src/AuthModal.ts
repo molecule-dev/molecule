@@ -144,6 +144,10 @@ export interface AuthModalProps {
    * for). Ignored in login mode.
    */
   captchaSolved?: boolean
+  /** Extra CSS classes merged onto the modal dialog element. Optional. */
+  className?: string
+  /** Extra content rendered at the end of the modal body (or via the default slot). Optional. */
+  children?: VNodeChild
 }
 
 /**
@@ -166,6 +170,8 @@ export const AuthModal = defineComponent({
     onAuthenticated: Function as PropType<() => void | Promise<void>>,
     captchaSlot: null,
     captchaSolved: { type: Boolean, default: true },
+    className: String,
+    children: null,
   },
   setup(props, { slots }) {
     const { t } = useTranslation()
@@ -305,6 +311,11 @@ export const AuthModal = defineComponent({
         // flow. Desktop keeps the compact 14px.
         fontSize: isTouchFirst.value ? '16px' : '14px',
       }
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
       return h(
         Modal,
         {
@@ -315,6 +326,7 @@ export const AuthModal = defineComponent({
           title: isSignup.value
             ? t('auth.modal.signupTitle', undefined, { defaultValue: 'Create your account' })
             : t('auth.modal.loginTitle', undefined, { defaultValue: 'Log in' }),
+          className: props.className,
           'data-mol-id': 'auth-modal',
         },
         {
@@ -325,53 +337,56 @@ export const AuthModal = defineComponent({
                 'data-mol-id': 'auth-modal-body',
                 style: { display: 'flex', flexDirection: 'column' },
               },
-              succeeded.value
-                ? [renderSuccess()]
-                : [
-                    h(
-                      'div',
-                      {
-                        class: cm.textMuted,
-                        style: { marginBottom: '12px', fontSize: '13px', lineHeight: 1.45 },
-                      },
-                      isSignup.value
-                        ? t('auth.modal.signupBlurb', undefined, {
-                            defaultValue: 'Sign up to keep your work.',
-                          })
-                        : t('auth.modal.loginBlurb', undefined, {
-                            defaultValue: 'Log in to keep your work.',
-                          }),
-                    ),
-                    h(
-                      'form',
-                      {
-                        onSubmit: (e) => void handleSubmit(e),
-                        style: { display: 'grid', gap: '10px' },
-                      },
-                      renderFormFields(fieldStyle),
-                    ),
-                    renderOAuth(),
-                    h(
-                      'button',
-                      {
-                        type: 'button',
-                        'data-mol-id': 'auth-modal-switch',
-                        onClick: () => {
-                          twoFactorError.value = null
-                          mode.value = isSignup.value ? 'login' : 'signup'
+              [
+                ...(succeeded.value
+                  ? [renderSuccess()]
+                  : [
+                      h(
+                        'div',
+                        {
+                          class: cm.textMuted,
+                          style: { marginBottom: '12px', fontSize: '13px', lineHeight: 1.45 },
                         },
-                        class: cm.cn(cm.button({ variant: 'ghost', size: 'sm' })),
-                        style: { marginTop: '12px', alignSelf: 'center' },
-                      },
-                      isSignup.value
-                        ? t('auth.modal.haveAccount', undefined, {
-                            defaultValue: 'Already have an account? Log in',
-                          })
-                        : t('auth.modal.needAccount', undefined, {
-                            defaultValue: "Don't have an account? Sign up",
-                          }),
-                    ),
-                  ],
+                        isSignup.value
+                          ? t('auth.modal.signupBlurb', undefined, {
+                              defaultValue: 'Sign up to keep your work.',
+                            })
+                          : t('auth.modal.loginBlurb', undefined, {
+                              defaultValue: 'Log in to keep your work.',
+                            }),
+                      ),
+                      h(
+                        'form',
+                        {
+                          onSubmit: (e) => void handleSubmit(e),
+                          style: { display: 'grid', gap: '10px' },
+                        },
+                        renderFormFields(fieldStyle),
+                      ),
+                      renderOAuth(),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          'data-mol-id': 'auth-modal-switch',
+                          onClick: () => {
+                            twoFactorError.value = null
+                            mode.value = isSignup.value ? 'login' : 'signup'
+                          },
+                          class: cm.cn(cm.button({ variant: 'ghost', size: 'sm' })),
+                          style: { marginTop: '12px', alignSelf: 'center' },
+                        },
+                        isSignup.value
+                          ? t('auth.modal.haveAccount', undefined, {
+                              defaultValue: 'Already have an account? Log in',
+                            })
+                          : t('auth.modal.needAccount', undefined, {
+                              defaultValue: "Don't have an account? Sign up",
+                            }),
+                      ),
+                    ]),
+                ...defaultChildren,
+              ],
             ),
           ],
         },

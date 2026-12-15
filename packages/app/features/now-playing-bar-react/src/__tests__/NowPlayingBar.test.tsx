@@ -409,4 +409,48 @@ describe('<NowPlayingBar>', () => {
     const wrap = container.querySelector('[data-mol-id="now-playing-bar-artwork"]')
     expect(wrap).not.toBeNull()
   })
+
+  it('renders children and merges className onto the root element', () => {
+    const { container } = render(
+      <Wrap>
+        <NowPlayingBar
+          track={baseTrack}
+          isPlaying={false}
+          onPlay={() => {}}
+          onPause={() => {}}
+          currentTime={0}
+          duration={180}
+          onSeek={() => {}}
+          className="custom-bar"
+        >
+          <span data-mol-id="custom-child">Extra</span>
+        </NowPlayingBar>
+      </Wrap>,
+    )
+    const root = container.querySelector('[data-mol-id="now-playing-bar"]')!
+    expect(root.className).toContain('custom-bar')
+    expect(root.querySelector('[data-mol-id="custom-child"]')?.textContent).toBe('Extra')
+  })
+
+  it('renders children in the empty state', () => {
+    const { container } = render(
+      <Wrap>
+        <NowPlayingBar
+          track={null}
+          isPlaying={false}
+          onPlay={() => {}}
+          onPause={() => {}}
+          currentTime={0}
+          duration={0}
+          onSeek={() => {}}
+          className="empty-bar"
+        >
+          <span data-mol-id="empty-child">Browse</span>
+        </NowPlayingBar>
+      </Wrap>,
+    )
+    const root = container.querySelector('[data-mol-id="now-playing-bar"]')!
+    expect(root.className).toContain('empty-bar')
+    expect(root.querySelector('[data-mol-id="empty-child"]')?.textContent).toBe('Browse')
+  })
 })

@@ -28,4 +28,6 @@ export interface StatusTimelineProps {
   className?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
+  /** Optional children projected inside the `<ol>` list. */
+  children?: unknown
 }

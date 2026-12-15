@@ -207,4 +207,17 @@ describe('FilterBar', () => {
     )
     expect(markup).toContain('fb-cls')
   })
+
+  it('renders custom children inside the root element', () => {
+    const fields: FilterField[] = [{ id: 'q', type: 'text', label: 'Search' }]
+    const markup = html(
+      createElement(
+        FilterBar,
+        { fields, values: {}, onChange: () => {} },
+        createElement('span', { 'data-testid': 'fb-child' }, 'Custom filter'),
+      ),
+    )
+    expect(markup).toContain('data-testid="fb-child"')
+    expect(markup).toContain('Custom filter')
+  })
 })

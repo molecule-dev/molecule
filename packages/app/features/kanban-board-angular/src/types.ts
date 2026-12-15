@@ -48,6 +48,8 @@ export interface KanbanBoardProps {
   renderHeaderActions?: TemplateRef<unknown>
   /** Optional per-column footer template (context: `a0` = column). */
   renderFooter?: TemplateRef<unknown>
+  /** Additional projected content after the columns. */
+  children?: unknown
   /** Extra classes on the outer board wrapper. */
   className?: string
 }
@@ -71,6 +73,8 @@ export interface KanbanColumnProps {
   headerActions?: TemplateRef<unknown>
   /** Optional footer template (context: `a0` = column). */
   footer?: TemplateRef<unknown>
+  /** Additional projected content after the card list and footer. */
+  children?: unknown
   /** Extra classes. */
   className?: string
 }
@@ -86,6 +90,8 @@ export interface KanbanCardProps {
   onClick?: (card: KanbanCardData) => void
   /** HTML5 drag start — adds the `draggable` wrapper when supplied. */
   onDragStart?: (card: KanbanCardData, event: DragEvent) => void
+  /** Additional projected content below the card details. */
+  children?: unknown
   /** Extra classes. */
   className?: string
 }
@@ -102,6 +108,8 @@ export interface KanbanColumnHeaderProps {
   count?: number
   /** Optional right-side actions template. */
   actions?: TemplateRef<unknown>
+  /** Additional projected content after the header actions. */
+  children?: unknown
   /** Extra classes. */
   className?: string
 }

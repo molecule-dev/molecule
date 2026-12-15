@@ -7,7 +7,7 @@
  * @module
  */
 
-import { defineComponent, h, type PropType, type VNode } from 'vue'
+import { defineComponent, h, type PropType, type VNode, type VNodeChild } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
 
@@ -46,8 +46,9 @@ export const StatusTimeline = defineComponent({
       type: String,
       default: undefined,
     },
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
 
     /** A step's entry: dot + label, reached and bolded per the current index. */
@@ -73,6 +74,13 @@ export const StatusTimeline = defineComponent({
 
     return (): VNode => {
       const currentIdx = props.steps.findIndex((s) => s.key === props.currentKey)
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? Array.isArray(props.children)
+            ? props.children
+            : [props.children]
+          : []
       return h(
         'ol',
         {
@@ -80,7 +88,7 @@ export const StatusTimeline = defineComponent({
           'aria-label': props.ariaLabel,
           'data-mol-id': props.dataMolId,
         },
-        props.steps.map((step, i) => item(step, i, currentIdx)),
+        [...props.steps.map((step, i) => item(step, i, currentIdx)), ...defaultChildren],
       )
     }
   },

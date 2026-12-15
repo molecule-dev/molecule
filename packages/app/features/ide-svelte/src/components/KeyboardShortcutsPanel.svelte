@@ -2,7 +2,9 @@
 <script module lang="ts">
   import { SvelteMap } from 'svelte/reactivity'
 
-  import type { KeyboardShortcutsPanelProps, ShortcutEntry } from '@molecule/app-ide-panel-logic'
+  import type { ShortcutEntry } from '@molecule/app-ide-panel-logic'
+
+  import type { KeyboardShortcutsPanelProps } from '../types.js'
 
   /** One category's rows and the flat index its first row holds. */
   interface ShortcutGroup {
@@ -59,7 +61,7 @@
   import { getClassMap, type OverlayTarget } from '@molecule/app-ui'
   import { Modal } from '@molecule/app-ui-svelte'
 
-  let { shortcuts, onDismiss }: KeyboardShortcutsPanelProps = $props()
+  let { shortcuts, onDismiss, children, className }: KeyboardShortcutsPanelProps = $props()
 
   const { t } = useTranslation()
   const mode = useThemeMode()
@@ -136,6 +138,7 @@
 </script>
 
 <Modal
+  className={cm.cn(className)}
   open
   onClose={onDismiss}
   bind:ref={dialog}
@@ -240,4 +243,5 @@
       defaultValue: 'Arrow keys to navigate · Enter to run · Esc to close',
     })}
   </div>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </Modal>

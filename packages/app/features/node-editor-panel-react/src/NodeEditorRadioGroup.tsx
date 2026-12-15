@@ -28,6 +28,10 @@ export interface NodeEditorRadioGroupProps<T extends string> {
   options: NodeEditorRadioOption<T>[]
   value: T
   onChange: (next: T) => void
+  /** Optional extra content rendered inside the radio group after the options. */
+  children?: ReactNode
+  /** Extra classes merged onto the root radiogroup container. */
+  className?: string
 }
 
 /**
@@ -44,11 +48,13 @@ export function NodeEditorRadioGroup<T extends string>({
   options,
   value,
   onChange,
+  children,
+  className,
 }: NodeEditorRadioGroupProps<T>): JSX.Element {
   const cm = getClassMap()
   const name = useId()
   return (
-    <Box as="div" role="radiogroup" className={cm.cn(cm.grid({ cols: 1, gap: 2 }))}>
+    <Box as="div" role="radiogroup" className={cm.cn(cm.grid({ cols: 1, gap: 2 }), className)}>
       {options.map((opt) => {
         const selected = opt.value === value
         return (
@@ -96,6 +102,7 @@ export function NodeEditorRadioGroup<T extends string>({
           </Box>
         )
       })}
+      {children}
     </Box>
   )
 }

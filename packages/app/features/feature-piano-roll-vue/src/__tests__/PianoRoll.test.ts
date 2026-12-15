@@ -53,7 +53,7 @@ vi.mock('@molecule/app-vue', async (importOriginal) => ({
   }),
 }))
 
-import { createApp, defineComponent, h, nextTick } from 'vue'
+import { createApp, defineComponent, h, nextTick, type VNodeChild } from 'vue'
 
 import {
   beatsToPixels,
@@ -87,10 +87,10 @@ let apps: Mounted[] = []
  * @param props - Component props.
  * @returns The host element and its unmount function.
  */
-function render(props: PianoRollProps): Mounted {
+function render(props: PianoRollProps, slots?: Record<string, () => VNodeChild[]>): Mounted {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(PianoRoll, props) }))
+  const app = createApp(defineComponent({ render: () => h(PianoRoll, props, slots) }))
   app.mount(host)
   const mounted: Mounted = {
     container: host,
@@ -634,5 +634,19 @@ describe('<PianoRoll>', () => {
       expect(event.defaultPrevented).toBe(false)
     }
     expect(onNoteAdd).not.toHaveBeenCalled()
+  })
+
+  it('merges className onto the root element', () => {
+    const { container } = render({ notes: [], className: 'pr-custom' })
+    const root = container.querySelector('[data-mol-id="piano-roll"]')
+    expect(root?.className.split(' ')).toContain('pr-custom')
+  })
+
+  it('renders children when provided', () => {
+    const { container } = render(
+      { notes: [] },
+      { default: () => [h('div', { 'data-child': 'playhead' }, 'Playhead')] },
+    )
+    expect(container.querySelector('[data-child="playhead"]')?.textContent).toBe('Playhead')
   })
 })

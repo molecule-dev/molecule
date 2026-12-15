@@ -8,7 +8,13 @@
 
   import type { AuthBrandHeaderChipProps } from './types.js'
 
-  let { icon, chipGradient, chipShape = 'round' }: AuthBrandHeaderChipProps = $props()
+  let {
+    icon,
+    chipGradient,
+    chipShape = 'round',
+    className,
+    children,
+  }: AuthBrandHeaderChipProps = $props()
 
   const cm = $derived(getClassMap())
   // When no `chipGradient` is supplied, fall back to `bg-primary` so the white
@@ -23,6 +29,7 @@
       chipShape === 'square' ? cm.authBrandHeaderChipSquare : '',
       chipGradient ? '' : cm.bgPrimary,
       cm.authBrandHeaderChipShadow,
+      className,
     ),
   )
   const iconClass = $derived(
@@ -31,5 +38,6 @@
 </script>
 
 <div class={chipClass} style:background={chipGradient}>
-  <span class={iconClass} style="font-variation-settings: 'FILL' 1" aria-hidden="true">{icon}</span>
+  <span class={iconClass} style="font-variation-settings: 'FILL' 1" aria-hidden="true">{icon}</span
+  >{@render children?.()}
 </div>

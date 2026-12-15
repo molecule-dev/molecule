@@ -8,8 +8,10 @@
  *   (custom media node), `aspect?` (`'1/1' | '4/3' | '16/9' | '3/2'`, default
  *   `'4/3'`, applied as an inline aspect-ratio style), `overlay?` (badge /
  *   favorite button, absolutely positioned over the media), `className?`.
- * - `ListingCardBody` — stacked text. Props: `title`, `subtitle?`, `price?`,
- *   `meta?`, `className?`.
+ * - `ListingCardBody` — stacked text. Props: `children?`, `title?`,
+ *   `subtitle?`, `price?`, `meta?`, `className?`. Compose regions with
+ *   `ListingCardTitle`, `ListingCardSubtitle`, `ListingCardPrice`, and
+ *   `ListingCardMeta`.
  * - `ListingCardActions` — action row. Props: `children`, `layout?`
  *   (`'horizontal'` default | `'stacked'`), `className?`.
  * - `ListingGrid` — grid container. Props: `children`, `columns?` (1–6, default

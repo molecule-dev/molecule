@@ -22,6 +22,7 @@
     position = 'bottom-right',
     hasNotification,
     className,
+    children,
   }: HelpButtonProps = $props()
 
   const cm = $derived(getClassMap())
@@ -83,6 +84,7 @@
 {#snippet content()}
   <span bind:this={contentEl} class={contentClasses} style="width: 100%; height: 100%">
     {#if icon}{@render icon?.()}{/if}
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
     {#if !iconRenders}<span bind:this={glyphEl} aria-hidden="true" style={glyphStyle}>?</span>{/if}
     {#if hasNotification}<span
         bind:this={dotEl}

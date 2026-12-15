@@ -21,6 +21,8 @@ export interface PrivacyPageProps {
   children?: ReactNode
   /** Stack gap between body children. */
   stackGap?: SpacingScale
+  /** Extra classes merged onto the root `<main>` element. */
+  className?: string
 }
 
 /**
@@ -37,6 +39,7 @@ export function PrivacyPage({
   introDefault = 'This is the Privacy page. Replace this placeholder with real content.',
   children: childrenProp,
   stackGap,
+  className,
 }: PrivacyPageProps): JSX.Element {
   const children = slot(childrenProp)
   const { t } = useTranslation()
@@ -45,6 +48,7 @@ export function PrivacyPage({
       dataMolId="page-privacy"
       title={t(titleKey, {}, { defaultValue: titleDefault })}
       stackGap={stackGap}
+      className={className}
     >
       {children ?? <Text as="p">{t(introKey, {}, { defaultValue: introDefault })}</Text>}
     </LegalPageLayout>

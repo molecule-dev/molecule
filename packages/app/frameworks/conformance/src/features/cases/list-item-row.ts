@@ -105,7 +105,52 @@ export const listItemRowFeature: FeatureCases = {
           props: { title: 'Before', subtitle: 'sub-x' },
           interactions: [{ type: 'props', props: { title: 'After' } }],
         },
+        {
+          name: 'children compose the row without legacy wrappers',
+          props: { className: 'custom-row' },
+          children: [
+            { component: 'ListItemRowLeading', children: ['Icon'] },
+            {
+              component: 'ListItemRowBody',
+              children: [
+                { component: 'ListItemRowTitle', children: ['Alpha'] },
+                { component: 'ListItemRowSubtitle', children: ['Edited today'] },
+                { component: 'ListItemRowMetadata', children: ['3 members'] },
+              ],
+            },
+            { component: 'ListItemRowActions', children: ['Menu'] },
+          ],
+        },
+        {
+          name: 'custom children follow legacy row content',
+          props: { title: 'Inbox', subtitle: '2 messages' },
+          children: [{ tag: 'em', children: ['Unread'] }],
+        },
+        {
+          name: 'composed content names the open button',
+          children: [{ component: 'ListItemRowTitle', children: ['Open row'] }],
+          callbacks: ['onClick'],
+          interactions: [{ type: 'click', selector: '[data-mol-id="list-item-row-open"]' }],
+        },
+        {
+          name: 'adding and removing children restores the original row',
+          props: { title: 'Inbox' },
+          interactions: [
+            { type: 'children', children: [{ tag: 'em', children: ['Extra'] }] },
+            { type: 'children', children: [] },
+          ],
+        },
       ],
     },
+    ...['Leading', 'Body', 'Title', 'Subtitle', 'Metadata', 'Actions'].map((region) => ({
+      component: `ListItemRow${region}`,
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'custom-region', dataMolId: 'list-item-region' },
+          children: [{ tag: 'strong', children: [region] }],
+        },
+      ],
+    })),
   ],
 }

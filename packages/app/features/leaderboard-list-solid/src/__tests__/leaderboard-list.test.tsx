@@ -34,7 +34,14 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { LeaderboardList } = await import('../LeaderboardList.jsx')
+const {
+  LeaderboardList,
+  LeaderboardListActions,
+  LeaderboardListBody,
+  LeaderboardListEmptyState,
+  LeaderboardListHeader,
+  LeaderboardListTitle,
+} = await import('../index.js')
 
 const disposers: Array<() => void> = []
 
@@ -91,6 +98,52 @@ describe('LeaderboardList', () => {
       </LeaderboardList>
     ))
     expect(container.innerHTML).toContain('ll-cls')
+  })
+
+  it('composes header, title, actions, and body as direct regions', () => {
+    const container = mount(() => (
+      <LeaderboardList className="list-extra">
+        <LeaderboardListHeader className="header-extra" dataMolId="ranking-header">
+          <LeaderboardListTitle className="title-extra" dataMolId="ranking-title">
+            Leaderboard
+          </LeaderboardListTitle>
+          <LeaderboardListActions className="actions-extra" dataMolId="ranking-actions">
+            This week
+          </LeaderboardListActions>
+        </LeaderboardListHeader>
+        <LeaderboardListBody className="body-extra" dataMolId="ranking-body">
+          Ada
+        </LeaderboardListBody>
+      </LeaderboardList>
+    ))
+    expect(container.querySelector('.stack.list-extra')).not.toBeNull()
+    expect(container.querySelector('.list-extra > header.flex.header-extra')).not.toBeNull()
+    expect(
+      container.querySelector('header > h3.textSize.fontWeight.title-extra')?.textContent,
+    ).toBe('Leaderboard')
+    expect(
+      container.querySelector('header > .actions-extra[data-mol-id="ranking-actions"]')
+        ?.textContent,
+    ).toBe('This week')
+    expect(
+      container.querySelector('.list-extra > .stack.body-extra[data-mol-id="ranking-body"]')
+        ?.textContent,
+    ).toBe('Ada')
+  })
+
+  it('renders a composed empty state beside legacy header content', () => {
+    const container = mount(() => (
+      <LeaderboardList title="Top players" actions="This week" emptyState="Legacy empty state">
+        <LeaderboardListEmptyState className="empty-extra" dataMolId="ranking-empty">
+          No ranked players
+        </LeaderboardListEmptyState>
+      </LeaderboardList>
+    ))
+    expect(container.querySelector('header')?.textContent).toBe('Top playersThis week')
+    expect(
+      container.querySelector('header + .empty-extra[data-mol-id="ranking-empty"]')?.textContent,
+    ).toBe('No ranked players')
+    expect(container.textContent).not.toContain('Legacy empty state')
   })
 
   it('counts rows added through a <For> and shows the empty state when it shrinks to none', () => {

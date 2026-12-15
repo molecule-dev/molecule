@@ -80,6 +80,7 @@ vi.mock('@molecule/app-clipboard', async (importOriginal) => ({
 }))
 
 import { copyTextWithFallback } from '@molecule/app-clipboard'
+import { getClassMap } from '@molecule/app-ui'
 
 const copyTextWithFallbackMock = vi.mocked(copyTextWithFallback)
 
@@ -138,6 +139,21 @@ describe('SocialShareButtons', () => {
   it('forwards className', () => {
     const markup = renderRow({ url: 'https://x.test', className: 'ssb-cls' })
     expect(markup).toContain('ssb-cls')
+  })
+
+  it('renders children after the share buttons and merges className', () => {
+    const container = renderLive({
+      url: 'https://x.test',
+      platforms: ['copy'],
+      children: <span>More ways to share</span>,
+      className: 'ssb-cls',
+    })
+    const root = container.firstElementChild
+    const cm = getClassMap()
+    expect(root?.className).toBe(`${cm.flex({ align: 'center', gap: 'xs' })} ssb-cls`)
+    expect(root?.firstElementChild?.getAttribute('aria-label')).toBe('Copy')
+    expect(root?.lastElementChild?.localName).toBe('span')
+    expect(root?.lastElementChild?.textContent).toBe('More ways to share')
   })
 
   it('copies the url when the copy button is clicked', async () => {

@@ -4,6 +4,7 @@
  * @module
  */
 
+import { NgTemplateOutlet } from '@angular/common'
 import {
   Component,
   ElementRef,
@@ -40,7 +41,7 @@ import { Button, Flex, Icon, Spinner } from '@molecule/app-ui-angular'
 @Component({
   selector: 'mol-plan-updated',
   standalone: true,
-  imports: [Button, Flex, Icon, Link, Spinner],
+  imports: [Button, Flex, Icon, Link, NgTemplateOutlet, Spinner],
   hostDirectives: [MolPlacement],
   inputs: [
     'messageKey',
@@ -53,10 +54,18 @@ import { Button, Flex, Icon, Spinner } from '@molecule/app-ui-angular'
     'receiptHref',
     'provider',
     'verify',
+    'className',
   ],
-  template: `@if (waiting()) {
-      <div mol-flex [align]="'center'" [justify]="'center'" [className]="cm().sp('py', 12)">
+  template: `<ng-template #pageContent><ng-content></ng-content></ng-template>
+    @if (waiting()) {
+      <div
+        mol-flex
+        [align]="'center'"
+        [justify]="'center'"
+        [className]="cm().cn(cm().sp('py', 12), className)"
+      >
         <div mol-spinner></div>
+        <ng-container [ngTemplateOutlet]="pageContent" />
       </div>
     } @else if (failed()) {
       <section [class]="pageClasses()" data-mol-id="plan-updated-page">
@@ -76,6 +85,7 @@ import { Button, Flex, Icon, Spinner } from '@molecule/app-ui-angular'
         >
           {{ t('planUpdated.retry', undefined, { defaultValue: 'Try again' }) }}
         </button>
+        <ng-container [ngTemplateOutlet]="pageContent" />
       </section>
     } @else {
       <section [class]="pageClasses()" data-mol-id="plan-updated-page">
@@ -114,6 +124,7 @@ import { Button, Flex, Icon, Spinner } from '@molecule/app-ui-angular'
             </a>
           </div>
         }
+        <ng-container [ngTemplateOutlet]="pageContent" />
       </section>
     }`,
 })
@@ -138,6 +149,8 @@ export class PlanUpdated implements OnInit {
   provider?: string
   /** `false` renders the confirmation without verifying the purchase. */
   verify?: boolean
+  /** Additional classes on the page root. */
+  className?: string
 
   /** Inline size of the success-glyph halo (`cm.w`/`cm.h` classes are runtime-built). */
   protected readonly iconWrapperStyle = 'width: 7rem; height: 7rem'
@@ -289,7 +302,14 @@ export class PlanUpdated implements OnInit {
    */
   protected pageClasses(): string {
     const cm = this.cm()
-    return cm.cn(cm.maxW('xl'), cm.mxAuto, cm.textCenter, cm.sp('px', 6), cm.sp('py', 16))
+    return cm.cn(
+      cm.maxW('xl'),
+      cm.mxAuto,
+      cm.textCenter,
+      cm.sp('px', 6),
+      cm.sp('py', 16),
+      this.className,
+    )
   }
 
   /**

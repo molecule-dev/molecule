@@ -110,6 +110,8 @@ export interface MapDrawingProps {
   height?: number | string
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional content rendered inside the root container after the drawing surface. */
+  children?: VNodeChild
 }
 
 /**
@@ -176,6 +178,8 @@ export const MapDrawing = defineComponent({
     height: { type: [Number, String] as PropType<number | string>, default: 400 },
     /** Extra classes merged onto the root element. */
     className: { type: String as PropType<string | undefined>, default: undefined },
+    /** Optional content rendered inside the root container after the drawing surface. */
+    children: null,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -475,6 +479,8 @@ export const MapDrawing = defineComponent({
         [[vWebDrag, surfaceDrag]],
       )
 
+      const defaultChildren = toChildArray(slots.default ? slots.default() : props.children)
+
       return h(
         'div',
         { 'data-mol-id': 'map-drawing', class: cm.cn(cm.stack(2), props.className) },
@@ -489,6 +495,7 @@ export const MapDrawing = defineComponent({
             onCancelDraft: clearDrafts,
           }),
           surface,
+          ...defaultChildren,
         ],
       )
     }

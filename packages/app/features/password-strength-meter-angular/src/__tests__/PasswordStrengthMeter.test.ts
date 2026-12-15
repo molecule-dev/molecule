@@ -116,11 +116,12 @@ const mounted: Mounted[] = []
  * Mounts a meter through the JIT host and tracks it for teardown.
  *
  * @param props - The meter's props.
+ * @param projected - Content to project into the meter.
  * @returns The mounted host.
  */
-async function render(props: Record<string, unknown> = {}): Promise<Mounted> {
+async function render(props: Record<string, unknown> = {}, projected = ''): Promise<Mounted> {
   const m = await mount(
-    `<div mol-password-strength-meter [password]="p['password']" [onScore]="p['onScore']" [minScore]="p['minScore']" [showLabel]="p['showLabel']" [showChecklist]="p['showChecklist']" [className]="p['className']"></div>`,
+    `<div mol-password-strength-meter [password]="p['password']" [onScore]="p['onScore']" [minScore]="p['minScore']" [showLabel]="p['showLabel']" [showChecklist]="p['showChecklist']" [className]="p['className']">${projected}</div>`,
     PasswordStrengthMeter as Type<unknown>,
     props,
   )
@@ -181,6 +182,20 @@ describe('scorePassword', () => {
 })
 
 describe('<PasswordStrengthMeter>', () => {
+  it('renders children below the meter and merges className on the root', async () => {
+    const { host } = await render(
+      { password: '', showLabel: true, showChecklist: true, className: 'custom-meter' },
+      '<span>Password guidance</span>',
+    )
+    const root = host.querySelector('[data-mol-id="password-strength-meter"]')
+    expect(root?.classList.contains('stack')).toBe(true)
+    expect(root?.classList.contains('custom-meter')).toBe(true)
+    expect(root?.lastElementChild?.outerHTML).toBe('<span>Password guidance</span>')
+    expect(root?.lastElementChild?.previousElementSibling?.getAttribute('data-mol-id')).toBe(
+      'password-strength-meter-checklist',
+    )
+  })
+
   it('renders five segments with role=progressbar', async () => {
     const m = await render({ password: '' })
     const bar = m.host.querySelector('[data-mol-id="password-strength-meter-bar"]')

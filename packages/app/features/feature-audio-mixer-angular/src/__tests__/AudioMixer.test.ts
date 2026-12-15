@@ -136,9 +136,9 @@ async function mount(
  * @param props - The props object the template binds.
  * @returns The mounted host.
  */
-async function render(props: Record<string, unknown> = {}): Promise<Mounted> {
+async function render(props: Record<string, unknown> = {}, inner = ''): Promise<Mounted> {
   const m = await mount(
-    `<div mol-audio-mixer ${BINDINGS}></div>`,
+    `<div mol-audio-mixer ${BINDINGS}>${inner}</div>`,
     AudioMixer as Type<unknown>,
     props,
   )
@@ -403,5 +403,22 @@ describe('<AudioMixer>', () => {
     expect(masterPan).not.toBeNull()
     typeValue(masterPan!, '-0.4')
     expect(onMasterChange).toHaveBeenCalledWith({ id: 'master', pan: -0.4 })
+  })
+
+  it('renders children inside the mixer console', async () => {
+    const m = await render(
+      { channels: baseChannels },
+      '<span data-mol-id="mixer-aux">Aux bus</span>',
+    )
+    const root = m.host.querySelector('[data-mol-id="audio-mixer"]')!
+    const aux = root.querySelector('[data-mol-id="mixer-aux"]')
+    expect(aux?.textContent).toBe('Aux bus')
+    expect(aux?.parentElement).toBe(root)
+  })
+
+  it('merges className onto the root element', async () => {
+    const m = await render({ channels: baseChannels, className: 'custom-mixer' })
+    const root = m.host.querySelector('[data-mol-id="audio-mixer"]')!
+    expect(root.className.split(/\s+/)).toContain('custom-mixer')
   })
 })

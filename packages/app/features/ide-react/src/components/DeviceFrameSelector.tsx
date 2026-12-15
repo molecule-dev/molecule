@@ -32,12 +32,12 @@
 import { type JSX, type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
 
 import type { IconName } from '@molecule/app-icons'
-import type { DeviceFrameSelectorProps } from '@molecule/app-ide-panel-logic'
 import { DEVICE_FRAMES, DEVICE_META } from '@molecule/app-ide-panel-logic'
 import { useTranslation } from '@molecule/app-react'
 import { getClassMap } from '@molecule/app-ui'
 import { Tooltip } from '@molecule/app-ui-react/components/Tooltip.js'
 
+import type { DeviceFrameSelectorProps } from '../types.js'
 import { Icon } from './Icon.js'
 
 /**
@@ -64,6 +64,7 @@ export interface DeviceFrameSelectorWithActionsProps extends DeviceFrameSelector
  * @returns The rendered device-frame selector element.
  */
 export function DeviceFrameSelector({
+  children,
   current,
   onChange,
   className,
@@ -224,7 +225,11 @@ export function DeviceFrameSelector({
   )
 
   return (
-    <div ref={rootRef} style={{ position: 'relative', display: 'inline-flex' }}>
+    <div
+      className={children == null ? undefined : cm.cn(className) || undefined}
+      ref={rootRef}
+      style={{ position: 'relative', display: 'inline-flex' }}
+    >
       <Tooltip content={selectLabel} placement="bottom">
         <button
           ref={triggerRef}
@@ -384,6 +389,7 @@ export function DeviceFrameSelector({
           })}
         </div>
       )}
+      {children}
     </div>
   )
 }

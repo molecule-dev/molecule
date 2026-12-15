@@ -86,6 +86,19 @@ describe('MessageMeta', () => {
     )
     expect(markup).toContain('meta-cls')
   })
+
+  it('renders children', () => {
+    const markup = html(
+      createElement(
+        MessageMeta,
+        { className: 'meta-custom' },
+        createElement('span', { 'data-child': '' }, 'Edited'),
+      ),
+    )
+    expect(markup).toContain('meta-custom')
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Edited')
+  })
 })
 
 describe('MessageAttachments', () => {
@@ -131,6 +144,19 @@ describe('MessageAttachments', () => {
     )
     expect(markup).toContain('att-cls')
   })
+
+  it('renders children', () => {
+    const markup = html(
+      createElement(
+        MessageAttachments,
+        { className: 'att-custom' },
+        createElement('div', { 'data-child': '' }, 'Custom attachment'),
+      ),
+    )
+    expect(markup).toContain('att-custom')
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Custom attachment')
+  })
 })
 
 describe('MessageReactions', () => {
@@ -167,6 +193,19 @@ describe('MessageReactions', () => {
   it('forwards className', () => {
     const markup = html(createElement(MessageReactions, { reactions: [], className: 'rx-cls' }))
     expect(markup).toContain('rx-cls')
+  })
+
+  it('renders children', () => {
+    const markup = html(
+      createElement(
+        MessageReactions,
+        { className: 'rx-custom' },
+        createElement('span', { 'data-child': '' }, 'Custom chip'),
+      ),
+    )
+    expect(markup).toContain('rx-custom')
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Custom chip')
   })
 })
 
@@ -205,6 +244,19 @@ describe('ThreadIndicator', () => {
   it('forwards className', () => {
     const markup = html(createElement(ThreadIndicator, { replyCount: 1, className: 'thr-cls' }))
     expect(markup).toContain('thr-cls')
+  })
+
+  it('renders children', () => {
+    const markup = html(
+      createElement(
+        ThreadIndicator,
+        { replyCount: 2, className: 'thr-custom' },
+        createElement('span', { 'data-child': '' }, 'Unread'),
+      ),
+    )
+    expect(markup).toContain('thr-custom')
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Unread')
   })
 })
 
@@ -245,6 +297,24 @@ describe('MessageBubble', () => {
   it('forwards className', () => {
     const markup = html(createElement(MessageBubble, { message: msg('a'), className: 'bub-cls' }))
     expect(markup).toContain('bub-cls')
+  })
+
+  it('renders children', () => {
+    const markup = html(
+      createElement(
+        MessageBubble,
+        { message: msg('a'), className: 'bub-custom' },
+        createElement('div', { 'data-child': '' }, 'Extra bubble'),
+      ),
+    )
+    expect(markup).toContain('bub-custom')
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Extra bubble')
+
+    const composed = html(
+      createElement(MessageBubble, { isSelf: true }, createElement('p', null, 'Composed bubble')),
+    )
+    expect(composed).toContain('Composed bubble')
   })
 })
 
@@ -295,6 +365,19 @@ describe('MessageList', () => {
     const markup = html(createElement(MessageList, { messages: [msg('a')], className: 'list-cls' }))
     expect(markup).toContain('list-cls')
   })
+
+  it('renders children', () => {
+    const markup = html(
+      createElement(
+        MessageList,
+        { className: 'list-custom' },
+        createElement('div', { 'data-child': '' }, 'Typing indicator'),
+      ),
+    )
+    expect(markup).toContain('list-custom')
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Typing indicator')
+  })
 })
 
 describe('MessageComposer', () => {
@@ -339,5 +422,18 @@ describe('MessageComposer', () => {
       createElement(MessageComposer, { onSubmit: () => {}, className: 'comp-cls' }),
     )
     expect(markup).toContain('comp-cls')
+  })
+
+  it('renders children', () => {
+    const markup = html(
+      createElement(
+        MessageComposer,
+        { onSubmit: () => {}, className: 'comp-custom' },
+        createElement('span', { 'data-child': '' }, 'Voice'),
+      ),
+    )
+    expect(markup).toContain('comp-custom')
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Voice')
   })
 })

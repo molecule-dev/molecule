@@ -115,4 +115,14 @@ describe('HabitStreakCard', () => {
     const markup = render({ name: 'M', currentStreak: 1, className: 'hsc-cls' })
     expect(markup).toContain('hsc-cls')
   })
+
+  it('renders children inside the card', () => {
+    const markup = render({
+      name: 'M',
+      currentStreak: 1,
+      children: raw('<span data-child="">Custom note</span>'),
+    })
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Custom note')
+  })
 })

@@ -3,6 +3,7 @@
   test can drive it through user actions (the React suite's `Harness`).
 -->
 <script lang="ts">
+  import type { Snippet } from 'svelte'
   import { SvelteMap } from 'svelte/reactivity'
 
   import type { CellMap, CellValue, SpreadsheetSelection } from '../index.js'
@@ -15,6 +16,8 @@
     rows = 5,
     columns = 5,
     spy,
+    className,
+    children,
   }: {
     initialCells?: CellMap
     frozenRows?: number
@@ -22,6 +25,8 @@
     rows?: number
     columns?: number
     spy?: (ref: string, value: unknown) => void
+    className?: string
+    children?: Snippet | string
   } = $props()
 
   // The harness seeds its own state from the starting props, once. A
@@ -39,6 +44,8 @@
   {selection}
   {frozenRows}
   {frozenCols}
+  {className}
+  {children}
   viewportWidth={400}
   viewportHeight={200}
   cellWidth={80}

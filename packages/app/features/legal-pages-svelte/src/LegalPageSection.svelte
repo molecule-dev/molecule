@@ -9,12 +9,12 @@
 
   import type { LegalPageSectionProps } from './types.js'
 
-  let { title, children, stackGap = 2 }: LegalPageSectionProps = $props()
+  let { title, children, stackGap = 2, className }: LegalPageSectionProps = $props()
 
   const cm = $derived(getClassMap())
 </script>
 
-<section class={cm.stack(stackGap)}>
+<section class={cm.cn(cm.stack(stackGap), className)}>
   <h2 class={cm.cn(cm.textSize('xl'), cm.fontWeight('semibold'))}>{@render title?.()}</h2>
   {@render children?.()}
 </section>

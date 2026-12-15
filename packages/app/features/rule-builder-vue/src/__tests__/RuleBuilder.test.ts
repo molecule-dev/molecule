@@ -41,10 +41,11 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-import { createApp, defineComponent, h } from 'vue'
+import { createApp, defineComponent, h, type VNode } from 'vue'
 
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
 import { setIconSet } from '@molecule/app-icons'
+import { getClassMap } from '@molecule/app-ui'
 
 import { RuleBuilder } from '../RuleBuilder.js'
 import type { Rule, RuleBuilderProps, RuleGroup, RuleLeaf, RuleSchema } from '../types.js'
@@ -60,12 +61,15 @@ interface Mounted {
  * Mounts a `RuleBuilder` with the given props.
  *
  * @param props - The component props.
+ * @param slot - Optional default slot content.
  * @returns The mounted instance and its host element.
  */
-function render(props: RuleBuilderProps): Mounted {
+function render(props: RuleBuilderProps, slot?: () => VNode): Mounted {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(RuleBuilder, props) }))
+  const app = createApp(
+    defineComponent({ render: () => h(RuleBuilder, props, slot ? { default: slot } : undefined) }),
+  )
   app.mount(host)
   return {
     container: host,
@@ -133,6 +137,30 @@ const schema: RuleSchema = {
 }
 
 describe('<RuleBuilder>', () => {
+  it('renders children and merges className on the rule builder', () => {
+    const root = emptyGroup('AND')
+    const child = () => h('span', 'Rule summary')
+    const props = { schema, rules: root, onChange: () => {}, className: 'composed-builder' }
+    for (const mount of [
+      () => render(props, child),
+      () => render({ ...props, children: child() }),
+    ]) {
+      const mounted = mount()
+      try {
+        const builder = mounted.container.querySelector('[data-mol-id="rule-builder"]')
+        expect(builder?.className).toBe(
+          `${getClassMap().flex({ direction: 'col', gap: 'sm' })} composed-builder`,
+        )
+        expect(builder?.firstElementChild?.getAttribute('data-mol-id')).toBe(
+          `rule-builder-group-${root.id}`,
+        )
+        expect(builder?.lastElementChild?.textContent).toBe('Rule summary')
+      } finally {
+        mounted.unmount()
+      }
+    }
+  })
+
   it('renders a labelled application root with the AND toggle', () => {
     const mounted = render({ schema, rules: emptyGroup('AND'), onChange: () => {} })
     expect(mounted.container.querySelector('[data-mol-id="rule-builder"]')).not.toBeNull()

@@ -59,6 +59,8 @@ interface AuthorBioCardProps {
   className?: string
   /** `data-mol-id` for AI-agent selectors. Defaults to `author-bio-card`. */
   dataMolId?: string
+  /** Content rendered under the author row, inside the card (latest posts, a footer, …). */
+  children?: ReactNode
 }
 
 const SOCIAL_KEYS = ['twitter', 'github', 'linkedin', 'mastodon', 'website'] as const
@@ -112,6 +114,7 @@ export function resolveSocialHref(key: SocialKey, value: string): string {
  * @param props.onFollow - Toggle handler for the follow button.
  * @param props.className - Extra classes on the outer card.
  * @param props.dataMolId - `data-mol-id` for AI-agent selectors.
+ * @param props.children - Content rendered under the author row, inside the card.
  * @returns The rendered author bio card.
  */
 export function AuthorBioCard({
@@ -121,6 +124,7 @@ export function AuthorBioCard({
   onFollow,
   className,
   dataMolId = 'author-bio-card',
+  children,
 }: AuthorBioCardProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -266,6 +270,7 @@ export function AuthorBioCard({
             </Box>
           </Box>
         </Box>
+        {children}
       </Card>
     )
   }
@@ -293,6 +298,7 @@ export function AuthorBioCard({
           </Box>
         )}
       </Box>
+      {children}
     </Card>
   )
 }

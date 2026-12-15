@@ -54,7 +54,7 @@ vi.mock('@molecule/app-ui-svelte', async (importOriginal) => {
   return { ...(await importOriginal<Record<string, unknown>>()), Button }
 })
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 
 import { VideoPlayer } from '../components.js'
 import type { VideoPlayerProps } from '../types.js'
@@ -136,6 +136,15 @@ describe('VideoPlayer', () => {
   it('forwards className', () => {
     const markup = render({ src: 's', className: 'vp-cls' })
     expect(markup).toContain('vp-cls')
+  })
+
+  it('renders children and merges className', () => {
+    const extraSnippet = createRawSnippet(() => ({
+      render: () => '<span data-extra="">Chapter 1</span>',
+    }))
+    const markup = render({ src: 's', className: 'custom-vp', children: extraSnippet })
+    expect(markup).toContain('custom-vp')
+    expect(markup).toContain('Chapter 1')
   })
 
   it('clamps negative and non-finite media times to 0:00', () => {

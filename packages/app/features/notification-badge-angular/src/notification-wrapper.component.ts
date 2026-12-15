@@ -32,8 +32,8 @@ import type { NotificationWrapperProps } from './types.js'
     '[class]': 'classes()',
     '[style.display]': '"inline-block"',
   },
-  template: `<ng-content></ng-content
-    ><span
+  template: `<ng-content></ng-content>
+    <span
       [style.position]="'absolute'"
       [style.top]="edgeValue('top')"
       [style.bottom]="edgeValue('bottom')"

@@ -168,4 +168,15 @@ describe('AppFooter', () => {
     expect(html).toContain('data-mol-id="footer-x"')
     expect(html).toContain('ft-cls')
   })
+
+  it('renders custom children inside the footer element', () => {
+    const container = mount(() => (
+      <AppFooter appName="Acme" aboutHref="/about">
+        <span data-testid="footer-child">Custom link</span>
+      </AppFooter>
+    ))
+    expect(container.querySelector('footer [data-testid="footer-child"]')?.textContent).toBe(
+      'Custom link',
+    )
+  })
 })

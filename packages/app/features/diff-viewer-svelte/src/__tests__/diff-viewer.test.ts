@@ -8,7 +8,7 @@
  * @module
  */
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // A ClassMap proxy echoing each accessed member back as its token (e.g.
@@ -45,6 +45,9 @@ afterEach(async () => {
   for (const instance of mounted.splice(0)) await unmount(instance)
   document.body.innerHTML = ''
 })
+
+/** A snippet rendering the given markup, the way a caller fills the default content. */
+const raw = (html: string): Snippet => createRawSnippet(() => ({ render: () => html }))
 
 /** Mounts a {@link DiffViewer} and returns the markup it produced. */
 const render = (props: DiffViewerProps): string => {
@@ -99,5 +102,17 @@ describe('DiffViewer', () => {
   it('forwards className', () => {
     const markup = render({ before, after, className: 'dv-cls' })
     expect(markup).toContain('dv-cls')
+  })
+
+  it('renders children inside the root container', () => {
+    const markup = render({
+      before,
+      after,
+      children: raw('<span data-child="footer">Footer</span>'),
+    })
+    expect(markup).toContain('data-child="footer"')
+    expect(markup).toContain('Footer')
+    const textMarkup = render({ before, after, children: 'Footer text' })
+    expect(textMarkup).toContain('Footer text')
   })
 })

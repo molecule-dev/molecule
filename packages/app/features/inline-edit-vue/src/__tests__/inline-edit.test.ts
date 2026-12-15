@@ -81,11 +81,17 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-/** Renders an {@link InlineEdit} and returns the markup it produced. */
-const render = (props: InlineEditProps): string => {
+/**
+ * Renders an {@link InlineEdit} and returns the markup it produced.
+ *
+ * @param props - Component props.
+ * @param slots - Optional slots.
+ * @returns The rendered markup.
+ */
+const render = (props: InlineEditProps, slots?: Record<string, () => VNodeChild[]>): string => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(InlineEdit, props) }))
+  const app = createApp(defineComponent({ render: () => h(InlineEdit, props, slots) }))
   app.mount(host)
   const markup = host.innerHTML
   app.unmount()
@@ -131,5 +137,21 @@ describe('InlineEdit (read state)', () => {
   it('forwards className', () => {
     const markup = render({ value: 'x', onSubmit: () => {}, className: 'ie-cls' })
     expect(markup).toContain('ie-cls')
+  })
+
+  it('renders children in the read state', () => {
+    const viaSlot = render(
+      { value: 'Hello', onSubmit: () => {} },
+      { default: () => [h('span', { 'data-child': '' }, 'Edit icon')] },
+    )
+    expect(viaSlot).toContain('Hello')
+    expect(viaSlot).toContain('data-child=""')
+    expect(viaSlot).toContain('Edit icon')
+    const viaProp = render({
+      value: 'Hello',
+      onSubmit: () => {},
+      children: h('span', { 'data-child': '' }, 'Prop icon'),
+    })
+    expect(viaProp).toContain('Prop icon')
   })
 })

@@ -4,7 +4,7 @@
  * button (onClick, disabled, loading ellipsis) or a link (href), plus the
  * `cta` gradient variant and the ClassMap / inline-style treatment.
  *
- * `IntegrationCard` is the package's only runtime export. The action's
+ * The card's regions can also be composed as children. The action's
  * `onClick` lives inside the `action` prop, so it rides the nested
  * `$callback` marker; the status labels go through `t()` under
  * `integrationCard.status.*`, proven by the locale-switch case.
@@ -207,7 +207,57 @@ export const integrationCardFeature: FeatureCases = {
           },
           interactions: [{ type: 'locale', locale: 'en-XA' }],
         },
+        {
+          name: 'compound children alone',
+          props: { className: 'custom-card', dataMolId: 'custom' },
+          children: [
+            { component: 'IntegrationCardIcon', children: ['Logo'] },
+            {
+              component: 'IntegrationCardBody',
+              children: [
+                { component: 'IntegrationCardTitle', children: ['Calendar'] },
+                { component: 'IntegrationCardDescription', children: ['Upcoming events'] },
+                {
+                  component: 'IntegrationCardActions',
+                  children: [{ tag: 'button', children: ['Connect'] }],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          name: 'children after legacy content',
+          props: { title: 'Calendar' },
+          children: ['More details'],
+        },
+        {
+          name: 'explicit status alongside children',
+          props: { status: 'connected' },
+          children: ['More details'],
+        },
+        {
+          name: 'empty legacy slots alongside children',
+          props: { description: '' },
+          slots: { icon: [], title: [] },
+          children: ['More details'],
+        },
       ],
     },
+    ...[
+      'IntegrationCardIcon',
+      'IntegrationCardBody',
+      'IntegrationCardTitle',
+      'IntegrationCardDescription',
+      'IntegrationCardActions',
+    ].map((component) => ({
+      component,
+      cases: [
+        {
+          name: 'renders children and merges classes',
+          props: { className: 'region-style', dataMolId: 'region' },
+          children: [{ tag: 'strong', children: ['Calendar'] }],
+        },
+      ],
+    })),
   ],
 }

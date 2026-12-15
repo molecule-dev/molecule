@@ -207,6 +207,7 @@ export const FileCard = defineComponent({
       type: String,
       default: undefined,
     },
+    children: null,
   },
   setup(props, { slots }) {
     const { t } = useTranslation()
@@ -330,6 +331,12 @@ export const FileCard = defineComponent({
           )
         : null
 
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+
       if (props.layout === 'row') {
         return h(
           'div',
@@ -375,6 +382,7 @@ export const FileCard = defineComponent({
             ]),
             selectButton,
             actions,
+            ...defaultChildren,
           ],
         )
       }
@@ -430,6 +438,7 @@ export const FileCard = defineComponent({
           meta,
           selectButton,
           actions,
+          ...defaultChildren,
         ],
       )
     }

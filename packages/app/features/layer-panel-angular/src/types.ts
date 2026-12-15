@@ -79,4 +79,6 @@ export interface LayerPanelProps {
   activeId?: string
   /** Optional extra classes appended to the panel root. */
   className?: string
+  /** Optional content projected after the layer rows inside the panel list. */
+  children?: unknown
 }

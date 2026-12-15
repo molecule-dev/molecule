@@ -32,6 +32,7 @@ export const NodeEditorPanel: Component<NodeEditorPanelProps> = (props) => {
         cm.flex({ direction: 'col' }),
         props.widthClass ? props.widthClass : cm.w(80),
         cm.nodeEditorPanelAside,
+        props.className,
       )}
     >
       <div

@@ -68,8 +68,9 @@ export const LayerPanel = defineComponent({
     },
     activeId: String,
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -377,6 +378,14 @@ export const LayerPanel = defineComponent({
         )
       })
 
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? Array.isArray(props.children)
+            ? props.children
+            : [props.children]
+          : []
+
       return h(
         'ul',
         {
@@ -384,7 +393,7 @@ export const LayerPanel = defineComponent({
           'aria-label': t('layerPanel.label', {}, { defaultValue: 'Layers' }),
           'data-mol-id': 'layer-panel',
         },
-        rows,
+        [...rows, ...defaultChildren],
       )
     }
   },

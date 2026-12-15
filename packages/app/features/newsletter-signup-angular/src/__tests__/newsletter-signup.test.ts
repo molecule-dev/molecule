@@ -125,7 +125,13 @@ vi.mock('@molecule/app-ui-angular', async (importOriginal) => {
   }
 })
 
-const { NewsletterSignup } = await import('../newsletter-signup.component.js')
+const {
+  NewsletterSignup,
+  NewsletterSignupDescription,
+  NewsletterSignupError,
+  NewsletterSignupSuccess,
+  NewsletterSignupTitle,
+} = await import('../index.js')
 
 /** A mounted spec host: its DOM, a props setter, and a teardown. */
 interface Mounted {
@@ -275,6 +281,52 @@ describe('NewsletterSignup', () => {
 
   it('forwards className onto the form', async () => {
     expect((await render({ className: 'ns-cls' })).markup).toContain('ns-cls')
+  })
+
+  it('renders children inside the form', async () => {
+    const m = await mount(
+      `<mol-newsletter-signup [onSubscribe]="p['onSubscribe']"><small data-consent="">No spam ever</small></mol-newsletter-signup>`,
+      NewsletterSignup as Type<unknown>,
+      { onSubscribe: () => {} },
+    )
+    mounted.push(m)
+    expect(m.markup).toContain('data-consent=""')
+    expect(m.markup).toContain('No spam ever')
+  })
+
+  it('renders compound sub-components with children and className', async () => {
+    const t = await mount(
+      `<h4 mol-newsletter-signup-title [className]="p['className']" [dataMolId]="p['dataMolId']">News</h4>`,
+      NewsletterSignupTitle as Type<unknown>,
+      { className: 't-cls', dataMolId: 'ns-t' },
+    )
+    mounted.push(t)
+    expect(t.markup).toContain('t-cls')
+
+    const d = await mount(
+      `<p mol-newsletter-signup-description [className]="p['className']" [dataMolId]="p['dataMolId']">Weekly digest</p>`,
+      NewsletterSignupDescription as Type<unknown>,
+      { className: 'd-cls', dataMolId: 'ns-d' },
+    )
+    mounted.push(d)
+    expect(d.markup).toContain('d-cls')
+
+    const e = await mount(
+      `<p mol-newsletter-signup-error [className]="p['className']" [dataMolId]="p['dataMolId']">Failed</p>`,
+      NewsletterSignupError as Type<unknown>,
+      { className: 'e-cls', dataMolId: 'ns-e' },
+    )
+    mounted.push(e)
+    expect(e.markup).toContain('role="alert"')
+    expect(e.markup).toContain('e-cls')
+
+    const s = await mount(
+      `<div mol-newsletter-signup-success [className]="p['className']" [dataMolId]="p['dataMolId']">Subscribed!</div>`,
+      NewsletterSignupSuccess as Type<unknown>,
+      { className: 's-cls', dataMolId: 'ns-s' },
+    )
+    mounted.push(s)
+    expect(s.markup).toContain('s-cls')
   })
 
   it("renders React's elements with no host or capture element of its own", async () => {

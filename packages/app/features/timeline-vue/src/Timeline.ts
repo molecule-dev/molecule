@@ -52,6 +52,7 @@ export const Timeline = defineComponent({
       default: undefined,
     },
     emptyState: null,
+    children: null,
     className: {
       type: String,
       default: undefined,
@@ -63,10 +64,13 @@ export const Timeline = defineComponent({
     return (): VNode => {
       const empty = emptyChildren(slots.emptyState, props.emptyState)
       if (props.events.length === 0 && empty.length > 0) return h(Fragment, empty)
-      return h(
-        'div',
-        { class: cm.cn(cm.stack(0 as const), props.className) },
-        props.events.map((event, i) => {
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      return h('div', { class: cm.cn(cm.stack(0 as const), props.className) }, [
+        ...props.events.map((event, i) => {
           const prev = i > 0 ? props.events[i - 1] : undefined
           const separator = props.renderDateSeparator?.(event, prev)
           return h('div', { key: event.id }, [
@@ -74,7 +78,8 @@ export const Timeline = defineComponent({
             h(TimelineEvent, { event, isLast: i === props.events.length - 1 }),
           ])
         }),
-      )
+        ...defaultChildren,
+      ])
     }
   },
 })

@@ -33,3 +33,4 @@
  */
 
 export * from './QuizCard.js'
+export * from './QuizCardParts.js'

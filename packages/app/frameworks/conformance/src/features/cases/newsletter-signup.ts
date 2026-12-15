@@ -124,6 +124,56 @@ export const newsletterSignupFeature: FeatureCases = {
             { type: 'props', props: { className: 'parity-token' } },
           ],
         },
+        {
+          name: 'renders children inside the form',
+          props: { className: 'parity-token' },
+          children: [{ tag: 'small', attrs: { 'data-consent': '' }, children: ['No spam ever'] }],
+        },
+      ],
+    },
+    {
+      component: 'NewsletterSignupTitle',
+      cases: [
+        {
+          name: 'renders heading children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'ns-title' },
+          children: ['Stay in the loop'],
+        },
+      ],
+    },
+    {
+      component: 'NewsletterSignupDescription',
+      cases: [
+        {
+          name: 'renders paragraph children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'ns-description' },
+          children: ['Get weekly updates delivered to your inbox.'],
+        },
+      ],
+    },
+    {
+      component: 'NewsletterSignupError',
+      cases: [
+        {
+          name: 'renders alert children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'ns-error' },
+          children: ['Already subscribed'],
+        },
+      ],
+    },
+    {
+      component: 'NewsletterSignupSuccess',
+      cases: [
+        {
+          name: 'renders success children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'ns-success' },
+          children: success,
+        },
+        {
+          name: 'omits empty class attribute when className is omitted',
+          props: {},
+          children: success,
+        },
       ],
     },
   ],

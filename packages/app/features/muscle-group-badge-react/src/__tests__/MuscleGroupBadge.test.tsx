@@ -9,6 +9,8 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { Text } from '@molecule/app-ui-react/elements'
+
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => ({
@@ -75,6 +77,18 @@ describe('defaultLabelFor', () => {
 })
 
 describe('<MuscleGroupBadge>', () => {
+  it('renders children after the muscle label and merges className on the badge', () => {
+    render(
+      <MuscleGroupBadge group="chest" className="workout-target">
+        <Text as="small">Primary</Text>
+      </MuscleGroupBadge>,
+    )
+    const root = screen.getByRole('group', { name: 'Chest muscle group' })
+    expect(root.classList.contains('flex')).toBe(true)
+    expect(root.classList.contains('workout-target')).toBe(true)
+    expect(root.querySelector(':scope > svg + span + small')?.textContent).toBe('Primary')
+  })
+
   it('renders the translated label by default', () => {
     render(<MuscleGroupBadge group="chest" />)
     expect(screen.getByText('Chest')).toBeDefined()

@@ -368,4 +368,19 @@ describe('<TransportBar>', () => {
     )
     expect(container.querySelector('[data-mol-id="transport-bar-time-display"]')).toBeNull()
   })
+
+  it('merges className onto the root element', () => {
+    const { container } = render(
+      <Wrap>
+        <TransportBar
+          isPlaying={false}
+          onPlayToggle={() => {}}
+          onStop={() => {}}
+          className="custom-transport"
+        />
+      </Wrap>,
+    )
+    const root = container.querySelector('[data-mol-id="transport-bar"]')
+    expect(root?.className).toContain('custom-transport')
+  })
 })

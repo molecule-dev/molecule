@@ -39,6 +39,8 @@ interface AuthorBioCardProps {
   className?: string
   /** `data-mol-id` for AI-agent selectors. Defaults to `author-bio-card`. */
   dataMolId?: string
+  /** Content rendered under the author row, inside the card (latest posts, a footer, …). */
+  children?: JSX.Element
 }
 
 /**
@@ -276,6 +278,7 @@ export const AuthorBioCard: Component<AuthorBioCardProps> = (props) => {
           </div>
         </div>
       </div>
+      {props.children}
     </Card>
   )
 
@@ -302,6 +305,7 @@ export const AuthorBioCard: Component<AuthorBioCardProps> = (props) => {
         </div>
         {props.onFollow && <div class={cm.shrink0}>{followButton()}</div>}
       </div>
+      {props.children}
     </Card>
   )
 

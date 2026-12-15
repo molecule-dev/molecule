@@ -21,6 +21,10 @@ export interface NodeEditorToggleProps {
   checked: boolean
   onChange: (next: boolean) => void
   ariaLabel?: string
+  /** Optional extra content rendered under the title and subtitle. */
+  children?: ReactNode
+  /** Extra classes merged onto the root row. */
+  className?: string
 }
 
 /** Toggle row. */
@@ -31,6 +35,8 @@ export function NodeEditorToggle({
   checked,
   onChange,
   ariaLabel,
+  children,
+  className,
 }: NodeEditorToggleProps): JSX.Element {
   const subtitle = slot(subtitleProp)
   const cm = getClassMap()
@@ -48,6 +54,7 @@ export function NodeEditorToggle({
         cm.sp('p', 4),
         cm.flex({ align: 'center', justify: 'between' }),
         cm.nodeEditorPanelToggleRow,
+        className,
       )}
     >
       <Box as="div" className={cm.cn(cm.flex({ align: 'center' }), cm.nodeEditorPanelToggleGroup)}>
@@ -73,6 +80,7 @@ export function NodeEditorToggle({
               {subtitle}
             </Text>
           ) : null}
+          {children}
         </Box>
       </Box>
       {/* Shared accessible switch (role="switch", aria-checked, 40x40 touch

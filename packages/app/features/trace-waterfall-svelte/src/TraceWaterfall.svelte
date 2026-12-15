@@ -22,6 +22,7 @@
     selectedSpanId,
     onSpanClick,
     emptyState,
+    children,
     className,
   }: TraceWaterfallProps = $props()
 
@@ -72,5 +73,6 @@
         />
       {/each}
     </div>
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </div>
 {/if}

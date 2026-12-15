@@ -177,4 +177,22 @@ describe('<StageTimeline>', () => {
     expect(container.querySelector('[role="list"]')).not.toBeNull()
     expect(container.querySelectorAll('[role="listitem"]')).toHaveLength(STAGES.length)
   })
+
+  it('merges className onto the root element', () => {
+    const container = mount(() => (
+      <StageTimeline stages={STAGES} currentIndex={0} className="custom-timeline" />
+    ))
+    const root = container.querySelector('[role="list"]')!
+    expect(root.className).toContain('custom-timeline')
+  })
+
+  it('renders children inside the timeline', () => {
+    const container = mount(() => (
+      <StageTimeline stages={STAGES} currentIndex={1}>
+        <div data-testid="timeline-extra">Extra details</div>
+      </StageTimeline>
+    ))
+    const root = container.querySelector('[role="list"]')!
+    expect(root.querySelector('[data-testid="timeline-extra"]')?.textContent).toBe('Extra details')
+  })
 })

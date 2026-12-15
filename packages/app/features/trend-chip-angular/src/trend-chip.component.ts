@@ -48,7 +48,8 @@ const TONE: Record<'up' | 'down' | 'flat', ColorVariant> = {
       <ng-container>{{ prefixValue }}</ng-container>
     }
     <ng-content select="[slot=prefix]"></ng-content><span aria-hidden="true">{{ arrow() }}</span
-    ><span>{{ abs() }}{{ suffixValue() }}</span>`,
+    ><span>{{ abs() }}{{ suffixValue() }}</span
+    ><ng-content></ng-content>`,
 })
 export class TrendChip {
   /** Numeric delta to display. Sign drives direction unless `direction` is set. */

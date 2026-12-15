@@ -34,4 +34,6 @@ export interface EmojiReactionsProps {
    * chip keeps the default title when no template is passed.
    */
   renderTooltip?: TemplateRef<unknown> | null
+  /** Extra controls or content projected inside the reaction bar after the chips. */
+  children?: unknown
 }

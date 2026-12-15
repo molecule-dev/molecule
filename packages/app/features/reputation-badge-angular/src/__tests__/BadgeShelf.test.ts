@@ -23,6 +23,7 @@ import { createApplication } from '@angular/platform-browser'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { provideDomPlacement } from '@molecule/app-angular'
+import { getClassMap } from '@molecule/app-ui'
 
 import type { Badge } from '../types.js'
 
@@ -80,6 +81,8 @@ function buildStubClassMap(): Record<string, unknown> {
 interface Mounted {
   /** The host element whose children the component template produced. */
   readonly host: HTMLElement
+  /** Updates props and flushes change detection. */
+  setProps(next: Record<string, unknown>): void
   /** Destroys the app and removes the host. */
   destroy(): Promise<void>
 }
@@ -121,6 +124,11 @@ async function mountSpec(
   appRef.tick()
   return {
     host,
+    setProps: (next) => {
+      ref.instance.p = { ...ref.instance.p, ...next }
+      ref.changeDetectorRef.markForCheck()
+      appRef.tick()
+    },
     destroy: async () => {
       appRef.destroy()
       host.remove()
@@ -152,10 +160,11 @@ const mounted: Mounted[] = []
  * Mount a {@link BadgeShelf} with these props.
  *
  * @param props - The component props.
+ * @param template - The host template to render.
  * @returns The mounted host.
  */
-async function render(props: Record<string, unknown>): Promise<Mounted> {
-  const m = await mountSpec(SHELF_TEMPLATE, BadgeShelf as Type<unknown>, props)
+async function render(props: Record<string, unknown>, template = SHELF_TEMPLATE): Promise<Mounted> {
+  const m = await mountSpec(template, BadgeShelf as Type<unknown>, props)
   mounted.push(m)
   return m
 }
@@ -165,6 +174,30 @@ afterEach(async () => {
 })
 
 describe('<BadgeShelf>', () => {
+  it('renders children and merges className on the badge shelf', async () => {
+    const template = `<mol-badge-shelf [badges]="p['badges']" [className]="p['className']">
+      @if (p['showChild']) {<li>Custom badge</li>}
+    </mol-badge-shelf>`
+    const { host, setProps } = await render(
+      { badges: sampleBadges.slice(0, 1), className: 'composed-shelf', showChild: true },
+      template,
+    )
+    const shelf = host.querySelector('[data-mol-id="badge-shelf"]')
+    expect(shelf?.classList.contains(getClassMap().flex({ align: 'center', gap: 'xs' }))).toBe(true)
+    expect(shelf?.classList.contains('composed-shelf')).toBe(true)
+    expect(shelf?.querySelector('[data-mol-id="badge-shelf-item"]')).toBeInstanceOf(HTMLElement)
+    expect(shelf?.lastElementChild?.textContent).toBe('Custom badge')
+
+    setProps({ badges: [] })
+    expect(shelf?.children).toHaveLength(1)
+    expect(shelf?.lastElementChild?.textContent).toBe('Custom badge')
+
+    setProps({ showChild: false })
+    expect(host.querySelector('[data-mol-id="badge-shelf"]')).toBeNull()
+    setProps({ showChild: true })
+    expect(host.querySelector('[data-mol-id="badge-shelf"]')?.textContent).toBe('Custom badge')
+  })
+
   it('returns null when no badges are supplied', async () => {
     const { host } = await render({ badges: [] })
     expect(host.querySelector('ul')).toBeNull()

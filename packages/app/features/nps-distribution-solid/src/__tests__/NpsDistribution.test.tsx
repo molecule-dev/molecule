@@ -138,4 +138,17 @@ describe('<NpsDistribution>', () => {
     expect(row0).not.toBeNull()
     expect(row0?.textContent).toContain('0')
   })
+
+  it('renders children and merges className onto the root element', () => {
+    const container = mount(() => (
+      <NpsDistribution scores={[10, 9]} className="custom-nps">
+        <div data-mol-id="nps-footnote">Quarterly summary</div>
+      </NpsDistribution>
+    ))
+    const wrapper = container.firstElementChild as HTMLElement
+    expect(wrapper.className).toContain('custom-nps')
+    expect(wrapper.querySelector('[data-mol-id="nps-footnote"]')?.textContent).toBe(
+      'Quarterly summary',
+    )
+  })
 })

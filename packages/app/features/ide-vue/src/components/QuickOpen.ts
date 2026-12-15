@@ -20,6 +20,7 @@ import { computed, defineComponent, h, type PropType, ref, type VNodeChild, watc
 import { getLogger } from '@molecule/app-logger'
 import { useHttpClient, useTranslation } from '@molecule/app-vue'
 
+import { childrenProp } from '../composition.js'
 import type { QuickPickerItem } from './QuickPicker.js'
 import { QuickPicker } from './QuickPicker.js'
 
@@ -35,6 +36,8 @@ const logger = getLogger('quick-open')
 export const QuickOpen = defineComponent({
   name: 'QuickOpen',
   props: {
+    className: String,
+    children: childrenProp,
     /** Project ID used for API calls. */
     projectId: { type: String, required: true },
     /** Called when the user selects a file. */
@@ -42,7 +45,7 @@ export const QuickOpen = defineComponent({
     /** Called when the picker is dismissed. */
     onDismiss: { type: Function as PropType<() => void>, required: true },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const { t } = useTranslation()
     const http = useHttpClient()
     const files = ref<string[]>([])
@@ -93,17 +96,23 @@ export const QuickOpen = defineComponent({
     )
 
     return (): VNodeChild =>
-      h(QuickPicker, {
-        items: items.value,
-        placeholder: t('ide.quickOpen.placeholder', undefined, {
-          defaultValue: 'Search files by name…',
-        }),
-        onSelect: (item: QuickPickerItem) => {
-          props.onFileOpen(item.id)
-          props.onDismiss()
+      h(
+        QuickPicker,
+        {
+          children: props.children,
+          className: props.className,
+          items: items.value,
+          placeholder: t('ide.quickOpen.placeholder', undefined, {
+            defaultValue: 'Search files by name…',
+          }),
+          onSelect: (item: QuickPickerItem) => {
+            props.onFileOpen(item.id)
+            props.onDismiss()
+          },
+          onDismiss: props.onDismiss,
+          loading: loading.value,
         },
-        onDismiss: props.onDismiss,
-        loading: loading.value,
-      })
+        { default: slots.default },
+      )
   },
 })

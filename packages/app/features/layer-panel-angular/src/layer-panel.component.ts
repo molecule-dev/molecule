@@ -50,83 +50,84 @@ import { formatOpacityPercent, moveLayer } from './utilities.js'
     '[class]': 'classes()',
   },
   template: `@for (layer of layers; track layer.id; let index = $index) {
-    <li
-      [attr.data-mol-id]="'layer-panel-row-' + layer.id"
-      [attr.data-layer-index]="index"
-      (pointerdown)="onRowPointerDown(index, layer, $event)"
-      (pointermove)="onRowPointerMove($event)"
-      (pointerup)="endDrag()"
-      (pointercancel)="endDrag()"
-      [class]="rowClasses()"
-      [style]="rowStyle(layer, index)"
-    >
-      <button
-        type="button"
-        (click)="toggleVisibility(layer)"
-        [attr.aria-label]="visibilityLabel(layer)"
-        [attr.title]="visibilityLabel(layer)"
-        [attr.aria-pressed]="!layer.visible"
-        [attr.data-mol-id]="'layer-panel-visibility-' + layer.id"
-        [class]="toggleClasses()"
-        [style]="toggleStyle"
+      <li
+        [attr.data-mol-id]="'layer-panel-row-' + layer.id"
+        [attr.data-layer-index]="index"
+        (pointerdown)="onRowPointerDown(index, layer, $event)"
+        (pointermove)="onRowPointerMove($event)"
+        (pointerup)="endDrag()"
+        (pointercancel)="endDrag()"
+        [class]="rowClasses()"
+        [style]="rowStyle(layer, index)"
       >
-        <span aria-hidden="true">{{ layer.visible ? eyeVisible : eyeHidden }}</span>
-      </button>
-
-      <button
-        type="button"
-        (click)="toggleLock(layer)"
-        [attr.aria-label]="lockLabel(layer)"
-        [attr.title]="lockLabel(layer)"
-        [attr.aria-pressed]="layer.locked"
-        [attr.data-mol-id]="'layer-panel-lock-' + layer.id"
-        [class]="toggleClasses()"
-        [style]="toggleStyle"
-      >
-        <span aria-hidden="true">{{ layer.locked ? lockLocked : lockUnlocked }}</span>
-      </button>
-
-      @if (layer.thumbnail) {
-        <img [attr.src]="layer.thumbnail" alt="" aria-hidden="true" [style]="thumbnailStyle" />
-      }
-
-      <div [class]="nameSlotClasses()" (dblclick)="onNameSlotDoubleClick(layer, $event)">
-        @if (isEditing(layer)) {
-          <input
-            type="text"
-            [attr.value]="layer.name"
-            (input)="onRenameInput($event)"
-            (focusout)="commitRename(layer)"
-            (keydown)="onRenameKeyDown($event, layer)"
-            (pointerdown)="onRenamePointerDown($event)"
-            [attr.aria-label]="renameLabel()"
-            [attr.data-mol-id]="'layer-panel-rename-' + layer.id"
-            [style]="renameFieldStyle"
-          />
-        } @else {
-          <button
-            type="button"
-            (click)="select(layer)"
-            [attr.aria-current]="isActive(layer) ? 'true' : null"
-            [attr.data-mol-id]="'layer-panel-name-' + layer.id"
-            [class]="nameClasses()"
-            [style]="nameStyle"
-          >
-            {{ layer.name }}
-          </button>
-        }
-      </div>
-
-      @if (layer.blendMode || opacityLabel(layer)) {
-        <span
-          [attr.aria-label]="metadataLabel()"
-          [attr.data-mol-id]="'layer-panel-meta-' + layer.id"
-          [style]="metadataStyle"
-          >{{ metaText(layer) }}</span
+        <button
+          type="button"
+          (click)="toggleVisibility(layer)"
+          [attr.aria-label]="visibilityLabel(layer)"
+          [attr.title]="visibilityLabel(layer)"
+          [attr.aria-pressed]="!layer.visible"
+          [attr.data-mol-id]="'layer-panel-visibility-' + layer.id"
+          [class]="toggleClasses()"
+          [style]="toggleStyle"
         >
-      }
-    </li>
-  }`,
+          <span aria-hidden="true">{{ layer.visible ? eyeVisible : eyeHidden }}</span>
+        </button>
+
+        <button
+          type="button"
+          (click)="toggleLock(layer)"
+          [attr.aria-label]="lockLabel(layer)"
+          [attr.title]="lockLabel(layer)"
+          [attr.aria-pressed]="layer.locked"
+          [attr.data-mol-id]="'layer-panel-lock-' + layer.id"
+          [class]="toggleClasses()"
+          [style]="toggleStyle"
+        >
+          <span aria-hidden="true">{{ layer.locked ? lockLocked : lockUnlocked }}</span>
+        </button>
+
+        @if (layer.thumbnail) {
+          <img [attr.src]="layer.thumbnail" alt="" aria-hidden="true" [style]="thumbnailStyle" />
+        }
+
+        <div [class]="nameSlotClasses()" (dblclick)="onNameSlotDoubleClick(layer, $event)">
+          @if (isEditing(layer)) {
+            <input
+              type="text"
+              [attr.value]="layer.name"
+              (input)="onRenameInput($event)"
+              (focusout)="commitRename(layer)"
+              (keydown)="onRenameKeyDown($event, layer)"
+              (pointerdown)="onRenamePointerDown($event)"
+              [attr.aria-label]="renameLabel()"
+              [attr.data-mol-id]="'layer-panel-rename-' + layer.id"
+              [style]="renameFieldStyle"
+            />
+          } @else {
+            <button
+              type="button"
+              (click)="select(layer)"
+              [attr.aria-current]="isActive(layer) ? 'true' : null"
+              [attr.data-mol-id]="'layer-panel-name-' + layer.id"
+              [class]="nameClasses()"
+              [style]="nameStyle"
+            >
+              {{ layer.name }}
+            </button>
+          }
+        </div>
+
+        @if (layer.blendMode || opacityLabel(layer)) {
+          <span
+            [attr.aria-label]="metadataLabel()"
+            [attr.data-mol-id]="'layer-panel-meta-' + layer.id"
+            [style]="metadataStyle"
+            >{{ metaText(layer) }}</span
+          >
+        }
+      </li>
+    }
+    <ng-content></ng-content>`,
 })
 export class LayerPanel {
   /** Ordered layers, top-down (React's `layers`). */
@@ -437,7 +438,9 @@ export class LayerPanel {
     // is no field before this render, so focus after the next one.
     afterNextRender(
       () => {
-        const field = this.host.nativeElement.querySelector('input')
+        const field = this.host.nativeElement.querySelector(
+          'input[data-mol-id^="layer-panel-rename-"]',
+        )
         if (field instanceof HTMLInputElement) {
           field.focus()
           field.select()

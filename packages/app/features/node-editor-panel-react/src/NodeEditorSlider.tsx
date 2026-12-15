@@ -23,6 +23,10 @@ export interface NodeEditorSliderProps {
   step?: number
   /** Rendered as the trailing value chip; defaults to `value`. */
   valueDisplay?: ReactNode
+  /** Optional extra content rendered inside the slider section below the track. */
+  children?: ReactNode
+  /** Extra classes merged onto the root wrapper. */
+  className?: string
 }
 
 /** Range slider section. */
@@ -34,6 +38,8 @@ export function NodeEditorSlider({
   max = 1,
   step = 0.1,
   valueDisplay: valueDisplayProp,
+  children,
+  className,
 }: NodeEditorSliderProps): JSX.Element {
   const valueDisplay = slot(valueDisplayProp)
   const cm = getClassMap()
@@ -43,6 +49,7 @@ export function NodeEditorSlider({
     <NodeEditorSection
       label={label}
       htmlFor={inputId}
+      className={className}
       trailing={
         <Text
           as="span"
@@ -63,6 +70,7 @@ export function NodeEditorSlider({
         value={value}
         onValueChange={onChange}
       />
+      {children}
     </NodeEditorSection>
   )
 }

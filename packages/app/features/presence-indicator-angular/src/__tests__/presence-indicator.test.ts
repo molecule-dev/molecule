@@ -108,10 +108,10 @@ async function render(
 }
 
 /** Mounts a `PresenceDot` with the given inputs. */
-const renderDot = (props: Record<string, unknown> = {}): Promise<Mounted> =>
+const renderDot = (props: Record<string, unknown> = {}, projected = ''): Promise<Mounted> =>
   render(
     PresenceDot as Type<unknown>,
-    `<span mol-presence-dot [status]="p['status']" [size]="p['size']" [position]="p['position']" [corner]="p['corner']" [ariaLabel]="p['ariaLabel']" [className]="p['className']"></span>`,
+    `<span mol-presence-dot [status]="p['status']" [size]="p['size']" [position]="p['position']" [corner]="p['corner']" [ariaLabel]="p['ariaLabel']" [className]="p['className']">${projected}</span>`,
     props,
   )
 
@@ -128,6 +128,17 @@ afterEach(async () => {
 })
 
 describe('PresenceDot', () => {
+  it('renders children inside the presence dot and merges className on the root', async () => {
+    const { host } = await renderDot(
+      { status: 'online', className: 'dot-cls' },
+      '<em>Available</em>',
+    )
+    const root = host.querySelector('[role="status"]')
+    expect(root?.classList.contains('progressColor-success')).toBe(true)
+    expect(root?.classList.contains('dot-cls')).toBe(true)
+    expect(root?.firstElementChild?.outerHTML).toBe('<em>Available</em>')
+  })
+
   it('renders role="status" with a default presence aria-label', async () => {
     const markup = (await renderDot({ status: 'online' })).host.innerHTML
     expect(markup).toContain('role="status"')

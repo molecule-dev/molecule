@@ -50,7 +50,7 @@ vi.mock('@molecule/app-svelte', async (importOriginal) => ({
   }),
 }))
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 
 import MindMapCanvas from '../MindMapCanvas.svelte'
 import type { MindMapCanvasProps, MindMapNode } from '../types.js'
@@ -232,5 +232,19 @@ describe('<MindMapCanvas>', () => {
     const horizontalA = (horizontal.querySelector('[data-canvas-node-id="a"]') as HTMLElement).style
       .left
     expect(radialA).not.toEqual(horizontalA)
+  })
+
+  it('renders children and merges className onto the canvas wrapper', () => {
+    const overlay = createRawSnippet(() => ({
+      render: () => '<div data-testid="mind-map-overlay">Minimap</div>',
+    }))
+    const target = renderCanvas({
+      root: sample(),
+      className: 'custom-mind-map',
+      children: overlay,
+    })
+    const root = target.querySelector('[data-mol-id="mind-map-canvas"]')
+    expect(root?.className).toContain('custom-mind-map')
+    expect(root?.querySelector('[data-testid="mind-map-overlay"]')?.textContent).toBe('Minimap')
   })
 })

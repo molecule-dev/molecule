@@ -10,7 +10,7 @@
 
   import type { TimelineRailProps } from './types.js'
 
-  let { marker, connector = true, className }: TimelineRailProps = $props()
+  let { marker, connector = true, children, className }: TimelineRailProps = $props()
 
   const cm = $derived(getClassMap())
 
@@ -24,12 +24,10 @@
 
 <div class={cm.cn(cm.flex({ direction: 'col', align: 'center' }), cm.shrink0, className)}>
   <div>
-    {#if marker == null}
+    {#if marker == null && (children === undefined || children === null)}
       <span aria-hidden="true">•</span>
-    {:else if typeof marker === 'string' || typeof marker === 'number'}
-      {marker}
     {:else}
-      {@render marker?.()}
+      {#if typeof marker === 'string' || typeof marker === 'number'}{marker}{:else if marker != null}{@render marker?.()}{/if}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
     {/if}
   </div>
   {#if connector}

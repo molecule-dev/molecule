@@ -50,4 +50,6 @@ export interface JoinCodeProps {
   disabled?: boolean
   /** Optional className applied to the outer wrapper. */
   className?: string
+  /** Optional content projected after the code slots inside the outer wrapper. */
+  children?: unknown
 }

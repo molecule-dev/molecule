@@ -47,8 +47,22 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { HeroSection } = await import('../HeroSection.js')
-const { PageHeader } = await import('../PageHeader.js')
+const {
+  HeroSection,
+  HeroSectionActions,
+  HeroSectionContent,
+  HeroSectionDescription,
+  HeroSectionEyebrow,
+  HeroSectionMedia,
+  HeroSectionTitle,
+  PageHeader,
+  PageHeaderActions,
+  PageHeaderHeading,
+  PageHeaderMeta,
+  PageHeaderRow,
+  PageHeaderSubtitle,
+  PageHeaderTitle,
+} = await import('../index.js')
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(el)
 
@@ -114,6 +128,52 @@ describe('HeroSection', () => {
     expect(markup).toContain('data-mol-id="hero-x"')
     expect(markup).toContain('hero-cls')
   })
+
+  it('renders children directly without requiring title', () => {
+    const markup = html(
+      createElement(
+        HeroSection,
+        { className: 'custom-hero' },
+        createElement('div', { 'data-composed': '' }, 'Custom hero'),
+      ),
+    )
+    expect(markup).toContain('custom-hero')
+    expect(markup).toContain('data-composed=""')
+    expect(markup).not.toContain('<h1')
+  })
+
+  it('renders compound sub-components with children and className', () => {
+    expect(
+      html(
+        createElement(
+          HeroSectionContent,
+          { align: 'center', className: 'c-cls', dataMolId: 'hs-c' },
+          'Col',
+        ),
+      ),
+    ).toContain('c-cls')
+    expect(
+      html(createElement(HeroSectionEyebrow, { className: 'e-cls', dataMolId: 'hs-e' }, 'NEW')),
+    ).toContain('e-cls')
+    expect(
+      html(createElement(HeroSectionTitle, { className: 't-cls', dataMolId: 'hs-t' }, 'Headline')),
+    ).toContain('t-cls')
+    expect(
+      html(
+        createElement(
+          HeroSectionDescription,
+          { className: 'd-cls', dataMolId: 'hs-d' },
+          'Ship faster',
+        ),
+      ),
+    ).toContain('d-cls')
+    expect(
+      html(createElement(HeroSectionActions, { className: 'a-cls', dataMolId: 'hs-a' }, 'Go')),
+    ).toContain('a-cls')
+    expect(
+      html(createElement(HeroSectionMedia, { className: 'm-cls', dataMolId: 'hs-m' }, 'Img')),
+    ).toContain('m-cls')
+  })
 })
 
 describe('PageHeader', () => {
@@ -173,5 +233,45 @@ describe('PageHeader', () => {
     )
     expect(markup).toContain('data-mol-id="ph-x"')
     expect(markup).toContain('ph-cls')
+  })
+
+  it('renders children directly without requiring title', () => {
+    const markup = html(
+      createElement(
+        PageHeader,
+        { className: 'custom-ph' },
+        createElement('div', { 'data-composed': '' }, 'Custom header'),
+      ),
+    )
+    expect(markup).toContain('custom-ph')
+    expect(markup).toContain('data-composed=""')
+    expect(markup).not.toContain('<h1')
+  })
+
+  it('renders compound sub-components with children and className', () => {
+    expect(
+      html(createElement(PageHeaderRow, { className: 'r-cls', dataMolId: 'ph-r' }, 'Row')),
+    ).toContain('r-cls')
+    expect(
+      html(createElement(PageHeaderHeading, { className: 'h-cls', dataMolId: 'ph-h' }, 'Head')),
+    ).toContain('h-cls')
+    const title = html(
+      createElement(
+        PageHeaderTitle,
+        { emphasis: 'extrabold', className: 't-cls', dataMolId: 'ph-t' },
+        'Projects',
+      ),
+    )
+    expect(title).toContain('t-cls')
+    expect(title).toContain('cm-fontWeight-extrabold')
+    expect(
+      html(createElement(PageHeaderSubtitle, { className: 's-cls', dataMolId: 'ph-s' }, 'Sub')),
+    ).toContain('s-cls')
+    expect(
+      html(createElement(PageHeaderActions, { className: 'a-cls', dataMolId: 'ph-a' }, 'Act')),
+    ).toContain('a-cls')
+    expect(
+      html(createElement(PageHeaderMeta, { className: 'm-cls', dataMolId: 'ph-m' }, 'Meta')),
+    ).toContain('m-cls')
   })
 })

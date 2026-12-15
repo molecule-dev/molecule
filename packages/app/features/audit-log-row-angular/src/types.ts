@@ -41,4 +41,9 @@ export interface AuditLogRowProps {
   onClick?: (event?: Event) => void
   /** Extra classes. */
   className?: string
+  /**
+   * Content rendered after the entry, at the end of the row (a status badge, an
+   * action, …): the content projected between the host element's tags.
+   */
+  children?: unknown
 }

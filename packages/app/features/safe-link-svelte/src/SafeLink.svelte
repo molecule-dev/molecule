@@ -7,12 +7,14 @@
 -->
 <script lang="ts">
   import { Link, useLocation } from '@molecule/app-svelte'
+  import { getClassMap, hasClassMap } from '@molecule/app-ui'
 
   import type { SafeLinkProps } from './types.js'
 
   let { to, replace, state, className, onClick, children, ...anchor }: SafeLinkProps = $props()
 
   const location = useLocation()
+  const cm = $derived(className !== undefined && hasClassMap() ? getClassMap() : undefined)
 
   /** The destination with the same-path `#top` fragment applied. */
   const target = $derived.by(() => {
@@ -22,6 +24,13 @@
   })
 </script>
 
-<Link to={target} {replace} {state} class={className} onclick={onClick} {...anchor}>
+<Link
+  to={target}
+  {replace}
+  {state}
+  class={cm?.cn(className) ?? className}
+  onclick={onClick}
+  {...anchor}
+>
   {@render children?.()}
 </Link>

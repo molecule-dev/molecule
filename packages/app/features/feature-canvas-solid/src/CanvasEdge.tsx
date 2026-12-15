@@ -67,6 +67,7 @@ export const CanvasEdge: Component<CanvasEdgeProps> = (props) => {
         stroke-linejoin="round"
         data-mol-id="canvas-edge-path"
       />
+      {props.children}
     </svg>
   )
 }

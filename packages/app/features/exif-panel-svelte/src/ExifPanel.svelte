@@ -28,7 +28,14 @@
     href?: string
   }
 
-  let { exif, compact = false, showGps = true, heading, className }: ExifPanelProps = $props()
+  let {
+    exif,
+    compact = false,
+    showGps = true,
+    heading,
+    className,
+    children,
+  }: ExifPanelProps = $props()
 
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -190,4 +197,5 @@
       </div>
     {/each}
   </dl>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </aside>

@@ -64,13 +64,13 @@ interface Mounted {
  * @param props - The props object the template reads as `p['name']`.
  * @returns The mounted host.
  */
-async function mount(props: Record<string, unknown> = {}): Promise<Mounted> {
+async function mount(props: Record<string, unknown> = {}, projected = ''): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
     imports: [Stepper],
     changeDetection: ChangeDetectionStrategy.Eager,
-    template: `<div mol-stepper [steps]="p['steps']" [currentStep]="p['currentStep']" [variant]="p['variant']" [orientation]="p['orientation']" [onStepClick]="p['onStepClick']" [className]="p['className']"></div>`,
+    template: `<div mol-stepper [steps]="p['steps']" [currentStep]="p['currentStep']" [variant]="p['variant']" [orientation]="p['orientation']" [onStepClick]="p['onStepClick']" [className]="p['className']">${projected}</div>`,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -104,8 +104,8 @@ const mounted: Mounted[] = []
  * @param props - The stepper props.
  * @returns The mounted host.
  */
-async function render(props: Record<string, unknown>): Promise<Mounted> {
-  const m = await mount(props)
+async function render(props: Record<string, unknown>, projected = ''): Promise<Mounted> {
+  const m = await mount(props, projected)
   mounted.push(m)
   return m
 }
@@ -202,5 +202,16 @@ describe('Stepper', () => {
     const current = m.host.querySelector('[data-mol-id="stepper-step-c"]') as HTMLButtonElement
     expect(current.hasAttribute('disabled')).toBe(true)
     expect(onStepClick).toHaveBeenCalledTimes(1)
+  })
+
+  it('renders children in every variant', async () => {
+    for (const variant of ['dots', 'bar', 'cards'] as const) {
+      const m = await render(
+        { steps, currentStep: 1, variant },
+        `<div data-extra="${variant}">Extra ${variant}</div>`,
+      )
+      expect(m.host.innerHTML).toContain(`data-extra="${variant}"`)
+      expect(m.host.innerHTML).toContain(`Extra ${variant}`)
+    }
   })
 })

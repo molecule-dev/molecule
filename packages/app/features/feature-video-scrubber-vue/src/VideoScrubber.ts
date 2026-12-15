@@ -10,7 +10,7 @@
  * @module
  */
 
-import { defineComponent, h, type PropType, type VNode, withDirectives } from 'vue'
+import { defineComponent, h, type PropType, type VNode, type VNodeChild, withDirectives } from 'vue'
 
 import { type ElementDrag, type ElementDragPoint, getClassMap } from '@molecule/app-ui'
 import { vWebDrag } from '@molecule/app-ui-vue'
@@ -207,8 +207,9 @@ export const VideoScrubber = defineComponent({
     thumbnailHeight: { type: Number, default: undefined },
     id: { type: String, default: undefined },
     className: { type: String, default: undefined },
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -360,7 +361,7 @@ export const VideoScrubber = defineComponent({
         })
       })
 
-      const children: VNode[] = [
+      const content: VNodeChild[] = [
         withDirectives(
           h(
             'div',
@@ -389,7 +390,7 @@ export const VideoScrubber = defineComponent({
       ]
 
       if (showFrameNumber) {
-        children.push(
+        content.push(
           h(
             'div',
             {
@@ -416,6 +417,15 @@ export const VideoScrubber = defineComponent({
         )
       }
 
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      if (defaultChildren.length > 0) {
+        content.push(...defaultChildren)
+      }
+
       return h(
         'div',
         {
@@ -428,7 +438,7 @@ export const VideoScrubber = defineComponent({
           class: cm.cn(props.className),
           style: rootStyle,
         },
-        children,
+        content,
       )
     }
   },

@@ -8,14 +8,16 @@ import { Box, Pressable, Text } from '@molecule/app-ui-react/elements'
 
 /** Props for the {@link TickerRow} component. */
 export interface TickerRowProps {
+  /** Content to compose directly inside the row. */
+  children?: ReactNode
   /** Symbol / ticker display ("BTC", "AAPL"). */
-  symbol: ReactNode
+  symbol?: ReactNode
   /** Full name display ("Bitcoin", "Apple Inc."). */
   name?: ReactNode
   /** Optional leading icon / logo. */
   icon?: ReactNode
   /** Current price (formatted string). */
-  price: ReactNode
+  price?: ReactNode
   /** Period change percentage. Used for direction + color. */
   changePct?: number
   /** Period change formatted display (defaults to `changePct` formatted). */
@@ -26,13 +28,233 @@ export interface TickerRowProps {
   meta?: ReactNode
   /**
    * Click handler. While it is set the whole row is clickable through a
-   * transparent native button laid over it, named by the symbol; the inner
-   * controls (the `meta` slot) sit above that button and keep their own
+   * transparent native button laid over it, named by the symbol (or the
+   * composed row when no symbol is given); the inner controls (the `meta`
+   * slot or `<TickerRowMeta>`) sit above that button and keep their own
    * clicks.
    */
   onClick?: () => void
   /** Extra classes. */
   className?: string
+}
+
+/** Content and attributes shared by all ticker row regions. */
+export interface TickerRowRegionProps extends Pick<TickerRowProps, 'children' | 'className'> {
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link TickerRowIcon}. */
+export type TickerRowIconProps = TickerRowRegionProps
+
+/** Props for {@link TickerRowBody}. */
+export type TickerRowBodyProps = TickerRowRegionProps
+
+/** Props for {@link TickerRowSymbol}. */
+export type TickerRowSymbolProps = TickerRowRegionProps
+
+/** Props for {@link TickerRowName}. */
+export type TickerRowNameProps = TickerRowRegionProps
+
+/** Props for {@link TickerRowSparkline}. */
+export type TickerRowSparklineProps = TickerRowRegionProps
+
+/** Props for {@link TickerRowQuote}. */
+export type TickerRowQuoteProps = TickerRowRegionProps
+
+/** Props for {@link TickerRowPrice}. */
+export type TickerRowPriceProps = TickerRowRegionProps
+
+/** Props for {@link TickerRowChange}. */
+export type TickerRowChangeProps = TickerRowRegionProps
+
+/** Props for {@link TickerRowMeta}. */
+export type TickerRowMetaProps = TickerRowRegionProps
+
+/**
+ * Leading icon or logo region of a ticker row.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function TickerRowIcon({
+  children,
+  className,
+  dataMolId,
+}: TickerRowIconProps): ReactElement {
+  const cm = getClassMap()
+  return (
+    <Box as="div" className={cm.cn(cm.shrink0, className)} data-mol-id={dataMolId}>
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * Flexible column holding the ticker symbol and full name.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function TickerRowBody({
+  children,
+  className,
+  dataMolId,
+}: TickerRowBodyProps): ReactElement {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="div"
+      className={cm.cn(cm.flex1, cm.stack(0 as const), className)}
+      data-mol-id={dataMolId}
+    >
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * Bold ticker symbol text inside {@link TickerRowBody}.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function TickerRowSymbol({
+  children,
+  className,
+  dataMolId,
+}: TickerRowSymbolProps): ReactElement {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="span"
+      className={cm.cn(cm.textSize('sm'), cm.fontWeight('bold'), className)}
+      data-mol-id={dataMolId}
+    >
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * Secondary asset name text inside {@link TickerRowBody}.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function TickerRowName({
+  children,
+  className,
+  dataMolId,
+}: TickerRowNameProps): ReactElement {
+  const cm = getClassMap()
+  return (
+    <Box as="span" className={cm.cn(cm.textSize('xs'), className)} data-mol-id={dataMolId}>
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * Non-shrinking container for a sparkline chart.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function TickerRowSparkline({
+  children,
+  className,
+  dataMolId,
+}: TickerRowSparklineProps): ReactElement {
+  const cm = getClassMap()
+  return (
+    <Box as="div" className={cm.cn(cm.shrink0, className)} data-mol-id={dataMolId}>
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * Centered stack holding the price and change indicator.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function TickerRowQuote({
+  children,
+  className,
+  dataMolId,
+}: TickerRowQuoteProps): ReactElement {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="div"
+      className={cm.cn(cm.textCenter, cm.stack(0 as const), className)}
+      data-mol-id={dataMolId}
+    >
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * Current price readout inside {@link TickerRowQuote}.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function TickerRowPrice({
+  children,
+  className,
+  dataMolId,
+}: TickerRowPriceProps): ReactElement {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="span"
+      className={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'), className)}
+      data-mol-id={dataMolId}
+    >
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * Period change indicator inside {@link TickerRowQuote}.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function TickerRowChange({
+  children,
+  className,
+  dataMolId,
+}: TickerRowChangeProps): ReactElement {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="span"
+      className={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'), className)}
+      data-mol-id={dataMolId}
+    >
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * Trailing metadata or action region raised above the row's open button.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function TickerRowMeta({
+  children,
+  className,
+  dataMolId,
+}: TickerRowMetaProps): ReactElement {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="div"
+      className={cm.cn(cm.textSize('xs'), cm.shrink0, cm.position('relative'), className)}
+      data-mol-id={dataMolId}
+    >
+      {children}
+    </Box>
+  )
 }
 
 /**
@@ -41,6 +263,7 @@ export interface TickerRowProps {
  * @param props - Component props (see {@link TickerRowProps}).
  */
 export function TickerRow({
+  children,
   symbol,
   name,
   icon: iconProp,
@@ -62,6 +285,12 @@ export function TickerRow({
   /** The id that names the open button (React's `useId`), on the symbol. */
   const nameId = useId()
   const hasChangePct = changePct !== undefined && Number.isFinite(changePct)
+  const hasChildren = slot(children) != null
+  const hasIdentity = slot(symbol) != null || slot(name) != null
+  const showIdentity = !hasChildren || hasIdentity
+  const showPricing =
+    !hasChildren || slot(price) != null || changeDisplay !== undefined || hasChangePct
+  const contentId = onClick && hasChildren && !hasIdentity ? `${nameId}-content` : undefined
   const positive = hasChangePct && changePct > 0
   const negative = hasChangePct && changePct < 0
   const colorClass = positive ? cm.textSuccess : negative ? cm.textError : undefined
@@ -81,6 +310,7 @@ export function TickerRow({
   return (
     <Box
       as="div"
+      id={contentId}
       className={cm.cn(
         cm.flex({ align: 'center', gap: 'sm' }),
         cm.sp('py', 2),
@@ -92,7 +322,7 @@ export function TickerRow({
         <Pressable
           as="button"
           type="button"
-          aria-labelledby={nameId}
+          aria-labelledby={contentId ?? nameId}
           data-mol-id="ticker-row-open"
           onClick={() => onClick()}
           /* mol-bespoke-button: the whole row is the hit area, not a CTA — an empty,
@@ -108,44 +338,48 @@ export function TickerRow({
           {icon}
         </Box>
       )}
-      <Box as="div" className={cm.cn(cm.flex1, cm.stack(0 as const))}>
-        <Box
-          as="span"
-          id={onClick ? nameId : undefined}
-          className={cm.cn(cm.textSize('sm'), cm.fontWeight('bold'))}
-        >
-          {symbol}
-        </Box>
-        {name && (
-          <Box as="span" className={cm.textSize('xs')}>
-            {name}
+      {showIdentity && (
+        <Box as="div" className={cm.cn(cm.flex1, cm.stack(0 as const))}>
+          <Box
+            as="span"
+            id={onClick ? nameId : undefined}
+            className={cm.cn(cm.textSize('sm'), cm.fontWeight('bold'))}
+          >
+            {symbol}
           </Box>
-        )}
-      </Box>
+          {name && (
+            <Box as="span" className={cm.textSize('xs')}>
+              {name}
+            </Box>
+          )}
+        </Box>
+      )}
       {sparkline && (
         <Box as="div" className={cm.shrink0}>
           {sparkline}
         </Box>
       )}
-      <Box as="div" className={cm.cn(cm.textCenter, cm.stack(0 as const))}>
-        <Box as="span" className={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'))}>
-          {price}
-        </Box>
-        {(changeDisplay !== undefined || hasChangePct) && (
-          <Box
-            as="span"
-            className={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'), colorClass)}
-          >
-            <Text as="span" aria-hidden="true">
-              {arrow}
-            </Text>
-            <Text as="span" className={cm.cn(cm.srOnly)}>
-              {directionLabel}
-            </Text>{' '}
-            {changeDisplay ?? formattedChange}
+      {showPricing && (
+        <Box as="div" className={cm.cn(cm.textCenter, cm.stack(0 as const))}>
+          <Box as="span" className={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'))}>
+            {price}
           </Box>
-        )}
-      </Box>
+          {(changeDisplay !== undefined || hasChangePct) && (
+            <Box
+              as="span"
+              className={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'), colorClass)}
+            >
+              <Text as="span" aria-hidden="true">
+                {arrow}
+              </Text>
+              <Text as="span" className={cm.cn(cm.srOnly)}>
+                {directionLabel}
+              </Text>{' '}
+              {changeDisplay ?? formattedChange}
+            </Box>
+          )}
+        </Box>
+      )}
       {meta && (
         // Raised above the open button in its positioned wrapper while the row
         // is clickable, so a click on its content lands here and keeps its own
@@ -161,6 +395,7 @@ export function TickerRow({
           {meta}
         </Box>
       )}
+      {children}
     </Box>
   )
 }

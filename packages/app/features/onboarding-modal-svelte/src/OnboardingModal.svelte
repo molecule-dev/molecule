@@ -23,6 +23,8 @@
     onComplete,
     allowSkip = true,
     defaultStep = 0,
+    children,
+    className,
   }: OnboardingModalProps = $props()
 
   const cm = $derived(getClassMap())
@@ -92,7 +94,7 @@
   aria-labelledby={titleId}
 >
   {#if total > 0}
-    <div class={cm.stack(4)}>
+    <div class={cm.cn(cm.stack(4), className)}>
       {#if current.media}
         <div class={cm.flex({ align: 'center', justify: 'center' })}>
           {@render node(current.media)}
@@ -102,6 +104,11 @@
         {@render node(current.title)}
       </h2>
       <div class={cm.textSize('sm')}>{@render node(current.body)}</div>
+      {#if typeof children === 'function'}
+        {@render children?.()}
+      {:else if children !== undefined && children !== null}
+        {children}
+      {/if}
       <footer class={cm.flex({ align: 'center', justify: 'between', gap: 'sm' })}>
         <div class={cm.flex({ align: 'center', gap: 'xs' })}>
           {#each steps as s, i (s.id)}

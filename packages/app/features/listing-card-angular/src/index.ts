@@ -11,7 +11,9 @@
  *   aspect-ratio style), `overlay?` (`[slot=overlay]`, absolutely positioned
  *   over the media), `className?`.
  * - `<ListingCardBody>` — stacked text (`div[mol-listing-card-body]`). Props:
- *   `title`, `subtitle?`, `price?`, `meta?`, `className?`.
+ *   `children?`, `title?`, `subtitle?`, `price?`, `meta?`, `className?`.
+ *   Compose regions with `ListingCardTitle`, `ListingCardSubtitle`,
+ *   `ListingCardPrice`, and `ListingCardMeta`.
  * - `<ListingCardActions>` — action row (`div[mol-listing-card-actions]`).
  *   Props: node children, `layout?` (`'horizontal'` default | `'stacked'`),
  *   `className?`.

@@ -144,4 +144,16 @@ describe('HabitStreakCard', () => {
     )
     expect(markup).toContain('hsc-cls')
   })
+
+  it('renders children inside the card', () => {
+    const markup = html(
+      createElement(
+        HabitStreakCard,
+        { name: 'M', currentStreak: 1 },
+        createElement('span', { 'data-child': '' }, 'Custom note'),
+      ),
+    )
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Custom note')
+  })
 })

@@ -113,6 +113,18 @@ describe('VideoPlayer', () => {
     expect(markup).toContain('vp-cls')
   })
 
+  it('renders children and merges className', () => {
+    const markup = html(
+      createElement(
+        VideoPlayer,
+        { src: 's', className: 'custom-vp' },
+        createElement('span', { 'data-extra': '' }, 'Chapter 1'),
+      ),
+    )
+    expect(markup).toContain('custom-vp')
+    expect(markup).toContain('Chapter 1')
+  })
+
   it('clamps negative and non-finite media times to 0:00', () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     const host = document.createElement('div')

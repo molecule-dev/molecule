@@ -47,4 +47,6 @@ export interface StatusSummaryProps {
   footer?: Snippet
   /** Extra classes. */
   className?: string
+  /** Optional children rendered inside the status summary. */
+  children?: Snippet | string
 }

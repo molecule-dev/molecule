@@ -7,6 +7,15 @@
  * salary + posted date, with optional leading logo, tag chips, and
  * right-side actions.
  *
+ * Build a custom listing with `JobListingRowLeading`, `JobListingRowBody`,
+ * `JobListingRowTitle`, `JobListingRowCompany`, `JobListingRowMeta`,
+ * `JobListingRowLocation`, `JobListingRowType`, `JobListingRowSalary`,
+ * `JobListingRowPostedAt`, `JobListingRowTags`, and `JobListingRowActions`.
+ * A composed `JobListingRowTitle` names the row's open button when the legacy
+ * title is absent. Use `ariaLabel` to override the accessible name. Put links,
+ * buttons, and other controls in `JobListingRowActions` or `JobListingRowTags`
+ * to keep them available above a clickable row's open button.
+ *
  * @example
  * ```ts
  * import { Component } from '@angular/core'

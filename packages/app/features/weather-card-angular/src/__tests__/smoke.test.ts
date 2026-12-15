@@ -31,7 +31,12 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
       {
         get: (_t, p) =>
           typeof p === 'string' && p === 'cn'
-            ? (...args: unknown[]) => args.filter(Boolean).join(' ')
+            ? (...args: unknown[]) =>
+                args
+                  .flat(Infinity)
+                  .map((c) => (typeof c === 'function' ? c() : c))
+                  .filter((c) => typeof c === 'string' && c.length > 0)
+                  .join(' ')
             : (...args: unknown[]) => `mock-${String(p)}-${args.join('-')}`,
       },
     ),
@@ -164,6 +169,138 @@ describe('WeatherCard', () => {
       expect(eyebrow()).toBeNull()
     } finally {
       m.destroy()
+    }
+  })
+
+  it('renders children and merges className without requiring legacy props', async () => {
+    const { WeatherCard } = await import('../index.js')
+    const Host = Component({
+      selector: 'mol-weather-children-host',
+      standalone: true,
+      imports: [WeatherCard as Type<unknown>],
+      changeDetection: ChangeDetectionStrategy.Eager,
+      template: `<div mol-weather-card [className]="'wc-custom'"><span data-custom>Custom conditions</span></div>`,
+    })(class WeatherChildrenHost {})
+    const appRef: ApplicationRef = await createApplication({
+      providers: [provideZonelessChangeDetection(), provideDomPlacement()],
+    })
+    const ref = createComponent(Host, { environmentInjector: appRef.injector })
+    const host = ref.location.nativeElement as HTMLElement
+    document.body.appendChild(host)
+    try {
+      appRef.attachView(ref.hostView)
+      appRef.tick()
+      appRef.tick()
+      expect(host.innerHTML).toContain('wc-custom')
+      expect(host.innerHTML).toContain('data-custom=""')
+      expect(host.innerHTML).toContain('Custom conditions')
+      expect(host.innerHTML).not.toContain('<svg')
+      expect(host.innerHTML).not.toContain('°F')
+    } finally {
+      appRef.destroy()
+      host.remove()
+    }
+  })
+
+  it('renders children alongside legacy props', async () => {
+    const { WeatherCard } = await import('../index.js')
+    const Host = Component({
+      selector: 'mol-weather-legacy-children-host',
+      standalone: true,
+      imports: [WeatherCard as Type<unknown>],
+      changeDetection: ChangeDetectionStrategy.Eager,
+      template: `<div mol-weather-card [locationName]="'Seattle'" [temperature]="58" [className]="'wc-legacy'"><p data-extra>Rain expected</p></div>`,
+    })(class WeatherLegacyChildrenHost {})
+    const appRef: ApplicationRef = await createApplication({
+      providers: [provideZonelessChangeDetection(), provideDomPlacement()],
+    })
+    const ref = createComponent(Host, { environmentInjector: appRef.injector })
+    const host = ref.location.nativeElement as HTMLElement
+    document.body.appendChild(host)
+    try {
+      appRef.attachView(ref.hostView)
+      appRef.tick()
+      appRef.tick()
+      expect(host.innerHTML).toContain('wc-legacy')
+      expect(host.innerHTML).toContain('Seattle')
+      expect(host.innerHTML).toContain('58°F')
+      expect(host.innerHTML).toContain('data-extra=""')
+      expect(host.innerHTML).toContain('Rain expected')
+    } finally {
+      appRef.destroy()
+      host.remove()
+    }
+  })
+
+  it('renders compound sub-components with children, className, and dataMolId', async () => {
+    const {
+      WeatherCard,
+      WeatherCardBody,
+      WeatherCardEyebrow,
+      WeatherCardFooter,
+      WeatherCardHeader,
+      WeatherCardMeta,
+      WeatherCardTitle,
+    } = await import('../index.js')
+    const Host = Component({
+      selector: 'mol-weather-composed-host',
+      standalone: true,
+      imports: [
+        WeatherCard as Type<unknown>,
+        WeatherCardHeader as Type<unknown>,
+        WeatherCardEyebrow as Type<unknown>,
+        WeatherCardTitle as Type<unknown>,
+        WeatherCardBody as Type<unknown>,
+        WeatherCardMeta as Type<unknown>,
+        WeatherCardFooter as Type<unknown>,
+      ],
+      changeDetection: ChangeDetectionStrategy.Eager,
+      template: `
+        <div mol-weather-card [className]="'wc-composed'">
+          <div mol-weather-card-header [className]="'wc-header'" [dataMolId]="'wc-header-id'">
+            <div>
+              <p mol-weather-card-eyebrow [className]="'wc-eyebrow'" [dataMolId]="'wc-eyebrow-id'">Right now</p>
+              <h2 mol-weather-card-title [className]="'wc-title'" [dataMolId]="'wc-title-id'">Denver</h2>
+            </div>
+          </div>
+          <div mol-weather-card-body [className]="'wc-body'" [dataMolId]="'wc-body-id'">
+            <span>72°F</span>
+          </div>
+          <div mol-weather-card-meta [className]="'wc-meta'" [dataMolId]="'wc-meta-id'">
+            <span>Feels like 70°</span>
+          </div>
+          <div mol-weather-card-footer [className]="'wc-footer'" [dataMolId]="'wc-footer-id'">
+            <span>Hourly forecast</span>
+          </div>
+        </div>
+      `,
+    })(class WeatherComposedHost {})
+    const appRef: ApplicationRef = await createApplication({
+      providers: [provideZonelessChangeDetection(), provideDomPlacement()],
+    })
+    const ref = createComponent(Host, { environmentInjector: appRef.injector })
+    const host = ref.location.nativeElement as HTMLElement
+    document.body.appendChild(host)
+    try {
+      appRef.attachView(ref.hostView)
+      appRef.tick()
+      appRef.tick()
+      expect(host.innerHTML).toContain('wc-composed')
+      expect(host.innerHTML).toContain('data-mol-id="wc-header-id"')
+      expect(host.innerHTML).toContain('wc-header')
+      expect(host.innerHTML).toContain('data-mol-id="wc-eyebrow-id"')
+      expect(host.innerHTML).toContain('Right now')
+      expect(host.innerHTML).toContain('data-mol-id="wc-title-id"')
+      expect(host.innerHTML).toContain('Denver')
+      expect(host.innerHTML).toContain('data-mol-id="wc-body-id"')
+      expect(host.innerHTML).toContain('72°F')
+      expect(host.innerHTML).toContain('data-mol-id="wc-meta-id"')
+      expect(host.innerHTML).toContain('Feels like 70°')
+      expect(host.innerHTML).toContain('data-mol-id="wc-footer-id"')
+      expect(host.innerHTML).toContain('Hourly forecast')
+    } finally {
+      appRef.destroy()
+      host.remove()
     }
   })
 })

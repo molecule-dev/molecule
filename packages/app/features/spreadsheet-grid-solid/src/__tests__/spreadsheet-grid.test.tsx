@@ -66,6 +66,10 @@ interface GridOptions {
   columns?: number
   /** Records every committed edit. */
   spy?: (ref: string, value: unknown) => void
+  /** Optional extra root classes. */
+  className?: string
+  /** Optional children renderer. */
+  children?: () => JSX.Element
 }
 
 /**
@@ -105,7 +109,10 @@ const harness =
         viewportHeight={200}
         cellWidth={80}
         cellHeight={24}
-      />
+        className={options.className}
+      >
+        {options.children?.()}
+      </SpreadsheetGrid>
     )
   }
 
@@ -438,5 +445,25 @@ describe('<SpreadsheetGrid> keyboard focus (a11y)', () => {
     // in-cell editor for the selected cell.
     a1.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     expect(container.querySelector('[data-mol-id="spreadsheet-grid-editor-A1"]')).not.toBeNull()
+  })
+})
+
+describe('<SpreadsheetGrid> composability', () => {
+  it('merges className onto the grid root', () => {
+    const container = mountGrid({ rows: 3, columns: 3, className: 'custom-grid-cls' })
+    const grid = container.querySelector('[role="grid"]')!
+    expect(grid.className).toContain('custom-grid-cls')
+  })
+
+  it('renders children inside the grid container', () => {
+    const container = mountGrid({
+      rows: 3,
+      columns: 3,
+      children: () => <div data-testid="grid-overlay">Grid overlay</div>,
+    })
+    const grid = container.querySelector('[role="grid"]')!
+    const overlay = grid.querySelector('[data-testid="grid-overlay"]')
+    expect(overlay).not.toBeNull()
+    expect(overlay?.textContent).toBe('Grid overlay')
   })
 })

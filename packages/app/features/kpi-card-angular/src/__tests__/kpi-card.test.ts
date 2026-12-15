@@ -65,6 +65,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 const { KpiCard } = await import('../kpi-card.component.js')
 const { KpiCardGrid } = await import('../kpi-card-grid.component.js')
 const { KpiCardTrend } = await import('../kpi-card-trend.component.js')
+const { KpiCardHeader, KpiCardTitle, KpiCardValue } = await import('../index.js')
 
 /** A mounted spec host: its DOM, a props setter, and a teardown. */
 interface Mounted {
@@ -83,17 +84,19 @@ interface Mounted {
  * @param template - The host template (the component element + projected content).
  * @param component - The component class under test.
  * @param props - The props object the template reads as `p['name']`.
+ * @param imports - Additional standalone components used by the template.
  * @returns The mounted host.
  */
 async function mount(
   template: string,
   component: Type<unknown>,
   props: Record<string, unknown> = {},
+  imports: Type<unknown>[] = [],
 ): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [component],
+    imports: [component, ...imports],
     changeDetection: ChangeDetectionStrategy.Eager,
     template,
   })(
@@ -197,6 +200,18 @@ afterEach(async () => {
 })
 
 describe('KpiCardTrend', () => {
+  it('renders children after the trend delta', async () => {
+    const m = await mount(
+      '<span mol-kpi-card-trend [delta]="0" className="custom-trend" dataMolId="trend"><strong>Unchanged</strong></span>',
+      KpiCardTrend,
+    )
+    mounted.push(m)
+    const root = m.host.querySelector('[data-mol-id="trend"]')
+    expect(root?.classList.contains('custom-trend')).toBe(true)
+    expect(root?.textContent).toBe('–0%Unchanged')
+    expect(root?.lastElementChild?.tagName).toBe('STRONG')
+  })
+
   it('derives "up" (▲) from a positive delta', async () => {
     expect((await renderTrend({ delta: 12.3 })).host.innerHTML).toContain('▲')
   })
@@ -265,6 +280,32 @@ describe('KpiCardGrid', () => {
 })
 
 describe('KpiCard', () => {
+  it('renders compound children directly inside the card', async () => {
+    const m = await mount(
+      '<div mol-kpi-card className="custom-card"><div mol-kpi-card-header className="custom-header" dataMolId="header"><span mol-kpi-card-title [upperLabel]="true">Active users</span></div><div mol-kpi-card-value [emphasizeValue]="true">0</div></div>',
+      KpiCard,
+      {},
+      [KpiCardHeader, KpiCardTitle, KpiCardValue],
+    )
+    mounted.push(m)
+    const root = m.host.querySelector('.custom-card')
+    expect(root?.children).toHaveLength(2)
+    expect(root?.firstElementChild?.getAttribute('data-mol-id')).toBe('header')
+    expect(root?.firstElementChild?.classList.contains('custom-header')).toBe(true)
+    expect(root?.firstElementChild?.textContent).toBe('Active users')
+    expect(root?.lastElementChild?.classList.contains('cm-fontWeight-extrabold')).toBe(true)
+    expect(root?.lastElementChild?.textContent).toBe('0')
+  })
+
+  it('renders children alongside legacy card content', async () => {
+    const m = await renderCard(
+      '<span slot="title">Active users</span><span slot="value">0</span><em>Estimated</em>',
+    )
+    const root = m.host.querySelector('[mol-kpi-card]')
+    expect(root?.firstElementChild?.textContent).toBe('Active users0')
+    expect(root?.lastElementChild?.textContent).toBe('Estimated')
+  })
+
   it('renders title and value', async () => {
     const markup = (
       await renderCard('<span slot="title">Revenue</span><span slot="value">$1,200</span>')

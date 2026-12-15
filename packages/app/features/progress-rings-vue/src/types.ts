@@ -5,6 +5,8 @@
  * @module
  */
 
+import type { VNodeChild } from 'vue'
+
 /** Single ring entry — value/max plus the colored accent and an optional label. */
 export interface ProgressRing {
   /** Current progress value. Clamped against `max` at render time. */
@@ -41,4 +43,6 @@ export interface ProgressRingsProps {
   dataMolId?: string
   /** Optional aria-label for the whole graphic. Falls back to translated summary. */
   ariaLabel?: string
+  /** Optional custom content rendered inside the root SVG. */
+  children?: VNodeChild
 }

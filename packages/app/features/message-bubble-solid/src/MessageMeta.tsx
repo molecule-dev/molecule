@@ -1,5 +1,6 @@
-import type { Component, JSX } from 'solid-js'
+import { type Component, type JSX, Show } from 'solid-js'
 
+import { rendersNode, resolveNode } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 
 import type { MessageMetaProps } from './types.js'
@@ -17,12 +18,18 @@ import type { MessageMetaProps } from './types.js'
  */
 export const MessageMeta: Component<MessageMetaProps> = (props): JSX.Element => {
   const cm = getClassMap()
+  const content = resolveNode(() => props.children)
+  const showLegacy = (): boolean =>
+    !rendersNode(content()) || props.author !== undefined || props.timestamp !== undefined
   return (
     <div
       class={cm.cn(cm.flex({ align: 'baseline', gap: 'sm' }), cm.textSize('xs'), props.className)}
     >
-      <span class={cm.fontWeight('semibold')}>{props.author}</span>
-      <span>{props.timestamp}</span>
+      <Show when={showLegacy()}>
+        <span class={cm.fontWeight('semibold')}>{props.author}</span>
+        <span>{props.timestamp}</span>
+      </Show>
+      {content()}
     </div>
   )
 }

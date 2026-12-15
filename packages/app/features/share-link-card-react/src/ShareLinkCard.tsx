@@ -7,6 +7,13 @@ import { Card, Switch } from '@molecule/app-ui-react'
 import { Box, Text } from '@molecule/app-ui-react/elements'
 
 import { CopyLinkField } from './CopyLinkField.js'
+import {
+  ShareLinkCardDescription,
+  ShareLinkCardFooter,
+  ShareLinkCardHeader,
+  ShareLinkCardQr,
+  ShareLinkCardTitle,
+} from './ShareLinkCardParts.js'
 
 /** Props accepted by the {@link ShareLinkCard} component. */
 export interface ShareLinkCardProps {
@@ -14,8 +21,8 @@ export interface ShareLinkCardProps {
   title?: ReactNode
   /** Supporting copy under the title. */
   description?: ReactNode
-  /** The URL users can copy/share. */
-  url: string
+  /** The URL users can copy/share. Optional when composing freely with `children`. */
+  url?: string
   /** Optional QR rendering slot — pass your own QR component from the app side. */
   qr?: ReactNode
   /** Whether the QR is visible. Defaults to false. */
@@ -26,6 +33,8 @@ export interface ShareLinkCardProps {
     onChange: (enabled: boolean) => void
     label?: ReactNode
   }
+  /** Custom or additional card content rendered inside the card stack. */
+  children?: ReactNode
   /** Extra classes. */
   className?: string
   /** `data-mol-id` for AI-agent selectors. */
@@ -47,6 +56,7 @@ export function ShareLinkCard({
   qr,
   showQR,
   passwordProtect,
+  children,
   className,
   dataMolId,
 }: ShareLinkCardProps): JSX.Element {
@@ -75,30 +85,15 @@ export function ShareLinkCard({
     <Card data-mol-id={dataMolId} className={className}>
       <Box as="div" className={cm.stack(3)}>
         {(title || description) && (
-          <Box as="header" className={cm.stack(1 as const)}>
-            {title && (
-              <Text as="h3" className={cm.cn(cm.textSize('base'), cm.fontWeight('semibold'))}>
-                {title}
-              </Text>
-            )}
-            {description && (
-              <Text as="p" className={cm.textSize('sm')}>
-                {description}
-              </Text>
-            )}
-          </Box>
+          <ShareLinkCardHeader>
+            {title && <ShareLinkCardTitle>{title}</ShareLinkCardTitle>}
+            {description && <ShareLinkCardDescription>{description}</ShareLinkCardDescription>}
+          </ShareLinkCardHeader>
         )}
-        <CopyLinkField value={url} />
-        {showQR && qr && (
-          <Box
-            as="div"
-            className={cm.cn(cm.flex({ align: 'center', justify: 'center' }), cm.sp('py', 2))}
-          >
-            {qr}
-          </Box>
-        )}
+        {url != null && <CopyLinkField value={url} />}
+        {showQR && qr && <ShareLinkCardQr>{qr}</ShareLinkCardQr>}
         {passwordProtect && (
-          <Box as="div" className={cm.flex({ align: 'center', justify: 'between', gap: 'sm' })}>
+          <ShareLinkCardFooter>
             <Text
               as="span"
               id={hasPasswordLabel ? passwordLabelId : undefined}
@@ -112,8 +107,9 @@ export function ShareLinkCard({
               aria-labelledby={hasPasswordLabel ? passwordLabelId : undefined}
               aria-label={hasPasswordLabel ? undefined : fallbackPasswordLabel}
             />
-          </Box>
+          </ShareLinkCardFooter>
         )}
+        {children}
       </Box>
     </Card>
   )

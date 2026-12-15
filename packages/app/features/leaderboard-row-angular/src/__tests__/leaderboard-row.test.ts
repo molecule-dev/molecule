@@ -72,7 +72,14 @@ vi.mock('@molecule/app-ui-angular', async (importOriginal) => {
   return { ...(await importOriginal<Record<string, unknown>>()), Avatar }
 })
 
-const { LeaderboardRow } = await import('../leaderboard-row.component.js')
+const {
+  LeaderboardRow,
+  LeaderboardRowBody,
+  LeaderboardRowName,
+  LeaderboardRowRank,
+  LeaderboardRowScore,
+  LeaderboardRowSubtitle,
+} = await import('../leaderboard-row.component.js')
 
 /** A mounted spec host: its DOM and a teardown. */
 interface Mounted {
@@ -228,5 +235,83 @@ describe('LeaderboardRow', () => {
     expect(row?.getAttribute('tabindex')).toBeNull()
     pressKey(row!, 'Enter')
     expect(onClick).not.toHaveBeenCalled()
+  })
+
+  it('composes children and compound sub-components without legacy wrappers', async () => {
+    const Host = Component({
+      selector: 'mol-spec-composed-host',
+      standalone: true,
+      imports: [
+        LeaderboardRow as Type<unknown>,
+        LeaderboardRowRank as Type<unknown>,
+        LeaderboardRowBody as Type<unknown>,
+        LeaderboardRowName as Type<unknown>,
+        LeaderboardRowSubtitle as Type<unknown>,
+        LeaderboardRowScore as Type<unknown>,
+      ],
+      changeDetection: ChangeDetectionStrategy.Eager,
+      template: `<div mol-leaderboard-row className="custom-row"><span mol-leaderboard-row-rank className="r-cls" dataMolId="lb-rank">1</span><div mol-leaderboard-row-body className="b-cls" dataMolId="lb-body"><span mol-leaderboard-row-name className="n-cls" dataMolId="lb-name">Ada</span><span mol-leaderboard-row-subtitle className="s-cls" dataMolId="lb-sub">Team A</span></div><span mol-leaderboard-row-score className="sc-cls" dataMolId="lb-score">9,500</span></div>`,
+    })(class ComposedHost {})
+    const appRef: ApplicationRef = await createApplication({
+      providers: [provideZonelessChangeDetection(), provideDomPlacement()],
+    })
+    const ref = createComponent(Host, { environmentInjector: appRef.injector })
+    const host = ref.location.nativeElement as HTMLElement
+    document.body.appendChild(host)
+    appRef.attachView(ref.hostView)
+    appRef.tick()
+    mounted.push({
+      host,
+      destroy: async () => {
+        ref.destroy()
+        host.remove()
+        await appRef.destroy()
+      },
+    })
+    const markup = host.innerHTML
+    expect(markup).toContain('custom-row')
+    expect(markup).toContain('r-cls')
+    expect(markup).toContain('data-mol-id="lb-rank"')
+    expect(markup).toContain('b-cls')
+    expect(markup).toContain('data-mol-id="lb-body"')
+    expect(markup).toContain('n-cls')
+    expect(markup).toContain('Ada')
+    expect(markup).toContain('s-cls')
+    expect(markup).toContain('Team A')
+    expect(markup).toContain('sc-cls')
+    expect(markup).toContain('9,500')
+    expect(markup).not.toContain('data-avatar')
+  })
+
+  it('renders custom children alongside legacy props and merges className', async () => {
+    const Host = Component({
+      selector: 'mol-spec-mixed-host',
+      standalone: true,
+      imports: [LeaderboardRow as Type<unknown>],
+      changeDetection: ChangeDetectionStrategy.Eager,
+      template: `<div mol-leaderboard-row [rank]="1" name="Ada" score="9,500" className="extra-row"><em>MVP</em></div>`,
+    })(class MixedHost {})
+    const appRef: ApplicationRef = await createApplication({
+      providers: [provideZonelessChangeDetection(), provideDomPlacement()],
+    })
+    const ref = createComponent(Host, { environmentInjector: appRef.injector })
+    const host = ref.location.nativeElement as HTMLElement
+    document.body.appendChild(host)
+    appRef.attachView(ref.hostView)
+    appRef.tick()
+    mounted.push({
+      host,
+      destroy: async () => {
+        ref.destroy()
+        host.remove()
+        await appRef.destroy()
+      },
+    })
+    const markup = host.innerHTML
+    expect(markup).toContain('extra-row')
+    expect(markup).toContain('🥇')
+    expect(markup).toContain('Ada')
+    expect(markup).toContain('9,500')
+    expect(markup).toContain('<em>MVP</em>')
   })
 })

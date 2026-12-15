@@ -45,7 +45,7 @@ export const SettingsSidebar: Component<SettingsSidebarProps> = (props) => {
   const records = new Map<string, Row>()
   const keyedRows = (): Row[] => {
     const seen = new Set<string>()
-    const rows = props.items.map((item) => {
+    const rows = (props.items ?? []).map((item) => {
       seen.add(item.id)
       let row = records.get(item.id)
       if (!row) {
@@ -58,7 +58,7 @@ export const SettingsSidebar: Component<SettingsSidebarProps> = (props) => {
     return rows
   }
   const itemFor = (id: string): SettingsSidebarItem =>
-    props.items.find((item) => item.id === id) as SettingsSidebarItem
+    (props.items ?? []).find((item) => item.id === id) as SettingsSidebarItem
 
   /**
    * One item's button classes (React's active/inactive weight branch).
@@ -113,6 +113,7 @@ export const SettingsSidebar: Component<SettingsSidebarProps> = (props) => {
           </Show>
         )}
       </For>
+      {props.children}
       <PresentWhileNode node={props.footer}>
         {(footer) => <div class={cm.sp('mt', 4)}>{footer()}</div>}
       </PresentWhileNode>

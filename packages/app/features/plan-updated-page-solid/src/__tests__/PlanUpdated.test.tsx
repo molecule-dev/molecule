@@ -104,6 +104,15 @@ describe('PlanUpdated', () => {
     expect(container.innerHTML).toContain('Thank you!')
   })
 
+  it('renders children and merges className on the page root', () => {
+    const container = mount({ className: 'extra-class', children: <span>More details</span> })
+    const section = container.querySelector('section')
+    expect(section?.classList.contains('maxW')).toBe(true)
+    expect(section?.classList.contains('extra-class')).toBe(true)
+    expect(section?.lastElementChild?.textContent).toBe('More details')
+    expect(section?.textContent).toContain('View receipt')
+  })
+
   // Until the purchase is confirmed server-side the plan is NOT granted, so a
   // thank-you at this point would be a lie.
   it('shows the spinner while the purchase is being confirmed', () => {

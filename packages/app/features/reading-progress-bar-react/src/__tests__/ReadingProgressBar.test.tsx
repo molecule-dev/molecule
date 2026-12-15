@@ -359,4 +359,27 @@ describe('<ReadingProgressBar>', () => {
     expect(removedScroll).toBe(true)
     expect(removedResize).toBe(true)
   })
+
+  it('renders children inside the progressbar', async () => {
+    const { getByRole } = render(
+      <Wrap>
+        <ReadingProgressBar>
+          <span data-testid="progress-label">Reading</span>
+        </ReadingProgressBar>
+      </Wrap>,
+    )
+    await flushFrames()
+    const bar = getByRole('progressbar')
+    expect(bar.querySelector('[data-testid="progress-label"]')?.textContent).toBe('Reading')
+  })
+
+  it('merges className onto the root element', async () => {
+    const { getByRole } = render(
+      <Wrap>
+        <ReadingProgressBar className="custom-rpb" />
+      </Wrap>,
+    )
+    await flushFrames()
+    expect(getByRole('progressbar').getAttribute('class')).toContain('custom-rpb')
+  })
 })

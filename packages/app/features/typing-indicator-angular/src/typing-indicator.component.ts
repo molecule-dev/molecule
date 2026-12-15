@@ -129,7 +129,8 @@ class TypingStatusSpan implements AfterViewInit {
     >
       <span aria-hidden="true" data-typing-dot [style]="dotStyle(0)"></span>
       <span aria-hidden="true" data-typing-dot [style]="dotStyle(1)"></span>
-      <span aria-hidden="true" data-typing-dot [style]="dotStyle(2)"></span>
+      <span aria-hidden="true" data-typing-dot [style]="dotStyle(2)"></span
+      ><ng-content></ng-content>
     </span>
   }`,
 })

@@ -197,8 +197,9 @@ export const Heatmap = defineComponent({
     },
     ariaLabel: String,
     className: String,
+    children: { type: null },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -377,6 +378,13 @@ export const Heatmap = defineComponent({
         }
         children.push(h('rect', attrs, [h('title', label)]))
       }
+
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null && props.children !== false
+          ? [props.children]
+          : []
+      children.push(...defaultChildren)
 
       return h(
         'svg',

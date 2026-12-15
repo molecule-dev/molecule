@@ -39,6 +39,8 @@
     onAuthenticated,
     captchaSlot,
     captchaSolved = true,
+    className,
+    children,
   }: AuthModalProps = $props()
 
   const cm = $derived(getClassMap())
@@ -273,6 +275,7 @@
   size="sm"
   initialFocus={emailTarget}
   title={isSignup ? signupTitle : loginTitle}
+  {className}
   data-mol-id="auth-modal"
 >
   <div data-mol-id="auth-modal-body" style="display: flex; flex-direction: column">
@@ -391,5 +394,6 @@
         {isSignup ? haveAccountLabel : needAccountLabel}
       </button>
     {/if}
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </div>
 </Modal>

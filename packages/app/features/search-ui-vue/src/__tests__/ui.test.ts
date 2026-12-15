@@ -53,6 +53,7 @@ vi.mock('@molecule/app-ui-vue', async (importOriginal) => {
     Modal: defineComponent({
       props: {
         open: { type: Boolean, required: true },
+        className: String,
         initialFocus: Object as PropType<OverlayTarget>,
       },
       setup(props, { slots, attrs }) {
@@ -67,6 +68,7 @@ vi.mock('@molecule/app-ui-vue', async (importOriginal) => {
                 'div',
                 {
                   role: 'dialog',
+                  class: props.className,
                   'aria-label': attrs['aria-label'],
                   'data-initial-focus': props.initialFocus ? 'true' : undefined,
                 },
@@ -276,6 +278,21 @@ describe('SearchBox', () => {
     expect(q('[data-mol-id="cat-filter"]')).toBeNull()
     expect(q('[data-mol-id="cat-count"]')).toBeNull()
   })
+
+  it('renders children below the field and merges className', () => {
+    mountWith(SearchBox, {
+      value: '',
+      onChange: () => {},
+      placeholder: 'Search',
+      className: 'custom-box',
+      molId: 'cat',
+      children: h('div', { 'data-box-child': '' }, 'Scope selector'),
+    })
+    expect(q('[data-mol-id="cat-input"]')?.parentElement?.getAttribute('class')).toContain(
+      'custom-box',
+    )
+    expect(q('[data-box-child]')?.textContent).toBe('Scope selector')
+  })
 })
 
 /** The document the result tests index (a type alias, so it is a `ClientSearchDocument`). */
@@ -463,6 +480,21 @@ describe('SearchResults', () => {
     second.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'pen' }))
     expect(onActivate.mock.calls).toEqual([[1]])
   })
+
+  it('renders children after the results and merges className', () => {
+    mountWith(SearchResults, {
+      hits,
+      view,
+      activeIndex: -1,
+      onOpen: () => {},
+      emptyText: 'Nothing',
+      className: 'custom-results',
+      molId: 'cat',
+      children: h('div', { 'data-results-child': '' }, 'Load more'),
+    })
+    expect(q('[data-mol-id="cat-results"]')?.getAttribute('class')).toContain('custom-results')
+    expect(q('[data-results-child]')?.textContent).toBe('Load more')
+  })
 })
 
 /** The document the quick-search test indexes. */
@@ -522,6 +554,39 @@ describe('QuickSearchDialog', () => {
     })
     expect(q('[role="dialog"]')?.getAttribute('aria-label')).toBe('Find a package')
   })
+
+  it('renders children inside the dialog and forwards className', () => {
+    const inputRef = { current: null as HTMLInputElement | null }
+    const session: SearchSession<QuickDoc> = {
+      inputRef,
+      query: ref(''),
+      setQuery: () => {},
+      clear: () => {},
+      parsed: computed(() => parseQuery('')),
+      hits: computed(() => []),
+      active: computed(() => false),
+      ranked: computed(() => false),
+      activeIndex: ref(-1),
+      setActiveIndex: () => {},
+      onKeyDown: () => {},
+      removeFilter: () => {},
+      open: () => {},
+      prefetch: () => {},
+      focus: () => {},
+    }
+    mountWith(QuickSearchDialog, {
+      open: true,
+      onClose: () => {},
+      session,
+      view: (doc: QuickDoc) => ({ href: `/p/${doc.name}`, title: doc.name }),
+      placeholder: 'Search',
+      emptyText: 'Nothing',
+      className: 'custom-dialog',
+      children: h('div', { 'data-dialog-child': '' }, 'Recent searches'),
+    })
+    expect(q('[role="dialog"]')?.getAttribute('class')).toContain('custom-dialog')
+    expect(q('[data-dialog-child]')?.textContent).toBe('Recent searches')
+  })
 })
 
 describe('Highlight', () => {
@@ -545,6 +610,16 @@ describe('Highlight', () => {
     expect(span?.getAttribute('class')).toContain(classMap.resultMark)
     expect(span?.getAttribute('class')).toContain('custom-mark')
     expect(mounted!.host.textContent).toBe('User feedback')
+  })
+
+  it('renders children after highlighted segments', () => {
+    mountWith(Highlight, {
+      text: 'User feedback',
+      terms: ['feedback'],
+      children: h('span', { 'data-hl-child': '' }, ' (2)'),
+    })
+    expect(q('[data-hl-child]')?.textContent).toBe(' (2)')
+    expect(mounted!.host.textContent).toBe('User feedback (2)')
   })
 })
 

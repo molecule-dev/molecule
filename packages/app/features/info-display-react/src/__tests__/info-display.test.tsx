@@ -38,7 +38,7 @@ vi.mock('@molecule/app-ui-react', async (importOriginal) => ({
 }))
 
 const { DefinitionList } = await import('../DefinitionList.js')
-const { InfoCard } = await import('../InfoCard.js')
+const { InfoCard, InfoCardTitle } = await import('../InfoCard.js')
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(el)
 
@@ -48,6 +48,19 @@ const fields = [
 ]
 
 describe('DefinitionList', () => {
+  it('appends children after fields and merges the list class', () => {
+    const markup = html(
+      createElement(
+        DefinitionList,
+        { fields, className: 'extra' },
+        createElement('dt', null, 'Custom'),
+      ),
+    )
+    expect(markup).toContain('extra')
+    expect(markup).toContain('<dt>Custom</dt>')
+    expect(markup.indexOf('2020')).toBeLessThan(markup.indexOf('Custom'))
+  })
+
   it('renders every field label and value', () => {
     const markup = html(createElement(DefinitionList, { fields }))
     expect(markup).toContain('Name')
@@ -84,6 +97,46 @@ describe('DefinitionList', () => {
 })
 
 describe('InfoCard', () => {
+  it('retains the empty header and field list when no children are supplied', () => {
+    const markup = html(createElement(InfoCard, {}))
+    expect(markup).toMatch(/<header\b[^>]*>.*<h3\b[^>]*>.*<\/h3>.*<\/header>.*<dl\b[^>]*>.*<\/dl>/s)
+  })
+
+  it('keeps a styled title heading when children are supplied without fields', () => {
+    const markup = html(createElement(InfoCard, { title: 'Company' }, 'Notes'))
+    expect(markup).toMatch(
+      /<header\b[^>]*>.*<h3\b[^>]*class="[^"]*fontWeight[^"]*"[^>]*>.*Company.*<\/h3>.*<\/header>.*Notes/is,
+    )
+    expect(markup).not.toContain('<dl')
+  })
+
+  it('renders children directly in the styled card', () => {
+    const markup = html(
+      createElement(InfoCard, { className: 'extra' }, createElement('b', null, 'Custom')),
+    )
+    expect(markup).toContain('extra')
+    expect(markup).toContain('<b>Custom</b>')
+    expect(markup).not.toContain('<header')
+    expect(markup).not.toContain('<dl')
+  })
+
+  it('keeps the legacy heading and fields before children', () => {
+    const markup = html(createElement(InfoCard, { fields, title: 'Company' }, 'Custom'))
+    expect(markup).toContain('Company')
+    expect(markup).toContain('2020')
+    expect(markup.indexOf('2020')).toBeLessThan(markup.indexOf('Custom'))
+  })
+
+  it('renders compound title children with merged classes and identifier', () => {
+    const markup = html(
+      createElement(InfoCardTitle, { className: 'extra', dataMolId: 'company-title' }, 'Custom'),
+    )
+    expect(markup).toContain('<h3')
+    expect(markup).toContain('Custom')
+    expect(markup).toContain('extra')
+    expect(markup).toContain('data-mol-id="company-title"')
+  })
+
   it('renders the title inside an <h3>', () => {
     const markup = html(createElement(InfoCard, { title: 'Company', fields }))
     expect(markup).toContain('<h3')

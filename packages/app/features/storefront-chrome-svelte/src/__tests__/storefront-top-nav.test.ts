@@ -10,13 +10,25 @@
  * @module
  */
 
-import { flushSync, mount } from 'svelte'
+import { createRawSnippet, flushSync, mount, type Snippet } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createMemoryRouter } from '@molecule/app-routing'
 
+import StorefrontAnnouncementBar from '../StorefrontAnnouncementBar.svelte'
+import StorefrontFooter from '../StorefrontFooter.svelte'
+import StorefrontFooterBottom from '../StorefrontFooterBottom.svelte'
+import StorefrontFooterBrand from '../StorefrontFooterBrand.svelte'
+import StorefrontFooterColumn from '../StorefrontFooterColumn.svelte'
+import StorefrontFooterColumnHeading from '../StorefrontFooterColumnHeading.svelte'
+import StorefrontFooterColumns from '../StorefrontFooterColumns.svelte'
+import StorefrontFooterCopyright from '../StorefrontFooterCopyright.svelte'
+import StorefrontFooterTagline from '../StorefrontFooterTagline.svelte'
+import StorefrontFooterTitle from '../StorefrontFooterTitle.svelte'
 import type { StorefrontTopNavProps } from '../types.js'
 import StorefrontTopNavHost from './StorefrontTopNavHost.svelte'
+
+const raw = (html: string): Snippet => createRawSnippet(() => ({ render: () => html }))
 
 // The same ClassMap proxy the React tests use: each accessed member echoes its
 // token back, so the component needs no real styling bond.
@@ -150,5 +162,115 @@ describe('StorefrontTopNav account/sign-in menu reachability', () => {
     click(host, '[data-mol-id="profile-trigger-01"]')
     expect(host.textContent).toContain('My Account')
     expect(host.querySelector('[data-mol-id="profile-link-signout"]')).not.toBeNull()
+  })
+})
+
+describe('Storefront chrome composability', () => {
+  it('renders StorefrontAnnouncementBar children and merges className', () => {
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    mount(StorefrontAnnouncementBar, {
+      target,
+      props: {
+        className: 'ann-custom',
+        children: raw('<span data-ann-child>Custom promo</span>'),
+      },
+    })
+    flushSync()
+    expect(target.firstElementChild?.getAttribute('class')).toContain('ann-custom')
+    expect(target.querySelector('[data-ann-child]')?.textContent).toBe('Custom promo')
+  })
+
+  it('renders StorefrontTopNav children and merges className', () => {
+    const host = renderTopNav({
+      brand: 'Bazaar',
+      isAuthenticated: false,
+      className: 'nav-custom',
+      children: raw('<div data-nav-child>Quick search</div>'),
+    })
+    expect(host.querySelector('header')?.getAttribute('class')).toContain('nav-custom')
+    expect(host.querySelector('[data-nav-child]')?.textContent).toBe('Quick search')
+  })
+
+  it('renders StorefrontFooter children directly without requiring legacy props', () => {
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    mount(StorefrontFooter, {
+      target,
+      props: {
+        className: 'ftr-custom',
+        children: raw('<div data-ftr-child>Custom footer</div>'),
+      },
+    })
+    flushSync()
+    const footer = target.querySelector('footer')
+    expect(footer?.getAttribute('class')).toContain('ftr-custom')
+    expect(footer?.querySelector('[data-ftr-child]')?.textContent).toBe('Custom footer')
+    expect(footer?.children.length).toBe(1)
+  })
+
+  it('renders StorefrontFooter compound sub-components with children and className', () => {
+    const mountPart = (comp: unknown, props: Record<string, unknown>): string => {
+      const target = document.createElement('div')
+      document.body.appendChild(target)
+      mount(comp as never, { target, props })
+      flushSync()
+      return target.innerHTML
+    }
+    const parts = [
+      mountPart(StorefrontFooterColumns, {
+        className: 'ftr-cols',
+        dataMolId: 'cols',
+        children: 'c',
+      }),
+      mountPart(StorefrontFooterBrand, {
+        className: 'ftr-brand',
+        dataMolId: 'brand',
+        children: 'b',
+      }),
+      mountPart(StorefrontFooterTitle, {
+        className: 'ftr-title',
+        dataMolId: 'title',
+        children: 'Bazaar',
+      }),
+      mountPart(StorefrontFooterTagline, {
+        className: 'ftr-tag',
+        dataMolId: 'tag',
+        children: 'Thoughtful goods',
+      }),
+      mountPart(StorefrontFooterColumn, {
+        className: 'ftr-col',
+        dataMolId: 'col',
+        children: 'col',
+      }),
+      mountPart(StorefrontFooterColumnHeading, {
+        className: 'ftr-head',
+        dataMolId: 'head',
+        children: 'Shop',
+      }),
+      mountPart(StorefrontFooterBottom, {
+        className: 'ftr-bot',
+        dataMolId: 'bot',
+        children: 'bot',
+      }),
+      mountPart(StorefrontFooterCopyright, {
+        className: 'ftr-copy',
+        dataMolId: 'copy',
+        children: '© Bazaar',
+      }),
+    ].join('')
+    for (const token of [
+      'ftr-cols',
+      'ftr-brand',
+      'ftr-title',
+      'ftr-tag',
+      'ftr-col',
+      'ftr-head',
+      'ftr-bot',
+      'ftr-copy',
+      'Thoughtful goods',
+    ]) {
+      expect(parts).toContain(token)
+    }
   })
 })

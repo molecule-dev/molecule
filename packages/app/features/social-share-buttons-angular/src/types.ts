@@ -21,6 +21,8 @@ export interface SocialShareButtonsProps {
   platforms?: SocialPlatform[]
   /** Visual size. */
   size?: 'sm' | 'md'
+  /** Content projected after the share buttons. */
+  children?: unknown
   /** Extra classes. */
   className?: string
 }

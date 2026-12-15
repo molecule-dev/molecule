@@ -50,6 +50,7 @@
     headingKey = 'pricingPage.heading',
     headingDefault = 'Choose your plan',
     className,
+    children,
   }: PricingPageProps = $props()
 
   const cm = $derived(getClassMap())
@@ -182,17 +183,28 @@
   </article>
 {/snippet}
 
+{#snippet additionalContent()}
+  {#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
+  {/if}
+{/snippet}
+
 {#if usingFetched && $fetchedLoading && !tiers}
+  <!-- Keep the optional content adjacent so Svelte emits no trailing space. -->
+  <!-- prettier-ignore -->
   <section class={className} data-mol-id="pricing-page-loading">
-    <p>{t('pricingPage.loading', undefined, { defaultValue: 'Loading plans…' })}</p>
+    <p>{t('pricingPage.loading', undefined, { defaultValue: 'Loading plans…' })}</p>{@render additionalContent?.()}
   </section>
 {:else if usingFetched && ($fetchedError || !tiers)}
+  <!-- prettier-ignore -->
   <section class={className} data-mol-id="pricing-page-error">
     <p class={cm.formError} role="alert">
       {t('pricingPage.error', undefined, {
         defaultValue: 'Could not load pricing. Try again later.',
       })}
-    </p>
+    </p>{@render additionalContent?.()}
   </section>
 {:else}
   <section class={className} data-mol-id="pricing-page">
@@ -246,6 +258,6 @@
           defaultValue: 'Could not start checkout. Please try again.',
         })}
       </p>
-    {/if}
+    {/if}{@render additionalContent?.()}
   </section>
 {/if}

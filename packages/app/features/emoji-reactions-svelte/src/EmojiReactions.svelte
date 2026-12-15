@@ -14,8 +14,15 @@
   /** Quick picks offered when the caller does not pass `quickPicks`. */
   const DEFAULT_PICKS = ['👍', '❤️', '🎉', '😄', '😢', '🙏']
 
-  let { reactions, onToggle, quickPicks, onAdd, className, renderTooltip }: EmojiReactionsProps =
-    $props()
+  let {
+    reactions,
+    onToggle,
+    quickPicks,
+    onAdd,
+    className,
+    renderTooltip,
+    children,
+  }: EmojiReactionsProps = $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
@@ -81,4 +88,5 @@
       {/if}
     </span>
   {/if}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

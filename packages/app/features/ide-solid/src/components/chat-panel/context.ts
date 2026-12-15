@@ -149,6 +149,7 @@ export interface ChatPanelCtx {
  * unchanged (the conformance kit renders both from the same case props).
  */
 export interface ChatPanelProps {
+  children?: JSX.Element
   /** The project the conversation belongs to. */
   projectId: string
   /** The chat endpoint; defaults to `/projects/:id/chat`. */

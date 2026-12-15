@@ -148,4 +148,14 @@ describe('StatusSummary', () => {
     const container = mount(() => <StatusSummary groups={groups} className="sts-cls" />)
     expect(container.innerHTML).toContain('sts-cls')
   })
+
+  it('renders children inside the status summary', () => {
+    const container = mount(() => (
+      <StatusSummary groups={groups}>
+        <p data-child="">Notice</p>
+      </StatusSummary>
+    ))
+    expect(container.innerHTML).toContain('data-child=""')
+    expect(container.innerHTML).toContain('Notice')
+  })
 })

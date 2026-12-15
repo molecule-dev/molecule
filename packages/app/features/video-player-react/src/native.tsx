@@ -62,6 +62,7 @@ export function VideoPlayer({
   onPause,
   onEnded,
   className,
+  children,
 }: VideoPlayerProps): ReactElement {
   const { t } = useTranslation()
   let provider: NativeVideoBinding
@@ -216,7 +217,9 @@ export function VideoPlayer({
       seek={(time) => active?.player.seek(time)}
       toggleMute={() => active?.player.toggleMute()}
       toggleFullscreen={() => setFullscreen(!fullscreen)}
-    />
+    >
+      {children}
+    </VideoPlayerChrome>
   )
   if (!fullscreen) return chrome
   // Present exactly one view for this player. Keeping the chrome inside the

@@ -121,4 +121,14 @@ describe('TrendChip', () => {
     )).innerHTML
     expect(markup).toContain('<strong>+</strong>')
   })
+
+  it('renders custom children inside the chip', () => {
+    const markup = mount(() => (
+      <TrendChip delta={7}>
+        <em data-unit="q">QoQ</em>
+      </TrendChip>
+    )).innerHTML
+    expect(markup).toContain('data-unit="q"')
+    expect(markup).toContain('QoQ')
+  })
 })

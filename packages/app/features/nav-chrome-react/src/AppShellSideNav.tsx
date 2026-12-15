@@ -9,6 +9,8 @@ import type { NavGroup, NavItem } from './types.js'
 
 /** Props for {@link AppShellSideNav}. */
 export interface AppShellSideNavProps {
+  /** Composable children rendered inside the sidebar. */
+  children?: ReactNode
   /** Nav content: either a flat list of items or grouped sections. */
   items?: NavItem[]
   groups?: NavGroup[]
@@ -31,6 +33,7 @@ export interface AppShellSideNavProps {
  * @param props - Component props (see {@link AppShellSideNavProps}).
  */
 export function AppShellSideNav({
+  children,
   items,
   groups,
   activeId,
@@ -40,6 +43,9 @@ export function AppShellSideNav({
   className,
 }: AppShellSideNavProps): JSX.Element {
   const footer = slot(footerProp)
+  const hasChildren = slot(children) != null
+  const hasLegacyNav = (items != null && items.length > 0) || (groups != null && groups.length > 0)
+  const showLegacyNav = !hasChildren || hasLegacyNav
   const { t } = useTranslation()
   const cm = getClassMap()
   /**
@@ -74,27 +80,30 @@ export function AppShellSideNav({
   return (
     <Box as="aside" className={cm.cn(cm.stack(4), className)}>
       {header}
-      <Box
-        as="nav"
-        aria-label={t('navChrome.aria.sidebar', undefined, { defaultValue: 'Sidebar' })}
-        className={cm.stack(4)}
-      >
-        {items && items.map(renderItem)}
-        {groups &&
-          groups.map((g) => (
-            <Box as="section" key={g.id} className={cm.stack(1)}>
-              {g.heading && (
-                <Text
-                  as="h3"
-                  className={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'), cm.sp('px', 3))}
-                >
-                  {g.heading}
-                </Text>
-              )}
-              {g.items.map(renderItem)}
-            </Box>
-          ))}
-      </Box>
+      {showLegacyNav && (
+        <Box
+          as="nav"
+          aria-label={t('navChrome.aria.sidebar', undefined, { defaultValue: 'Sidebar' })}
+          className={cm.stack(4)}
+        >
+          {items && items.map(renderItem)}
+          {groups &&
+            groups.map((g) => (
+              <Box as="section" key={g.id} className={cm.stack(1)}>
+                {g.heading && (
+                  <Text
+                    as="h3"
+                    className={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'), cm.sp('px', 3))}
+                  >
+                    {g.heading}
+                  </Text>
+                )}
+                {g.items.map(renderItem)}
+              </Box>
+            ))}
+        </Box>
+      )}
+      {children}
       {footer && (
         <Box as="div" className={cm.cn(cm.sp('mt', 'auto'))}>
           {footer}

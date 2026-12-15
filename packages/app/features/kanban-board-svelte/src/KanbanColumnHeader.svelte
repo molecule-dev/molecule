@@ -11,7 +11,7 @@
   import { isSnippet, textOf } from './text.js'
   import type { KanbanColumnHeaderProps } from './types.js'
 
-  let { title, count, actions, className }: KanbanColumnHeaderProps = $props()
+  let { title, count, actions, children, className }: KanbanColumnHeaderProps = $props()
 
   const cm = $derived(getClassMap())
 </script>
@@ -32,4 +32,9 @@
     {/if}
   </div>
   {#if actions}{@render actions?.()}{/if}
+  {#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
+  {/if}
 </header>

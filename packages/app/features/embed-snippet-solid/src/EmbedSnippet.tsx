@@ -276,6 +276,7 @@ export const EmbedSnippet: Component<EmbedSnippetProps> = (props) => {
       >
         <code>{substituteTemplate(props.template, props.values)}</code>
       </pre>
+      {props.children}
     </section>
   )
 }

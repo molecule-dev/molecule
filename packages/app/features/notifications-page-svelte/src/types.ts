@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { Snippet } from 'svelte'
+
 /**
  * A single notification record as returned by `GET /notifications`
  * from `@molecule/api-resource-notification`.
@@ -70,6 +72,8 @@ export type NotificationsPageTypeIconMap = Readonly<Record<string, string>>
  * Props for `<NotificationsPage>`.
  */
 export interface NotificationsPageProps {
+  /** Content appended after the notifications and pagination. */
+  children?: Snippet
   /** Items per page. Defaults to `20`. */
   pageSize?: number
   /**

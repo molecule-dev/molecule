@@ -12,7 +12,7 @@ import { defineComponent, h, type PropType, type VNode, type VNodeChild } from '
 
 import { getClassMap } from '@molecule/app-ui'
 import { Button } from '@molecule/app-ui-vue'
-import { useTranslation } from '@molecule/app-vue'
+import { toChildArray, useTranslation } from '@molecule/app-vue'
 
 import type { VideoCallControlsProps } from './types.js'
 
@@ -47,12 +47,13 @@ const slotOrProp = (
 export const VideoCallControls = defineComponent({
   name: 'VideoCallControls',
   props: {
-    audioEnabled: { type: Boolean, default: false },
+    children: null,
+    audioEnabled: { type: Boolean, default: undefined },
     onToggleAudio: {
       type: Function as PropType<VideoCallControlsProps['onToggleAudio']>,
       default: undefined,
     },
-    videoEnabled: { type: Boolean, default: false },
+    videoEnabled: { type: Boolean, default: undefined },
     onToggleVideo: {
       type: Function as PropType<VideoCallControlsProps['onToggleVideo']>,
       default: undefined,
@@ -73,8 +74,17 @@ export const VideoCallControls = defineComponent({
     const cm = getClassMap()
     const { t } = useTranslation()
 
-    return (): VNode =>
-      h(
+    return (): VNode => {
+      const defaultChildren = toChildArray(
+        slots.default ? slots.default() : (props.children as VNodeChild | null | undefined),
+      )
+      const hasChildren = defaultChildren.length > 0
+      const showAudio =
+        !hasChildren || props.onToggleAudio !== undefined || props.audioEnabled !== undefined
+      const showVideo =
+        !hasChildren || props.onToggleVideo !== undefined || props.videoEnabled !== undefined
+      const showLeave = !hasChildren || props.onLeave !== undefined
+      return h(
         'div',
         {
           class: cm.cn(
@@ -84,32 +94,40 @@ export const VideoCallControls = defineComponent({
           ),
         },
         [
-          h(
-            Button,
-            {
-              variant: props.audioEnabled ? 'solid' : 'outline',
-              onClick: props.onToggleAudio,
-              'aria-pressed': !props.audioEnabled,
-            },
-            () => [
-              props.audioEnabled
-                ? t('call.muteOn', {}, { defaultValue: '🎙' })
-                : t('call.muteOff', {}, { defaultValue: '🔇' }),
-            ],
-          ),
-          h(
-            Button,
-            {
-              variant: props.videoEnabled ? 'solid' : 'outline',
-              onClick: props.onToggleVideo,
-              'aria-pressed': !props.videoEnabled,
-            },
-            () => [
-              props.videoEnabled
-                ? t('call.cameraOn', {}, { defaultValue: '📹' })
-                : t('call.cameraOff', {}, { defaultValue: '🚫' }),
-            ],
-          ),
+          ...(showAudio
+            ? [
+                h(
+                  Button,
+                  {
+                    variant: props.audioEnabled ? 'solid' : 'outline',
+                    onClick: props.onToggleAudio,
+                    'aria-pressed': !props.audioEnabled,
+                  },
+                  () => [
+                    props.audioEnabled
+                      ? t('call.muteOn', {}, { defaultValue: '🎙' })
+                      : t('call.muteOff', {}, { defaultValue: '🔇' }),
+                  ],
+                ),
+              ]
+            : []),
+          ...(showVideo
+            ? [
+                h(
+                  Button,
+                  {
+                    variant: props.videoEnabled ? 'solid' : 'outline',
+                    onClick: props.onToggleVideo,
+                    'aria-pressed': !props.videoEnabled,
+                  },
+                  () => [
+                    props.videoEnabled
+                      ? t('call.cameraOn', {}, { defaultValue: '📹' })
+                      : t('call.cameraOff', {}, { defaultValue: '🚫' }),
+                  ],
+                ),
+              ]
+            : []),
           ...(props.onToggleScreenShare
             ? [
                 h(
@@ -124,10 +142,16 @@ export const VideoCallControls = defineComponent({
               ]
             : []),
           ...slotOrProp(slots.extraControls, props.extraControls as VNodeChild),
-          h(Button, { variant: 'solid', color: 'error', onClick: props.onLeave }, () => [
-            t('call.leave', {}, { defaultValue: 'Leave' }),
-          ]),
+          ...defaultChildren,
+          ...(showLeave
+            ? [
+                h(Button, { variant: 'solid', color: 'error', onClick: props.onLeave }, () => [
+                  t('call.leave', {}, { defaultValue: 'Leave' }),
+                ]),
+              ]
+            : []),
         ],
       )
+    }
   },
 })

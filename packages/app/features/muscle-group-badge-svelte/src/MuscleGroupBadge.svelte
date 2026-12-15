@@ -22,6 +22,7 @@
     accentColor,
     dataMolId,
     className,
+    children,
   }: MuscleGroupBadgeProps = $props()
 
   /**
@@ -176,5 +177,6 @@
       <rect x="6" y="3" width="12" height="19" rx="2" fill={accent} fill-opacity="0.2" />
     {/if}
   </svg>
-  <span class={labelClass} data-mol-id="muscle-group-label">{resolvedLabel}</span>
+  <span class={labelClass} data-mol-id="muscle-group-label">{resolvedLabel}</span
+  >{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </span>

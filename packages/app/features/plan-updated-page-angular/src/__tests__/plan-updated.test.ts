@@ -214,6 +214,35 @@ describe('PlanUpdated', () => {
     expect(m.host.innerHTML).toContain('Thank you!')
   })
 
+  it('renders children and merges className on the page root', async () => {
+    const status = signal('verifying')
+    mockUseVerifyPaymentReturn.mockReturnValueOnce({ status, retry: vi.fn() })
+    const m = await mount(
+      { className: 'extra-class' },
+      `<mol-plan-updated [className]="p['className']"><span>More details</span></mol-plan-updated>`,
+    )
+    mounted.push(m)
+    expect(
+      m.host.querySelector('[data-spinner]')?.parentElement?.lastElementChild?.textContent,
+    ).toBe('More details')
+
+    status.set('failed')
+    m.tick()
+    const failedSection = m.host.querySelector('section')
+    expect(failedSection?.querySelector('[data-mol-id="plan-updated-retry"]')).toBeInstanceOf(
+      HTMLButtonElement,
+    )
+    expect(failedSection?.lastElementChild?.textContent).toBe('More details')
+
+    status.set('idle')
+    m.tick()
+    const confirmationSection = m.host.querySelector('section')
+    expect(confirmationSection?.classList.contains('maxW')).toBe(true)
+    expect(confirmationSection?.classList.contains('extra-class')).toBe(true)
+    expect(confirmationSection?.textContent).toContain('View receipt')
+    expect(confirmationSection?.lastElementChild?.textContent).toBe('More details')
+  })
+
   // Until the purchase is confirmed server-side the plan is NOT granted, so a
   // thank-you at this point would be a lie.
   it('shows the spinner while the purchase is being confirmed', async () => {

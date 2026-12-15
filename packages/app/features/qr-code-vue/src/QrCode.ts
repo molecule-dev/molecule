@@ -8,7 +8,7 @@
  */
 
 import qrcode from 'qrcode-generator'
-import { defineComponent, h, type PropType, useId, type VNode } from 'vue'
+import { defineComponent, h, type PropType, useId, type VNode, type VNodeChild } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
 import { useTranslation } from '@molecule/app-vue'
@@ -49,8 +49,9 @@ export const QrCode = defineComponent({
     logo: Object as PropType<QrCodeLogo>,
     ariaLabel: String,
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const descId = useId()
@@ -86,9 +87,9 @@ export const QrCode = defineComponent({
       // The module fills are data, not theme: a QR code must be dark modules on
       // a light background whatever the theme, because scanners need the
       // contrast — hence the literal `#000`/`#fff` prop defaults.
-      const children: VNode[] = []
-      if (description) children.push(h('desc', { id: descId }, description))
-      children.push(
+      const nodes: VNodeChild[] = []
+      if (description) nodes.push(h('desc', { id: descId }, description))
+      nodes.push(
         h('rect', {
           x: 0,
           y: 0,
@@ -100,7 +101,7 @@ export const QrCode = defineComponent({
         h('path', { d: pathData, fill: props.fgColor, 'data-mol-id': 'qr-code-modules' }),
       )
       if (logo) {
-        children.push(
+        nodes.push(
           h('image', {
             href: logo.src,
             x: logoOffset,
@@ -112,6 +113,12 @@ export const QrCode = defineComponent({
           }),
         )
       }
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      if (defaultChildren.length > 0) nodes.push(...defaultChildren)
 
       return h(
         'svg',
@@ -126,7 +133,7 @@ export const QrCode = defineComponent({
           class: cm.cn(props.className),
           'shape-rendering': 'crispEdges',
         },
-        children,
+        nodes,
       )
     }
   },

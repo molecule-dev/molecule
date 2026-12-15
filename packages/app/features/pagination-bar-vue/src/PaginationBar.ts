@@ -12,7 +12,7 @@ import { defineComponent, h, type PropType, type VNode } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
 import { Button, Select } from '@molecule/app-ui-vue'
-import { useTranslation } from '@molecule/app-vue'
+import { toChildArray, useTranslation } from '@molecule/app-vue'
 
 import type { PaginationBarProps } from './types.js'
 
@@ -84,9 +84,10 @@ export const PaginationBar = defineComponent({
       type: String,
       default: 'Showing {{start}} to {{end}} of {{total}} items',
     },
+    children: null,
     className: String,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -161,6 +162,7 @@ export const PaginationBar = defineComponent({
                 'aria-label': t('pagination.pageSize', {}, { defaultValue: 'Page size' }),
               })
             : null,
+          ...toChildArray(slots.default ? slots.default() : props.children),
         ],
       )
     }

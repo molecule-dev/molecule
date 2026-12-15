@@ -65,6 +65,8 @@ export interface SearchResultsProps<T> {
   emptyText: string
   /** `data-mol-id` prefix: `<molId>-results`, `-hit`, `-link`, `-related`, `-empty`, `-active`. */
   molId?: string
+  /** Optional content rendered after the results list or empty state. */
+  children?: ReactNode
   /** Extra classes composed onto the list. */
   className?: string
 }
@@ -102,6 +104,7 @@ export function SearchResults<T>({
   action,
   emptyText,
   molId = 'search',
+  children,
   className,
 }: SearchResultsProps<T>): React.JSX.Element {
   const cm = getClassMap()
@@ -124,6 +127,7 @@ export function SearchResults<T>({
           {emptyText}
         </Text>
         <Text as="p" role="status" className={cm.srOnly} data-mol-id={`${molId}-active`} />
+        {children}
       </>
     )
   }
@@ -231,6 +235,7 @@ export function SearchResults<T>({
       <Text as="p" role="status" className={cm.srOnly} data-mol-id={`${molId}-active`}>
         {activeText}
       </Text>
+      {children}
     </>
   )
 }

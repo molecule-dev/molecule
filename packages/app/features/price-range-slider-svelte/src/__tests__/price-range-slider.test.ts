@@ -19,6 +19,8 @@ import {
 } from 'svelte'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { getClassMap } from '@molecule/app-ui'
+
 import PriceRangeSlider from '../PriceRangeSlider.svelte'
 
 /** A snippet rendering the given markup, the way a caller fills a slot. */
@@ -101,5 +103,23 @@ describe('PriceRangeSlider', () => {
       className: 'prs-cls',
     })
     expect(markup).toContain('prs-cls')
+  })
+
+  it('renders children below the slider controls and merges className', () => {
+    const markup = render({
+      min: 0,
+      max: 10,
+      value: [1, 9],
+      label: raw('<strong>Price range</strong>'),
+      className: 'prs-cls',
+      children: raw('<strong>Custom content</strong>'),
+    })
+    const container = document.createElement('template')
+    container.innerHTML = markup
+    const root = container.content.firstElementChild
+    const cm = getClassMap()
+    expect(root?.className).toBe(cm.cn(cm.stack(2), 'prs-cls'))
+    expect(root?.firstElementChild?.textContent).toBe('Price range')
+    expect(root?.lastElementChild?.outerHTML).toBe('<strong>Custom content</strong>')
   })
 })

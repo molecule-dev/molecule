@@ -13,25 +13,31 @@
   import ActivityFeedItem from './ActivityFeedItem.svelte'
   import type { ActivityFeedProps } from './types.js'
 
-  let { items, emptyState, footer, className }: ActivityFeedProps = $props()
+  let { items, emptyState, footer, className, children }: ActivityFeedProps = $props()
 
   const cm = $derived(getClassMap())
+
+  /**
+   * Whether the empty state renders something (React's `slot(emptyState)` being
+   * truthy), read back from `ContentOrElse`: `undefined` until it has decided.
+   */
+  let emptyShown: boolean | undefined = $state(undefined)
 </script>
 
 {#if items.length === 0 && emptyState}
-  <ContentOrElse>
+  <ContentOrElse bind:present={emptyShown}>
     {@render emptyState?.()}
     {#snippet otherwise()}
       <div class={cm.cn(cm.stack(4), className)}>
-        {#if footer}{@render footer?.()}{/if}
+        {#if footer}{@render footer?.()}{/if}{@render children?.()}
       </div>
     {/snippet}
-  </ContentOrElse>
+  </ContentOrElse>{#if emptyShown === true}{@render children?.()}{/if}
 {:else}
   <div class={cm.cn(cm.stack(4), className)}>
     {#each items as item (item.id)}
       <ActivityFeedItem {item} />
     {/each}
-    {#if footer}{@render footer?.()}{/if}
+    {#if footer}{@render footer?.()}{/if}{@render children?.()}
   </div>
 {/if}

@@ -346,4 +346,15 @@ describe('<MarginNotes>', () => {
     expect(byMol('margin-notes').outerHTML).toBe(markup)
     expect(byMol('margin-note-gutter-q1').hidden).toBe(true)
   })
+
+  it('renders children and merges className onto the layout root', () => {
+    mountNotes({
+      ...makeDoc(),
+      className: 'custom-margin-notes',
+      children: raw('<footer data-testid="margin-notes-footer">Endnotes</footer>'),
+    })
+    const root = byMol('margin-notes')
+    expect(root.className).toContain('custom-margin-notes')
+    expect(root.querySelector('[data-testid="margin-notes-footer"]')?.textContent).toBe('Endnotes')
+  })
 })

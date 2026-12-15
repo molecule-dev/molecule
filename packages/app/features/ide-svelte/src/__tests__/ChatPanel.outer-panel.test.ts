@@ -15,6 +15,7 @@
  * @module
  */
 
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { HttpClient, HttpResponse } from '@molecule/app-http'
@@ -23,6 +24,7 @@ import { chatConversationStorageKey } from '@molecule/app-ide-panel-logic/panels
 import { setClassMap } from '@molecule/app-ui'
 import { classMap } from '@molecule/app-ui-tailwind'
 
+import { ChatPanel } from '../index.js'
 import {
   buildChatProvider,
   buildRejectingHttpClient,
@@ -131,6 +133,30 @@ afterEach(() => {
 })
 
 describe('ChatPanel outer panel', () => {
+  it('renders a composed chat panel without project services', async () => {
+    const target = document.createElement('div')
+    const panel = mount(ChatPanel, {
+      target,
+      props: {
+        className: 'custom-chat',
+        children: createRawSnippet(() => ({ render: () => '<strong>Project notes</strong>' })),
+      },
+    })
+    try {
+      flushSync()
+      const root = target.firstElementChild
+      expect(target.children).toHaveLength(1)
+      expect(root?.classList.contains('custom-chat')).toBe(true)
+      expect(Array.from(root?.classList ?? [])).toEqual(
+        expect.arrayContaining(classMap.borderR.split(/\s+/)),
+      )
+      expect(root?.children).toHaveLength(1)
+      expect(root?.firstElementChild?.outerHTML).toBe('<strong>Project notes</strong>')
+    } finally {
+      await unmount(panel)
+    }
+  })
+
   it('fetches the conversation list on mount and titles the header from it', async () => {
     const calls: string[] = []
     mounted = mountPanel({ http: buildHttp(calls), chat: buildChatProvider([]), projectId: 'p1' })

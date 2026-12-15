@@ -37,6 +37,7 @@ import type { ColorVariant } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { useHttpClient, useThemeMode, useTranslation } from '@molecule/app-vue'
 
+import { childrenProp, content } from '../composition.js'
 import { useCoarsePointer, useNarrowViewport } from '../hooks/useViewport.js'
 
 const logger = getLogger('search')
@@ -389,6 +390,8 @@ const FileResultGroup = defineComponent({
 export const SearchPanel = defineComponent({
   name: 'SearchPanel',
   props: {
+    className: String,
+    children: childrenProp,
     /** Project ID used for API calls. */
     projectId: { type: String, required: true },
     /** Called when the user clicks a search result. */
@@ -397,8 +400,6 @@ export const SearchPanel = defineComponent({
       required: false,
       default: undefined,
     },
-    /** Extra classes for the root. */
-    className: { type: String, required: false, default: undefined },
     /** The project's excluded directory names (VS Code `search.exclude`). */
     excludedDirs: { type: Array as PropType<string[]>, required: false, default: undefined },
     /** Persist an edited excluded-dir set (the host owns storage). */
@@ -410,7 +411,7 @@ export const SearchPanel = defineComponent({
     /** Read-only mode (a project viewer): the replace strip is hidden. */
     readOnly: { type: Boolean, required: false, default: false },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const mode = useThemeMode()
@@ -1008,6 +1009,7 @@ export const SearchPanel = defineComponent({
               }),
             ),
           ),
+          ...content(slots.default, props.children),
         ],
       )
     }

@@ -43,7 +43,7 @@ import type { SortOption } from './types.js'
     '[class]': 'classes()',
   },
   // prettier-ignore
-  template: `<span [class]="labelClasses()">{{ labelText() }}<span #labelSlot><ng-content select="[slot=label]" /></span>{{ colon() }}</span><div #selectHost mol-select [options]="options ?? []" [value]="value" (valueChange)="handleValueChange($event)"></div>{{ syncAccessibleName() }}`,
+  template: `<span [class]="labelClasses()">{{ labelText() }}<span #labelSlot><ng-content select="[slot=label]" /></span>{{ colon() }}</span><div #selectHost mol-select [options]="options ?? []" [value]="value" (valueChange)="handleValueChange($event)"></div><ng-content></ng-content>{{ syncAccessibleName() }}`,
 })
 export class SortPicker {
   /** The currently selected option value. */

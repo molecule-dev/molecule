@@ -76,6 +76,18 @@ describe('TabFilter', () => {
     )
     expect(markup).toContain('tf-cls')
   })
+
+  it('renders custom children inside the tablist', () => {
+    const markup = html(
+      createElement(
+        TabFilter,
+        { tabs, activeId: 'all', onChange: () => {} },
+        createElement('span', { 'data-extra': 'slot' }, 'Extra'),
+      ),
+    )
+    expect(markup).toContain('data-extra="slot"')
+    expect(markup).toContain('Extra')
+  })
 })
 
 it.each(['notes', 'drafts'])(

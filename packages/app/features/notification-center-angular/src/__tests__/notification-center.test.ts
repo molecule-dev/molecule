@@ -190,6 +190,23 @@ afterEach(async () => {
 })
 
 describe('NotificationCenter', () => {
+  it('renders children between the list and footer in the styled panel', async () => {
+    const { element } = await render(
+      { items, onViewAll: () => {}, className: 'custom' },
+      '<b>More</b>',
+    )
+    expect(element.classList.contains('custom')).toBe(true)
+    expect(element.classList.contains('stack')).toBe(true)
+    expect(element.querySelector(':scope > ul + b + footer')).not.toBeNull()
+    expect(element.querySelector(':scope > b')?.textContent).toBe('More')
+  })
+
+  it('keeps the empty state visible beside composed panel content', async () => {
+    const { element } = await render({ items: [], emptyState: '' }, '<b>More</b>')
+    expect(element.querySelector(':scope > div')?.textContent).toBe('No notifications')
+    expect(element.querySelector(':scope > div + b')?.textContent).toBe('More')
+  })
+
   it('keeps a consumer list in order when an item is inserted in the middle of title', async () => {
     const m = await mount(
       { items, xs: [1, 3] },

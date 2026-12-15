@@ -117,4 +117,14 @@ describe('LogViewer', () => {
     const markup = render({ entries, className: 'lv-cls' })
     expect(markup).toContain('lv-cls')
   })
+
+  it('renders children and merges className onto the list wrapper', () => {
+    const markup = render(
+      { entries, className: 'lv-custom' },
+      { default: () => [h('div', { 'data-testid': 'lv-footer' }, 'Load more')] },
+    )
+    expect(markup).toContain('lv-custom')
+    expect(markup).toContain('data-testid="lv-footer"')
+    expect(markup).toContain('Load more')
+  })
 })

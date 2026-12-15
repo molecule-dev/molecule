@@ -49,6 +49,8 @@ export interface PasswordGeneratorProps {
   ariaLabel?: string
   /** Optional `data-mol-id` attribute on the root element. */
   dataMolId?: string
+  /** Optional composable children projected into the generator wrapper. */
+  children?: unknown
   /** Extra wrapper classes. */
   className?: string
 }

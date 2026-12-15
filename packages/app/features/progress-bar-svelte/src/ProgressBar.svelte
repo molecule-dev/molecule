@@ -23,6 +23,7 @@
     size = 'md',
     color = 'primary',
     className,
+    children,
   }: ProgressBarProps = $props()
 
   // `$props.id()` is this instance's stable id (React's `useId()`).
@@ -85,4 +86,5 @@
   >
     <div class={cm.cn(cm.progressBar(), cm.progressColor(color))} style="width: {percent}%"></div>
   </div>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

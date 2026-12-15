@@ -15,15 +15,20 @@
 
   let {
     linkClassName,
+    className,
     show = 'both',
     privacyLabel,
     termsLabel,
+    children,
     appName,
     loadContent,
   }: LegalModalLinksProps = $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
+  const buttonClass = $derived(
+    linkClassName || className ? cm.cn(linkClassName, className) : undefined,
+  )
 
   let privacyOpen = $state(false)
   let termsOpen = $state(false)
@@ -64,20 +69,20 @@
 </script>
 
 {#if show !== 'terms'}
-  <button type="button" class={linkClassName} onclick={openPrivacy}>
+  <button type="button" class={buttonClass} onclick={openPrivacy}>
     <ContentOrElse>
       {#if typeof privacyLabel === 'function'}{@render privacyLabel?.()}{:else}{privacyLabel}{/if}
       {#snippet otherwise()}{privacyTitle}{/snippet}
     </ContentOrElse>
   </button>
 {/if}{#if show !== 'privacy'}
-  <button type="button" class={linkClassName} onclick={openTerms}>
+  <button type="button" class={buttonClass} onclick={openTerms}>
     <ContentOrElse>
       {#if typeof termsLabel === 'function'}{@render termsLabel?.()}{:else}{termsLabel}{/if}
       {#snippet otherwise()}{termsTitle}{/snippet}
     </ContentOrElse>
   </button>
-{/if}<Modal
+{/if}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}<Modal
   open={privacyOpen}
   onClose={() => {
     privacyOpen = false

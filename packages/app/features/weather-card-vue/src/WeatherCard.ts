@@ -71,6 +71,213 @@ function buildSparkline(trace: ReadonlyArray<WeatherTracePoint> | undefined): {
 }
 
 /**
+ * Resolves default slot or `children` prop: the slot wins, and an empty pair
+ * contributes nothing.
+ *
+ * @param slot - Default slot render function, when provided.
+ * @param prop - The `children` prop value, when passed.
+ * @returns The children to render.
+ */
+const slotOrProp = (
+  slot: (() => VNodeChild[]) | undefined,
+  prop: VNodeChild | null | undefined,
+): VNodeChild[] => {
+  const nodes: VNodeChild[] = slot
+    ? slot()
+    : prop !== undefined && prop !== null && prop !== false
+      ? [prop]
+      : []
+  return toChildArray(nodes).length > 0 ? nodes : []
+}
+
+/**
+ * Top flex row for a composed {@link WeatherCard}.
+ *
+ * @param props - Component props (see `WeatherCardHeaderProps`).
+ * @returns The header row component.
+ */
+export const WeatherCardHeader = defineComponent({
+  name: 'WeatherCardHeader',
+  props: {
+    children: null,
+    className: { type: String, default: undefined },
+    dataMolId: { type: String, default: undefined },
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        {
+          'data-mol-id': props.dataMolId,
+          class: cm.cn(
+            cm.flex({ align: 'center', justify: 'between', gap: 'md' }),
+            cm.weatherCardContent,
+            props.className,
+          ),
+        },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/**
+ * Small uppercase eyebrow label for a composed {@link WeatherCard}.
+ *
+ * @param props - Component props (see `WeatherCardEyebrowProps`).
+ * @returns The eyebrow component.
+ */
+export const WeatherCardEyebrow = defineComponent({
+  name: 'WeatherCardEyebrow',
+  props: {
+    children: null,
+    className: { type: String, default: undefined },
+    dataMolId: { type: String, default: undefined },
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'p',
+        {
+          'data-mol-id': props.dataMolId,
+          class: cm.cn(
+            cm.fontWeight('bold'),
+            cm.textSize('xs'),
+            cm.sp('mb', 1),
+            cm.weatherCardEyebrow,
+            props.className,
+          ),
+        },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/**
+ * Primary location heading for a composed {@link WeatherCard}.
+ *
+ * @param props - Component props (see `WeatherCardTitleProps`).
+ * @returns The title component.
+ */
+export const WeatherCardTitle = defineComponent({
+  name: 'WeatherCardTitle',
+  props: {
+    children: null,
+    className: { type: String, default: undefined },
+    dataMolId: { type: String, default: undefined },
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'h2',
+        {
+          'data-mol-id': props.dataMolId,
+          class: cm.cn(
+            cm.textSize('2xl'),
+            cm.fontWeight('semibold'),
+            cm.weatherCardLocation,
+            props.className,
+          ),
+        },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/**
+ * Main temperature and condition body row for a composed {@link WeatherCard}.
+ *
+ * @param props - Component props (see `WeatherCardBodyProps`).
+ * @returns The body row component.
+ */
+export const WeatherCardBody = defineComponent({
+  name: 'WeatherCardBody',
+  props: {
+    children: null,
+    className: { type: String, default: undefined },
+    dataMolId: { type: String, default: undefined },
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        {
+          'data-mol-id': props.dataMolId,
+          class: cm.cn(
+            cm.flex({ align: 'baseline', gap: 'lg' }),
+            cm.sp('mt', 8),
+            cm.weatherCardContent,
+            props.className,
+          ),
+        },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/**
+ * Secondary metadata row for a composed {@link WeatherCard}.
+ *
+ * @param props - Component props (see `WeatherCardMetaProps`).
+ * @returns The meta row component.
+ */
+export const WeatherCardMeta = defineComponent({
+  name: 'WeatherCardMeta',
+  props: {
+    children: null,
+    className: { type: String, default: undefined },
+    dataMolId: { type: String, default: undefined },
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        {
+          'data-mol-id': props.dataMolId,
+          class: cm.cn(
+            cm.flex({ align: 'center', gap: 'md', wrap: 'wrap' }),
+            cm.sp('mt', 4),
+            cm.weatherCardContent,
+            props.className,
+          ),
+        },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/**
+ * Footer region for a composed {@link WeatherCard}.
+ *
+ * @param props - Component props (see `WeatherCardFooterProps`).
+ * @returns The footer component.
+ */
+export const WeatherCardFooter = defineComponent({
+  name: 'WeatherCardFooter',
+  props: {
+    children: null,
+    className: { type: String, default: undefined },
+    dataMolId: { type: String, default: undefined },
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        {
+          'data-mol-id': props.dataMolId,
+          class: cm.cn(cm.sp('mt', 10), cm.w('full'), cm.weatherCardContent, props.className),
+        },
+        slotOrProp(slots.default, props.children),
+      )
+  },
+})
+
+/**
  * Atmospheric current-conditions hero.
  *
  * Layout: `[eyebrow? locationName region? alert?] [temperature condition?]
@@ -85,9 +292,9 @@ function buildSparkline(trace: ReadonlyArray<WeatherTracePoint> | undefined): {
 export const WeatherCard = defineComponent({
   name: 'WeatherCard',
   props: {
-    locationName: { type: String, required: true },
+    locationName: { type: String, default: undefined },
     region: { type: String as PropType<string | null | undefined>, default: undefined },
-    temperature: { type: Number, required: true },
+    temperature: { type: Number, default: undefined },
     feelsLike: { type: Number as PropType<number | null | undefined>, default: undefined },
     high: { type: Number as PropType<number | null | undefined>, default: undefined },
     low: { type: Number as PropType<number | null | undefined>, default: undefined },
@@ -109,12 +316,25 @@ export const WeatherCard = defineComponent({
     },
     feelsLikeLabel: null,
     highLowLabel: null,
+    children: null,
     className: { type: String, default: undefined },
   },
   setup(props, { slots }) {
     const cm = getClassMap()
 
     return (): VNode => {
+      const hasLegacy =
+        props.locationName !== undefined ||
+        props.temperature !== undefined ||
+        props.region !== undefined ||
+        props.condition !== undefined ||
+        props.alertLevel !== undefined ||
+        hasNodeOrSlot(props.eyebrow, slots.eyebrow) ||
+        hasNodeOrSlot(props.alertLabel, slots.alertLabel) ||
+        hasNodeOrSlot(props.feelsLikeLabel, slots.feelsLikeLabel) ||
+        hasNodeOrSlot(props.highLowLabel, slots.highLowLabel) ||
+        hasNodeOrSlot(props.updatedLabel, slots.updatedLabel) ||
+        props.trace !== undefined
       const sparkline = buildSparkline(props.trace)
       const alertTone =
         props.alertLevel === 'watch'
@@ -150,206 +370,226 @@ export const WeatherCard = defineComponent({
           ),
         },
         [
-          h('div', { class: cm.cn(cm.weatherCardContent) }, [
-            h(
-              'div',
-              { class: cm.cn(cm.flex({ align: 'center', justify: 'between', gap: 'md' })) },
-              [
-                h('div', {}, [
-                  ...(hasNodeOrSlot(props.eyebrow, slots.eyebrow)
-                    ? [
+          ...(hasLegacy
+            ? [
+                h('div', { class: cm.cn(cm.weatherCardContent) }, [
+                  h(
+                    'div',
+                    {
+                      class: cm.cn(cm.flex({ align: 'center', justify: 'between', gap: 'md' })),
+                    },
+                    [
+                      h('div', {}, [
+                        ...(hasNodeOrSlot(props.eyebrow, slots.eyebrow)
+                          ? [
+                              h(
+                                'p',
+                                {
+                                  class: cm.cn(
+                                    cm.fontWeight('bold'),
+                                    cm.textSize('xs'),
+                                    cm.sp('mb', 1),
+                                    cm.weatherCardEyebrow,
+                                  ),
+                                },
+                                nodeOrSlot(props.eyebrow, slots.eyebrow),
+                              ),
+                            ]
+                          : []),
                         h(
-                          'p',
+                          'h2',
                           {
                             class: cm.cn(
-                              cm.fontWeight('bold'),
-                              cm.textSize('xs'),
-                              cm.sp('mb', 1),
-                              cm.weatherCardEyebrow,
+                              cm.textSize('2xl'),
+                              cm.fontWeight('semibold'),
+                              cm.weatherCardLocation,
                             ),
                           },
-                          nodeOrSlot(props.eyebrow, slots.eyebrow),
+                          props.locationName,
                         ),
-                      ]
-                    : []),
-                  h(
-                    'h2',
-                    {
-                      class: cm.cn(
-                        cm.textSize('2xl'),
-                        cm.fontWeight('semibold'),
-                        cm.weatherCardLocation,
-                      ),
-                    },
-                    props.locationName,
+                        ...(props.region
+                          ? [
+                              h(
+                                'p',
+                                {
+                                  class: cm.cn(
+                                    cm.textSize('xs'),
+                                    cm.sp('mt', 1),
+                                    cm.weatherCardRegion,
+                                  ),
+                                },
+                                props.region,
+                              ),
+                            ]
+                          : []),
+                      ]),
+                      ...(props.alertLevel
+                        ? [
+                            h(
+                              'span',
+                              {
+                                class: cm.cn(
+                                  cm.flex({ align: 'center', gap: 'xs' }),
+                                  cm.sp('px', 3),
+                                  cm.sp('py', 1),
+                                  cm.roundedFull,
+                                  cm.fontWeight('bold'),
+                                  cm.weatherCardAlertBadge,
+                                  alertTone,
+                                ),
+                              },
+                              [
+                                h(
+                                  'span',
+                                  {
+                                    class: cm.cn(cm.iconGlyphFont, cm.textSize('sm')),
+                                    'aria-hidden': 'true',
+                                  },
+                                  'warning',
+                                ),
+                                ...alertContent(),
+                              ],
+                            ),
+                          ]
+                        : []),
+                    ],
                   ),
-                  ...(props.region
-                    ? [
-                        h(
-                          'p',
-                          { class: cm.cn(cm.textSize('xs'), cm.sp('mt', 1), cm.weatherCardRegion) },
-                          props.region,
-                        ),
-                      ]
-                    : []),
-                ]),
-                ...(props.alertLevel
-                  ? [
+                  h(
+                    'div',
+                    { class: cm.cn(cm.flex({ align: 'baseline', gap: 'lg' }), cm.sp('mt', 8)) },
+                    [
                       h(
                         'span',
                         {
+                          class: cm.cn(cm.weatherCardTemperature),
+                          style: {
+                            fontSize: '4.5rem',
+                            fontWeight: 200,
+                            letterSpacing: '-0.03em',
+                            lineHeight: 1,
+                          },
+                        },
+                        [String(Math.round(props.temperature ?? 0)), props.unit],
+                      ),
+                      h(
+                        'div',
+                        {
                           class: cm.cn(
-                            cm.flex({ align: 'center', gap: 'xs' }),
+                            cm.flex({ align: 'center', gap: 'sm' }),
                             cm.sp('px', 3),
                             cm.sp('py', 1),
                             cm.roundedFull,
-                            cm.fontWeight('bold'),
-                            cm.weatherCardAlertBadge,
-                            alertTone,
+                            cm.weatherCardConditionPill,
                           ),
                         },
                         [
                           h(
                             'span',
                             {
-                              class: cm.cn(cm.iconGlyphFont, cm.textSize('sm')),
+                              class: cm.cn(cm.iconGlyphFont, cm.textSize('2xl')),
+                              style: { fontVariationSettings: "'FILL' 1" },
                               'aria-hidden': 'true',
                             },
-                            'warning',
+                            props.conditionIcon,
                           ),
-                          ...alertContent(),
+                          ...(props.condition
+                            ? [
+                                h(
+                                  'span',
+                                  { class: cm.cn(cm.fontWeight('semibold'), cm.textSize('sm')) },
+                                  props.condition,
+                                ),
+                              ]
+                            : []),
                         ],
                       ),
-                    ]
-                  : []),
-              ],
-            ),
-            h('div', { class: cm.cn(cm.flex({ align: 'baseline', gap: 'lg' }), cm.sp('mt', 8)) }, [
-              h(
-                'span',
-                {
-                  class: cm.cn(cm.weatherCardTemperature),
-                  style: {
-                    fontSize: '4.5rem',
-                    fontWeight: 200,
-                    letterSpacing: '-0.03em',
-                    lineHeight: 1,
-                  },
-                },
-                [String(Math.round(props.temperature)), props.unit],
-              ),
-              h(
-                'div',
-                {
-                  class: cm.cn(
-                    cm.flex({ align: 'center', gap: 'sm' }),
-                    cm.sp('px', 3),
-                    cm.sp('py', 1),
-                    cm.roundedFull,
-                    cm.weatherCardConditionPill,
+                    ],
                   ),
-                },
-                [
                   h(
-                    'span',
+                    'div',
                     {
-                      class: cm.cn(cm.iconGlyphFont, cm.textSize('2xl')),
-                      style: { fontVariationSettings: "'FILL' 1" },
-                      'aria-hidden': 'true',
+                      class: cm.cn(
+                        cm.flex({ align: 'center', gap: 'md', wrap: 'wrap' }),
+                        cm.sp('mt', 4),
+                      ),
                     },
-                    props.conditionIcon,
+                    [
+                      ...(hasNodeOrSlot(props.feelsLikeLabel, slots.feelsLikeLabel)
+                        ? [
+                            h(
+                              'span',
+                              {
+                                class: cm.cn(
+                                  cm.textSize('sm'),
+                                  cm.fontWeight('medium'),
+                                  cm.weatherCardFeelsLike,
+                                ),
+                              },
+                              nodeOrSlot(props.feelsLikeLabel, slots.feelsLikeLabel),
+                            ),
+                          ]
+                        : []),
+                      ...(hasNodeOrSlot(props.highLowLabel, slots.highLowLabel)
+                        ? [
+                            h(
+                              'span',
+                              {
+                                class: cm.cn(
+                                  cm.flex({ align: 'center', gap: 'xs' }),
+                                  cm.sp('px', 3),
+                                  cm.sp('py', 1),
+                                  cm.roundedFull,
+                                  cm.textSize('xs'),
+                                  cm.fontWeight('bold'),
+                                  cm.weatherCardHighLowChip,
+                                ),
+                              },
+                              nodeOrSlot(props.highLowLabel, slots.highLowLabel),
+                            ),
+                          ]
+                        : []),
+                      ...(hasNodeOrSlot(props.updatedLabel, slots.updatedLabel)
+                        ? [
+                            h(
+                              'span',
+                              { class: cm.cn(cm.textSize('xs'), cm.weatherCardUpdated) },
+                              nodeOrSlot(props.updatedLabel, slots.updatedLabel),
+                            ),
+                          ]
+                        : []),
+                    ],
                   ),
-                  ...(props.condition
-                    ? [
-                        h(
-                          'span',
-                          { class: cm.cn(cm.fontWeight('semibold'), cm.textSize('sm')) },
-                          props.condition,
-                        ),
-                      ]
-                    : []),
-                ],
-              ),
-            ]),
-            h(
-              'div',
-              {
-                class: cm.cn(cm.flex({ align: 'center', gap: 'md', wrap: 'wrap' }), cm.sp('mt', 4)),
-              },
-              [
-                ...(hasNodeOrSlot(props.feelsLikeLabel, slots.feelsLikeLabel)
-                  ? [
-                      h(
-                        'span',
-                        {
-                          class: cm.cn(
-                            cm.textSize('sm'),
-                            cm.fontWeight('medium'),
-                            cm.weatherCardFeelsLike,
-                          ),
-                        },
-                        nodeOrSlot(props.feelsLikeLabel, slots.feelsLikeLabel),
-                      ),
-                    ]
-                  : []),
-                ...(hasNodeOrSlot(props.highLowLabel, slots.highLowLabel)
-                  ? [
-                      h(
-                        'span',
-                        {
-                          class: cm.cn(
-                            cm.flex({ align: 'center', gap: 'xs' }),
-                            cm.sp('px', 3),
-                            cm.sp('py', 1),
-                            cm.roundedFull,
-                            cm.textSize('xs'),
-                            cm.fontWeight('bold'),
-                            cm.weatherCardHighLowChip,
-                          ),
-                        },
-                        nodeOrSlot(props.highLowLabel, slots.highLowLabel),
-                      ),
-                    ]
-                  : []),
-                ...(hasNodeOrSlot(props.updatedLabel, slots.updatedLabel)
-                  ? [
-                      h(
-                        'span',
-                        { class: cm.cn(cm.textSize('xs'), cm.weatherCardUpdated) },
-                        nodeOrSlot(props.updatedLabel, slots.updatedLabel),
-                      ),
-                    ]
-                  : []),
-              ],
-            ),
-          ]),
-          h(
-            'div',
-            {
-              class: cm.cn(cm.sp('mt', 10), cm.h(24), cm.w('full'), cm.weatherCardContent),
-            },
-            [
-              h(
-                'svg',
-                {
-                  class: cm.cn(cm.w('full'), cm.h('full')),
-                  viewBox: '0 0 400 100',
-                  preserveAspectRatio: 'none',
-                  'aria-hidden': 'true',
-                },
-                [
-                  h('path', { d: sparkline.fill, fill: 'white', opacity: '0.25' }),
-                  h('path', {
-                    d: sparkline.stroke,
-                    fill: 'none',
-                    stroke: 'white',
-                    'stroke-width': '2.5',
-                    'stroke-linecap': 'round',
-                  }),
-                ],
-              ),
-            ],
-          ),
+                ]),
+                h(
+                  'div',
+                  {
+                    class: cm.cn(cm.sp('mt', 10), cm.h(24), cm.w('full'), cm.weatherCardContent),
+                  },
+                  [
+                    h(
+                      'svg',
+                      {
+                        class: cm.cn(cm.w('full'), cm.h('full')),
+                        viewBox: '0 0 400 100',
+                        preserveAspectRatio: 'none',
+                        'aria-hidden': 'true',
+                      },
+                      [
+                        h('path', { d: sparkline.fill, fill: 'white', opacity: '0.25' }),
+                        h('path', {
+                          d: sparkline.stroke,
+                          fill: 'none',
+                          stroke: 'white',
+                          'stroke-width': '2.5',
+                          'stroke-linecap': 'round',
+                        }),
+                      ],
+                    ),
+                  ],
+                ),
+              ]
+            : []),
+          ...slotOrProp(slots.default, props.children),
           h('div', { class: cm.cn(cm.weatherCardGlowLarge), 'aria-hidden': 'true' }),
           h('div', { class: cm.cn(cm.weatherCardGlowSmall), 'aria-hidden': 'true' }),
         ],

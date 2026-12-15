@@ -127,6 +127,7 @@ export const NowPlayingBar: Component<NowPlayingBarProps> = (props) => {
         <span class={cm.cn(cm.textSize('sm'), cm.textMuted)} data-mol-id="now-playing-bar-empty">
           {emptyLabel}
         </span>
+        {props.children}
       </div>
     )
   }
@@ -280,6 +281,7 @@ export const NowPlayingBar: Component<NowPlayingBarProps> = (props) => {
           </div>
         )}
       </PresentWhileNode>
+      {props.children}
     </div>
   )
 

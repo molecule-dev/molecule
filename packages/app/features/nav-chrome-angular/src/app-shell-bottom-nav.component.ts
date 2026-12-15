@@ -11,7 +11,7 @@ import { useTranslation } from '@molecule/app-angular'
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
-import { isNodeTemplate } from './internal.js'
+import { hasText, isNodeTemplate } from './internal.js'
 import type { NavItem } from './types.js'
 
 /**
@@ -23,37 +23,45 @@ import type { NavItem } from './types.js'
   selector: 'nav[mol-nav-bottom]',
   standalone: true,
   imports: [NgTemplateOutlet],
-  inputs: ['items', 'activeId', 'onItemClick', 'className'],
+  inputs: ['children', 'items', 'activeId', 'onItemClick', 'className'],
   host: {
     '[class]': 'classes()',
     '[attr.aria-label]': 'navLabel()',
   },
-  template: `@for (it of items; track it.id) {
-    <button
-      type="button"
-      (click)="activate(it)"
-      [disabled]="!!it.disabled"
-      [attr.aria-current]="it.id === activeId ? 'page' : null"
-      [class]="itemClasses(it)"
-    >
-      @if (isTemplate(it.icon)) {
-        <ng-container [ngTemplateOutlet]="asTemplate(it.icon)"></ng-container>
-      } @else if (it.icon != null) {
-        <ng-container>{{ it.icon }}</ng-container>
-      }
-      <span>
-        @if (isTemplate(it.label)) {
-          <ng-container [ngTemplateOutlet]="asTemplate(it.label)"></ng-container>
-        } @else {
-          <ng-container>{{ it.label }}</ng-container>
+  template: `@for (it of items ?? []; track it.id) {
+      <button
+        type="button"
+        (click)="activate(it)"
+        [disabled]="!!it.disabled"
+        [attr.aria-current]="it.id === activeId ? 'page' : null"
+        [class]="itemClasses(it)"
+      >
+        @if (isTemplate(it.icon)) {
+          <ng-container [ngTemplateOutlet]="asTemplate(it.icon)"></ng-container>
+        } @else if (it.icon != null) {
+          <ng-container>{{ it.icon }}</ng-container>
         }
-      </span>
-    </button>
-  }`,
+        <span>
+          @if (isTemplate(it.label)) {
+            <ng-container [ngTemplateOutlet]="asTemplate(it.label)"></ng-container>
+          } @else {
+            <ng-container>{{ it.label }}</ng-container>
+          }
+        </span>
+      </button>
+    }
+    <ng-content></ng-content>
+    @if (isTemplate(children)) {
+      <ng-container [ngTemplateOutlet]="asTemplate(children)"></ng-container>
+    } @else if (hasChildrenText) {
+      <ng-container>{{ children }}</ng-container>
+    }`,
 })
 export class AppShellBottomNav {
+  /** Composable children rendered inside the bottom nav bar. */
+  children?: unknown
   /** Tab items (typically 3–5 primary destinations). */
-  items: NavItem[] = []
+  items?: NavItem[] = []
   /** Which item is currently active (by `id`). */
   activeId?: string
   /** Called when an item is clicked. */
@@ -101,6 +109,14 @@ export class AppShellBottomNav {
       this.cm().textSize('xs'),
       it.id === this.activeId ? this.cm().fontWeight('semibold') : this.cm().fontWeight('medium'),
     )
+  }
+
+  /**
+   * Whether a text children input renders.
+   * @returns True when the children input renders as text.
+   */
+  get hasChildrenText(): boolean {
+    return hasText(this.children)
   }
 
   /**

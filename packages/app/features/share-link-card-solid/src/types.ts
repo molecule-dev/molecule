@@ -12,8 +12,8 @@ export interface ShareLinkCardProps {
   title?: JSX.Element
   /** Supporting copy under the title. */
   description?: JSX.Element
-  /** The URL users can copy/share. */
-  url: string
+  /** The URL users can copy/share. Optional when composing freely with `children`. */
+  url?: string
   /** Optional QR rendering slot — pass your own QR component from the app side. */
   qr?: JSX.Element
   /** Whether the QR is visible. Defaults to false. */
@@ -27,6 +27,58 @@ export interface ShareLinkCardProps {
     /** Row label; defaults to a translated "Password protect". */
     label?: JSX.Element | (() => JSX.Element)
   }
+  /** Custom or additional card content rendered inside the card stack. */
+  children?: JSX.Element
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link ShareLinkCardHeader}. */
+export interface ShareLinkCardHeaderProps {
+  /** Header content (e.g. title and description). */
+  children?: JSX.Element
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link ShareLinkCardTitle}. */
+export interface ShareLinkCardTitleProps {
+  /** Title content. */
+  children?: JSX.Element
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link ShareLinkCardDescription}. */
+export interface ShareLinkCardDescriptionProps {
+  /** Supporting copy. */
+  children?: JSX.Element
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link ShareLinkCardQr}. */
+export interface ShareLinkCardQrProps {
+  /** QR code content. */
+  children?: JSX.Element
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link ShareLinkCardFooter}. */
+export interface ShareLinkCardFooterProps {
+  /** Footer content (e.g. toggles or secondary actions). */
+  children?: JSX.Element
   /** Extra classes. */
   className?: string
   /** `data-mol-id` for AI-agent selectors. */

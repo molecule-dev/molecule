@@ -14,12 +14,13 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
 
-  import { useLocale, useTranslation } from '@molecule/app-svelte'
+  import { ContentOrElse, useLocale, useTranslation } from '@molecule/app-svelte'
   import { getClassMap } from '@molecule/app-ui'
 
   import type { CategoryStyle, TransactionRowData, TransactionsTableProps } from './types.js'
 
   let {
+    children,
     transactions,
     loading = false,
     error,
@@ -148,8 +149,16 @@
 
   const cm = getClassMap()
 
+  let childrenPresent = $state<boolean>()
+  const rows = $derived(transactions ?? [])
+  const hasChildren = $derived(
+    typeof children === 'function'
+      ? childrenPresent !== false
+      : children != null && children !== '',
+  )
   const errorShown = $derived(Boolean(error))
-  const emptyShown = $derived(transactions.length === 0 && Boolean(emptyState))
+  const emptyShown = $derived(rows.length === 0 && Boolean(emptyState))
+  const showTable = $derived(transactions !== undefined || !hasChildren)
 </script>
 
 {#snippet node(value: Snippet | string | number | undefined)}
@@ -199,107 +208,112 @@
   </div>
 {:else}
   <div class={cm.cn(cm.transactionsTableShell, className)}>
-    <div class={cm.cn(cm.transactionsTableScroller)}>
-      <table class={cm.cn(cm.w('full'), cm.transactionsTableTable)}>
-        <thead>
-          <tr class={cm.cn(cm.transactionsTableHeadRow)}>
-            {#each headerCells() as header (header.key)}
-              <th
-                class={cm.cn(
-                  cm.sp('px', 6),
-                  cm.sp('py', 5),
-                  cm.textSize('xs'),
-                  cm.fontWeight('bold'),
-                  cm.transactionsTableHeaderCell,
-                  header.right ? cm.textRight : '',
-                )}>{@render node(header.label)}</th
-              >
-            {/each}
-          </tr>
-        </thead>
-        <tbody class={cm.cn(cm.transactionsTableBody)}>
-          {#each transactions as tx (tx.id)}
-            <tr
-              data-mol-id="transactions-table-row"
-              class={cm.cn(onRowClick ? cm.cursorPointer : '', cm.transactionsTableRow)}
-              onclick={onRowClick ? (): void => onRowClick?.(tx) : undefined}
-            >
-              <td
-                class={cm.cn(
-                  cm.sp('px', 6),
-                  cm.sp('py', 5),
-                  cm.textSize('sm'),
-                  cm.transactionsTableDateCell,
-                )}>{dateFormatter(tx.date)}</td
-              >
-              <td class={cm.cn(cm.sp('px', 6), cm.sp('py', 5))}>
-                <div
-                  class={cm.cn(cm.flex({ align: 'center' }), cm.transactionsTableDescriptionRow)}
+    {#if showTable}
+      <div class={cm.cn(cm.transactionsTableScroller)}>
+        <table class={cm.cn(cm.w('full'), cm.transactionsTableTable)}>
+          <thead>
+            <tr class={cm.cn(cm.transactionsTableHeadRow)}>
+              {#each headerCells() as header (header.key)}
+                <th
+                  class={cm.cn(
+                    cm.sp('px', 6),
+                    cm.sp('py', 5),
+                    cm.textSize('xs'),
+                    cm.fontWeight('bold'),
+                    cm.transactionsTableHeaderCell,
+                    header.right ? cm.textRight : '',
+                  )}>{@render node(header.label)}</th
                 >
-                  <!-- A caller-supplied style is the caller's colour data, applied inline; a
+              {/each}
+            </tr>
+          </thead>
+          <tbody class={cm.cn(cm.transactionsTableBody)}>
+            {#each rows as tx (tx.id)}
+              <tr
+                data-mol-id="transactions-table-row"
+                class={cm.cn(onRowClick ? cm.cursorPointer : '', cm.transactionsTableRow)}
+                onclick={onRowClick ? (): void => onRowClick?.(tx) : undefined}
+              >
+                <td
+                  class={cm.cn(
+                    cm.sp('px', 6),
+                    cm.sp('py', 5),
+                    cm.textSize('sm'),
+                    cm.transactionsTableDateCell,
+                  )}>{dateFormatter(tx.date)}</td
+                >
+                <td class={cm.cn(cm.sp('px', 6), cm.sp('py', 5))}>
+                  <div
+                    class={cm.cn(cm.flex({ align: 'center' }), cm.transactionsTableDescriptionRow)}
+                  >
+                    <!-- A caller-supplied style is the caller's colour data, applied inline; a
                     key without one falls back to the theme's neutral chip (`cm.surfaceSecondary`
                     + `cm.textMuted`), so no inline colour overrides those classes. -->
-                  <div
+                    <div
+                      class={cm.cn(
+                        cm.w(10),
+                        cm.h(10),
+                        cm.roundedFull,
+                        cm.flex({ align: 'center', justify: 'center' }),
+                        !categoryStyle(tx) && [cm.surfaceSecondary, cm.textMuted],
+                      )}
+                      style:background-color={categoryStyle(tx)?.bg}
+                      style:color={categoryStyle(tx)?.color}
+                    >
+                      <!-- The ligature name is font data, not text; the chip names the category. -->
+                      <span aria-hidden="true" class={cm.iconGlyphFont}
+                        >{categoryStyle(tx)?.icon ?? NEUTRAL_ICON}</span
+                      >
+                    </div>
+                    <span class={cm.cn(cm.fontWeight('bold'), cm.transactionsTableDescription)}
+                      >{@render node(tx.description)}</span
+                    >
+                  </div>
+                </td>
+                <td class={cm.cn(cm.sp('px', 6), cm.sp('py', 5))}>
+                  <span
                     class={cm.cn(
-                      cm.w(10),
-                      cm.h(10),
+                      cm.sp('px', 3),
+                      cm.sp('py', 1),
+                      cm.fontWeight('bold'),
                       cm.roundedFull,
-                      cm.flex({ align: 'center', justify: 'center' }),
+                      cm.transactionsTableCategoryChip,
                       !categoryStyle(tx) && [cm.surfaceSecondary, cm.textMuted],
                     )}
                     style:background-color={categoryStyle(tx)?.bg}
-                    style:color={categoryStyle(tx)?.color}
+                    style:color={categoryStyle(tx)?.color}>{@render node(tx.categoryLabel)}</span
                   >
-                    <!-- The ligature name is font data, not text; the chip names the category. -->
-                    <span aria-hidden="true" class={cm.iconGlyphFont}
-                      >{categoryStyle(tx)?.icon ?? NEUTRAL_ICON}</span
-                    >
-                  </div>
-                  <span class={cm.cn(cm.fontWeight('bold'), cm.transactionsTableDescription)}
-                    >{@render node(tx.description)}</span
-                  >
-                </div>
-              </td>
-              <td class={cm.cn(cm.sp('px', 6), cm.sp('py', 5))}>
-                <span
+                </td>
+                <td
                   class={cm.cn(
-                    cm.sp('px', 3),
-                    cm.sp('py', 1),
-                    cm.fontWeight('bold'),
-                    cm.roundedFull,
-                    cm.transactionsTableCategoryChip,
-                    !categoryStyle(tx) && [cm.surfaceSecondary, cm.textMuted],
-                  )}
-                  style:background-color={categoryStyle(tx)?.bg}
-                  style:color={categoryStyle(tx)?.color}>{@render node(tx.categoryLabel)}</span
+                    cm.sp('px', 6),
+                    cm.sp('py', 5),
+                    cm.textSize('sm'),
+                    cm.transactionsTableAccountCell,
+                  )}>{@render node(tx.account)}</td
                 >
-              </td>
-              <td
-                class={cm.cn(
-                  cm.sp('px', 6),
-                  cm.sp('py', 5),
-                  cm.textSize('sm'),
-                  cm.transactionsTableAccountCell,
-                )}>{@render node(tx.account)}</td
-              >
-              <td
-                class={cm.cn(
-                  cm.sp('px', 6),
-                  cm.sp('py', 5),
-                  cm.textRight,
-                  cm.fontWeight('bold'),
-                  cm.transactionsTableAmountCell,
-                  isIncome(tx) ? cm.textPrimary : cm.transactionsTableTertiaryText,
-                )}
-                >{amountFormatter(tx.amount)
-                  ? `${isIncome(tx) ? '+' : '-'}${amountFormatter(tx.amount)}`
-                  : ''}</td
-              >
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-      {#if footer !== undefined && footer !== null}{@render node(footer)}{/if}
-    </div>
+                <td
+                  class={cm.cn(
+                    cm.sp('px', 6),
+                    cm.sp('py', 5),
+                    cm.textRight,
+                    cm.fontWeight('bold'),
+                    cm.transactionsTableAmountCell,
+                    isIncome(tx) ? cm.textPrimary : cm.transactionsTableTertiaryText,
+                  )}
+                  >{amountFormatter(tx.amount)
+                    ? `${isIncome(tx) ? '+' : '-'}${amountFormatter(tx.amount)}`
+                    : ''}</td
+                >
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+        {#if footer !== undefined && footer !== null}{@render node(footer)}{/if}
+      </div>
+    {/if}
+    {#if typeof children === 'function'}<ContentOrElse bind:present={childrenPresent}
+        >{@render children?.()}</ContentOrElse
+      >{:else if children !== undefined && children !== null}{children}{/if}
   </div>
 {/if}

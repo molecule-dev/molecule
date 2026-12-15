@@ -10,7 +10,7 @@
 import { defineComponent, h, type PropType, type VNode } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
-import { useTranslation } from '@molecule/app-vue'
+import { toChildArray, useTranslation } from '@molecule/app-vue'
 
 import { nodeList } from './internal.js'
 import type { NavItem } from './types.js'
@@ -26,12 +26,13 @@ import type { NavItem } from './types.js'
 export const AppShellBottomNav = defineComponent({
   name: 'AppShellBottomNav',
   props: {
-    items: { type: Array as PropType<NavItem[]>, required: true },
+    children: null,
+    items: Array as PropType<NavItem[]>,
     activeId: String,
     onItemClick: Function as PropType<(item: NavItem) => void>,
     className: String,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const { t } = useTranslation()
     const cm = getClassMap()
 
@@ -56,14 +57,18 @@ export const AppShellBottomNav = defineComponent({
         [...nodeList(it.icon), h('span', [it.label])],
       )
 
-    return (): VNode =>
-      h(
+    return (): VNode => {
+      const defaultChildren = slots.default
+        ? toChildArray(slots.default())
+        : toChildArray(props.children)
+      return h(
         'nav',
         {
           'aria-label': t('navChrome.aria.bottom', undefined, { defaultValue: 'Bottom' }),
           class: cm.cn(cm.flex({ align: 'stretch' }), props.className),
         },
-        props.items.map(renderItem),
+        [...(props.items ?? []).map(renderItem), ...defaultChildren],
       )
+    }
   },
 })

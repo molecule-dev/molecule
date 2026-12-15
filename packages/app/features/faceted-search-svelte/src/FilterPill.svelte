@@ -21,6 +21,7 @@
     leadingIcon,
     panelAlign = 'left',
     dataMolId,
+    className,
   }: FilterPillProps = $props()
 
   const cm = $derived(getClassMap())
@@ -56,7 +57,7 @@
   )
 </script>
 
-<div bind:this={wrapper} class={cm.cn(cm.position('relative'))}>
+<div bind:this={wrapper} class={cm.cn(cm.position('relative'), className)}>
   <button
     type="button"
     aria-haspopup="true"

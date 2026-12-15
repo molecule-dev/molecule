@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
 import { getClassMap } from '@molecule/app-ui'
@@ -17,6 +17,8 @@ export interface GradebookProps {
   onCellClick?: (grade: Grade, column: GradebookColumn) => void
   /** Extra classes merged onto the root `<table>` wrapper. */
   className?: string
+  /** Optional custom content rendered inside the root element. */
+  children?: ReactNode
 }
 
 /** Column identifiers exposed via `onCellClick`. */
@@ -35,7 +37,7 @@ export type GradebookColumn = 'title' | 'letter' | 'numeric' | 'weight' | 'contr
  * @returns The gradebook element.
  */
 export function Gradebook(props: GradebookProps): JSX.Element {
-  const { grades, gpaScale, onCellClick, className } = props
+  const { grades, gpaScale, onCellClick, className, children } = props
   const cm = getClassMap()
   const { t } = useTranslation()
 
@@ -92,6 +94,7 @@ export function Gradebook(props: GradebookProps): JSX.Element {
         <Text as="span" className={cm.textSize('sm')}>
           {emptyText}
         </Text>
+        {children}
       </Box>
     )
   }
@@ -220,6 +223,7 @@ export function Gradebook(props: GradebookProps): JSX.Element {
           })}
         </TableBox>
       </TableBox>
+      {children}
     </Box>
   )
 }

@@ -98,12 +98,16 @@ export function useLegalModals({
 export interface LegalModalLinksProps extends UseLegalModalsOptions {
   /** className applied to each trigger `<button>` (match the footer's link style). */
   linkClassName?: string
+  /** Extra classes merged onto each trigger `<button>`. */
+  className?: string
   /** Which links to render. Defaults to `'both'`. */
   show?: 'both' | 'privacy' | 'terms'
   /** Override the Privacy label (defaults to i18n `footer.privacyPolicy`). */
   privacyLabel?: ReactNode
   /** Override the Terms label (defaults to i18n `footer.termsOfService`). */
   termsLabel?: ReactNode
+  /** Additional links or content rendered beside the triggers. */
+  children?: ReactNode
 }
 
 /**
@@ -121,27 +125,32 @@ export interface LegalModalLinksProps extends UseLegalModalsOptions {
  */
 export function LegalModalLinks({
   linkClassName,
+  className,
   show = 'both',
   privacyLabel: privacyLabelProp,
   termsLabel: termsLabelProp,
+  children,
   ...opts
 }: LegalModalLinksProps): JSX.Element {
+  const cm = getClassMap()
   const privacyLabel = slot(privacyLabelProp)
   const termsLabel = slot(termsLabelProp)
   const { t } = useTranslation()
   const { openPrivacy, openTerms, modals } = useLegalModals(opts)
+  const buttonClassName = linkClassName || className ? cm.cn(linkClassName, className) : undefined
   return (
     <>
       {show !== 'terms' && (
-        <Pressable as="button" type="button" className={linkClassName} onClick={openPrivacy}>
+        <Pressable as="button" type="button" className={buttonClassName} onClick={openPrivacy}>
           {privacyLabel ?? t('footer.privacyPolicy', {}, { defaultValue: 'Privacy Policy' })}
         </Pressable>
       )}
       {show !== 'privacy' && (
-        <Pressable as="button" type="button" className={linkClassName} onClick={openTerms}>
+        <Pressable as="button" type="button" className={buttonClassName} onClick={openTerms}>
           {termsLabel ?? t('footer.termsOfService', {}, { defaultValue: 'Terms of Service' })}
         </Pressable>
       )}
+      {children}
       {modals}
     </>
   )

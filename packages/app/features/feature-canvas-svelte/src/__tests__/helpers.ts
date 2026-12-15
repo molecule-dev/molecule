@@ -4,7 +4,7 @@
  * @module
  */
 
-import type { Component } from 'svelte'
+import type { Component, Snippet } from 'svelte'
 import { flushSync, mount, unmount } from 'svelte'
 import { type Writable, writable } from 'svelte/store'
 
@@ -30,18 +30,20 @@ const instances: Array<{ unmount: () => Promise<void> }> = []
  *
  * @param component - The component to mount.
  * @param initial - Its initial props.
+ * @param children - Optional default snippet passed as children.
  * @returns Handles to update and unmount it.
  */
 export function mountValues<P extends object>(
   component: Component<P>,
   initial: NoInfer<P>,
+  children?: Snippet,
 ): MountedComponent<P> {
   const container = document.createElement('div')
   document.body.appendChild(container)
   const values = writable<P>(initial)
   const instance = mount(Host<P>, {
     target: container,
-    props: { component, values },
+    props: { component, values, children },
   })
   flushSync()
   const mounted: MountedComponent<P> = {

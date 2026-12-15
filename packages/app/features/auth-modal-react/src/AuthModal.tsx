@@ -150,6 +150,10 @@ export interface AuthModalProps {
    * for). Ignored in login mode.
    */
   captchaSolved?: boolean
+  /** Extra CSS classes merged onto the modal dialog element. Optional. */
+  className?: string
+  /** Extra content rendered at the end of the modal body. Optional. */
+  children?: ReactNode
 }
 
 /**
@@ -167,6 +171,8 @@ export function AuthModal({
   onAuthenticated,
   captchaSlot: captchaSlotProp,
   captchaSolved = true,
+  className,
+  children,
 }: AuthModalProps): JSX.Element {
   const captchaSlot = slot(captchaSlotProp)
   const { t } = useTranslation()
@@ -288,6 +294,7 @@ export function AuthModal({
           ? t('auth.modal.signupTitle', undefined, { defaultValue: 'Create your account' })
           : t('auth.modal.loginTitle', undefined, { defaultValue: 'Log in' })
       }
+      className={className}
       data-mol-id="auth-modal"
     >
       <Box
@@ -471,6 +478,7 @@ export function AuthModal({
             </Pressable>
           </>
         )}
+        {children}
       </Box>
     </Modal>
   )

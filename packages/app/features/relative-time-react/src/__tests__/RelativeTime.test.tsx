@@ -8,7 +8,7 @@
  * @module
  */
 
-import { act, createElement } from 'react'
+import { act, createElement, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 
@@ -43,13 +43,13 @@ afterEach(async () => {
  * @param props - Props over `RelativeTime`.
  * @returns The host element.
  */
-async function mount(props: Record<string, unknown>): Promise<HTMLElement> {
+async function mount(props: Record<string, unknown>, children?: ReactNode): Promise<HTMLElement> {
   const host = document.createElement('div')
   document.body.appendChild(host)
   const root = createRoot(host)
   mounted.push({ root, host })
   await act(async () => {
-    root.render(createElement(RelativeTime, { date: FIVE_MINUTES_AGO, ...props }))
+    root.render(createElement(RelativeTime, { date: FIVE_MINUTES_AGO, ...props }, children))
   })
   return host
 }
@@ -119,5 +119,19 @@ describe('RelativeTime locale', () => {
       formatOptions: { numeric: 'always' },
     })
     expect(merged.querySelector('time')?.textContent).toBe('5m ago')
+  })
+
+  it('renders children inside the time element', async () => {
+    const container = await mount(
+      {},
+      createElement('span', { 'data-testid': 'suffix' }, ' (edited)'),
+    )
+    const time = container.querySelector('time')
+    expect(time?.querySelector('[data-testid="suffix"]')?.textContent).toBe(' (edited)')
+  })
+
+  it('applies className onto the root element', async () => {
+    const container = await mount({ className: 'custom-rt' })
+    expect(container.querySelector('time')?.getAttribute('class')).toContain('custom-rt')
   })
 })

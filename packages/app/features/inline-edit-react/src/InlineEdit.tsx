@@ -25,6 +25,8 @@ export interface InlineEditProps {
   placeholder?: string
   /** Extra classes. */
   className?: string
+  /** Optional custom content rendered inside the read-state trigger. */
+  children?: ReactNode
 }
 
 /**
@@ -43,6 +45,7 @@ export function InlineEdit({
   renderRead,
   placeholder,
   className,
+  children,
 }: InlineEditProps): ReactNode {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -126,6 +129,7 @@ export function InlineEdit({
             {placeholder ?? t('inlineEdit.empty', {}, { defaultValue: 'Click to edit' })}
           </Text>
         )}
+        {children}
       </Pressable>
     )
   }

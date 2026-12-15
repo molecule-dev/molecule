@@ -156,6 +156,8 @@ export const StorefrontTopNav: Component<StorefrontTopNavProps> = (props) => {
           </ul>
         </Show>
 
+        {props.children}
+
         <div class={cm.cn(cm.flex({ align: 'center', gap: 4 }))} data-mol-id="nav-actions-01">
           <For each={actions()}>{renderAction}</For>
 

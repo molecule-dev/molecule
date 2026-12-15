@@ -52,6 +52,14 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 
 const { ProgressBar } = await import('../progress-bar.component.js')
 const { ProgressCard } = await import('../progress-card.component.js')
+const {
+  ProgressCardDescription,
+  ProgressCardFooter,
+  ProgressCardHeader,
+  ProgressCardHeading,
+  ProgressCardTitle,
+  ProgressCardValue,
+} = await import('../progress-card-parts.component.js')
 
 /** A mounted spec host: its DOM, a change-detection flush, a props setter, and a teardown. */
 interface Mounted {
@@ -76,13 +84,13 @@ interface Mounted {
  */
 async function mount(
   template: string,
-  component: Type<unknown>,
+  component: Type<unknown> | Type<unknown>[],
   props: Record<string, unknown> = {},
 ): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [component],
+    imports: Array.isArray(component) ? component : [component],
     changeDetection: ChangeDetectionStrategy.Eager,
     template,
   })(
@@ -136,7 +144,7 @@ const mounted: Mounted[] = []
  */
 const render = async (
   template: string,
-  component: Type<unknown>,
+  component: Type<unknown> | Type<unknown>[],
   props: Record<string, unknown> = {},
 ): Promise<Mounted> => {
   const m = await mount(template, component, props)
@@ -146,6 +154,10 @@ const render = async (
 
 /** The `ProgressBar` host template, binding every input. */
 const BAR = `<div mol-progress-bar [value]="p['value']" [max]="p['max']" [label]="p['label']" [valueLabel]="p['valueLabel']" [labelledBy]="p['labelledBy']" [describedBy]="p['describedBy']" [size]="p['size']" [color]="p['color']" [className]="p['className']"></div>`
+
+/** The `ProgressBar` host template with projected default content. */
+const barWith = (projected: string): string =>
+  `<div mol-progress-bar [value]="p['value']" [max]="p['max']" [label]="p['label']" [valueLabel]="p['valueLabel']" [labelledBy]="p['labelledBy']" [describedBy]="p['describedBy']" [size]="p['size']" [color]="p['color']" [className]="p['className']">${projected}</div>`
 
 /** The `ProgressCard` host template, binding the inputs and projecting `projected` content. */
 const card = (projected = ''): string =>
@@ -261,6 +273,16 @@ describe('ProgressBar', () => {
     const m = await render(BAR, ProgressBar as Type<unknown>, { value: 10, className: 'pb-cls' })
     expect(componentEl(m.host, '[mol-progress-bar]').getAttribute('class')).toContain('pb-cls')
   })
+
+  it('renders children below the track', async () => {
+    const m = await render(
+      barWith('<div data-pb-child>Extra info</div>'),
+      ProgressBar as Type<unknown>,
+      { value: 50 },
+    )
+    expect(m.host.innerHTML).toContain('data-pb-child')
+    expect(m.host.innerHTML).toContain('Extra info')
+  })
 })
 
 describe('ProgressCard', () => {
@@ -331,5 +353,57 @@ describe('ProgressCard', () => {
       className: 'pc-cls',
     })
     expect(componentEl(m.host, '[mol-progress-card]').getAttribute('class')).toContain('pc-cls')
+  })
+
+  it('renders custom children without legacy title or value props', async () => {
+    const m = await render(
+      card('<div data-custom>Custom body</div>'),
+      ProgressCard as Type<unknown>,
+      { className: 'custom-pc' },
+    )
+    expect(componentEl(m.host, '[mol-progress-card]').getAttribute('class')).toContain('custom-pc')
+    expect(m.host.innerHTML).toContain('Custom body')
+    expect(m.host.innerHTML).not.toContain('<h3')
+    expect(m.host.innerHTML).not.toContain('role="progressbar"')
+  })
+
+  it('composes compound sub-components with className and dataMolId', async () => {
+    const m = await render(
+      `<div mol-progress-card>
+        <div mol-progress-card-header className="hdr-cls" dataMolId="pc-hdr">
+          <div mol-progress-card-heading className="hdg-cls" dataMolId="pc-hdg">
+            <h3 mol-progress-card-title id="t1" className="ttl-cls" dataMolId="pc-ttl">Quota</h3>
+            <p mol-progress-card-description id="d1" className="dsc-cls" dataMolId="pc-dsc">Used space</p>
+          </div>
+          <span mol-progress-card-value className="val-cls" dataMolId="pc-val">75%</span>
+        </div>
+        <div mol-progress-bar [value]="75" labelledBy="t1" describedBy="d1"></div>
+        <div mol-progress-card-footer className="ftr-cls" dataMolId="pc-ftr">Resets monthly</div>
+      </div>`,
+      [
+        ProgressCard as Type<unknown>,
+        ProgressBar as Type<unknown>,
+        ProgressCardHeader as Type<unknown>,
+        ProgressCardHeading as Type<unknown>,
+        ProgressCardTitle as Type<unknown>,
+        ProgressCardDescription as Type<unknown>,
+        ProgressCardValue as Type<unknown>,
+        ProgressCardFooter as Type<unknown>,
+      ],
+    )
+    expect(m.host.innerHTML).toContain('hdr-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="pc-hdr"')
+    expect(m.host.innerHTML).toContain('hdg-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="pc-hdg"')
+    expect(m.host.innerHTML).toContain('ttl-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="pc-ttl"')
+    expect(m.host.innerHTML).toContain('dsc-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="pc-dsc"')
+    expect(m.host.innerHTML).toContain('val-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="pc-val"')
+    expect(m.host.innerHTML).toContain('ftr-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="pc-ftr"')
+    expect(m.host.innerHTML).toContain('aria-labelledby="t1"')
+    expect(m.host.innerHTML).toContain('aria-describedby="d1"')
   })
 })

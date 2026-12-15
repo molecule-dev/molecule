@@ -19,6 +19,8 @@ export interface TrendChipProps {
   variant?: 'subtle' | 'pill'
   /** Optional accessible label override. */
   ariaLabel?: string
+  /** Optional custom content rendered inside the chip. */
+  children?: ReactNode
   /** Extra classes. */
   className?: string
 }
@@ -48,6 +50,7 @@ export function TrendChip({
   prefix,
   variant = 'subtle',
   ariaLabel,
+  children,
   className,
 }: TrendChipProps): React.JSX.Element {
   const cm = getClassMap()
@@ -74,6 +77,7 @@ export function TrendChip({
         {Math.abs(delta)}
         {suffix}
       </Text>
+      {children}
     </Box>
   )
 }

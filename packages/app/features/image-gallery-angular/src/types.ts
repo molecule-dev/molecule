@@ -26,4 +26,6 @@ export interface ImageGalleryProps {
   alts?: string[]
   /** Extra classes on the outer wrapper. */
   className?: string
+  /** Optional custom content projected inside the gallery. */
+  children?: unknown
 }

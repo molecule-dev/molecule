@@ -9,8 +9,8 @@ import { Box, Pressable, Text } from '@molecule/app-ui-react/elements'
 export interface NoteCardProps {
   /** Note title. */
   title?: ReactNode
-  /** Note body text. */
-  body: ReactNode
+  /** Note body text (optional when composing with `children`). */
+  body?: ReactNode
   /**
    * Background tint (CSS colour). The documented note tints (yellow
    * `#fef9c3`, green `#dcfce7`, blue `#dbeafe`, red `#fee2e2`, amber
@@ -33,6 +33,8 @@ export interface NoteCardProps {
    * do not fire this.
    */
   onClick?: () => void
+  /** Composable children (e.g. `<NoteCardTitle>`, `<NoteCardBody>`, `<NoteCardFooter>`). */
+  children?: ReactNode
   /** Extra classes. */
   className?: string
 }
@@ -68,15 +70,17 @@ const tintTone = (color: string | undefined): ColorVariant | undefined =>
  */
 export function NoteCard({
   title: titleProp,
-  body,
+  body: bodyProp,
   color,
   pinned,
   modifiedAt,
   actions: actionsProp,
   onClick,
+  children,
   className,
 }: NoteCardProps): JSX.Element {
   const title = slot(titleProp)
+  const body = slot(bodyProp)
   const actions = slot(actionsProp)
   const { t } = useTranslation()
   const cm = getClassMap()
@@ -98,14 +102,16 @@ export function NoteCard({
           {title}
         </Text>
       )}
-      <Box
-        as="div"
-        id={title ? undefined : labelId}
-        className={cm.textSize('sm')}
-        webStyle={{ whiteSpace: 'pre-wrap' }}
-      >
-        {body}
-      </Box>
+      {body && (
+        <Box
+          as="div"
+          id={title ? undefined : labelId}
+          className={cm.textSize('sm')}
+          webStyle={{ whiteSpace: 'pre-wrap' }}
+        >
+          {body}
+        </Box>
+      )}
     </>
   )
   return (
@@ -149,6 +155,7 @@ export function NoteCard({
         </Text>
       )}
       {content}
+      {children}
       {(modifiedAt || actions) && (
         <Box as="footer" className={cm.flex({ align: 'center', justify: 'between', gap: 'sm' })}>
           {modifiedAt && (

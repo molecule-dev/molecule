@@ -20,6 +20,7 @@
 import { Component, ElementRef, inject, type OnChanges } from '@angular/core'
 
 import { getIcon, type IconData, type IconName } from '@molecule/app-icons'
+import { getClassMap, hasClassMap } from '@molecule/app-ui'
 
 /**
  * Props for `Icon`. In React every extra SVG/HTML attribute travels through the
@@ -56,7 +57,7 @@ const SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
     '[attr.stroke-width]': 'strokeAttrs().strokeWidth',
     '[attr.stroke-linecap]': 'strokeAttrs().strokeLinecap',
     '[attr.stroke-linejoin]': 'strokeAttrs().strokeLinejoin',
-    '[class]': 'className ?? null',
+    '[class]': 'rootClass()',
     // React's Icon takes these as props and never renders them. Angular keeps
     // an input written as a static attribute (`<svg mol-icon name="bug">`) on
     // the host as well, so the host removes them: the DOM is React's however
@@ -86,6 +87,13 @@ export class Icon implements OnChanges {
 
   /** Class name forwarded to the root `<svg>`. */
   className?: string
+
+  /** Resolve the root classes, including when a standalone icon has no styling bond. */
+  protected rootClass(): string | null {
+    return this.className && hasClassMap()
+      ? getClassMap().cn(this.className)
+      : (this.className ?? null)
+  }
 
   /**
    * A click handler forwarded to the root `<svg>` — React's rest spread

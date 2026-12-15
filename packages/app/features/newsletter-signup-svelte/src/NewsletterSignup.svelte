@@ -21,6 +21,7 @@
     buttonLabel,
     successContent,
     layout = 'inline',
+    children,
     className,
   }: NewsletterSignupProps = $props()
 
@@ -57,7 +58,7 @@
     submitting = true
     error = null
     try {
-      await onSubscribe(email)
+      await onSubscribe?.(email)
       submitted = true
       email = ''
     } catch (err: unknown) {
@@ -109,6 +110,7 @@
         {/if}
       </Button>
     </div>
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
     {#if error}
       <p class={cm.textSize('sm')}>{error}</p>
     {/if}

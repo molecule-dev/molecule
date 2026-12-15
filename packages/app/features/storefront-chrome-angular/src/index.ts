@@ -59,5 +59,6 @@
 
 export * from './storefront-announcement-bar.component.js'
 export * from './storefront-footer.component.js'
+export * from './storefront-footer-parts.component.js'
 export * from './storefront-top-nav.component.js'
 export * from './types.js'

@@ -1,7 +1,12 @@
 /**
  * Inbox / email message list row.
  *
- * Exports `<InboxRow>`.
+ * Pass children to `InboxRow` to compose a message without sender or subject props.
+ * `InboxRowBody`, `InboxRowSender`, `InboxRowSubject`, `InboxRowPreview`,
+ * `InboxRowLabels`, `InboxRowSelection` and `InboxRowTimestamp` provide styled
+ * regions. Each accepts children, `className` and `dataMolId`.
+ * With composed content alone, the row text names the open button. Put extra
+ * controls inside `InboxRowSelection` or `InboxRowLabels` to keep them clickable.
  *
  * @example
  * ```tsx

@@ -9,7 +9,7 @@
  * @module
  */
 
-import { defineComponent, h, type PropType, type VNode } from 'vue'
+import { defineComponent, h, type PropType, type VNode, type VNodeChild } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
 import { useTranslation } from '@molecule/app-vue'
@@ -58,8 +58,9 @@ export const LoyaltyTierBadge = defineComponent({
     size: { type: String as PropType<'sm' | 'md' | 'lg'>, default: 'md' },
     dataMolId: String,
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -180,6 +181,14 @@ export const LoyaltyTierBadge = defineComponent({
             ]
           : []
 
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? Array.isArray(props.children)
+            ? props.children
+            : [props.children]
+          : []
+
       return h(
         'div',
         {
@@ -207,6 +216,7 @@ export const LoyaltyTierBadge = defineComponent({
           h('div', { class: cm.flex({ direction: 'col', gap: 'xs' }), style: { flex: '1' } }, [
             h('span', { class: cm.cn(cm.textSize('sm'), cm.fontWeight('semibold')) }, [tierName]),
             ...status,
+            ...defaultChildren,
           ]),
         ],
       )

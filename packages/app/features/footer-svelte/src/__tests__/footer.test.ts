@@ -7,7 +7,14 @@
  * in-app through the router on an unmodified primary click.
  */
 import '@molecule/app-framework-conformance/ui/setup'
-import { type ComponentProps, flushSync, mount, unmount } from 'svelte'
+import {
+  type ComponentProps,
+  createRawSnippet,
+  flushSync,
+  mount,
+  type Snippet,
+  unmount,
+} from 'svelte'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { createSimpleI18nProvider } from '@molecule/app-i18n'
@@ -135,5 +142,13 @@ describe('AppFooter', () => {
     })
     expect(footer?.getAttribute('data-mol-id')).toBe('footer-x')
     expect(footer?.getAttribute('class')).toContain('ft-cls')
+  })
+
+  it('renders custom children inside the footer element', async () => {
+    const child: Snippet = createRawSnippet(() => ({
+      render: () => '<span data-testid="footer-child">Custom link</span>',
+    }))
+    const { footer } = render({ appName: 'Acme', aboutHref: '/about', children: child })
+    expect(footer?.querySelector('[data-testid="footer-child"]')?.textContent).toBe('Custom link')
   })
 })

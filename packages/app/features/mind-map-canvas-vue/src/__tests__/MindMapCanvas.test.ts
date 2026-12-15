@@ -251,4 +251,24 @@ describe('<MindMapCanvas>', () => {
       .left
     expect(radialA).not.toEqual(horizontalA)
   })
+
+  it('renders children and merges className onto the canvas wrapper', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(
+            MindMapCanvas,
+            { root: sample(), className: 'custom-mind-map' },
+            { default: () => h('div', { 'data-testid': 'mind-map-overlay' }, 'Minimap') },
+          ),
+      }),
+    )
+    app.mount(host)
+    apps.push(app)
+    const root = host.querySelector('[data-mol-id="mind-map-canvas"]')
+    expect(root?.className).toContain('custom-mind-map')
+    expect(root?.querySelector('[data-testid="mind-map-overlay"]')?.textContent).toBe('Minimap')
+  })
 })

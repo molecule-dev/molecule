@@ -23,7 +23,8 @@ import type { ActivityFeedItemProps } from './types.js'
  * `<div mol-avatar>` for `avatarSrc`, otherwise nothing — React's
  * `icon ?? (avatarSrc ? … : null)`. Node-valued fields are `ng-template`
  * references rendered through `NgTemplateOutlet`; string / number fields render
- * as text.
+ * as text. The component's children are projected as the element's default
+ * content, right after the body column (React's `{children}`).
  */
 @Component({
   selector: 'article[mol-activity-feed-item]',
@@ -37,7 +38,7 @@ import type { ActivityFeedItemProps } from './types.js'
   // nodes between inline elements, so the line's content is glued and the
   // single spaces React renders around the verb are explicit interpolations.
   // prettier-ignore
-  template: `<div [class]="leadingClasses()">@if (item.icon != null) {@if (isNode(item.icon)) {<ng-container [ngTemplateOutlet]="templateOf(item.icon)"></ng-container>}@else {{{ textOf(item.icon) }}}}@else if (item.avatarSrc) {<div mol-avatar [src]="item.avatarSrc" [size]="avatarSize()"></div>}</div><div [class]="bodyClasses()"><div [class]="lineClasses()"><span [class]="cm().fontWeight('semibold')">@if (isNode(item.actor)) {<ng-container [ngTemplateOutlet]="templateOf(item.actor)"></ng-container>}@else {{{ textOf(item.actor) }}}</span>@if (isNode(item.verb)) {{{ ' ' }}<ng-container [ngTemplateOutlet]="templateOf(item.verb)"></ng-container>{{ ' ' }}}@else {{{ ' ' + textOf(item.verb) + ' ' }}}@if (item.target) {<span [class]="cm().fontWeight('medium')">@if (isNode(item.target)) {<ng-container [ngTemplateOutlet]="templateOf(item.target)"></ng-container>}@else {{{ textOf(item.target) }}}</span>}<span [class]="timeClasses()">@if (isNode(item.timestamp)) {{{ ' · ' }}<ng-container [ngTemplateOutlet]="templateOf(item.timestamp)"></ng-container>}@else {{{ ' · ' + textOf(item.timestamp) }}}</span></div>@if (item.body) {<div [class]="bodyTextClasses()">@if (isNode(item.body)) {<ng-container [ngTemplateOutlet]="templateOf(item.body)"></ng-container>}@else {{{ textOf(item.body) }}}</div>}</div>`,
+  template: `<div [class]="leadingClasses()">@if (item.icon != null) {@if (isNode(item.icon)) {<ng-container [ngTemplateOutlet]="templateOf(item.icon)"></ng-container>}@else {{{ textOf(item.icon) }}}}@else if (item.avatarSrc) {<div mol-avatar [src]="item.avatarSrc" [size]="avatarSize()"></div>}</div><div [class]="bodyClasses()"><div [class]="lineClasses()"><span [class]="cm().fontWeight('semibold')">@if (isNode(item.actor)) {<ng-container [ngTemplateOutlet]="templateOf(item.actor)"></ng-container>}@else {{{ textOf(item.actor) }}}</span>@if (isNode(item.verb)) {{{ ' ' }}<ng-container [ngTemplateOutlet]="templateOf(item.verb)"></ng-container>{{ ' ' }}}@else {{{ ' ' + textOf(item.verb) + ' ' }}}@if (item.target) {<span [class]="cm().fontWeight('medium')">@if (isNode(item.target)) {<ng-container [ngTemplateOutlet]="templateOf(item.target)"></ng-container>}@else {{{ textOf(item.target) }}}</span>}<span [class]="timeClasses()">@if (isNode(item.timestamp)) {{{ ' · ' }}<ng-container [ngTemplateOutlet]="templateOf(item.timestamp)"></ng-container>}@else {{{ ' · ' + textOf(item.timestamp) }}}</span></div>@if (item.body) {<div [class]="bodyTextClasses()">@if (isNode(item.body)) {<ng-container [ngTemplateOutlet]="templateOf(item.body)"></ng-container>}@else {{{ textOf(item.body) }}}</div>}</div><ng-content></ng-content>`,
 })
 export class ActivityFeedItem {
   /** The row to render (required, as in React's props). */

@@ -46,6 +46,7 @@
     feedbackMs = 1500,
     molId = 'embed-snippet',
     className,
+    children,
   }: EmbedSnippetProps = $props()
 
   const cm = $derived(getClassMap())
@@ -242,4 +243,5 @@
     data-mol-id={`${molId}-code`}
     translate="no"
     class={cm.cn(cm.sp('px', 4), cm.sp('py', 3), cm.textSize('sm'))}><code>{rendered}</code></pre>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </section>

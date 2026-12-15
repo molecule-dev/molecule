@@ -28,6 +28,8 @@ export interface FilterBarProps {
   showLabels?: boolean
   /** Extra classes. */
   className?: string
+  /** Optional custom content rendered inside the filter bar root. */
+  children?: ReactNode
 }
 
 /**
@@ -45,6 +47,7 @@ export function FilterBar({
   actions,
   showLabels = false,
   className,
+  children,
 }: FilterBarProps): ReactElement {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -177,6 +180,7 @@ export function FilterBar({
         </Button>
       )}
       {actions}
+      {children}
     </Box>
   )
 }

@@ -46,6 +46,8 @@ export interface ChapterListProps {
   onSeek?: (startTime: number) => void
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional children rendered inside the root element (the default slot). */
+  children?: VNodeChild
   /** Optional trailing slot rendered at the right edge of each row (e.g. download button). */
   rowTrailing?: (chapter: Chapter) => VNodeChild
 }

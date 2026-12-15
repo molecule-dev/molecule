@@ -73,12 +73,14 @@ const read = <T>(value: Signal<T> | T): T => (isSignalValue(value) ? value() : v
     'renderLink',
     'label',
     'molId',
+    'className',
   ],
   template: `@if (open) {
     <mol-modal
       [open]="true"
       (close)="emitClose()"
       [size]="'lg'"
+      [className]="className"
       [initialFocus]="session.inputRef"
       [closeOnEscape]="false"
       [showCloseButton]="false"
@@ -114,6 +116,7 @@ const read = <T>(value: Signal<T> | T): T => (isSignalValue(value) ? value() : v
           [molId]="id()"
         />
       </div>
+      <ng-content></ng-content>
       <p [class]="cm().cn(cm().dialogFooter, cm().resultMeta)" [attr.data-mol-id]="id() + '-keys'">
         <kbd mol-kbd>↑</kbd> <kbd mol-kbd>↓</kbd> <kbd mol-kbd>↵</kbd> <kbd mol-kbd>esc</kbd>
         {{ keysText() }}
@@ -148,6 +151,8 @@ export class QuickSearchDialog<T extends ClientSearchDocument = ClientSearchDocu
   label?: string
   /** `data-mol-id` prefix. Defaults to `quick-search`. */
   molId?: string
+  /** Extra classes composed onto the dialog container. */
+  className?: string
 
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef)
 

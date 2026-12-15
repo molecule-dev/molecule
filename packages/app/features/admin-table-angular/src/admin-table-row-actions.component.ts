@@ -31,7 +31,9 @@ import type { AdminTableRowAction } from './types.js'
  * tokens, and the same DOM for the same input. The host IS the wrapper
  * `<div>` (`div[mol-admin-table-row-actions]`). Dismisses on an outside click
  * or Escape (from wherever focus sits); every item is a native button/link, so
- * the whole menu is keyboard-operable.
+ * the whole menu is keyboard-operable. The `className` input merges onto the
+ * host, and the element's default content (React's `children`) is projected
+ * after the trigger button, before the popover menu.
  *
  * A menu entry's `label` arrives as a `TemplateRef` (rendered with
  * `ngTemplateOutlet`) or as text.
@@ -40,12 +42,12 @@ import type { AdminTableRowAction } from './types.js'
   selector: 'div[mol-admin-table-row-actions]',
   standalone: true,
   imports: [NgTemplateOutlet],
-  inputs: ['row', 'actions', 'ariaLabel', 'stopActionPropagation'],
+  inputs: ['row', 'actions', 'ariaLabel', 'stopActionPropagation', 'className'],
   host: {
     '[class]': 'classes()',
   },
   // prettier-ignore
-  template: `<button type="button" [class]="triggerClasses()" aria-busy="false" [attr.aria-label]="resolvedAriaLabel()" aria-haspopup="menu" [attr.aria-expanded]="isOpen() ? 'true' : 'false'" data-mol-id="admin-table-row-actions-trigger" (click)="toggle($event)"><span [class]="iconClasses()" aria-hidden="true" data-icon="more_vert">more_vert</span></button>@if (isOpen()) {<div #popover [class]="popoverClasses()" [style]="popoverStyleText()"><div [class]="wrapperClasses()">@for (action of actions; track $index) {@if (hrefFor(action); as href) {<a [attr.href]="href" [class]="itemClasses(action)" [attr.data-mol-id]="dataMolIdFor(action)" (click)="close($event)">@if (isText(action.label)) { {{ labelText(action) }} } @else {<ng-container [ngTemplateOutlet]="labelTemplate(action)"></ng-container>}</a>} @else {<button [class]="itemClasses(action)" [attr.data-mol-id]="dataMolIdFor(action)" (click)="activate(action, $event)">@if (isText(action.label)) { {{ labelText(action) }} } @else {<ng-container [ngTemplateOutlet]="labelTemplate(action)"></ng-container>}</button>}}</div></div>}`,
+  template: `<button type="button" [class]="triggerClasses()" aria-busy="false" [attr.aria-label]="resolvedAriaLabel()" aria-haspopup="menu" [attr.aria-expanded]="isOpen() ? 'true' : 'false'" data-mol-id="admin-table-row-actions-trigger" (click)="toggle($event)"><span [class]="iconClasses()" aria-hidden="true" data-icon="more_vert">more_vert</span></button><ng-content></ng-content>@if (isOpen()) {<div #popover [class]="popoverClasses()" [style]="popoverStyleText()"><div [class]="wrapperClasses()">@for (action of actions; track $index) {@if (hrefFor(action); as href) {<a [attr.href]="href" [class]="itemClasses(action)" [attr.data-mol-id]="dataMolIdFor(action)" (click)="close($event)">@if (isText(action.label)) { {{ labelText(action) }} } @else {<ng-container [ngTemplateOutlet]="labelTemplate(action)"></ng-container>}</a>} @else {<button [class]="itemClasses(action)" [attr.data-mol-id]="dataMolIdFor(action)" (click)="activate(action, $event)">@if (isText(action.label)) { {{ labelText(action) }} } @else {<ng-container [ngTemplateOutlet]="labelTemplate(action)"></ng-container>}</button>}}</div></div>}`,
 })
 export class AdminTableRowActions<T = unknown> implements OnInit, OnDestroy {
   /** The row the menu belongs to. */
@@ -59,6 +61,8 @@ export class AdminTableRowActions<T = unknown> implements OnInit, OnDestroy {
   ariaLabel?: string
   /** Keep selection within a clickable row. */
   stopActionPropagation = false
+  /** Extra classes on the root wrapper (merged after its positioning class). */
+  className?: string
 
   /** The i18n handle (locale-reactive), read in an injection context. */
   private readonly i18n = useTranslation()
@@ -118,11 +122,11 @@ export class AdminTableRowActions<T = unknown> implements OnInit, OnDestroy {
   }
 
   /**
-   * The host wrapper's class list (React's `cn(position('relative'))`).
+   * The host wrapper's class list (React's `cn(position('relative'), className)`).
    * @returns The class string.
    */
   classes(): string {
-    return this.cm().cn(this.cm().position('relative'))
+    return this.cm().cn(this.cm().position('relative'), this.className)
   }
 
   /**

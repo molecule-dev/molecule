@@ -25,7 +25,7 @@ import { getClassMap } from '@molecule/app-ui'
 @Component({
   selector: 'div[mol-node-editor-section]',
   standalone: true,
-  inputs: ['label', 'children', 'trailing', 'gap', 'htmlFor'],
+  inputs: ['label', 'children', 'trailing', 'gap', 'htmlFor', 'className'],
   host: {
     '[class]': 'classes()',
   },
@@ -57,6 +57,8 @@ export class NodeEditorSection {
   htmlFor?: string
   /** Stack gap between section header and children (React's default `3` applied at read time). */
   gap?: 1 | 2 | 3 | 4 | 5 | 6 | 8
+  /** Extra classes merged onto the root wrapper. */
+  className?: string
 
   /**
    * The current class map.
@@ -87,7 +89,7 @@ export class NodeEditorSection {
    * @returns The class string.
    */
   classes(): string {
-    return this.cm().stack(this.gap ?? 3)
+    return this.cm().cn(this.cm().stack(this.gap ?? 3), this.className)
   }
 
   /**

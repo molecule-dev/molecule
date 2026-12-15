@@ -5,6 +5,8 @@
  * @module
  */
 
+import type { Snippet } from 'svelte'
+
 /**
  * Props for {@link PlanUpdated}. All optional — defaults reproduce the
  * original hardcoded copy, so existing `<PlanUpdated />` usages are unchanged.
@@ -41,4 +43,8 @@ export interface PlanUpdatedProps {
    * know is configured, or a manual back-office flow).
    */
   verify?: boolean
+  /** Additional content after the page's built-in content. */
+  children?: Snippet
+  /** Additional classes on the page root. */
+  className?: string
 }

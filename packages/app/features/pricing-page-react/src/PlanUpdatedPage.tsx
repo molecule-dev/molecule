@@ -28,6 +28,9 @@ export interface PlanUpdatedPageProps {
 
   /** Optional className applied to the outer wrapper. */
   className?: string
+
+  /** Additional content after the plan confirmation and its action. */
+  children?: ReactNode
 }
 
 /**
@@ -40,7 +43,7 @@ export interface PlanUpdatedPageProps {
  * @returns The rendered success page.
  */
 export function PlanUpdatedPage(props: PlanUpdatedPageProps): React.ReactElement {
-  const { planName, ctaLabel: ctaLabelProp, onCta, ctaHref, className } = props
+  const { planName, ctaLabel: ctaLabelProp, onCta, ctaHref, className, children } = props
   const ctaLabel = slot(ctaLabelProp)
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -95,6 +98,7 @@ export function PlanUpdatedPage(props: PlanUpdatedPageProps): React.ReactElement
           {cta}
         </Box>
       )}
+      {children}
     </Box>
   )
 }

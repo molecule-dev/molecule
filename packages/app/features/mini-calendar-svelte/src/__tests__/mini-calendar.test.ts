@@ -12,7 +12,7 @@
  * @module
  */
 
-import { mount, unmount } from 'svelte'
+import { createRawSnippet, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // A ClassMap proxy echoing each accessed member back as its token (e.g.
@@ -85,6 +85,24 @@ const render = (props: Record<string, unknown>): Mounted => {
 }
 
 describe('MiniCalendar', () => {
+  it('renders children after the day grid and merges className on the calendar', () => {
+    const { target } = render({
+      month: march2026,
+      className: 'training-calendar',
+      children: createRawSnippet(() => ({ render: () => '<small>Training days</small>' })),
+    })
+    const root = target.firstElementChild
+    expect(root?.className).toBe('stack training-calendar')
+    expect(root?.querySelector(':scope > div + small')?.textContent).toBe('Training days')
+    const plainCalendar = render({ month: march2026 }).target.firstElementChild
+    const grid = plainCalendar?.lastElementChild
+    expect(grid?.querySelectorAll('button')).toHaveLength(42)
+    const tail = document.createRange()
+    tail.selectNodeContents(plainCalendar!)
+    tail.setStartAfter(grid!)
+    expect(tail.toString()).toBe('')
+  })
+
   it('renders the visible month name in the header', () => {
     const markup = render({ month: march2026, locale: 'en-US' }).target.innerHTML
     expect(markup).toContain('March 2026')

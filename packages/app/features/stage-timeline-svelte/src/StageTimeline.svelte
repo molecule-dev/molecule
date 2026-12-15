@@ -18,7 +18,7 @@
   import { statusOf } from './status.js'
   import type { StageStatus, StageTimelineProps, StageTimelineStage } from './types.js'
 
-  let { stages, currentIndex, dataMolId, className }: StageTimelineProps = $props()
+  let { stages, currentIndex, dataMolId, className, children }: StageTimelineProps = $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
@@ -200,4 +200,5 @@
       </div>
     {/each}
   {/if}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

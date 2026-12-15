@@ -213,6 +213,7 @@ export const ExifPanel: Component<ExifPanelProps> = (props) => {
         </h3>
       </header>
       <dl data-mol-id="exif-panel-list">{rows()}</dl>
+      {props.children}
     </aside>
   )
 }

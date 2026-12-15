@@ -50,8 +50,9 @@ export const Stepper = defineComponent({
       default: undefined,
     },
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
 
     /**
@@ -77,6 +78,14 @@ export const Stepper = defineComponent({
     }
 
     return (): VNode => {
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? Array.isArray(props.children)
+            ? props.children
+            : [props.children]
+          : []
+
       if (props.variant === 'bar') {
         const pct =
           props.steps.length === 1 ? 100 : (props.currentStep / (props.steps.length - 1)) * 100
@@ -104,6 +113,7 @@ export const Stepper = defineComponent({
               ),
             ),
           ),
+          ...defaultChildren,
         ])
       }
 
@@ -118,35 +128,38 @@ export const Stepper = defineComponent({
               props.className,
             ),
           },
-          props.steps.map((s, i) => {
-            const st = statusOf(i, s.status)
-            return h(
-              'button',
-              {
-                key: s.id,
-                type: 'button',
-                'data-mol-id': `stepper-step-${s.id}`,
-                onClick:
-                  st === 'completed' && props.onStepClick
-                    ? () => props.onStepClick?.(s.id, i)
-                    : undefined,
-                'aria-current': st === 'current' ? 'step' : undefined,
-                // Doc contract: in `cards` only completed steps are clickable,
-                // every other step renders disabled.
-                disabled: !props.onStepClick || st !== 'completed',
-                class: cm.cn(cm.flex1, cm.sp('p', 3), cm.stack(1)),
-              },
-              [
-                h('span', { class: cm.cn(cm.textSize('xs'), cm.fontWeight('semibold')) }, [
-                  `${i + 1}. `,
-                  s.label,
-                ]),
-                s.description
-                  ? h('span', { class: cm.textSize('xs') }, labelOf(s.description))
-                  : null,
-              ],
-            )
-          }),
+          [
+            ...props.steps.map((s, i) => {
+              const st = statusOf(i, s.status)
+              return h(
+                'button',
+                {
+                  key: s.id,
+                  type: 'button',
+                  'data-mol-id': `stepper-step-${s.id}`,
+                  onClick:
+                    st === 'completed' && props.onStepClick
+                      ? () => props.onStepClick?.(s.id, i)
+                      : undefined,
+                  'aria-current': st === 'current' ? 'step' : undefined,
+                  // Doc contract: in `cards` only completed steps are clickable,
+                  // every other step renders disabled.
+                  disabled: !props.onStepClick || st !== 'completed',
+                  class: cm.cn(cm.flex1, cm.sp('p', 3), cm.stack(1)),
+                },
+                [
+                  h('span', { class: cm.cn(cm.textSize('xs'), cm.fontWeight('semibold')) }, [
+                    `${i + 1}. `,
+                    s.label,
+                  ]),
+                  s.description
+                    ? h('span', { class: cm.textSize('xs') }, labelOf(s.description))
+                    : null,
+                ],
+              )
+            }),
+            ...defaultChildren,
+          ],
         )
       }
 
@@ -161,56 +174,62 @@ export const Stepper = defineComponent({
             props.className,
           ),
         },
-        props.steps.map((s, i) => {
-          const st = statusOf(i, s.status)
-          const isLast = i === props.steps.length - 1
-          return h(
-            'div',
-            {
-              key: s.id,
-              class: cm.cn(cm.flex({ align: 'center', gap: 'sm' }), !isLast ? cm.flex1 : undefined),
-            },
-            [
-              h(
-                'button',
-                {
-                  type: 'button',
-                  'data-mol-id': `stepper-step-${s.id}`,
-                  // Doc contract: in `dots` the handler fires for ANY step.
-                  // With no handler the dot is a non-interactive indicator.
-                  onClick: props.onStepClick ? () => props.onStepClick?.(s.id, i) : undefined,
-                  disabled: !props.onStepClick,
-                  'aria-current': st === 'current' ? 'step' : undefined,
-                  class: cm.cn(
-                    cm.w(8),
-                    cm.h(8),
-                    cm.roundedFull,
-                    cm.flex({ align: 'center', justify: 'center' }),
-                    cm.cn(cm.textSize('xs'), cm.fontWeight('bold')),
-                  ),
-                },
-                [st === 'completed' ? '✓' : i + 1],
-              ),
-              h(
-                'span',
-                {
-                  class: cm.cn(
-                    cm.textSize('xs'),
-                    st === 'current' ? cm.fontWeight('semibold') : cm.fontWeight('medium'),
-                  ),
-                },
-                labelOf(s.label),
-              ),
-              !isLast && props.orientation === 'horizontal'
-                ? h('span', {
-                    'aria-hidden': true,
-                    class: cm.cn(cm.flex1, cm.h(0)),
-                    style: { borderTop: '1px solid currentColor', opacity: 0.2 },
-                  })
-                : null,
-            ],
-          )
-        }),
+        [
+          ...props.steps.map((s, i) => {
+            const st = statusOf(i, s.status)
+            const isLast = i === props.steps.length - 1
+            return h(
+              'div',
+              {
+                key: s.id,
+                class: cm.cn(
+                  cm.flex({ align: 'center', gap: 'sm' }),
+                  !isLast ? cm.flex1 : undefined,
+                ),
+              },
+              [
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'data-mol-id': `stepper-step-${s.id}`,
+                    // Doc contract: in `dots` the handler fires for ANY step.
+                    // With no handler the dot is a non-interactive indicator.
+                    onClick: props.onStepClick ? () => props.onStepClick?.(s.id, i) : undefined,
+                    disabled: !props.onStepClick,
+                    'aria-current': st === 'current' ? 'step' : undefined,
+                    class: cm.cn(
+                      cm.w(8),
+                      cm.h(8),
+                      cm.roundedFull,
+                      cm.flex({ align: 'center', justify: 'center' }),
+                      cm.cn(cm.textSize('xs'), cm.fontWeight('bold')),
+                    ),
+                  },
+                  [st === 'completed' ? '✓' : i + 1],
+                ),
+                h(
+                  'span',
+                  {
+                    class: cm.cn(
+                      cm.textSize('xs'),
+                      st === 'current' ? cm.fontWeight('semibold') : cm.fontWeight('medium'),
+                    ),
+                  },
+                  labelOf(s.label),
+                ),
+                !isLast && props.orientation === 'horizontal'
+                  ? h('span', {
+                      'aria-hidden': true,
+                      class: cm.cn(cm.flex1, cm.h(0)),
+                      style: { borderTop: '1px solid currentColor', opacity: 0.2 },
+                    })
+                  : null,
+              ],
+            )
+          }),
+          ...defaultChildren,
+        ],
       )
     }
   },

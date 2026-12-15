@@ -147,8 +147,9 @@ export const StageTimeline = defineComponent({
     currentIndex: { type: Number, required: true },
     dataMolId: String,
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -227,6 +228,13 @@ export const StageTimeline = defineComponent({
     }
 
     return (): VNode => {
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? Array.isArray(props.children)
+            ? props.children
+            : [props.children]
+          : []
       const attributes: Record<string, unknown> = {
         class: cm.cn(props.className),
         role: 'list',
@@ -234,7 +242,7 @@ export const StageTimeline = defineComponent({
         'data-mol-id': props.dataMolId ?? 'stage-timeline',
       }
 
-      if (props.stages.length === 0) return h('div', attributes)
+      if (props.stages.length === 0) return h('div', attributes, defaultChildren)
 
       // Total fill ratio: how full the connector rail should be (0–1).
       const denom = Math.max(1, props.stages.length - 1)
@@ -286,6 +294,7 @@ export const StageTimeline = defineComponent({
           ],
         ),
         ...props.stages.map((stage, i) => stageDot(stage, i)),
+        ...defaultChildren,
       ])
     }
   },

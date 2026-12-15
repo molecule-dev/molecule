@@ -123,6 +123,7 @@ export const TabFilter: Component<TabFilterProps> = (props) => {
           )
         }}
       </For>
+      {props.children}
     </div>
   )
 }

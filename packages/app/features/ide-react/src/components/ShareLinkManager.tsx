@@ -24,7 +24,7 @@
  * @module
  */
 
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { copyTextWithFallback } from '@molecule/app-clipboard'
@@ -56,6 +56,8 @@ function pageOrigin(): string {
  * @returns The rendered manager.
  */
 export function ShareLinkManager({
+  children,
+  className,
   projectId,
   canManage = true,
   canCreate = canManage,
@@ -66,6 +68,8 @@ export function ShareLinkManager({
   onCreated,
   onRevoked,
 }: {
+  children?: ReactNode
+  className?: string
   projectId: string
   /**
    * Umbrella default for {@link canCreate} and {@link canRevoke}. A caller who
@@ -224,14 +228,22 @@ export function ShareLinkManager({
 
   if (loading) {
     return (
-      <div data-mol-id="share-links-loading" className={cm.cn(cm.textMuted, cm.textSize('sm'))}>
+      <div
+        data-mol-id="share-links-loading"
+        className={cm.cn(cm.textMuted, cm.textSize('sm'), className)}
+      >
         {t('ide.chat.share.loading', undefined, { defaultValue: 'Loading…' })}
+        {children}
       </div>
     )
   }
 
   return (
-    <div data-mol-id="share-links" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <div
+      className={cm.cn(className) || undefined}
+      data-mol-id="share-links"
+      style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
+    >
       {hasLink &&
         links.map((link) => {
           const url = buildShareUrl(link, pageOrigin())
@@ -375,6 +387,7 @@ export function ShareLinkManager({
           {error}
         </div>
       )}
+      {children}
     </div>
   )
 }

@@ -72,13 +72,13 @@ interface Mounted {
  * @param props - The props object the template binds as `p['name']`.
  * @returns The mounted host.
  */
-async function mount(props: Record<string, unknown> = {}): Promise<Mounted> {
+async function mount(props: Record<string, unknown> = {}, content = ''): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
     imports: [TypingIndicator as Type<unknown>],
     changeDetection: ChangeDetectionStrategy.Eager,
-    template: `<mol-typing-indicator [visible]="p['visible']" [dotSize]="p['dotSize']" [durationMs]="p['durationMs']" [ariaLabel]="p['ariaLabel']" [className]="p['className']" />`,
+    template: `<mol-typing-indicator [visible]="p['visible']" [dotSize]="p['dotSize']" [durationMs]="p['durationMs']" [ariaLabel]="p['ariaLabel']" [className]="p['className']">${content}</mol-typing-indicator>`,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -265,6 +265,13 @@ describe('TypingIndicator', () => {
     const m = await mount({ className: 'ti-cls' })
     mounted.push(m)
     expect(m.host.innerHTML).toContain('ti-cls')
+  })
+
+  it('renders custom children alongside the dots', async () => {
+    const m = await mount({}, '<span data-label="typing">Alice</span>')
+    mounted.push(m)
+    expect(m.host.innerHTML).toContain('data-label="typing"')
+    expect(m.host.innerHTML).toContain('Alice')
   })
 
   it('uses the ClassMap pulse recipe through the UI element', async () => {

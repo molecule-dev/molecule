@@ -22,6 +22,7 @@
     locale,
     isDisabled,
     className,
+    children,
   }: MiniCalendarProps = $props()
 
   const { t } = useTranslation()
@@ -115,6 +116,8 @@
   const disabled = (d: Date): boolean => isDisabled?.(d) ?? false
 </script>
 
+<!-- Keep projected content adjacent to the grid so an empty slot adds no whitespace. -->
+<!-- prettier-ignore -->
 <div class={cm.cn(cm.stack(2), className)}>
   <header class={cm.flex({ justify: 'between', align: 'center', gap: 'sm' })}>
     <Button
@@ -164,5 +167,5 @@
         style={outOfMonth(d) ? 'opacity:0.3' : undefined}>{d.getDate()}</button
       >
     {/each}
-  </div>
+  </div>{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

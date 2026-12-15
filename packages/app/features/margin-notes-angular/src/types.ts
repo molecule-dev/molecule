@@ -93,6 +93,8 @@ export interface MarginNotesProps {
    * after `style`. The notes layout's own max width still wins.
    */
   webStyle?: Record<string, string | number | undefined>
+  /** Optional content projected after the document rows inside the layout container. */
+  children?: unknown
 }
 
 /** One row of the layout: a run of blocks and the notes shown beside it. */

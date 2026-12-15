@@ -37,6 +37,8 @@ export interface OrderTimelineProps {
   eta?: unknown
   /** Layout orientation. Defaults to `'horizontal'`. */
   orientation?: 'horizontal' | 'vertical'
+  /** Optional composable children projected into the timeline wrapper. */
+  children?: unknown
   /** Extra classes on the outer wrapper. */
   className?: string
 }

@@ -35,6 +35,11 @@ export interface SettingsActionsBarProps {
    * last-edited info). Passed as a prop or as the `leading` slot.
    */
   leading?: VNodeChild
+  /**
+   * Additional action elements or custom content rendered alongside the action
+   * buttons. Passed as a prop or as the default slot.
+   */
+  children?: VNodeChild
   /** Custom label for the Save button (overrides the translated default `'Save changes'`). */
   saveLabel?: string
   /** Custom label for the Save button while `loading` is true (overrides `'Saving…'`). */

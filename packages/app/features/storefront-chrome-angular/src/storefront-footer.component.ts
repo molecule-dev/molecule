@@ -47,7 +47,7 @@ import type { FooterColumn } from './types.js'
   inputs: ['brand', 'tagline', 'columns', 'copyright', 'className'],
   host: { '[class]': 'classes()' },
   // prettier-ignore
-  template: `<div [class]="columnsClasses()"><div [class]="brandColClasses()"><div [class]="brandClasses()">@if (brandTemplate(); as brandTpl) {<ng-container [ngTemplateOutlet]="brandTpl"></ng-container>}@if (hasTextBrand()) {<ng-container>{{ brand }}</ng-container>}<span #brandSlot><ng-content select="[slot=brand]"></ng-content></span></div><p #taglineParagraph [class]="taglineClasses()">@if (taglineTemplate(); as taglineTpl) {<ng-container [ngTemplateOutlet]="taglineTpl"></ng-container>}@if (hasTextTagline()) {<ng-container>{{ tagline }}</ng-container>}<span #taglineSlot><ng-content select="[slot=tagline]"></ng-content></span></p></div>@for (col of columns; track $index) {<div><h4 [class]="headingClasses()">@if (isTemplate(col.heading)) {<ng-container [ngTemplateOutlet]="asTemplate(col.heading)"></ng-container>}@if (hasText(col.heading)) {<ng-container>{{ headingText(col) }}</ng-container>}</h4><ul [class]="linkListClasses()">@for (link of col.links; track link.to) {<li><a [molLink]="link.to" [class]="linkClasses()">@if (isTemplate(link.label)) {<ng-container [ngTemplateOutlet]="asTemplate(link.label)"></ng-container>}@if (hasText(link.label)) {<ng-container>{{ linkText(link) }}</ng-container>}</a></li>}</ul></div>}</div><div [class]="dividerClasses()"><p [class]="copyrightClasses()">@if (copyrightTemplate(); as copyrightTpl) {<ng-container [ngTemplateOutlet]="copyrightTpl"></ng-container>}@if (hasTextCopyright()) {<ng-container>{{ copyright }}</ng-container>}<span #copyrightSlot><ng-content select="[slot=copyright]"></ng-content></span></p></div>`,
+  template: `<div #legacyColumns [class]="columnsClasses()"><div [class]="brandColClasses()"><div [class]="brandClasses()">@if (brandTemplate(); as brandTpl) {<ng-container [ngTemplateOutlet]="brandTpl"></ng-container>}@if (hasTextBrand()) {<ng-container>{{ brand }}</ng-container>}<span #brandSlot><ng-content select="[slot=brand]"></ng-content></span></div><p #taglineParagraph [class]="taglineClasses()">@if (taglineTemplate(); as taglineTpl) {<ng-container [ngTemplateOutlet]="taglineTpl"></ng-container>}@if (hasTextTagline()) {<ng-container>{{ tagline }}</ng-container>}<span #taglineSlot><ng-content select="[slot=tagline]"></ng-content></span></p></div>@for (col of columns ?? []; track $index) {<div><h4 [class]="headingClasses()">@if (isTemplate(col.heading)) {<ng-container [ngTemplateOutlet]="asTemplate(col.heading)"></ng-container>}@if (hasText(col.heading)) {<ng-container>{{ headingText(col) }}</ng-container>}</h4><ul [class]="linkListClasses()">@for (link of col.links; track link.to) {<li><a [molLink]="link.to" [class]="linkClasses()">@if (isTemplate(link.label)) {<ng-container [ngTemplateOutlet]="asTemplate(link.label)"></ng-container>}@if (hasText(link.label)) {<ng-container>{{ linkText(link) }}</ng-container>}</a></li>}</ul></div>}</div><div #legacyDivider [class]="dividerClasses()"><p [class]="copyrightClasses()">@if (copyrightTemplate(); as copyrightTpl) {<ng-container [ngTemplateOutlet]="copyrightTpl"></ng-container>}@if (hasTextCopyright()) {<ng-container>{{ copyright }}</ng-container>}<span #copyrightSlot><ng-content select="[slot=copyright]"></ng-content></span></p></div><div #childrenSlot><ng-content></ng-content></div>`,
 })
 export class StorefrontFooter {
   /** The brand mark — a text input, or `[slot=brand]` projected content. */
@@ -61,6 +61,12 @@ export class StorefrontFooter {
   /** Extra classes on the footer. */
   className?: string
 
+  /** The legacy columns wrapper (omitted when composing purely with children). */
+  @ViewChild('legacyColumns') private legacyColumns?: ElementRef<HTMLDivElement>
+  /** The legacy divider/copyright wrapper (omitted when composing purely with children). */
+  @ViewChild('legacyDivider') private legacyDivider?: ElementRef<HTMLDivElement>
+  /** Captures default projected children so they render directly inside the footer. */
+  @ViewChild('childrenSlot') private childrenSlot?: ElementRef<HTMLDivElement>
   /** The brand slot's capture point (projected content renders bare in place). */
   @ViewChild('brandSlot') private brandSlot?: ElementRef<HTMLElement>
   /** The tagline slot's capture point (projected content renders bare in place). */
@@ -80,35 +86,53 @@ export class StorefrontFooter {
 
   /**
    * Renders each slot's content bare in its place and takes the capture spans
-   * out of the page, and keeps the tagline paragraph only while it renders a
-   * text input, a template or projected content (React renders no paragraph
-   * for a falsy `tagline`).
+   * out of the page, keeps the tagline paragraph only while it renders content,
+   * and omits the legacy grid/divider wrappers when composing purely with default
+   * children.
    *
    * @param hasContent - Reads whether a slot has content.
    */
   private placeSlots(hasContent: SlotReader): void {
     const brand = this.brandSlot?.nativeElement
+    const tagline = this.taglineSlot?.nativeElement
+    const copyright = this.copyrightSlot?.nativeElement
+    const paragraph = this.taglineParagraph?.nativeElement
+    const childrenSlot = this.childrenSlot?.nativeElement
+
+    const brandHas =
+      this.hasTextBrand() || this.brandTemplate() !== null || (brand ? hasContent(brand) : false)
+    const taglineHas =
+      this.hasTextTagline() ||
+      this.taglineTemplate() !== null ||
+      (tagline ? hasContent(tagline) : false)
+    const copyrightHas =
+      this.hasTextCopyright() ||
+      this.copyrightTemplate() !== null ||
+      (copyright ? hasContent(copyright) : false)
+    const hasChildren = hasContent(childrenSlot)
+    const hasLegacy = brandHas || taglineHas || copyrightHas || this.columns !== undefined
+    const showLegacy = !hasChildren || hasLegacy
+
     if (brand) {
-      hasContent(brand)
       placeContentBefore(brand, brand)
       setElementPresent(brand, false)
     }
-    const copyright = this.copyrightSlot?.nativeElement
     if (copyright) {
-      hasContent(copyright)
       placeContentBefore(copyright, copyright)
       setElementPresent(copyright, false)
     }
-    const tagline = this.taglineSlot?.nativeElement
-    const paragraph = this.taglineParagraph?.nativeElement
-    if (tagline && paragraph) {
-      setElementPresent(
-        paragraph,
-        this.hasTextTagline() || this.taglineTemplate() !== null || hasContent(tagline),
-      )
+    if (tagline) {
       placeContentBefore(tagline, tagline)
       setElementPresent(tagline, false)
     }
+    if (childrenSlot) {
+      placeContentBefore(childrenSlot, childrenSlot)
+      setElementPresent(childrenSlot, false)
+    }
+    // Inner tagline paragraph first, so detaching legacyColumns never loses its state.
+    setElementPresent(paragraph, showLegacy && taglineHas)
+    setElementPresent(this.legacyColumns?.nativeElement, showLegacy)
+    setElementPresent(this.legacyDivider?.nativeElement, showLegacy)
   }
 
   /**

@@ -51,6 +51,7 @@ import type { Chapter } from './types.js'
         [class]="emptyRootClasses()"
       >
         <p [class]="emptyMessageClasses()" data-mol-id="chapter-list-empty">{{ emptyLabel() }}</p>
+        <ng-container [ngTemplateOutlet]="projectedChildren"></ng-container>
       </div>
     } @else {
       <ul
@@ -94,8 +95,10 @@ import type { Chapter } from './types.js'
             }
           </li>
         }
+        <ng-container [ngTemplateOutlet]="projectedChildren"></ng-container>
       </ul>
     }
+    <ng-template #projectedChildren><ng-content></ng-content></ng-template>
     <ng-template #rowBody let-chapter="chapter" let-active="isActive">
       <div [class]="rowContentClasses()" data-mol-id="chapter-list-row-content">
         <div

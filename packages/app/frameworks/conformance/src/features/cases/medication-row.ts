@@ -161,7 +161,52 @@ export const medicationRowFeature: FeatureCases = {
           },
           interactions: [{ type: 'locale', locale: 'en-XA' }],
         },
+        {
+          name: 'children compose the row without legacy wrappers',
+          props: { className: 'custom-row' },
+          children: [
+            {
+              component: 'MedicationRowBody',
+              children: [
+                {
+                  component: 'MedicationRowHeader',
+                  children: [
+                    { component: 'MedicationRowName', children: ['Lisinopril'] },
+                    { component: 'MedicationRowDosage', children: ['10mg'] },
+                  ],
+                },
+                {
+                  component: 'MedicationRowInstructions',
+                  children: ['Take with water'],
+                },
+                {
+                  component: 'MedicationRowMeta',
+                  children: [{ tag: 'span', children: ['Dr. Sarah Chen'] }],
+                },
+              ],
+            },
+            {
+              component: 'MedicationRowActions',
+              children: [{ tag: 'button', attrs: { type: 'button' }, children: ['Mark taken'] }],
+            },
+          ],
+        },
+        {
+          name: 'custom children follow legacy medication content',
+          props: { name: 'Lisinopril', dosage: '10mg' },
+          children: [{ tag: 'em', children: ['Refill reminder'] }],
+        },
       ],
     },
+    ...['Body', 'Header', 'Name', 'Dosage', 'Instructions', 'Meta', 'Actions'].map((region) => ({
+      component: `MedicationRow${region}`,
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'custom-region', dataMolId: 'medication-region' },
+          children: [{ tag: 'strong', children: [region] }],
+        },
+      ],
+    })),
   ],
 }

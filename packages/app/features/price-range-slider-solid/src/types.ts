@@ -23,6 +23,8 @@ export interface PriceRangeSliderProps {
   formatValue?: (n: number) => string
   /** Optional label above. */
   label?: JSX.Element
+  /** Additional content below the slider controls. */
+  children?: JSX.Element
   /** Extra classes. */
   className?: string
 }

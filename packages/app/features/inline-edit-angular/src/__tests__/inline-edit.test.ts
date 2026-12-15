@@ -144,6 +144,17 @@ describe('InlineEdit (read state)', () => {
     expect(markup).toContain('ie-cls')
   })
 
+  it('renders children in the read state', async () => {
+    const m = await mount(
+      `<mol-inline-edit [value]="p['value']" [onSubmit]="p['onSubmit']"><span data-child>Edit icon</span></mol-inline-edit>`,
+      { value: 'Hello', onSubmit: () => {} },
+    )
+    mounted.push(m)
+    expect(m.host.innerHTML).toContain('Hello')
+    expect(m.host.innerHTML).toContain('data-child=""')
+    expect(m.host.innerHTML).toContain('Edit icon')
+  })
+
   it('shows and removes the read-state wrapper in the pass where the consumer @if adds and removes its content', async () => {
     const m = await mount(
       `<div>@if (p['on']) {<mol-inline-edit [value]="'Hello'"></mol-inline-edit>}</div>`,

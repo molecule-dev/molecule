@@ -44,6 +44,8 @@ export interface ChapterListProps {
   onSeek?: (startTime: number) => void
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional children rendered inside the root element after the chapter rows or empty message. */
+  children?: ReactNode
   /** Optional trailing slot rendered at the right edge of each row (e.g. download button). */
   rowTrailing?: (chapter: Chapter) => ReactNode
 }
@@ -102,7 +104,7 @@ export function findActiveChapterIndex(chapters: Chapter[], currentTime: number)
  * @returns The chapter-list element.
  */
 export function ChapterList(props: ChapterListProps): ReactNode {
-  const { chapters, currentTime, onSeek, className, rowTrailing } = props
+  const { chapters, currentTime, onSeek, className, rowTrailing, children } = props
   const cm = getClassMap()
   const { t } = useTranslation()
 
@@ -126,6 +128,7 @@ export function ChapterList(props: ChapterListProps): ReactNode {
         <Text as="p" className={cm.cn(cm.textSize('sm'))} data-mol-id="chapter-list-empty">
           {emptyLabel}
         </Text>
+        {children}
       </Box>
     )
   }
@@ -275,6 +278,7 @@ export function ChapterList(props: ChapterListProps): ReactNode {
           </Box>
         )
       })}
+      {children}
     </Box>
   )
 }

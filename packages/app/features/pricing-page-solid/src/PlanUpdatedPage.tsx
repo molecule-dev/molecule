@@ -78,6 +78,7 @@ export const PlanUpdatedPage: Component<PlanUpdatedPageProps> = (props) => {
           </Show>
         )}
       </ResolveNode>
+      {props.children}
     </section>
   )
 }

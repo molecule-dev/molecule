@@ -44,4 +44,5 @@
  */
 
 export * from './QuizCard.js'
+export * from './QuizCardParts.js'
 export * from './types.js'

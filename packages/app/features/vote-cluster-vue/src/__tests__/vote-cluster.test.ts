@@ -138,6 +138,31 @@ describe('<VoteCluster>', () => {
       const { host } = mount({ score: 0, dataMolId: 'post-vote', onVote: () => {} })
       expect(host.querySelector('[role="group"]')?.getAttribute('data-mol-id')).toBe('post-vote')
     })
+
+    it('renders children and merges className', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const app = createApp(
+        defineComponent({
+          render: () =>
+            h(VoteCluster, { score: 7, className: 'custom-vc', onVote: () => {} }, () => [
+              h('span', { 'data-extra': '' }, 'Hot'),
+            ]),
+        }),
+      )
+      app.mount(host)
+      mounted.push({
+        host,
+        setProps: async () => {},
+        destroy: () => {
+          app.unmount()
+          host.remove()
+        },
+      })
+      const group = host.querySelector('[role="group"]')
+      expect(group?.getAttribute('class')).toContain('custom-vc')
+      expect(group?.innerHTML).toContain('Hot')
+    })
   })
 
   describe('uncontrolled mode', () => {

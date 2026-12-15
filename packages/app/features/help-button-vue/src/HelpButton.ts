@@ -82,6 +82,7 @@ export const HelpButton = defineComponent({
     },
     hasNotification: { type: Boolean, default: false },
     className: { type: String, default: undefined },
+    children: null,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -91,9 +92,9 @@ export const HelpButton = defineComponent({
     return (): VNode => {
       const dim = SIZE_MAP[props.size]
       const ariaLabel = props.label ?? t('helpButton.label', {}, { defaultValue: 'Help' })
-      // React's `slot(iconProp) ?? "?"`: an empty icon list renders nothing, so
-      // the default "?" shows instead.
+      // React's `slot(iconProp)` / `slot(children)`: empty lists fall back to "?".
       const iconNodes = toChildArray(slotOrProp(slots.icon, props.icon))
+      const defaultChildren = toChildArray(slotOrProp(slots.default, props.children))
       const content = h(
         'span',
         {
@@ -105,9 +106,10 @@ export const HelpButton = defineComponent({
           style: 'width: 100%; height: 100%',
         },
         [
-          ...(iconNodes.length > 0
-            ? iconNodes
-            : [
+          ...iconNodes,
+          ...defaultChildren,
+          ...(iconNodes.length === 0 && defaultChildren.length === 0
+            ? [
                 h(
                   'span',
                   {
@@ -116,7 +118,8 @@ export const HelpButton = defineComponent({
                   },
                   '?',
                 ),
-              ]),
+              ]
+            : []),
           ...(props.hasNotification
             ? [
                 h('span', {

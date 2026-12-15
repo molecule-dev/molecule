@@ -16,6 +16,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { setClassMap, type UIClassMap } from '@molecule/app-ui'
 
+import { NodeEditorRadioGroup } from '../NodeEditorRadioGroup.jsx'
+import { NodeEditorSection } from '../NodeEditorSection.jsx'
 import { NodeEditorSlider } from '../NodeEditorSlider.jsx'
 import { NodeEditorToggle } from '../NodeEditorToggle.jsx'
 
@@ -119,6 +121,21 @@ describe('<NodeEditorSlider>', () => {
     ))
     expect(query(host, 'input[type="range"]').hasAttribute('aria-valuetext')).toBe(false)
   })
+
+  it('renders children and merges className', () => {
+    const host = mount(() => (
+      <NodeEditorSlider
+        label="Temperature"
+        value={0.7}
+        onChange={() => {}}
+        className="custom-slider"
+      >
+        <small data-slider-note="">Lower is deterministic</small>
+      </NodeEditorSlider>
+    ))
+    expect(host.firstElementChild?.className).toContain('custom-slider')
+    expect(query(host, '[data-slider-note]').textContent).toBe('Lower is deterministic')
+  })
 })
 
 describe('<NodeEditorToggle>', () => {
@@ -165,5 +182,48 @@ describe('<NodeEditorToggle>', () => {
       <NodeEditorToggle title="Knowledge Base" checked={false} onChange={() => {}} />
     ))
     expect(query(host, 'button[role="switch"]').hasAttribute('aria-describedby')).toBe(false)
+  })
+
+  it('renders children and merges className', () => {
+    const host = mount(() => (
+      <NodeEditorToggle
+        title="Knowledge Base"
+        checked={false}
+        onChange={() => {}}
+        className="custom-toggle"
+      >
+        <span data-toggle-extra="">Beta</span>
+      </NodeEditorToggle>
+    ))
+    expect(host.firstElementChild?.className).toContain('custom-toggle')
+    expect(query(host, '[data-toggle-extra]').textContent).toBe('Beta')
+  })
+})
+
+describe('<NodeEditorSection>', () => {
+  it('merges className onto the section root', () => {
+    const host = mount(() => (
+      <NodeEditorSection label="Format" className="custom-section">
+        <span>Body</span>
+      </NodeEditorSection>
+    ))
+    expect(host.firstElementChild?.className).toContain('custom-section')
+  })
+})
+
+describe('<NodeEditorRadioGroup>', () => {
+  it('renders children and merges className', () => {
+    const host = mount(() => (
+      <NodeEditorRadioGroup
+        options={[{ value: 'a', label: 'A' }]}
+        value="a"
+        onChange={() => {}}
+        className="custom-radio"
+      >
+        <small data-radio-note="">Pick one</small>
+      </NodeEditorRadioGroup>
+    ))
+    expect(query(host, '[role="radiogroup"]').className).toContain('custom-radio')
+    expect(query(host, '[data-radio-note]').textContent).toBe('Pick one')
   })
 })

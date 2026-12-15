@@ -8,6 +8,8 @@
  * @module
  */
 
+import type { Snippet } from 'svelte'
+
 import type { AuthorBioCardAuthor } from './types.js'
 
 /**
@@ -30,4 +32,6 @@ export interface AuthorBioCardProps {
   className?: string
   /** `data-mol-id` for AI-agent selectors. Defaults to `author-bio-card`. */
   dataMolId?: string
+  /** Content rendered under the author row, inside the card (latest posts, a footer, …). */
+  children?: Snippet
 }

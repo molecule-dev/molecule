@@ -79,6 +79,12 @@ vi.mock('@molecule/app-ui-svelte', async (importOriginal) => {
   return { ...(await importOriginal<Record<string, unknown>>()), Button, Flex, Modal, Spinner }
 })
 
+const { default: ContentPageShell } = await import('../ContentPageShell.svelte')
+const { default: ContentPageShellBody } = await import('../ContentPageShellBody.svelte')
+const { default: ContentPageShellEyebrow } = await import('../ContentPageShellEyebrow.svelte')
+const { default: ContentPageShellHero } = await import('../ContentPageShellHero.svelte')
+const { default: ContentPageShellSubtitle } = await import('../ContentPageShellSubtitle.svelte')
+const { default: ContentPageShellTitle } = await import('../ContentPageShellTitle.svelte')
 const { default: LegalContentPage } = await import('../LegalContentPage.svelte')
 const { default: LegalModalLinks } = await import('../LegalModalLinks.svelte')
 const { default: LegalPageLayout } = await import('../LegalPageLayout.svelte')
@@ -371,5 +377,99 @@ describe('LegalContentPage (standalone bonded pages)', () => {
     const markup = html(LegalContentPage, { kind: 'privacy', appName: 'Acme' })
     expect(markup).toContain('Privacy Policy for Acme.')
     expect(markup).not.toContain('{{appName}}')
+  })
+})
+
+describe('composability (children + className + ContentPageShell sub-components)', () => {
+  it('renders children and merges className across legal page components', () => {
+    const shell = html(ContentPageShell, { className: 'shell-cls', children: nodes('<p>Body</p>') })
+    expect(shell).toContain('shell-cls')
+
+    const content = html(LegalContentPage, {
+      kind: 'privacy',
+      appName: 'Acme',
+      className: 'lcp-cls',
+      children: nodes('<p data-extra="">Extra note</p>'),
+    })
+    expect(content).toContain('lcp-cls')
+    expect(content).toContain('Extra note')
+
+    const links = html(LegalModalLinks, {
+      appName: 'Acme',
+      linkClassName: 'base-link',
+      className: 'extra-link',
+      children: nodes('<span data-cookie="">Cookies</span>'),
+    })
+    expect(links).toContain('base-link')
+    expect(links).toContain('extra-link')
+    expect(links).toContain('Cookies')
+
+    const layout = html(LegalPageLayout, {
+      title: text('Legal'),
+      className: 'layout-cls',
+      children: nodes('<p>Copy</p>'),
+    })
+    expect(layout).toContain('layout-cls')
+
+    const section = html(LegalPageSection, {
+      title: text('Section'),
+      className: 'sec-cls',
+      children: nodes('<p>Copy</p>'),
+    })
+    expect(section).toContain('sec-cls')
+
+    const updated = html(PlanUpdatedPage, {
+      className: 'plan-cls',
+      children: nodes('<p data-receipt="">Receipt sent</p>'),
+    })
+    expect(updated).toContain('plan-cls')
+    expect(updated).toContain('Receipt sent')
+
+    expect(html(PrivacyPage, { className: 'priv-cls' })).toContain('priv-cls')
+    expect(html(TermsPage, { className: 'terms-cls' })).toContain('terms-cls')
+  })
+
+  it('composes ContentPageShell compound sub-components with children and className', () => {
+    const hero = html(ContentPageShellHero, {
+      className: 'hero-cls',
+      dataMolId: 'cps-hero',
+      containerSize: 'lg',
+      children: 'Hero body',
+    })
+    expect(hero).toContain('hero-cls')
+    expect(hero).toContain('data-mol-id="cps-hero"')
+    expect(hero).toContain('Hero body')
+
+    const eyebrow = html(ContentPageShellEyebrow, {
+      className: 'eyebrow-cls',
+      dataMolId: 'cps-eyebrow',
+      children: 'Legal',
+    })
+    expect(eyebrow).toContain('eyebrow-cls')
+    expect(eyebrow).toContain('Legal')
+
+    const title = html(ContentPageShellTitle, {
+      className: 'title-cls',
+      dataMolId: 'cps-title',
+      children: 'Policies',
+    })
+    expect(title).toContain('title-cls')
+    expect(title).toContain('Policies')
+
+    const sub = html(ContentPageShellSubtitle, {
+      className: 'sub-cls',
+      dataMolId: 'cps-sub',
+      children: 'Updated today',
+    })
+    expect(sub).toContain('sub-cls')
+    expect(sub).toContain('Updated today')
+
+    const body = html(ContentPageShellBody, {
+      className: 'body-cls',
+      dataMolId: 'cps-body',
+      children: nodes('<p>Details</p>'),
+    })
+    expect(body).toContain('body-cls')
+    expect(body).toContain('Details')
   })
 })

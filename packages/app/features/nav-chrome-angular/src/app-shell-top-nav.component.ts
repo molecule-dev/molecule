@@ -5,9 +5,15 @@
  */
 
 import { NgTemplateOutlet } from '@angular/common'
-import { Component, type TemplateRef } from '@angular/core'
+import { Component, type ElementRef, type TemplateRef, ViewChild } from '@angular/core'
 
-import { useTranslation } from '@molecule/app-angular'
+import {
+  MolPlacement,
+  placeContentBefore,
+  setElementPresent,
+  usePlacement,
+  useTranslation,
+} from '@molecule/app-angular'
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
@@ -26,9 +32,10 @@ import type { NavItem } from './types.js'
   selector: 'header[mol-nav-top]',
   standalone: true,
   imports: [NgTemplateOutlet],
-  inputs: ['logo', 'items', 'activeId', 'onItemClick', 'right', 'className'],
+  hostDirectives: [MolPlacement],
+  inputs: ['children', 'logo', 'items', 'activeId', 'onItemClick', 'right', 'className'],
   host: { '[class]': 'classes()' },
-  template: `<div [class]="rowClasses()">
+  template: `<div #leftWrap [class]="rowClasses()">
       @if (hasLogo) {
         <ng-container>{{ logo }}</ng-container>
       }
@@ -65,14 +72,24 @@ import type { NavItem } from './types.js'
         </nav>
       }
     </div>
-    <div [class]="rightClasses()">
+    <div #rightWrap [class]="rightClasses()">
       @if (hasRight) {
         <ng-container>{{ right }}</ng-container>
       }
       <ng-content select="[slot=right]"></ng-content>
-    </div>`,
+    </div>
+    <span #defaultContent
+      ><ng-content></ng-content>
+      @if (isTemplate(children)) {
+        <ng-container [ngTemplateOutlet]="asTemplate(children)"></ng-container>
+      } @else if (hasChildrenText) {
+        <ng-container>{{ children }}</ng-container>
+      }
+    </span>`,
 })
 export class AppShellTopNav {
+  /** Composable children rendered inside the top navigation bar. */
+  children?: unknown
   /** Left-side brand / logo slot — a string input or `[slot=logo]` content. */
   logo?: unknown
   /** Centre nav items (usually the primary app sections). */
@@ -86,8 +103,36 @@ export class AppShellTopNav {
   /** Extra classes. */
   className?: string
 
+  /** The left logo/nav wrapper. */
+  @ViewChild('leftWrap', { static: true }) private leftWrap?: ElementRef<HTMLDivElement>
+  /** The right actions wrapper. */
+  @ViewChild('rightWrap', { static: true }) private rightWrap?: ElementRef<HTMLDivElement>
+  /** The projected default children capture wrapper. */
+  @ViewChild('defaultContent', { static: true })
+  private defaultContent?: ElementRef<HTMLSpanElement>
+
   /** The i18n handle (locale-reactive), read in an injection context. */
   private readonly i18n = useTranslation()
+
+  constructor() {
+    usePlacement((hasContent) => {
+      const content = this.defaultContent?.nativeElement
+      const composed = hasContent(content)
+      const leftWrap = this.leftWrap?.nativeElement
+      const rightWrap = this.rightWrap?.nativeElement
+      const hasLegacy =
+        this.hasLogo ||
+        (leftWrap ? hasContent(leftWrap) : false) ||
+        (this.items != null && this.items.length > 0) ||
+        this.hasRight ||
+        (rightWrap ? hasContent(rightWrap) : false)
+      const showLegacy = !composed || hasLegacy
+      setElementPresent(leftWrap, showLegacy)
+      setElementPresent(rightWrap, showLegacy)
+      setElementPresent(content, false)
+      placeContentBefore(content, content)
+    })
+  }
 
   /**
    * The current class map.
@@ -163,6 +208,14 @@ export class AppShellTopNav {
    */
   get hasLogo(): boolean {
     return hasText(this.logo)
+  }
+
+  /**
+   * Whether a text children input renders.
+   * @returns True when the children input renders as text.
+   */
+  get hasChildrenText(): boolean {
+    return hasText(this.children)
   }
 
   /**

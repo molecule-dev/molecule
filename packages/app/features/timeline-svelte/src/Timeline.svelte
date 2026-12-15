@@ -12,7 +12,7 @@
   import TimelineEvent from './TimelineEvent.svelte'
   import type { TimelineProps } from './types.js'
 
-  let { events, renderDateSeparator, emptyState, className }: TimelineProps = $props()
+  let { events, renderDateSeparator, emptyState, children, className }: TimelineProps = $props()
 
   const cm = $derived(getClassMap())
 </script>
@@ -32,5 +32,6 @@
         <TimelineEvent {event} isLast={i === events.length - 1} />
       </div>
     {/each}
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </div>
 {/if}

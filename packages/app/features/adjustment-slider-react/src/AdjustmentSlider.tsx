@@ -38,6 +38,7 @@ import { clampStep, defaultFormatter, defaultResetValue, keyboardNudge } from '.
  * @param props.onReset - Optional reset handler (overrides default reset).
  * @param props.className - Optional extra classes for the outer container.
  * @param props.dataMolId - Optional `data-mol-id` for the outer container.
+ * @param props.children - Extra content rendered below the slider.
  * @returns The rendered adjustment slider.
  */
 export function AdjustmentSlider({
@@ -53,6 +54,7 @@ export function AdjustmentSlider({
   onReset,
   className,
   dataMolId,
+  children,
 }: AdjustmentSliderProps): ReactElement {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -161,6 +163,7 @@ export function AdjustmentSlider({
           webStyle={{ width: '100%' }}
         />
       </Box>
+      {children}
     </Box>
   )
 }

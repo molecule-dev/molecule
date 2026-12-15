@@ -13,7 +13,7 @@
   import type { GpaCardProps } from './types.js'
   import { defaultGpaMax, formatGpa } from './utilities.js'
 
-  let { gpa, scale, max, trend, trendLabel, className }: GpaCardProps = $props()
+  let { gpa, scale, max, trend, trendLabel, className, children }: GpaCardProps = $props()
 
   const { t } = useTranslation()
 
@@ -75,5 +75,6 @@
         {/if}
       </div>
     {/if}
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </div>
 </Card>

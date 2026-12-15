@@ -1,3 +1,5 @@
+import type { Snippet } from 'svelte'
+
 /**
  * NPS bucket tier — drives the bar color in the distribution chart.
  *
@@ -65,6 +67,8 @@ export interface NpsDistributionProps {
    * (NPS standard: 7–8 passives, 9–10 promoters).
    */
   passiveMax?: number
+  /** Optional composable children rendered inside the distribution wrapper. */
+  children?: Snippet
   /** Extra classes on the outer wrapper. */
   className?: string
   /** `data-mol-id` for AI-agent selectors. */

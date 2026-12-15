@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
@@ -330,5 +330,24 @@ describe('<AudioMixer>', () => {
     expect(masterPan).not.toBeNull()
     typeValue(masterPan!, '-0.4')
     expect(onMasterChange).toHaveBeenCalledWith({ id: 'master', pan: -0.4 })
+  })
+
+  it('renders children inside the mixer console', () => {
+    const container = render({
+      channels: baseChannels,
+      children: createRawSnippet(() => ({
+        render: () => '<span data-mol-id="mixer-aux">Aux bus</span>',
+      })),
+    })
+    const root = container.querySelector('[data-mol-id="audio-mixer"]')!
+    const aux = root.querySelector('[data-mol-id="mixer-aux"]')
+    expect(aux?.textContent).toBe('Aux bus')
+    expect(aux?.parentElement).toBe(root)
+  })
+
+  it('merges className onto the root element', () => {
+    const container = render({ channels: baseChannels, className: 'custom-mixer' })
+    const root = container.querySelector('[data-mol-id="audio-mixer"]')!
+    expect(root.className.split(/\s+/)).toContain('custom-mixer')
   })
 })

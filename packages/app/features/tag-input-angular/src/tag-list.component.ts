@@ -38,7 +38,7 @@ import { TagChip } from './tag-chip.component.js'
   // nodes between elements), so every block is glued and no literal text
   // separates them.
   // prettier-ignore
-  template: `@for (tag of value; track $index) {<li [class]="itemClassName ?? ''">@if (renderTag) {<ng-container [ngTemplateOutlet]="renderTag" [ngTemplateOutletContext]="rowContext(tag, $index)"></ng-container>}@else {<span mol-tag-chip>{{ tag }}</span>}</li>}`,
+  template: `@for (tag of value; track $index) {<li [class]="itemClassName ?? ''">@if (renderTag) {<ng-container [ngTemplateOutlet]="renderTag" [ngTemplateOutletContext]="rowContext(tag, $index)"></ng-container>}@else {<span mol-tag-chip>{{ tag }}</span>}</li>}<ng-content></ng-content>`,
 })
 export class TagList {
   /** Every saved tag, in display order. Empty arrays render an empty list. */
@@ -53,6 +53,8 @@ export class TagList {
    * as `a1`.
    */
   renderTag?: TemplateRef<{ $implicit: string; a0: string; a1: number }>
+  /** Additional list items or custom content rendered after the value tags, projected as default content. */
+  children?: unknown
 
   /**
    * The current class map.

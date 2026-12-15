@@ -12,7 +12,14 @@
   import type { ReactNodeProp } from './node-prop.js'
   import type { AdminTableRowAction, AdminTableRowActionsProps } from './types.js'
 
-  let { row, actions, ariaLabel, stopActionPropagation }: AdminTableRowActionsProps<T> = $props()
+  let {
+    row,
+    actions,
+    ariaLabel,
+    stopActionPropagation,
+    className,
+    children,
+  }: AdminTableRowActionsProps<T> = $props()
 
   // The translated default when the caller passes no label; `t` reads the
   // locale version inside the template expression, so the name follows a
@@ -98,7 +105,7 @@
   {#if typeof value === 'function'}{@render value?.()}{:else if value !== undefined && value !== ''}{value}{/if}
 {/snippet}
 
-<div class={cm.cn(cm.position('relative'))}>
+<div class={cm.cn(cm.position('relative'), className)}>
   <!--
     The shared ghost icon button, rendered here rather than through
     `@molecule/app-ui-svelte`'s Button: that component's `size` prop type omits
@@ -122,8 +129,7 @@
   >
     <!-- The ligature name is font data, not text; the button's aria-label names it. -->
     <span aria-hidden="true" class={cm.cn(cm.iconGlyphFont)} data-icon="more_vert">more_vert</span>
-  </button>
-  {#if open}
+  </button>{@render node(children)}{#if open}
     <div
       bind:this={popover}
       class={cm.cn(cm.surface, cm.borderAll)}

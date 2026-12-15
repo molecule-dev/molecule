@@ -77,6 +77,7 @@ const repliesIds = new WeakMap<Comment, string>()
         [ngTemplateOutletContext]="contextOf(comment, 0)"
       ></ng-container>
     }
+    <ng-content></ng-content>
     <ng-template #nodeTpl let-comment let-depth="depth">
       <li
         [class]="stackClasses()"

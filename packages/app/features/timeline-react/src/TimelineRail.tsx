@@ -9,6 +9,8 @@ export interface TimelineRailProps {
   marker?: ReactNode
   /** Whether to render the vertical connector below the marker. */
   connector?: boolean
+  /** Optional custom marker content rendered when `marker` is omitted (or alongside it). */
+  children?: ReactNode
   /** Extra classes on the outer wrapper. */
   className?: string
 }
@@ -21,6 +23,7 @@ export interface TimelineRailProps {
 export function TimelineRail({
   marker,
   connector = true,
+  children,
   className,
 }: TimelineRailProps): JSX.Element {
   const cm = getClassMap()
@@ -30,11 +33,13 @@ export function TimelineRail({
       className={cm.cn(cm.flex({ direction: 'col', align: 'center' }), cm.shrink0, className)}
     >
       <Box as="div">
-        {marker ?? (
-          <Text as="span" aria-hidden>
-            •
-          </Text>
-        )}
+        {marker ??
+          (children !== undefined && children !== null ? null : (
+            <Text as="span" aria-hidden>
+              •
+            </Text>
+          ))}
+        {children}
       </Box>
       {connector && (
         <Box

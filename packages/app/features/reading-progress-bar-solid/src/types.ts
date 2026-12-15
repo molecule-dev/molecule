@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { JSX } from 'solid-js'
+
 /** Props accepted by the {@link ReadingProgressBar} component. */
 export interface ReadingProgressBarProps {
   /**
@@ -31,4 +33,6 @@ export interface ReadingProgressBarProps {
   className?: string
   /** `data-mol-id` for AI-agent / E2E selectors. */
   dataMolId?: string
+  /** Optional custom content rendered inside the progressbar wrapper. */
+  children?: JSX.Element
 }

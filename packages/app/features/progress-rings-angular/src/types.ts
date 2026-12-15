@@ -41,4 +41,6 @@ export interface ProgressRingsProps {
   dataMolId?: string
   /** Optional aria-label for the whole graphic. Falls back to translated summary. */
   ariaLabel?: string
+  /** Optional projected content rendered inside the root SVG. */
+  children?: unknown
 }

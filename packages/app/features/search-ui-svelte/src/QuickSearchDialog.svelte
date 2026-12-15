@@ -29,6 +29,8 @@
     renderLink,
     label,
     molId = 'quick-search',
+    children,
+    className,
   }: QuickSearchDialogProps<T> = $props()
 
   const cm = $derived(getClassMap())
@@ -49,6 +51,7 @@
     {open}
     {onClose}
     size="lg"
+    {className}
     initialFocus={inputTarget}
     closeOnEscape={false}
     showCloseButton={false}
@@ -83,6 +86,7 @@
         {molId}
       />
     </div>
+    {#if typeof children === 'function'}{@render children?.()}{:else if children != null}{children}{/if}
     <p class={cm.cn(cm.dialogFooter, cm.resultMeta)} data-mol-id={`${molId}-keys`}>
       <Kbd>↑</Kbd>
       <Kbd>↓</Kbd>

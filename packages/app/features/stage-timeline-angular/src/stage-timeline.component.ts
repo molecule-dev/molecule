@@ -62,6 +62,7 @@ export function statusOf(i: number, currentIndex: number): StageStatus {
         </div>
       }
     }
+    <ng-content></ng-content>
   `,
 })
 export class StageTimeline {

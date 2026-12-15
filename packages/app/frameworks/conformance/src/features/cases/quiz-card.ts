@@ -268,6 +268,93 @@ export const quizCardFeature: FeatureCases = {
             { type: 'props', props: { question: 'Capital of Italy?' } },
           ],
         },
+        {
+          name: 'children below the legacy quiz content',
+          props: { question: 'Capital?', options },
+          callbacks: ['onAnswer'],
+          children: [{ tag: 'div', attrs: { 'data-hint': '' }, children: ['Hint'] }],
+        },
+        {
+          name: 'arbitrary children without legacy props',
+          props: { className: 'parity-token' },
+          children: [{ tag: 'div', attrs: { 'data-custom': '' }, children: ['Custom quiz'] }],
+        },
+        {
+          name: 'composed with compound sub-components as children',
+          children: [
+            {
+              component: 'QuizCardHeader',
+              children: [{ component: 'QuizCardProgress', children: ['1 / 5'] }],
+            },
+            { component: 'QuizCardQuestion', children: ['What is the capital of France?'] },
+            {
+              component: 'QuizCardOptions',
+              children: [{ tag: 'div', children: ['Paris'] }],
+            },
+            { component: 'QuizCardExplanation', children: ['Paris is the capital.'] },
+            { component: 'QuizCardFooter', children: ['Next'] },
+          ],
+        },
+      ],
+    },
+    {
+      component: 'QuizCardHeader',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'qc-header' },
+          children: ['1 / 5'],
+        },
+      ],
+    },
+    {
+      component: 'QuizCardProgress',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'qc-progress' },
+          children: ['1 / 5'],
+        },
+      ],
+    },
+    {
+      component: 'QuizCardQuestion',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'qc-question' },
+          children: ['Question?'],
+        },
+      ],
+    },
+    {
+      component: 'QuizCardOptions',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'qc-options' },
+          children: ['Choice A'],
+        },
+      ],
+    },
+    {
+      component: 'QuizCardExplanation',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'qc-explanation' },
+          children: ['Because.'],
+        },
+      ],
+    },
+    {
+      component: 'QuizCardFooter',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'qc-footer' },
+          children: ['Next'],
+        },
       ],
     },
   ],

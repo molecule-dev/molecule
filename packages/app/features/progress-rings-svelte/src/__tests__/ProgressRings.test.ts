@@ -10,7 +10,7 @@
  * @module
  */
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
@@ -233,6 +233,26 @@ describe('<ProgressRings>', () => {
       const container = render({ rings: [{ value: 1, max: 2, color: '#a' }] })
       const arc = container.querySelectorAll('circle')[1]
       expect(arc?.getAttribute('stroke-linecap')).toBe('round')
+    })
+  })
+
+  describe('composability', () => {
+    it('renders children inside the root SVG', () => {
+      const children = createRawSnippet(() => ({
+        render: () => '<text data-testid="ring-overlay">50%</text>',
+      }))
+      const container = render({ rings: [{ value: 1, max: 2, color: '#a' }], children })
+      const svg = container.querySelector('svg')
+      const child = svg?.querySelector('[data-testid="ring-overlay"]')
+      expect(child?.textContent).toBe('50%')
+    })
+
+    it('merges className onto the root element', () => {
+      const container = render({
+        className: 'custom-rings',
+        rings: [{ value: 1, max: 2, color: '#a' }],
+      })
+      expect(container.querySelector('svg')?.getAttribute('class')).toContain('custom-rings')
     })
   })
 })

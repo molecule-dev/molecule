@@ -48,6 +48,7 @@ export const NotificationBadge: Component<NotificationBadgeProps> = (props) => {
         style={{ 'min-width': '20px', height: '20px' }}
       >
         {display()}
+        {props.children}
       </span>
     </Show>
   )

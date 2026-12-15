@@ -28,6 +28,7 @@
     dividerDefault = 'or continue with',
     onSuccess,
     onError,
+    children,
   }: OAuthButtonsProps = $props()
 
   const cm = $derived(getClassMap())
@@ -77,6 +78,6 @@
       {iconSize}
       {iconMode}
       {showLabels}
-    />
+    />{@render children?.()}
   </div>
 {/if}

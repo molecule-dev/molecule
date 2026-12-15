@@ -41,4 +41,9 @@ export interface AudioRecorderProps {
   dataMolId?: string
   /** Extra classes appended via the ClassMap `cn()` helper. */
   className?: string
+  /**
+   * Content rendered under the recorder controls (a hint, a preview of the last
+   * take, …): the content projected between the host element's tags.
+   */
+  children?: unknown
 }

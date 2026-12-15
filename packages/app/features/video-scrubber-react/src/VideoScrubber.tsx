@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 import { useMemo } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
@@ -50,6 +50,8 @@ export interface VideoScrubberProps {
   id?: string
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional custom content rendered inside the scrubber root. */
+  children?: ReactNode
 }
 
 /** Default frame rate (24fps — feature-film standard). */
@@ -197,6 +199,7 @@ export function VideoScrubber(props: VideoScrubberProps): JSX.Element {
     thumbnailHeight = DEFAULT_THUMBNAIL_HEIGHT,
     id,
     className,
+    children,
   } = props
 
   const cm = getClassMap()
@@ -394,6 +397,7 @@ export function VideoScrubber(props: VideoScrubberProps): JSX.Element {
           </Text>
         </Box>
       ) : null}
+      {children}
     </Box>
   )
 }

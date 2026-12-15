@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSimpleI18nProvider } from '@molecule/app-i18n'
 import { I18nProvider } from '@molecule/app-react'
 import { setClassMap, type UIClassMap } from '@molecule/app-ui'
+import { SvgText } from '@molecule/app-ui-react/elements'
 
 import { bucketValue, computeQuantileThresholds, Heatmap } from '../Heatmap.js'
 
@@ -312,5 +313,28 @@ describe('<Heatmap>', () => {
     // Mon/Wed/Fri pattern (every other from index 1)
     const mon = container.querySelector('[data-mol-id="heatmap-weekday-1"]')
     expect(mon?.textContent).toBe('Mon')
+  })
+
+  it('merges className onto the svg root', () => {
+    const { container } = render(
+      <Wrap>
+        <Heatmap data={[]} range={range} className="hm-custom" />
+      </Wrap>,
+    )
+    const svg = container.querySelector('svg')
+    expect(svg?.getAttribute('class')).toContain('hm-custom')
+  })
+
+  it('renders children inside the svg', () => {
+    const { container } = render(
+      <Wrap>
+        <Heatmap data={[]} range={range}>
+          <SvgText data-mol-id="heatmap-custom">Legend</SvgText>
+        </Heatmap>
+      </Wrap>,
+    )
+    const custom = container.querySelector('[data-mol-id="heatmap-custom"]')
+    expect(custom).not.toBeNull()
+    expect(custom?.textContent).toBe('Legend')
   })
 })

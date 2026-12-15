@@ -119,7 +119,7 @@ async function mount(
 const mounted: Mounted[] = []
 
 /**
- * Renders the slider with the given props and projected label content.
+ * Renders the slider with the given props and projected content.
  *
  * @param props - The props object the template binds.
  * @param projected - Extra projected content inside the component element.
@@ -208,6 +208,18 @@ describe('PriceRangeSlider', () => {
       className: 'prs-cls',
     })
     expect(m.host.innerHTML).toContain('prs-cls')
+  })
+
+  it('renders children below the slider controls and merges className', async () => {
+    const m = await render(
+      { min: 0, max: 10, value: [1, 9], className: 'prs-cls' },
+      '<strong slot="label">Price range</strong><strong>Custom content</strong>',
+    )
+    const root = m.host.firstElementChild
+    expect(root?.classList.contains('stack')).toBe(true)
+    expect(root?.classList.contains('prs-cls')).toBe(true)
+    expect(root?.firstElementChild?.textContent).toBe('Price range')
+    expect(root?.lastElementChild?.outerHTML).toBe('<strong>Custom content</strong>')
   })
 
   it('shows and removes the label wrapper in the pass where the consumer @if adds and removes its content', async () => {

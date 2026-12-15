@@ -9,6 +9,7 @@ import { Component, type ElementRef, type TemplateRef, ViewChild } from '@angula
 
 import {
   MolPlacement,
+  placeContentBefore,
   setElementPresent,
   usePlacement,
   useTranslation,
@@ -18,6 +19,110 @@ import { getClassMap } from '@molecule/app-ui'
 
 import { hasText, isNodeTemplate } from './internal.js'
 import type { FooterLink } from './types.js'
+
+/** The left-side brand / copyright container of an {@link AppShellFooter}. */
+@Component({
+  selector: 'div[mol-nav-footer-brand]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class AppShellFooterBrand {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the brand container styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ align: 'center', gap: 'sm' }), this.className)
+  }
+}
+
+/** The copyright notice inside an {@link AppShellFooterBrand}. */
+@Component({
+  selector: 'span[mol-nav-footer-copyright]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class AppShellFooterCopyright {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the copyright styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('xs'), this.className)
+  }
+}
+
+/** The footer links navigation region of an {@link AppShellFooter}. */
+@Component({
+  selector: 'nav[mol-nav-footer-links]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.aria-label]': 'navLabel()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: '<ng-content></ng-content>',
+})
+export class AppShellFooterLinks {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  private readonly i18n = useTranslation()
+  /**
+   * The links nav region's accessible name.
+   * @returns The nav label.
+   */
+  navLabel(): string {
+    return this.i18n.t('navChrome.aria.footer', undefined, { defaultValue: 'Footer' })
+  }
+  /**
+   * Merges the footer links styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ align: 'center', gap: 'md', wrap: 'wrap' }), this.className)
+  }
+}
+
+/** The right-side actions container of an {@link AppShellFooter}. */
+@Component({
+  selector: 'div[mol-nav-footer-actions]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class AppShellFooterActions {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the actions styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ align: 'center', gap: 'sm' }), this.className)
+  }
+}
 
 /**
  * Bottom page footer shell.
@@ -38,13 +143,13 @@ import type { FooterLink } from './types.js'
   standalone: true,
   imports: [NgTemplateOutlet],
   hostDirectives: [MolPlacement],
-  inputs: ['logo', 'copyright', 'links', 'right', 'className'],
+  inputs: ['children', 'logo', 'copyright', 'links', 'right', 'className'],
   host: { '[class]': 'classes()' },
-  template: `<div [class]="rowClasses()">
+  template: `<div #brandEl [class]="rowClasses()">
       @if (hasLogo) {
         <ng-container>{{ logo }}</ng-container>
       }
-      <ng-content select="[slot=logo]"></ng-content>
+      <span #logoEl><ng-content select="[slot=logo]"></ng-content></span>
       <span #copyrightEl [class]="copyrightClass()">
         @if (hasTextCopyright) {
           <ng-container>{{ copyright }}</ng-container>
@@ -68,9 +173,19 @@ import type { FooterLink } from './types.js'
     @if (hasRight) {
       <ng-container>{{ right }}</ng-container>
     }
-    <ng-content select="[slot=right]"></ng-content>`,
+    <ng-content select="[slot=right]"></ng-content>
+    <span #defaultContent
+      ><ng-content></ng-content>
+      @if (isTemplate(children)) {
+        <ng-container [ngTemplateOutlet]="asTemplate(children)"></ng-container>
+      } @else if (hasChildrenText) {
+        <ng-container>{{ children }}</ng-container>
+      }
+    </span>`,
 })
 export class AppShellFooter {
+  /** Content supplied as an input or projected inside the footer. */
+  children?: unknown
   /** Optional brand / logo — a string input or `[slot=logo]` content. */
   logo?: unknown
   /** Optional copyright text — a string input or `[slot=copyright]` content. */
@@ -82,21 +197,39 @@ export class AppShellFooter {
   /** Extra classes. */
   className?: string
 
+  /** The brand / copyright container. */
+  @ViewChild('brandEl', { static: true }) private brandEl?: ElementRef<HTMLDivElement>
+  /** The projected `[slot=logo]` capture wrapper. */
+  @ViewChild('logoEl', { static: true }) private logoEl?: ElementRef<HTMLSpanElement>
   /** The optional copyright span (always in the template; detached while empty). */
   @ViewChild('copyrightEl', { static: true }) private copyrightEl?: ElementRef<HTMLSpanElement>
+  /** The projected default children capture wrapper. */
+  @ViewChild('defaultContent', { static: true })
+  private defaultContent?: ElementRef<HTMLSpanElement>
 
   /** The i18n handle (locale-reactive), read in an injection context. */
   private readonly i18n = useTranslation()
 
   /**
-   * Keeps the copyright span on the page only while it renders a text input
-   * or projected `[slot=copyright]` content, re-decided whenever either
-   * changes (a copyright taken away and given back included).
+   * Keeps the copyright span and brand container on the page only when React
+   * renders them, and unwraps projected default children directly inside the footer.
    */
   constructor() {
     usePlacement((hasContent) => {
-      const el = this.copyrightEl?.nativeElement
-      setElementPresent(el, this.hasTextCopyright || (el ? hasContent(el) : false))
+      const content = this.defaultContent?.nativeElement
+      const composed = hasContent(content)
+      const logoEl = this.logoEl?.nativeElement
+      const hasLogoSlot = logoEl ? hasContent(logoEl) : false
+      setElementPresent(logoEl, false)
+      placeContentBefore(logoEl, logoEl)
+      const copyrightEl = this.copyrightEl?.nativeElement
+      const hasCopyright = this.hasTextCopyright || (copyrightEl ? hasContent(copyrightEl) : false)
+      setElementPresent(copyrightEl, hasCopyright)
+      const brandEl = this.brandEl?.nativeElement
+      const hasLegacyBrand = this.hasLogo || hasLogoSlot || hasCopyright
+      setElementPresent(brandEl, !composed || hasLegacyBrand)
+      setElementPresent(content, false)
+      placeContentBefore(content, content)
     })
   }
 
@@ -175,6 +308,14 @@ export class AppShellFooter {
    */
   get hasTextCopyright(): boolean {
     return hasText(this.copyright)
+  }
+
+  /**
+   * Whether a text children input renders.
+   * @returns True when the children input renders as text.
+   */
+  get hasChildrenText(): boolean {
+    return hasText(this.children)
   }
 
   /**

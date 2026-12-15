@@ -65,4 +65,5 @@
  */
 
 export * from './RelatedItemsCard.js'
+export * from './RelatedItemsCardParts.js'
 export * from './types.js'

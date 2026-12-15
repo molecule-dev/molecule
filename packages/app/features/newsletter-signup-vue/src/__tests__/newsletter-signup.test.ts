@@ -86,7 +86,13 @@ vi.mock('@molecule/app-ui-vue', async (importOriginal) => {
 
 import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
-import { NewsletterSignup } from '../NewsletterSignup.js'
+import {
+  NewsletterSignup,
+  NewsletterSignupDescription,
+  NewsletterSignupError,
+  NewsletterSignupSuccess,
+  NewsletterSignupTitle,
+} from '../index.js'
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -141,5 +147,51 @@ describe('NewsletterSignup', () => {
 
   it('forwards className onto the form', () => {
     expect(render({ className: 'ns-cls' })).toContain('ns-cls')
+  })
+
+  it('renders children inside the form', () => {
+    const markup = render(
+      {},
+      { default: () => [h('small', { 'data-consent': '' }, 'No spam ever')] },
+    )
+    expect(markup).toContain('data-consent=""')
+    expect(markup).toContain('No spam ever')
+  })
+
+  it('renders compound sub-components with children and className', () => {
+    const renderPart = (
+      comp: Parameters<typeof h>[0],
+      props: Record<string, unknown>,
+      text: string,
+    ): string => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const app = createApp(defineComponent({ render: () => h(comp, props, () => [text]) }))
+      app.mount(host)
+      const markup = host.innerHTML
+      app.unmount()
+      host.remove()
+      return markup
+    }
+    expect(
+      renderPart(NewsletterSignupTitle, { className: 't-cls', dataMolId: 'ns-t' }, 'News'),
+    ).toContain('t-cls')
+    expect(
+      renderPart(
+        NewsletterSignupDescription,
+        { className: 'd-cls', dataMolId: 'ns-d' },
+        'Weekly digest',
+      ),
+    ).toContain('d-cls')
+    const err = renderPart(
+      NewsletterSignupError,
+      { className: 'e-cls', dataMolId: 'ns-e' },
+      'Failed',
+    )
+    expect(err).toContain('role="alert"')
+    expect(err).toContain('e-cls')
+    expect(
+      renderPart(NewsletterSignupSuccess, { className: 's-cls', dataMolId: 'ns-s' }, 'Subscribed!'),
+    ).toContain('s-cls')
   })
 })

@@ -68,6 +68,7 @@ const inlineStyle = (styles: JSX.CSSProperties): JSX.CSSProperties => styles
  * elements, the build hint and the root's extra classes).
  */
 export interface PreviewPanelProps extends PreviewPanelLogicProps {
+  children?: JSX.Element
   /** Custom loading indicator shown while the dev server is starting. */
   loadingIndicator?: JSX.Element
   /** Custom loading indicator shown when the dev server restarts mid-session. Falls back to loadingIndicator if not provided. */
@@ -755,6 +756,7 @@ export function PreviewPanel(props: PreviewPanelProps): JSX.Element {
           </div>
         </Show>
       </div>
+      {props.children}
     </div>
   )
 }

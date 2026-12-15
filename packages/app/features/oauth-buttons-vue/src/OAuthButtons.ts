@@ -7,7 +7,7 @@ import { defineComponent, h, type PropType, type VNode } from 'vue'
 
 import { OAuthProviderLogo } from '@molecule/app-oauth-logos-vue'
 import { getClassMap } from '@molecule/app-ui'
-import { useTranslation } from '@molecule/app-vue'
+import { toChildArray, useTranslation } from '@molecule/app-vue'
 
 import { getBrandStyle } from './brand-styles.js'
 import { dedupeProviders, getProviderLabel } from './labels.js'
@@ -64,6 +64,7 @@ export const OAuthButtons = defineComponent({
     iconMode: { type: String as PropType<'brand' | 'mono'>, default: 'brand' },
     brandButtons: { type: Boolean, default: false },
     showLabels: { type: Boolean, default: false },
+    children: null,
     className: String,
     // The two callback props: `@select` / `@success` (or `:on-select` /
     // `:on-success`) bind these, exactly as the conformance contract
@@ -79,7 +80,7 @@ export const OAuthButtons = defineComponent({
     /** An inline `select` handler resolved — the OAuth handshake completed. */
     success: (provider: string) => typeof provider === 'string',
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -132,40 +133,45 @@ export const OAuthButtons = defineComponent({
           'data-mol-id': 'oauth-buttons',
           'data-layout': props.layout,
         },
-        ordered.map((provider) => {
-          const label = getProviderLabel(provider)
-          const localizedName = t(label.key, label.values, { defaultValue: label.default })
-          const brandStyle = props.brandButtons ? getBrandStyle(provider) : {}
-          const ariaLabel = t(
-            'oauthButtons.continueWith',
-            { provider: localizedName },
-            { defaultValue: 'Continue with {{provider}}' },
-          )
-          return h(
-            'button',
-            {
-              key: provider,
-              type: 'button',
-              onClick: props.onSelect ? () => activate(provider) : undefined,
-              'aria-label': ariaLabel,
-              class: cm.oauthButton,
-              'data-mol-id': `oauth-button-${provider}`,
-              'data-provider': provider,
-              style: { ...brandStyle, ...buttonStyle },
-            },
-            [
-              h('span', { class: cm.oauthButtonIcon }, [
-                h(OAuthProviderLogo, {
-                  provider,
-                  size: props.iconSize,
-                  mode: props.iconMode,
-                  ariaLabel: '',
-                }),
-              ]),
-              props.showLabels ? h('span', { class: cm.oauthProviderLabel }, localizedName) : null,
-            ],
-          )
-        }),
+        [
+          ...ordered.map((provider) => {
+            const label = getProviderLabel(provider)
+            const localizedName = t(label.key, label.values, { defaultValue: label.default })
+            const brandStyle = props.brandButtons ? getBrandStyle(provider) : {}
+            const ariaLabel = t(
+              'oauthButtons.continueWith',
+              { provider: localizedName },
+              { defaultValue: 'Continue with {{provider}}' },
+            )
+            return h(
+              'button',
+              {
+                key: provider,
+                type: 'button',
+                onClick: props.onSelect ? () => activate(provider) : undefined,
+                'aria-label': ariaLabel,
+                class: cm.oauthButton,
+                'data-mol-id': `oauth-button-${provider}`,
+                'data-provider': provider,
+                style: { ...brandStyle, ...buttonStyle },
+              },
+              [
+                h('span', { class: cm.oauthButtonIcon }, [
+                  h(OAuthProviderLogo, {
+                    provider,
+                    size: props.iconSize,
+                    mode: props.iconMode,
+                    ariaLabel: '',
+                  }),
+                ]),
+                props.showLabels
+                  ? h('span', { class: cm.oauthProviderLabel }, localizedName)
+                  : null,
+              ],
+            )
+          }),
+          ...toChildArray(slots.default ? slots.default() : props.children),
+        ],
       )
     }
   },

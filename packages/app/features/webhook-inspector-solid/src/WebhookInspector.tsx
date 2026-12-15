@@ -210,6 +210,7 @@ export const WebhookInspector: Component<WebhookInspectorProps> = (props) => {
   return (
     <div class={cm.cn(cm.stack(1), props.className)}>
       <For each={keyedRows()}>{(record, index) => row(record, index)}</For>
+      {props.children}
     </div>
   )
 }

@@ -42,11 +42,23 @@ import {
 import { ConfirmDialog, Icon } from '@molecule/app-ui-react'
 import { Box, FileField, Image, Pressable } from '@molecule/app-ui-react/elements'
 
+import {
+  ImageGalleryEditorCounter,
+  ImageGalleryEditorDropZoneHint,
+  ImageGalleryEditorDropZoneTitle,
+  ImageGalleryEditorHeader,
+  ImageGalleryEditorStatus,
+} from './regions.js'
+
 /** Props for {@link ImageGalleryEditor}. */
 export interface ImageGalleryEditorProps {
+  /** Content to render directly inside the gallery, after any supplied editor. */
+  children?: ReactNode
+  /** Additional classes on the gallery section. */
+  className?: string
   /** Ordered slots, `null` for empty. Length determines slot count. */
-  slots: (string | null)[]
-  onChange: (slots: (string | null)[]) => void
+  slots?: (string | null)[]
+  onChange?: (slots: (string | null)[]) => void
   /** Returns URLs for the ordered selection. Defaults to local previews owned by the editor. */
   onPickFiles?: (files: readonly PickedFile[]) => Promise<(string | null)[]> | (string | null)[]
   maxImages?: number
@@ -68,6 +80,56 @@ export interface ImageGalleryEditorProps {
   emptySlotIcon?: IconName
 }
 
+/** Props for the heading and photo counter row. */
+export interface ImageGalleryEditorHeaderProps {
+  /** Content of the heading and photo counter row. */
+  children?: ReactNode
+  /** Additional classes on the region. */
+  className?: string
+  /** Optional automation id. */
+  dataMolId?: string
+}
+
+/** Props for the photo count. */
+export interface ImageGalleryEditorCounterProps {
+  /** Content of the photo count. */
+  children?: ReactNode
+  /** Additional classes on the region. */
+  className?: string
+  /** Optional automation id. */
+  dataMolId?: string
+}
+
+/** Props for the drop zone heading. */
+export interface ImageGalleryEditorDropZoneTitleProps {
+  /** Content of the drop zone heading. */
+  children?: ReactNode
+  /** Additional classes on the region. */
+  className?: string
+  /** Optional automation id. */
+  dataMolId?: string
+}
+
+/** Props for the drop zone instructions. */
+export interface ImageGalleryEditorDropZoneHintProps {
+  /** Content of the drop zone instructions. */
+  children?: ReactNode
+  /** Additional classes on the region. */
+  className?: string
+  /** Optional automation id. */
+  dataMolId?: string
+}
+
+/** Props for the gallery status message. */
+export interface ImageGalleryEditorStatusProps {
+  /** Content of the gallery status message. */
+  children?: ReactNode
+  /** Additional classes on the region. */
+  className?: string
+  /** Optional automation id. */
+  dataMolId?: string
+}
+
 /**
  * Corner radius shared by the drop zone and thumbnail slots. The ClassMap
  * contract exposes only `roundedFull` (a circle), so a specific radius amount
@@ -75,6 +137,7 @@ export interface ImageGalleryEditorProps {
  * `rounded-xl` class, which no scaffold `@source`-scans from this package.
  */
 const SLOT_RADIUS = '0.75rem'
+const EMPTY_SLOTS: (string | null)[] = []
 
 /**
  * Activate a `role="button"` element from the keyboard — Enter and Space run
@@ -132,7 +195,9 @@ export function ImageGalleryEditor(props: ImageGalleryEditorProps): JSX.Element 
  * @internal
  */
 export function ImageGalleryEditorSurface({
-  slots,
+  slots: suppliedSlots,
+  children,
+  className,
   onChange,
   onPickFiles,
   maxImages = 24,
@@ -145,6 +210,12 @@ export function ImageGalleryEditorSurface({
   emptySlotIcon = 'image',
   devicePicker = false,
 }: ImageGalleryEditorProps & { devicePicker?: boolean }): JSX.Element {
+  const slots = suppliedSlots ?? EMPTY_SLOTS
+  const showPicker =
+    suppliedSlots !== undefined ||
+    dropZoneTitle != null ||
+    dropZoneHint != null ||
+    slot(children) === undefined
   const header = slot(headerProp)
   const counter = slot(counterProp)
   const statusMessage = slot(statusMessageProp)
@@ -215,7 +286,7 @@ export function ImageGalleryEditorSurface({
   const removeSlot = (index: number): void => {
     const next = [...slots]
     next[index] = null
-    onChange(next)
+    onChange?.(next)
     setRemoveIndex(null)
   }
 
@@ -252,7 +323,7 @@ export function ImageGalleryEditorSurface({
       const changed = next.slice(0, maxImages)
       releasePreviews(previews, changed)
       for (const url of previews) ownedPreviews.current.add(url)
-      onChange(changed)
+      onChange?.(changed)
       releasePreviews(ownedPreviews.current, [...committedSlots.current, ...changed])
     } catch (error) {
       for (const url of previews) ownedPreviews.current.delete(url)
@@ -268,176 +339,159 @@ export function ImageGalleryEditorSurface({
   }
 
   return (
-    <Box as="section">
+    <Box as="section" className={cm.cn(className) || undefined}>
       {(header || counter) && (
-        <Box
-          as="div"
-          className={cm.cn(cm.flex({ align: 'end', justify: 'between' }), cm.sp('mb', 6))}
-        >
+        <ImageGalleryEditorHeader>
           {header ?? <Box as="div" />}
-          {counter ? (
-            <Box
-              as="span"
-              className={cm.cn(
-                cm.textSize('xs'),
-                cm.fontWeight('bold'),
-                cm.textMuted,
-                cm.uppercase,
-                cm.trackingWide,
-              )}
-            >
-              {counter}
-            </Box>
-          ) : null}
-        </Box>
+          {counter ? <ImageGalleryEditorCounter>{counter}</ImageGalleryEditorCounter> : null}
+        </ImageGalleryEditorHeader>
       )}
-      <Box as="div" className={cm.cn(cm.grid({ cols: 12, gap: 'md', responsive: false }))}>
-        {/* Hero drop zone (spans 8/12). grid-column span, aspect ratio, corner
+      {showPicker && (
+        <Box as="div" className={cm.cn(cm.grid({ cols: 12, gap: 'md', responsive: false }))}>
+          {/* Hero drop zone (spans 8/12). grid-column span, aspect ratio, corner
             radius, and the dashed affordance border are ClassMap-can't-express
             (Rule 5); each uses a real theme token, never a hardcoded color. */}
-        {/* mol-bespoke-button: the role="button" is the keyboard a11y contract on
+          {/* mol-bespoke-button: the role="button" is the keyboard a11y contract on
             a bespoke 16:9 drop-zone surface, not a CTA — the dashed affordance
             border and tile radius are the documented ClassMap-can't-express
             cases (Rule 5); the button recipe's CTA chrome does not apply. */}
-        <Pressable
-          as="div"
-          ref={setDropTarget}
-          role="button"
-          tabIndex={0}
-          data-mol-id="image-gallery-editor-dropzone"
-          onClick={() => openPicker(null)}
-          onKeyDown={(e) => activateWithKeyboard(e, () => openPicker(null))}
-          className={cm.cn(
-            cm.surfaceSecondary,
-            cm.flex({ direction: 'col', align: 'center', justify: 'center' }),
-            cm.cursorPointer,
-          )}
-          webStyle={{
-            gridColumn: 'span 8 / span 8',
-            aspectRatio: '16 / 9',
-            borderRadius: SLOT_RADIUS,
-            border: '2px dashed var(--color-border)',
-          }}
-        >
+          <Pressable
+            as="div"
+            ref={setDropTarget}
+            role="button"
+            tabIndex={0}
+            data-mol-id="image-gallery-editor-dropzone"
+            onClick={() => openPicker(null)}
+            onKeyDown={(e) => activateWithKeyboard(e, () => openPicker(null))}
+            className={cm.cn(
+              cm.surfaceSecondary,
+              cm.flex({ direction: 'col', align: 'center', justify: 'center' }),
+              cm.cursorPointer,
+            )}
+            webStyle={{
+              gridColumn: 'span 8 / span 8',
+              aspectRatio: '16 / 9',
+              borderRadius: SLOT_RADIUS,
+              border: '2px dashed var(--color-border)',
+            }}
+          >
+            <Box
+              as="div"
+              className={cm.cn(
+                cm.w(16),
+                cm.h(16),
+                cm.bgWhite,
+                cm.roundedFull,
+                cm.flex({ align: 'center', justify: 'center' }),
+                cm.sp('mb', 4),
+              )}
+            >
+              <Icon name="upload" size={28} className={cm.textPrimary} />
+            </Box>
+            <ImageGalleryEditorDropZoneTitle>{title}</ImageGalleryEditorDropZoneTitle>
+            {hint !== undefined && (
+              <ImageGalleryEditorDropZoneHint>{hint}</ImageGalleryEditorDropZoneHint>
+            )}
+          </Pressable>
+          {/* Thumbnail slot grid (spans 4/12). */}
           <Box
             as="div"
-            className={cm.cn(
-              cm.w(16),
-              cm.h(16),
-              cm.bgWhite,
-              cm.roundedFull,
-              cm.flex({ align: 'center', justify: 'center' }),
-              cm.sp('mb', 4),
-            )}
+            className={cm.cn(cm.grid({ cols: 2, gap: 'md', responsive: false }))}
+            webStyle={{ gridColumn: 'span 4 / span 4' }}
           >
-            <Icon name="upload" size={28} className={cm.textPrimary} />
-          </Box>
-          <Box as="p" className={cm.cn(cm.fontWeight('bold'))}>
-            {title}
-          </Box>
-          {hint !== undefined && (
-            <Box as="p" className={cm.cn(cm.textSize('sm'), cm.textMuted, cm.sp('mt', 1))}>
-              {hint}
-            </Box>
-          )}
-        </Pressable>
-        {/* Thumbnail slot grid (spans 4/12). */}
-        <Box
-          as="div"
-          className={cm.cn(cm.grid({ cols: 2, gap: 'md', responsive: false }))}
-          webStyle={{ gridColumn: 'span 4 / span 4' }}
-        >
-          {slots.map((url, i) => (
-            /* mol-bespoke-button: the role="button" is the keyboard a11y
+            {slots.map((url, i) => (
+              /* mol-bespoke-button: the role="button" is the keyboard a11y
                contract on a 1:1 image-thumbnail tile, not a CTA — aspect ratio
                and tile radius are Rule 5 inline exceptions; the button recipe
                does not style image slots. */
-            <Pressable
-              as="div"
-              key={i}
-              role="button"
-              tabIndex={0}
-              data-mol-id={`image-gallery-editor-slot-${i}`}
-              aria-label={url ? removeImageLabel : addImageLabel}
-              onClick={() => handleSlotClick(i)}
-              onKeyDown={(e) => activateWithKeyboard(e, () => handleSlotClick(i))}
-              className={cm.cn(cm.surfaceSecondary, cm.position('relative'), cm.cursorPointer)}
-              webStyle={{ aspectRatio: '1 / 1', borderRadius: SLOT_RADIUS, overflow: 'hidden' }}
-            >
-              {url ? (
-                <>
-                  <Image
-                    alt=""
-                    src={url}
-                    className={cm.cn(cm.w('full'), cm.h('full'))}
-                    // object-fit + a steady dim are not in the ClassMap contract
-                    // (Rule 5). The dim lets the always-visible delete glyph read.
-                    webStyle={{ objectFit: 'cover', opacity: 0.6 }}
-                  />
-                  {/* Delete affordance is always visible — it works on touch, and
+              <Pressable
+                as="div"
+                key={i}
+                role="button"
+                tabIndex={0}
+                data-mol-id={`image-gallery-editor-slot-${i}`}
+                aria-label={url ? removeImageLabel : addImageLabel}
+                onClick={() => handleSlotClick(i)}
+                onKeyDown={(e) => activateWithKeyboard(e, () => handleSlotClick(i))}
+                className={cm.cn(cm.surfaceSecondary, cm.position('relative'), cm.cursorPointer)}
+                webStyle={{ aspectRatio: '1 / 1', borderRadius: SLOT_RADIUS, overflow: 'hidden' }}
+              >
+                {url ? (
+                  <>
+                    <Image
+                      alt=""
+                      src={url}
+                      className={cm.cn(cm.w('full'), cm.h('full'))}
+                      // object-fit + a steady dim are not in the ClassMap contract
+                      // (Rule 5). The dim lets the always-visible delete glyph read.
+                      webStyle={{ objectFit: 'cover', opacity: 0.6 }}
+                    />
+                    {/* Delete affordance is always visible — it works on touch, and
                       the old hover-reveal relied on a `group-hover` class that
                       never generated in a plain scaffold, so it was effectively
                       invisible out of the box. The glyph inherits the foreground
                       color (currentColor) and reads against the dimmed image. */}
+                    <Box
+                      as="div"
+                      className={cm.cn(
+                        cm.position('absolute'),
+                        cm.inset0,
+                        cm.flex({ align: 'center', justify: 'center' }),
+                      )}
+                    >
+                      <Icon name="trash" size={20} />
+                    </Box>
+                  </>
+                ) : (
                   <Box
                     as="div"
                     className={cm.cn(
-                      cm.position('absolute'),
-                      cm.inset0,
+                      cm.w('full'),
+                      cm.h('full'),
                       cm.flex({ align: 'center', justify: 'center' }),
                     )}
                   >
-                    <Icon name="trash" size={20} />
+                    <Icon name={emptySlotIcon} size={24} className={cm.textMuted} />
                   </Box>
-                </>
-              ) : (
-                <Box
-                  as="div"
-                  className={cm.cn(
-                    cm.w('full'),
-                    cm.h('full'),
-                    cm.flex({ align: 'center', justify: 'center' }),
-                  )}
-                >
-                  <Icon name={emptySlotIcon} size={24} className={cm.textMuted} />
-                </Box>
-              )}
-            </Pressable>
-          ))}
+                )}
+              </Pressable>
+            ))}
+          </Box>
         </Box>
-      </Box>
+      )}
       {statusMessage ? (
-        <Box
-          as="p"
-          className={cm.cn(cm.sp('mt', 3), cm.textSize('xs'), cm.textMuted)}
-          data-mol-id="image-gallery-editor-status"
-        >
+        <ImageGalleryEditorStatus dataMolId="image-gallery-editor-status">
           {statusMessage}
-        </Box>
+        </ImageGalleryEditorStatus>
       ) : null}
-      <FileField
-        ref={picker}
-        externalTrigger
-        webInputDisplayNone
-        accept="image/*"
-        onValueChange={handlePickedFiles}
-        onPickError={reportSelectionError}
-        webDrop={{
-          target: dropTarget,
-          multiple: true,
-          rejectBatch: true,
-          onValueChange: (files) => void placeFiles(files, null),
-        }}
-      />
-      <ConfirmDialog
-        open={removeIndex !== null}
-        onClose={() => setRemoveIndex(null)}
-        title={removeTitle}
-        description={removeMessage}
-        onConfirm={() => {
-          if (removeIndex !== null) removeSlot(removeIndex)
-        }}
-      />
+      {showPicker && (
+        <>
+          <FileField
+            ref={picker}
+            externalTrigger
+            webInputDisplayNone
+            accept="image/*"
+            onValueChange={handlePickedFiles}
+            onPickError={reportSelectionError}
+            webDrop={{
+              target: dropTarget,
+              multiple: true,
+              rejectBatch: true,
+              onValueChange: (files) => void placeFiles(files, null),
+            }}
+          />
+          <ConfirmDialog
+            open={removeIndex !== null}
+            onClose={() => setRemoveIndex(null)}
+            title={removeTitle}
+            description={removeMessage}
+            onConfirm={() => {
+              if (removeIndex !== null) removeSlot(removeIndex)
+            }}
+          />
+        </>
+      )}
+      {children}
     </Box>
   )
 }

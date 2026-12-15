@@ -260,6 +260,7 @@ export const PasswordStrengthMeter: Component<PasswordStrengthMeterProps> = (pro
           {CHECKLIST_FIELDS.map((field) => ruleRow(field))}
         </ul>
       ) : null}
+      {props.children}
     </div>
   )
 }

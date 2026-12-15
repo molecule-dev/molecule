@@ -86,6 +86,21 @@ afterEach(() => {
 })
 
 describe('ActivityCard channel icons — IDE8', () => {
+  it('renders children and merges className on the component root', () => {
+    const { container } = render(
+      <Wrap>
+        <ActivityCard activity={activityFor('email')} className="custom-activity">
+          <strong>Delivery details</strong>
+        </ActivityCard>
+      </Wrap>,
+    )
+    const root = container.firstElementChild
+    expect(root?.classList.contains('custom-activity')).toBe(true)
+    expect(root?.classList.contains(classMap.w('full'))).toBe(true)
+    expect(root?.lastElementChild?.textContent).toBe('Delivery details')
+    expect(root?.textContent).toContain('email captured')
+  })
+
   it('leads with the channel-specific themed SVG glyph for every type (never an emoji)', () => {
     const seen = new Set<string>()
     for (const type of ACTIVITY_TYPES) {

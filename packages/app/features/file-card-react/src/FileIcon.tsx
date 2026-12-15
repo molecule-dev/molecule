@@ -1,5 +1,6 @@
 import type { JSX } from 'react'
 
+import { getClassMap } from '@molecule/app-ui'
 import { Circle, Path, Rect, type ShapeNode, Svg } from '@molecule/app-ui-react/elements'
 
 /**
@@ -17,6 +18,10 @@ export interface FileIconProps {
   size?: number
   /** Optional aria-label. When omitted the icon is `aria-hidden`. */
   ariaLabel?: string
+  /** Extra classes merged onto the root SVG element. */
+  className?: string
+  /** Optional custom SVG child shapes rendered inside the icon. */
+  children?: ShapeNode
 }
 
 /**
@@ -89,9 +94,18 @@ const PATHS: Record<FileKind, ShapeNode> = {
  * @param props.kind - File kind.
  * @param props.size - Pixel size (default 24).
  * @param props.ariaLabel - Optional aria-label; when omitted the icon is decorative.
+ * @param props.className - Extra classes merged onto the root SVG element.
+ * @param props.children - Optional custom SVG child shapes.
  * @returns The SVG icon element.
  */
-export function FileIcon({ kind, size = 24, ariaLabel }: FileIconProps): JSX.Element {
+export function FileIcon({
+  kind,
+  size = 24,
+  ariaLabel,
+  className,
+  children,
+}: FileIconProps): JSX.Element {
+  const cm = getClassMap()
   return (
     <Svg
       xmlns="http://www.w3.org/2000/svg"
@@ -106,9 +120,11 @@ export function FileIcon({ kind, size = 24, ariaLabel }: FileIconProps): JSX.Ele
       role={ariaLabel ? 'img' : undefined}
       aria-label={ariaLabel}
       aria-hidden={ariaLabel ? undefined : true}
+      className={className ? cm.cn(className) : undefined}
       data-mol-id={`file-icon-${kind}`}
     >
       {PATHS[kind]}
+      {children}
     </Svg>
   )
 }

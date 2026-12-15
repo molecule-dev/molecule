@@ -6,6 +6,8 @@
 
 import { Component } from '@angular/core'
 
+import { getClassMap } from '@molecule/app-ui'
+
 import type { FileKind } from './types.js'
 
 /**
@@ -18,7 +20,7 @@ import type { FileKind } from './types.js'
 @Component({
   selector: 'svg[mol-file-icon]',
   standalone: true,
-  inputs: ['kind', 'size', 'ariaLabel'],
+  inputs: ['kind', 'size', 'ariaLabel', 'className'],
   host: {
     '[attr.xmlns]': '"http://www.w3.org/2000/svg"',
     '[attr.width]': 'attrSize()',
@@ -32,6 +34,7 @@ import type { FileKind } from './types.js'
     '[attr.role]': 'ariaLabel ? "img" : null',
     '[attr.aria-label]': 'ariaLabel ?? null',
     '[attr.aria-hidden]': 'ariaLabel ? null : true',
+    '[attr.class]': 'iconClasses()',
     '[attr.data-mol-id]': '"file-icon-" + kind',
   },
   // The glyphs are inline in the template, one @case per FileKind, so the
@@ -47,7 +50,7 @@ import type { FileKind } from './types.js'
 @case ('code') {<svg:path d="m9 8-5 4 5 4" /><svg:path d="m15 8 5 4-5 4" /><svg:path d="m13 5-2 14" />}
 @case ('folder') {<svg:path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />}
 @case ('other') {<svg:path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><svg:path d="M14 3v6h6" /><svg:path d="M9 14h6" /><svg:path d="M9 17h4" />}
-}`,
+}<ng-content></ng-content>`,
 })
 export class FileIcon {
   /** File kind — picks the SVG glyph. */
@@ -56,6 +59,16 @@ export class FileIcon {
   size?: number
   /** Optional aria-label. When omitted the icon is `aria-hidden`. */
   ariaLabel?: string
+  /** Extra classes merged onto the root SVG element. */
+  className?: string
+
+  /**
+   * The merged class attribute for the root SVG, or null when omitted.
+   * @returns The merged class string or null.
+   */
+  iconClasses(): string | null {
+    return this.className ? getClassMap().cn(this.className) : null
+  }
 
   /**
    * The rendered size (React's `size = 24` default parameter: a later-bound

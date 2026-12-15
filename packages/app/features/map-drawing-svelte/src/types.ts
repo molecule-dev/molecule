@@ -166,6 +166,10 @@ export interface MapDrawingToolbarProps {
   hasDraft: boolean
   /** Called when the user clicks the cancel-draft button. */
   onCancelDraft: () => void
+  /** Extra classes merged onto the toolbar element. */
+  className?: string
+  /** Optional custom toolbar controls rendered after the built-in action buttons. */
+  children?: Snippet | string
 }
 
 /** MapDrawing component props. */
@@ -194,4 +198,6 @@ export interface MapDrawingProps {
   height?: number | string
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional content rendered inside the root container after the drawing surface. */
+  children?: Snippet | string
 }

@@ -236,6 +236,35 @@ describe('<LayerPanel> rendering', () => {
     expect(host.querySelector('[data-mol-id="layer-panel-meta-plain"]')).toBeNull()
     destroy()
   })
+
+  it('renders children and merges className onto the panel root', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(
+            LayerPanel,
+            {
+              layers: makeLayers(),
+              onReorder: vi.fn(),
+              onVisibilityToggle: vi.fn(),
+              onLockToggle: vi.fn(),
+              onSelect: vi.fn(),
+              onRename: vi.fn(),
+              className: 'custom-layer-panel',
+            },
+            { default: () => h('li', { 'data-testid': 'layer-panel-footer' }, 'Add layer') },
+          ),
+      }),
+    )
+    app.mount(host)
+    const root = host.querySelector('[data-mol-id="layer-panel"]')
+    expect(root?.className).toContain('custom-layer-panel')
+    expect(root?.querySelector('[data-testid="layer-panel-footer"]')?.textContent).toBe('Add layer')
+    app.unmount()
+    host.remove()
+  })
 })
 
 describe('<LayerPanel> selection', () => {

@@ -93,6 +93,7 @@ export const GpaCard: Component<GpaCardProps> = (props) => {
             </PresentWhileNode>
           </div>
         </Show>
+        {props.children}
       </div>
     </Card>
   )

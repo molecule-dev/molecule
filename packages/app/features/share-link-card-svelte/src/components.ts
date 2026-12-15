@@ -9,3 +9,8 @@
  */
 
 export { default as ShareLinkCard } from './ShareLinkCard.svelte'
+export { default as ShareLinkCardDescription } from './ShareLinkCardDescription.svelte'
+export { default as ShareLinkCardFooter } from './ShareLinkCardFooter.svelte'
+export { default as ShareLinkCardHeader } from './ShareLinkCardHeader.svelte'
+export { default as ShareLinkCardQr } from './ShareLinkCardQr.svelte'
+export { default as ShareLinkCardTitle } from './ShareLinkCardTitle.svelte'

@@ -1,4 +1,4 @@
-import { type JSX, useRef, useState } from 'react'
+import { type JSX, type ReactNode, useRef, useState } from 'react'
 
 import {
   createWhiteboardInteraction,
@@ -89,6 +89,8 @@ export interface WhiteboardCanvasProps {
   ariaLabel?: string
   /** Extra classes merged onto the wrapper. */
   className?: string
+  /** Optional composable child content rendered inside the canvas layer after the tool layer. */
+  children?: ReactNode
 }
 
 /**
@@ -124,6 +126,7 @@ export function WhiteboardCanvas(props: WhiteboardCanvasProps): JSX.Element {
     readOnly,
     ariaLabel,
     className,
+    children,
   } = props
 
   const [currentViewport, setViewport] = useState<CanvasViewport>(
@@ -285,6 +288,7 @@ export function WhiteboardCanvas(props: WhiteboardCanvasProps): JSX.Element {
           </Text>
         ))}
       </Box>
+      {children}
     </CanvasSurface>
   )
 }

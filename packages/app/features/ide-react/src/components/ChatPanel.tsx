@@ -8994,7 +8994,32 @@ function ChatInner({
  * @param props - Component props (see {@link MessageItemProps}).
  * @returns The rendered chat panel element.
  */
-export function ChatPanel({
+export function ChatPanel(props: ChatPanelProps): JSX.Element {
+  const cm = getClassMap()
+  if (props.projectId === undefined)
+    return (
+      <div
+        className={cm.cn(
+          cm.flex({ direction: 'col' }),
+          cm.h('full'),
+          cm.surface,
+          cm.borderR,
+          props.className,
+        )}
+      >
+        {props.children}
+      </div>
+    )
+  return <ProjectChatPanel {...props} projectId={props.projectId} />
+}
+
+/**
+ * Renders the project-backed conversation and its controls.
+ * @param props - The project and its chat options.
+ * @returns The project chat panel.
+ */
+function ProjectChatPanel({
+  children,
   projectId,
   endpoint,
   initialMessage,
@@ -9063,7 +9088,7 @@ export function ChatPanel({
   testsAvailable,
   skipToolCall,
   className,
-}: ChatPanelProps): JSX.Element {
+}: ChatPanelProps & { projectId: string }): JSX.Element {
   const { t } = useTranslation()
   const cm = getClassMap()
   // Share management may be gated ABOVE canEdit by the host (see
@@ -9563,6 +9588,7 @@ export function ChatPanel({
         testsAvailable={testsAvailable}
         skipToolCall={skipToolCall}
       />
+      {children}
     </div>
   )
 }

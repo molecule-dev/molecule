@@ -43,6 +43,8 @@ export interface TimelineProps {
   renderDateSeparator?: TemplateRef<unknown>
   /** Rendered when there are no events. */
   emptyState?: string | number | TemplateRef<unknown>
+  /** Optional custom content projected inside the timeline container. */
+  children?: unknown
   /** Extra classes on the outer wrapper. */
   className?: string
 }
@@ -56,6 +58,8 @@ export interface TimelineEventProps {
   event: TimelineEventData
   /** Whether this is the last event in the list (suppresses the connector). */
   isLast?: boolean
+  /** Optional custom content projected inside the event body column. */
+  children?: unknown
   /** Extra classes. */
   className?: string
 }
@@ -69,6 +73,8 @@ export interface TimelineRailProps {
   marker?: string | number | TemplateRef<unknown>
   /** Whether to render the vertical connector below the marker. Defaults to `true`. */
   connector?: boolean
+  /** Optional custom marker content projected when `marker` is omitted (or alongside it). */
+  children?: unknown
   /** Extra classes on the outer wrapper. */
   className?: string
 }

@@ -7,7 +7,7 @@
  * @module
  */
 
-import { type ComponentProps, flushSync, mount, unmount } from 'svelte'
+import { type ComponentProps, createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
@@ -114,6 +114,21 @@ describe('<VoteCluster>', () => {
     it('forwards dataMolId for agent automation', () => {
       const host = render({ score: 0, dataMolId: 'post-vote', onVote: () => {} })
       expect(host.querySelector('[role="group"]')?.getAttribute('data-mol-id')).toBe('post-vote')
+    })
+
+    it('renders children and merges className', () => {
+      const extraSnippet = createRawSnippet(() => ({
+        render: () => '<span data-extra="">Hot</span>',
+      }))
+      const host = render({
+        score: 7,
+        className: 'custom-vc',
+        onVote: () => {},
+        children: extraSnippet,
+      })
+      const group = host.querySelector('[role="group"]')
+      expect(group?.getAttribute('class')).toContain('custom-vc')
+      expect(group?.innerHTML).toContain('Hot')
     })
   })
 

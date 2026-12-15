@@ -161,6 +161,111 @@ export const relatedItemsCardFeature: FeatureCases = {
             { type: 'click', selector: rowControl(1) },
           ],
         },
+        {
+          name: 'children below the legacy content',
+          props: { title: 'Deals', items, renderItem },
+          children: [{ tag: 'div', attrs: { 'data-footer': '' }, children: ['Footer note'] }],
+        },
+        {
+          name: 'arbitrary children without legacy props',
+          props: { className: 'parity-token', dataMolId: 'related-custom' },
+          children: [{ tag: 'div', attrs: { 'data-custom': '' }, children: ['Custom body'] }],
+        },
+        {
+          name: 'composed with compound sub-components as children',
+          children: [
+            {
+              component: 'RelatedItemsCardHeader',
+              children: [
+                {
+                  component: 'RelatedItemsCardHeading',
+                  children: [{ component: 'RelatedItemsCardTitle', children: ['Deals'] }],
+                },
+                { component: 'RelatedItemsCardActions', children: ['Add'] },
+              ],
+            },
+            {
+              component: 'RelatedItemsCardList',
+              children: [{ component: 'RelatedItemsCardItem', children: ['Deal A'] }],
+            },
+            { component: 'RelatedItemsCardEmpty', children: ['None'] },
+          ],
+        },
+      ],
+    },
+    {
+      component: 'RelatedItemsCardHeader',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'ric-header' },
+          children: ['Header'],
+        },
+      ],
+    },
+    {
+      component: 'RelatedItemsCardHeading',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'ric-heading' },
+          children: ['Heading'],
+        },
+      ],
+    },
+    {
+      component: 'RelatedItemsCardTitle',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'ric-title' },
+          children: ['Deals'],
+        },
+      ],
+    },
+    {
+      component: 'RelatedItemsCardActions',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'ric-actions' },
+          children: ['Add'],
+        },
+      ],
+    },
+    {
+      component: 'RelatedItemsCardList',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'ric-list' },
+          children: [{ tag: 'li', children: ['Item'] }],
+        },
+      ],
+    },
+    {
+      component: 'RelatedItemsCardItem',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'ric-item' },
+          children: ['Deal A'],
+          a11y: {
+            expect: ['listitem'],
+            reason:
+              'The case mounts a standalone <li> part on its own, outside the <ul> of RelatedItemsCardList',
+          },
+        },
+      ],
+    },
+    {
+      component: 'RelatedItemsCardEmpty',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'ric-empty' },
+          children: ['No related items'],
+        },
       ],
     },
   ],

@@ -185,6 +185,7 @@ export const AmountInput: Component<AmountInputProps> = (props) => {
           style={inputStyle()}
         />
       </div>
+      {props.children}
     </div>
   )
 }

@@ -10,6 +10,7 @@
 
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { MarginNotes } from '../MarginNotes.jsx'
 import {
   byMol,
   byTestId,
@@ -22,6 +23,7 @@ import {
   leave,
   makeDoc,
   makeSections,
+  mount,
   mountNotes,
 } from './helpers.jsx'
 
@@ -314,5 +316,16 @@ describe('<MarginNotes>', () => {
     mountNotes(makeDoc())
     expect(byMol('margin-notes').outerHTML).toBe(markup)
     expect(byMol('margin-note-gutter-q1').hidden).toBe(true)
+  })
+
+  it('renders children and merges className onto the layout root', () => {
+    mount(() => (
+      <MarginNotes {...makeDoc()} className="custom-margin-notes">
+        <footer data-testid="margin-notes-footer">Endnotes</footer>
+      </MarginNotes>
+    ))
+    const root = byMol('margin-notes')
+    expect(root.className).toContain('custom-margin-notes')
+    expect(root.querySelector('[data-testid="margin-notes-footer"]')?.textContent).toBe('Endnotes')
   })
 })

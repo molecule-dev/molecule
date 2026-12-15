@@ -57,7 +57,7 @@ export interface QueryContentProps<T> {
    */
   empty?: {
     when: (data: NonNullable<T>) => boolean
-    render: NonNullable<QueryContentProps<T>['children']>
+    render: Extract<QueryContentProps<T>['children'], (...args: never[]) => unknown>
   }
 
   /** State from useQuery, or any compatible query observer. */
@@ -68,12 +68,15 @@ export interface QueryContentProps<T> {
    * loaded branch and excludes data retained from a previous query key.
    */
   recordKey?: PropertyKey
+  /** Extra classes; when provided, wraps the rendered branch in a `<div>` carrying them. */
+  className?: string
   /**
    * Mounted only with a real document, including false, zero and an empty list. Runs once
    * per loaded stretch with the document as an accessor (Solid's `<Show>` idiom): a new
    * document reaches the same mounted content, so read it where it is used (`data()`).
+   * Static JSX children are also accepted and mount once the document exists.
    */
-  children: (data: QueryContentContext<T>) => JSX.Element
+  children?: JSX.Element | ((data: QueryContentContext<T>) => JSX.Element)
   /** Initial idle/loading content. Render a status node, never a fake item or action. */
   pending?: JSX.Element
   /** Content for a loaded null record or an HTTP 404 error. Distinct from an unfinished request. */

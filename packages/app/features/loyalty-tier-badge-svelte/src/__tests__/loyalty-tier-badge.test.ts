@@ -8,7 +8,7 @@
  * @module
  */
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // A ClassMap proxy echoing each accessed member back as its token (e.g.
@@ -152,5 +152,15 @@ describe('<LoyaltyTierBadge>', () => {
   it('exposes role="group" with a translated aria-label', () => {
     const target = render({ tier: 'gold' })
     expect(target.querySelector('[role="group"]')?.getAttribute('aria-label')).toBe('Gold tier')
+  })
+
+  it('renders children and merges className onto the badge root', () => {
+    const perk = createRawSnippet(() => ({
+      render: () => '<span data-testid="tier-perk">Free breakfast</span>',
+    }))
+    const target = render({ tier: 'gold', className: 'custom-tier-badge', children: perk })
+    const root = target.querySelector('[role="group"]')
+    expect(root?.className).toContain('custom-tier-badge')
+    expect(root?.querySelector('[data-testid="tier-perk"]')?.textContent).toBe('Free breakfast')
   })
 })

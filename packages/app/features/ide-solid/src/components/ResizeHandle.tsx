@@ -25,9 +25,10 @@
 import type { JSX } from 'solid-js'
 import { createSignal } from 'solid-js'
 
-import type { ResizeHandleProps } from '@molecule/app-ide-panel-logic'
 import { useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
+
+import type { ResizeHandleProps } from '../types.js'
 
 /**
  * Width (px) of the invisible grab zone — far wider than the visible line so it
@@ -223,6 +224,7 @@ export function ResizeHandle(props: ResizeHandleComponentProps): JSX.Element {
           transition: 'background-color 150ms ease, width 150ms ease, height 150ms ease',
         }}
       />
+      {props.children}
     </div>
   )
 }

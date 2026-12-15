@@ -381,4 +381,16 @@ describe('SettingsActionsBar', () => {
     expect(error()).toBeNull()
     expect(wrapper()).toBeNull()
   })
+
+  it('renders custom children alongside the action buttons', async () => {
+    const markup = await html(
+      { onSave: () => {}, onCancel: () => {} },
+      `<div mol-settings-actions-bar [onSave]="p['onSave']" [onCancel]="p['onCancel']"><button type="button" data-extra="">Reset</button></div>`,
+    )
+    expect(markup).toContain('data-extra=""')
+    expect(markup).toContain('Reset')
+    expect(markup).toContain('Cancel')
+    expect(markup).toContain('Save changes')
+    expect(markup.indexOf('Reset')).toBeLessThan(markup.indexOf('Cancel'))
+  })
 })

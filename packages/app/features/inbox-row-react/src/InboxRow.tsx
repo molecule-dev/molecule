@@ -9,12 +9,14 @@ import { Box, Pressable, Text } from '@molecule/app-ui-react/elements'
 
 /** Props for {@link InboxRow}. */
 export interface InboxRowProps {
+  /** Content to compose directly inside the row. */
+  children?: ReactNode
   /** Sender display. */
-  sender: ReactNode
+  sender?: ReactNode
   /** Avatar URL fallback for sender. */
   senderAvatarSrc?: string
   /** Subject / headline. */
-  subject: ReactNode
+  subject?: ReactNode
   /** Preview / first line of body. */
   preview?: ReactNode
   /** Display timestamp. */
@@ -50,6 +52,177 @@ export interface InboxRowProps {
   className?: string
 }
 
+/** Content and attributes shared by all message regions. */
+export interface InboxRowRegionProps extends Pick<InboxRowProps, 'children' | 'className'> {
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link InboxRowBody}. */
+export type InboxRowBodyProps = InboxRowRegionProps
+
+/** Props for {@link InboxRowSender}. */
+export type InboxRowSenderProps = InboxRowRegionProps
+
+/** Props for {@link InboxRowSubject}. */
+export type InboxRowSubjectProps = InboxRowRegionProps
+
+/** Props for {@link InboxRowPreview}. */
+export type InboxRowPreviewProps = InboxRowRegionProps
+
+/** Props for {@link InboxRowLabels}. */
+export type InboxRowLabelsProps = InboxRowRegionProps
+
+/** Props for {@link InboxRowSelection}. */
+export type InboxRowSelectionProps = InboxRowRegionProps
+
+/** Props for {@link InboxRowTimestamp}. */
+export type InboxRowTimestampProps = InboxRowRegionProps
+
+/**
+ * The flexible column for message content.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function InboxRowBody({
+  children,
+  className,
+  dataMolId,
+}: InboxRowBodyProps): React.JSX.Element {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="div"
+      className={cm.cn(cm.flex1, cm.stack(0), className)}
+      data-mol-id={dataMolId}
+      style={{ minWidth: 0 }}
+    >
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * The sender name.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function InboxRowSender({
+  children,
+  className,
+  dataMolId,
+}: InboxRowSenderProps): React.JSX.Element {
+  const cm = getClassMap()
+  return (
+    <Box as="span" className={cm.cn(cm.textSize('sm'), className)} data-mol-id={dataMolId}>
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * The subject line.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function InboxRowSubject({
+  children,
+  className,
+  dataMolId,
+}: InboxRowSubjectProps): React.JSX.Element {
+  const cm = getClassMap()
+  return (
+    <Box as="span" className={cm.cn(cm.textSize('sm'), className)} data-mol-id={dataMolId}>
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * The message preview.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function InboxRowPreview({
+  children,
+  className,
+  dataMolId,
+}: InboxRowPreviewProps): React.JSX.Element {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="span"
+      className={cm.cn(cm.textSize('sm'), cm.sp('ml', 2), className)}
+      data-mol-id={dataMolId}
+      style={{ opacity: 0.6 }}
+    >
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * The group of message labels.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function InboxRowLabels({
+  children,
+  className,
+  dataMolId,
+}: InboxRowLabelsProps): React.JSX.Element {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="span"
+      className={cm.cn(cm.flex({ align: 'center', gap: 'xs' }), cm.position('relative'), className)}
+      data-mol-id={dataMolId}
+    >
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * The selection control above the row open button.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function InboxRowSelection({
+  children,
+  className,
+  dataMolId,
+}: InboxRowSelectionProps): React.JSX.Element {
+  const cm = getClassMap()
+  return (
+    <Box as="span" className={cm.cn(cm.position('relative'), className)} data-mol-id={dataMolId}>
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * The message timestamp.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function InboxRowTimestamp({
+  children,
+  className,
+  dataMolId,
+}: InboxRowTimestampProps): React.JSX.Element {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="span"
+      className={cm.cn(cm.textSize('xs'), cm.shrink0, className)}
+      data-mol-id={dataMolId}
+    >
+      {children}
+    </Box>
+  )
+}
+
 /**
  * Inbox / email message list row — sender + subject + preview +
  * timestamp + unread/star indicators. Generalizes beyond email to any
@@ -57,6 +230,7 @@ export interface InboxRowProps {
  * @param props - Component props (see {@link InboxRowProps}).
  */
 export function InboxRow({
+  children,
   sender,
   senderAvatarSrc,
   subject,
@@ -81,6 +255,10 @@ export function InboxRow({
   const cm = getClassMap()
   /** Base of the two ids that name the open button (React's `useId`). */
   const nameId = useId()
+  const hasChildren = slot(children) != null
+  const hasName = slot(sender) != null || slot(subject) != null
+  const showMessage = !hasChildren || hasName || preview != null || labels != null
+  const contentId = onClick && hasChildren && !hasName ? `${nameId}-content` : undefined
   const senderId = onClick ? `${nameId}-sender` : undefined
   const subjectId = onClick ? `${nameId}-subject` : undefined
   const openLabelledBy = senderId && subjectId ? `${senderId} ${subjectId}` : undefined
@@ -99,7 +277,7 @@ export function InboxRow({
     <Pressable
       as="button"
       type="button"
-      aria-labelledby={openLabelledBy}
+      aria-labelledby={contentId ?? openLabelledBy}
       data-mol-id="inbox-row-open"
       onClick={() => onClick()}
       /* mol-bespoke-button: the whole row is the hit area, not a CTA — an
@@ -239,6 +417,7 @@ export function InboxRow({
   return (
     <Box
       as="div"
+      id={contentId}
       className={cm.cn(
         cm.flex({ align: 'center', gap: 'sm' }),
         cm.sp('px', 3),
@@ -251,17 +430,21 @@ export function InboxRow({
       {openButton}
       {selectionControl}
       {starControl}
-      {!hideAvatar && <Avatar src={senderAvatarSrc} alt={senderName} name={senderName} size="sm" />}
-      <Box
-        as="div"
-        className={cm.cn(
-          cm.flex1,
-          isSingleLine ? cm.flex({ align: 'baseline', gap: 'sm' }) : cm.stack(0 as const),
-        )}
-        style={{ minWidth: 0 }}
-      >
-        {labelRows}
-      </Box>
+      {!hideAvatar && (showMessage || senderAvatarSrc != null) && (
+        <Avatar src={senderAvatarSrc} alt={senderName} name={senderName} size="sm" />
+      )}
+      {showMessage && (
+        <Box
+          as="div"
+          className={cm.cn(
+            cm.flex1,
+            isSingleLine ? cm.flex({ align: 'baseline', gap: 'sm' }) : cm.stack(0 as const),
+          )}
+          style={{ minWidth: 0 }}
+        >
+          {labelRows}
+        </Box>
+      )}
       {hasAttachment && (
         <Text
           as="span"
@@ -284,6 +467,7 @@ export function InboxRow({
           {timestamp}
         </Box>
       )}
+      {children}
     </Box>
   )
 }

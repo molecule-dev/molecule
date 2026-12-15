@@ -60,6 +60,15 @@ vi.mock('@molecule/app-react/link', async (importOriginal) => {
 })
 
 const { RelatedItemsCard } = await import('../RelatedItemsCard.js')
+const {
+  RelatedItemsCardActions,
+  RelatedItemsCardEmpty,
+  RelatedItemsCardHeader,
+  RelatedItemsCardHeading,
+  RelatedItemsCardItem,
+  RelatedItemsCardList,
+  RelatedItemsCardTitle,
+} = await import('../RelatedItemsCardParts.js')
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(el)
 
@@ -146,5 +155,88 @@ describe('RelatedItemsCard', () => {
     )
     expect(markup).toContain('data-mol-id="ric-x"')
     expect(markup).toContain('ric-cls')
+  })
+
+  it('renders children below the legacy related items content', () => {
+    const markup = html(
+      createElement(
+        RelatedItemsCard<{ name: string }>,
+        { title: 'Deals', items, renderItem },
+        createElement('div', { 'data-footer': '' }, 'Footer note'),
+      ),
+    )
+    expect(markup).toContain('Deals')
+    expect(markup).toContain('data-footer=""')
+    expect(markup).toContain('Footer note')
+  })
+
+  it('renders custom children without legacy title, items, or renderItem props', () => {
+    const markup = html(
+      createElement(
+        RelatedItemsCard,
+        { className: 'custom-ric', dataMolId: 'ric-custom' },
+        createElement('div', { 'data-custom': '' }, 'Custom body'),
+      ),
+    )
+    expect(markup).toContain('custom-ric')
+    expect(markup).toContain('data-mol-id="ric-custom"')
+    expect(markup).toContain('Custom body')
+    expect(markup).not.toContain('<header')
+    expect(markup).not.toContain('<ul')
+  })
+
+  it('composes compound sub-components with className and dataMolId', () => {
+    const markup = html(
+      createElement(
+        RelatedItemsCard,
+        null,
+        createElement(
+          RelatedItemsCardHeader,
+          { className: 'hdr-cls', dataMolId: 'ric-hdr' },
+          createElement(
+            RelatedItemsCardHeading,
+            { className: 'hdg-cls', dataMolId: 'ric-hdg' },
+            createElement(
+              RelatedItemsCardTitle,
+              { className: 'ttl-cls', dataMolId: 'ric-ttl' },
+              'Deals',
+            ),
+          ),
+          createElement(
+            RelatedItemsCardActions,
+            { className: 'act-cls', dataMolId: 'ric-act' },
+            'Add',
+          ),
+        ),
+        createElement(
+          RelatedItemsCardList,
+          { className: 'lst-cls', dataMolId: 'ric-lst' },
+          createElement(
+            RelatedItemsCardItem,
+            { className: 'itm-cls', dataMolId: 'ric-itm' },
+            'Deal A',
+          ),
+        ),
+        createElement(
+          RelatedItemsCardEmpty,
+          { className: 'emp-cls', dataMolId: 'ric-emp' },
+          'None',
+        ),
+      ),
+    )
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('data-mol-id="ric-hdr"')
+    expect(markup).toContain('hdg-cls')
+    expect(markup).toContain('data-mol-id="ric-hdg"')
+    expect(markup).toContain('ttl-cls')
+    expect(markup).toContain('data-mol-id="ric-ttl"')
+    expect(markup).toContain('act-cls')
+    expect(markup).toContain('data-mol-id="ric-act"')
+    expect(markup).toContain('lst-cls')
+    expect(markup).toContain('data-mol-id="ric-lst"')
+    expect(markup).toContain('itm-cls')
+    expect(markup).toContain('data-mol-id="ric-itm"')
+    expect(markup).toContain('emp-cls')
+    expect(markup).toContain('data-mol-id="ric-emp"')
   })
 })

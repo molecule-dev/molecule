@@ -175,7 +175,8 @@ function buildQuery(filter: NotificationsPageFilter, offset: number, limit: numb
           {{ t('notificationsPage.next', {}, { defaultValue: 'Next' }) }}
         </button>
       </nav>
-    }`,
+    }
+    <ng-content></ng-content>`,
 })
 export class NotificationsPage implements OnChanges, OnInit {
   /** Items per page (React's default is `20`, applied at read time). */

@@ -275,6 +275,7 @@ export function AdminTable<T>(props: AdminTableProps<T>): JSX.Element {
         </tbody>
       </table>
       {props.footer}
+      {props.children}
     </div>
   )
 }

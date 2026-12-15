@@ -100,11 +100,14 @@ const elementAt = (top: number, height: number): Element => {
  * @param initial - The bar's props.
  * @returns The mounted bar.
  */
-const render = (initial: Record<string, unknown> = {}): Mounted => {
+const render = (
+  initial: Record<string, unknown> = {},
+  slots?: Record<string, () => unknown>,
+): Mounted => {
   const host = document.createElement('div')
   document.body.appendChild(host)
   const props = reactive<Record<string, unknown>>({ ...initial })
-  const app = createApp(defineComponent({ render: () => h(ReadingProgressBar, props) }))
+  const app = createApp(defineComponent({ render: () => h(ReadingProgressBar, props, slots) }))
   app.mount(host)
   const entry: Mounted = { host, props, app }
   mounted.push(entry)
@@ -295,5 +298,17 @@ describe('<ReadingProgressBar>', () => {
     const removedResize = removeSpy.mock.calls.some(([type]) => type === 'resize')
     expect(removedScroll).toBe(true)
     expect(removedResize).toBe(true)
+  })
+
+  it('renders children inside the progressbar', async () => {
+    render({}, { default: () => h('span', { 'data-testid': 'progress-label' }, 'Reading') })
+    await flushFrames()
+    expect(bar().querySelector('[data-testid="progress-label"]')?.textContent).toBe('Reading')
+  })
+
+  it('merges className onto the root element', async () => {
+    render({ className: 'custom-rpb' })
+    await flushFrames()
+    expect(bar().getAttribute('class')).toContain('custom-rpb')
   })
 })

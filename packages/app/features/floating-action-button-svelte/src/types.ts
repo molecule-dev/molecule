@@ -18,4 +18,6 @@ export interface FloatingActionButtonProps {
   showTooltip?: boolean
   /** Extra classes. */
   className?: string
+  /** Optional custom content rendered inside the FAB. */
+  children?: Snippet | string
 }

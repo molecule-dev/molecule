@@ -39,3 +39,4 @@
  */
 
 export * from './SubscriptionPlanCard.js'
+export * from './SubscriptionPlanCardParts.js'

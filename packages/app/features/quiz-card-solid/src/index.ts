@@ -39,4 +39,5 @@
  */
 
 export * from './QuizCard.jsx'
+export * from './QuizCardParts.jsx'
 export * from './types.js'

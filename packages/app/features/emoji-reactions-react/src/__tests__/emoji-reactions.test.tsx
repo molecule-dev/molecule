@@ -133,4 +133,16 @@ describe('EmojiReactions', () => {
     const markup = html(createElement(EmojiReactions, { reactions, className: 'er-cls' }))
     expect(markup).toContain('er-cls')
   })
+
+  it('renders children inside the reaction bar', () => {
+    const markup = html(
+      createElement(
+        EmojiReactions,
+        { reactions },
+        createElement('span', { 'data-child': 'summary' }, '4 total'),
+      ),
+    )
+    expect(markup).toContain('data-child="summary"')
+    expect(markup).toContain('4 total')
+  })
 })

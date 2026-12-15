@@ -68,8 +68,9 @@ export const VideoPlayer = defineComponent({
     onPause: Function as PropType<VideoPlayerProps['onPause']>,
     onEnded: Function as PropType<VideoPlayerProps['onEnded']>,
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const video = ref<HTMLVideoElement | null>(null)
@@ -179,8 +180,13 @@ export const VideoPlayer = defineComponent({
       else void v.requestFullscreen?.()
     }
 
-    return (): VNode =>
-      h(
+    return (): VNode => {
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      return h(
         'div',
         {
           class: cm.cn(cm.position('relative'), cm.bgScrim, props.className),
@@ -302,7 +308,9 @@ export const VideoPlayer = defineComponent({
               ),
             ],
           ),
+          ...defaultChildren,
         ],
       )
+    }
   },
 })

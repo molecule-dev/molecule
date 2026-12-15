@@ -16,6 +16,7 @@
   import type { NotificationCenterProps } from './types.js'
 
   let {
+    children,
     items,
     onMarkAllRead,
     onViewAll,
@@ -40,6 +41,13 @@
   let headerEl = $state.raw<HTMLElement | undefined>(undefined)
   let bannerEl = $state.raw<HTMLElement | undefined>(undefined)
   let defaultEmptyEl = $state.raw<HTMLElement | undefined>(undefined)
+  let emptyEnd = $state.raw<ChildNode | null>(null)
+
+  // The fallback's if-block ends at a Svelte anchor that stays when the
+  // fallback leaves. Panel children and the footer follow this anchor.
+  const markEmptyEnd: Attachment<HTMLElement> = (element) => {
+    emptyEnd = element.nextSibling
+  }
 
   /** Keeps `titleRenders` in step with what the `h3` actually contains (its trailing text node is the default). */
   const trackTitle: Attachment<HTMLElement> = (element) => {
@@ -59,14 +67,20 @@
         emptyRenders = false
         return
       }
+      if (emptyEnd?.parentNode !== element) return
       const known = new Set<ChildNode>(
         [headerEl, bannerEl, defaultEmptyEl].filter((n): n is HTMLElement => !!n),
       )
-      emptyRenders = Array.from(element.childNodes).some(
-        (n) =>
+      for (let n = element.firstChild; n && n !== emptyEnd; n = n.nextSibling) {
+        if (
           !known.has(n) &&
-          (n.nodeType === 1 || (n.nodeType === 3 && (n.textContent ?? '').trim() !== '')),
-      )
+          (n.nodeType === 1 || (n.nodeType === 3 && (n.textContent ?? '').trim() !== ''))
+        ) {
+          emptyRenders = true
+          return
+        }
+      }
+      emptyRenders = false
     }
     sync()
     const observer = new MutationObserver(sync)
@@ -124,6 +138,7 @@
   {#if !hasItems}
     {#if emptyState !== undefined && emptyState !== null}{#if typeof emptyState === 'function'}{@render emptyState?.()}{:else}{emptyState}{/if}{/if}{#if emptyState === undefined || emptyState === null || !emptyRenders}<div
         bind:this={defaultEmptyEl}
+        {@attach markEmptyEnd}
         class={cm.cn(cm.sp('p', 6), cm.textCenter, cm.textSize('sm'))}
       >
         {emptyText}
@@ -199,7 +214,7 @@
         </li>
       {/each}
     </ul>
-  {/if}
+  {/if}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   {#if onViewAll && hasItems}
     <footer class={cm.cn(cm.sp('p', 2), cm.textCenter)}>
       <Button variant="ghost" size="sm" onClick={onViewAll}>{viewAllText}</Button>

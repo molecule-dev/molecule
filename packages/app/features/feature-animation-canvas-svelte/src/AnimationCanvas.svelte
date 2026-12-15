@@ -15,7 +15,8 @@
   /** Side of the fixed square every shape is drawn as, in canvas units. */
   const DEFAULT_SHAPE_SIZE = 24
 
-  let { keyframes, currentTime, onSeek, width, height, className }: AnimationCanvasProps = $props()
+  let { keyframes, currentTime, onSeek, width, height, className, children }: AnimationCanvasProps =
+    $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
@@ -75,4 +76,5 @@
       />
     </g>
   {/each}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </svg>

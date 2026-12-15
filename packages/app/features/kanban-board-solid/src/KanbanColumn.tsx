@@ -55,6 +55,7 @@ export const KanbanColumn: Component<KanbanColumnProps> = (props) => {
         </For>
       </div>
       {props.footer}
+      {props.children}
     </section>
   )
 }

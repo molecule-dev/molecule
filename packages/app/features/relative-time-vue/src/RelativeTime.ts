@@ -6,7 +6,16 @@
  * @module
  */
 
-import { defineComponent, h, onBeforeUnmount, type PropType, ref, type VNode, watch } from 'vue'
+import {
+  defineComponent,
+  h,
+  onBeforeUnmount,
+  type PropType,
+  ref,
+  type VNode,
+  type VNodeChild,
+  watch,
+} from 'vue'
 
 import { useLocale } from '@molecule/app-vue'
 
@@ -46,8 +55,9 @@ export const RelativeTime = defineComponent({
     refreshMs: { type: Number, default: 60_000 },
     titleLocale: String,
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     // Re-renders on a locale switch, so the label changes language at once.
     // An explicit `locale` prop still wins.
     const activeLocale = useLocale()
@@ -95,15 +105,21 @@ export const RelativeTime = defineComponent({
             ? { ...formatOptions, style: formatStyle }
             : formatOptions
           : formatStyle
+      const formatted = formatRelativeTime(
+        date,
+        now ?? clock.value,
+        locale ?? activeLocale.value,
+        resolvedFormatOptions,
+      )
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
       return h(
         'time',
         { datetime: iso, title, class: className },
-        formatRelativeTime(
-          date,
-          now ?? clock.value,
-          locale ?? activeLocale.value,
-          resolvedFormatOptions,
-        ),
+        defaultChildren.length > 0 ? [formatted, ...defaultChildren] : formatted,
       )
     }
   },

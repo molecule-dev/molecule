@@ -38,15 +38,16 @@ export const DefinitionList = defineComponent({
   props: {
     fields: {
       type: Array as PropType<DefinitionField[]>,
-      required: true,
+      default: () => [],
     },
     columns: {
       type: Number as PropType<1 | 2 | 3>,
       default: 1,
     },
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
 
     return (): VNode => {
@@ -65,22 +66,25 @@ export const DefinitionList = defineComponent({
             props.className,
           ),
         },
-        fields.map((field, index) =>
-          h('div', { key: index, class: cm.stack(0 as const) }, [
-            h(
-              'dt',
-              {
-                class: cm.cn(
-                  cm.textSize('xs'),
-                  cm.fontWeight('semibold'),
-                  cm.flex({ align: 'center', gap: 'xs' }),
-                ),
-              },
-              [...asChildren(field.icon), h('span', asChildren(field.label))],
-            ),
-            h('dd', { class: cm.textSize('sm') }, asChildren(field.value)),
-          ]),
-        ),
+        [
+          ...fields.map((field, index) =>
+            h('div', { key: index, class: cm.stack(0 as const) }, [
+              h(
+                'dt',
+                {
+                  class: cm.cn(
+                    cm.textSize('xs'),
+                    cm.fontWeight('semibold'),
+                    cm.flex({ align: 'center', gap: 'xs' }),
+                  ),
+                },
+                [...asChildren(field.icon), h('span', asChildren(field.label))],
+              ),
+              h('dd', { class: cm.textSize('sm') }, asChildren(field.value)),
+            ]),
+          ),
+          ...(slots.default ? slots.default() : asChildren(toRaw(props.children))),
+        ],
       )
     }
   },

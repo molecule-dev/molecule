@@ -66,6 +66,11 @@ export const navChromeFeature: FeatureCases = {
           name: 'className passthrough',
           props: { items: [nav('home')], className: 'parity-token' },
         },
+        {
+          name: 'children render inside the bottom nav',
+          props: { className: 'custom-bottom' },
+          children: [{ tag: 'button', attrs: { type: 'button' }, children: ['Custom tab'] }],
+        },
       ],
     },
     {
@@ -104,8 +109,44 @@ export const navChromeFeature: FeatureCases = {
           ],
         },
         { name: 'className passthrough', props: { className: 'parity-token' } },
+        {
+          name: 'children compose the footer without legacy brand wrapper',
+          props: { className: 'custom-footer' },
+          children: [
+            {
+              component: 'AppShellFooterBrand',
+              children: [
+                { tag: 'strong', children: ['Acme'] },
+                { component: 'AppShellFooterCopyright', children: ['© 2026'] },
+              ],
+            },
+            {
+              component: 'AppShellFooterLinks',
+              children: [{ tag: 'a', attrs: { href: '/privacy' }, children: ['Privacy'] }],
+            },
+            {
+              component: 'AppShellFooterActions',
+              children: [{ tag: 'span', children: ['EN'] }],
+            },
+          ],
+        },
+        {
+          name: 'custom children follow legacy footer content',
+          props: { copyright: '© 2026 Acme' },
+          children: [{ tag: 'em', children: ['Status'] }],
+        },
       ],
     },
+    ...['Brand', 'Copyright', 'Links', 'Actions'].map((region) => ({
+      component: `AppShellFooter${region}`,
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'custom-region', dataMolId: 'footer-region' },
+          children: [{ tag: 'strong', children: [region] }],
+        },
+      ],
+    })),
     {
       component: 'AppShellSideNav',
       cases: [
@@ -207,6 +248,11 @@ export const navChromeFeature: FeatureCases = {
           name: 'className passthrough',
           props: { items: [nav('home')], className: 'parity-token' },
         },
+        {
+          name: 'children compose the sidebar without empty nav',
+          props: { className: 'custom-side' },
+          children: [{ tag: 'div', children: ['Custom nav'] }],
+        },
       ],
     },
     {
@@ -268,6 +314,11 @@ export const navChromeFeature: FeatureCases = {
           interactions: [{ type: 'props', props: { activeId: 'settings' } }],
         },
         { name: 'className passthrough', props: { className: 'parity-token' } },
+        {
+          name: 'children compose the top nav without empty slot wrappers',
+          props: { className: 'custom-top' },
+          children: [{ tag: 'span', children: ['Brand'] }],
+        },
       ],
     },
   ],

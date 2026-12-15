@@ -16,6 +16,7 @@ import {
   type PropType,
   ref,
   type VNode,
+  type VNodeChild,
   watch,
 } from 'vue'
 
@@ -70,8 +71,9 @@ export const ReadingProgressBar = defineComponent({
     color: String,
     className: String,
     dataMolId: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const progress = ref(0)
@@ -172,8 +174,13 @@ export const ReadingProgressBar = defineComponent({
       transition: 'width 80ms linear',
     })
 
-    return (): VNode =>
-      h(
+    return (): VNode => {
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      return h(
         'div',
         {
           role: 'progressbar',
@@ -197,7 +204,9 @@ export const ReadingProgressBar = defineComponent({
             'data-mol-id': 'reading-progress-bar-fill',
             style: fillStyle(),
           }),
+          ...defaultChildren,
         ],
       )
+    }
   },
 })

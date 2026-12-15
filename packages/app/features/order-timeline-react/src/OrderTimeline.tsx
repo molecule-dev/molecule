@@ -24,6 +24,8 @@ export interface OrderTimelineProps {
   eta?: ReactNode
   /** Layout orientation. */
   orientation?: 'horizontal' | 'vertical'
+  /** Optional composable children rendered inside the timeline wrapper. */
+  children?: ReactNode
   /** Extra classes. */
   className?: string
 }
@@ -42,6 +44,7 @@ export function OrderTimeline({
   milestones,
   eta: etaProp,
   orientation = 'horizontal',
+  children,
   className,
 }: OrderTimelineProps): JSX.Element {
   const eta = slot(etaProp)
@@ -123,6 +126,7 @@ export function OrderTimeline({
           {eta}
         </Box>
       )}
+      {children}
     </Box>
   )
 }

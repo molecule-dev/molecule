@@ -245,4 +245,26 @@ describe('<ExifPanel>', () => {
     const panel = container.querySelector('[data-mol-id="exif-panel"]')
     expect(panel?.className).toContain('my-extra-class')
   })
+
+  it('renders children inside the panel root', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <I18nContext.Provider value={i18nProvider}>
+            <ExifPanel exif={fullExif}>
+              <span data-child="extra">Histogram</span>
+            </ExifPanel>
+          </I18nContext.Provider>
+        ),
+        container,
+      ),
+    )
+    const panel = container.querySelector('[data-mol-id="exif-panel"]') as HTMLElement
+    const child = panel.querySelector('[data-child="extra"]') as HTMLElement
+    expect(child).not.toBeNull()
+    expect(child.textContent).toBe('Histogram')
+    expect(child.parentElement).toBe(panel)
+  })
 })

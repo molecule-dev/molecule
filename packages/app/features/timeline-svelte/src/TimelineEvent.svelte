@@ -10,7 +10,7 @@
   import TimelineRail from './TimelineRail.svelte'
   import type { TimelineEventProps } from './types.js'
 
-  let { event, isLast = false, className }: TimelineEventProps = $props()
+  let { event, isLast = false, children, className }: TimelineEventProps = $props()
 
   const cm = $derived(getClassMap())
 </script>
@@ -41,5 +41,6 @@
         {/if}
       </div>
     {/if}
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </div>
 </div>

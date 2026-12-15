@@ -47,14 +47,15 @@ export { buildEdgePath }
     '[style.overflow]': "'visible'",
   },
   template: `<svg:path
-    [attr.d]="pathData()"
-    fill="none"
-    [attr.stroke]="stroke ?? 'currentColor'"
-    [attr.stroke-width]="strokeWidth ?? 2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    data-mol-id="canvas-edge-path"
-  ></svg:path>`,
+      [attr.d]="pathData()"
+      fill="none"
+      [attr.stroke]="stroke ?? 'currentColor'"
+      [attr.stroke-width]="strokeWidth ?? 2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      data-mol-id="canvas-edge-path"
+    ></svg:path>
+    <ng-content></ng-content>`,
 })
 export class CanvasEdge {
   /** Edge starting point in canvas-space. */

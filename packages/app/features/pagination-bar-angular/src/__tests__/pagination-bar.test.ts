@@ -317,4 +317,47 @@ describe('PaginationBar', () => {
     const m = await render({ ...base, className: 'pb-cls' })
     expect(m.host.innerHTML).toContain('pb-cls')
   })
+
+  it('renders children inside the pagination bar', async () => {
+    hostSelector += 1
+    const Host = Component({
+      selector: `mol-spec-host-${hostSelector}`,
+      standalone: true,
+      imports: [PaginationBar],
+      changeDetection: ChangeDetectionStrategy.Eager,
+      template: `<div
+        mol-pagination-bar
+        [page]="p['page']"
+        [totalPages]="p['totalPages']"
+        [pageSize]="p['pageSize']"
+        [total]="p['total']"
+        [onPageChange]="p['onPageChange']"
+      ><span data-jump="1">Jump to</span></div>`,
+    })(
+      class SpecHost {
+        /** The props the template binds. */
+        p: Record<string, unknown> = base
+      },
+    )
+    const appRef: ApplicationRef = await createApplication({
+      providers: [provideZonelessChangeDetection()],
+    })
+    const ref: ComponentRef<{ p: Record<string, unknown> }> = createComponent(Host, {
+      environmentInjector: appRef.injector,
+    })
+    const host = ref.location.nativeElement as HTMLElement
+    document.body.appendChild(host)
+    appRef.attachView(ref.hostView)
+    appRef.tick()
+    mounted.push({
+      host,
+      setProps: async () => {},
+      destroy: async () => {
+        appRef.destroy()
+        host.remove()
+      },
+    })
+    expect(host.innerHTML).toContain('data-jump="1"')
+    expect(host.innerHTML).toContain('Jump to')
+  })
 })

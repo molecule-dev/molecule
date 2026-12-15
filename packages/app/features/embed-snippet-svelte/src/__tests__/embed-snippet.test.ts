@@ -9,7 +9,15 @@
  */
 
 import '@molecule/app-framework-conformance/ui/setup'
-import { type Component, type ComponentProps, flushSync, mount, unmount } from 'svelte'
+import {
+  type Component,
+  type ComponentProps,
+  createRawSnippet,
+  flushSync,
+  mount,
+  type Snippet,
+  unmount,
+} from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { copyTextWithFallback } from '@molecule/app-clipboard'
@@ -45,6 +53,9 @@ function mountComponent<Props extends object>(
   flushSync()
   return host
 }
+
+/** A snippet rendering the given markup, the way a caller fills the default content. */
+const raw = (html: string): Snippet => createRawSnippet(() => ({ render: () => html }))
 
 /**
  * Mounts `<EmbedSnippet>` with the given props.
@@ -266,5 +277,21 @@ describe('<EmbedSnippet>', () => {
     const host = renderSnippet({ template: TEMPLATE, className: 'my-extra-class' })
     const panel = host.querySelector('[data-mol-id="embed-snippet"]') as HTMLElement
     expect(panel.className).toContain('my-extra-class')
+  })
+
+  it('renders children inside the panel root', () => {
+    const host = renderSnippet({
+      template: TEMPLATE,
+      children: raw('<span data-child="note">Hint</span>'),
+    })
+    const panel = host.querySelector('[data-mol-id="embed-snippet"]') as HTMLElement
+    const child = panel.querySelector('[data-child="note"]') as HTMLElement
+    expect(child).not.toBeNull()
+    expect(child.textContent).toBe('Hint')
+    expect(child.parentElement).toBe(panel)
+    const textHost = renderSnippet({ template: TEMPLATE, children: 'Plain hint' })
+    expect(textHost.querySelector('[data-mol-id="embed-snippet"]')?.textContent).toContain(
+      'Plain hint',
+    )
   })
 })

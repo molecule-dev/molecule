@@ -1,6 +1,11 @@
 {
  "exports": [
-  "LeaderboardList"
+  "LeaderboardList",
+  "LeaderboardListActions",
+  "LeaderboardListBody",
+  "LeaderboardListEmptyState",
+  "LeaderboardListHeader",
+  "LeaderboardListTitle"
  ],
  "values": {},
  "cases": {
@@ -69,6 +74,18 @@
     "snapshots": [
      "<div class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2 cd75bbd18\">\n<div class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2\">\n<div data-row=\"a\">\n</div>\n<div data-row=\"b\">\n</div>\n</div>\n</div>\n@route /",
      "<div class=\"c2cbb8333 c9566e21c cbaac6b89 ccaded727 ccae02ff2\">\n<div class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2\">\n<div data-row=\"a\">\n</div>\n<div data-row=\"b\">\n</div>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "composed leaderboard regions": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c42bffa43 c9566e21c cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c caaa5719a ccae02ff2 cd9b20003\" data-mol-id=\"ranking-header\">\n<h3 class=\"c445db9b9 c7f74399a\">\nLeaderboard\n</h3>\n<div>\n<button type=\"button\">\nThis week\n</button>\n</div>\n</header>\n<div class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2\">\n<div data-row=\"a\">\n</div>\n<div data-row=\"b\">\n</div>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "composed empty state with a legacy header": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<h3 class=\"c445db9b9 c7f74399a\">\nTop players\n</h3>\n</header>\n<div class=\"c84fdfbd8\">\nNo ranked players\n</div>\n</div>\n@route /"
     ],
     "calls": []
    },
@@ -216,11 +233,229 @@
     ],
     "calls": []
    },
+   "composed leaderboard regions, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c42bffa43 c9566e21c cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c caaa5719a ccae02ff2 cd9b20003\" data-mol-id=\"ranking-header\">\n<h3 class=\"c445db9b9 c7f74399a\">\nLeaderboard\n</h3>\n<div>\n<button type=\"button\">\nThis week\n</button>\n</div>\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</header>\n<div class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2\">\n<div data-row=\"a\">\n</div>\n<div data-row=\"b\">\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c2cbb8333 c42bffa43 c9566e21c cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c caaa5719a ccae02ff2 cd9b20003\" data-mol-id=\"ranking-header\">\n<h3 class=\"c445db9b9 c7f74399a\">\nLeaderboard\n</h3>\n<div>\n<button type=\"button\">\nThis week\n</button>\n</div>\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</header>\n<div class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2\">\n<div data-row=\"a\">\n</div>\n<div data-row=\"b\">\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "composed empty state with a legacy header, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<h3 class=\"c445db9b9 c7f74399a\">\nTop players\n</h3>\n</header>\n<div class=\"c84fdfbd8\">\nNo ranked players\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<h3 class=\"c445db9b9 c7f74399a\">\nTop players\n</h3>\n</header>\n<div class=\"c84fdfbd8\">\nNo ranked players\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "composed empty state with a legacy header, with a stateful emptyState": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<h3 class=\"c445db9b9 c7f74399a\">\nTop players\n</h3>\n</header>\n<div class=\"c84fdfbd8\">\nNo ranked players\n</div>\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<h3 class=\"c445db9b9 c7f74399a\">\nTop players\n</h3>\n</header>\n<div class=\"c84fdfbd8\">\nNo ranked players\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
    "rows only, then a locale switch, with a stateful children": {
     "snapshots": [
      "<div class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<div class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2\">\n<div data-row=\"a\">\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n<div data-row=\"b\">\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
      "<div class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<div class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2\">\n<div data-row=\"a\">\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n<div data-row=\"b\">\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
      "<div class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<div class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2\">\n<div data-row=\"a\">\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n<div data-row=\"b\">\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "LeaderboardListActions": {
+   "custom actions": {
+    "snapshots": [
+     "<div class=\"cf407c7d3\" data-mol-id=\"ranking-actions\">\n<button type=\"button\">\nThis week\n</button>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "custom actions, then a locale switch": {
+    "snapshots": [
+     "<div class=\"cf407c7d3\" data-mol-id=\"ranking-actions\">\n<button type=\"button\">\nThis week\n</button>\n</div>\n@route /",
+     "<div class=\"cf407c7d3\" data-mol-id=\"ranking-actions\">\n<button type=\"button\">\nThis week\n</button>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "custom actions, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"cf407c7d3\" data-mol-id=\"ranking-actions\">\n<button type=\"button\">\nThis week\n</button>\n</div>\n@route /",
+     "<div class=\"cf407c7d3\" data-mol-id=\"ranking-actions\">\n</div>\n@route /",
+     "<div class=\"cf407c7d3\" data-mol-id=\"ranking-actions\">\n</div>\n@route /",
+     "<div class=\"cf407c7d3\" data-mol-id=\"ranking-actions\">\n<button type=\"button\">\nThis week\n</button>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "custom actions, with a stateful children": {
+    "snapshots": [
+     "<div class=\"cf407c7d3\" data-mol-id=\"ranking-actions\">\n<button type=\"button\">\nThis week\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"cf407c7d3\" data-mol-id=\"ranking-actions\">\n<button type=\"button\">\nThis week\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "custom actions, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"cf407c7d3\" data-mol-id=\"ranking-actions\">\n<button type=\"button\">\nThis week\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"cf407c7d3\" data-mol-id=\"ranking-actions\">\n<button type=\"button\">\nThis week\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"cf407c7d3\" data-mol-id=\"ranking-actions\">\n<button type=\"button\">\nThis week\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "LeaderboardListBody": {
+   "custom body": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2 cf407c7d3\" data-mol-id=\"ranking-body\">\n<div data-row=\"a\">\n</div>\n<div data-row=\"b\">\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "custom body, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2 cf407c7d3\" data-mol-id=\"ranking-body\">\n<div data-row=\"a\">\n</div>\n<div data-row=\"b\">\n</div>\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2 cf407c7d3\" data-mol-id=\"ranking-body\">\n<div data-row=\"a\">\n</div>\n<div data-row=\"b\">\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "custom body, then children change": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2 cf407c7d3\" data-mol-id=\"ranking-body\">\n<div data-row=\"a\">\n</div>\n<div data-row=\"b\">\n</div>\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2 cf407c7d3\" data-mol-id=\"ranking-body\">\n<div data-row=\"a\">\n</div>\n<div data-row=\"a\">\n</div>\n<div data-row=\"b\">\n</div>\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2 cf407c7d3\" data-mol-id=\"ranking-body\">\n<div data-row=\"a\">\n</div>\n<div data-row=\"b\">\n</div>\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2 cf407c7d3\" data-mol-id=\"ranking-body\">\n<div data-row=\"b\">\n</div>\n<div data-row=\"a\">\n</div>\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2 cf407c7d3\" data-mol-id=\"ranking-body\">\n</div>\n@route /",
+     "<div class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2 cf407c7d3\" data-mol-id=\"ranking-body\">\n<div data-row=\"a\">\n</div>\n<div data-row=\"b\">\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "custom body, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2 cf407c7d3\" data-mol-id=\"ranking-body\">\n<div data-row=\"a\">\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n<div data-row=\"b\">\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2 cf407c7d3\" data-mol-id=\"ranking-body\">\n<div data-row=\"a\">\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n<div data-row=\"b\">\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "custom body, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2 cf407c7d3\" data-mol-id=\"ranking-body\">\n<div data-row=\"a\">\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n<div data-row=\"b\">\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2 cf407c7d3\" data-mol-id=\"ranking-body\">\n<div data-row=\"a\">\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</div>\n<div data-row=\"b\">\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2 cf407c7d3\" data-mol-id=\"ranking-body\">\n<div data-row=\"a\">\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</div>\n<div data-row=\"b\">\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "LeaderboardListEmptyState": {
+   "custom empty state": {
+    "snapshots": [
+     "<div class=\"cf407c7d3\" data-mol-id=\"ranking-empty\">\n<p data-empty>\nNo entries\n</p>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "custom empty state, then a locale switch": {
+    "snapshots": [
+     "<div class=\"cf407c7d3\" data-mol-id=\"ranking-empty\">\n<p data-empty>\nNo entries\n</p>\n</div>\n@route /",
+     "<div class=\"cf407c7d3\" data-mol-id=\"ranking-empty\">\n<p data-empty>\nNo entries\n</p>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "custom empty state, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"cf407c7d3\" data-mol-id=\"ranking-empty\">\n<p data-empty>\nNo entries\n</p>\n</div>\n@route /",
+     "<div class=\"cf407c7d3\" data-mol-id=\"ranking-empty\">\n</div>\n@route /",
+     "<div class=\"cf407c7d3\" data-mol-id=\"ranking-empty\">\n</div>\n@route /",
+     "<div class=\"cf407c7d3\" data-mol-id=\"ranking-empty\">\n<p data-empty>\nNo entries\n</p>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "custom empty state, with a stateful children": {
+    "snapshots": [
+     "<div class=\"cf407c7d3\" data-mol-id=\"ranking-empty\">\n<p data-empty>\nNo entries\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</p>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"cf407c7d3\" data-mol-id=\"ranking-empty\">\n<p data-empty>\nNo entries\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</p>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "custom empty state, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<div class=\"cf407c7d3\" data-mol-id=\"ranking-empty\">\n<p data-empty>\nNo entries\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</p>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"cf407c7d3\" data-mol-id=\"ranking-empty\">\n<p data-empty>\nNo entries\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</p>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"cf407c7d3\" data-mol-id=\"ranking-empty\">\n<p data-empty>\nNo entries\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</p>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "LeaderboardListHeader": {
+   "custom header": {
+    "snapshots": [
+     "<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003 cf407c7d3\" data-mol-id=\"ranking-header\">\n<h3 class=\"c445db9b9 c7f74399a\">\nLeaderboard\n</h3>\n</header>\n@route /"
+    ],
+    "calls": []
+   },
+   "custom header, then a locale switch": {
+    "snapshots": [
+     "<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003 cf407c7d3\" data-mol-id=\"ranking-header\">\n<h3 class=\"c445db9b9 c7f74399a\">\nLeaderboard\n</h3>\n</header>\n@route /",
+     "<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003 cf407c7d3\" data-mol-id=\"ranking-header\">\n<h3 class=\"c445db9b9 c7f74399a\">\nLeaderboard\n</h3>\n</header>\n@route /"
+    ],
+    "calls": []
+   },
+   "custom header, then children emptied and refilled": {
+    "snapshots": [
+     "<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003 cf407c7d3\" data-mol-id=\"ranking-header\">\n<h3 class=\"c445db9b9 c7f74399a\">\nLeaderboard\n</h3>\n</header>\n@route /",
+     "<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003 cf407c7d3\" data-mol-id=\"ranking-header\">\n</header>\n@route /",
+     "<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003 cf407c7d3\" data-mol-id=\"ranking-header\">\n</header>\n@route /",
+     "<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003 cf407c7d3\" data-mol-id=\"ranking-header\">\n<h3 class=\"c445db9b9 c7f74399a\">\nLeaderboard\n</h3>\n</header>\n@route /"
+    ],
+    "calls": []
+   },
+   "custom header, with a stateful children": {
+    "snapshots": [
+     "<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003 cf407c7d3\" data-mol-id=\"ranking-header\">\n<h3 class=\"c445db9b9 c7f74399a\">\nLeaderboard\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</h3>\n</header>\n@route /\n@lifetime children created=1 disposed=0",
+     "<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003 cf407c7d3\" data-mol-id=\"ranking-header\">\n<h3 class=\"c445db9b9 c7f74399a\">\nLeaderboard\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</h3>\n</header>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "custom header, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003 cf407c7d3\" data-mol-id=\"ranking-header\">\n<h3 class=\"c445db9b9 c7f74399a\">\nLeaderboard\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</h3>\n</header>\n@route /\n@lifetime children created=1 disposed=0",
+     "<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003 cf407c7d3\" data-mol-id=\"ranking-header\">\n<h3 class=\"c445db9b9 c7f74399a\">\nLeaderboard\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</h3>\n</header>\n@route /\n@lifetime children created=1 disposed=0",
+     "<header class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003 cf407c7d3\" data-mol-id=\"ranking-header\">\n<h3 class=\"c445db9b9 c7f74399a\">\nLeaderboard\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</h3>\n</header>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "LeaderboardListTitle": {
+   "custom title": {
+    "snapshots": [
+     "<h3 class=\"c445db9b9 c7f74399a cf407c7d3\" data-mol-id=\"ranking-title\">\n<strong>\nTop players\n</strong>\n</h3>\n@route /"
+    ],
+    "calls": []
+   },
+   "custom title, then a locale switch": {
+    "snapshots": [
+     "<h3 class=\"c445db9b9 c7f74399a cf407c7d3\" data-mol-id=\"ranking-title\">\n<strong>\nTop players\n</strong>\n</h3>\n@route /",
+     "<h3 class=\"c445db9b9 c7f74399a cf407c7d3\" data-mol-id=\"ranking-title\">\n<strong>\nTop players\n</strong>\n</h3>\n@route /"
+    ],
+    "calls": []
+   },
+   "custom title, then children emptied and refilled": {
+    "snapshots": [
+     "<h3 class=\"c445db9b9 c7f74399a cf407c7d3\" data-mol-id=\"ranking-title\">\n<strong>\nTop players\n</strong>\n</h3>\n@route /",
+     "<h3 class=\"c445db9b9 c7f74399a cf407c7d3\" data-mol-id=\"ranking-title\">\n</h3>\n@route /",
+     "<h3 class=\"c445db9b9 c7f74399a cf407c7d3\" data-mol-id=\"ranking-title\">\n</h3>\n@route /",
+     "<h3 class=\"c445db9b9 c7f74399a cf407c7d3\" data-mol-id=\"ranking-title\">\n<strong>\nTop players\n</strong>\n</h3>\n@route /"
+    ],
+    "calls": []
+   },
+   "custom title, with a stateful children": {
+    "snapshots": [
+     "<h3 class=\"c445db9b9 c7f74399a cf407c7d3\" data-mol-id=\"ranking-title\">\n<strong>\nTop players\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</h3>\n@route /\n@lifetime children created=1 disposed=0",
+     "<h3 class=\"c445db9b9 c7f74399a cf407c7d3\" data-mol-id=\"ranking-title\">\n<strong>\nTop players\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</h3>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "custom title, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<h3 class=\"c445db9b9 c7f74399a cf407c7d3\" data-mol-id=\"ranking-title\">\n<strong>\nTop players\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</h3>\n@route /\n@lifetime children created=1 disposed=0",
+     "<h3 class=\"c445db9b9 c7f74399a cf407c7d3\" data-mol-id=\"ranking-title\">\n<strong>\nTop players\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</strong>\n</h3>\n@route /\n@lifetime children created=1 disposed=0",
+     "<h3 class=\"c445db9b9 c7f74399a cf407c7d3\" data-mol-id=\"ranking-title\">\n<strong>\nTop players\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</strong>\n</h3>\n@route /\n@lifetime children created=1 disposed=0"
     ],
     "calls": []
    }

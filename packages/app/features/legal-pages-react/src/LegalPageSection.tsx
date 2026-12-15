@@ -12,6 +12,8 @@ export interface LegalPageSectionProps {
   children: ReactNode
   /** Stack gap between heading and body (ClassMap `stack()`). Defaults to 2. */
   stackGap?: SpacingScale
+  /** Extra classes merged onto the root `<section>` element. */
+  className?: string
 }
 
 /**
@@ -23,10 +25,11 @@ export function LegalPageSection({
   title,
   children,
   stackGap = 2,
+  className,
 }: LegalPageSectionProps): JSX.Element {
   const cm = getClassMap()
   return (
-    <Box as="section" className={cm.stack(stackGap)}>
+    <Box as="section" className={cm.cn(cm.stack(stackGap), className)}>
       <Text as="h2" className={cm.cn(cm.textSize('xl'), cm.fontWeight('semibold'))}>
         {title}
       </Text>

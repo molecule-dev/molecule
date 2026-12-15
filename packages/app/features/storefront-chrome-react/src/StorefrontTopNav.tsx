@@ -20,11 +20,11 @@ import type { NavActionSpec, NavLinkSpec, ProfileMenuItem } from './types.js'
 
 /** Props for the {@link StorefrontTopNav} component. */
 export interface StorefrontTopNavProps {
-  brand: ReactNode
+  brand?: ReactNode
   brandTo?: string
   links?: NavLinkSpec[]
   actions?: NavActionSpec[]
-  isAuthenticated: boolean
+  isAuthenticated?: boolean
   /**
    * Avatar image URL. OPTIONAL enhancement only — the account/sign-in
    * menu always renders so it is reachable without one. When absent the
@@ -54,6 +54,8 @@ export interface StorefrontTopNavProps {
    * (`storefrontChrome.nav.signOut`) when omitted.
    */
   signOutLabel?: ReactNode
+  /** Extra content rendered inside the nav bar between links and actions. */
+  children?: ReactNode
   className?: string
 }
 
@@ -63,7 +65,7 @@ export function StorefrontTopNav({
   brandTo = '/',
   links = [],
   actions = [],
-  isAuthenticated,
+  isAuthenticated = false,
   profileImageUrl,
   profileInitials,
   profileImageAlt,
@@ -72,6 +74,7 @@ export function StorefrontTopNav({
   unauthedMenu = [],
   onSignOut,
   signOutLabel: signOutLabelProp,
+  children,
   className,
 }: StorefrontTopNavProps): JSX.Element {
   const signOutLabel = slot(signOutLabelProp)
@@ -132,6 +135,8 @@ export function StorefrontTopNav({
             ))}
           </Box>
         ) : null}
+
+        {children}
 
         <Box
           as="div"

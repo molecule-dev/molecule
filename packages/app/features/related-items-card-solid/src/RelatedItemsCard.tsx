@@ -9,9 +9,9 @@
  * @module
  */
 
-import { createMemo, type JSX } from 'solid-js'
-import { Index } from 'solid-js'
+import { createMemo, Index, type JSX, Show } from 'solid-js'
 
+import { ResolveNode } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 import { Card } from '@molecule/app-ui-solid'
 
@@ -35,62 +35,91 @@ import type { RelatedItemsCardProps } from './types.js'
  * @param props - Component props (see {@link RelatedItemsCardProps}).
  * @returns The rendered related items card.
  */
-export function RelatedItemsCard<T>(props: RelatedItemsCardProps<T>): JSX.Element {
+export function RelatedItemsCard<T = unknown>(props: RelatedItemsCardProps<T>): JSX.Element {
   const cm = getClassMap()
   return (
     <Card className={props.className} data-mol-id={props.dataMolId}>
-      <div class={cm.stack(3)}>
-        <header class={cm.flex({ justify: 'between', align: 'center', gap: 'sm' })}>
-          <div class={cm.flex({ align: 'center', gap: 'sm' })}>
-            {props.icon}
-            <h3 class={cm.cn(cm.textSize('base'), cm.fontWeight('semibold'))}>{props.title}</h3>
-          </div>
-          <div class={cm.flex({ align: 'center', gap: 'sm' })}>
-            {props.headerActions}
-            {props.viewAllHref ? (
-              <a href={props.viewAllHref} class={cm.cn(cm.textSize('sm'), cm.link)}>
-                View all
-              </a>
-            ) : null}
-          </div>
-        </header>
-        {props.items.length === 0 ? (
-          props.emptyState
-        ) : (
-          <ul class={cm.stack(2)}>
-            <Index each={props.items}>
-              {(item, i) => {
-                const content = createMemo(() => props.renderItem(item(), i))
-                return (
-                  <li>
-                    {props.onItemClick ? (
-                      // Keyboard activation for a clickable row — the same call
-                      // the mouse click makes. The row control is a
-                      // `role="button"` div (an `<li>` may not carry button
-                      // semantics), so it activates Enter and Space itself.
-                      <div
-                        role="button"
-                        tabIndex={0}
-                        class={cm.cursorPointer}
-                        onClick={() => props.onItemClick?.(item(), i)}
-                        onKeyDown={(event: KeyboardEvent): void => {
-                          if (event.key !== 'Enter' && event.key !== ' ') return
-                          event.preventDefault()
-                          props.onItemClick?.(item(), i)
-                        }}
-                      >
-                        {content()}
-                      </div>
-                    ) : (
-                      content()
-                    )}
-                  </li>
-                )
-              }}
-            </Index>
-          </ul>
+      <ResolveNode node={props.title}>
+        {(title, hasTitle) => (
+          <ResolveNode node={props.icon}>
+            {(icon, hasIcon) => (
+              <ResolveNode node={props.headerActions}>
+                {(headerActions, hasHeaderActions) => {
+                  const showHeader = (): boolean =>
+                    props.items !== undefined ||
+                    props.viewAllHref !== undefined ||
+                    hasTitle() ||
+                    hasIcon() ||
+                    hasHeaderActions()
+                  return (
+                    <div class={cm.stack(3)}>
+                      <Show when={showHeader()}>
+                        <header class={cm.flex({ justify: 'between', align: 'center', gap: 'sm' })}>
+                          <div class={cm.flex({ align: 'center', gap: 'sm' })}>
+                            {icon()}
+                            <h3 class={cm.cn(cm.textSize('base'), cm.fontWeight('semibold'))}>
+                              {title()}
+                            </h3>
+                          </div>
+                          <div class={cm.flex({ align: 'center', gap: 'sm' })}>
+                            {headerActions()}
+                            {props.viewAllHref ? (
+                              <a href={props.viewAllHref} class={cm.cn(cm.textSize('sm'), cm.link)}>
+                                View all
+                              </a>
+                            ) : null}
+                          </div>
+                        </header>
+                      </Show>
+                      {props.items !== undefined ? (
+                        props.items.length === 0 ? (
+                          props.emptyState
+                        ) : (
+                          <ul class={cm.stack(2)}>
+                            <Index each={props.items}>
+                              {(item, i) => {
+                                const content = createMemo(() => props.renderItem?.(item(), i))
+                                return (
+                                  <li>
+                                    {props.onItemClick ? (
+                                      // Keyboard activation for a clickable row — the same call
+                                      // the mouse click makes. The row control is a
+                                      // `role="button"` div (an `<li>` may not carry button
+                                      // semantics), so it activates Enter and Space itself.
+                                      <div
+                                        role="button"
+                                        tabIndex={0}
+                                        class={cm.cursorPointer}
+                                        onClick={() => props.onItemClick?.(item(), i)}
+                                        onKeyDown={(event: KeyboardEvent): void => {
+                                          if (event.key !== 'Enter' && event.key !== ' ') return
+                                          event.preventDefault()
+                                          props.onItemClick?.(item(), i)
+                                        }}
+                                      >
+                                        {content()}
+                                      </div>
+                                    ) : (
+                                      content()
+                                    )}
+                                  </li>
+                                )
+                              }}
+                            </Index>
+                          </ul>
+                        )
+                      ) : (
+                        props.emptyState
+                      )}
+                      {props.children}
+                    </div>
+                  )
+                }}
+              </ResolveNode>
+            )}
+          </ResolveNode>
         )}
-      </div>
+      </ResolveNode>
     </Card>
   )
 }

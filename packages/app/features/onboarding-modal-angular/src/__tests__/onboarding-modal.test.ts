@@ -335,4 +335,47 @@ describe('OnboardingModal', () => {
     expect(children()).not.toContain('mol-onboarding-modal')
     expect(children()).toEqual(['i', 'mol-modal', 'i'])
   })
+
+  it('renders children and merges className onto the modal content', async () => {
+    const Host = Component({
+      selector: 'mol-onboarding-children-host',
+      standalone: true,
+      imports: [OnboardingModal],
+      changeDetection: ChangeDetectionStrategy.Eager,
+      host: { 'data-spec-host': String(++hostCount) },
+      template: `<mol-onboarding-modal
+        [open]="true"
+        [onClose]="p['onClose']"
+        [steps]="p['steps']"
+        [className]="'custom-onboarding'"
+      ><p data-extra="tip">Tip text</p></mol-onboarding-modal>`,
+    })(
+      class SpecHost {
+        /** The props the template binds. */
+        p: Record<string, unknown> = { onClose: () => {}, steps }
+      },
+    )
+    const appRef: ApplicationRef = await createApplication({
+      providers: [provideZonelessChangeDetection(), provideDomPlacement()],
+    })
+    const ref: ComponentRef<{ p: Record<string, unknown> }> = createComponent(Host, {
+      environmentInjector: appRef.injector,
+    })
+    const host = ref.location.nativeElement as HTMLElement
+    document.body.appendChild(host)
+    appRef.attachView(ref.hostView)
+    appRef.tick()
+    await appRef.whenStable()
+    appRef.tick()
+    mounted.push({
+      host,
+      destroy: async () => {
+        appRef.destroy()
+        host.remove()
+      },
+    })
+    expect(host.innerHTML).toContain('custom-onboarding')
+    expect(host.innerHTML).toContain('data-extra="tip"')
+    expect(host.innerHTML).toContain('Tip text')
+  })
 })

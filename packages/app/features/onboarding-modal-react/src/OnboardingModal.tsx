@@ -29,6 +29,10 @@ export interface OnboardingModalProps {
   allowSkip?: boolean
   /** Initial step index (uncontrolled). */
   defaultStep?: number
+  /** Optional composable children rendered inside the modal body. */
+  children?: ReactNode
+  /** Extra classes merged onto the modal content container. */
+  className?: string
 }
 
 /**
@@ -43,6 +47,8 @@ export function OnboardingModal({
   onComplete,
   allowSkip = true,
   defaultStep = 0,
+  children,
+  className,
 }: OnboardingModalProps): JSX.Element | null {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -66,7 +72,7 @@ export function OnboardingModal({
 
   return (
     <Modal open={open} onClose={onClose} aria-labelledby={titleId}>
-      <Box as="div" className={cm.stack(4)}>
+      <Box as="div" className={cm.cn(cm.stack(4), className)}>
         {current.media && (
           <Box as="div" className={cm.flex({ align: 'center', justify: 'center' })}>
             {current.media}
@@ -78,6 +84,7 @@ export function OnboardingModal({
         <Box as="div" className={cm.textSize('sm')}>
           {current.body}
         </Box>
+        {children}
         <Box as="footer" className={cm.flex({ align: 'center', justify: 'between', gap: 'sm' })}>
           <Box as="div" className={cm.flex({ align: 'center', gap: 'xs' })}>
             {steps.map((s, i) => (

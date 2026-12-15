@@ -20,6 +20,7 @@
     dotSize = 6,
     durationMs = 1200,
     ariaLabel,
+    children,
     className,
   }: TypingIndicatorProps = $props()
 
@@ -77,5 +78,6 @@
     {#each [0, 1, 2] as i (i)}
       <span aria-hidden="true" data-typing-dot style={styleAttr(i)}></span>
     {/each}
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </span>
 {/if}

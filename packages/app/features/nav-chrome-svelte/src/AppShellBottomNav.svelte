@@ -9,7 +9,7 @@
 
   import type { AppShellBottomNavProps } from './types.js'
 
-  let { items, activeId, onItemClick, className }: AppShellBottomNavProps = $props()
+  let { children, items = [], activeId, onItemClick, className }: AppShellBottomNavProps = $props()
 
   const { t } = useTranslation()
 
@@ -39,4 +39,5 @@
       </span>
     </button>
   {/each}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </nav>

@@ -60,4 +60,5 @@
  */
 
 export * from './note-card.component.js'
+export * from './note-card-parts.component.js'
 export * from './types.js'

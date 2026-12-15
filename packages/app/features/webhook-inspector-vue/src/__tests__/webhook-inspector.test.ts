@@ -147,6 +147,25 @@ describe('WebhookInspector', () => {
     expect(markup).toContain('wi-cls')
   })
 
+  it('renders children and merges className', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(WebhookInspector, { deliveries, className: 'custom-wi' }, () => [
+            h('div', { 'data-extra': '' }, 'Load more deliveries'),
+          ]),
+      }),
+    )
+    app.mount(host)
+    const markup = host.innerHTML
+    app.unmount()
+    host.remove()
+    expect(markup).toContain('custom-wi')
+    expect(markup).toContain('Load more deliveries')
+  })
+
   it('gives the retry button an accessible description naming its delivery', () => {
     const doc = new DOMParser().parseFromString(
       html({ deliveries, onRetry: () => {} }),

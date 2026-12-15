@@ -101,8 +101,10 @@ function reportSelectionError(error: unknown): void {
   standalone: true,
   imports: [ConfirmDialog, Icon],
   hostDirectives: [MolPlacement],
+  host: { '[class]': 'cm().cn(className)' },
   outputs: ['change'],
   inputs: [
+    'className',
     'slots',
     'onChange',
     'onPickFiles',
@@ -128,7 +130,7 @@ function reportSelectionError(error: unknown): void {
         <ng-content select="[slot=counter]"
       /></span>
     </div>
-    <div [class]="gridClasses()">
+    <div #gridEl [class]="gridClasses()">
       <div
         role="button"
         tabindex="0"
@@ -199,23 +201,28 @@ function reportSelectionError(error: unknown): void {
       }
       <ng-content select="[slot=statusMessage]" />
     </p>
-    <input
-      #fileInput
-      type="file"
-      [attr.accept]="imageAccept"
-      style="display: none"
-      (change)="onFileChange($event)"
-    /><mol-confirm-dialog
-      [open]="removeIndex() !== null"
-      (close)="closeDialog()"
-      (confirm)="confirmRemove()"
-      ><ng-container ngProjectAs="[slot=title]">{{ removeTitle() }}</ng-container
-      ><ng-container ngProjectAs="[slot=description]">{{
-        removeMessage()
-      }}</ng-container></mol-confirm-dialog
-    >`,
+    @if (showPicker()) {
+      <input
+        #fileInput
+        type="file"
+        [attr.accept]="imageAccept"
+        style="display: none"
+        (change)="onFileChange($event)"
+      /><mol-confirm-dialog
+        [open]="removeIndex() !== null"
+        (close)="closeDialog()"
+        (confirm)="confirmRemove()"
+        ><ng-container ngProjectAs="[slot=title]">{{ removeTitle() }}</ng-container
+        ><ng-container ngProjectAs="[slot=description]">{{
+          removeMessage()
+        }}</ng-container></mol-confirm-dialog
+      >
+    }
+    <span #childrenCapt><ng-content></ng-content></span>`,
 })
 export class ImageGalleryEditor implements OnChanges, OnDestroy {
+  /** Additional classes on the gallery section. */
+  className?: string
   /** Ordered slots, `null` for empty. Length determines slot count. */
   slots?: (string | null)[]
   /** Called with the next slots array when a slot is filled or removed. */
@@ -260,6 +267,10 @@ export class ImageGalleryEditor implements OnChanges, OnDestroy {
   @ViewChild('hintCapt', { static: true }) private hintCapt?: ElementRef<HTMLSpanElement>
   /** The status paragraph (always in the template; detached while empty). */
   @ViewChild('statusEl', { static: true }) private statusEl?: ElementRef<HTMLParagraphElement>
+  /** The grid stays available to receive dynamic projected picker captions. */
+  @ViewChild('gridEl', { static: true }) private gridEl?: ElementRef<HTMLDivElement>
+  /** Capture for default projected content, placed directly inside the section. */
+  @ViewChild('childrenCapt', { static: true }) private childrenCapt?: ElementRef<HTMLSpanElement>
   /** The hidden file input (opened by a click or Enter/Space). */
   @ViewChild('fileInput') private fileInput?: ElementRef<HTMLInputElement>
 
@@ -310,6 +321,19 @@ export class ImageGalleryEditor implements OnChanges, OnDestroy {
   readonly titleFallbackShown = signal(false)
   /** Whether the drop-zone hint falls back to the translated default text. */
   readonly hintFallbackShown = signal(false)
+  private readonly projectedPickerCaption = signal(false)
+  private readonly hasChildren = signal<boolean | undefined>(undefined)
+
+  /** Keep the default picker unless custom children supply the gallery. */
+  showPicker(): boolean {
+    return (
+      this.slots !== undefined ||
+      this.dropZoneTitle != null ||
+      this.dropZoneHint != null ||
+      this.projectedPickerCaption() ||
+      this.hasChildren() === false
+    )
+  }
 
   /**
    * Reconciles every optional region with React's conditional DOM, re-decided
@@ -426,6 +450,12 @@ export class ImageGalleryEditor implements OnChanges, OnDestroy {
     this.hintFallbackShown.set(!hintGranted)
     placeContentBefore(hintCapt, hintCapt)
     setElementPresent(hintCapt, false)
+    this.projectedPickerCaption.set(titleGranted || hintGranted)
+    const children = this.childrenCapt?.nativeElement
+    this.hasChildren.set(children ? hasContent(children) : false)
+    placeContentBefore(children, children)
+    setElementPresent(children, false)
+    setElementPresent(this.gridEl?.nativeElement, this.showPicker())
     const status = this.statusEl?.nativeElement
     setElementPresent(status, status ? hasContent(status) : false)
   }

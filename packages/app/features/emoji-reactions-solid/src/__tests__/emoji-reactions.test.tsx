@@ -156,4 +156,21 @@ describe('EmojiReactions', () => {
     const markup = html({ reactions, className: 'er-cls' })
     expect(markup).toContain('er-cls')
   })
+
+  it('renders children inside the reaction bar', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <EmojiReactions reactions={reactions}>
+            <span data-child="summary">4 total</span>
+          </EmojiReactions>
+        ),
+        container,
+      ),
+    )
+    expect(container.innerHTML).toContain('data-child="summary"')
+    expect(container.innerHTML).toContain('4 total')
+  })
 })

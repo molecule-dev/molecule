@@ -53,22 +53,23 @@ const DEFAULT_SHAPE_SIZE = 24
     '[style.height.px]': 'height',
   },
   template: `@for (shape of shapes(); track shape.id) {
-    <svg:g
-      [attr.data-mol-id]="'animation-canvas-shape-' + shape.id"
-      [attr.data-shape-id]="shape.id"
-      [attr.transform]="transformFor(shape)"
-      [attr.opacity]="shape.opacity"
-    >
-      <svg:rect
-        [attr.x]="shapeOffset"
-        [attr.y]="shapeOffset"
-        [attr.width]="shapeSize"
-        [attr.height]="shapeSize"
-        fill="currentColor"
-        [attr.data-mol-id]="'animation-canvas-shape-fill-' + shape.id"
-      />
-    </svg:g>
-  }`,
+      <svg:g
+        [attr.data-mol-id]="'animation-canvas-shape-' + shape.id"
+        [attr.data-shape-id]="shape.id"
+        [attr.transform]="transformFor(shape)"
+        [attr.opacity]="shape.opacity"
+      >
+        <svg:rect
+          [attr.x]="shapeOffset"
+          [attr.y]="shapeOffset"
+          [attr.width]="shapeSize"
+          [attr.height]="shapeSize"
+          fill="currentColor"
+          [attr.data-mol-id]="'animation-canvas-shape-fill-' + shape.id"
+        />
+      </svg:g>
+    }
+    <ng-content></ng-content>`,
 })
 export class AnimationCanvas {
   /**

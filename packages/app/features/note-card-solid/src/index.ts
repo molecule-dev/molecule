@@ -39,4 +39,5 @@
  */
 
 export * from './NoteCard.jsx'
+export * from './NoteCardParts.jsx'
 export * from './types.js'

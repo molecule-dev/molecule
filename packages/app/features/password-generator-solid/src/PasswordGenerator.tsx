@@ -250,6 +250,7 @@ export const PasswordGenerator: Component<PasswordGeneratorProps> = (props) => {
           {t('password-generator.pick', {}, { defaultValue: 'Use this password' })}
         </Button>
       </Show>
+      {props.children}
     </div>
   )
 }

@@ -84,6 +84,8 @@ interface DrawProps {
   onComplete?: () => void
   allowSkip?: boolean
   defaultStep?: number
+  children?: JSX.Element
+  className?: string
 }
 
 /** Renders {@link OnboardingModal} with Solid's browser renderer and returns its markup. */
@@ -100,7 +102,10 @@ function draw(props: DrawProps): string {
           onComplete={props.onComplete}
           allowSkip={props.allowSkip}
           defaultStep={props.defaultStep}
-        />
+          className={props.className}
+        >
+          {props.children}
+        </OnboardingModal>
       ),
       container,
     ),
@@ -179,5 +184,17 @@ describe('OnboardingModal', () => {
       new RegExp(`<h2[^>]*id="${secondLabel}"[^>]*>([\\s\\S]*?)</h2>`),
     )
     expect(secondHeading?.[1]).toContain('Connect')
+  })
+
+  it('renders children and merges className onto the modal content', () => {
+    const markup = draw({
+      open: true,
+      steps,
+      className: 'custom-onboarding',
+      children: <p data-extra="tip">Tip text</p>,
+    })
+    expect(markup).toContain('custom-onboarding')
+    expect(markup).toContain('data-extra="tip"')
+    expect(markup).toContain('Tip text')
   })
 })

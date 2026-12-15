@@ -23,6 +23,8 @@ export interface PresenceDotProps {
   ariaLabel?: string
   /** Extra classes. */
   className?: string
+  /** Content inside the status indicator. */
+  children?: JSX.Element
 }
 
 /** Props accepted by the {@link AvatarWithPresence} component. */

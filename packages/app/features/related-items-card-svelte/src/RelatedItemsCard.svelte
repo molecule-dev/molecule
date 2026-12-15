@@ -28,9 +28,17 @@
     headerActions,
     className,
     dataMolId,
+    children,
   }: RelatedItemsCardProps<T> = $props()
 
   const cm = $derived(getClassMap())
+  const showHeader = $derived(
+    title !== undefined ||
+      icon !== undefined ||
+      headerActions !== undefined ||
+      viewAllHref !== undefined ||
+      items !== undefined,
+  )
 </script>
 
 {#snippet node(
@@ -39,48 +47,57 @@
 
 <Card {className} data-mol-id={dataMolId}>
   <div class={cm.stack(3)}>
-    <header class={cm.flex({ justify: 'between', align: 'center', gap: 'sm' })}>
-      <div class={cm.flex({ align: 'center', gap: 'sm' })}>
-        {@render node(icon)}
-        <h3 class={cm.cn(cm.textSize('base'), cm.fontWeight('semibold'))}>{@render node(title)}</h3>
-      </div>
-      <div class={cm.flex({ align: 'center', gap: 'sm' })}>
-        {@render node(headerActions)}
-        {#if viewAllHref}
-          <a href={viewAllHref} class={cm.cn(cm.textSize('sm'), cm.link)}>View all</a>
-        {/if}
-      </div>
-    </header>
-    {#if items.length === 0}
-      {@render node(emptyState)}
-    {:else}
-      <ul class={cm.stack(2)}>
-        {#each items as item, i (i)}
-          <li>
-            {#if onItemClick}
-              <!-- Keyboard activation for a clickable row — the same call the
-                mouse click makes. The row control is a `role="button"` div (an
-                `<li>` may not carry button semantics), so it activates Enter
-                and Space itself. -->
-              <div
-                role="button"
-                tabindex="0"
-                class={cm.cursorPointer}
-                onclick={() => onItemClick?.(item, i)}
-                onkeydown={(event) => {
-                  if (event.key !== 'Enter' && event.key !== ' ') return
-                  event.preventDefault()
-                  onItemClick?.(item, i)
-                }}
-              >
-                {@render renderItem?.(item, i)}
-              </div>
-            {:else}
-              {@render renderItem?.(item, i)}
-            {/if}
-          </li>
-        {/each}
-      </ul>
+    {#if showHeader}
+      <header class={cm.flex({ justify: 'between', align: 'center', gap: 'sm' })}>
+        <div class={cm.flex({ align: 'center', gap: 'sm' })}>
+          {@render node?.(icon)}
+          <h3 class={cm.cn(cm.textSize('base'), cm.fontWeight('semibold'))}>
+            {@render node?.(title)}
+          </h3>
+        </div>
+        <div class={cm.flex({ align: 'center', gap: 'sm' })}>
+          {@render node?.(headerActions)}
+          {#if viewAllHref}
+            <a href={viewAllHref} class={cm.cn(cm.textSize('sm'), cm.link)}>View all</a>
+          {/if}
+        </div>
+      </header>
     {/if}
+    {#if items !== undefined}
+      {#if items.length === 0}
+        {@render node?.(emptyState)}
+      {:else}
+        <ul class={cm.stack(2)}>
+          {#each items as item, i (i)}
+            <li>
+              {#if onItemClick}
+                <!-- Keyboard activation for a clickable row — the same call the
+                  mouse click makes. The row control is a `role="button"` div (an
+                  `<li>` may not carry button semantics), so it activates Enter
+                  and Space itself. -->
+                <div
+                  role="button"
+                  tabindex="0"
+                  class={cm.cursorPointer}
+                  onclick={() => onItemClick?.(item, i)}
+                  onkeydown={(event) => {
+                    if (event.key !== 'Enter' && event.key !== ' ') return
+                    event.preventDefault()
+                    onItemClick?.(item, i)
+                  }}
+                >
+                  {@render renderItem?.(item, i)}
+                </div>
+              {:else}
+                {@render renderItem?.(item, i)}
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    {:else if emptyState !== undefined}
+      {@render node?.(emptyState)}
+    {/if}
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </div>
 </Card>

@@ -185,6 +185,7 @@ export const RatingForm: Component<RatingFormProps> = (props) => {
         rows={4}
         aria-label={t('rating.comment', {}, { defaultValue: 'Comment' })}
       />
+      {props.children}
       <Button type="submit" variant="solid" color="primary" disabled={submitting() || !rating()}>
         {submitting()
           ? t('rating.submitting', {}, { defaultValue: 'Submitting…' })

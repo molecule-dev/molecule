@@ -11,21 +11,23 @@
 import { defineComponent, h, type PropType, type VNode, type VNodeChild } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
-import { Link } from '@molecule/app-vue'
+import { Link, toChildArray } from '@molecule/app-vue'
 
 import { nodeList, slotOrProp } from './internal.js'
 import type { FooterColumn } from './types.js'
 
 /** Props for the {@link StorefrontFooter} component. */
 export interface StorefrontFooterProps {
-  /** The brand mark (a node prop or the same-named slot). */
-  brand: VNodeChild
+  /** The brand mark (a node prop or the same-named slot). Optional when composing freely with `children`. */
+  brand?: VNodeChild
   /** Optional tagline under the brand. */
   tagline?: VNodeChild
   /** Columns of links. */
   columns?: FooterColumn[]
-  /** The copyright line. */
-  copyright: VNodeChild
+  /** The copyright line. Optional when composing freely with `children`. */
+  copyright?: VNodeChild
+  /** Custom or additional footer content rendered inside the footer element. */
+  children?: VNodeChild
   /** Extra classes on the footer. */
   className?: string
 }
@@ -41,14 +43,26 @@ export const StorefrontFooter = defineComponent({
   props: {
     brand: null,
     tagline: null,
-    columns: { type: Array as PropType<FooterColumn[]>, default: () => [] },
+    columns: { type: Array as PropType<FooterColumn[]>, default: undefined },
     copyright: null,
+    children: null,
     className: String,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
 
     return (): VNode => {
+      const brand = slotOrProp(slots.brand, props.brand)
+      const tagline = slotOrProp(slots.tagline, props.tagline)
+      const copyright = slotOrProp(slots.copyright, props.copyright)
+      const defaultChildren = toChildArray(slots.default ? slots.default() : props.children)
+      const hasLegacy =
+        toChildArray(brand).length > 0 ||
+        toChildArray(tagline).length > 0 ||
+        props.columns !== undefined ||
+        toChildArray(copyright).length > 0
+      const showLegacy = defaultChildren.length === 0 || hasLegacy
+
       const columns: VNodeChild[] = (props.columns ?? []).map((col, i) =>
         h('div', { key: i }, [
           h(
@@ -85,14 +99,10 @@ export const StorefrontFooter = defineComponent({
           {
             class: cm.cn(cm.textSize('xl'), cm.sp('mb', 4), cm.storefrontChromeFooterBrand),
           },
-          slotOrProp(slots.brand, props.brand),
+          brand,
         ),
-        props.tagline
-          ? h(
-              'p',
-              { class: cm.cn(cm.textSize('sm'), cm.storefrontChromeFooterTagline) },
-              nodeList(props.tagline),
-            )
+        toChildArray(tagline).length > 0
+          ? h('p', { class: cm.cn(cm.textSize('sm'), cm.storefrontChromeFooterTagline) }, tagline)
           : null,
       ])
 
@@ -108,39 +118,44 @@ export const StorefrontFooter = defineComponent({
           ),
         },
         [
-          h(
-            'div',
-            {
-              class: cm.cn(
-                cm.maxW('[1280px]'),
-                cm.mxAuto,
-                cm.sp('px', 6),
-                cm.grid({ cols: 1, gap: 'xl' }),
-                cm.storefrontChromeFooterColumns,
-              ),
-            },
-            [brandCol, ...columns],
-          ),
-          h(
-            'div',
-            {
-              class: cm.cn(
-                cm.maxW('[1280px]'),
-                cm.mxAuto,
-                cm.sp('px', 6),
-                cm.sp('pt', 12),
-                cm.sp('mt', 12),
-                cm.storefrontChromeFooterDivider,
-              ),
-            },
-            [
-              h(
-                'p',
-                { class: cm.cn(cm.textSize('sm'), cm.storefrontChromeFooterCopyright) },
-                slotOrProp(slots.copyright, props.copyright),
-              ),
-            ],
-          ),
+          ...(showLegacy
+            ? [
+                h(
+                  'div',
+                  {
+                    class: cm.cn(
+                      cm.maxW('[1280px]'),
+                      cm.mxAuto,
+                      cm.sp('px', 6),
+                      cm.grid({ cols: 1, gap: 'xl' }),
+                      cm.storefrontChromeFooterColumns,
+                    ),
+                  },
+                  [brandCol, ...columns],
+                ),
+                h(
+                  'div',
+                  {
+                    class: cm.cn(
+                      cm.maxW('[1280px]'),
+                      cm.mxAuto,
+                      cm.sp('px', 6),
+                      cm.sp('pt', 12),
+                      cm.sp('mt', 12),
+                      cm.storefrontChromeFooterDivider,
+                    ),
+                  },
+                  [
+                    h(
+                      'p',
+                      { class: cm.cn(cm.textSize('sm'), cm.storefrontChromeFooterCopyright) },
+                      copyright,
+                    ),
+                  ],
+                ),
+              ]
+            : []),
+          ...defaultChildren,
         ],
       )
     }

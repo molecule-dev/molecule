@@ -28,6 +28,8 @@ export interface ProgressBarProps {
   color?: 'primary' | 'success' | 'warning' | 'error' | 'info'
   /** Extra classes on the outer wrapper. */
   className?: string
+  /** Optional content rendered below the track. */
+  children?: ReactNode
 }
 
 /**
@@ -52,6 +54,7 @@ export function ProgressBar({
   size = 'md',
   color = 'primary',
   className,
+  children,
 }: ProgressBarProps): JSX.Element {
   const label = slot(labelProp)
   const valueLabel = slot(valueLabelProp)
@@ -102,6 +105,7 @@ export function ProgressBar({
           style={{ width: `${pct}%` }}
         />
       </Box>
+      {children}
     </Box>
   )
 }

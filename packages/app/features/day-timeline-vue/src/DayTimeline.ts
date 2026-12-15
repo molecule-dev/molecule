@@ -80,6 +80,9 @@ const eventAria = (t: TranslateFn, event: DayTimelineEvent, endHour: number): st
  * 1-hour-tick axis; their height reflects duration. Designed for itinerary
  * planners, daily agendas, and schedule views.
  *
+ * `children` (the default slot, or the `children` prop) render inside the
+ * timeline's root, after the event rail, as further grid items of that root.
+ *
  * @param props - Component props (see {@link DayTimelineProps}).
  * @returns The timeline component.
  */
@@ -93,8 +96,9 @@ export const DayTimeline = defineComponent({
     showAxisLabels: { type: Boolean, default: true },
     dataMolId: String,
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -255,6 +259,14 @@ export const DayTimeline = defineComponent({
         ],
       )
 
+      // The children arrive as the default slot or as the `children` prop; an
+      // absent pair contributes nothing, so the DOM stays React's.
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children != null
+          ? [props.children]
+          : []
+
       return h(
         'div',
         {
@@ -269,7 +281,7 @@ export const DayTimeline = defineComponent({
             minHeight: `${totalHeight}px`,
           },
         },
-        showAxis ? [axis, rail] : [rail],
+        showAxis ? [axis, rail, ...defaultChildren] : [rail, ...defaultChildren],
       )
     }
   },

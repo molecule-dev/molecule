@@ -116,4 +116,14 @@ describe('HelpButton', () => {
     const markup = render({ className: 'hb-cls' })
     expect(markup).toContain('hb-cls')
   })
+
+  it('renders children inside the button', () => {
+    const viaSlot = render({}, { default: () => [h('span', { 'data-child': '' }, 'Docs')] })
+    expect(viaSlot).toContain('data-child=""')
+    expect(viaSlot).toContain('Docs')
+    expect(viaSlot).not.toContain('?')
+    const viaProp = render({ children: h('span', { 'data-child': '' }, 'PropDocs') })
+    expect(viaProp).toContain('PropDocs')
+    expect(viaProp).not.toContain('?')
+  })
 })

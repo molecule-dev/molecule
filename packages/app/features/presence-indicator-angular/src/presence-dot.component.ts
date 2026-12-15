@@ -46,7 +46,7 @@ import type { PresenceStatus } from './types.js'
     '[style.right]': 'cornerValue("right")',
     '[style.left]': 'cornerValue("left")',
   },
-  template: '',
+  template: '<ng-content></ng-content>',
 })
 export class PresenceDot {
   /** The presence state to display. */

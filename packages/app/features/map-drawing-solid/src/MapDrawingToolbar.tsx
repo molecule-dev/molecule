@@ -32,6 +32,10 @@ export interface MapDrawingToolbarProps {
   hasDraft: boolean
   /** Called when the user clicks the cancel-draft button. */
   onCancelDraft: () => void
+  /** Extra classes merged onto the toolbar element. */
+  className?: string
+  /** Optional custom toolbar controls rendered after the built-in action buttons. */
+  children?: JSX.Element
 }
 
 /**
@@ -72,7 +76,7 @@ export const MapDrawingToolbar: Component<MapDrawingToolbarProps> = (props): JSX
       role="toolbar"
       aria-label={t('mapDrawing.toolbar.aria', {}, { defaultValue: 'Map drawing tools' })}
       data-mol-id="map-drawing-toolbar"
-      class={cm.cn(cm.flex({ align: 'center', gap: 'xs' }), cm.sp('p', 1))}
+      class={cm.cn(cm.flex({ align: 'center', gap: 'xs' }), cm.sp('p', 1), props.className)}
     >
       <For each={props.tools}>
         {(tool) => {
@@ -121,6 +125,7 @@ export const MapDrawingToolbar: Component<MapDrawingToolbarProps> = (props): JSX
       >
         {t('mapDrawing.tool.delete', {}, { defaultValue: 'Delete' })}
       </button>
+      {props.children}
     </div>
   )
 }

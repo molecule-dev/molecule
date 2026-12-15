@@ -132,6 +132,26 @@ export const legalPagesFeature: FeatureCases = {
           children: ['Body copy'],
           interactions: [{ type: 'props', props: { containerSize: 'lg' } }],
         },
+        {
+          name: 'className passthrough and composed compound regions',
+          props: { bare: true, className: 'custom-shell' },
+          children: [
+            {
+              component: 'ContentPageShellHero',
+              props: { className: 'hero-cls', dataMolId: 'cps-hero', containerSize: 'lg' },
+              children: [
+                { component: 'ContentPageShellEyebrow', children: ['Legal'] },
+                { component: 'ContentPageShellTitle', children: ['Policies'] },
+                { component: 'ContentPageShellSubtitle', children: ['Updated today'] },
+              ],
+            },
+            {
+              component: 'ContentPageShellBody',
+              props: { className: 'body-cls', dataMolId: 'cps-body' },
+              children: [paragraph('Details')],
+            },
+          ],
+        },
       ],
     },
     {
@@ -190,6 +210,12 @@ export const legalPagesFeature: FeatureCases = {
           props: { kind: 'privacy', appName: 'Acme' },
           context: { translations: legal },
           interactions: [{ type: 'locale', locale: 'fr' }],
+        },
+        {
+          name: 'className and extra children',
+          props: { kind: 'privacy', appName: 'Acme', className: 'custom-legal-page' },
+          children: [paragraph('Supplemental notice')],
+          context: { translations: legal },
         },
       ],
     },
@@ -260,6 +286,12 @@ export const legalPagesFeature: FeatureCases = {
           context: { translations: legal },
           interactions: [{ type: 'props', props: { show: 'terms' } }],
         },
+        {
+          name: 'className and extra children',
+          props: { appName: 'Acme', linkClassName: 'base-link', className: 'extra-link' },
+          children: [{ tag: 'span', attrs: { 'data-extra': '' }, children: ['Cookies'] }],
+          context: { translations: legal },
+        },
       ],
     },
     {
@@ -295,6 +327,12 @@ export const legalPagesFeature: FeatureCases = {
           children: [paragraph('Body')],
           interactions: [{ type: 'props', props: { containerSize: 'lg' } }],
         },
+        {
+          name: 'className passthrough',
+          props: { className: 'custom-layout' },
+          slots: { title: ['Terms'] },
+          children: [paragraph('Body')],
+        },
       ],
     },
     {
@@ -317,6 +355,12 @@ export const legalPagesFeature: FeatureCases = {
           slots: { title: ['Privacy'] },
           children: [paragraph('We keep your data private.')],
           interactions: [{ type: 'props', props: { stackGap: 6 } }],
+        },
+        {
+          name: 'className passthrough',
+          props: { className: 'custom-section' },
+          slots: { title: ['Privacy'] },
+          children: [paragraph('We keep your data private.')],
         },
       ],
     },
@@ -420,6 +464,12 @@ export const legalPagesFeature: FeatureCases = {
             { type: 'click', selector: 'a', modifiers: { shiftKey: true } },
           ],
         },
+        {
+          name: 'className and extra children',
+          props: { className: 'custom-plan-updated' },
+          children: [paragraph('Receipt emailed')],
+          context: authed,
+        },
       ],
     },
     {
@@ -452,6 +502,7 @@ export const legalPagesFeature: FeatureCases = {
           },
           interactions: [{ type: 'locale', locale: 'fr' }],
         },
+        { name: 'className passthrough', props: { className: 'custom-privacy' } },
       ],
     },
     {
@@ -484,8 +535,29 @@ export const legalPagesFeature: FeatureCases = {
           },
           interactions: [{ type: 'locale', locale: 'fr' }],
         },
+        { name: 'className passthrough', props: { className: 'custom-terms' } },
       ],
     },
+    {
+      component: 'ContentPageShellHero',
+      cases: [
+        {
+          name: 'renders children with className, dataMolId and containerSize',
+          props: { className: 'custom-hero', dataMolId: 'hero-id', containerSize: 'lg' },
+          children: [{ tag: 'strong', children: ['Hero'] }],
+        },
+      ],
+    },
+    ...['Eyebrow', 'Title', 'Subtitle', 'Body'].map((region) => ({
+      component: `ContentPageShell${region}`,
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'custom-region', dataMolId: 'shell-region' },
+          children: [{ tag: 'strong', children: [region] }],
+        },
+      ],
+    })),
   ],
   frameworkShaped: {
     useLegalModals:

@@ -36,7 +36,7 @@ import {
 } from 'solid-js'
 
 import { copyTextWithFallback } from '@molecule/app-clipboard'
-import type { FileExplorerProps, FileNode } from '@molecule/app-ide-panel-logic'
+import type { FileNode } from '@molecule/app-ide-panel-logic'
 import {
   type ExpandState,
   loadExpandState,
@@ -51,6 +51,7 @@ import {
   type ContextMenuAction,
   FileExplorerContextMenu,
 } from '../parts/FileExplorerContextMenu.jsx'
+import type { FileExplorerProps } from '../types.js'
 
 /** Git status → filename color — dark/light variants for readability. */
 const DARK_GIT_COLORS: Record<string, string> = {
@@ -1586,6 +1587,7 @@ export function FileExplorer(props: FileExplorerProps): JSX.Element {
           />
         )}
       </Show>
+      {props.children}
     </div>
   )
 }

@@ -10,8 +10,10 @@
  */
 
 import '@molecule/app-framework-conformance/ui/setup'
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { getClassMap } from '@molecule/app-ui'
 
 import RuleBuilder from '../RuleBuilder.svelte'
 import type { Rule, RuleBuilderProps, RuleGroup, RuleLeaf, RuleSchema } from '../types.js'
@@ -98,6 +100,21 @@ const schema: RuleSchema = {
 }
 
 describe('<RuleBuilder>', () => {
+  it('renders children and merges className on the rule builder', () => {
+    const root = emptyGroup('AND')
+    const children = createRawSnippet(() => ({ render: () => '<span>Rule summary</span>' }))
+    const className = 'composed-builder'
+    const mounted = render({ schema, rules: root, onChange: () => {}, className, children })
+    mountedBuilders.push(mounted)
+    const builder = mounted.container.querySelector('[data-mol-id="rule-builder"]')
+    const cm = getClassMap()
+    expect(builder?.className).toBe(cm.cn(cm.flex({ direction: 'col', gap: 'sm' }), className))
+    expect(builder?.firstElementChild?.getAttribute('data-mol-id')).toBe(
+      `rule-builder-group-${root.id}`,
+    )
+    expect(builder?.lastElementChild?.textContent).toBe('Rule summary')
+  })
+
   it('renders a labelled application root with the AND toggle', () => {
     const mounted = render({ schema, rules: emptyGroup('AND'), onChange: () => {} })
     mountedBuilders.push(mounted)

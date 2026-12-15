@@ -92,6 +92,7 @@ function formatRelativeShort(epochMs: number): string {
       ></span>
     </div>
     <div [class]="cm().flex({ align: 'center', gap: 'sm' })">
+      <ng-content></ng-content>
       @if (onCancel) {
         <button
           mol-button
@@ -138,6 +139,8 @@ export class SettingsActionsBar {
   cancelLabel?: string
   /** Content before the buttons (projected as `[slot=leading]`). */
   leading?: unknown
+  /** Additional action elements or custom content, projected as default content. */
+  children?: unknown
   /** Extra classes. */
   className?: string
 

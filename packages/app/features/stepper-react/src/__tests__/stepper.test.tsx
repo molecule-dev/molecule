@@ -141,4 +141,18 @@ describe('Stepper', () => {
     expect(current.props?.disabled).toBe(true)
     expect(current.props!.onClick).toBeUndefined()
   })
+
+  it('renders children in every variant', () => {
+    for (const variant of ['dots', 'bar', 'cards'] as const) {
+      const markup = html(
+        createElement(
+          Stepper,
+          { steps, currentStep: 1, variant },
+          createElement('div', { 'data-extra': variant }, `Extra ${variant}`),
+        ),
+      )
+      expect(markup).toContain(`data-extra="${variant}"`)
+      expect(markup).toContain(`Extra ${variant}`)
+    }
+  })
 })

@@ -30,7 +30,7 @@ import {
   untrack,
 } from 'solid-js'
 
-import type { SearchPanelProps, SearchResponse, SearchResult } from '@molecule/app-ide-panel-logic'
+import type { SearchResponse, SearchResult } from '@molecule/app-ide-panel-logic'
 import { DEFAULT_SEARCH_EXCLUDED_DIRS } from '@molecule/app-ide-panel-logic'
 import { getLogger } from '@molecule/app-logger'
 import { useHttpClient, useThemeMode, useTranslation } from '@molecule/app-solid'
@@ -38,6 +38,7 @@ import type { ColorVariant } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
 import { useCoarsePointer, useNarrowViewport } from '../hooks/useViewport.js'
+import type { SearchPanelProps } from '../types.js'
 
 const logger = getLogger('search')
 
@@ -981,6 +982,7 @@ export function SearchPanel(props: SearchPanelProps): JSX.Element {
           />
         ))}
       </div>
+      {props.children}
     </div>
   )
 

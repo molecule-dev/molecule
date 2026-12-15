@@ -115,4 +115,15 @@ describe('LogViewer', () => {
     const element = mount(() => <LogViewer entries={entries} className="lv-cls" />)
     expect(element.innerHTML).toContain('lv-cls')
   })
+
+  it('renders children and merges className onto the list wrapper', () => {
+    const element = mount(() => (
+      <LogViewer entries={entries} className="lv-custom">
+        <div data-testid="lv-footer">Load more</div>
+      </LogViewer>
+    ))
+    expect(element.innerHTML).toContain('lv-custom')
+    expect(element.innerHTML).toContain('data-testid="lv-footer"')
+    expect(element.innerHTML).toContain('Load more')
+  })
 })

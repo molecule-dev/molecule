@@ -17,6 +17,12 @@ export interface ActivityFeedProps {
   footer?: ReactNode
   /** Extra classes. */
   className?: string
+  /**
+   * Extra content rendered inside the feed, after the rows and the `footer`.
+   * While the empty state shows, it renders right after the empty state.
+   * Omitted: nothing extra is rendered.
+   */
+  children?: ReactNode
 }
 
 /**
@@ -30,16 +36,24 @@ export function ActivityFeed({
   emptyState: emptyStateProp,
   footer,
   className,
+  children,
 }: ActivityFeedProps): JSX.Element {
   const emptyState = slot(emptyStateProp)
   const cm = getClassMap()
-  if (items.length === 0 && emptyState) return <>{emptyState}</>
+  if (items.length === 0 && emptyState)
+    return (
+      <>
+        {emptyState}
+        {children}
+      </>
+    )
   return (
     <Box as="div" className={cm.cn(cm.stack(4), className)}>
       {items.map((it) => (
         <ActivityFeedItem key={it.id} item={it} />
       ))}
       {footer}
+      {children}
     </Box>
   )
 }

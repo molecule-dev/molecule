@@ -28,4 +28,6 @@ export interface HelpButtonProps {
   hasNotification?: boolean
   /** Extra classes. */
   className?: string
+  /** Optional custom content projected inside the button (replaces the default "?" glyph). */
+  children?: unknown
 }

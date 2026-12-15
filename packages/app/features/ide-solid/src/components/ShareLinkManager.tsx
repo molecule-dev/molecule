@@ -55,6 +55,8 @@ function pageOrigin(): string {
 
 /** Props for {@link ShareLinkManager} — the React prop names, React's own contract. */
 export interface ShareLinkManagerProps {
+  children?: JSX.Element
+  className?: string
   /** The project whose public link is managed. */
   projectId: string
   /**
@@ -253,12 +255,17 @@ export function ShareLinkManager(props: ShareLinkManagerProps): JSX.Element {
     <Show
       when={!loading()}
       fallback={
-        <div data-mol-id="share-links-loading" class={cm.cn(cm.textMuted, cm.textSize('sm'))}>
+        <div
+          data-mol-id="share-links-loading"
+          class={cm.cn(cm.textMuted, cm.textSize('sm'), props.className)}
+        >
           {t('ide.chat.share.loading', undefined, { defaultValue: 'Loading…' })}
+          {props.children}
         </div>
       }
     >
       <div
+        class={cm.cn(props.className) || undefined}
         data-mol-id="share-links"
         style={{ display: 'flex', 'flex-direction': 'column', gap: '10px' }}
       >
@@ -416,6 +423,7 @@ export function ShareLinkManager(props: ShareLinkManagerProps): JSX.Element {
             {error()}
           </div>
         </Show>
+        {props.children}
       </div>
     </Show>
   )

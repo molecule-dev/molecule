@@ -37,7 +37,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-import { createApp, defineComponent, h } from 'vue'
+import { createApp, defineComponent, h, type VNode } from 'vue'
 
 import { MiniCalendar } from '../MiniCalendar.js'
 
@@ -57,10 +57,10 @@ afterEach(() => {
 const march2026 = new Date(2026, 2, 15)
 
 /** Renders a {@link MiniCalendar} and returns the markup it produced. */
-const render = (props: Record<string, unknown>): string => {
+const render = (props: Record<string, unknown>, slot?: () => VNode): string => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(MiniCalendar, props) }))
+  const app = createApp(defineComponent({ render: () => h(MiniCalendar, props, slot) }))
   app.mount(host)
   const markup = host.innerHTML
   app.unmount()
@@ -69,6 +69,19 @@ const render = (props: Record<string, unknown>): string => {
 }
 
 describe('MiniCalendar', () => {
+  it('renders children after the day grid and merges className on the calendar', () => {
+    const props = {
+      month: march2026,
+      className: 'training-calendar',
+      children: h('em', 'Rest days'),
+    }
+    const markup = render(props, () => h('small', 'Training days'))
+    expect(markup).toContain('<div class="stack training-calendar">')
+    expect(markup).toContain('</button></div><small>Training days</small></div>')
+    expect(markup).not.toContain('Rest days')
+    expect(render(props)).toContain('</button></div><em>Rest days</em></div>')
+  })
+
   it('renders the visible month name in the header', () => {
     const markup = render({ month: march2026, locale: 'en-US' })
     expect(markup).toContain('March 2026')

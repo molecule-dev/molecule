@@ -52,6 +52,8 @@ export interface NowPlayingBarProps {
   onVolumeChange?: (volume: number) => void
   /** Optional slot rendered at the right edge (e.g. queue button, share button). */
   trailing?: ReactNode
+  /** Optional composable children rendered inside the bar. */
+  children?: ReactNode
   /** Extra classes merged onto the root element. */
   className?: string
 }
@@ -102,6 +104,7 @@ export function NowPlayingBar(props: NowPlayingBarProps): JSX.Element {
     volume,
     onVolumeChange,
     trailing: trailingProp,
+    children,
     className,
   } = props
   const trailing = slot(trailingProp)
@@ -129,6 +132,7 @@ export function NowPlayingBar(props: NowPlayingBarProps): JSX.Element {
         >
           {emptyLabel}
         </Text>
+        {children}
       </Box>
     )
   }
@@ -328,6 +332,7 @@ export function NowPlayingBar(props: NowPlayingBarProps): JSX.Element {
           {trailing}
         </Box>
       )}
+      {children}
     </Box>
   )
 }

@@ -119,4 +119,16 @@ describe('ImageGallery', () => {
     const markup = html(createElement(ImageGallery, { images: ['/a.jpg'], className: 'ig-cls' }))
     expect(markup).toContain('ig-cls')
   })
+
+  it('renders children inside the gallery', () => {
+    const markup = html(
+      createElement(
+        ImageGallery,
+        { images: ['/a.jpg'] },
+        createElement('span', { 'data-child': '' }, 'Caption'),
+      ),
+    )
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Caption')
+  })
 })

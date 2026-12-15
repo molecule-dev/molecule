@@ -49,4 +49,6 @@ export interface LogViewerProps {
   className?: string
   /** Empty-state content, projected as `[slot=emptyState]`. */
   emptyState?: unknown
+  /** Optional content projected inside the log list wrapper after entries. */
+  children?: unknown
 }

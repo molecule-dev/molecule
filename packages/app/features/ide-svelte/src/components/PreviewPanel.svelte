@@ -151,6 +151,7 @@
   import Icon from './Icon.svelte'
 
   let {
+    children,
     loadingIndicator,
     restartingIndicator,
     className,
@@ -694,6 +695,7 @@
       </div>
     {/if}
   </div>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>
 
 {#snippet barButton(

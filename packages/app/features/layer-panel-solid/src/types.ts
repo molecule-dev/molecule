@@ -5,6 +5,8 @@
  * @module
  */
 
+import type { JSX } from 'solid-js'
+
 /**
  * Photoshop/Figma-style blend mode. The set mirrors the CSS
  * `mix-blend-mode` keywords so apps can pass the value straight through
@@ -79,4 +81,6 @@ export interface LayerPanelProps {
   activeId?: string
   /** Optional extra classes appended to the panel root. */
   className?: string
+  /** Optional content rendered after the layer rows inside the panel list. */
+  children?: JSX.Element
 }

@@ -63,6 +63,7 @@ export function Recorder({
   maxDurationSeconds = 0,
   dataMolId,
   className,
+  children,
   fallbackProvider,
 }: AudioRecorderProps & { fallbackProvider?: RecordingProvider }): ReactElement {
   const cm = getClassMap()
@@ -389,6 +390,7 @@ export function Recorder({
           {errorMessage}
         </Box>
       )}
+      {children}
     </Box>
   )
 }

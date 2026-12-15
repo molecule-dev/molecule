@@ -11,7 +11,7 @@
  * @module
  */
 
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 
 import { formatChatFullTime, formatChatRelativeTime } from '@molecule/app-ide-panel-logic'
 import { useLocale } from '@molecule/app-react'
@@ -22,6 +22,8 @@ import { useMinuteNow } from '../hooks/useChatTimestampsVisible.js'
 
 /** Props for {@link ChatTimestamp}. */
 export interface ChatTimestampProps {
+  children?: ReactNode
+  className?: string
   /** Epoch milliseconds of the message or event. */
   timestamp: number
   /**
@@ -40,6 +42,8 @@ export interface ChatTimestampProps {
  * @returns The rendered timestamp, or `null` for an invalid time.
  */
 export function ChatTimestamp({
+  children,
+  className,
   timestamp,
   variant = 'inline',
   align = 'left',
@@ -59,6 +63,7 @@ export function ChatTimestamp({
     >
       {/* The clock can lag a fresh item by up to a minute; never show a future time. */}
       {formatChatRelativeTime(timestamp, Math.max(now, timestamp), locale)}
+      {variant !== 'line' && children}
     </time>
   )
   const withTooltip = (
@@ -67,9 +72,11 @@ export function ChatTimestamp({
     </Tooltip>
   )
 
-  if (variant === 'inline') return withTooltip
+  if (variant === 'inline')
+    return className ? <div className={cm.cn(className)}>{withTooltip}</div> : withTooltip
   return (
     <div
+      className={cm.cn(className) || undefined}
       style={{
         display: 'flex',
         justifyContent: align === 'center' ? 'center' : 'flex-start',
@@ -78,6 +85,7 @@ export function ChatTimestamp({
       }}
     >
       {withTooltip}
+      {children}
     </div>
   )
 }

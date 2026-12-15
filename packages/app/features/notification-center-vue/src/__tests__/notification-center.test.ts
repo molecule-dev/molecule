@@ -118,6 +118,28 @@ const render = (
 }
 
 describe('NotificationCenter', () => {
+  it('renders children between the list and footer in the styled panel', () => {
+    const props = { items, onViewAll: () => {}, className: 'custom' }
+    const slotted = mount(props, { default: () => [h('b', 'More')] })
+    const viaProp = mount({ ...props, children: h('b', 'More') })
+    for (const { host, app } of [slotted, viaProp]) {
+      const root = host.firstElementChild
+      expect(root?.classList.contains('custom')).toBe(true)
+      expect(root?.classList.contains('stack')).toBe(true)
+      expect(root?.querySelector(':scope > ul + b + footer')?.tagName).toBe('FOOTER')
+      expect(root?.querySelector(':scope > b')?.textContent).toBe('More')
+      app.unmount()
+    }
+  })
+
+  it('keeps the empty state visible beside composed panel content', () => {
+    const { host, app } = mount({ items: [], emptyState: '' }, { default: () => [h('b', 'More')] })
+    const root = host.firstElementChild
+    expect(root?.querySelector(':scope > div')?.textContent).toBe('No notifications')
+    expect(root?.querySelector(':scope > div + b')?.textContent).toBe('More')
+    app.unmount()
+  })
+
   it('renders the default title and a custom title', () => {
     expect(render({ items })).toContain('Notifications')
     expect(render({ items, title: 'Alerts' })).toContain('Alerts')

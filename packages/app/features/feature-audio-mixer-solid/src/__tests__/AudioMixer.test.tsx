@@ -330,4 +330,29 @@ describe('<AudioMixer>', () => {
     typeValue(masterPan!, '-0.4')
     expect(onMasterChange).toHaveBeenCalledWith({ id: 'master', pan: -0.4 })
   })
+
+  it('renders children inside the mixer console', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <AudioMixer channels={baseChannels}>
+            <span data-mol-id="mixer-aux">Aux bus</span>
+          </AudioMixer>
+        ),
+        container,
+      ),
+    )
+    const root = container.querySelector('[data-mol-id="audio-mixer"]')!
+    const aux = root.querySelector('[data-mol-id="mixer-aux"]')
+    expect(aux?.textContent).toBe('Aux bus')
+    expect(aux?.parentElement).toBe(root)
+  })
+
+  it('merges className onto the root element', () => {
+    const container = renderMixer({ channels: baseChannels, className: 'custom-mixer' })
+    const root = container.querySelector('[data-mol-id="audio-mixer"]')!
+    expect(root.className.split(/\s+/)).toContain('custom-mixer')
+  })
 })

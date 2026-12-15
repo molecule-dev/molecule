@@ -4,9 +4,10 @@
  * @module
  */
 
-import { Component, type ElementRef, ViewChild } from '@angular/core'
+import { Component, Directive, ElementRef, inject, signal, ViewChild } from '@angular/core'
 
 import {
+  heldElement,
   MolPlacement,
   setElementPresent,
   type SlotReader,
@@ -57,10 +58,12 @@ import { getClassMap } from '@molecule/app-ui'
     'actions',
     'tags',
     'onClick',
+    'ariaLabel',
     'className',
   ],
   host: {
     '[class]': 'classes()',
+    '[attr.id]': 'contentId()',
   },
   template: `@if (hasOnClick()) {
       <!-- mol-bespoke-button: the whole row is the hit area, not a CTA — an
@@ -70,8 +73,12 @@ import { getClassMap } from '@molecule/app-ui'
          border is its initial "none" style at "medium" width, padding the
          pixel form of 0 — visually identical, textually equal to React. -->
       <button
+        #openButton
         type="button"
-        [attr.aria-labelledby]="nameId"
+        [attr.aria-label]="ariaLabel ?? null"
+        [attr.aria-labelledby]="
+          ariaLabel === undefined ? (hasLegacyTitle() ? nameId : contentId()) : null
+        "
         data-mol-id="job-listing-row-open"
         (click)="handleClick()"
         [class]="openClasses()"
@@ -82,8 +89,8 @@ import { getClassMap } from '@molecule/app-ui'
       {{ leadingText() }}
       <ng-content select="[slot=leading]"></ng-content>
     </div>
-    <div [class]="stackClasses()">
-      <h3 [attr.id]="nameId" [class]="titleClasses()">
+    <div #bodyWrap [class]="stackClasses()">
+      <h3 #titleWrap [attr.id]="nameId" [class]="titleClasses()">
         {{ titleText() }}
         <ng-content select="[slot=title]"></ng-content>
       </h3>
@@ -91,7 +98,7 @@ import { getClassMap } from '@molecule/app-ui'
         {{ companyText() }}
         <ng-content select="[slot=company]"></ng-content>
       </span>
-      <div [class]="metaClasses()">
+      <div #metaWrap [class]="metaClasses()">
         <span #locationWrap [class]="locationClasses()">
           {{ '📍 ' + locationText() }}
           <ng-content select="[slot=location]"></ng-content>
@@ -117,7 +124,8 @@ import { getClassMap } from '@molecule/app-ui'
     <div #actionsWrap [class]="actionsClasses()">
       {{ actionsText() }}
       <ng-content select="[slot=actions]"></ng-content>
-    </div>`,
+    </div>
+    <ng-content></ng-content>`,
 })
 export class JobListingRow {
   /** Title of the role (string/number renders as text; nodes are `[slot=title]` content). */
@@ -138,6 +146,8 @@ export class JobListingRow {
   actions?: unknown
   /** Tags / chips (string as text; nodes are `[slot=tags]` content). */
   tags?: unknown
+  private readonly onClickInput = signal<(() => void) | undefined>(undefined)
+
   /**
    * Activates the row: while it is set, an empty, transparent native button
    * covers the whole row and calls this on click — the whole row is the click
@@ -146,7 +156,20 @@ export class JobListingRow {
    * `aria-labelledby`); the `actions` and `tags` slots sit above the button
    * and keep their own clicks.
    */
-  onClick?: () => void
+  get onClick(): (() => void) | undefined {
+    return this.onClickInput()
+  }
+
+  /**
+   * Updates click handling for the row and its projected regions.
+   * @param handler - The callback for opening the listing.
+   */
+  set onClick(handler: (() => void) | undefined) {
+    this.onClickInput.set(handler)
+  }
+
+  /** Accessible name of the open button when using custom content. */
+  ariaLabel?: string
   /** Extra classes. */
   className?: string
 
@@ -155,6 +178,26 @@ export class JobListingRow {
 
   /** The title `<h3>`'s id — the open button's `aria-labelledby` target. */
   protected readonly nameId = `mol-job-listing-row-title-${JobListingRow.nextNameId++}`
+
+  /** Id of the composed heading when it names the open button. */
+  readonly composedTitleId = `${this.nameId}-composed`
+
+  protected readonly hasLegacyTitle = signal(true)
+
+  /**
+   * Computes the row's id when custom children supply the open button's accessible name.
+   * @returns The content id or null.
+   */
+  contentId(): string | null {
+    return this.hasOnClick() && !this.hasLegacyTitle() ? `${this.nameId}-content` : null
+  }
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef)
+
+  @ViewChild('openButton', { read: ElementRef }) private openButton?: ElementRef<HTMLElement>
+  @ViewChild('bodyWrap', { static: true }) private bodyWrap?: ElementRef<HTMLElement>
+  @ViewChild('titleWrap', { static: true }) private titleWrap?: ElementRef<HTMLElement>
+  @ViewChild('metaWrap', { static: true }) private metaWrap?: ElementRef<HTMLElement>
 
   /** The leading wrapper `<div>` (detached when no leading input and the slot is empty). */
   @ViewChild('leadingWrap') leadingWrap?: ElementRef<HTMLElement>
@@ -407,11 +450,8 @@ export class JobListingRow {
 
   /**
    * Applies React's conditions: each node prop's wrapper renders when the
-   * string input is non-empty or the slot holds projected content (the title
-   * `<h3>`, the stack `<div>` and the meta row `<div>` are always rendered,
-   * exactly as React renders them; the open button is Angular's own `@if` on
-   * {@link hasOnClick}). Re-read every run, so a props step that empties a
-   * previously set input drops the wrapper.
+   * string input is non-empty or the slot holds projected content. Default
+   * projection sits after the legacy layout and omits its unused wrappers.
    *
    * @param hasContent - Reads whether a slot has content.
    */
@@ -424,13 +464,265 @@ export class JobListingRow {
     const postedAt = this.postedAtWrap?.nativeElement
     const tags = this.tagsWrap?.nativeElement
     const actions = this.actionsWrap?.nativeElement
+    const body = this.bodyWrap?.nativeElement
+    const title = this.titleWrap?.nativeElement
+    const meta = this.metaWrap?.nativeElement
+    const ownChildren = [this.openButton?.nativeElement, leading, body, actions]
+    const hasChildren = hasContent
+      .nodes(this.host.nativeElement)
+      .some((node) => !ownChildren.some((element) => element === (heldElement(node) ?? node)))
+    const showTitle = !hasChildren || this.titleText() !== '' || hasContent(title, 1)
+    const showCompany = this.companyText() !== '' || hasContent(company, 1)
+    const showLocation = this.locationText() !== '' || hasContent(location, 1)
+    const showType = this.typeText() !== '' || hasContent(type, 1)
+    const showSalary = this.salaryText() !== '' || hasContent(salary, 1)
+    const showPostedAt = this.postedAtText() !== '' || hasContent(postedAt, 1)
+    const showTags = this.tagsText() !== '' || hasContent(tags, 1)
+    const showMeta = !hasChildren || showLocation || showType || showSalary || showPostedAt
+
+    this.hasLegacyTitle.set(showTitle)
     setElementPresent(leading, this.leadingText() !== '' || hasContent(leading, 1))
-    setElementPresent(company, this.companyText() !== '' || hasContent(company, 1))
-    setElementPresent(location, this.locationText() !== '' || hasContent(location, 1))
-    setElementPresent(type, this.typeText() !== '' || hasContent(type, 1))
-    setElementPresent(salary, this.salaryText() !== '' || hasContent(salary, 1))
-    setElementPresent(postedAt, this.postedAtText() !== '' || hasContent(postedAt, 1))
-    setElementPresent(tags, this.tagsText() !== '' || hasContent(tags, 1))
+    setElementPresent(body, showTitle || showCompany || showMeta || showTags)
+    setElementPresent(title, showTitle)
+    setElementPresent(company, showCompany)
+    setElementPresent(meta, showMeta)
+    setElementPresent(location, showLocation)
+    setElementPresent(type, showType)
+    setElementPresent(salary, showSalary)
+    setElementPresent(postedAt, showPostedAt)
+    setElementPresent(tags, showTags)
     setElementPresent(actions, this.actionsText() !== '' || hasContent(actions, 1))
+  }
+}
+
+/** Shared inputs and host bindings for the listing regions. */
+@Directive({
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+})
+abstract class JobListingRowRegion {
+  /** Extra classes on the region. */
+  className?: string
+
+  /** Selector identifier for the region. */
+  dataMolId?: string
+
+  abstract classes(): string
+}
+
+/** Leading logo or icon for a job listing. */
+@Component({
+  selector: 'div[mol-job-listing-row-leading]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  template: `<ng-content></ng-content>`,
+})
+export class JobListingRowLeading extends JobListingRowRegion {
+  /**
+   * Merges the region styling with caller classes.
+   * @returns The region's class list.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.shrink0, this.className)
+  }
+}
+
+/** Vertical content stack for a job listing. */
+@Component({
+  selector: 'div[mol-job-listing-row-body]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  template: `<ng-content></ng-content>`,
+})
+export class JobListingRowBody extends JobListingRowRegion {
+  /**
+   * Merges the region styling with caller classes.
+   * @returns The region's class list.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex1, cm.stack(1), this.className)
+  }
+}
+
+/** Job title heading and the default accessible name of a composed row. */
+@Component({
+  selector: 'h3[mol-job-listing-row-title]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[attr.id]': 'row?.hasOnClick() ? row?.composedTitleId : null' },
+  template: `<ng-content></ng-content>`,
+})
+export class JobListingRowTitle extends JobListingRowRegion {
+  protected readonly row = inject(JobListingRow, { optional: true, skipSelf: true })
+
+  /**
+   * Merges the region styling with caller classes.
+   * @returns The region's class list.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('base'), cm.fontWeight('semibold'), this.className)
+  }
+}
+
+/** Employer display for a job listing. */
+@Component({
+  selector: 'span[mol-job-listing-row-company]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  template: `<ng-content></ng-content>`,
+})
+export class JobListingRowCompany extends JobListingRowRegion {
+  /**
+   * Merges the region styling with caller classes.
+   * @returns The region's class list.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('sm'), this.className)
+  }
+}
+
+/** Wrapping row for job listing metadata. */
+@Component({
+  selector: 'div[mol-job-listing-row-meta]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  template: `<ng-content></ng-content>`,
+})
+export class JobListingRowMeta extends JobListingRowRegion {
+  /**
+   * Merges the region styling with caller classes.
+   * @returns The region's class list.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ align: 'center', gap: 'sm', wrap: 'wrap' }), this.className)
+  }
+}
+
+/** Location for a job listing. */
+@Component({
+  selector: 'span[mol-job-listing-row-location]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  template: `📍 <ng-content></ng-content>`,
+})
+export class JobListingRowLocation extends JobListingRowRegion {
+  /**
+   * Merges the region styling with caller classes.
+   * @returns The region's class list.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('xs'), this.className)
+  }
+}
+
+/** Employment type for a job listing. */
+@Component({
+  selector: 'span[mol-job-listing-row-type]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  template: `· <ng-content></ng-content>`,
+})
+export class JobListingRowType extends JobListingRowRegion {
+  /**
+   * Merges the region styling with caller classes.
+   * @returns The region's class list.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('xs'), this.className)
+  }
+}
+
+/** Salary range for a job listing. */
+@Component({
+  selector: 'span[mol-job-listing-row-salary]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  template: `· <ng-content></ng-content>`,
+})
+export class JobListingRowSalary extends JobListingRowRegion {
+  /**
+   * Merges the region styling with caller classes.
+   * @returns The region's class list.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'), this.className)
+  }
+}
+
+/** Posted date for a job listing. */
+@Component({
+  selector: 'span[mol-job-listing-row-posted-at]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  template: `· <ng-content></ng-content>`,
+})
+export class JobListingRowPostedAt extends JobListingRowRegion {
+  /**
+   * Merges the region styling with caller classes.
+   * @returns The region's class list.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('xs'), this.className)
+  }
+}
+
+/** Tags and chips for a job listing. */
+@Component({
+  selector: 'div[mol-job-listing-row-tags]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[style.align-self]': "'flex-start'" },
+  template: `<ng-content></ng-content>`,
+})
+export class JobListingRowTags extends JobListingRowRegion {
+  protected readonly row = inject(JobListingRow, { optional: true, skipSelf: true })
+
+  /**
+   * Merges the region styling with caller classes.
+   * @returns The region's class list.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(
+      cm.flex({ align: 'center', gap: 'xs', wrap: 'wrap' }),
+      this.row?.hasOnClick() ? cm.position('relative') : undefined,
+      this.className,
+    )
+  }
+}
+
+/** Action controls for a job listing. */
+@Component({
+  selector: 'div[mol-job-listing-row-actions]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  template: `<ng-content></ng-content>`,
+})
+export class JobListingRowActions extends JobListingRowRegion {
+  protected readonly row = inject(JobListingRow, { optional: true, skipSelf: true })
+
+  /**
+   * Merges the region styling with caller classes.
+   * @returns The region's class list.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(
+      cm.flex({ align: 'center', gap: 'sm' }),
+      cm.shrink0,
+      this.row?.hasOnClick() ? cm.position('relative') : undefined,
+      this.className,
+    )
   }
 }

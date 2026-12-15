@@ -38,7 +38,8 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { NoteCard } = await import('../NoteCard.js')
+const { NoteCard, NoteCardActions, NoteCardBody, NoteCardFooter, NoteCardMeta, NoteCardTitle } =
+  await import('../index.js')
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(el)
 
@@ -178,5 +179,41 @@ describe('NoteCard', () => {
     const untitled = mount({ body: 'Remember the milk', onClick: () => {} })
     const fallback = openButton(untitled)
     expect(labelledBy(untitled, fallback)?.textContent).toBe('Remember the milk')
+  })
+
+  it('renders children directly without requiring body', () => {
+    const markup = html(
+      createElement(
+        NoteCard,
+        { className: 'custom-note' },
+        createElement('p', { 'data-composed': '' }, 'Custom note content'),
+      ),
+    )
+    expect(markup).toContain('custom-note')
+    expect(markup).toContain('data-composed=""')
+    expect(markup).toContain('Custom note content')
+    expect(markup).not.toContain('white-space:pre-wrap')
+  })
+
+  it('renders compound sub-components with children and className', () => {
+    expect(
+      html(createElement(NoteCardTitle, { className: 't-cls', dataMolId: 'nc-t' }, 'Ideas')),
+    ).toContain('t-cls')
+    const body = html(
+      createElement(NoteCardBody, { className: 'b-cls', dataMolId: 'nc-b' }, 'Line 1'),
+    )
+    expect(body).toContain('b-cls')
+    expect(body).toContain('white-space:pre-wrap')
+    expect(
+      html(createElement(NoteCardFooter, { className: 'f-cls', dataMolId: 'nc-f' }, 'Footer')),
+    ).toContain('f-cls')
+    expect(
+      html(createElement(NoteCardMeta, { className: 'm-cls', dataMolId: 'nc-m' }, '2h ago')),
+    ).toContain('m-cls')
+    const actions = html(
+      createElement(NoteCardActions, { className: 'a-cls', dataMolId: 'nc-a' }, 'Edit'),
+    )
+    expect(actions).toContain('a-cls')
+    expect(actions).toContain('position')
   })
 })

@@ -220,6 +220,32 @@ describe('<LayerPanel> rendering', () => {
     const { host } = mountHarness([{ id: 'plain', name: 'Plain', visible: true, locked: false }])
     expect(host.querySelector('[data-mol-id="layer-panel-meta-plain"]')).toBeNull()
   })
+
+  it('renders children and merges className onto the panel root', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    disposers.push(
+      render(
+        () => (
+          <LayerPanel
+            layers={makeLayers()}
+            onReorder={vi.fn()}
+            onVisibilityToggle={vi.fn()}
+            onLockToggle={vi.fn()}
+            onSelect={vi.fn()}
+            onRename={vi.fn()}
+            className="custom-layer-panel"
+          >
+            <li data-testid="layer-panel-footer">Add layer</li>
+          </LayerPanel>
+        ),
+        host,
+      ),
+    )
+    const root = host.querySelector('[data-mol-id="layer-panel"]')
+    expect(root?.className).toContain('custom-layer-panel')
+    expect(root?.querySelector('[data-testid="layer-panel-footer"]')?.textContent).toBe('Add layer')
+  })
 })
 
 describe('<LayerPanel> selection', () => {

@@ -85,6 +85,7 @@ export const TypingIndicator: Component<TypingIndicatorProps> = (props) => {
             />
           )}
         </For>
+        {props.children}
       </span>
     </Show>
   )

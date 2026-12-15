@@ -35,6 +35,8 @@ export interface NotificationItem {
  * `[slot=emptyState]`) or a template reference passed as an input.
  */
 export interface NotificationCenterProps {
+  /** Additional content projected after the list or empty state. */
+  children?: unknown
   /** Items to render. */
   items: NotificationItem[]
   /** Called when "Mark all as read" is clicked. Hides the link if omitted. */

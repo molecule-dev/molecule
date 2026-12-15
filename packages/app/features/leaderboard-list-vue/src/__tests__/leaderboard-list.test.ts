@@ -36,7 +36,14 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 
 import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
-const { LeaderboardList } = await import('../LeaderboardList.js')
+const {
+  LeaderboardList,
+  LeaderboardListActions,
+  LeaderboardListBody,
+  LeaderboardListEmptyState,
+  LeaderboardListHeader,
+  LeaderboardListTitle,
+} = await import('../index.js')
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -99,5 +106,71 @@ describe('LeaderboardList', () => {
       { default: () => [h('div', { 'data-row': '' })] },
     )
     expect(markup).toContain('ll-cls')
+  })
+
+  it('composes header, title, actions, and body as direct regions', () => {
+    const markup = render({
+      className: 'list-extra',
+      children: [
+        h(
+          LeaderboardListHeader,
+          { className: 'header-extra', dataMolId: 'ranking-header' },
+          {
+            default: () => [
+              h(LeaderboardListTitle, {
+                children: 'Leaderboard',
+                className: 'title-extra',
+                dataMolId: 'ranking-title',
+              }),
+              h(LeaderboardListActions, {
+                children: 'This week',
+                className: 'actions-extra',
+                dataMolId: 'ranking-actions',
+              }),
+            ],
+          },
+        ),
+        h(LeaderboardListBody, {
+          children: 'Ada',
+          className: 'body-extra',
+          dataMolId: 'ranking-body',
+        }),
+      ],
+    })
+    const root = document.createElement('template')
+    root.innerHTML = markup
+    expect(root.content.querySelector('.stack.list-extra')).not.toBeNull()
+    expect(root.content.querySelector('.list-extra > header.flex.header-extra')).not.toBeNull()
+    expect(
+      root.content.querySelector('header > h3.textSize.fontWeight.title-extra')?.textContent,
+    ).toBe('Leaderboard')
+    expect(
+      root.content.querySelector('header > .actions-extra[data-mol-id="ranking-actions"]')
+        ?.textContent,
+    ).toBe('This week')
+    expect(
+      root.content.querySelector('.list-extra > .stack.body-extra[data-mol-id="ranking-body"]')
+        ?.textContent,
+    ).toBe('Ada')
+  })
+
+  it('renders a composed empty state beside legacy header content', () => {
+    const markup = render(
+      { title: 'Top players', actions: 'This week', emptyState: 'Legacy empty state' },
+      {
+        default: () => [
+          h(LeaderboardListEmptyState, {
+            children: 'No ranked players',
+            className: 'empty-extra',
+            dataMolId: 'ranking-empty',
+          }),
+        ],
+      },
+    )
+    expect(markup).toMatch(/<\/h3>This week<\/header><div[^>]*>No ranked players<\/div><\/div>$/)
+    expect(markup).toContain('Top players')
+    expect(markup).toContain('class="empty-extra"')
+    expect(markup).toContain('data-mol-id="ranking-empty"')
+    expect(markup).not.toContain('Legacy empty state')
   })
 })

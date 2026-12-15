@@ -9,6 +9,8 @@
 
 import type { Component, JSX } from 'solid-js'
 
+import { getClassMap } from '@molecule/app-ui'
+
 import type { FileIconProps, FileKind } from './types.js'
 
 /**
@@ -80,22 +82,27 @@ const PATHS: Record<FileKind, JSX.Element> = {
  * @param props - Component props (see {@link FileIconProps}).
  * @returns The SVG icon element.
  */
-export const FileIcon: Component<FileIconProps> = (props) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width={props.size ?? 24}
-    height={props.size ?? 24}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width={1.75}
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    role={props.ariaLabel ? 'img' : undefined}
-    aria-label={props.ariaLabel}
-    aria-hidden={props.ariaLabel ? undefined : true}
-    data-mol-id={`file-icon-${props.kind}`}
-  >
-    {PATHS[props.kind]}
-  </svg>
-)
+export const FileIcon: Component<FileIconProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width={props.size ?? 24}
+      height={props.size ?? 24}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width={1.75}
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      role={props.ariaLabel ? 'img' : undefined}
+      aria-label={props.ariaLabel}
+      aria-hidden={props.ariaLabel ? undefined : true}
+      class={props.className ? cm.cn(props.className) : undefined}
+      data-mol-id={`file-icon-${props.kind}`}
+    >
+      {PATHS[props.kind]}
+      {props.children}
+    </svg>
+  )
+}

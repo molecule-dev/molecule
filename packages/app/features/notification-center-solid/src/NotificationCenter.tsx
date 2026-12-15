@@ -197,6 +197,7 @@ export const NotificationCenter: Component<NotificationCenterProps> = (props) =>
           </For>
         </ul>
       </Show>
+      {props.children}
       <Show when={props.onViewAll && hasItems()}>
         <footer class={cm.cn(cm.sp('p', 2), cm.textCenter)}>
           <Button variant="ghost" size="sm" onClick={props.onViewAll}>

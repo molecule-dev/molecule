@@ -17,6 +17,7 @@ import { defineComponent, h, type PropType, type VNodeChild } from 'vue'
 import { getClassMap } from '@molecule/app-ui'
 import { useTranslation } from '@molecule/app-vue'
 
+import { childrenProp } from '../composition.js'
 import { Icon } from './Icon.js'
 
 /**
@@ -42,6 +43,8 @@ export const SidebarTabs = defineComponent({
   name: 'SidebarTabs',
   inheritAttrs: false,
   props: {
+    className: String,
+    children: childrenProp,
     /** Currently active sidebar tab. */
     activeTab: {
       type: String as PropType<SidebarTabsProps['activeTab']>,
@@ -52,8 +55,6 @@ export const SidebarTabs = defineComponent({
       type: Function as PropType<SidebarTabsProps['onTabChange']>,
       required: true,
     },
-    /** Extra classes for the root. */
-    className: { type: String, required: false, default: undefined },
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -164,7 +165,7 @@ export const SidebarTabs = defineComponent({
             ],
           ),
           h('div', { style: { flex: '1', minHeight: '0px', overflow: 'auto' } }, [
-            slots.default?.(),
+            slots.default?.() ?? props.children,
           ]),
         ],
       )

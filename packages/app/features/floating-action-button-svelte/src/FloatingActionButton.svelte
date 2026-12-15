@@ -32,6 +32,7 @@
     size = 'md',
     showTooltip = true,
     className,
+    children,
   }: FloatingActionButtonProps = $props()
 
   const cm = $derived(getClassMap())
@@ -68,7 +69,7 @@
     class={commonClass}
     style={rootStyleText}
   >
-    {#if icon}{@render icon?.()}{/if}
+    {#if icon}{@render icon?.()}{/if}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </Link>
 {:else}
   <button
@@ -79,6 +80,6 @@
     style={rootStyleText}
     onclick={(event) => onClick?.(event)}
   >
-    {#if icon}{@render icon?.()}{/if}
+    {#if icon}{@render icon?.()}{/if}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </button>
 {/if}

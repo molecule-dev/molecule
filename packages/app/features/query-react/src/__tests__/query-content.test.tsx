@@ -325,3 +325,27 @@ it('counterexample: a form with static initial values retains its draft on reren
   act(() => root!.render(h(Page)))
   expect(host.querySelector('input')?.value).toBe('Unsaved')
 })
+
+it('wraps rendered content when className is provided', () => {
+  mount(() =>
+    h(QueryContent<{ name: string }>, {
+      query: { data: { name: 'Alpha' }, status: 'success', error: undefined },
+      className: 'qc-wrap',
+      children: (doc) => h('p', {}, doc.name),
+    }),
+  )
+  const wrapper = host.firstElementChild as HTMLElement | null
+  expect(wrapper?.tagName).toBe('DIV')
+  expect(wrapper?.className).toBe('qc-wrap')
+  expect(wrapper?.textContent).toBe('Alpha')
+})
+
+it('renders static children when the document loads', () => {
+  mount(() =>
+    h(QueryContent<{ name: string }>, {
+      query: { data: { name: 'Alpha' }, status: 'success', error: undefined },
+      children: h('p', {}, 'Loaded static content'),
+    }),
+  )
+  expect(host.textContent).toBe('Loaded static content')
+})

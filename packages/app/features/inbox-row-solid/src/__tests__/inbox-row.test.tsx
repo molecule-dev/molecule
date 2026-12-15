@@ -59,7 +59,7 @@ vi.mock('@molecule/app-ui-solid', async (importOriginal) => ({
   },
 }))
 
-const { InboxRow } = await import('../InboxRow.jsx')
+const { InboxRow, InboxRowSubject } = await import('../InboxRow.jsx')
 const disposers: Array<() => void> = []
 
 afterEach(() => {
@@ -75,6 +75,33 @@ function html(props: InboxRowProps): string {
 }
 
 describe('InboxRow', () => {
+  it('renders compound children directly inside the styled row', () => {
+    const markup = html({
+      className: 'custom-row',
+      children: (
+        <InboxRowSubject className="custom-subject" dataMolId="composed-subject">
+          Lunch?
+        </InboxRowSubject>
+      ),
+    })
+    expect(markup).toContain('custom-row')
+    expect(markup).toContain('textSize custom-subject')
+    expect(markup).toContain('data-mol-id="composed-subject"')
+    expect(markup).toContain('Lunch?')
+    expect(markup).not.toContain('min-width')
+    expect(markup).not.toContain('data-avatar')
+  })
+
+  it('appends children after legacy message content', () => {
+    const markup = html({
+      sender: 'Ada',
+      subject: 'Review',
+      timestamp: '09:00',
+      children: <em>Follow up</em>,
+    })
+    expect(markup).toMatch(/Ada[\s\S]*Review[\s\S]*09:00[\s\S]*<em>Follow up<\/em>/)
+  })
+
   it('renders the sender and subject', () => {
     const markup = html({ sender: 'Alice', subject: 'Lunch?' })
     expect(markup).toContain('Alice')

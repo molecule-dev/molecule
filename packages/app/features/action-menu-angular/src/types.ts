@@ -53,4 +53,10 @@ export interface ActionMenuProps {
   triggerAriaLabel?: string
   /** Extra classes on the outer wrapper. */
   className?: string
+  /**
+   * Extra content projected inside the wrapper, right after the trigger button
+   * and before the popover list — the element's default content. Omitted: the
+   * wrapper holds only the trigger.
+   */
+  children?: unknown
 }

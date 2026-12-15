@@ -57,8 +57,22 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { HeroSection } = await import('../HeroSection.jsx')
-const { PageHeader } = await import('../PageHeader.jsx')
+const {
+  HeroSection,
+  HeroSectionActions,
+  HeroSectionContent,
+  HeroSectionDescription,
+  HeroSectionEyebrow,
+  HeroSectionMedia,
+  HeroSectionTitle,
+  PageHeader,
+  PageHeaderActions,
+  PageHeaderHeading,
+  PageHeaderMeta,
+  PageHeaderRow,
+  PageHeaderSubtitle,
+  PageHeaderTitle,
+} = await import('../index.js')
 
 /** Every class token the markup carries, in document order. */
 function classTokens(markup: string): string[] {
@@ -133,6 +147,62 @@ describe('HeroSection', () => {
     expect(container.innerHTML).toContain('data-mol-id="hero-x"')
     expect(container.innerHTML).toContain('hero-cls')
   })
+
+  it('renders children directly without requiring title', () => {
+    const container = mount(() => (
+      <HeroSection className="custom-hero">
+        <div data-composed="">Custom hero</div>
+      </HeroSection>
+    ))
+    expect(container.innerHTML).toContain('custom-hero')
+    expect(container.innerHTML).toContain('data-composed=""')
+    expect(container.innerHTML).not.toContain('<h1')
+  })
+
+  it('renders compound sub-components with children and className', () => {
+    expect(
+      mount(() => (
+        <HeroSectionContent align="center" className="c-cls" dataMolId="hs-c">
+          Col
+        </HeroSectionContent>
+      )).innerHTML,
+    ).toContain('c-cls')
+    expect(
+      mount(() => (
+        <HeroSectionEyebrow className="e-cls" dataMolId="hs-e">
+          NEW
+        </HeroSectionEyebrow>
+      )).innerHTML,
+    ).toContain('e-cls')
+    expect(
+      mount(() => (
+        <HeroSectionTitle className="t-cls" dataMolId="hs-t">
+          Headline
+        </HeroSectionTitle>
+      )).innerHTML,
+    ).toContain('t-cls')
+    expect(
+      mount(() => (
+        <HeroSectionDescription className="d-cls" dataMolId="hs-d">
+          Ship faster
+        </HeroSectionDescription>
+      )).innerHTML,
+    ).toContain('d-cls')
+    expect(
+      mount(() => (
+        <HeroSectionActions className="a-cls" dataMolId="hs-a">
+          Go
+        </HeroSectionActions>
+      )).innerHTML,
+    ).toContain('a-cls')
+    expect(
+      mount(() => (
+        <HeroSectionMedia className="m-cls" dataMolId="hs-m">
+          Img
+        </HeroSectionMedia>
+      )).innerHTML,
+    ).toContain('m-cls')
+  })
 })
 
 describe('PageHeader', () => {
@@ -187,5 +257,61 @@ describe('PageHeader', () => {
     const container = mount(() => <PageHeader title="T" dataMolId="ph-x" className="ph-cls" />)
     expect(container.innerHTML).toContain('data-mol-id="ph-x"')
     expect(container.innerHTML).toContain('ph-cls')
+  })
+
+  it('renders children directly without requiring title', () => {
+    const container = mount(() => (
+      <PageHeader className="custom-ph">
+        <div data-composed="">Custom header</div>
+      </PageHeader>
+    ))
+    expect(container.innerHTML).toContain('custom-ph')
+    expect(container.innerHTML).toContain('data-composed=""')
+    expect(container.innerHTML).not.toContain('<h1')
+  })
+
+  it('renders compound sub-components with children and className', () => {
+    expect(
+      mount(() => (
+        <PageHeaderRow className="r-cls" dataMolId="ph-r">
+          Row
+        </PageHeaderRow>
+      )).innerHTML,
+    ).toContain('r-cls')
+    expect(
+      mount(() => (
+        <PageHeaderHeading className="h-cls" dataMolId="ph-h">
+          Head
+        </PageHeaderHeading>
+      )).innerHTML,
+    ).toContain('h-cls')
+    const title = mount(() => (
+      <PageHeaderTitle emphasis="extrabold" className="t-cls" dataMolId="ph-t">
+        Projects
+      </PageHeaderTitle>
+    )).innerHTML
+    expect(title).toContain('t-cls')
+    expect(title).toContain('cm-fontWeight-extrabold')
+    expect(
+      mount(() => (
+        <PageHeaderSubtitle className="s-cls" dataMolId="ph-s">
+          Sub
+        </PageHeaderSubtitle>
+      )).innerHTML,
+    ).toContain('s-cls')
+    expect(
+      mount(() => (
+        <PageHeaderActions className="a-cls" dataMolId="ph-a">
+          Act
+        </PageHeaderActions>
+      )).innerHTML,
+    ).toContain('a-cls')
+    expect(
+      mount(() => (
+        <PageHeaderMeta className="m-cls" dataMolId="ph-m">
+          Meta
+        </PageHeaderMeta>
+      )).innerHTML,
+    ).toContain('m-cls')
   })
 })

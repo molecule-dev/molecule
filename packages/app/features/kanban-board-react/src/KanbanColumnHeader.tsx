@@ -10,6 +10,8 @@ export interface KanbanColumnHeaderProps {
   count?: number
   /** Optional right-side actions (add card button, menu). */
   actions?: ReactNode
+  /** Additional content after the header actions. */
+  children?: ReactNode
   /** Extra classes. */
   className?: string
 }
@@ -22,6 +24,7 @@ export function KanbanColumnHeader({
   title,
   count,
   actions,
+  children,
   className,
 }: KanbanColumnHeaderProps): JSX.Element {
   const cm = getClassMap()
@@ -45,6 +48,7 @@ export function KanbanColumnHeader({
         )}
       </Box>
       {actions}
+      {children}
     </Box>
   )
 }

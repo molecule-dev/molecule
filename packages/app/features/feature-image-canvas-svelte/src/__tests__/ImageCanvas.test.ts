@@ -9,7 +9,7 @@
  */
 
 import '@molecule/app-framework-conformance/ui/setup'
-import { type ComponentProps, flushSync, mount, unmount } from 'svelte'
+import { type ComponentProps, createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { clamp, clampPan, composeFilterString, screenToCanvas } from '../helpers.js'
@@ -330,5 +330,21 @@ describe('<ImageCanvas>', () => {
     HTMLCanvasElement.prototype.releasePointerCapture = vi.fn()
     HTMLCanvasElement.prototype.hasPointerCapture = vi.fn(() => false)
     expect(() => render({ src: 'data:image/png;base64,STUB' })).not.toThrow()
+  })
+
+  it('merges className onto the root element', () => {
+    stubCanvasContext()
+    const host = render({ src: 'data:image/png;base64,STUB', className: 'ic-custom' })
+    const root = host.querySelector('[data-mol-id="image-canvas"]')
+    expect(root?.className.split(' ')).toContain('ic-custom')
+  })
+
+  it('renders children when provided', () => {
+    stubCanvasContext()
+    const children = createRawSnippet(() => ({
+      render: () => '<div data-child="overlay">Crop overlay</div>',
+    }))
+    const host = render({ src: 'data:image/png;base64,STUB', children })
+    expect(host.querySelector('[data-child="overlay"]')?.textContent).toBe('Crop overlay')
   })
 })

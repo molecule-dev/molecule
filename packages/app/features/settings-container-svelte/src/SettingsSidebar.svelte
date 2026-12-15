@@ -11,7 +11,15 @@
 
   import type { SettingsSidebarProps } from './types.js'
 
-  let { items, activeId, onSelect, footer, ariaLabel, className }: SettingsSidebarProps = $props()
+  let {
+    items = [],
+    activeId,
+    onSelect,
+    children,
+    footer,
+    ariaLabel,
+    className,
+  }: SettingsSidebarProps = $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
@@ -59,7 +67,7 @@
         </span>
       </button>
     {/if}
-  {/each}
+  {/each}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   {#if footer}
     <PresentWhileContent class={cm.sp('mt', 4)}>
       {#if typeof footer === 'function'}{@render footer?.()}{:else}{footer}{/if}

@@ -124,6 +124,17 @@ describe('PricingTable', () => {
     expect(markup).toContain('pt-cls')
   })
 
+  it('renders PricingTable children and merges className on the wrapper', () => {
+    const markup = render({
+      plans,
+      features,
+      className: 'custom-table',
+      children: raw('<p data-composed>Comparison notes</p>'),
+    })
+    expect(markup).toContain('class="stack custom-table"')
+    expect(markup).toMatch(/<\/table>(?:\s|<!--.*?-->)*<p data-composed="">Comparison notes<\/p>/)
+  })
+
   it('keys every feature row, so React logs no missing-key warning', () => {
     const errors: string[] = []
     const spy = vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {

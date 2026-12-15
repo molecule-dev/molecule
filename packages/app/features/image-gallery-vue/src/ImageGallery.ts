@@ -8,7 +8,7 @@
  * @module
  */
 
-import { computed, defineComponent, h, type PropType, ref, type VNode } from 'vue'
+import { computed, defineComponent, h, type PropType, ref, type VNode, type VNodeChild } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
 import { useTranslation } from '@molecule/app-vue'
@@ -63,8 +63,9 @@ export const ImageGallery = defineComponent({
     },
     alts: Array as PropType<string[]>,
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const internalIndex = ref(0)
@@ -85,6 +86,11 @@ export const ImageGallery = defineComponent({
       if (props.images.length === 0) return null
       const visible = props.images.slice(0, props.maxThumbnails)
       const overflow = Math.max(0, props.images.length - visible.length)
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null && props.children !== false
+          ? [props.children]
+          : []
       return h('div', { class: cm.cn(cm.stack(2), props.className) }, [
         h('div', { style: { aspectRatio: '4 / 3' } }, [
           h('img', {
@@ -151,6 +157,7 @@ export const ImageGallery = defineComponent({
               ]),
             ]
           : []),
+        ...defaultChildren,
       ])
     }
   },

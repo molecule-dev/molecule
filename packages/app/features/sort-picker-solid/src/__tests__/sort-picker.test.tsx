@@ -12,6 +12,8 @@ import type { JSX } from 'solid-js'
 import { render } from 'solid-js/web'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { getClassMap } from '@molecule/app-ui'
+
 // Proxy ClassMap echoing each accessed member back as its token (e.g.
 // `textSize`), so tests can assert which cm.* class was applied without a real
 // bond — the same mock the React package's own tests use.
@@ -119,6 +121,32 @@ describe('SortPicker', () => {
       <SortPicker value="recent" onChange={() => {}} options={options} className="sp-cls" />
     ))
     expect(container.innerHTML).toContain('sp-cls')
+  })
+
+  it('renders children after the select and merges className with the wrapper classes', () => {
+    const cm = getClassMap()
+    for (const [labelPosition, layoutClass] of [
+      ['inline', cm.flex({ align: 'center', gap: 'sm' })],
+      ['above', cm.stack(1)],
+    ] as const) {
+      const container = mount(() => (
+        <SortPicker
+          value="recent"
+          onChange={() => {}}
+          options={options}
+          label="Order"
+          labelPosition={labelPosition}
+          className="sp-cls"
+        >
+          <em>Sort details</em>
+        </SortPicker>
+      ))
+      const picker = container.firstElementChild
+      expect(picker?.getAttribute('class')).toBe(`${layoutClass} sp-cls`)
+      expect(picker?.querySelector('select')?.getAttribute('aria-label')).toBe('Order')
+      expect(picker?.lastElementChild?.outerHTML).toBe('<em>Sort details</em>')
+      expect(picker?.lastElementChild?.previousElementSibling?.localName).toBe('select')
+    }
   })
 
   it('renders a ReactNode label as JSX nodes, never "[object Object]"', () => {

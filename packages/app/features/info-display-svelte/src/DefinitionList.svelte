@@ -10,7 +10,7 @@
 
   import type { DefinitionListProps } from './types.js'
 
-  let { fields, columns = 1, className }: DefinitionListProps = $props()
+  let { fields = [], columns = 1, children, className }: DefinitionListProps = $props()
 
   const cm = $derived(getClassMap())
   const listClass = $derived(
@@ -36,4 +36,5 @@
       </dd>
     </div>
   {/each}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children != null}{children}{/if}
 </dl>

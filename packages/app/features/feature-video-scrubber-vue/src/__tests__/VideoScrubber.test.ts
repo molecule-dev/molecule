@@ -683,4 +683,20 @@ describe('<VideoScrubber>', () => {
     expect(root?.getAttribute('data-fps')).toBe('24')
     expect(root?.getAttribute('data-frame')).toBe('24')
   })
+
+  it('renders custom children inside the root element', () => {
+    const container = render({
+      duration: 60,
+      currentTime: 0,
+      children: h('span', { 'data-testid': 'scrubber-child' }, 'Extra overlay'),
+    })
+    const root = container.querySelector('[data-mol-id="video-scrubber"]')
+    expect(root?.querySelector('[data-testid="scrubber-child"]')?.textContent).toBe('Extra overlay')
+  })
+
+  it('merges className onto the root element', () => {
+    const container = render({ duration: 60, currentTime: 0, className: 'custom-scrubber' })
+    const root = container.querySelector('[data-mol-id="video-scrubber"]')
+    expect(root?.className).toContain('custom-scrubber')
+  })
 })

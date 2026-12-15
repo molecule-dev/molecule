@@ -155,6 +155,7 @@ export const PricingPage: Component<PricingPageProps> = (props) => {
       fallback={
         <section class={props.className} data-mol-id="pricing-page-loading">
           <p>{t('pricingPage.loading', undefined, { defaultValue: 'Loading plans…' })}</p>
+          {props.children}
         </section>
       }
     >
@@ -167,6 +168,7 @@ export const PricingPage: Component<PricingPageProps> = (props) => {
                 defaultValue: 'Could not load pricing. Try again later.',
               })}
             </p>
+            {props.children}
           </section>
         }
       >
@@ -238,6 +240,7 @@ export const PricingPage: Component<PricingPageProps> = (props) => {
               })}
             </p>
           </Show>
+          {props.children}
         </section>
       </Show>
     </Show>

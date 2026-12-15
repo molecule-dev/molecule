@@ -224,4 +224,10 @@ describe('HabitStreakCard', () => {
     const m = await render({ name: 'M', currentStreak: 1, className: 'hsc-cls' })
     expect(m.host.innerHTML).toContain('hsc-cls')
   })
+
+  it('renders children inside the card', async () => {
+    const m = await render({ name: 'M', currentStreak: 1 }, '<span data-child>Custom note</span>')
+    expect(m.host.innerHTML).toContain('data-child=""')
+    expect(m.host.innerHTML).toContain('Custom note')
+  })
 })

@@ -87,15 +87,15 @@ function buildSparkline(trace: ReadonlyArray<WeatherTracePoint> | undefined): {
     '[class]': 'classes()',
   },
   // prettier-ignore
-  template: `<div [class]="contentClasses()"><div [class]="rowClasses()"><div><p #eyebrowWrap [class]="eyebrowClasses()"><span #eyebrowSlot><ng-content select="[slot=eyebrow]"></ng-content></span></p><h2 [class]="locationClasses()">{{ locationName }}</h2>@if (region) {<p [class]="regionClasses()">{{ region }}</p>}</div>@if (alertLevel) {<span [class]="alertClasses()"><span [class]="alertIconClasses()" aria-hidden="true">warning</span><span #alertLabelSlot><ng-content select="[slot=alertLabel]"></ng-content></span>@if (!labelFromSlot()) { {{ alertLabelText() }} }</span>}</div><div [class]="temperatureRowClasses()"><span [class]="temperatureClasses()" style="font-size: 4.5rem; font-weight: 200; letter-spacing: -0.03em; line-height: 1">{{ temperatureText() }}{{ unitText() }}</span><div [class]="conditionPillClasses()"><span [class]="conditionIconClasses()" style="font-variation-settings: 'FILL' 1" aria-hidden="true">{{ conditionIconText() }}</span>@if (condition) {<span [class]="conditionTextClasses()">{{ condition }}</span>}</div></div><div [class]="metaRowClasses()"><span #feelsLikeWrap [class]="feelsLikeClasses()"><span #feelsLikeSlot><ng-content select="[slot=feelsLikeLabel]"></ng-content></span></span><span #highLowWrap [class]="highLowClasses()"><span #highLowSlot><ng-content select="[slot=highLowLabel]"></ng-content></span></span><span #updatedWrap [class]="updatedClasses()"><span #updatedSlot><ng-content select="[slot=updatedLabel]"></ng-content></span></span></div></div><div [class]="sparklineWrapClasses()"><svg [class]="sparklineClasses()" viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true"><path [attr.d]="sparkline().fill" fill="white" opacity="0.25"></path><path [attr.d]="sparkline().stroke" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round"></path></svg></div><div [class]="glowLargeClasses()" aria-hidden="true"></div><div [class]="glowSmallClasses()" aria-hidden="true"></div>`,
+  template: `<div #legacyContent [class]="contentClasses()"><div [class]="rowClasses()"><div><p #eyebrowWrap [class]="eyebrowClasses()"><span #eyebrowSlot><ng-content select="[slot=eyebrow]"></ng-content></span></p><h2 [class]="locationClasses()">{{ locationName }}</h2>@if (region) {<p [class]="regionClasses()">{{ region }}</p>}</div>@if (alertLevel) {<span [class]="alertClasses()"><span [class]="alertIconClasses()" aria-hidden="true">warning</span><span #alertLabelSlot><ng-content select="[slot=alertLabel]"></ng-content></span>@if (!labelFromSlot()) { {{ alertLabelText() }} }</span>}</div><div [class]="temperatureRowClasses()"><span [class]="temperatureClasses()" style="font-size: 4.5rem; font-weight: 200; letter-spacing: -0.03em; line-height: 1">{{ temperatureText() }}{{ unitText() }}</span><div [class]="conditionPillClasses()"><span [class]="conditionIconClasses()" style="font-variation-settings: 'FILL' 1" aria-hidden="true">{{ conditionIconText() }}</span>@if (condition) {<span [class]="conditionTextClasses()">{{ condition }}</span>}</div></div><div [class]="metaRowClasses()"><span #feelsLikeWrap [class]="feelsLikeClasses()"><span #feelsLikeSlot><ng-content select="[slot=feelsLikeLabel]"></ng-content></span></span><span #highLowWrap [class]="highLowClasses()"><span #highLowSlot><ng-content select="[slot=highLowLabel]"></ng-content></span></span><span #updatedWrap [class]="updatedClasses()"><span #updatedSlot><ng-content select="[slot=updatedLabel]"></ng-content></span></span></div></div><div #legacySparkline [class]="sparklineWrapClasses()"><svg [class]="sparklineClasses()" viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true"><path [attr.d]="sparkline().fill" fill="white" opacity="0.25"></path><path [attr.d]="sparkline().stroke" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round"></path></svg></div><ng-content></ng-content><div [class]="glowLargeClasses()" aria-hidden="true"></div><div [class]="glowSmallClasses()" aria-hidden="true"></div>`,
 })
 export class WeatherCard {
   /** The location's display name. */
-  locationName = ''
+  locationName?: string
   /** Optional region line under the location. */
   region?: string | null
   /** Current temperature, rendered rounded. */
-  temperature = 0
+  temperature?: number
   /** Currently INERT — nothing renders it; pass the `feelsLikeLabel` slot instead. */
   feelsLike?: number | null
   /** Currently INERT — nothing renders it; pass the `highLowLabel` slot instead. */
@@ -115,6 +115,10 @@ export class WeatherCard {
   /** Extra classes on the outer wrapper. */
   className?: string
 
+  /** Legacy structured content column (detached when composing with children only). */
+  @ViewChild('legacyContent', { static: true }) legacyContent?: ElementRef<HTMLDivElement>
+  /** Legacy sparkline container (detached when composing with children only). */
+  @ViewChild('legacySparkline', { static: true }) legacySparkline?: ElementRef<HTMLDivElement>
   /** The eyebrow's `<p>` wrapper (dropped when the slot is empty). */
   @ViewChild('eyebrowWrap') eyebrowWrap?: ElementRef<HTMLParagraphElement>
   /** The eyebrow slot's capture span (removed once its nodes are placed). */
@@ -266,7 +270,7 @@ export class WeatherCard {
    * @returns The temperature.
    */
   temperatureText(): number {
-    return Math.round(this.temperature)
+    return Math.round(this.temperature ?? 0)
   }
 
   /**
@@ -411,24 +415,37 @@ export class WeatherCard {
    * @param hasContent - Reads whether a slot has content.
    */
   private reconcile(hasContent: SlotReader): void {
+    let slotPresent = false
     const eyebrow = this.eyebrowSlot?.nativeElement
     const eyebrowWrap = this.eyebrowWrap?.nativeElement
     if (eyebrow) {
       const present = hasContent(eyebrow)
+      if (present) slotPresent = true
       setElementPresent(eyebrowWrap, present)
       if (present) this.relocate(eyebrow)
     }
-    this.optional('feelsLike', hasContent)
-    this.optional('highLow', hasContent)
-    this.optional('updated', hasContent)
+    if (this.optional('feelsLike', hasContent)) slotPresent = true
+    if (this.optional('highLow', hasContent)) slotPresent = true
+    if (this.optional('updated', hasContent)) slotPresent = true
     const alertLabel = this.alertLabelSlot?.nativeElement
     if (alertLabel) {
       const present = hasContent(alertLabel)
+      if (present) slotPresent = true
       // The capture span always goes: React renders the label (or the level's
       // name) with no wrapper element.
       this.relocate(alertLabel)
       this.labelFromSlot.set(present)
     }
+    const hasLegacy =
+      this.locationName !== undefined ||
+      this.temperature !== undefined ||
+      this.region !== undefined ||
+      this.condition !== undefined ||
+      this.alertLevel !== undefined ||
+      this.trace !== undefined ||
+      slotPresent
+    setElementPresent(this.legacyContent?.nativeElement, hasLegacy)
+    setElementPresent(this.legacySparkline?.nativeElement, hasLegacy)
   }
 
   /**
@@ -437,8 +454,9 @@ export class WeatherCard {
    *
    * @param name - The label's slot name prefix (`feelsLike`, `highLow`, `updated`).
    * @param hasContent - Reads whether a slot has content.
+   * @returns Whether the slot had content.
    */
-  private optional(name: 'feelsLike' | 'highLow' | 'updated', hasContent: SlotReader): void {
+  private optional(name: 'feelsLike' | 'highLow' | 'updated', hasContent: SlotReader): boolean {
     const wrap =
       name === 'feelsLike'
         ? this.feelsLikeWrap?.nativeElement
@@ -451,10 +469,11 @@ export class WeatherCard {
         : name === 'highLow'
           ? this.highLowSlot?.nativeElement
           : this.updatedSlot?.nativeElement
-    if (!slot) return
+    if (!slot) return false
     const present = hasContent(slot)
     setElementPresent(wrap, present)
     if (present) this.relocate(slot)
+    return present
   }
 
   /**
@@ -468,5 +487,204 @@ export class WeatherCard {
   private relocate(span: HTMLSpanElement): void {
     placeContentBefore(span, span)
     setElementPresent(span, false)
+  }
+}
+
+/**
+ * Top flex row for a composed {@link WeatherCard}.
+ */
+@Component({
+  selector: 'div[mol-weather-card-header]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class WeatherCardHeader {
+  /** Extra classes on the header row. */
+  className?: string
+  /** Optional `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the header row class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(
+      cm.flex({ align: 'center', justify: 'between', gap: 'md' }),
+      cm.weatherCardContent,
+      this.className,
+    )
+  }
+}
+
+/**
+ * Small uppercase eyebrow label for a composed {@link WeatherCard}.
+ */
+@Component({
+  selector: 'p[mol-weather-card-eyebrow]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class WeatherCardEyebrow {
+  /** Extra classes on the eyebrow `<p>` element. */
+  className?: string
+  /** Optional `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the eyebrow class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(
+      cm.fontWeight('bold'),
+      cm.textSize('xs'),
+      cm.sp('mb', 1),
+      cm.weatherCardEyebrow,
+      this.className,
+    )
+  }
+}
+
+/**
+ * Primary location heading for a composed {@link WeatherCard}.
+ */
+@Component({
+  selector: 'h2[mol-weather-card-title]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class WeatherCardTitle {
+  /** Extra classes on the `<h2>` element. */
+  className?: string
+  /** Optional `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the title class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(
+      cm.textSize('2xl'),
+      cm.fontWeight('semibold'),
+      cm.weatherCardLocation,
+      this.className,
+    )
+  }
+}
+
+/**
+ * Main temperature and condition body row for a composed {@link WeatherCard}.
+ */
+@Component({
+  selector: 'div[mol-weather-card-body]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class WeatherCardBody {
+  /** Extra classes on the body row. */
+  className?: string
+  /** Optional `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the body row class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(
+      cm.flex({ align: 'baseline', gap: 'lg' }),
+      cm.sp('mt', 8),
+      cm.weatherCardContent,
+      this.className,
+    )
+  }
+}
+
+/**
+ * Secondary metadata row for a composed {@link WeatherCard}.
+ */
+@Component({
+  selector: 'div[mol-weather-card-meta]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class WeatherCardMeta {
+  /** Extra classes on the meta row. */
+  className?: string
+  /** Optional `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the meta row class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(
+      cm.flex({ align: 'center', gap: 'md', wrap: 'wrap' }),
+      cm.sp('mt', 4),
+      cm.weatherCardContent,
+      this.className,
+    )
+  }
+}
+
+/**
+ * Footer region for a composed {@link WeatherCard}.
+ */
+@Component({
+  selector: 'div[mol-weather-card-footer]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class WeatherCardFooter {
+  /** Extra classes on the footer container. */
+  className?: string
+  /** Optional `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the footer class list.
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.sp('mt', 10), cm.w('full'), cm.weatherCardContent, this.className)
   }
 }

@@ -327,6 +327,7 @@ export const TrackLane: Component<TrackLaneProps> = (props) => {
           )}
         </For>
       </div>
+      {props.children}
     </div>
   )
 }

@@ -13,6 +13,7 @@
   import { variantBackground } from './variantBackground.js'
 
   let {
+    children,
     count,
     hideOnZero = true,
     max = 99,
@@ -37,5 +38,6 @@
   const style: CSSStyle = { minWidth: '20px', height: '20px' }
 </script>
 
-{#if shown}<span aria-label={String(count)} class={classes} use:reactStyle={style}>{display}</span
+{#if shown}<span aria-label={String(count)} class={classes} use:reactStyle={style}
+    >{display}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}</span
   >{/if}

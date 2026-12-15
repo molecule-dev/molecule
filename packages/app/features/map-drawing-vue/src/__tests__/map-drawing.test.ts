@@ -48,6 +48,7 @@ import { createApp, defineComponent, h, nextTick } from 'vue'
 
 import { closeRing, identityBackend, pointInRect } from '../geometry.js'
 import { MapDrawing, type MapDrawingProps } from '../MapDrawing.js'
+import { MapDrawingToolbar } from '../MapDrawingToolbar.js'
 import type { MapShape } from '../types.js'
 
 /** A mounted app and its host element. */
@@ -546,5 +547,59 @@ describe('<MapDrawing> line drawing', () => {
         [50, 50],
       ],
     })
+  })
+})
+
+describe('<MapDrawing> composability', () => {
+  it('renders children and merges className onto MapDrawing', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(
+            MapDrawing,
+            { onChange: vi.fn(), className: 'custom-map-drawing' },
+            { default: () => h('div', { 'data-testid': 'map-drawing-legend' }, 'Legend') },
+          ),
+      }),
+    )
+    app.mount(host)
+    apps.push({ container: host, unmount: () => app.unmount() })
+    const root = host.querySelector('[data-mol-id="map-drawing"]')
+    expect(root?.className).toContain('custom-map-drawing')
+    expect(root?.querySelector('[data-testid="map-drawing-legend"]')?.textContent).toBe('Legend')
+  })
+
+  it('renders children and merges className onto MapDrawingToolbar', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(
+            MapDrawingToolbar,
+            {
+              tools: ['polygon', 'pin'],
+              activeTool: 'polygon',
+              onActiveToolChange: vi.fn(),
+              onDeleteSelected: vi.fn(),
+              hasSelection: false,
+              hasDraft: false,
+              onCancelDraft: vi.fn(),
+              className: 'custom-map-toolbar',
+            },
+            {
+              default: () =>
+                h('button', { type: 'button', 'data-testid': 'toolbar-extra' }, 'Export'),
+            },
+          ),
+      }),
+    )
+    app.mount(host)
+    apps.push({ container: host, unmount: () => app.unmount() })
+    const toolbar = host.querySelector('[data-mol-id="map-drawing-toolbar"]')
+    expect(toolbar?.className).toContain('custom-map-toolbar')
+    expect(toolbar?.querySelector('[data-testid="toolbar-extra"]')?.textContent).toBe('Export')
   })
 })

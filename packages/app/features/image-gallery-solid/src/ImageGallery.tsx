@@ -130,6 +130,7 @@ export const ImageGallery: Component<ImageGalleryProps> = (props) => {
             </Show>
           </div>
         </Show>
+        {props.children}
       </div>
     </Show>
   )

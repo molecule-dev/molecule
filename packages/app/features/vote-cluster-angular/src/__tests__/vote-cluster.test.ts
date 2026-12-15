@@ -70,15 +70,16 @@ const TEMPLATE = `<div mol-vote-cluster [score]="p['score']" [myVote]="p['myVote
  * the way an Angular app would write it.
  *
  * @param props - The props object the template reads as `p['name']`.
+ * @param projected - Optional HTML content projected into `<ng-content>`.
  * @returns The mounted host.
  */
-async function mount(props: Record<string, unknown> = {}): Promise<Mounted> {
+async function mount(props: Record<string, unknown> = {}, projected = ''): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-vote-cluster-spec-host',
     standalone: true,
     imports: [VoteCluster],
     changeDetection: ChangeDetectionStrategy.Eager,
-    template: TEMPLATE,
+    template: projected ? TEMPLATE.replace('</div>', `${projected}</div>`) : TEMPLATE,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -182,6 +183,16 @@ describe('<VoteCluster>', () => {
     it('forwards dataMolId for agent automation', async () => {
       const m = await mount({ score: 0, dataMolId: 'post-vote', onVote: () => {} })
       expect(root(m.host).getAttribute('data-mol-id')).toBe('post-vote')
+    })
+
+    it('renders children and merges className', async () => {
+      const m = await mount(
+        { score: 7, className: 'custom-vc', onVote: () => {} },
+        '<span data-extra="">Hot</span>',
+      )
+      const group = root(m.host)
+      expect(group.getAttribute('class')).toContain('custom-vc')
+      expect(group.innerHTML).toContain('Hot')
     })
   })
 

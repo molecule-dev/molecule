@@ -50,7 +50,13 @@ vi.mock('@molecule/app-svelte', async (importOriginal) => ({
 // ClassMap and translations above — the same observable markup the React
 // suite's UI mocks produce (`aria-label`, placeholder, button text).
 
-import NewsletterSignup from '../NewsletterSignup.svelte'
+import {
+  NewsletterSignup,
+  NewsletterSignupDescription,
+  NewsletterSignupError,
+  NewsletterSignupSuccess,
+  NewsletterSignupTitle,
+} from '../index.js'
 import type { NewsletterSignupProps } from '../types.js'
 
 interface Mounted {
@@ -113,5 +119,47 @@ describe('NewsletterSignup', () => {
 
   it('forwards className onto the form', () => {
     expect(render({ className: 'ns-cls' }).target.innerHTML).toContain('ns-cls')
+  })
+
+  it('renders children inside the form', () => {
+    const markup = render({ children: 'No spam ever' }).target.innerHTML
+    expect(markup).toContain('No spam ever')
+  })
+
+  it('renders compound sub-components with children and className', () => {
+    const mountPart = (
+      comp: Parameters<typeof mount>[0],
+      props: Record<string, unknown>,
+    ): string => {
+      const target = document.createElement('div')
+      document.body.appendChild(target)
+      const component = mount(comp, { target, props })
+      mounted.push({ component, target })
+      return target.innerHTML
+    }
+    expect(
+      mountPart(NewsletterSignupTitle, { className: 't-cls', dataMolId: 'ns-t', children: 'News' }),
+    ).toContain('t-cls')
+    expect(
+      mountPart(NewsletterSignupDescription, {
+        className: 'd-cls',
+        dataMolId: 'ns-d',
+        children: 'Weekly digest',
+      }),
+    ).toContain('d-cls')
+    const err = mountPart(NewsletterSignupError, {
+      className: 'e-cls',
+      dataMolId: 'ns-e',
+      children: 'Failed',
+    })
+    expect(err).toContain('role="alert"')
+    expect(err).toContain('e-cls')
+    expect(
+      mountPart(NewsletterSignupSuccess, {
+        className: 's-cls',
+        dataMolId: 'ns-s',
+        children: 'Subscribed!',
+      }),
+    ).toContain('s-cls')
   })
 })

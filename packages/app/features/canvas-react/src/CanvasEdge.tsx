@@ -1,6 +1,7 @@
 import type { JSX } from 'react'
 
 import { buildEdgePath } from '@molecule/app-canvas-logic'
+import type { ShapeNode } from '@molecule/app-ui-react/elements'
 
 import { CanvasEdgeView } from './CanvasEdgeView.js'
 import type { CanvasEdgeKind, Point } from './types.js'
@@ -24,6 +25,8 @@ export interface CanvasEdgeProps {
   stroke?: string
   /** Optional aria-label override (defaults to a translated label). */
   ariaLabel?: string
+  /** Optional SVG elements rendered inside the edge SVG (e.g. arrowheads or labels). */
+  children?: ShapeNode
   /** Extra classes merged onto the wrapper. */
   className?: string
 }

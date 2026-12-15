@@ -33,4 +33,6 @@ export interface VideoPlayerProps {
   onEnded?: () => void
   /** Extra classes. */
   className?: string
+  /** Optional composable child content projected inside the player container after the controls. */
+  children?: unknown
 }

@@ -2,7 +2,7 @@ import type { JSX } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
 import { getClassMap } from '@molecule/app-ui'
-import { Svg, SvgText } from '@molecule/app-ui-react/elements'
+import { type ShapeNode, Svg, SvgText } from '@molecule/app-ui-react/elements'
 
 /** A single word datum: text + numeric weight + optional explicit color. */
 export interface Word {
@@ -60,6 +60,8 @@ export interface WordCloudProps {
   ariaLabel?: string
   /** Extra classes merged onto the SVG root via `cm.cn`. */
   className?: string
+  /** Optional composable SVG child content rendered inside the SVG after the words. */
+  children?: ShapeNode
 }
 
 // Category palette (data): a word's hue is its own identity, not a theme status tone.
@@ -268,6 +270,7 @@ export function WordCloud({
   onWordClick,
   ariaLabel,
   className,
+  children,
 }: WordCloudProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -311,6 +314,7 @@ export function WordCloud({
           </SvgText>
         )
       })}
+      {children}
     </Svg>
   )
 }

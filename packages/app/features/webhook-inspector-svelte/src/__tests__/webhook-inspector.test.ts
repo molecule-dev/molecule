@@ -8,7 +8,7 @@
  * @module
  */
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // A ClassMap proxy echoing each accessed member back as its token (e.g.
@@ -140,6 +140,15 @@ describe('WebhookInspector', () => {
   it('forwards className', () => {
     const markup = html({ deliveries, className: 'wi-cls' })
     expect(markup).toContain('wi-cls')
+  })
+
+  it('renders children and merges className', () => {
+    const extraSnippet = createRawSnippet(() => ({
+      render: () => '<div data-extra="">Load more deliveries</div>',
+    }))
+    const markup = html({ deliveries, className: 'custom-wi', children: extraSnippet })
+    expect(markup).toContain('custom-wi')
+    expect(markup).toContain('Load more deliveries')
   })
 
   it('gives the retry button an accessible description naming its delivery', () => {

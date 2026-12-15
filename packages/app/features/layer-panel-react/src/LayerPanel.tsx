@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
 import type { DragEndEvent } from '@molecule/app-drag-drop'
@@ -37,6 +37,8 @@ export interface LayerPanelProps {
   activeId?: string
   /** Optional extra classes appended to the panel root. */
   className?: string
+  /** Optional content rendered after the layer rows inside the panel list. */
+  children?: ReactNode
 }
 
 /**
@@ -63,6 +65,7 @@ export function LayerPanel(props: LayerPanelProps): JSX.Element {
     onRename,
     activeId,
     className,
+    children,
   } = props
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -347,6 +350,7 @@ export function LayerPanel(props: LayerPanelProps): JSX.Element {
             </Target>
           )
         })}
+        {children}
       </Box>
     </Scope>
   )

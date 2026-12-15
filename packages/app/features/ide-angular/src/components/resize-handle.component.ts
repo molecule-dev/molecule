@@ -76,7 +76,8 @@ const KEYBOARD_STEP_PX = 24
     '(keydown)': 'onKeyDown($event)',
   },
   // prettier-ignore
-  template: `<div aria-hidden="true" [class]="lineClass()" [attr.style]="lineStyle()"></div>`,
+  template: `<div aria-hidden="true" [class]="lineClass()" [attr.style]="lineStyle()"></div>
+    <ng-content></ng-content>`,
 })
 export class ResizeHandle {
   /** Called with the pixels moved since the last move while dragging. */

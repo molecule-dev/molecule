@@ -76,16 +76,25 @@ afterEach(() => {
  * Render the card the way ChatPanel does.
  *
  * @param activity - The activity to render.
+ * @param children - Additional content passed as a prop.
+ * @param slot - Optional default slot.
+ * @param className - Extra root classes.
  * @returns The mounted host element.
  */
-function renderCard(activity: Activity): HTMLElement {
+function renderCard(
+  activity: Activity,
+  children?: VNodeChild,
+  slot?: () => VNodeChild,
+  className?: string,
+): HTMLElement {
   mounted.app?.unmount()
   document.body.innerHTML = ''
   const host = document.createElement('div')
   document.body.appendChild(host)
   const app = createApp(
     defineComponent({
-      render: (): VNodeChild => h(ActivityCard, { activity }),
+      render: (): VNodeChild =>
+        h(ActivityCard, { activity, children, className }, slot && { default: slot }),
     }),
   )
   mounted.app = app
@@ -94,6 +103,19 @@ function renderCard(activity: Activity): HTMLElement {
 }
 
 describe('ActivityCard channel icons — IDE8', () => {
+  it('renders children and merges className on the component root', () => {
+    const activity = activityFor('email')
+    const fallback = () => h('strong', 'Prop details')
+    for (const slot of [undefined, () => h('strong', 'Slot details')]) {
+      const root = renderCard(activity, fallback(), slot, 'custom-activity').firstElementChild
+      expect(root?.classList.contains('custom-activity')).toBe(true)
+      expect(root?.classList.contains(classMap.w('full'))).toBe(true)
+      expect(root?.lastElementChild?.textContent).toBe(slot ? 'Slot details' : 'Prop details')
+      expect(root?.querySelectorAll('strong')).toHaveLength(1)
+      expect(root?.textContent).toContain('email captured')
+    }
+  })
+
   it('leads with the channel-specific themed SVG glyph for every type (never an emoji)', () => {
     const seen = new Set<string>()
     for (const type of ACTIVITY_TYPES) {

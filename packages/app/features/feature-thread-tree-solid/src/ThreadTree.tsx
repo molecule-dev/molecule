@@ -316,6 +316,7 @@ export const ThreadTree: Component<ThreadTreeProps> = (props) => {
           />
         )}
       </For>
+      {props.children}
     </ul>
   )
 }

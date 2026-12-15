@@ -46,10 +46,12 @@ export interface FooterColumn {
 
 /** Props for the `StorefrontAnnouncementBar` component. */
 export interface StorefrontAnnouncementBarProps {
-  /** The promo message. */
-  message: StorefrontNode
+  /** The promo message. Optional when composing with `children`. */
+  message?: StorefrontNode
   /** Optional call to action, rendered as a router link after the message. */
   cta?: { to: string; label: StorefrontNode }
+  /** Custom or additional announcement content rendered inside the bar. */
+  children?: StorefrontNode
   /** Extra classes on the bar. */
   className?: string
 }
@@ -57,7 +59,7 @@ export interface StorefrontAnnouncementBarProps {
 /** Props for the `StorefrontTopNav` component. */
 export interface StorefrontTopNavProps {
   /** The brand mark. */
-  brand: StorefrontNode
+  brand?: StorefrontNode
   /** Path the brand link navigates to. Defaults to `'/'`. */
   brandTo?: string
   /** Horizontal nav links. */
@@ -65,7 +67,7 @@ export interface StorefrontTopNavProps {
   /** Icon-button actions (search, cart, …). */
   actions?: NavActionSpec[]
   /** Whether the visitor is signed in — picks the dropdown menu. */
-  isAuthenticated: boolean
+  isAuthenticated?: boolean
   /**
    * Avatar image URL. OPTIONAL enhancement only — the account/sign-in menu
    * always renders so it is reachable without one. When absent the trigger
@@ -89,20 +91,104 @@ export interface StorefrontTopNavProps {
   onSignOut?: () => void
   /** Sign-out button label. Defaults to English "Sign Out" — pass a translated string. */
   signOutLabel?: StorefrontNode
+  /** Extra content rendered inside the nav bar between links and actions. */
+  children?: StorefrontNode
   /** Extra classes on the header. */
   className?: string
 }
 
 /** Props for the `StorefrontFooter` component. */
 export interface StorefrontFooterProps {
-  /** The brand mark. */
-  brand: StorefrontNode
+  /** The brand mark. Optional when composing freely with `children`. */
+  brand?: StorefrontNode
   /** Optional tagline under the brand. */
   tagline?: StorefrontNode
   /** Columns of links. */
   columns?: FooterColumn[]
-  /** The copyright line. */
-  copyright: StorefrontNode
+  /** The copyright line. Optional when composing freely with `children`. */
+  copyright?: StorefrontNode
+  /** Custom or additional footer content rendered inside the footer element. */
+  children?: StorefrontNode
   /** Extra classes on the footer. */
   className?: string
+}
+
+/** Props for {@link StorefrontFooterColumns}. */
+export interface StorefrontFooterColumnsProps {
+  /** Footer columns grid content. */
+  children?: StorefrontNode
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link StorefrontFooterBrand}. */
+export interface StorefrontFooterBrandProps {
+  /** Brand column content (e.g. title and tagline). */
+  children?: StorefrontNode
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link StorefrontFooterTitle}. */
+export interface StorefrontFooterTitleProps {
+  /** Brand title / logo mark content. */
+  children?: StorefrontNode
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link StorefrontFooterTagline}. */
+export interface StorefrontFooterTaglineProps {
+  /** Tagline copy under the brand mark. */
+  children?: StorefrontNode
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link StorefrontFooterColumn}. */
+export interface StorefrontFooterColumnProps {
+  /** Single footer link column content. */
+  children?: StorefrontNode
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link StorefrontFooterColumnHeading}. */
+export interface StorefrontFooterColumnHeadingProps {
+  /** Heading for a footer link column. */
+  children?: StorefrontNode
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link StorefrontFooterBottom}. */
+export interface StorefrontFooterBottomProps {
+  /** Bottom divider row content (e.g. copyright and legal links). */
+  children?: StorefrontNode
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link StorefrontFooterCopyright}. */
+export interface StorefrontFooterCopyrightProps {
+  /** Copyright text content. */
+  children?: StorefrontNode
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
 }

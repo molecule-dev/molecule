@@ -12,6 +12,14 @@ import { getClassMap } from '@molecule/app-ui'
 import { Card } from '@molecule/app-ui-vue'
 import { toChildArray } from '@molecule/app-vue'
 
+import {
+  KpiCardFooter,
+  KpiCardHeader,
+  KpiCardHeading,
+  KpiCardSubtitle,
+  KpiCardTitle,
+  KpiCardValue,
+} from './KpiCardParts.js'
 import type { KpiCardAccentSide } from './types.js'
 
 /**
@@ -47,6 +55,7 @@ export const KpiCard = defineComponent({
     icon: null,
     trend: null,
     action: null,
+    children: null,
     accentSide: {
       type: String as PropType<KpiCardAccentSide>,
       default: 'none',
@@ -79,12 +88,6 @@ export const KpiCard = defineComponent({
             ? cm.cn(cm.kpiCardAccentTop, accent)
             : ''
       const liftClass = props.hoverLift ? cm.kpiCardHoverLift : ''
-      const titleClasses = props.upperLabel
-        ? cm.cn(cm.cn(cm.textSize('xs'), cm.fontWeight('bold'), cm.kpiCardTitleUppercase))
-        : cm.cn(cm.textSize('sm'), cm.fontWeight('medium'))
-      const subtitleChildren = slotOrProp(slots.subtitle, props.subtitle)
-      const trendChildren = slotOrProp(slots.trend, props.trend)
-
       return h(
         Card,
         {
@@ -92,35 +95,53 @@ export const KpiCard = defineComponent({
           'data-mol-id': props.dataMolId,
         },
         {
-          default: () =>
-            h('div', { class: cm.stack(3) }, [
-              h('div', { class: cm.flex({ justify: 'between', align: 'center', gap: 'sm' }) }, [
-                h('div', { class: cm.flex({ align: 'center', gap: 'sm' }) }, [
-                  ...slotOrProp(slots.icon, props.icon),
-                  h('span', { class: titleClasses }, slotOrProp(slots.title, props.title)),
-                ]),
-                ...slotOrProp(slots.action, props.action),
+          default: () => {
+            const children = slotOrProp(slots.default, props.children)
+            const title = slotOrProp(slots.title, props.title)
+            const value = slotOrProp(slots.value, props.value)
+            const icon = slotOrProp(slots.icon, props.icon)
+            const action = slotOrProp(slots.action, props.action)
+            const subtitle = slotOrProp(slots.subtitle, props.subtitle)
+            const trend = slotOrProp(slots.trend, props.trend)
+            const showLegacy =
+              children.length === 0 ||
+              [title, value, icon, action, subtitle, trend].some((nodes) => nodes.length > 0)
+            if (!showLegacy) return children
+
+            return [
+              h('div', { class: cm.stack(3) }, [
+                h(KpiCardHeader, null, {
+                  default: () => [
+                    h(KpiCardHeading, null, {
+                      default: () => [
+                        ...icon,
+                        h(
+                          KpiCardTitle,
+                          { upperLabel: props.upperLabel },
+                          {
+                            default: () => title,
+                          },
+                        ),
+                      ],
+                    }),
+                    ...action,
+                  ],
+                }),
+                h(KpiCardValue, { emphasizeValue: props.emphasizeValue }, { default: () => value }),
+                trend.length > 0 || subtitle.length > 0
+                  ? h(KpiCardFooter, null, {
+                      default: () => [
+                        ...trend,
+                        ...(subtitle.length > 0
+                          ? [h(KpiCardSubtitle, null, { default: () => subtitle })]
+                          : []),
+                      ],
+                    })
+                  : null,
               ]),
-              h(
-                'div',
-                {
-                  class: cm.cn(
-                    cm.textSize('3xl'),
-                    props.emphasizeValue ? cm.fontWeight('extrabold') : cm.fontWeight('bold'),
-                  ),
-                },
-                slotOrProp(slots.value, props.value),
-              ),
-              // React's `trend || subtitle`: an empty list is absent.
-              trendChildren.length > 0 || subtitleChildren.length > 0
-                ? h('div', { class: cm.flex({ align: 'center', gap: 'sm' }) }, [
-                    ...trendChildren,
-                    ...(subtitleChildren.length > 0
-                      ? [h('span', { class: cm.textSize('sm') }, subtitleChildren)]
-                      : []),
-                  ])
-                : null,
-            ]),
+              ...children,
+            ]
+          },
         },
       )
     }

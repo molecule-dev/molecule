@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 
 import { getClassMap } from '@molecule/app-ui'
 import { Box, GlyphIcon, Link, Text } from '@molecule/app-ui-react/elements'
@@ -29,6 +29,8 @@ export interface FeedItem {
  * Props for the NotificationFeed component.
  */
 export interface NotificationFeedProps {
+  /** Additional list items rendered after the notifications. */
+  children?: ReactNode
   /** Items to render, top to bottom. */
   items: ReadonlyArray<FeedItem>
   /** Aria-label for the underlying `<ul>`. */
@@ -51,6 +53,7 @@ export interface NotificationFeedProps {
  */
 export function NotificationFeed({
   items,
+  children,
   ariaLabel,
   className,
   dataMolId,
@@ -116,6 +119,7 @@ export function NotificationFeed({
           </Box>
         )
       })}
+      {children}
     </Box>
   )
 }

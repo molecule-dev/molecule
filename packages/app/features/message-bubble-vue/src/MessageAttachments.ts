@@ -11,6 +11,7 @@
 import { defineComponent, h, type PropType, type VNode, type VNodeChild } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
+import { toChildArray } from '@molecule/app-vue'
 
 import type { MessageAttachment } from './types.js'
 
@@ -32,18 +33,19 @@ const node = (value: VNodeChild | null | undefined): VNodeChild[] => (value != n
 export const MessageAttachments = defineComponent({
   name: 'MessageAttachments',
   props: {
-    attachments: {
-      type: Array as PropType<MessageAttachment[]>,
-      required: true,
-    },
+    children: null,
+    attachments: Array as PropType<MessageAttachment[]>,
     className: String,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
 
-    return (): VNode =>
-      h('div', { class: cm.cn(cm.stack(1), props.className) }, [
-        ...props.attachments.map((attachment) =>
+    return (): VNode => {
+      const defaultChildren = slots.default
+        ? toChildArray(slots.default())
+        : toChildArray(props.children)
+      return h('div', { class: cm.cn(cm.stack(1), props.className) }, [
+        ...(props.attachments ?? []).map((attachment) =>
           h('div', { key: attachment.id, class: cm.flex({ align: 'center', gap: 'sm' }) }, [
             ...node(attachment.icon),
             h('span', { class: cm.cn(cm.flex1, cm.textSize('sm')) }, [
@@ -53,6 +55,8 @@ export const MessageAttachments = defineComponent({
             ...node(attachment.action),
           ]),
         ),
+        ...defaultChildren,
       ])
+    }
   },
 })

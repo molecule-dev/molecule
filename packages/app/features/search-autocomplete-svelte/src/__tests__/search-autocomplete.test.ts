@@ -8,7 +8,7 @@
  * @module
  */
 
-import { mount, unmount } from 'svelte'
+import { createRawSnippet, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // Proxy ClassMap echoing each accessed member back as its token, exactly like
@@ -79,6 +79,14 @@ const render = (props: Record<string, unknown>): HTMLElement => {
 }
 
 describe('SearchAutocomplete (closed state)', () => {
+  it('renders children inside the root and merges className', () => {
+    const children = createRawSnippet(() => ({ render: () => '<span>Search help</span>' }))
+    const root = render({ value: '', className: 'sa-cls', children }).firstElementChild
+    expect(root?.className).toBe('position sa-cls')
+    expect(root?.querySelector('input')).toBeInstanceOf(HTMLInputElement)
+    expect(root?.lastElementChild?.outerHTML).toBe('<span>Search help</span>')
+  })
+
   it('renders the search input carrying the value', async () => {
     const host = render({ value: 'react' })
     // Svelte applies the Input's value action from a flush; one turn is enough.

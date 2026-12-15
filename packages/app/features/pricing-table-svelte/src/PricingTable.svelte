@@ -11,7 +11,7 @@
 
   import type { PricingFeature, PricingPlan, PricingTableProps } from './types.js'
 
-  let { plans, features, className }: PricingTableProps = $props()
+  let { plans, features, className, children }: PricingTableProps = $props()
 
   const cm = $derived(getClassMap())
 
@@ -43,6 +43,8 @@
   {#if typeof value === 'function'}{@render value?.()}{:else}{value}{/if}
 {/snippet}
 
+<!-- Keep the optional content adjacent to the table so Svelte emits no trailing space. -->
+<!-- prettier-ignore -->
 <div class={cm.cn(cm.stack(0), className)} style={wrapperStyle}>
   <table style={tableStyle}>
     <thead>
@@ -114,5 +116,9 @@
         </tr>
       {/each}
     </tbody>
-  </table>
+  </table>{#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
+  {/if}
 </div>

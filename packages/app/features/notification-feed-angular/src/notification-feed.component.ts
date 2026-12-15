@@ -39,7 +39,7 @@ import type { FeedItem } from './types.js'
     '[attr.data-mol-id]': 'dataMolId ?? null',
   },
   // prettier-ignore
-  template: `@for (item of items; track item.id) {<li>@if (item.href) {<a [molLink]="item.href" [class]="linkClasses()"><div mol-notification-row [item]="item"></div></a>} @else {<div mol-notification-row [item]="item"></div>}</li>}`,
+  template: `@for (item of items; track item.id) {<li>@if (item.href) {<a [molLink]="item.href" [class]="linkClasses()"><div mol-notification-row [item]="item"></div></a>} @else {<div mol-notification-row [item]="item"></div>}</li>}<ng-content></ng-content>`,
 })
 export class NotificationFeed {
   /** Items to render, top to bottom. */

@@ -26,6 +26,7 @@ import { Component, ElementRef, inject, signal, type TemplateRef, ViewChild } fr
 
 import {
   MolPlacement,
+  placeContent,
   placeContentBefore,
   setElementPresent,
   usePlacement,
@@ -50,6 +51,10 @@ const TILE_BACKGROUND =
  * Props for {@link UserAvatar} — the React prop names, React's own contract.
  */
 export interface UserAvatarProps {
+  /** Additional classes on the rendered root. */
+  className?: string
+  /** Content projected into the component. */
+  children?: unknown
   /**
    * The signed-in user's avatar — an inline `data:image/*` URI or an `http(s)`
    * URL from their profile metadata. Unsafe / unset / oversized values are
@@ -83,12 +88,28 @@ export interface UserAvatarProps {
   selector: 'div[mol-user-avatar]',
   standalone: true,
   imports: [NgTemplateOutlet, Icon],
-  inputs: ['userAvatar', 'name', 'size', 'onClick'],
+  inputs: ['userAvatar', 'name', 'size', 'onClick', 'className'],
   hostDirectives: [MolPlacement],
   // prettier-ignore
-  template: `@if (onClick) {<button type="button" (click)="onHostClick($event)" (mouseenter)="hover.set(true)" (mouseleave)="hover.set(false)" (focus)="hover.set(true)" (blur)="hover.set(false)" data-mol-id="chat-user-avatar-button" [attr.aria-label]="buttonLabel()" [class]="cm.touchTargetCompact" [attr.style]="buttonStyle()"><ng-container [ngTemplateOutlet]="visual"></ng-container></button>} @else {<ng-container [ngTemplateOutlet]="visual"></ng-container>}<ng-template #visual>@if (src() !== null) {<img [attr.src]="src()" [attr.alt]="label()" data-mol-id="chat-user-avatar" [attr.style]="imgStyle()" />} @else {<span [attr.role]="label() !== '' ? 'img' : null" [attr.aria-label]="label() !== '' ? label() : null" [attr.aria-hidden]="label() !== '' ? null : 'true'" data-mol-id="chat-user-avatar" [attr.style]="tileStyle()">@if (initial() !== '') {<span aria-hidden="true" [attr.style]="initialStyle()">{{ initial() }}</span>} @else {<svg mol-icon [name]="'user'" [size]="glyphSize()" aria-hidden="true"></svg>}</span>}</ng-template>`,
+  template: `@if (onClick) {
+    <button #contentRoot type="button" (click)="onHostClick($event)" (mouseenter)="hover.set(true)" (mouseleave)="hover.set(false)" (focus)="hover.set(true)" (blur)="hover.set(false)" data-mol-id="chat-user-avatar-button" [attr.aria-label]="buttonLabel()" [class]="cm.cn(cm.touchTargetCompact, className)" [attr.style]="buttonStyle()"><ng-container [ngTemplateOutlet]="visual"></ng-container></button>
+  } @else if (src() && composed()) {
+    <span #contentRoot [attr.class]="cm.cn(className) || null"><ng-container [ngTemplateOutlet]="visual"></ng-container></span>
+  } @else {<ng-container [ngTemplateOutlet]="visual"></ng-container>}
+  <ng-template #visual>@if (src() !== null) {<img [attr.class]="!onClick && !composed() ? cm.cn(className) || null : null" [attr.src]="src()" [attr.alt]="label()" data-mol-id="chat-user-avatar" [attr.style]="imgStyle()" />} @else {<span #tile [attr.class]="!onClick ? cm.cn(className) || null : null" [attr.role]="label() !== '' ? 'img' : null" [attr.aria-label]="label() !== '' ? label() : null" [attr.aria-hidden]="label() !== '' ? null : 'true'" data-mol-id="chat-user-avatar" [attr.style]="tileStyle()">@if (initial() !== '') {<span aria-hidden="true" [attr.style]="initialStyle()">{{ initial() }}</span>} @else {<svg mol-icon [name]="'user'" [size]="glyphSize()" aria-hidden="true"></svg>}</span>}</ng-template>
+  <span #body><ng-content></ng-content></span>`,
 })
 export class UserAvatar {
+  /** Additional classes on the rendered root. */
+  className?: string
+
+  /** Projected content can turn a bare image into a composed avatar. */
+  protected readonly composed = signal(false)
+
+  @ViewChild('body') private body?: ElementRef<HTMLElement>
+  @ViewChild('contentRoot') private contentRoot?: ElementRef<HTMLElement>
+  @ViewChild('tile') private tile?: ElementRef<HTMLElement>
+
   /** The component's own host element, which React does not render. */
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef)
 
@@ -97,7 +118,11 @@ export class UserAvatar {
    * the DOM: React's root is the image, the tile or the button.
    */
   constructor() {
-    usePlacement(() => {
+    usePlacement((hasContent) => {
+      const body = this.body?.nativeElement
+      this.composed.set(hasContent(body))
+      setElementPresent(body, false)
+      placeContent(body, this.contentRoot?.nativeElement ?? this.tile?.nativeElement ?? null)
       const host = this.host.nativeElement
       placeContentBefore(host, host)
       setElementPresent(host, false)

@@ -49,6 +49,7 @@
   }
 
   let {
+    children,
     current,
     onChange,
     className,
@@ -242,7 +243,11 @@
   })
 </script>
 
-<div bind:this={rootEl} style="position: relative; display: inline-flex">
+<div
+  bind:this={rootEl}
+  class={children != null ? cm.cn(className) : undefined}
+  style="position: relative; display: inline-flex"
+>
   <Tooltip content={selectLabel} placement="bottom">
     <button
       bind:this={triggerEl}
@@ -353,5 +358,5 @@
         </button>
       {/each}
     </div>
-  {/if}
+  {/if}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

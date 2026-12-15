@@ -36,6 +36,7 @@ export const OAuthDivider: Component<OAuthDividerProps> = (props) => {
           },
         )}
       </span>
+      {props.children}
       <span class={cm.cn(cm.flex1, cm.separator())} />
     </div>
   )

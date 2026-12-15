@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { JSX } from 'solid-js'
+
 /** Props accepted by the {@link TypingIndicator} component. */
 export interface TypingIndicatorProps {
   /** Whether to render. Defaults to true. */
@@ -17,6 +19,8 @@ export interface TypingIndicatorProps {
    * (prop > `t()` > default).
    */
   ariaLabel?: string
+  /** Optional custom content rendered alongside the dots inside the status element. */
+  children?: JSX.Element
   /** Extra classes. */
   className?: string
 }

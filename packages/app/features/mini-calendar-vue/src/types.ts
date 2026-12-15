@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { VNodeChild } from 'vue'
+
 /** Props for {@link MiniCalendar} — the same props (React names) as `@molecule/app-mini-calendar-react`. */
 export interface MiniCalendarProps {
   /** Controlled selected date (ISO yyyy-mm-dd or Date). */
@@ -23,4 +25,6 @@ export interface MiniCalendarProps {
   isDisabled?: (date: Date) => boolean
   /** Extra classes. */
   className?: string
+  /** Content displayed below the day grid. The default slot takes precedence. */
+  children?: VNodeChild
 }

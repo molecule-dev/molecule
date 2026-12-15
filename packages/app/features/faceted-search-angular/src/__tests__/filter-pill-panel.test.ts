@@ -40,6 +40,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 }))
 
 import { FilterPill } from '../filter-pill.component.js'
+import { SegmentedControl } from '../segmented-control.component.js'
 
 /** The application a test renders, disposed after it. */
 let app: ApplicationRef | null = null
@@ -103,5 +104,81 @@ describe('FilterPill panel', () => {
     const pill = await openPill(LIST, ['One', 'Two'])
     expect(pill.children).toHaveLength(2)
     expect(pill.children[1]?.textContent).toBe('OneTwo')
+  })
+
+  it('merges className onto the pill root', async () => {
+    const Host = Component({
+      selector: 'mol-pill-class-host',
+      standalone: true,
+      imports: [FilterPill],
+      changeDetection: ChangeDetectionStrategy.Eager,
+      template: `<div mol-faceted-search-filter-pill label="Price" className="fp-extra"></div>`,
+    })(class PillClassHost {})
+    app = await createApplication({
+      providers: [provideZonelessChangeDetection(), provideDomPlacement()],
+    })
+    const ref = createComponent(Host as Type<unknown>, { environmentInjector: app.injector })
+    const host = ref.location.nativeElement as HTMLElement
+    host.setAttribute('data-test-host', '')
+    document.body.appendChild(host)
+    app.attachView(ref.hostView)
+    app.tick()
+    const pill = host.querySelector('[mol-faceted-search-filter-pill]') as HTMLElement
+    expect(pill.className.split(/\s+/)).toContain('fp-extra')
+  })
+})
+
+describe('SegmentedControl', () => {
+  it('renders children inside the tablist', async () => {
+    const Host = Component({
+      selector: 'mol-sc-children-host',
+      standalone: true,
+      imports: [SegmentedControl],
+      changeDetection: ChangeDetectionStrategy.Eager,
+      template: `<div mol-faceted-search-segmented-control [options]="options" value="buy"><span data-child="badge">New</span></div>`,
+    })(
+      class ScChildrenHost {
+        options = [{ value: 'buy', label: 'Buy' }]
+      },
+    )
+    app = await createApplication({
+      providers: [provideZonelessChangeDetection()],
+    })
+    const ref = createComponent(Host as Type<unknown>, { environmentInjector: app.injector })
+    const host = ref.location.nativeElement as HTMLElement
+    host.setAttribute('data-test-host', '')
+    document.body.appendChild(host)
+    app.attachView(ref.hostView)
+    app.tick()
+    const tablist = host.querySelector('[role="tablist"]') as HTMLElement
+    const child = tablist.querySelector('[data-child="badge"]') as HTMLElement
+    expect(child).not.toBeNull()
+    expect(child.textContent).toBe('New')
+    expect(child.parentElement).toBe(tablist)
+  })
+
+  it('merges className onto the tablist root', async () => {
+    const Host = Component({
+      selector: 'mol-sc-class-host',
+      standalone: true,
+      imports: [SegmentedControl],
+      changeDetection: ChangeDetectionStrategy.Eager,
+      template: `<div mol-faceted-search-segmented-control [options]="options" value="buy" className="sc-extra"></div>`,
+    })(
+      class ScClassHost {
+        options = [{ value: 'buy', label: 'Buy' }]
+      },
+    )
+    app = await createApplication({
+      providers: [provideZonelessChangeDetection()],
+    })
+    const ref = createComponent(Host as Type<unknown>, { environmentInjector: app.injector })
+    const host = ref.location.nativeElement as HTMLElement
+    host.setAttribute('data-test-host', '')
+    document.body.appendChild(host)
+    app.attachView(ref.hostView)
+    app.tick()
+    const tablist = host.querySelector('[role="tablist"]') as HTMLElement
+    expect(tablist.className.split(/\s+/)).toContain('sc-extra')
   })
 })

@@ -64,7 +64,16 @@ vi.mock('@molecule/app-ui-solid', async (importOriginal) => ({
   ),
 }))
 
-const { MedicationRow } = await import('../MedicationRow.jsx')
+const {
+  MedicationRow,
+  MedicationRowActions,
+  MedicationRowBody,
+  MedicationRowDosage,
+  MedicationRowHeader,
+  MedicationRowInstructions,
+  MedicationRowMeta,
+  MedicationRowName,
+} = await import('../MedicationRow.jsx')
 
 const disposers: Array<() => void> = []
 
@@ -125,5 +134,42 @@ describe('MedicationRow', () => {
   it('forwards className onto the Card', () => {
     const markup = mount(() => <MedicationRow name="X" className="mr-cls" />).innerHTML
     expect(markup).toContain('mr-cls')
+  })
+
+  it('renders compound children directly inside the row without legacy wrappers', () => {
+    const markup = mount(() => (
+      <MedicationRow className="custom-row">
+        <MedicationRowBody className="custom-body" dataMolId="med-body">
+          <MedicationRowHeader>
+            <MedicationRowName>Metformin</MedicationRowName>
+            <MedicationRowDosage>500mg</MedicationRowDosage>
+          </MedicationRowHeader>
+          <MedicationRowInstructions>Take with dinner</MedicationRowInstructions>
+          <MedicationRowMeta>Dr. Lee</MedicationRowMeta>
+        </MedicationRowBody>
+        <MedicationRowActions dataMolId="med-actions">
+          <button type="button">Taken</button>
+        </MedicationRowActions>
+      </MedicationRow>
+    )).innerHTML
+    expect(markup).toContain('custom-row')
+    expect(markup).toContain('custom-body')
+    expect(markup).toContain('data-mol-id="med-body"')
+    expect(markup).toContain('data-mol-id="med-actions"')
+    expect(markup).toContain('Metformin')
+    expect(markup).toContain('500mg')
+    expect(markup).toContain('Take with dinner')
+    expect(markup).toContain('Dr. Lee')
+    expect(markup).toContain('Taken')
+    expect(markup.match(/<h3/g)?.length).toBe(1)
+  })
+
+  it('appends children after legacy medication content', () => {
+    const markup = mount(() => (
+      <MedicationRow name="Ibuprofen" dosage="200mg">
+        <em>Extra note</em>
+      </MedicationRow>
+    )).innerHTML
+    expect(markup).toMatch(/Ibuprofen[\s\S]*200mg[\s\S]*<em>Extra note<\/em>/)
   })
 })

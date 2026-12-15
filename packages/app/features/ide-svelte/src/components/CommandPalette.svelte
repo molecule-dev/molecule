@@ -17,12 +17,12 @@
 <script lang="ts">
   import { SvelteMap } from 'svelte/reactivity'
 
-  import type { CommandPaletteProps } from '@molecule/app-ide-panel-logic'
   import { useTranslation } from '@molecule/app-svelte'
 
+  import type { CommandPaletteProps } from '../types.js'
   import QuickPicker, { type QuickPickerItem } from './QuickPicker.svelte'
 
-  let { commands, onDismiss }: CommandPaletteProps = $props()
+  let { commands, onDismiss, children, className }: CommandPaletteProps = $props()
 
   const { t } = useTranslation()
 
@@ -46,6 +46,8 @@
 </script>
 
 <QuickPicker
+  {children}
+  {className}
   {items}
   placeholder={t('ide.commandPalette.placeholder', undefined, { defaultValue: 'Type a command…' })}
   onSelect={(item: QuickPickerItem) => {

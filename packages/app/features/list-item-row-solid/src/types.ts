@@ -26,8 +26,10 @@ export interface ListItemRowClassNames {
 
 /** Props accepted by the {@link ListItemRow} component. */
 export interface ListItemRowProps {
+  /** Content to compose directly inside the row. */
+  children?: JSX.Element
   /** Title — first line. */
-  title: JSX.Element
+  title?: JSX.Element
   /** Optional second line (excerpt, description). */
   subtitle?: JSX.Element
   /** Optional third line (metadata — timestamps, counts, tags). */
@@ -60,4 +62,64 @@ export interface ListItemRowProps {
   className?: string
   /** Per-slot class name overrides. */
   classNames?: ListItemRowClassNames
+}
+
+/** Props for {@link ListItemRowLeading}. */
+export interface ListItemRowLeadingProps {
+  /** Region content. */
+  children?: JSX.Element
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link ListItemRowBody}. */
+export interface ListItemRowBodyProps {
+  /** Region content. */
+  children?: JSX.Element
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link ListItemRowTitle}. */
+export interface ListItemRowTitleProps {
+  /** Region content. */
+  children?: JSX.Element
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link ListItemRowSubtitle}. */
+export interface ListItemRowSubtitleProps {
+  /** Region content. */
+  children?: JSX.Element
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link ListItemRowMetadata}. */
+export interface ListItemRowMetadataProps {
+  /** Region content. */
+  children?: JSX.Element
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link ListItemRowActions}. */
+export interface ListItemRowActionsProps {
+  /** Region content. */
+  children?: JSX.Element
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
 }

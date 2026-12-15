@@ -31,6 +31,23 @@ const nodeValue = (prop: VNodeChild, slot: (() => VNodeChild[]) | undefined): VN
 }
 
 /**
+ * The component's own children (React's `{children}`): the default slot when the
+ * caller passed one, else the `children` prop — and nothing when neither was
+ * passed, so the pin renders exactly what it rendered before.
+ *
+ * @param slot - The default slot's render function, when the caller passed one.
+ * @param prop - The `children` prop.
+ * @returns The child nodes.
+ */
+const contentChildren = (
+  slot: (() => VNodeChild[]) | undefined,
+  prop: VNodeChild | undefined,
+): VNodeChild[] => {
+  if (slot) return slot()
+  return prop !== undefined && prop !== null ? [prop] : []
+}
+
+/**
  * A single pin marker (small circle with optional `label`) rendered at
  * an absolute position on its parent. Clicking the marker toggles its
  * popup (which shows the `note` body) via the `onClick` handler.
@@ -76,6 +93,9 @@ export const AnnotationPin = defineComponent({
       type: Boolean,
       default: true,
     },
+    // The component's children (React's `{children}`): node-valued, so `null`
+    // accepts any runtime type — the default slot still renders them as well.
+    children: null,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -209,6 +229,7 @@ export const AnnotationPin = defineComponent({
               ),
             ],
           ),
+          ...contentChildren(slots.default, props.children),
           props.selected
             ? h(
                 'div',

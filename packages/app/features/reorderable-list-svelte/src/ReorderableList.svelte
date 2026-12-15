@@ -16,7 +16,8 @@
 
   import type { ReorderableListProps } from './types.js'
 
-  let { items, onReorder, renderItem, renderHandle, className }: ReorderableListProps<T> = $props()
+  let { items, onReorder, renderItem, renderHandle, className, children }: ReorderableListProps<T> =
+    $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
@@ -295,4 +296,5 @@
       <span id={`${baseId}-position-${index}`} class={cm.srOnly}>{positionLabel(index)}</span>
     </li>
   {/each}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </ul>

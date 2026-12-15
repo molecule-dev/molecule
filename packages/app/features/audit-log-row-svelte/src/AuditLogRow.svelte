@@ -26,7 +26,7 @@
 
   import type { AuditLogRowProps } from './types.js'
 
-  let { entry, onClick, className }: AuditLogRowProps = $props()
+  let { entry, onClick, className, children }: AuditLogRowProps = $props()
 
   const cm = $derived(getClassMap())
   const clickable = $derived(typeof onClick === 'function')
@@ -110,4 +110,5 @@
     {/if}
     {#if entry.traceId}<span class={cm.textSize('xs')}>{@render field(entry.traceId)}</span>{/if}
   </div>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

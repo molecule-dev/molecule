@@ -10,7 +10,7 @@
 
 import type { Component } from 'solid-js'
 
-import { useTranslation } from '@molecule/app-solid'
+import { rendersNode, resolveNode, useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 import { Button } from '@molecule/app-ui-solid'
 
@@ -31,6 +31,13 @@ import type { VideoCallControlsProps } from './types.js'
 export const VideoCallControls: Component<VideoCallControlsProps> = (props) => {
   const cm = getClassMap()
   const { t } = useTranslation()
+  const content = resolveNode(() => props.children)
+  const hasChildren = (): boolean => rendersNode(content())
+  const showAudio = (): boolean =>
+    !hasChildren() || props.onToggleAudio !== undefined || props.audioEnabled !== undefined
+  const showVideo = (): boolean =>
+    !hasChildren() || props.onToggleVideo !== undefined || props.videoEnabled !== undefined
+  const showLeave = (): boolean => !hasChildren() || props.onLeave !== undefined
   const classes = (): string =>
     cm.cn(
       cm.flex({ align: 'center', justify: 'center', gap: 'sm' }),
@@ -39,24 +46,28 @@ export const VideoCallControls: Component<VideoCallControlsProps> = (props) => {
     )
   return (
     <div class={classes()}>
-      <Button
-        variant={props.audioEnabled ? 'solid' : 'outline'}
-        onClick={props.onToggleAudio}
-        aria-pressed={!props.audioEnabled}
-      >
-        {props.audioEnabled
-          ? t('call.muteOn', {}, { defaultValue: '🎙' })
-          : t('call.muteOff', {}, { defaultValue: '🔇' })}
-      </Button>
-      <Button
-        variant={props.videoEnabled ? 'solid' : 'outline'}
-        onClick={props.onToggleVideo}
-        aria-pressed={!props.videoEnabled}
-      >
-        {props.videoEnabled
-          ? t('call.cameraOn', {}, { defaultValue: '📹' })
-          : t('call.cameraOff', {}, { defaultValue: '🚫' })}
-      </Button>
+      {showAudio() && (
+        <Button
+          variant={props.audioEnabled ? 'solid' : 'outline'}
+          onClick={props.onToggleAudio}
+          aria-pressed={!props.audioEnabled}
+        >
+          {props.audioEnabled
+            ? t('call.muteOn', {}, { defaultValue: '🎙' })
+            : t('call.muteOff', {}, { defaultValue: '🔇' })}
+        </Button>
+      )}
+      {showVideo() && (
+        <Button
+          variant={props.videoEnabled ? 'solid' : 'outline'}
+          onClick={props.onToggleVideo}
+          aria-pressed={!props.videoEnabled}
+        >
+          {props.videoEnabled
+            ? t('call.cameraOn', {}, { defaultValue: '📹' })
+            : t('call.cameraOff', {}, { defaultValue: '🚫' })}
+        </Button>
+      )}
       {props.onToggleScreenShare && (
         <Button
           variant={props.screenSharing ? 'solid' : 'outline'}
@@ -67,9 +78,12 @@ export const VideoCallControls: Component<VideoCallControlsProps> = (props) => {
         </Button>
       )}
       {props.extraControls}
-      <Button variant="solid" color="error" onClick={props.onLeave}>
-        {t('call.leave', {}, { defaultValue: 'Leave' })}
-      </Button>
+      {content()}
+      {showLeave() && (
+        <Button variant="solid" color="error" onClick={props.onLeave}>
+          {t('call.leave', {}, { defaultValue: 'Leave' })}
+        </Button>
+      )}
     </div>
   )
 }

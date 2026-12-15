@@ -1,5 +1,5 @@
 import type React from 'react'
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 
 import { useLocale } from '@molecule/app-react'
 import { Text } from '@molecule/app-ui-react/elements'
@@ -39,6 +39,8 @@ export interface RelativeTimeProps {
   titleLocale?: string
   /** Extra classes (applies to the surrounding `<time>` element). */
   className?: string
+  /** Optional custom content rendered inside the `<time>` element after the formatted label. */
+  children?: ReactNode
 }
 
 /**
@@ -67,6 +69,7 @@ export function RelativeTime({
   refreshMs = 60_000,
   titleLocale,
   className,
+  children,
 }: RelativeTimeProps): React.JSX.Element {
   // Re-renders on a locale switch, so the label changes language at once.
   const activeLocale = useLocale()
@@ -99,6 +102,7 @@ export function RelativeTime({
   return (
     <Text as="time" dateTime={iso} title={titleFmt} className={className}>
       {formatRelativeTime(date, fixedNow ?? clock, locale ?? activeLocale, resolvedFormatOptions)}
+      {children}
     </Text>
   )
 }

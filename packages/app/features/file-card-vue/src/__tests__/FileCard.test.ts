@@ -41,6 +41,7 @@ import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
 
 import { FileCard } from '../FileCard.js'
+import { FileIcon } from '../FileIcon.js'
 import { bytes, relativeBucket, sizeParts, type SizeUnit } from '../format.js'
 import type { FileCardProps, FileKind, FileSummary } from '../types.js'
 
@@ -462,5 +463,52 @@ describe('<FileCard> size unit keys', () => {
     setProvider(provider)
     const markup = render({ file: { ...baseFile, size: 482_137 } })
     expect(markup).toContain('471 Ko')
+  })
+
+  it('renders custom children inside FileCard in grid and row layouts', () => {
+    const gridMarkup = render({
+      file: baseFile,
+      children: h('span', { 'data-testid': 'card-child' }, 'Grid badge'),
+    })
+    const gridDoc = new DOMParser().parseFromString(gridMarkup, 'text/html')
+    expect(gridDoc.querySelector('[data-testid="card-child"]')?.textContent).toBe('Grid badge')
+
+    const rowMarkup = render({
+      file: baseFile,
+      layout: 'row',
+      children: h('span', { 'data-testid': 'card-row-child' }, 'Row badge'),
+    })
+    const rowDoc = new DOMParser().parseFromString(rowMarkup, 'text/html')
+    expect(rowDoc.querySelector('[data-testid="card-row-child"]')?.textContent).toBe('Row badge')
+  })
+
+  it('merges className onto FileCard root element', () => {
+    const markup = render({ file: baseFile, className: 'custom-file-card' })
+    const doc = new DOMParser().parseFromString(markup, 'text/html')
+    expect(doc.querySelector('[data-mol-id="file-card-f-1"]')?.className).toContain(
+      'custom-file-card',
+    )
+  })
+
+  it('renders custom children and merges className on FileIcon', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(FileIcon, {
+            kind: 'document',
+            className: 'custom-file-icon',
+            children: h('circle', { 'data-testid': 'icon-child', cx: '12', cy: '12', r: '2' }),
+          }),
+      }),
+    )
+    app.mount(host)
+    const svg = host.querySelector('[data-mol-id="file-icon-document"]')
+    expect(svg).not.toBeNull()
+    expect(svg!.getAttribute('class')).toContain('custom-file-icon')
+    expect(svg!.querySelector('[data-testid="icon-child"]')).not.toBeNull()
+    app.unmount()
+    host.remove()
   })
 })

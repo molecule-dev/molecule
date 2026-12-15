@@ -221,6 +221,7 @@ export const SearchBox = (props: SearchBoxProps): JSX.Element => {
         </span>
       </div>
       {isPlain() ? null : props.afterField}
+      {props.children}
       {!isPlain() && (filters().length > 0 || showCount()) ? (
         <div class={cm.searchStatusRow}>
           <For each={keyedChips()}>

@@ -36,4 +36,6 @@ export interface RelativeTimeProps {
   titleLocale?: string
   /** Extra classes (applies to the surrounding `<time>` element). */
   className?: string
+  /** Optional projected content rendered inside the `<time>` element after the formatted label. */
+  children?: unknown
 }

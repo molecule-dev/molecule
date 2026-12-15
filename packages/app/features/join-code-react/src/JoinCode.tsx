@@ -43,6 +43,7 @@ export function JoinCode(props: JoinCodeProps): ReactElement {
     alphabet = 'alphanumeric',
     disabled,
     className,
+    children,
   } = props
 
   const cm = getClassMap()
@@ -215,6 +216,7 @@ export function JoinCode(props: JoinCodeProps): ReactElement {
           />
         )
       })}
+      {children}
     </Box>
   )
 }

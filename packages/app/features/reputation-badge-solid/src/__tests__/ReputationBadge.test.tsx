@@ -8,9 +8,11 @@
  * @module
  */
 
-import type { JSX } from 'solid-js'
+import { createSignal, type JSX } from 'solid-js'
 import { render } from 'solid-js/web'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { getClassMap } from '@molecule/app-ui'
 
 import type { ReputationLevel } from '../types.js'
 
@@ -113,6 +115,23 @@ afterEach(() => {
 })
 
 describe('<ReputationBadge>', () => {
+  it('renders children and merges className in both reputation badge variants', () => {
+    const [variant, setVariant] = createSignal<'compact' | 'full'>('compact')
+    const container = mount(() => (
+      <ReputationBadge score={42} variant={variant()} className="composed-badge">
+        <span>Custom reputation</span>
+      </ReputationBadge>
+    ))
+    const badge = () => container.querySelector('[data-mol-id="reputation-badge"]')
+    const cm = getClassMap()
+    expect(badge()?.className).toBe(`${cm.flex({ align: 'center', gap: 'xs' })} composed-badge`)
+    expect(badge()?.lastElementChild?.textContent).toBe('Custom reputation')
+
+    setVariant('full')
+    expect(badge()?.className).toBe(`${cm.stack(1)} composed-badge`)
+    expect(badge()?.lastElementChild?.textContent).toBe('Custom reputation')
+  })
+
   describe('compact variant (default)', () => {
     it('renders the score and a level badge with tier color', () => {
       const container = mount(() => <ReputationBadge score={1500} />)

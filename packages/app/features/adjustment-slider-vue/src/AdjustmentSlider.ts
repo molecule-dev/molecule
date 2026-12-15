@@ -4,13 +4,30 @@
  * @module
  */
 
-import { defineComponent, h, type PropType, type VNode } from 'vue'
+import { defineComponent, h, type PropType, type VNode, type VNodeChild } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
 import { useTranslation } from '@molecule/app-vue'
 
 import type { AdjustmentSliderFormatter, AdjustmentSliderProps } from './types.js'
 import { clampStep, defaultFormatter, defaultResetValue, keyboardNudge } from './utilities.js'
+
+/**
+ * The component's own children (React's `{children}`): the default slot when the
+ * caller passed one, else the `children` prop — and nothing when neither was
+ * passed, so the slider renders exactly what it rendered before.
+ *
+ * @param slot - The default slot's render function, when the caller passed one.
+ * @param prop - The `children` prop.
+ * @returns The child nodes.
+ */
+const contentChildren = (
+  slot: (() => VNodeChild[]) | undefined,
+  prop: VNodeChild | undefined,
+): VNodeChild[] => {
+  if (slot) return slot()
+  return prop !== undefined && prop !== null ? [prop] : []
+}
 
 /**
  * AdjustmentSlider component.
@@ -59,8 +76,11 @@ export const AdjustmentSlider = defineComponent({
     },
     className: String,
     dataMolId: String,
+    // The component's children (React's `{children}`): node-valued, so `null`
+    // accepts any runtime type — the default slot still renders them as well.
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -185,6 +205,7 @@ export const AdjustmentSlider = defineComponent({
               style: { width: '100%' },
             }),
           ]),
+          ...contentChildren(slots.default, props.children),
         ],
       )
     }

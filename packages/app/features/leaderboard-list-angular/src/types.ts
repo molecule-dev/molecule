@@ -13,7 +13,7 @@
  * host template, not as values.
  */
 export interface LeaderboardListProps {
-  /** Pre-rendered leaderboard rows, projected as the element's default content. */
+  /** Rows or an arrangement of leaderboard list regions, projected as default content. */
   children?: unknown
   /** Optional title above the list, projected as `[slot=title]` content. */
   title?: unknown
@@ -24,3 +24,27 @@ export interface LeaderboardListProps {
   /** Extra classes. */
   className?: string
 }
+
+interface RegionProps {
+  /** Content projected into the region. */
+  children?: unknown
+  /** Extra classes on the region. */
+  className?: string
+  /** Stable element identifier. */
+  dataMolId?: string
+}
+
+/** Props for {@link LeaderboardListHeader}. */
+export interface LeaderboardListHeaderProps extends RegionProps {}
+
+/** Props for {@link LeaderboardListTitle}. */
+export interface LeaderboardListTitleProps extends RegionProps {}
+
+/** Props for {@link LeaderboardListActions}. */
+export interface LeaderboardListActionsProps extends RegionProps {}
+
+/** Props for {@link LeaderboardListBody}. */
+export interface LeaderboardListBodyProps extends RegionProps {}
+
+/** Props for {@link LeaderboardListEmptyState}. */
+export interface LeaderboardListEmptyStateProps extends RegionProps {}

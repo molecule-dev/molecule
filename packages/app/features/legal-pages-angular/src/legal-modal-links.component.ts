@@ -40,13 +40,23 @@ import type { LegalModalsApi } from './types.js'
   standalone: true,
   hostDirectives: [MolPlacement],
   imports: [LegalModals],
-  inputs: ['linkClassName', 'show', 'privacyLabel', 'termsLabel', 'appName', 'loadContent'],
+  inputs: [
+    'linkClassName',
+    'className',
+    'show',
+    'privacyLabel',
+    'termsLabel',
+    'appName',
+    'loadContent',
+  ],
   // prettier-ignore
-  template: `@if (showsPrivacy()) {<button type="button" [class]="linkClassName ?? null" (click)="openPrivacy()"><span #privacyFallback>{{ privacyText() }}</span><span #privacySlot><ng-content select="[slot=privacyLabel]"></ng-content></span></button>}@if (showsTerms()) {<button type="button" [class]="linkClassName ?? null" (click)="openTerms()"><span #termsFallback>{{ termsText() }}</span><span #termsSlot><ng-content select="[slot=termsLabel]"></ng-content></span></button>}<mol-legal-modals [api]="api"></mol-legal-modals>`,
+  template: `@if (showsPrivacy()) {<button type="button" [class]="buttonClasses()" (click)="openPrivacy()"><span #privacyFallback>{{ privacyText() }}</span><span #privacySlot><ng-content select="[slot=privacyLabel]"></ng-content></span></button>}@if (showsTerms()) {<button type="button" [class]="buttonClasses()" (click)="openTerms()"><span #termsFallback>{{ termsText() }}</span><span #termsSlot><ng-content select="[slot=termsLabel]"></ng-content></span></button>}<ng-content></ng-content><mol-legal-modals [api]="api"></mol-legal-modals>`,
 })
 export class LegalModalLinks implements OnInit {
   /** className applied to each trigger `<button>`. */
   linkClassName?: string
+  /** Extra classes merged onto each trigger `<button>`. */
+  className?: string
   /** Which links to render (`'both'` when unset). */
   show?: 'both' | 'privacy' | 'terms'
   /** Override the Privacy label (projected `[slot=privacyLabel]` content). */
@@ -109,6 +119,17 @@ export class LegalModalLinks implements OnInit {
    */
   cm(): UIClassMap {
     return getClassMap()
+  }
+
+  /**
+   * Computes the trigger buttons' merged class attribute, or null when neither
+   * `linkClassName` nor `className` is set.
+   * @returns The merged class string, or null.
+   */
+  buttonClasses(): string | null {
+    return this.linkClassName || this.className
+      ? this.cm().cn(this.linkClassName, this.className)
+      : null
   }
 
   /**

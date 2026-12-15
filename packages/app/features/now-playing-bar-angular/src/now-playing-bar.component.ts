@@ -196,7 +196,8 @@ export function formatTime(seconds: number): string {
       <div #trailingWrapper [class]="shrink0Classes()" data-mol-id="now-playing-bar-trailing">
         <ng-content select="[slot=trailing]"></ng-content>
       </div>
-    }`,
+    }
+    <ng-content></ng-content>`,
 })
 export class NowPlayingBar implements AfterViewChecked {
   /** The currently loaded track, or null/undefined when nothing is playing. */

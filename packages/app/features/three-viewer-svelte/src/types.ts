@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { Snippet } from 'svelte'
+
 /** Supported 3D model formats. */
 export type ThreeViewerFormat = 'gltf' | 'glb' | 'obj' | 'stl'
 
@@ -34,6 +36,8 @@ export interface ThreeViewerProps {
   onLoad?: () => void
   /** Fired when loading fails. */
   onError?: (error: Error) => void
+  /** Optional custom content rendered inside the viewer wrapper. */
+  children?: Snippet | string
   /** Extra classes merged onto the outer wrapper. */
   className?: string
 }

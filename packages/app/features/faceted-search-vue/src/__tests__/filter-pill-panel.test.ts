@@ -30,6 +30,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 import { type App, createApp, h, nextTick, type VNodeChild } from 'vue'
 
 import { FilterPill } from '../FilterPill.js'
+import { SegmentedControl } from '../SegmentedControl.js'
 
 /** Mounted apps, unmounted after each test. */
 const apps: App[] = []
@@ -74,5 +75,69 @@ describe('FilterPill panel', () => {
     const pill = await openPill(['One', 'Two'].map((row) => h('span', { key: row }, row)))
     expect(pill.children).toHaveLength(2)
     expect(pill.children[1]?.textContent).toBe('OneTwo')
+  })
+
+  it('merges className onto the pill root', () => {
+    const host = document.createElement('div')
+    host.setAttribute('data-test-host', '')
+    document.body.appendChild(host)
+    const app = createApp({
+      render: () => h(FilterPill, { label: 'Price', className: 'fp-extra' }),
+    })
+    app.mount(host)
+    apps.push(app)
+    const pill = host.firstElementChild as HTMLElement
+    expect(pill.className.split(/\s+/)).toContain('fp-extra')
+  })
+})
+
+describe('SegmentedControl', () => {
+  it('renders children inside the tablist', () => {
+    for (const renderFn of [
+      () =>
+        h(
+          SegmentedControl,
+          { options: [{ value: 'buy', label: 'Buy' }], value: 'buy', onChange: () => {} },
+          { default: () => [h('span', { 'data-child': 'badge' }, 'New')] },
+        ),
+      () =>
+        h(SegmentedControl, {
+          options: [{ value: 'buy', label: 'Buy' }],
+          value: 'buy',
+          onChange: () => {},
+          children: h('span', { 'data-child': 'badge' }, 'New'),
+        }),
+    ]) {
+      const host = document.createElement('div')
+      host.setAttribute('data-test-host', '')
+      document.body.appendChild(host)
+      const app = createApp({ render: renderFn })
+      app.mount(host)
+      apps.push(app)
+      const tablist = host.querySelector('[role="tablist"]') as HTMLElement
+      const child = tablist.querySelector('[data-child="badge"]') as HTMLElement
+      expect(child).not.toBeNull()
+      expect(child.textContent).toBe('New')
+      expect(child.parentElement).toBe(tablist)
+    }
+  })
+
+  it('merges className onto the tablist root', () => {
+    const host = document.createElement('div')
+    host.setAttribute('data-test-host', '')
+    document.body.appendChild(host)
+    const app = createApp({
+      render: () =>
+        h(SegmentedControl, {
+          options: [{ value: 'buy', label: 'Buy' }],
+          value: 'buy',
+          onChange: () => {},
+          className: 'sc-extra',
+        }),
+    })
+    app.mount(host)
+    apps.push(app)
+    const tablist = host.querySelector('[role="tablist"]') as HTMLElement
+    expect(tablist.className.split(/\s+/)).toContain('sc-extra')
   })
 })

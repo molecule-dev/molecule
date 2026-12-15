@@ -55,6 +55,7 @@ export const ActivityFeedItem: Component<ActivityFeedItemProps> = (props) => {
           <div class={cm.textSize('sm')}>{props.item.body}</div>
         </Show>
       </div>
+      {props.children}
     </article>
   )
 }

@@ -1,0 +1,12 @@
+<script lang="ts">
+  import { getClassMap } from '@molecule/app-ui'
+
+  import type { InboxRowSenderProps } from './types.js'
+
+  let { children, className, dataMolId }: InboxRowSenderProps = $props()
+  const cm = $derived(getClassMap())
+</script>
+
+<span data-mol-id={dataMolId} class={cm.cn(cm.textSize('sm'), className)}
+  >{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}</span
+>

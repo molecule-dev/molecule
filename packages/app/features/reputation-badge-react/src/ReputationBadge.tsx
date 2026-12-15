@@ -60,6 +60,8 @@ export interface ReputationBadgeProps {
    * - `'full'` — stacked layout with a "Reputation" caption above the row.
    */
   variant?: 'compact' | 'full'
+  /** Additional content rendered after the score and level. */
+  children?: React.ReactNode
   /** Extra classes merged onto the outer wrapper. */
   className?: string
 }
@@ -82,6 +84,7 @@ export function ReputationBadge({
   level,
   thresholds = DEFAULT_THRESHOLDS,
   variant = 'compact',
+  children,
   className,
 }: ReputationBadgeProps): React.JSX.Element {
   const cm = getClassMap()
@@ -124,6 +127,7 @@ export function ReputationBadge({
           </Text>
           <Badge color={color}>{levelLabelText}</Badge>
         </Box>
+        {children}
       </Box>
     )
   }
@@ -139,6 +143,7 @@ export function ReputationBadge({
         {formattedScore}
       </Text>
       <Badge color={color}>{levelLabelText}</Badge>
+      {children}
     </Box>
   )
 }

@@ -16,6 +16,7 @@
     orientation = 'horizontal',
     onStepClick,
     className,
+    children,
   }: StepperProps = $props()
 
   const cm = $derived(getClassMap())
@@ -65,6 +66,7 @@
         </span>
       {/each}
     </div>
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </div>
 {:else if variant === 'cards'}
   <div
@@ -94,6 +96,7 @@
         {/if}
       </button>
     {/each}
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </div>
 {:else}
   <div
@@ -144,5 +147,6 @@
         {/if}
       </div>
     {/each}
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </div>
 {/if}

@@ -5,10 +5,11 @@
  * assertions, rendered with a real mount (jsdom) and the bonded ClassMap.
  */
 import '@molecule/app-framework-conformance/ui/setup'
-import { createRawSnippet, flushSync, mount, type Snippet } from 'svelte'
+import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
+import { getClassMap } from '@molecule/app-ui'
 
 import SortPicker from '../SortPicker.svelte'
 import type { SortPickerProps } from '../types.js'
@@ -27,8 +28,7 @@ const options = [
   { value: 'popular', label: 'Most popular' },
 ]
 
-/** The current case's root element. */
-const root = (): HTMLElement => document.body.firstElementChild as HTMLElement
+const instances: Array<ReturnType<typeof mount>> = []
 
 /**
  * Mounts `SortPicker` with the props a caller supplies.
@@ -37,16 +37,17 @@ const root = (): HTMLElement => document.body.firstElementChild as HTMLElement
  * @returns The rendered root element.
  */
 function render(props: Partial<SortPickerProps> = {}): HTMLElement {
-  mount(SortPicker, {
+  const instance = mount(SortPicker, {
     target: document.body,
     props: { value: 'recent', options, onChange: () => {}, ...props },
   })
+  instances.push(instance)
   flushSync()
-  return root()
+  return document.body.lastElementChild as HTMLElement
 }
 
-afterEach(() => {
-  document.body.innerHTML = ''
+afterEach(async () => {
+  await Promise.all(instances.splice(0).map((instance) => unmount(instance)))
 })
 
 describe('SortPicker', () => {
@@ -76,6 +77,28 @@ describe('SortPicker', () => {
   it('forwards className', () => {
     const el = render({ className: 'sp-cls' })
     expect(el.getAttribute('class')).toContain('sp-cls')
+  })
+
+  it('renders children after the select and merges className with the wrapper classes', () => {
+    const cm = getClassMap()
+    const layouts = [
+      ['inline', cm.flex({ align: 'center', gap: 'sm' })],
+      ['above', cm.stack(1)],
+    ] as const
+    for (const [labelPosition, layoutClass] of layouts) {
+      const el = render({
+        label: 'Order',
+        labelPosition,
+        className: 'sp-cls',
+        children: raw('<em>Sort details</em>'),
+      })
+      const select = el.querySelector('select')
+      expect(el.getAttribute('class')).toBe(cm.cn(layoutClass, 'sp-cls'))
+      expect(select?.getAttribute('aria-label')).toBe('Order')
+      expect(el.children[1]?.contains(select)).toBe(true)
+      expect(el.children[2]?.outerHTML).toBe('<em>Sort details</em>')
+    }
+    expect(render({ children: 'Sort details' }).textContent?.endsWith('Sort details')).toBe(true)
   })
 
   it('renders a ReactNode label as JSX nodes, never "[object Object]"', () => {

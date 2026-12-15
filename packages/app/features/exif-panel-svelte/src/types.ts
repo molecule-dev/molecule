@@ -8,6 +8,8 @@
  * @module
  */
 
+import type { Snippet } from 'svelte'
+
 /**
  * Parsed EXIF metadata. Every field is optional — extra fields are
  * permitted (the renderer ignores them) so callers can pass through the
@@ -66,4 +68,6 @@ export interface ExifPanelProps {
   heading?: string
   /** Extra classes appended to the panel root. */
   className?: string
+  /** Extra content rendered inside the panel root after the metadata list. */
+  children?: Snippet | string
 }

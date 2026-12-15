@@ -87,7 +87,7 @@ vi.mock('@zxing/library', () => {
   }
 })
 
-import { createApp, defineComponent, h } from 'vue'
+import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
 const { BarcodeScanner } = await import('../BarcodeScanner.js')
 const { buildZxingHints, DEFAULT_FORMATS } = await import('../zxing.js')
@@ -184,13 +184,20 @@ const mounted: MountedApp[] = []
  * @param props - The component props.
  * @returns The mount host and an unmount handle.
  */
-function render(props: BarcodeScannerProps): {
+function render(
+  props: BarcodeScannerProps,
+  slot?: () => VNodeChild[],
+): {
   host: HTMLElement
   unmount: () => void
 } {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(BarcodeScanner, props) }))
+  const app = createApp(
+    defineComponent({
+      render: () => h(BarcodeScanner, props, slot ? { default: slot } : undefined),
+    }),
+  )
   app.mount(host)
   const handle: MountedApp = { unmount: () => app.unmount() }
   mounted.push(handle)
@@ -349,6 +356,31 @@ describe('<BarcodeScanner> — render', () => {
     expect(root?.getAttribute('aria-label')).toBeTruthy()
     expect(root?.getAttribute('role')).toBe('region')
     expect(host.querySelector('[data-mol-id="barcode-scanner-video"]')).not.toBeNull()
+  })
+
+  it('renders children inside the scanner container', async () => {
+    installGetUserMedia(() => Promise.reject(new DOMException('denied', 'NotAllowedError')))
+
+    const { host } = render({ onScan: vi.fn(), barcodeDetector: null, loadZxing: null }, () => [
+      h('div', { 'data-mol-id': 'scanner-reticle' }, 'Aim here'),
+    ])
+    const root = host.querySelector('[data-mol-id="barcode-scanner"]')!
+    const reticle = root.querySelector('[data-mol-id="scanner-reticle"]')
+    expect(reticle?.textContent).toBe('Aim here')
+    expect(reticle?.parentElement).toBe(root)
+  })
+
+  it('merges className onto the root element', async () => {
+    installGetUserMedia(() => Promise.reject(new DOMException('denied', 'NotAllowedError')))
+
+    const { host } = render({
+      onScan: vi.fn(),
+      barcodeDetector: null,
+      loadZxing: null,
+      className: 'custom-scanner',
+    })
+    const root = host.querySelector('[data-mol-id="barcode-scanner"]')!
+    expect(root.className.split(/\s+/)).toContain('custom-scanner')
   })
 })
 

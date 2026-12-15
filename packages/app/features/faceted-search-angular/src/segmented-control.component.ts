@@ -33,7 +33,7 @@ import type { SegmentedControlProps } from './types.js'
     '[class]': 'classes()',
   },
   // prettier-ignore
-  template: `@for (opt of options; track opt.value) {<button type="button" role="tab" [attr.aria-selected]="opt.value === value ? 'true' : 'false'" [attr.data-state]="opt.value === value ? 'active' : 'inactive'" [attr.data-mol-id]="opt.dataMolId ?? null" (click)="select(opt)" [class]="triggerClasses()">@if (isTemplate(opt.label)) {<ng-container [ngTemplateOutlet]="asTemplate(opt.label)"></ng-container>} @else {{{ optionText(opt) }}}</button>}`,
+  template: `@for (opt of options; track opt.value) {<button type="button" role="tab" [attr.aria-selected]="opt.value === value ? 'true' : 'false'" [attr.data-state]="opt.value === value ? 'active' : 'inactive'" [attr.data-mol-id]="opt.dataMolId ?? null" (click)="select(opt)" [class]="triggerClasses()">@if (isTemplate(opt.label)) {<ng-container [ngTemplateOutlet]="asTemplate(opt.label)"></ng-container>} @else {{{ optionText(opt) }}}</button>}<ng-content></ng-content>`,
 })
 export class SegmentedControl {
   /** The segments to render. */

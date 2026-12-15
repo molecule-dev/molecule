@@ -5,6 +5,8 @@
  * @module
  */
 
+import type { Snippet } from 'svelte'
+
 /**
  * Supported barcode/symbology formats. Mirrors the W3C Shape Detection
  * `BarcodeFormat` enum so values can be passed straight through to the
@@ -105,6 +107,8 @@ export interface BarcodeScannerProps {
   height?: number
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional children rendered inside the scanner overlay container. */
+  children?: Snippet | string
   /**
    * The `BarcodeDetector` constructor used for native detection. Omit to
    * read the browser's `globalThis.BarcodeDetector` (the W3C Shape

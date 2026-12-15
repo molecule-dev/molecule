@@ -140,6 +140,7 @@ export const PricingTable: Component<PricingTableProps> = (props) => {
         </thead>
         <tbody>{props.features.map((feature) => featureRows(feature, props.plans, cm))}</tbody>
       </table>
+      {props.children}
     </div>
   )
 }

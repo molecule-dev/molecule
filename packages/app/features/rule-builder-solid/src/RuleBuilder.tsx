@@ -426,6 +426,7 @@ export const RuleBuilder: Component<RuleBuilderProps> = (props) => {
         onReplace={(next) => props.onChange(next)}
         onRemove={() => props.onChange(emptyGroup())}
       />
+      {props.children}
     </div>
   )
 }

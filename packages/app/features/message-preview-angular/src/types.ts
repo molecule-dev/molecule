@@ -16,6 +16,8 @@ export type MessagePreviewPresence = 'online' | 'away' | 'offline'
  * pass them in the host template, not as values.
  */
 export interface MessagePreviewProps {
+  /** Content to compose directly inside the row. */
+  children?: unknown
   /** Contact display name (`[slot=name]` projection, a `TemplateRef`, or a string). */
   name?: unknown
   /** Last-message preview line (`[slot=preview]` projection, a `TemplateRef`, or a string). */
@@ -43,4 +45,64 @@ export interface MessagePreviewProps {
   unreadAriaLabel?: string
   /** Extra classes on the outer wrapper. */
   className?: string
+}
+
+/** Props for {@link MessagePreviewAvatar}. */
+export interface MessagePreviewAvatarProps {
+  /** Region content. */
+  children?: unknown
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link MessagePreviewBody}. */
+export interface MessagePreviewBodyProps {
+  /** Region content. */
+  children?: unknown
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link MessagePreviewHeader}. */
+export interface MessagePreviewHeaderProps {
+  /** Region content. */
+  children?: unknown
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link MessagePreviewName}. */
+export interface MessagePreviewNameProps {
+  /** Region content. */
+  children?: unknown
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link MessagePreviewTimestamp}. */
+export interface MessagePreviewTimestampProps {
+  /** Region content. */
+  children?: unknown
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link MessagePreviewText}. */
+export interface MessagePreviewTextProps {
+  /** Region content. */
+  children?: unknown
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
 }

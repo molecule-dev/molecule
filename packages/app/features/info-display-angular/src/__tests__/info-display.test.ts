@@ -48,7 +48,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 }))
 
 const { DefinitionList } = await import('../definition-list.component.js')
-const { InfoCard } = await import('../info-card.component.js')
+const { InfoCard, InfoCardTitle } = await import('../info-card.component.js')
 
 /** A mounted spec host: its DOM, a props setter, and a teardown. */
 interface Mounted {
@@ -148,6 +148,18 @@ const cardTemplate = `<div mol-info-card [fields]="p['fields']" [columns]="p['co
 const listTemplate = `<dl mol-definition-list [fields]="p['fields']" [columns]="p['columns']" [className]="p['className']"></dl>`
 
 describe('DefinitionList', () => {
+  it('appends children after fields and merges the list class', async () => {
+    const markup = (
+      await renderList(
+        `<dl mol-definition-list [fields]="p['fields']" className="extra"><dt>Custom</dt></dl>`,
+        { fields },
+      )
+    ).host.innerHTML
+    expect(markup).toContain('extra')
+    expect(markup).toContain('<dt>Custom</dt>')
+    expect(markup.indexOf('2020')).toBeLessThan(markup.indexOf('Custom'))
+  })
+
   it('renders every field label and value', async () => {
     const m = await renderList(listTemplate, { fields })
     expect(m.host.innerHTML).toContain('Name')
@@ -185,6 +197,54 @@ describe('DefinitionList', () => {
 })
 
 describe('InfoCard', () => {
+  it('retains the empty header and field list when no children are supplied', async () => {
+    const markup = (await render('<div mol-info-card></div>')).host.innerHTML
+    expect(markup).toMatch(/<header\b[^>]*>.*<h3\b[^>]*>.*<\/h3>.*<\/header>.*<dl\b[^>]*>.*<\/dl>/s)
+  })
+
+  it('keeps a styled title heading when children are supplied without fields', async () => {
+    const markup = (await render('<div mol-info-card><span slot="title">Company</span>Notes</div>'))
+      .host.innerHTML
+    expect(markup).toMatch(
+      /<header\b[^>]*>.*<h3\b[^>]*class="[^"]*fontWeight[^"]*"[^>]*>.*Company.*<\/h3>.*<\/header>.*Notes/is,
+    )
+    expect(markup).not.toContain('<dl')
+  })
+
+  it('renders children directly in the styled card', async () => {
+    const markup = (await render('<div mol-info-card className="extra"><b>Custom</b></div>')).host
+      .innerHTML
+    expect(markup).toContain('extra')
+    expect(markup).toContain('<b>Custom</b>')
+    expect(markup).not.toContain('<header')
+    expect(markup).not.toContain('<dl')
+  })
+
+  it('keeps the legacy heading and fields before children', async () => {
+    const markup = (
+      await render(
+        `<div mol-info-card [fields]="p['fields']"><span slot="title">Company</span>Custom</div>`,
+        { fields },
+      )
+    ).host.innerHTML
+    expect(markup).toContain('Company')
+    expect(markup).toContain('2020')
+    expect(markup.indexOf('2020')).toBeLessThan(markup.indexOf('Custom'))
+  })
+
+  it('renders compound title children with merged classes and identifier', async () => {
+    const title = await mount(
+      '<h3 mol-info-card-title className="extra" dataMolId="company-title">Custom</h3>',
+      InfoCardTitle,
+    )
+    mounted.push(title)
+    const markup = title.host.innerHTML
+    expect(markup).toContain('<h3')
+    expect(markup).toContain('Custom')
+    expect(markup).toContain('extra')
+    expect(markup).toContain('data-mol-id="company-title"')
+  })
+
   it('renders the title inside an <h3>', async () => {
     const m = await render(
       `<div mol-info-card [fields]="p['fields']"><span slot="title">Company</span></div>`,

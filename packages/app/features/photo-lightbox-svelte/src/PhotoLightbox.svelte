@@ -45,6 +45,8 @@
     onClose = () => {},
     initialIndex = 0,
     onIndexChange,
+    children,
+    className,
   }: PhotoLightboxProps = $props()
 
   const cm = $derived(getClassMap())
@@ -91,11 +93,14 @@
 </script>
 
 {#if open && photos.length > 0}
+  <!-- Keep the children block next to the counter so an empty slot adds no whitespace. -->
+  <!-- prettier-ignore -->
   <Modal
     open
     {onClose}
     onKeyDown={navigate}
     size="full"
+    {className}
     {closeLabel}
     aria-label={photo.alt ??
       t(
@@ -137,6 +142,10 @@
       >
         ›
       </Button>{/if}
-    <div class={cm.textMuted} style={COUNTER_STYLE}>{index + 1} / {photos.length}</div>
+    <div class={cm.textMuted} style={COUNTER_STYLE}>{index + 1} / {photos.length}</div>{#if typeof children === 'function'}
+      {@render children?.()}
+    {:else if children !== undefined && children !== null}
+      {children}
+    {/if}
   </Modal>
 {/if}

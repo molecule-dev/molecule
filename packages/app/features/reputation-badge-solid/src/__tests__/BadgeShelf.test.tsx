@@ -8,9 +8,11 @@
  * @module
  */
 
-import type { JSX } from 'solid-js'
+import { createSignal, type JSX } from 'solid-js'
 import { render } from 'solid-js/web'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { getClassMap } from '@molecule/app-ui'
 
 import type { Badge } from '../types.js'
 
@@ -96,6 +98,31 @@ afterEach(() => {
 })
 
 describe('<BadgeShelf>', () => {
+  it('renders children and merges className on the badge shelf', () => {
+    const [badges, setBadges] = createSignal(sampleBadges.slice(0, 1))
+    let childRenders = 0
+    const CustomBadge = () => {
+      childRenders += 1
+      return <li>Custom badge</li>
+    }
+    const container = mount(() => (
+      <BadgeShelf badges={badges()} className="composed-shelf">
+        <CustomBadge />
+      </BadgeShelf>
+    ))
+    const shelf = container.querySelector('[data-mol-id="badge-shelf"]')
+    expect(shelf?.className).toBe(
+      `${getClassMap().flex({ align: 'center', gap: 'xs' })} composed-shelf`,
+    )
+    expect(shelf?.querySelector('[data-mol-id="badge-shelf-item"]')).toBeInstanceOf(HTMLElement)
+    expect(shelf?.lastElementChild?.textContent).toBe('Custom badge')
+
+    setBadges([])
+    expect(shelf?.children).toHaveLength(1)
+    expect(shelf?.lastElementChild?.textContent).toBe('Custom badge')
+    expect(childRenders).toBe(1)
+  })
+
   it('returns null when no badges are supplied', () => {
     const container = mount(() => <BadgeShelf badges={[]} />)
     expect(container.firstChild).toBeNull()

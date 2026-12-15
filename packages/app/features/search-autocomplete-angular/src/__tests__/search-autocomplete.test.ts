@@ -74,8 +74,8 @@ interface Mounted {
   destroy(): Promise<void>
 }
 
-/** The host template: every prop bound as an input, the React suite's shape. */
-const TEMPLATE = `<div
+/** Binds the inputs and supplies any projected content. */
+const template = (content: string): string => `<div
   mol-search-autocomplete
   [value]="p['value'] ?? ''"
   [onChange]="p['onChange']"
@@ -87,22 +87,23 @@ const TEMPLATE = `<div
   [debounceMs]="p['debounceMs']"
   [minChars]="p['minChars']"
   [className]="p['className']"
-></div>`
+>${content}</div>`
 
 /**
  * Mounts the component through a JIT host template, written the way an Angular
  * app would write it.
  *
  * @param props - The props object the template reads as `p['name']`.
+ * @param content - Optional content projected into the component.
  * @returns The mounted host.
  */
-async function mount(props: Record<string, unknown> = {}): Promise<Mounted> {
+async function mount(props: Record<string, unknown> = {}, content = ''): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
     imports: [SearchAutocomplete],
     changeDetection: ChangeDetectionStrategy.Eager,
-    template: TEMPLATE,
+    template: template(content),
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -163,6 +164,15 @@ afterEach(async () => {
 })
 
 describe('SearchAutocomplete (closed state)', () => {
+  it('renders children inside the root and merges className', async () => {
+    const view = await mount({ className: 'sa-cls' }, '<span>Search help</span>')
+    mounted.push(view)
+    const root = view.host.firstElementChild
+    expect(root?.className).toBe('position sa-cls')
+    expect(root?.querySelector('input')).toBeInstanceOf(HTMLInputElement)
+    expect(root?.lastElementChild?.outerHTML).toBe('<span>Search help</span>')
+  })
+
   it('renders the search input carrying the value', async () => {
     const markup = (await render({ value: 'react' })).markup
     expect(markup).toContain('type="search"')

@@ -124,6 +124,7 @@ export const OrderTimeline = defineComponent({
       type: String as PropType<'horizontal' | 'vertical'>,
       default: 'horizontal',
     },
+    children: null,
     className: String,
   },
   setup(props, { slots }) {
@@ -186,6 +187,7 @@ export const OrderTimeline = defineComponent({
         toChildArray(eta).length > 0
           ? h('div', { class: cm.cn(cm.textSize('sm'), cm.fontWeight('semibold')) }, [eta])
           : null,
+        ...toChildArray(slots.default ? slots.default() : props.children),
       ])
     }
   },

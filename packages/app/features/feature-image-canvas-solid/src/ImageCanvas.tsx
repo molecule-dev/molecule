@@ -243,6 +243,7 @@ export const ImageCanvas: Component<ImageCanvasProps> = (props) => {
           {t('imageCanvas.error', {}, { defaultValue: 'Image failed to load.' })}
         </p>
       ) : null}
+      {props.children}
     </div>
   )
 }

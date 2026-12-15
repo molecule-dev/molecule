@@ -48,8 +48,9 @@ export const InlineEdit = defineComponent({
     renderRead: Function as PropType<InlineEditProps['renderRead']>,
     placeholder: String,
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const editing = ref(false)
@@ -137,6 +138,12 @@ export const InlineEdit = defineComponent({
         } else {
           content.push(h('span', { style: { opacity: 0.5 } }, placeholderText()))
         }
+        const defaultChildren = slots.default
+          ? slots.default()
+          : props.children !== undefined && props.children !== null && props.children !== false
+            ? [props.children]
+            : []
+        content.push(...defaultChildren)
         return h(
           'span',
           {

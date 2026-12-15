@@ -136,6 +136,18 @@ describe('FeatureFlagRow', () => {
     )
     expect(markup).toContain('ffr-cls')
   })
+
+  it('renders children when provided', () => {
+    const markup = html(
+      createElement(
+        FeatureFlagRow,
+        { flag, onToggle: () => {} },
+        createElement('span', { 'data-child': 'extra' }, 'Extra action'),
+      ),
+    )
+    expect(markup).toContain('data-child="extra"')
+    expect(markup).toContain('Extra action')
+  })
 })
 
 describe('FeatureFlagRow i18n', () => {

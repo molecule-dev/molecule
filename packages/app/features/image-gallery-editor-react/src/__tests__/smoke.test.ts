@@ -64,6 +64,33 @@ function ownClasses(markup: string): string[] {
 describe('ImageGalleryEditor', () => {
   const baseSlots: (string | null)[] = [null, 'https://img/1.png', null]
 
+  it('keeps the default file picker when both slots and children are omitted', () => {
+    const markup = html(createElement(ImageGalleryEditor, {}))
+    expect(markup).toContain('data-mol-id="image-gallery-editor-dropzone"')
+    expect(markup).toContain('type="file"')
+    expect(markup).not.toContain('data-mol-id="image-gallery-editor-slot-')
+  })
+
+  it('renders a styled compound child directly inside a custom gallery', async () => {
+    const { ImageGalleryEditorStatus } = await import('../index.js')
+    const markup = html(
+      createElement(
+        ImageGalleryEditor,
+        { className: 'custom-gallery' },
+        createElement(
+          ImageGalleryEditorStatus,
+          { className: 'custom-status', dataMolId: 'save-state' },
+          'Saved',
+        ),
+      ),
+    )
+    expect(markup).toMatch(/<section class="custom-gallery"><p /)
+    expect(markup).toContain('cm-textMuted custom-status')
+    expect(markup).toContain('data-mol-id="save-state"')
+    expect(markup).toContain('Saved')
+    expect(markup).not.toContain('type="file"')
+  })
+
   it('module imports without throwing', async () => {
     const mod = await import('../index.js')
     expect(mod).toBeDefined()

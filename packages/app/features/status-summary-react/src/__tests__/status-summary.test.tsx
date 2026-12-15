@@ -126,4 +126,12 @@ describe('StatusSummary', () => {
     const markup = html(createElement(StatusSummary, { groups, className: 'sts-cls' }))
     expect(markup).toContain('sts-cls')
   })
+
+  it('renders children inside the status summary', () => {
+    const markup = html(
+      createElement(StatusSummary, { groups }, createElement('p', { 'data-child': '' }, 'Notice')),
+    )
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Notice')
+  })
 })

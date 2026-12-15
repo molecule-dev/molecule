@@ -79,6 +79,7 @@ interface ValueContext {
       [ngTemplateOutlet]="groupTpl"
       [ngTemplateOutletContext]="rootContext()"
     ></ng-container>
+    <ng-content></ng-content>
     <ng-template
       #groupTpl
       let-group

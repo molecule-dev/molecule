@@ -44,4 +44,6 @@ export interface StatusSummaryProps {
   footer?: JSX.Element
   /** Extra classes. */
   className?: string
+  /** Optional children rendered inside the status summary. */
+  children?: JSX.Element
 }

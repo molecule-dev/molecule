@@ -49,7 +49,14 @@ vi.mock('@molecule/app-ui-solid', async (importOriginal) => ({
   Button: (props: { children?: JSX.Element }) => <button data-button="">{props.children}</button>,
 }))
 
-const { WikiPageHeader } = await import('../WikiPageHeader.jsx')
+const {
+  WikiPageHeader,
+  WikiPageHeaderActions,
+  WikiPageHeaderMain,
+  WikiPageHeaderMeta,
+  WikiPageHeaderTags,
+  WikiPageHeaderTitle,
+} = await import('../WikiPageHeader.jsx')
 
 const disposers: Array<() => void> = []
 
@@ -114,5 +121,61 @@ describe('WikiPageHeader', () => {
   it('forwards className', () => {
     const container = mount(() => <WikiPageHeader title="T" className="wph-cls" />)
     expect(container.innerHTML).toContain('wph-cls')
+  })
+
+  it('renders children and merges className without requiring legacy props', () => {
+    const container = mount(() => (
+      <WikiPageHeader className="wph-custom">
+        <span data-custom="">Custom wiki header</span>
+      </WikiPageHeader>
+    ))
+    expect(container.innerHTML).toContain('wph-custom')
+    expect(container.innerHTML).toContain('data-custom=""')
+    expect(container.innerHTML).toContain('Custom wiki header')
+    expect(container.innerHTML).not.toContain('<h1')
+  })
+
+  it('renders children alongside legacy props', () => {
+    const container = mount(() => (
+      <WikiPageHeader title="Guide" className="wph-legacy">
+        <p data-extra-child="">Extra notice</p>
+      </WikiPageHeader>
+    ))
+    expect(container.innerHTML).toContain('wph-legacy')
+    expect(container.innerHTML).toContain('Guide')
+    expect(container.innerHTML).toContain('data-extra-child=""')
+    expect(container.innerHTML).toContain('Extra notice')
+  })
+
+  it('renders compound sub-components with children, className, and dataMolId', () => {
+    const container = mount(() => (
+      <WikiPageHeader className="wph-composed">
+        <WikiPageHeaderMain className="wph-main" dataMolId="wph-main-id">
+          <WikiPageHeaderTitle className="wph-title" dataMolId="wph-title-id">
+            API Reference
+          </WikiPageHeaderTitle>
+          <WikiPageHeaderActions className="wph-actions" dataMolId="wph-actions-id">
+            <button type="button">Share</button>
+          </WikiPageHeaderActions>
+        </WikiPageHeaderMain>
+        <WikiPageHeaderMeta className="wph-meta" dataMolId="wph-meta-id">
+          <span>v4</span>
+          <WikiPageHeaderTags className="wph-tags" dataMolId="wph-tags-id">
+            <span>docs</span>
+          </WikiPageHeaderTags>
+        </WikiPageHeaderMeta>
+      </WikiPageHeader>
+    ))
+    expect(container.innerHTML).toContain('wph-composed')
+    expect(container.innerHTML).toContain('data-mol-id="wph-main-id"')
+    expect(container.innerHTML).toContain('wph-main')
+    expect(container.innerHTML).toContain('data-mol-id="wph-title-id"')
+    expect(container.innerHTML).toContain('API Reference')
+    expect(container.innerHTML).toContain('data-mol-id="wph-actions-id"')
+    expect(container.innerHTML).toContain('Share')
+    expect(container.innerHTML).toContain('data-mol-id="wph-meta-id"')
+    expect(container.innerHTML).toContain('v4')
+    expect(container.innerHTML).toContain('data-mol-id="wph-tags-id"')
+    expect(container.innerHTML).toContain('docs')
   })
 })

@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { useMemo } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
@@ -33,6 +33,8 @@ export interface GraphViewProps {
   edgeRenderer?: GraphEdgeRenderer
   /** Force-layout tunables; ignored for non-force layouts. */
   forceOptions?: ForceLayoutOptions
+  /** Optional custom content (e.g. legend or overlay controls) rendered inside the graph container. */
+  children?: ReactNode
   /** Extra classes merged onto the outer wrapper. */
   className?: string
 }
@@ -117,6 +119,7 @@ export function GraphView(props: GraphViewProps): ReactElement {
     nodeRenderer,
     edgeRenderer,
     forceOptions,
+    children,
     className,
   } = props
 
@@ -237,6 +240,7 @@ export function GraphView(props: GraphViewProps): ReactElement {
           </G>
         </Svg>
       )}
+      {children}
     </Box>
   )
 }

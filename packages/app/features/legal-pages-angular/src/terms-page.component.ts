@@ -39,8 +39,14 @@ import { LegalPageLayout } from './legal-page-layout.component.js'
   standalone: true,
   hostDirectives: [MolPlacement],
   imports: [LegalPageLayout],
-  inputs: ['titleKey', 'titleDefault', 'introKey', 'introDefault', 'stackGap'],
-  template: `<main #pageMain mol-legal-page-layout [dataMolId]="'page-terms'" [stackGap]="stackGap">
+  inputs: ['titleKey', 'titleDefault', 'introKey', 'introDefault', 'stackGap', 'className'],
+  template: `<main
+    #pageMain
+    mol-legal-page-layout
+    [dataMolId]="'page-terms'"
+    [stackGap]="stackGap"
+    [className]="className"
+  >
     <ng-container ngProjectAs="[slot=title]">{{ titleText() }}</ng-container>
     <p #introEl>{{ introText() }}</p>
     <span #contentSlot><ng-content></ng-content></span>
@@ -57,6 +63,8 @@ export class TermsPage {
   introDefault?: string
   /** Stack gap between body children. */
   stackGap?: SpacingScale
+  /** Extra classes merged onto the root `<main>` element. */
+  className?: string
 
   /** The boilerplate intro paragraph (React renders none when children are passed). */
   @ViewChild('introEl') private introEl?: ElementRef<HTMLElement>

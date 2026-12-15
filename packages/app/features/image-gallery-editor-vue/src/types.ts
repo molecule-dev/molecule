@@ -17,10 +17,14 @@ import type { IconName } from '@molecule/app-icons'
  * also arrive as a same-named slot.
  */
 export interface ImageGalleryEditorProps {
+  /** Content to render directly inside the gallery, after any supplied editor. */
+  children?: VNodeChild
+  /** Additional classes on the gallery section. */
+  className?: string
   /** Ordered slots, `null` for empty. Length determines slot count. */
-  slots: (string | null)[]
+  slots?: (string | null)[]
   /** Called with the next slots array when a slot is filled or removed. */
-  onChange: (slots: (string | null)[]) => void
+  onChange?: (slots: (string | null)[]) => void
   /** Returns URLs for the ordered selection. Defaults to local previews owned by the editor. */
   onPickFiles?: (files: readonly PickedFile[]) => Promise<(string | null)[]> | (string | null)[]
   /** The highest slot index a drop may fill (default 24). */
@@ -42,4 +46,54 @@ export interface ImageGalleryEditorProps {
    * `@molecule/app-icons` set (an unknown name is a type error, not a blank).
    */
   emptySlotIcon?: IconName
+}
+
+/** Props for the heading and photo counter row. */
+export interface ImageGalleryEditorHeaderProps {
+  /** Content of the heading and photo counter row. */
+  children?: VNodeChild
+  /** Additional classes on the region. */
+  className?: string
+  /** Optional automation id. */
+  dataMolId?: string
+}
+
+/** Props for the photo count. */
+export interface ImageGalleryEditorCounterProps {
+  /** Content of the photo count. */
+  children?: VNodeChild
+  /** Additional classes on the region. */
+  className?: string
+  /** Optional automation id. */
+  dataMolId?: string
+}
+
+/** Props for the drop zone heading. */
+export interface ImageGalleryEditorDropZoneTitleProps {
+  /** Content of the drop zone heading. */
+  children?: VNodeChild
+  /** Additional classes on the region. */
+  className?: string
+  /** Optional automation id. */
+  dataMolId?: string
+}
+
+/** Props for the drop zone instructions. */
+export interface ImageGalleryEditorDropZoneHintProps {
+  /** Content of the drop zone instructions. */
+  children?: VNodeChild
+  /** Additional classes on the region. */
+  className?: string
+  /** Optional automation id. */
+  dataMolId?: string
+}
+
+/** Props for the gallery status message. */
+export interface ImageGalleryEditorStatusProps {
+  /** Content of the gallery status message. */
+  children?: VNodeChild
+  /** Additional classes on the region. */
+  className?: string
+  /** Optional automation id. */
+  dataMolId?: string
 }

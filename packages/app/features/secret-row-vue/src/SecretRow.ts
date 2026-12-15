@@ -52,8 +52,9 @@ export const SecretRow = defineComponent({
     },
     maskChar: { type: String, default: '•' },
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const revealed = ref(false)
@@ -176,10 +177,15 @@ export const SecretRow = defineComponent({
           ),
         )
       }
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
       return h(
         'div',
         { class: cm.cn(cm.flex({ align: 'center', gap: 'sm' }), cm.sp('py', 2), props.className) },
-        children,
+        [...children, ...defaultChildren],
       )
     }
   },

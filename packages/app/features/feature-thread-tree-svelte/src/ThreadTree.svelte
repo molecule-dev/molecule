@@ -25,6 +25,7 @@
     onUpvote,
     onCollapse,
     defaultCollapsedDepth = DEFAULT_COLLAPSED_DEPTH,
+    children,
     className,
     dataMolId,
   }: ThreadTreeProps = $props()
@@ -82,5 +83,5 @@
       {onReply}
       {onUpvote}
     />
-  {/each}
+  {/each}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </ul>

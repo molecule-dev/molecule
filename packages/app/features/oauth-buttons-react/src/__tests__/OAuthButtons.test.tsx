@@ -226,6 +226,18 @@ describe('<OAuthButtons />', () => {
       if (interpolate) tMock.mockImplementation(interpolate)
     }
   })
+
+  it('renders children inside the button-group element', () => {
+    const { container } = render(
+      <OAuthButtons providers={['google']}>
+        <button type="button" data-mol-id="custom-sso">
+          SSO
+        </button>
+      </OAuthButtons>,
+    )
+    const group = container.querySelector('[data-mol-id="oauth-buttons"]') as HTMLElement
+    expect(group.querySelector('[data-mol-id="custom-sso"]')?.textContent).toBe('SSO')
+  })
 })
 
 describe('<OAuthDivider />', () => {
@@ -244,5 +256,14 @@ describe('<OAuthDivider />', () => {
     const wrapper = container.firstChild as HTMLElement
     expect(wrapper.className).toContain('cm-oauthDivider')
     expect(wrapper.className).toContain('extra-cls')
+  })
+
+  it('renders children inside the divider wrapper', () => {
+    const { container } = render(
+      <OAuthDivider>
+        <span data-mol-id="divider-badge">SSO</span>
+      </OAuthDivider>,
+    )
+    expect(container.querySelector('[data-mol-id="divider-badge"]')?.textContent).toBe('SSO')
   })
 })

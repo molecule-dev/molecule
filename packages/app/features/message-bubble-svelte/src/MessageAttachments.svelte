@@ -13,7 +13,7 @@
 
   import type { MessageAttachmentsProps } from './types.js'
 
-  let { attachments, className }: MessageAttachmentsProps = $props()
+  let { children, attachments = [], className }: MessageAttachmentsProps = $props()
 
   const cm = $derived(getClassMap())
 </script>
@@ -30,4 +30,5 @@
       {#if attachment.action}{@render attachment.action?.()}{/if}
     </div>
   {/each}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

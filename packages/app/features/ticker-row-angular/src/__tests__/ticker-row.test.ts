@@ -49,7 +49,18 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { TickerRow } = await import('../ticker-row.component.js')
+const {
+  TickerRow,
+  TickerRowBody,
+  TickerRowChange,
+  TickerRowIcon,
+  TickerRowMeta,
+  TickerRowName,
+  TickerRowPrice,
+  TickerRowQuote,
+  TickerRowSparkline,
+  TickerRowSymbol,
+} = await import('../ticker-row.component.js')
 
 /** A mounted spec host: its DOM and a teardown. */
 interface Mounted {
@@ -70,13 +81,13 @@ interface Mounted {
  */
 async function mount(
   template: string,
-  component: Type<unknown>,
+  component: Type<unknown> | Type<unknown>[],
   props: Record<string, unknown> = {},
 ): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [component],
+    imports: Array.isArray(component) ? component : [component],
     changeDetection: ChangeDetectionStrategy.Eager,
     template,
   })(
@@ -252,5 +263,71 @@ describe('TickerRow', () => {
     })
     expect(infView.host.innerHTML).not.toContain('Infinity')
     expect(infView.host.innerHTML).not.toContain('%')
+  })
+
+  it('renders children without legacy wrappers and merges className', async () => {
+    const m = await render(
+      { className: 'composed-row' },
+      '<span data-custom="">Custom content</span>',
+    )
+    expect(m.host.innerHTML).toContain('composed-row')
+    expect(m.host.innerHTML).toContain('data-custom=""')
+    expect(m.host.innerHTML).toContain('Custom content')
+    expect(m.host.innerHTML).not.toContain('textCenter')
+  })
+
+  it('renders compound sub-components with className and dataMolId', async () => {
+    const m = await mount(
+      `<div mol-ticker-row className="composed-row">
+        <div mol-ticker-row-icon className="icon-cls" dataMolId="tr-icon"><span>₿</span></div>
+        <div mol-ticker-row-body className="body-cls" dataMolId="tr-body">
+          <span mol-ticker-row-symbol className="sym-cls" dataMolId="tr-sym">BTC</span>
+          <span mol-ticker-row-name className="name-cls" dataMolId="tr-name">Bitcoin</span>
+        </div>
+        <div mol-ticker-row-sparkline className="spark-cls" dataMolId="tr-spark"><svg data-spark=""></svg></div>
+        <div mol-ticker-row-quote className="quote-cls" dataMolId="tr-quote">
+          <span mol-ticker-row-price className="price-cls" dataMolId="tr-price">$67k</span>
+          <span mol-ticker-row-change className="chg-cls" dataMolId="tr-chg">+3.2%</span>
+        </div>
+        <div mol-ticker-row-meta className="meta-cls" dataMolId="tr-meta">$1.3T</div>
+      </div>`,
+      [
+        TickerRow as Type<unknown>,
+        TickerRowIcon as Type<unknown>,
+        TickerRowBody as Type<unknown>,
+        TickerRowSymbol as Type<unknown>,
+        TickerRowName as Type<unknown>,
+        TickerRowSparkline as Type<unknown>,
+        TickerRowQuote as Type<unknown>,
+        TickerRowPrice as Type<unknown>,
+        TickerRowChange as Type<unknown>,
+        TickerRowMeta as Type<unknown>,
+      ],
+    )
+    mounted.push(m)
+    const markup = m.host.innerHTML
+    expect(markup).toContain('data-mol-id="tr-icon"')
+    expect(markup).toContain('icon-cls')
+    expect(markup).toContain('data-mol-id="tr-body"')
+    expect(markup).toContain('data-mol-id="tr-sym"')
+    expect(markup).toContain('BTC')
+    expect(markup).toContain('data-mol-id="tr-name"')
+    expect(markup).toContain('Bitcoin')
+    expect(markup).toContain('data-mol-id="tr-spark"')
+    expect(markup).toContain('data-mol-id="tr-quote"')
+    expect(markup).toContain('data-mol-id="tr-price"')
+    expect(markup).toContain('$67k')
+    expect(markup).toContain('data-mol-id="tr-chg"')
+    expect(markup).toContain('+3.2%')
+    expect(markup).toContain('data-mol-id="tr-meta"')
+    expect(markup).toContain('$1.3T')
+  })
+
+  it('appends custom children alongside legacy ticker props', async () => {
+    const m = await render({ symbol: 'ETH', price: '$3,100' }, '<em data-extra="">Staked</em>')
+    expect(m.host.innerHTML).toContain('ETH')
+    expect(m.host.innerHTML).toContain('$3,100')
+    expect(m.host.innerHTML).toContain('data-extra=""')
+    expect(m.host.innerHTML).toContain('Staked')
   })
 })

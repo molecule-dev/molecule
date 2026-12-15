@@ -5,6 +5,8 @@
  * @module
  */
 
+import type { JSX } from 'solid-js'
+
 /** QR error-correction level. `L` ≈ 7%, `M` ≈ 15%, `Q` ≈ 25%, `H` ≈ 30%. */
 export type QrErrorCorrectionLevel = 'L' | 'M' | 'Q' | 'H'
 
@@ -58,4 +60,6 @@ export interface QrCodeProps {
   ariaLabel?: string
   /** Extra classes merged onto the SVG root via `cm.cn`. */
   className?: string
+  /** Optional custom SVG content rendered inside the root SVG. */
+  children?: JSX.Element
 }

@@ -96,4 +96,6 @@ export interface AudioEffectsRackProps {
   onRemove?: (id: string) => void
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional children rendered inside the rack container. */
+  children?: unknown
 }

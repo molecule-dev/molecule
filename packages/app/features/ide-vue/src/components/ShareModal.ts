@@ -32,10 +32,13 @@ import { getClassMap, type OverlayTarget } from '@molecule/app-ui'
 import { Modal } from '@molecule/app-ui-vue'
 import { useTranslation } from '@molecule/app-vue'
 
+import { childrenProp } from '../composition.js'
 import { ShareLinkManager } from './ShareLinkManager.js'
 
 /** Props for {@link ShareModal} — the React prop names, React's own contract. */
 export interface ShareModalProps {
+  /** Extra classes on the component root. */
+  className?: string
   /** The project whose public link the modal manages. */
   projectId: string
   /** Role pre-selected in the create control (read ONCE by the manager). */
@@ -74,6 +77,8 @@ export const ShareModal = defineComponent({
   name: 'ShareModal',
   inheritAttrs: false,
   props: {
+    className: String,
+    children: childrenProp,
     /** The project whose public link the modal manages. */
     projectId: { type: String, required: true },
     /** Role pre-selected in the create control (read once by the manager). */
@@ -135,7 +140,7 @@ export const ShareModal = defineComponent({
           title: t('ide.chat.share.heading', undefined, { defaultValue: 'Share project' }),
           showCloseButton: false,
           initialFocus: doneTarget,
-          className: cm.textSize('sm'),
+          className: cm.cn(cm.textSize('sm'), props.className),
           'data-mol-id': 'share-modal',
         },
         {
@@ -166,7 +171,7 @@ export const ShareModal = defineComponent({
                   }),
                 ]
               : null,
-            slots.default?.(),
+            slots.default?.() ?? props.children,
             h(
               'div',
               {

@@ -77,4 +77,6 @@ export interface FilterBarProps {
   showLabels?: boolean
   /** Extra classes. */
   className?: string
+  /** Optional custom content rendered inside the filter bar root. */
+  children?: unknown
 }

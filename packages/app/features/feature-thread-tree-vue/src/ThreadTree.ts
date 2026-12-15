@@ -12,7 +12,7 @@
 import { defineComponent, h, type PropType, ref, useId, type VNode, type VNodeChild } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
-import { useTranslation } from '@molecule/app-vue'
+import { toChildArray, useTranslation } from '@molecule/app-vue'
 
 import type { Comment, ThreadTreeProps } from './types.js'
 
@@ -286,10 +286,11 @@ export const ThreadTree = defineComponent({
     onUpvote: { type: Function as PropType<ThreadTreeProps['onUpvote']> },
     onCollapse: { type: Function as PropType<ThreadTreeProps['onCollapse']> },
     defaultCollapsedDepth: { type: Number, default: DEFAULT_COLLAPSED_DEPTH },
+    children: { default: undefined },
     className: String,
     dataMolId: String,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     // React's `useState(() => computeInitialCollapsed(...))`: read once from the
     // first render's props, then owned by the component.
@@ -312,24 +313,33 @@ export const ThreadTree = defineComponent({
       props.onCollapse?.(commentId, !wasCollapsed)
     }
 
-    return (): VNode =>
-      h(
+    return (): VNode => {
+      const defaultChildren = slots.default
+        ? toChildArray(slots.default())
+        : props.children !== undefined && props.children !== null
+          ? toChildArray(props.children)
+          : []
+      return h(
         'ul',
         {
           class: cm.cn(cm.stack(2 as const), props.className),
           'data-mol-id': props.dataMolId ?? 'thread-tree',
         },
-        props.comments.map((comment) =>
-          h(ThreadTreeNode, {
-            key: comment.id,
-            comment,
-            depth: 0,
-            collapsedIds: collapsedIds.value,
-            onToggleCollapse: toggleCollapse,
-            onReply: props.onReply,
-            onUpvote: props.onUpvote,
-          }),
-        ),
+        [
+          ...props.comments.map((comment) =>
+            h(ThreadTreeNode, {
+              key: comment.id,
+              comment,
+              depth: 0,
+              collapsedIds: collapsedIds.value,
+              onToggleCollapse: toggleCollapse,
+              onReply: props.onReply,
+              onUpvote: props.onUpvote,
+            }),
+          ),
+          ...defaultChildren,
+        ],
       )
+    }
   },
 })

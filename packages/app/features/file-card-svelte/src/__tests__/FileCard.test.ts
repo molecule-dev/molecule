@@ -40,6 +40,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
 
 import FileCard from '../FileCard.svelte'
+import FileIcon from '../FileIcon.svelte'
 import { bytes, relativeBucket, sizeParts, type SizeUnit } from '../format.js'
 import type { FileKind, FileSummary } from '../types.js'
 
@@ -445,5 +446,49 @@ describe('<FileCard> size unit keys', () => {
     setProvider(provider)
     const { container } = render({ file: { ...baseFile, size: 482_137 } })
     expect(container.querySelector('[data-mol-id="file-card-size"]')?.textContent).toBe('471 Ko')
+  })
+
+  it('renders custom children inside FileCard in grid and row layouts', () => {
+    const grid = render({
+      file: baseFile,
+      children: raw('<span data-testid="card-child">Grid badge</span>'),
+    })
+    expect(grid.container.querySelector('[data-testid="card-child"]')?.textContent).toBe(
+      'Grid badge',
+    )
+
+    const row = render({
+      file: baseFile,
+      layout: 'row',
+      children: raw('<span data-testid="card-row-child">Row badge</span>'),
+    })
+    expect(row.container.querySelector('[data-testid="card-row-child"]')?.textContent).toBe(
+      'Row badge',
+    )
+  })
+
+  it('merges className onto FileCard root element', () => {
+    const { container } = render({ file: baseFile, className: 'custom-file-card' })
+    const root = container.querySelector('[data-mol-id="file-card-f-1"]')
+    expect(root?.className).toContain('custom-file-card')
+  })
+
+  it('renders custom children and merges className on FileIcon', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const instance = mount(FileIcon, {
+      target: container,
+      props: {
+        kind: 'document',
+        className: 'custom-file-icon',
+        children: raw('<circle data-testid="icon-child" cx="12" cy="12" r="2" />'),
+      },
+    })
+    instances.push(instance)
+    flushSync()
+    const svg = container.querySelector('[data-mol-id="file-icon-document"]')
+    expect(svg).not.toBeNull()
+    expect(svg!.getAttribute('class')).toContain('custom-file-icon')
+    expect(svg!.querySelector('[data-testid="icon-child"]')).not.toBeNull()
   })
 })

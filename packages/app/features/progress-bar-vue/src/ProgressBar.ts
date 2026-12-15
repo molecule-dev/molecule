@@ -79,6 +79,7 @@ export const ProgressBar = defineComponent({
       default: 'primary',
     },
     className: String,
+    children: null,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -90,6 +91,7 @@ export const ProgressBar = defineComponent({
       const valueLabelNodes = slotOrProp(slots.valueLabel, props.valueLabel)
       const hasLabel = renders(slots.label, props.label)
       const hasValueLabel = renders(slots.valueLabel, props.valueLabel)
+      const defaultChildren = slotOrProp(slots.default, props.children)
       // The rendered label is the track's name unless an explicit labelledBy wins.
       const namedByLabel = props.labelledBy === undefined && hasLabel
       const labelId = namedByLabel ? nameId : undefined
@@ -129,6 +131,7 @@ export const ProgressBar = defineComponent({
             }),
           ],
         ),
+        ...defaultChildren,
       ])
     }
   },

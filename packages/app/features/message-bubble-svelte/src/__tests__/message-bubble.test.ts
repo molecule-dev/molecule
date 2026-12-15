@@ -103,6 +103,16 @@ describe('MessageMeta', () => {
     const markup = html(MessageMeta, { author: 'A', timestamp: 't', className: 'meta-cls' })
     expect(markup).toContain('meta-cls')
   })
+
+  it('renders children', () => {
+    const markup = html(MessageMeta, {
+      className: 'meta-custom',
+      children: raw('<span data-child="">Edited</span>'),
+    })
+    expect(markup).toContain('meta-custom')
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Edited')
+  })
 })
 
 describe('MessageAttachments', () => {
@@ -139,6 +149,16 @@ describe('MessageAttachments', () => {
     const markup = html(MessageAttachments, { attachments: [], className: 'att-cls' })
     expect(markup).toContain('att-cls')
   })
+
+  it('renders children', () => {
+    const markup = html(MessageAttachments, {
+      className: 'att-custom',
+      children: raw('<div data-child="">Custom attachment</div>'),
+    })
+    expect(markup).toContain('att-custom')
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Custom attachment')
+  })
 })
 
 describe('MessageReactions', () => {
@@ -171,6 +191,16 @@ describe('MessageReactions', () => {
   it('forwards className', () => {
     const markup = html(MessageReactions, { reactions: [], className: 'rx-cls' })
     expect(markup).toContain('rx-cls')
+  })
+
+  it('renders children', () => {
+    const markup = html(MessageReactions, {
+      className: 'rx-custom',
+      children: raw('<span data-child="">Custom chip</span>'),
+    })
+    expect(markup).toContain('rx-custom')
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Custom chip')
   })
 })
 
@@ -205,6 +235,17 @@ describe('ThreadIndicator', () => {
   it('forwards className', () => {
     const markup = html(ThreadIndicator, { replyCount: 1, className: 'thr-cls' })
     expect(markup).toContain('thr-cls')
+  })
+
+  it('renders children', () => {
+    const markup = html(ThreadIndicator, {
+      replyCount: 2,
+      className: 'thr-custom',
+      children: raw('<span data-child="">Unread</span>'),
+    })
+    expect(markup).toContain('thr-custom')
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Unread')
   })
 })
 
@@ -243,6 +284,23 @@ describe('MessageBubble', () => {
   it('forwards className', () => {
     const markup = html(MessageBubble, { message: msg('a'), className: 'bub-cls' })
     expect(markup).toContain('bub-cls')
+  })
+
+  it('renders children', () => {
+    const markup = html(MessageBubble, {
+      message: msg('a'),
+      className: 'bub-custom',
+      children: raw('<div data-child="">Extra bubble</div>'),
+    })
+    expect(markup).toContain('bub-custom')
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Extra bubble')
+
+    const composed = html(MessageBubble, {
+      isSelf: true,
+      children: raw('<p>Composed bubble</p>'),
+    })
+    expect(composed).toContain('Composed bubble')
   })
 })
 
@@ -289,6 +347,16 @@ describe('MessageList', () => {
     const markup = html(MessageList, { messages: [msg('a')], className: 'list-cls' })
     expect(markup).toContain('list-cls')
   })
+
+  it('renders children', () => {
+    const markup = html(MessageList, {
+      className: 'list-custom',
+      children: raw('<div data-child="">Typing indicator</div>'),
+    })
+    expect(markup).toContain('list-custom')
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Typing indicator')
+  })
 })
 
 describe('MessageComposer', () => {
@@ -327,5 +395,16 @@ describe('MessageComposer', () => {
   it('forwards className', () => {
     const markup = html(MessageComposer, { onSubmit: () => {}, className: 'comp-cls' })
     expect(markup).toContain('comp-cls')
+  })
+
+  it('renders children', () => {
+    const markup = html(MessageComposer, {
+      onSubmit: () => {},
+      className: 'comp-custom',
+      children: raw('<span data-child="">Voice</span>'),
+    })
+    expect(markup).toContain('comp-custom')
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Voice')
   })
 })

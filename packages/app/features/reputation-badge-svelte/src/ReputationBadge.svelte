@@ -15,7 +15,14 @@
   import { colorForLevel, DEFAULT_THRESHOLDS, levelForScore } from './levels.js'
   import type { ReputationBadgeProps } from './types.js'
 
-  let { score, level, thresholds, variant = 'compact', className }: ReputationBadgeProps = $props()
+  let {
+    score,
+    level,
+    thresholds,
+    variant = 'compact',
+    children,
+    className,
+  }: ReputationBadgeProps = $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
@@ -44,6 +51,11 @@
       >
       <Badge {color}>{label}</Badge>
     </div>
+    {#if typeof children === 'function'}
+      {@render children?.()}
+    {:else if children !== undefined && children !== null}
+      {children}
+    {/if}
   </div>
 {:else}
   <span
@@ -55,5 +67,10 @@
       >{formattedScore}</span
     >
     <Badge {color}>{label}</Badge>
+    {#if typeof children === 'function'}
+      {@render children?.()}
+    {:else if children !== undefined && children !== null}
+      {children}
+    {/if}
   </span>
 {/if}

@@ -84,6 +84,7 @@ export const PriceRangeSlider: Component<PriceRangeSliderProps> = (props) => {
         />
         <span class={cm.textSize('sm')}>{fmt(high())}</span>
       </div>
+      {props.children}
     </div>
   )
 }

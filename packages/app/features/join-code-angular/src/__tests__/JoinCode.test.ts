@@ -93,15 +93,17 @@ interface Mounted {
  * Mounts the join-code component through a JIT host template.
  *
  * @param props - The props object the template reads as `p['name']`.
+ * @param content - Optional inner template content projected into `<ng-content>`.
  * @returns The mounted host.
  */
-async function mount(props: Record<string, unknown> = {}): Promise<Mounted> {
+async function mount(props: Record<string, unknown> = {}, content = ''): Promise<Mounted> {
+  const template = content ? TEMPLATE.replace('></div>', `>${content}</div>`) : TEMPLATE
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
     imports: [JoinCode as Type<unknown>],
     changeDetection: ChangeDetectionStrategy.Eager,
-    template: TEMPLATE,
+    template,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -190,10 +192,11 @@ const mounted: Mounted[] = []
  * Mounts the component and registers it for teardown.
  *
  * @param props - The props to mount with.
+ * @param content - Optional inner template content projected into `<ng-content>`.
  * @returns The mounted host.
  */
-async function render(props: Record<string, unknown> = {}): Promise<Mounted> {
-  const m = await mount(props)
+async function render(props: Record<string, unknown> = {}, content = ''): Promise<Mounted> {
+  const m = await mount(props, content)
   mounted.push(m)
   return m
 }
@@ -358,5 +361,17 @@ describe('<JoinCode>', () => {
     expect(getSlot(1).value).toBe('E')
     expect(getSlot(2).value).toBe('L')
     expect(getSlot(3).value).toBe('L')
+  })
+
+  it('renders children and merges className onto the outer wrapper', async () => {
+    const m = await render(
+      { length: 4, className: 'custom-join-code' },
+      '<span data-testid="join-code-extra">Extra action</span>',
+    )
+    const group = m.host.querySelector('[role="group"]')
+    expect(group?.className).toContain('custom-join-code')
+    expect(group?.querySelector('[data-testid="join-code-extra"]')?.textContent).toBe(
+      'Extra action',
+    )
   })
 })

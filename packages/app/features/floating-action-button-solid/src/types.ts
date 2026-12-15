@@ -2,8 +2,8 @@ import type { JSX } from 'solid-js'
 
 /** Props for the {@link FloatingActionButton} component. */
 export interface FloatingActionButtonProps {
-  /** Icon rendered inside the FAB. */
-  icon: JSX.Element
+  /** Icon rendered inside the FAB. Optional when `children` is provided. */
+  icon?: JSX.Element
   /** Accessible label / tooltip text (usually `t('...')`). */
   label: string
   /** Click handler (mutually exclusive with `href`). */
@@ -18,4 +18,6 @@ export interface FloatingActionButtonProps {
   showTooltip?: boolean
   /** Extra classes. */
   className?: string
+  /** Optional custom content rendered inside the FAB. */
+  children?: JSX.Element
 }

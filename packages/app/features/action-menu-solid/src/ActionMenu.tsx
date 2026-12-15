@@ -155,6 +155,7 @@ export const ActionMenu: Component<ActionMenuProps> = (props) => {
           )}
         </ResolveNode>
       </Button>
+      {props.children}
       <Show when={open()}>
         <ul
           role="menu"

@@ -44,9 +44,9 @@ let nextTitleId = 0
   standalone: true,
   imports: [Button, Modal, NgTemplateOutlet],
   hostDirectives: [MolPlacement],
-  inputs: ['open', 'onClose', 'steps', 'onComplete', 'allowSkip', 'defaultStep'],
+  inputs: ['open', 'onClose', 'steps', 'onComplete', 'allowSkip', 'defaultStep', 'className'],
   // prettier-ignore
-  template: `<mol-modal [open]="open && total() > 0" (close)="close($event)" [attr.aria-labelledby]="titleId">@if (total() > 0) {<div [class]="cm().stack(4)">@if (hasMedia()) {<div [class]="mediaClasses()">@if (mediaTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl"></ng-container>} @else {{{ mediaText() }}}</div>}<h2 [id]="titleId" [class]="titleClasses()">@if (titleTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl"></ng-container>} @else {{{ titleText() }}}</h2><div [class]="bodyClasses()">@if (bodyTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl"></ng-container>} @else {{{ bodyText() }}}</div><footer [class]="footerClasses()"><div [class]="dotsClasses()">@for (s of steps; track s.id; let i = $index) {<span aria-hidden="true" [style.width]="'6px'" [style.height]="'6px'" [style.border-radius]="'50%'" [style.background]="dotBackground(i)"></span>}</div><div [class]="buttonsClasses()">@if (allowSkipEnabled() && !isLastStep()) {<button mol-button [variant]="'ghost'" [size]="'sm'" (click)="close($event)">{{ skipLabel() }}</button>}@if (stepIndex() > 0) {<button mol-button [variant]="'ghost'" [size]="'sm'" (click)="back()">{{ backLabel() }}</button>}<button mol-button [variant]="'solid'" [color]="'primary'" (click)="next()">{{ primaryLabel() }}</button></div></footer></div>}</mol-modal>`,
+  template: `<mol-modal [open]="open && total() > 0" (close)="close($event)" [attr.aria-labelledby]="titleId">@if (total() > 0) {<div [class]="contentClasses()">@if (hasMedia()) {<div [class]="mediaClasses()">@if (mediaTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl"></ng-container>} @else {{{ mediaText() }}}</div>}<h2 [id]="titleId" [class]="titleClasses()">@if (titleTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl"></ng-container>} @else {{{ titleText() }}}</h2><div [class]="bodyClasses()">@if (bodyTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl"></ng-container>} @else {{{ bodyText() }}}</div><ng-content></ng-content><footer [class]="footerClasses()"><div [class]="dotsClasses()">@for (s of steps; track s.id; let i = $index) {<span aria-hidden="true" [style.width]="'6px'" [style.height]="'6px'" [style.border-radius]="'50%'" [style.background]="dotBackground(i)"></span>}</div><div [class]="buttonsClasses()">@if (allowSkipEnabled() && !isLastStep()) {<button mol-button [variant]="'ghost'" [size]="'sm'" (click)="close($event)">{{ skipLabel() }}</button>}@if (stepIndex() > 0) {<button mol-button [variant]="'ghost'" [size]="'sm'" (click)="back()">{{ backLabel() }}</button>}<button mol-button [variant]="'solid'" [color]="'primary'" (click)="next()">{{ primaryLabel() }}</button></div></footer></div>}</mol-modal>`,
 })
 export class OnboardingModal implements OnInit {
   /** Whether the modal is open. */
@@ -61,6 +61,8 @@ export class OnboardingModal implements OnInit {
   allowSkip?: boolean
   /** Initial step index (React's `useState` initial value). */
   defaultStep?: number
+  /** Extra classes merged onto the modal content container. */
+  className?: string
 
   /**
    * The title heading's id, also the dialog's accessible name through
@@ -172,6 +174,14 @@ export class OnboardingModal implements OnInit {
   close(event?: unknown): void {
     if (event === undefined || event === null) this.onClose?.()
     else this.onClose?.(event)
+  }
+
+  /**
+   * The content container's class list (React's `cm.cn(cm.stack(4), className)`).
+   * @returns The class string.
+   */
+  contentClasses(): string {
+    return this.cm().cn(this.cm().stack(4), this.className)
   }
 
   /**

@@ -41,4 +41,6 @@ export interface SecretRowProps {
   maskChar?: string
   /** Extra classes. */
   className?: string
+  /** Additional content after the secret actions. */
+  children?: VNodeChild
 }

@@ -70,8 +70,9 @@ export const MiniCalendar = defineComponent({
     locale: String,
     isDisabled: Function as PropType<(date: Date) => boolean>,
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const { t } = useTranslation()
     // Read in the render function, so the formatted names follow a locale
     // switch. An explicit `locale` prop still wins.
@@ -193,6 +194,7 @@ export const MiniCalendar = defineComponent({
             )
           }),
         ]),
+        ...(slots.default?.() ?? (props.children != null ? [props.children] : [])),
       ])
     }
   },

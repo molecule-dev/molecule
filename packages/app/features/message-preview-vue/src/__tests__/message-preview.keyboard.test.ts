@@ -46,7 +46,15 @@ vi.mock('@molecule/app-vue', async (importOriginal) => {
 
 import { createApp, defineComponent, h } from 'vue'
 
-const { MessagePreview } = await import('../MessagePreview.js')
+const {
+  MessagePreview,
+  MessagePreviewAvatar,
+  MessagePreviewBody,
+  MessagePreviewHeader,
+  MessagePreviewName,
+  MessagePreviewText,
+  MessagePreviewTimestamp,
+} = await import('../MessagePreview.js')
 
 const apps: Array<{ unmount: () => void; host: HTMLElement }> = []
 
@@ -58,10 +66,13 @@ afterEach(() => {
 })
 
 /** Mounts a {@link MessagePreview} and returns the host element. */
-const mount = (props: Record<string, unknown>): HTMLElement => {
+const mount = (
+  props: Record<string, unknown>,
+  slots?: Record<string, () => unknown>,
+): HTMLElement => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(MessagePreview, props) }))
+  const app = createApp(defineComponent({ render: () => h(MessagePreview, props, slots) }))
   app.mount(host)
   apps.push({ unmount: () => app.unmount(), host })
   return host
@@ -103,5 +114,38 @@ describe('MessagePreview keyboard accessibility', () => {
   it('is not keyboard-interactive (no button role) when no onClick is given', () => {
     const host = mount({ name: 'Maya Patel', preview: 'Thanks!', timestamp: '2m' })
     expect(host.querySelector('[role="button"]')).toBeNull()
+  })
+
+  it('renders compound children directly inside the row without legacy wrappers', () => {
+    const host = mount(
+      { className: 'custom-row' },
+      {
+        default: () => [
+          h(MessagePreviewAvatar, { dataMolId: 'mp-avatar' }, () => 'MP'),
+          h(MessagePreviewBody, { className: 'custom-body', dataMolId: 'mp-body' }, () => [
+            h(MessagePreviewHeader, null, () => [
+              h(MessagePreviewName, null, () => 'Maya Patel'),
+              h(MessagePreviewTimestamp, null, () => '2m'),
+            ]),
+            h(MessagePreviewText, null, () => 'Thanks!'),
+          ]),
+        ],
+      },
+    )
+    expect(host.innerHTML).toContain('custom-row')
+    expect(host.innerHTML).toContain('custom-body')
+    expect(host.innerHTML).toContain('data-mol-id="mp-avatar"')
+    expect(host.innerHTML).toContain('data-mol-id="mp-body"')
+    expect(host.innerHTML).toContain('Maya Patel')
+    expect(host.innerHTML).toContain('Thanks!')
+    expect(host.querySelectorAll('.messagePreviewAvatar').length).toBe(0)
+  })
+
+  it('appends children after legacy message preview content', () => {
+    const host = mount(
+      { name: 'Maya Patel', preview: 'Thanks!', timestamp: '2m' },
+      { default: () => [h('em', null, 'Pinned')] },
+    )
+    expect(host.innerHTML).toMatch(/Maya Patel[\s\S]*Thanks![\s\S]*<em>Pinned<\/em>/)
   })
 })

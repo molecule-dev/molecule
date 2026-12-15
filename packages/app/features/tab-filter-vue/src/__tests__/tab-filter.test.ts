@@ -121,6 +121,35 @@ describe('TabFilter', () => {
     const markup = html({ tabs, activeId: 'all', onChange: () => {}, className: 'tf-cls' })
     expect(markup).toContain('tf-cls')
   })
+
+  it('renders custom children inside the tablist', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(
+            TabFilter,
+            { tabs, activeId: 'all', onChange: () => {} },
+            { default: () => h('span', { 'data-extra': 'slot' }, 'Extra') },
+          ),
+      }),
+    )
+    app.mount(host)
+    expect(host.innerHTML).toContain('data-extra="slot"')
+    expect(host.innerHTML).toContain('Extra')
+    app.unmount()
+    host.remove()
+
+    const propMarkup = html({
+      tabs,
+      activeId: 'all',
+      onChange: () => {},
+      children: h('span', { 'data-extra': 'prop' }, 'Extra prop'),
+    })
+    expect(propMarkup).toContain('data-extra="prop"')
+    expect(propMarkup).toContain('Extra prop')
+  })
 })
 
 it.each(['notes', 'drafts'])(

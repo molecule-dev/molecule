@@ -476,4 +476,18 @@ describe('<TrackLane>', () => {
     expect(container.querySelectorAll('[data-mol-id="track-lane-clip"]').length).toBe(0)
     expect(container.querySelector('[data-mol-id="track-lane-body"]')).not.toBeNull()
   })
+
+  it('merges className onto the root element', () => {
+    const container = mount({ clips: baseClips, className: 'custom-lane' })
+    const root = container.querySelector('[data-mol-id="track-lane"]')
+    expect(root?.className).toContain('custom-lane')
+  })
+
+  it('renders children when provided', () => {
+    const container = mount({
+      clips: baseClips,
+      children: <span data-testid="extra-lane">Extra</span>,
+    })
+    expect(container.querySelector('[data-testid="extra-lane"]')?.textContent).toBe('Extra')
+  })
 })

@@ -46,6 +46,7 @@ export const LogViewer = defineComponent({
     },
     className: { type: String, default: undefined },
     emptyState: null,
+    children: null,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -161,11 +162,11 @@ export const LogViewer = defineComponent({
     return (): VNode => {
       const empty = emptyChildren()
       if (props.entries.length === 0 && empty.length > 0) return h(Fragment, empty)
-      return h(
-        'div',
-        { class: cm.cn(cm.stack(1), props.className), role: 'log' },
-        props.entries.map(row),
-      )
+      const defaultChildren = toChildArray(slots.default ? slots.default() : props.children)
+      return h('div', { class: cm.cn(cm.stack(1), props.className), role: 'log' }, [
+        ...props.entries.map(row),
+        ...defaultChildren,
+      ])
     }
   },
 })

@@ -23,7 +23,7 @@ import {
 } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
-import { useTranslation } from '@molecule/app-vue'
+import { toChildArray, useTranslation } from '@molecule/app-vue'
 
 import { clamp, clampPan, composeFilterString } from './helpers.js'
 import { isImageElement } from './image-source.js'
@@ -74,9 +74,10 @@ export const ImageCanvas = defineComponent({
       type: Number,
       default: 512,
     },
+    children: { default: undefined },
     className: String,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -276,6 +277,11 @@ export const ImageCanvas = defineComponent({
       }
 
       const noteClass = cm.cn(cm.textSize('xs'), cm.sp('p', 2))
+      const defaultChildren = slots.default
+        ? toChildArray(slots.default())
+        : props.children !== undefined && props.children !== null
+          ? toChildArray(props.children)
+          : []
 
       return h(
         'div',
@@ -314,6 +320,7 @@ export const ImageCanvas = defineComponent({
                 errorLabel,
               )
             : null,
+          ...defaultChildren,
         ],
       )
     }

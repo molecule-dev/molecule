@@ -13,6 +13,8 @@
  * @module
  */
 
+import type { JSX } from 'solid-js'
+
 /**
  * Logical join operator at a group level.
  */
@@ -139,6 +141,8 @@ export interface RuleBuilderProps {
    * root rule. Output is a deterministic JSON-serializable structure.
    */
   onChange: (next: Rule) => void
+  /** Additional content rendered after the rule editor. */
+  children?: JSX.Element
   /** Optional extra root-level class. */
   className?: string
 }

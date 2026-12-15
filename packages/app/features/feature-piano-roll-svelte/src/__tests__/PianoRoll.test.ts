@@ -9,7 +9,7 @@
  */
 
 import '@molecule/app-framework-conformance/ui/setup'
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { getClassMap } from '@molecule/app-ui'
@@ -576,5 +576,19 @@ describe('<PianoRoll>', () => {
       expect(event.defaultPrevented).toBe(false)
     }
     expect(onNoteAdd).not.toHaveBeenCalled()
+  })
+
+  it('merges className onto the root element', () => {
+    const container = render({ notes: [], className: 'pr-custom' })
+    const root = container.querySelector('[data-mol-id="piano-roll"]')
+    expect(root?.className.split(' ')).toContain('pr-custom')
+  })
+
+  it('renders children when provided', () => {
+    const children = createRawSnippet(() => ({
+      render: () => '<div data-child="playhead">Playhead</div>',
+    }))
+    const container = render({ notes: [], children })
+    expect(container.querySelector('[data-child="playhead"]')?.textContent).toBe('Playhead')
   })
 })

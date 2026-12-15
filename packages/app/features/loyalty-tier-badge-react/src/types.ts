@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { ReactNode } from 'react'
+
 /** Standard loyalty tier rungs. */
 export type LoyaltyTier = 'bronze' | 'silver' | 'gold' | 'platinum'
 
@@ -32,4 +34,6 @@ export interface LoyaltyTierBadgeProps {
   dataMolId?: string
   /** Extra classes appended via the ClassMap `cn()` helper. */
   className?: string
+  /** Optional content rendered inside the badge body column. */
+  children?: ReactNode
 }

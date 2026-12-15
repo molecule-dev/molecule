@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import type { ReactNode } from 'react'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -56,7 +57,14 @@ vi.mock('@molecule/app-ui-react', async (importOriginal) => ({
   }) => createElement('div', { 'data-card': '', 'data-mol-id': molId, className, style }, children),
 }))
 
-const { IntegrationCard } = await import('../IntegrationCard.js')
+const {
+  IntegrationCard,
+  IntegrationCardIcon,
+  IntegrationCardBody,
+  IntegrationCardTitle,
+  IntegrationCardDescription,
+  IntegrationCardActions,
+} = await import('../index.js')
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(el)
 
@@ -65,6 +73,62 @@ beforeEach(() => {
 })
 
 describe('IntegrationCard', () => {
+  it('renders styled compound children directly inside the card', () => {
+    const host = document.createElement('div')
+    host.innerHTML = html(
+      <IntegrationCard className="card-style">
+        <IntegrationCardIcon className="region-style" dataMolId="Icon">
+          Icon
+        </IntegrationCardIcon>
+        <IntegrationCardBody className="region-style" dataMolId="Body">
+          Body
+        </IntegrationCardBody>
+        <IntegrationCardTitle className="region-style" dataMolId="Title">
+          Title
+        </IntegrationCardTitle>
+        <IntegrationCardDescription className="region-style" dataMolId="Description">
+          Description
+        </IntegrationCardDescription>
+        <IntegrationCardActions className="region-style" dataMolId="Actions">
+          Actions
+        </IntegrationCardActions>
+      </IntegrationCard>,
+    )
+    const card = host.firstElementChild!
+    expect(card.classList.contains('card-style')).toBe(true)
+    const regions = [...card.children]
+    expect(
+      regions.map((region) => [
+        region.localName,
+        region.getAttribute('data-mol-id'),
+        region.textContent?.trim(),
+      ]),
+    ).toEqual([
+      ['div', 'Icon', 'Icon'],
+      ['div', 'Body', 'Body'],
+      ['h3', 'Title', 'Title'],
+      ['p', 'Description', 'Description'],
+      ['div', 'Actions', 'Actions'],
+    ])
+    for (const [index, region] of regions.entries()) {
+      expect(region.classList.contains('region-style')).toBe(true)
+      expect(
+        region.classList.contains(['shrink0', 'flex1', 'textSize', 'textSize', 'flex'][index]!),
+      ).toBe(true)
+    }
+  })
+
+  it('keeps legacy content alongside composed children', () => {
+    const markup = html(
+      <IntegrationCard title="Calendar">
+        <strong>Details</strong>
+      </IntegrationCard>,
+    )
+    expect(markup).toContain('Calendar')
+    expect(markup).toContain('Not connected')
+    expect(markup).toContain('<strong>Details</strong>')
+  })
+
   it('renders the title inside an <h3>', () => {
     const markup = html(createElement(IntegrationCard, { title: 'Slack' }))
     expect(markup).toContain('<h3')

@@ -33,6 +33,7 @@ import { getClassMap, type OverlayTarget } from '@molecule/app-ui'
 import { Modal } from '@molecule/app-ui-vue'
 import { useThemeMode, useTranslation } from '@molecule/app-vue'
 
+import { childrenProp, content } from '../composition.js'
 import { useCoarsePointer, useNarrowViewport } from '../hooks/useViewport.js'
 
 /** An item in the quick picker list. */
@@ -52,6 +53,8 @@ export interface QuickPickerItem {
  * React prop names.
  */
 export interface QuickPickerProps {
+  /** Additional content rendered in the component. */
+  children?: VNodeChild
   /** Items to display and filter. */
   items: QuickPickerItem[]
   /** Placeholder text for the search input. */
@@ -89,6 +92,8 @@ export const QuickPicker = defineComponent({
   name: 'QuickPicker',
   inheritAttrs: false,
   props: {
+    className: String,
+    children: childrenProp,
     /** Items to display and filter. */
     items: { type: Array as PropType<QuickPickerItem[]>, required: true },
     /** Placeholder text for the search input. */
@@ -101,9 +106,8 @@ export const QuickPicker = defineComponent({
     loading: { type: Boolean, required: false, default: undefined },
     /** Pre-fill the search input. */
     initialQuery: { type: String, required: false, default: undefined },
-    className: { type: String, required: false, default: undefined },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const mode = useThemeMode()
@@ -192,7 +196,7 @@ export const QuickPicker = defineComponent({
           showCloseButton: false,
           centered: !narrow,
           'aria-label': t('ide.quickPicker.label', undefined, { defaultValue: 'Quick picker' }),
-          className: props.className,
+          className: cm.cn(props.className),
           style: narrow ? { maxHeight: 'min(60dvh, 480px)' } : undefined,
         },
         {
@@ -337,6 +341,7 @@ export const QuickPicker = defineComponent({
                       ),
                     ),
             ),
+            ...content(slots.default, props.children),
           ],
         },
       )

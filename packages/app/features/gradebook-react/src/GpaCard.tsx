@@ -23,6 +23,8 @@ export interface GpaCardProps {
   trendLabel?: ReactNode
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional custom content rendered inside the card. */
+  children?: ReactNode
 }
 
 /**
@@ -37,7 +39,7 @@ export interface GpaCardProps {
  * @returns The GPA hero card element.
  */
 export function GpaCard(props: GpaCardProps): JSX.Element {
-  const { gpa, scale, max, trend, trendLabel: trendLabelProp, className } = props
+  const { gpa, scale, max, trend, trendLabel: trendLabelProp, className, children } = props
   const trendLabel = slot(trendLabelProp)
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -114,6 +116,7 @@ export function GpaCard(props: GpaCardProps): JSX.Element {
             )}
           </Box>
         )}
+        {children}
       </Box>
     </Card>
   )

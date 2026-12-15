@@ -18,6 +18,7 @@
     onCardDragStart,
     headerActions,
     footer,
+    children,
     className,
   }: KanbanColumnProps = $props()
 
@@ -45,4 +46,9 @@
     {/each}
   </div>
   {#if footer}{@render footer?.()}{/if}
+  {#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
+  {/if}
 </section>

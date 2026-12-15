@@ -142,6 +142,7 @@
     now,
     className,
     dataMolId,
+    children,
   }: FileCardProps = $props()
 
   const { t } = useTranslation()
@@ -244,7 +245,7 @@
         data-mol-id="file-card-actions"
       >
         {@render actions?.()}
-      </PresentWhileContent>{/if}
+      </PresentWhileContent>{/if}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </div>{:else}<div
     role="group"
     aria-label={ariaLabel}
@@ -302,5 +303,5 @@
         data-mol-id="file-card-actions"
       >
         {@render actions?.()}
-      </PresentWhileContent>{/if}
+      </PresentWhileContent>{/if}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </div>{/if}

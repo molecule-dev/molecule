@@ -23,6 +23,11 @@ import { copyTextWithFallback } from '@molecule/app-clipboard'
 
 import CopyLinkField from '../CopyLinkField.svelte'
 import ShareLinkCard from '../ShareLinkCard.svelte'
+import ShareLinkCardDescription from '../ShareLinkCardDescription.svelte'
+import ShareLinkCardFooter from '../ShareLinkCardFooter.svelte'
+import ShareLinkCardHeader from '../ShareLinkCardHeader.svelte'
+import ShareLinkCardQr from '../ShareLinkCardQr.svelte'
+import ShareLinkCardTitle from '../ShareLinkCardTitle.svelte'
 
 const copyTextWithFallbackMock = vi.mocked(copyTextWithFallback)
 
@@ -189,5 +194,67 @@ describe('ShareLinkCard', () => {
     const card = host.querySelector('[data-mol-id="share-x"]')
     expect(card).not.toBeNull()
     expect(card?.getAttribute('class')).toContain('slc-cls')
+  })
+
+  it('renders children directly without requiring url', () => {
+    const host = render(ShareLinkCard, {
+      className: 'slc-custom',
+      dataMolId: 'share-custom',
+      children: raw('<span data-custom>Custom share</span>'),
+    })
+    expect(host.querySelector('[data-mol-id="share-custom"]')?.getAttribute('class')).toContain(
+      'slc-custom',
+    )
+    expect(host.querySelector('[data-custom]')?.textContent).toBe('Custom share')
+    expect(host.querySelector('input')).toBeNull()
+  })
+
+  it('renders children alongside legacy content', () => {
+    const host = render(ShareLinkCard, {
+      url: 'https://x.test/share',
+      children: raw('<em data-extra>Expires in 7 days</em>'),
+    })
+    expect(host.querySelector('input')?.getAttribute('value')).toBe('https://x.test/share')
+    expect(host.querySelector('[data-extra]')?.textContent).toBe('Expires in 7 days')
+  })
+
+  it('renders compound sub-components with children and className', () => {
+    const header = render(ShareLinkCardHeader, {
+      className: 'slc-hdr',
+      dataMolId: 'hdr',
+      children: 'Header',
+    })
+    const title = render(ShareLinkCardTitle, {
+      className: 'slc-title',
+      dataMolId: 'ttl',
+      children: 'Share',
+    })
+    const desc = render(ShareLinkCardDescription, {
+      className: 'slc-desc',
+      dataMolId: 'desc',
+      children: 'Anyone with the link',
+    })
+    const qr = render(ShareLinkCardQr, {
+      className: 'slc-qr',
+      dataMolId: 'qr',
+      children: 'QR',
+    })
+    const footer = render(ShareLinkCardFooter, {
+      className: 'slc-ftr',
+      dataMolId: 'ftr',
+      children: 'Done',
+    })
+    expect(header.querySelector('header[data-mol-id="hdr"]')?.getAttribute('class')).toContain(
+      'slc-hdr',
+    )
+    expect(title.querySelector('h3[data-mol-id="ttl"]')?.getAttribute('class')).toContain(
+      'slc-title',
+    )
+    expect(desc.querySelector('p[data-mol-id="desc"]')?.getAttribute('class')).toContain('slc-desc')
+    expect(qr.querySelector('div[data-mol-id="qr"]')?.getAttribute('class')).toContain('slc-qr')
+    expect(footer.querySelector('div[data-mol-id="ftr"]')?.getAttribute('class')).toContain(
+      'slc-ftr',
+    )
+    expect(desc.textContent).toContain('Anyone with the link')
   })
 })

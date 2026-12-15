@@ -36,6 +36,7 @@ export const KanbanCard: Component<KanbanCardProps> = (props) => {
         {props.card.footer ? (
           <div class={cm.cn(cm.flex({ align: 'center', gap: 'sm' }))}>{props.card.footer}</div>
         ) : null}
+        {props.children}
       </div>
     </Card>
   )

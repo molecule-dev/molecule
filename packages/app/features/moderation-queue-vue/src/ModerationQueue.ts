@@ -136,9 +136,10 @@ export const ModerationQueue = defineComponent({
     // Node-valued: `null` accepts any runtime type (a VNode or text), the way
     // Vue declares a slot-ish prop.
     emptyState: null,
+    children: null,
     className: String,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const selected = ref<Set<string>>(new Set())
@@ -399,6 +400,7 @@ export const ModerationQueue = defineComponent({
     }
 
     return (): VNode => {
+      const children = slots.default?.() ?? (props.children != null ? [props.children] : [])
       if (props.loading) {
         return h(
           'div',
@@ -418,6 +420,7 @@ export const ModerationQueue = defineComponent({
               null,
               t('moderationQueue.loading', {}, { defaultValue: 'Loading moderation queue…' }),
             ),
+            ...children,
           ],
         )
       }
@@ -442,6 +445,7 @@ export const ModerationQueue = defineComponent({
                   { class: cm.cn(cm.textSize('sm')) },
                   t('moderationQueue.empty', {}, { defaultValue: 'No items awaiting moderation.' }),
                 ),
+            ...children,
           ],
         )
       }
@@ -588,6 +592,7 @@ export const ModerationQueue = defineComponent({
             },
             props.items.map(row),
           ),
+          ...children,
         ],
       )
     }

@@ -98,7 +98,7 @@ export const OnboardingModal: Component<OnboardingModalProps> = (props) => {
   return (
     <Show when={props.steps.length > 0}>
       <Modal open={props.open} onClose={close} aria-labelledby={titleId}>
-        <div class={cm.stack(4)}>
+        <div class={cm.cn(cm.stack(4), props.className)}>
           <Show when={hasMedia()}>
             <div class={cm.flex({ align: 'center', justify: 'center' })}>{current().media}</div>
           </Show>
@@ -106,6 +106,7 @@ export const OnboardingModal: Component<OnboardingModalProps> = (props) => {
             {current().title}
           </h2>
           <div class={cm.textSize('sm')}>{current().body}</div>
+          {props.children}
           <footer class={cm.flex({ align: 'center', justify: 'between', gap: 'sm' })}>
             <div class={cm.flex({ align: 'center', gap: 'xs' })}>
               <For each={props.steps}>

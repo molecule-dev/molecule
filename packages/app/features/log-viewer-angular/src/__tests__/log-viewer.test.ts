@@ -202,6 +202,16 @@ describe('LogViewer', () => {
     expect(m.host.innerHTML).toContain('lv-cls')
   })
 
+  it('renders children and merges className onto the list wrapper', async () => {
+    const m = await render(
+      `<mol-log-viewer ${BINDINGS}><div data-testid="lv-footer">Load more</div></mol-log-viewer>`,
+      { entries, className: 'lv-custom' },
+    )
+    expect(m.host.innerHTML).toContain('lv-custom')
+    expect(m.host.innerHTML).toContain('data-testid="lv-footer"')
+    expect(m.host.innerHTML).toContain('Load more')
+  })
+
   it('keeps a consumer list in order when an item is inserted in the middle of emptyState', async () => {
     const m = await render(
       `<mol-log-viewer [entries]="p['entries']"><ng-container ngProjectAs="[slot=emptyState]">@for (x of p['xs']; track x) {<b>{{ x }}</b>}</ng-container></mol-log-viewer>`,

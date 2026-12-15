@@ -25,16 +25,18 @@ import type { MessageAttachment } from './types.js'
   selector: 'div[mol-message-attachments]',
   standalone: true,
   imports: [NgTemplateOutlet],
-  inputs: ['attachments', 'className'],
+  inputs: ['children', 'attachments', 'className'],
   host: {
     '[class]': 'classes()',
   },
   // prettier-ignore
-  template: `@for (attachment of attachments; track attachment.id) {<div [class]="rowClasses()">@if (iconTemplate(attachment); as iconTpl) {<ng-container [ngTemplateOutlet]="iconTpl" />}@else if (hasText(attachment.icon)) {{{ textOf(attachment.icon) }}}<span [class]="nameClasses()"><span [class]="nameTextClasses()">{{ attachment.name }}</span>@if (attachment.size) {<span [class]="sizeClasses()">{{ attachment.size }}</span>}</span>@if (actionTemplate(attachment); as actionTpl) {<ng-container [ngTemplateOutlet]="actionTpl" />}@else if (hasText(attachment.action)) {{{ textOf(attachment.action) }}}</div>}`,
+  template: `@for (attachment of attachments ?? []; track attachment.id) {<div [class]="rowClasses()">@if (iconTemplate(attachment); as iconTpl) {<ng-container [ngTemplateOutlet]="iconTpl" />}@else if (hasText(attachment.icon)) {{{ textOf(attachment.icon) }}}<span [class]="nameClasses()"><span [class]="nameTextClasses()">{{ attachment.name }}</span>@if (attachment.size) {<span [class]="sizeClasses()">{{ attachment.size }}</span>}</span>@if (actionTemplate(attachment); as actionTpl) {<ng-container [ngTemplateOutlet]="actionTpl" />}@else if (hasText(attachment.action)) {{{ textOf(attachment.action) }}}</div>}<ng-content></ng-content>@if (childrenTemplate(); as childrenTpl) {<ng-container [ngTemplateOutlet]="childrenTpl" />}@else if (hasText(children)) {{{ textOf(children) }}}`,
 })
 export class MessageAttachments {
+  /** Composable children rendered inside the attachment list. */
+  children?: TemplateRef<unknown> | string | null
   /** The attachments to render, in order. */
-  attachments: MessageAttachment[] = []
+  attachments?: MessageAttachment[] = []
   /** Extra classes on the outer wrapper. */
   className?: string
 
@@ -102,6 +104,14 @@ export class MessageAttachments {
    */
   actionTemplate(attachment: MessageAttachment): TemplateRef<unknown> | null {
     return isTemplate(attachment.action) ? attachment.action : null
+  }
+
+  /**
+   * The children input as a template, when supplied as one.
+   * @returns The template, or null.
+   */
+  childrenTemplate(): TemplateRef<unknown> | null {
+    return isTemplate(this.children) ? this.children : null
   }
 
   /**

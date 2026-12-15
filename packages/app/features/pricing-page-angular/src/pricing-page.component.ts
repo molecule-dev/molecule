@@ -101,6 +101,7 @@ import type { PricingPagePeriod, PricingPageProps } from './types.js'
         <p [class]="cm.formError" role="alert" data-mol-id="pricing-page-checkout-error">{{ t('pricingPage.checkoutError', undefined, { defaultValue: 'Could not start checkout. Please try again.' }) }}</p>
       }
     }
+    <ng-content></ng-content>
   `,
 })
 export class PricingPage implements OnInit, PricingPageProps {

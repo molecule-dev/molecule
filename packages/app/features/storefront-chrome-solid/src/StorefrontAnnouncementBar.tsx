@@ -55,6 +55,7 @@ export const StorefrontAnnouncementBar: Component<StorefrontAnnouncementBarProps
     >
       {props.message}
       {cta()}
+      {props.children}
     </div>
   )
 }

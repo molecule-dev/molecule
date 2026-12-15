@@ -30,6 +30,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 }))
 
 import { FilterPill } from '../FilterPill.jsx'
+import { SegmentedControl } from '../SegmentedControl.jsx'
 
 /** Disposers of rendered roots, run after each test. */
 const disposers: Array<() => void> = []
@@ -69,5 +70,62 @@ describe('FilterPill panel', () => {
     const pill = openPill(['One', 'Two'].map((row) => <span>{row}</span>))
     expect(pill.children).toHaveLength(2)
     expect(pill.children[1]?.textContent).toBe('OneTwo')
+  })
+
+  it('merges className onto the pill root', () => {
+    const host = document.createElement('div')
+    host.setAttribute('data-test-host', '')
+    document.body.appendChild(host)
+    disposers.push(render(() => <FilterPill label="Price" className="fp-extra" />, host))
+    const pill = host.firstElementChild as HTMLElement
+    expect(pill.className.split(/\s+/)).toContain('fp-extra')
+  })
+})
+
+describe('SegmentedControl', () => {
+  it('renders children inside the tablist', () => {
+    const host = document.createElement('div')
+    host.setAttribute('data-test-host', '')
+    document.body.appendChild(host)
+    disposers.push(
+      render(
+        () => (
+          <SegmentedControl
+            options={[{ value: 'buy', label: 'Buy' }]}
+            value="buy"
+            onChange={() => {}}
+          >
+            <span data-child="badge">New</span>
+          </SegmentedControl>
+        ),
+        host,
+      ),
+    )
+    const tablist = host.querySelector('[role="tablist"]') as HTMLElement
+    const child = tablist.querySelector('[data-child="badge"]') as HTMLElement
+    expect(child).not.toBeNull()
+    expect(child.textContent).toBe('New')
+    expect(child.parentElement).toBe(tablist)
+  })
+
+  it('merges className onto the tablist root', () => {
+    const host = document.createElement('div')
+    host.setAttribute('data-test-host', '')
+    document.body.appendChild(host)
+    disposers.push(
+      render(
+        () => (
+          <SegmentedControl
+            options={[{ value: 'buy', label: 'Buy' }]}
+            value="buy"
+            onChange={() => {}}
+            className="sc-extra"
+          />
+        ),
+        host,
+      ),
+    )
+    const tablist = host.querySelector('[role="tablist"]') as HTMLElement
+    expect(tablist.className.split(/\s+/)).toContain('sc-extra')
   })
 })

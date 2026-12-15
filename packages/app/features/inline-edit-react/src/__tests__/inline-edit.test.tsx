@@ -89,4 +89,17 @@ describe('InlineEdit (read state)', () => {
     )
     expect(markup).toContain('ie-cls')
   })
+
+  it('renders children in the read state', () => {
+    const markup = html(
+      createElement(
+        InlineEdit,
+        { value: 'Hello', onSubmit: () => {} },
+        createElement('span', { 'data-child': '' }, 'Edit icon'),
+      ),
+    )
+    expect(markup).toContain('Hello')
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Edit icon')
+  })
 })

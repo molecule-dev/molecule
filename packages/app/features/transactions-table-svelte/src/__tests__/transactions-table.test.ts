@@ -8,7 +8,7 @@
  * @module
  */
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // A ClassMap proxy echoing each accessed member back as its token (e.g.
@@ -35,8 +35,17 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-import TransactionsTable from '../TransactionsTable.svelte'
+import {
+  TransactionsTable,
+  TransactionsTableBody,
+  TransactionsTableEmpty,
+  TransactionsTableError,
+  TransactionsTableFooter,
+  TransactionsTableHeader,
+} from '../components.js'
 import type { TransactionRowData, TransactionsTableProps } from '../types.js'
+
+const raw = (html: string): Snippet => createRawSnippet(() => ({ render: () => html }))
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -171,5 +180,81 @@ describe('TransactionsTable', () => {
 
   it('renders a footer after the table', () => {
     expect(markup({ transactions: rows, footer: 'Page 1' })).toContain('Page 1')
+  })
+
+  it('renders children without the default table when transactions is omitted and merges className', () => {
+    const html = markup({
+      className: 'composed-table',
+      children: raw('<div data-custom="">Custom ledger</div>'),
+    })
+    expect(html).toContain('composed-table')
+    expect(html).toContain('data-custom=""')
+    expect(html).toContain('Custom ledger')
+    expect(html).not.toContain('<table')
+  })
+
+  it('renders compound sub-components with className and dataMolId', () => {
+    const parts = [
+      {
+        comp: TransactionsTableHeader,
+        props: { className: 'hdr-cls', dataMolId: 'tx-hdr', children: 'Ledger Header' },
+      },
+      {
+        comp: TransactionsTableBody,
+        props: { className: 'body-cls', dataMolId: 'tx-body', children: 'Ledger Body' },
+      },
+      {
+        comp: TransactionsTableEmpty,
+        props: { className: 'empty-cls', dataMolId: 'tx-empty', children: 'No Entries' },
+      },
+      {
+        comp: TransactionsTableError,
+        props: { className: 'err-cls', dataMolId: 'tx-err', children: 'Load Failed' },
+      },
+      {
+        comp: TransactionsTableFooter,
+        props: { className: 'ftr-cls', dataMolId: 'tx-ftr', children: 'Page 1 of 3' },
+      },
+    ]
+    const html = parts
+      .map(({ comp, props }) => {
+        const host = document.createElement('div')
+        document.body.appendChild(host)
+        const instance = mount(comp, { target: host, props })
+        flushSync()
+        const out = host.innerHTML
+        void unmount(instance)
+        host.remove()
+        return out
+      })
+      .join('')
+    expect(html).toContain('data-mol-id="tx-hdr"')
+    expect(html).toContain('hdr-cls')
+    expect(html).toContain('Ledger Header')
+    expect(html).toContain('data-mol-id="tx-body"')
+    expect(html).toContain('body-cls')
+    expect(html).toContain('Ledger Body')
+    expect(html).toContain('data-mol-id="tx-empty"')
+    expect(html).toContain('empty-cls')
+    expect(html).toContain('No Entries')
+    expect(html).toContain('data-mol-id="tx-err"')
+    expect(html).toContain('role="alert"')
+    expect(html).toContain('err-cls')
+    expect(html).toContain('Load Failed')
+    expect(html).toContain('data-mol-id="tx-ftr"')
+    expect(html).toContain('ftr-cls')
+    expect(html).toContain('Page 1 of 3')
+  })
+
+  it('appends custom children alongside transactions data', () => {
+    const html = markup({
+      transactions: [rows[0]],
+      className: 'mixed-table',
+      children: raw('<p data-summary="">1 row shown</p>'),
+    })
+    expect(html).toContain('mixed-table')
+    expect(html).toContain('Groceries')
+    expect(html).toContain('data-summary=""')
+    expect(html).toContain('1 row shown')
   })
 })

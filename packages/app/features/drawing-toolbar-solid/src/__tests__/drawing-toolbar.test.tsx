@@ -119,4 +119,21 @@ describe('DrawingToolbar', () => {
     })
     expect(markup).toContain('dt-cls')
   })
+
+  it('renders children after the tool buttons', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <DrawingToolbar tools={tools} selectedId="select" onSelect={() => {}}>
+            <span data-child="stroke">2px</span>
+          </DrawingToolbar>
+        ),
+        container,
+      ),
+    )
+    expect(container.innerHTML).toContain('data-child="stroke"')
+    expect(container.innerHTML).toContain('2px')
+  })
 })

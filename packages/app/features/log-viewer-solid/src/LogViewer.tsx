@@ -180,6 +180,7 @@ export const LogViewer: Component<LogViewerProps> = (props) => {
           fallback={
             <div class={cm.cn(cm.stack(1), props.className)} role="log">
               <For each={keyedRows()}>{(record) => row(record)}</For>
+              {props.children}
             </div>
           }
         >

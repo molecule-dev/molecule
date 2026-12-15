@@ -2,8 +2,12 @@
  * Leaderboard row.
  *
  * Exports `<LeaderboardRow>` — rank + avatar + name + score with optional
- * rank-delta indicator, subtitle, and current-user highlight. Props: `rank`,
- * `name`, `score`, `avatarSrc?`, `rankDelta?`, `subtitle?`, `isMe?`, `onClick?`,
+ * rank-delta indicator, subtitle, and current-user highlight. Pass `children`
+ * to compose custom row content without legacy slot props, or combine with
+ * `LeaderboardRowRank`, `LeaderboardRowBody`, `LeaderboardRowName`,
+ * `LeaderboardRowSubtitle`, and `LeaderboardRowScore` (each accepts `children`,
+ * `className`, and `dataMolId`). Props: `children?`, `rank?`, `name?`,
+ * `score?`, `avatarSrc?`, `rankDelta?`, `subtitle?`, `isMe?`, `onClick?`,
  * `className?`.
  *
  * @remarks

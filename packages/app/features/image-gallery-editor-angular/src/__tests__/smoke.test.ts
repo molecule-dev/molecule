@@ -109,6 +109,7 @@ vi.mock('@molecule/app-ui-angular', async () => {
 })
 
 const { ImageGalleryEditor } = await import('../image-gallery-editor.component.js')
+const { ImageGalleryEditorStatus } = await import('../index.js')
 
 /** A mounted spec host: its DOM, a re-render tick, and a teardown. */
 interface Mounted {
@@ -124,16 +125,19 @@ interface Mounted {
  * Mounts the editor through a JIT host template, written exactly the way an
  * Angular app would write it, with the given props.
  *
- * @param props - The props the host binds (over a `slots: [null]` base).
+ * @param props - The props the host binds.
+ * @param composed - Mount the editor with a projected status and no slot array.
  * @returns The mounted host.
  */
-async function mount(props: Record<string, unknown>): Promise<Mounted> {
+async function mount(props: Record<string, unknown>, composed = false): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [ImageGalleryEditor as Type<unknown>],
+    imports: [ImageGalleryEditor as Type<unknown>, ...(composed ? [ImageGalleryEditorStatus] : [])],
     changeDetection: ChangeDetectionStrategy.Eager,
-    template: `<section mol-image-gallery-editor [slots]="p['slots'] ?? [null]" [onPickFiles]="p['onPickFiles']" [maxImages]="p['maxImages']" [header]="p['header']" [counter]="p['counter']" [dropZoneTitle]="p['dropZoneTitle']" [dropZoneHint]="p['dropZoneHint']" [confirmRemoveMessage]="p['confirmRemoveMessage']" [statusMessage]="p['statusMessage']" [emptySlotIcon]="p['emptySlotIcon']" (change)="p['onChange'] && p['onChange']($event)"></section>`,
+    template: composed
+      ? '<section mol-image-gallery-editor className="custom-gallery"><p mol-image-gallery-editor-status className="custom-status" dataMolId="save-state">Saved</p></section>'
+      : `<section mol-image-gallery-editor [slots]="p['slots']" [onPickFiles]="p['onPickFiles']" [maxImages]="p['maxImages']" [header]="p['header']" [counter]="p['counter']" [dropZoneTitle]="p['dropZoneTitle']" [dropZoneHint]="p['dropZoneHint']" [confirmRemoveMessage]="p['confirmRemoveMessage']" [statusMessage]="p['statusMessage']" [emptySlotIcon]="p['emptySlotIcon']" (change)="p['onChange'] && p['onChange']($event)"></section>`,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -193,6 +197,22 @@ function ownClasses(markup: string): string[] {
 
 describe('ImageGalleryEditor', () => {
   const baseSlots: (string | null)[] = [null, 'https://img/1.png', null]
+
+  it('keeps the default file picker when both slots and children are omitted', async () => {
+    const markup = await html({})
+    expect(markup).toContain('data-mol-id="image-gallery-editor-dropzone"')
+    expect(markup).toContain('type="file"')
+    expect(markup).not.toContain('data-mol-id="image-gallery-editor-slot-')
+  })
+
+  it('renders a styled compound child directly inside a custom gallery', async () => {
+    mounted = await mount({}, true)
+    const status = mounted.host.querySelector(
+      'section.custom-gallery > p.custom-status.cm-textMuted[data-mol-id="save-state"]',
+    )
+    expect(status?.textContent).toBe('Saved')
+    expect(mounted.host.querySelector('section')?.childElementCount).toBe(1)
+  })
 
   it('module imports without throwing', async () => {
     const mod = await import('../index.js')

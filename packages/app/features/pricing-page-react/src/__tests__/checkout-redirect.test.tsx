@@ -50,6 +50,7 @@ vi.mock('@molecule/app-billing-react', async (importOriginal) => ({
   }),
 }))
 
+const { PlanUpdatedPage } = await import('../PlanUpdatedPage.js')
 const { PricingPage } = await import('../PricingPage.js')
 
 const proTier = {
@@ -111,5 +112,47 @@ describe('PricingPage checkout redirect safety', () => {
         value: originalLocation,
       })
     }
+  })
+})
+
+describe('Pricing page composition', () => {
+  it('renders PricingPage children and applies className to the root', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    host = document.createElement('div')
+    root = createRoot(host)
+    await act(async () => {
+      root?.render(
+        createElement(
+          PricingPage,
+          { tiers: [], className: 'custom-page' },
+          createElement('p', { 'data-composed': '' }, 'Billing details'),
+        ),
+      )
+    })
+
+    const section = host.querySelector('[data-mol-id="pricing-page"]')
+    expect(section?.classList.contains('custom-page')).toBe(true)
+    expect(section?.lastElementChild?.matches('[data-composed]')).toBe(true)
+    expect(section?.lastElementChild?.textContent).toBe('Billing details')
+  })
+
+  it('renders PlanUpdatedPage children and applies className to the root', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    host = document.createElement('div')
+    root = createRoot(host)
+    await act(async () => {
+      root?.render(
+        createElement(
+          PlanUpdatedPage,
+          { className: 'custom-page' },
+          createElement('p', { 'data-composed': '' }, 'Receipt details'),
+        ),
+      )
+    })
+
+    const section = host.querySelector('[data-mol-id="plan-updated-page"]')
+    expect(section?.classList.contains('custom-page')).toBe(true)
+    expect(section?.lastElementChild?.matches('[data-composed]')).toBe(true)
+    expect(section?.lastElementChild?.textContent).toBe('Receipt details')
   })
 })

@@ -88,15 +88,16 @@ interface Mounted {
  * app would write it.
  *
  * @param props - The props object the template reads as `p['name']`.
+ * @param content - Optional projected child markup.
  * @returns The mounted host.
  */
-async function mountHost(props: VideoTimelineProps): Promise<Mounted> {
+async function mountHost(props: VideoTimelineProps, content = ''): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
     imports: [VideoTimeline as Type<unknown>],
     changeDetection: ChangeDetectionStrategy.Eager,
-    template: TEMPLATE,
+    template: content ? TEMPLATE.replace('</div>', `${content}</div>`) : TEMPLATE,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -136,10 +137,11 @@ const mounted: Mounted[] = []
  * Mounts a `VideoTimeline` with the given props.
  *
  * @param props - Component props.
+ * @param content - Optional projected child markup.
  * @returns The host element.
  */
-const render = async (props: VideoTimelineProps): Promise<HTMLElement> => {
-  const m = await mountHost(props)
+const render = async (props: VideoTimelineProps, content = ''): Promise<HTMLElement> => {
+  const m = await mountHost(props, content)
   mounted.push(m)
   return m.host
 }
@@ -952,5 +954,25 @@ describe('<VideoTimeline>', () => {
     const name = container.querySelector('[data-mol-id="track-lane-name"]')
     // Default English fallback for `subtitle`.
     expect(name?.textContent?.trim()).toBe('Subtitle')
+  })
+
+  it('renders custom children inside the root element', async () => {
+    const container = await render(
+      { tracks: baseTracks, currentTime: 0, duration: 60 },
+      '<div data-testid="timeline-child">Footer bar</div>',
+    )
+    const root = container.querySelector('[data-mol-id="video-timeline"]')
+    expect(root?.querySelector('[data-testid="timeline-child"]')?.textContent).toBe('Footer bar')
+  })
+
+  it('merges className onto the root element', async () => {
+    const container = await render({
+      tracks: baseTracks,
+      currentTime: 0,
+      duration: 60,
+      className: 'custom-timeline',
+    })
+    const root = container.querySelector('[data-mol-id="video-timeline"]')
+    expect(root?.className).toContain('custom-timeline')
   })
 })

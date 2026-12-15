@@ -98,7 +98,14 @@ vi.mock('@molecule/app-ui-angular', async (importOriginal) => {
   }
 })
 
-const { IntegrationCard } = await import('../integration-card.component.js')
+const {
+  IntegrationCard,
+  IntegrationCardIcon,
+  IntegrationCardBody,
+  IntegrationCardTitle,
+  IntegrationCardDescription,
+  IntegrationCardActions,
+} = await import('../index.js')
 
 /** A mounted spec host: its DOM, a props setter, and a teardown. */
 interface Mounted {
@@ -122,7 +129,14 @@ async function mount(props: Record<string, unknown>, content = ''): Promise<Moun
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [IntegrationCard],
+    imports: [
+      IntegrationCard,
+      IntegrationCardIcon,
+      IntegrationCardBody,
+      IntegrationCardTitle,
+      IntegrationCardDescription,
+      IntegrationCardActions,
+    ],
     changeDetection: ChangeDetectionStrategy.Eager,
     template: `<div
       mol-integration-card
@@ -190,6 +204,46 @@ afterEach(async () => {
 })
 
 describe('IntegrationCard', () => {
+  it('renders styled compound children directly inside the card', async () => {
+    const m = await render(
+      { className: 'card-style' },
+      `<div mol-integration-card-icon [className]="'region-style'" dataMolId="Icon">Icon</div>
+<div mol-integration-card-body [className]="'region-style'" dataMolId="Body">Body</div>
+<h3 mol-integration-card-title [className]="'region-style'" dataMolId="Title">Title</h3>
+<p mol-integration-card-description [className]="'region-style'" dataMolId="Description">Description</p>
+<div mol-integration-card-actions [className]="'region-style'" dataMolId="Actions">Actions</div>`,
+    )
+    const card = m.host.firstElementChild!
+    expect(card.classList.contains('card-style')).toBe(true)
+    const regions = [...card.children]
+    expect(
+      regions.map((region) => [
+        region.localName,
+        region.getAttribute('data-mol-id'),
+        region.textContent?.trim(),
+      ]),
+    ).toEqual([
+      ['div', 'Icon', 'Icon'],
+      ['div', 'Body', 'Body'],
+      ['h3', 'Title', 'Title'],
+      ['p', 'Description', 'Description'],
+      ['div', 'Actions', 'Actions'],
+    ])
+    for (const [index, region] of regions.entries()) {
+      expect(region.classList.contains('region-style')).toBe(true)
+      expect(
+        region.classList.contains(['shrink0', 'flex1', 'textSize', 'textSize', 'flex'][index]!),
+      ).toBe(true)
+    }
+  })
+
+  it('keeps legacy content alongside composed children', async () => {
+    const markup = (await render({ title: 'Calendar' }, '<strong>Details</strong>')).host.innerHTML
+    expect(markup).toContain('Calendar')
+    expect(markup).toContain('Not connected')
+    expect(markup).toContain('<strong>Details</strong>')
+  })
+
   it('renders the title inside an <h3>', async () => {
     const m = await render({ title: 'Slack' })
     expect(m.host.innerHTML).toContain('<h3')

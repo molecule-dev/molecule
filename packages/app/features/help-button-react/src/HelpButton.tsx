@@ -28,6 +28,8 @@ export interface HelpButtonProps {
   hasNotification?: boolean
   /** Extra classes. */
   className?: string
+  /** Optional custom content rendered inside the button (replaces the default "?" glyph). */
+  children?: ReactNode
 }
 
 const SIZE_MAP = { sm: 40, md: 52, lg: 64 } as const
@@ -49,8 +51,10 @@ export function HelpButton({
   position = 'bottom-right',
   hasNotification,
   className,
+  children,
 }: HelpButtonProps): ReactElement {
   const icon = slot(iconProp)
+  const childContent = slot(children)
   const cm = getClassMap()
   const { t } = useTranslation()
   const [hovered, setHovered] = useState(false)
@@ -78,7 +82,9 @@ export function HelpButton({
       )}
       webStyle={{ width: '100%', height: '100%' }}
     >
-      {icon ?? (
+      {icon}
+      {childContent}
+      {icon == null && childContent == null && (
         <Text as="span" aria-hidden webStyle={{ fontSize: dim * 0.45, fontWeight: 700 }}>
           ?
         </Text>

@@ -46,6 +46,27 @@ afterEach(async () => {
 })
 
 describe('NotificationCenter', () => {
+  it('renders children between the list and footer in the styled panel', () => {
+    const root = host({
+      items,
+      onViewAll: () => {},
+      className: 'custom',
+      children: raw('<b>More</b>'),
+    }).firstElementChild
+    expect(root?.classList.contains('custom')).toBe(true)
+    expect(root?.className).toContain(cm.stack(0))
+    expect(root?.querySelector(':scope > ul + b + footer')?.tagName).toBe('FOOTER')
+    expect(root?.querySelector(':scope > b')?.textContent).toBe('More')
+  })
+
+  it('keeps the empty state visible beside composed panel content', async () => {
+    const root = host({ items: [], emptyState: '', children: raw('<b>More</b>') }).firstElementChild
+    await Promise.resolve()
+    flushSync()
+    expect(root?.querySelector(':scope > div')?.textContent?.trim()).toBe('No notifications')
+    expect(root?.querySelector(':scope > div + b')?.textContent).toBe('More')
+  })
+
   it('renders the default title and a custom title', () => {
     expect(render({ items })).toContain('Notifications')
     expect(render({ items, title: 'Alerts' })).toContain('Alerts')

@@ -4,17 +4,34 @@
  * @module
  */
 
-import { Component, ElementRef, inject, ViewChild } from '@angular/core'
+import { Component, Directive, ElementRef, inject, ViewChild } from '@angular/core'
 
 import {
   MolPlacement,
   placeContent,
   setElementPresent,
+  slotElement,
   type SlotReader,
   usePlacement,
 } from '@molecule/app-angular'
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
+
+import type {
+  LeaderboardListActionsProps,
+  LeaderboardListBodyProps,
+  LeaderboardListEmptyStateProps,
+  LeaderboardListHeaderProps,
+  LeaderboardListTitleProps,
+} from './types.js'
+
+const regionSelector = [
+  '[mol-leaderboard-list-header]',
+  '[mol-leaderboard-list-title]',
+  '[mol-leaderboard-list-actions]',
+  '[mol-leaderboard-list-body]',
+  '[mol-leaderboard-list-empty-state]',
+].join(',')
 
 /**
  * LeaderboardList component.
@@ -65,6 +82,7 @@ export class LeaderboardList {
 
   /** The component host, the parent the bare `emptyState` renders in. */
   private readonly host = inject(ElementRef<HTMLElement>)
+  private readonly compoundChildren = new WeakSet<Node>()
 
   constructor() {
     usePlacement((hasContent) => this.reconcile(hasContent))
@@ -127,6 +145,13 @@ export class LeaderboardList {
     const hasTitle = hasContent(title)
     const hasActions = hasContent(actions)
     const hasChildren = hasContent(list)
+    const hasRegion = hasContent.nodes(list).some((node) => {
+      const element = slotElement(node)
+      // A lazy child can temporarily unstamp as its anchor moves to the outer stack.
+      if (element?.matches(regionSelector)) this.compoundChildren.add(node)
+      else if (element) this.compoundChildren.delete(node)
+      return this.compoundChildren.has(node)
+    })
 
     setElementPresent(header, hasTitle || hasActions)
     setElementPresent(title, hasTitle)
@@ -136,7 +161,8 @@ export class LeaderboardList {
       placeContent(actions, header, actions)
       setElementPresent(actions, false)
     }
-    setElementPresent(list, hasChildren)
+    placeContent(list, hasRegion ? this.host.nativeElement : null, list)
+    setElementPresent(list, hasChildren && !hasRegion)
     // React renders `emptyState` bare in place of the list.
     if (empty) {
       if (hasChildren) {
@@ -149,3 +175,102 @@ export class LeaderboardList {
     }
   }
 }
+
+/** Host bindings shared by the compound regions. */
+@Directive({
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+})
+abstract class LeaderboardListRegion {
+  /** Extra classes on the region. */
+  className?: string
+  /** Stable element identifier. */
+  dataMolId?: string
+
+  /**
+   * Merges the region's default classes and consumer classes.
+   * @returns The region classes, including caller styles.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(this.regionClasses(cm), this.className)
+  }
+
+  /**
+   * Allows styled regions to supply their default classes.
+   * @param _cm - The active ClassMap.
+   * @returns The default region classes, when the region has its own styling.
+   */
+  protected regionClasses(_cm: UIClassMap): string | undefined {
+    return undefined
+  }
+}
+
+/** Places leaderboard title and actions in a header row. */
+@Component({
+  selector: 'header[mol-leaderboard-list-header]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  template: '<ng-content></ng-content>',
+})
+export class LeaderboardListHeader
+  extends LeaderboardListRegion
+  implements LeaderboardListHeaderProps
+{
+  /** @inheritdoc */
+  protected override regionClasses(cm: UIClassMap): string {
+    return cm.flex({ align: 'center', justify: 'between', gap: 'sm' })
+  }
+}
+
+/** Renders the leaderboard heading. */
+@Component({
+  selector: 'h3[mol-leaderboard-list-title]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  template: '<ng-content></ng-content>',
+})
+export class LeaderboardListTitle
+  extends LeaderboardListRegion
+  implements LeaderboardListTitleProps
+{
+  /** @inheritdoc */
+  protected override regionClasses(cm: UIClassMap): string {
+    return cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'))
+  }
+}
+
+/** Groups leaderboard controls inside a header. */
+@Component({
+  selector: 'div[mol-leaderboard-list-actions]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  template: '<ng-content></ng-content>',
+})
+export class LeaderboardListActions
+  extends LeaderboardListRegion
+  implements LeaderboardListActionsProps {}
+
+/** Stacks leaderboard rows. */
+@Component({
+  selector: 'div[mol-leaderboard-list-body]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  template: '<ng-content></ng-content>',
+})
+export class LeaderboardListBody extends LeaderboardListRegion implements LeaderboardListBodyProps {
+  /** @inheritdoc */
+  protected override regionClasses(cm: UIClassMap): string {
+    return cm.stack(1)
+  }
+}
+
+/** Places caller-selected empty content in a composed leaderboard. */
+@Component({
+  selector: 'div[mol-leaderboard-list-empty-state]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  template: '<ng-content></ng-content>',
+})
+export class LeaderboardListEmptyState
+  extends LeaderboardListRegion
+  implements LeaderboardListEmptyStateProps {}

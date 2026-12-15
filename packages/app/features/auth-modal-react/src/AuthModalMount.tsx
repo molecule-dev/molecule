@@ -18,7 +18,15 @@
  * @module
  */
 
-import { type JSX, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  type JSX,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 
 import { useAuth } from '@molecule/app-react'
 
@@ -71,6 +79,10 @@ export interface AuthModalMountProps {
   authPaths?: Readonly<Record<string, AuthModalMode>>
   /** Override the upgrade paths opened in a new tab (defaults to `/pricing`,`/billing`). */
   upgradePaths?: readonly string[]
+  /** Extra CSS classes merged onto the modal dialog element when opened. Optional. */
+  className?: string
+  /** Extra content rendered at the end of the modal body when opened. Optional. */
+  children?: ReactNode
 }
 
 /**
@@ -89,6 +101,8 @@ export function AuthModalMount({
   captchaSolved,
   authPaths = DEFAULT_AUTH_PATHS,
   upgradePaths = DEFAULT_UPGRADE_PATHS,
+  className,
+  children,
 }: AuthModalMountProps): JSX.Element {
   const { refresh, isAuthenticated } = useAuth()
   const [open, setOpen] = useState(false)
@@ -171,7 +185,10 @@ export function AuthModalMount({
       onAuthenticated={onAuthenticated}
       captchaSlot={captchaSlot}
       captchaSolved={captchaSolved}
-    />
+      className={className}
+    >
+      {children}
+    </AuthModal>
   ) : (
     <></>
   )

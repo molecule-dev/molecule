@@ -208,6 +208,27 @@ describe('<LayerPanel> rendering', () => {
     )
     expect(container.querySelector('[data-mol-id="layer-panel-meta-plain"]')).toBeNull()
   })
+
+  it('renders children and merges className onto the panel root', () => {
+    const { container } = render(
+      <Wrap>
+        <LayerPanel
+          layers={makeLayers()}
+          onReorder={vi.fn()}
+          onVisibilityToggle={vi.fn()}
+          onLockToggle={vi.fn()}
+          onSelect={vi.fn()}
+          onRename={vi.fn()}
+          className="custom-layer-panel"
+        >
+          <li data-testid="layer-panel-footer">Add layer</li>
+        </LayerPanel>
+      </Wrap>,
+    )
+    const root = container.querySelector('[data-mol-id="layer-panel"]')
+    expect(root?.className).toContain('custom-layer-panel')
+    expect(root?.querySelector('[data-testid="layer-panel-footer"]')?.textContent).toBe('Add layer')
+  })
 })
 
 describe('<LayerPanel> selection', () => {

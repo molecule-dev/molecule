@@ -11,7 +11,7 @@
  */
 
 import '@molecule/app-framework-conformance/ui/setup'
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { copyTextWithFallback } from '@molecule/app-clipboard'
@@ -169,6 +169,16 @@ describe('PasswordGenerator', () => {
       const host = mountGenerator({ dataMolId: 'signup-pwgen' })
       const root = host.querySelector('[data-mol-component="password-generator"]')
       expect(root?.getAttribute('data-mol-id')).toBe('signup-pwgen')
+    })
+
+    it('renders children and merges className onto the root element', () => {
+      const children: Snippet = createRawSnippet(() => ({
+        render: () => '<div data-mol-id="password-strength">Strong</div>',
+      }))
+      const host = mountGenerator({ className: 'custom-pwgen', children })
+      const root = host.querySelector('[data-mol-component="password-generator"]') as HTMLElement
+      expect(root.className).toContain('custom-pwgen')
+      expect(root.querySelector('[data-mol-id="password-strength"]')?.textContent).toBe('Strong')
     })
   })
 

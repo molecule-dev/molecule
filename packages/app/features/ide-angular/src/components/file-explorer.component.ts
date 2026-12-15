@@ -53,7 +53,7 @@ import {
   watchExpandState,
 } from '@molecule/app-ide-panel-logic/panels'
 import type { UIClassMap } from '@molecule/app-ui'
-import { getClassMap } from '@molecule/app-ui'
+import { getClassMap, hasClassMap } from '@molecule/app-ui'
 
 import { useCoarsePointer } from '../hooks/useViewport.js'
 import type { ContextMenuAction } from '../parts/file-explorer-context-menu.component.js'
@@ -304,10 +304,24 @@ export class CoarseSelect implements OnChanges {
 @Component({
   selector: 'span[mol-file-icon]',
   standalone: true,
-  template: '',
-  inputs: ['name'],
+  template: '<ng-content></ng-content>',
+  inputs: ['name', 'className'],
+  host: { '[attr.class]': 'rootClass()' },
 })
 export class FileTypeIcon implements OnChanges {
+  /** Additional classes on the icon span. */
+  className?: string
+
+  /** Resolve classes for the icon span, including when it is used without the explorer. */
+  protected rootClass(): string | null {
+    return this.className && hasClassMap()
+      ? getClassMap().cn(this.className)
+      : (this.className ?? null)
+  }
+
+  /** The material icon element, before any projected children. */
+  private glyph: Element | null = null
+
   /** The file name to resolve an icon for. */
   name = ''
 
@@ -315,8 +329,17 @@ export class FileTypeIcon implements OnChanges {
   private readonly host: HTMLElement = inject(ElementRef).nativeElement
 
   /** Writes the icon once the name is known. */
-  ngOnChanges(): void {
-    this.host.innerHTML = getIcon(this.name).svg
+  ngOnChanges(changes: SimpleChanges): void {
+    if (!changes['name']) return
+    const doc = this.host.ownerDocument
+    const template = doc.createElement('template')
+    template.innerHTML = getIcon(this.name).svg
+    const source = template.content.firstElementChild
+    if (!source) return
+    const glyph = doc.importNode(source, true)
+    if (this.glyph) this.host.replaceChild(glyph, this.glyph)
+    else this.host.prepend(glyph)
+    this.glyph = glyph
   }
 }
 
@@ -375,7 +398,8 @@ export class FileTypeIcon implements OnChanges {
         <div role="treeitem" [attr.id]="rowId(node)" [attr.aria-level]="depth + 1" [attr.aria-expanded]="node.type === 'directory' ? (isExpanded(node, depth) ? 'true' : 'false') : null" [attr.aria-selected]="isSelected(node)" tabindex="-1" (contextmenu)="onRowContextMenu(node, $event)" (pointerdown)="onRowPointerDown(node, $event)" (pointermove)="onPointerMove($event)" (pointerup)="clearLongPress()" (pointercancel)="clearLongPress()" (touchend)="onTouchEnd($event)" [attr.draggable]="!coarse()" (dragstart)="onRowDragStart(node, $event)" (dragover)="onRowDragOver(node, $event)" (dragleave)="onRowDragLeave($event)" (drop)="onRowDrop(node, $event)" [attr.data-explorer-path]="node.path" [class]="rowClasses" mol-coarse-select [molCoarseSelect]="coarse()" style="display: flex; align-items: center; gap: 4px; padding-top: 1px; padding-bottom: 1px; padding-right: 6px; border: none; outline-offset: -1px; color: inherit; cursor: pointer; text-align: left; font-size: 13px; line-height: 22px" [style.padding-left]="indent(depth)" [style.background]="backgroundOf(node)" [style.outline]="outlineOf(node, depth)" [style.opacity]="opacityOf(node)"><span style="align-items: center; display: flex; flex-shrink: 0; width: 16px">@if (node.type === 'directory') {<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" style="display: block; flex-shrink: 0; opacity: 0.65; transition: transform 100ms" [style.transform]="chevronTransform(node, depth)"><polyline points="6,4 10,8 6,12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></polyline></svg>} @else {<span mol-file-icon [name]="node.name" style="display: inline-flex; flex-shrink: 0; height: 16px; width: 16px"></span>}</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap" [style.color]="labelColor(node)" [style.opacity]="symlinkOpacity(node)">{{ node.name }}{{ symlinkLabel(node) }}</span></div>
         @if (node.type === 'directory' && isExpanded(node, depth) && node.children) {<div role="group" style="position: relative"><span style="position: absolute; top: 0px; bottom: 0px; width: 1px; background: rgba(128, 128, 128, 0.15); pointer-events: none" [style.left]="guideOffset(depth)"></span><ng-container *ngTemplateOutlet="rows; context: { $implicit: node.children, depth: depth + 1 }" /></div>}
       </div>
-    </ng-template>`,
+    </ng-template>
+    <ng-content></ng-content>`,
 })
 export class FileExplorer implements OnChanges, OnInit, AfterViewChecked, OnDestroy {
   /** Read-only mode (a project viewer): the context menu omits every mutating entry. */

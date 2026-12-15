@@ -36,4 +36,6 @@ export interface StageTimelineProps {
   dataMolId?: string
   /** Extra classes appended via the ClassMap `cn()` helper. */
   className?: string
+  /** Optional children rendered inside the timeline container. */
+  children?: ReactNode
 }

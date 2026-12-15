@@ -50,3 +50,4 @@
  */
 
 export * from './RelatedItemsCard.js'
+export * from './RelatedItemsCardParts.js'

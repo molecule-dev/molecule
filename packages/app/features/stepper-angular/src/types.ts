@@ -48,4 +48,6 @@ export interface StepperProps {
   onStepClick?: (stepId: string, index: number) => void
   /** Extra classes. */
   className?: string
+  /** Optional children projected inside the stepper container. */
+  children?: unknown
 }

@@ -179,6 +179,12 @@ describe('TimelineRail', () => {
   it('forwards className', async () => {
     expect(await render(RAIL, { className: 'rail-cls' })).toContain('rail-cls')
   })
+
+  it('renders custom children as the rail marker', async () => {
+    const markup = await render(`<div mol-timeline-rail><i data-child-marker=""></i></div>`)
+    expect(markup).toContain('data-child-marker=""')
+    expect(markup).not.toContain('•')
+  })
 })
 
 describe('TimelineEvent', () => {
@@ -215,6 +221,15 @@ describe('TimelineEvent', () => {
 
   it('forwards className', async () => {
     expect(await render(EVENT, { event: ev('a'), className: 'evt-cls' })).toContain('evt-cls')
+  })
+
+  it('renders custom children inside the event content', async () => {
+    const markup = await render(
+      `<div mol-timeline-event [event]="p['event']"><span data-extra="ev">Extra event</span></div>`,
+      { event: ev('a') },
+    )
+    expect(markup).toContain('data-extra="ev"')
+    expect(markup).toContain('Extra event')
   })
 })
 
@@ -280,6 +295,15 @@ describe('Timeline', () => {
 
   it('forwards className onto the outer wrapper', async () => {
     expect(await render(TIMELINE, { events: [ev('a')], className: 'tl-cls' })).toContain('tl-cls')
+  })
+
+  it('renders custom children inside the timeline wrapper', async () => {
+    const markup = await render(
+      `<mol-timeline [events]="p['events']"><div data-extra="tl">Footer</div></mol-timeline>`,
+      { events: [ev('a')] },
+    )
+    expect(markup).toContain('data-extra="tl"')
+    expect(markup).toContain('Footer')
   })
 
   it('keeps a consumer list in order when an item is inserted in the middle of emptyState', async () => {

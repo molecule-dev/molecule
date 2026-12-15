@@ -44,7 +44,7 @@ import { isTemplate, textOf } from './slot-dom.js'
   standalone: true,
   hostDirectives: [MolPlacement],
   imports: [NgTemplateOutlet],
-  inputs: ['label', 'active', 'hideChevron', 'leadingIcon', 'panelAlign', 'dataMolId'],
+  inputs: ['label', 'active', 'hideChevron', 'leadingIcon', 'panelAlign', 'dataMolId', 'className'],
   host: {
     '[class]': 'classes()',
   },
@@ -66,6 +66,8 @@ export class FilterPill implements OnDestroy {
   panelAlign?: 'left' | 'right'
   /** `data-mol-id` for AI-agent selectors, on the trigger button. */
   dataMolId?: string
+  /** Extra classes merged onto the pill root wrapper. */
+  className?: string
 
   /** The panel `<div>` (detached while closed, as React renders it conditionally). */
   @ViewChild('panelWrap') private panelWrap?: ElementRef<HTMLElement>
@@ -108,7 +110,7 @@ export class FilterPill implements OnDestroy {
    * @returns The class string.
    */
   classes(): string {
-    return this.cm().cn(this.cm().position('relative'))
+    return this.cm().cn(this.cm().position('relative'), this.className)
   }
 
   /**

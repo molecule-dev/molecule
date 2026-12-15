@@ -46,3 +46,4 @@
  */
 
 export * from './home-page.component.js'
+export type * from './types.js'

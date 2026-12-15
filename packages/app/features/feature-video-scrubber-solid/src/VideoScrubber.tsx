@@ -386,6 +386,7 @@ export const VideoScrubber: Component<VideoScrubberProps> = (props) => {
           </span>
         </div>
       </Show>
+      {props.children}
     </div>
   )
 }

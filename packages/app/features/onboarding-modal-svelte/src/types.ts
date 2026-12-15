@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { Snippet } from 'svelte'
+
 import type { ReactNodeProp } from './node-prop.js'
 
 /**
@@ -36,4 +38,8 @@ export interface OnboardingModalProps {
   allowSkip?: boolean
   /** Initial step index (uncontrolled). */
   defaultStep?: number
+  /** Optional composable children rendered inside the modal body. */
+  children?: Snippet
+  /** Extra classes merged onto the modal content container. */
+  className?: string
 }

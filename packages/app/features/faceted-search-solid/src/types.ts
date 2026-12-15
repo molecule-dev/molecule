@@ -34,6 +34,8 @@ export interface FilterPillProps {
   panelAlign?: 'left' | 'right'
   /** `data-mol-id` for AI-agent selectors, on the trigger button. */
   dataMolId?: string
+  /** Extra classes merged onto the pill root wrapper. */
+  className?: string
 }
 
 /** One entry of a {@link SegmentedControl}'s `options` list. */
@@ -56,4 +58,6 @@ export interface SegmentedControlProps<T extends string = string> {
   onChange: (next: T) => void
   /** Extra classes on the row. */
   className?: string
+  /** Extra controls or content rendered inside the tablist after the segment tabs. */
+  children?: JSX.Element
 }

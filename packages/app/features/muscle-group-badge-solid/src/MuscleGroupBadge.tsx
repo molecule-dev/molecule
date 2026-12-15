@@ -287,6 +287,7 @@ export const MuscleGroupBadge: Component<MuscleGroupBadgeProps> = (props) => {
       >
         {resolvedLabel()}
       </span>
+      {props.children}
     </span>
   )
 }

@@ -66,12 +66,17 @@ const mounted: { unmount: () => void }[] = []
  * Mount a {@link ChapterList} with these props.
  *
  * @param props - The component props.
+ * @param children - Optional default slot render function.
  * @returns The mount host, whose content is the rendered list.
  */
-function render(props: ChapterListProps): HTMLElement {
+function render(props: ChapterListProps, children?: () => VNodeChild[]): HTMLElement {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(ChapterList, props) }))
+  const app = createApp(
+    defineComponent({
+      render: () => h(ChapterList, props, children ? { default: children } : undefined),
+    }),
+  )
   app.mount(host)
   mounted.push(app)
   return host
@@ -235,5 +240,41 @@ describe('<ChapterList>', () => {
     const customs = container.querySelectorAll('[data-mol-id="custom-trailing"]')
     expect(customs.length).toBe(4)
     expect(customs[1]!.textContent).toBe('c2')
+  })
+
+  it('renders children inside the chapter list', () => {
+    const container = render({ chapters: baseChapters, currentTime: 0 }, () => [
+      h('li', { 'data-mol-id': 'custom-footer' }, 'More chapters'),
+    ])
+    const root = container.querySelector('[data-mol-id="chapter-list"]')!
+    const footer = root.querySelector('[data-mol-id="custom-footer"]')
+    expect(footer).not.toBeNull()
+    expect(footer?.parentElement).toBe(root)
+
+    const empty = render({ chapters: [], currentTime: 0 }, () => [
+      h('div', { 'data-mol-id': 'custom-empty-footer' }, 'Add chapter'),
+    ])
+    const emptyRoot = empty.querySelector('[data-mol-id="chapter-list"]')!
+    const emptyFooter = emptyRoot.querySelector('[data-mol-id="custom-empty-footer"]')
+    expect(emptyFooter).not.toBeNull()
+    expect(emptyFooter?.parentElement).toBe(emptyRoot)
+  })
+
+  it('merges className onto the root element', () => {
+    const container = render({
+      chapters: baseChapters,
+      currentTime: 0,
+      className: 'custom-chapters',
+    })
+    const root = container.querySelector('[data-mol-id="chapter-list"]')!
+    expect(root.className.split(/\s+/)).toContain('custom-chapters')
+
+    const empty = render({
+      chapters: [],
+      currentTime: 0,
+      className: 'custom-empty-chapters',
+    })
+    const emptyRoot = empty.querySelector('[data-mol-id="chapter-list"]')!
+    expect(emptyRoot.className.split(/\s+/)).toContain('custom-empty-chapters')
   })
 })

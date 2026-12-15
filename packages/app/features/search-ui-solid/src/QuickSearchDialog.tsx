@@ -67,6 +67,7 @@ export const QuickSearchDialog = <T extends ClientSearchDocument>(
         open={props.open}
         onClose={props.onClose}
         size="lg"
+        className={props.className}
         initialFocus={inputTarget}
         closeOnEscape={false}
         showCloseButton={false}
@@ -103,6 +104,7 @@ export const QuickSearchDialog = <T extends ClientSearchDocument>(
             molId={molId()}
           />
         </div>
+        {props.children}
         <p class={cm.cn(cm.dialogFooter, cm.resultMeta)} data-mol-id={`${molId()}-keys`}>
           <Kbd>↑</Kbd> <Kbd>↓</Kbd> <Kbd>↵</Kbd> <Kbd>esc</Kbd>{' '}
           {t('searchUi.dialogKeys', undefined, {

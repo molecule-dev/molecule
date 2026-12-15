@@ -60,7 +60,7 @@ vi.mock('@molecule/app-ui-vue', async (importOriginal) => {
   }
 })
 
-import { createApp, defineComponent, h, nextTick, shallowRef } from 'vue'
+import { createApp, defineComponent, h, nextTick, shallowRef, type VNodeChild } from 'vue'
 
 import { copyTextWithFallback } from '@molecule/app-clipboard'
 
@@ -84,15 +84,21 @@ const mounted: Mounted[] = []
  * Mounts a {@link PasswordGenerator} with these props.
  *
  * @param props - The component props.
+ * @param slots - Optional Vue slots map.
  * @returns The mounted case.
  */
-function mount(props: Record<string, unknown> = {}): Mounted {
+function mount(
+  props: Record<string, unknown> = {},
+  slots?: Record<string, () => VNodeChild[]>,
+): Mounted {
   const host = document.createElement('div')
   document.body.appendChild(host)
   // A new props object per render, so a changed value reaches the instance the
   // way a parent's re-render hands React new props.
   const state = shallowRef<Record<string, unknown>>({ ...props })
-  const app = createApp(defineComponent({ render: () => h(PasswordGenerator, { ...state.value }) }))
+  const app = createApp(
+    defineComponent({ render: () => h(PasswordGenerator, { ...state.value }, slots) }),
+  )
   app.mount(host)
   const entry: Mounted = {
     host,
@@ -206,6 +212,18 @@ describe('PasswordGenerator', () => {
       const { host } = mount({ dataMolId: 'signup-pwgen' })
       const root = host.querySelector('[data-mol-component="password-generator"]')
       expect(root?.getAttribute('data-mol-id')).toBe('signup-pwgen')
+    })
+
+    it('renders children and merges className onto the root element', () => {
+      const { host } = mount(
+        { className: 'custom-pwgen' },
+        {
+          default: () => [h('div', { 'data-mol-id': 'password-strength' }, 'Strong')],
+        },
+      )
+      const root = host.querySelector('[data-mol-component="password-generator"]') as HTMLElement
+      expect(root.className).toContain('custom-pwgen')
+      expect(root.querySelector('[data-mol-id="password-strength"]')?.textContent).toBe('Strong')
     })
   })
 

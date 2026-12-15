@@ -63,10 +63,7 @@ export const ShareLinkCard = defineComponent({
   props: {
     title: null,
     description: null,
-    url: {
-      type: String,
-      required: true,
-    },
+    url: String,
     qr: null,
     showQR: {
       type: Boolean,
@@ -76,6 +73,7 @@ export const ShareLinkCard = defineComponent({
       type: Object as PropType<NonNullable<ShareLinkCardProps['passwordProtect']>>,
       default: undefined,
     },
+    children: null,
     className: String,
     dataMolId: String,
   },
@@ -91,6 +89,7 @@ export const ShareLinkCard = defineComponent({
       const title = nodeChildren(slots.title, props.title)
       const description = nodeChildren(slots.description, props.description)
       const qr = nodeChildren(slots.qr, props.qr)
+      const defaultChildren = toChildArray(slots.default ? slots.default() : props.children)
       const hasTitle = nodePresent(props.title, title)
       const hasDescription = nodePresent(props.description, description)
       const passwordProtect = props.passwordProtect
@@ -115,7 +114,7 @@ export const ShareLinkCard = defineComponent({
                 h('h3', { class: cm.cn(cm.textSize('base'), cm.fontWeight('semibold')) }, title),
               hasDescription && h('p', { class: cm.textSize('sm') }, description),
             ]),
-          h(CopyLinkField, { value: props.url }),
+          props.url != null && h(CopyLinkField, { value: props.url }),
           props.showQR &&
             nodePresent(props.qr, qr) &&
             h(
@@ -141,6 +140,7 @@ export const ShareLinkCard = defineComponent({
                 'aria-label': hasPasswordLabel ? undefined : fallbackPasswordLabel,
               }),
             ]),
+          ...defaultChildren,
         ]),
       ])
     }

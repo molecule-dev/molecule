@@ -411,4 +411,16 @@ describe('TransportBar', () => {
     expect(byMolId(mounted, 'transport-bar-time-display')).toBeNull()
     expect(mounted.host().querySelector('[data-time]')).toBeNull()
   })
+
+  it('merges className onto the root element', async () => {
+    const mounted = await mount({
+      props: {
+        isPlaying: false,
+        onPlayToggle: () => {},
+        onStop: () => {},
+        className: 'custom-transport',
+      },
+    })
+    expect(mounted.host().className).toContain('custom-transport')
+  })
 })

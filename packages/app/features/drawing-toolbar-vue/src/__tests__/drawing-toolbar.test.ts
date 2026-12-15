@@ -13,7 +13,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createApp, defineComponent, h } from 'vue'
+import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
 import { createSimpleI18nProvider, setProvider as setI18nProvider } from '@molecule/app-i18n'
 
@@ -53,10 +53,14 @@ setI18nProvider(
 const { DrawingToolbar } = await import('../DrawingToolbar.js')
 
 /** Renders a {@link DrawingToolbar} and returns the markup it produced. */
-const render = (props: Record<string, unknown>): string => {
+const render = (props: Record<string, unknown>, children?: VNodeChild[]): string => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(DrawingToolbar, props) }))
+  const app = createApp(
+    defineComponent({
+      render: () => h(DrawingToolbar, props, children ? { default: () => children } : undefined),
+    }),
+  )
   app.mount(host)
   const markup = host.innerHTML
   app.unmount()
@@ -114,5 +118,21 @@ describe('DrawingToolbar', () => {
       className: 'dt-cls',
     })
     expect(markup).toContain('dt-cls')
+  })
+
+  it('renders children after the tool buttons', () => {
+    const viaSlot = render({ tools, selectedId: 'select', onSelect: () => {} }, [
+      h('span', { 'data-child': 'stroke' }, '2px'),
+    ])
+    expect(viaSlot).toContain('data-child="stroke"')
+    expect(viaSlot).toContain('2px')
+    const viaProp = render({
+      tools,
+      selectedId: 'select',
+      onSelect: () => {},
+      children: h('span', { 'data-child': 'stroke' }, '2px'),
+    })
+    expect(viaProp).toContain('data-child="stroke"')
+    expect(viaProp).toContain('2px')
   })
 })

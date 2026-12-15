@@ -41,6 +41,7 @@ export function MarginNotes(props: MarginNotesProps): JSX.Element {
     className,
     style,
     webStyle,
+    children,
     ...rest
   } = props
   const cm = getClassMap()
@@ -287,6 +288,7 @@ export function MarginNotes(props: MarginNotesProps): JSX.Element {
           </Box>
         ))}
       </ScrollArea>
+      {children}
       {hasNotes && (
         <>
           {/* On web the bar floats above the document. Device layout reserves its actual height. */}

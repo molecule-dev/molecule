@@ -82,6 +82,14 @@ vi.mock('@molecule/app-ui-angular', async () => {
 })
 
 const { QuizCard } = await import('../quiz-card.component.js')
+const {
+  QuizCardExplanation,
+  QuizCardFooter,
+  QuizCardHeader,
+  QuizCardOptions,
+  QuizCardProgress,
+  QuizCardQuestion,
+} = await import('../quiz-card-parts.component.js')
 
 /** A mounted spec host: its DOM and a teardown. */
 interface Mounted {
@@ -104,13 +112,13 @@ interface Mounted {
  */
 async function mount(
   template: string,
-  component: Type<unknown>,
+  component: Type<unknown> | Type<unknown>[],
   props: Record<string, unknown> = {},
 ): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [component],
+    imports: Array.isArray(component) ? component : [component],
     changeDetection: ChangeDetectionStrategy.Eager,
     template,
   })(
@@ -268,5 +276,56 @@ describe('QuizCard', () => {
   it('forwards className onto the Card', async () => {
     const m = await render({ question: 'Q', options, className: 'qc-cls' })
     expect(m.host.innerHTML).toContain('qc-cls')
+  })
+
+  it('renders children below the legacy quiz content', async () => {
+    const m = await render({ question: 'Q', options }, '<div data-extra>Hint</div>')
+    expect(m.host.innerHTML).toContain('Q')
+    expect(m.host.innerHTML).toContain('data-extra')
+    expect(m.host.innerHTML).toContain('Hint')
+  })
+
+  it('renders custom children without legacy question or options props', async () => {
+    const m = await render({ className: 'custom-quiz' }, '<div data-custom>Custom prompt</div>')
+    expect(m.host.innerHTML).toContain('custom-quiz')
+    expect(m.host.innerHTML).toContain('Custom prompt')
+    expect(m.host.innerHTML).not.toContain('<h2')
+    expect(m.host.innerHTML).not.toContain('Submit answer')
+  })
+
+  it('composes compound sub-components with className and dataMolId', async () => {
+    const m = await mount(
+      `<div mol-quiz-card>
+        <header mol-quiz-card-header className="hdr-cls" dataMolId="qc-hdr">
+          <span mol-quiz-card-progress className="prg-cls" dataMolId="qc-prg">1 / 5</span>
+        </header>
+        <h2 mol-quiz-card-question className="qst-cls" dataMolId="qc-qst">Question?</h2>
+        <div mol-quiz-card-options className="opt-cls" dataMolId="qc-opt">Choice A</div>
+        <p mol-quiz-card-explanation className="exp-cls" dataMolId="qc-exp">Because.</p>
+        <div mol-quiz-card-footer className="ftr-cls" dataMolId="qc-ftr">Next</div>
+      </div>`,
+      [
+        QuizCard as Type<unknown>,
+        QuizCardHeader as Type<unknown>,
+        QuizCardProgress as Type<unknown>,
+        QuizCardQuestion as Type<unknown>,
+        QuizCardOptions as Type<unknown>,
+        QuizCardExplanation as Type<unknown>,
+        QuizCardFooter as Type<unknown>,
+      ],
+    )
+    mounted.push(m)
+    expect(m.host.innerHTML).toContain('hdr-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="qc-hdr"')
+    expect(m.host.innerHTML).toContain('prg-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="qc-prg"')
+    expect(m.host.innerHTML).toContain('qst-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="qc-qst"')
+    expect(m.host.innerHTML).toContain('opt-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="qc-opt"')
+    expect(m.host.innerHTML).toContain('exp-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="qc-exp"')
+    expect(m.host.innerHTML).toContain('ftr-cls')
+    expect(m.host.innerHTML).toContain('data-mol-id="qc-ftr"')
   })
 })

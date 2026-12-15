@@ -51,6 +51,7 @@ export const FilterPill = defineComponent({
       default: 'left',
     },
     dataMolId: String,
+    className: String,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -95,7 +96,7 @@ export const FilterPill = defineComponent({
         'div',
         {
           ref: wrapper,
-          class: cm.cn(cm.position('relative')),
+          class: cm.cn(cm.position('relative'), props.className),
         },
         [
           h(

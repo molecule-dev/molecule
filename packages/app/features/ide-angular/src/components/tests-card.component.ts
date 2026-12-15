@@ -103,6 +103,10 @@ export type TestsStatus = 'loading' | 'ready' | 'error' | 'unavailable'
 
 /** Props for `TestsCard` — the React prop names, React's own contract. */
 export interface TestsCardProps {
+  /** Additional classes on the rendered root. */
+  className?: string
+  /** Content projected into the component. */
+  children?: unknown
   /** Every discovered test (unfiltered). */
   tests: TestItem[]
   /** How the listing went. */
@@ -807,6 +811,7 @@ class TestsCardGroup {
   standalone: true,
   imports: [TestsCardGroup],
   inputs: [
+    'className',
     'tests',
     'status',
     'run',
@@ -823,7 +828,7 @@ class TestsCardGroup {
   ],
   host: {
     'data-mol-id': 'tests-card',
-    '[class]': 'cm.textSize("xs")',
+    '[class]': 'cm.cn(cm.textSize("xs"), className)',
     '[attr.style]': 'rootStyle()',
   },
   // prettier-ignore
@@ -849,9 +854,13 @@ class TestsCardGroup {
     @if (run.output.length > 0) {<div data-mol-id="tests-card-output-area" [attr.style]="s.marginTop"><button type="button" data-mol-id="tests-card-output-toggle" [attr.aria-expanded]="showOutput ? 'true' : 'false'" (click)="toggleOutput()" [class]="quietAction()" [attr.style]="s.shrink">{{ showOutput ? t('ide.tests.hideOutput', undefined, { defaultValue: 'Hide output' }) : t('ide.tests.showOutput', undefined, { defaultValue: 'Show output' }) }}</button>@if (showOutput) {<pre #output data-mol-id="tests-card-output" [class]="cm.textSize('xs')" [attr.style]="outputStyle()">{{ outputText() }}</pre>}</div>}
     @if (run.error) {<div data-mol-id="tests-card-run-error" [class]="cm.textError" [attr.style]="s.marginTop">{{ run.error }}</div>}
     @if (!run.running && run.outcome === 'cancelled' && !run.error) {<div data-mol-id="tests-card-cancelled" [class]="cm.textMuted" [attr.style]="s.marginTop">{{ t('ide.tests.cancelled', undefined, { defaultValue: 'Run stopped.' }) }}</div>}
-    @if (!run.running && run.outcome === 'skipped-by-user' && !run.error) {<div data-mol-id="tests-card-skipped" [class]="cm.textMuted" [attr.style]="s.marginTop">{{ t('ide.tests.skippedByUser', undefined, { defaultValue: 'Run finished. The tests you skipped did not run.' }) }}</div>}`,
+    @if (!run.running && run.outcome === 'skipped-by-user' && !run.error) {<div data-mol-id="tests-card-skipped" [class]="cm.textMuted" [attr.style]="s.marginTop">{{ t('ide.tests.skippedByUser', undefined, { defaultValue: 'Run finished. The tests you skipped did not run.' }) }}</div>}
+    <ng-content></ng-content>`,
 })
 export class TestsCard implements OnInit {
+  /** Additional classes on the rendered root. */
+  className?: string
+
   /** Every discovered test (unfiltered). */
   tests: TestItem[] = []
 

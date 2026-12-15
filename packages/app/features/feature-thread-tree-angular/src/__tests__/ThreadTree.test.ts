@@ -102,13 +102,14 @@ interface Mounted {
  * @param props - The props object the template reads as `p`.
  * @returns The mounted host.
  */
-async function mount(props: Record<string, unknown> = {}): Promise<Mounted> {
+async function mount(props: Record<string, unknown> = {}, projected = ''): Promise<Mounted> {
+  const template = projected ? TEMPLATE.replace('</ul>', `${projected}</ul>`) : TEMPLATE
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
     imports: [ThreadTree as Type<unknown>],
     changeDetection: ChangeDetectionStrategy.Eager,
-    template: TEMPLATE,
+    template,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -148,8 +149,8 @@ const mounted: Mounted[] = []
  * @param props - The tree props.
  * @returns The mounted host.
  */
-async function draw(props: Record<string, unknown>): Promise<Mounted> {
-  const tree = await mount(props)
+async function draw(props: Record<string, unknown>, projected = ''): Promise<Mounted> {
+  const tree = await mount(props, projected)
   mounted.push(tree)
   return tree
 }
@@ -313,5 +314,16 @@ describe('<ThreadTree>', () => {
       '[data-mol-id="thread-tree-comment-c1"] > ul',
     ) as HTMLUListElement
     expect(toggleEl.getAttribute('aria-controls')).toBe(reopened.id)
+  })
+
+  it('merges className onto the root element', async () => {
+    await draw({ comments: SAMPLE, className: 'tt-custom' })
+    const root = document.querySelector('[data-mol-id="thread-tree"]')
+    expect(root?.className.split(' ')).toContain('tt-custom')
+  })
+
+  it('renders children when provided', async () => {
+    await draw({ comments: SAMPLE }, '<li data-child="footer">Load more replies</li>')
+    expect(document.querySelector('[data-child="footer"]')?.textContent).toBe('Load more replies')
   })
 })

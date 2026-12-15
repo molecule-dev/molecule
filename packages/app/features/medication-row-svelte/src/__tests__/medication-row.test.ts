@@ -38,6 +38,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 }))
 
 import MedicationRow from '../MedicationRow.svelte'
+import MedicationRowBody from '../MedicationRowBody.svelte'
 
 /** A snippet rendering the given markup, the way a caller fills a slot. */
 const raw = (html: string): Snippet => createRawSnippet(() => ({ render: () => html }))
@@ -123,5 +124,40 @@ describe('MedicationRow', () => {
   it('forwards className onto the Card', () => {
     const markup = render({ name: 'X', className: 'mr-cls' }).innerHTML
     expect(markup).toContain('mr-cls')
+  })
+
+  it('renders compound children directly inside the row without legacy wrappers', () => {
+    const markup = render(
+      { className: 'custom-row' },
+      { children: '<div data-mol-id="med-body"><h3>Metformin</h3><span>500mg</span></div>' },
+    ).innerHTML
+    expect(markup).toContain('custom-row')
+    expect(markup).toContain('data-mol-id="med-body"')
+    expect(markup).toContain('Metformin')
+    expect(markup.match(/<h3/g)?.length).toBe(1)
+
+    const regionTarget = document.createElement('div')
+    document.body.appendChild(regionTarget)
+    const inst = mount(MedicationRowBody, {
+      target: regionTarget,
+      props: {
+        className: 'custom-body',
+        dataMolId: 'med-body',
+        children: raw('<span>Body</span>'),
+      },
+    })
+    instances.push(inst)
+    flushSync()
+    expect(regionTarget.innerHTML).toContain('custom-body')
+    expect(regionTarget.innerHTML).toContain('data-mol-id="med-body"')
+    expect(regionTarget.innerHTML).toContain('Body')
+  })
+
+  it('appends children after legacy medication content', () => {
+    const markup = render(
+      { name: 'Ibuprofen', dosage: '200mg' },
+      { children: '<em>Extra note</em>' },
+    ).innerHTML
+    expect(markup).toMatch(/Ibuprofen[\s\S]*200mg[\s\S]*<em>Extra note<\/em>/)
   })
 })

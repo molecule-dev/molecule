@@ -38,7 +38,18 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 
 import type { TickerRowProps } from '../types.js'
 
-const { TickerRow } = await import('../TickerRow.jsx')
+const {
+  TickerRow,
+  TickerRowBody,
+  TickerRowChange,
+  TickerRowIcon,
+  TickerRowMeta,
+  TickerRowName,
+  TickerRowPrice,
+  TickerRowQuote,
+  TickerRowSparkline,
+  TickerRowSymbol,
+} = await import('../TickerRow.jsx')
 
 const disposers: Array<() => void> = []
 
@@ -196,5 +207,79 @@ describe('TickerRow', () => {
     })
     expect(infMarkup).not.toContain('Infinity')
     expect(infMarkup).not.toContain('%')
+  })
+
+  it('renders children without legacy wrappers and merges className', () => {
+    const container = mount(() => (
+      <TickerRow className="composed-row">
+        <span data-custom="">Custom content</span>
+      </TickerRow>
+    ))
+    const markup = container.innerHTML
+    expect(markup).toContain('composed-row')
+    expect(markup).toContain('data-custom=""')
+    expect(markup).toContain('Custom content')
+    expect(markup).not.toContain('textCenter')
+  })
+
+  it('renders compound sub-components with className and dataMolId', () => {
+    const container = mount(() => (
+      <TickerRow className="composed-row">
+        <TickerRowIcon className="icon-cls" dataMolId="tr-icon">
+          <span>₿</span>
+        </TickerRowIcon>
+        <TickerRowBody className="body-cls" dataMolId="tr-body">
+          <TickerRowSymbol className="sym-cls" dataMolId="tr-sym">
+            BTC
+          </TickerRowSymbol>
+          <TickerRowName className="name-cls" dataMolId="tr-name">
+            Bitcoin
+          </TickerRowName>
+        </TickerRowBody>
+        <TickerRowSparkline className="spark-cls" dataMolId="tr-spark">
+          <svg data-spark="" />
+        </TickerRowSparkline>
+        <TickerRowQuote className="quote-cls" dataMolId="tr-quote">
+          <TickerRowPrice className="price-cls" dataMolId="tr-price">
+            $67k
+          </TickerRowPrice>
+          <TickerRowChange className="chg-cls" dataMolId="tr-chg">
+            +3.2%
+          </TickerRowChange>
+        </TickerRowQuote>
+        <TickerRowMeta className="meta-cls" dataMolId="tr-meta">
+          $1.3T
+        </TickerRowMeta>
+      </TickerRow>
+    ))
+    const markup = container.innerHTML
+    expect(markup).toContain('data-mol-id="tr-icon"')
+    expect(markup).toContain('icon-cls')
+    expect(markup).toContain('data-mol-id="tr-body"')
+    expect(markup).toContain('data-mol-id="tr-sym"')
+    expect(markup).toContain('BTC')
+    expect(markup).toContain('data-mol-id="tr-name"')
+    expect(markup).toContain('Bitcoin')
+    expect(markup).toContain('data-mol-id="tr-spark"')
+    expect(markup).toContain('data-mol-id="tr-quote"')
+    expect(markup).toContain('data-mol-id="tr-price"')
+    expect(markup).toContain('$67k')
+    expect(markup).toContain('data-mol-id="tr-chg"')
+    expect(markup).toContain('+3.2%')
+    expect(markup).toContain('data-mol-id="tr-meta"')
+    expect(markup).toContain('$1.3T')
+  })
+
+  it('appends custom children alongside legacy ticker props', () => {
+    const container = mount(() => (
+      <TickerRow symbol="ETH" price="$3,100">
+        <em data-extra="">Staked</em>
+      </TickerRow>
+    ))
+    const markup = container.innerHTML
+    expect(markup).toContain('ETH')
+    expect(markup).toContain('$3,100')
+    expect(markup).toContain('data-extra=""')
+    expect(markup).toContain('Staked')
   })
 })

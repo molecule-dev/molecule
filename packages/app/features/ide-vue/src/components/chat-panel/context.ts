@@ -404,7 +404,7 @@ export interface ChatPanelEnv {
 /** The context the outer panel's sections read. */
 export interface ChatPanelCtx {
   /** The panel's props, reactive. */
-  readonly props: ChatPanelProps
+  readonly props: ChatPanelProps & { projectId: string }
   /** The outer panel's services. */
   readonly env: ChatPanelEnv
   /** The header's own state and actions. */
@@ -413,8 +413,10 @@ export interface ChatPanelCtx {
 
 /** Props for the outer {@link ChatPanel} export — React's `ChatPanelProps`, same names. */
 export interface ChatPanelProps {
-  /** The project the conversation belongs to. */
-  projectId: string
+  /** Content rendered after the conversation, or alone when no project is supplied. */
+  children?: VNodeChild
+  /** The project whose conversation to mount. */
+  projectId?: string
   /** The chat endpoint; defaults to `/projects/:id/chat`. */
   endpoint?: string
   /** A message to auto-send once on mount. */

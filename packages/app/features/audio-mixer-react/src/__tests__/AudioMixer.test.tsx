@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSimpleI18nProvider } from '@molecule/app-i18n'
 import { I18nProvider } from '@molecule/app-react'
 import { setClassMap, type UIClassMap } from '@molecule/app-ui'
+import { Text } from '@molecule/app-ui-react/elements'
 
 import {
   AudioMixer,
@@ -375,5 +376,31 @@ describe('<AudioMixer>', () => {
     expect(masterPan).not.toBeNull()
     fireEvent.change(masterPan as HTMLInputElement, { target: { value: '-0.4' } })
     expect(onMasterChange).toHaveBeenCalledWith({ id: 'master', pan: -0.4 })
+  })
+
+  it('renders children inside the mixer console', () => {
+    const { container } = render(
+      <Wrap>
+        <AudioMixer channels={baseChannels}>
+          <Text as="span" data-mol-id="mixer-aux">
+            Aux bus
+          </Text>
+        </AudioMixer>
+      </Wrap>,
+    )
+    const root = container.querySelector('[data-mol-id="audio-mixer"]')!
+    const aux = root.querySelector('[data-mol-id="mixer-aux"]')
+    expect(aux?.textContent).toBe('Aux bus')
+    expect(aux?.parentElement).toBe(root)
+  })
+
+  it('merges className onto the root element', () => {
+    const { container } = render(
+      <Wrap>
+        <AudioMixer channels={baseChannels} className="custom-mixer" />
+      </Wrap>,
+    )
+    const root = container.querySelector('[data-mol-id="audio-mixer"]')!
+    expect(root.className.split(/\s+/)).toContain('custom-mixer')
   })
 })

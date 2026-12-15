@@ -51,7 +51,7 @@ import type { KpiCardAccentSide } from './types.js'
     '[attr.data-mol-id]': 'dataMolId ?? null',
   },
   // prettier-ignore
-  template: `<div [class]="stackClasses()"><div [class]="headerClasses()"><div [class]="innerClasses()"><ng-content select="[slot=icon]"></ng-content><span [class]="titleClasses()"><ng-content select="[slot=title]"></ng-content></span></div><ng-content select="[slot=action]"></ng-content></div><div [class]="valueClasses()"><ng-content select="[slot=value]"></ng-content></div><div #trendRow [class]="innerClasses()"><span #trendSlot><ng-content select="[slot=trend]"></ng-content></span><span #subtitleSlot [class]="subtitleClasses()"><ng-content select="[slot=subtitle]"></ng-content></span></div></div>`,
+  template: `<div #legacyStack [class]="stackClasses()"><div #headerRow [class]="headerClasses()"><div #headingRow [class]="innerClasses()"><ng-content select="[slot=icon]"></ng-content><span #titleSlot [class]="titleClasses()"><ng-content select="[slot=title]"></ng-content></span></div><ng-content select="[slot=action]"></ng-content></div><div #valueSlot [class]="valueClasses()"><ng-content select="[slot=value]"></ng-content></div><div #trendRow [class]="innerClasses()"><span #trendSlot><ng-content select="[slot=trend]"></ng-content></span><span #subtitleSlot [class]="subtitleClasses()"><ng-content select="[slot=subtitle]"></ng-content></span></div></div><div #childrenSlot><ng-content></ng-content></div>`,
 })
 export class KpiCard {
   /** Where to draw the accent bar (defaults to `'none'` at read time). */
@@ -75,6 +75,18 @@ export class KpiCard {
   @ViewChild('trendSlot') trendSlot?: ElementRef<HTMLSpanElement>
   /** The subtitle slot's wrapper span. */
   @ViewChild('subtitleSlot') subtitleSlot?: ElementRef<HTMLSpanElement>
+  /** The legacy layout, omitted when the card contains only default content. */
+  @ViewChild('legacyStack') private legacyStack?: ElementRef<HTMLDivElement>
+  /** The region holding the title group and action projection. */
+  @ViewChild('headerRow') private headerRow?: ElementRef<HTMLDivElement>
+  /** The region holding the title and icon projection. */
+  @ViewChild('headingRow') private headingRow?: ElementRef<HTMLDivElement>
+  /** The title projection. */
+  @ViewChild('titleSlot') private titleSlot?: ElementRef<HTMLSpanElement>
+  /** The value projection. */
+  @ViewChild('valueSlot') private valueSlot?: ElementRef<HTMLDivElement>
+  /** Captures the default projection so it can render directly in the card. */
+  @ViewChild('childrenSlot') private childrenSlot?: ElementRef<HTMLDivElement>
 
   constructor() {
     usePlacement((hasContent) => this.reconcile(hasContent))
@@ -210,24 +222,33 @@ export class KpiCard {
     const trend = this.trendSlot?.nativeElement
     const subtitle = this.subtitleSlot?.nativeElement
     const row = this.trendRow?.nativeElement
-    // Read presence BEFORE relocating: the placement moves the projected nodes out.
-    const trendPresent = trend ? hasContent(trend) : false
-    const subtitlePresent = subtitle ? hasContent(subtitle) : false
-    if (trend) this.relocate(trend)
+    const children = this.childrenSlot?.nativeElement
+    const heading = this.headingRow?.nativeElement
+    const title = this.titleSlot?.nativeElement
+    const trendPresent = hasContent(trend)
+    const subtitlePresent = hasContent(subtitle)
+    const showLegacy =
+      !hasContent(children) ||
+      trendPresent ||
+      subtitlePresent ||
+      hasContent(title) ||
+      hasContent(this.valueSlot?.nativeElement) ||
+      hasContent.nodes(heading).some((node) => node !== title) ||
+      hasContent.nodes(this.headerRow?.nativeElement).some((node) => node !== heading)
+    this.relocate(trend)
+    this.relocate(children)
     setElementPresent(subtitle, subtitlePresent)
     setElementPresent(row, trendPresent || subtitlePresent)
+    setElementPresent(this.legacyStack?.nativeElement, showLegacy)
   }
 
   /**
-   * Moves one slot's projected nodes out of its capture span to the slot's
-   * position — React renders `{trend}` with no wrapper element — and takes the
-   * empty span out of the DOM. The content stands bare in front of the span's
-   * own place, so it follows wherever Angular puts the span.
+   * Projects a slot directly at its place, without a wrapper.
    *
-   * @param span - The capture span.
+   * @param capture - The element collecting the projected nodes.
    */
-  private relocate(span: HTMLSpanElement): void {
-    placeContentBefore(span, span)
-    setElementPresent(span, false)
+  private relocate(capture?: HTMLElement): void {
+    placeContentBefore(capture, capture)
+    setElementPresent(capture, false)
   }
 }

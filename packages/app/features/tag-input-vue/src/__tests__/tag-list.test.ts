@@ -117,4 +117,32 @@ describe('saved tags on a destination screen', () => {
     expect(markup.match(/<li\b/g)).toHaveLength(3)
     expect(markup.match(/>same</g)).toHaveLength(2)
   })
+
+  it('renders custom children after the saved tag items', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    createApp(
+      defineComponent({
+        render: () =>
+          h(
+            TagList,
+            { value: ['react'] },
+            { default: () => h('li', { 'data-extra-tag': '' }, '+2 more') },
+          ),
+      }),
+    ).mount(host)
+    const slotMarkup = host.innerHTML
+    expect(slotMarkup).toContain('react')
+    expect(slotMarkup).toContain('data-extra-tag=""')
+    expect(slotMarkup).toContain('+2 more')
+    expect(slotMarkup.indexOf('react')).toBeLessThan(slotMarkup.indexOf('+2 more'))
+
+    const propMarkup = html({
+      value: ['react'],
+      children: h('li', { 'data-extra-tag': '' }, '+2 more'),
+    })
+    expect(propMarkup).toContain('data-extra-tag=""')
+    expect(propMarkup).toContain('+2 more')
+    expect(propMarkup.indexOf('react')).toBeLessThan(propMarkup.indexOf('+2 more'))
+  })
 })

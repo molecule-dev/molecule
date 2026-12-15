@@ -6,6 +6,8 @@
  * @module
  */
 
+import type { VNodeChild } from 'vue'
+
 /**
  * A single send target on a channel — points at another channel/bus by
  * id and carries a 0..1 send level. The mixer renders sends as a small
@@ -102,4 +104,6 @@ export interface AudioMixerProps {
   faderHeight?: number
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional children rendered inside the mixer console. */
+  children?: VNodeChild
 }

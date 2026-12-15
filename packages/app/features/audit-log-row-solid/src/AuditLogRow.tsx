@@ -29,7 +29,8 @@ const isText = (value: JSX.Element): value is string | number =>
  * [timestamp]` with an optional `[old → new]` diff line and environment/trace
  * metadata. With `onClick` the row is promoted to a real button in the a11y
  * tree (`role="button"`, `tabindex="0"`) and Enter / Space activate it,
- * matching native button keyboard semantics.
+ * matching native button keyboard semantics. Content passed as children renders
+ * after the entry, at the end of the row.
  *
  * @param props - Component props (see {@link AuditLogRowProps}).
  * @returns The rendered audit log row.
@@ -92,6 +93,7 @@ export const AuditLogRow: Component<AuditLogRowProps> = (props) => {
         ) : undefined}
         {props.entry.traceId && <span class={cm.textSize('xs')}>{props.entry.traceId}</span>}
       </div>
+      {props.children}
     </div>
   )
 }

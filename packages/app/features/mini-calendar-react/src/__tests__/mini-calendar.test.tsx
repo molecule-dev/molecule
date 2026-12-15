@@ -51,6 +51,18 @@ const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string => renderT
 const march2026 = new Date(2026, 2, 15)
 
 describe('MiniCalendar', () => {
+  it('renders children after the day grid and merges className on the calendar', () => {
+    const markup = html(
+      createElement(
+        MiniCalendar,
+        { month: march2026, className: 'training-calendar' },
+        createElement('small', null, 'Training days'),
+      ),
+    )
+    expect(markup).toContain('<div class="stack training-calendar">')
+    expect(markup).toContain('</button></div><small>Training days</small></div>')
+  })
+
   it('renders the visible month name in the header', () => {
     const markup = html(createElement(MiniCalendar, { month: march2026, locale: 'en-US' }))
     expect(markup).toContain('March 2026')

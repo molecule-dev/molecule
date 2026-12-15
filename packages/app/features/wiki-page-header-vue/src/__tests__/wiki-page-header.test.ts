@@ -59,7 +59,14 @@ vi.mock('@molecule/app-ui-vue', async (importOriginal) => {
 import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
 import type { WikiPageHeaderProps } from '../types.js'
-import { WikiPageHeader } from '../WikiPageHeader.js'
+import {
+  WikiPageHeader,
+  WikiPageHeaderActions,
+  WikiPageHeaderMain,
+  WikiPageHeaderMeta,
+  WikiPageHeaderTags,
+  WikiPageHeaderTitle,
+} from '../WikiPageHeader.js'
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -133,5 +140,66 @@ describe('WikiPageHeader', () => {
   it('forwards className', () => {
     const markup = render({ title: 'T', className: 'wph-cls' })
     expect(markup).toContain('wph-cls')
+  })
+
+  it('renders children and merges className without requiring legacy props', () => {
+    const markup = render(
+      { className: 'wph-custom' },
+      { default: () => [h('span', { 'data-custom': '' }, 'Custom wiki header')] },
+    )
+    expect(markup).toContain('wph-custom')
+    expect(markup).toContain('data-custom=""')
+    expect(markup).toContain('Custom wiki header')
+    expect(markup).not.toContain('<h1')
+  })
+
+  it('renders children alongside legacy props', () => {
+    const markup = render(
+      { title: 'Guide', className: 'wph-legacy' },
+      { default: () => [h('p', { 'data-extra-child': '' }, 'Extra notice')] },
+    )
+    expect(markup).toContain('wph-legacy')
+    expect(markup).toContain('Guide')
+    expect(markup).toContain('data-extra-child=""')
+    expect(markup).toContain('Extra notice')
+  })
+
+  it('renders compound sub-components with children, className, and dataMolId', () => {
+    const markup = render(
+      { className: 'wph-composed' },
+      {
+        default: () => [
+          h(WikiPageHeaderMain, { className: 'wph-main', dataMolId: 'wph-main-id' }, () => [
+            h(
+              WikiPageHeaderTitle,
+              { className: 'wph-title', dataMolId: 'wph-title-id' },
+              () => 'API Reference',
+            ),
+            h(
+              WikiPageHeaderActions,
+              { className: 'wph-actions', dataMolId: 'wph-actions-id' },
+              () => [h('button', { type: 'button' }, 'Share')],
+            ),
+          ]),
+          h(WikiPageHeaderMeta, { className: 'wph-meta', dataMolId: 'wph-meta-id' }, () => [
+            h('span', {}, 'v4'),
+            h(WikiPageHeaderTags, { className: 'wph-tags', dataMolId: 'wph-tags-id' }, () => [
+              h('span', {}, 'docs'),
+            ]),
+          ]),
+        ],
+      },
+    )
+    expect(markup).toContain('wph-composed')
+    expect(markup).toContain('data-mol-id="wph-main-id"')
+    expect(markup).toContain('wph-main')
+    expect(markup).toContain('data-mol-id="wph-title-id"')
+    expect(markup).toContain('API Reference')
+    expect(markup).toContain('data-mol-id="wph-actions-id"')
+    expect(markup).toContain('Share')
+    expect(markup).toContain('data-mol-id="wph-meta-id"')
+    expect(markup).toContain('v4')
+    expect(markup).toContain('data-mol-id="wph-tags-id"')
+    expect(markup).toContain('docs')
   })
 })

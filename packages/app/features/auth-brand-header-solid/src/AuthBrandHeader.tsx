@@ -23,7 +23,8 @@ import type {
 } from './types.js'
 
 /**
- * The gradient material-symbols chip shown above the wordmark.
+ * The gradient material-symbols chip shown above the wordmark. Content passed as
+ * children renders inside the chip after its icon.
  *
  * @param props - Component props (see {@link AuthBrandHeaderChipProps}).
  * @returns The chip.
@@ -42,6 +43,7 @@ export const AuthBrandHeaderChip: Component<AuthBrandHeaderChipProps> = (props) 
         shape() === 'square' ? cm.authBrandHeaderChipSquare : '',
         props.chipGradient ? '' : cm.bgPrimary,
         cm.authBrandHeaderChipShadow,
+        props.className,
       )}
       style={props.chipGradient ? { background: props.chipGradient } : undefined}
     >
@@ -52,6 +54,7 @@ export const AuthBrandHeaderChip: Component<AuthBrandHeaderChipProps> = (props) 
       >
         {props.icon}
       </span>
+      {props.children}
     </div>
   )
 }

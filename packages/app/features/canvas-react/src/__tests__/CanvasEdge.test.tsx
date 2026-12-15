@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createSimpleI18nProvider } from '@molecule/app-i18n'
 import { I18nProvider } from '@molecule/app-react'
 import { setClassMap, type UIClassMap } from '@molecule/app-ui'
+import { G } from '@molecule/app-ui-react/elements'
 
 import { buildEdgePath, CanvasEdge } from '../CanvasEdge.js'
 
@@ -100,5 +101,29 @@ describe('<CanvasEdge>', () => {
     // margin defaults to max(20, 8) = 20 → svg origin = (30, 40).
     expect(left).toBe('30px')
     expect(top).toBe('40px')
+  })
+
+  it('renders children inside the edge svg', () => {
+    const { container } = render(
+      <Wrap>
+        <CanvasEdge from={{ x: 0, y: 0 }} to={{ x: 100, y: 100 }}>
+          <G data-mol-id="edge-overlay" />
+        </CanvasEdge>
+      </Wrap>,
+    )
+    const svg = container.querySelector('[data-mol-id="canvas-edge"]')!
+    const overlay = svg.querySelector('[data-mol-id="edge-overlay"]')
+    expect(overlay).not.toBeNull()
+    expect(overlay?.parentElement).toBe(svg)
+  })
+
+  it('merges className onto the root svg', () => {
+    const { container } = render(
+      <Wrap>
+        <CanvasEdge from={{ x: 0, y: 0 }} to={{ x: 100, y: 100 }} className="custom-edge" />
+      </Wrap>,
+    )
+    const svg = container.querySelector('[data-mol-id="canvas-edge"]')!
+    expect(svg.getAttribute('class')?.split(/\s+/)).toContain('custom-edge')
   })
 })

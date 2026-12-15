@@ -39,6 +39,8 @@
     viewportHeight = 360,
     dataMolId,
     renderCell,
+    className,
+    children,
   }: SpreadsheetGridProps = $props()
 
   const cm = $derived(getClassMap())
@@ -304,7 +306,7 @@
   aria-rowcount={rows}
   aria-colcount={columns}
   aria-label={t('spreadsheetGrid.label', undefined, { defaultValue: 'Spreadsheet' })}
-  class={layout.rootClasses}
+  class={cm.cn(layout.rootClasses, className)}
   style={layout.rootStyle}
   onkeydown={handleKeyDown}
   onpaste={handlePasteEvent}
@@ -384,4 +386,5 @@
   <span class={layout.totalClasses} style={layout.totalStyle} aria-hidden="true"
     >{layout.totalText}</span
   >
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

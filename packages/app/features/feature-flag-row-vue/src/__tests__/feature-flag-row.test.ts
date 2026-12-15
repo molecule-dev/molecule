@@ -83,7 +83,7 @@ vi.mock('@molecule/app-ui-vue', async (importOriginal) => {
   }
 })
 
-import { createApp, createCommentVNode, defineComponent, Fragment, h } from 'vue'
+import { createApp, createCommentVNode, defineComponent, Fragment, h, type VNodeChild } from 'vue'
 
 import { FeatureFlagRow } from '../FeatureFlagRow.js'
 import type { FeatureFlag, FeatureFlagRowProps, FlagType } from '../types.js'
@@ -95,10 +95,10 @@ afterEach(() => {
 })
 
 /** Renders a {@link FeatureFlagRow} with the given props and returns its markup. */
-const html = (props: FeatureFlagRowProps): string => {
+const html = (props: FeatureFlagRowProps, slots?: Record<string, () => VNodeChild[]>): string => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(FeatureFlagRow, props) }))
+  const app = createApp(defineComponent({ render: () => h(FeatureFlagRow, props, slots) }))
   app.mount(host)
   const markup = host.innerHTML
   app.unmount()
@@ -163,6 +163,15 @@ describe('FeatureFlagRow', () => {
   it('forwards className', () => {
     const markup = html({ flag, onToggle: () => {}, className: 'ffr-cls' })
     expect(markup).toContain('ffr-cls')
+  })
+
+  it('renders children when provided', () => {
+    const markup = html(
+      { flag, onToggle: () => {} },
+      { default: () => [h('span', { 'data-child': 'extra' }, 'Extra action')] },
+    )
+    expect(markup).toContain('data-child="extra"')
+    expect(markup).toContain('Extra action')
   })
 
   it('renders every part of a node-valued flag name and skips a false v-if branch', () => {

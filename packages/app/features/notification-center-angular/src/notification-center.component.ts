@@ -127,6 +127,7 @@ const textOf = (value: unknown): string =>
     }
   </ul>
 }
+<ng-content></ng-content>
 @if (onViewAll && hasItems()) {
   <footer [class]="footerClasses()"><button mol-button [variant]="'ghost'" [size]="'sm'" (click)="call(onViewAll, $event)">{{ viewAllLabel() }}</button></footer>
 }`,

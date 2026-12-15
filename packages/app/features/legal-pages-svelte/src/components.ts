@@ -6,6 +6,11 @@
  */
 
 export { default as ContentPageShell } from './ContentPageShell.svelte'
+export { default as ContentPageShellBody } from './ContentPageShellBody.svelte'
+export { default as ContentPageShellEyebrow } from './ContentPageShellEyebrow.svelte'
+export { default as ContentPageShellHero } from './ContentPageShellHero.svelte'
+export { default as ContentPageShellSubtitle } from './ContentPageShellSubtitle.svelte'
+export { default as ContentPageShellTitle } from './ContentPageShellTitle.svelte'
 export { default as LegalContentPage } from './LegalContentPage.svelte'
 export { default as LegalModalLinks } from './LegalModalLinks.svelte'
 export { default as LegalPageLayout } from './LegalPageLayout.svelte'

@@ -323,6 +323,7 @@ export const TraceWaterfall: Component<TraceWaterfallProps> = (props) => {
             )}
           </For>
         </div>
+        {props.children}
       </div>
     </Show>
   )

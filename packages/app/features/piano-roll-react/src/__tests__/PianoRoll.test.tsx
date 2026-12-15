@@ -594,4 +594,25 @@ describe('<PianoRoll>', () => {
     }
     expect(onNoteAdd).not.toHaveBeenCalled()
   })
+
+  it('merges className onto the root element', () => {
+    const { container } = render(
+      <Wrap>
+        <PianoRoll notes={[]} className="pr-custom" />
+      </Wrap>,
+    )
+    const root = container.querySelector('[data-mol-id="piano-roll"]')
+    expect(root?.className.split(' ')).toContain('pr-custom')
+  })
+
+  it('renders children when provided', () => {
+    const { container } = render(
+      <Wrap>
+        <PianoRoll notes={[]}>
+          <div data-child="playhead">Playhead</div>
+        </PianoRoll>
+      </Wrap>,
+    )
+    expect(container.querySelector('[data-child="playhead"]')?.textContent).toBe('Playhead')
+  })
 })

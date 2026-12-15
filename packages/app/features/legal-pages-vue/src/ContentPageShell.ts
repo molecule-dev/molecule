@@ -13,6 +13,144 @@ import { toChildArray } from '@molecule/app-vue'
 import type { ContentPageShellProps } from './types.js'
 import { hasNodes, nodeOrSlot } from './utilities.js'
 
+const HERO_STYLE = {
+  background:
+    'linear-gradient(135deg, color-mix(in srgb, var(--mol-color-primary) 14%, var(--mol-color-background)) 0%, var(--mol-color-background) 70%)',
+  borderBottom: '1px solid color-mix(in srgb, var(--mol-color-on-surface) 8%, transparent)',
+}
+
+const HERO_GLOW_STYLE = {
+  background: 'color-mix(in srgb, var(--mol-color-primary) 22%, transparent)',
+}
+
+/** Themed hero band region for composing inside {@link ContentPageShell}. */
+export const ContentPageShellHero = defineComponent({
+  name: 'ContentPageShellHero',
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+    containerSize: {
+      type: String as PropType<'sm' | 'md' | 'lg' | 'xl'>,
+      default: 'md',
+    },
+  },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'section',
+        {
+          'data-mol-id': props.dataMolId,
+          class: cm.cn(cm.legalPagesHero, cm.sp('px', 6), cm.sp('py', 16), props.className),
+          style: HERO_STYLE,
+        },
+        [
+          h('div', {
+            'aria-hidden': 'true',
+            class: cm.legalPagesHeroGlow,
+            style: HERO_GLOW_STYLE,
+          }),
+          h(
+            'div',
+            {
+              class: cm.cn(cm.container({ size: props.containerSize }), cm.legalPagesHeroContent),
+            },
+            slots.default ? slots.default() : toChildArray(props.children),
+          ),
+        ],
+      )
+  },
+})
+
+/** Small uppercase eyebrow region for composing inside {@link ContentPageShellHero}. */
+export const ContentPageShellEyebrow = defineComponent({
+  name: 'ContentPageShellEyebrow',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'p',
+        {
+          'data-mol-id': props.dataMolId,
+          class: cm.cn(
+            cm.textSize('xs'),
+            cm.fontWeight('bold'),
+            cm.sp('mb', 3),
+            cm.legalPagesHeroEyebrow,
+            props.className,
+          ),
+        },
+        slots.default ? slots.default() : toChildArray(props.children),
+      )
+  },
+})
+
+/** Display heading region for composing inside {@link ContentPageShellHero}. */
+export const ContentPageShellTitle = defineComponent({
+  name: 'ContentPageShellTitle',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'h1',
+        {
+          'data-mol-id': props.dataMolId,
+          class: cm.cn(
+            cm.textSize('4xl'),
+            cm.fontWeight('extrabold'),
+            cm.legalPagesHeroTitle,
+            props.className,
+          ),
+        },
+        slots.default ? slots.default() : toChildArray(props.children),
+      )
+  },
+})
+
+/** Supporting subtitle region for composing inside {@link ContentPageShellHero}. */
+export const ContentPageShellSubtitle = defineComponent({
+  name: 'ContentPageShellSubtitle',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'p',
+        {
+          'data-mol-id': props.dataMolId,
+          class: cm.cn(
+            cm.textSize('base'),
+            cm.sp('mt', 3),
+            cm.legalPagesHeroSubtitle,
+            props.className,
+          ),
+        },
+        slots.default ? slots.default() : toChildArray(props.children),
+      )
+  },
+})
+
+/** Surface card body region for composing inside {@link ContentPageShell}. */
+export const ContentPageShellBody = defineComponent({
+  name: 'ContentPageShellBody',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        {
+          'data-mol-id': props.dataMolId,
+          class: cm.cn(cm.surface, cm.sp('p', 8), cm.legalPagesContentCard, props.className),
+        },
+        slots.default ? slots.default() : toChildArray(props.children),
+      )
+  },
+})
+
 /**
  * Branded shell for public content pages (Privacy, Terms, Pricing,
  * PlanUpdated, …).
@@ -43,6 +181,7 @@ export const ContentPageShell = defineComponent({
     subtitle: null,
     header: null,
     footer: null,
+    children: null,
     bare: {
       type: Boolean,
       default: false,
@@ -51,24 +190,27 @@ export const ContentPageShell = defineComponent({
       type: String as PropType<'sm' | 'md' | 'lg' | 'xl'>,
       default: 'md',
     },
+    className: String,
   },
   setup(props: ContentPageShellProps, { slots }) {
     const cm = getClassMap()
 
     return (): VNode => {
-      const heroStyle = {
-        background:
-          'linear-gradient(135deg, color-mix(in srgb, var(--mol-color-primary) 14%, var(--mol-color-background)) 0%, var(--mol-color-background) 70%)',
-        borderBottom: '1px solid color-mix(in srgb, var(--mol-color-on-surface) 8%, transparent)',
-      }
       const eyebrow = nodeOrSlot(slots.eyebrow, props.eyebrow)
       const title = nodeOrSlot(slots.title, props.title)
       const subtitle = nodeOrSlot(slots.subtitle, props.subtitle)
-      const body: VNodeChild[] = toChildArray(slots.default?.())
+      const body: VNodeChild[] = toChildArray(slots.default ? slots.default() : props.children)
 
       return h(
         'div',
-        { class: cm.cn(cm.flex({ direction: 'col' }), cm.minH('screen'), cm.legalPagesShell) },
+        {
+          class: cm.cn(
+            cm.flex({ direction: 'col' }),
+            cm.minH('screen'),
+            cm.legalPagesShell,
+            props.className,
+          ),
+        },
         [
           ...nodeOrSlot(slots.header, props.header),
           hasNodes(title)
@@ -80,15 +222,13 @@ export const ContentPageShell = defineComponent({
                 {
                   'data-mol-id': props.dataMolId,
                   class: cm.cn(cm.legalPagesHero, cm.sp('px', 6), cm.sp('py', 16)),
-                  style: heroStyle,
+                  style: HERO_STYLE,
                 },
                 [
                   h('div', {
                     'aria-hidden': 'true',
                     class: cm.legalPagesHeroGlow,
-                    style: {
-                      background: 'color-mix(in srgb, var(--mol-color-primary) 22%, transparent)',
-                    },
+                    style: HERO_GLOW_STYLE,
                   }),
                   h(
                     'div',

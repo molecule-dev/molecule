@@ -96,6 +96,7 @@ export const PhotoLightbox: Component<PhotoLightboxProps> = (props) => {
         onClose={props.onClose ?? (() => {})}
         onKeyDown={navigate}
         size="full"
+        className={props.className}
         closeLabel={t('lightbox.close', {}, { defaultValue: 'Close' })}
         aria-label={
           photo().alt ??
@@ -148,6 +149,7 @@ export const PhotoLightbox: Component<PhotoLightboxProps> = (props) => {
         <div class={cm.textMuted} style={COUNTER_STYLE}>
           {index() + 1} / {total()}
         </div>
+        {props.children}
       </Modal>
     </Show>
   )

@@ -74,6 +74,7 @@ function buildQuery(filter: NotificationsPageFilter, offset: number, limit: numb
  * @param props.endpoint - Override the `GET /notifications` URL.
  * @param props.markAllReadEndpoint - Override the `POST /notifications/read-all` URL.
  * @param props.typeIcons - Optional `type → material-symbol` overrides.
+ * @param props.children - Content appended after the notifications and pagination.
  * @param props.className - Extra classes appended to the outer wrapper.
  * @param props.dataMolId - `data-mol-id` selector for AI-agent interaction.
  * @returns The rendered page element.
@@ -83,6 +84,7 @@ export function NotificationsPage({
   endpoint = DEFAULT_ENDPOINT,
   markAllReadEndpoint = DEFAULT_MARK_ALL_READ_ENDPOINT,
   typeIcons,
+  children,
   className,
   dataMolId,
 }: NotificationsPageProps = {}): React.ReactElement {
@@ -355,6 +357,7 @@ export function NotificationsPage({
           </Pressable>
         </Box>
       )}
+      {children}
     </Box>
   )
 }

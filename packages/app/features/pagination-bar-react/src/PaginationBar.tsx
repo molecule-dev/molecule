@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
 import { getClassMap } from '@molecule/app-ui'
@@ -25,6 +25,8 @@ export interface PaginationBarProps {
   showingKey?: string
   /** Default English fallback for the showing text. */
   showingDefault?: string
+  /** Optional composable children rendered inside the pagination bar. */
+  children?: ReactNode
   /** Extra classes on the outer wrapper. */
   className?: string
 }
@@ -66,6 +68,7 @@ export function PaginationBar({
   pageSizeOptions,
   showingKey = 'pagination.showing',
   showingDefault = 'Showing {{start}} to {{end}} of {{total}} items',
+  children,
   className,
 }: PaginationBarProps): JSX.Element {
   const cm = getClassMap()
@@ -135,6 +138,7 @@ export function PaginationBar({
           aria-label={t('pagination.pageSize', {}, { defaultValue: 'Page size' })}
         />
       )}
+      {children}
     </Box>
   )
 }

@@ -23,6 +23,7 @@
     ctaHref,
     recommended,
     badge,
+    children,
     className,
   }: SubscriptionPlanCardProps = $props()
 
@@ -43,8 +44,15 @@
   // nothing is absent, so the badge falls back to "Recommended" and the CTA link leaves the page.
   let badgeRenders = $state<boolean>()
   let ctaLabelRenders = $state<boolean>()
+  let childrenPresent = $state<boolean>()
   const badgePresent = $derived(Boolean(badge) && badgeRenders !== false)
   const ctaLabelPresent = $derived(Boolean(ctaLabel) && ctaLabelRenders !== false)
+  const showLegacy = $derived(
+    (typeof children === 'function' ? childrenPresent === false : !children) ||
+      Boolean(
+        name || description || price || interval || features !== undefined || ctaLabel || badge,
+      ),
+  )
 </script>
 
 <Card
@@ -52,64 +60,71 @@
   style={recommended ? { outline: '2px solid currentColor', outlineOffset: -2 } : undefined}
 >
   <div class={cm.stack(4)}>
-    <header class={cm.stack(1)}>
-      {#if showBadge}
-        <PresentWhileContent
-          tag="span"
-          present={badgePresent || Boolean(recommended)}
-          class={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'))}
-          ><ContentOrElse bind:present={badgeRenders}
-            >{#if badge}{#if typeof badge === 'function'}{@render badge?.()}{:else}{badge}{/if}{/if}</ContentOrElse
-          >{#if !badgePresent}{t(
-              'plan.recommended',
-              {},
-              { defaultValue: 'Recommended' },
-            )}{/if}</PresentWhileContent
-        >
+    {#if showLegacy}
+      <header class={cm.stack(1)}>
+        {#if showBadge}
+          <PresentWhileContent
+            tag="span"
+            present={badgePresent || Boolean(recommended)}
+            class={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'))}
+            ><ContentOrElse bind:present={badgeRenders}
+              >{#if badge}{#if typeof badge === 'function'}{@render badge?.()}{:else}{badge}{/if}{/if}</ContentOrElse
+            >{#if !badgePresent}{t(
+                'plan.recommended',
+                {},
+                { defaultValue: 'Recommended' },
+              )}{/if}</PresentWhileContent
+          >
+        {/if}
+        <h3 class={cm.cn(cm.textSize('xl'), cm.fontWeight('bold'))}>
+          {#if typeof name === 'function'}{@render name?.()}{:else}{name}{/if}
+        </h3>
+        {#if showDescription}
+          <PresentWhileContent tag="p" class={cm.textSize('sm')}>
+            {#if typeof description === 'function'}{@render description?.()}{:else}{description}{/if}
+          </PresentWhileContent>
+        {/if}
+      </header>
+      <div class={cm.flex({ align: 'baseline', gap: 'xs' })}>
+        <span class={cm.cn(cm.textSize('4xl'), cm.fontWeight('bold'))}>
+          {#if typeof price === 'function'}{@render price?.()}{:else}{price}{/if}
+        </span>
+        {#if showInterval}
+          <PresentWhileContent tag="span" class={cm.textSize('sm')}>
+            {#if typeof interval === 'function'}{@render interval?.()}{:else}{interval}{/if}
+          </PresentWhileContent>
+        {/if}
+      </div>
+      <ul class={cm.stack(2)}>
+        {#each features ?? [] as feature, i (i)}
+          <li class={cm.flex({ align: 'start', gap: 'sm' })}>
+            <span aria-hidden="true">✓</span>
+            <span class={cm.textSize('sm')}>
+              {#if typeof feature === 'function'}{@render feature?.()}{:else}{feature}{/if}
+            </span>
+          </li>
+        {/each}
+      </ul>
+      {#if showCta}
+        {#if ctaHref}
+          <PresentWhileContent tag="a" href={ctaHref} present={ctaLabelPresent}
+            ><Button variant="solid" color={recommended ? 'primary' : 'secondary'}
+              ><ContentOrElse bind:present={ctaLabelRenders}
+                >{#if typeof ctaLabel === 'function'}{@render ctaLabel?.()}{:else}{ctaLabel}{/if}</ContentOrElse
+              ></Button
+            ></PresentWhileContent
+          >
+        {:else}
+          <Button variant="solid" color={recommended ? 'primary' : 'secondary'} onClick={onCta}>
+            {#if typeof ctaLabel === 'function'}{@render ctaLabel?.()}{:else}{ctaLabel}{/if}
+          </Button>
+        {/if}
       {/if}
-      <h3 class={cm.cn(cm.textSize('xl'), cm.fontWeight('bold'))}>
-        {#if typeof name === 'function'}{@render name?.()}{:else}{name}{/if}
-      </h3>
-      {#if showDescription}
-        <PresentWhileContent tag="p" class={cm.textSize('sm')}>
-          {#if typeof description === 'function'}{@render description?.()}{:else}{description}{/if}
-        </PresentWhileContent>
-      {/if}
-    </header>
-    <div class={cm.flex({ align: 'baseline', gap: 'xs' })}>
-      <span class={cm.cn(cm.textSize('4xl'), cm.fontWeight('bold'))}>
-        {#if typeof price === 'function'}{@render price?.()}{:else}{price}{/if}
-      </span>
-      {#if showInterval}
-        <PresentWhileContent tag="span" class={cm.textSize('sm')}>
-          {#if typeof interval === 'function'}{@render interval?.()}{:else}{interval}{/if}
-        </PresentWhileContent>
-      {/if}
-    </div>
-    <ul class={cm.stack(2)}>
-      {#each features as feature, i (i)}
-        <li class={cm.flex({ align: 'start', gap: 'sm' })}>
-          <span aria-hidden="true">✓</span>
-          <span class={cm.textSize('sm')}>
-            {#if typeof feature === 'function'}{@render feature?.()}{:else}{feature}{/if}
-          </span>
-        </li>
-      {/each}
-    </ul>
-    {#if showCta}
-      {#if ctaHref}
-        <PresentWhileContent tag="a" href={ctaHref} present={ctaLabelPresent}
-          ><Button variant="solid" color={recommended ? 'primary' : 'secondary'}
-            ><ContentOrElse bind:present={ctaLabelRenders}
-              >{#if typeof ctaLabel === 'function'}{@render ctaLabel?.()}{:else}{ctaLabel}{/if}</ContentOrElse
-            ></Button
-          ></PresentWhileContent
-        >
-      {:else}
-        <Button variant="solid" color={recommended ? 'primary' : 'secondary'} onClick={onCta}>
-          {#if typeof ctaLabel === 'function'}{@render ctaLabel?.()}{:else}{ctaLabel}{/if}
-        </Button>
-      {/if}
+    {/if}
+    {#if typeof children === 'function'}
+      <ContentOrElse bind:present={childrenPresent}>{@render children?.()}</ContentOrElse>
+    {:else if children != null}
+      {children}
     {/if}
   </div>
 </Card>

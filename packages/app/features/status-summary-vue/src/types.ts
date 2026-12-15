@@ -50,4 +50,6 @@ export interface StatusSummaryProps {
   footer?: VNodeChild
   /** Extra classes. */
   className?: string
+  /** Optional children rendered inside the status summary. */
+  children?: VNodeChild
 }

@@ -32,11 +32,11 @@ import { getIcon } from 'material-file-icons'
 import { For, type JSX } from 'solid-js'
 import { createEffect, createMemo, createSignal } from 'solid-js'
 
-import type { TabBarProps } from '@molecule/app-ide-panel-logic'
 import { useThemeMode, useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 
 import { useCoarsePointer } from '../hooks/useViewport.js'
+import type { TabBarProps } from '../types.js'
 
 // ---------------------------------------------------------------------------
 // Status colors — dark/light variants for readability
@@ -450,7 +450,8 @@ export function TabBar(props: TabBarProps): JSX.Element | null {
   )
 
   // React returns null while no tabs are open.
-  const visible = createMemo(() => props.tabs.length > 0)
+  const content = createMemo(() => props.children)
+  const visible = createMemo(() => props.tabs.length > 0 || content() != null)
 
   return (
     <>
@@ -497,6 +498,7 @@ export function TabBar(props: TabBarProps): JSX.Element | null {
               }}
             </For>
           </div>
+          {content()}
         </div>
       ) : null}
     </>

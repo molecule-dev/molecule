@@ -23,6 +23,8 @@ export interface PriceRangeSliderProps {
   formatValue?: (n: number) => string
   /** Optional label above, as a snippet. */
   label?: Snippet
+  /** Additional content below the slider controls. */
+  children?: Snippet
   /** Extra classes. */
   className?: string
 }

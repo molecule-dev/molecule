@@ -79,14 +79,15 @@ export const QuizCard = defineComponent({
   props: {
     // Node-valued props: declared with `null` (any runtime type, no
     // validation — a VNode, a string, or `null`).
-    question: { type: null, required: true },
-    options: { type: Array as PropType<QuizOption[]>, required: true },
+    question: null,
+    options: Array as PropType<QuizOption[]>,
     correctId: String,
     onAnswer: Function as PropType<(optionId: string, correct?: boolean) => void>,
     progress: null,
     timer: null,
     explanation: null,
     className: String,
+    children: null,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -106,81 +107,100 @@ export const QuizCard = defineComponent({
 
     return (): VNode => {
       const collapsed = submitted.value
+      const questionNodes = nodeOrSlot(props.question, slots.question)
+      const progressNodes = nodeOrSlot(props.progress, slots.progress)
+      const timerNodes = nodeOrSlot(props.timer, slots.timer)
       const explanation = nodeOrSlot(props.explanation, slots.explanation)
+      const hasQuestion = toChildArray(questionNodes).length > 0
+      const hasProgress = toChildArray(progressNodes).length > 0
+      const hasTimer = toChildArray(timerNodes).length > 0
+      const hasExplanation = toChildArray(explanation).length > 0
+      const showLegacy =
+        props.options !== undefined || hasQuestion || hasProgress || hasTimer || hasExplanation
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
       return h(Card, { className: props.className }, () => [
         h('div', { class: cm.stack(4) }, [
-          h(
-            'header',
-            { class: cm.flex({ justify: 'between', align: 'center', gap: 'sm' }) },
-            () => {
-              const progress = nodeOrSlot(props.progress, slots.progress)
-              return [
-                toChildArray(progress).length > 0
-                  ? h(
-                      'span',
-                      { class: cm.cn(cm.textSize('xs'), cm.fontWeight('semibold')) },
-                      progress,
+          ...(showLegacy
+            ? [
+                h(
+                  'header',
+                  { class: cm.flex({ justify: 'between', align: 'center', gap: 'sm' }) },
+                  () => [
+                    hasProgress
+                      ? h(
+                          'span',
+                          { class: cm.cn(cm.textSize('xs'), cm.fontWeight('semibold')) },
+                          progressNodes,
+                        )
+                      : null,
+                    ...timerNodes,
+                  ],
+                ),
+                h(
+                  'h2',
+                  { class: cm.cn(cm.textSize('lg'), cm.fontWeight('bold')) },
+                  () => questionNodes,
+                ),
+                h('div', { class: cm.stack(2) }, () =>
+                  (props.options ?? []).map((option) => {
+                    const isSelected = option.id === selected.value
+                    const isCorrect =
+                      collapsed && !!props.correctId && option.id === props.correctId
+                    const isWrong =
+                      collapsed && !!props.correctId && isSelected && option.id !== props.correctId
+                    return h(
+                      'button',
+                      {
+                        key: option.id,
+                        type: 'button',
+                        onClick: () => {
+                          if (!collapsed) selected.value = option.id
+                        },
+                        disabled: collapsed,
+                        'aria-pressed': isSelected,
+                        'data-mol-id': 'quiz-card-option',
+                        'data-correct': isCorrect ? 'true' : undefined,
+                        'data-wrong': isWrong ? 'true' : undefined,
+                        class: cm.cn(
+                          cm.flex({ align: 'center', gap: 'sm' }),
+                          cm.sp('px', 3),
+                          cm.sp('py', 2),
+                          cm.textSize('sm'),
+                          cm.cursorPointer,
+                          cm.touchTargetCompact,
+                          isSelected ? cm.fontWeight('semibold') : cm.fontWeight('medium'),
+                        ),
+                        style: optionStyle(isCorrect, isWrong, isSelected),
+                      },
+                      () => [
+                        h('span', [option.label as VNodeChild]),
+                        isCorrect ? h('span', { 'aria-hidden': true }, '✓') : null,
+                        isWrong ? h('span', { 'aria-hidden': true }, '×') : null,
+                      ],
                     )
-                  : null,
-                ...nodeOrSlot(props.timer, slots.timer),
+                  }),
+                ),
+                !collapsed
+                  ? h(
+                      Button,
+                      {
+                        variant: 'solid',
+                        color: 'primary',
+                        onClick: submit,
+                        disabled: !selected.value,
+                      },
+                      () => t('quizCard.submit', {}, { defaultValue: 'Submit answer' }),
+                    )
+                  : hasExplanation
+                    ? h('p', { class: cm.textSize('sm') }, () => explanation)
+                    : null,
               ]
-            },
-          ),
-          h('h2', { class: cm.cn(cm.textSize('lg'), cm.fontWeight('bold')) }, () =>
-            nodeOrSlot(props.question, slots.question),
-          ),
-          h('div', { class: cm.stack(2) }, () =>
-            props.options.map((option) => {
-              const isSelected = option.id === selected.value
-              const isCorrect = collapsed && !!props.correctId && option.id === props.correctId
-              const isWrong =
-                collapsed && !!props.correctId && isSelected && option.id !== props.correctId
-              return h(
-                'button',
-                {
-                  key: option.id,
-                  type: 'button',
-                  onClick: () => {
-                    if (!collapsed) selected.value = option.id
-                  },
-                  disabled: collapsed,
-                  'aria-pressed': isSelected,
-                  'data-mol-id': 'quiz-card-option',
-                  'data-correct': isCorrect ? 'true' : undefined,
-                  'data-wrong': isWrong ? 'true' : undefined,
-                  class: cm.cn(
-                    cm.flex({ align: 'center', gap: 'sm' }),
-                    cm.sp('px', 3),
-                    cm.sp('py', 2),
-                    cm.textSize('sm'),
-                    cm.cursorPointer,
-                    cm.touchTargetCompact,
-                    isSelected ? cm.fontWeight('semibold') : cm.fontWeight('medium'),
-                  ),
-                  style: optionStyle(isCorrect, isWrong, isSelected),
-                },
-                () => [
-                  h('span', [option.label as VNodeChild]),
-                  isCorrect ? h('span', { 'aria-hidden': true }, '✓') : null,
-                  isWrong ? h('span', { 'aria-hidden': true }, '×') : null,
-                ],
-              )
-            }),
-          ),
-          !collapsed
-            ? h(
-                Button,
-                {
-                  variant: 'solid',
-                  color: 'primary',
-                  onClick: submit,
-                  disabled: !selected.value,
-                },
-                () => t('quizCard.submit', {}, { defaultValue: 'Submit answer' }),
-              )
-            : explanation.length > 0
-              ? h('p', { class: cm.textSize('sm') }, () => explanation)
-              : null,
+            : []),
+          ...defaultChildren,
         ]),
       ])
     }

@@ -13,6 +13,8 @@ export interface TimelineProps {
   renderDateSeparator?: (event: TimelineEventData, prev?: TimelineEventData) => ReactNode
   /** Rendered when there are no events. */
   emptyState?: ReactNode
+  /** Optional custom content rendered inside the timeline container. */
+  children?: ReactNode
   /** Extra classes on the outer wrapper. */
   className?: string
 }
@@ -27,6 +29,7 @@ export function Timeline({
   events,
   renderDateSeparator,
   emptyState,
+  children,
   className,
 }: TimelineProps): ReactElement {
   const cm = getClassMap()
@@ -43,6 +46,7 @@ export function Timeline({
           </Box>
         )
       })}
+      {children}
     </Box>
   )
 }

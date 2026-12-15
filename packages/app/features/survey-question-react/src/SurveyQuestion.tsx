@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { useCallback, useState } from 'react'
 
 import { FileDropzone } from '@molecule/app-file-dropzone-react'
@@ -46,6 +46,8 @@ export interface SurveyQuestionProps {
   readOnly?: boolean
   /** Optional extra classes on the root wrapper. */
   className?: string
+  /** Optional children rendered inside the question container. */
+  children?: ReactNode
 }
 
 /**
@@ -72,7 +74,7 @@ export interface SurveyQuestionProps {
 export function SurveyQuestion(props: SurveyQuestionProps): ReactElement {
   const cm = getClassMap()
   const { t } = useTranslation()
-  const { question, value, onChange, onSubmit, readOnly, className } = props
+  const { question, value, onChange, onSubmit, readOnly, className, children } = props
   const [error, setError] = useState<string | null>(null)
 
   const setValue = useCallback(
@@ -153,6 +155,7 @@ export function SurveyQuestion(props: SurveyQuestionProps): ReactElement {
           </Button>
         </Box>
       )}
+      {children}
     </Box>
   )
 }

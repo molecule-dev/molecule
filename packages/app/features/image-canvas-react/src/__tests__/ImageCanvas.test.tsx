@@ -372,4 +372,27 @@ describe('<ImageCanvas>', () => {
       ),
     ).not.toThrow()
   })
+
+  it('merges className onto the root element', () => {
+    stubCanvasContext()
+    const { container } = render(
+      <Wrap>
+        <ImageCanvas src="data:image/png;base64,STUB" className="ic-custom" />
+      </Wrap>,
+    )
+    const root = container.querySelector('[data-mol-id="image-canvas"]')
+    expect(root?.className.split(' ')).toContain('ic-custom')
+  })
+
+  it('renders children when provided', () => {
+    stubCanvasContext()
+    const { container } = render(
+      <Wrap>
+        <ImageCanvas src="data:image/png;base64,STUB">
+          <div data-child="overlay">Crop overlay</div>
+        </ImageCanvas>
+      </Wrap>,
+    )
+    expect(container.querySelector('[data-child="overlay"]')?.textContent).toBe('Crop overlay')
+  })
 })

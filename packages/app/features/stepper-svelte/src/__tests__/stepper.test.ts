@@ -9,7 +9,7 @@
  */
 
 import '@molecule/app-framework-conformance/ui/setup'
-import { type ComponentProps, flushSync, mount, unmount } from 'svelte'
+import { type ComponentProps, createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import Stepper from '../Stepper.svelte'
@@ -125,5 +125,20 @@ describe('Stepper', () => {
     const current = host.querySelector('[data-mol-id="stepper-step-c"]') as HTMLButtonElement
     expect(current.hasAttribute('disabled')).toBe(true)
     expect(onStepClick).toHaveBeenCalledTimes(1)
+  })
+
+  it('renders children in every variant', () => {
+    for (const variant of ['dots', 'bar', 'cards'] as const) {
+      const markup = render({
+        steps,
+        currentStep: 1,
+        variant,
+        children: createRawSnippet(() => ({
+          render: () => `<div data-extra="${variant}">Extra ${variant}</div>`,
+        })),
+      }).innerHTML
+      expect(markup).toContain(`data-extra="${variant}"`)
+      expect(markup).toContain(`Extra ${variant}`)
+    }
   })
 })

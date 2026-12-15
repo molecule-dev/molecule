@@ -85,7 +85,8 @@ import type { ImageCanvasFilters, ImageCanvasProps, PanOffset } from './types.js
       <p [class]="noteClasses()" data-mol-id="image-canvas-error" role="alert">
         {{ errorLabel() }}
       </p>
-    }`,
+    }
+    <ng-content></ng-content>`,
 })
 export class ImageCanvas implements OnInit, OnChanges, AfterViewInit, OnDestroy {
   /** Image source: a URL/data-URL string, or an already-loaded `HTMLImageElement`. */

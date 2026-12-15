@@ -3,7 +3,7 @@ import { useCallback, useMemo } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
 import { type CSSProperties, type ElementDragPoint, getClassMap } from '@molecule/app-ui'
-import { G, Rect, Svg } from '@molecule/app-ui-react/elements'
+import { G, Rect, type ShapeNode, Svg } from '@molecule/app-ui-react/elements'
 
 import { interpolateState } from './interpolation.js'
 import type { AnimationKeyframe, ShapeState } from './types.js'
@@ -32,6 +32,8 @@ export interface AnimationCanvasProps {
   height: number
   /** Extra classes merged onto the outer wrapper. */
   className?: string
+  /** Optional children rendered inside the canvas SVG. */
+  children?: ShapeNode
 }
 
 const DEFAULT_SHAPE_SIZE = 24
@@ -66,7 +68,7 @@ export function AnimationCanvas(props: AnimationCanvasProps): ReactElement {
   const cm = getClassMap()
   const { t } = useTranslation()
 
-  const { keyframes, currentTime, onSeek, width, height, className } = props
+  const { keyframes, currentTime, onSeek, width, height, className, children } = props
 
   const shapes: ShapeState[] = useMemo(
     () => interpolateState(keyframes, currentTime),
@@ -136,6 +138,7 @@ export function AnimationCanvas(props: AnimationCanvasProps): ReactElement {
           </G>
         )
       })}
+      {children}
     </Svg>
   )
 }

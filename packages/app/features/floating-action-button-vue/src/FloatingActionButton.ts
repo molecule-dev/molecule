@@ -92,6 +92,7 @@ export const FloatingActionButton = defineComponent({
     },
     showTooltip: { type: Boolean, default: true },
     className: { type: String, default: undefined },
+    children: null,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -108,7 +109,10 @@ export const FloatingActionButton = defineComponent({
         props.className,
       )
       const style = rootStyle(dim, props.position)
-      const children = slotOrProp(slots.icon, props.icon)
+      const content = [
+        ...slotOrProp(slots.icon, props.icon),
+        ...slotOrProp(slots.default, props.children),
+      ]
       if (props.href) {
         return h(
           Link,
@@ -119,7 +123,7 @@ export const FloatingActionButton = defineComponent({
             class: commonClass,
             style,
           },
-          children,
+          content,
         )
       }
       return h(
@@ -132,7 +136,7 @@ export const FloatingActionButton = defineComponent({
           class: commonClass,
           style,
         },
-        children,
+        content,
       )
     }
   },

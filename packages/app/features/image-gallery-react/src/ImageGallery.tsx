@@ -1,4 +1,4 @@
-import { type JSX, useState } from 'react'
+import { type JSX, type ReactNode, useState } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
 import { getClassMap } from '@molecule/app-ui'
@@ -47,6 +47,8 @@ export interface ImageGalleryProps {
   alts?: string[]
   /** Extra classes on the outer wrapper. */
   className?: string
+  /** Optional custom content rendered inside the gallery. */
+  children?: ReactNode
 }
 
 /**
@@ -63,6 +65,7 @@ export function ImageGallery({
   maxThumbnails = 4,
   alts,
   className,
+  children,
 }: ImageGalleryProps): JSX.Element | null {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -132,6 +135,7 @@ export function ImageGallery({
           )}
         </Box>
       )}
+      {children}
     </Box>
   )
 }

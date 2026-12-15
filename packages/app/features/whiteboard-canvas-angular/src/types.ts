@@ -78,4 +78,6 @@ export interface WhiteboardCanvasProps {
   ariaLabel?: string
   /** Extra classes merged onto the wrapper. */
   className?: string
+  /** Optional composable child content projected inside the canvas layer after the tool layer. */
+  children?: unknown
 }

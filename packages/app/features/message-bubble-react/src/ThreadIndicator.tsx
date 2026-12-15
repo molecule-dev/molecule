@@ -6,6 +6,8 @@ import { Box, Pressable, Text } from '@molecule/app-ui-react/elements'
 
 /** Props for {@link ThreadIndicator}. */
 export interface ThreadIndicatorProps {
+  /** Composable children rendered inside the thread indicator button. */
+  children?: ReactNode
   /** Number of replies. */
   replyCount: number
   /** Last-reply timestamp display. */
@@ -22,6 +24,7 @@ export interface ThreadIndicatorProps {
  * @param props - Component props (see {@link ThreadIndicatorProps}).
  */
 export function ThreadIndicator({
+  children,
   replyCount,
   lastReplyAt,
   onOpen,
@@ -53,6 +56,7 @@ export function ThreadIndicator({
         )}
       </Text>
       {lastReplyAt && <Box as="span">· {lastReplyAt}</Box>}
+      {children}
     </Pressable>
   )
 }

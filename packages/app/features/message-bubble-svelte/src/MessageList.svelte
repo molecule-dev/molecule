@@ -6,18 +6,31 @@
   state alone, so this template's root is that snippet in that branch.
 -->
 <script lang="ts">
+  import { ContentOrElse } from '@molecule/app-svelte'
   import { getClassMap } from '@molecule/app-ui'
 
   import MessageBubble from './MessageBubble.svelte'
   import type { MessageListProps } from './types.js'
 
-  let { messages, selfAuthorId, renderDateSeparator, emptyState, className }: MessageListProps =
-    $props()
+  let {
+    children,
+    messages = [],
+    selfAuthorId,
+    renderDateSeparator,
+    emptyState,
+    className,
+  }: MessageListProps = $props()
 
   const cm = $derived(getClassMap())
+  let composedSnippetPresent = $state<boolean>()
+  const hasChildren = $derived(
+    typeof children === 'function'
+      ? composedSnippetPresent !== false
+      : children != null && children !== '',
+  )
 </script>
 
-{#if messages.length === 0 && emptyState}
+{#if messages.length === 0 && emptyState && !hasChildren}
   {#if typeof emptyState === 'function'}{@render emptyState?.()}{:else}{emptyState}{/if}
 {:else}
   <div class={cm.cn(cm.stack(3), className)}>
@@ -27,5 +40,8 @@
         <MessageBubble {message} isSelf={message.author.id === selfAuthorId} />
       </div>
     {/each}
+    {#if typeof children === 'function'}<ContentOrElse bind:present={composedSnippetPresent}
+        >{@render children?.()}</ContentOrElse
+      >{:else if children !== undefined && children !== null}{children}{/if}
   </div>
 {/if}

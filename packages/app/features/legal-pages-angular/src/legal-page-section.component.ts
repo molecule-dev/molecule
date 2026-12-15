@@ -22,7 +22,7 @@ import { getClassMap } from '@molecule/app-ui'
 @Component({
   selector: 'section[mol-legal-page-section]',
   standalone: true,
-  inputs: ['title', 'stackGap'],
+  inputs: ['title', 'stackGap', 'className'],
   host: { '[class]': 'classes()' },
   template: `<h2 [class]="titleClasses()"><ng-content select="[slot=title]"></ng-content></h2>
     <ng-content></ng-content>`,
@@ -32,6 +32,8 @@ export class LegalPageSection {
   title?: unknown
   /** Stack gap between heading and body (defaults to 2 at read time). */
   stackGap?: SpacingScale
+  /** Extra classes merged onto the root `<section>` element. */
+  className?: string
 
   /**
    * The current class map.
@@ -46,7 +48,7 @@ export class LegalPageSection {
    * @returns The class string.
    */
   classes(): string {
-    return this.cm().stack(this.stackGap ?? 2)
+    return this.cm().cn(this.cm().stack(this.stackGap ?? 2), this.className)
   }
 
   /**

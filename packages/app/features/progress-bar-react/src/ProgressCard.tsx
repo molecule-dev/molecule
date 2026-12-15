@@ -3,19 +3,27 @@ import { type JSX, type ReactNode, useId } from 'react'
 import { slot } from '@molecule/app-react/render'
 import { getClassMap } from '@molecule/app-ui'
 import { Card } from '@molecule/app-ui-react'
-import { Box, Text } from '@molecule/app-ui-react/elements'
+import { Box } from '@molecule/app-ui-react/elements'
 
 import { ProgressBar } from './ProgressBar.js'
+import {
+  ProgressCardDescription,
+  ProgressCardHeader,
+  ProgressCardHeading,
+  ProgressCardTitle,
+  ProgressCardValue,
+} from './ProgressCardParts.js'
 
 /** Props for {@link ProgressCard}. */
 export interface ProgressCardProps {
-  title: ReactNode
+  /** Card title (optional when composing with `children`). */
+  title?: ReactNode
   /** Optional supporting description below the title. */
   description?: ReactNode
   /** Optional icon shown in the card header. */
   icon?: ReactNode
-  /** Current value. */
-  value: number
+  /** Current value (optional when composing with `children`). */
+  value?: number
   /** Maximum (defaults to 100). */
   max?: number
   /** Value display on the right of the header (e.g. "73%"). */
@@ -24,7 +32,7 @@ export interface ProgressCardProps {
   color?: 'primary' | 'success' | 'warning' | 'error' | 'info'
   /** Extra classes on the Card wrapper. */
   className?: string
-  /** Additional content rendered below the bar. */
+  /** Custom card composition or additional content rendered below the bar. */
   children?: ReactNode
 }
 
@@ -38,9 +46,9 @@ export interface ProgressCardProps {
  * @param props - Component props (see {@link ProgressCardProps}).
  */
 export function ProgressCard({
-  title,
+  title: titleProp,
   description: descriptionProp,
-  icon,
+  icon: iconProp,
   value,
   max = 100,
   valueLabel: valueLabelProp,
@@ -48,45 +56,42 @@ export function ProgressCard({
   className,
   children,
 }: ProgressCardProps): JSX.Element {
+  const title = slot(titleProp)
   const description = slot(descriptionProp)
+  const icon = slot(iconProp)
   const valueLabel = slot(valueLabelProp)
+  const showHeader = Boolean(title || description || icon || valueLabel)
   const cm = getClassMap()
   const titleId = useId()
   const descriptionId = useId()
   return (
     <Card className={className}>
       <Box as="div" className={cm.stack(3)}>
-        <Box as="div" className={cm.flex({ justify: 'between', align: 'start', gap: 'sm' })}>
-          <Box as="div" className={cm.flex({ align: 'center', gap: 'sm' })}>
-            {icon}
-            <Box as="div">
-              <Text
-                as="h3"
-                id={titleId}
-                className={cm.cn(cm.textSize('base'), cm.fontWeight('semibold'))}
-              >
-                {title}
-              </Text>
-              {description && (
-                <Text as="p" id={descriptionId} className={cm.textSize('sm')}>
-                  {description}
-                </Text>
-              )}
-            </Box>
-          </Box>
-          {valueLabel && (
-            <Box as="span" className={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'))}>
-              {valueLabel}
-            </Box>
-          )}
-        </Box>
-        <ProgressBar
-          value={value}
-          max={max}
-          color={color}
-          labelledBy={titleId}
-          describedBy={description ? descriptionId : undefined}
-        />
+        {showHeader && (
+          <ProgressCardHeader>
+            <ProgressCardHeading>
+              {icon}
+              <Box as="div">
+                <ProgressCardTitle id={titleId}>{title}</ProgressCardTitle>
+                {description && (
+                  <ProgressCardDescription id={descriptionId}>
+                    {description}
+                  </ProgressCardDescription>
+                )}
+              </Box>
+            </ProgressCardHeading>
+            {valueLabel && <ProgressCardValue>{valueLabel}</ProgressCardValue>}
+          </ProgressCardHeader>
+        )}
+        {value !== undefined && (
+          <ProgressBar
+            value={value}
+            max={max}
+            color={color}
+            labelledBy={showHeader ? titleId : undefined}
+            describedBy={showHeader && description ? descriptionId : undefined}
+          />
+        )}
         {children}
       </Box>
     </Card>

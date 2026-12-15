@@ -38,7 +38,8 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { NoteCard } = await import('../NoteCard.jsx')
+const { NoteCard, NoteCardActions, NoteCardBody, NoteCardFooter, NoteCardMeta, NoteCardTitle } =
+  await import('../index.js')
 
 const disposers: Array<() => void> = []
 
@@ -164,5 +165,55 @@ describe('NoteCard', () => {
     const untitled = mountEl(() => <NoteCard body="Remember the milk" onClick={() => {}} />)
     const fallback = openButton(untitled)
     expect(labelledBy(untitled, fallback)?.textContent).toBe('Remember the milk')
+  })
+
+  it('renders children directly without requiring body', () => {
+    const markup = mount(() => (
+      <NoteCard className="custom-note">
+        <p data-composed="">Custom note content</p>
+      </NoteCard>
+    ))
+    expect(markup).toContain('custom-note')
+    expect(markup).toContain('data-composed=""')
+    expect(markup).toContain('Custom note content')
+    expect(markup).not.toContain('pre-wrap')
+  })
+
+  it('renders compound sub-components with children and className', () => {
+    expect(
+      mount(() => (
+        <NoteCardTitle className="t-cls" dataMolId="nc-t">
+          Ideas
+        </NoteCardTitle>
+      )),
+    ).toContain('t-cls')
+    const body = mount(() => (
+      <NoteCardBody className="b-cls" dataMolId="nc-b">
+        Line 1
+      </NoteCardBody>
+    ))
+    expect(body).toContain('b-cls')
+    expect(body).toContain('pre-wrap')
+    expect(
+      mount(() => (
+        <NoteCardFooter className="f-cls" dataMolId="nc-f">
+          Footer
+        </NoteCardFooter>
+      )),
+    ).toContain('f-cls')
+    expect(
+      mount(() => (
+        <NoteCardMeta className="m-cls" dataMolId="nc-m">
+          2h ago
+        </NoteCardMeta>
+      )),
+    ).toContain('m-cls')
+    const actions = mount(() => (
+      <NoteCardActions className="a-cls" dataMolId="nc-a">
+        Edit
+      </NoteCardActions>
+    ))
+    expect(actions).toContain('a-cls')
+    expect(actions).toContain('position')
   })
 })

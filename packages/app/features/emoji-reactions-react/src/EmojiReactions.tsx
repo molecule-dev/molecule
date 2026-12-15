@@ -31,6 +31,8 @@ export interface EmojiReactionsProps {
    * the default title for that chip.
    */
   renderTooltip?: (r: EmojiReaction) => ReactNode
+  /** Extra controls or content rendered inside the reaction bar after the chips. */
+  children?: ReactNode
 }
 
 const DEFAULT_PICKS = ['👍', '❤️', '🎉', '😄', '😢', '🙏']
@@ -145,6 +147,7 @@ export function EmojiReactions({
   onAdd,
   className,
   renderTooltip,
+  children,
 }: EmojiReactionsProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -231,6 +234,7 @@ export function EmojiReactions({
           )}
         </Box>
       )}
+      {children}
     </Box>
   )
 }

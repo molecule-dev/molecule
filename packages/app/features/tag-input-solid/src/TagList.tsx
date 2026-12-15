@@ -31,6 +31,7 @@ export const TagList: Component<TagListProps> = (props) => {
     'class',
     'itemClassName',
     'renderTag',
+    'children',
   ])
   return (
     <ul
@@ -48,6 +49,7 @@ export const TagList: Component<TagListProps> = (props) => {
           </li>
         )}
       </For>
+      {local.children}
     </ul>
   )
 }

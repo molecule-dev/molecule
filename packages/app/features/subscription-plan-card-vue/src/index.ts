@@ -51,4 +51,5 @@
  */
 
 export * from './SubscriptionPlanCard.js'
+export * from './SubscriptionPlanCardParts.js'
 export * from './types.js'

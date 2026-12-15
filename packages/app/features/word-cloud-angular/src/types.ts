@@ -61,4 +61,6 @@ export interface WordCloudProps {
   ariaLabel?: string
   /** Extra classes merged onto the SVG root via `cm.cn`. */
   className?: string
+  /** Optional composable SVG child content projected inside the SVG after the words. */
+  children?: unknown
 }

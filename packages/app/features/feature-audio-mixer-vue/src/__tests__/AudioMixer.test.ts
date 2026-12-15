@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp, defineComponent, h } from 'vue'
+import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
 
@@ -61,10 +61,14 @@ beforeEach(() => {
  * @param props - The mixer's props.
  * @returns The container element the app mounted into.
  */
-function render(props: AudioMixerProps): HTMLElement {
+function render(props: AudioMixerProps, slot?: () => VNodeChild[]): HTMLElement {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(AudioMixer, props) }))
+  const app = createApp(
+    defineComponent({
+      render: () => h(AudioMixer, props, slot ? { default: slot } : undefined),
+    }),
+  )
   app.mount(host)
   mounted.push(() => {
     app.unmount()
@@ -334,5 +338,21 @@ describe('<AudioMixer>', () => {
     expect(masterPan).not.toBeNull()
     typeValue(masterPan!, '-0.4')
     expect(onMasterChange).toHaveBeenCalledWith({ id: 'master', pan: -0.4 })
+  })
+
+  it('renders children inside the mixer console', () => {
+    const container = render({ channels: baseChannels }, () => [
+      h('span', { 'data-mol-id': 'mixer-aux' }, 'Aux bus'),
+    ])
+    const root = container.querySelector('[data-mol-id="audio-mixer"]')!
+    const aux = root.querySelector('[data-mol-id="mixer-aux"]')
+    expect(aux?.textContent).toBe('Aux bus')
+    expect(aux?.parentElement).toBe(root)
+  })
+
+  it('merges className onto the root element', () => {
+    const container = render({ channels: baseChannels, className: 'custom-mixer' })
+    const root = container.querySelector('[data-mol-id="audio-mixer"]')!
+    expect(root.className.split(/\s+/)).toContain('custom-mixer')
   })
 })

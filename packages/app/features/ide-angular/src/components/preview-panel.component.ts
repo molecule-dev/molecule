@@ -85,6 +85,8 @@ const PREVIEW_MESSAGES: ReadonlyArray<{ key: string; defaultValue: string }> = [
 
 /** Props for {@link PreviewPanel} — the live app preview (iframe + device frame + URL bar). */
 export interface PreviewPanelProps extends PreviewPanelLogicProps {
+  /** Content projected into the component. */
+  children?: unknown
   /** Custom loading indicator shown while the dev server is starting (project as `[slot=loadingIndicator]`). */
   loadingIndicator?: unknown
   /** Custom loading indicator shown when the dev server restarts (project as `[slot=restartingIndicator]`). */
@@ -577,7 +579,7 @@ class DefaultLoadingIndicator implements AfterViewInit, OnChanges, OnDestroy, On
         <div [class]="cm.cn(cm.textSize('sm'), cm.sp('p', 3), cm.bgErrorSubtle, cm.textError)" [style]="errorBannerStyle()">{{ previewState().error }}</div>
       }
     </div>
-  `,
+    <ng-content></ng-content>`,
 })
 export class PreviewPanel implements PreviewPanelProps, OnChanges, OnDestroy, OnInit {
   /** Custom loading indicator (projected content; see the module docs). */

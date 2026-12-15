@@ -93,6 +93,7 @@ export const RelativeTime: Component<RelativeTimeProps> = (props) => {
         props.locale ?? activeLocale(),
         resolvedFormatOptions(),
       )}
+      {props.children}
     </time>
   )
 }

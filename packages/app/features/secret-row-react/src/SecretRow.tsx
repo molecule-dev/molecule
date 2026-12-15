@@ -38,6 +38,8 @@ export interface SecretRowProps {
   maskChar?: string
   /** Extra classes. */
   className?: string
+  /** Additional content after the secret actions. */
+  children?: ReactNode
 }
 
 /**
@@ -53,6 +55,7 @@ export function SecretRow({
   onDelete,
   maskChar = '•',
   className,
+  children,
 }: SecretRowProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -132,6 +135,7 @@ export function SecretRow({
           {t('secretRow.delete', {}, { defaultValue: 'Delete' })}
         </Button>
       )}
+      {children}
     </Box>
   )
 }

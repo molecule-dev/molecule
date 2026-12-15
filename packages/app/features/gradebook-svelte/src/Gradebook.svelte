@@ -12,7 +12,7 @@
   import type { Grade, GradebookColumn, GradebookProps } from './types.js'
   import { computePercentage, formatGpa } from './utilities.js'
 
-  let { grades, gpaScale, onCellClick, className }: GradebookProps = $props()
+  let { grades, gpaScale, onCellClick, className, children }: GradebookProps = $props()
 
   const { t } = useTranslation()
 
@@ -71,6 +71,7 @@
     aria-label={regionLabel}
   >
     <span class={cm.textSize('sm')}>{emptyText}</span>
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </div>
 {:else}
   <div role="region" aria-label={regionLabel} data-mol-id="gradebook" class={cm.cn(className)}>
@@ -153,5 +154,6 @@
         {/each}
       </tbody>
     </table>
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </div>
 {/if}

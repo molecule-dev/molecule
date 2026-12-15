@@ -55,10 +55,14 @@ const apps: Mounted[] = []
  * @param props - The stepper props.
  * @returns The mounted host and a teardown.
  */
-function render(props: StepperProps): Mounted {
+function render(props: StepperProps, slot?: () => unknown): Mounted {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(Stepper, props) }))
+  const app = createApp(
+    defineComponent({
+      render: () => (slot ? h(Stepper, props, { default: slot }) : h(Stepper, props)),
+    }),
+  )
   app.mount(host)
   const mounted: Mounted = {
     host,
@@ -166,5 +170,15 @@ describe('Stepper', () => {
     const current = host.querySelector('[data-mol-id="stepper-step-c"]') as HTMLButtonElement
     expect(current.hasAttribute('disabled')).toBe(true)
     expect(onStepClick).toHaveBeenCalledTimes(1)
+  })
+
+  it('renders children in every variant', () => {
+    for (const variant of ['dots', 'bar', 'cards'] as const) {
+      const markup = render({ steps, currentStep: 1, variant }, () => [
+        h('div', { 'data-extra': variant }, `Extra ${variant}`),
+      ]).host.innerHTML
+      expect(markup).toContain(`data-extra="${variant}"`)
+      expect(markup).toContain(`Extra ${variant}`)
+    }
   })
 })

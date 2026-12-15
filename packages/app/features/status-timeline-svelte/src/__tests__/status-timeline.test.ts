@@ -5,7 +5,7 @@
  * the same behavioral assertions, rendered with a real Svelte 5 mount (jsdom)
  * and the mocked ClassMap.
  */
-import { type ComponentProps, flushSync, mount, unmount } from 'svelte'
+import { type ComponentProps, createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // Proxy ClassMap echoing each accessed member back as its token (e.g.
@@ -93,5 +93,15 @@ describe('StatusTimeline', () => {
   it('forwards className', () => {
     const markup = render({ steps, currentKey: 'done', className: 'stl-cls' })
     expect(markup).toContain('stl-cls')
+  })
+
+  it('renders children inside the timeline list', () => {
+    const markup = render({
+      steps,
+      currentKey: 'review',
+      children: createRawSnippet(() => ({ render: () => '<li data-extra>Archived</li>' })),
+    })
+    expect(markup).toContain('data-extra=""')
+    expect(markup).toContain('Archived')
   })
 })

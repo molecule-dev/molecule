@@ -1,6 +1,15 @@
 {
  "exports": [
-  "SubscriptionPlanCard"
+  "SubscriptionPlanCard",
+  "SubscriptionPlanCardAmount",
+  "SubscriptionPlanCardBadge",
+  "SubscriptionPlanCardDescription",
+  "SubscriptionPlanCardFeatures",
+  "SubscriptionPlanCardFooter",
+  "SubscriptionPlanCardHeader",
+  "SubscriptionPlanCardInterval",
+  "SubscriptionPlanCardPrice",
+  "SubscriptionPlanCardTitle"
  ],
  "values": {},
  "cases": {
@@ -179,10 +188,39 @@
     ],
     "calls": []
    },
+   "children only without legacy props": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c88ddcfb4 c99d61f16 cc26cbf54 cdccefb20\" style=\"outline-color: currentcolor; outline-offset: -2px; outline-style: solid; outline-width: 2px\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<span data-custom>\nCustom plan\n</span>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children alongside legacy content": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<header class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2\">\n<h3 class=\"c0d99ed10 c4547f4fd\">\nPro\n</h3>\n</header>\n<div class=\"c42740ba6 c50554581 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 cd542c1f3\">\n$19\n</span>\n</div>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li class=\"c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<span aria-hidden=\"true\">\n✓\n</span>\n<span class=\"c445db9b9\">\nUnlimited projects\n</span>\n</li>\n</ul>\n<em>\nBilled annually\n</em>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "composed with compound sub-components as children": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\" style=\"outline-color: currentcolor; outline-offset: -2px; outline-style: solid; outline-width: 2px\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<header class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2\">\n<span class=\"c4647f690 c7f74399a\">\nMost popular\n</span>\n<h3 class=\"c0d99ed10 c4547f4fd\">\nPro\n</h3>\n<p class=\"c445db9b9\">\nFor growing teams\n</p>\n</header>\n<div class=\"c42740ba6 c50554581 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 cd542c1f3\">\n$19\n</span>\n<span class=\"c445db9b9\">\n/month\n</span>\n</div>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li>\nUnlimited projects\n</li>\n</ul>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\nChoose Pro\n</div>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
    "name, price and one feature, then a locale switch": {
     "snapshots": [
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<header class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2\">\n<h3 class=\"c0d99ed10 c4547f4fd\">\nPro\n</h3>\n</header>\n<div class=\"c42740ba6 c50554581 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 cd542c1f3\">\n$19\n</span>\n</div>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li class=\"c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<span aria-hidden=\"true\">\n✓\n</span>\n<span class=\"c445db9b9\">\nUnlimited projects\n</span>\n</li>\n</ul>\n</div>\n</div>\n@route /",
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<header class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2\">\n<h3 class=\"c0d99ed10 c4547f4fd\">\nPro\n</h3>\n</header>\n<div class=\"c42740ba6 c50554581 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 cd542c1f3\">\n$19\n</span>\n</div>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li class=\"c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<span aria-hidden=\"true\">\n✓\n</span>\n<span class=\"c445db9b9\">\nUnlimited projects\n</span>\n</li>\n</ul>\n</div>\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "composed with compound sub-components as children, then children change": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\" style=\"outline-color: currentcolor; outline-offset: -2px; outline-style: solid; outline-width: 2px\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<header class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2\">\n<span class=\"c4647f690 c7f74399a\">\nMost popular\n</span>\n<h3 class=\"c0d99ed10 c4547f4fd\">\nPro\n</h3>\n<p class=\"c445db9b9\">\nFor growing teams\n</p>\n</header>\n<div class=\"c42740ba6 c50554581 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 cd542c1f3\">\n$19\n</span>\n<span class=\"c445db9b9\">\n/month\n</span>\n</div>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li>\nUnlimited projects\n</li>\n</ul>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\nChoose Pro\n</div>\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\" style=\"outline-color: currentcolor; outline-offset: -2px; outline-style: solid; outline-width: 2px\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<header class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2\">\n<span class=\"c4647f690 c7f74399a\">\nMost popular\n</span>\n<h3 class=\"c0d99ed10 c4547f4fd\">\nPro\n</h3>\n<p class=\"c445db9b9\">\nFor growing teams\n</p>\n</header>\n<header class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2\">\n<span class=\"c4647f690 c7f74399a\">\nMost popular\n</span>\n<h3 class=\"c0d99ed10 c4547f4fd\">\nPro\n</h3>\n<p class=\"c445db9b9\">\nFor growing teams\n</p>\n</header>\n<div class=\"c42740ba6 c50554581 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 cd542c1f3\">\n$19\n</span>\n<span class=\"c445db9b9\">\n/month\n</span>\n</div>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li>\nUnlimited projects\n</li>\n</ul>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\nChoose Pro\n</div>\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\" style=\"outline-color: currentcolor; outline-offset: -2px; outline-style: solid; outline-width: 2px\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<header class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2\">\n<span class=\"c4647f690 c7f74399a\">\nMost popular\n</span>\n<h3 class=\"c0d99ed10 c4547f4fd\">\nPro\n</h3>\n<p class=\"c445db9b9\">\nFor growing teams\n</p>\n</header>\n<div class=\"c42740ba6 c50554581 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 cd542c1f3\">\n$19\n</span>\n<span class=\"c445db9b9\">\n/month\n</span>\n</div>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li>\nUnlimited projects\n</li>\n</ul>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\nChoose Pro\n</div>\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\" style=\"outline-color: currentcolor; outline-offset: -2px; outline-style: solid; outline-width: 2px\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\nChoose Pro\n</div>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li>\nUnlimited projects\n</li>\n</ul>\n<div class=\"c42740ba6 c50554581 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 cd542c1f3\">\n$19\n</span>\n<span class=\"c445db9b9\">\n/month\n</span>\n</div>\n<header class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2\">\n<span class=\"c4647f690 c7f74399a\">\nMost popular\n</span>\n<h3 class=\"c0d99ed10 c4547f4fd\">\nPro\n</h3>\n<p class=\"c445db9b9\">\nFor growing teams\n</p>\n</header>\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\" style=\"outline-color: currentcolor; outline-offset: -2px; outline-style: solid; outline-width: 2px\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<header class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2\">\n<span class=\"c4647f690 c7f74399a\">\nRecommended\n</span>\n<h3 class=\"c0d99ed10 c4547f4fd\">\n</h3>\n</header>\n<div class=\"c42740ba6 c50554581 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 cd542c1f3\">\n</span>\n</div>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n</ul>\n</div>\n</div>\n@route /",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\" style=\"outline-color: currentcolor; outline-offset: -2px; outline-style: solid; outline-width: 2px\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<header class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2\">\n<span class=\"c4647f690 c7f74399a\">\nMost popular\n</span>\n<h3 class=\"c0d99ed10 c4547f4fd\">\nPro\n</h3>\n<p class=\"c445db9b9\">\nFor growing teams\n</p>\n</header>\n<div class=\"c42740ba6 c50554581 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 cd542c1f3\">\n$19\n</span>\n<span class=\"c445db9b9\">\n/month\n</span>\n</div>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li>\nUnlimited projects\n</li>\n</ul>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\nChoose Pro\n</div>\n</div>\n</div>\n@route /"
     ],
     "calls": []
    },
@@ -279,6 +317,258 @@
     "snapshots": [
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\" style=\"outline-color: currentcolor; outline-offset: -2px; outline-style: solid; outline-width: 2px\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<header class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2\">\n<span class=\"c4647f690 c7f74399a\">\n<span data-node=\"badge\">\nMost popular\n</span>\n</span>\n<h3 class=\"c0d99ed10 c4547f4fd\">\nEnterprise\n</h3>\n</header>\n<div class=\"c42740ba6 c50554581 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 cd542c1f3\">\nCustom\n</span>\n</div>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li class=\"c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<span aria-hidden=\"true\">\n✓\n</span>\n<span class=\"c445db9b9\">\nDedicated support\n</span>\n</li>\n</ul>\n<a href=\"/contact\">\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\n<span data-node=\"cta\">\nGet started\n<i data-parity-lifetime=\"ctaLabel\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</button>\n</a>\n</div>\n</div>\n@route /\n@lifetime ctaLabel created=1 disposed=0",
      "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\" style=\"outline-color: currentcolor; outline-offset: -2px; outline-style: solid; outline-width: 2px\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<header class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2\">\n<span class=\"c4647f690 c7f74399a\">\n<span data-node=\"badge\">\nMost popular\n</span>\n</span>\n<h3 class=\"c0d99ed10 c4547f4fd\">\nEnterprise\n</h3>\n</header>\n<div class=\"c42740ba6 c50554581 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 cd542c1f3\">\nCustom\n</span>\n</div>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li class=\"c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<span aria-hidden=\"true\">\n✓\n</span>\n<span class=\"c445db9b9\">\nDedicated support\n</span>\n</li>\n</ul>\n<a href=\"/contact\">\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\n<span data-node=\"cta\">\nGet started\n<i data-parity-lifetime=\"ctaLabel\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</button>\n</a>\n</div>\n</div>\n@route /\n@lifetime ctaLabel created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "children only without legacy props, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c88ddcfb4 c99d61f16 cc26cbf54 cdccefb20\" style=\"outline-color: currentcolor; outline-offset: -2px; outline-style: solid; outline-width: 2px\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<span data-custom>\nCustom plan\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</span>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c88ddcfb4 c99d61f16 cc26cbf54 cdccefb20\" style=\"outline-color: currentcolor; outline-offset: -2px; outline-style: solid; outline-width: 2px\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<span data-custom>\nCustom plan\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "children alongside legacy content, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<header class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2\">\n<h3 class=\"c0d99ed10 c4547f4fd\">\nPro\n</h3>\n</header>\n<div class=\"c42740ba6 c50554581 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 cd542c1f3\">\n$19\n</span>\n</div>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li class=\"c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<span aria-hidden=\"true\">\n✓\n</span>\n<span class=\"c445db9b9\">\nUnlimited projects\n</span>\n</li>\n</ul>\n<em>\nBilled annually\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</em>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<header class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2\">\n<h3 class=\"c0d99ed10 c4547f4fd\">\nPro\n</h3>\n</header>\n<div class=\"c42740ba6 c50554581 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 cd542c1f3\">\n$19\n</span>\n</div>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li class=\"c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003 cf322c086\">\n<span aria-hidden=\"true\">\n✓\n</span>\n<span class=\"c445db9b9\">\nUnlimited projects\n</span>\n</li>\n</ul>\n<em>\nBilled annually\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</em>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "composed with compound sub-components as children, with a stateful children": {
+    "snapshots": [
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\" style=\"outline-color: currentcolor; outline-offset: -2px; outline-style: solid; outline-width: 2px\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<header class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2\">\n<span class=\"c4647f690 c7f74399a\">\nMost popular\n</span>\n<h3 class=\"c0d99ed10 c4547f4fd\">\nPro\n</h3>\n<p class=\"c445db9b9\">\nFor growing teams\n</p>\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</header>\n<div class=\"c42740ba6 c50554581 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 cd542c1f3\">\n$19\n</span>\n<span class=\"c445db9b9\">\n/month\n</span>\n</div>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li>\nUnlimited projects\n</li>\n</ul>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\nChoose Pro\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div class=\"c1f523237 c311021b4 c4b92e3a8 c5e7000ad c99d61f16 cc26cbf54 cdccefb20\" style=\"outline-color: currentcolor; outline-offset: -2px; outline-style: solid; outline-width: 2px\">\n<div class=\"c2cbb8333 c9366def6 cbaac6b89 ccae02ff2\">\n<header class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2\">\n<span class=\"c4647f690 c7f74399a\">\nMost popular\n</span>\n<h3 class=\"c0d99ed10 c4547f4fd\">\nPro\n</h3>\n<p class=\"c445db9b9\">\nFor growing teams\n</p>\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</header>\n<div class=\"c42740ba6 c50554581 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<span class=\"c0d99ed10 cd542c1f3\">\n$19\n</span>\n<span class=\"c445db9b9\">\n/month\n</span>\n</div>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li>\nUnlimited projects\n</li>\n</ul>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\nChoose Pro\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "SubscriptionPlanCardAmount": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<span class=\"c0d99ed10 cd542c1f3 cd75bbd18\" data-mol-id=\"plan-amount\">\n$19\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<span class=\"c0d99ed10 cd542c1f3 cd75bbd18\" data-mol-id=\"plan-amount\">\n$19\n</span>\n@route /",
+     "<span class=\"c0d99ed10 cd542c1f3 cd75bbd18\" data-mol-id=\"plan-amount\">\n$19\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<span class=\"c0d99ed10 cd542c1f3 cd75bbd18\" data-mol-id=\"plan-amount\">\n$19\n</span>\n@route /",
+     "<span class=\"c0d99ed10 cd542c1f3 cd75bbd18\" data-mol-id=\"plan-amount\">\n</span>\n@route /",
+     "<span class=\"c0d99ed10 cd542c1f3 cd75bbd18\" data-mol-id=\"plan-amount\">\n</span>\n@route /",
+     "<span class=\"c0d99ed10 cd542c1f3 cd75bbd18\" data-mol-id=\"plan-amount\">\n$19\n</span>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "SubscriptionPlanCardBadge": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<span class=\"c4647f690 c7f74399a cd75bbd18\" data-mol-id=\"plan-badge\">\nMost popular\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<span class=\"c4647f690 c7f74399a cd75bbd18\" data-mol-id=\"plan-badge\">\nMost popular\n</span>\n@route /",
+     "<span class=\"c4647f690 c7f74399a cd75bbd18\" data-mol-id=\"plan-badge\">\nMost popular\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<span class=\"c4647f690 c7f74399a cd75bbd18\" data-mol-id=\"plan-badge\">\nMost popular\n</span>\n@route /",
+     "<span class=\"c4647f690 c7f74399a cd75bbd18\" data-mol-id=\"plan-badge\">\n</span>\n@route /",
+     "<span class=\"c4647f690 c7f74399a cd75bbd18\" data-mol-id=\"plan-badge\">\n</span>\n@route /",
+     "<span class=\"c4647f690 c7f74399a cd75bbd18\" data-mol-id=\"plan-badge\">\nMost popular\n</span>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "SubscriptionPlanCardDescription": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<p class=\"c445db9b9 cd75bbd18\" data-mol-id=\"plan-description\">\nFor growing teams\n</p>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<p class=\"c445db9b9 cd75bbd18\" data-mol-id=\"plan-description\">\nFor growing teams\n</p>\n@route /",
+     "<p class=\"c445db9b9 cd75bbd18\" data-mol-id=\"plan-description\">\nFor growing teams\n</p>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<p class=\"c445db9b9 cd75bbd18\" data-mol-id=\"plan-description\">\nFor growing teams\n</p>\n@route /",
+     "<p class=\"c445db9b9 cd75bbd18\" data-mol-id=\"plan-description\">\n</p>\n@route /",
+     "<p class=\"c445db9b9 cd75bbd18\" data-mol-id=\"plan-description\">\n</p>\n@route /",
+     "<p class=\"c445db9b9 cd75bbd18\" data-mol-id=\"plan-description\">\nFor growing teams\n</p>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "SubscriptionPlanCardFeatures": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"plan-features\">\n<li>\nUnlimited projects\n</li>\n</ul>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"plan-features\">\n<li>\nUnlimited projects\n</li>\n</ul>\n@route /",
+     "<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"plan-features\">\n<li>\nUnlimited projects\n</li>\n</ul>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"plan-features\">\n<li>\nUnlimited projects\n</li>\n</ul>\n@route /",
+     "<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"plan-features\">\n</ul>\n@route /",
+     "<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"plan-features\">\n</ul>\n@route /",
+     "<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"plan-features\">\n<li>\nUnlimited projects\n</li>\n</ul>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, with a stateful children": {
+    "snapshots": [
+     "<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"plan-features\">\n<li>\nUnlimited projects\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</li>\n</ul>\n@route /\n@lifetime children created=1 disposed=0",
+     "<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"plan-features\">\n<li>\nUnlimited projects\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</li>\n</ul>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"plan-features\">\n<li>\nUnlimited projects\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</li>\n</ul>\n@route /\n@lifetime children created=1 disposed=0",
+     "<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"plan-features\">\n<li>\nUnlimited projects\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</li>\n</ul>\n@route /\n@lifetime children created=1 disposed=0",
+     "<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"plan-features\">\n<li>\nUnlimited projects\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</li>\n</ul>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": []
+   }
+  },
+  "SubscriptionPlanCardFooter": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"plan-footer\">\nChoose Pro\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"plan-footer\">\nChoose Pro\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"plan-footer\">\nChoose Pro\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"plan-footer\">\nChoose Pro\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"plan-footer\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"plan-footer\">\n</div>\n@route /",
+     "<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"plan-footer\">\nChoose Pro\n</div>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "SubscriptionPlanCardHeader": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<header class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"plan-header\">\nPro\n</header>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<header class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"plan-header\">\nPro\n</header>\n@route /",
+     "<header class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"plan-header\">\nPro\n</header>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<header class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"plan-header\">\nPro\n</header>\n@route /",
+     "<header class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"plan-header\">\n</header>\n@route /",
+     "<header class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"plan-header\">\n</header>\n@route /",
+     "<header class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2 cd75bbd18\" data-mol-id=\"plan-header\">\nPro\n</header>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "SubscriptionPlanCardInterval": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<span class=\"c445db9b9 cd75bbd18\" data-mol-id=\"plan-interval\">\n/month\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<span class=\"c445db9b9 cd75bbd18\" data-mol-id=\"plan-interval\">\n/month\n</span>\n@route /",
+     "<span class=\"c445db9b9 cd75bbd18\" data-mol-id=\"plan-interval\">\n/month\n</span>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<span class=\"c445db9b9 cd75bbd18\" data-mol-id=\"plan-interval\">\n/month\n</span>\n@route /",
+     "<span class=\"c445db9b9 cd75bbd18\" data-mol-id=\"plan-interval\">\n</span>\n@route /",
+     "<span class=\"c445db9b9 cd75bbd18\" data-mol-id=\"plan-interval\">\n</span>\n@route /",
+     "<span class=\"c445db9b9 cd75bbd18\" data-mol-id=\"plan-interval\">\n/month\n</span>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "SubscriptionPlanCardPrice": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<div class=\"c42740ba6 c50554581 c9866e6d5 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"plan-price\">\n$19/month\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<div class=\"c42740ba6 c50554581 c9866e6d5 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"plan-price\">\n$19/month\n</div>\n@route /",
+     "<div class=\"c42740ba6 c50554581 c9866e6d5 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"plan-price\">\n$19/month\n</div>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<div class=\"c42740ba6 c50554581 c9866e6d5 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"plan-price\">\n$19/month\n</div>\n@route /",
+     "<div class=\"c42740ba6 c50554581 c9866e6d5 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"plan-price\">\n</div>\n@route /",
+     "<div class=\"c42740ba6 c50554581 c9866e6d5 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"plan-price\">\n</div>\n@route /",
+     "<div class=\"c42740ba6 c50554581 c9866e6d5 cc2d72006 ccae02ff2 cd75bbd18 cd9b20003\" data-mol-id=\"plan-price\">\n$19/month\n</div>\n@route /"
+    ],
+    "calls": []
+   }
+  },
+  "SubscriptionPlanCardTitle": {
+   "children with className and data-mol-id": {
+    "snapshots": [
+     "<h3 class=\"c0d99ed10 c4547f4fd cd75bbd18\" data-mol-id=\"plan-title\">\nPro\n</h3>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then a locale switch": {
+    "snapshots": [
+     "<h3 class=\"c0d99ed10 c4547f4fd cd75bbd18\" data-mol-id=\"plan-title\">\nPro\n</h3>\n@route /",
+     "<h3 class=\"c0d99ed10 c4547f4fd cd75bbd18\" data-mol-id=\"plan-title\">\nPro\n</h3>\n@route /"
+    ],
+    "calls": []
+   },
+   "children with className and data-mol-id, then children emptied and refilled": {
+    "snapshots": [
+     "<h3 class=\"c0d99ed10 c4547f4fd cd75bbd18\" data-mol-id=\"plan-title\">\nPro\n</h3>\n@route /",
+     "<h3 class=\"c0d99ed10 c4547f4fd cd75bbd18\" data-mol-id=\"plan-title\">\n</h3>\n@route /",
+     "<h3 class=\"c0d99ed10 c4547f4fd cd75bbd18\" data-mol-id=\"plan-title\">\n</h3>\n@route /",
+     "<h3 class=\"c0d99ed10 c4547f4fd cd75bbd18\" data-mol-id=\"plan-title\">\nPro\n</h3>\n@route /"
     ],
     "calls": []
    }

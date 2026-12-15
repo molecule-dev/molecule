@@ -20,6 +20,8 @@ export interface LegalPageLayoutProps {
   mainClassName?: string
   /** Override the body wrapper's className. */
   bodyClassName?: string
+  /** Extra classes merged onto the root `<main>` element. */
+  className?: string
 }
 
 /**
@@ -42,13 +44,17 @@ export function LegalPageLayout({
   stackGap = 4,
   mainClassName,
   bodyClassName,
+  className,
 }: LegalPageLayoutProps): JSX.Element {
   const cm = getClassMap()
   return (
     <Box
       as="main"
       data-mol-id={dataMolId}
-      className={mainClassName ?? cm.cn(cm.container({ size: containerSize }), cm.sp('py', 12))}
+      className={cm.cn(
+        mainClassName ?? cm.cn(cm.container({ size: containerSize }), cm.sp('py', 12)),
+        className,
+      )}
     >
       <Text as="h1" className={cm.cn(cm.textSize('3xl'), cm.fontWeight('bold'), cm.sp('mb', 6))}>
         {title}

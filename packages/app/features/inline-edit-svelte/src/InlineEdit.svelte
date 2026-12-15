@@ -19,6 +19,7 @@
     renderRead,
     placeholder,
     className,
+    children,
   }: InlineEditProps = $props()
 
   const cm = $derived(getClassMap())
@@ -129,6 +130,7 @@
     {:else}
       <span style="opacity: 0.5">{placeholderText()}</span>
     {/if}
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </span>
 {:else}
   <div bind:this={editorEl} class={cm.cn(cm.flex({ align: 'center', gap: 'sm' }), className)}>

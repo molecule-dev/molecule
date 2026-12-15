@@ -158,4 +158,15 @@ describe('<LoyaltyTierBadge>', () => {
     const container = mount(() => <LoyaltyTierBadge tier="gold" />)
     expect(container.querySelector('[role="group"]')?.getAttribute('aria-label')).toBe('Gold tier')
   })
+
+  it('renders children and merges className onto the badge root', () => {
+    const container = mount(() => (
+      <LoyaltyTierBadge tier="gold" className="custom-tier-badge">
+        <span data-testid="tier-perk">Free breakfast</span>
+      </LoyaltyTierBadge>
+    ))
+    const root = container.querySelector('[role="group"]')
+    expect(root?.className).toContain('custom-tier-badge')
+    expect(root?.querySelector('[data-testid="tier-perk"]')?.textContent).toBe('Free breakfast')
+  })
 })

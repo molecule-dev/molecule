@@ -12,6 +12,8 @@ import type { JSX } from 'solid-js'
 import { render } from 'solid-js/web'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { getClassMap } from '@molecule/app-ui'
+
 // A ClassMap proxy echoing each accessed member back as its token (e.g.
 // `stack`), so tests can assert which cm.* call was applied without a real
 // bond — the same mock the React tests use.
@@ -99,6 +101,19 @@ const column = (id: string, cards: KanbanCardData[] = []): KanbanColumnData => (
 })
 
 describe('KanbanColumnHeader', () => {
+  it('renders column header children and merges className', () => {
+    const cm = getClassMap()
+    const container = mount(() => (
+      <KanbanColumnHeader title="To do" className="header-extra">
+        More
+      </KanbanColumnHeader>
+    ))
+    expect(container.querySelector('header')?.className).toBe(
+      cm.cn(cm.flex(), cm.sp('pb', 2), 'header-extra'),
+    )
+    expect(container.querySelector('header')?.textContent).toBe('To doMore')
+  })
+
   it('renders the title', () => {
     const container = mount(() => <KanbanColumnHeader title="To do" />)
     expect(container.innerHTML).toContain('To do')
@@ -126,6 +141,17 @@ describe('KanbanColumnHeader', () => {
 })
 
 describe('KanbanCard', () => {
+  it('renders card children and merges className', () => {
+    const container = mount(() => (
+      <KanbanCard card={card('a')} onDragStart={vi.fn()} className="card-extra">
+        More
+      </KanbanCard>
+    ))
+    const body = container.querySelector('[data-card]')
+    expect(body?.className).toBe('cursorPointer card-extra')
+    expect(body?.firstElementChild?.textContent).toBe('title-aMore')
+  })
+
   it('renders the card title', () => {
     const container = mount(() => <KanbanCard card={card('a')} />)
     expect(container.innerHTML).toContain('title-a')
@@ -163,6 +189,16 @@ describe('KanbanCard', () => {
 })
 
 describe('KanbanColumn', () => {
+  it('renders column children and merges className', () => {
+    const container = mount(() => (
+      <KanbanColumn column={column('a')} className="column-extra">
+        More
+      </KanbanColumn>
+    ))
+    expect(container.querySelector('section')?.className).toBe('stack column-extra')
+    expect(container.querySelector('section')?.textContent).toBe('col-a(0)More')
+  })
+
   it('renders the column title in its header', () => {
     const container = mount(() => <KanbanColumn column={column('x')} />)
     expect(container.innerHTML).toContain('col-x')
@@ -200,6 +236,17 @@ describe('KanbanColumn', () => {
 })
 
 describe('KanbanBoard', () => {
+  it('renders board children and merges className', () => {
+    const cm = getClassMap()
+    const container = mount(() => (
+      <KanbanBoard columns={[column('a')]} className="board-extra">
+        More
+      </KanbanBoard>
+    ))
+    expect(container.firstElementChild?.className).toBe(cm.cn(cm.flex(), 'board-extra'))
+    expect(container.firstElementChild?.textContent).toBe('col-a(0)More')
+  })
+
   const columns = [column('todo', [card('a')]), column('done', [card('b'), card('c')])]
 
   it('renders one column per column with its title', () => {

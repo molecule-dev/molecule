@@ -8,19 +8,110 @@
  * @module
  */
 
-import {
-  type Accessor,
-  type Component,
-  createUniqueId,
-  type JSX,
-  type ResolvedChildren,
-} from 'solid-js'
+import { type Component, createUniqueId, type JSX } from 'solid-js'
 
-import { PresentWhileNode, ResolveNode, useTranslation } from '@molecule/app-solid'
+import { PresentWhileNode, rendersNode, resolveNode, useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 import { Avatar } from '@molecule/app-ui-solid'
 
-import type { InboxRowProps } from './types.js'
+import type {
+  InboxRowBodyProps,
+  InboxRowLabelsProps,
+  InboxRowPreviewProps,
+  InboxRowProps,
+  InboxRowSelectionProps,
+  InboxRowSenderProps,
+  InboxRowSubjectProps,
+  InboxRowTimestampProps,
+} from './types.js'
+
+/** The flexible column for message content. */
+export const InboxRowBody: Component<InboxRowBodyProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <div
+      class={cm.cn(cm.flex1, cm.stack(0), props.className)}
+      data-mol-id={props.dataMolId}
+      style={{ 'min-width': '0px' }}
+    >
+      {props.children}
+    </div>
+  )
+}
+
+/** The sender name. */
+export const InboxRowSender: Component<InboxRowSenderProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <span class={cm.cn(cm.textSize('sm'), props.className)} data-mol-id={props.dataMolId}>
+      {props.children}
+    </span>
+  )
+}
+
+/** The subject line. */
+export const InboxRowSubject: Component<InboxRowSubjectProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <span class={cm.cn(cm.textSize('sm'), props.className)} data-mol-id={props.dataMolId}>
+      {props.children}
+    </span>
+  )
+}
+
+/** The message preview. */
+export const InboxRowPreview: Component<InboxRowPreviewProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <span
+      class={cm.cn(cm.textSize('sm'), cm.sp('ml', 2), props.className)}
+      data-mol-id={props.dataMolId}
+      style={{ opacity: '0.6' }}
+    >
+      {props.children}
+    </span>
+  )
+}
+
+/** The group of message labels. */
+export const InboxRowLabels: Component<InboxRowLabelsProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <span
+      class={cm.cn(
+        cm.flex({ align: 'center', gap: 'xs' }),
+        cm.position('relative'),
+        props.className,
+      )}
+      data-mol-id={props.dataMolId}
+    >
+      {props.children}
+    </span>
+  )
+}
+
+/** The selection control above the row open button. */
+export const InboxRowSelection: Component<InboxRowSelectionProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <span class={cm.cn(cm.position('relative'), props.className)} data-mol-id={props.dataMolId}>
+      {props.children}
+    </span>
+  )
+}
+
+/** The message timestamp. */
+export const InboxRowTimestamp: Component<InboxRowTimestampProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <span
+      class={cm.cn(cm.textSize('xs'), cm.shrink0, props.className)}
+      data-mol-id={props.dataMolId}
+    >
+      {props.children}
+    </span>
+  )
+}
 
 /**
  * Inbox / email message list row — sender + subject + preview + timestamp +
@@ -35,6 +126,22 @@ export const InboxRow: Component<InboxRowProps> = (props) => {
   const { t } = useTranslation()
   /** Base of the two ids that name the open button (Solid's `createUniqueId`). */
   const nameId = createUniqueId()
+  const content = resolveNode(() => props.children)
+  const sender = resolveNode(() => props.sender)
+  const subject = resolveNode(() => props.subject)
+  const previewNode = resolveNode(() => props.preview)
+  const labelNode = resolveNode(() => props.labels)
+  const hasName = (): boolean => rendersNode(sender()) || rendersNode(subject())
+  const showMessage = (): boolean =>
+    !rendersNode(content()) || hasName() || rendersNode(previewNode()) || rendersNode(labelNode())
+  const contentId = (): string | undefined =>
+    props.onClick && rendersNode(content()) && !hasName() ? `${nameId}-content` : undefined
+  const senderName = (): string => {
+    const name = sender()
+    return typeof name === 'string'
+      ? name
+      : t('inboxRow.sender', undefined, { defaultValue: 'Sender' })
+  }
 
   /** The star button's fixed inline style (React's object, in CSS terms). */
   const starStyle = (): Record<string, string> => ({
@@ -103,7 +210,7 @@ export const InboxRow: Component<InboxRowProps> = (props) => {
   const openButton = (): JSX.Element => (
     <button
       type="button"
-      aria-labelledby={`${nameId}-sender ${nameId}-subject`}
+      aria-labelledby={contentId() ?? `${nameId}-sender ${nameId}-subject`}
       data-mol-id="inbox-row-open"
       onClick={() => props.onClick?.()}
       class={cm.cn(cm.position('absolute'), cm.inset0, cm.cursorPointer)}
@@ -115,10 +222,9 @@ export const InboxRow: Component<InboxRowProps> = (props) => {
    * The row's label text: sender + labels, subject + preview. The sender and
    * the subject carry the two ids that name the open button.
    *
-   * @param sender - The sender node, resolved once by the caller.
    * @returns The label rows.
    */
-  const labelRows = (sender: Accessor<ResolvedChildren>): JSX.Element =>
+  const labelRows = (): JSX.Element =>
     props.layout === 'single-line' ? (
       <>
         <span
@@ -127,7 +233,7 @@ export const InboxRow: Component<InboxRowProps> = (props) => {
         >
           {sender()}
         </span>
-        <PresentWhileNode node={props.labels}>
+        <PresentWhileNode node={labelNode()}>
           {(labels) => (
             <span
               class={cm.cn(
@@ -150,9 +256,9 @@ export const InboxRow: Component<InboxRowProps> = (props) => {
           }}
         >
           <span id={props.onClick ? `${nameId}-subject` : undefined} class={cm.textSize('sm')}>
-            {props.subject}
+            {subject()}
           </span>
-          <PresentWhileNode node={props.preview}>
+          <PresentWhileNode node={previewNode()}>
             {(preview) => (
               <span class={cm.cn(cm.textSize('sm'), cm.sp('ml', 2))} style={{ opacity: '0.6' }}>
                 — {preview()}
@@ -167,7 +273,7 @@ export const InboxRow: Component<InboxRowProps> = (props) => {
           <span id={props.onClick ? `${nameId}-sender` : undefined} class={cm.textSize('sm')}>
             {sender()}
           </span>
-          <PresentWhileNode node={props.labels}>
+          <PresentWhileNode node={labelNode()}>
             {(labels) => (
               <span
                 class={cm.cn(
@@ -182,9 +288,9 @@ export const InboxRow: Component<InboxRowProps> = (props) => {
         </div>
         <div style={{ overflow: 'hidden', 'text-overflow': 'ellipsis', 'white-space': 'nowrap' }}>
           <span id={props.onClick ? `${nameId}-subject` : undefined} class={cm.textSize('sm')}>
-            {props.subject}
+            {subject()}
           </span>
-          <PresentWhileNode node={props.preview}>
+          <PresentWhileNode node={previewNode()}>
             {(preview) => (
               <span class={cm.cn(cm.textSize('sm'), cm.sp('ml', 2))} style={{ opacity: '0.6' }}>
                 — {preview()}
@@ -197,6 +303,7 @@ export const InboxRow: Component<InboxRowProps> = (props) => {
 
   return (
     <div
+      id={contentId()}
       class={cm.cn(
         cm.flex({ align: 'center', gap: 'sm' }),
         cm.sp('px', 3),
@@ -213,38 +320,22 @@ export const InboxRow: Component<InboxRowProps> = (props) => {
         )}
       </PresentWhileNode>
       {props.onToggleStar !== undefined ? starControl() : undefined}
-      {/* React's `typeof sender === 'string'` avatar name and the rendered sender share one read. */}
-      <ResolveNode node={props.sender}>
-        {(sender) => {
-          const senderName = (): string =>
-            typeof sender() === 'string'
-              ? (sender() as string)
-              : t('inboxRow.sender', undefined, { defaultValue: 'Sender' })
-          return (
-            <>
-              {!props.hideAvatar ? (
-                <Avatar
-                  src={props.senderAvatarSrc}
-                  alt={senderName()}
-                  name={senderName()}
-                  size="sm"
-                />
-              ) : undefined}
-              <div
-                class={cm.cn(
-                  cm.flex1,
-                  props.layout === 'single-line'
-                    ? cm.flex({ align: 'baseline', gap: 'sm' })
-                    : cm.stack(0),
-                )}
-                style={{ 'min-width': '0px' }}
-              >
-                {labelRows(sender)}
-              </div>
-            </>
-          )
-        }}
-      </ResolveNode>
+      {!props.hideAvatar && (showMessage() || props.senderAvatarSrc != null) ? (
+        <Avatar src={props.senderAvatarSrc} alt={senderName()} name={senderName()} size="sm" />
+      ) : undefined}
+      {showMessage() && (
+        <div
+          class={cm.cn(
+            cm.flex1,
+            props.layout === 'single-line'
+              ? cm.flex({ align: 'baseline', gap: 'sm' })
+              : cm.stack(0),
+          )}
+          style={{ 'min-width': '0px' }}
+        >
+          {labelRows()}
+        </div>
+      )}
       {props.hasAttachment ? (
         <span
           aria-label={t('inboxRow.hasAttachment', undefined, { defaultValue: 'Has attachment' })}
@@ -258,6 +349,7 @@ export const InboxRow: Component<InboxRowProps> = (props) => {
       <PresentWhileNode node={props.timestamp}>
         {(timestamp) => <span class={cm.cn(cm.textSize('xs'), cm.shrink0)}>{timestamp()}</span>}
       </PresentWhileNode>
+      {content()}
     </div>
   )
 }

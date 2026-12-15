@@ -12,7 +12,9 @@ export interface JobListingRowProps {
    * Title of the role. A string renders as text; a node arrives as a
    * same-named snippet.
    */
-  title: Snippet | string
+  title?: Snippet | string
+  /** Content placed after the listing fields. */
+  children?: Snippet | string
   /** Company / employer display; a node arrives as a snippet. */
   company?: Snippet | string
   /** Location string ("Remote · US" / "London, UK"); a node arrives as a snippet. */
@@ -38,6 +40,40 @@ export interface JobListingRowProps {
    * and keep their own clicks.
    */
   onClick?: () => void
+  /** Accessible name of the open button when using custom content. */
+  ariaLabel?: string
   /** Extra classes. */
   className?: string
 }
+
+interface RegionProps {
+  /** Content of the listing region. */
+  children?: Snippet | string
+  /** Extra classes on the region. */
+  className?: string
+  /** Selector identifier for the region. */
+  dataMolId?: string
+}
+
+/** Props for {@link JobListingRowLeading}. */
+export interface JobListingRowLeadingProps extends RegionProps {}
+/** Props for {@link JobListingRowBody}. */
+export interface JobListingRowBodyProps extends RegionProps {}
+/** Props for {@link JobListingRowTitle}. */
+export interface JobListingRowTitleProps extends RegionProps {}
+/** Props for {@link JobListingRowCompany}. */
+export interface JobListingRowCompanyProps extends RegionProps {}
+/** Props for {@link JobListingRowMeta}. */
+export interface JobListingRowMetaProps extends RegionProps {}
+/** Props for {@link JobListingRowLocation}. */
+export interface JobListingRowLocationProps extends RegionProps {}
+/** Props for {@link JobListingRowType}. */
+export interface JobListingRowTypeProps extends RegionProps {}
+/** Props for {@link JobListingRowSalary}. */
+export interface JobListingRowSalaryProps extends RegionProps {}
+/** Props for {@link JobListingRowPostedAt}. */
+export interface JobListingRowPostedAtProps extends RegionProps {}
+/** Props for {@link JobListingRowTags}. */
+export interface JobListingRowTagsProps extends RegionProps {}
+/** Props for {@link JobListingRowActions}. */
+export interface JobListingRowActionsProps extends RegionProps {}

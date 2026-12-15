@@ -37,4 +37,9 @@ export interface OAuthButtonsProps {
    * message that is already visible. The `(error)` output.
    */
   onError?: (error: string) => void
+  /**
+   * Content rendered under the provider buttons (a terms note, an SSO link, …):
+   * the content projected between the host element's tags.
+   */
+  children?: unknown
 }

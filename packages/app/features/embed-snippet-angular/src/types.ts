@@ -73,4 +73,6 @@ export interface EmbedSnippetProps {
   molId?: string
   /** Extra class string appended to the panel root. */
   className?: string
+  /** Extra content projected inside the panel root after the code block. */
+  children?: unknown
 }

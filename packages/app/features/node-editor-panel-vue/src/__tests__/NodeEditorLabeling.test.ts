@@ -14,6 +14,8 @@ import { createApp, defineComponent, h, type Slots, type VNode } from 'vue'
 
 import { setClassMap, type UIClassMap } from '@molecule/app-ui'
 
+import { NodeEditorRadioGroup } from '../NodeEditorRadioGroup.js'
+import { NodeEditorSection } from '../NodeEditorSection.js'
 import { NodeEditorSlider } from '../NodeEditorSlider.js'
 import { NodeEditorToggle } from '../NodeEditorToggle.js'
 
@@ -130,6 +132,16 @@ describe('<NodeEditorSlider>', () => {
     )
     expect(query(host, 'input[type="range"]').hasAttribute('aria-valuetext')).toBe(false)
   })
+
+  it('renders children and merges className', () => {
+    const host = render(
+      NodeEditorSlider,
+      { label: 'Temperature', value: 0.7, onChange: () => {}, className: 'custom-slider' },
+      { default: () => [h('small', { 'data-slider-note': '' }, 'Lower is deterministic')] },
+    )
+    expect(host.firstElementChild?.className).toContain('custom-slider')
+    expect(query(host, '[data-slider-note]').textContent).toBe('Lower is deterministic')
+  })
 })
 
 describe('<NodeEditorToggle>', () => {
@@ -176,5 +188,43 @@ describe('<NodeEditorToggle>', () => {
       onChange: () => {},
     })
     expect(query(host, 'button[role="switch"]').hasAttribute('aria-describedby')).toBe(false)
+  })
+
+  it('renders children and merges className', () => {
+    const host = render(
+      NodeEditorToggle,
+      { title: 'Knowledge Base', checked: false, onChange: () => {}, className: 'custom-toggle' },
+      { default: () => [h('span', { 'data-toggle-extra': '' }, 'Beta')] },
+    )
+    expect(host.firstElementChild?.className).toContain('custom-toggle')
+    expect(query(host, '[data-toggle-extra]').textContent).toBe('Beta')
+  })
+})
+
+describe('<NodeEditorSection>', () => {
+  it('merges className onto the section root', () => {
+    const host = render(
+      NodeEditorSection,
+      { label: 'Format', className: 'custom-section' },
+      { default: () => [h('span', 'Body')] },
+    )
+    expect(host.firstElementChild?.className).toContain('custom-section')
+  })
+})
+
+describe('<NodeEditorRadioGroup>', () => {
+  it('renders children and merges className', () => {
+    const host = render(
+      NodeEditorRadioGroup,
+      {
+        options: [{ value: 'a', label: 'A' }],
+        value: 'a',
+        onChange: () => {},
+        className: 'custom-radio',
+      },
+      { default: () => [h('small', { 'data-radio-note': '' }, 'Pick one')] },
+    )
+    expect(query(host, '[role="radiogroup"]').className).toContain('custom-radio')
+    expect(query(host, '[data-radio-note]').textContent).toBe('Pick one')
   })
 })

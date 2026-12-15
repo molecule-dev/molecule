@@ -47,6 +47,10 @@ export interface LegalContentPageProps {
   eyebrowKey?: string
   /** Default eyebrow text. Defaults to `Legal`. */
   eyebrowDefault?: string
+  /** Additional content rendered inside the page body after the legal copy. */
+  children?: ReactNode
+  /** Extra classes merged onto the outer shell wrapper. */
+  className?: string
 }
 
 /**
@@ -71,6 +75,8 @@ export function LegalContentPage({
   footer,
   eyebrowKey = 'nav.legal',
   eyebrowDefault = 'Legal',
+  children,
+  className,
 }: LegalContentPageProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -101,8 +107,10 @@ export function LegalContentPage({
       footer={footer}
       eyebrow={t(eyebrowKey, {}, { defaultValue: eyebrowDefault })}
       title={t(TITLE[kind].key, {}, { defaultValue: TITLE[kind].def })}
+      className={className}
     >
       <RichText className={cm.prose} nodes={nodes} />
+      {children}
     </ContentPageShell>
   )
 }

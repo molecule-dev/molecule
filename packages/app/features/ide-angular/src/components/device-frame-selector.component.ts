@@ -31,10 +31,18 @@ import {
   ElementRef,
   inject,
   type OnDestroy,
+  signal,
   ViewChild,
 } from '@angular/core'
 
-import { useTranslation, type UseTranslationResult } from '@molecule/app-angular'
+import {
+  MolPlacement,
+  placeContent,
+  setElementPresent,
+  usePlacement,
+  useTranslation,
+  type UseTranslationResult,
+} from '@molecule/app-angular'
 import type { IconName } from '@molecule/app-icons'
 import type { DeviceFrameSelectorProps } from '@molecule/app-ide-panel-logic'
 import { DEVICE_FRAMES, DEVICE_META } from '@molecule/app-ide-panel-logic'
@@ -91,6 +99,7 @@ const STYLES = {
   selector: 'div[mol-device-frame-selector]',
   standalone: true,
   imports: [Icon, Tooltip],
+  hostDirectives: [MolPlacement],
   inputs: [
     'current',
     'onChange',
@@ -102,6 +111,7 @@ const STYLES = {
   ],
   host: {
     style: 'position: relative; display: inline-flex',
+    '[attr.class]': 'composed() ? cm.cn(className) || null : null',
   },
   // prettier-ignore
   template: `<mol-tooltip placement="bottom">
@@ -115,7 +125,8 @@ const STYLES = {
       @for (frame of frames; track frame; let index = $index) {<button type="button" role="menuitemradio" [attr.aria-checked]="frame === current" [attr.tabindex]="index === activeIndex ? 0 : -1" [attr.data-mol-id]="optionId(frame)" (click)="select(frame)" (mouseenter)="activeIndex = index" [class]="cm.touchTargetCompact" [style.display]="'flex'" [style.align-items]="'center'" [style.gap]="'8px'" [style.width]="'100%'" [style.padding]="'6px 8px'" [style.text-align]="'left'" [style.border]="'none'" [style.border-radius]="'6px'" [style.color]="'inherit'" [style.cursor]="'pointer'" [style.font]="'inherit'" [style.background]="index === activeIndex ? 'var(--mol-color-surface-secondary, transparent)' : 'transparent'"><svg mol-icon [name]="meta[frame].icon" [size]="16" aria-hidden="true"></svg><span [attr.style]="s.rowLabel">{{ frameLabel(frame) }}</span>@if (frame === current) {<svg mol-icon [name]="'check'" [size]="14" aria-hidden="true"></svg>}</button>}
       @if (actionItems().length > 0) {<div role="separator" aria-hidden="true" data-mol-id="preview-device-menu-separator" [attr.style]="s.separator"></div>}
       @for (item of actionItems(); track item.id; let actionIdx = $index) {<button type="button" [attr.role]="item.checked !== undefined ? 'menuitemcheckbox' : 'menuitem'" [attr.aria-checked]="item.checked" [attr.tabindex]="frames.length + actionIdx === activeIndex ? 0 : -1" [attr.data-mol-id]="item.id" (click)="runAction(item.run)" (mouseenter)="activeIndex = frames.length + actionIdx" [class]="cm.touchTargetCompact" [style.display]="'flex'" [style.align-items]="'center'" [style.gap]="'8px'" [style.width]="'100%'" [style.padding]="'6px 8px'" [style.text-align]="'left'" [style.border]="'none'" [style.border-radius]="'6px'" [style.color]="'inherit'" [style.cursor]="'pointer'" [style.font]="'inherit'" [style.background]="frames.length + actionIdx === activeIndex ? 'var(--mol-color-surface-secondary, transparent)' : 'transparent'"><svg mol-icon [name]="item.icon" [size]="16" aria-hidden="true"></svg><span [attr.style]="s.rowLabel">{{ item.label }}</span>@if (item.checked) {<svg mol-icon [name]="'check'" [size]="14" aria-hidden="true"></svg>}</button>}
-    </div>}`,
+    </div>}
+    <span #body><ng-content></ng-content></span>`,
 })
 export class DeviceFrameSelector implements DeviceFrameSelectorProps, OnDestroy {
   /** The frame the preview currently shows. */
@@ -160,6 +171,11 @@ export class DeviceFrameSelector implements DeviceFrameSelectorProps, OnDestroy 
   /** Whether the menu is open. */
   protected open = false
 
+  /** Only composed selectors apply the trigger's legacy classes to the outer root as well. */
+  protected readonly composed = signal(false)
+
+  @ViewChild('body') private body?: ElementRef<HTMLElement>
+
   /** Index of the menu item with roving focus while the menu is open. */
   protected activeIndex = 0
 
@@ -188,6 +204,12 @@ export class DeviceFrameSelector implements DeviceFrameSelectorProps, OnDestroy 
    * is never rendered (the tooltip stayed open over the menu the keyboard had just opened).
    */
   constructor() {
+    usePlacement((hasContent) => {
+      const body = this.body?.nativeElement
+      this.composed.set(hasContent(body))
+      setElementPresent(body, false)
+      placeContent(body, this.host.nativeElement)
+    })
     afterEveryRender({ write: () => this.applyRovingFocus() })
   }
 

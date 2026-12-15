@@ -15,7 +15,7 @@ import { getClassMap } from '@molecule/app-ui'
 
 import { KanbanColumn } from './KanbanColumn.js'
 import type { KanbanCardData, KanbanColumnData } from './types.js'
-import { nodesOf } from './utilities.js'
+import { nodesOf, slotOrProp } from './utilities.js'
 
 /** A card move handler taking the card and its source and target columns. */
 type CardMoveHandler = (cardId: string, fromColumnId: string, toColumnId: string) => void
@@ -64,13 +64,15 @@ export const KanbanBoard = defineComponent({
       type: Function as PropType<ColumnRenderer | undefined>,
       default: undefined,
     },
+    /** Additional content after the columns. */
+    children: null,
     /** Extra classes on the outer board wrapper. */
     className: {
       type: String as PropType<string | undefined>,
       default: undefined,
     },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
 
     /**
@@ -116,10 +118,8 @@ export const KanbanBoard = defineComponent({
     }
 
     return (): VNode =>
-      h(
-        'div',
-        { class: cm.cn(cm.flex({ align: 'start', gap: 'md' }), props.className) },
-        props.columns.map((column) =>
+      h('div', { class: cm.cn(cm.flex({ align: 'start', gap: 'md' }), props.className) }, [
+        ...props.columns.map((column) =>
           h('div', { key: column.id, class: cm.cn(cm.flex1) }, [
             h(KanbanColumn, {
               column,
@@ -131,6 +131,7 @@ export const KanbanBoard = defineComponent({
             }),
           ]),
         ),
-      )
+        ...slotOrProp(slots.default, props.children),
+      ])
   },
 })

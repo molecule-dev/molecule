@@ -151,6 +151,16 @@ describe('WebhookInspector', () => {
     expect(markup).toContain('wi-cls')
   })
 
+  it('renders children and merges className', () => {
+    const markup = mount(() => (
+      <WebhookInspector deliveries={deliveries} className="custom-wi">
+        <div data-extra="">Load more deliveries</div>
+      </WebhookInspector>
+    )).innerHTML
+    expect(markup).toContain('custom-wi')
+    expect(markup).toContain('Load more deliveries')
+  })
+
   it('gives the retry button an accessible description naming its delivery', () => {
     const markup = mount(() => (
       <WebhookInspector deliveries={deliveries} onRetry={() => {}} />

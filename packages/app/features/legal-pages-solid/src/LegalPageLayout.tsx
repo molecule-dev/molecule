@@ -36,7 +36,10 @@ export const LegalPageLayout: Component<LegalPageLayoutProps> = (props) => {
   return (
     <main
       data-mol-id={props.dataMolId}
-      class={props.mainClassName ?? cm.cn(cm.container({ size: containerSize() }), cm.sp('py', 12))}
+      class={cm.cn(
+        props.mainClassName ?? cm.cn(cm.container({ size: containerSize() }), cm.sp('py', 12)),
+        props.className,
+      )}
     >
       <h1 class={cm.cn(cm.textSize('3xl'), cm.fontWeight('bold'), cm.sp('mb', 6))}>
         {props.title}

@@ -9,7 +9,7 @@
  */
 
 import '@molecule/app-framework-conformance/ui/setup'
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type * as SvelteBinding from '@molecule/app-svelte'
@@ -139,6 +139,14 @@ describe('FeatureFlagRow', () => {
   it('forwards className', () => {
     const className = render({ flag, onToggle: () => {}, className: 'ffr-cls' }).className
     expect(className.split(' ')).toContain('ffr-cls')
+  })
+
+  it('renders children when provided', () => {
+    const extra: Snippet = createRawSnippet(() => ({
+      render: () => '<span data-child="extra">Extra action</span>',
+    }))
+    const wrapper = render({ flag, onToggle: () => {}, children: extra })
+    expect(wrapper.querySelector('[data-child="extra"]')?.textContent).toBe('Extra action')
   })
 })
 

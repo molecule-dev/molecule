@@ -75,6 +75,18 @@ function mount(view: () => JSX.Element): HTMLElement {
 const html = (view: () => JSX.Element): string => mount(view).innerHTML
 
 describe('NotificationBadge', () => {
+  it('renders children after the count inside the styled badge', () => {
+    const root = mount(() => (
+      <NotificationBadge count={3} className="custom">
+        <b>new</b>
+      </NotificationBadge>
+    )).firstElementChild
+    expect(root?.classList.contains('custom')).toBe(true)
+    expect(root?.classList.contains('cm-roundedFull')).toBe(true)
+    expect(root?.textContent).toBe('3new')
+    expect(root?.lastElementChild?.localName).toBe('b')
+  })
+
   it('renders the count', () => {
     expect(html(() => <NotificationBadge count={5} />)).toContain('>5<')
   })
@@ -136,6 +148,17 @@ describe('NotificationBadge', () => {
 })
 
 describe('NotificationDot', () => {
+  it('renders decorative children inside the styled dot', () => {
+    const root = mount(() => (
+      <NotificationDot className="custom">
+        <b>!</b>
+      </NotificationDot>
+    )).firstElementChild
+    expect(root?.classList.contains('custom')).toBe(true)
+    expect(root?.classList.contains('cm-roundedFull')).toBe(true)
+    expect(root?.querySelector(':scope > b')?.textContent).toBe('!')
+  })
+
   it('renders by default (visible defaults to true)', () => {
     expect(html(() => <NotificationDot />)).toContain('<span')
   })
@@ -181,6 +204,18 @@ describe('NotificationDot', () => {
 })
 
 describe('NotificationWrapper', () => {
+  it('places children before the badge inside the styled wrapper', () => {
+    const root = mount(() => (
+      <NotificationWrapper count={3} className="custom">
+        <b>Inbox</b>
+      </NotificationWrapper>
+    )).firstElementChild
+    expect(root?.classList.contains('custom')).toBe(true)
+    expect(root?.classList.contains('cm-position')).toBe(true)
+    expect(root?.firstElementChild?.localName).toBe('b')
+    expect(root?.textContent).toBe('Inbox3')
+  })
+
   it('renders its child', () => {
     const markup = html(() => (
       <NotificationWrapper count={3}>

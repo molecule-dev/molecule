@@ -20,6 +20,7 @@
     color = 'currentColor',
     ariaLabel,
     className,
+    children,
   }: SparklineProps = $props()
 
   const { t } = useTranslation()
@@ -69,5 +70,6 @@
         <circle cx={i * stepX} cy={y(v)} r="1.5" fill={color} />
       {/each}
     {/if}
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </svg>
 {/if}

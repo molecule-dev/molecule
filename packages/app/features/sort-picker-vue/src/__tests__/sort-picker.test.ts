@@ -75,6 +75,8 @@ vi.mock('@molecule/app-ui-vue', async (importOriginal) => {
 
 import { createApp, defineComponent, h, type PropType, type VNodeChild } from 'vue'
 
+import { getClassMap } from '@molecule/app-ui'
+
 import { SortPicker } from '../SortPicker.js'
 import type { SortPickerProps } from '../types.js'
 
@@ -140,6 +142,31 @@ describe('SortPicker', () => {
   it('forwards className', () => {
     const markup = render({ value: 'recent', options, className: 'sp-cls' })
     expect(markup).toContain('sp-cls')
+  })
+
+  it('renders children after the select and merges className with the wrapper classes', () => {
+    const cm = getClassMap()
+    const inline = render({
+      label: 'Order',
+      className: 'sp-cls',
+      children: h('em', 'Sort details'),
+    })
+    const above = render(
+      {
+        label: 'Order',
+        labelPosition: 'above',
+        className: 'sp-cls',
+        children: 'Unused prop content',
+      },
+      { default: () => [h('em', 'Sort details')] },
+    )
+    expect(inline).toContain(`<div class="${cm.flex({ align: 'center', gap: 'sm' })} sp-cls">`)
+    expect(above).toContain(`<div class="${cm.stack(1)} sp-cls">`)
+    for (const markup of [inline, above]) {
+      expect(markup).toContain('aria-label="Order"')
+      expect(markup).toContain('</select><em>Sort details</em></div>')
+      expect(markup).not.toContain('Unused prop content')
+    }
   })
 
   it('renders a ReactNode label as JSX nodes, never "[object Object]"', () => {

@@ -28,4 +28,6 @@ export interface RatingFormProps {
   submitLabel?: Snippet | string
   /** Extra classes. */
   className?: string
+  /** Optional custom form content rendered between the comment field and submit button. */
+  children?: Snippet | string
 }

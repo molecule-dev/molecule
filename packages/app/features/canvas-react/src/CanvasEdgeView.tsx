@@ -33,6 +33,7 @@ export function CanvasEdgeView(
     strokeWidth = 2,
     stroke = 'currentColor',
     ariaLabel,
+    children,
     className,
     containControlPoints,
   } = props
@@ -89,6 +90,7 @@ export function CanvasEdgeView(
         strokeLinejoin="round"
         data-mol-id="canvas-edge-path"
       />
+      {children}
     </Svg>
   )
 }

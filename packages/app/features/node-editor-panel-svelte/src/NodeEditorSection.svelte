@@ -11,12 +11,12 @@
   import type { NodeEditorSectionProps } from './types.js'
   import { renders } from './utilities.js'
 
-  let { label, children, trailing, gap = 3, htmlFor }: NodeEditorSectionProps = $props()
+  let { label, children, trailing, gap = 3, htmlFor, className }: NodeEditorSectionProps = $props()
 
   const cm = $derived(getClassMap())
 </script>
 
-<div class={cm.stack(gap)}>
+<div class={cm.cn(cm.stack(gap), className)}>
   <div class={cm.flex({ justify: 'between', align: 'center' })}>
     <label for={htmlFor} class={cm.cn(cm.fontWeight('bold'), cm.nodeEditorPanelSectionLabel)}>
       {#if typeof label === 'function'}{@render label?.()}{:else}{label}{/if}

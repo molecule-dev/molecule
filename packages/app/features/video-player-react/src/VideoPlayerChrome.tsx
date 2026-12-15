@@ -7,7 +7,7 @@ import { Box, RangeField, Text } from '@molecule/app-ui-react/elements'
 
 import type { VideoPlayerProps } from './types.js'
 
-interface ChromeProps extends Pick<VideoPlayerProps, 'className' | 'captionsLang'> {
+interface ChromeProps extends Pick<VideoPlayerProps, 'className' | 'captionsLang' | 'children'> {
   media: ReactNode
   caption?: string
   fullscreen?: boolean
@@ -38,6 +38,7 @@ export function VideoPlayerChrome({
   captionsLang,
   fullscreen,
   className,
+  children,
   playing,
   muted,
   duration,
@@ -140,6 +141,7 @@ export function VideoPlayerChrome({
           ⛶
         </Button>
       </Box>
+      {children}
     </Box>
   )
 }

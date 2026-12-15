@@ -21,6 +21,7 @@
     className,
     classNames,
     renderTag,
+    children,
   }: TagInputProps = $props()
 
   const cm = $derived(getClassMap())
@@ -75,5 +76,5 @@
     onfocusout={$inputProps.onBlur}
     placeholder={placeholderText}
     class={inputClass}
-  />
+  />{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

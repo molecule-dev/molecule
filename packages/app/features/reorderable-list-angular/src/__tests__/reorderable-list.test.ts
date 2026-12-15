@@ -145,9 +145,13 @@ const HANDLE = `<ng-template #handle><span data-handle>≡</span></ng-template>`
  * @param handle - Whether to pass a drag handle template too.
  * @returns The mounted host.
  */
-const render = async (props: Record<string, unknown> = {}, handle = false): Promise<Mounted> => {
+const render = async (
+  props: Record<string, unknown> = {},
+  handle = false,
+  projected = '',
+): Promise<Mounted> => {
   const m = await mount(
-    `${ROW}${handle ? HANDLE : ''}<ul mol-reorderable-list [items]="p['items']" [onReorder]="p['onReorder']" [renderItem]="row" [renderHandle]="${handle ? 'handle' : 'null'}" [className]="p['className']"></ul>`,
+    `${ROW}${handle ? HANDLE : ''}<ul mol-reorderable-list [items]="p['items']" [onReorder]="p['onReorder']" [renderItem]="row" [renderHandle]="${handle ? 'handle' : 'null'}" [className]="p['className']">${projected}</ul>`,
     { items, onReorder: () => {}, ...props },
   )
   mounted.push(m)
@@ -241,5 +245,12 @@ describe('ReorderableList', () => {
       expect(last?.getAttribute('id')).toBeTruthy()
       expect(described).toContain(last?.getAttribute('id') ?? '')
     }
+  })
+
+  it('renders children inside the list', async () => {
+    const markup = (await render({}, false, '<li data-testid="footer-row">Add item</li>')).host
+      .innerHTML
+    expect(markup).toContain('data-testid="footer-row"')
+    expect(markup).toContain('Add item')
   })
 })

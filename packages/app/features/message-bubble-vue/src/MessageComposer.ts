@@ -14,7 +14,7 @@ import { defineComponent, h, type PropType, ref, type VNode, type VNodeChild } f
 
 import { getClassMap } from '@molecule/app-ui'
 import { Button, Textarea } from '@molecule/app-ui-vue'
-import { useTranslation } from '@molecule/app-vue'
+import { toChildArray, useTranslation } from '@molecule/app-vue'
 
 /**
  * Resolves a node-valued prop that may also arrive as a same-named slot.
@@ -41,6 +41,7 @@ const slotOrProp = (
 export const MessageComposer = defineComponent({
   name: 'MessageComposer',
   props: {
+    children: null,
     onSubmit: {
       type: Function as PropType<(value: string) => void>,
       required: true,
@@ -71,8 +72,11 @@ export const MessageComposer = defineComponent({
       value.value = ''
     }
 
-    return (): VNode =>
-      h(
+    return (): VNode => {
+      const defaultChildren = slots.default
+        ? toChildArray(slots.default())
+        : toChildArray(props.children)
+      return h(
         'div',
         {
           class: cm.cn(cm.flex({ align: 'end', gap: 'sm' }), cm.sp('p', 2), props.className),
@@ -104,7 +108,9 @@ export const MessageComposer = defineComponent({
           h(Button, { onClick: submit, disabled: props.disabled || !value.value.trim() }, () =>
             t('composer.send', {}, { defaultValue: 'Send' }),
           ),
+          ...defaultChildren,
         ],
       )
+    }
   },
 })

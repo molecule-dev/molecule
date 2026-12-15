@@ -27,6 +27,7 @@
     iconMode = 'brand',
     brandButtons = false,
     showLabels = false,
+    children,
     className,
   }: OAuthButtonsProps = $props()
 
@@ -113,5 +114,10 @@
         {#if showLabels}<span class={cm.oauthProviderLabel}>{localizedName}</span>{/if}
       </button>
     {/each}
+    {#if typeof children === 'function'}
+      {@render children?.()}
+    {:else if children !== undefined && children !== null}
+      {children}
+    {/if}
   </div>
 {/if}

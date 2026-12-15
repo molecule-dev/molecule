@@ -35,11 +35,23 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-import { createApp, nextTick } from 'vue'
+import { createApp, defineComponent, h, nextTick } from 'vue'
 
 import { createMemoryRouter } from '@molecule/app-routing'
 import { createRouterPlugin } from '@molecule/app-vue'
 
+import { StorefrontAnnouncementBar } from '../StorefrontAnnouncementBar.js'
+import { StorefrontFooter } from '../StorefrontFooter.js'
+import {
+  StorefrontFooterBottom,
+  StorefrontFooterBrand,
+  StorefrontFooterColumn,
+  StorefrontFooterColumnHeading,
+  StorefrontFooterColumns,
+  StorefrontFooterCopyright,
+  StorefrontFooterTagline,
+  StorefrontFooterTitle,
+} from '../StorefrontFooterParts.js'
 import { StorefrontTopNav } from '../StorefrontTopNav.js'
 
 /** The router every mount sits inside (the component's links need one). */
@@ -146,5 +158,91 @@ describe('StorefrontTopNav account/sign-in menu reachability', () => {
     await click(host, '[data-mol-id="profile-trigger-01"]')
     expect(host.textContent).toContain('My Account')
     expect(host.querySelector('[data-mol-id="profile-link-signout"]')).not.toBeNull()
+  })
+})
+
+describe('Storefront chrome composability', () => {
+  const mountNode = (renderFn: () => ReturnType<typeof h>): HTMLElement => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(defineComponent({ render: renderFn }))
+    app.use(createRouterPlugin(router))
+    app.mount(host)
+    mounted.push({ app, host })
+    return host
+  }
+
+  it('renders StorefrontAnnouncementBar children and merges className', () => {
+    const host = mountNode(() =>
+      h(StorefrontAnnouncementBar, { className: 'ann-custom' }, () => [
+        h('span', { 'data-ann-child': '' }, 'Custom promo'),
+      ]),
+    )
+    expect(host.firstElementChild?.getAttribute('class')).toContain('ann-custom')
+    expect(host.querySelector('[data-ann-child]')?.textContent).toBe('Custom promo')
+  })
+
+  it('renders StorefrontTopNav children and merges className', () => {
+    const host = mountNode(() =>
+      h(
+        StorefrontTopNav,
+        { brand: 'Bazaar', isAuthenticated: false, className: 'nav-custom' },
+        () => [h('div', { 'data-nav-child': '' }, 'Quick search')],
+      ),
+    )
+    expect(host.querySelector('header')?.getAttribute('class')).toContain('nav-custom')
+    expect(host.querySelector('[data-nav-child]')?.textContent).toBe('Quick search')
+  })
+
+  it('renders StorefrontFooter children directly without requiring legacy props', () => {
+    const host = mountNode(() =>
+      h(StorefrontFooter, { className: 'ftr-custom' }, () => [
+        h('div', { 'data-ftr-child': '' }, 'Custom footer'),
+      ]),
+    )
+    const footer = host.querySelector('footer')
+    expect(footer?.getAttribute('class')).toContain('ftr-custom')
+    expect(footer?.querySelector('[data-ftr-child]')?.textContent).toBe('Custom footer')
+    expect(footer?.children.length).toBe(1)
+  })
+
+  it('renders StorefrontFooter compound sub-components with children and className', () => {
+    const host = mountNode(() =>
+      h(StorefrontFooter, { className: 'ftr-root' }, () => [
+        h(StorefrontFooterColumns, { className: 'ftr-cols', dataMolId: 'cols' }, () => [
+          h(StorefrontFooterBrand, { className: 'ftr-brand', dataMolId: 'brand' }, () => [
+            h(StorefrontFooterTitle, { className: 'ftr-title', dataMolId: 'title' }, () => [
+              'Bazaar',
+            ]),
+            h(StorefrontFooterTagline, { className: 'ftr-tag', dataMolId: 'tag' }, () => [
+              'Thoughtful goods',
+            ]),
+          ]),
+          h(StorefrontFooterColumn, { className: 'ftr-col', dataMolId: 'col' }, () => [
+            h(StorefrontFooterColumnHeading, { className: 'ftr-head', dataMolId: 'head' }, () => [
+              'Shop',
+            ]),
+          ]),
+        ]),
+        h(StorefrontFooterBottom, { className: 'ftr-bot', dataMolId: 'bot' }, () => [
+          h(StorefrontFooterCopyright, { className: 'ftr-copy', dataMolId: 'copy' }, () => [
+            '© Bazaar',
+          ]),
+        ]),
+      ]),
+    )
+    for (const token of [
+      'ftr-cols',
+      'ftr-brand',
+      'ftr-title',
+      'ftr-tag',
+      'ftr-col',
+      'ftr-head',
+      'ftr-bot',
+      'ftr-copy',
+      'Thoughtful goods',
+    ]) {
+      expect(host.innerHTML).toContain(token)
+    }
   })
 })

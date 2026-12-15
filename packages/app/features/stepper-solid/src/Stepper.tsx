@@ -110,6 +110,7 @@ export const Stepper: Component<StepperProps> = (props) => {
                   )
                 }}
               </For>
+              {props.children}
             </div>
           }
         >
@@ -148,6 +149,7 @@ export const Stepper: Component<StepperProps> = (props) => {
                 )
               }}
             </For>
+            {props.children}
           </div>
         </Show>
       }
@@ -174,6 +176,7 @@ export const Stepper: Component<StepperProps> = (props) => {
             )}
           </For>
         </div>
+        {props.children}
       </div>
     </Show>
   )

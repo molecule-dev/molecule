@@ -8,7 +8,7 @@
 import { defineComponent, h, type PropType, type VNode, watch } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
-import { useTranslation } from '@molecule/app-vue'
+import { toChildArray, useTranslation } from '@molecule/app-vue'
 
 import { ContentPageShell } from './ContentPageShell.js'
 import type { LegalContentPageProps, LegalKind } from './types.js'
@@ -71,6 +71,8 @@ export const LegalContentPage = defineComponent({
       type: String,
       default: 'Legal',
     },
+    children: null,
+    className: String,
   },
   setup(props: LegalContentPageProps, { slots }) {
     const cm = getClassMap()
@@ -96,6 +98,7 @@ export const LegalContentPage = defineComponent({
         props.appName ? { appName: escapeHtml(props.appName) } : {},
         { defaultValue: '' },
       )
+      const extra = toChildArray(slots.default ? slots.default() : props.children)
 
       return h(
         ContentPageShell,
@@ -109,11 +112,12 @@ export const LegalContentPage = defineComponent({
             },
           ),
           title: t(TITLE[props.kind].key, {}, { defaultValue: TITLE[props.kind].def }),
+          className: props.className,
         },
         {
           header: () => nodeOrSlot(slots.header, props.header),
           footer: () => nodeOrSlot(slots.footer, props.footer),
-          default: () => [h('div', { class: cm.prose, innerHTML: html })],
+          default: () => [h('div', { class: cm.prose, innerHTML: html }), ...extra],
         },
       )
     }

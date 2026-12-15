@@ -23,12 +23,26 @@ import * as UI from '@molecule/app-ui-svelte'
 import * as Feature from '../index.js'
 import knownGaps from './conformance/known-gaps.json' with { type: 'json' }
 
-// React counts `children`, so the Svelte port takes its rows as data in `items`.
-const adapter = createSvelteAdapter({
-  exports: { ...UI, ...Feature },
-  binding: Binding,
+const config = { exports: { ...UI, ...Feature }, binding: Binding }
+const defaultSlots = createSvelteAdapter(config)
+const itemSlots = createSvelteAdapter({
+  ...config,
   listChildren: { LeaderboardList: 'items' },
 })
+const adapter = {
+  ...defaultSlots,
+  run(...args: Parameters<typeof defaultSlots.run>) {
+    const [component, testCase] = args
+    const composition = testCase.children?.some(
+      (node) =>
+        typeof node === 'object' &&
+        'component' in node &&
+        node.component.startsWith('LeaderboardList'),
+    )
+    // The existing row cases still exercise the items + row snippet API.
+    return (component === 'LeaderboardList' && !composition ? itemSlots : defaultSlots).run(...args)
+  },
+}
 
 runFeatureConformance('@molecule/app-leaderboard-list-react', adapter, {
   module: Feature,

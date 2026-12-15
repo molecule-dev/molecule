@@ -34,6 +34,8 @@ export interface SettingsActionsBarProps {
   sticky?: boolean
   /** Additional content rendered before the buttons (status indicator, last-edited info). */
   leading?: JSX.Element
+  /** Additional action elements or custom content rendered alongside the action buttons. */
+  children?: JSX.Element
   /** Custom label for the Save button (overrides the translated default `'Save changes'`). */
   saveLabel?: string
   /** Custom label for the Save button while `loading` is true (overrides `'Saving…'`). */

@@ -43,7 +43,7 @@ vi.mock('@molecule/app-ui-vue', async (importOriginal) => ({
   },
 }))
 
-import { createApp, defineComponent, h } from 'vue'
+import { createApp, defineComponent, h, nextTick, ref } from 'vue'
 
 import { InboxRow } from '../InboxRow.js'
 
@@ -71,6 +71,39 @@ const render = (
 }
 
 describe('InboxRow open button', () => {
+  it('keeps unsaved child input when the labels slot changes', async () => {
+    const labelled = ref(false)
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(
+            InboxRow,
+            { hideAvatar: true },
+            {
+              default: () => h('input', { 'aria-label': 'Draft' }),
+              labels: () => (labelled.value ? h('span', 'Work') : null),
+            },
+          ),
+      }),
+    )
+    app.mount(container)
+    const draft = container.querySelector('input')
+    if (!draft) throw new Error('the draft input did not render')
+    draft.value = 'Unsaved text'
+    labelled.value = true
+    await nextTick()
+    expect(container.textContent).toContain('Work')
+    expect(container.querySelector('input')).toBe(draft)
+    labelled.value = false
+    await nextTick()
+    expect(container.textContent).not.toContain('Work')
+    expect(container.querySelector('input')).toBe(draft)
+    expect(draft.value).toBe('Unsaved text')
+    app.unmount()
+  })
+
   it('clicking the open button calls onClick', () => {
     const onClick = vi.fn()
     const { button, unmount } = render({ sender: 'Alice', subject: 'Lunch?', onClick })

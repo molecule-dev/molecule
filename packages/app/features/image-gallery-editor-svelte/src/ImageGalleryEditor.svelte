@@ -64,7 +64,9 @@
   }
 
   let {
-    slots,
+    slots: suppliedSlots,
+    children,
+    className,
     onChange,
     onPickFiles,
     maxImages = 24,
@@ -77,12 +79,20 @@
     emptySlotIcon = 'image',
   }: ImageGalleryEditorProps = $props()
 
+  const slots = $derived(suppliedSlots ?? [])
+  let hasSnippetContent = $state<boolean>()
+  const showPicker = $derived(
+    suppliedSlots !== undefined ||
+      dropZoneTitle != null ||
+      dropZoneHint != null ||
+      (typeof children === 'function' ? hasSnippetContent === false : !children),
+  )
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
 
   let uploadingSlot: number | null = null
   let removeIndex: number | null = $state(null)
-  let inputEl: HTMLInputElement | undefined
+  let inputEl = $state<HTMLInputElement>()
   let mounted = true
   const ownedPreviews = new SvelteSet<string>()
   $effect(() => {
@@ -150,7 +160,7 @@
       const changed = next.slice(0, limit)
       releasePreviews(previews, changed)
       for (const url of previews) ownedPreviews.add(url)
-      onChange(changed)
+      onChange?.(changed)
       releasePreviews(ownedPreviews, [...slots, ...changed])
     } catch (error) {
       for (const url of previews) ownedPreviews.delete(url)
@@ -224,7 +234,7 @@
   }
 </script>
 
-<section>
+<section class={cm.cn(className) || undefined}>
   {#if header || counter}
     <div class={cm.cn(cm.flex({ align: 'end', justify: 'between' }), cm.sp('mb', 6))}>
       <ContentOrElse>
@@ -247,111 +257,113 @@
       {/if}
     </div>
   {/if}
-  <div class={cm.cn(cm.grid({ cols: 12, gap: 'md', responsive: false }))}>
-    <!-- Hero drop zone (spans 8/12). grid-column span, aspect ratio, corner
+  {#if showPicker}
+    <div class={cm.cn(cm.grid({ cols: 12, gap: 'md', responsive: false }))}>
+      <!-- Hero drop zone (spans 8/12). grid-column span, aspect ratio, corner
         radius, and the dashed affordance border are ClassMap-can't-express
         (Rule 5); each uses a real theme token, never a hardcoded color. -->
-    <div
-      role="button"
-      tabindex="0"
-      data-mol-id="image-gallery-editor-dropzone"
-      onclick={() => openPicker(null)}
-      onkeydown={(event) => activateWithKeyboard(event, () => openPicker(null))}
-      ondragover={drop.onDragOver}
-      ondrop={drop.onDrop}
-      class={cm.cn(
-        cm.surfaceSecondary,
-        cm.flex({ direction: 'col', align: 'center', justify: 'center' }),
-        cm.cursorPointer,
-      )}
-      style="grid-column: span 8 / span 8; aspect-ratio: 16 / 9; border-radius: 0.75rem; border: 2px dashed var(--color-border)"
-    >
       <div
+        role="button"
+        tabindex="0"
+        data-mol-id="image-gallery-editor-dropzone"
+        onclick={() => openPicker(null)}
+        onkeydown={(event) => activateWithKeyboard(event, () => openPicker(null))}
+        ondragover={drop.onDragOver}
+        ondrop={drop.onDrop}
         class={cm.cn(
-          cm.w(16),
-          cm.h(16),
-          cm.bgWhite,
-          cm.roundedFull,
-          cm.flex({ align: 'center', justify: 'center' }),
-          cm.sp('mb', 4),
+          cm.surfaceSecondary,
+          cm.flex({ direction: 'col', align: 'center', justify: 'center' }),
+          cm.cursorPointer,
         )}
+        style="grid-column: span 8 / span 8; aspect-ratio: 16 / 9; border-radius: 0.75rem; border: 2px dashed var(--color-border)"
       >
-        <Icon name="upload" size={28} className={cm.textPrimary} />
+        <div
+          class={cm.cn(
+            cm.w(16),
+            cm.h(16),
+            cm.bgWhite,
+            cm.roundedFull,
+            cm.flex({ align: 'center', justify: 'center' }),
+            cm.sp('mb', 4),
+          )}
+        >
+          <Icon name="upload" size={28} className={cm.textPrimary} />
+        </div>
+        <p class={cm.cn(cm.fontWeight('bold'))}>
+          {#if typeof dropZoneTitle === 'function'}
+            {@render dropZoneTitle?.()}
+          {:else if dropZoneTitle != null}
+            {dropZoneTitle}
+          {:else}
+            {titleFallback}
+          {/if}
+        </p>
+        <p class={cm.cn(cm.textSize('sm'), cm.textMuted, cm.sp('mt', 1))}>
+          {#if typeof dropZoneHint === 'function'}
+            {@render dropZoneHint?.()}
+          {:else if dropZoneHint != null}
+            {dropZoneHint}
+          {:else}
+            {hintFallback}
+          {/if}
+        </p>
       </div>
-      <p class={cm.cn(cm.fontWeight('bold'))}>
-        {#if typeof dropZoneTitle === 'function'}
-          {@render dropZoneTitle?.()}
-        {:else if dropZoneTitle != null}
-          {dropZoneTitle}
-        {:else}
-          {titleFallback}
-        {/if}
-      </p>
-      <p class={cm.cn(cm.textSize('sm'), cm.textMuted, cm.sp('mt', 1))}>
-        {#if typeof dropZoneHint === 'function'}
-          {@render dropZoneHint?.()}
-        {:else if dropZoneHint != null}
-          {dropZoneHint}
-        {:else}
-          {hintFallback}
-        {/if}
-      </p>
-    </div>
-    <!-- Thumbnail slot grid (spans 4/12). -->
-    <div
-      class={cm.cn(cm.grid({ cols: 2, gap: 'md', responsive: false }))}
-      style="grid-column: span 4 / span 4"
-    >
-      {#each slots as url, i (i)}
-        <!-- mol-bespoke-button: the role="button" is the keyboard a11y contract
+      <!-- Thumbnail slot grid (spans 4/12). -->
+      <div
+        class={cm.cn(cm.grid({ cols: 2, gap: 'md', responsive: false }))}
+        style="grid-column: span 4 / span 4"
+      >
+        {#each slots as url, i (i)}
+          <!-- mol-bespoke-button: the role="button" is the keyboard a11y contract
              on a 1:1 image-thumbnail tile, not a CTA — aspect ratio and tile
              radius are Rule 5 inline exceptions; the button recipe does not
              style image slots. -->
-        <div
-          role="button"
-          tabindex="0"
-          data-mol-id={`image-gallery-editor-slot-${i}`}
-          aria-label={url ? removeImageLabel : addImageLabel}
-          onclick={() => handleSlotClick(i)}
-          onkeydown={(event) => activateWithKeyboard(event, () => handleSlotClick(i))}
-          class={cm.cn(cm.surfaceSecondary, cm.position('relative'), cm.cursorPointer)}
-          style="aspect-ratio: 1 / 1; border-radius: 0.75rem; overflow: hidden"
-        >
-          {#if url}
-            <!-- object-fit + a steady dim are not in the ClassMap contract
+          <div
+            role="button"
+            tabindex="0"
+            data-mol-id={`image-gallery-editor-slot-${i}`}
+            aria-label={url ? removeImageLabel : addImageLabel}
+            onclick={() => handleSlotClick(i)}
+            onkeydown={(event) => activateWithKeyboard(event, () => handleSlotClick(i))}
+            class={cm.cn(cm.surfaceSecondary, cm.position('relative'), cm.cursorPointer)}
+            style="aspect-ratio: 1 / 1; border-radius: 0.75rem; overflow: hidden"
+          >
+            {#if url}
+              <!-- object-fit + a steady dim are not in the ClassMap contract
                 (Rule 5). The dim lets the always-visible delete glyph read;
                 the affordance is always visible — it works on touch, unlike
                 the old hover-reveal. -->
-            <img
-              alt=""
-              src={url}
-              class={cm.cn(cm.w('full'), cm.h('full'))}
-              style="object-fit: cover; opacity: 0.6"
-            />
-            <div
-              class={cm.cn(
-                cm.position('absolute'),
-                cm.inset0,
-                cm.flex({ align: 'center', justify: 'center' }),
-              )}
-            >
-              <Icon name="trash" size={20} />
-            </div>
-          {:else}
-            <div
-              class={cm.cn(
-                cm.w('full'),
-                cm.h('full'),
-                cm.flex({ align: 'center', justify: 'center' }),
-              )}
-            >
-              <Icon name={emptySlotIcon} size={24} className={cm.textMuted} />
-            </div>
-          {/if}
-        </div>
-      {/each}
+              <img
+                alt=""
+                src={url}
+                class={cm.cn(cm.w('full'), cm.h('full'))}
+                style="object-fit: cover; opacity: 0.6"
+              />
+              <div
+                class={cm.cn(
+                  cm.position('absolute'),
+                  cm.inset0,
+                  cm.flex({ align: 'center', justify: 'center' }),
+                )}
+              >
+                <Icon name="trash" size={20} />
+              </div>
+            {:else}
+              <div
+                class={cm.cn(
+                  cm.w('full'),
+                  cm.h('full'),
+                  cm.flex({ align: 'center', justify: 'center' }),
+                )}
+              >
+                <Icon name={emptySlotIcon} size={24} className={cm.textMuted} />
+              </div>
+            {/if}
+          </div>
+        {/each}
+      </div>
     </div>
-  </div>
+  {/if}
   {#if statusMessage}
     <PresentWhileContent
       tag="p"
@@ -365,26 +377,33 @@
       hide — a raw `hidden` class never generates without an @source scan of
       THIS package. It is still `.click()`-triggered from the visible drop
       zone / slots. -->
-  <input
-    bind:this={inputEl}
-    type="file"
-    accept={IMAGE_ACCEPT}
-    style="display: none"
-    onchange={chooser.onChange}
-  />
-  <ConfirmDialog
-    open={removeIndex !== null}
-    onClose={() => {
-      removeIndex = null
-    }}
-    title={removeTitle}
-    description={removeMessage}
-    onConfirm={() => {
-      if (removeIndex === null) return
-      const next = [...slots]
-      next[removeIndex] = null
-      onChange?.(next)
-      removeIndex = null
-    }}
-  />
+  {#if showPicker}
+    <input
+      bind:this={inputEl}
+      type="file"
+      accept={IMAGE_ACCEPT}
+      style="display: none"
+      onchange={chooser.onChange}
+    />
+    <ConfirmDialog
+      open={removeIndex !== null}
+      onClose={() => {
+        removeIndex = null
+      }}
+      title={removeTitle}
+      description={removeMessage}
+      onConfirm={() => {
+        if (removeIndex === null) return
+        const next = [...slots]
+        next[removeIndex] = null
+        onChange?.(next)
+        removeIndex = null
+      }}
+    />
+  {/if}
+  {#if typeof children === 'function'}
+    <ContentOrElse bind:present={hasSnippetContent}>{@render children?.()}</ContentOrElse>
+  {:else if children !== undefined && children !== null}
+    {children}
+  {/if}
 </section>

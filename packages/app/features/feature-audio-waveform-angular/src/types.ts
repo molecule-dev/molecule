@@ -64,4 +64,6 @@ export interface AudioWaveformProps {
   waveColor?: string
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional children rendered inside the waveform container. */
+  children?: unknown
 }

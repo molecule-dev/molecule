@@ -1,18 +1,24 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { RouterProvider } from '@molecule/app-react'
 import { createMemoryRouter } from '@molecule/app-routing'
+import * as UI from '@molecule/app-ui'
 
 import { SafeLink } from '../SafeLink.js'
+import type { SafeLinkProps } from '../types.js'
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 /**
  * Render `<SafeLink>` inside a molecule memory router seeded at `currentPath` and
  * return the rendered HTML. Server-side rendering keeps the test free of
  * a jsdom dependency — we only need to assert the emitted `href`.
  */
-function renderAt(currentPath: string, props: { to: string; children?: string }): string {
+function renderAt(currentPath: string, props: SafeLinkProps): string {
   const router = createMemoryRouter({ initialEntries: [currentPath] })
   return renderToStaticMarkup(
     createElement(RouterProvider, {
@@ -33,6 +39,20 @@ describe('SafeLink', () => {
     const html = renderAt('/dashboard', { to: '/settings', children: 'Settings' })
     expect(html).toContain('<a')
     expect(html).toContain('>Settings</a>')
+  })
+
+  it('renders composed children inside the anchor and resolves className through the ClassMap', () => {
+    vi.spyOn(UI, 'hasClassMap').mockReturnValue(true)
+    vi.spyOn(UI, 'getClassMap').mockReturnValue(
+      UI.createEchoClassMap({ cn: (...classes) => ['resolved-link', ...classes].join(' ') }),
+    )
+    const html = renderAt('/dashboard', {
+      to: '/settings',
+      className: 'nav-item nav-emphasis',
+      children: createElement('strong', null, 'Settings'),
+    })
+    expect(html).toContain('class="resolved-link nav-item nav-emphasis"')
+    expect(html).toContain('><strong>Settings</strong></a>')
   })
 
   it('leaves the href untouched when target differs from the current path', () => {

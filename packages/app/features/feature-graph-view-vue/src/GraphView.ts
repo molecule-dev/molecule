@@ -9,7 +9,7 @@
 import { computed, defineComponent, h, type PropType, type VNode } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
-import { useTranslation } from '@molecule/app-vue'
+import { toChildArray, useTranslation } from '@molecule/app-vue'
 
 import { boundingBox, type ForceLayoutOptions, layoutNodes } from './layout.js'
 import type {
@@ -90,9 +90,10 @@ export const GraphView = defineComponent({
     nodeRenderer: Function as PropType<GraphNodeRenderer>,
     edgeRenderer: Function as PropType<GraphEdgeRenderer>,
     forceOptions: Object as PropType<ForceLayoutOptions>,
+    children: { default: undefined },
     className: String,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -186,8 +187,13 @@ export const GraphView = defineComponent({
       )
     }
 
-    return (): VNode =>
-      h(
+    return (): VNode => {
+      const defaultChildren = slots.default
+        ? toChildArray(slots.default())
+        : props.children !== undefined && props.children !== null
+          ? toChildArray(props.children)
+          : []
+      return h(
         'div',
         {
           role: 'application',
@@ -196,36 +202,40 @@ export const GraphView = defineComponent({
           class: cm.cn(cm.position('relative'), cm.surfaceSecondary, props.className),
           style: { width: '100%', height: '100%', overflow: 'hidden' },
         },
-        positioned.value.length === 0
-          ? [
-              h(
-                'div',
-                {
-                  'data-mol-id': 'graph-view-empty',
-                  role: 'status',
-                  class: cm.cn(cm.position('absolute'), cm.sp('p', 6)),
-                  style: { inset: 0, display: 'grid', placeItems: 'center' },
-                },
-                [emptyLabel.value],
-              ),
-            ]
-          : [
-              h(
-                'svg',
-                {
-                  'data-mol-id': 'graph-view-svg',
-                  width: '100%',
-                  height: '100%',
-                  viewBox: viewBox.value,
-                  preserveAspectRatio: 'xMidYMid meet',
-                  style: { display: 'block' },
-                },
-                [
-                  h('g', { 'data-mol-id': 'graph-view-edges' }, props.edges.map(renderEdge)),
-                  h('g', { 'data-mol-id': 'graph-view-nodes' }, positioned.value.map(renderNode)),
-                ],
-              ),
-            ],
+        [
+          ...(positioned.value.length === 0
+            ? [
+                h(
+                  'div',
+                  {
+                    'data-mol-id': 'graph-view-empty',
+                    role: 'status',
+                    class: cm.cn(cm.position('absolute'), cm.sp('p', 6)),
+                    style: { inset: 0, display: 'grid', placeItems: 'center' },
+                  },
+                  [emptyLabel.value],
+                ),
+              ]
+            : [
+                h(
+                  'svg',
+                  {
+                    'data-mol-id': 'graph-view-svg',
+                    width: '100%',
+                    height: '100%',
+                    viewBox: viewBox.value,
+                    preserveAspectRatio: 'xMidYMid meet',
+                    style: { display: 'block' },
+                  },
+                  [
+                    h('g', { 'data-mol-id': 'graph-view-edges' }, props.edges.map(renderEdge)),
+                    h('g', { 'data-mol-id': 'graph-view-nodes' }, positioned.value.map(renderNode)),
+                  ],
+                ),
+              ]),
+          ...defaultChildren,
+        ],
       )
+    }
   },
 })

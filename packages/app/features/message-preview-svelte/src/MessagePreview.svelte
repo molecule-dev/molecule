@@ -7,12 +7,13 @@
   or number renders as text).
 -->
 <script lang="ts">
-  import { Link } from '@molecule/app-svelte'
+  import { ContentOrElse, Link } from '@molecule/app-svelte'
   import { getClassMap } from '@molecule/app-ui'
 
   import type { MessagePreviewProps } from './types.js'
 
   let {
+    children,
     name,
     preview,
     timestamp,
@@ -28,6 +29,25 @@
   }: MessagePreviewProps = $props()
 
   const cm = $derived(getClassMap())
+
+  let composedSnippetPresent = $state<boolean>()
+  let namePresent = $state<boolean>()
+  let previewPresent = $state<boolean>()
+  let timestampPresent = $state<boolean>()
+
+  const hasField = (value: MessagePreviewProps['name'], present?: boolean): boolean =>
+    typeof value === 'function' ? present !== false : value != null && value !== ''
+  const hasChildren = $derived(hasField(children, composedSnippetPresent))
+  const hasLegacy = $derived(
+    hasField(name, namePresent) ||
+      hasField(preview, previewPresent) ||
+      hasField(timestamp, timestampPresent) ||
+      initials !== undefined ||
+      presence != null ||
+      channelIcon !== undefined ||
+      unread > 0,
+  )
+  const showLegacy = $derived(!hasChildren || hasLegacy)
 
   /**
    * Derives up to two uppercase initials from a string name (React's
@@ -83,67 +103,83 @@
   }
 </script>
 
-{#snippet field(value: MessagePreviewProps['name'])}
-  {#if typeof value === 'function'}{@render value?.()}{:else}{value ?? ''}{/if}
-{/snippet}
-
 {#snippet body()}
-  <div class={cm.messagePreviewAvatarWrap}>
-    <div
-      class={cm.cn(
-        cm.flex({ align: 'center', justify: 'center' }),
-        cm.w(9),
-        cm.h(9),
-        cm.roundedFull,
-        cm.fontWeight('bold'),
-        cm.textSize('xs'),
-        cm.messagePreviewAvatar,
-      )}
-    >
-      {initialsLabel}
-    </div>
-    {#if presence}
-      <span
-        aria-hidden="true"
-        class={cm.cn(cm.messagePreviewPresenceDot, cm.w(2), cm.h(2), cm.roundedFull, presenceFill)}
-      ></span>
-    {/if}
-  </div>
-  <div class={cm.cn(cm.flex({ direction: 'col', gap: 1 }), cm.flex1, cm.minW(0))}>
-    <div class={cm.cn(cm.flex({ justify: 'between', align: 'center', gap: 2 }))}>
-      <span
+  {#if showLegacy}
+    <div class={cm.messagePreviewAvatarWrap}>
+      <div
         class={cm.cn(
-          cm.textSize('sm'),
-          cm.fontWeight(unread > 0 ? 'bold' : 'semibold'),
-          cm.messagePreviewName,
-        )}>{@render field(name)}</span
+          cm.flex({ align: 'center', justify: 'center' }),
+          cm.w(9),
+          cm.h(9),
+          cm.roundedFull,
+          cm.fontWeight('bold'),
+          cm.textSize('xs'),
+          cm.messagePreviewAvatar,
+        )}
       >
-      <span class={cm.cn(cm.textSize('xs'), cm.messagePreviewTimestamp)}
-        >{@render field(timestamp)}</span
-      >
-    </div>
-    <div class={cm.cn(cm.flex({ align: 'center', gap: 2 }))}>
-      {#if channelIcon}
+        {initialsLabel}
+      </div>
+      {#if presence}
         <span
-          class={cm.cn(cm.iconGlyphFont, cm.messagePreviewChannelIcon)}
-          style="font-size: 14px"
-          aria-hidden="true">{channelIcon}</span
-        >
-      {/if}
-      <p class={cm.cn(cm.textSize('xs'), cm.messagePreviewText)}>{@render field(preview)}</p>
-      {#if unread > 0}
-        <span
-          aria-label={unreadAriaLabel ?? `${unread} unread`}
+          aria-hidden="true"
           class={cm.cn(
-            cm.flex({ align: 'center', justify: 'center' }),
-            cm.fontWeight('bold'),
+            cm.messagePreviewPresenceDot,
+            cm.w(2),
+            cm.h(2),
             cm.roundedFull,
-            cm.messagePreviewUnreadPip,
-          )}>{unread}</span
-        >
+            presenceFill,
+          )}
+        ></span>
       {/if}
     </div>
-  </div>
+    <div class={cm.cn(cm.flex({ direction: 'col', gap: 1 }), cm.flex1, cm.minW(0))}>
+      <div class={cm.cn(cm.flex({ justify: 'between', align: 'center', gap: 2 }))}>
+        <span
+          class={cm.cn(
+            cm.textSize('sm'),
+            cm.fontWeight(unread > 0 ? 'bold' : 'semibold'),
+            cm.messagePreviewName,
+          )}
+          >{#if typeof name === 'function'}<ContentOrElse bind:present={namePresent}
+              >{@render name?.()}</ContentOrElse
+            >{:else}{name ?? ''}{/if}</span
+        >
+        <span class={cm.cn(cm.textSize('xs'), cm.messagePreviewTimestamp)}
+          >{#if typeof timestamp === 'function'}<ContentOrElse bind:present={timestampPresent}
+              >{@render timestamp?.()}</ContentOrElse
+            >{:else}{timestamp ?? ''}{/if}</span
+        >
+      </div>
+      <div class={cm.cn(cm.flex({ align: 'center', gap: 2 }))}>
+        {#if channelIcon}
+          <span
+            class={cm.cn(cm.iconGlyphFont, cm.messagePreviewChannelIcon)}
+            style="font-size: 14px"
+            aria-hidden="true">{channelIcon}</span
+          >
+        {/if}
+        <p class={cm.cn(cm.textSize('xs'), cm.messagePreviewText)}>
+          {#if typeof preview === 'function'}<ContentOrElse bind:present={previewPresent}
+              >{@render preview?.()}</ContentOrElse
+            >{:else}{preview ?? ''}{/if}
+        </p>
+        {#if unread > 0}
+          <span
+            aria-label={unreadAriaLabel ?? `${unread} unread`}
+            class={cm.cn(
+              cm.flex({ align: 'center', justify: 'center' }),
+              cm.fontWeight('bold'),
+              cm.roundedFull,
+              cm.messagePreviewUnreadPip,
+            )}>{unread}</span
+          >
+        {/if}
+      </div>
+    </div>
+  {/if}
+  {#if typeof children === 'function'}<ContentOrElse bind:present={composedSnippetPresent}
+      >{@render children?.()}</ContentOrElse
+    >{:else if children !== undefined && children !== null}{children}{/if}
 {/snippet}
 
 {#if to}

@@ -188,4 +188,17 @@ describe('OrderTimeline', () => {
     const m = await render({ milestones, className: 'ot-cls' })
     expect(timelineEl(m.host).outerHTML).toContain('ot-cls')
   })
+
+  it('renders children inside the timeline wrapper', async () => {
+    const m = await mount(
+      '<div mol-order-timeline [milestones]="p[\'milestones\']"><span data-tracking="123">Track package</span></div>',
+      OrderTimeline as Type<unknown>,
+      { milestones },
+      hostCount++,
+    )
+    mounted.push(m)
+    const markup = timelineEl(m.host).innerHTML
+    expect(markup).toContain('data-tracking="123"')
+    expect(markup).toContain('Track package')
+  })
 })

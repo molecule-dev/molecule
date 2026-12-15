@@ -222,4 +222,28 @@ describe('SettingsActionsBar', () => {
     expect(rootClass).not.toMatch(/\bsp\b/)
     expect(inline).not.toMatch(/position:\s*sticky/)
   })
+
+  it('renders custom children alongside the action buttons', async () => {
+    const slotMarkup = await renderToString(
+      h(
+        SettingsActionsBar,
+        { onSave: () => {}, onCancel: () => {} },
+        { default: () => [h('button', { type: 'button', 'data-extra': '' }, 'Reset')] },
+      ),
+    )
+    expect(slotMarkup).toContain('data-extra')
+    expect(slotMarkup).toContain('Reset')
+    expect(slotMarkup).toContain('Cancel')
+    expect(slotMarkup).toContain('Save changes')
+    expect(slotMarkup.indexOf('Reset')).toBeLessThan(slotMarkup.indexOf('Cancel'))
+
+    const propMarkup = await html({
+      onSave: () => {},
+      onCancel: () => {},
+      children: h('button', { type: 'button', 'data-extra': '' }, 'Reset'),
+    })
+    expect(propMarkup).toContain('data-extra')
+    expect(propMarkup).toContain('Reset')
+    expect(propMarkup.indexOf('Reset')).toBeLessThan(propMarkup.indexOf('Cancel'))
+  })
 })

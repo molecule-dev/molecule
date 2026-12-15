@@ -30,6 +30,8 @@ export interface HighlightProps {
   terms: string[]
   /** Element tag used for matched segments. Defaults to `'mark'`. */
   as?: 'mark' | 'span'
+  /** Optional trailing content rendered after the highlighted text. */
+  children?: Snippet | string
   /** Extra classes composed onto each matched segment. */
   className?: string
 }
@@ -76,6 +78,8 @@ export interface SearchBoxProps {
   molId?: string
   /** Visual density: `'plain'` renders only the search field (icon, input, clear button). Defaults to `'default'`. */
   variant?: 'default' | 'plain'
+  /** Optional content rendered directly under the field, before the status row. */
+  children?: Snippet | string
   /** Extra classes composed onto the field. */
   className?: string
 }
@@ -140,6 +144,8 @@ export interface SearchResultsProps<T extends ClientSearchDocument> {
   emptyText: string
   /** `data-mol-id` prefix: `<molId>-results`, `-hit`, `-link`, `-related`, `-empty`, `-active`. */
   molId?: string
+  /** Optional content rendered after the results list or empty state. */
+  children?: Snippet | string
   /** Extra classes composed onto the list. */
   className?: string
 }
@@ -172,4 +178,8 @@ export interface QuickSearchDialogProps<T extends ClientSearchDocument> {
   label?: string
   /** `data-mol-id` prefix. Defaults to `quick-search`. */
   molId?: string
+  /** Extra content rendered inside the dialog below the results pane. */
+  children?: Snippet | string
+  /** Extra classes composed onto the dialog container. */
+  className?: string
 }

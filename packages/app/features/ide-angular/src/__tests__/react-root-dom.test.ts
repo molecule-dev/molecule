@@ -38,6 +38,7 @@ import { classMap } from '@molecule/app-ui-tailwind'
 import { ChatTimestamp } from '../components/chat-timestamp.component.js'
 import { CommandPalette } from '../components/command-palette.component.js'
 import { DeviceFrameSelector } from '../components/device-frame-selector.component.js'
+import { FileTypeIcon } from '../components/file-explorer.component.js'
 import { KeyboardShortcutsPanel } from '../components/keyboard-shortcuts-panel.component.js'
 import { PreviewPanel } from '../components/preview-panel.component.js'
 import { QuickOpen } from '../components/quick-open.component.js'
@@ -198,6 +199,35 @@ const RUN = {
   error: null,
   startedAt: 0,
 }
+
+describe('projected IDE content', () => {
+  it('renders children and merges className on the component root', async () => {
+    const mounted = await mount(
+      `<div mol-tab-bar [className]="'tabs-extra'"><b>tabs</b></div>
+       <div mol-tool-call-card [name]="'update_task_list'" [className]="'card-extra'"><b>card</b></div>
+       <div mol-user-avatar [userAvatar]="p['avatar']" [className]="'avatar-extra'"><b>avatar</b></div>
+       <div mol-device-frame-selector [className]="'frame-extra'"><b>frame</b></div>
+       <span mol-file-icon [name]="p['file']" [className]="'icon-extra'"><b>icon</b></span>`,
+      [TabBar, ToolCallCard, UserAvatar, DeviceFrameSelector, FileTypeIcon],
+      { file: 'index.ts', avatar: 'https://example.com/avatar.png' },
+    )
+    for (const name of ['tabs', 'card', 'avatar', 'frame', 'icon']) {
+      expect(mounted.root.querySelector(`.${name}-extra > b:last-child`)?.textContent).toBe(name)
+    }
+    expect(mounted.root.querySelector('.frame-extra button.frame-extra')).toBeTruthy()
+    expect(mounted.root.querySelector('.tabs-extra > [role="tablist"]')).toBeTruthy()
+    expect(mounted.root.querySelector('.avatar-extra > img')).toBeTruthy()
+    const glyph = mounted.root.querySelector('.icon-extra > svg')
+    const iconContent = mounted.root.querySelector('.icon-extra > b')
+    expect(glyph).toBeTruthy()
+    mounted.set({ file: 'readme.md', avatar: null })
+    expect(mounted.root.querySelector('.icon-extra > svg')).not.toBe(glyph)
+    expect(mounted.root.querySelector('.icon-extra > b')).toBe(iconContent)
+    expect(
+      mounted.root.querySelector('.avatar-extra[data-mol-id="chat-user-avatar"] > b')?.textContent,
+    ).toBe('avatar')
+  })
+})
 
 describe('AutoCommitBadge (React root: one <button>, or nothing)', () => {
   it("renders React's elements with no host or capture element of its own", async () => {

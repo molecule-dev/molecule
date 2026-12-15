@@ -100,6 +100,8 @@ export interface AudioMixerProps {
   faderHeight?: number
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional children rendered inside the mixer console. */
+  children?: ReactNode
 }
 
 /** Minimum allowed fader level. */
@@ -154,7 +156,15 @@ export function clampPan(value: number): number {
  * @returns The mixer element.
  */
 export function AudioMixer(props: AudioMixerProps): JSX.Element {
-  const { channels, onChannelChange, master, onMasterChange, faderHeight = 180, className } = props
+  const {
+    channels,
+    onChannelChange,
+    master,
+    onMasterChange,
+    faderHeight = 180,
+    className,
+    children,
+  } = props
 
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -247,6 +257,7 @@ export function AudioMixer(props: AudioMixerProps): JSX.Element {
           />
         </>
       )}
+      {children}
     </ScrollArea>
   )
 }

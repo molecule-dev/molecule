@@ -14,6 +14,8 @@ export interface KanbanCardProps {
   onClick?: (card: KanbanCardData) => void
   /** HTML5 drag start — integrate with `@molecule/app-drag-drop` bond. */
   onDragStart?: (card: KanbanCardData, e: DragEvent<HTMLDivElement>) => void
+  /** Additional content below the card details. */
+  children?: ReactNode
   /** Extra classes. */
   className?: string
 }
@@ -31,6 +33,7 @@ export function KanbanCard({
   card,
   onClick,
   onDragStart,
+  children,
   className,
 }: KanbanCardProps): JSX.Element {
   const cm = getClassMap()
@@ -53,6 +56,7 @@ export function KanbanCard({
             {card.footer}
           </Box>
         )}
+        {children}
       </Box>
     </Card>
   )

@@ -243,4 +243,15 @@ describe('TagInput', () => {
     removeBtn?.click()
     expect(onChange).toHaveBeenCalledWith(['beta'])
   })
+
+  it('renders custom children inside the tag input container', async () => {
+    const markup = await render(
+      `<div mol-tag-input [value]="p['value']" [onChange]="p['onChange']"><span data-tag-count="">1/5</span></div>`,
+      [TagInput],
+      { value: ['react'], onChange: () => {} },
+    )
+    expect(markup).toContain('react')
+    expect(markup).toContain('data-tag-count=""')
+    expect(markup).toContain('1/5')
+  })
 })

@@ -33,7 +33,16 @@ export const TimelineRail: Component<TimelineRailProps> = (props) => {
   })
   return (
     <div class={cm.cn(cm.flex({ direction: 'col', align: 'center' }), cm.shrink0, props.className)}>
-      <div>{props.marker ?? <span aria-hidden="true">•</span>}</div>
+      <div>
+        {props.marker != null ? (
+          <>
+            {props.marker}
+            {props.children}
+          </>
+        ) : (
+          (props.children ?? <span aria-hidden="true">•</span>)
+        )}
+      </div>
       <Show when={connector()}>
         <div class={cm.cn(cm.w(0 as const), cm.h('full'))} style={connectorStyle()} />
       </Show>

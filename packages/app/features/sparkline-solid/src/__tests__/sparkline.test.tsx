@@ -103,4 +103,13 @@ describe('Sparkline', () => {
     expect(markup).toContain('#ff0000')
     expect(markup).toContain('spk-cls')
   })
+
+  it('renders children inside the svg', () => {
+    const container = mount(() => (
+      <Sparkline values={[1, 2, 3]}>
+        <title>Sales trend</title>
+      </Sparkline>
+    ))
+    expect(container.innerHTML).toContain('<title>Sales trend</title>')
+  })
 })

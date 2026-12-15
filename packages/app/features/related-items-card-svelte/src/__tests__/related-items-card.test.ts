@@ -44,6 +44,7 @@ import { type Component, createRawSnippet, flushSync, mount, type Snippet, unmou
 
 import RelatedItemsCard from '../RelatedItemsCard.svelte'
 import type { RelatedItemsCardProps } from '../types.js'
+import RelatedItemsCardComposition from './RelatedItemsCardComposition.svelte'
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -131,5 +132,54 @@ describe('RelatedItemsCard', () => {
     })
     expect(markup).toContain('data-mol-id="ric-x"')
     expect(markup).toContain('ric-cls')
+  })
+
+  it('renders children below the legacy related items content', () => {
+    const markup = render({
+      title: 'Deals',
+      items,
+      renderItem,
+      children: raw('<div data-footer="">Footer note</div>'),
+    })
+    expect(markup).toContain('Deals')
+    expect(markup).toContain('data-footer=""')
+    expect(markup).toContain('Footer note')
+  })
+
+  it('renders custom children without legacy title, items, or renderItem props', () => {
+    const markup = render({
+      className: 'custom-ric',
+      dataMolId: 'ric-custom',
+      children: raw('<div data-custom="">Custom body</div>'),
+    })
+    expect(markup).toContain('custom-ric')
+    expect(markup).toContain('data-mol-id="ric-custom"')
+    expect(markup).toContain('Custom body')
+    expect(markup).not.toContain('<header')
+    expect(markup).not.toContain('<ul')
+  })
+
+  it('composes compound sub-components with className and dataMolId', () => {
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    const component = mount(RelatedItemsCardComposition, { target, props: {} })
+    flushSync()
+    const markup = target.innerHTML
+    void unmount(component)
+    target.remove()
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('data-mol-id="ric-hdr"')
+    expect(markup).toContain('hdg-cls')
+    expect(markup).toContain('data-mol-id="ric-hdg"')
+    expect(markup).toContain('ttl-cls')
+    expect(markup).toContain('data-mol-id="ric-ttl"')
+    expect(markup).toContain('act-cls')
+    expect(markup).toContain('data-mol-id="ric-act"')
+    expect(markup).toContain('lst-cls')
+    expect(markup).toContain('data-mol-id="ric-lst"')
+    expect(markup).toContain('itm-cls')
+    expect(markup).toContain('data-mol-id="ric-itm"')
+    expect(markup).toContain('emp-cls')
+    expect(markup).toContain('data-mol-id="ric-emp"')
   })
 })

@@ -49,10 +49,10 @@ afterEach(() => {
  * @param props - The RatingDisplay props.
  * @returns The rendered markup.
  */
-const render = (props: RatingDisplayProps): string => {
+const render = (props: RatingDisplayProps, slots?: Record<string, () => unknown>): string => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(RatingDisplay, props) }))
+  const app = createApp(defineComponent({ render: () => h(RatingDisplay, props, slots) }))
   app.mount(host)
   const markup = host.innerHTML
   app.unmount()
@@ -111,5 +111,10 @@ describe('RatingDisplay', () => {
     // Math.round(2.4) = 2: the first two stars pressed, the other three not.
     expect(markup.match(/aria-pressed="true"/g) ?? []).toHaveLength(2)
     expect(markup.match(/aria-pressed="false"/g) ?? []).toHaveLength(3)
+  })
+
+  it('renders children inside the root element', () => {
+    const markup = render({ value: 4.5 }, { default: () => h('span', null, 'Verified') })
+    expect(markup).toContain('<span>Verified</span>')
   })
 })

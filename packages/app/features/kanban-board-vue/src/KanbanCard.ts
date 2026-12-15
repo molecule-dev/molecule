@@ -15,6 +15,7 @@ import { getClassMap } from '@molecule/app-ui'
 import { Card } from '@molecule/app-ui-vue'
 
 import type { KanbanCardData } from './types.js'
+import { slotOrProp } from './utilities.js'
 
 /**
  * Single card inside a Kanban column.
@@ -40,13 +41,15 @@ export const KanbanCard = defineComponent({
       type: Function as PropType<((card: KanbanCardData, event: DragEvent) => void) | undefined>,
       default: undefined,
     },
+    /** Additional content below the card details. */
+    children: null,
     /** Extra classes. */
     className: {
       type: String as PropType<string | undefined>,
       default: undefined,
     },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
 
     return (): VNode => {
@@ -61,6 +64,7 @@ export const KanbanCard = defineComponent({
                 props.card.footer,
               ])
             : null,
+          ...slotOrProp(slots.default, props.children),
         ]),
       ]
 

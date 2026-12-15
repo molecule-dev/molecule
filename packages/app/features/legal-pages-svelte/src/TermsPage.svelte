@@ -17,6 +17,7 @@
     introDefault = 'This is the Terms page. Replace this placeholder with real content.',
     children,
     stackGap,
+    className,
   }: TermsPageProps = $props()
 
   const { t } = useTranslation()
@@ -25,7 +26,7 @@
   const intro = $derived(t(introKey, {}, { defaultValue: introDefault }))
 </script>
 
-<LegalPageLayout dataMolId="page-terms" {stackGap}>
+<LegalPageLayout dataMolId="page-terms" {stackGap} {className}>
   {#snippet title()}{pageTitle}{/snippet}
   <ContentOrElse>
     {@render children?.()}

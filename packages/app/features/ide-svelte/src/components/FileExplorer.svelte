@@ -25,7 +25,7 @@
   import { get } from 'svelte/store'
 
   import { copyTextWithFallback } from '@molecule/app-clipboard'
-  import type { FileExplorerProps, FileNode } from '@molecule/app-ide-panel-logic'
+  import type { FileNode } from '@molecule/app-ide-panel-logic'
   import {
     type ExpandState,
     loadExpandState,
@@ -54,8 +54,10 @@
     sortNodes,
   } from '../rows/fileTree.js'
   import FileTreeItem from '../rows/FileTreeItem.svelte'
+  import type { FileExplorerProps } from '../types.js'
 
   let {
+    children,
     readOnly,
     files,
     onFileSelect,
@@ -962,5 +964,5 @@
       onAction={handleContextMenuAction}
       onClose={handleCloseContextMenu}
     />
-  {/if}
+  {/if}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

@@ -28,4 +28,6 @@ export interface SparklineProps {
   ariaLabel?: string
   /** Extra classes. */
   className?: string
+  /** Optional SVG children projected inside the `<svg>` element. */
+  children?: unknown
 }

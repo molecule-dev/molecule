@@ -21,6 +21,7 @@
  * @module
  */
 
+import { NgTemplateOutlet } from '@angular/common'
 import { Component, ElementRef, inject } from '@angular/core'
 
 import {
@@ -39,6 +40,10 @@ import { useMinuteNow } from '../hooks/useChatTimestampsVisible.js'
 
 /** Props for `ChatTimestamp` — the React prop names, React's own contract. */
 export interface ChatTimestampProps {
+  /** Additional classes on the rendered root. */
+  className?: string
+  /** Content projected into the component. */
+  children?: unknown
   /** Epoch milliseconds of the message or event. */
   timestamp: number
   /**
@@ -68,13 +73,30 @@ const STYLES = {
 @Component({
   selector: 'div[mol-chat-timestamp]',
   standalone: true,
-  imports: [Tooltip],
-  inputs: ['timestamp', 'variant', 'align'],
+  imports: [NgTemplateOutlet, Tooltip],
+  inputs: ['timestamp', 'variant', 'align', 'className'],
   hostDirectives: [MolPlacement],
   // prettier-ignore
-  template: `@if (renderable()) {@if (variant === 'line') {<div [attr.style]="lineStyle()"><mol-tooltip placement="top"><time [attr.datetime]="dateTime()" [class]="cm.textMuted" [attr.style]="s.label" data-mol-id="chat-timestamp">{{ label() }}</time><ng-container ngProjectAs="[slot=content]">{{ exactTime() }}</ng-container></mol-tooltip></div>} @else {<mol-tooltip placement="top"><time [attr.datetime]="dateTime()" [class]="cm.textMuted" [attr.style]="s.label" data-mol-id="chat-timestamp">{{ label() }}</time><ng-container ngProjectAs="[slot=content]">{{ exactTime() }}</ng-container></mol-tooltip>}}`,
+  template: `@if (renderable()) {
+    @if (variant === 'line') {
+      <div [attr.class]="cm.cn(className) || null" [attr.style]="lineStyle()">
+        <ng-container [ngTemplateOutlet]="tooltip"></ng-container>
+        <ng-container [ngTemplateOutlet]="content"></ng-container>
+      </div>
+    } @else if (className) {
+      <span [class]="cm.cn(className)"><ng-container [ngTemplateOutlet]="tooltip"></ng-container></span>
+    } @else {<ng-container [ngTemplateOutlet]="tooltip"></ng-container>}
+  }
+  <ng-template #tooltip><mol-tooltip placement="top">
+    <time [attr.datetime]="dateTime()" [class]="cm.textMuted" [attr.style]="s.label" data-mol-id="chat-timestamp">{{ label() }}@if (variant !== 'line') {<ng-container [ngTemplateOutlet]="content"></ng-container>}</time>
+    <ng-container ngProjectAs="[slot=content]">{{ exactTime() }}</ng-container>
+  </mol-tooltip></ng-template>
+  <ng-template #content><ng-content></ng-content></ng-template>`,
 })
 export class ChatTimestamp {
+  /** Additional classes on the rendered root. */
+  className?: string
+
   /** The component's own host element, which React does not render. */
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef)
 

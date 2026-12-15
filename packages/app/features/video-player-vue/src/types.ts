@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { VNodeChild } from 'vue'
+
 /** Props accepted by the {@link VideoPlayer} component. */
 export interface VideoPlayerProps {
   /** Video URL. */
@@ -32,4 +34,6 @@ export interface VideoPlayerProps {
   onEnded?: () => void
   /** Extra classes. */
   className?: string
+  /** Optional composable child content rendered inside the player container after the controls. */
+  children?: VNodeChild
 }

@@ -61,6 +61,7 @@ vi.mock('@molecule/app-angular', async (importOriginal) => ({
 
 const { closeRing, identityBackend, pointInRect } = await import('../geometry.js')
 const { MapDrawing } = await import('../map-drawing.component.js')
+const { MapDrawingToolbar } = await import('../map-drawing-toolbar.component.js')
 
 /** The host template every test mounts: one attribute-selector view with every input bound. */
 const TEMPLATE = `<div mol-map-drawing [initialShapes]="p['initialShapes']" [onChange]="p['onChange']" [tools]="p['tools']" [activeTool]="p['activeTool']" [onActiveToolChange]="p['onActiveToolChange']" [mapBackend]="p['mapBackend']" [width]="p['width']" [height]="p['height']" [className]="p['className']"></div>`
@@ -577,5 +578,85 @@ describe('<MapDrawing> line drawing', () => {
         [50, 50],
       ],
     })
+  })
+})
+
+describe('<MapDrawing> composability', () => {
+  it('renders children and merges className onto MapDrawing', async () => {
+    specHostCount += 1
+    const Host = Component({
+      selector: 'mol-spec-host',
+      standalone: true,
+      imports: [MapDrawing as Type<unknown>],
+      changeDetection: ChangeDetectionStrategy.Eager,
+      host: { [`data-spec-host-${specHostCount}`]: '' },
+      template: `<div mol-map-drawing [onChange]="onChange" className="custom-map-drawing"><div data-testid="map-drawing-legend">Legend</div></div>`,
+    })(
+      class SpecMapChildrenHost {
+        /** Stub onChange handler. */
+        readonly onChange = vi.fn()
+      },
+    )
+    const appRef: ApplicationRef = await createApplication({
+      providers: [provideZonelessChangeDetection(), provideDomPlacement()],
+    })
+    const ref: ComponentRef<unknown> = createComponent(Host, {
+      environmentInjector: appRef.injector,
+    })
+    const host = ref.location.nativeElement as HTMLElement
+    document.body.appendChild(host)
+    appRef.attachView(ref.hostView)
+    appRef.tick()
+    mounted.push({
+      host,
+      flush: () => appRef.tick(),
+      destroy: async () => {
+        appRef.destroy()
+        host.remove()
+      },
+    })
+    const root = host.querySelector('[data-mol-id="map-drawing"]')
+    expect(root?.className).toContain('custom-map-drawing')
+    expect(root?.querySelector('[data-testid="map-drawing-legend"]')?.textContent).toBe('Legend')
+  })
+
+  it('renders children and merges className onto MapDrawingToolbar', async () => {
+    specHostCount += 1
+    const Host = Component({
+      selector: 'mol-spec-host',
+      standalone: true,
+      imports: [MapDrawingToolbar as Type<unknown>],
+      changeDetection: ChangeDetectionStrategy.Eager,
+      host: { [`data-spec-host-${specHostCount}`]: '' },
+      template: `<div mol-map-drawing-toolbar [tools]="tools" activeTool="polygon" [onActiveToolChange]="noop" [onDeleteSelected]="noop" [hasSelection]="false" [hasDraft]="false" [onCancelDraft]="noop" className="custom-map-toolbar"><button type="button" data-testid="toolbar-extra">Export</button></div>`,
+    })(
+      class SpecToolbarChildrenHost {
+        /** Sample tools. */
+        readonly tools = ['polygon', 'pin']
+        /** No-op callback stub. */
+        readonly noop = vi.fn()
+      },
+    )
+    const appRef: ApplicationRef = await createApplication({
+      providers: [provideZonelessChangeDetection(), provideDomPlacement()],
+    })
+    const ref: ComponentRef<unknown> = createComponent(Host, {
+      environmentInjector: appRef.injector,
+    })
+    const host = ref.location.nativeElement as HTMLElement
+    document.body.appendChild(host)
+    appRef.attachView(ref.hostView)
+    appRef.tick()
+    mounted.push({
+      host,
+      flush: () => appRef.tick(),
+      destroy: async () => {
+        appRef.destroy()
+        host.remove()
+      },
+    })
+    const toolbar = host.querySelector('[data-mol-id="map-drawing-toolbar"]')
+    expect(toolbar?.className).toContain('custom-map-toolbar')
+    expect(toolbar?.querySelector('[data-testid="toolbar-extra"]')?.textContent).toBe('Export')
   })
 })

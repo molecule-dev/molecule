@@ -83,6 +83,19 @@ describe('PlanUpdated', () => {
     expect(markup).toContain('Thank you!')
   })
 
+  it('renders children and merges className on the page root', () => {
+    const markup = html(
+      createElement(
+        PlanUpdated,
+        { className: 'extra-class' },
+        createElement('span', null, 'More details'),
+      ),
+    )
+    expect(markup).toContain('class="maxW mxAuto textCenter sp sp extra-class"')
+    expect(markup).toContain('<span>More details</span>')
+    expect(markup.indexOf('More details')).toBeGreaterThan(markup.indexOf('View receipt'))
+  })
+
   // Until the purchase is confirmed server-side the plan is NOT granted, so a
   // thank-you at this point would be a lie.
   it('shows the spinner while the purchase is being confirmed', () => {

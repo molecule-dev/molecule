@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { Snippet } from 'svelte'
+
 /**
  * A timed colored band overlaid on top of the waveform — used to mark
  * loop ranges, comments, edit selections, chapter spans, etc.
@@ -64,4 +66,6 @@ export interface AudioWaveformProps {
   waveColor?: string
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional children rendered inside the waveform container. */
+  children?: Snippet | string
 }

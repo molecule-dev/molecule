@@ -219,6 +219,23 @@ describe('PhotoLightbox', () => {
     expect(m.innerHTML).toContain('src="/1.jpg"')
   })
 
+  it('renders children and merges className on the dialog', async () => {
+    const m = await mount(
+      `<div mol-photo-lightbox [photos]="p['photos']" [open]="true" [className]="p['className']">
+        <span>More details</span>
+      </div>`,
+      { photos, className: 'extra-class' },
+    )
+    mounted.push(m)
+    const dialog = m.host.ownerDocument.querySelector('[role="dialog"]')
+    expect(dialog?.classList.contains('modal')).toBe(true)
+    expect(dialog?.classList.contains('extra-class')).toBe(true)
+    expect(dialog?.querySelector('span:last-child')?.textContent).toBe('More details')
+    expect(dialog?.textContent?.indexOf('More details')).toBeGreaterThan(
+      dialog?.textContent?.indexOf('1 / 3') ?? -1,
+    )
+  })
+
   it('respects initialIndex', async () => {
     const m = await render({ photos, open: true, onClose: () => {}, initialIndex: 1 })
     expect(m.innerHTML).toContain('src="/2.jpg"')

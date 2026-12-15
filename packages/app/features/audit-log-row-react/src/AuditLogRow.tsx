@@ -30,6 +30,8 @@ export interface AuditLogRowProps {
   onClick?: () => void
   /** Extra classes. */
   className?: string
+  /** Content rendered after the entry, at the end of the row (a status badge, an action, …). */
+  children?: ReactNode
 }
 
 /**
@@ -38,7 +40,12 @@ export interface AuditLogRowProps {
  * `[old → new]` diff line and environment/trace metadata.
  * @param props - Component props (see {@link AuditLogRowProps}).
  */
-export function AuditLogRow({ entry, onClick, className }: AuditLogRowProps): JSX.Element {
+export function AuditLogRow({
+  entry,
+  onClick,
+  className,
+  children,
+}: AuditLogRowProps): JSX.Element {
   const cm = getClassMap()
   const { actor, action, target, timestamp, oldValue, newValue, environment, traceId } = entry
   const showDelta = oldValue !== undefined || newValue !== undefined
@@ -115,6 +122,7 @@ export function AuditLogRow({ entry, onClick, className }: AuditLogRowProps): JS
           </Box>
         )}
       </Box>
+      {children}
     </Pressable>
   )
 }

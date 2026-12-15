@@ -137,6 +137,32 @@ describe('severityColor', () => {
 })
 
 describe('<ModerationQueue> empty + loading states', () => {
+  it('renders children and merges className in loading, empty, and populated states', () => {
+    for (const props of [{ items: [], loading: true }, { items: [] }, { items: baseItems }]) {
+      const plainQueue = render({ ...props, ...handlers }).firstElementChild
+      const last = plainQueue?.lastElementChild
+      expect(last?.tagName).toBe(props.items.length ? 'UL' : 'SPAN')
+      const tail = document.createRange()
+      tail.selectNodeContents(plainQueue!)
+      tail.setStartAfter(last!)
+      expect(tail.toString()).toBe('')
+      const root = render({
+        ...props,
+        ...handlers,
+        className: 'custom-queue',
+        children: raw('<aside>Queue details</aside>'),
+      }).firstElementChild
+      expect(root?.classList.contains('custom-queue')).toBe(true)
+      expect(root?.classList.contains(props.items.length ? 'stack' : 'flex')).toBe(true)
+      expect(root?.lastElementChild?.outerHTML).toBe('<aside>Queue details</aside>')
+      expect(root?.lastElementChild?.previousElementSibling?.tagName).toBe(
+        props.items.length ? 'UL' : 'SPAN',
+      )
+    }
+    const root = render({ items: [], ...handlers, children: 'Plain text' }).firstElementChild
+    expect(root?.textContent).toContain('Plain text')
+  })
+
   it('renders the loading state when loading is true', () => {
     const container = render({ items: [], loading: true, ...handlers })
     expect(container.querySelector('[data-mol-id="moderation-queue-loading"]')).not.toBeNull()

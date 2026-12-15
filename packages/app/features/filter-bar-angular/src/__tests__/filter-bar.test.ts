@@ -417,6 +417,17 @@ describe('FilterBar', () => {
     expect(host.innerHTML).toContain('fb-cls')
   })
 
+  it('renders custom children inside the root element', async () => {
+    const fields = [{ id: 'q', type: 'text', label: 'Search' }]
+    const m = await mount(
+      { fields, values: {}, onChange: () => {} },
+      '<span data-testid="fb-child">Custom filter</span>',
+    )
+    mounted.push(m)
+    expect(m.host.innerHTML).toContain('data-testid="fb-child"')
+    expect(m.host.innerHTML).toContain('Custom filter')
+  })
+
   it('shows and removes the actions wrapper in the pass where the consumer @if adds and removes its content', async () => {
     const m = await mount(
       { fields: [], values: {}, onChange: () => {}, on: false },

@@ -141,6 +141,23 @@ describe('VideoPlayer', () => {
     expect(markup).toContain('vp-cls')
   })
 
+  it('renders children and merges className', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <VideoPlayer src="s" className="custom-vp">
+            <span data-extra="">Chapter 1</span>
+          </VideoPlayer>
+        ),
+        container,
+      ),
+    )
+    expect(container.innerHTML).toContain('custom-vp')
+    expect(container.innerHTML).toContain('Chapter 1')
+  })
+
   it('clamps negative and non-finite media times to 0:00', () => {
     const container = document.createElement('div')
     document.body.appendChild(container)

@@ -60,12 +60,13 @@ import type { ReadingProgressBarProps } from './types.js'
     '[style.pointer-events]': '"none"',
   },
   template: `<div
-    data-mol-id="reading-progress-bar-fill"
-    [style.width]="widthPct()"
-    [style.height]="'100%'"
-    [style.background]="fillColor()"
-    [style.transition]="'width 80ms linear'"
-  ></div>`,
+      data-mol-id="reading-progress-bar-fill"
+      [style.width]="widthPct()"
+      [style.height]="'100%'"
+      [style.background]="fillColor()"
+      [style.transition]="'width 80ms linear'"
+    ></div>
+    <ng-content></ng-content>`,
 })
 export class ReadingProgressBar implements OnInit, OnChanges, OnDestroy {
   /** Optional ref to the article element measured instead of the window. */

@@ -42,6 +42,7 @@
     progressColor,
     waveColor,
     className,
+    children,
   }: AudioWaveformProps = $props()
 
   const cm = $derived(getClassMap())
@@ -197,5 +198,5 @@
         </g>
       {/if}
     </svg>
-  {/if}
+  {/if}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

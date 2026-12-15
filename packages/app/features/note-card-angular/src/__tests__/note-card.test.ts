@@ -52,7 +52,8 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { NoteCard } = await import('../note-card.component.js')
+const { NoteCard, NoteCardActions, NoteCardBody, NoteCardFooter, NoteCardMeta, NoteCardTitle } =
+  await import('../index.js')
 
 /** A mounted spec host: its DOM, a props setter, and a teardown. */
 interface Mounted {
@@ -280,5 +281,63 @@ describe('NoteCard', () => {
     expect(items()).toEqual(['a', 'b', 'c'])
     await m.setProps({ xs: ['a', 'b'] })
     expect(items()).toEqual(['a', 'b'])
+  })
+
+  it('renders children directly without requiring body', async () => {
+    const m = await mount(
+      `<article mol-note-card [className]="p['className']"><p data-composed="">Custom note content</p></article>`,
+      NoteCard as Type<unknown>,
+      { className: 'custom-note' },
+    )
+    mounted.push(m)
+    const markup = m.host.innerHTML
+    expect(markup).toContain('custom-note')
+    expect(markup).toContain('data-composed=""')
+    expect(markup).toContain('Custom note content')
+    expect(markup).not.toContain('pre-wrap')
+  })
+
+  it('renders compound sub-components with children and className', async () => {
+    const t = await mount(
+      `<h3 mol-note-card-title [className]="p['className']" [dataMolId]="p['dataMolId']">Ideas</h3>`,
+      NoteCardTitle as Type<unknown>,
+      { className: 't-cls', dataMolId: 'nc-t' },
+    )
+    mounted.push(t)
+    expect(t.host.innerHTML).toContain('t-cls')
+
+    const b = await mount(
+      `<div mol-note-card-body [className]="p['className']" [dataMolId]="p['dataMolId']">Line 1</div>`,
+      NoteCardBody as Type<unknown>,
+      { className: 'b-cls', dataMolId: 'nc-b' },
+    )
+    mounted.push(b)
+    expect(b.host.innerHTML).toContain('b-cls')
+    expect(b.host.innerHTML).toContain('pre-wrap')
+
+    const f = await mount(
+      `<footer mol-note-card-footer [className]="p['className']" [dataMolId]="p['dataMolId']">Footer</footer>`,
+      NoteCardFooter as Type<unknown>,
+      { className: 'f-cls', dataMolId: 'nc-f' },
+    )
+    mounted.push(f)
+    expect(f.host.innerHTML).toContain('f-cls')
+
+    const meta = await mount(
+      `<span mol-note-card-meta [className]="p['className']" [dataMolId]="p['dataMolId']">2h ago</span>`,
+      NoteCardMeta as Type<unknown>,
+      { className: 'm-cls', dataMolId: 'nc-m' },
+    )
+    mounted.push(meta)
+    expect(meta.host.innerHTML).toContain('m-cls')
+
+    const a = await mount(
+      `<div mol-note-card-actions [className]="p['className']" [dataMolId]="p['dataMolId']">Edit</div>`,
+      NoteCardActions as Type<unknown>,
+      { className: 'a-cls', dataMolId: 'nc-a' },
+    )
+    mounted.push(a)
+    expect(a.host.innerHTML).toContain('a-cls')
+    expect(a.host.innerHTML).toContain('position')
   })
 })

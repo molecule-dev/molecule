@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { Snippet } from 'svelte'
+
 import type { UseOAuthConfig } from '@molecule/app-svelte'
 
 /** Props for {@link OAuthButtons}. */
@@ -32,4 +34,6 @@ export interface OAuthButtonsProps {
    * surface it elsewhere.
    */
   onError?: (error: string) => void
+  /** Content rendered under the provider buttons (a terms note, an SSO link, …). */
+  children?: Snippet
 }

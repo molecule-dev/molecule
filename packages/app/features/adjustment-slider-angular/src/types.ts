@@ -46,4 +46,10 @@ export interface AdjustmentSliderProps {
   className?: string
   /** Optional `data-mol-id` for AI-agent / E2E targeting. */
   dataMolId?: string
+  /**
+   * Extra content rendered inside the outer container, below the slider (a
+   * hint, a legend, extra controls) — projected as the element's default
+   * content. Omitted: nothing extra is rendered.
+   */
+  children?: unknown
 }

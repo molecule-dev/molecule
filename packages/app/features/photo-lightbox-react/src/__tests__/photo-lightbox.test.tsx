@@ -76,6 +76,19 @@ describe('PhotoLightbox', () => {
     expect(markup).toContain('src="/1.jpg"')
   })
 
+  it('renders children and merges className on the dialog', () => {
+    const markup = html(
+      createElement(
+        PhotoLightbox,
+        { photos, open: true, onClose: () => {}, className: 'extra-class' },
+        createElement('span', null, 'More details'),
+      ),
+    )
+    expect(markup).toContain('class="modal extra-class"')
+    expect(markup).toContain('<span>More details</span>')
+    expect(markup.indexOf('More details')).toBeGreaterThan(markup.indexOf('1 / 3'))
+  })
+
   it('respects initialIndex', () => {
     const markup = html(
       createElement(PhotoLightbox, { photos, open: true, onClose: () => {}, initialIndex: 1 }),

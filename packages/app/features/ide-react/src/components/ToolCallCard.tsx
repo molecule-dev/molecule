@@ -17,7 +17,6 @@
 import type { JSX, ReactNode } from 'react'
 import { memo, useCallback, useContext, useMemo, useState } from 'react'
 
-import type { ToolCallCardProps } from '@molecule/app-ide-panel-logic'
 import type { ToolOutput } from '@molecule/app-ide-panel-logic/panels'
 import {
   basename,
@@ -41,6 +40,7 @@ import { useThemeMode, useTranslation, type UseTranslationResult } from '@molecu
 import { getClassMap } from '@molecule/app-ui'
 
 import { useCoarsePointer, useNarrowViewport } from '../hooks/useViewport.js'
+import type { ToolCallCardProps } from '../types.js'
 import { BackgroundTaskCommandsContext } from './background-task-context.js'
 import { MarkdownContent } from './MarkdownContent.js'
 
@@ -62,6 +62,7 @@ function unescapeLiterals(s: string): string {
 
 /** What the `spawn_agent` card reads from its tool-call row. */
 interface SpawnAgentCardProps {
+  children?: ReactNode
   input?: unknown
   output?: unknown
   status: ToolCallCardProps['status']
@@ -80,6 +81,7 @@ interface SpawnAgentCardProps {
  * @returns The subagent card element.
  */
 function SpawnAgentCard({
+  children,
   input,
   output,
   status,
@@ -288,12 +290,14 @@ function SpawnAgentCard({
           )}
         </div>
       )}
+      {children}
     </div>
   )
 }
 
 /** What the `ask_user` card reads from its tool-call row. */
 interface AskUserCardProps {
+  children?: ReactNode
   input?: unknown
   output?: unknown
   className?: string
@@ -315,6 +319,7 @@ interface AskUserCardProps {
  * @returns The question card element, or `null` while the question streams in.
  */
 function AskUserCard({
+  children,
   input,
   output,
   className,
@@ -351,7 +356,8 @@ function AskUserCard({
   // would otherwise flash an empty question + option list. Once the full input
   // is parsed (final `tool_use`), the card appears fully formed. (Placed after
   // the hooks above so the hook order stays stable across renders.)
-  if (!askInput.question) return null
+  if (!askInput.question)
+    return children == null ? null : <div className={className}>{children}</div>
 
   const borderClr = isLight ? '#d0d7de' : '#3d444d'
   const labelChar = (i: number): string => String.fromCharCode(65 + i) // A, B, C, …
@@ -987,6 +993,7 @@ function AskUserCard({
           {askInput.hint}
         </div>
       )}
+      {children}
     </div>
   )
 }
@@ -1642,6 +1649,7 @@ function renderOut(t: UseTranslationResult['t'], name: string, output: unknown):
  * @returns The rendered tool call card element.
  */
 export const ToolCallCard = memo(function ToolCallCard({
+  children,
   id,
   name,
   input,
@@ -1828,12 +1836,14 @@ export const ToolCallCard = memo(function ToolCallCard({
 
   // ── update_task_list: drawn once, pinned above the composer (PlanCard) — not
   // repeated in the transcript on every update.
-  if (name === 'update_task_list') return null
+  if (name === 'update_task_list')
+    return children == null ? null : <div className={className}>{children}</div>
 
   // ── spawn_agent: subagent card — explore report / judge verdict / build summary ──
   if (name === 'spawn_agent') {
     return (
       <SpawnAgentCard
+        children={children}
         input={input}
         output={output}
         status={status}
@@ -1928,6 +1938,7 @@ export const ToolCallCard = memo(function ToolCallCard({
             </svg>
           )}
         </button>
+        {children}
       </div>
     )
   }
@@ -1936,6 +1947,7 @@ export const ToolCallCard = memo(function ToolCallCard({
   if (name === 'ask_user') {
     return (
       <AskUserCard
+        children={children}
         input={input}
         output={output}
         className={className}
@@ -2305,6 +2317,7 @@ export const ToolCallCard = memo(function ToolCallCard({
           )}
         </div>
       )}
+      {children}
     </div>
   )
 })

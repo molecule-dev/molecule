@@ -21,6 +21,8 @@ export interface TypingIndicatorProps {
    * (prop > `t()` > default).
    */
   ariaLabel?: string
+  /** Optional custom content projected alongside the dots inside the status element. */
+  children?: unknown
   /** Extra classes. */
   className?: string
 }

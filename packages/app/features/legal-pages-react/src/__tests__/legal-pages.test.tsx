@@ -79,6 +79,14 @@ vi.mock('@molecule/app-react/link', async (importOriginal) => ({
     createElement('a', { href: to }, children),
 }))
 
+const {
+  ContentPageShell,
+  ContentPageShellBody,
+  ContentPageShellEyebrow,
+  ContentPageShellHero,
+  ContentPageShellSubtitle,
+  ContentPageShellTitle,
+} = await import('../ContentPageShell.js')
 const { LegalContentPage } = await import('../LegalContentPage.js')
 const { LegalModalLinks } = await import('../LegalModalLinks.js')
 const { LegalPageLayout } = await import('../LegalPageLayout.js')
@@ -351,5 +359,106 @@ describe('LegalContentPage (standalone bonded pages)', () => {
     const markup = html(createElement(LegalContentPage, { kind: 'privacy', appName: 'Acme' }))
     expect(markup).toContain('Privacy Policy for Acme.')
     expect(markup).not.toContain('{{appName}}')
+  })
+})
+
+describe('composability (children + className + ContentPageShell sub-components)', () => {
+  it('renders children and merges className across legal page components', () => {
+    const shell = html(
+      createElement(ContentPageShell, { className: 'shell-cls' }, createElement('p', null, 'Body')),
+    )
+    expect(shell).toContain('shell-cls')
+
+    const content = html(
+      createElement(
+        LegalContentPage,
+        { kind: 'privacy', appName: 'Acme', className: 'lcp-cls' },
+        createElement('p', { 'data-extra': '' }, 'Extra note'),
+      ),
+    )
+    expect(content).toContain('lcp-cls')
+    expect(content).toContain('Extra note')
+
+    const links = html(
+      createElement(
+        LegalModalLinks,
+        { appName: 'Acme', linkClassName: 'base-link', className: 'extra-link' },
+        createElement('span', { 'data-cookie': '' }, 'Cookies'),
+      ),
+    )
+    expect(links).toContain('base-link')
+    expect(links).toContain('extra-link')
+    expect(links).toContain('Cookies')
+
+    const layout = html(
+      createElement(
+        LegalPageLayout,
+        { title: 'Legal', className: 'layout-cls' },
+        createElement(
+          LegalPageSection,
+          { title: 'Section', className: 'sec-cls' },
+          createElement('p', null, 'Copy'),
+        ),
+      ),
+    )
+    expect(layout).toContain('layout-cls')
+    expect(layout).toContain('sec-cls')
+
+    const updated = html(
+      createElement(
+        PlanUpdatedPage,
+        { className: 'plan-cls' },
+        createElement('p', { 'data-receipt': '' }, 'Receipt sent'),
+      ),
+    )
+    expect(updated).toContain('plan-cls')
+    expect(updated).toContain('Receipt sent')
+
+    expect(html(createElement(PrivacyPage, { className: 'priv-cls' }))).toContain('priv-cls')
+    expect(html(createElement(TermsPage, { className: 'terms-cls' }))).toContain('terms-cls')
+  })
+
+  it('composes ContentPageShell compound sub-components with children and className', () => {
+    const markup = html(
+      createElement(
+        ContentPageShell,
+        { bare: true, className: 'custom-shell' },
+        createElement(
+          ContentPageShellHero,
+          { className: 'hero-cls', dataMolId: 'cps-hero', containerSize: 'lg' },
+          createElement(
+            ContentPageShellEyebrow,
+            { className: 'eyebrow-cls', dataMolId: 'cps-eyebrow' },
+            'Legal',
+          ),
+          createElement(
+            ContentPageShellTitle,
+            { className: 'title-cls', dataMolId: 'cps-title' },
+            'Policies',
+          ),
+          createElement(
+            ContentPageShellSubtitle,
+            { className: 'sub-cls', dataMolId: 'cps-sub' },
+            'Updated today',
+          ),
+        ),
+        createElement(
+          ContentPageShellBody,
+          { className: 'body-cls', dataMolId: 'cps-body' },
+          createElement('p', null, 'Details'),
+        ),
+      ),
+    )
+    expect(markup).toContain('custom-shell')
+    expect(markup).toContain('hero-cls')
+    expect(markup).toContain('data-mol-id="cps-hero"')
+    expect(markup).toContain('eyebrow-cls')
+    expect(markup).toContain('Legal')
+    expect(markup).toContain('title-cls')
+    expect(markup).toContain('Policies')
+    expect(markup).toContain('sub-cls')
+    expect(markup).toContain('Updated today')
+    expect(markup).toContain('body-cls')
+    expect(markup).toContain('Details')
   })
 })

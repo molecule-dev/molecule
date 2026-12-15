@@ -90,7 +90,58 @@ export const vendorCardFeature: FeatureCases = {
             },
           ],
         },
+        {
+          name: 'children compose the card without legacy layout',
+          props: { className: 'parity-token' },
+          children: [
+            {
+              component: 'VendorCardBody',
+              children: [
+                {
+                  component: 'VendorCardHeader',
+                  children: [
+                    { component: 'VendorCardTitle', children: ['Acme Supplies'] },
+                    {
+                      component: 'VendorCardDescription',
+                      children: ['Industrial parts, fast shipping'],
+                    },
+                  ],
+                },
+                {
+                  component: 'VendorCardMeta',
+                  children: [{ tag: 'span', children: ['4.9 ★'] }],
+                },
+                {
+                  component: 'VendorCardActions',
+                  children: [{ tag: 'button', attrs: { type: 'button' }, children: ['Follow'] }],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          name: 'custom children follow legacy vendor content',
+          props: { name: 'Acme Supplies' },
+          children: [{ tag: 'span', attrs: { 'data-extra': '' }, children: ['Verified partner'] }],
+        },
+        {
+          name: 'adding and removing children restores the legacy card',
+          interactions: [
+            { type: 'children', children: [{ tag: 'p', children: ['Composed'] }] },
+            { type: 'children', children: [] },
+          ],
+        },
       ],
     },
+    ...['Body', 'Header', 'Title', 'Description', 'Meta', 'Actions'].map((region) => ({
+      component: `VendorCard${region}`,
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'vendor-region' },
+          children: [{ tag: 'span', children: [region] }],
+        },
+      ],
+    })),
   ],
 }

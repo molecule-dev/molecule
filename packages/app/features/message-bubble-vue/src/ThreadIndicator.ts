@@ -12,7 +12,7 @@
 import { defineComponent, h, type PropType, type VNode, type VNodeChild } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
-import { useTranslation } from '@molecule/app-vue'
+import { toChildArray, useTranslation } from '@molecule/app-vue'
 
 /**
  * Resolves a node-valued prop that may also arrive as a same-named slot.
@@ -39,6 +39,7 @@ const slotOrProp = (
 export const ThreadIndicator = defineComponent({
   name: 'ThreadIndicator',
   props: {
+    children: null,
     replyCount: {
       type: Number as PropType<number>,
       required: true,
@@ -55,6 +56,9 @@ export const ThreadIndicator = defineComponent({
     const { t } = useTranslation()
 
     return (): VNode => {
+      const defaultChildren = slots.default
+        ? toChildArray(slots.default())
+        : toChildArray(props.children)
       // React's `lastReplyAt && …` truthiness: an empty string or no node at
       // all renders no separator span.
       const showLastReply = slots.lastReplyAt
@@ -89,6 +93,7 @@ export const ThreadIndicator = defineComponent({
           ...(showLastReply
             ? [h('span', {}, ['· ', ...slotOrProp(slots.lastReplyAt, props.lastReplyAt)])]
             : []),
+          ...defaultChildren,
         ],
       )
     }

@@ -396,3 +396,25 @@ it('counterexample: a form with static initial values retains its draft on reren
   expect(container.querySelector('[data-count]')?.textContent).toBe('1')
   expect(container.querySelector<HTMLInputElement>('input')?.value).toBe('Unsaved')
 })
+
+it('wraps rendered content when className is provided', () => {
+  const container = track(QueryContent as never, {
+    query: { data: { name: 'Alpha' }, status: 'success', error: undefined },
+    className: 'qc-wrap',
+    children: createRawSnippet<[() => { name: string }]>((doc) => ({
+      render: () => `<p>${doc().name}</p>`,
+    })) as Snippet<[{ name: string }]>,
+  })
+  const wrapper = container.firstElementChild as HTMLElement | null
+  expect(wrapper?.tagName).toBe('DIV')
+  expect(wrapper?.className).toBe('qc-wrap')
+  expect(wrapper?.textContent).toBe('Alpha')
+})
+
+it('renders static children when the document loads', () => {
+  const container = track(QueryContent as never, {
+    query: { data: { name: 'Alpha' }, status: 'success', error: undefined },
+    children: createRawSnippet(() => ({ render: () => '<p>Loaded static content</p>' })),
+  })
+  expect(container.textContent).toBe('Loaded static content')
+})

@@ -30,6 +30,156 @@ const slotOrProp = (
   return prop != null ? [prop] : []
 }
 
+/** Leading icon or logo region of a ticker row. */
+export const TickerRowIcon = defineComponent({
+  name: 'TickerRowIcon',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        { class: cm.cn(cm.shrink0, props.className), 'data-mol-id': props.dataMolId },
+        slots.default ? slots.default() : toChildArray(props.children as VNodeChild),
+      )
+  },
+})
+
+/** Flexible column holding the ticker symbol and full name. */
+export const TickerRowBody = defineComponent({
+  name: 'TickerRowBody',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        { class: cm.cn(cm.flex1, cm.stack(0), props.className), 'data-mol-id': props.dataMolId },
+        slots.default ? slots.default() : toChildArray(props.children as VNodeChild),
+      )
+  },
+})
+
+/** Bold ticker symbol text inside {@link TickerRowBody}. */
+export const TickerRowSymbol = defineComponent({
+  name: 'TickerRowSymbol',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'span',
+        {
+          class: cm.cn(cm.textSize('sm'), cm.fontWeight('bold'), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        slots.default ? slots.default() : toChildArray(props.children as VNodeChild),
+      )
+  },
+})
+
+/** Secondary asset name text inside {@link TickerRowBody}. */
+export const TickerRowName = defineComponent({
+  name: 'TickerRowName',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'span',
+        { class: cm.cn(cm.textSize('xs'), props.className), 'data-mol-id': props.dataMolId },
+        slots.default ? slots.default() : toChildArray(props.children as VNodeChild),
+      )
+  },
+})
+
+/** Non-shrinking container for a sparkline chart. */
+export const TickerRowSparkline = defineComponent({
+  name: 'TickerRowSparkline',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        { class: cm.cn(cm.shrink0, props.className), 'data-mol-id': props.dataMolId },
+        slots.default ? slots.default() : toChildArray(props.children as VNodeChild),
+      )
+  },
+})
+
+/** Centered stack holding the price and change indicator. */
+export const TickerRowQuote = defineComponent({
+  name: 'TickerRowQuote',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        {
+          class: cm.cn(cm.textCenter, cm.stack(0), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        slots.default ? slots.default() : toChildArray(props.children as VNodeChild),
+      )
+  },
+})
+
+/** Current price readout inside {@link TickerRowQuote}. */
+export const TickerRowPrice = defineComponent({
+  name: 'TickerRowPrice',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'span',
+        {
+          class: cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        slots.default ? slots.default() : toChildArray(props.children as VNodeChild),
+      )
+  },
+})
+
+/** Period change indicator inside {@link TickerRowQuote}. */
+export const TickerRowChange = defineComponent({
+  name: 'TickerRowChange',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'span',
+        {
+          class: cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        slots.default ? slots.default() : toChildArray(props.children as VNodeChild),
+      )
+  },
+})
+
+/** Trailing metadata or action region raised above the row's open button. */
+export const TickerRowMeta = defineComponent({
+  name: 'TickerRowMeta',
+  props: { children: null, className: String, dataMolId: String },
+  setup(props, { slots }) {
+    const cm = getClassMap()
+    return (): VNode =>
+      h(
+        'div',
+        {
+          class: cm.cn(cm.textSize('xs'), cm.shrink0, cm.position('relative'), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        slots.default ? slots.default() : toChildArray(props.children as VNodeChild),
+      )
+  },
+})
+
 /**
  * Financial ticker row — symbol + price + change% + optional sparkline.
  * Use for crypto trackers, stock watchlists, market dashboards. `changePct`
@@ -48,6 +198,7 @@ const slotOrProp = (
 export const TickerRow = defineComponent({
   name: 'TickerRow',
   props: {
+    children: null,
     symbol: null,
     name: null,
     icon: null,
@@ -75,6 +226,10 @@ export const TickerRow = defineComponent({
     const nameId = useId()
 
     return (): VNode => {
+      const defaultChildren = toChildArray(
+        slots.default ? slots.default() : (props.children as VNodeChild | null | undefined),
+      )
+      const hasChildren = defaultChildren.length > 0
       const hasChangePct = props.changePct !== undefined && Number.isFinite(props.changePct)
       const positive = hasChangePct && props.changePct! > 0
       const negative = hasChangePct && props.changePct! < 0
@@ -98,12 +253,24 @@ export const TickerRow = defineComponent({
             }).format(props.changePct! / 100)
           : '')
       const icon = slotOrProp(slots.icon, props.icon as VNodeChild | null | undefined)
-      const name = slotOrProp(slots.name, props.name as VNodeChild | null | undefined)
+      const symbol = toChildArray(
+        slotOrProp(slots.symbol, props.symbol as VNodeChild | null | undefined),
+      )
+      const name = toChildArray(slotOrProp(slots.name, props.name as VNodeChild | null | undefined))
+      const price = toChildArray(
+        slotOrProp(slots.price, props.price as VNodeChild | null | undefined),
+      )
       const sparkline = slotOrProp(
         slots.sparkline,
         props.sparkline as VNodeChild | null | undefined,
       )
       const meta = slotOrProp(slots.meta, props.meta as VNodeChild | null | undefined)
+      const hasIdentity = symbol.length > 0 || name.length > 0
+      const showIdentity = !hasChildren || hasIdentity
+      const showPricing =
+        !hasChildren || price.length > 0 || props.changeDisplay !== undefined || hasChangePct
+      const contentId =
+        props.onClick && hasChildren && !hasIdentity ? `${nameId}-content` : undefined
       const children: VNodeChild[] = []
 
       // The row's open action: an empty, transparent native button covering
@@ -113,7 +280,7 @@ export const TickerRow = defineComponent({
         children.push(
           h('button', {
             type: 'button',
-            'aria-labelledby': nameId,
+            'aria-labelledby': contentId ?? nameId,
             'data-mol-id': 'ticker-row-open',
             onClick: () => props.onClick?.(),
             class: cm.cn(cm.position('absolute'), cm.inset0, cm.cursorPointer),
@@ -124,42 +291,46 @@ export const TickerRow = defineComponent({
 
       children.push(
         ...(toChildArray(icon).length > 0 ? [h('div', { class: cm.shrink0 }, icon)] : []),
-        h('div', { class: cm.cn(cm.flex1, cm.stack(0)) }, [
-          // The id names the open button (React's `aria-labelledby`).
-          h(
-            'span',
-            {
-              id: props.onClick ? nameId : undefined,
-              class: cm.cn(cm.textSize('sm'), cm.fontWeight('bold')),
-            },
-            slotOrProp(slots.symbol, props.symbol as VNodeChild | null | undefined),
-          ),
-          ...(name.length > 0 ? [h('span', { class: cm.textSize('xs') }, name)] : []),
-        ]),
-        ...(toChildArray(sparkline).length > 0 ? [h('div', { class: cm.shrink0 }, sparkline)] : []),
-        h('div', { class: cm.cn(cm.textCenter, cm.stack(0)) }, [
-          h(
-            'span',
-            { class: cm.cn(cm.textSize('sm'), cm.fontWeight('semibold')) },
-            slotOrProp(slots.price, props.price as VNodeChild | null | undefined),
-          ),
-          ...(props.changeDisplay !== undefined || hasChangePct
-            ? [
+        ...(showIdentity
+          ? [
+              h('div', { class: cm.cn(cm.flex1, cm.stack(0)) }, [
+                // The id names the open button (React's `aria-labelledby`).
                 h(
                   'span',
-                  { class: cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'), colorClass) },
-                  [
-                    h('span', { 'aria-hidden': 'true' }, arrow),
-                    // The direction in words for screen readers; the arrow is
-                    // read aloud as a glyph otherwise.
-                    h('span', { class: cm.cn(cm.srOnly) }, directionLabel),
-                    ' ',
-                    changeText,
-                  ],
+                  {
+                    id: props.onClick ? nameId : undefined,
+                    class: cm.cn(cm.textSize('sm'), cm.fontWeight('bold')),
+                  },
+                  symbol,
                 ),
-              ]
-            : []),
-        ]),
+                ...(name.length > 0 ? [h('span', { class: cm.textSize('xs') }, name)] : []),
+              ]),
+            ]
+          : []),
+        ...(toChildArray(sparkline).length > 0 ? [h('div', { class: cm.shrink0 }, sparkline)] : []),
+        ...(showPricing
+          ? [
+              h('div', { class: cm.cn(cm.textCenter, cm.stack(0)) }, [
+                h('span', { class: cm.cn(cm.textSize('sm'), cm.fontWeight('semibold')) }, price),
+                ...(props.changeDisplay !== undefined || hasChangePct
+                  ? [
+                      h(
+                        'span',
+                        { class: cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'), colorClass) },
+                        [
+                          h('span', { 'aria-hidden': 'true' }, arrow),
+                          // The direction in words for screen readers; the arrow is
+                          // read aloud as a glyph otherwise.
+                          h('span', { class: cm.cn(cm.srOnly) }, directionLabel),
+                          ' ',
+                          changeText,
+                        ],
+                      ),
+                    ]
+                  : []),
+              ]),
+            ]
+          : []),
         // Raised above the open button in its positioned wrapper while the row
         // is clickable, so a click on its content lands here and keeps its own
         // clicks.
@@ -178,11 +349,13 @@ export const TickerRow = defineComponent({
               ),
             ]
           : []),
+        ...defaultChildren,
       )
 
       return h(
         'div',
         {
+          id: contentId,
           class: cm.cn(
             cm.flex({ align: 'center', gap: 'sm' }),
             cm.sp('py', 2),

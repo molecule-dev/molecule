@@ -18,6 +18,7 @@
     corner = 'bottom-right',
     ariaLabel,
     className,
+    children,
   }: PresenceDotProps = $props()
 
   const cm = $derived(getClassMap())
@@ -82,4 +83,5 @@
   aria-label={label}
   class={cm.cn(statusClass[status], className)}
   use:reactStyle={style}
-></span>
+  >{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}</span
+>

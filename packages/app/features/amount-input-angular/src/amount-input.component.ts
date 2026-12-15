@@ -78,7 +78,8 @@ import { formatCurrency } from './utils.js'
         [style.background]="'transparent'"
         [style.flex]="'1'"
       />
-    </div>`,
+    </div>
+    <ng-content></ng-content>`,
 })
 export class AmountInput implements DoCheck {
   /** Current numeric amount (major units). */

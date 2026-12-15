@@ -24,6 +24,7 @@
     termsTo = '/terms',
     className,
     dataMolId,
+    children,
   }: AppFooterProps = $props()
 
   const cm = $derived(getClassMap())
@@ -116,6 +117,7 @@
     {$locales.find((entry) => entry.code === $locale)?.name}
   </button>
   <span class={cm.footerLink}>{version}</span>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </footer>
 
 {#if legalMode === 'modal'}

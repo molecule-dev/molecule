@@ -6,7 +6,7 @@
  * and assert the click handler runs — proving the clickable row behaves like a
  * native button.
  */
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
@@ -36,7 +36,10 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 }))
 
 import MessagePreview from '../MessagePreview.svelte'
+import MessagePreviewBody from '../MessagePreviewBody.svelte'
 import type { MessagePreviewProps } from '../types.js'
+
+const raw = (html: string): Snippet => createRawSnippet(() => ({ render: () => html }))
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -116,6 +119,52 @@ describe('MessagePreview keyboard accessibility', () => {
     })
     flushSync()
     expect(host.querySelector('[role="button"]')).toBeNull()
+    unmount(instance)
+  })
+
+  it('renders compound children directly inside the row without legacy wrappers', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const instance = mount(MessagePreview, {
+      target: host,
+      props: {
+        className: 'custom-row',
+        children: raw('<div data-mol-id="mp-body"><span>Maya Patel</span><p>Thanks!</p></div>'),
+      },
+    })
+    flushSync()
+    expect(host.innerHTML).toContain('custom-row')
+    expect(host.innerHTML).toContain('data-mol-id="mp-body"')
+    expect(host.innerHTML).toContain('Maya Patel')
+    expect(host.querySelectorAll('.messagePreviewAvatar').length).toBe(0)
+    unmount(instance)
+
+    const regionHost = document.createElement('div')
+    document.body.appendChild(regionHost)
+    const regionInst = mount(MessagePreviewBody, {
+      target: regionHost,
+      props: { className: 'custom-body', dataMolId: 'mp-body', children: raw('<span>Body</span>') },
+    })
+    flushSync()
+    expect(regionHost.innerHTML).toContain('custom-body')
+    expect(regionHost.innerHTML).toContain('data-mol-id="mp-body"')
+    unmount(regionInst)
+  })
+
+  it('appends children after legacy message preview content', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const instance = mount(MessagePreview, {
+      target: host,
+      props: {
+        name: 'Maya Patel',
+        preview: 'Thanks!',
+        timestamp: '2m',
+        children: raw('<em>Pinned</em>'),
+      },
+    })
+    flushSync()
+    expect(host.innerHTML).toMatch(/Maya Patel[\s\S]*Thanks![\s\S]*<em>Pinned<\/em>/)
     unmount(instance)
   })
 })

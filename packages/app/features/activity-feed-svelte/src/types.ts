@@ -36,6 +36,12 @@ export interface ActivityFeedProps {
   footer?: Snippet
   /** Extra classes. */
   className?: string
+  /**
+   * Extra content rendered inside the feed, after the rows and the `footer`:
+   * a snippet. While the empty state shows, it renders right after the empty
+   * state. Omitted: nothing extra is rendered.
+   */
+  children?: Snippet
 }
 
 /** Props accepted by the {@link ActivityFeedItem} component. */
@@ -44,6 +50,11 @@ export interface ActivityFeedItemProps {
   item: ActivityFeedItemData
   /** Extra classes on the row wrapper. */
   className?: string
+  /**
+   * Extra content rendered inside the row, after the body column (a trailing
+   * part of the row): a snippet. Omitted: nothing extra is rendered.
+   */
+  children?: Snippet
 }
 
 /** Props accepted by the {@link ActivityFeedGroup} component. */
@@ -57,4 +68,9 @@ export interface ActivityFeedGroupProps {
   items: ActivityFeedItemData[]
   /** Extra classes. */
   className?: string
+  /**
+   * Extra content rendered inside the section, after the heading and the rows:
+   * a snippet. Omitted: nothing extra is rendered.
+   */
+  children?: Snippet
 }

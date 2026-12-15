@@ -1,9 +1,12 @@
 /**
  * Angular inbox / email message list row.
  *
- * Exports `InboxRow` and the `InboxRowProps` type — the counterpart of
- * `@molecule/app-inbox-row-react`: the same props and the same DOM for the
- * same input.
+ * Project content into `InboxRow` to compose a message without sender or subject props.
+ * `InboxRowBody`, `InboxRowSender`, `InboxRowSubject`, `InboxRowPreview`,
+ * `InboxRowLabels`, `InboxRowSelection` and `InboxRowTimestamp` provide styled
+ * regions. Each accepts children, `className` and `dataMolId`.
+ * With composed content alone, the row text names the open button. Put extra
+ * controls inside `InboxRowSelection` or `InboxRowLabels` to keep them clickable.
  *
  * @example
  * ```ts

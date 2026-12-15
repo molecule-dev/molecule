@@ -229,6 +229,8 @@ export interface CanvasEdgeProps {
   stroke?: string
   /** Optional aria-label override (defaults to a translated label). */
   ariaLabel?: string
+  /** Optional SVG elements rendered inside the edge SVG (the default snippet). */
+  children?: Snippet
   /** Extra classes merged onto the wrapper. */
   className?: string
 }

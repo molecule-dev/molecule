@@ -25,6 +25,8 @@ export interface RatingFormProps {
   submitLabel?: ReactNode
   /** Extra classes. */
   className?: string
+  /** Optional custom form content rendered between the comment field and submit button. */
+  children?: ReactNode
 }
 
 /**
@@ -41,6 +43,7 @@ export function RatingForm({
   commentPlaceholder,
   submitLabel,
   className,
+  children,
 }: RatingFormProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -186,6 +189,7 @@ export function RatingForm({
         rows={4}
         aria-label={t('rating.comment', {}, { defaultValue: 'Comment' })}
       />
+      {children}
       <Button type="submit" variant="solid" color="primary" disabled={submitting || !rating}>
         {submitting
           ? t('rating.submitting', {}, { defaultValue: 'Submitting…' })

@@ -123,6 +123,7 @@ export const FeatureFlagRow: Component<FeatureFlagRowProps> = (props) => {
           }}
         </For>
       </div>
+      {props.children}
     </div>
   )
 }

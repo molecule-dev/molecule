@@ -56,6 +56,9 @@ export interface PricingPageProps<TLimits = unknown> {
 
   /** Optional className applied to the outer wrapper. */
   className?: string
+
+  /** Additional content after the pricing page body. */
+  children?: JSX.Element
 }
 
 /** Props for `<PlanUpdatedPage />`. */
@@ -81,4 +84,7 @@ export interface PlanUpdatedPageProps {
 
   /** Optional className applied to the outer wrapper. */
   className?: string
+
+  /** Additional content after the plan confirmation and its action. */
+  children?: JSX.Element
 }

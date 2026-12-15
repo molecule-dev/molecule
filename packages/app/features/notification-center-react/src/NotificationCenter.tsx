@@ -23,6 +23,8 @@ export interface NotificationItem {
 
 /** Props for {@link NotificationCenter}. */
 export interface NotificationCenterProps {
+  /** Additional panel content after the list or empty state. */
+  children?: ReactNode
   /** Items to render. */
   items: NotificationItem[]
   /** Called when "Mark all as read" is clicked. Hides the link if omitted. */
@@ -58,6 +60,7 @@ export interface NotificationCenterProps {
  * @param props - Component props (see {@link NotificationCenterProps}).
  */
 export function NotificationCenter({
+  children,
   items,
   onMarkAllRead,
   onViewAll,
@@ -201,6 +204,7 @@ export function NotificationCenter({
           ))}
         </Box>
       )}
+      {children}
       {onViewAll && hasItems && (
         <Box as="footer" className={cm.cn(cm.sp('p', 2), cm.textCenter)}>
           <Button variant="ghost" size="sm" onClick={onViewAll}>

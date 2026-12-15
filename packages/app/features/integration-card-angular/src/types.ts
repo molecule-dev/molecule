@@ -16,6 +16,8 @@ export type IntegrationStatus = 'connected' | 'disconnected' | 'pending' | 'erro
  * `[slot=<name>]` children of the host element, and plain strings as the input.
  */
 export interface IntegrationCardProps {
+  /** Additional content rendered directly inside the card. */
+  children?: unknown
   /** Leading icon / logo — a string input, or `[slot=icon]` projected content. */
   icon?: unknown
   /** Integration title — a string input, or `[slot=title]` projected content. */
@@ -44,3 +46,33 @@ export interface IntegrationCardProps {
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
 }
+
+/** Integration icon or logo. */
+export type IntegrationCardIconProps = Pick<
+  IntegrationCardProps,
+  'children' | 'className' | 'dataMolId'
+>
+
+/** Main content column. */
+export type IntegrationCardBodyProps = Pick<
+  IntegrationCardProps,
+  'children' | 'className' | 'dataMolId'
+>
+
+/** Integration heading. */
+export type IntegrationCardTitleProps = Pick<
+  IntegrationCardProps,
+  'children' | 'className' | 'dataMolId'
+>
+
+/** Supporting description. */
+export type IntegrationCardDescriptionProps = Pick<
+  IntegrationCardProps,
+  'children' | 'className' | 'dataMolId'
+>
+
+/** Connection status and actions. */
+export type IntegrationCardActionsProps = Pick<
+  IntegrationCardProps,
+  'children' | 'className' | 'dataMolId'
+>

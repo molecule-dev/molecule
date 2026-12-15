@@ -57,6 +57,9 @@ export interface PricingPageProps<TLimits = unknown> {
 
   /** Optional className applied to the outer wrapper. */
   className?: string
+
+  /** Additional content after the pricing page body. */
+  children?: ReactNode
 }
 
 /**
@@ -80,6 +83,7 @@ export function PricingPage<TLimits = unknown>(
     headingKey = 'pricingPage.heading',
     headingDefault = 'Choose your plan',
     className,
+    children,
   } = props
 
   const cm = getClassMap()
@@ -97,6 +101,7 @@ export function PricingPage<TLimits = unknown>(
         <Text as="p">
           {t('pricingPage.loading', undefined, { defaultValue: 'Loading plans…' })}
         </Text>
+        {children}
       </Box>
     )
   }
@@ -109,6 +114,7 @@ export function PricingPage<TLimits = unknown>(
             defaultValue: 'Could not load pricing. Try again later.',
           })}
         </Text>
+        {children}
       </Box>
     )
   }
@@ -230,6 +236,7 @@ export function PricingPage<TLimits = unknown>(
           })}
         </Text>
       )}
+      {children}
     </Box>
   )
 }

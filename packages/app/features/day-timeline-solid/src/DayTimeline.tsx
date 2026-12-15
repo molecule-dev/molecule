@@ -166,6 +166,9 @@ const DayEvent: Component<DayEventProps> = (props) => {
  * once and reused, while the card's content reads the CURRENT event for that
  * id reactively.
  *
+ * `children` render inside the timeline's root, after the event rail, as
+ * further grid items of that root.
+ *
  * @param props - Component props (see {@link DayTimelineProps}).
  * @returns The rendered timeline.
  */
@@ -282,6 +285,7 @@ export const DayTimeline: Component<DayTimelineProps> = (props) => {
           )}
         </For>
       </div>
+      {props.children}
     </div>
   )
 }

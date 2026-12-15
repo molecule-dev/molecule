@@ -27,33 +27,10 @@
   import type { ShareLinkResult, ShareRole } from '@molecule/app-ide-panel-logic'
   import { reactStyle } from '@molecule/app-ui-svelte'
 
-  /** Props for {@link ShareLinkManager} — the React prop names, React's own contract. */
-  export interface ShareLinkManagerProps {
-    /** The project whose public link is managed. */
-    projectId: string
-    /**
-     * Umbrella default for `canCreate` and `canRevoke`. A caller who can
-     * neither create nor revoke may still view and copy an existing link.
-     */
-    canManage?: boolean
-    /** Whether the caller may CREATE a link. Defaults to `canManage`. */
-    canCreate?: boolean
-    /** Whether the caller may REVOKE a link. Defaults to `canManage`. */
-    canRevoke?: boolean
-    /**
-     * The roles this host's backend actually grants through a public link, in
-     * the order to offer them. Defaults to `[viewer]`.
-     */
-    roles?: readonly ShareRole[]
-    /** Role pre-selected in the create control when more than one is offered. */
-    initialRole?: ShareRole
-    /** Bump to reload the link list (the host's live-update channel). */
-    refreshSignal?: number
-    /** Called after a link is created, with the created link. */
-    onCreated?: (result: ShareLinkResult) => void
-    /** Called after a link is revoked, with the revoked link's id. */
-    onRevoked?: (id: string) => void
-  }
+  import type * as types from '../types.js'
+
+  /** Props for {@link ShareLinkManager}. */
+  export type ShareLinkManagerProps = types.ShareLinkManagerProps
 
   /** The `GET /projects/:projectId/shares` response, tolerating either shape. */
   type ShareListResponse = { data?: ShareLinkResult[] } | ShareLinkResult[]
@@ -87,6 +64,8 @@
   const logger = getLogger('share-link-manager')
 
   let {
+    children,
+    className,
     projectId,
     canManage = true,
     canCreate = canManage,
@@ -243,12 +222,18 @@
 </script>
 
 {#if loading}
-  <div data-mol-id="share-links-loading" class={cm.cn(cm.textMuted, cm.textSize('sm'))}>
-    {t('ide.chat.share.loading', undefined, { defaultValue: 'Loading…' })}
+  <div data-mol-id="share-links-loading" class={cm.cn(cm.textMuted, cm.textSize('sm'), className)}>
+    {t('ide.chat.share.loading', undefined, {
+      defaultValue: 'Loading…',
+    })}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </div>
 {:else}
   {@const hasLink = links.length > 0}
-  <div data-mol-id="share-links" style="display: flex; flex-direction: column; gap: 10px">
+  <div
+    data-mol-id="share-links"
+    class={cm.cn(className) || undefined}
+    style="display: flex; flex-direction: column; gap: 10px"
+  >
     {#each links as link (link.id ?? link.slug)}
       {@const key = link.id ?? link.slug}
       {@const url = buildShareUrl(link, pageOrigin())}
@@ -367,6 +352,6 @@
       <div data-mol-id="share-error" class={cm.textError} style="line-height: 1.4">
         {error}
       </div>
-    {/if}
+    {/if}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </div>
 {/if}

@@ -119,9 +119,10 @@ const mounted: Mounted[] = []
  * template and returns the mounted host.
  *
  * @param props - The component's props.
+ * @param projected - Optional HTML content projected into `<ng-content>`.
  * @returns The mounted host.
  */
-const render = async (props: WebhookInspectorProps): Promise<Mounted> => {
+const render = async (props: WebhookInspectorProps, projected = ''): Promise<Mounted> => {
   const m = await mount(
     `<div
       mol-webhook-inspector
@@ -130,7 +131,7 @@ const render = async (props: WebhookInspectorProps): Promise<Mounted> => {
       [onSelect]="p['onSelect']"
       [selectedId]="p['selectedId']"
       [className]="p['className']"
-    ></div>`,
+    >${projected}</div>`,
     props,
   )
   mounted.push(m)
@@ -217,6 +218,15 @@ describe('WebhookInspector', () => {
   it('forwards className', async () => {
     const m = await render({ deliveries, className: 'wi-cls' })
     expect(m.host.innerHTML).toContain('wi-cls')
+  })
+
+  it('renders children and merges className', async () => {
+    const m = await render(
+      { deliveries, className: 'custom-wi' },
+      '<div data-extra="">Load more deliveries</div>',
+    )
+    expect(m.host.innerHTML).toContain('custom-wi')
+    expect(m.host.innerHTML).toContain('Load more deliveries')
   })
 
   it('gives the retry button an accessible description naming its delivery', async () => {

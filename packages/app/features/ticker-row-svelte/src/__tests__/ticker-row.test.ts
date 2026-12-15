@@ -35,7 +35,18 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-import TickerRow from '../TickerRow.svelte'
+import {
+  TickerRow,
+  TickerRowBody,
+  TickerRowChange,
+  TickerRowIcon,
+  TickerRowMeta,
+  TickerRowName,
+  TickerRowPrice,
+  TickerRowQuote,
+  TickerRowSparkline,
+  TickerRowSymbol,
+} from '../components.js'
 import type { TickerRowProps } from '../types.js'
 
 /** A snippet rendering the given markup, the way a caller fills a node prop. */
@@ -194,5 +205,96 @@ describe('TickerRow', () => {
     const infMarkup = render({ symbol: 'BTC', price: '$1', changePct: Number.POSITIVE_INFINITY })
     expect(infMarkup).not.toContain('Infinity')
     expect(infMarkup).not.toContain('%')
+  })
+
+  it('renders children without legacy wrappers and merges className', () => {
+    const markup = render({
+      className: 'composed-row',
+      children: raw('<span data-custom="">Custom content</span>'),
+    })
+    expect(markup).toContain('composed-row')
+    expect(markup).toContain('data-custom=""')
+    expect(markup).toContain('Custom content')
+    expect(markup).not.toContain('textCenter')
+  })
+
+  it('renders compound sub-components with className and dataMolId', () => {
+    const parts = [
+      {
+        comp: TickerRowIcon,
+        props: { className: 'icon-cls', dataMolId: 'tr-icon', children: raw('<span>₿</span>') },
+      },
+      {
+        comp: TickerRowBody,
+        props: { className: 'body-cls', dataMolId: 'tr-body', children: 'body' },
+      },
+      {
+        comp: TickerRowSymbol,
+        props: { className: 'sym-cls', dataMolId: 'tr-sym', children: 'BTC' },
+      },
+      {
+        comp: TickerRowName,
+        props: { className: 'name-cls', dataMolId: 'tr-name', children: 'Bitcoin' },
+      },
+      {
+        comp: TickerRowSparkline,
+        props: {
+          className: 'spark-cls',
+          dataMolId: 'tr-spark',
+          children: raw('<svg data-spark=""></svg>'),
+        },
+      },
+      {
+        comp: TickerRowQuote,
+        props: { className: 'quote-cls', dataMolId: 'tr-quote', children: 'quote' },
+      },
+      {
+        comp: TickerRowPrice,
+        props: { className: 'price-cls', dataMolId: 'tr-price', children: '$67k' },
+      },
+      {
+        comp: TickerRowChange,
+        props: { className: 'chg-cls', dataMolId: 'tr-chg', children: '+3.2%' },
+      },
+      {
+        comp: TickerRowMeta,
+        props: { className: 'meta-cls', dataMolId: 'tr-meta', children: '$1.3T' },
+      },
+    ]
+    const htmlParts = parts.map(({ comp, props }) => {
+      const target = document.createElement('div')
+      document.body.appendChild(target)
+      mounted.push(mount(comp, { target, props }))
+      flushSync()
+      return target.innerHTML
+    })
+    const markup = htmlParts.join('')
+    expect(markup).toContain('data-mol-id="tr-icon"')
+    expect(markup).toContain('icon-cls')
+    expect(markup).toContain('data-mol-id="tr-body"')
+    expect(markup).toContain('data-mol-id="tr-sym"')
+    expect(markup).toContain('BTC')
+    expect(markup).toContain('data-mol-id="tr-name"')
+    expect(markup).toContain('Bitcoin')
+    expect(markup).toContain('data-mol-id="tr-spark"')
+    expect(markup).toContain('data-mol-id="tr-quote"')
+    expect(markup).toContain('data-mol-id="tr-price"')
+    expect(markup).toContain('$67k')
+    expect(markup).toContain('data-mol-id="tr-chg"')
+    expect(markup).toContain('+3.2%')
+    expect(markup).toContain('data-mol-id="tr-meta"')
+    expect(markup).toContain('$1.3T')
+  })
+
+  it('appends custom children alongside legacy ticker props', () => {
+    const markup = render({
+      symbol: 'ETH',
+      price: '$3,100',
+      children: raw('<em data-extra="">Staked</em>'),
+    })
+    expect(markup).toContain('ETH')
+    expect(markup).toContain('$3,100')
+    expect(markup).toContain('data-extra=""')
+    expect(markup).toContain('Staked')
   })
 })

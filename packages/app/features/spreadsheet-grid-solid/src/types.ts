@@ -78,4 +78,8 @@ export interface SpreadsheetGridProps {
    * (`'=A1+B1'` → evaluated number) or custom formatting.
    */
   renderCell?: (value: CellValue | undefined, ref: CellRef) => JSX.Element
+  /** Extra classes merged onto the grid root element. */
+  className?: string
+  /** Optional children rendered inside the grid container. */
+  children?: JSX.Element
 }

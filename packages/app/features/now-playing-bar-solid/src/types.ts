@@ -59,6 +59,8 @@ export interface NowPlayingBarProps {
   onVolumeChange?: (volume: number) => void
   /** Optional slot rendered at the right edge (e.g. queue button, share button). */
   trailing?: JSX.Element
+  /** Optional composable children rendered inside the bar. */
+  children?: JSX.Element
   /** Extra classes merged onto the root element. */
   className?: string
 }

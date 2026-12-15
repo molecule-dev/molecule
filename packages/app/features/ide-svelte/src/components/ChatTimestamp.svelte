@@ -27,7 +27,13 @@
 
   import { useMinuteNow } from '../hooks/useChatTimestampsVisible.js'
 
-  let { timestamp, variant = 'inline', align = 'left' }: ChatTimestampProps = $props()
+  let {
+    timestamp,
+    variant = 'inline',
+    align = 'left',
+    children,
+    className,
+  }: ChatTimestampProps = $props()
 
   const cm = getClassMap()
   const minuteNow = useMinuteNow()
@@ -35,34 +41,38 @@
   const locale = useLocale()
 </script>
 
+{#snippet timestampLabel()}
+  <Tooltip content={formatChatFullTime(timestamp, $locale)} placement="top">
+    <time
+      datetime={new Date(timestamp).toISOString()}
+      class={cm.textMuted}
+      style="cursor: default; font-size: 11px; white-space: nowrap"
+      data-mol-id="chat-timestamp"
+    >
+      {formatChatRelativeTime(
+        timestamp,
+        Math.max($minuteNow, timestamp),
+        $locale,
+      )}{#if variant === 'inline'}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}{/if}
+    </time>
+  </Tooltip>
+{/snippet}
+
 {#if Number.isFinite(timestamp) && Math.abs(timestamp) <= 8.64e15}
   {#if variant === 'inline'}
-    <Tooltip content={formatChatFullTime(timestamp, $locale)} placement="top">
-      <time
-        datetime={new Date(timestamp).toISOString()}
-        class={cm.textMuted}
-        style="cursor: default; font-size: 11px; white-space: nowrap"
-        data-mol-id="chat-timestamp"
-      >
-        {formatChatRelativeTime(timestamp, Math.max($minuteNow, timestamp), $locale)}
-      </time>
-    </Tooltip>
+    {#if className}
+      <span class={cm.cn(className)}>{@render timestampLabel()}</span>
+    {:else}
+      {@render timestampLabel()}
+    {/if}
   {:else}
     <div
+      class={cm.cn(className) || undefined}
       style="display: flex; justify-content: {align === 'center'
         ? 'center'
         : 'flex-start'}; line-height: 1.3; margin-bottom: 2px"
     >
-      <Tooltip content={formatChatFullTime(timestamp, $locale)} placement="top">
-        <time
-          datetime={new Date(timestamp).toISOString()}
-          class={cm.textMuted}
-          style="cursor: default; font-size: 11px; white-space: nowrap"
-          data-mol-id="chat-timestamp"
-        >
-          {formatChatRelativeTime(timestamp, Math.max($minuteNow, timestamp), $locale)}
-        </time>
-      </Tooltip>
+      {@render timestampLabel()}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
     </div>
   {/if}
 {/if}

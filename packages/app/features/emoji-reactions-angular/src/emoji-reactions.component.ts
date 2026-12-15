@@ -38,7 +38,7 @@ const DEFAULT_PICKS = ['👍', '❤️', '🎉', '😄', '😢', '🙏']
     '[class]': 'classes()',
   },
   // prettier-ignore
-  template: `@for (reaction of reactions; track reaction.emoji) {<span mol-emoji-reaction-chip [reaction]="reaction" [onToggle]="onToggle" [renderTooltip]="renderTooltip"></span>}@if (onAdd) {<span [class]="cm().position('relative')" style="display: inline-block"><button type="button" data-mol-id="emoji-reaction-add" (click)="togglePicker()" [attr.aria-label]="addLabel()" [class]="addClasses()">+</button>@if (pickerOpen()) {<span [class]="pickerClasses()" [attr.style]="pickerStyle()">@for (emoji of quickPicksValue(); track emoji) {<button type="button" data-mol-id="emoji-reaction-pick" (click)="pick(emoji)" [attr.aria-label]="emoji" [class]="pickClasses()">{{ emoji }}</button>}</span>}</span>}`,
+  template: `@for (reaction of reactions; track reaction.emoji) {<span mol-emoji-reaction-chip [reaction]="reaction" [onToggle]="onToggle" [renderTooltip]="renderTooltip"></span>}@if (onAdd) {<span [class]="cm().position('relative')" style="display: inline-block"><button type="button" data-mol-id="emoji-reaction-add" (click)="togglePicker()" [attr.aria-label]="addLabel()" [class]="addClasses()">+</button>@if (pickerOpen()) {<span [class]="pickerClasses()" [attr.style]="pickerStyle()">@for (emoji of quickPicksValue(); track emoji) {<button type="button" data-mol-id="emoji-reaction-pick" (click)="pick(emoji)" [attr.aria-label]="emoji" [class]="pickClasses()">{{ emoji }}</button>}</span>}</span>}<ng-content></ng-content>`,
 })
 export class EmojiReactions {
   /** The existing reactions, rendered in order. */

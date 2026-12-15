@@ -15,11 +15,19 @@
  * @module
  */
 
-import type { Component } from 'solid-js'
+import type { Component, JSX } from 'solid-js'
 
 import type { UserProfile } from '@molecule/app-auth'
 import { useAuth, useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
+
+/** Props for {@link Home}. */
+export interface HomeProps {
+  /** Extra classes merged onto the root container. */
+  className?: string
+  /** Optional custom content rendered below the greeting headline. */
+  children?: JSX.Element
+}
 
 /**
  * Authenticated home page — a personalized greeting headline.
@@ -28,9 +36,10 @@ import { getClassMap } from '@molecule/app-ui'
  * anywhere in the app re-renders the headline, the way React's `useAuth()` /
  * `useTranslation()` re-render on one.
  *
+ * @param props - Component props (see {@link HomeProps}).
  * @returns The rendered home page.
  */
-export const Home: Component = () => {
+export const Home: Component<HomeProps> = (props) => {
   const cm = getClassMap()
   const { t } = useTranslation()
   const auth = useAuth<UserProfile>()
@@ -42,8 +51,9 @@ export const Home: Component = () => {
     `${t('home.greeting')}${auth.user()?.name || auth.user()?.email || t('home.world')}!`
 
   return (
-    <div class={cm.cn(cm.textCenter, cm.sp('py', 12))}>
+    <div class={cm.cn(cm.textCenter, cm.sp('py', 12), props.className)}>
       <h2 class={cm.cn(cm.textSize('3xl'), cm.fontWeight('bold'))}>{headline()}</h2>
+      {props.children}
     </div>
   )
 }

@@ -83,6 +83,7 @@ export function VoteCluster({
   ariaLabel,
   dataMolId,
   className,
+  children,
 }: VoteClusterProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -212,6 +213,7 @@ export function VoteCluster({
       >
         <DownArrow size={20} />
       </Pressable>
+      {children}
     </Box>
   )
 }

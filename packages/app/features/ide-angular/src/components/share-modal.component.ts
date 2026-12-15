@@ -48,6 +48,10 @@ import { ShareLinkManager } from './share-link-manager.component.js'
 
 /** Props for {@link ShareModal} — the React prop names, React's own contract. */
 export interface ShareModalProps {
+  /** Additional classes on the rendered root. */
+  className?: string
+  /** Content projected into the component. */
+  children?: unknown
   /** The project whose public link the modal manages. */
   projectId: string
   /** Role pre-selected in the create control (read ONCE by the manager). */
@@ -82,6 +86,7 @@ export interface ShareModalProps {
   standalone: true,
   imports: [Modal, ShareLinkManager],
   inputs: [
+    'className',
     'projectId',
     'initialRole',
     'roles',
@@ -95,7 +100,7 @@ export interface ShareModalProps {
   ],
   hostDirectives: [MolPlacement],
   // prettier-ignore
-  template: `<mol-modal [open]="true" [title]="t('ide.chat.share.heading', undefined, { defaultValue: 'Share project' })" [showCloseButton]="false" [initialFocus]="doneTarget" [className]="cm.textSize('sm')" (close)="onClose()" data-mol-id="share-modal">
+  template: `<mol-modal [open]="true" [title]="t('ide.chat.share.heading', undefined, { defaultValue: 'Share project' })" [showCloseButton]="false" [initialFocus]="doneTarget" [className]="cm.cn(cm.textSize('sm'), className)" (close)="onClose()" data-mol-id="share-modal">
     @if (linksShown()) {
       <div [class]="cm.textMuted" [attr.style]="s.subheading">{{ subheadingText() }}</div>
       <div mol-share-link-manager [projectId]="projectId" [roles]="offeredRoles()" [initialRole]="initialRole" [canManage]="canManage" [canCreate]="canCreateAllowed()" [canRevoke]="canRevokeAllowed()" [onCreated]="onCreated" [refreshSignal]="refreshSignal"></div>
@@ -107,6 +112,9 @@ export interface ShareModalProps {
   </mol-modal>`,
 })
 export class ShareModal {
+  /** Additional classes on the rendered root. */
+  className?: string
+
   /** The project whose public link the modal manages. */
   projectId = ''
 

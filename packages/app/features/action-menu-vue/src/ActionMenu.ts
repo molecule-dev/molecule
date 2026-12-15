@@ -40,6 +40,23 @@ const childrenOf = (value: VNodeChild): VNodeChild[] => {
 }
 
 /**
+ * The component's own children (React's `{children}`): the default slot when the
+ * caller passed one, else the `children` prop — and nothing when neither was
+ * passed, so the wrapper renders exactly what it rendered before.
+ *
+ * @param slot - The default slot's render function, when the caller passed one.
+ * @param prop - The `children` prop.
+ * @returns The child nodes.
+ */
+const contentChildren = (
+  slot: (() => VNodeChild[]) | undefined,
+  prop: VNodeChild | undefined,
+): VNodeChild[] => {
+  if (slot) return slot()
+  return prop !== undefined && prop !== null ? [prop] : []
+}
+
+/**
  * Compact overflow / kebab menu button that opens a popover list of actions on
  * click. Closes on outside-click and Escape.
  *
@@ -74,6 +91,9 @@ export const ActionMenu = defineComponent({
       default: undefined,
     },
     className: String,
+    // The component's children (React's `{children}`): node-valued, so `null`
+    // accepts any runtime type — the default slot still renders them as well.
+    children: null,
   },
   setup(props, { slots }) {
     const { t } = useTranslation()
@@ -244,6 +264,7 @@ export const ActionMenu = defineComponent({
             },
             () => triggerNodes(),
           ),
+          ...contentChildren(slots.default, props.children),
           open.value
             ? h(
                 'ul',

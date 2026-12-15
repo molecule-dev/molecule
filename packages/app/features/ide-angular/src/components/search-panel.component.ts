@@ -329,7 +329,8 @@ class SearchPanelFileIcon implements OnChanges, AfterViewInit {
           }
         </div>
       }
-    </div>`,
+    </div>
+    <ng-content></ng-content>`,
 })
 export class SearchPanel implements OnInit, OnChanges, OnDestroy {
   /** Project ID used for API calls. */

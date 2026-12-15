@@ -77,4 +77,15 @@ describe('saved tags on a destination screen', () => {
     expect(markup.match(/<li\b/g)).toHaveLength(3)
     expect(markup.match(/>same</g)).toHaveLength(2)
   })
+
+  it('renders custom children after the saved tag items', () => {
+    const markup = html({
+      value: ['react'],
+      children: createElement('li', { 'data-extra-tag': '' }, '+2 more'),
+    })
+    expect(markup).toContain('react')
+    expect(markup).toContain('data-extra-tag=""')
+    expect(markup).toContain('+2 more')
+    expect(markup.indexOf('react')).toBeLessThan(markup.indexOf('+2 more'))
+  })
 })

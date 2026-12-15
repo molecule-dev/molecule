@@ -64,6 +64,10 @@ function pageOrigin(): string {
 
 /** Props for {@link ShareLinkManager} — the React prop names, React's own contract. */
 export interface ShareLinkManagerProps {
+  /** Additional classes on the rendered root. */
+  className?: string
+  /** Content projected into the component. */
+  children?: unknown
   /** The project whose public link is managed. */
   projectId: string
   /**
@@ -98,6 +102,7 @@ export interface ShareLinkManagerProps {
   standalone: true,
   imports: [Icon],
   inputs: [
+    'className',
     'projectId',
     'canManage',
     'canCreate',
@@ -147,9 +152,13 @@ export interface ShareLinkManagerProps {
   @if (error(); as message) {
     <div data-mol-id="share-error" [class]="cm.textError" style="line-height: 1.4">{{ message }}</div>
   }
-}`,
+}
+    <ng-content></ng-content>`,
 })
 export class ShareLinkManager implements OnChanges, OnInit, OnDestroy {
+  /** Additional classes on the rendered root. */
+  className?: string
+
   /** The project whose public link is managed. */
   projectId = ''
 
@@ -347,7 +356,9 @@ export class ShareLinkManager implements OnChanges, OnInit, OnDestroy {
    * @returns The class string, or null.
    */
   protected rootClass(): string | null {
-    return this.loading() ? this.cm.cn(this.cm.textMuted, this.cm.textSize('sm')) : null
+    return this.loading()
+      ? this.cm.cn(this.cm.textMuted, this.cm.textSize('sm'), this.className)
+      : this.cm.cn(this.className) || null
   }
 
   /**

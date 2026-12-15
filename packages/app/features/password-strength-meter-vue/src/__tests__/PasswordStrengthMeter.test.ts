@@ -45,7 +45,7 @@ vi.mock('@molecule/app-vue', async (importOriginal) => ({
   }),
 }))
 
-import { type App, createApp, defineComponent, h } from 'vue'
+import { type App, createApp, defineComponent, h, type VNodeChild } from 'vue'
 
 import { PasswordStrengthMeter } from '../PasswordStrengthMeter.js'
 import { scorePassword } from '../scorer.js'
@@ -66,13 +66,18 @@ const mounted: Array<{ app: App; host: HTMLElement }> = []
  * a parent form binds it.
  *
  * @param initial - The initial props.
+ * @param defaultSlot - Optional default slot provided by the parent.
  * @returns The mounted meter.
  */
-function render(initial: PasswordStrengthMeterProps): Mounted {
+function render(initial: PasswordStrengthMeterProps, defaultSlot?: () => VNodeChild[]): Mounted {
   const props = reactive({ ...initial })
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(PasswordStrengthMeter, { ...props }) }))
+  const app = createApp(
+    defineComponent({
+      render: () => h(PasswordStrengthMeter, { ...props }, defaultSlot && { default: defaultSlot }),
+    }),
+  )
   app.mount(host)
   mounted.push({ app, host })
   return {
@@ -141,6 +146,23 @@ describe('scorePassword', () => {
 })
 
 describe('<PasswordStrengthMeter>', () => {
+  it('renders children below the meter and merges className on the root', () => {
+    const props = { password: '', showChecklist: true, className: 'custom-meter' }
+    const withSlot = render({ ...props, children: 'Fallback' }, () => [
+      h('span', 'Password guidance'),
+    ])
+    const withProp = render({ ...props, children: h('span', 'Password guidance') })
+    for (const { host } of [withSlot, withProp]) {
+      const root = host.querySelector('[data-mol-id="password-strength-meter"]')
+      expect(root?.classList.value).toBe('stack custom-meter')
+      expect(root?.lastElementChild?.outerHTML).toBe('<span>Password guidance</span>')
+      expect(root?.lastElementChild?.previousElementSibling?.getAttribute('data-mol-id')).toBe(
+        'password-strength-meter-checklist',
+      )
+      expect(root?.textContent).not.toContain('Fallback')
+    }
+  })
+
   it('renders five segments with role=progressbar', () => {
     const { host } = render({ password: '' })
     const bar = host.querySelector('[data-mol-id="password-strength-meter-bar"]')

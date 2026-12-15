@@ -101,4 +101,21 @@ describe('PriceRangeSlider', () => {
     )
     expect(markup).toContain('prs-cls')
   })
+
+  it('renders children below the slider controls and merges className', () => {
+    const markup = html(
+      createElement(PriceRangeSlider, {
+        min: 0,
+        max: 10,
+        value: [1, 9],
+        onChange: () => {},
+        label: 'Price range',
+        className: 'prs-cls',
+        children: createElement('strong', null, 'Custom content'),
+      }),
+    )
+    expect(markup.startsWith('<div class="stack prs-cls">')).toBe(true)
+    expect(markup).toContain('>Price range</span>')
+    expect(markup.endsWith('</div><strong>Custom content</strong></div>')).toBe(true)
+  })
 })

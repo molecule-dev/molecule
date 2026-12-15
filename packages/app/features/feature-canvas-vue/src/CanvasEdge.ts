@@ -4,7 +4,7 @@
  * @module
  */
 
-import { defineComponent, h, type PropType, type VNode } from 'vue'
+import { defineComponent, h, type PropType, type VNode, type VNodeChild } from 'vue'
 
 import { buildEdgePath } from '@molecule/app-canvas-logic'
 import { getClassMap } from '@molecule/app-ui'
@@ -39,9 +39,10 @@ export const CanvasEdge = defineComponent({
     strokeWidth: { type: Number, default: 2 },
     stroke: { type: String, default: 'currentColor' },
     ariaLabel: String,
+    children: null,
     className: String,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -60,6 +61,14 @@ export const CanvasEdge = defineComponent({
 
       const resolvedAriaLabel =
         props.ariaLabel ?? t('canvas.aria.edge', {}, { defaultValue: 'Canvas edge' })
+
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? Array.isArray(props.children)
+            ? (props.children as VNodeChild[])
+            : [props.children as VNodeChild]
+          : []
 
       return h(
         'svg',
@@ -92,6 +101,7 @@ export const CanvasEdge = defineComponent({
             'stroke-linejoin': 'round',
             'data-mol-id': 'canvas-edge-path',
           }),
+          ...defaultChildren,
         ],
       )
     }

@@ -24,6 +24,7 @@
     popupSide = 'right',
     className,
     normalised = true,
+    children,
   }: AnnotationPinProps = $props()
 
   const cm = $derived(getClassMap())
@@ -164,8 +165,7 @@
     >
       {#if typeof label === 'function'}{@render label?.()}{:else if label !== undefined && label !== null}{label}{/if}
     </span>
-  </button>
-  {#if selected}
+  </button>{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}{#if selected}
     <div
       role="dialog"
       aria-label={popupLabel}

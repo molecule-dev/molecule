@@ -269,6 +269,7 @@ export const StageTimeline: Component<StageTimelineProps> = (props) => {
           </For>
         </>
       )}
+      {props.children}
     </div>
   )
 }

@@ -48,4 +48,6 @@ export interface MindMapCanvasProps {
   onNodeEdit?: (id: string, text: string) => void
   /** Extra classes merged onto the outer wrapper. */
   className?: string
+  /** Optional overlay or toolbar content projected inside the outer wrapper after the canvas surface. */
+  children?: unknown
 }

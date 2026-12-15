@@ -34,6 +34,8 @@ export interface TimeSlotPickerProps {
   columns?: 2 | 3 | 4
   /** Optional title above the slots: a prop, or the same-named slot. */
   title?: VNodeChild
+  /** Optional custom content rendered inside the picker. */
+  children?: VNodeChild
   /** Extra classes. */
   className?: string
 }

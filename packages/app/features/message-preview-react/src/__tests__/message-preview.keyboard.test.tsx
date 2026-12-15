@@ -42,7 +42,15 @@ vi.mock('@molecule/app-react/link', async (importOriginal) => ({
   Link: ({ children }: { children: unknown }) => children,
 }))
 
-const { MessagePreview } = await import('../MessagePreview.js')
+const {
+  MessagePreview,
+  MessagePreviewAvatar,
+  MessagePreviewBody,
+  MessagePreviewHeader,
+  MessagePreviewName,
+  MessagePreviewText,
+  MessagePreviewTimestamp,
+} = await import('../MessagePreview.js')
 
 afterEach(cleanup)
 
@@ -100,5 +108,44 @@ describe('MessagePreview keyboard accessibility', () => {
       createElement(MessagePreview, { name: 'Maya Patel', preview: 'Thanks!', timestamp: '2m' }),
     )
     expect(queryByRole('button')).toBeNull()
+  })
+
+  it('renders compound children directly inside the row without legacy wrappers', () => {
+    const { container } = render(
+      createElement(
+        MessagePreview,
+        { className: 'custom-row' },
+        createElement(MessagePreviewAvatar, { dataMolId: 'mp-avatar' }, 'MP'),
+        createElement(
+          MessagePreviewBody,
+          { className: 'custom-body', dataMolId: 'mp-body' },
+          createElement(
+            MessagePreviewHeader,
+            null,
+            createElement(MessagePreviewName, null, 'Maya Patel'),
+            createElement(MessagePreviewTimestamp, null, '2m'),
+          ),
+          createElement(MessagePreviewText, null, 'Thanks!'),
+        ),
+      ),
+    )
+    expect(container.innerHTML).toContain('custom-row')
+    expect(container.innerHTML).toContain('custom-body')
+    expect(container.innerHTML).toContain('data-mol-id="mp-avatar"')
+    expect(container.innerHTML).toContain('data-mol-id="mp-body"')
+    expect(container.innerHTML).toContain('Maya Patel')
+    expect(container.innerHTML).toContain('Thanks!')
+    expect(container.querySelectorAll('.messagePreviewAvatar').length).toBe(0)
+  })
+
+  it('appends children after legacy message preview content', () => {
+    const { container } = render(
+      createElement(
+        MessagePreview,
+        { name: 'Maya Patel', preview: 'Thanks!', timestamp: '2m' },
+        createElement('em', null, 'Pinned'),
+      ),
+    )
+    expect(container.innerHTML).toMatch(/Maya Patel[\s\S]*Thanks![\s\S]*<em>Pinned<\/em>/)
   })
 })

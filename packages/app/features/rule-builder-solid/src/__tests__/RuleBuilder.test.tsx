@@ -45,6 +45,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
 import { setIconSet } from '@molecule/app-icons'
+import { getClassMap } from '@molecule/app-ui'
 
 import { RuleBuilder } from '../RuleBuilder.jsx'
 import type { Rule, RuleGroup, RuleLeaf, RuleSchema } from '../types.js'
@@ -136,6 +137,23 @@ const schema: RuleSchema = {
 }
 
 describe('<RuleBuilder>', () => {
+  it('renders children and merges className on the rule builder', () => {
+    const root = emptyGroup('AND')
+    const { container } = mount(() => (
+      <RuleBuilder schema={schema} rules={root} onChange={() => {}} className="composed-builder">
+        <span>Rule summary</span>
+      </RuleBuilder>
+    ))
+    const builder = container.querySelector('[data-mol-id="rule-builder"]')
+    expect(builder?.className).toBe(
+      `${getClassMap().flex({ direction: 'col', gap: 'sm' })} composed-builder`,
+    )
+    expect(builder?.firstElementChild?.getAttribute('data-mol-id')).toBe(
+      `rule-builder-group-${root.id}`,
+    )
+    expect(builder?.lastElementChild?.textContent).toBe('Rule summary')
+  })
+
   it('renders a labelled application root with the AND toggle', () => {
     const mounted = mount(() => (
       <RuleBuilder schema={schema} rules={emptyGroup('AND')} onChange={() => {}} />

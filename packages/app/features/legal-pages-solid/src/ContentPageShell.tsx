@@ -10,7 +10,14 @@ import { type Component, Show } from 'solid-js'
 import { PresentWhileNode, ResolveNode } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 
-import type { ContentPageShellProps } from './types.js'
+import type {
+  ContentPageShellBodyProps,
+  ContentPageShellEyebrowProps,
+  ContentPageShellHeroProps,
+  ContentPageShellProps,
+  ContentPageShellSubtitleProps,
+  ContentPageShellTitleProps,
+} from './types.js'
 
 /** React's inline style for the hero band, in Solid's kebab-case style keys. */
 const HERO_STYLE = {
@@ -22,6 +29,87 @@ const HERO_STYLE = {
 /** React's inline style for the hero's glow, in Solid's kebab-case style keys. */
 const GLOW_STYLE = {
   background: 'color-mix(in srgb, var(--mol-color-primary) 22%, transparent)',
+}
+
+/** Themed hero band region for composing inside {@link ContentPageShell}. */
+export const ContentPageShellHero: Component<ContentPageShellHeroProps> = (props) => {
+  const cm = getClassMap()
+  const containerSize = (): 'sm' | 'md' | 'lg' | 'xl' => props.containerSize ?? 'md'
+  return (
+    <section
+      data-mol-id={props.dataMolId}
+      class={cm.cn(cm.legalPagesHero, cm.sp('px', 6), cm.sp('py', 16), props.className)}
+      style={HERO_STYLE}
+    >
+      <div aria-hidden="true" class={cm.legalPagesHeroGlow} style={GLOW_STYLE} />
+      <div class={cm.cn(cm.container({ size: containerSize() }), cm.legalPagesHeroContent)}>
+        {props.children}
+      </div>
+    </section>
+  )
+}
+
+/** Small uppercase eyebrow region for composing inside {@link ContentPageShellHero}. */
+export const ContentPageShellEyebrow: Component<ContentPageShellEyebrowProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <p
+      data-mol-id={props.dataMolId}
+      class={cm.cn(
+        cm.textSize('xs'),
+        cm.fontWeight('bold'),
+        cm.sp('mb', 3),
+        cm.legalPagesHeroEyebrow,
+        props.className,
+      )}
+    >
+      {props.children}
+    </p>
+  )
+}
+
+/** Display heading region for composing inside {@link ContentPageShellHero}. */
+export const ContentPageShellTitle: Component<ContentPageShellTitleProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <h1
+      data-mol-id={props.dataMolId}
+      class={cm.cn(
+        cm.textSize('4xl'),
+        cm.fontWeight('extrabold'),
+        cm.legalPagesHeroTitle,
+        props.className,
+      )}
+    >
+      {props.children}
+    </h1>
+  )
+}
+
+/** Supporting subtitle region for composing inside {@link ContentPageShellHero}. */
+export const ContentPageShellSubtitle: Component<ContentPageShellSubtitleProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <p
+      data-mol-id={props.dataMolId}
+      class={cm.cn(cm.textSize('base'), cm.sp('mt', 3), cm.legalPagesHeroSubtitle, props.className)}
+    >
+      {props.children}
+    </p>
+  )
+}
+
+/** Surface card body region for composing inside {@link ContentPageShell}. */
+export const ContentPageShellBody: Component<ContentPageShellBodyProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <div
+      data-mol-id={props.dataMolId}
+      class={cm.cn(cm.surface, cm.sp('p', 8), cm.legalPagesContentCard, props.className)}
+    >
+      {props.children}
+    </div>
+  )
 }
 
 /**
@@ -46,7 +134,14 @@ export const ContentPageShell: Component<ContentPageShellProps> = (props) => {
   const cm = getClassMap()
   const containerSize = (): 'sm' | 'md' | 'lg' | 'xl' => props.containerSize ?? 'md'
   return (
-    <div class={cm.cn(cm.flex({ direction: 'col' }), cm.minH('screen'), cm.legalPagesShell)}>
+    <div
+      class={cm.cn(
+        cm.flex({ direction: 'col' }),
+        cm.minH('screen'),
+        cm.legalPagesShell,
+        props.className,
+      )}
+    >
       {props.header}
       <ResolveNode node={props.title}>
         {(title, hasTitle) => (

@@ -31,6 +31,7 @@ import {
 import { getClassMap } from '@molecule/app-ui'
 import { useTranslation } from '@molecule/app-vue'
 
+import { childrenProp, content } from '../composition.js'
 import { useCoarsePointer } from '../hooks/useViewport.js'
 import { Icon } from './Icon.js'
 
@@ -48,6 +49,10 @@ function cardStyle(): Record<string, string> {
 
 /** Props for {@link ActivityCard} — the React prop names, React's own contract. */
 export interface ActivityCardProps {
+  /** Additional content rendered in the component. */
+  children?: VNodeChild
+  /** Extra classes on the component root. */
+  className?: string
   /** The captured activity to render. */
   activity: Activity
   /**
@@ -69,6 +74,8 @@ export const ActivityCard = defineComponent({
   name: 'ActivityCard',
   inheritAttrs: false,
   props: {
+    className: String,
+    children: childrenProp,
     /** The captured activity to render. */
     activity: { type: Object as PropType<Activity>, required: true },
     /**
@@ -81,7 +88,7 @@ export const ActivityCard = defineComponent({
       default: undefined,
     },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const isCoarse = useCoarsePointer()
@@ -126,7 +133,7 @@ export const ActivityCard = defineComponent({
           'aria-label': t('ide.activity.cardAria', undefined, {
             defaultValue: 'View captured activity',
           }),
-          class: cm.cn(cm.textSize('xs'), cm.w('full')),
+          class: cm.cn(cm.textSize('xs'), cm.w('full'), props.className),
           /* mol-bespoke-button: the whole CARD is the click target, sharing the
              chat cards' chrome via chatCardStyle() — a clickable card, not a
              CTA; its one design-token property is the inherited card colour. */
@@ -192,6 +199,7 @@ export const ActivityCard = defineComponent({
             },
             [activityStatusLabel(activity.status)],
           ),
+          ...content(slots.default, props.children),
         ],
       )
     }

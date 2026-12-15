@@ -45,7 +45,9 @@ export const NotificationDot: Component<NotificationDotProps> = (props) => {
         aria-hidden="true"
         class={cm.cn(cm.roundedFull, variantBackground(cm, variant()), props.className)}
         style={style()}
-      />
+      >
+        {props.children}
+      </span>
     </Show>
   )
 }

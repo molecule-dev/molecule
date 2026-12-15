@@ -34,6 +34,23 @@ const slotChildren = (
 }
 
 /**
+ * The component's own children (React's `{children}`): the default slot when the
+ * caller passed one, else the `children` prop — and nothing when neither was
+ * passed, so the feed renders exactly what it rendered before.
+ *
+ * @param slot - The default slot's render function, when the caller passed one.
+ * @param prop - The `children` prop.
+ * @returns The child nodes.
+ */
+const contentChildren = (
+  slot: (() => VNodeChild[]) | undefined,
+  prop: VNodeChild | undefined,
+): VNodeChild[] => {
+  if (slot) return slot()
+  return prop !== undefined && prop !== null ? [prop] : []
+}
+
+/**
  * Simple activity feed — renders each item via `<ActivityFeedItem>` and stacks
  * them. With no items and an empty state, React renders the empty state alone;
  * for date-grouped feeds use `<ActivityFeedGroup>`.
@@ -48,16 +65,23 @@ export const ActivityFeed = defineComponent({
     emptyState: null,
     footer: null,
     className: { type: String, default: undefined },
+    // The component's children (React's `{children}`): node-valued, so `null`
+    // accepts any runtime type — the default slot still renders them as well.
+    children: null,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
 
     return (): VNode => {
       const empty = slotChildren(slots.emptyState, props.emptyState)
-      if (props.items.length === 0 && empty.length > 0) return h(Fragment, empty)
+      const content = contentChildren(slots.default, props.children)
+      if (props.items.length === 0 && empty.length > 0) {
+        return h(Fragment, [...empty, ...content])
+      }
       return h('div', { class: cm.cn(cm.stack(4), props.className) }, [
         ...props.items.map((item) => h(ActivityFeedItem, { key: item.id, item })),
         ...slotChildren(slots.footer, props.footer),
+        ...content,
       ])
     }
   },

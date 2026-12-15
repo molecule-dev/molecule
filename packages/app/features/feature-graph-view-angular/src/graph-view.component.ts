@@ -161,7 +161,8 @@ interface RenderableEdge {
           }
         </g>
       </svg>
-    }`,
+    }
+    <ng-content></ng-content>`,
 })
 export class GraphView {
   /** Nodes to render. */

@@ -8,7 +8,7 @@
  */
 
 import '@molecule/app-framework-conformance/ui/setup'
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
@@ -309,5 +309,21 @@ describe('<WordCloud>', () => {
     expect(big.getAttribute('font-size')).toBe('50')
     const small = container.querySelector('[data-mol-id="word-cloud-word-a"]')!
     expect(small.getAttribute('font-size')).toBe('10')
+  })
+
+  it('renders children and merges className', () => {
+    const extraSnippet = createRawSnippet(() => ({
+      render: () => '<g data-extra=""><title>Custom layer</title></g>',
+    }))
+    const container = render({
+      words: [{ text: 'hello', value: 1 }],
+      className: 'custom-wc',
+      children: extraSnippet,
+    })
+    const svg = container.querySelector('svg')
+    expect(svg).not.toBeNull()
+    expect(svg!.getAttribute('class')).toContain('custom-wc')
+    expect(svg!.querySelector('[data-extra]')).not.toBeNull()
+    expect(svg!.textContent).toContain('Custom layer')
   })
 })

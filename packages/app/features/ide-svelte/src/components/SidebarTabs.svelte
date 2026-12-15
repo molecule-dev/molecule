@@ -107,6 +107,6 @@
     </button>
   </div>
   <div style={contentStyle}>
-    {#if children}{@render children?.()}{/if}
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </div>
 </div>

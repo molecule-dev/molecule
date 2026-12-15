@@ -56,8 +56,22 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { default: HeroSection } = await import('../HeroSection.svelte')
-const { default: PageHeader } = await import('../PageHeader.svelte')
+const {
+  HeroSection,
+  HeroSectionActions,
+  HeroSectionContent,
+  HeroSectionDescription,
+  HeroSectionEyebrow,
+  HeroSectionMedia,
+  HeroSectionTitle,
+  PageHeader,
+  PageHeaderActions,
+  PageHeaderHeading,
+  PageHeaderMeta,
+  PageHeaderRow,
+  PageHeaderSubtitle,
+  PageHeaderTitle,
+} = await import('../index.js')
 
 /** Every class token the markup carries, in document order. */
 function classTokens(markup: string): string[] {
@@ -152,6 +166,51 @@ describe('HeroSection', () => {
     expect(view.markup).toContain('hero-cls')
     await view.done()
   })
+
+  it('renders children directly without requiring title', async () => {
+    const view = render(HeroSection, {
+      className: 'custom-hero',
+      children: raw('<div data-composed="">Custom hero</div>'),
+    })
+    expect(view.markup).toContain('custom-hero')
+    expect(view.markup).toContain('data-composed=""')
+    expect(view.markup).not.toContain('<h1')
+    await view.done()
+  })
+
+  it('renders compound sub-components with children and className', async () => {
+    const c = render(HeroSectionContent, {
+      align: 'center',
+      className: 'c-cls',
+      dataMolId: 'hs-c',
+      children: 'Col',
+    })
+    expect(c.markup).toContain('c-cls')
+    await c.done()
+    const e = render(HeroSectionEyebrow, { className: 'e-cls', dataMolId: 'hs-e', children: 'NEW' })
+    expect(e.markup).toContain('e-cls')
+    await e.done()
+    const t = render(HeroSectionTitle, {
+      className: 't-cls',
+      dataMolId: 'hs-t',
+      children: 'Headline',
+    })
+    expect(t.markup).toContain('t-cls')
+    await t.done()
+    const d = render(HeroSectionDescription, {
+      className: 'd-cls',
+      dataMolId: 'hs-d',
+      children: 'Ship faster',
+    })
+    expect(d.markup).toContain('d-cls')
+    await d.done()
+    const a = render(HeroSectionActions, { className: 'a-cls', dataMolId: 'hs-a', children: 'Go' })
+    expect(a.markup).toContain('a-cls')
+    await a.done()
+    const m = render(HeroSectionMedia, { className: 'm-cls', dataMolId: 'hs-m', children: 'Img' })
+    expect(m.markup).toContain('m-cls')
+    await m.done()
+  })
 })
 
 describe('PageHeader', () => {
@@ -214,5 +273,47 @@ describe('PageHeader', () => {
     expect(view.markup).toContain('data-mol-id="ph-x"')
     expect(view.markup).toContain('ph-cls')
     await view.done()
+  })
+
+  it('renders children directly without requiring title', async () => {
+    const view = render(PageHeader, {
+      className: 'custom-ph',
+      children: raw('<div data-composed="">Custom header</div>'),
+    })
+    expect(view.markup).toContain('custom-ph')
+    expect(view.markup).toContain('data-composed=""')
+    expect(view.markup).not.toContain('<h1')
+    await view.done()
+  })
+
+  it('renders compound sub-components with children and className', async () => {
+    const r = render(PageHeaderRow, { className: 'r-cls', dataMolId: 'ph-r', children: 'Row' })
+    expect(r.markup).toContain('r-cls')
+    await r.done()
+    const h = render(PageHeaderHeading, {
+      className: 'h-cls',
+      dataMolId: 'ph-h',
+      children: 'Head',
+    })
+    expect(h.markup).toContain('h-cls')
+    await h.done()
+    const t = render(PageHeaderTitle, {
+      emphasis: 'extrabold',
+      className: 't-cls',
+      dataMolId: 'ph-t',
+      children: 'Projects',
+    })
+    expect(t.markup).toContain('t-cls')
+    expect(t.markup).toContain('cm-fontWeight-extrabold')
+    await t.done()
+    const s = render(PageHeaderSubtitle, { className: 's-cls', dataMolId: 'ph-s', children: 'Sub' })
+    expect(s.markup).toContain('s-cls')
+    await s.done()
+    const a = render(PageHeaderActions, { className: 'a-cls', dataMolId: 'ph-a', children: 'Act' })
+    expect(a.markup).toContain('a-cls')
+    await a.done()
+    const m = render(PageHeaderMeta, { className: 'm-cls', dataMolId: 'ph-m', children: 'Meta' })
+    expect(m.markup).toContain('m-cls')
+    await m.done()
   })
 })

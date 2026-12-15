@@ -7,7 +7,7 @@
  * @module
  */
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 // A ClassMap proxy echoing each accessed member back as its token, so tests
@@ -442,6 +442,27 @@ describe('<SurveyQuestion>', () => {
         (b) => b.textContent?.trim() === 'Submit',
       )
       expect(submitBtn).toBeUndefined()
+    })
+  })
+
+  describe('composability', () => {
+    it('merges className onto the root wrapper', () => {
+      const q: ShortTextQuestion = { id: 'cls1', kind: 'short-text', prompt: 'p' }
+      const container = render({ question: q, className: 'custom-survey-cls' })
+      const root = container.querySelector('[data-mol-id="survey-question-cls1"]')!
+      expect(root.className).toContain('custom-survey-cls')
+    })
+
+    it('renders children inside the question container', () => {
+      const q: ShortTextQuestion = { id: 'ch1', kind: 'short-text', prompt: 'p' }
+      const container = render({
+        question: q,
+        children: createRawSnippet(() => ({
+          render: () => '<div data-testid="question-extra">Extra note</div>',
+        })),
+      })
+      const root = container.querySelector('[data-mol-id="survey-question-ch1"]')!
+      expect(root.querySelector('[data-testid="question-extra"]')?.textContent).toBe('Extra note')
     })
   })
 })

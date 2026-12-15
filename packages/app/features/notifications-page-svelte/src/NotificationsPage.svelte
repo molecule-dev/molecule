@@ -49,6 +49,7 @@
     endpoint,
     markAllReadEndpoint,
     typeIcons,
+    children,
     className,
     dataMolId,
   }: NotificationsPageProps = $props()
@@ -318,5 +319,5 @@
         {t('notificationsPage.next', {}, { defaultValue: 'Next' })}
       </button>
     </nav>
-  {/if}
+  {/if}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </section>

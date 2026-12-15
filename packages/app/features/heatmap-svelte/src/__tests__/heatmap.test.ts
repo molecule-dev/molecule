@@ -8,7 +8,7 @@
  * @module
  */
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
@@ -283,5 +283,21 @@ describe('<Heatmap>', () => {
     // Mon/Wed/Fri pattern (every other from index 1)
     const mon = target.querySelector('[data-mol-id="heatmap-weekday-1"]')
     expect(mon?.textContent).toBe('Mon')
+  })
+
+  it('merges className onto the svg root', () => {
+    const { target } = mountHeatmap({ data: [], range, className: 'hm-custom' })
+    const svg = target.querySelector('svg')
+    expect(svg?.getAttribute('class')).toContain('hm-custom')
+  })
+
+  it('renders children inside the svg', () => {
+    const child: Snippet = createRawSnippet(() => ({
+      render: () => '<text data-mol-id="heatmap-custom">Legend</text>',
+    }))
+    const { target } = mountHeatmap({ data: [], range, children: child })
+    const custom = target.querySelector('[data-mol-id="heatmap-custom"]')
+    expect(custom).not.toBeNull()
+    expect(custom?.textContent).toBe('Legend')
   })
 })

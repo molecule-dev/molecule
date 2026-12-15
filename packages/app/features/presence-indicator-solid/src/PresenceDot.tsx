@@ -100,6 +100,8 @@ export const PresenceDot: Component<PresenceDotProps> = (props) => {
       }
       class={cm.cn(statusClass[props.status], props.className)}
       style={style()}
-    />
+    >
+      {props.children}
+    </span>
   )
 }

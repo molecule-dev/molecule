@@ -45,7 +45,16 @@ vi.mock('@molecule/app-ui-react', async (importOriginal) => ({
     createElement('div', { 'data-card': '', className }, children),
 }))
 
-const { MedicationRow } = await import('../MedicationRow.js')
+const {
+  MedicationRow,
+  MedicationRowActions,
+  MedicationRowBody,
+  MedicationRowDosage,
+  MedicationRowHeader,
+  MedicationRowInstructions,
+  MedicationRowMeta,
+  MedicationRowName,
+} = await import('../MedicationRow.js')
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(el)
 
@@ -103,5 +112,52 @@ describe('MedicationRow', () => {
   it('forwards className onto the Card', () => {
     const markup = html(createElement(MedicationRow, { name: 'X', className: 'mr-cls' }))
     expect(markup).toContain('mr-cls')
+  })
+
+  it('renders compound children directly inside the row without legacy wrappers', () => {
+    const markup = html(
+      createElement(
+        MedicationRow,
+        { className: 'custom-row' },
+        createElement(
+          MedicationRowBody,
+          { className: 'custom-body', dataMolId: 'med-body' },
+          createElement(
+            MedicationRowHeader,
+            null,
+            createElement(MedicationRowName, null, 'Metformin'),
+            createElement(MedicationRowDosage, null, '500mg'),
+          ),
+          createElement(MedicationRowInstructions, null, 'Take with dinner'),
+          createElement(MedicationRowMeta, null, 'Dr. Lee'),
+        ),
+        createElement(
+          MedicationRowActions,
+          { dataMolId: 'med-actions' },
+          createElement('button', { type: 'button' }, 'Taken'),
+        ),
+      ),
+    )
+    expect(markup).toContain('custom-row')
+    expect(markup).toContain('custom-body')
+    expect(markup).toContain('data-mol-id="med-body"')
+    expect(markup).toContain('data-mol-id="med-actions"')
+    expect(markup).toContain('Metformin')
+    expect(markup).toContain('500mg')
+    expect(markup).toContain('Take with dinner')
+    expect(markup).toContain('Dr. Lee')
+    expect(markup).toContain('Taken')
+    expect(markup.match(/<h3/g)?.length).toBe(1)
+  })
+
+  it('appends children after legacy medication content', () => {
+    const markup = html(
+      createElement(
+        MedicationRow,
+        { name: 'Ibuprofen', dosage: '200mg' },
+        createElement('em', null, 'Extra note'),
+      ),
+    )
+    expect(markup).toMatch(/Ibuprofen[\s\S]*200mg[\s\S]*<em>Extra note<\/em>/)
   })
 })

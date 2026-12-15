@@ -43,10 +43,13 @@ afterEach(async () => {
  * @param props - Props over `RelativeTime`.
  * @returns The host element whose content the component rendered.
  */
-async function mount(props: RelativeTimeProps): Promise<HTMLElement> {
+async function mount(
+  props: RelativeTimeProps,
+  slots?: Record<string, () => unknown>,
+): Promise<HTMLElement> {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(RelativeTime, { ...props }) }))
+  const app = createApp(defineComponent({ render: () => h(RelativeTime, { ...props }, slots) }))
   app.mount(host)
   mounted.push({ app, host })
   await nextTick()
@@ -119,5 +122,19 @@ describe('RelativeTime locale', () => {
       formatOptions: { numeric: 'always' },
     })
     expect(label(merged)).toBe('5m ago')
+  })
+
+  it('renders children inside the time element', async () => {
+    const host = await mount(
+      { date: FIVE_MINUTES_AGO },
+      { default: () => h('span', { 'data-testid': 'suffix' }, ' (edited)') },
+    )
+    const time = host.querySelector('time')
+    expect(time?.querySelector('[data-testid="suffix"]')?.textContent).toBe(' (edited)')
+  })
+
+  it('applies className onto the root element', async () => {
+    const host = await mount({ date: FIVE_MINUTES_AGO, className: 'custom-rt' })
+    expect(host.querySelector('time')?.getAttribute('class')).toContain('custom-rt')
   })
 })

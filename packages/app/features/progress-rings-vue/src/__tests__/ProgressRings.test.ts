@@ -46,12 +46,12 @@ const apps: App[] = []
  * @param props - The component props.
  * @returns The mount container.
  */
-function render(props: ProgressRingsProps): HTMLElement {
+function render(props: ProgressRingsProps, slots?: Record<string, () => unknown>): HTMLElement {
   const container = document.createElement('div')
   document.body.appendChild(container)
   const app = createApp(
     defineComponent({
-      render: () => h(ProgressRings, props),
+      render: () => h(ProgressRings, props, slots),
     }),
   )
   app.mount(container)
@@ -237,6 +237,26 @@ describe('<ProgressRings>', () => {
       const container = render({ rings: [{ value: 1, max: 2, color: '#a' }] })
       const arc = container.querySelectorAll('circle')[1]
       expect(arc?.getAttribute('stroke-linecap')).toBe('round')
+    })
+  })
+
+  describe('composability', () => {
+    it('renders children inside the root SVG', () => {
+      const container = render(
+        { rings: [{ value: 1, max: 2, color: '#a' }] },
+        { default: () => h('text', { 'data-testid': 'ring-overlay' }, '50%') },
+      )
+      const svg = container.querySelector('svg')
+      const child = svg?.querySelector('[data-testid="ring-overlay"]')
+      expect(child?.textContent).toBe('50%')
+    })
+
+    it('merges className onto the root element', () => {
+      const container = render({
+        className: 'custom-rings',
+        rings: [{ value: 1, max: 2, color: '#a' }],
+      })
+      expect(container.querySelector('svg')?.getAttribute('class')).toContain('custom-rings')
     })
   })
 })

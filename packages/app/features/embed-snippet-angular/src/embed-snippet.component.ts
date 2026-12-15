@@ -134,7 +134,8 @@ const DEFAULT_THEME_OPTIONS: ReadonlyArray<{
       [attr.data-mol-id]="codeId()"
       [class]="codeClasses()"
       translate="no"
-    ><code>{{ rendered() }}</code></pre>`,
+    ><code>{{ rendered() }}</code></pre>
+    <ng-content></ng-content>`,
 })
 export class EmbedSnippet implements DoCheck, OnDestroy {
   /** Snippet template with `{{width}}`, `{{height}}`, `{{theme}}` placeholders. */

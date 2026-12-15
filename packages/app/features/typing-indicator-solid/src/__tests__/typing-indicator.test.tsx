@@ -103,6 +103,16 @@ describe('TypingIndicator', () => {
     expect(container.innerHTML).toContain('ti-cls')
   })
 
+  it('renders custom children alongside the dots', () => {
+    const container = mount(() => (
+      <TypingIndicator>
+        <span data-label="typing">Alice</span>
+      </TypingIndicator>
+    ))
+    expect(container.innerHTML).toContain('data-label="typing"')
+    expect(container.innerHTML).toContain('Alice')
+  })
+
   it('uses the ClassMap pulse recipe through the UI element', () => {
     recipe = { peakAt: 0.25, restAt: 0.75, stagger: 0.125, dimOpacity: 0.2, dimScale: 0.5 }
     try {

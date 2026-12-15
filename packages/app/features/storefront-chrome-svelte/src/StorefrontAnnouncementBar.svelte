@@ -10,7 +10,7 @@
 
   import type { StorefrontAnnouncementBarProps } from './types.js'
 
-  let { message, cta, className }: StorefrontAnnouncementBarProps = $props()
+  let { message, cta, children, className }: StorefrontAnnouncementBarProps = $props()
 
   const cm = $derived(getClassMap())
 
@@ -28,10 +28,10 @@
     className,
   )}
 >
-  {#if typeof message === 'function'}{@render message?.()}{:else}{message}{/if}{#if cta}{SPACE}<Link
+  {#if typeof message === 'function'}{@render message?.()}{:else if message != null}{message}{/if}{#if cta}{SPACE}<Link
       class={cm.cn(cm.storefrontChromeAnnouncementLink)}
       data-mol-id="announcement-link"
       to={cta.to}
       >{#if typeof cta.label === 'function'}{@render cta.label?.()}{:else}{cta.label}{/if}</Link
-    >{/if}
+    >{/if}{#if typeof children === 'function'}{@render children?.()}{:else if children != null}{children}{/if}
 </div>

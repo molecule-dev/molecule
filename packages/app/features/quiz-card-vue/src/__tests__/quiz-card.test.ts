@@ -63,9 +63,17 @@ vi.mock('@molecule/app-ui-vue', async (importOriginal) => {
   }
 })
 
-import { createApp, defineComponent, h } from 'vue'
+import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
 import { QuizCard } from '../QuizCard.js'
+import {
+  QuizCardExplanation,
+  QuizCardFooter,
+  QuizCardHeader,
+  QuizCardOptions,
+  QuizCardProgress,
+  QuizCardQuestion,
+} from '../QuizCardParts.js'
 import type { QuizCardProps } from '../types.js'
 
 afterEach(() => {
@@ -79,10 +87,10 @@ afterEach(() => {
  * @param props - The card's props.
  * @returns The markup.
  */
-const render = (props: QuizCardProps): string => {
+const render = (props: QuizCardProps, slots?: Record<string, () => VNodeChild[]>): string => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(QuizCard, props) }))
+  const app = createApp(defineComponent({ render: () => h(QuizCard, props, slots) }))
   app.mount(host)
   const markup = host.innerHTML
   app.unmount()
@@ -140,5 +148,81 @@ describe('QuizCard', () => {
   it('forwards className onto the Card', () => {
     const markup = render({ question: 'Q', options, className: 'qc-cls' })
     expect(markup).toContain('qc-cls')
+  })
+
+  it('renders children below the legacy quiz content', () => {
+    const markup = render(
+      { question: 'Q', options },
+      { default: () => [h('div', { 'data-extra': '' }, 'Hint')] },
+    )
+    expect(markup).toContain('Q')
+    expect(markup).toContain('data-extra=""')
+    expect(markup).toContain('Hint')
+  })
+
+  it('renders custom children without legacy question or options props', () => {
+    const markup = render(
+      { className: 'custom-quiz' },
+      { default: () => [h('div', { 'data-custom': '' }, 'Custom prompt')] },
+    )
+    expect(markup).toContain('custom-quiz')
+    expect(markup).toContain('Custom prompt')
+    expect(markup).not.toContain('<h2')
+    expect(markup).not.toContain('Submit answer')
+  })
+
+  it('composes compound sub-components with className and dataMolId', () => {
+    const markup = render(
+      {},
+      {
+        default: () => [
+          h(
+            QuizCardHeader,
+            { className: 'hdr-cls', dataMolId: 'qc-hdr' },
+            {
+              default: () => [
+                h(
+                  QuizCardProgress,
+                  { className: 'prg-cls', dataMolId: 'qc-prg' },
+                  { default: () => ['1 / 5'] },
+                ),
+              ],
+            },
+          ),
+          h(
+            QuizCardQuestion,
+            { className: 'qst-cls', dataMolId: 'qc-qst' },
+            { default: () => ['Question?'] },
+          ),
+          h(
+            QuizCardOptions,
+            { className: 'opt-cls', dataMolId: 'qc-opt' },
+            { default: () => ['Choice A'] },
+          ),
+          h(
+            QuizCardExplanation,
+            { className: 'exp-cls', dataMolId: 'qc-exp' },
+            { default: () => ['Because.'] },
+          ),
+          h(
+            QuizCardFooter,
+            { className: 'ftr-cls', dataMolId: 'qc-ftr' },
+            { default: () => ['Next'] },
+          ),
+        ],
+      },
+    )
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('data-mol-id="qc-hdr"')
+    expect(markup).toContain('prg-cls')
+    expect(markup).toContain('data-mol-id="qc-prg"')
+    expect(markup).toContain('qst-cls')
+    expect(markup).toContain('data-mol-id="qc-qst"')
+    expect(markup).toContain('opt-cls')
+    expect(markup).toContain('data-mol-id="qc-opt"')
+    expect(markup).toContain('exp-cls')
+    expect(markup).toContain('data-mol-id="qc-exp"')
+    expect(markup).toContain('ftr-cls')
+    expect(markup).toContain('data-mol-id="qc-ftr"')
   })
 })

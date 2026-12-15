@@ -40,6 +40,8 @@
     footer,
     eyebrowKey = 'nav.legal',
     eyebrowDefault = 'Legal',
+    children,
+    className,
   }: LegalContentPageProps = $props()
 
   const cm = $derived(getClassMap())
@@ -66,7 +68,8 @@
   const pageTitle = $derived(t(TITLE[kind].key, {}, { defaultValue: TITLE[kind].def }))
 </script>
 
-<ContentPageShell dataMolId={`page-${kind}`} {header} {footer}
+<ContentPageShell dataMolId={`page-${kind}`} {header} {footer} {className}
   >{#snippet eyebrow()}{eyebrowText}{/snippet}{#snippet title()}{pageTitle}{/snippet}
-  <div class={cm.prose} use:innerHtml={html}></div></ContentPageShell
+  <div class={cm.prose} use:innerHtml={html}></div>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}</ContentPageShell
 >

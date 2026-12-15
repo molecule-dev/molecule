@@ -34,7 +34,7 @@ import type { HighlightProps } from './types.js'
   hostDirectives: [MolPlacement],
   inputs: ['text', 'terms', 'as', 'className'],
   // prettier-ignore
-  template: `@for (seg of segments(); track $index) {@if (seg.hit) {@if (isSpan()) {<span [class]="markClasses()">{{ seg.text }}</span>} @else {<mark [class]="markClasses()">{{ seg.text }}</mark>}} @else {{{ seg.text }}}}`,
+  template: `@for (seg of segments(); track $index) {@if (seg.hit) {@if (isSpan()) {<span [class]="markClasses()">{{ seg.text }}</span>} @else {<mark [class]="markClasses()">{{ seg.text }}</mark>}} @else {{{ seg.text }}}}<ng-content></ng-content>`,
 })
 export class Highlight implements HighlightProps {
   /** The text to show. */

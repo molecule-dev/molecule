@@ -4,12 +4,14 @@
  * Exports:
  * - `<SettingsLayout>` — two-column [sidebar, content] with an optional
  *   `header` slot rendered above both.
- * - `<SettingsSidebar>` — controlled side-nav (`items`, `activeId`,
- *   `onSelect`, optional `footer`); `SettingsSidebarItem` is
+ * - `<SettingsSidebar>` — controlled side-nav (`items?`, `activeId?`,
+ *   `onSelect?`, `children?`, optional `footer`); `SettingsSidebarItem` is
  *   `{ id, label, icon? }`.
  * - `<SettingsContent>` — stacked wrapper for the right column.
- * - `<SettingsSection>` — Card-wrapped titled section (`title`,
- *   `description?`, `footer?` action row, `dataMolId?`).
+ * - `<SettingsSection>` — Card-wrapped titled section (`title?`,
+ *   `description?`, `footer?` action row, `dataMolId?`, or composable with
+ *   `<SettingsSectionHeader>`, `<SettingsSectionTitle>`,
+ *   `<SettingsSectionDescription>`, and `<SettingsSectionFooter>`).
  *
  * @example
  * ```tsx

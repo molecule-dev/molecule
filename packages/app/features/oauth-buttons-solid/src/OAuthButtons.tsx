@@ -136,6 +136,7 @@ export const OAuthButtons: Component<OAuthButtonsProps> = (props) => {
             )
           }}
         </For>
+        {props.children}
       </div>
     </Show>
   )

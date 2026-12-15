@@ -22,6 +22,8 @@ export interface BadgeShelfProps {
    * trailing overflow chip is clicked, signalling "expand all").
    */
   onClick?: (badge: Badge | null) => void
+  /** Additional list items rendered after the earned badges. */
+  children?: React.ReactNode
   /** Extra classes merged onto the outer row. */
   className?: string
 }
@@ -37,25 +39,27 @@ export interface BadgeShelfProps {
  * a full list.
  *
  * @param props - Component props (see {@link BadgeShelfProps}).
- * @returns The rendered shelf, or `null` if no badges are supplied.
+ * @returns The rendered shelf when badges or children are supplied.
  */
 export function BadgeShelf({
   badges,
   limit = 5,
   onClick,
+  children,
   className,
 }: BadgeShelfProps): React.JSX.Element | null {
   const cm = getClassMap()
   const { t } = useTranslation()
 
-  if (!badges || badges.length === 0) return null
+  const badgeCount = badges?.length ?? 0
+  if (badgeCount === 0 && children == null) return null
 
-  const visible = badges.slice(0, limit)
-  const overflow = Math.max(0, badges.length - visible.length)
+  const visible = (badges ?? []).slice(0, limit)
+  const overflow = Math.max(0, badgeCount - visible.length)
 
   const shelfLabel = t(
     'badgeShelf.aria',
-    { count: badges.length },
+    { count: badgeCount },
     { defaultValue: '{{count}} badges earned' },
   )
 
@@ -152,6 +156,7 @@ export function BadgeShelf({
           )}
         </Box>
       )}
+      {children}
     </Box>
   )
 }

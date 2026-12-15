@@ -41,6 +41,7 @@
     width,
     height,
     className,
+    children,
     barcodeDetector,
     loadZxing,
   }: BarcodeScannerProps = $props()
@@ -466,5 +467,5 @@
     >
       <span class={cm.cn(cm.textSize('sm'), cm.fontWeight('medium'))}>{statusLabel}</span>
     </div>
-  {/if}
+  {/if}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

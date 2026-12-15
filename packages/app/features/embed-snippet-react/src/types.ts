@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { ReactNode } from 'react'
+
 /** Language used to format the rendered snippet. */
 export type EmbedSnippetLanguage = 'html' | 'react' | 'iframe'
 
@@ -69,4 +71,6 @@ export interface EmbedSnippetProps {
   molId?: string
   /** Extra class string appended to the panel root. */
   className?: string
+  /** Extra content rendered inside the panel root after the code block. */
+  children?: ReactNode
 }

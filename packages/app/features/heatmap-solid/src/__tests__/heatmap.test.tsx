@@ -267,4 +267,21 @@ describe('<Heatmap>', () => {
     const mon = container.querySelector('[data-mol-id="heatmap-weekday-1"]')
     expect(mon?.textContent).toBe('Mon')
   })
+
+  it('merges className onto the svg root', () => {
+    const container = mount(() => <Heatmap data={[]} range={range} className="hm-custom" />)
+    const svg = container.querySelector('svg')
+    expect(svg?.getAttribute('class')).toContain('hm-custom')
+  })
+
+  it('renders children inside the svg', () => {
+    const container = mount(() => (
+      <Heatmap data={[]} range={range}>
+        <text data-mol-id="heatmap-custom">Legend</text>
+      </Heatmap>
+    ))
+    const custom = container.querySelector('[data-mol-id="heatmap-custom"]')
+    expect(custom).not.toBeNull()
+    expect(custom?.textContent).toBe('Legend')
+  })
 })

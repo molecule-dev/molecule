@@ -95,6 +95,29 @@ function ownClasses(markup: string): string[] {
 describe('ImageGalleryEditor', () => {
   const baseSlots: (string | null)[] = [null, 'https://img/1.png', null]
 
+  it('keeps the default file picker when both slots and children are omitted', () => {
+    const markup = html({})
+    expect(markup).toContain('data-mol-id="image-gallery-editor-dropzone"')
+    expect(markup).toContain('type="file"')
+    expect(markup).not.toContain('data-mol-id="image-gallery-editor-slot-')
+  })
+
+  it('renders a styled compound child directly inside a custom gallery', async () => {
+    const { default: ComposedGallery } = await import('./stubs/ComposedGallery.svelte')
+    const target = document.createElement('div')
+    const instance = mount(ComposedGallery, { target })
+    try {
+      flushSync()
+      const status = target.querySelector(
+        'section.custom-gallery > p.custom-status.cm-textMuted[data-mol-id="save-state"]',
+      )
+      expect(status?.textContent).toBe('Saved')
+      expect(target.querySelector('section')?.childElementCount).toBe(1)
+    } finally {
+      await unmount(instance)
+    }
+  })
+
   it('module imports without throwing', async () => {
     const mod = await import('../index.js')
     expect(mod).toBeDefined()

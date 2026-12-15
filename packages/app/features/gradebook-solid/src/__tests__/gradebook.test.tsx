@@ -209,6 +209,34 @@ describe('<Gradebook>', () => {
     expect(onCellClick.mock.calls[1][0].id).toBe('g2')
     expect(onCellClick.mock.calls[1][1]).toBe('numeric')
   })
+
+  it('renders custom children in both populated and empty states', () => {
+    const populated = mount(() => (
+      <Gradebook grades={baseGrades} gpaScale="4.0">
+        <div data-testid="gb-child">Extra note</div>
+      </Gradebook>
+    ))
+    expect(
+      populated.querySelector('[data-mol-id="gradebook"] [data-testid="gb-child"]')?.textContent,
+    ).toBe('Extra note')
+
+    const empty = mount(() => (
+      <Gradebook grades={[]} gpaScale="4.0">
+        <div data-testid="gb-empty-child">Add first grade</div>
+      </Gradebook>
+    ))
+    expect(
+      empty.querySelector('[data-mol-id="gradebook-empty"] [data-testid="gb-empty-child"]')
+        ?.textContent,
+    ).toBe('Add first grade')
+  })
+
+  it('merges className onto Gradebook root element', () => {
+    const container = mount(() => (
+      <Gradebook grades={baseGrades} gpaScale="4.0" className="custom-gb" />
+    ))
+    expect(container.querySelector('[data-mol-id="gradebook"]')?.className).toContain('custom-gb')
+  })
 })
 
 describe('<GpaCard>', () => {
@@ -265,5 +293,21 @@ describe('<GpaCard>', () => {
     expect(container.querySelector('[data-mol-id="gpa-card-trend-label"]')?.textContent).toBe(
       'vs last semester',
     )
+  })
+
+  it('renders custom children inside GpaCard', () => {
+    const container = mount(() => (
+      <GpaCard gpa={3.8} scale="4.0">
+        <div data-testid="gpa-child">Dean list</div>
+      </GpaCard>
+    ))
+    expect(
+      container.querySelector('[data-mol-id="gpa-card"] [data-testid="gpa-child"]')?.textContent,
+    ).toBe('Dean list')
+  })
+
+  it('merges className onto GpaCard root element', () => {
+    const container = mount(() => <GpaCard gpa={3.8} scale="4.0" className="custom-gpa-card" />)
+    expect(container.firstElementChild?.className).toContain('custom-gpa-card')
   })
 })

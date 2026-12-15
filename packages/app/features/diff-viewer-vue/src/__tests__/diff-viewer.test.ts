@@ -34,7 +34,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-import { createApp, defineComponent, h } from 'vue'
+import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
 import { DiffViewer } from '../DiffViewer.js'
 import type { DiffViewerProps } from '../types.js'
@@ -44,10 +44,14 @@ afterEach(() => {
 })
 
 /** Renders a {@link DiffViewer} and returns the markup it produced. */
-const render = (props: DiffViewerProps): string => {
+const render = (props: DiffViewerProps, children?: VNodeChild[]): string => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(DiffViewer, props) }))
+  const app = createApp(
+    defineComponent({
+      render: () => h(DiffViewer, props, children ? { default: () => children } : undefined),
+    }),
+  )
   app.mount(host)
   const markup = host.innerHTML
   app.unmount()
@@ -99,5 +103,18 @@ describe('DiffViewer', () => {
   it('forwards className', () => {
     const markup = render({ before, after, className: 'dv-cls' })
     expect(markup).toContain('dv-cls')
+  })
+
+  it('renders children inside the root container', () => {
+    const viaSlot = render({ before, after }, [h('span', { 'data-child': 'footer' }, 'Footer')])
+    expect(viaSlot).toContain('data-child="footer"')
+    expect(viaSlot).toContain('Footer')
+    const viaProp = render({
+      before,
+      after,
+      children: h('span', { 'data-child': 'footer' }, 'Footer'),
+    })
+    expect(viaProp).toContain('data-child="footer"')
+    expect(viaProp).toContain('Footer')
   })
 })

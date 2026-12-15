@@ -24,4 +24,16 @@
 
 export * from './components.js'
 export * from './hooks/index.js'
+export type {
+  CommandPaletteProps,
+  DeviceFrameSelectorProps,
+  EditorPanelProps,
+  FileExplorerProps,
+  KeyboardShortcutsPanelProps,
+  QuickOpenProps,
+  ResizeHandleProps,
+  SearchPanelProps,
+  TabBarProps,
+  ToolCallCardProps,
+} from './types.js'
 export * from '@molecule/app-ide-panel-logic'

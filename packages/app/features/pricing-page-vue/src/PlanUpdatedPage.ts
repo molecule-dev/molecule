@@ -53,6 +53,7 @@ export const PlanUpdatedPage = defineComponent({
     },
     ctaHref: String,
     className: String,
+    children: null,
   },
   setup(props: PlanUpdatedPageProps, { slots }) {
     const cm = getClassMap()
@@ -94,6 +95,8 @@ export const PlanUpdatedPage = defineComponent({
               )
           : null
 
+      const defaultChildren = slots.default ? slots.default() : toChildArray(props.children)
+
       return h('section', { class: props.className, 'data-mol-id': 'plan-updated-page' }, [
         h('header', { class: cm.cardHeader }, [
           h('h1', { class: cm.cardTitle }, heading),
@@ -107,6 +110,7 @@ export const PlanUpdatedPage = defineComponent({
           ),
         ]),
         cta ? h('footer', { class: cm.cardFooter }, [cta]) : null,
+        ...defaultChildren,
       ])
     }
   },

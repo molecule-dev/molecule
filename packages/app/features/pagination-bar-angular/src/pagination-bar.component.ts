@@ -110,7 +110,8 @@ function buildWindow(page: number, totalPages: number): (number | '...')[] {
         [attr.aria-label]="pageSizeLabel()"
         (valueChange)="changeSize($event)"
       ></div>
-    }`,
+    }
+    <ng-content></ng-content>`,
 })
 export class PaginationBar {
   /** Current page (1-indexed). */

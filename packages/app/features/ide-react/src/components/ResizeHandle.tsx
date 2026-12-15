@@ -11,9 +11,10 @@ import type {
 } from 'react'
 import { useCallback, useRef, useState } from 'react'
 
-import type { ResizeHandleProps } from '@molecule/app-ide-panel-logic'
 import { useTranslation } from '@molecule/app-react'
 import { getClassMap } from '@molecule/app-ui'
+
+import type { ResizeHandleProps } from '../types.js'
 
 /**
  * Width (px) of the invisible grab zone — far wider than the visible line so it
@@ -51,6 +52,7 @@ export interface ResizeHandleComponentProps extends ResizeHandleProps {
  * @returns The rendered resize handle element.
  */
 export function ResizeHandle({
+  children,
   onResize,
   direction = 'horizontal',
   className,
@@ -181,6 +183,7 @@ export function ResizeHandle({
           transition: 'background-color 150ms ease, width 150ms ease, height 150ms ease',
         }}
       />
+      {children}
     </div>
   )
 }

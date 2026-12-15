@@ -70,6 +70,7 @@ export const FilterBar = defineComponent({
       default: false,
     },
     className: String,
+    children: null,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -215,6 +216,7 @@ export const FilterBar = defineComponent({
               ]
             : []),
           ...nodeOrSlot(props.actions, slots.actions),
+          ...nodeOrSlot(props.children, slots.default),
         ],
       )
   },

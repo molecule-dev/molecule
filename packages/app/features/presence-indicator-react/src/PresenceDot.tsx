@@ -20,6 +20,8 @@ export interface PresenceDotProps {
   ariaLabel?: string
   /** Extra classes. */
   className?: string
+  /** Content inside the status indicator. */
+  children?: React.ReactNode
 }
 
 /** The translation function `useTranslation()` hands this component. */
@@ -65,6 +67,7 @@ export function PresenceDot({
   corner = 'bottom-right',
   ariaLabel,
   className,
+  children,
 }: PresenceDotProps): React.JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -109,6 +112,8 @@ export function PresenceDot({
       }
       className={cm.cn(statusClass[status], className)}
       webStyle={style}
-    />
+    >
+      {children}
+    </Box>
   )
 }

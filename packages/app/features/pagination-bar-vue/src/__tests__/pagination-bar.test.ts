@@ -56,7 +56,7 @@ vi.mock('@molecule/app-vue', async (importOriginal) => ({
   }),
 }))
 
-import { createApp, defineComponent, h } from 'vue'
+import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
 import { PaginationBar } from '../PaginationBar.js'
 import type { PaginationBarProps } from '../types.js'
@@ -68,12 +68,21 @@ afterEach(() => {
   mounted.length = 0
 })
 
-/** Renders a {@link PaginationBar} and returns the host element it produced. */
-const render = (props: PaginationBarProps): HTMLElement => {
+/**
+ * Renders a {@link PaginationBar} and returns the host element it produced.
+ *
+ * @param props - The component props.
+ * @param slots - Optional Vue slots map.
+ * @returns The mounted host element.
+ */
+const render = (
+  props: PaginationBarProps,
+  slots?: Record<string, () => VNodeChild[]>,
+): HTMLElement => {
   const host = document.createElement('div')
   document.body.appendChild(host)
   mounted.push(host)
-  const app = createApp(defineComponent({ render: () => h(PaginationBar, props) }))
+  const app = createApp(defineComponent({ render: () => h(PaginationBar, props, slots) }))
   app.mount(host)
   return host
 }
@@ -170,5 +179,13 @@ describe('PaginationBar', () => {
   it('forwards className', () => {
     const host = render({ ...base, className: 'pb-cls' })
     expect(host.innerHTML).toContain('pb-cls')
+  })
+
+  it('renders children inside the pagination bar', () => {
+    const host = render(base, {
+      default: () => [h('span', { 'data-jump': '1' }, 'Jump to')],
+    })
+    expect(host.innerHTML).toContain('data-jump="1"')
+    expect(host.innerHTML).toContain('Jump to')
   })
 })

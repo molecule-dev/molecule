@@ -44,6 +44,8 @@ export interface KanbanBoardProps {
   renderHeaderActions?: (column: KanbanColumnData) => VNodeChild
   /** Optional per-column footer renderer (e.g. "+ Add card"). */
   renderFooter?: (column: KanbanColumnData) => VNodeChild
+  /** Additional content after the columns. */
+  children?: VNodeChild
   /** Extra classes on the outer board wrapper. */
   className?: string
 }
@@ -62,6 +64,8 @@ export interface KanbanColumnProps {
   headerActions?: VNodeChild
   /** Optional footer (e.g. "Add card"; a prop or the same-named slot). */
   footer?: VNodeChild
+  /** Additional content after the card list and footer. */
+  children?: VNodeChild
   /** Extra classes. */
   className?: string
 }
@@ -74,6 +78,8 @@ export interface KanbanCardProps {
   onClick?: (card: KanbanCardData) => void
   /** HTML5 drag start — adds the `draggable` wrapper when supplied. */
   onDragStart?: (card: KanbanCardData, event: DragEvent) => void
+  /** Additional content below the card details. */
+  children?: VNodeChild
   /** Extra classes. */
   className?: string
 }
@@ -86,6 +92,8 @@ export interface KanbanColumnHeaderProps {
   count?: number
   /** Optional right-side actions (a prop or the same-named slot). */
   actions?: VNodeChild
+  /** Additional content after the header actions. */
+  children?: VNodeChild
   /** Extra classes. */
   className?: string
 }

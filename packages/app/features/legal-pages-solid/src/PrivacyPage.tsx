@@ -36,6 +36,7 @@ export const PrivacyPage: Component<PrivacyPageProps> = (props) => {
         },
       )}
       stackGap={props.stackGap}
+      className={props.className}
     >
       <ResolveNode node={props.children}>
         {(content, hasContent) => (

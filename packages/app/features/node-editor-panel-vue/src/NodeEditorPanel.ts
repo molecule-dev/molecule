@@ -33,6 +33,7 @@ export const NodeEditorPanel = defineComponent({
     onClose: Function as PropType<NodeEditorPanelProps['onClose']>,
     closeAriaLabel: String,
     widthClass: String,
+    className: String,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -47,6 +48,7 @@ export const NodeEditorPanel = defineComponent({
             cm.flex({ direction: 'col' }),
             props.widthClass ? props.widthClass : cm.w(80),
             cm.nodeEditorPanelAside,
+            props.className,
           ),
         },
         [

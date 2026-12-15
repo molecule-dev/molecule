@@ -150,14 +150,20 @@ export const EmojiReactions = defineComponent({
       type: Function as PropType<(r: EmojiReaction) => VNodeChild>,
       default: undefined,
     },
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const pickerOpen = ref(false)
 
     return (): VNode => {
       const picks = props.quickPicks ?? DEFAULT_PICKS
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
       return h(
         'div',
         { class: cm.cn(cm.flex({ align: 'center', gap: 'xs', wrap: 'wrap' }), props.className) },
@@ -239,6 +245,7 @@ export const EmojiReactions = defineComponent({
                   : null,
               ])
             : null,
+          ...defaultChildren,
         ],
       )
     }

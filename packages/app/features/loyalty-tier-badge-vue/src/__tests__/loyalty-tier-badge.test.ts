@@ -34,7 +34,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-import { createApp, defineComponent, h } from 'vue'
+import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
 import { computeProgress, LoyaltyTierBadge, nextTierOf } from '../index.js'
 import type { LoyaltyTierBadgeProps } from '../types.js'
@@ -55,10 +55,13 @@ afterEach(() => {
  * @param props - The badge props.
  * @returns The host element the badge rendered into, and its markup.
  */
-const render = (props: LoyaltyTierBadgeProps): { host: HTMLElement; markup: string } => {
+const render = (
+  props: LoyaltyTierBadgeProps,
+  slots?: Record<string, () => VNodeChild>,
+): { host: HTMLElement; markup: string } => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(LoyaltyTierBadge, props) }))
+  const app = createApp(defineComponent({ render: () => h(LoyaltyTierBadge, props, slots) }))
   app.mount(host)
   mounted.push({ unmount: () => app.unmount(), host })
   return { host, markup: host.innerHTML }
@@ -155,5 +158,15 @@ describe('<LoyaltyTierBadge>', () => {
     const { host } = render({ tier: 'gold' })
     const group = host.querySelector('[role="group"]')
     expect(group?.getAttribute('aria-label')).toBe('Gold tier')
+  })
+
+  it('renders children and merges className onto the badge root', () => {
+    const { host } = render(
+      { tier: 'gold', className: 'custom-tier-badge' },
+      { default: () => h('span', { 'data-testid': 'tier-perk' }, 'Free breakfast') },
+    )
+    const root = host.querySelector('[role="group"]')
+    expect(root?.className).toContain('custom-tier-badge')
+    expect(root?.querySelector('[data-testid="tier-perk"]')?.textContent).toBe('Free breakfast')
   })
 })

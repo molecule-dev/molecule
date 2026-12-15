@@ -87,7 +87,7 @@ interface Mounted {
  * @param props - The props object the template binds as `p['name']`.
  * @returns The mounted host.
  */
-async function mount(props: Record<string, unknown> = {}): Promise<Mounted> {
+async function mount(props: Record<string, unknown> = {}, projected = ''): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-image-canvas-spec-host',
     standalone: true,
@@ -104,7 +104,7 @@ async function mount(props: Record<string, unknown> = {}): Promise<Mounted> {
       [width]="p['width']"
       [height]="p['height']"
       [className]="p['className']"
-    ></div>`,
+    >${projected}</div>`,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -138,8 +138,8 @@ const mounted: Mounted[] = []
  * @param props - The component props.
  * @returns The mounted host.
  */
-async function render(props: Record<string, unknown> = {}): Promise<Mounted> {
-  const m = await mount(props)
+async function render(props: Record<string, unknown> = {}, projected = ''): Promise<Mounted> {
+  const m = await mount(props, projected)
   mounted.push(m)
   return m
 }
@@ -400,5 +400,21 @@ describe('<ImageCanvas>', () => {
     HTMLCanvasElement.prototype.releasePointerCapture = vi.fn()
     HTMLCanvasElement.prototype.hasPointerCapture = vi.fn(() => false)
     await expect(render({ src: 'data:image/png;base64,STUB' })).resolves.toBeTruthy()
+  })
+
+  it('merges className onto the root element', async () => {
+    stubCanvasContext()
+    const m = await render({ src: 'data:image/png;base64,STUB', className: 'ic-custom' })
+    const root = m.host.querySelector('[data-mol-id="image-canvas"]')
+    expect(root?.className.split(' ')).toContain('ic-custom')
+  })
+
+  it('renders children when provided', async () => {
+    stubCanvasContext()
+    const m = await render(
+      { src: 'data:image/png;base64,STUB' },
+      '<div data-child="overlay">Crop overlay</div>',
+    )
+    expect(m.host.querySelector('[data-child="overlay"]')?.textContent).toBe('Crop overlay')
   })
 })

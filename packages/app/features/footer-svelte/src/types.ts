@@ -1,3 +1,5 @@
+import type { Snippet } from 'svelte'
+
 /**
  * The preloader `loadContent` takes: called immediately before the
  * privacy/terms modals open, so an app can lazy-load its legal HTML into the
@@ -39,4 +41,6 @@ export interface AppFooterProps {
   className?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
+  /** Optional custom content rendered inside the `<footer>` element. */
+  children?: Snippet | string
 }

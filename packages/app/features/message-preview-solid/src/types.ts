@@ -11,12 +11,14 @@ export type MessagePreviewPresence = 'online' | 'away' | 'offline'
 
 /** Props accepted by the {@link MessagePreview} component. */
 export interface MessagePreviewProps {
+  /** Content to compose directly inside the row. */
+  children?: JSX.Element
   /** Contact display name; a plain string derives the initials. */
-  name: JSX.Element
+  name?: JSX.Element
   /** Last-message preview line. */
-  preview: JSX.Element
+  preview?: JSX.Element
   /** Display timestamp, rendered verbatim. */
-  timestamp: JSX.Element
+  timestamp?: JSX.Element
   /** Unread count — 0 hides the pip. */
   unread?: number
   /** Presence state of the avatar dot; `null`/absent hides the dot. */
@@ -35,4 +37,64 @@ export interface MessagePreviewProps {
   unreadAriaLabel?: string
   /** Extra classes on the outer wrapper. */
   className?: string
+}
+
+/** Props for {@link MessagePreviewAvatar}. */
+export interface MessagePreviewAvatarProps {
+  /** Region content. */
+  children?: JSX.Element
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link MessagePreviewBody}. */
+export interface MessagePreviewBodyProps {
+  /** Region content. */
+  children?: JSX.Element
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link MessagePreviewHeader}. */
+export interface MessagePreviewHeaderProps {
+  /** Region content. */
+  children?: JSX.Element
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link MessagePreviewName}. */
+export interface MessagePreviewNameProps {
+  /** Region content. */
+  children?: JSX.Element
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link MessagePreviewTimestamp}. */
+export interface MessagePreviewTimestampProps {
+  /** Region content. */
+  children?: JSX.Element
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link MessagePreviewText}. */
+export interface MessagePreviewTextProps {
+  /** Region content. */
+  children?: JSX.Element
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
 }

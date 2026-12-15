@@ -40,7 +40,7 @@ vi.mock('@molecule/app-vue', async (importOriginal) => ({
   }),
 }))
 
-import { createApp, defineComponent, h } from 'vue'
+import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
 import { DayTimeline, formatHour } from '../DayTimeline.js'
 import type { DayTimelineProps } from '../types.js'
@@ -51,12 +51,17 @@ const apps: ReturnType<typeof createApp>[] = []
  * Renders a `DayTimeline` into a fresh container.
  *
  * @param props - The component props (`events` is required, as on the component).
+ * @param [children] - Content for its default slot.
  * @returns The container holding the rendered DOM.
  */
-function render(props: DayTimelineProps): HTMLElement {
+function render(props: DayTimelineProps, children?: VNodeChild[]): HTMLElement {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(DayTimeline, props) }))
+  const app = createApp(
+    defineComponent({
+      render: () => h(DayTimeline, props, children ? { default: () => children } : undefined),
+    }),
+  )
   app.mount(host)
   apps.push(app)
   return host
@@ -253,5 +258,39 @@ describe('<DayTimeline>', () => {
     })
     expect(container.querySelector('[role="list"]')).not.toBeNull()
     expect(container.querySelectorAll('[role="listitem"]')).toHaveLength(1)
+  })
+
+  it('renders children inside the list root, after the event rail', () => {
+    const legend = (): VNodeChild => h('span', { 'data-child': 'legend' }, 'Legend')
+    const props = { events: [{ id: 'a', title: 'A', startHour: 9, endHour: 10 }] }
+    // Children arrive as the default slot, or as the `children` prop.
+    for (const container of [render(props, [legend()]), render({ ...props, children: legend() })]) {
+      const root = container.querySelector('[data-mol-id="day-timeline"]') as HTMLElement
+      const child = container.querySelector('[data-child="legend"]') as HTMLElement
+      expect(child.textContent).toBe('Legend')
+      // A direct child of the root, right after the rail: nothing wraps it.
+      expect(child.parentElement).toBe(root)
+      expect(child.previousElementSibling).toBe(
+        root.querySelector('[data-mol-id="day-timeline-rail"]'),
+      )
+      expect(root.lastElementChild).toBe(child)
+    }
+  })
+
+  it('adds no node when children are omitted', () => {
+    const rootOf = (container: HTMLElement): HTMLElement =>
+      container.querySelector('[data-mol-id="day-timeline"]') as HTMLElement
+    const plain = render({ events: [] })
+    const withChild = render({ events: [] }, [h('span', { 'data-child': 'legend' }, 'Legend')])
+    // Take the child away again: what is left is exactly a render without
+    // children (no wrapper, no placeholder, no stray whitespace).
+    withChild.querySelector('[data-child="legend"]')?.remove()
+    expect(rootOf(withChild).innerHTML).toBe(rootOf(plain).innerHTML)
+  })
+
+  it('merges className onto the list root', () => {
+    const container = render({ events: [], className: 'dt-extra' })
+    const root = container.querySelector('[data-mol-id="day-timeline"]') as HTMLElement
+    expect(root.className.split(/\s+/)).toContain('dt-extra')
   })
 })

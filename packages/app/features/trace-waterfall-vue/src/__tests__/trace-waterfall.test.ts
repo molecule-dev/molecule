@@ -57,6 +57,7 @@ type RenderProps = {
   rootSpanId?: string
   selectedSpanId?: string
   onSpanClick?: (span: Span) => void
+  children?: VNodeChild
   className?: string
 }
 
@@ -269,5 +270,29 @@ describe('<TraceWaterfall>', () => {
     )
     expect(container.querySelector('[data-testid="custom-empty"]')).not.toBeNull()
     expect(container.querySelector('[data-mol-id="trace-waterfall-empty"]')).toBeNull()
+  })
+
+  it('merges className onto the root element', () => {
+    const container = render({ spans: sampleSpans, className: 'tw-cls' })
+    const root = container.querySelector('[data-mol-id="trace-waterfall"]')
+    expect(root?.className).toContain('tw-cls')
+  })
+
+  it('renders custom children inside the waterfall', () => {
+    const container = render(
+      { spans: sampleSpans },
+      { default: () => [h('div', { 'data-footer': 'trace' }, 'Summary')] },
+    )
+    const footer = container.querySelector('[data-mol-id="trace-waterfall"] [data-footer="trace"]')
+    expect(footer?.textContent).toBe('Summary')
+
+    const propContainer = render({
+      spans: sampleSpans,
+      children: h('div', { 'data-footer': 'prop' }, 'Summary prop'),
+    })
+    const propFooter = propContainer.querySelector(
+      '[data-mol-id="trace-waterfall"] [data-footer="prop"]',
+    )
+    expect(propFooter?.textContent).toBe('Summary prop')
   })
 })

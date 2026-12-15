@@ -58,8 +58,17 @@ vi.mock('@molecule/app-ui-solid', async (importOriginal) => ({
   ),
 }))
 
-const { ListingCard, ListingCardActions, ListingCardBody, ListingCardMedia, ListingGrid } =
-  await import('../index.js')
+const {
+  ListingCard,
+  ListingCardActions,
+  ListingCardBody,
+  ListingCardMedia,
+  ListingCardMeta,
+  ListingCardPrice,
+  ListingCardSubtitle,
+  ListingCardTitle,
+  ListingGrid,
+} = await import('../index.js')
 
 const disposers: Array<() => void> = []
 
@@ -128,6 +137,55 @@ describe('ListingCardBody', () => {
   it('forwards className', () => {
     const container = mount(() => <ListingCardBody title="T" className="body-cls" />)
     expect(container.innerHTML).toContain('body-cls')
+  })
+
+  it('composes children and compound sub-components without legacy wrappers', () => {
+    const container = mount(() => (
+      <ListingCardBody className="composed-body">
+        <ListingCardTitle className="title-cls" dataMolId="listing-title">
+          Sea view
+        </ListingCardTitle>
+        <ListingCardSubtitle className="sub-cls" dataMolId="listing-sub">
+          Lisbon
+        </ListingCardSubtitle>
+        <ListingCardPrice className="price-cls" dataMolId="listing-price">
+          $120
+        </ListingCardPrice>
+        <ListingCardMeta className="meta-cls" dataMolId="listing-meta">
+          4.9 ★
+        </ListingCardMeta>
+      </ListingCardBody>
+    ))
+    const markup = container.innerHTML
+    expect(markup).toContain('composed-body')
+    expect(markup).toContain('data-mol-id="listing-title"')
+    expect(markup).toContain('title-cls')
+    expect(markup).toContain('Sea view')
+    expect(markup).toContain('data-mol-id="listing-sub"')
+    expect(markup).toContain('sub-cls')
+    expect(markup).toContain('Lisbon')
+    expect(markup).toContain('data-mol-id="listing-price"')
+    expect(markup).toContain('price-cls')
+    expect(markup).toContain('$120')
+    expect(markup).toContain('data-mol-id="listing-meta"')
+    expect(markup).toContain('meta-cls')
+    expect(markup).toContain('4.9 ★')
+    expect(markup.match(/<h3\b/g)).toHaveLength(1)
+  })
+
+  it('renders custom children alongside legacy props and merges className', () => {
+    const container = mount(() => (
+      <ListingCardBody title="Widget" subtitle="Downtown" className="extra-body">
+        <span data-extra="">Verified</span>
+      </ListingCardBody>
+    ))
+    const markup = container.innerHTML
+    expect(markup).toContain('extra-body')
+    expect(markup).toContain('<h3')
+    expect(markup).toContain('Widget')
+    expect(markup).toContain('Downtown')
+    expect(markup).toContain('data-extra=""')
+    expect(markup).toContain('Verified')
   })
 })
 

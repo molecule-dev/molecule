@@ -62,23 +62,24 @@ const DEFAULT_LENGTH = 6
     '[class]': 'classes()',
   },
   template: `@for (index of slotIndexes(); track index) {
-    <input
-      type="text"
-      [attr.inputmode]="inputMode()"
-      autocomplete="one-time-code"
-      maxlength="1"
-      [attr.value]="slotValue(index)"
-      [attr.disabled]="disabled ? '' : null"
-      [attr.aria-label]="slotLabel(index)"
-      [attr.data-mol-id]="slotId(index)"
-      (input)="handleChange(index, $event)"
-      (keydown)="handleKeyDown(index, $event)"
-      (paste)="handlePaste(index, $event)"
-      (focus)="handleFocus($event)"
-      [class]="inputClasses()"
-      [style.width]="'3rem'"
-    />
-  }`,
+      <input
+        type="text"
+        [attr.inputmode]="inputMode()"
+        autocomplete="one-time-code"
+        maxlength="1"
+        [attr.value]="slotValue(index)"
+        [attr.disabled]="disabled ? '' : null"
+        [attr.aria-label]="slotLabel(index)"
+        [attr.data-mol-id]="slotId(index)"
+        (input)="handleChange(index, $event)"
+        (keydown)="handleKeyDown(index, $event)"
+        (paste)="handlePaste(index, $event)"
+        (focus)="handleFocus($event)"
+        [class]="inputClasses()"
+        [style.width]="'3rem'"
+      />
+    }
+    <ng-content></ng-content>`,
 })
 export class JoinCode implements OnInit, DoCheck, AfterViewChecked {
   /** Number of slots / characters in the code (defaults to `6` at read time). */
@@ -297,7 +298,11 @@ export class JoinCode implements OnInit, DoCheck, AfterViewChecked {
    * @returns The slot inputs.
    */
   slotInputs(): HTMLInputElement[] {
-    return Array.from((this.el.nativeElement as HTMLElement).querySelectorAll('input'))
+    return Array.from(
+      (this.el.nativeElement as HTMLElement).querySelectorAll(
+        'input[data-mol-id^="join-code-slot-"]',
+      ),
+    )
   }
 
   /**

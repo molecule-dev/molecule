@@ -52,10 +52,10 @@ const apps: App[] = []
  * @param props - Component props.
  * @returns The element the app was mounted into.
  */
-const render = (props: QrCodeProps): HTMLElement => {
+const render = (props: QrCodeProps, slots?: Record<string, () => unknown>): HTMLElement => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(QrCode, { ...props }) }))
+  const app = createApp(defineComponent({ render: () => h(QrCode, { ...props }, slots) }))
   apps.push(app)
   app.mount(host)
   return host
@@ -227,5 +227,14 @@ describe('<QrCode>', () => {
     const container = render({ value: 'x', className: 'my-extra' })
     const svg = container.querySelector('svg')!
     expect(svg.getAttribute('class')).toContain('my-extra')
+  })
+
+  it('renders children inside the root SVG', () => {
+    const container = render(
+      { value: 'x' },
+      { default: () => h('g', { 'data-testid': 'qr-overlay' }) },
+    )
+    const svg = container.querySelector('svg')!
+    expect(svg.querySelector('[data-testid="qr-overlay"]')).not.toBeNull()
   })
 })

@@ -69,6 +69,7 @@ vi.mock('@molecule/app-angular', async (importOriginal) => {
 })
 
 import type * as Binding from '@molecule/app-angular'
+import { provideDomPlacement } from '@molecule/app-angular'
 
 import { TransactionsTable } from '../transactions-table.component.js'
 
@@ -125,7 +126,7 @@ const render = async (props: Record<string, unknown> = {}): Promise<Mounted> => 
     },
   )
   const appRef: ApplicationRef = await createApplication({
-    providers: [provideZonelessChangeDetection()],
+    providers: [provideZonelessChangeDetection(), provideDomPlacement()],
   })
   const ref = createComponent(Host as Type<{ p: Record<string, unknown> }>, {
     environmentInjector: appRef.injector,

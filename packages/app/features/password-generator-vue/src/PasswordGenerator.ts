@@ -21,7 +21,7 @@ import {
 import { copyTextWithFallback } from '@molecule/app-clipboard'
 import { getClassMap } from '@molecule/app-ui'
 import { Button } from '@molecule/app-ui-vue'
-import { useTranslation } from '@molecule/app-vue'
+import { toChildArray, useTranslation } from '@molecule/app-vue'
 
 import {
   clampLength,
@@ -68,9 +68,10 @@ export const PasswordGenerator = defineComponent({
     },
     ariaLabel: String,
     dataMolId: String,
+    children: null,
     className: String,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -330,6 +331,7 @@ export const PasswordGenerator = defineComponent({
                 ),
               ]
             : []),
+          ...toChildArray(slots.default ? slots.default() : props.children),
         ],
       )
     }

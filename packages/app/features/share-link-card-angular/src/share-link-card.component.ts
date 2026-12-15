@@ -51,7 +51,9 @@ import type { ShareLinkCardProps } from './types.js'
         <ng-content select="[slot=description]"></ng-content>
       </p>
     </header>
-    <div mol-share-link-copy-field [value]="url ?? ''"></div>
+    @if (url != null) {
+      <div mol-share-link-copy-field [value]="url"></div>
+    }
     <div #qrSlot [class]="qrClasses()"><ng-content select="[slot=qr]"></ng-content></div>
     @if (passwordProtect) {
       <div [class]="passwordRowClasses()">
@@ -70,6 +72,7 @@ import type { ShareLinkCardProps } from './types.js'
         ></mol-switch>
       </div>
     }
+    <ng-content></ng-content>
   </div>`,
 })
 export class ShareLinkCard {

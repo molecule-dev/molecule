@@ -40,6 +40,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 }))
 
 import { MiniCalendar } from '../MiniCalendar.jsx'
+import type { MiniCalendarProps } from '../types.js'
 
 // Translations the bonded i18n provider would supply: each key maps to a marked string, so a
 // default that bypassed t() would show up as plain English.
@@ -59,13 +60,7 @@ afterEach(() => {
 const march2026 = new Date(2026, 2, 15)
 
 /** Mounts a calendar through Solid's browser renderer and returns its markup. */
-function mount(props: {
-  month?: Date
-  selected?: Date | string
-  isDisabled?: (d: Date) => boolean
-  locale?: string
-  className?: string
-}): string {
+function mount(props: MiniCalendarProps): string {
   const container = document.createElement('div')
   document.body.appendChild(container)
   disposers.push(render((): JSX.Element => <MiniCalendar {...props} />, container))
@@ -73,6 +68,17 @@ function mount(props: {
 }
 
 describe('MiniCalendar', () => {
+  it('renders children after the day grid and merges className on the calendar', () => {
+    const markup = mount({
+      month: march2026,
+      className: 'training-calendar',
+      children: <small>Training days</small>,
+    })
+    const root = new DOMParser().parseFromString(markup, 'text/html').body.firstElementChild
+    expect(root?.className).toBe('stack training-calendar')
+    expect(root?.querySelector(':scope > div + small')?.textContent).toBe('Training days')
+  })
+
   it('renders the visible month name in the header', () => {
     const markup = mount({ month: march2026, locale: 'en-US' })
     expect(markup).toContain('March 2026')

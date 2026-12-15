@@ -1,6 +1,6 @@
-import { type Component, For, type JSX } from 'solid-js'
+import { type Component, For, type JSX, Show } from 'solid-js'
 
-import { PresentWhileNode, useTranslation } from '@molecule/app-solid'
+import { PresentWhileNode, rendersNode, resolveNode, useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 
 import type { AppShellSideNavProps, NavItem } from './types.js'
@@ -20,6 +20,11 @@ import type { AppShellSideNavProps, NavItem } from './types.js'
 export const AppShellSideNav: Component<AppShellSideNavProps> = (props) => {
   const { t } = useTranslation()
   const cm = getClassMap()
+  const content = resolveNode(() => props.children)
+  const hasLegacyNav = (): boolean =>
+    (props.items != null && props.items.length > 0) ||
+    (props.groups != null && props.groups.length > 0)
+  const showLegacyNav = (): boolean => !rendersNode(content()) || hasLegacyNav()
   /** The nav region's accessible name (locale-reactive). */
   const navLabel = (): string => t('navChrome.aria.sidebar', undefined, { defaultValue: 'Sidebar' })
 
@@ -56,21 +61,24 @@ export const AppShellSideNav: Component<AppShellSideNavProps> = (props) => {
   return (
     <aside class={cm.cn(cm.stack(4), props.className)}>
       {props.header}
-      <nav aria-label={navLabel()} class={cm.stack(4)}>
-        <For each={props.items ?? []}>{(it) => renderItem(it)}</For>
-        <For each={props.groups ?? []}>
-          {(g) => (
-            <section class={cm.stack(1)}>
-              {g.heading && (
-                <h3 class={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'), cm.sp('px', 3))}>
-                  {g.heading}
-                </h3>
-              )}
-              <For each={g.items}>{(it) => renderItem(it)}</For>
-            </section>
-          )}
-        </For>
-      </nav>
+      <Show when={showLegacyNav()}>
+        <nav aria-label={navLabel()} class={cm.stack(4)}>
+          <For each={props.items ?? []}>{(it) => renderItem(it)}</For>
+          <For each={props.groups ?? []}>
+            {(g) => (
+              <section class={cm.stack(1)}>
+                {g.heading && (
+                  <h3 class={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'), cm.sp('px', 3))}>
+                    {g.heading}
+                  </h3>
+                )}
+                <For each={g.items}>{(it) => renderItem(it)}</For>
+              </section>
+            )}
+          </For>
+        </nav>
+      </Show>
+      {content()}
       <PresentWhileNode node={props.footer}>
         {(footer) => <div class={mountClass()}>{footer()}</div>}
       </PresentWhileNode>

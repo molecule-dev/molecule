@@ -39,6 +39,10 @@ import ListingCard from '../ListingCard.svelte'
 import ListingCardActions from '../ListingCardActions.svelte'
 import ListingCardBody from '../ListingCardBody.svelte'
 import ListingCardMedia from '../ListingCardMedia.svelte'
+import ListingCardMeta from '../ListingCardMeta.svelte'
+import ListingCardPrice from '../ListingCardPrice.svelte'
+import ListingCardSubtitle from '../ListingCardSubtitle.svelte'
+import ListingCardTitle from '../ListingCardTitle.svelte'
 import ListingGrid from '../ListingGrid.svelte'
 
 /** A snippet rendering the given markup, the way a caller fills a slot. */
@@ -114,6 +118,64 @@ describe('ListingCardBody', () => {
   it('forwards className', () => {
     const markup = render(ListingCardBody, { title: 'T', className: 'body-cls' })
     expect(markup).toContain('body-cls')
+  })
+
+  it('composes children and compound sub-components without legacy wrappers', () => {
+    const titleMarkup = render(ListingCardTitle, {
+      children: raw('Sea view'),
+      className: 'title-cls',
+      dataMolId: 'listing-title',
+    })
+    const subtitleMarkup = render(ListingCardSubtitle, {
+      children: raw('Lisbon'),
+      className: 'sub-cls',
+      dataMolId: 'listing-sub',
+    })
+    const priceMarkup = render(ListingCardPrice, {
+      children: raw('$120'),
+      className: 'price-cls',
+      dataMolId: 'listing-price',
+    })
+    const metaMarkup = render(ListingCardMeta, {
+      children: raw('4.9 ★'),
+      className: 'meta-cls',
+      dataMolId: 'listing-meta',
+    })
+    const markup = render(ListingCardBody, {
+      className: 'composed-body',
+      children: raw(
+        `<div data-composed="">${titleMarkup}${subtitleMarkup}${priceMarkup}${metaMarkup}</div>`,
+      ),
+    })
+    expect(markup).toContain('composed-body')
+    expect(markup).toContain('data-mol-id="listing-title"')
+    expect(markup).toContain('title-cls')
+    expect(markup).toContain('Sea view')
+    expect(markup).toContain('data-mol-id="listing-sub"')
+    expect(markup).toContain('sub-cls')
+    expect(markup).toContain('Lisbon')
+    expect(markup).toContain('data-mol-id="listing-price"')
+    expect(markup).toContain('price-cls')
+    expect(markup).toContain('$120')
+    expect(markup).toContain('data-mol-id="listing-meta"')
+    expect(markup).toContain('meta-cls')
+    expect(markup).toContain('4.9 ★')
+    expect(markup.match(/<h3\b/g)).toHaveLength(1)
+  })
+
+  it('renders custom children alongside legacy props and merges className', () => {
+    const markup = render(ListingCardBody, {
+      title: 'Widget',
+      subtitle: 'Downtown',
+      className: 'extra-body',
+      children: raw('<span data-extra="">Verified</span>'),
+    })
+    expect(markup).toContain('extra-body')
+    expect(markup).toContain('<h3')
+    expect(markup).toContain('Widget')
+    expect(markup).toContain('Downtown')
+    expect(markup).toContain('data-extra=""')
+    expect(markup).toContain('Verified')
   })
 })
 

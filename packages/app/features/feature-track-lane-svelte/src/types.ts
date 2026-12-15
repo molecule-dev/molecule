@@ -56,4 +56,6 @@ export interface TrackLaneProps {
   selectedClipId?: string
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional custom content rendered inside the track lane. */
+  children?: string | number | Snippet
 }

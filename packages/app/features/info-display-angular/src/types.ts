@@ -21,7 +21,9 @@ export interface DefinitionField {
 /** Props accepted by the {@link DefinitionList} component. */
 export interface DefinitionListProps {
   /** Fields to render. */
-  fields: DefinitionField[]
+  fields?: DefinitionField[]
+  /** Content following the fields. */
+  children?: unknown
   /** Grid column count. Defaults to `1`. */
   columns?: 1 | 2 | 3
   /** Extra classes. */
@@ -42,7 +44,9 @@ export interface InfoCardProps {
   /** Optional right-side header actions, projected as `[slot=actions]` content. */
   actions?: unknown
   /** Structured fields to display. */
-  fields: DefinitionField[]
+  fields?: DefinitionField[]
+  /** Content following the legacy card content. */
+  children?: unknown
   /**
    * Grid column count — `1` stacks labels above values, `2+` puts labels beside
    * values. Defaults to `1`.
@@ -51,5 +55,45 @@ export interface InfoCardProps {
   /** Extra classes on the outer Card. */
   className?: string
   /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link InfoCardHeader}. */
+export interface InfoCardHeaderProps {
+  /** Heading and actions row. */
+  children?: unknown
+  /** Extra classes on the region. */
+  className?: string
+  /** Optional selector for the region. */
+  dataMolId?: string
+}
+
+/** Props for {@link InfoCardTitle}. */
+export interface InfoCardTitleProps {
+  /** Card heading. */
+  children?: unknown
+  /** Extra classes on the region. */
+  className?: string
+  /** Optional selector for the region. */
+  dataMolId?: string
+}
+
+/** Props for {@link InfoCardActions}. */
+export interface InfoCardActionsProps {
+  /** Action controls. */
+  children?: unknown
+  /** Extra classes on the region. */
+  className?: string
+  /** Optional selector for the region. */
+  dataMolId?: string
+}
+
+/** Props for {@link InfoCardBody}. */
+export interface InfoCardBodyProps {
+  /** Stacked card content. */
+  children?: unknown
+  /** Extra classes on the region. */
+  className?: string
+  /** Optional selector for the region. */
   dataMolId?: string
 }

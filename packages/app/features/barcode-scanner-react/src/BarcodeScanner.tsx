@@ -1,4 +1,4 @@
-import type { CSSProperties, JSX } from 'react'
+import type { CSSProperties, JSX, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
@@ -104,6 +104,8 @@ export interface BarcodeScannerProps {
   height?: number
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional children rendered inside the scanner overlay container. */
+  children?: ReactNode
   /**
    * The `BarcodeDetector` constructor used for native detection. Omit to
    * read the browser's `globalThis.BarcodeDetector` (the W3C Shape
@@ -382,6 +384,7 @@ export function BarcodeScanner(props: BarcodeScannerProps): JSX.Element {
     width = 640,
     height = 480,
     className,
+    children,
     barcodeDetector,
     loadZxing,
   } = props
@@ -732,6 +735,7 @@ export function BarcodeScanner(props: BarcodeScannerProps): JSX.Element {
           <span className={cm.cn(cm.textSize('sm'), cm.fontWeight('medium'))}>{statusLabel}</span>
         </div>
       )}
+      {children}
     </div>
   )
 }

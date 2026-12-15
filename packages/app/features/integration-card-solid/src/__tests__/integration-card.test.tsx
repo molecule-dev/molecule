@@ -90,7 +90,14 @@ vi.mock('@molecule/app-ui-solid', async (importOriginal) => ({
   ),
 }))
 
-const { IntegrationCard } = await import('../IntegrationCard.jsx')
+const {
+  IntegrationCard,
+  IntegrationCardIcon,
+  IntegrationCardBody,
+  IntegrationCardTitle,
+  IntegrationCardDescription,
+  IntegrationCardActions,
+} = await import('../index.js')
 
 const disposers: Array<() => void> = []
 
@@ -114,6 +121,60 @@ function mount(view: () => JSX.Element): HTMLElement {
 }
 
 describe('IntegrationCard', () => {
+  it('renders styled compound children directly inside the card', () => {
+    const card = mount(() => (
+      <IntegrationCard className="card-style">
+        <IntegrationCardIcon className="region-style" dataMolId="Icon">
+          Icon
+        </IntegrationCardIcon>
+        <IntegrationCardBody className="region-style" dataMolId="Body">
+          Body
+        </IntegrationCardBody>
+        <IntegrationCardTitle className="region-style" dataMolId="Title">
+          Title
+        </IntegrationCardTitle>
+        <IntegrationCardDescription className="region-style" dataMolId="Description">
+          Description
+        </IntegrationCardDescription>
+        <IntegrationCardActions className="region-style" dataMolId="Actions">
+          Actions
+        </IntegrationCardActions>
+      </IntegrationCard>
+    )).firstElementChild!
+    expect(card.classList.contains('card-style')).toBe(true)
+    const regions = [...card.children]
+    expect(
+      regions.map((region) => [
+        region.localName,
+        region.getAttribute('data-mol-id'),
+        region.textContent?.trim(),
+      ]),
+    ).toEqual([
+      ['div', 'Icon', 'Icon'],
+      ['div', 'Body', 'Body'],
+      ['h3', 'Title', 'Title'],
+      ['p', 'Description', 'Description'],
+      ['div', 'Actions', 'Actions'],
+    ])
+    for (const [index, region] of regions.entries()) {
+      expect(region.classList.contains('region-style')).toBe(true)
+      expect(
+        region.classList.contains(['shrink0', 'flex1', 'textSize', 'textSize', 'flex'][index]!),
+      ).toBe(true)
+    }
+  })
+
+  it('keeps legacy content alongside composed children', () => {
+    const markup = mount(() => (
+      <IntegrationCard title="Calendar">
+        <strong>Details</strong>
+      </IntegrationCard>
+    )).innerHTML
+    expect(markup).toContain('Calendar')
+    expect(markup).toContain('Not connected')
+    expect(markup).toContain('<strong>Details</strong>')
+  })
+
   it('renders the title inside an <h3>', () => {
     const container = mount(() => <IntegrationCard title="Slack" />)
     expect(container.innerHTML).toContain('<h3')

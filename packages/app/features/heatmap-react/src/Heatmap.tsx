@@ -2,7 +2,7 @@ import type { JSX } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
 import { getClassMap, type KitKeyboardEvent } from '@molecule/app-ui'
-import { Rect, Svg, SvgText } from '@molecule/app-ui-react/elements'
+import { Rect, type ShapeNode, Svg, SvgText } from '@molecule/app-ui-react/elements'
 
 /** A single data point: a date (`yyyy-mm-dd` ISO string) and a numeric value. */
 export interface HeatmapDay {
@@ -58,6 +58,8 @@ export interface HeatmapProps {
   ariaLabel?: string
   /** Extra classes merged onto the SVG root. */
   className?: string
+  /** Optional custom SVG content rendered inside the heatmap. */
+  children?: ShapeNode
 }
 
 const DEFAULT_PALETTE = [
@@ -142,6 +144,7 @@ export function Heatmap({
   tooltipFormatter,
   ariaLabel,
   className,
+  children,
 }: HeatmapProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -350,6 +353,7 @@ export function Heatmap({
           />
         )
       })}
+      {children}
     </Svg>
   )
 }

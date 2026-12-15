@@ -150,6 +150,8 @@ export interface TraceWaterfallProps {
   onSpanClick?: (span: Span) => void
   /** Optional content shown when `spans` is empty. */
   emptyState?: React.ReactNode
+  /** Optional custom content rendered inside the waterfall container. */
+  children?: React.ReactNode
   /** Extra classes merged onto the root via `cm.cn`. */
   className?: string
 }
@@ -175,6 +177,7 @@ export interface TraceWaterfallProps {
  * @param props.selectedSpanId - Optional id of the selected span (`aria-selected`).
  * @param props.onSpanClick - Optional row-click callback.
  * @param props.emptyState - Optional fallback when `spans` is empty.
+ * @param props.children - Optional custom content rendered inside the waterfall.
  * @param props.className - Extra classes for the root.
  * @returns The waterfall element tree.
  */
@@ -184,6 +187,7 @@ export function TraceWaterfall({
   selectedSpanId,
   onSpanClick,
   emptyState,
+  children,
   className,
 }: TraceWaterfallProps): React.ReactElement | null {
   const cm = getClassMap()
@@ -242,6 +246,7 @@ export function TraceWaterfall({
           />
         ))}
       </Box>
+      {children}
     </Box>
   )
 }

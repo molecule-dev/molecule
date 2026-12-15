@@ -63,6 +63,8 @@ export interface NowPlayingBarProps {
   onVolumeChange?: (volume: number) => void
   /** Optional content rendered at the right edge, projected as `[slot=trailing]`. */
   trailing?: unknown
+  /** Optional composable children projected into the bar. */
+  children?: unknown
   /** Extra classes merged onto the root element. */
   className?: string
 }

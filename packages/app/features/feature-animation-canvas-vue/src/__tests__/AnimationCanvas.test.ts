@@ -34,7 +34,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-import { createApp, defineComponent, h, nextTick, ref } from 'vue'
+import { createApp, defineComponent, h, nextTick, ref, type VNodeChild } from 'vue'
 
 import { createSimpleI18nProvider } from '@molecule/app-i18n'
 import { createI18nPlugin } from '@molecule/app-vue'
@@ -67,13 +67,13 @@ interface Rendered {
  * @param props - The canvas props.
  * @returns The mount container and a props setter.
  */
-function render(props: AnimationCanvasProps): Rendered {
+function render(props: AnimationCanvasProps, slot?: () => VNodeChild[]): Rendered {
   const host = document.createElement('div')
   document.body.appendChild(host)
   const propsRef = ref<AnimationCanvasProps>(props)
   const app = createApp(
     defineComponent({
-      render: () => h(AnimationCanvas, propsRef.value),
+      render: () => h(AnimationCanvas, propsRef.value, slot ? { default: slot } : undefined),
     }),
   )
   app.use(createI18nPlugin(i18n))
@@ -240,5 +240,35 @@ describe('AnimationCanvas', () => {
     expect(groups.length).toBeGreaterThanOrEqual(1)
     const a = container.querySelector('[data-mol-id="animation-canvas-shape-a"]')!
     expect(a.getAttribute('opacity')).toBe('1')
+  })
+
+  it('renders children inside the canvas', () => {
+    const keyframes: AnimationKeyframe[] = [
+      { time: 0, state: [oneShape('a', 0, 0)] },
+      { time: 1, state: [oneShape('a', 100, 0)] },
+    ]
+    const { container } = render({ keyframes, currentTime: 0, width: 400, height: 200 }, () => [
+      h('g', { 'data-mol-id': 'custom-overlay' }),
+    ])
+    const root = container.querySelector('[data-mol-id="animation-canvas"]')!
+    const overlay = root.querySelector('[data-mol-id="custom-overlay"]')
+    expect(overlay).not.toBeNull()
+    expect(overlay?.parentElement).toBe(root)
+  })
+
+  it('merges className onto the root svg', () => {
+    const keyframes: AnimationKeyframe[] = [
+      { time: 0, state: [oneShape('a', 0, 0)] },
+      { time: 1, state: [oneShape('a', 100, 0)] },
+    ]
+    const { container } = render({
+      keyframes,
+      currentTime: 0,
+      width: 400,
+      height: 200,
+      className: 'custom-canvas',
+    })
+    const root = container.querySelector('[data-mol-id="animation-canvas"]')!
+    expect(root.getAttribute('class')?.split(/\s+/)).toContain('custom-canvas')
   })
 })

@@ -31,6 +31,8 @@ export interface SettingsActionsBarProps {
   sticky?: boolean
   /** Content before the buttons (projected as `[slot=leading]`). */
   leading?: unknown
+  /** Additional action elements or custom content, projected as default content. */
+  children?: unknown
   /** Custom label for the Save button (overrides the translated default `'Save changes'`). */
   saveLabel?: string
   /** Custom label for the Save button while `loading` is true (overrides `'Saving…'`). */

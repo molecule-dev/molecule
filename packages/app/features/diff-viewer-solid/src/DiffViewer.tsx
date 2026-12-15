@@ -150,6 +150,7 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
           </div>
         </div>
       )}
+      {props.children}
     </div>
   )
 }

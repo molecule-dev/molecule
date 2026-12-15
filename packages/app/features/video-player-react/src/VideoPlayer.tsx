@@ -35,6 +35,7 @@ export function VideoPlayer({
   onPause,
   onEnded,
   className,
+  children,
 }: VideoPlayerProps): ReactElement {
   const { t } = useTranslation()
   // The captions track renders on every <video> (a media element needs a
@@ -164,6 +165,8 @@ export function VideoPlayer({
       seek={seek}
       toggleMute={toggleMute}
       toggleFullscreen={toggleFullscreen}
-    />
+    >
+      {children}
+    </VideoPlayerChrome>
   )
 }

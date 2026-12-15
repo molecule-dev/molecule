@@ -9,11 +9,12 @@
  */
 
 import '@molecule/app-framework-conformance/ui/setup'
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { copyTextWithFallback } from '@molecule/app-clipboard'
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
+import { getClassMap } from '@molecule/app-ui'
 
 import SocialShareButtons from '../SocialShareButtons.svelte'
 import type { SocialShareButtonsProps } from '../types.js'
@@ -85,6 +86,20 @@ describe('SocialShareButtons', () => {
   it('forwards className', () => {
     const root = render({ url: 'https://x.test', className: 'ssb-cls' })
     expect(root.getAttribute('class')).toContain('ssb-cls')
+  })
+
+  it('renders children after the share buttons and merges className', () => {
+    const root = render({
+      url: 'https://x.test',
+      platforms: ['copy'],
+      children: createRawSnippet(() => ({ render: () => '<span>More ways to share</span>' })),
+      className: 'ssb-cls',
+    })
+    const cm = getClassMap()
+    expect(root.className).toBe(`${cm.flex({ align: 'center', gap: 'xs' })} ssb-cls`)
+    expect(root.firstElementChild?.getAttribute('aria-label')).toBe('Copy')
+    expect(root.lastElementChild?.localName).toBe('span')
+    expect(root.lastElementChild?.textContent).toBe('More ways to share')
   })
 
   it('copies the url when the copy button is clicked', async () => {

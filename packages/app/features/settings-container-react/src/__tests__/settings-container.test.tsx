@@ -48,7 +48,13 @@ vi.mock('@molecule/app-ui-react', async (importOriginal) => ({
 
 const { SettingsContent } = await import('../SettingsContent.js')
 const { SettingsLayout } = await import('../SettingsLayout.js')
-const { SettingsSection } = await import('../SettingsSection.js')
+const {
+  SettingsSection,
+  SettingsSectionDescription,
+  SettingsSectionFooter,
+  SettingsSectionHeader,
+  SettingsSectionTitle,
+} = await import('../SettingsSection.js')
 const { SettingsSidebar } = await import('../SettingsSidebar.js')
 import type { SettingsSidebarItem } from '../SettingsSidebar.js'
 
@@ -188,6 +194,49 @@ describe('SettingsSection', () => {
     expect(markup).toContain('data-mol-id="sec-x"')
     expect(markup).toContain('sec-cls')
   })
+
+  it('supports composing with compound section sub-components without legacy slot props', () => {
+    const markup = html(
+      createElement(
+        SettingsSection,
+        { className: 'composed-sec', dataMolId: 'composed-x' },
+        createElement(
+          SettingsSectionHeader,
+          { className: 'hdr-cls', dataMolId: 'hdr-id' },
+          createElement(
+            SettingsSectionTitle,
+            { className: 'ttl-cls', dataMolId: 'ttl-id' },
+            'API Keys',
+          ),
+          createElement(
+            SettingsSectionDescription,
+            { className: 'dsc-cls', dataMolId: 'dsc-id' },
+            'Manage workspace keys.',
+          ),
+        ),
+        createElement('div', { 'data-body': '' }, 'Body content'),
+        createElement(
+          SettingsSectionFooter,
+          { className: 'ftr-cls', dataMolId: 'ftr-id' },
+          createElement('button', { type: 'button', 'data-save': '' }, 'Save'),
+        ),
+      ),
+    )
+    expect(markup).toContain('composed-sec')
+    expect(markup).toContain('data-mol-id="composed-x"')
+    expect(markup).toMatch(/<header[^>]*data-mol-id="hdr-id"[^>]*class="[^"]*hdr-cls/)
+    expect(markup).toMatch(
+      /<h2[^>]*data-mol-id="ttl-id"[^>]*class="[^"]*ttl-cls[^>]*>API Keys<\/h2>/,
+    )
+    expect(markup).toMatch(
+      /<p[^>]*data-mol-id="dsc-id"[^>]*class="[^"]*dsc-cls[^>]*>Manage workspace keys.<\/p>/,
+    )
+    expect(markup).toContain('data-body=""')
+    expect(markup).toMatch(/<footer[^>]*data-mol-id="ftr-id"[^>]*class="[^"]*ftr-cls/)
+    expect(markup).toContain('data-save=""')
+    expect(markup.match(/<header\b/g)).toHaveLength(1)
+    expect(markup.match(/<footer\b/g)).toHaveLength(1)
+  })
 })
 
 describe('SettingsSidebar', () => {
@@ -290,5 +339,18 @@ describe('SettingsSidebar', () => {
     expect(onSelect).toHaveBeenCalledWith('billing')
     await act(async () => root.unmount())
     host.remove()
+  })
+
+  it('renders custom children inside the sidebar nav', () => {
+    const markup = html(
+      createElement(
+        SettingsSidebar,
+        { items, activeId: 'profile', onSelect: () => {} },
+        createElement('a', { href: '/help', 'data-custom-nav': '' }, 'Help'),
+      ),
+    )
+    expect(markup).toContain('Profile')
+    expect(markup).toContain('data-custom-nav=""')
+    expect(markup).toContain('Help')
   })
 })

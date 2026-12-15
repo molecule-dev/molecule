@@ -763,6 +763,7 @@ export const PianoRoll: Component<PianoRollProps> = (props) => {
           )}
         </For>
       </div>
+      {props.children}
     </div>
   )
 }

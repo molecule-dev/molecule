@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSimpleI18nProvider } from '@molecule/app-i18n'
 import { I18nProvider } from '@molecule/app-react'
 import { setClassMap, type UIClassMap } from '@molecule/app-ui'
+import { Text } from '@molecule/app-ui-react/elements'
 
 import {
   AudioEffectsRack,
@@ -398,5 +399,31 @@ describe('<AudioEffectsRack>', () => {
       'compressor',
       'reverb',
     ])
+  })
+
+  it('renders children inside the rack', () => {
+    const { container } = render(
+      <Wrap>
+        <AudioEffectsRack effects={baseEffects}>
+          <Text as="span" data-mol-id="rack-footer">
+            Master bypass
+          </Text>
+        </AudioEffectsRack>
+      </Wrap>,
+    )
+    const root = container.querySelector('[data-mol-id="audio-effects-rack"]')!
+    const footer = root.querySelector('[data-mol-id="rack-footer"]')
+    expect(footer?.textContent).toBe('Master bypass')
+    expect(footer?.parentElement).toBe(root)
+  })
+
+  it('merges className onto the root element', () => {
+    const { container } = render(
+      <Wrap>
+        <AudioEffectsRack effects={baseEffects} className="custom-rack" />
+      </Wrap>,
+    )
+    const root = container.querySelector('[data-mol-id="audio-effects-rack"]')!
+    expect(root.className.split(/\s+/)).toContain('custom-rack')
   })
 })

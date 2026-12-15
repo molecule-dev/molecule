@@ -48,7 +48,7 @@ export const SubscriptionPlanCard = defineComponent({
     interval: null,
     features: {
       type: Array as PropType<VNodeChild[]>,
-      required: true,
+      default: undefined,
     },
     ctaLabel: null,
     onCta: Function as PropType<(event?: MouseEvent) => void>,
@@ -58,6 +58,7 @@ export const SubscriptionPlanCard = defineComponent({
       default: false,
     },
     badge: null,
+    children: null,
     className: String,
   },
   setup(props, { slots }) {
@@ -71,6 +72,7 @@ export const SubscriptionPlanCard = defineComponent({
       const interval = slotOrProp(slots.interval, props.interval)
       const badge = slotOrProp(slots.badge, props.badge)
       const ctaLabel = slotOrProp(slots.ctaLabel, props.ctaLabel)
+      const defaultChildren = toChildArray(slots.default ? slots.default() : props.children)
 
       // React: `(badge || recommended) && <span>{badge ?? t(…)}</span>`.
       const hasBadge = toChildArray(badge).length > 0
@@ -83,6 +85,15 @@ export const SubscriptionPlanCard = defineComponent({
       const showCta = toChildArray(ctaLabel).length > 0
       const hasDescription = toChildArray(description).length > 0
       const hasInterval = toChildArray(interval).length > 0
+      const hasLegacy =
+        toChildArray(name).length > 0 ||
+        hasDescription ||
+        toChildArray(price).length > 0 ||
+        hasInterval ||
+        props.features !== undefined ||
+        showCta ||
+        hasBadge
+      const showLegacy = defaultChildren.length === 0 || hasLegacy
 
       const button = (onClick?: (event: MouseEvent) => void): VNode =>
         h(
@@ -110,32 +121,37 @@ export const SubscriptionPlanCard = defineComponent({
         {
           default: () => [
             h('div', { class: cm.stack(4) }, [
-              h('header', { class: cm.stack(1) }, [
-                showBadge
-                  ? h(
-                      'span',
-                      { class: cm.cn(cm.textSize('xs'), cm.fontWeight('semibold')) },
-                      badgeText,
-                    )
-                  : null,
-                h('h3', { class: cm.cn(cm.textSize('xl'), cm.fontWeight('bold')) }, name),
-                hasDescription ? h('p', { class: cm.textSize('sm') }, description) : null,
-              ]),
-              h('div', { class: cm.flex({ align: 'baseline', gap: 'xs' }) }, [
-                h('span', { class: cm.cn(cm.textSize('4xl'), cm.fontWeight('bold')) }, price),
-                hasInterval ? h('span', { class: cm.textSize('sm') }, interval) : null,
-              ]),
-              h(
-                'ul',
-                { class: cm.stack(2) },
-                props.features.map((feature) =>
-                  h('li', { class: cm.flex({ align: 'start', gap: 'sm' }) }, [
-                    h('span', { 'aria-hidden': 'true' }, '✓'),
-                    h('span', { class: cm.textSize('sm') }, [feature]),
-                  ]),
-                ),
-              ),
-              showCta ? cta : null,
+              ...(showLegacy
+                ? [
+                    h('header', { class: cm.stack(1) }, [
+                      showBadge
+                        ? h(
+                            'span',
+                            { class: cm.cn(cm.textSize('xs'), cm.fontWeight('semibold')) },
+                            badgeText,
+                          )
+                        : null,
+                      h('h3', { class: cm.cn(cm.textSize('xl'), cm.fontWeight('bold')) }, name),
+                      hasDescription ? h('p', { class: cm.textSize('sm') }, description) : null,
+                    ]),
+                    h('div', { class: cm.flex({ align: 'baseline', gap: 'xs' }) }, [
+                      h('span', { class: cm.cn(cm.textSize('4xl'), cm.fontWeight('bold')) }, price),
+                      hasInterval ? h('span', { class: cm.textSize('sm') }, interval) : null,
+                    ]),
+                    h(
+                      'ul',
+                      { class: cm.stack(2) },
+                      (props.features ?? []).map((feature) =>
+                        h('li', { class: cm.flex({ align: 'start', gap: 'sm' }) }, [
+                          h('span', { 'aria-hidden': 'true' }, '✓'),
+                          h('span', { class: cm.textSize('sm') }, [feature]),
+                        ]),
+                      ),
+                    ),
+                    showCta ? cta : null,
+                  ]
+                : []),
+              ...defaultChildren,
             ]),
           ],
         },

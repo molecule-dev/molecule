@@ -93,6 +93,31 @@ describe('severityColor', () => {
 })
 
 describe('<ModerationQueue> empty + loading states', () => {
+  it('renders children and merges className in loading, empty, and populated states', () => {
+    for (const props of [{ items: [], loading: true }, { items: [] }, { items: baseItems }]) {
+      const { container, unmount } = render(
+        <Wrap>
+          <ModerationQueue
+            {...props}
+            className="custom-queue"
+            onApprove={vi.fn()}
+            onReject={vi.fn()}
+          >
+            <aside>Queue details</aside>
+          </ModerationQueue>
+        </Wrap>,
+      )
+      const root = container.firstElementChild
+      expect(root?.classList.contains('custom-queue')).toBe(true)
+      expect(root?.classList.contains(props.items.length ? 'stack' : 'flex')).toBe(true)
+      expect(root?.lastElementChild?.outerHTML).toBe('<aside>Queue details</aside>')
+      expect(root?.lastElementChild?.previousElementSibling?.tagName).toBe(
+        props.items.length ? 'UL' : 'SPAN',
+      )
+      unmount()
+    }
+  })
+
   it('renders the loading state when loading is true', () => {
     const { container } = render(
       <Wrap>

@@ -63,16 +63,19 @@ export const HelpButton: Component<HelpButtonProps> = (props) => {
     <span class={contentClasses()} style="width: 100%; height: 100%">
       <ResolveNode node={props.icon}>
         {(icon, hasIcon) => (
-          <Show
-            when={hasIcon()}
-            fallback={
-              <span aria-hidden="true" style={`font-size: ${dim() * 0.45}px; font-weight: 700`}>
-                ?
-              </span>
-            }
-          >
-            {icon()}
-          </Show>
+          <ResolveNode node={props.children}>
+            {(child, hasChild) => (
+              <>
+                {icon()}
+                {child()}
+                <Show when={!hasIcon() && !hasChild()}>
+                  <span aria-hidden="true" style={`font-size: ${dim() * 0.45}px; font-weight: 700`}>
+                    ?
+                  </span>
+                </Show>
+              </>
+            )}
+          </ResolveNode>
         )}
       </ResolveNode>
       {props.hasNotification && (

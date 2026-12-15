@@ -24,11 +24,13 @@ vi.mock('@molecule/app-ui-react', async (importOriginal) => ({
   Modal: ({
     open,
     children,
+    className,
     initialFocus,
     'aria-label': ariaLabel,
   }: {
     open: boolean
     children: React.ReactNode
+    className?: string
     initialFocus?: OverlayTarget
     'aria-label'?: string
   }) => {
@@ -40,6 +42,7 @@ vi.mock('@molecule/app-ui-react', async (importOriginal) => ({
           'div',
           {
             role: 'dialog',
+            className,
             'aria-label': ariaLabel,
             'data-initial-focus': initialFocus ? 'true' : undefined,
           },
@@ -201,6 +204,26 @@ describe('SearchBox', () => {
     expect(q('[data-mol-id="cat-filter"]')).toBeNull()
     expect(q('[data-mol-id="cat-count"]')).toBeNull()
   })
+
+  it('renders children below the field and merges className', () => {
+    render(
+      createElement(
+        SearchBox,
+        {
+          value: '',
+          onChange: () => {},
+          placeholder: 'Search',
+          className: 'custom-box',
+          molId: 'cat',
+        },
+        createElement('div', { 'data-box-child': '' }, 'Scope selector'),
+      ),
+    )
+    expect(q('[data-mol-id="cat-input"]')?.parentElement?.getAttribute('class')).toContain(
+      'custom-box',
+    )
+    expect(q('[data-box-child]')?.textContent).toBe('Scope selector')
+  })
 })
 
 /** The document the result tests index (a type alias, so it is a `ClientSearchDocument`). */
@@ -348,6 +371,26 @@ describe('SearchResults', () => {
       else Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
     }
   })
+
+  it('renders children after the results and merges className', () => {
+    render(
+      createElement(
+        SearchResults,
+        {
+          hits,
+          view,
+          activeIndex: -1,
+          onOpen: () => {},
+          emptyText: 'Nothing',
+          className: 'custom-results',
+          molId: 'cat',
+        },
+        createElement('div', { 'data-results-child': '' }, 'Load more'),
+      ),
+    )
+    expect(q('[data-mol-id="cat-results"]')?.getAttribute('class')).toContain('custom-results')
+    expect(q('[data-results-child]')?.textContent).toBe('Load more')
+  })
 })
 
 /** The document the quick-search test indexes. */
@@ -408,6 +451,44 @@ describe('QuickSearchDialog', () => {
     )
     expect(q('[role="dialog"]')?.getAttribute('aria-label')).toBe('Find a package')
   })
+
+  it('renders children inside the dialog and forwards className', () => {
+    const inputRef = { current: null as HTMLInputElement | null }
+    const session: SearchSession<QuickDoc> = {
+      inputRef,
+      query: '',
+      setQuery: () => {},
+      clear: () => {},
+      parsed: parseQuery(''),
+      hits: [],
+      active: false,
+      ranked: false,
+      activeIndex: -1,
+      setActiveIndex: () => {},
+      onKeyDown: () => {},
+      removeFilter: () => {},
+      open: () => {},
+      prefetch: () => {},
+      focus: () => {},
+    }
+    render(
+      createElement(
+        QuickSearchDialog<QuickDoc>,
+        {
+          open: true,
+          onClose: () => {},
+          session,
+          view: (doc) => ({ href: `/p/${doc.name}`, title: doc.name }),
+          placeholder: 'Search',
+          emptyText: 'Nothing',
+          className: 'custom-dialog',
+        },
+        createElement('div', { 'data-dialog-child': '' }, 'Recent searches'),
+      ),
+    )
+    expect(q('[role="dialog"]')?.getAttribute('class')).toContain('custom-dialog')
+    expect(q('[data-dialog-child]')?.textContent).toBe('Recent searches')
+  })
 })
 
 describe('Highlight', () => {
@@ -433,6 +514,18 @@ describe('Highlight', () => {
     expect(span?.getAttribute('class')).toContain(classMap.resultMark)
     expect(span?.getAttribute('class')).toContain('custom-mark')
     expect(container.textContent).toBe('User feedback')
+  })
+
+  it('renders children after highlighted segments', () => {
+    render(
+      createElement(
+        Highlight,
+        { text: 'User feedback', terms: ['feedback'] },
+        createElement('span', { 'data-hl-child': '' }, ' (2)'),
+      ),
+    )
+    expect(q('[data-hl-child]')?.textContent).toBe(' (2)')
+    expect(container.textContent).toBe('User feedback (2)')
   })
 })
 

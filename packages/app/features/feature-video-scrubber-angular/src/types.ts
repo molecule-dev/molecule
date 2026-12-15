@@ -44,4 +44,6 @@ export interface VideoScrubberProps {
   id?: string
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional custom content rendered inside the scrubber root. */
+  children?: unknown
 }

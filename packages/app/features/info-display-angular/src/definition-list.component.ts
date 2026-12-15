@@ -32,11 +32,11 @@ import type { DefinitionField } from './types.js'
     '[class]': 'listClasses()',
   },
   // prettier-ignore
-  template: `@for (field of fields; track $index) {<div [class]="itemClasses()"><dt [class]="termClasses()">@if (templateOf(field.icon); as icon) {<ng-container [ngTemplateOutlet]="icon" />}@else if (textOf(field.icon)) {<ng-container>{{ textOf(field.icon) }}</ng-container>}<span>@if (templateOf(field.label); as label) {<ng-container [ngTemplateOutlet]="label" />}@else {<ng-container>{{ textOf(field.label) }}</ng-container>}</span></dt><dd [class]="valueClasses()">@if (templateOf(field.value); as value) {<ng-container [ngTemplateOutlet]="value" />}@else {<ng-container>{{ textOf(field.value) }}</ng-container>}</dd></div>}`,
+  template: `@for (field of fields; track $index) {<div [class]="itemClasses()"><dt [class]="termClasses()">@if (templateOf(field.icon); as icon) {<ng-container [ngTemplateOutlet]="icon" />}@else if (textOf(field.icon)) {<ng-container>{{ textOf(field.icon) }}</ng-container>}<span>@if (templateOf(field.label); as label) {<ng-container [ngTemplateOutlet]="label" />}@else {<ng-container>{{ textOf(field.label) }}</ng-container>}</span></dt><dd [class]="valueClasses()">@if (templateOf(field.value); as value) {<ng-container [ngTemplateOutlet]="value" />}@else {<ng-container>{{ textOf(field.value) }}</ng-container>}</dd></div>}<ng-content></ng-content>`,
 })
 export class DefinitionList {
   /** Fields to render. */
-  fields!: DefinitionField[]
+  fields?: DefinitionField[]
   /** Grid column count (React's default parameter: `1` at read time). */
   columns?: 1 | 2 | 3
   /** Extra classes. */

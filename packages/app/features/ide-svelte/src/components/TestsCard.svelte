@@ -144,6 +144,8 @@
 
 <script lang="ts">
   let {
+    children,
+    className,
     tests,
     status,
     run,
@@ -245,7 +247,7 @@
   )
 </script>
 
-<div data-mol-id="tests-card" class={cm.textSize('xs')} style={containerStyle}>
+<div data-mol-id="tests-card" class={cm.cn(cm.textSize('xs'), className)} style={containerStyle}>
   <div
     style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; flex-wrap: wrap"
   >
@@ -665,5 +667,5 @@
         defaultValue: 'Run finished. The tests you skipped did not run.',
       })}
     </div>
-  {/if}
+  {/if}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

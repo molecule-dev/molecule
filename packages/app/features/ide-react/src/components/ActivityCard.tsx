@@ -9,7 +9,7 @@
  * @module
  */
 
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 
 import type { Activity } from '@molecule/app-ide-panel-logic'
 import {
@@ -30,6 +30,8 @@ import { Icon } from './Icon.js'
  * Props for the inline {@link ActivityCard}.
  */
 export interface ActivityCardProps {
+  children?: ReactNode
+  className?: string
   /** The captured activity to render. */
   activity: Activity
   /** Called when the card is clicked — should open the Activity panel filtered to this activity. */
@@ -41,7 +43,12 @@ export interface ActivityCardProps {
  * @param props - Component props.
  * @returns The rendered activity card element.
  */
-export function ActivityCard({ activity, onActivityClick }: ActivityCardProps): JSX.Element {
+export function ActivityCard({
+  children,
+  className,
+  activity,
+  onActivityClick,
+}: ActivityCardProps): JSX.Element {
   const { t } = useTranslation()
   const cm = getClassMap()
   const isCoarse = useCoarsePointer()
@@ -56,7 +63,7 @@ export function ActivityCard({ activity, onActivityClick }: ActivityCardProps): 
       data-activity-status={activity.status}
       onClick={clickable ? () => onActivityClick!(activity) : undefined}
       aria-label={t('ide.activity.cardAria', undefined, { defaultValue: 'View captured activity' })}
-      className={cm.cn(cm.textSize('xs'), cm.w('full'))}
+      className={cm.cn(cm.textSize('xs'), cm.w('full'), className)}
       /* mol-bespoke-button: the whole CARD is the click target, sharing the
          chat cards' chrome via chatCardStyle() — a clickable card, not a CTA;
          its one design-token property is the inherited card colour. */
@@ -126,6 +133,7 @@ export function ActivityCard({ activity, onActivityClick }: ActivityCardProps): 
       >
         {activityStatusLabel(activity.status)}
       </span>
+      {children}
     </button>
   )
 }

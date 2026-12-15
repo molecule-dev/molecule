@@ -19,6 +19,7 @@
     step = 1,
     formatValue,
     label,
+    children,
     className,
   }: PriceRangeSliderProps = $props()
 
@@ -73,6 +74,8 @@
   }
 </script>
 
+<!-- Keep children adjacent to the controls so an empty slot adds no whitespace. -->
+<!-- prettier-ignore -->
 <div class={cm.cn(cm.stack(2), className)}>
   {#if label}
     <PresentWhileContent tag="span" class={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'))}
@@ -102,5 +105,5 @@
       aria-label={maxLabel}
     />
     <span class={cm.textSize('sm')}>{fmt(high)}</span>
-  </div>
+  </div>{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

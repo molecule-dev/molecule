@@ -107,8 +107,10 @@ export const ReorderableList = defineComponent({
       type: String as PropType<string | undefined>,
       default: undefined,
     },
+    /** Optional custom content rendered inside the root list element after the items. */
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const draggingId = ref<string | null>(null)
@@ -306,9 +308,14 @@ export const ReorderableList = defineComponent({
       )
     }
 
-    return (): VNode =>
-      h('ul', { class: cm.cn(cm.stack(1), props.className) }, [
-        props.items.map((item, index) => {
+    return (): VNode => {
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      return h('ul', { class: cm.cn(cm.stack(1), props.className) }, [
+        ...props.items.map((item, index) => {
           const isDragging = draggingId.value === item.id
           const isOver = overId.value === item.id && draggingId.value !== item.id
           const positionId = `${baseId}-position-${index}`
@@ -388,6 +395,8 @@ export const ReorderableList = defineComponent({
             ],
           )
         }),
+        ...defaultChildren,
       ])
+    }
   },
 })

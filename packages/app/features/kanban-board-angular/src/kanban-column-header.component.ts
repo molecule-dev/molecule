@@ -31,7 +31,7 @@ import { isTemplate, templateOf, textOf } from './nodes.js'
     '[class]': 'classes()',
   },
   // prettier-ignore
-  template: `<div [class]="titleRowClasses()"><span [class]="titleClasses()">@if (isTemplate(title)) {<ng-container [ngTemplateOutlet]="templateOf(title)"></ng-container>}@else {{{ textOf(title) }}}<ng-content select="[slot=title]" /></span>@if (hasCount()) {<span [class]="countClasses()">({{ count }})</span>}</div>@if (actions) {<ng-container [ngTemplateOutlet]="actions" [ngTemplateOutletContext]="actionsContext"></ng-container>}<ng-content select="[slot=actions]" />`,
+  template: `<div [class]="titleRowClasses()"><span [class]="titleClasses()">@if (isTemplate(title)) {<ng-container [ngTemplateOutlet]="templateOf(title)"></ng-container>}@else {{{ textOf(title) }}}<ng-content select="[slot=title]" /></span>@if (hasCount()) {<span [class]="countClasses()">({{ count }})</span>}</div>@if (actions) {<ng-container [ngTemplateOutlet]="actions" [ngTemplateOutletContext]="actionsContext"></ng-container>}<ng-content select="[slot=actions]" /><ng-content></ng-content>`,
 })
 export class KanbanColumnHeader {
   /** Column heading: text, a template reference, or projected content. */

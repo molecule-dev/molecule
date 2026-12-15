@@ -61,6 +61,7 @@
     title,
     platforms = DEFAULT_PLATFORMS,
     size = 'sm',
+    children,
     className,
   }: SocialShareButtonsProps = $props()
 
@@ -131,4 +132,9 @@
       </a>
     {/if}
   {/each}
+  {#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
+  {/if}
 </div>

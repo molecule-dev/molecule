@@ -1,9 +1,67 @@
-import { type Component, For } from 'solid-js'
+import { type Component, For, Show } from 'solid-js'
 
-import { PresentWhileNode, useTranslation } from '@molecule/app-solid'
+import { PresentWhileNode, rendersNode, resolveNode, useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 
-import type { AppShellFooterProps } from './types.js'
+import type {
+  AppShellFooterActionsProps,
+  AppShellFooterBrandProps,
+  AppShellFooterCopyrightProps,
+  AppShellFooterLinksProps,
+  AppShellFooterProps,
+} from './types.js'
+
+/** The left-side brand / copyright container of an {@link AppShellFooter}. */
+export const AppShellFooterBrand: Component<AppShellFooterBrandProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <div
+      class={cm.cn(cm.flex({ align: 'center', gap: 'sm' }), props.className)}
+      data-mol-id={props.dataMolId}
+    >
+      {props.children}
+    </div>
+  )
+}
+
+/** The copyright notice inside an {@link AppShellFooterBrand}. */
+export const AppShellFooterCopyright: Component<AppShellFooterCopyrightProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <span class={cm.cn(cm.textSize('xs'), props.className)} data-mol-id={props.dataMolId}>
+      {props.children}
+    </span>
+  )
+}
+
+/** The footer links navigation region of an {@link AppShellFooter}. */
+export const AppShellFooterLinks: Component<AppShellFooterLinksProps> = (props) => {
+  const { t } = useTranslation()
+  const cm = getClassMap()
+  const navLabel = (): string => t('navChrome.aria.footer', undefined, { defaultValue: 'Footer' })
+  return (
+    <nav
+      aria-label={navLabel()}
+      class={cm.cn(cm.flex({ align: 'center', gap: 'md', wrap: 'wrap' }), props.className)}
+      data-mol-id={props.dataMolId}
+    >
+      {props.children}
+    </nav>
+  )
+}
+
+/** The right-side actions container of an {@link AppShellFooter}. */
+export const AppShellFooterActions: Component<AppShellFooterActionsProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <div
+      class={cm.cn(cm.flex({ align: 'center', gap: 'sm' }), props.className)}
+      data-mol-id={props.dataMolId}
+    >
+      {props.children}
+    </div>
+  )
+}
 
 /**
  * Bottom page footer shell. All content is optional — apps mix and match
@@ -19,7 +77,12 @@ import type { AppShellFooterProps } from './types.js'
 export const AppShellFooter: Component<AppShellFooterProps> = (props) => {
   const { t } = useTranslation()
   const cm = getClassMap()
+  const content = resolveNode(() => props.children)
+  const logoNode = resolveNode(() => props.logo)
+  const copyrightNode = resolveNode(() => props.copyright)
   const links = (): NonNullable<AppShellFooterProps['links']> => props.links ?? []
+  const showLegacyBrand = (): boolean =>
+    !rendersNode(content()) || rendersNode(logoNode()) || rendersNode(copyrightNode())
   /** The links nav region's accessible name (locale-reactive). */
   const navLabel = (): string => t('navChrome.aria.footer', undefined, { defaultValue: 'Footer' })
 
@@ -32,12 +95,14 @@ export const AppShellFooter: Component<AppShellFooterProps> = (props) => {
         props.className,
       )}
     >
-      <div class={cm.flex({ align: 'center', gap: 'sm' })}>
-        {props.logo}
-        <PresentWhileNode node={props.copyright}>
-          {(copyright) => <span class={cm.textSize('xs')}>{copyright()}</span>}
-        </PresentWhileNode>
-      </div>
+      <Show when={showLegacyBrand()}>
+        <div class={cm.flex({ align: 'center', gap: 'sm' })}>
+          {logoNode()}
+          <PresentWhileNode node={copyrightNode()}>
+            {(copyright) => <span class={cm.textSize('xs')}>{copyright()}</span>}
+          </PresentWhileNode>
+        </div>
+      </Show>
       {links().length > 0 && (
         <nav aria-label={navLabel()} class={cm.flex({ align: 'center', gap: 'md', wrap: 'wrap' })}>
           <For each={links()}>
@@ -50,6 +115,7 @@ export const AppShellFooter: Component<AppShellFooterProps> = (props) => {
         </nav>
       )}
       {props.right}
+      {content()}
     </footer>
   )
 }

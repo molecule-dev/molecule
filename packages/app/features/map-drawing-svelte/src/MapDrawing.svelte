@@ -71,6 +71,7 @@
     width = '100%',
     height = 400,
     className,
+    children,
   }: MapDrawingProps = $props()
 
   const cm = getClassMap()
@@ -489,4 +490,9 @@
       {/if}
     </svg>
   </div>
+  {#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
+  {/if}
 </div>

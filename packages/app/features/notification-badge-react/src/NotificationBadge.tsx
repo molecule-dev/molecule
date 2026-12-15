@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 
 import { getClassMap } from '@molecule/app-ui'
 import { Text } from '@molecule/app-ui-react/elements'
@@ -7,6 +7,8 @@ import { variantBackground } from './variantBackground.js'
 
 /** Props for {@link NotificationBadge}. */
 export interface NotificationBadgeProps {
+  /** Content displayed after the count. */
+  children?: ReactNode
   /** Numeric count — renders as a pill. When 0 and `hideOnZero` is true, the badge isn't rendered. */
   count: number
   /** Hide the badge when `count` is 0. Defaults to true. */
@@ -26,6 +28,7 @@ export interface NotificationBadgeProps {
  * @param props - Component props (see {@link NotificationBadgeProps}).
  */
 export function NotificationBadge({
+  children,
   count,
   hideOnZero = true,
   max = 99,
@@ -51,6 +54,7 @@ export function NotificationBadge({
       webStyle={{ minWidth: 20, height: 20 }}
     >
       {display}
+      {children}
     </Text>
   )
 }

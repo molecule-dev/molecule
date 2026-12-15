@@ -49,7 +49,16 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { MedicationRow } = await import('../medication-row.component.js')
+const {
+  MedicationRow,
+  MedicationRowActions,
+  MedicationRowBody,
+  MedicationRowDosage,
+  MedicationRowHeader,
+  MedicationRowInstructions,
+  MedicationRowMeta,
+  MedicationRowName,
+} = await import('../medication-row.component.js')
 
 /** The host template: every prop bound, with no projected content. */
 const TEMPLATE = `<div mol-medication-row [name]="p['name']" [dosage]="p['dosage']" [form]="p['form']" [color]="p['color']" [instructions]="p['instructions']" [prescriber]="p['prescriber']" [supplyDays]="p['supplyDays']" [refills]="p['refills']" [actions]="p['actions']" [className]="p['className']"></div>`
@@ -84,7 +93,16 @@ async function mount(
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [component],
+    imports: [
+      component,
+      MedicationRowBody,
+      MedicationRowHeader,
+      MedicationRowName,
+      MedicationRowDosage,
+      MedicationRowInstructions,
+      MedicationRowMeta,
+      MedicationRowActions,
+    ],
     changeDetection: ChangeDetectionStrategy.Eager,
     template,
   })(
@@ -229,5 +247,31 @@ describe('MedicationRow', () => {
     expect(action()?.parentElement?.getAttribute('class')).toBe('shrink0')
     await m.setProps({ on: false })
     expect(action()).toBeNull()
+  })
+
+  it('renders compound children directly inside the row without legacy wrappers', async () => {
+    const m = await render(
+      { className: 'custom-row' },
+      `<div mol-medication-row [className]="p['className']"><div mol-medication-row-body className="custom-body" dataMolId="med-body"><header mol-medication-row-header><h3 mol-medication-row-name>Metformin</h3><span mol-medication-row-dosage>500mg</span></header><p mol-medication-row-instructions>Take with dinner</p><div mol-medication-row-meta>Dr. Lee</div></div><div mol-medication-row-actions dataMolId="med-actions"><button type="button">Taken</button></div></div>`,
+    )
+    const markup = m.host.innerHTML
+    expect(markup).toContain('custom-row')
+    expect(markup).toContain('custom-body')
+    expect(markup).toContain('data-mol-id="med-body"')
+    expect(markup).toContain('data-mol-id="med-actions"')
+    expect(markup).toContain('Metformin')
+    expect(markup).toContain('500mg')
+    expect(markup).toContain('Take with dinner')
+    expect(markup).toContain('Dr. Lee')
+    expect(markup).toContain('Taken')
+    expect(markup.match(/<h3/g)?.length).toBe(1)
+  })
+
+  it('appends children after legacy medication content', async () => {
+    const m = await render(
+      { name: 'Ibuprofen', dosage: '200mg' },
+      `<div mol-medication-row [name]="p['name']" [dosage]="p['dosage']"><em>Extra note</em></div>`,
+    )
+    expect(m.host.innerHTML).toMatch(/Ibuprofen[\s\S]*200mg[\s\S]*<em>Extra note<\/em>/)
   })
 })

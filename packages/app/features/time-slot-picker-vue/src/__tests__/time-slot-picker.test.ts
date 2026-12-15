@@ -106,4 +106,21 @@ describe('TimeSlotPicker', () => {
     const markup = render({ slots, onSelect: () => {}, className: 'tsp-cls' })
     expect(markup).toContain('tsp-cls')
   })
+
+  it('renders custom children inside the picker', () => {
+    const slotMarkup = render(
+      { slots, onSelect: () => {} },
+      { default: () => [h('p', { 'data-note': 'tz' }, 'All times UTC')] },
+    )
+    expect(slotMarkup).toContain('data-note="tz"')
+    expect(slotMarkup).toContain('All times UTC')
+
+    const propMarkup = render({
+      slots,
+      onSelect: () => {},
+      children: h('p', { 'data-note': 'prop' }, 'UTC prop'),
+    })
+    expect(propMarkup).toContain('data-note="prop"')
+    expect(propMarkup).toContain('UTC prop')
+  })
 })

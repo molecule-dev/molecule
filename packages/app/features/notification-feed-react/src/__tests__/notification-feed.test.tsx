@@ -79,6 +79,18 @@ describe('fmtRelativeShort', () => {
 })
 
 describe('NotificationFeed', () => {
+  it('appends children after the notification rows and merges className on the list', () => {
+    const markup = html(
+      createElement(
+        NotificationFeed,
+        { items: [item('a')], className: 'custom-feed' },
+        createElement('li', null, 'More notifications'),
+      ),
+    )
+    expect(markup).toContain('class="notificationFeedList custom-feed"')
+    expect(markup).toMatch(/<\/li><li>More notifications<\/li><\/ul>$/)
+  })
+
   it('renders each item title, body, and icon', () => {
     const markup = html(createElement(NotificationFeed, { items: [item('a'), item('b')] }))
     expect(markup).toContain('title-a')

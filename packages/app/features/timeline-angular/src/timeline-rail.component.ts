@@ -5,8 +5,16 @@
  */
 
 import { NgTemplateOutlet } from '@angular/common'
-import { Component, TemplateRef } from '@angular/core'
+import { Component, type ElementRef, TemplateRef, ViewChild } from '@angular/core'
 
+import {
+  MolPlacement,
+  placeContent,
+  placeContentBefore,
+  setElementPresent,
+  type SlotReader,
+  usePlacement,
+} from '@molecule/app-angular'
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
@@ -27,23 +35,14 @@ import { getClassMap } from '@molecule/app-ui'
 @Component({
   selector: 'div[mol-timeline-rail]',
   standalone: true,
+  hostDirectives: [MolPlacement],
   imports: [NgTemplateOutlet],
   inputs: ['marker', 'connector', 'className'],
   host: {
     '[class]': 'classes()',
   },
-  template: `<div>
-      @if (markerTemplate(); as marker) {
-        <ng-container [ngTemplateOutlet]="marker" />
-      } @else if (markerText() !== null) {
-        {{ markerText() }}
-      } @else {
-        <span aria-hidden="true">•</span>
-      }
-    </div>
-    @if (hasConnector()) {
-      <div [class]="connectorClasses()" [style]="connectorStyle()"></div>
-    }`,
+  // prettier-ignore
+  template: `<div>@if (markerTemplate(); as marker) {<ng-container [ngTemplateOutlet]="marker" />} @else if (markerText() !== null) {{{ markerText() }}} @else {<span #defaultDot aria-hidden="true">•</span>}<span #projected><ng-content></ng-content></span></div>@if (hasConnector()) {<div [class]="connectorClasses()" [style]="connectorStyle()"></div>}`,
 })
 export class TimelineRail {
   /** Marker for this row, as a template reference or plain text. */
@@ -52,6 +51,16 @@ export class TimelineRail {
   connector?: boolean
   /** Extra classes on the outer wrapper. */
   className?: string
+
+  /** Default dot element, hidden while projected custom marker children are present. */
+  @ViewChild('defaultDot') private defaultDot?: ElementRef<HTMLElement>
+
+  /** Capture point for default projected children (its content renders directly inside the marker box). */
+  @ViewChild('projected', { static: true }) private projected?: ElementRef<HTMLElement>
+
+  constructor() {
+    usePlacement((hasContent) => this.reconcile(hasContent))
+  }
 
   /**
    * The current class map.
@@ -113,5 +122,24 @@ export class TimelineRail {
    */
   connectorStyle(): Record<string, string> {
     return { 'border-left': '1px solid currentColor', opacity: '0.2', 'min-height': '24px' }
+  }
+
+  /**
+   * Unwraps projected children directly into the marker container and suppresses
+   * the default dot whenever custom marker children are projected.
+   *
+   * @param hasContent - Reads whether a slot has content.
+   */
+  private reconcile(hasContent: SlotReader): void {
+    const projected = this.projected?.nativeElement
+    const defaultDot = this.defaultDot?.nativeElement
+    const hasProjected = hasContent(projected)
+    if (hasProjected) {
+      placeContentBefore(projected, projected)
+    } else {
+      placeContent(projected, null)
+    }
+    setElementPresent(projected, false)
+    setElementPresent(defaultDot, !hasProjected)
   }
 }

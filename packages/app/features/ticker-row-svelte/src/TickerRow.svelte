@@ -14,13 +14,19 @@
   break between them would draw whitespace React does not render.
 -->
 <script lang="ts">
-  import { PresentWhileContent, useLocale, useTranslation } from '@molecule/app-svelte'
+  import {
+    ContentOrElse,
+    PresentWhileContent,
+    useLocale,
+    useTranslation,
+  } from '@molecule/app-svelte'
   import { getClassMap } from '@molecule/app-ui'
   import { type CSSStyle, reactStyle } from '@molecule/app-ui-svelte'
 
   import type { TickerRowProps } from './types.js'
 
   let {
+    children,
     symbol,
     name,
     icon,
@@ -42,6 +48,14 @@
   // follows a locale switch (React's `useLocale()`).
   const activeLocale = useLocale()
 
+  let childrenPresent = $state<boolean>()
+  let symbolPresent = $state<boolean>()
+  let namePresent = $state<boolean>()
+  let pricePresent = $state<boolean>()
+
+  const hasField = (value: TickerRowProps['symbol'], present?: boolean): boolean =>
+    typeof value === 'function' ? present !== false : value != null && value !== ''
+
   const clickable = $derived(typeof onClick === 'function')
   const hasChangePct = $derived(changePct !== undefined && Number.isFinite(changePct))
   const positive = $derived(hasChangePct && changePct! > 0)
@@ -59,6 +73,13 @@
         : t('tickerRow.change.flat', {}, { defaultValue: 'Unchanged' }),
   )
   const showChange = $derived(changeDisplay !== undefined || hasChangePct)
+  const hasChildren = $derived(hasField(children, childrenPresent))
+  const hasIdentity = $derived(hasField(symbol, symbolPresent) || hasField(name, namePresent))
+  const showIdentity = $derived(!hasChildren || hasIdentity)
+  const showPricing = $derived(!hasChildren || hasField(price, pricePresent) || showChange)
+  const contentId = $derived(
+    clickable && hasChildren && !hasIdentity ? `${nameId}-content` : undefined,
+  )
   // React's `changeDisplay ?? Intl…format(changePct / 100)`: a defined display
   // wins, else the percentage in the app's active locale (the pair is never
   // both absent when this renders).
@@ -81,6 +102,7 @@
 </script>
 
 <div
+  id={contentId}
   class={cm.cn(
     cm.flex({ align: 'center', gap: 'sm' }),
     cm.sp('py', 2),
@@ -94,7 +116,7 @@
       A sibling of the row's other content, not their wrapper. -->
     <button
       type="button"
-      aria-labelledby={nameId}
+      aria-labelledby={contentId ?? nameId}
       data-mol-id="ticker-row-open"
       onclick={() => onClick?.()}
       class={cm.cn(cm.position('absolute'), cm.inset0, cm.cursorPointer)}
@@ -106,39 +128,49 @@
       {#if typeof icon === 'function'}{@render icon?.()}{:else}{icon}{/if}
     </PresentWhileContent>
   {/if}
-  <div class={cm.cn(cm.flex1, cm.stack(0))}>
-    <!-- The id names the open button (React's `aria-labelledby`). -->
-    <span
-      id={clickable ? nameId : undefined}
-      class={cm.cn(cm.textSize('sm'), cm.fontWeight('bold'))}
-    >
-      {#if typeof symbol === 'function'}{@render symbol?.()}{:else}{symbol}{/if}
-    </span>
-    {#if name}
-      <span class={cm.textSize('xs')}>
-        {#if typeof name === 'function'}{@render name?.()}{:else}{name}{/if}
+  {#if !hasChildren || symbol != null || name != null}
+    <PresentWhileContent present={showIdentity} class={cm.cn(cm.flex1, cm.stack(0))}>
+      <!-- The id names the open button (React's `aria-labelledby`). -->
+      <span
+        id={clickable ? nameId : undefined}
+        class={cm.cn(cm.textSize('sm'), cm.fontWeight('bold'))}
+      >
+        {#if typeof symbol === 'function'}<ContentOrElse bind:present={symbolPresent}
+            >{@render symbol?.()}</ContentOrElse
+          >{:else}{symbol}{/if}
       </span>
-    {/if}
-  </div>
+      {#if name}
+        <span class={cm.textSize('xs')}>
+          {#if typeof name === 'function'}<ContentOrElse bind:present={namePresent}
+              >{@render name?.()}</ContentOrElse
+            >{:else}{name}{/if}
+        </span>
+      {/if}
+    </PresentWhileContent>
+  {/if}
   {#if sparkline}
     <PresentWhileContent class={cm.shrink0}>
       {#if typeof sparkline === 'function'}{@render sparkline?.()}{:else}{sparkline}{/if}
     </PresentWhileContent>
   {/if}
-  <div class={cm.cn(cm.textCenter, cm.stack(0))}>
-    <span class={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'))}>
-      {#if typeof price === 'function'}{@render price?.()}{:else}{price}{/if}
-    </span>
-    {#if showChange}
-      <span class={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'), colorClass)}
-        ><span aria-hidden="true">{arrow}</span><span class={cm.cn(cm.srOnly)}
-          ><!-- The direction in words for screen readers; the arrow is read
-          aloud as a glyph otherwise. -->{directionLabel}</span
-        >&#32;{#if typeof changeDisplay === 'function'}{@render changeDisplay?.()}{:else}{changeDisplay ??
-            formatted}{/if}</span
-      >
-    {/if}
-  </div>
+  {#if !hasChildren || price != null || showChange}
+    <PresentWhileContent present={showPricing} class={cm.cn(cm.textCenter, cm.stack(0))}>
+      <span class={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'))}>
+        {#if typeof price === 'function'}<ContentOrElse bind:present={pricePresent}
+            >{@render price?.()}</ContentOrElse
+          >{:else}{price}{/if}
+      </span>
+      {#if showChange}
+        <span class={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'), colorClass)}
+          ><span aria-hidden="true">{arrow}</span><span class={cm.cn(cm.srOnly)}
+            ><!-- The direction in words for screen readers; the arrow is read
+            aloud as a glyph otherwise. -->{directionLabel}</span
+          >&#32;{#if typeof changeDisplay === 'function'}{@render changeDisplay?.()}{:else}{changeDisplay ??
+              formatted}{/if}</span
+        >
+      {/if}
+    </PresentWhileContent>
+  {/if}
   {#if meta}
     <!-- Raised above the open button in its positioned wrapper while the row
       is clickable, so a click on its content lands here and keeps its own
@@ -149,4 +181,7 @@
       {#if typeof meta === 'function'}{@render meta?.()}{:else}{meta}{/if}
     </PresentWhileContent>
   {/if}
+  {#if typeof children === 'function'}<ContentOrElse bind:present={childrenPresent}
+      >{@render children?.()}</ContentOrElse
+    >{:else if children !== undefined && children !== null}{children}{/if}
 </div>

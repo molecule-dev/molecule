@@ -93,7 +93,66 @@ export const tickerRowFeature: FeatureCases = {
           props: { symbol: 'X', price: '$1', changePct: 2 },
           interactions: [{ type: 'props', props: { changeDisplay: '+$0.50' } }],
         },
+        {
+          name: 'children compose the row without legacy wrappers',
+          props: { className: 'custom-row' },
+          children: [
+            {
+              component: 'TickerRowIcon',
+              children: [{ tag: 'span', attrs: { 'data-icon': '' }, children: ['₿'] }],
+            },
+            {
+              component: 'TickerRowBody',
+              children: [
+                { component: 'TickerRowSymbol', children: ['BTC'] },
+                { component: 'TickerRowName', children: ['Bitcoin'] },
+              ],
+            },
+            {
+              component: 'TickerRowSparkline',
+              children: [{ tag: 'svg', attrs: { 'data-spark': '' } }],
+            },
+            {
+              component: 'TickerRowQuote',
+              children: [
+                { component: 'TickerRowPrice', children: ['$67,000'] },
+                { component: 'TickerRowChange', children: ['+3.21%'] },
+              ],
+            },
+            { component: 'TickerRowMeta', children: ['$1.3T'] },
+          ],
+        },
+        {
+          name: 'custom children follow legacy ticker content',
+          props: { symbol: 'ETH', price: '$3,100' },
+          children: [{ tag: 'em', children: ['Staked'] }],
+        },
+        {
+          name: 'composed content names the open button',
+          children: [{ component: 'TickerRowSymbol', children: ['Open Bitcoin'] }],
+          callbacks: ['onClick'],
+          interactions: [{ type: 'click', selector: openSelector }],
+        },
+        {
+          name: 'adding and removing children restores the original row',
+          interactions: [
+            { type: 'children', children: [{ tag: 'em', children: ['Live'] }] },
+            { type: 'children', children: [] },
+          ],
+        },
       ],
     },
+    ...['Icon', 'Body', 'Symbol', 'Name', 'Sparkline', 'Quote', 'Price', 'Change', 'Meta'].map(
+      (region) => ({
+        component: `TickerRow${region}`,
+        cases: [
+          {
+            name: 'renders children with className and dataMolId',
+            props: { className: 'custom-region', dataMolId: 'ticker-region' },
+            children: [{ tag: 'strong', children: [region] }],
+          },
+        ],
+      }),
+    ),
   ],
 }

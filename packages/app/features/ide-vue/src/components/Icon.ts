@@ -14,9 +14,10 @@
  * @module
  */
 
-import { defineComponent, h, type PropType, type VNode } from 'vue'
+import { defineComponent, h, normalizeClass, type PropType, type VNode } from 'vue'
 
 import { getIcon, type IconName } from '@molecule/app-icons'
+import { getClassMap, hasClassMap } from '@molecule/app-ui'
 
 /**
  * Props for {@link Icon}.
@@ -46,6 +47,8 @@ export const Icon = defineComponent({
   name: 'Icon',
   inheritAttrs: false,
   props: {
+    /** Class name forwarded to the root `<svg>`. */
+    className: String,
     /** Name of the glyph to look up in the bonded icon set (e.g. `'sync'`). */
     name: {
       type: String as PropType<IconName>,
@@ -57,17 +60,13 @@ export const Icon = defineComponent({
       required: false,
       default: 16,
     },
-    /** Class name forwarded to the root `<svg>`. */
-    className: {
-      type: String,
-      required: false,
-      default: undefined,
-    },
   },
   setup(props, { attrs }) {
     return (): VNode => {
       const icon = getIcon(props.name)
       const viewBox = icon.viewBox || '0 0 20 20'
+      const classes = normalizeClass([props.className, attrs.class])
+      const rootClass = (hasClassMap() ? getClassMap().cn(classes) : classes) || undefined
 
       if (icon.svg) {
         return h('svg', {
@@ -75,9 +74,9 @@ export const Icon = defineComponent({
           height: props.size,
           viewBox,
           fill: icon.fill || 'none',
-          class: props.className,
           innerHTML: icon.svg,
           ...attrs,
+          class: rootClass,
         })
       }
 
@@ -98,8 +97,8 @@ export const Icon = defineComponent({
                 'stroke-linejoin': icon.strokeLinejoin,
               }
             : {}),
-          class: props.className,
           ...attrs,
+          class: rootClass,
         },
         icon.paths.map((p, i) =>
           h('path', {

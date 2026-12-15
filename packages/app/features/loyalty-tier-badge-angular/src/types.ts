@@ -37,4 +37,6 @@ export interface LoyaltyTierBadgeProps {
   dataMolId?: string
   /** Extra classes appended via the ClassMap `cn()` helper. */
   className?: string
+  /** Optional content projected inside the badge body column. */
+  children?: unknown
 }

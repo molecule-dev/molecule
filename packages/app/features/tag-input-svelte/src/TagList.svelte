@@ -19,6 +19,7 @@
     class: listClassName,
     itemClassName,
     renderTag,
+    children,
     ...listProps
   }: TagListProps = $props()
 
@@ -38,5 +39,5 @@
         <TagChip>{tag}</TagChip>
       {/if}
     </li>
-  {/each}
+  {/each}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </ul>

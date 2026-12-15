@@ -49,7 +49,14 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { LeaderboardList } = await import('../leaderboard-list.component.js')
+const {
+  LeaderboardList,
+  LeaderboardListActions,
+  LeaderboardListBody,
+  LeaderboardListEmptyState,
+  LeaderboardListHeader,
+  LeaderboardListTitle,
+} = await import('../index.js')
 
 /** A mounted spec host: its DOM, a props setter, and a teardown. */
 interface Mounted {
@@ -66,7 +73,7 @@ interface Mounted {
  * exactly the way an Angular app would write it.
  *
  * @param template - The host template (the component element + projected content).
- * @param component - The component class under test.
+ * @param imports - The component classes under test.
  * @param props - The props object the template reads as `p['name']`.
  * @returns The mounted host.
  */
@@ -75,13 +82,13 @@ let hostCount = 0
 
 async function mount(
   template: string,
-  component: Type<unknown>,
+  imports: Type<unknown>[],
   props: Record<string, unknown> = {},
 ): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [component],
+    imports,
     changeDetection: ChangeDetectionStrategy.Eager,
     // Angular derives a component id from the definition, so two mounts of the
     // same selector collide (NG0912); the extra host attribute separates them.
@@ -132,7 +139,14 @@ const mounted: Mounted[] = []
 const render = async (content: string, props: Record<string, unknown> = {}): Promise<Mounted> => {
   const m = await mount(
     `<div mol-leaderboard-list [className]="p['className']">${content}</div>`,
-    LeaderboardList as Type<unknown>,
+    [
+      LeaderboardList,
+      LeaderboardListActions,
+      LeaderboardListBody,
+      LeaderboardListEmptyState,
+      LeaderboardListHeader,
+      LeaderboardListTitle,
+    ],
     props,
   )
   mounted.push(m)
@@ -205,5 +219,46 @@ describe('LeaderboardList', () => {
       .filter((c) => c.length > 0)
       .sort()
     expect(classes).toEqual(['ll-cls', 'stack'])
+  })
+
+  it('composes header, title, actions, and body as direct regions', async () => {
+    const m = await render(
+      `<header mol-leaderboard-list-header className="header-extra" dataMolId="ranking-header">
+         <h3 mol-leaderboard-list-title className="title-extra" dataMolId="ranking-title">Leaderboard</h3>
+         <div mol-leaderboard-list-actions className="actions-extra" dataMolId="ranking-actions">This week</div>
+       </header>
+       <div mol-leaderboard-list-body className="body-extra" dataMolId="ranking-body">Ada</div>`,
+      { className: 'list-extra' },
+    )
+    expect(m.host.querySelector('.stack.list-extra')).not.toBeNull()
+    expect(m.host.querySelector('.list-extra > header.flex.header-extra')).not.toBeNull()
+    expect(m.host.querySelector('header > h3.textSize.fontWeight.title-extra')?.textContent).toBe(
+      'Leaderboard',
+    )
+    expect(
+      m.host.querySelector('header > .actions-extra[data-mol-id="ranking-actions"]')?.textContent,
+    ).toBe('This week')
+    expect(
+      m.host.querySelector('.list-extra > .stack.body-extra[data-mol-id="ranking-body"]')
+        ?.textContent,
+    ).toBe('Ada')
+
+    const row = await render('<div data-row><h3 mol-leaderboard-list-title>Row heading</h3></div>')
+    expect(
+      row.host.querySelector('[mol-leaderboard-list] > .stack > [data-row] > h3')?.textContent,
+    ).toBe('Row heading')
+  })
+
+  it('renders a composed empty state beside legacy header content', async () => {
+    const m = await render(
+      `<span slot="title">Top players</span><span slot="actions">This week</span>
+       <p slot="emptyState">Legacy empty state</p>
+       <div mol-leaderboard-list-empty-state className="empty-extra" dataMolId="ranking-empty">No ranked players</div>`,
+    )
+    expect(m.host.querySelector('header')?.textContent).toBe('Top playersThis week')
+    expect(
+      m.host.querySelector('header + .empty-extra[data-mol-id="ranking-empty"]')?.textContent,
+    ).toBe('No ranked players')
+    expect(m.host.textContent).not.toContain('Legacy empty state')
   })
 })

@@ -171,4 +171,21 @@ describe('PaginationBar', () => {
     const container = mount({ ...base, className: 'pb-cls' })
     expect(container.innerHTML).toContain('pb-cls')
   })
+
+  it('renders children inside the pagination bar', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <PaginationBar {...base}>
+            <span data-jump="1">Jump to</span>
+          </PaginationBar>
+        ),
+        container,
+      ),
+    )
+    expect(container.innerHTML).toContain('data-jump="1"')
+    expect(container.innerHTML).toContain('Jump to')
+  })
 })

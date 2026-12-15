@@ -39,6 +39,7 @@ export function NpsDistribution({
   showScore = true,
   detractorMax = 6,
   passiveMax = 8,
+  children,
   className,
   dataMolId,
 }: NpsDistributionProps): React.ReactElement {
@@ -166,6 +167,7 @@ export function NpsDistribution({
           </Text>
         </Box>
       ) : null}
+      {children}
     </Box>
   )
 }

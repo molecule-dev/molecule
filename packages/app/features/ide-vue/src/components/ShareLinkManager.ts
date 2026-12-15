@@ -50,6 +50,7 @@ import { getLogger } from '@molecule/app-logger'
 import { getClassMap } from '@molecule/app-ui'
 import { useHttpClient, useThemeMode, useTranslation } from '@molecule/app-vue'
 
+import { childrenProp, content } from '../composition.js'
 import { useCoarsePointer, useNarrowViewport } from '../hooks/useViewport.js'
 import { Icon } from './Icon.js'
 
@@ -65,6 +66,10 @@ function pageOrigin(): string {
 
 /** Props for {@link ShareLinkManager} — the React prop names, React's own contract. */
 export interface ShareLinkManagerProps {
+  /** Additional content rendered in the component. */
+  children?: VNodeChild
+  /** Extra classes on the component root. */
+  className?: string
   /** The project whose public link is managed. */
   projectId: string
   /**
@@ -113,6 +118,8 @@ export const ShareLinkManager = defineComponent({
   name: 'ShareLinkManager',
   inheritAttrs: false,
   props: {
+    className: String,
+    children: childrenProp,
     /** The project whose public link is managed. */
     projectId: { type: String, required: true },
     /** Umbrella default for {@link ShareLinkManagerProps.canCreate} and `canRevoke`. */
@@ -148,7 +155,7 @@ export const ShareLinkManager = defineComponent({
       default: undefined,
     },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const http = useHttpClient()
     const { t } = useTranslation()
@@ -312,8 +319,14 @@ export const ShareLinkManager = defineComponent({
       if (loading.value)
         return h(
           'div',
-          { 'data-mol-id': 'share-links-loading', class: cm.cn(cm.textMuted, cm.textSize('sm')) },
-          [t('ide.chat.share.loading', undefined, { defaultValue: 'Loading…' })],
+          {
+            'data-mol-id': 'share-links-loading',
+            class: cm.cn(cm.textMuted, cm.textSize('sm'), props.className),
+          },
+          [
+            t('ide.chat.share.loading', undefined, { defaultValue: 'Loading…' }),
+            ...content(slots.default, props.children),
+          ],
         )
 
       const hasLink = links.value.length > 0
@@ -501,6 +514,7 @@ export const ShareLinkManager = defineComponent({
         'div',
         {
           'data-mol-id': 'share-links',
+          class: cm.cn(props.className) || undefined,
           style: { display: 'flex', flexDirection: 'column', gap: '10px' },
         },
         [
@@ -518,6 +532,7 @@ export const ShareLinkManager = defineComponent({
                 [error.value],
               )
             : null,
+          ...content(slots.default, props.children),
         ],
       )
     }

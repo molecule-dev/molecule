@@ -99,6 +99,7 @@ export const RatingForm = defineComponent({
     commentPlaceholder: String,
     submitLabel: null,
     className: String,
+    children: null,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -222,6 +223,11 @@ export const RatingForm = defineComponent({
       )
 
       const title = nodeOrSlot(props.title, slots.title)
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
 
       return h('form', { onSubmit: handle, class: cm.cn(cm.stack(3), props.className) }, [
         ...(title.length
@@ -262,6 +268,7 @@ export const RatingForm = defineComponent({
           rows: 4,
           'aria-label': t('rating.comment', {}, { defaultValue: 'Comment' }),
         }),
+        ...defaultChildren,
         h(
           Button,
           {

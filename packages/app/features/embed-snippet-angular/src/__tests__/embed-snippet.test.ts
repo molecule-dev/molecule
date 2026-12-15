@@ -54,7 +54,7 @@ interface Mounted {
  * @param props - The props object the template reads as `p['name']`.
  * @returns The mounted host.
  */
-async function mount(props: Record<string, unknown> = {}): Promise<Mounted> {
+async function mount(props: Record<string, unknown> = {}, content = ''): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
@@ -73,7 +73,7 @@ async function mount(props: Record<string, unknown> = {}): Promise<Mounted> {
       [className]="p['className']"
       [onChange]="p['onChange']"
       [onCopy]="p['onCopy']"
-    ></section>`,
+    >${content}</section>`,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -112,8 +112,8 @@ const mounted: Mounted[] = []
  * @param props - The component's props.
  * @returns The mounted host.
  */
-const render = async (props: Record<string, unknown> = {}): Promise<Mounted> => {
-  const m = await mount(props)
+const render = async (props: Record<string, unknown> = {}, content = ''): Promise<Mounted> => {
+  const m = await mount(props, content)
   mounted.push(m)
   return m
 }
@@ -336,5 +336,14 @@ describe('<EmbedSnippet>', () => {
     const m = await render({ template: TEMPLATE, className: 'my-extra-class' })
     const panel = m.host.querySelector('[data-mol-id="embed-snippet"]') as HTMLElement
     expect(panel.className).toContain('my-extra-class')
+  })
+
+  it('renders children inside the panel root', async () => {
+    const m = await render({ template: TEMPLATE }, '<span data-child="note">Hint</span>')
+    const panel = m.host.querySelector('[data-mol-id="embed-snippet"]') as HTMLElement
+    const child = panel.querySelector('[data-child="note"]') as HTMLElement
+    expect(child).not.toBeNull()
+    expect(child.textContent).toBe('Hint')
+    expect(child.parentElement).toBe(panel)
   })
 })

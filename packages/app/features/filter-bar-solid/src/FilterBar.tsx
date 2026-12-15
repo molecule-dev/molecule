@@ -162,6 +162,7 @@ export const FilterBar: Component<FilterBarProps> = (props) => {
         </Button>
       </Show>
       {props.actions}
+      {props.children}
     </div>
   )
 }

@@ -41,4 +41,8 @@ export interface PlanUpdatedProps {
    * know is configured, or a manual back-office flow).
    */
   verify?: boolean
+  /** Additional content projected after the page's built-in content. */
+  children?: unknown
+  /** Additional classes on the page root. */
+  className?: string
 }

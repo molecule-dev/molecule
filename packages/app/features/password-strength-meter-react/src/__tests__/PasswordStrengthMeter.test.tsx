@@ -102,6 +102,22 @@ describe('scorePassword', () => {
 })
 
 describe('<PasswordStrengthMeter>', () => {
+  it('renders children below the meter and merges className on the root', () => {
+    const { container } = render(
+      <Wrap>
+        <PasswordStrengthMeter password="" showChecklist className="custom-meter">
+          <span>Password guidance</span>
+        </PasswordStrengthMeter>
+      </Wrap>,
+    )
+    const root = container.querySelector('[data-mol-id="password-strength-meter"]')
+    expect(root?.classList.value).toBe('stack custom-meter')
+    expect(root?.lastElementChild?.outerHTML).toBe('<span>Password guidance</span>')
+    expect(root?.lastElementChild?.previousElementSibling?.getAttribute('data-mol-id')).toBe(
+      'password-strength-meter-checklist',
+    )
+  })
+
   it('renders five segments with role=progressbar', () => {
     const { container } = render(
       <Wrap>

@@ -53,6 +53,8 @@ export interface FeatureFlagRowProps {
   flag: FeatureFlag
   /** Called when an environment toggles. */
   onToggle: (flagKey: string, envId: string, next: boolean) => void
+  /** Optional custom content projected inside the row. */
+  children?: unknown
   /** Extra classes. */
   className?: string
 }

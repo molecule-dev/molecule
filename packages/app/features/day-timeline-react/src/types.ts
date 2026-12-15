@@ -46,4 +46,9 @@ export interface DayTimelineProps {
   dataMolId?: string
   /** Extra classes appended via the ClassMap `cn()` helper. */
   className?: string
+  /**
+   * Extra content inside the timeline's root, after the event rail (a legend,
+   * an add-event row). Omitted: nothing extra renders.
+   */
+  children?: ReactNode
 }

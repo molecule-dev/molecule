@@ -27,7 +27,8 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-const { JobListingRow } = await import('../JobListingRow.js')
+const { JobListingRow, JobListingRowActions, JobListingRowBody, JobListingRowTitle } =
+  await import('../JobListingRow.js')
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(el)
 
@@ -63,6 +64,79 @@ const openButton = (host: HTMLElement): HTMLButtonElement =>
   host.querySelector('button[data-mol-id="job-listing-row-open"]')!
 
 describe('JobListingRow', () => {
+  it('renders children directly in the styled row without legacy fields', () => {
+    const row = mount({ children: 'Custom listing', className: 'custom-row' }).firstElementChild!
+    expect(row.textContent).toBe('Custom listing')
+    expect(row.childElementCount).toBe(0)
+    expect(row.classList.contains('custom-row')).toBe(true)
+    expect(row.classList.contains('flex')).toBe(true)
+  })
+
+  it('renders legacy fields alongside children', () => {
+    const row = mount({
+      title: 'Engineer',
+      company: 'Acme',
+      children: 'Custom listing',
+    }).firstElementChild!
+    expect(row.querySelector('h3')?.textContent).toBe('Engineer')
+    expect(row.textContent).toBe('EngineerAcmeCustom listing')
+    expect(row.lastChild?.textContent).toBe('Custom listing')
+  })
+
+  it('uses a composed title to name the open button and keeps actions clickable', () => {
+    const open = vi.fn()
+    const apply = vi.fn()
+    const host = mount({
+      onClick: open,
+      children: [
+        createElement(
+          JobListingRowBody,
+          { key: 'body' },
+          createElement(
+            JobListingRowTitle,
+            { className: 'custom-title', dataMolId: 'listing-title' },
+            'Senior Engineer',
+          ),
+        ),
+        createElement(
+          JobListingRowActions,
+          { key: 'actions', dataMolId: 'listing-actions' },
+          createElement('button', { type: 'button', onClick: apply }, 'Apply'),
+        ),
+      ],
+    })
+    const title = host.querySelector('h3[data-mol-id="listing-title"]')
+    const button = openButton(host)
+    expect(title?.textContent).toBe('Senior Engineer')
+    expect(title?.classList.contains('custom-title')).toBe(true)
+    expect(title?.classList.contains('fontWeight')).toBe(true)
+    expect(
+      document.getElementById(button.getAttribute('aria-labelledby') ?? '')?.contains(title),
+    ).toBe(true)
+    const actions = host.querySelector('[data-mol-id="listing-actions"]')
+    expect(actions?.classList.contains('position')).toBe(true)
+    actions?.querySelector('button')?.click()
+    expect(apply).toHaveBeenCalledOnce()
+    expect(open).not.toHaveBeenCalled()
+    button.click()
+    expect(open).toHaveBeenCalledOnce()
+  })
+
+  it('uses a default accessible name for clickable rows with arbitrary children', () => {
+    const button = openButton(mount({ onClick: vi.fn(), children: 'Custom listing' }))
+    expect(
+      document.getElementById(button.getAttribute('aria-labelledby') ?? '')?.textContent,
+    ).toContain('Custom listing')
+  })
+
+  it('uses ariaLabel for clickable rows with arbitrary children', () => {
+    const button = openButton(
+      mount({ onClick: vi.fn(), ariaLabel: 'Open listing', children: 'Custom listing' }),
+    )
+    expect(button.getAttribute('aria-label')).toBe('Open listing')
+    expect(button.hasAttribute('aria-labelledby')).toBe(false)
+  })
+
   it('renders the title inside an <h3>', () => {
     const markup = html(createElement(JobListingRow, { title: 'Senior Engineer' }))
     expect(markup).toContain('<h3')

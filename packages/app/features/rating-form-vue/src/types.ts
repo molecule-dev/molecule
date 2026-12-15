@@ -27,4 +27,6 @@ export interface RatingFormProps {
   submitLabel?: VNodeChild
   /** Extra classes. */
   className?: string
+  /** Optional custom form content rendered between the comment field and submit button. */
+  children?: VNodeChild
 }

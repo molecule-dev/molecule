@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 
 import { getClassMap } from '@molecule/app-ui'
 import { Box, Pressable, Text } from '@molecule/app-ui-react/elements'
@@ -15,7 +15,10 @@ export interface MessageReaction {
 
 /** Props for {@link MessageReactions}. */
 export interface MessageReactionsProps {
-  reactions: MessageReaction[]
+  /** Composable children rendered inside the reactions row. */
+  children?: ReactNode
+  /** Reaction chips to render (optional when composing with `children`). */
+  reactions?: MessageReaction[]
   /** Called when a reaction chip is toggled. */
   onToggle?: (emoji: string) => void
   /** Called when the "+" button is clicked. */
@@ -31,7 +34,8 @@ export interface MessageReactionsProps {
  * @param props - Component props (see {@link MessageReactionsProps}).
  */
 export function MessageReactions({
-  reactions,
+  children,
+  reactions = [],
   onToggle,
   onAdd,
   className,
@@ -71,6 +75,7 @@ export function MessageReactions({
           +
         </Pressable>
       )}
+      {children}
     </Box>
   )
 }

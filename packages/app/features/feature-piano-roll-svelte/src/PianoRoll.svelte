@@ -38,6 +38,7 @@
     onNoteMove,
     onNoteResize,
     onNoteDelete,
+    children,
     className,
   }: PianoRollProps = $props()
 
@@ -631,4 +632,5 @@
       </div>
     {/each}
   </div>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

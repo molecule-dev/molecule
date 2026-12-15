@@ -54,40 +54,50 @@ export const SegmentedControl = defineComponent({
       required: true,
     },
     className: String,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
 
-    return (): VNode =>
-      h(
+    return (): VNode => {
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      return h(
         'div',
         {
           role: 'tablist',
           class: cm.cn(cm.tabsList({ variant: 'solid-rounded', size: 'sm' }), props.className),
         },
-        props.options.map((opt) =>
-          h(
-            'button',
-            {
-              key: opt.value,
-              type: 'button',
-              role: 'tab',
-              'aria-selected': opt.value === props.value ? 'true' : 'false',
-              // `tabsTrigger` keys its selected styling off `data-state`.
-              'data-state': opt.value === props.value ? 'active' : 'inactive',
-              'data-mol-id': opt.dataMolId,
-              onClick: () => {
-                props.onChange(opt.value)
+        [
+          ...props.options.map((opt) =>
+            h(
+              'button',
+              {
+                key: opt.value,
+                type: 'button',
+                role: 'tab',
+                'aria-selected': opt.value === props.value ? 'true' : 'false',
+                // `tabsTrigger` keys its selected styling off `data-state`.
+                'data-state': opt.value === props.value ? 'active' : 'inactive',
+                'data-mol-id': opt.dataMolId,
+                onClick: () => {
+                  props.onChange(opt.value)
+                },
+                class: cm.cn(
+                  cm.tabsTrigger({ variant: 'solid-rounded', size: 'sm' }),
+                  cm.fontWeight('semibold'),
+                  cm.touchTargetCompact,
+                ),
               },
-              class: cm.cn(
-                cm.tabsTrigger({ variant: 'solid-rounded', size: 'sm' }),
-                cm.fontWeight('semibold'),
-                cm.touchTargetCompact,
-              ),
-            },
-            childrenOf(opt.label),
+              childrenOf(opt.label),
+            ),
           ),
-        ),
+          ...defaultChildren,
+        ],
       )
+    }
   },
 })

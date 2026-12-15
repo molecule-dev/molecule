@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSimpleI18nProvider } from '@molecule/app-i18n'
 import { I18nProvider } from '@molecule/app-react'
 import { setClassMap, type UIClassMap } from '@molecule/app-ui'
+import { G } from '@molecule/app-ui-react/elements'
 
 import { AnimationCanvas } from '../AnimationCanvas.js'
 import type { AnimationKeyframe } from '../types.js'
@@ -243,5 +244,43 @@ describe('<AnimationCanvas>', () => {
     expect(groups.length).toBeGreaterThanOrEqual(1)
     const a = container.querySelector('[data-mol-id="animation-canvas-shape-a"]')!
     expect(a.getAttribute('opacity')).toBe('1')
+  })
+
+  it('renders children inside the canvas', () => {
+    const keyframes: AnimationKeyframe[] = [
+      { time: 0, state: [oneShape('a', 0, 0)] },
+      { time: 1, state: [oneShape('a', 100, 0)] },
+    ]
+    const { container } = render(
+      <Wrap>
+        <AnimationCanvas keyframes={keyframes} currentTime={0} width={400} height={200}>
+          <G data-mol-id="custom-overlay" />
+        </AnimationCanvas>
+      </Wrap>,
+    )
+    const root = container.querySelector('[data-mol-id="animation-canvas"]')!
+    const overlay = root.querySelector('[data-mol-id="custom-overlay"]')
+    expect(overlay).not.toBeNull()
+    expect(overlay?.parentElement).toBe(root)
+  })
+
+  it('merges className onto the root svg', () => {
+    const keyframes: AnimationKeyframe[] = [
+      { time: 0, state: [oneShape('a', 0, 0)] },
+      { time: 1, state: [oneShape('a', 100, 0)] },
+    ]
+    const { container } = render(
+      <Wrap>
+        <AnimationCanvas
+          keyframes={keyframes}
+          currentTime={0}
+          width={400}
+          height={200}
+          className="custom-canvas"
+        />
+      </Wrap>,
+    )
+    const root = container.querySelector('[data-mol-id="animation-canvas"]')!
+    expect(root.getAttribute('class')?.split(/\s+/)).toContain('custom-canvas')
   })
 })

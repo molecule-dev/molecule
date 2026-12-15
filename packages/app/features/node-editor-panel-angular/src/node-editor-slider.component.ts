@@ -40,7 +40,17 @@ let nextSliderId = 0
   selector: 'div[mol-node-editor-slider]',
   standalone: true,
   hostDirectives: [MolPlacement],
-  inputs: ['label', 'value', 'onChange', 'min', 'max', 'step', 'valueDisplay'],
+  inputs: [
+    'label',
+    'value',
+    'onChange',
+    'min',
+    'max',
+    'step',
+    'valueDisplay',
+    'children',
+    'className',
+  ],
   host: {
     '[class]': 'classes()',
   },
@@ -71,7 +81,7 @@ let nextSliderId = 0
       type="range"
       [attr.value]="value"
       (change)="handleChange($event)"
-    />`,
+    /><ng-content></ng-content>`,
 })
 export class NodeEditorSlider {
   /** Slider label — a string input, or `[slot=label]` projected content. */
@@ -88,6 +98,10 @@ export class NodeEditorSlider {
   step?: number
   /** Value chip override — a string input, or `[slot=valueDisplay]` projected content. */
   valueDisplay?: unknown
+  /** Optional extra content is projected; the input is accepted for prop parity. */
+  children?: unknown
+  /** Extra classes merged onto the root wrapper. */
+  className?: string
 
   /**
    * The range input's id, which the label's `for` names (React derives it
@@ -193,7 +207,7 @@ export class NodeEditorSlider {
    * @returns The class string.
    */
   classes(): string {
-    return this.cm().stack(3)
+    return this.cm().cn(this.cm().stack(3), this.className)
   }
 
   /**

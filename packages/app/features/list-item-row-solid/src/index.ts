@@ -2,9 +2,14 @@
  * Solid generic list-item row.
  *
  * Exports `<ListItemRow>` — leading slot (icon/avatar/thumbnail) + up to three
- * text lines (title / subtitle / metadata) + right-side actions. Props: `title`,
- * `subtitle?`, `metadata?`, `leading?`, `actions?`, `onClick?`, `selected?`,
- * `disabled?`, `density?` (`'comfortable'` default | `'compact'`), `className?`.
+ * text lines (title / subtitle / metadata) + right-side actions. Pass `children`
+ * to compose custom row content without legacy slot props, or combine with
+ * `ListItemRowLeading`, `ListItemRowBody`, `ListItemRowTitle`,
+ * `ListItemRowSubtitle`, `ListItemRowMetadata`, and `ListItemRowActions` (each
+ * accepts `children`, `className`, and `dataMolId`). Props: `children?`,
+ * `title?`, `subtitle?`, `metadata?`, `leading?`, `actions?`, `onClick?`,
+ * `selected?`, `disabled?`, `density?` (`'comfortable'` default | `'compact'`),
+ * `className?`.
  * Use for nav lists, mobile menus, search results, picker dialogs, inbox threads.
  * For table rows use `<RowWithActions>` from `@molecule/app-data-table-ui-solid`
  * instead — this component is not a `<tr>`. It is the Solid counterpart of

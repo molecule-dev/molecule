@@ -58,6 +58,7 @@ vi.mock('@molecule/app-ui-svelte', async (importOriginal) => {
 })
 
 import IntegrationCard from '../IntegrationCard.svelte'
+import ComposedCard from './stubs/ComposedCard.svelte'
 
 /** A snippet rendering the given markup, the way a caller fills a node prop. */
 const raw = (html: string): Snippet => createRawSnippet(() => ({ render: () => html }))
@@ -85,6 +86,41 @@ const render = (props: Record<string, unknown>): string => {
 }
 
 describe('IntegrationCard', () => {
+  it('renders styled compound children directly inside the card', () => {
+    const target = document.createElement('div')
+    mounted.push(mount(ComposedCard, { target }))
+    flushSync()
+    const card = target.firstElementChild!
+    expect(card.classList.contains('card-style')).toBe(true)
+    const regions = [...card.children]
+    expect(
+      regions.map((region) => [
+        region.localName,
+        region.getAttribute('data-mol-id'),
+        region.textContent?.trim(),
+      ]),
+    ).toEqual([
+      ['div', 'Icon', 'Icon'],
+      ['div', 'Body', 'Body'],
+      ['h3', 'Title', 'Title'],
+      ['p', 'Description', 'Description'],
+      ['div', 'Actions', 'Actions'],
+    ])
+    for (const [index, region] of regions.entries()) {
+      expect(region.classList.contains('region-style')).toBe(true)
+      expect(
+        region.classList.contains(['shrink0', 'flex1', 'textSize', 'textSize', 'flex'][index]!),
+      ).toBe(true)
+    }
+  })
+
+  it('keeps legacy content alongside composed children', () => {
+    const markup = render({ title: 'Calendar', children: raw('<strong>Details</strong>') })
+    expect(markup).toContain('Calendar')
+    expect(markup).toContain('Not connected')
+    expect(markup).toContain('<strong>Details</strong>')
+  })
+
   it('renders the title inside an <h3>', () => {
     const markup = render({ title: 'Slack' })
     expect(markup).toContain('<h3')

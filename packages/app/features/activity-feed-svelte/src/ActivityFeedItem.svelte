@@ -18,7 +18,7 @@
 
   import type { ActivityFeedItemProps } from './types.js'
 
-  let { item, className }: ActivityFeedItemProps = $props()
+  let { item, className, children }: ActivityFeedItemProps = $props()
 
   const cm = $derived(getClassMap())
 
@@ -81,4 +81,5 @@
         {#if isSnippet(item.body)}{@render item.body?.()}{:else}{textOf(item.body)}{/if}
       </div>{/if}
   </div>
+  {@render children?.()}
 </article>

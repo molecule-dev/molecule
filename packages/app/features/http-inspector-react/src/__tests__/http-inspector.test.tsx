@@ -124,4 +124,16 @@ describe('HttpInspector', () => {
     const markup = html(createElement(HttpInspector, { ...base, className: 'hi-cls' }))
     expect(markup).toContain('hi-cls')
   })
+
+  it('renders children inside the inspector', () => {
+    const markup = html(
+      createElement(
+        HttpInspector,
+        base,
+        createElement('span', { 'data-child': '' }, 'Extra panel'),
+      ),
+    )
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Extra panel')
+  })
 })

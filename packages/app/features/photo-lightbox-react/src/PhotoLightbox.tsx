@@ -27,6 +27,10 @@ export interface PhotoLightboxProps {
   initialIndex?: number
   /** Called whenever the active index changes. */
   onIndexChange?: (index: number) => void
+  /** Additional content below the photo counter. */
+  children?: ReactNode
+  /** Additional classes on the dialog. */
+  className?: string
 }
 
 /**
@@ -40,6 +44,8 @@ export function PhotoLightbox({
   onClose = () => {},
   initialIndex = 0,
   onIndexChange,
+  children,
+  className,
 }: PhotoLightboxProps): JSX.Element | null {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -78,6 +84,7 @@ export function PhotoLightbox({
       onClose={onClose}
       onKeyDown={navigate}
       size="full"
+      className={className}
       closeLabel={t('lightbox.close', {}, { defaultValue: 'Close' })}
       aria-label={
         photo.alt ??
@@ -153,6 +160,7 @@ export function PhotoLightbox({
       >
         {index + 1} / {total}
       </Box>
+      {children}
     </Modal>
   )
 }

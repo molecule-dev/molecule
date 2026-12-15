@@ -28,7 +28,7 @@ export const NodeEditorSection: Component<NodeEditorSectionProps> = (props) => {
   const cm = getClassMap()
 
   return (
-    <div class={cm.stack(props.gap ?? 3)}>
+    <div class={cm.cn(cm.stack(props.gap ?? 3), props.className)}>
       <div class={cm.flex({ justify: 'between', align: 'center' })}>
         <label
           class={cm.cn(cm.fontWeight('bold'), cm.nodeEditorPanelSectionLabel)}

@@ -29,6 +29,8 @@ export interface TimeSlotPickerProps {
   columns?: 2 | 3 | 4
   /** Optional title above the slots. */
   title?: ReactNode
+  /** Optional custom content rendered inside the picker. */
+  children?: ReactNode
   /** Extra classes. */
   className?: string
 }
@@ -46,6 +48,7 @@ export function TimeSlotPicker({
   layout = 'list',
   columns = 2,
   title: titleProp,
+  children,
   className,
 }: TimeSlotPickerProps): JSX.Element {
   const title = slot(titleProp)
@@ -95,6 +98,7 @@ export function TimeSlotPicker({
           )
         })}
       </Box>
+      {children}
     </Box>
   )
 }

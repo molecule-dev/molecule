@@ -9,7 +9,7 @@
  */
 
 import type { Component } from 'solid-js'
-import { For, Show } from 'solid-js'
+import { createMemo, For, Show } from 'solid-js'
 
 import { useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
@@ -27,12 +27,14 @@ import type { Badge, BadgeShelfProps } from './types.js'
  * full list.
  *
  * @param props - Component props (see `BadgeShelfProps`).
- * @returns The rendered shelf, or `null` if no badges are supplied.
+ * @returns The rendered shelf when badges or children are supplied.
  */
 export const BadgeShelf: Component<BadgeShelfProps> = (props) => {
   const cm = getClassMap()
   const { t } = useTranslation()
 
+  // Share the slot value between the empty-state check and the list so it is created once.
+  const shelfChildren = createMemo(() => props.children)
   const visible = (): Badge[] => (props.badges ?? []).slice(0, props.limit ?? 5)
   const overflow = (): number => Math.max(0, (props.badges?.length ?? 0) - visible().length)
   const interactive = (): boolean => typeof props.onClick === 'function'
@@ -46,7 +48,7 @@ export const BadgeShelf: Component<BadgeShelfProps> = (props) => {
     )
 
   return (
-    <Show when={(props.badges?.length ?? 0) > 0}>
+    <Show when={(props.badges?.length ?? 0) > 0 || shelfChildren() != null}>
       <ul
         class={cm.cn(cm.flex({ align: 'center', gap: 'xs' }), props.className)}
         data-mol-id="badge-shelf"
@@ -139,6 +141,7 @@ export const BadgeShelf: Component<BadgeShelfProps> = (props) => {
             </Show>
           </li>
         </Show>
+        {shelfChildren()}
       </ul>
     </Show>
   )

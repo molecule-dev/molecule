@@ -3,10 +3,8 @@
  * salary + posted date, with optional leading logo, tag chips, and
  * right-side actions.
  *
- * Exports `<JobListingRow>`. Props: `title`, `company?`, `location?`, `type?`,
- * `salary?`, `postedAt?`, `leading?`, `tags?`, `actions?`, `onClick?`, `className?`.
- * All display props accept ReactNode, so formatting (dates, currency) is the
- * caller's job.
+ * The display props and children accept ReactNode. Format dates and currency
+ * before passing them to the row.
  *
  * @remarks
  * - The location value is prefixed with a hardcoded 📍 glyph and the meta fields
@@ -19,6 +17,15 @@
  *   other row actions.
  * - No `data-mol-id` prop is currently supported on this component.
  * - Styling resolves through `getClassMap()` — a ClassMap bond must be wired.
+ *
+ * Build a custom listing with `JobListingRowLeading`, `JobListingRowBody`,
+ * `JobListingRowTitle`, `JobListingRowCompany`, `JobListingRowMeta`,
+ * `JobListingRowLocation`, `JobListingRowType`, `JobListingRowSalary`,
+ * `JobListingRowPostedAt`, `JobListingRowTags`, and `JobListingRowActions`.
+ * A composed `JobListingRowTitle` names the row's open button when the legacy
+ * title is absent. Use `ariaLabel` to override the accessible name. Put links,
+ * buttons, and other controls in `JobListingRowActions` or `JobListingRowTags`
+ * to keep them available above a clickable row's open button.
  *
  * @example
  * ```tsx

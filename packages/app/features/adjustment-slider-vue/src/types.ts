@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { VNodeChild } from 'vue'
+
 /** Function signature used to format the rendered numeric value. */
 export type AdjustmentSliderFormatter = (value: number) => string
 
@@ -45,4 +47,10 @@ export interface AdjustmentSliderProps {
   className?: string
   /** Optional `data-mol-id` for AI-agent / E2E targeting. */
   dataMolId?: string
+  /**
+   * Extra content rendered inside the outer container, below the slider (a
+   * hint, a legend, extra controls) — the default slot, or this prop. Omitted:
+   * nothing extra is rendered.
+   */
+  children?: VNodeChild
 }

@@ -103,4 +103,13 @@ describe('TrendChip', () => {
     const markup = render({ delta: 4, ariaLabel: 'up' }, { prefixSnippet: '<strong>+</strong>' })
     expect(markup).toContain('<strong>+</strong>')
   })
+
+  it('renders custom children inside the chip', () => {
+    const markup = render({
+      delta: 7,
+      children: raw('<em data-unit="q">QoQ</em>'),
+    })
+    expect(markup).toContain('data-unit="q"')
+    expect(markup).toContain('QoQ')
+  })
 })

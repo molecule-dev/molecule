@@ -247,6 +247,7 @@ export function ModerationQueue(props: ModerationQueueProps): JSX.Element {
           <span>
             {t('moderationQueue.loading', {}, { defaultValue: 'Loading moderation queue…' })}
           </span>
+          {props.children}
         </div>
       }
     >
@@ -276,6 +277,7 @@ export function ModerationQueue(props: ModerationQueueProps): JSX.Element {
             >
               {props.emptyState}
             </Show>
+            {props.children}
           </div>
         }
       >
@@ -575,6 +577,7 @@ export function ModerationQueue(props: ModerationQueueProps): JSX.Element {
               )}
             </For>
           </ul>
+          {props.children}
         </div>
       </Show>
     </Show>

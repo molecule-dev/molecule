@@ -5,7 +5,7 @@
 // three.js is substituted (see `./stubs/three.ts`) because jsdom has no WebGL
 // context — the same substitution the React tests' mocks make.
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // A ClassMap proxy echoing each accessed member back as its token, so tests
@@ -330,5 +330,22 @@ describe('<ThreeViewer>', () => {
   it('accepts and applies the autoRotate prop on orbit controls', () => {
     mountViewer({ src: '/models/x.glb', autoRotate: true })
     expect(controlsInstances[0].autoRotate).toBe(true)
+  })
+
+  it('merges className onto the outer wrapper', () => {
+    const { host } = mountViewer({ src: '/models/x.glb', className: 'tv-cls' })
+    const root = host.querySelector('[data-mol-id="three-viewer"]')
+    expect(root?.className).toContain('tv-cls')
+  })
+
+  it('renders custom children inside the viewer container', () => {
+    const { host } = mountViewer({
+      src: '/models/x.glb',
+      children: createRawSnippet(() => ({
+        render: () => '<div data-hud="overlay">HUD</div>',
+      })),
+    })
+    const hud = host.querySelector('[data-mol-id="three-viewer"] [data-hud="overlay"]')
+    expect(hud?.textContent).toBe('HUD')
   })
 })

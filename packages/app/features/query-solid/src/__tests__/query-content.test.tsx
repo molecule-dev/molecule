@@ -430,3 +430,31 @@ it('counterexample: a form with static initial values retains its draft on reren
   expect(mounted.host.querySelector('[data-tick]')?.textContent).toBe('1')
   await mounted.unmount()
 })
+
+it('wraps rendered content when className is provided', async () => {
+  const mounted = mountComponent(() => (
+    <QueryContent<{ name: string }>
+      query={{ data: { name: 'Alpha' }, status: 'success', error: undefined }}
+      className="qc-wrap"
+    >
+      {(doc) => <p>{doc().name}</p>}
+    </QueryContent>
+  ))
+  const wrapper = mounted.host.firstElementChild as HTMLElement | null
+  expect(wrapper?.tagName).toBe('DIV')
+  expect(wrapper?.className).toBe('qc-wrap')
+  expect(wrapper?.textContent).toBe('Alpha')
+  await mounted.unmount()
+})
+
+it('renders static children when the document loads', async () => {
+  const mounted = mountComponent(() => (
+    <QueryContent<{ name: string }>
+      query={{ data: { name: 'Alpha' }, status: 'success', error: undefined }}
+    >
+      <p>Loaded static content</p>
+    </QueryContent>
+  ))
+  expect(mounted.host.textContent).toBe('Loaded static content')
+  await mounted.unmount()
+})

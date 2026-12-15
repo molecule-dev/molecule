@@ -227,6 +227,132 @@ export const subscriptionPlanCardFeature: FeatureCases = {
           props: { name: 'Pro', price: '$19', features: ['One project'] },
           interactions: [{ type: 'props', props: { features: ['One project', '10 GB storage'] } }],
         },
+        {
+          name: 'children only without legacy props',
+          props: { className: 'parity-plan', recommended: true },
+          children: [{ tag: 'span', attrs: { 'data-custom': '' }, children: ['Custom plan'] }],
+        },
+        {
+          name: 'children alongside legacy content',
+          props: { name: 'Pro', price: '$19', features: ['Unlimited projects'] },
+          children: [{ tag: 'em', children: ['Billed annually'] }],
+        },
+        {
+          name: 'composed with compound sub-components as children',
+          props: { recommended: true },
+          children: [
+            {
+              component: 'SubscriptionPlanCardHeader',
+              children: [
+                { component: 'SubscriptionPlanCardBadge', children: ['Most popular'] },
+                { component: 'SubscriptionPlanCardTitle', children: ['Pro'] },
+                { component: 'SubscriptionPlanCardDescription', children: ['For growing teams'] },
+              ],
+            },
+            {
+              component: 'SubscriptionPlanCardPrice',
+              children: [
+                { component: 'SubscriptionPlanCardAmount', children: ['$19'] },
+                { component: 'SubscriptionPlanCardInterval', children: ['/month'] },
+              ],
+            },
+            {
+              component: 'SubscriptionPlanCardFeatures',
+              children: [{ tag: 'li', children: ['Unlimited projects'] }],
+            },
+            { component: 'SubscriptionPlanCardFooter', children: ['Choose Pro'] },
+          ],
+        },
+      ],
+    },
+    {
+      component: 'SubscriptionPlanCardHeader',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'plan-header' },
+          children: ['Pro'],
+        },
+      ],
+    },
+    {
+      component: 'SubscriptionPlanCardBadge',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'plan-badge' },
+          children: ['Most popular'],
+        },
+      ],
+    },
+    {
+      component: 'SubscriptionPlanCardTitle',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'plan-title' },
+          children: ['Pro'],
+        },
+      ],
+    },
+    {
+      component: 'SubscriptionPlanCardDescription',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'plan-description' },
+          children: ['For growing teams'],
+        },
+      ],
+    },
+    {
+      component: 'SubscriptionPlanCardPrice',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'plan-price' },
+          children: ['$19/month'],
+        },
+      ],
+    },
+    {
+      component: 'SubscriptionPlanCardAmount',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'plan-amount' },
+          children: ['$19'],
+        },
+      ],
+    },
+    {
+      component: 'SubscriptionPlanCardInterval',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'plan-interval' },
+          children: ['/month'],
+        },
+      ],
+    },
+    {
+      component: 'SubscriptionPlanCardFeatures',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'plan-features' },
+          children: [{ tag: 'li', children: ['Unlimited projects'] }],
+        },
+      ],
+    },
+    {
+      component: 'SubscriptionPlanCardFooter',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'plan-footer' },
+          children: ['Choose Pro'],
+        },
       ],
     },
   ],

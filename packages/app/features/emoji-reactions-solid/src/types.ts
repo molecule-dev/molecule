@@ -33,4 +33,6 @@ export interface EmojiReactionsProps {
    * the default title for that chip.
    */
   renderTooltip?: (r: EmojiReaction) => JSX.Element
+  /** Extra controls or content rendered inside the reaction bar after the chips. */
+  children?: JSX.Element
 }

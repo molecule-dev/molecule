@@ -2,6 +2,8 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
+import { getClassMap } from '@molecule/app-ui'
+
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => {
@@ -105,6 +107,32 @@ describe('SortPicker', () => {
       }),
     )
     expect(markup).toContain('sp-cls')
+  })
+
+  it('renders children after the select and merges className with the wrapper classes', () => {
+    const cm = getClassMap()
+    for (const [labelPosition, layoutClass] of [
+      ['inline', cm.flex({ align: 'center', gap: 'sm' })],
+      ['above', cm.stack(1)],
+    ] as const) {
+      const markup = html(
+        createElement(
+          SortPicker,
+          {
+            value: 'recent',
+            onChange: () => {},
+            options,
+            label: 'Order',
+            labelPosition,
+            className: 'sp-cls',
+          },
+          createElement('em', null, 'Sort details'),
+        ),
+      )
+      expect(markup).toContain(`<div class="${layoutClass} sp-cls">`)
+      expect(markup).toContain('aria-label="Order"')
+      expect(markup).toContain('</select><em>Sort details</em></div>')
+    }
   })
 
   it('renders a ReactNode label as JSX nodes, never "[object Object]"', () => {

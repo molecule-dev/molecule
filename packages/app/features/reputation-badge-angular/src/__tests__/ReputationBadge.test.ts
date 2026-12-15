@@ -23,6 +23,7 @@ import { createApplication } from '@angular/platform-browser'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { provideDomPlacement } from '@molecule/app-angular'
+import { getClassMap } from '@molecule/app-ui'
 
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -170,10 +171,11 @@ const mounted: Mounted[] = []
  * Mount a {@link ReputationBadge} with these props.
  *
  * @param props - The component props.
+ * @param template - The host template to render.
  * @returns The mounted host.
  */
-async function render(props: Record<string, unknown>): Promise<Mounted> {
-  const m = await mountSpec(BADGE_TEMPLATE, ReputationBadge as Type<unknown>, props)
+async function render(props: Record<string, unknown>, template = BADGE_TEMPLATE): Promise<Mounted> {
+  const m = await mountSpec(template, ReputationBadge as Type<unknown>, props)
   mounted.push(m)
   return m
 }
@@ -200,6 +202,23 @@ afterEach(async () => {
 })
 
 describe('<ReputationBadge>', () => {
+  it('renders children and merges className in both reputation badge variants', async () => {
+    const mounted = await render(
+      { score: 42, className: 'composed-badge' },
+      `<mol-reputation-badge [score]="p['score']" [variant]="p['variant']" [className]="p['className']"><span>Custom reputation</span></mol-reputation-badge>`,
+    )
+    const badge = () => mounted.host.querySelector('[data-mol-id="reputation-badge"]')
+    const cm = getClassMap()
+    expect(badge()?.classList.contains(cm.flex({ align: 'center', gap: 'xs' }))).toBe(true)
+    expect(badge()?.classList.contains('composed-badge')).toBe(true)
+    expect(badge()?.lastElementChild?.textContent).toBe('Custom reputation')
+
+    await mounted.setProps({ variant: 'full' })
+    expect(badge()?.classList.contains(cm.stack(1))).toBe(true)
+    expect(badge()?.classList.contains('composed-badge')).toBe(true)
+    expect(badge()?.lastElementChild?.textContent).toBe('Custom reputation')
+  })
+
   describe('compact variant (default)', () => {
     it('renders the score and a level badge with tier color', async () => {
       const { host } = await render({ score: 1500 })

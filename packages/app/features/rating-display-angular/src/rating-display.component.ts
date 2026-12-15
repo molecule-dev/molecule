@@ -118,7 +118,8 @@ const starId = (): string => `star-grad-${Math.random().toString(36).slice(2, 9)
       } @else {
         <span [class]="textClasses()">({{ reviewCount }})</span>
       }
-    }`,
+    }
+    <ng-content></ng-content>`,
 })
 export class RatingDisplay {
   /** Rating value (0–max). Fractional supported. */

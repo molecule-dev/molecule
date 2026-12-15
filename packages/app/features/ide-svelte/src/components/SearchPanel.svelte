@@ -20,11 +20,7 @@
   import { getIcon } from 'material-file-icons'
   import { untrack } from 'svelte'
 
-  import type {
-    SearchPanelProps,
-    SearchResponse,
-    SearchResult,
-  } from '@molecule/app-ide-panel-logic'
+  import type { SearchResponse, SearchResult } from '@molecule/app-ide-panel-logic'
   import { DEFAULT_SEARCH_EXCLUDED_DIRS } from '@molecule/app-ide-panel-logic'
   import { getLogger } from '@molecule/app-logger'
   import { useHttpClient, useThemeMode, useTranslation } from '@molecule/app-svelte'
@@ -33,12 +29,14 @@
 
   import { useCoarsePointer, useNarrowViewport } from '../hooks/useViewport.js'
   import Markup from '../parts/Markup.svelte'
+  import type { SearchPanelProps } from '../types.js'
 
   const logger = getLogger('search')
 </script>
 
 <script lang="ts">
   let {
+    children,
     projectId,
     onResultClick,
     className,
@@ -737,4 +735,5 @@
       </div>
     {/each}
   </div>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

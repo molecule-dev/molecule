@@ -58,6 +58,29 @@ const items = [
 ]
 
 describe('NotificationCenter', () => {
+  it('renders children between the list and footer in the styled panel', () => {
+    const markup = html(
+      createElement(
+        NotificationCenter,
+        { items, onViewAll: () => {}, className: 'custom' },
+        createElement('b', null, 'More'),
+      ),
+    )
+    expect(markup).toContain('class="stack custom"')
+    expect(markup).toContain('</ul><b>More</b><footer')
+  })
+
+  it('keeps the empty state visible beside composed panel content', () => {
+    const markup = html(
+      createElement(
+        NotificationCenter,
+        { items: [], emptyState: '' },
+        createElement('b', null, 'More'),
+      ),
+    )
+    expect(markup).toContain('No notifications</div><b>More</b>')
+  })
+
   it('renders the default title and a custom title', () => {
     expect(html(createElement(NotificationCenter, { items }))).toContain('Notifications')
     expect(html(createElement(NotificationCenter, { items, title: 'Alerts' }))).toContain('Alerts')

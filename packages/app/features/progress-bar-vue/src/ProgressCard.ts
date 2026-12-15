@@ -62,7 +62,7 @@ export const ProgressCard = defineComponent({
     title: null,
     description: null,
     icon: null,
-    value: { type: Number, required: true },
+    value: Number,
     max: { type: Number, default: 100 },
     valueLabel: null,
     color: {
@@ -70,6 +70,7 @@ export const ProgressCard = defineComponent({
       default: 'primary',
     },
     className: String,
+    children: null,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -81,8 +82,12 @@ export const ProgressCard = defineComponent({
       const titleNodes = slotOrProp(slots.title, props.title)
       const descriptionNodes = slotOrProp(slots.description, props.description)
       const valueLabelNodes = slotOrProp(slots.valueLabel, props.valueLabel)
+      const hasIcon = renders(slots.icon, props.icon)
+      const hasTitle = renders(slots.title, props.title)
       const hasDescription = renders(slots.description, props.description)
       const hasValueLabel = renders(slots.valueLabel, props.valueLabel)
+      const showHeader = hasIcon || hasTitle || hasDescription || hasValueLabel
+      const defaultChildren = slotOrProp(slots.default, props.children)
 
       return h(
         Card,
@@ -90,39 +95,47 @@ export const ProgressCard = defineComponent({
         {
           default: () => [
             h('div', { class: cm.stack(3) }, [
-              h('div', { class: cm.flex({ justify: 'between', align: 'start', gap: 'sm' }) }, [
-                h('div', { class: cm.flex({ align: 'center', gap: 'sm' }) }, [
-                  ...iconNodes,
-                  h('div', null, [
-                    h(
-                      'h3',
-                      {
-                        id: titleId,
-                        class: cm.cn(cm.textSize('base'), cm.fontWeight('semibold')),
-                      },
-                      titleNodes,
-                    ),
-                    hasDescription
-                      ? h('p', { id: descriptionId, class: cm.textSize('sm') }, descriptionNodes)
+              showHeader
+                ? h('div', { class: cm.flex({ justify: 'between', align: 'start', gap: 'sm' }) }, [
+                    h('div', { class: cm.flex({ align: 'center', gap: 'sm' }) }, [
+                      ...iconNodes,
+                      h('div', null, [
+                        h(
+                          'h3',
+                          {
+                            id: titleId,
+                            class: cm.cn(cm.textSize('base'), cm.fontWeight('semibold')),
+                          },
+                          titleNodes,
+                        ),
+                        hasDescription
+                          ? h(
+                              'p',
+                              { id: descriptionId, class: cm.textSize('sm') },
+                              descriptionNodes,
+                            )
+                          : null,
+                      ]),
+                    ]),
+                    hasValueLabel
+                      ? h(
+                          'span',
+                          { class: cm.cn(cm.textSize('sm'), cm.fontWeight('semibold')) },
+                          valueLabelNodes,
+                        )
                       : null,
-                  ]),
-                ]),
-                hasValueLabel
-                  ? h(
-                      'span',
-                      { class: cm.cn(cm.textSize('sm'), cm.fontWeight('semibold')) },
-                      valueLabelNodes,
-                    )
-                  : null,
-              ]),
-              h(ProgressBar, {
-                value: props.value,
-                max: props.max,
-                color: props.color,
-                labelledBy: titleId,
-                describedBy: hasDescription ? descriptionId : undefined,
-              }),
-              ...slotOrProp(slots.default, null),
+                  ])
+                : null,
+              props.value !== undefined
+                ? h(ProgressBar, {
+                    value: props.value,
+                    max: props.max,
+                    color: props.color,
+                    labelledBy: showHeader ? titleId : undefined,
+                    describedBy: showHeader && hasDescription ? descriptionId : undefined,
+                  })
+                : null,
+              ...defaultChildren,
             ]),
           ],
         },

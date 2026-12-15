@@ -372,6 +372,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): JSX.Element 
           )
         }}
       </For>
+      {props.children}
     </ul>
   )
 }

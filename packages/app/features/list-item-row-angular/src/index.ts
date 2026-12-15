@@ -2,10 +2,14 @@
  * Angular generic list-item row.
  *
  * Exports `<ListItemRow>` — leading slot (icon/avatar/thumbnail) + up to three
- * text lines (title / subtitle / metadata) + right-side actions. Inputs: `title`,
- * `subtitle?`, `metadata?`, `leading?`, `actions?`, `toggle?`, `onClick?`,
- * `selected?`, `disabled?`, `density?` (`'comfortable'` default | `'compact'`),
- * `className?`.
+ * text lines (title / subtitle / metadata) + right-side actions. Project
+ * content into `ListItemRow` to compose custom row content without legacy slot
+ * props, or combine with `ListItemRowLeading`, `ListItemRowBody`,
+ * `ListItemRowTitle`, `ListItemRowSubtitle`, `ListItemRowMetadata`, and
+ * `ListItemRowActions` (each accepts `children`, `className`, and `dataMolId`).
+ * Inputs: `children?`, `title?`, `subtitle?`, `metadata?`, `leading?`,
+ * `actions?`, `toggle?`, `onClick?`, `selected?`, `disabled?`, `density?`
+ * (`'comfortable'` default | `'compact'`), `className?`.
  * Use for nav lists, mobile menus, search results, picker dialogs, inbox threads.
  * For table rows use `<RowWithActions>` from `@molecule/app-data-table-ui-angular`
  * instead — this component is not a `<tr>`. It is the Angular counterpart of

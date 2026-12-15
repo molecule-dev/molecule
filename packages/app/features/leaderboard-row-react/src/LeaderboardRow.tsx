@@ -8,14 +8,16 @@ import { Box, Pressable, Text } from '@molecule/app-ui-react/elements'
 
 /** Props for {@link LeaderboardRow}. */
 export interface LeaderboardRowProps {
+  /** Content to compose directly inside the row. */
+  children?: ReactNode
   /** 1-based rank. */
-  rank: number
+  rank?: number
   /** Display name. */
-  name: ReactNode
+  name?: ReactNode
   /** Optional avatar URL. */
   avatarSrc?: string
   /** Score / metric. */
-  score: ReactNode
+  score?: ReactNode
   /** Optional change indicator (positive = climbed). */
   rankDelta?: number
   /** Optional secondary line (team, level, country). */
@@ -28,6 +30,163 @@ export interface LeaderboardRowProps {
   className?: string
 }
 
+/** Props for {@link LeaderboardRowRank}. */
+export interface LeaderboardRowRankProps {
+  /** Region content. */
+  children?: ReactNode
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link LeaderboardRowBody}. */
+export interface LeaderboardRowBodyProps {
+  /** Region content. */
+  children?: ReactNode
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link LeaderboardRowName}. */
+export interface LeaderboardRowNameProps {
+  /** Region content. */
+  children?: ReactNode
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link LeaderboardRowSubtitle}. */
+export interface LeaderboardRowSubtitleProps {
+  /** Region content. */
+  children?: ReactNode
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link LeaderboardRowScore}. */
+export interface LeaderboardRowScoreProps {
+  /** Region content. */
+  children?: ReactNode
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/**
+ * The rank cell region of a leaderboard row.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function LeaderboardRowRank({
+  children,
+  className,
+  dataMolId,
+}: LeaderboardRowRankProps): ReactElement {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="span"
+      className={cm.cn(cm.shrink0, cm.fontWeight('bold'), cm.textCenter, className)}
+      data-mol-id={dataMolId}
+      webStyle={{ minWidth: 32 }}
+    >
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * The flexible body column for a leaderboard player's name and subtitle.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function LeaderboardRowBody({
+  children,
+  className,
+  dataMolId,
+}: LeaderboardRowBodyProps): ReactElement {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="div"
+      className={cm.cn(cm.flex1, cm.stack(0 as const), className)}
+      data-mol-id={dataMolId}
+    >
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * The display name region of a leaderboard row.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function LeaderboardRowName({
+  children,
+  className,
+  dataMolId,
+}: LeaderboardRowNameProps): ReactElement {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="span"
+      className={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'), className)}
+      data-mol-id={dataMolId}
+    >
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * The secondary subtitle region of a leaderboard row.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function LeaderboardRowSubtitle({
+  children,
+  className,
+  dataMolId,
+}: LeaderboardRowSubtitleProps): ReactElement {
+  const cm = getClassMap()
+  return (
+    <Box as="span" className={cm.cn(cm.textSize('xs'), className)} data-mol-id={dataMolId}>
+      {children}
+    </Box>
+  )
+}
+
+/**
+ * The score region of a leaderboard row.
+ * @param props - Content and attributes for the region.
+ * @returns The rendered region.
+ */
+export function LeaderboardRowScore({
+  children,
+  className,
+  dataMolId,
+}: LeaderboardRowScoreProps): ReactElement {
+  const cm = getClassMap()
+  return (
+    <Box
+      as="span"
+      className={cm.cn(cm.textSize('sm'), cm.fontWeight('bold'), className)}
+      data-mol-id={dataMolId}
+    >
+      {children}
+    </Box>
+  )
+}
+
 const MEDAL: Record<number, string> = { 1: '🥇', 2: '🥈', 3: '🥉' }
 
 /**
@@ -37,6 +196,7 @@ const MEDAL: Record<number, string> = { 1: '🥇', 2: '🥈', 3: '🥉' }
  * @param props - Component props (see {@link LeaderboardRowProps}).
  */
 export function LeaderboardRow({
+  children,
   rank,
   name,
   avatarSrc,
@@ -48,6 +208,13 @@ export function LeaderboardRow({
   className,
 }: LeaderboardRowProps): ReactElement {
   const subtitle = slot(subtitleProp)
+  const hasChildren = slot(children) != null
+  const hasName = slot(name) != null
+  const hasScore = slot(score) != null
+  const showRank = rank !== undefined
+  const showAvatar = !hasChildren || hasName || avatarSrc !== undefined
+  const showNameColumn = !hasChildren || hasName || subtitle != null
+  const showScore = !hasChildren || hasScore
   const cm = getClassMap()
   const dispName = typeof name === 'string' ? name : 'Player'
   // When the row is interactive, promote the <div> to a real button in the
@@ -78,24 +245,28 @@ export function LeaderboardRow({
       )}
       webStyle={isMe ? { borderRadius: 8 } : undefined}
     >
-      <Text
-        as="span"
-        className={cm.cn(cm.shrink0, cm.fontWeight('bold'), cm.textCenter)}
-        webStyle={{ minWidth: 32 }}
-      >
-        {MEDAL[rank] ?? `#${rank}`}
-      </Text>
-      <Avatar src={avatarSrc} alt={dispName} name={dispName} size="sm" />
-      <Box as="div" className={cm.cn(cm.flex1, cm.stack(0 as const))}>
-        <Box as="span" className={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'))}>
-          {name}
-        </Box>
-        {subtitle && (
-          <Box as="span" className={cm.textSize('xs')}>
-            {subtitle}
+      {showRank && (
+        <Text
+          as="span"
+          className={cm.cn(cm.shrink0, cm.fontWeight('bold'), cm.textCenter)}
+          webStyle={{ minWidth: 32 }}
+        >
+          {MEDAL[rank] ?? `#${rank}`}
+        </Text>
+      )}
+      {showAvatar && <Avatar src={avatarSrc} alt={dispName} name={dispName} size="sm" />}
+      {showNameColumn && (
+        <Box as="div" className={cm.cn(cm.flex1, cm.stack(0 as const))}>
+          <Box as="span" className={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'))}>
+            {name}
           </Box>
-        )}
-      </Box>
+          {subtitle && (
+            <Box as="span" className={cm.textSize('xs')}>
+              {subtitle}
+            </Box>
+          )}
+        </Box>
+      )}
       {rankDelta !== undefined && rankDelta !== 0 && (
         <Text
           as="span"
@@ -108,9 +279,12 @@ export function LeaderboardRow({
           {rankDelta > 0 ? '▲' : '▼'} {Math.abs(rankDelta)}
         </Text>
       )}
-      <Box as="span" className={cm.cn(cm.textSize('sm'), cm.fontWeight('bold'))}>
-        {score}
-      </Box>
+      {showScore && (
+        <Box as="span" className={cm.cn(cm.textSize('sm'), cm.fontWeight('bold'))}>
+          {score}
+        </Box>
+      )}
+      {children}
     </Pressable>
   )
 }

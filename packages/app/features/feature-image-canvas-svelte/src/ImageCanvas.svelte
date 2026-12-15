@@ -26,6 +26,7 @@
     exportRef,
     width = 512,
     height = 512,
+    children,
     className,
   }: ImageCanvasProps = $props()
 
@@ -216,5 +217,5 @@
     >
       {t('imageCanvas.error', {}, { defaultValue: 'Image failed to load.' })}
     </p>
-  {/if}
+  {/if}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

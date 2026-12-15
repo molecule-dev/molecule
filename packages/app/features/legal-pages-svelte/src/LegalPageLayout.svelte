@@ -17,6 +17,7 @@
     stackGap = 4,
     mainClassName,
     bodyClassName,
+    className,
   }: LegalPageLayoutProps = $props()
 
   const cm = $derived(getClassMap())
@@ -24,7 +25,10 @@
 
 <main
   data-mol-id={dataMolId}
-  class={mainClassName ?? cm.cn(cm.container({ size: containerSize }), cm.sp('py', 12))}
+  class={cm.cn(
+    mainClassName ?? cm.cn(cm.container({ size: containerSize }), cm.sp('py', 12)),
+    className,
+  )}
 >
   <h1 class={cm.cn(cm.textSize('3xl'), cm.fontWeight('bold'), cm.sp('mb', 6))}>
     {@render title?.()}

@@ -452,6 +452,7 @@ export const VideoTimeline: Component<VideoTimelineProps> = (props) => {
           />
         </div>
       </div>
+      {props.children}
     </div>
   )
 }

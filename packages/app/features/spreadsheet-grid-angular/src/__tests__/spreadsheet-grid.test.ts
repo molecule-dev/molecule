@@ -63,6 +63,8 @@ interface GridOptions {
   columns?: number
   /** Records every committed edit. */
   spy?: (ref: string, value: unknown) => void
+  /** Optional extra root classes. */
+  className?: string
 }
 
 /**
@@ -105,7 +107,7 @@ const GridHarness = Component({
   imports: [SpreadsheetGrid],
   changeDetection: ChangeDetectionStrategy.Eager,
   // prettier-ignore
-  template: `<div mol-spreadsheet-grid [rows]="options.rows ?? 5" [columns]="options.columns ?? 5" [cells]="cells()" [selection]="selection()" [onCellChange]="onCellChange" [onSelectionChange]="onSelectionChange" [frozenRows]="options.frozenRows" [frozenCols]="options.frozenCols" [viewportWidth]="400" [viewportHeight]="200" [cellWidth]="80" [cellHeight]="24"></div>`,
+  template: `<div mol-spreadsheet-grid [rows]="options.rows ?? 5" [columns]="options.columns ?? 5" [cells]="cells()" [selection]="selection()" [onCellChange]="onCellChange" [onSelectionChange]="onSelectionChange" [frozenRows]="options.frozenRows" [frozenCols]="options.frozenCols" [viewportWidth]="400" [viewportHeight]="200" [cellWidth]="80" [cellHeight]="24" [className]="options.className"></div>`,
 })(GridHost)
 
 /** A mounted grid: its DOM, its application, and a teardown. */
@@ -499,5 +501,46 @@ describe('<SpreadsheetGrid> keyboard focus (a11y)', () => {
     // in-cell editor for the selected cell.
     fire(grid, a1, new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     expect(grid.root.querySelector('[data-mol-id="spreadsheet-grid-editor-A1"]')).not.toBeNull()
+  })
+})
+
+describe('<SpreadsheetGrid> composability', () => {
+  it('merges className onto the grid root', async () => {
+    const grid = await mountGrid({ rows: 3, columns: 3, className: 'custom-grid-cls' })
+    mounted.push(grid)
+    const root = grid.root.querySelector('[role="grid"]')!
+    expect(root.className).toContain('custom-grid-cls')
+  })
+
+  it('renders children inside the grid container', async () => {
+    const ChildHarness = Component({
+      selector: 'mol-grid-child-host',
+      standalone: true,
+      imports: [SpreadsheetGrid],
+      changeDetection: ChangeDetectionStrategy.Eager,
+      // prettier-ignore
+      template: `<div mol-spreadsheet-grid [rows]="3" [columns]="3" [cells]="cells()" [selection]="selection()" [onCellChange]="onCellChange" [onSelectionChange]="onSelectionChange" [viewportWidth]="400" [viewportHeight]="200" [cellWidth]="80" [cellHeight]="24"><div data-testid="grid-overlay">Grid overlay</div></div>`,
+    })(class ChildHost extends GridHost {})
+    const appRef: ApplicationRef = await createApplication({
+      providers: [provideZonelessChangeDetection()],
+    })
+    const ref = createComponent(ChildHarness, { environmentInjector: appRef.injector })
+    const root = ref.location.nativeElement as HTMLElement
+    document.body.appendChild(root)
+    appRef.attachView(ref.hostView)
+    appRef.tick()
+    mounted.push({
+      root,
+      appRef,
+      destroy: async () => {
+        ref.destroy()
+        root.remove()
+        await appRef.destroy()
+      },
+    })
+    const gridEl = root.querySelector('[role="grid"]')!
+    const overlay = gridEl.querySelector('[data-testid="grid-overlay"]')
+    expect(overlay).not.toBeNull()
+    expect(overlay?.textContent).toBe('Grid overlay')
   })
 })

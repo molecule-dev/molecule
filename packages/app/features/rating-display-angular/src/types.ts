@@ -32,4 +32,6 @@ export interface RatingDisplayProps {
   ariaLabel?: string
   /** Extra classes. */
   className?: string
+  /** Optional projected content rendered inside the root element after the stars and review count. */
+  children?: unknown
 }

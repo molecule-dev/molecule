@@ -75,6 +75,7 @@ export const TrendChip = defineComponent({
       default: 'subtle',
     },
     ariaLabel: { type: String, default: undefined },
+    children: null,
     className: { type: String, default: undefined },
   },
   setup(props, { slots }) {
@@ -84,6 +85,11 @@ export const TrendChip = defineComponent({
       const dir = props.direction ?? (props.delta > 0 ? 'up' : props.delta < 0 ? 'down' : 'flat')
       const tone = TONE[dir]
       const abs = Math.abs(props.delta)
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
       return h(
         'span',
         {
@@ -103,6 +109,7 @@ export const TrendChip = defineComponent({
           ...slotOrProp(slots.prefix, props.prefix),
           h('span', { 'aria-hidden': 'true' }, ARROW[dir]),
           h('span', [`${abs}`, props.suffix]),
+          ...defaultChildren,
         ],
       )
     }

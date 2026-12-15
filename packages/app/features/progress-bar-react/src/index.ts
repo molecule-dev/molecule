@@ -35,3 +35,4 @@
 
 export * from './ProgressBar.js'
 export * from './ProgressCard.js'
+export * from './ProgressCardParts.js'

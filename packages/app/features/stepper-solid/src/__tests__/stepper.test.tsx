@@ -148,4 +148,23 @@ describe('Stepper', () => {
     expect(current.hasAttribute('disabled')).toBe(true)
     expect(onStepClick).toHaveBeenCalledTimes(1)
   })
+
+  it('renders children in every variant', () => {
+    for (const variant of ['dots', 'bar', 'cards'] as const) {
+      const container = document.createElement('div')
+      document.body.appendChild(container)
+      disposers.push(
+        render(
+          () => (
+            <Stepper steps={steps} currentStep={1} variant={variant}>
+              <div data-extra={variant}>Extra {variant}</div>
+            </Stepper>
+          ),
+          container,
+        ),
+      )
+      expect(container.innerHTML).toContain(`data-extra="${variant}"`)
+      expect(container.innerHTML).toContain(`Extra ${variant}`)
+    }
+  })
 })

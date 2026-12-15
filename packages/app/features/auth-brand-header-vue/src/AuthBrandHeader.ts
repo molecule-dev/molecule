@@ -33,7 +33,8 @@ const childrenOrSlot = (
 }
 
 /**
- * The gradient material-symbols chip shown above the wordmark.
+ * The gradient material-symbols chip shown above the wordmark. Content passed as
+ * the default slot (or a `children` prop) renders inside the chip after its icon.
  *
  * @param props - Component props (`AuthBrandHeaderChipProps` in `./types.js`).
  * @returns The chip component.
@@ -41,6 +42,8 @@ const childrenOrSlot = (
 export const AuthBrandHeaderChip = defineComponent({
   name: 'AuthBrandHeaderChip',
   props: {
+    children: null,
+    className: String,
     icon: {
       type: String,
       required: true,
@@ -51,7 +54,7 @@ export const AuthBrandHeaderChip = defineComponent({
       default: 'round',
     },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
 
     return (): VNode =>
@@ -67,6 +70,7 @@ export const AuthBrandHeaderChip = defineComponent({
             props.chipShape === 'square' ? cm.authBrandHeaderChipSquare : '',
             props.chipGradient ? '' : cm.bgPrimary,
             cm.authBrandHeaderChipShadow,
+            props.className,
           ),
           style: props.chipGradient ? { background: props.chipGradient } : undefined,
         },
@@ -80,6 +84,7 @@ export const AuthBrandHeaderChip = defineComponent({
             },
             props.icon,
           ),
+          ...childrenOrSlot(slots.default, props.children),
         ],
       )
   },

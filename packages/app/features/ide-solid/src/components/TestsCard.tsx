@@ -96,6 +96,8 @@ export type TestsStatus = 'loading' | 'ready' | 'error' | 'unavailable'
 
 /** Props for {@link TestsCard} — the React prop names, React's own contract. */
 export interface TestsCardProps {
+  children?: JSX.Element
+  className?: string
   /** Every discovered test (unfiltered). */
   tests: TestItem[]
   /** How the listing went. */
@@ -311,7 +313,7 @@ export function TestsCard(props: TestsCardProps): JSX.Element {
   return (
     <div
       data-mol-id="tests-card"
-      class={cm.textSize('xs')}
+      class={cm.cn(cm.textSize('xs'), props.className)}
       style={
         props.embedded ? { padding: '10px 12px' } : { ...cardStyle(), 'margin-bottom': '16px' }
       }
@@ -639,6 +641,7 @@ export function TestsCard(props: TestsCardProps): JSX.Element {
           })}
         </div>
       )}
+      {props.children}
     </div>
   )
 }

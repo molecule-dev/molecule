@@ -33,7 +33,14 @@ vi.mock('@molecule/app-ui-react', async (importOriginal) => ({
     createElement('img', { 'data-avatar': src ?? '', 'data-avatar-name': name ?? '' }),
 }))
 
-const { LeaderboardRow } = await import('../LeaderboardRow.js')
+const {
+  LeaderboardRow,
+  LeaderboardRowBody,
+  LeaderboardRowName,
+  LeaderboardRowRank,
+  LeaderboardRowScore,
+  LeaderboardRowSubtitle,
+} = await import('../LeaderboardRow.js')
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(el)
 
@@ -174,5 +181,53 @@ describe('LeaderboardRow', () => {
     expect(row?.getAttribute('tabindex')).toBeNull()
     pressKey(row!, 'Enter')
     expect(onClick).not.toHaveBeenCalled()
+  })
+
+  it('composes children and compound sub-components without legacy wrappers', () => {
+    const markup = html(
+      createElement(
+        LeaderboardRow,
+        { className: 'custom-row' },
+        createElement(LeaderboardRowRank, { className: 'r-cls', dataMolId: 'lb-rank' }, '1'),
+        createElement(
+          LeaderboardRowBody,
+          { className: 'b-cls', dataMolId: 'lb-body' },
+          createElement(LeaderboardRowName, { className: 'n-cls', dataMolId: 'lb-name' }, 'Ada'),
+          createElement(
+            LeaderboardRowSubtitle,
+            { className: 's-cls', dataMolId: 'lb-sub' },
+            'Team A',
+          ),
+        ),
+        createElement(LeaderboardRowScore, { className: 'sc-cls', dataMolId: 'lb-score' }, '9,500'),
+      ),
+    )
+    expect(markup).toContain('custom-row')
+    expect(markup).toContain('r-cls')
+    expect(markup).toContain('data-mol-id="lb-rank"')
+    expect(markup).toContain('b-cls')
+    expect(markup).toContain('data-mol-id="lb-body"')
+    expect(markup).toContain('n-cls')
+    expect(markup).toContain('Ada')
+    expect(markup).toContain('s-cls')
+    expect(markup).toContain('Team A')
+    expect(markup).toContain('sc-cls')
+    expect(markup).toContain('9,500')
+    expect(markup).not.toContain('data-avatar')
+  })
+
+  it('renders custom children alongside legacy props and merges className', () => {
+    const markup = html(
+      createElement(
+        LeaderboardRow,
+        { rank: 1, name: 'Ada', score: '9,500', className: 'extra-row' },
+        createElement('em', null, 'MVP'),
+      ),
+    )
+    expect(markup).toContain('extra-row')
+    expect(markup).toContain('🥇')
+    expect(markup).toContain('Ada')
+    expect(markup).toContain('9,500')
+    expect(markup).toContain('<em>MVP</em>')
   })
 })

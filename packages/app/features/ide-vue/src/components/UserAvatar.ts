@@ -17,18 +17,23 @@
  * @module
  */
 
-import { defineComponent, h, type PropType, ref, type VNode } from 'vue'
+import { defineComponent, h, type PropType, ref, type VNode, type VNodeChild } from 'vue'
 
 import { resolveUserAvatar } from '@molecule/app-ide-panel-logic'
 import { getClassMap } from '@molecule/app-ui'
 import { useTranslation } from '@molecule/app-vue'
 
+import { childrenProp, content } from '../composition.js'
 import { Icon } from './Icon.js'
 
 /**
  * Props for {@link UserAvatar} — the React prop names, React's own contract.
  */
 export interface UserAvatarProps {
+  /** Additional content rendered in the component. */
+  children?: VNodeChild
+  /** Extra classes on the component root. */
+  className?: string
   /**
    * The signed-in user's avatar — an inline `data:image/*` URI or an `http(s)`
    * URL from their profile metadata. Unsafe / unset / oversized values are
@@ -84,6 +89,8 @@ export const UserAvatar = defineComponent({
   name: 'UserAvatar',
   inheritAttrs: false,
   props: {
+    className: String,
+    children: childrenProp,
     /** The signed-in user's avatar (see {@link UserAvatarProps.userAvatar}). */
     userAvatar: {
       type: [String, null] as PropType<string | null>,
@@ -101,7 +108,7 @@ export const UserAvatar = defineComponent({
       default: undefined,
     },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     // The hover/focus ring state (React's `useState(false)` + the four
@@ -126,18 +133,24 @@ export const UserAvatar = defineComponent({
       // Named author with no renderable avatar → an initial-letter tile ("T"
       // for Test), never the generic glyph and NEVER someone else's picture.
       const initial = trimmedName.charAt(0).toUpperCase()
+      const children = content(slots.default, props.children)
+      const imageWithChildren = src !== null && children.length > 0
+      const visualClass =
+        props.onClick || imageWithChildren ? undefined : cm.cn(props.className) || undefined
 
       const visual: VNode =
         src !== null
           ? h('img', {
               src,
               alt: label,
+              class: visualClass,
               'data-mol-id': 'chat-user-avatar',
               style: { ...tileStyle(props.size), objectFit: 'cover', flexShrink: '0' },
             })
           : h(
               'span',
               {
+                class: visualClass,
                 'data-mol-id': 'chat-user-avatar',
                 // A glyph with no name to announce (a whitespace-only author
                 // name) is decorative chrome: no image role, no label — axe
@@ -154,9 +167,9 @@ export const UserAvatar = defineComponent({
                   color: 'var(--mol-color-primary, #6366f1)',
                 },
               },
-              initial
-                ? [
-                    h(
+              [
+                initial
+                  ? h(
                       'span',
                       {
                         'aria-hidden': 'true',
@@ -167,19 +180,21 @@ export const UserAvatar = defineComponent({
                         },
                       },
                       [initial],
-                    ),
-                  ]
-                : [
-                    h(Icon, {
+                    )
+                  : h(Icon, {
                       name: 'user',
                       size: Math.round(props.size * 0.6),
                       'aria-hidden': 'true',
                     }),
-                  ],
+                ...(props.onClick ? [] : children),
+              ],
             )
 
-      // Non-interactive (the default) — render the bare visual, unchanged.
-      if (!props.onClick) return visual
+      if (!props.onClick) {
+        return imageWithChildren
+          ? h('span', { class: cm.cn(props.className) || undefined }, [visual, ...children])
+          : visual
+      }
 
       // Interactive — a real button so it's keyboard-focusable and
       // screen-reader-labelled. The 1px border is always present (transparent
@@ -191,7 +206,7 @@ export const UserAvatar = defineComponent({
           type: 'button',
           'data-mol-id': 'chat-user-avatar-button',
           'aria-label': t('ide.chat.viewProfile', undefined, { defaultValue: 'View profile' }),
-          class: cm.touchTargetCompact,
+          class: cm.cn(cm.touchTargetCompact, props.className),
           style: {
             padding: '0px',
             margin: '0px',
@@ -224,7 +239,7 @@ export const UserAvatar = defineComponent({
             hover.value = false
           },
         },
-        [visual],
+        [visual, ...children],
       )
     }
   },

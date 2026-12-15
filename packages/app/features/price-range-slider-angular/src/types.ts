@@ -7,9 +7,8 @@
 
 /**
  * Props accepted by {@link PriceRangeSlider} — the same props
- * `@molecule/app-price-range-slider-react` accepts. Node props (`label`) are
- * projected content in Angular (an input cannot carry a node), so they are
- * typed `unknown`: pass them in the host template, not as values.
+ * `@molecule/app-price-range-slider-react` accepts. Node content can be
+ * projected through the Angular host template.
  */
 export interface PriceRangeSliderProps {
   /** Minimum possible value. */
@@ -26,6 +25,8 @@ export interface PriceRangeSliderProps {
   formatValue?: (n: number) => string
   /** Optional label above, projected as `[slot=label]` content (or a string input). */
   label?: unknown
+  /** Additional content projected below the slider controls. */
+  children?: unknown
   /** Extra classes. */
   className?: string
 }

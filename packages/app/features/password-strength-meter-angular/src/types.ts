@@ -29,4 +29,6 @@ export interface PasswordStrengthMeterProps {
   showChecklist?: boolean
   /** Extra classes appended to the outer wrapper. */
   className?: string
+  /** Additional content projected below the strength indicator and checklist. */
+  children?: unknown
 }

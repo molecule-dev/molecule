@@ -33,6 +33,8 @@ export interface PricingTableProps {
   features: PricingFeature[]
   /** Extra classes. */
   className?: string
+  /** Additional content after the comparison table, inside its wrapper. */
+  children?: ReactNode
 }
 
 /**
@@ -52,7 +54,12 @@ function renderValue(v: boolean | string | ReactNode): ReactNode {
  * The wrapper scrolls horizontally when columns overflow.
  * @param props - Component props (see {@link PricingTableProps}).
  */
-export function PricingTable({ plans, features, className }: PricingTableProps): ReactNode {
+export function PricingTable({
+  plans,
+  features,
+  className,
+  children,
+}: PricingTableProps): ReactNode {
   const cm = getClassMap()
   const cols = plans.length
   return (
@@ -154,6 +161,7 @@ export function PricingTable({ plans, features, className }: PricingTableProps):
           ))}
         </TableBox>
       </TableBox>
+      {children}
     </Box>
   )
 }

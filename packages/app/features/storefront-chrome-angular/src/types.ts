@@ -49,6 +49,8 @@ export interface StorefrontAnnouncementBarProps {
   message?: unknown
   /** Optional call to action, rendered as a router link after the message. */
   cta?: { to: string; label?: unknown }
+  /** Custom or additional announcement content projected as default content. */
+  children?: unknown
   /** Extra classes on the bar. */
   className?: string
 }
@@ -88,6 +90,8 @@ export interface StorefrontTopNavProps {
   onSignOut?: () => void
   /** Sign-out button label — text, or `[slot=signOutLabel]` projected content. */
   signOutLabel?: unknown
+  /** Extra content projected inside the nav bar between links and actions. */
+  children?: unknown
   /** Extra classes on the header. */
   className?: string
 }
@@ -102,6 +106,88 @@ export interface StorefrontFooterProps {
   columns?: FooterColumn[]
   /** The copyright line — text, or `[slot=copyright]` projected content. */
   copyright?: unknown
+  /** Custom or additional footer content projected as default content. */
+  children?: unknown
   /** Extra classes on the footer. */
   className?: string
+}
+
+/** Props for {@link StorefrontFooterColumns}. */
+export interface StorefrontFooterColumnsProps {
+  /** Footer columns grid content projected as default content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link StorefrontFooterBrand}. */
+export interface StorefrontFooterBrandProps {
+  /** Brand column content projected as default content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link StorefrontFooterTitle}. */
+export interface StorefrontFooterTitleProps {
+  /** Brand title / logo mark content projected as default content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link StorefrontFooterTagline}. */
+export interface StorefrontFooterTaglineProps {
+  /** Tagline copy projected as default content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link StorefrontFooterColumn}. */
+export interface StorefrontFooterColumnProps {
+  /** Single footer link column content projected as default content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link StorefrontFooterColumnHeading}. */
+export interface StorefrontFooterColumnHeadingProps {
+  /** Heading for a footer link column projected as default content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link StorefrontFooterBottom}. */
+export interface StorefrontFooterBottomProps {
+  /** Bottom divider row content projected as default content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props for {@link StorefrontFooterCopyright}. */
+export interface StorefrontFooterCopyrightProps {
+  /** Copyright text content projected as default content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
 }

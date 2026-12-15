@@ -51,6 +51,19 @@ afterEach(() => {
 })
 
 describe('NotificationBadge', () => {
+  it('renders children after the count inside the styled badge', () => {
+    const markup = render(NotificationBadge, {
+      count: 3,
+      className: 'custom',
+      children: raw('<b>new</b>'),
+    })
+    const root = new DOMParser().parseFromString(markup, 'text/html').body.firstElementChild
+    expect(root?.classList.contains('custom')).toBe(true)
+    expect(root?.className).toContain(classMap.roundedFull)
+    expect(root?.textContent).toBe('3new')
+    expect(root?.lastElementChild?.localName).toBe('b')
+  })
+
   it('renders the count', () => {
     expect(render(NotificationBadge, { count: 5 })).toContain('>5<')
   })
@@ -119,6 +132,14 @@ describe('NotificationBadge', () => {
 })
 
 describe('NotificationDot', () => {
+  it('renders decorative children inside the styled dot', () => {
+    const markup = render(NotificationDot, { className: 'custom', children: raw('<b>!</b>') })
+    const root = new DOMParser().parseFromString(markup, 'text/html').body.firstElementChild
+    expect(root?.classList.contains('custom')).toBe(true)
+    expect(root?.className).toContain(classMap.roundedFull)
+    expect(root?.querySelector(':scope > b')?.textContent).toBe('!')
+  })
+
   it('renders by default (visible defaults to true)', () => {
     expect(render(NotificationDot, {})).toContain('<span')
   })
@@ -167,6 +188,19 @@ describe('NotificationDot', () => {
 })
 
 describe('NotificationWrapper', () => {
+  it('places children before the badge inside the styled wrapper', () => {
+    const markup = render(NotificationWrapper, {
+      count: 3,
+      className: 'custom',
+      children: raw('<b>Inbox</b>'),
+    })
+    const root = new DOMParser().parseFromString(markup, 'text/html').body.firstElementChild
+    expect(root?.classList.contains('custom')).toBe(true)
+    expect(root?.className).toContain(classMap.position('relative'))
+    expect(root?.firstElementChild?.localName).toBe('b')
+    expect(root?.textContent).toBe('Inbox3')
+  })
+
   it('renders its child', () => {
     const markup = render(NotificationWrapper, {
       count: 3,

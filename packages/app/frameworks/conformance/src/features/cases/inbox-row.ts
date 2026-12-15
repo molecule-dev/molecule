@@ -4,7 +4,7 @@
  * attachment indicator, unread dot, timestamp, and the click / star
  * callbacks.
  *
- * `InboxRow` is the package's only runtime export. While `onClick` is set the
+ * While `onClick` is set the
  * whole row is clickable through a transparent native button laid over it:
  * clicking anywhere that is not a raised control (the star toggle, the
  * selection slot, the labels slot) clicks that button, and `onClick` is called
@@ -240,7 +240,68 @@ export const inboxRowFeature: FeatureCases = {
           callbacks: ['onClick', 'onToggleStar'],
           interactions: [{ type: 'click', selector: starSelector }],
         },
+        {
+          name: 'children compose the row without legacy wrappers',
+          props: { className: 'custom-row' },
+          children: [
+            {
+              component: 'InboxRowSelection',
+              children: [
+                { tag: 'input', attrs: { type: 'checkbox', 'aria-label': 'Select message' } },
+              ],
+            },
+            {
+              component: 'InboxRowBody',
+              children: [
+                { component: 'InboxRowSender', children: ['Ada'] },
+                { component: 'InboxRowSubject', children: ['Project update'] },
+                { component: 'InboxRowPreview', children: ['Review the draft.'] },
+                { component: 'InboxRowLabels', children: ['Work'] },
+              ],
+            },
+            { component: 'InboxRowTimestamp', children: ['09:00'] },
+          ],
+        },
+        {
+          name: 'custom children follow legacy message content',
+          props: { sender: 'Ada', subject: 'Review', timestamp: '09:00' },
+          children: [{ tag: 'em', children: ['Follow up'] }],
+        },
+        {
+          name: 'composed content names the open button',
+          children: [{ component: 'InboxRowSubject', children: ['Open the draft'] }],
+          callbacks: ['onClick'],
+          interactions: [{ type: 'click', selector: openSelector }],
+        },
+        {
+          name: 'adding and removing children restores the original row',
+          interactions: [
+            { type: 'children', children: [{ tag: 'em', children: ['Draft'] }] },
+            { type: 'children', children: [] },
+          ],
+        },
+        {
+          name: 'empty legacy fields leave only the composed content',
+          props: { sender: '', preview: '', labels: { $nodes: [] } },
+          children: [{ tag: 'strong', children: ['Draft'] }],
+          interactions: [
+            { type: 'props', props: { labels: labelsProp } },
+            { type: 'props', props: { labels: { $nodes: [] } } },
+          ],
+        },
       ],
     },
+    ...['Body', 'Sender', 'Subject', 'Preview', 'Labels', 'Selection', 'Timestamp'].map(
+      (region) => ({
+        component: `InboxRow${region}`,
+        cases: [
+          {
+            name: 'renders children with className and dataMolId',
+            props: { className: 'custom-region', dataMolId: 'message-region' },
+            children: [{ tag: 'strong', children: [region] }],
+          },
+        ],
+      }),
+    ),
   ],
 }

@@ -899,4 +899,32 @@ describe('<VideoTimeline>', () => {
     // Default English fallback for `subtitle`.
     expect(name?.textContent).toBe('Subtitle')
   })
+
+  it('renders custom children inside the root element', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <VideoTimeline tracks={baseTracks} currentTime={0} duration={60}>
+            <div data-testid="timeline-child">Footer bar</div>
+          </VideoTimeline>
+        ),
+        container,
+      ),
+    )
+    const root = container.querySelector('[data-mol-id="video-timeline"]')
+    expect(root?.querySelector('[data-testid="timeline-child"]')?.textContent).toBe('Footer bar')
+  })
+
+  it('merges className onto the root element', () => {
+    const container = mountTimeline({
+      tracks: baseTracks,
+      currentTime: 0,
+      duration: 60,
+      className: 'custom-timeline',
+    })
+    const root = container.querySelector('[data-mol-id="video-timeline"]')
+    expect(root?.className).toContain('custom-timeline')
+  })
 })

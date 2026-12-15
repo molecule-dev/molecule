@@ -88,7 +88,14 @@ vi.mock('@molecule/app-ui-vue', async (importOriginal) => {
 
 import { createApp, defineComponent, h } from 'vue'
 
-import { IntegrationCard } from '../IntegrationCard.js'
+import {
+  IntegrationCard,
+  IntegrationCardActions,
+  IntegrationCardBody,
+  IntegrationCardDescription,
+  IntegrationCardIcon,
+  IntegrationCardTitle,
+} from '../index.js'
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -114,6 +121,79 @@ const render = (props: Record<string, unknown>): string => {
 }
 
 describe('IntegrationCard', () => {
+  it('renders styled compound children directly inside the card', () => {
+    const host = document.createElement('div')
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(
+            IntegrationCard,
+            { className: 'card-style' },
+            {
+              default: () => [
+                h(
+                  IntegrationCardIcon,
+                  { className: 'region-style', dataMolId: 'Icon' },
+                  { default: () => 'Icon' },
+                ),
+                h(
+                  IntegrationCardBody,
+                  { className: 'region-style', dataMolId: 'Body' },
+                  { default: () => 'Body' },
+                ),
+                h(
+                  IntegrationCardTitle,
+                  { className: 'region-style', dataMolId: 'Title' },
+                  { default: () => 'Title' },
+                ),
+                h(
+                  IntegrationCardDescription,
+                  { className: 'region-style', dataMolId: 'Description' },
+                  { default: () => 'Description' },
+                ),
+                h(
+                  IntegrationCardActions,
+                  { className: 'region-style', dataMolId: 'Actions' },
+                  { default: () => 'Actions' },
+                ),
+              ],
+            },
+          ),
+      }),
+    )
+    app.mount(host)
+    const card = host.firstElementChild!
+    app.unmount()
+    expect(card.classList.contains('card-style')).toBe(true)
+    const regions = [...card.children]
+    expect(
+      regions.map((region) => [
+        region.localName,
+        region.getAttribute('data-mol-id'),
+        region.textContent?.trim(),
+      ]),
+    ).toEqual([
+      ['div', 'Icon', 'Icon'],
+      ['div', 'Body', 'Body'],
+      ['h3', 'Title', 'Title'],
+      ['p', 'Description', 'Description'],
+      ['div', 'Actions', 'Actions'],
+    ])
+    for (const [index, region] of regions.entries()) {
+      expect(region.classList.contains('region-style')).toBe(true)
+      expect(
+        region.classList.contains(['shrink0', 'flex1', 'textSize', 'textSize', 'flex'][index]!),
+      ).toBe(true)
+    }
+  })
+
+  it('keeps legacy content alongside composed children', () => {
+    const markup = render({ title: 'Calendar', children: h('strong', 'Details') })
+    expect(markup).toContain('Calendar')
+    expect(markup).toContain('Not connected')
+    expect(markup).toContain('<strong>Details</strong>')
+  })
+
   it('renders the title inside an <h3>', () => {
     const markup = render({ title: 'Slack' })
     expect(markup).toContain('<h3')

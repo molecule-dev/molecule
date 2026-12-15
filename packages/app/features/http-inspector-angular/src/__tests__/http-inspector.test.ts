@@ -147,9 +147,10 @@ interface Mounted {
  * app would write it.
  *
  * @param props - The props the host binds.
+ * @param children - Optional projected content.
  * @returns The mounted host.
  */
-async function mount(props: Record<string, unknown> = {}): Promise<Mounted> {
+async function mount(props: Record<string, unknown> = {}, children = ''): Promise<Mounted> {
   const template =
     `<div mol-http-inspector` +
     ` [method]="p['method']"` +
@@ -163,7 +164,7 @@ async function mount(props: Record<string, unknown> = {}): Promise<Mounted> {
     ` [onSend]="p['onSend']"` +
     ` [sending]="p['sending']"` +
     ` [response]="p['response']"` +
-    ` [className]="p['className']"></div>`
+    ` [className]="p['className']">${children}</div>`
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
@@ -203,10 +204,11 @@ const mounted: Mounted[] = []
  * Renders the inspector with the given props.
  *
  * @param props - The inspector props.
+ * @param children - Optional projected content.
  * @returns The mounted host.
  */
-const render = async (props: Record<string, unknown> = {}): Promise<Mounted> => {
-  const m = await mount(props)
+const render = async (props: Record<string, unknown> = {}, children = ''): Promise<Mounted> => {
+  const m = await mount(props, children)
   mounted.push(m)
   return m
 }
@@ -285,5 +287,11 @@ describe('HttpInspector', () => {
   it('forwards className', async () => {
     const m = await render({ ...base, className: 'hi-cls' })
     expect(m.picker.getAttribute('class') ?? '').toContain('hi-cls')
+  })
+
+  it('renders children inside the inspector', async () => {
+    const m = await render(base, '<span data-child>Extra panel</span>')
+    expect(m.picker.innerHTML).toContain('data-child=""')
+    expect(m.picker.textContent).toContain('Extra panel')
   })
 })

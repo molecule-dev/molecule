@@ -23,9 +23,9 @@
 import type { JSX } from 'solid-js'
 import { createMemo } from 'solid-js'
 
-import type { CommandPaletteProps } from '@molecule/app-ide-panel-logic'
 import { useTranslation } from '@molecule/app-solid'
 
+import type { CommandPaletteProps } from '../types.js'
 import type { QuickPickerItem } from './QuickPicker.jsx'
 import { QuickPicker } from './QuickPicker.jsx'
 
@@ -58,6 +58,7 @@ export function CommandPalette(props: CommandPaletteProps): JSX.Element {
 
   return (
     <QuickPicker
+      className={props.className}
       items={items()}
       placeholder={t('ide.commandPalette.placeholder', undefined, {
         defaultValue: 'Type a command…',
@@ -67,6 +68,8 @@ export function CommandPalette(props: CommandPaletteProps): JSX.Element {
         props.onDismiss()
       }}
       onDismiss={props.onDismiss}
-    />
+    >
+      {props.children}
+    </QuickPicker>
   )
 }

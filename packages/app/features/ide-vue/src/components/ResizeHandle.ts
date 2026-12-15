@@ -31,6 +31,8 @@ import type { ResizeHandleProps } from '@molecule/app-ide-panel-logic'
 import { getClassMap } from '@molecule/app-ui'
 import { useTranslation } from '@molecule/app-vue'
 
+import { childrenProp, content } from '../composition.js'
+
 /**
  * Width (px) of the invisible grab zone — far wider than the visible line so it
  * is a comfortable target for both a mouse and a finger (WCAG 2.5.5).
@@ -53,6 +55,8 @@ export const ResizeHandle = defineComponent({
   name: 'ResizeHandle',
   inheritAttrs: false,
   props: {
+    className: String,
+    children: childrenProp,
     /** Called with the pixels moved since the last move while dragging. */
     onResize: {
       type: Function as PropType<ResizeHandleProps['onResize']>,
@@ -64,15 +68,13 @@ export const ResizeHandle = defineComponent({
       required: false,
       default: 'horizontal',
     },
-    /** Extra classes from the host, on the grab zone. */
-    className: { type: String, required: false, default: undefined },
     /**
      * The size, in percent, of the pane BEFORE the handle within the two panes
      * it divides (`lead / (lead + trail) * 100`).
      */
     value: { type: Number, required: true },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const isHorizontal = computed(() => props.direction === 'horizontal')
@@ -240,6 +242,7 @@ export const ResizeHandle = defineComponent({
               transition: 'background-color 150ms ease, width 150ms ease, height 150ms ease',
             },
           }),
+          ...content(slots.default, props.children),
         ],
       )
     }

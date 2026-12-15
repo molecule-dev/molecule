@@ -6,7 +6,7 @@
  * bonded i18n provider.
  */
 import '@molecule/app-framework-conformance/ui/setup'
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { Clip } from '@molecule/app-feature-track-lane-svelte'
@@ -853,5 +853,30 @@ describe('<VideoTimeline>', () => {
     const name = container.querySelector('[data-mol-id="track-lane-name"]')
     // Default English fallback for `subtitle`.
     expect(name?.textContent).toBe('Subtitle')
+  })
+
+  it('renders custom children inside the root element', () => {
+    const child: Snippet = createRawSnippet(() => ({
+      render: () => '<div data-testid="timeline-child">Footer bar</div>',
+    }))
+    const container = render({
+      tracks: baseTracks,
+      currentTime: 0,
+      duration: 60,
+      children: child,
+    })
+    const root = container.querySelector('[data-mol-id="video-timeline"]')
+    expect(root?.querySelector('[data-testid="timeline-child"]')?.textContent).toBe('Footer bar')
+  })
+
+  it('merges className onto the root element', () => {
+    const container = render({
+      tracks: baseTracks,
+      currentTime: 0,
+      duration: 60,
+      className: 'custom-timeline',
+    })
+    const root = container.querySelector('[data-mol-id="video-timeline"]')
+    expect(root?.className).toContain('custom-timeline')
   })
 })

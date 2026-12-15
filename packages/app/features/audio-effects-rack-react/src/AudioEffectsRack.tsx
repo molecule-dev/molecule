@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 import { useState } from 'react'
 
 import type { DragEndEvent } from '@molecule/app-drag-drop'
@@ -112,6 +112,8 @@ export interface AudioEffectsRackProps {
   onRemove?: (id: string) => void
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional children rendered inside the rack container. */
+  children?: ReactNode
 }
 
 /**
@@ -232,7 +234,7 @@ export function reorderEffects(effects: Effect[], fromIndex: number, toIndex: nu
  * @returns The rack element.
  */
 export function AudioEffectsRack(props: AudioEffectsRackProps): JSX.Element {
-  const { effects, onChange, onReorder, onAdd, onRemove, className } = props
+  const { effects, onChange, onReorder, onAdd, onRemove, className, children } = props
 
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -565,6 +567,7 @@ export function AudioEffectsRack(props: AudioEffectsRackProps): JSX.Element {
             ))}
           </Box>
         )}
+        {children}
       </Box>
     </Scope>
   )

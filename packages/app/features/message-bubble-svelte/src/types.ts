@@ -48,14 +48,20 @@ export interface MessageAttachment {
 
 /** Props accepted by the {@link MessageAttachments} component. */
 export interface MessageAttachmentsProps {
-  attachments: MessageAttachment[]
+  /** Composable children rendered inside the attachment list. */
+  children?: Snippet | string | number
+  /** Attachment items (optional when composing with `children`). */
+  attachments?: MessageAttachment[]
   /** Extra classes on the outer wrapper. */
   className?: string
 }
 
 /** Props accepted by the {@link MessageBubble} component. */
 export interface MessageBubbleProps {
-  message: MessageData
+  /** Composable children rendered inside the bubble. */
+  children?: Snippet | string | number
+  /** Message data (optional when composing directly with `children`). */
+  message?: MessageData
   /** Whether the current viewer is the message author (affects alignment). */
   isSelf?: boolean
   /** Render the author row (avatar + name + time). Defaults to true. */
@@ -66,6 +72,8 @@ export interface MessageBubbleProps {
 
 /** Props accepted by the {@link MessageComposer} component. */
 export interface MessageComposerProps {
+  /** Optional extra controls rendered at the end of the composer bar. */
+  children?: Snippet | string | number
   /** Called when the user submits. */
   onSubmit: (value: string) => void
   /** Optional placeholder. */
@@ -84,7 +92,10 @@ export interface MessageComposerProps {
 
 /** Props accepted by the {@link MessageList} component. */
 export interface MessageListProps {
-  messages: MessageData[]
+  /** Composable children rendered inside the message list container. */
+  children?: Snippet | string | number
+  /** Messages to render (optional when composing with `children`). */
+  messages?: MessageData[]
   /** When provided, viewer-authored messages flip alignment to the right. */
   selfAuthorId?: string
   /** Optional date separator renderer (receives the current message and index). */
@@ -97,10 +108,12 @@ export interface MessageListProps {
 
 /** Props accepted by the {@link MessageMeta} component. */
 export interface MessageMetaProps {
-  /** Author display name (a snippet, or plain text). */
-  author: Snippet | string | number
-  /** Timestamp display (a snippet, or plain text). */
-  timestamp: Snippet | string | number
+  /** Composable children rendered inside the metadata row. */
+  children?: Snippet | string | number
+  /** Author display name (a snippet, or plain text; optional when composing with `children`). */
+  author?: Snippet | string | number
+  /** Timestamp display (a snippet, or plain text; optional when composing with `children`). */
+  timestamp?: Snippet | string | number
   /** Extra classes. */
   className?: string
 }
@@ -117,7 +130,10 @@ export interface MessageReaction {
 
 /** Props accepted by the {@link MessageReactions} component. */
 export interface MessageReactionsProps {
-  reactions: MessageReaction[]
+  /** Composable children rendered inside the reactions row. */
+  children?: Snippet | string | number
+  /** Reaction chips to render (optional when composing with `children`). */
+  reactions?: MessageReaction[]
   /** Called when a reaction chip is toggled. */
   onToggle?: (emoji: string) => void
   /** Called when the "+" button is clicked (receives the click event, as React passes it). */
@@ -128,6 +144,8 @@ export interface MessageReactionsProps {
 
 /** Props accepted by the {@link ThreadIndicator} component. */
 export interface ThreadIndicatorProps {
+  /** Composable children rendered inside the thread indicator button. */
+  children?: Snippet | string | number
   /** Number of replies. */
   replyCount: number
   /** Last-reply timestamp display (a snippet, or plain text). */

@@ -126,4 +126,21 @@ describe('RatingForm', () => {
     expect(markup).toContain('Post review')
     expect(markup).toContain('rf-cls')
   })
+
+  it('renders children inside the form', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <RatingForm onSubmit={() => {}}>
+            <p data-testid="extra-note">Anonymous</p>
+          </RatingForm>
+        ),
+        container,
+      ),
+    )
+    expect(container.innerHTML).toContain('data-testid="extra-note"')
+    expect(container.innerHTML).toContain('Anonymous')
+  })
 })

@@ -11,7 +11,7 @@ import type { ClientSearchDocument } from '@molecule/app-client-search'
 import type { SearchSession } from '@molecule/app-client-search-vue'
 import { getClassMap, type OverlayTarget } from '@molecule/app-ui'
 import { Modal } from '@molecule/app-ui-vue'
-import { useTranslation } from '@molecule/app-vue'
+import { toChildArray, useTranslation } from '@molecule/app-vue'
 
 import { Kbd } from './Kbd.js'
 import { SearchBox } from './SearchBox.js'
@@ -72,8 +72,10 @@ export const QuickSearchDialog = defineComponent({
     },
     label: { type: String, default: undefined },
     molId: { type: String, default: 'quick-search' },
+    children: null,
+    className: String,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -93,6 +95,7 @@ export const QuickSearchDialog = defineComponent({
           open: props.open,
           onClose: props.onClose,
           size: 'lg',
+          className: props.className,
           initialFocus: inputTarget,
           closeOnEscape: false,
           showCloseButton: false,
@@ -134,6 +137,7 @@ export const QuickSearchDialog = defineComponent({
                 molId: props.molId,
               }),
             ]),
+            ...toChildArray(slots.default ? slots.default() : props.children),
             h(
               'p',
               {

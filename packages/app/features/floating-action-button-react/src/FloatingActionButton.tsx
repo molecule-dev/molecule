@@ -6,8 +6,8 @@ import { Link, Pressable } from '@molecule/app-ui-react/elements'
 
 /** Props for {@link FloatingActionButton}. */
 export interface FloatingActionButtonProps {
-  /** Icon rendered inside the FAB. */
-  icon: ReactNode
+  /** Icon rendered inside the FAB. Optional when `children` is provided. */
+  icon?: ReactNode
   /** Accessible label / tooltip text (usually `t('...')`). */
   label: string
   /** Click handler (mutually exclusive with `href`). */
@@ -25,6 +25,8 @@ export interface FloatingActionButtonProps {
   showTooltip?: boolean
   /** Extra classes. */
   className?: string
+  /** Optional custom content rendered inside the FAB. */
+  children?: ReactNode
 }
 
 const POSITION_STYLES: Record<NonNullable<FloatingActionButtonProps['position']>, WebStyle> = {
@@ -55,6 +57,7 @@ export function FloatingActionButton({
   size = 'md',
   showTooltip = true,
   className,
+  children,
 }: FloatingActionButtonProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -89,6 +92,7 @@ export function FloatingActionButton({
         webStyle={style}
       >
         {icon}
+        {children}
       </Link>
     )
   }
@@ -103,6 +107,7 @@ export function FloatingActionButton({
       webStyle={style}
     >
       {icon}
+      {children}
     </Pressable>
   )
 }

@@ -10,7 +10,13 @@ import { defineComponent, h, type VNode } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
 import { Button, Flex, Spinner } from '@molecule/app-ui-vue'
-import { Link, useAuth, useTranslation, useVerifyPaymentReturn } from '@molecule/app-vue'
+import {
+  Link,
+  toChildArray,
+  useAuth,
+  useTranslation,
+  useVerifyPaymentReturn,
+} from '@molecule/app-vue'
 
 import type { PlanUpdatedPageProps } from './types.js'
 
@@ -70,18 +76,25 @@ export const PlanUpdatedPage = defineComponent({
       type: Boolean,
       default: true,
     },
+    children: null,
+    className: String,
   },
-  setup(props: PlanUpdatedPageProps) {
+  setup(props: PlanUpdatedPageProps, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const { state } = useAuth()
     const verification = useVerifyPaymentReturn({ provider: props.provider, enabled: props.verify })
 
     return (): VNode => {
+      const extra = toChildArray(slots.default ? slots.default() : props.children)
       if (!state.value.initialized || verification.status.value === 'verifying') {
         return h(
           Flex,
-          { align: 'center', justify: 'center', className: cm.sp('py', 12) },
+          {
+            align: 'center',
+            justify: 'center',
+            className: cm.cn(cm.sp('py', 12), props.className),
+          },
           { default: () => [h(Spinner)] },
         )
       }
@@ -89,7 +102,10 @@ export const PlanUpdatedPage = defineComponent({
       if (verification.status.value === 'failed') {
         return h(
           'main',
-          { 'data-mol-id': 'page-plan-updated', class: cm.cn(cm.textCenter, cm.sp('py', 12)) },
+          {
+            'data-mol-id': 'page-plan-updated',
+            class: cm.cn(cm.textCenter, cm.sp('py', 12), props.className),
+          },
           [
             h(
               'h2',
@@ -108,13 +124,17 @@ export const PlanUpdatedPage = defineComponent({
                 default: () => [t('planUpdated.retry', undefined, { defaultValue: 'Try again' })],
               },
             ),
+            ...extra,
           ],
         )
       }
 
       return h(
         'main',
-        { 'data-mol-id': 'page-plan-updated', class: cm.cn(cm.textCenter, cm.sp('py', 12)) },
+        {
+          'data-mol-id': 'page-plan-updated',
+          class: cm.cn(cm.textCenter, cm.sp('py', 12), props.className),
+        },
         [
           h(
             'h2',
@@ -161,6 +181,7 @@ export const PlanUpdatedPage = defineComponent({
               ],
             },
           ),
+          ...extra,
         ],
       )
     }

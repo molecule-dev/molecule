@@ -69,7 +69,7 @@ interface Mounted {
  * @param props - The props object the template reads as `p['name']`.
  * @returns The mounted host.
  */
-async function mount(props: Record<string, unknown>): Promise<Mounted> {
+async function mount(props: Record<string, unknown>, projected = ''): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
@@ -86,7 +86,7 @@ async function mount(props: Record<string, unknown>): Promise<Mounted> {
       [logo]="p['logo']"
       [ariaLabel]="p['ariaLabel']"
       [className]="p['className']"
-    ></svg>`,
+    >${projected}</svg>`,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -121,8 +121,11 @@ const mounted: Mounted[] = []
  * @param props - Component props.
  * @returns The spec host element.
  */
-const renderQrCode = async (props: Record<string, unknown>): Promise<HTMLElement> => {
-  const m = await mount(props)
+const renderQrCode = async (
+  props: Record<string, unknown>,
+  projected?: string,
+): Promise<HTMLElement> => {
+  const m = await mount(props, projected)
   mounted.push(m)
   return m.host
 }
@@ -293,5 +296,11 @@ describe('<QrCode>', () => {
     const container = await renderQrCode({ value: 'x', className: 'my-extra' })
     const svg = container.querySelector('svg')!
     expect(svg.getAttribute('class')).toContain('my-extra')
+  })
+
+  it('renders children inside the root SVG', async () => {
+    const container = await renderQrCode({ value: 'x' }, '<svg:g data-testid="qr-overlay"></svg:g>')
+    const svg = container.querySelector('svg')!
+    expect(svg.querySelector('[data-testid="qr-overlay"]')).not.toBeNull()
   })
 })

@@ -30,6 +30,8 @@ vi.mock('@molecule/app-react', async (importOriginal) => ({
   }),
 }))
 
+import { getClassMap } from '@molecule/app-ui'
+
 import { BadgeShelf } from '../BadgeShelf.js'
 import type { Badge } from '../types.js'
 
@@ -72,6 +74,28 @@ const sampleBadges: Badge[] = [
 ]
 
 describe('<BadgeShelf>', () => {
+  it('renders children and merges className on the badge shelf', () => {
+    const { container, rerender } = render(
+      <BadgeShelf badges={sampleBadges.slice(0, 1)} className="composed-shelf">
+        <li>Custom badge</li>
+      </BadgeShelf>,
+    )
+    const shelf = container.querySelector('[data-mol-id="badge-shelf"]')
+    expect(shelf?.className).toBe(
+      `${getClassMap().flex({ align: 'center', gap: 'xs' })} composed-shelf`,
+    )
+    expect(shelf?.querySelector('[data-mol-id="badge-shelf-item"]')).toBeInstanceOf(HTMLElement)
+    expect(shelf?.lastElementChild?.textContent).toBe('Custom badge')
+
+    rerender(
+      <BadgeShelf badges={[]} className="composed-shelf">
+        <li>Custom badge</li>
+      </BadgeShelf>,
+    )
+    expect(shelf?.children).toHaveLength(1)
+    expect(shelf?.lastElementChild?.textContent).toBe('Custom badge')
+  })
+
   it('returns null when no badges are supplied', () => {
     const { container } = render(<BadgeShelf badges={[]} />)
     expect(container.firstChild).toBeNull()

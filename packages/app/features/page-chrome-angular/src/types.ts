@@ -25,6 +25,8 @@ export interface PageHeaderProps {
   actions?: unknown
   /** Optional meta row, projected as `[slot=meta]` content. */
   meta?: unknown
+  /** Composable children (projected as default host content). */
+  children?: unknown
   /**
    * Title emphasis level. Both values resolve their weight through
    * `cm.fontWeight(...)`, so the class is a real, theme-scanned utility.
@@ -39,6 +41,68 @@ export interface PageHeaderProps {
   dataMolId?: string
   /** Extra classes on the outer wrapper. */
   className?: string
+}
+
+/** Props accepted by {@link PageHeaderRow}. */
+export interface PageHeaderRowProps {
+  /** Row contents (heading group on the left, actions on the right). */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link PageHeaderHeading}. */
+export interface PageHeaderHeadingProps {
+  /** Leading icon and title/subtitle stack. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link PageHeaderTitle}. */
+export interface PageHeaderTitleProps {
+  /** Title emphasis level. Defaults to `'normal'`. */
+  emphasis?: 'normal' | 'extrabold'
+  /** Heading content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link PageHeaderSubtitle}. */
+export interface PageHeaderSubtitleProps {
+  /** Subheading text or projected content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link PageHeaderActions}. */
+export interface PageHeaderActionsProps {
+  /** Action controls (buttons, menus). */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link PageHeaderMeta}. */
+export interface PageHeaderMetaProps {
+  /** Metadata chips, timestamps, or status badges. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
 }
 
 /**
@@ -61,8 +125,72 @@ export interface HeroSectionProps {
   secondaryAction?: unknown
   /** Optional visual / illustration slot, projected as `[slot=media]` content. */
   media?: unknown
+  /** Composable children (projected as default host content). */
+  children?: unknown
   /** Horizontal alignment — defaults to `start`. */
   align?: 'start' | 'center'
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link HeroSectionContent}. */
+export interface HeroSectionContentProps {
+  /** Horizontal alignment — defaults to `'start'`. */
+  align?: 'start' | 'center'
+  /** Column contents (e.g. eyebrow, title, description, actions). */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link HeroSectionEyebrow}. */
+export interface HeroSectionEyebrowProps {
+  /** Eyebrow text or badge. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link HeroSectionTitle}. */
+export interface HeroSectionTitleProps {
+  /** Primary hero headline. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link HeroSectionDescription}. */
+export interface HeroSectionDescriptionProps {
+  /** Supporting hero copy. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link HeroSectionActions}. */
+export interface HeroSectionActionsProps {
+  /** Call-to-action controls. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by {@link HeroSectionMedia}. */
+export interface HeroSectionMediaProps {
+  /** Visual / illustration content. */
+  children?: unknown
   /** Extra classes. */
   className?: string
   /** `data-mol-id` for AI-agent selectors. */

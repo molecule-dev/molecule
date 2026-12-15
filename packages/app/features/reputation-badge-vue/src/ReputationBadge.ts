@@ -104,13 +104,19 @@ export const ReputationBadge = defineComponent({
     level: String as PropType<ReputationLevel | undefined>,
     thresholds: Object as PropType<ReputationThresholds | undefined>,
     variant: String as PropType<'compact' | 'full'>,
+    children: null,
     className: String,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
     return (): VNode => {
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
       const resolvedLevel: ReputationLevel =
         props.level ?? levelForScore(props.score, props.thresholds ?? DEFAULT_THRESHOLDS)
       const color = colorForLevel(resolvedLevel)
@@ -154,6 +160,7 @@ export const ReputationBadge = defineComponent({
                 chip,
               ],
             ),
+            ...defaultChildren,
           ],
         )
       }
@@ -170,6 +177,7 @@ export const ReputationBadge = defineComponent({
             formattedScore,
           ]),
           chip,
+          ...defaultChildren,
         ],
       )
     }

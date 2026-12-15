@@ -35,6 +35,7 @@
     onBulkAction,
     loading = false,
     emptyState,
+    children,
     className,
   }: ModerationQueueProps = $props()
 
@@ -151,7 +152,8 @@
     data-mol-id="moderation-queue-loading"
     class={cm.cn(cm.flex({ align: 'center', justify: 'center' }), cm.sp('p', 4), className)}
   >
-    <span>{t('moderationQueue.loading', {}, { defaultValue: 'Loading moderation queue…' })}</span>
+    <span>{t('moderationQueue.loading', {}, { defaultValue: 'Loading moderation queue…' })}</span
+    >{@render node(children)}
   </div>
 {:else if items.length === 0}
   <div
@@ -165,9 +167,11 @@
       <span class={cm.cn(cm.textSize('sm'))}>
         {t('moderationQueue.empty', {}, { defaultValue: 'No items awaiting moderation.' })}
       </span>
-    {/if}
+    {/if}{@render node(children)}
   </div>
 {:else}
+  <!-- Keep projected content adjacent to the list so an empty slot adds no whitespace. -->
+  <!-- prettier-ignore -->
   <div
     role="region"
     aria-label={t('moderationQueue.aria.region', {}, { defaultValue: 'Moderation queue' })}
@@ -362,6 +366,6 @@
           </div>
         </li>
       {/each}
-    </ul>
+    </ul>{@render node(children)}
   </div>
 {/if}

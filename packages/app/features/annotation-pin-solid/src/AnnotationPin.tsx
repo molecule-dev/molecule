@@ -129,6 +129,7 @@ export const AnnotationPin: Component<AnnotationPinProps> = (props) => {
           {props.label}
         </span>
       </button>
+      {props.children}
       <Show when={selected()}>
         <div
           role="dialog"

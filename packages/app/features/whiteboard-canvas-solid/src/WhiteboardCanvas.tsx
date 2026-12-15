@@ -7,7 +7,7 @@
  * @module
  */
 
-import { type Component, createSignal, For, Match, Switch } from 'solid-js'
+import { type Component, createSignal, For, type JSX, Match, Switch } from 'solid-js'
 
 import {
   createWhiteboardInteraction,
@@ -88,6 +88,8 @@ export interface WhiteboardCanvasProps {
   ariaLabel?: string
   /** Extra classes merged onto the wrapper. */
   className?: string
+  /** Optional composable child content rendered inside the canvas layer after the tool layer. */
+  children?: JSX.Element
 }
 
 /** A stable record per rendered element id, so Solid's `For` keys by id. */
@@ -315,6 +317,7 @@ export const WhiteboardCanvas: Component<WhiteboardCanvasProps> = (props) => {
           }}
         </For>
       </div>
+      {props.children}
     </CanvasSurface>
   )
 }

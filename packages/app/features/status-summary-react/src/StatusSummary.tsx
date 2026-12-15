@@ -37,6 +37,8 @@ export interface StatusSummaryProps {
   footer?: ReactNode
   /** Extra classes. */
   className?: string
+  /** Optional children rendered inside the status summary. */
+  children?: ReactNode
 }
 
 /**
@@ -81,6 +83,7 @@ export function StatusSummary({
   header,
   footer,
   className,
+  children,
 }: StatusSummaryProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -165,6 +168,7 @@ export function StatusSummary({
           </Box>
         </Box>
       ))}
+      {children}
       {footer}
     </Box>
   )

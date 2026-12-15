@@ -85,6 +85,34 @@ export const infoDisplayFeature: FeatureCases = {
           props: { fields, className: 'parity-token' },
           interactions: [{ type: 'props', props: { className: 'parity-other' } }],
         },
+        {
+          name: 'children extend or supply the fields',
+          props: { fields, className: 'custom-list' },
+          children: [
+            {
+              tag: 'div',
+              children: [
+                { tag: 'dt', children: ['Team'] },
+                { tag: 'dd', children: ['Sales'] },
+              ],
+            },
+          ],
+          interactions: [
+            { type: 'props', props: { fields: undefined } },
+            {
+              type: 'children',
+              children: [
+                {
+                  tag: 'div',
+                  children: [
+                    { tag: 'dt', children: ['Region'] },
+                    { tag: 'dd', children: ['EMEA'] },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
       ],
     },
     {
@@ -163,7 +191,56 @@ export const infoDisplayFeature: FeatureCases = {
             { type: 'props', props: { dataMolId: undefined } },
           ],
         },
+        {
+          name: 'composed regions without legacy props',
+          props: { className: 'custom-card' },
+          children: [
+            {
+              component: 'InfoCardHeader',
+              children: [
+                { component: 'InfoCardTitle', children: ['Company'] },
+                { component: 'InfoCardActions', children: [{ tag: 'button', children: ['Edit'] }] },
+              ],
+            },
+            { component: 'InfoCardBody', children: ['Overview'] },
+          ],
+        },
+        {
+          name: 'children follow legacy fields and a named title',
+          props: { fields },
+          slots: { title: ['Company'] },
+          children: [{ tag: 'p', children: ['Notes'] }],
+          interactions: [{ type: 'props', props: { fields: undefined } }],
+        },
+        {
+          name: 'title remains a heading beside children without fields',
+          slots: { title: ['Company'] },
+          children: ['Notes'],
+        },
+        { name: 'no fields or children retains the legacy header and list' },
+        {
+          name: 'a title alone retains the empty field list',
+          slots: { title: ['Company'] },
+        },
+        {
+          name: 'icon and actions keep their header without an empty heading',
+          slots: {
+            icon: [{ tag: 'i', attrs: { 'data-icon': '' } }],
+            actions: [{ tag: 'button', children: ['Edit'] }],
+          },
+          children: ['Notes'],
+        },
       ],
     },
+    ...['InfoCardHeader', 'InfoCardTitle', 'InfoCardActions', 'InfoCardBody'].map((component) => ({
+      component,
+      cases: [
+        {
+          name: 'renders children and forwards root attributes',
+          props: { className: 'custom-region', dataMolId: 'company-region' },
+          children: [{ tag: 'strong', children: ['Company'] }],
+        },
+      ],
+    })),
   ],
 }

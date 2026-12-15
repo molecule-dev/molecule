@@ -51,6 +51,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 import KpiCard from '../KpiCard.svelte'
 import KpiCardGrid from '../KpiCardGrid.svelte'
 import KpiCardTrend from '../KpiCardTrend.svelte'
+import KpiCardComposition from './KpiCardComposition.svelte'
 
 /** A snippet rendering the given markup, the way a caller fills a node prop. */
 const raw = (html: string): Snippet => createRawSnippet(() => ({ render: () => html }))
@@ -76,6 +77,21 @@ const html = <Props extends object>(component: Component<Props>, props: Props): 
 }
 
 describe('KpiCardTrend', () => {
+  it('renders children after the trend delta', () => {
+    const markup = html(KpiCardTrend, {
+      delta: 0,
+      className: 'custom-trend',
+      dataMolId: 'trend',
+      children: raw('<strong>Unchanged</strong>'),
+    })
+    const container = document.createElement('template')
+    container.innerHTML = markup
+    const root = container.content.querySelector('[data-mol-id="trend"]')
+    expect(root?.classList.contains('custom-trend')).toBe(true)
+    expect(root?.textContent?.replace(/\s/g, '')).toBe('–0%Unchanged')
+    expect(root?.lastElementChild?.tagName).toBe('STRONG')
+  })
+
   it('derives "up" (▲) from a positive delta', () => {
     expect(html(KpiCardTrend, { delta: 12.3 })).toContain('▲')
   })
@@ -137,6 +153,32 @@ describe('KpiCardGrid', () => {
 })
 
 describe('KpiCard', () => {
+  it('renders compound children directly inside the card', () => {
+    const container = document.createElement('template')
+    container.innerHTML = html(KpiCardComposition, {})
+    const root = container.content.querySelector('.custom-card')
+    expect(root?.children).toHaveLength(2)
+    expect(root?.firstElementChild?.getAttribute('data-mol-id')).toBe('header')
+    expect(root?.firstElementChild?.classList.contains('custom-header')).toBe(true)
+    expect(root?.firstElementChild?.textContent?.trim()).toBe('Active users')
+    expect(root?.lastElementChild?.classList.contains('cm-fontWeight-extrabold')).toBe(true)
+    expect(root?.lastElementChild?.textContent?.trim()).toBe('0')
+  })
+
+  it('renders children alongside legacy card content', () => {
+    const container = document.createElement('template')
+    container.innerHTML = html(KpiCard, {
+      dataMolId: 'mixed',
+      title: 'Active users',
+      value: '0',
+      children: raw('<em>Estimated</em>'),
+    })
+    const root = container.content.querySelector('[data-mol-id="mixed"]')
+    expect(root?.firstElementChild?.textContent).toContain('Active users')
+    expect(root?.firstElementChild?.textContent).toContain('0')
+    expect(root?.lastElementChild?.textContent).toBe('Estimated')
+  })
+
   it('renders title and value', () => {
     const markup = html(KpiCard, { title: raw('Revenue'), value: raw('$1,200') })
     expect(markup).toContain('Revenue')

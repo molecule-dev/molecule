@@ -13,13 +13,41 @@ import { defineComponent, h, type PropType, type VNode, type VNodeChild } from '
 
 import { getClassMap } from '@molecule/app-ui'
 import { Avatar, Button, Card } from '@molecule/app-ui-vue'
-import { useTranslation } from '@molecule/app-vue'
+import { toChildArray, useTranslation } from '@molecule/app-vue'
 
 import type { AuthorBioCardAuthor } from './types.js'
 
 const SOCIAL_KEYS = ['twitter', 'github', 'linkedin', 'mastodon', 'website'] as const
 
 type SocialKey = (typeof SOCIAL_KEYS)[number]
+
+/**
+ * Props accepted by the {@link AuthorBioCard} component — the React package's
+ * props. Not re-exported: the React package does not export its props interface.
+ */
+interface AuthorBioCardProps {
+  /** Author identity + bio + socials. */
+  author: AuthorBioCardAuthor
+  /**
+   * Layout preset:
+   * - `compact` (default) — single horizontal row, avatar + meta + button.
+   * - `full` — large avatar, stacked meta block, social row + button.
+   */
+  layout?: 'compact' | 'full'
+  /** Whether the viewer currently follows this author. */
+  following?: boolean
+  /** Toggle handler for the follow button. Omit to hide the button entirely. */
+  onFollow?: (following: boolean) => void
+  /** Extra classes on the outer card. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. Defaults to `author-bio-card`. */
+  dataMolId?: string
+  /**
+   * Content rendered under the author row, inside the card (latest posts, a
+   * footer, …): the default slot, or this prop.
+   */
+  children?: VNodeChild
+}
 
 /**
  * Resolve a social value (URL or bare handle) into an `href`. URLs pass
@@ -59,7 +87,9 @@ export function resolveSocialHref(key: SocialKey, value: string): string {
  *
  * All user-facing strings (Follow / Following labels, social aria-labels)
  * route through `useTranslation()` so apps can override text via the
- * companion locale bond `@molecule/app-locales-author-bio-card`.
+ * companion locale bond `@molecule/app-locales-author-bio-card`. Content passed as
+ * the default slot (or a `children` prop) renders under the author row, inside
+ * the card.
  *
  * @param props - Component props: the author, the layout, the follow state and handler, extra classes and the id.
  * @returns The rendered author bio card.
@@ -67,12 +97,14 @@ export function resolveSocialHref(key: SocialKey, value: string): string {
 export const AuthorBioCard = defineComponent({
   name: 'AuthorBioCard',
   props: {
+    // Node-valued: the caller passes the content as the default slot.
+    children: null,
     author: {
-      type: Object as PropType<AuthorBioCardAuthor>,
+      type: Object as PropType<AuthorBioCardProps['author']>,
       required: true,
     },
     layout: {
-      type: String as PropType<'compact' | 'full'>,
+      type: String as PropType<NonNullable<AuthorBioCardProps['layout']>>,
       default: 'compact',
     },
     following: {
@@ -80,7 +112,7 @@ export const AuthorBioCard = defineComponent({
       default: false,
     },
     onFollow: {
-      type: Function as PropType<(following: boolean) => void>,
+      type: Function as PropType<NonNullable<AuthorBioCardProps['onFollow']>>,
     },
     className: String,
     dataMolId: {
@@ -88,7 +120,7 @@ export const AuthorBioCard = defineComponent({
       default: 'author-bio-card',
     },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -231,6 +263,9 @@ export const AuthorBioCard = defineComponent({
           )
         : null
 
+      // Content composed into the card: the default slot, or a `children` prop.
+      const children = toChildArray(slots.default ? slots.default() : props.children)
+
       if (props.layout === 'full') {
         return h(Card, { 'data-mol-id': dataMolId, className: props.className }, () => [
           h('div', { class: cm.flex({ align: 'start', gap: 'md' }) }, [
@@ -267,6 +302,7 @@ export const AuthorBioCard = defineComponent({
               ),
             ]),
           ]),
+          ...children,
         ])
       }
 
@@ -297,6 +333,7 @@ export const AuthorBioCard = defineComponent({
           ]),
           ...(followButton ? [h('div', { class: cm.shrink0 }, [followButton])] : []),
         ]),
+        ...children,
       ])
     }
   },

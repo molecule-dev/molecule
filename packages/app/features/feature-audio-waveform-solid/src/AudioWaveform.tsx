@@ -261,6 +261,7 @@ export const AudioWaveform: Component<AudioWaveformProps> = (
           ) : null}
         </svg>
       )}
+      {props.children}
     </div>
   )
 }

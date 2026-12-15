@@ -210,6 +210,15 @@ describe('HelpButton', () => {
     expect(root(m.host).getAttribute('class')).toContain('hb-cls')
   })
 
+  it('renders children inside the button', async () => {
+    const m = await render(
+      `<div mol-help-button [label]="p['label']" [onClick]="p['onClick']" [href]="p['href']" [size]="p['size']" [position]="p['position']" [hasNotification]="p['hasNotification']" [className]="p['className']"><span data-child>Docs</span></div>`,
+    )
+    expect(m.host.innerHTML).toContain('data-child=""')
+    expect(m.host.innerHTML).toContain('Docs')
+    expect(m.host.innerHTML).not.toContain('?')
+  })
+
   it('shows and removes the icon wrapper in the pass where the consumer @if adds and removes its content', async () => {
     const m = await render(
       `<div mol-help-button [label]="p['label']" [onClick]="p['onClick']">@if (p['on']) {<span slot="icon" data-icon>★</span>}</div>`,

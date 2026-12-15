@@ -40,6 +40,18 @@ import { render } from 'solid-js/web'
 import { createMemoryRouter } from '@molecule/app-routing'
 import { RouterContext } from '@molecule/app-solid'
 
+import { StorefrontAnnouncementBar } from '../StorefrontAnnouncementBar.jsx'
+import { StorefrontFooter } from '../StorefrontFooter.jsx'
+import {
+  StorefrontFooterBottom,
+  StorefrontFooterBrand,
+  StorefrontFooterColumn,
+  StorefrontFooterColumnHeading,
+  StorefrontFooterColumns,
+  StorefrontFooterCopyright,
+  StorefrontFooterTagline,
+  StorefrontFooterTitle,
+} from '../StorefrontFooterParts.jsx'
 import { StorefrontTopNav } from '../StorefrontTopNav.jsx'
 import type { StorefrontTopNavProps } from '../types.js'
 
@@ -163,5 +175,115 @@ describe('StorefrontTopNav account/sign-in menu reachability', () => {
     click(host, '[data-mol-id="profile-trigger-01"]')
     expect(host.textContent).toContain('My Account')
     expect(host.querySelector('[data-mol-id="profile-link-signout"]')).not.toBeNull()
+  })
+})
+
+describe('Storefront chrome composability', () => {
+  it('renders StorefrontAnnouncementBar children and merges className', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    disposers.push(
+      render(
+        () => (
+          <RouterContext.Provider value={router}>
+            <StorefrontAnnouncementBar className="ann-custom">
+              <span data-ann-child="">Custom promo</span>
+            </StorefrontAnnouncementBar>
+          </RouterContext.Provider>
+        ),
+        host,
+      ),
+    )
+    expect(host.firstElementChild?.getAttribute('class')).toContain('ann-custom')
+    expect(host.querySelector('[data-ann-child]')?.textContent).toBe('Custom promo')
+  })
+
+  it('renders StorefrontTopNav children and merges className', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    disposers.push(
+      render(
+        () => (
+          <RouterContext.Provider value={router}>
+            <StorefrontTopNav brand="Bazaar" isAuthenticated={false} className="nav-custom">
+              <div data-nav-child="">Quick search</div>
+            </StorefrontTopNav>
+          </RouterContext.Provider>
+        ),
+        host,
+      ),
+    )
+    expect(host.querySelector('header')?.getAttribute('class')).toContain('nav-custom')
+    expect(host.querySelector('[data-nav-child]')?.textContent).toBe('Quick search')
+  })
+
+  it('renders StorefrontFooter children directly without requiring legacy props', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    disposers.push(
+      render(
+        () => (
+          <RouterContext.Provider value={router}>
+            <StorefrontFooter className="ftr-custom">
+              <div data-ftr-child="">Custom footer</div>
+            </StorefrontFooter>
+          </RouterContext.Provider>
+        ),
+        host,
+      ),
+    )
+    const footer = host.querySelector('footer')
+    expect(footer?.getAttribute('class')).toContain('ftr-custom')
+    expect(footer?.querySelector('[data-ftr-child]')?.textContent).toBe('Custom footer')
+    expect(footer?.children.length).toBe(1)
+  })
+
+  it('renders StorefrontFooter compound sub-components with children and className', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    disposers.push(
+      render(
+        () => (
+          <RouterContext.Provider value={router}>
+            <StorefrontFooter className="ftr-root">
+              <StorefrontFooterColumns className="ftr-cols" dataMolId="cols">
+                <StorefrontFooterBrand className="ftr-brand" dataMolId="brand">
+                  <StorefrontFooterTitle className="ftr-title" dataMolId="title">
+                    Bazaar
+                  </StorefrontFooterTitle>
+                  <StorefrontFooterTagline className="ftr-tag" dataMolId="tag">
+                    Thoughtful goods
+                  </StorefrontFooterTagline>
+                </StorefrontFooterBrand>
+                <StorefrontFooterColumn className="ftr-col" dataMolId="col">
+                  <StorefrontFooterColumnHeading className="ftr-head" dataMolId="head">
+                    Shop
+                  </StorefrontFooterColumnHeading>
+                </StorefrontFooterColumn>
+              </StorefrontFooterColumns>
+              <StorefrontFooterBottom className="ftr-bot" dataMolId="bot">
+                <StorefrontFooterCopyright className="ftr-copy" dataMolId="copy">
+                  © Bazaar
+                </StorefrontFooterCopyright>
+              </StorefrontFooterBottom>
+            </StorefrontFooter>
+          </RouterContext.Provider>
+        ),
+        host,
+      ),
+    )
+    for (const token of [
+      'ftr-cols',
+      'ftr-brand',
+      'ftr-title',
+      'ftr-tag',
+      'ftr-col',
+      'ftr-head',
+      'ftr-bot',
+      'ftr-copy',
+      'Thoughtful goods',
+    ]) {
+      expect(host.innerHTML).toContain(token)
+    }
   })
 })

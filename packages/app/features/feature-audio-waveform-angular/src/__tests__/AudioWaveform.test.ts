@@ -77,13 +77,14 @@ interface Mounted {
 async function mount(
   component: Type<unknown>,
   props: Record<string, unknown> = {},
+  inner = '',
 ): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
     imports: [component],
     changeDetection: ChangeDetectionStrategy.Eager,
-    template: TEMPLATE,
+    template: inner ? TEMPLATE.replace('</div>', `${inner}</div>`) : TEMPLATE,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -121,8 +122,8 @@ const mounted: Mounted[] = []
  * @param props - The waveform props.
  * @returns The mounted host.
  */
-const render = async (props: Record<string, unknown> = {}): Promise<Mounted> => {
-  const m = await mount(AudioWaveform as Type<unknown>, props)
+const render = async (props: Record<string, unknown> = {}, inner = ''): Promise<Mounted> => {
+  const m = await mount(AudioWaveform as Type<unknown>, props, inner)
   mounted.push(m)
   return m
 }
@@ -315,5 +316,22 @@ describe('<AudioWaveform>', () => {
     const progressGroup = m.host.querySelector('[data-mol-id="audio-waveform-bars-progress"]')
     expect(baseGroup?.getAttribute('fill')).toBe('#123456')
     expect(progressGroup?.getAttribute('fill')).toBe('#abcdef')
+  })
+
+  it('renders children inside the waveform container', async () => {
+    const m = await render(
+      { peaks, duration: 60 },
+      '<span data-mol-id="waveform-caption">00:30 / 01:00</span>',
+    )
+    const root = m.host.querySelector('[data-mol-id="audio-waveform"]')!
+    const caption = root.querySelector('[data-mol-id="waveform-caption"]')
+    expect(caption?.textContent).toBe('00:30 / 01:00')
+    expect(caption?.parentElement).toBe(root)
+  })
+
+  it('merges className onto the root element', async () => {
+    const m = await render({ peaks, duration: 60, className: 'custom-waveform' })
+    const root = m.host.querySelector('[data-mol-id="audio-waveform"]')!
+    expect(root.className.split(/\s+/)).toContain('custom-waveform')
   })
 })

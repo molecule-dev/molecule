@@ -48,14 +48,20 @@ export interface MessageAttachment {
 
 /** Props for {@link MessageAttachments}. */
 export interface MessageAttachmentsProps {
-  attachments: MessageAttachment[]
+  /** Composable children rendered inside the attachment list. */
+  children?: VNodeChild
+  /** Attachment items (optional when composing with `children`). */
+  attachments?: MessageAttachment[]
   /** Extra classes on the outer wrapper. */
   className?: string
 }
 
 /** Props for {@link MessageBubble}. */
 export interface MessageBubbleProps {
-  message: MessageData
+  /** Composable children rendered inside the bubble. */
+  children?: VNodeChild
+  /** Message data (optional when composing directly with `children`). */
+  message?: MessageData
   /** Whether the current viewer is the message author (affects alignment). */
   isSelf?: boolean
   /** Render the author row (avatar + name + time). Defaults to true. */
@@ -66,6 +72,8 @@ export interface MessageBubbleProps {
 
 /** Props for {@link MessageComposer}. */
 export interface MessageComposerProps {
+  /** Optional extra controls rendered at the end of the composer bar. */
+  children?: VNodeChild
   /** Called when the user submits. */
   onSubmit: (value: string) => void
   /** Optional placeholder. */
@@ -84,7 +92,10 @@ export interface MessageComposerProps {
 
 /** Props for {@link MessageList}. */
 export interface MessageListProps {
-  messages: MessageData[]
+  /** Composable children rendered inside the message list container. */
+  children?: VNodeChild
+  /** Messages to render (optional when composing with `children`). */
+  messages?: MessageData[]
   /** When provided, viewer-authored messages flip alignment to the right. */
   selfAuthorId?: string
   /** Optional date separator renderer (receives the current message). */
@@ -97,10 +108,12 @@ export interface MessageListProps {
 
 /** Props for {@link MessageMeta}. */
 export interface MessageMetaProps {
-  /** Author display name. */
-  author: VNodeChild
-  /** Timestamp display. */
-  timestamp: VNodeChild
+  /** Composable children rendered inside the metadata row. */
+  children?: VNodeChild
+  /** Author display name (optional when composing with `children`). */
+  author?: VNodeChild
+  /** Timestamp display (optional when composing with `children`). */
+  timestamp?: VNodeChild
   /** Extra classes. */
   className?: string
 }
@@ -117,7 +130,10 @@ export interface MessageReaction {
 
 /** Props for {@link MessageReactions}. */
 export interface MessageReactionsProps {
-  reactions: MessageReaction[]
+  /** Composable children rendered inside the reactions row. */
+  children?: VNodeChild
+  /** Reaction chips to render (optional when composing with `children`). */
+  reactions?: MessageReaction[]
   /** Called when a reaction chip is toggled. */
   onToggle?: (emoji: string) => void
   /** Called when the "+" button is clicked (receives the click event, as React passes it). */
@@ -128,6 +144,8 @@ export interface MessageReactionsProps {
 
 /** Props for {@link ThreadIndicator}. */
 export interface ThreadIndicatorProps {
+  /** Composable children rendered inside the thread indicator button. */
+  children?: VNodeChild
   /** Number of replies. */
   replyCount: number
   /** Last-reply timestamp display. */

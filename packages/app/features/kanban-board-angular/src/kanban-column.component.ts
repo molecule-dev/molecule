@@ -42,7 +42,7 @@ import type { KanbanCardData, KanbanColumnData } from './types.js'
     '(drop)': 'handleDrop($event)',
   },
   // prettier-ignore
-  template: `<header mol-kanban-column-header [title]="columnTitle()" [count]="cardCount()" [actions]="headerActions" [actionsContext]="headerContext()"><ng-container ngProjectAs="[slot=actions]"><ng-content select="[slot=headerActions]"></ng-content></ng-container></header><div [class]="cardsClasses()">@for (card of cards(); track card.id) {<div mol-kanban-card [card]="card" [onClick]="cardClickFor()" [onDragStart]="cardDragFor()"></div>}</div>@if (footer) {<ng-container [ngTemplateOutlet]="footer" [ngTemplateOutletContext]="headerContext()"></ng-container>}<ng-content select="[slot=footer]"></ng-content>`,
+  template: `<header mol-kanban-column-header [title]="columnTitle()" [count]="cardCount()" [actions]="headerActions" [actionsContext]="headerContext()"><ng-container ngProjectAs="[slot=actions]"><ng-content select="[slot=headerActions]"></ng-content></ng-container></header><div [class]="cardsClasses()">@for (card of cards(); track card.id) {<div mol-kanban-card [card]="card" [onClick]="cardClickFor()" [onDragStart]="cardDragFor()"></div>}</div>@if (footer) {<ng-container [ngTemplateOutlet]="footer" [ngTemplateOutletContext]="headerContext()"></ng-container>}<ng-content select="[slot=footer]"></ng-content><ng-content></ng-content>`,
 })
 export class KanbanColumn {
   /** The column to render. */

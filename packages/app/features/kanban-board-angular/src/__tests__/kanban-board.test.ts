@@ -23,6 +23,8 @@ import {
 import { createApplication } from '@angular/platform-browser'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { getClassMap } from '@molecule/app-ui'
+
 // A ClassMap proxy echoing each accessed member back as its token (e.g.
 // `stack`), so tests can assert which cm.* call was applied without a real
 // bond — the same mock the React tests use.
@@ -168,6 +170,18 @@ describe('KanbanColumnHeader', () => {
       props,
     )
 
+  it('renders column header children and merges className', async () => {
+    const cm = getClassMap()
+    const { host } = await header(
+      { title: 'To do', className: 'header-extra' },
+      '<span>More</span>',
+    )
+    expect(new Set(host.querySelector('header')?.classList)).toEqual(
+      new Set(cm.cn(cm.flex(), cm.sp('pb', 2), 'header-extra').split(' ')),
+    )
+    expect(host.querySelector('header')?.textContent).toBe('To doMore')
+  })
+
   it('renders the title', async () => {
     const m = await header({ title: 'To do' })
     expect(m.host.innerHTML).toContain('To do')
@@ -195,12 +209,23 @@ describe('KanbanColumnHeader', () => {
 })
 
 describe('KanbanCard', () => {
-  const kanbanCard = (props: Record<string, unknown>): Promise<Mounted> =>
+  const kanbanCard = (props: Record<string, unknown>, inner = ''): Promise<Mounted> =>
     render(
-      `<div mol-kanban-card [card]="p['card']" [onClick]="p['onClick']" [onDragStart]="p['onDragStart']" [className]="p['className']"></div>`,
+      `<div mol-kanban-card [card]="p['card']" [onClick]="p['onClick']" [onDragStart]="p['onDragStart']" [className]="p['className']">${inner}</div>`,
       KanbanCard as Type<unknown>,
       props,
     )
+
+  it('renders card children and merges className', async () => {
+    const { host } = await kanbanCard(
+      { card: card('a'), className: 'card-extra', onDragStart: vi.fn() },
+      '<span>More</span>',
+    )
+    const body = host.querySelector('div[draggable] > div')
+    expect(body?.classList.contains('cursorPointer')).toBe(true)
+    expect(body?.classList.contains('card-extra')).toBe(true)
+    expect(body?.firstElementChild?.textContent).toBe('title-aMore')
+  })
 
   it('renders the card title', async () => {
     const m = await kanbanCard({ card: card('a') })
@@ -244,6 +269,18 @@ describe('KanbanColumn', () => {
       props,
     )
 
+  it('renders column children and merges className', async () => {
+    const cm = getClassMap()
+    const { host } = await kanbanColumn(
+      { column: column('a'), className: 'column-extra' },
+      '<span>More</span>',
+    )
+    expect(new Set(host.querySelector('section')?.classList)).toEqual(
+      new Set(cm.cn(cm.stack(2), 'column-extra').split(' ')),
+    )
+    expect(host.querySelector('section')?.textContent).toBe('col-a(0)More')
+  })
+
   it('renders the column title in its header', async () => {
     const m = await kanbanColumn({ column: column('x') })
     expect(m.host.innerHTML).toContain('col-x')
@@ -280,6 +317,19 @@ describe('KanbanColumn', () => {
 })
 
 describe('KanbanBoard', () => {
+  it('renders board children and merges className', async () => {
+    const cm = getClassMap()
+    const { host } = await render(
+      `<div mol-kanban-board [columns]="p['columns']" [className]="p['className']"><span>More</span></div>`,
+      KanbanBoard,
+      { columns: [column('a')], className: 'board-extra' },
+    )
+    expect(new Set(host.firstElementChild?.classList)).toEqual(
+      new Set(cm.cn(cm.flex(), 'board-extra').split(' ')),
+    )
+    expect(host.firstElementChild?.textContent).toBe('col-a(0)More')
+  })
+
   const columns = [column('todo', [card('a')]), column('done', [card('b'), card('c')])]
 
   const board = (

@@ -94,6 +94,12 @@ describe('TimelineRail', () => {
   it('forwards className', () => {
     expect(render(TimelineRail, { className: 'rail-cls' })).toContain('rail-cls')
   })
+
+  it('renders custom children as the rail marker', () => {
+    const markup = render(TimelineRail, { children: raw('<i data-child-marker=""></i>') })
+    expect(markup).toContain('data-child-marker=""')
+    expect(markup).not.toContain('•')
+  })
 })
 
 describe('TimelineEvent', () => {
@@ -130,6 +136,15 @@ describe('TimelineEvent', () => {
 
   it('forwards className', () => {
     expect(render(TimelineEvent, { event: ev('a'), className: 'evt-cls' })).toContain('evt-cls')
+  })
+
+  it('renders custom children inside the event content', () => {
+    const markup = render(TimelineEvent, {
+      event: ev('a'),
+      children: raw('<span data-extra="ev">Extra event</span>'),
+    })
+    expect(markup).toContain('data-extra="ev"')
+    expect(markup).toContain('Extra event')
   })
 })
 
@@ -200,5 +215,14 @@ describe('Timeline', () => {
 
   it('forwards className onto the outer wrapper', () => {
     expect(render(Timeline, { events: [ev('a')], className: 'tl-cls' })).toContain('tl-cls')
+  })
+
+  it('renders custom children inside the timeline wrapper', () => {
+    const markup = render(Timeline, {
+      events: [ev('a')],
+      children: raw('<div data-extra="tl">Footer</div>'),
+    })
+    expect(markup).toContain('data-extra="tl"')
+    expect(markup).toContain('Footer')
   })
 })

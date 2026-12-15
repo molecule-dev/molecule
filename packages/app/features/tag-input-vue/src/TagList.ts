@@ -29,21 +29,31 @@ export const TagList = defineComponent({
     className: String,
     itemClassName: String,
     renderTag: Function as PropType<(tag: string, index: number) => VNodeChild>,
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
 
-    return (): VNodeChild =>
-      h(
+    return (): VNodeChild => {
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      return h(
         'ul',
         { class: cm.cn(cm.flex({ align: 'center', gap: 'xs', wrap: 'wrap' }), props.className) },
-        props.value.map((tag, index) =>
-          h('li', { key: `${tag}-${index}`, class: props.itemClassName }, [
-            props.renderTag
-              ? props.renderTag(tag, index)
-              : h(TagChip, null, { default: () => tag }),
-          ]),
-        ),
+        [
+          ...props.value.map((tag, index) =>
+            h('li', { key: `${tag}-${index}`, class: props.itemClassName }, [
+              props.renderTag
+                ? props.renderTag(tag, index)
+                : h(TagChip, null, { default: () => tag }),
+            ]),
+          ),
+          ...defaultChildren,
+        ],
       )
+    }
   },
 })

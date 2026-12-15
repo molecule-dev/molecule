@@ -26,6 +26,8 @@ export interface PriceRangeSliderProps {
    * work.
    */
   label?: VNodeChild
+  /** Additional content below the slider controls, as a default slot or prop. */
+  children?: VNodeChild
   /** Extra classes. */
   className?: string
 }

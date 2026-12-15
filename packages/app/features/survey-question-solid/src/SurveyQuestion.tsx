@@ -46,6 +46,8 @@ export interface SurveyQuestionProps {
   readOnly?: boolean
   /** Optional extra classes on the root wrapper. */
   className?: string
+  /** Optional children rendered inside the question container. */
+  children?: JSX.Element
 }
 
 /** The shared text/date/number input style, React's inline object. */
@@ -913,6 +915,7 @@ export const SurveyQuestion: Component<SurveyQuestionProps> = (props) => {
           </Button>
         </div>
       </Show>
+      {props.children}
     </div>
   )
 }

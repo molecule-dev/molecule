@@ -90,6 +90,14 @@ vi.mock('@molecule/app-ui-solid', async (importOriginal) => ({
   Modal: (props: { children?: JSX.Element }) => <div data-modal="">{props.children}</div>,
 }))
 
+const {
+  ContentPageShell,
+  ContentPageShellBody,
+  ContentPageShellEyebrow,
+  ContentPageShellHero,
+  ContentPageShellSubtitle,
+  ContentPageShellTitle,
+} = await import('../ContentPageShell.jsx')
 const { LegalContentPage } = await import('../LegalContentPage.jsx')
 const { LegalModalLinks } = await import('../LegalModalLinks.jsx')
 const { LegalPageLayout } = await import('../LegalPageLayout.jsx')
@@ -373,5 +381,86 @@ describe('LegalContentPage (standalone bonded pages)', () => {
     const markup = html(() => <LegalContentPage kind="privacy" appName="Acme" />)
     expect(markup).toContain('Privacy Policy for Acme.')
     expect(markup).not.toContain('{{appName}}')
+  })
+})
+
+describe('composability (children + className + ContentPageShell sub-components)', () => {
+  it('renders children and merges className across legal page components', () => {
+    const shell = html(() => (
+      <ContentPageShell className="shell-cls">
+        <p>Body</p>
+      </ContentPageShell>
+    ))
+    expect(shell).toContain('shell-cls')
+
+    const content = html(() => (
+      <LegalContentPage kind="privacy" appName="Acme" className="lcp-cls">
+        <p data-extra="">Extra note</p>
+      </LegalContentPage>
+    ))
+    expect(content).toContain('lcp-cls')
+    expect(content).toContain('Extra note')
+
+    const links = html(() => (
+      <LegalModalLinks appName="Acme" linkClassName="base-link" className="extra-link">
+        <span data-cookie="">Cookies</span>
+      </LegalModalLinks>
+    ))
+    expect(links).toContain('base-link')
+    expect(links).toContain('extra-link')
+    expect(links).toContain('Cookies')
+
+    const layout = html(() => (
+      <LegalPageLayout title="Legal" className="layout-cls">
+        <LegalPageSection title="Section" className="sec-cls">
+          <p>Copy</p>
+        </LegalPageSection>
+      </LegalPageLayout>
+    ))
+    expect(layout).toContain('layout-cls')
+    expect(layout).toContain('sec-cls')
+
+    const updated = html(() => (
+      <PlanUpdatedPage className="plan-cls">
+        <p data-receipt="">Receipt sent</p>
+      </PlanUpdatedPage>
+    ))
+    expect(updated).toContain('plan-cls')
+    expect(updated).toContain('Receipt sent')
+
+    expect(html(() => <PrivacyPage className="priv-cls" />)).toContain('priv-cls')
+    expect(html(() => <TermsPage className="terms-cls" />)).toContain('terms-cls')
+  })
+
+  it('composes ContentPageShell compound sub-components with children and className', () => {
+    const markup = html(() => (
+      <ContentPageShell bare className="custom-shell">
+        <ContentPageShellHero className="hero-cls" dataMolId="cps-hero" containerSize="lg">
+          <ContentPageShellEyebrow className="eyebrow-cls" dataMolId="cps-eyebrow">
+            Legal
+          </ContentPageShellEyebrow>
+          <ContentPageShellTitle className="title-cls" dataMolId="cps-title">
+            Policies
+          </ContentPageShellTitle>
+          <ContentPageShellSubtitle className="sub-cls" dataMolId="cps-sub">
+            Updated today
+          </ContentPageShellSubtitle>
+        </ContentPageShellHero>
+        <ContentPageShellBody className="body-cls" dataMolId="cps-body">
+          <p>Details</p>
+        </ContentPageShellBody>
+      </ContentPageShell>
+    ))
+    expect(markup).toContain('custom-shell')
+    expect(markup).toContain('hero-cls')
+    expect(markup).toContain('data-mol-id="cps-hero"')
+    expect(markup).toContain('eyebrow-cls')
+    expect(markup).toContain('Legal')
+    expect(markup).toContain('title-cls')
+    expect(markup).toContain('Policies')
+    expect(markup).toContain('sub-cls')
+    expect(markup).toContain('Updated today')
+    expect(markup).toContain('body-cls')
+    expect(markup).toContain('Details')
   })
 })

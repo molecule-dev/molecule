@@ -34,6 +34,7 @@
     savingLabel,
     cancelLabel,
     leading,
+    children,
     className,
   }: SettingsActionsBarProps = $props()
 
@@ -100,7 +101,7 @@
       >{/if}
   </div>
   <div class={cm.flex({ align: 'center', gap: 'sm' })}>
-    {#if onCancel}<Button
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}{#if onCancel}<Button
         variant="ghost"
         onClick={(event: MouseEvent) => onCancel?.(event)}
         disabled={loading}

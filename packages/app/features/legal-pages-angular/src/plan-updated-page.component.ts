@@ -5,6 +5,7 @@
  * @module
  */
 
+import { NgTemplateOutlet } from '@angular/common'
 import {
   ChangeDetectorRef,
   Component,
@@ -50,7 +51,7 @@ import { Button, Flex, Spinner } from '@molecule/app-ui-angular'
   selector: 'mol-plan-updated-page',
   standalone: true,
   hostDirectives: [MolPlacement],
-  imports: [Button, Flex, Link, Spinner],
+  imports: [Button, Flex, Link, NgTemplateOutlet, Spinner],
   inputs: [
     'messageKey',
     'messageDefault',
@@ -61,12 +62,14 @@ import { Button, Flex, Spinner } from '@molecule/app-ui-angular'
     'actionHref',
     'provider',
     'verify',
+    'className',
   ],
   // Every branch root stays in the template and the placement function keeps
   // exactly React's one in the page: an @if around them would have Angular
   // destroy a root the placement function had moved beside the host.
-  template: `@if (waiting()) {
-      <div mol-flex [align]="'center'" [justify]="'center'" [className]="cm().sp('py', 12)">
+  template: `<ng-template #extraContent><ng-content></ng-content></ng-template>
+    @if (waiting()) {
+      <div mol-flex [align]="'center'" [justify]="'center'" [className]="waitingClasses()">
         <div mol-spinner></div>
       </div>
     } @else if (failed()) {
@@ -81,6 +84,7 @@ import { Button, Flex, Spinner } from '@molecule/app-ui-angular'
         <button mol-button (click)="retry()" data-mol-id="plan-updated-retry">
           {{ t('planUpdated.retry', undefined, { defaultValue: 'Try again' }) }}
         </button>
+        <ng-container [ngTemplateOutlet]="extraContent" />
       </main>
     } @else {
       <main [class]="pageClasses()" data-mol-id="page-plan-updated">
@@ -89,6 +93,7 @@ import { Button, Flex, Spinner } from '@molecule/app-ui-angular'
         <a [molLink]="actionHrefValue()">
           <button mol-button>{{ action() }}</button>
         </a>
+        <ng-container [ngTemplateOutlet]="extraContent" />
       </main>
     }`,
 })
@@ -111,6 +116,8 @@ export class PlanUpdatedPage implements OnInit {
   provider?: string
   /** `false` renders the confirmation without verifying the purchase. */
   verify?: boolean
+  /** Extra classes merged onto the root container. */
+  className?: string
 
   /** The auth composable — the session state as a signal. */
   private readonly auth = useAuth()
@@ -247,12 +254,21 @@ export class PlanUpdatedPage implements OnInit {
   }
 
   /**
+   * Computes the spinner wrapper's class list.
+   * @returns The class string.
+   */
+  protected waitingClasses(): string {
+    const cm = this.cm()
+    return cm.cn(cm.sp('py', 12), this.className)
+  }
+
+  /**
    * Computes the page `<main>`'s class list.
    * @returns The class string.
    */
   protected pageClasses(): string {
     const cm = this.cm()
-    return cm.cn(cm.textCenter, cm.sp('py', 12))
+    return cm.cn(cm.textCenter, cm.sp('py', 12), this.className)
   }
 
   /**

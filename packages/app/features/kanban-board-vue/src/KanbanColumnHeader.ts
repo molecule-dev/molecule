@@ -38,6 +38,8 @@ export const KanbanColumnHeader = defineComponent({
       type: null,
       default: undefined,
     },
+    /** Additional content after the header actions. */
+    children: null,
     /** Extra classes. */
     className: {
       type: String as PropType<string | undefined>,
@@ -69,6 +71,7 @@ export const KanbanColumnHeader = defineComponent({
               : null,
           ]),
           ...slotOrProp(slots.actions, props.actions),
+          ...slotOrProp(slots.default, props.children),
         ],
       )
   },

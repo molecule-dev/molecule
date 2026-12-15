@@ -13,7 +13,7 @@ import { defineComponent, h, type PropType, type VNode, type VNodeChild, withDir
 
 import { type ElementDrag, getClassMap } from '@molecule/app-ui'
 import { vWebDrag } from '@molecule/app-ui-vue'
-import { useTranslation } from '@molecule/app-vue'
+import { toChildArray, useTranslation } from '@molecule/app-vue'
 
 import {
   clampClipMove,
@@ -94,6 +94,8 @@ export const TrackLane = defineComponent({
       type: String as PropType<string | undefined>,
       default: undefined,
     },
+    /** Optional custom content rendered inside the lane. */
+    children: { default: undefined },
     /** Extra classes merged onto the root element. */
     className: {
       type: String as PropType<string | undefined>,
@@ -317,6 +319,12 @@ export const TrackLane = defineComponent({
         )
       }
       root.push(h('div', { 'data-mol-id': 'track-lane-body', style: laneStyle }, clips))
+      const defaultChildren = slots.default
+        ? toChildArray(slots.default())
+        : props.children !== undefined && props.children !== null
+          ? toChildArray(props.children)
+          : []
+      root.push(...defaultChildren)
 
       return h(
         'div',

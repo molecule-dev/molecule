@@ -5,12 +5,18 @@
  */
 
 import { NgTemplateOutlet } from '@angular/common'
-import { Component, type TemplateRef } from '@angular/core'
+import { Component, type ElementRef, type TemplateRef, ViewChild } from '@angular/core'
 
+import {
+  MolPlacement,
+  placeContentBefore,
+  setElementPresent,
+  usePlacement,
+} from '@molecule/app-angular'
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
-import { isTemplate, textOf } from './nodes.js'
+import { hasText, isTemplate, textOf } from './nodes.js'
 
 /**
  * MessageMeta component.
@@ -23,21 +29,51 @@ import { isTemplate, textOf } from './nodes.js'
 @Component({
   selector: 'div[mol-message-meta]',
   standalone: true,
+  hostDirectives: [MolPlacement],
   imports: [NgTemplateOutlet],
-  inputs: ['author', 'timestamp', 'className'],
+  inputs: ['children', 'author', 'timestamp', 'className'],
   host: {
     '[class]': 'classes()',
   },
   // prettier-ignore
-  template: `<span [class]="cm().fontWeight('semibold')">@if (authorTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}@else {{{ textOf(author) }}}<ng-content select="[slot=author]"></ng-content></span><span>@if (timestampTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}@else {{{ textOf(timestamp) }}}<ng-content select="[slot=timestamp]"></ng-content></span>`,
+  template: `<span #authorEl [class]="cm().fontWeight('semibold')">@if (authorTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}@else {{{ textOf(author) }}}<ng-content select="[slot=author]"></ng-content></span><span #timestampEl>@if (timestampTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}@else {{{ textOf(timestamp) }}}<ng-content select="[slot=timestamp]"></ng-content></span><span #defaultContent><ng-content></ng-content>@if (childrenTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}@else if (hasText(children)) {{{ textOf(children) }}}</span>`,
 })
 export class MessageMeta {
+  /** Composable children rendered inside the metadata row. */
+  children?: TemplateRef<unknown> | string | null
   /** Author display name: text, an `ng-template`, or projected `[slot=author]` content. */
   author?: TemplateRef<unknown> | string | null
   /** Timestamp display: text, an `ng-template`, or projected `[slot=timestamp]` content. */
   timestamp?: TemplateRef<unknown> | string | null
   /** Extra classes. */
   className?: string
+
+  /** The legacy author span. */
+  @ViewChild('authorEl', { static: true }) private authorEl?: ElementRef<HTMLSpanElement>
+  /** The legacy timestamp span. */
+  @ViewChild('timestampEl', { static: true }) private timestampEl?: ElementRef<HTMLSpanElement>
+  /** The projected default children capture wrapper. */
+  @ViewChild('defaultContent', { static: true })
+  private defaultContent?: ElementRef<HTMLSpanElement>
+
+  constructor() {
+    usePlacement((hasContent) => {
+      const content = this.defaultContent?.nativeElement
+      const composed = hasContent(content)
+      const authorEl = this.authorEl?.nativeElement
+      const timestampEl = this.timestampEl?.nativeElement
+      const hasLegacy =
+        this.author !== undefined ||
+        this.timestamp !== undefined ||
+        (authorEl ? hasContent(authorEl) : false) ||
+        (timestampEl ? hasContent(timestampEl) : false)
+      const showLegacy = !composed || hasLegacy
+      setElementPresent(authorEl, showLegacy)
+      setElementPresent(timestampEl, showLegacy)
+      setElementPresent(content, false)
+      placeContentBefore(content, content)
+    })
+  }
 
   /**
    * The current class map.
@@ -73,6 +109,23 @@ export class MessageMeta {
    */
   timestampTemplate(): TemplateRef<unknown> | null {
     return isTemplate(this.timestamp) ? this.timestamp : null
+  }
+
+  /**
+   * The children input as a template, when the caller passed a node.
+   * @returns The template, or null.
+   */
+  childrenTemplate(): TemplateRef<unknown> | null {
+    return isTemplate(this.children) ? this.children : null
+  }
+
+  /**
+   * Whether a field renders plain text.
+   * @param value - The field value.
+   * @returns True when the value is text.
+   */
+  hasText(value: unknown): boolean {
+    return hasText(value)
   }
 
   /**

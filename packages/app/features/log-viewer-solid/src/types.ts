@@ -36,4 +36,6 @@ export interface LogViewerProps {
   className?: string
   /** Empty-state content. */
   emptyState?: JSX.Element
+  /** Optional content rendered inside the log list wrapper after entries. */
+  children?: JSX.Element
 }

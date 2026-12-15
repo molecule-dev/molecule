@@ -139,6 +139,8 @@ export interface RuleBuilderProps {
    * root rule. Output is a deterministic JSON-serializable structure.
    */
   onChange: (next: Rule) => void
+  /** Additional content projected after the rule editor. */
+  children?: unknown
   /** Optional extra root-level class. */
   className?: string
 }

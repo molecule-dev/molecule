@@ -65,6 +65,8 @@ export interface NpsDistributionProps {
    * (NPS standard: 7–8 passives, 9–10 promoters).
    */
   passiveMax?: number
+  /** Optional composable children projected into the distribution wrapper. */
+  children?: unknown
   /** Extra classes on the outer wrapper. */
   className?: string
   /** `data-mol-id` for AI-agent selectors. */

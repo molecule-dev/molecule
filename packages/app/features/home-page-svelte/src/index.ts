@@ -37,3 +37,4 @@
  */
 
 export * from './components.js'
+export type * from './types.js'

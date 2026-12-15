@@ -36,7 +36,18 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 
 import { createApp, defineComponent, h } from 'vue'
 
-import { TickerRow } from '../TickerRow.js'
+import {
+  TickerRow,
+  TickerRowBody,
+  TickerRowChange,
+  TickerRowIcon,
+  TickerRowMeta,
+  TickerRowName,
+  TickerRowPrice,
+  TickerRowQuote,
+  TickerRowSparkline,
+  TickerRowSymbol,
+} from '../TickerRow.js'
 
 /** The mounted apps, unmounted after each test. */
 const apps: Array<ReturnType<typeof createApp>> = []
@@ -191,5 +202,90 @@ describe('TickerRow', () => {
     const infMarkup = render({ symbol: 'BTC', price: '$1', changePct: Number.POSITIVE_INFINITY })
     expect(infMarkup).not.toContain('Infinity')
     expect(infMarkup).not.toContain('%')
+  })
+
+  it('renders children without legacy wrappers and merges className', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(TickerRow, { className: 'composed-row' }, () => [
+            h('span', { 'data-custom': '' }, 'Custom content'),
+          ]),
+      }),
+    )
+    app.mount(host)
+    apps.push(app)
+    const markup = host.innerHTML
+    expect(markup).toContain('composed-row')
+    expect(markup).toContain('data-custom=""')
+    expect(markup).toContain('Custom content')
+    expect(markup).not.toContain('textCenter')
+  })
+
+  it('renders compound sub-components with className and dataMolId', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(TickerRow, { className: 'composed-row' }, () => [
+            h(TickerRowIcon, { className: 'icon-cls', dataMolId: 'tr-icon' }, () => [
+              h('span', '₿'),
+            ]),
+            h(TickerRowBody, { className: 'body-cls', dataMolId: 'tr-body' }, () => [
+              h(TickerRowSymbol, { className: 'sym-cls', dataMolId: 'tr-sym' }, () => 'BTC'),
+              h(TickerRowName, { className: 'name-cls', dataMolId: 'tr-name' }, () => 'Bitcoin'),
+            ]),
+            h(TickerRowSparkline, { className: 'spark-cls', dataMolId: 'tr-spark' }, () => [
+              h('svg', { 'data-spark': '' }),
+            ]),
+            h(TickerRowQuote, { className: 'quote-cls', dataMolId: 'tr-quote' }, () => [
+              h(TickerRowPrice, { className: 'price-cls', dataMolId: 'tr-price' }, () => '$67k'),
+              h(TickerRowChange, { className: 'chg-cls', dataMolId: 'tr-chg' }, () => '+3.2%'),
+            ]),
+            h(TickerRowMeta, { className: 'meta-cls', dataMolId: 'tr-meta' }, () => '$1.3T'),
+          ]),
+      }),
+    )
+    app.mount(host)
+    apps.push(app)
+    const markup = host.innerHTML
+    expect(markup).toContain('data-mol-id="tr-icon"')
+    expect(markup).toContain('icon-cls')
+    expect(markup).toContain('data-mol-id="tr-body"')
+    expect(markup).toContain('data-mol-id="tr-sym"')
+    expect(markup).toContain('BTC')
+    expect(markup).toContain('data-mol-id="tr-name"')
+    expect(markup).toContain('Bitcoin')
+    expect(markup).toContain('data-mol-id="tr-spark"')
+    expect(markup).toContain('data-mol-id="tr-quote"')
+    expect(markup).toContain('data-mol-id="tr-price"')
+    expect(markup).toContain('$67k')
+    expect(markup).toContain('data-mol-id="tr-chg"')
+    expect(markup).toContain('+3.2%')
+    expect(markup).toContain('data-mol-id="tr-meta"')
+    expect(markup).toContain('$1.3T')
+  })
+
+  it('appends custom children alongside legacy ticker props', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(TickerRow, { symbol: 'ETH', price: '$3,100' }, () => [
+            h('em', { 'data-extra': '' }, 'Staked'),
+          ]),
+      }),
+    )
+    app.mount(host)
+    apps.push(app)
+    const markup = host.innerHTML
+    expect(markup).toContain('ETH')
+    expect(markup).toContain('$3,100')
+    expect(markup).toContain('data-extra=""')
+    expect(markup).toContain('Staked')
   })
 })

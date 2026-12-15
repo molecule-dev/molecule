@@ -16,30 +16,35 @@
     $props()
 
   const cm = $derived(getClassMap())
+  const hasLegacy = $derived(title !== undefined || Boolean(description) || Boolean(footer))
 </script>
 
 <Card {className} data-mol-id={dataMolId}>
   <div class={cm.stack(4)}>
-    <header class={cm.stack(1)}>
-      <h2 class={cm.cn(cm.textSize('lg'), cm.fontWeight('semibold'))}>
-        {#if typeof title === 'function'}{@render title?.()}{:else if title != null}{title}{/if}
-      </h2>
-      {#if description}
-        <PresentWhileContent tag="p" class={cm.textSize('sm')}>
-          {#if typeof description === 'function'}{@render description?.()}{:else}{description}{/if}
+    {#if hasLegacy}
+      <header class={cm.stack(1)}>
+        <h2 class={cm.cn(cm.textSize('lg'), cm.fontWeight('semibold'))}>
+          {#if typeof title === 'function'}{@render title?.()}{:else if title != null}{title}{/if}
+        </h2>
+        {#if description}
+          <PresentWhileContent tag="p" class={cm.textSize('sm')}>
+            {#if typeof description === 'function'}{@render description?.()}{:else}{description}{/if}
+          </PresentWhileContent>
+        {/if}
+      </header>
+      <div>
+        {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
+      </div>
+      {#if footer}
+        <PresentWhileContent
+          tag="footer"
+          class={cm.flex({ justify: 'end', align: 'center', gap: 'sm' })}
+        >
+          {#if typeof footer === 'function'}{@render footer?.()}{:else}{footer}{/if}
         </PresentWhileContent>
       {/if}
-    </header>
-    <div>
-      {#if children}{@render children?.()}{/if}
-    </div>
-    {#if footer}
-      <PresentWhileContent
-        tag="footer"
-        class={cm.flex({ justify: 'end', align: 'center', gap: 'sm' })}
-      >
-        {#if typeof footer === 'function'}{@render footer?.()}{:else}{footer}{/if}
-      </PresentWhileContent>
+    {:else}
+      {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
     {/if}
   </div>
 </Card>

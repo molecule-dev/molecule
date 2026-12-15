@@ -58,6 +58,7 @@ import type { PlanUpdatedPageProps } from './types.js'
         <button type="button" [class]="cm.button({ variant: 'solid', size: 'md' })" (click)="fireCta($event)" data-mol-id="plan-updated-cta" #ctaLabelEl>@if (hasCtaLabel) {{{ ctaLabel }}}<ng-content select="[slot=ctaLabel]" /></button>
       }
     </footer>
+    <ng-content></ng-content>
   `,
 })
 export class PlanUpdatedPage implements PlanUpdatedPageProps {

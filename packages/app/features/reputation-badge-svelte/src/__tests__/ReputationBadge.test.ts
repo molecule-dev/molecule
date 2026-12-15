@@ -8,8 +8,10 @@
  * @module
  */
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { getClassMap } from '@molecule/app-ui'
 
 import type { ReputationBadgeProps, ReputationLevel } from '../types.js'
 
@@ -109,6 +111,23 @@ afterEach(async () => {
 })
 
 describe('<ReputationBadge>', () => {
+  it('renders children and merges className in both reputation badge variants', () => {
+    const children = createRawSnippet(() => ({ render: () => '<span>Custom reputation</span>' }))
+    const compact = render({ score: 42, className: 'composed-badge', children }).firstElementChild
+    const cm = getClassMap()
+    expect(compact?.className).toBe(`${cm.flex({ align: 'center', gap: 'xs' })} composed-badge`)
+    expect(compact?.lastElementChild?.textContent).toBe('Custom reputation')
+
+    const full = render({
+      score: 42,
+      variant: 'full',
+      className: 'composed-badge',
+      children,
+    }).firstElementChild
+    expect(full?.className).toBe(`${cm.stack(1)} composed-badge`)
+    expect(full?.lastElementChild?.textContent).toBe('Custom reputation')
+  })
+
   describe('compact variant (default)', () => {
     it('renders the score and a level badge with tier color', () => {
       const container = render({ score: 1500 })

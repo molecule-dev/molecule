@@ -11,12 +11,14 @@ export type MessagePreviewPresence = 'online' | 'away' | 'offline'
 
 /** Props accepted by the {@link MessagePreview} component. */
 export interface MessagePreviewProps {
+  /** Content to compose directly inside the row. */
+  children?: VNodeChild
   /** Contact display name. A prop or the same-named slot; a plain string derives the initials. */
-  name: VNodeChild
+  name?: VNodeChild
   /** Last-message preview line (a prop or the same-named slot). */
-  preview: VNodeChild
+  preview?: VNodeChild
   /** Display timestamp, rendered verbatim (a prop or the same-named slot). */
-  timestamp: VNodeChild
+  timestamp?: VNodeChild
   /** Unread count — 0 hides the pip. */
   unread?: number
   /** Presence state of the avatar dot; `null`/absent hides the dot. */
@@ -35,4 +37,64 @@ export interface MessagePreviewProps {
   unreadAriaLabel?: string
   /** Extra classes on the outer wrapper. */
   className?: string
+}
+
+/** Props for {@link MessagePreviewAvatar}. */
+export interface MessagePreviewAvatarProps {
+  /** Region content. */
+  children?: VNodeChild
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link MessagePreviewBody}. */
+export interface MessagePreviewBodyProps {
+  /** Region content. */
+  children?: VNodeChild
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link MessagePreviewHeader}. */
+export interface MessagePreviewHeaderProps {
+  /** Region content. */
+  children?: VNodeChild
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link MessagePreviewName}. */
+export interface MessagePreviewNameProps {
+  /** Region content. */
+  children?: VNodeChild
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link MessagePreviewTimestamp}. */
+export interface MessagePreviewTimestampProps {
+  /** Region content. */
+  children?: VNodeChild
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link MessagePreviewText}. */
+export interface MessagePreviewTextProps {
+  /** Region content. */
+  children?: VNodeChild
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
 }

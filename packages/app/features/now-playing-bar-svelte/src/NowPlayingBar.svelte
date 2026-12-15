@@ -26,6 +26,7 @@
     volume,
     onVolumeChange,
     trailing,
+    children,
     className,
   }: NowPlayingBarProps = $props()
 
@@ -123,6 +124,11 @@
     <span class={cm.cn(cm.textSize('sm'), cm.textMuted)} data-mol-id="now-playing-bar-empty">
       {emptyLabel}
     </span>
+    {#if typeof children === 'function'}
+      {@render children?.()}
+    {:else if children !== undefined && children !== null}
+      {children}
+    {/if}
   </div>
 {:else}
   <div role="region" aria-label={regionLabel} data-mol-id="now-playing-bar" class={rootClasses}>
@@ -254,6 +260,11 @@
       <PresentWhileContent class={cm.cn(cm.shrink0)} data-mol-id="now-playing-bar-trailing">
         {@render trailing?.()}
       </PresentWhileContent>
+    {/if}
+    {#if typeof children === 'function'}
+      {@render children?.()}
+    {:else if children !== undefined && children !== null}
+      {children}
     {/if}
   </div>
 {/if}

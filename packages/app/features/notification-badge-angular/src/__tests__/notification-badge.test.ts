@@ -161,6 +161,18 @@ const WRAPPER = (children: string): string =>
   `<span mol-notification-wrapper [count]="p['count']" [hideOnZero]="p['hideOnZero']" [variant]="p['variant']" [placement]="p['placement']" [className]="p['className']">${children}</span>`
 
 describe('NotificationBadge', () => {
+  it('renders children after the count inside the styled badge', async () => {
+    const { host } = await render(
+      '<span mol-notification-badge [count]="3" className="custom"><b>new</b></span>',
+      NotificationBadge,
+    )
+    const root = host.firstElementChild
+    expect(root?.classList.contains('custom')).toBe(true)
+    expect(root?.classList.contains('cm-roundedFull')).toBe(true)
+    expect(root?.textContent).toBe('3new')
+    expect(root?.lastElementChild?.localName).toBe('b')
+  })
+
   it('keeps a list in order when items are added before a hidden badge, reordered and removed', async () => {
     const m = await render(
       `@for (x of p['xs']; track x) {<span mol-notification-badge [count]="x === 'b' ? 0 : 1"></span><i>{{ x }}</i>}`,
@@ -253,6 +265,17 @@ describe('NotificationBadge', () => {
 })
 
 describe('NotificationDot', () => {
+  it('renders decorative children inside the styled dot', async () => {
+    const { host } = await render(
+      '<span mol-notification-dot className="custom"><b>!</b></span>',
+      NotificationDot,
+    )
+    const root = host.firstElementChild
+    expect(root?.classList.contains('custom')).toBe(true)
+    expect(root?.classList.contains('cm-roundedFull')).toBe(true)
+    expect(root?.querySelector(':scope > b')?.textContent).toBe('!')
+  })
+
   it('keeps a list in order when items are added before a hidden dot, reordered and removed', async () => {
     const m = await render(
       `@for (x of p['xs']; track x) {<span mol-notification-dot [visible]="x !== 'b'"></span><i>{{ x }}</i>}`,
@@ -323,6 +346,18 @@ describe('NotificationDot', () => {
 })
 
 describe('NotificationWrapper', () => {
+  it('places children before the badge inside the styled wrapper', async () => {
+    const { host } = await render(WRAPPER('<b>Inbox</b>'), NotificationWrapper, {
+      count: 3,
+      className: 'custom',
+    })
+    const root = host.firstElementChild
+    expect(root?.classList.contains('custom')).toBe(true)
+    expect(root?.classList.contains('cm-position')).toBe(true)
+    expect(root?.firstElementChild?.localName).toBe('b')
+    expect(root?.textContent).toBe('Inbox3')
+  })
+
   it('renders its child', async () => {
     const m = await render(WRAPPER('<button data-child>inbox</button>'), NotificationWrapper, {
       count: 3,

@@ -188,6 +188,7 @@ export const GraphView: Component<GraphViewProps> = (props) => {
           <g data-mol-id="graph-view-nodes">{positioned().map(renderNode)}</g>
         </svg>
       )}
+      {props.children}
     </div>
   )
 }

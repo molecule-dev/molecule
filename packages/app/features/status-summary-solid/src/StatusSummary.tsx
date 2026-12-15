@@ -152,6 +152,7 @@ export const StatusSummary: Component<StatusSummaryProps> = (props) => {
           </ul>
         </section>
       ))}
+      {props.children}
       {props.footer}
     </div>
   )

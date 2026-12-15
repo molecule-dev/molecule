@@ -78,6 +78,8 @@ export interface TraceWaterfallProps {
    * same-named slot — both work.
    */
   emptyState?: VNodeChild
+  /** Optional custom content rendered inside the waterfall container. */
+  children?: VNodeChild
   /** Extra classes merged onto the root via `cm.cn`. */
   className?: string
 }

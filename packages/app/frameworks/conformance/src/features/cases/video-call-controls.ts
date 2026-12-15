@@ -99,8 +99,42 @@ export const videoCallControlsFeature: FeatureCases = {
             { type: 'props', props: { isLocal: false, handRaised: true } },
           ],
         },
+        {
+          name: 'children compose the tile without empty legacy chrome',
+          props: { className: 'tile-cls' },
+          children: [
+            {
+              component: 'ParticipantTileMedia',
+              children: [{ tag: 'video', attrs: { 'data-video': '' } }],
+            },
+            { component: 'ParticipantTileName', children: ['Alice'] },
+            { component: 'ParticipantTileStatus', children: ['LIVE'] },
+          ],
+        },
+        {
+          name: 'custom children follow populated legacy chrome',
+          props: { name: 'Alice', audioEnabled: false },
+          children: [{ tag: 'span', attrs: { 'data-overlay': '' }, children: ['HD'] }],
+        },
+        {
+          name: 'adding and removing children restores legacy overlays',
+          interactions: [
+            { type: 'children', children: [{ tag: 'span', children: ['Custom'] }] },
+            { type: 'children', children: [] },
+          ],
+        },
       ],
     },
+    ...['Media', 'Name', 'Status'].map((region) => ({
+      component: `ParticipantTile${region}`,
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'tile-region', dataMolId: 'pt-region' },
+          children: [{ tag: 'span', children: [region] }],
+        },
+      ],
+    })),
     {
       component: 'VideoCallControls',
       cases: [
@@ -202,6 +236,29 @@ export const videoCallControlsFeature: FeatureCases = {
           interactions: [
             { type: 'props', props: { screenSharing: true } },
             { type: 'props', props: { screenSharing: false } },
+          ],
+        },
+        {
+          name: 'children compose the controls bar without default buttons',
+          props: { className: 'vcc-cls' },
+          children: [
+            { tag: 'button', attrs: { type: 'button', 'data-custom': '' }, children: ['Chat'] },
+          ],
+        },
+        {
+          name: 'custom children render before Leave alongside legacy controls',
+          props: { audioEnabled: true, videoEnabled: true },
+          callbacks: baseCallbacks,
+          children: [{ tag: 'span', attrs: { 'data-child': '' }, children: ['Participants'] }],
+        },
+        {
+          name: 'adding and removing children restores default controls',
+          interactions: [
+            {
+              type: 'children',
+              children: [{ tag: 'button', attrs: { type: 'button' }, children: ['Chat'] }],
+            },
+            { type: 'children', children: [] },
           ],
         },
       ],

@@ -38,7 +38,7 @@
     'operational',
   ]
 
-  let { groups, overallStatus, header, footer, className }: StatusSummaryProps = $props()
+  let { groups, overallStatus, header, footer, className, children }: StatusSummaryProps = $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
@@ -147,5 +147,6 @@
       </ul>
     </section>
   {/each}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   {#if footer}{@render footer?.()}{/if}
 </div>

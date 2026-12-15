@@ -163,4 +163,14 @@ describe('HttpInspector', () => {
     const markup = mount(() => <HttpInspector {...base} className="hi-cls" />).innerHTML
     expect(markup).toContain('hi-cls')
   })
+
+  it('renders children inside the inspector', () => {
+    const markup = mount(() => (
+      <HttpInspector {...base}>
+        <span data-child="">Extra panel</span>
+      </HttpInspector>
+    )).innerHTML
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Extra panel')
+  })
 })

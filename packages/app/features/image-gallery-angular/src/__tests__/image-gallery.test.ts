@@ -74,9 +74,10 @@ interface Mounted {
  * Angular app writes it.
  *
  * @param props - The props the template binds as `p['name']`.
+ * @param children - Optional projected content.
  * @returns The mounted host.
  */
-async function mount(props: Record<string, unknown>): Promise<Mounted> {
+async function mount(props: Record<string, unknown>, children = ''): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
@@ -88,7 +89,7 @@ async function mount(props: Record<string, unknown>): Promise<Mounted> {
       [maxThumbnails]="p['maxThumbnails']"
       [alts]="p['alts']"
       [className]="p['className']"
-    ></mol-image-gallery>`,
+    >${children}</mol-image-gallery>`,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -125,11 +126,12 @@ afterEach(async () => {
  * Mounts the gallery and returns the markup it produced.
  *
  * @param props - The gallery props.
+ * @param children - Optional projected content.
  * @returns The consumer element's markup (the gallery renders beside its own
  *   element, which leaves the page).
  */
-const render = async (props: Record<string, unknown>): Promise<string> => {
-  const m = await mount(props)
+const render = async (props: Record<string, unknown>, children = ''): Promise<string> => {
+  const m = await mount(props, children)
   mounted.push(m)
   return m.host.innerHTML
 }
@@ -259,6 +261,12 @@ describe('ImageGallery', () => {
   it('forwards className', async () => {
     const markup = await render({ images: ['/a.jpg'], className: 'ig-cls' })
     expect(markup).toContain('ig-cls')
+  })
+
+  it('renders children inside the gallery', async () => {
+    const markup = await render({ images: ['/a.jpg'] }, '<span data-child>Caption</span>')
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Caption')
   })
 
   it("renders React's elements with no host or capture element of its own", async () => {

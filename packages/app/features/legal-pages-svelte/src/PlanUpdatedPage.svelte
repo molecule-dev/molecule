@@ -24,6 +24,8 @@
     actionHref = '/',
     provider,
     verify = true,
+    children,
+    className,
   }: PlanUpdatedPageProps = $props()
 
   const cm = $derived(getClassMap())
@@ -46,11 +48,11 @@
 </script>
 
 {#if waiting}
-  <Flex align="center" justify="center" className={cm.sp('py', 12)}>
+  <Flex align="center" justify="center" className={cm.cn(cm.sp('py', 12), className)}>
     <Spinner />
   </Flex>
 {:else if failed}
-  <main data-mol-id="page-plan-updated" class={cm.cn(cm.textCenter, cm.sp('py', 12))}>
+  <main data-mol-id="page-plan-updated" class={cm.cn(cm.textCenter, cm.sp('py', 12), className)}>
     <h2
       class={cm.cn(cm.textSize('2xl'), cm.fontWeight('bold'), cm.sp('mb', 8))}
       data-mol-id="plan-updated-error"
@@ -61,14 +63,14 @@
     </h2>
     <Button onClick={verification.retry} data-mol-id="plan-updated-retry">
       {t('planUpdated.retry', undefined, { defaultValue: 'Try again' })}
-    </Button>
+    </Button>{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </main>
 {:else}
-  <main data-mol-id="page-plan-updated" class={cm.cn(cm.textCenter, cm.sp('py', 12))}>
+  <main data-mol-id="page-plan-updated" class={cm.cn(cm.textCenter, cm.sp('py', 12), className)}>
     <h2 class={cm.cn(cm.textSize('2xl'), cm.fontWeight('bold'), cm.sp('mb', 2))}>{message}</h2>
     <h2 class={cm.cn(cm.textSize('2xl'), cm.fontWeight('bold'), cm.sp('mb', 8))}>{thanks}</h2>
     <Link to={actionHref}>
       <Button>{action}</Button>
-    </Link>
+    </Link>{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </main>
 {/if}

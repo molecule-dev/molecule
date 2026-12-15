@@ -152,4 +152,16 @@ describe('ReorderableList', () => {
     for (const row of rows)
       expect(row).toMatch(/<span id="[^"]*"[^>]*>Item \d of \d<\/span><\/li>$/)
   })
+
+  it('renders children inside the list', () => {
+    const markup = html(
+      createElement(
+        ReorderableList<{ label: string }>,
+        { items, onReorder: () => {}, renderItem },
+        createElement('li', { 'data-testid': 'footer-row' }, 'Add item'),
+      ),
+    )
+    expect(markup).toContain('data-testid="footer-row"')
+    expect(markup).toContain('Add item')
+  })
 })

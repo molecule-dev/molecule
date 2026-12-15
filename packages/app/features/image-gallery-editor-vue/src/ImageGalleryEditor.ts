@@ -106,9 +106,10 @@ const slotPropOrFallback = (
 export const ImageGalleryEditor = defineComponent({
   name: 'ImageGalleryEditor',
   props: {
+    children: null,
+    className: String,
     slots: {
-      type: Array as PropType<ImageGalleryEditorProps['slots']>,
-      required: true,
+      type: Array as PropType<(string | null)[]>,
     },
     onPickFiles: {
       type: Function as PropType<ImageGalleryEditorProps['onPickFiles']>,
@@ -129,8 +130,9 @@ export const ImageGalleryEditor = defineComponent({
       default: 'image',
     },
   },
-  emits: { change: (_slots: Parameters<ImageGalleryEditorProps['onChange']>[0]) => true },
+  emits: { change: (_slots: (string | null)[]) => true },
   setup(props, { slots, emit }) {
+    const slotList = (): (string | null)[] => props.slots ?? []
     const cm = getClassMap()
     const { t } = useTranslation()
     const fileInputRef = ref<HTMLInputElement | null>(null)
@@ -140,7 +142,7 @@ export const ImageGalleryEditor = defineComponent({
     const ownedPreviews = new Set<string>()
     watch(
       () => props.slots,
-      (slots) => releasePreviews(ownedPreviews, slots),
+      (slots) => releasePreviews(ownedPreviews, slots ?? []),
       { flush: 'post' },
     )
     onUnmounted(() => {
@@ -158,7 +160,7 @@ export const ImageGalleryEditor = defineComponent({
       const previews = new Set<string>()
       const limit = props.maxImages
       try {
-        const visible = props.slots.slice(0, Math.max(0, limit))
+        const visible = slotList().slice(0, Math.max(0, limit))
         const available =
           slot === null
             ? visible.filter((url) => url === null).length
@@ -170,7 +172,7 @@ export const ImageGalleryEditor = defineComponent({
           releasePreviews(previews, [])
           return
         }
-        const next = [...props.slots]
+        const next = [...slotList()]
         if (slot !== null) {
           next[slot] = urls[0] ?? null
         } else {
@@ -184,7 +186,7 @@ export const ImageGalleryEditor = defineComponent({
         releasePreviews(previews, changed)
         for (const url of previews) ownedPreviews.add(url)
         emit('change', changed)
-        releasePreviews(ownedPreviews, [...props.slots, ...changed])
+        releasePreviews(ownedPreviews, [...slotList(), ...changed])
       } catch (error) {
         for (const url of previews) ownedPreviews.delete(url)
         releasePreviews(previews, [])
@@ -236,7 +238,7 @@ export const ImageGalleryEditor = defineComponent({
      * @param index - The slot's position.
      */
     const handleSlotClick = (index: number): void => {
-      if (props.slots[index]) {
+      if (slotList()[index]) {
         removeIndex.value = index
       } else {
         openPicker(index)
@@ -291,7 +293,15 @@ export const ImageGalleryEditor = defineComponent({
         slots.statusMessage ? slots.statusMessage() : props.statusMessage,
       )
 
-      return h('section', [
+      const defaultChildren = toChildArray(slots.default ? slots.default() : props.children)
+      const showPicker =
+        defaultChildren.length === 0 ||
+        props.slots !== undefined ||
+        props.dropZoneTitle != null ||
+        props.dropZoneHint != null ||
+        slots.dropZoneTitle ||
+        slots.dropZoneHint
+      return h('section', { class: cm.cn(props.className) || undefined }, [
         headerNodes.length > 0 || counterNodes.length > 0
           ? h(
               'div',
@@ -318,134 +328,136 @@ export const ImageGalleryEditor = defineComponent({
               ],
             )
           : null,
-        h('div', { class: cm.cn(cm.grid({ cols: 12, gap: 'md', responsive: false })) }, [
-          // Hero drop zone (spans 8/12). grid-column span, aspect ratio, corner
-          // radius, and the dashed affordance border are ClassMap-can't-express
-          // (Rule 5); each uses a real theme token, never a hardcoded color.
-          h(
-            'div',
-            {
-              role: 'button',
-              tabindex: 0,
-              'data-mol-id': 'image-gallery-editor-dropzone',
-              onClick: () => openPicker(null),
-              onKeydown: (event: KeyboardEvent) => {
-                activateWithKeyboard(event, () => openPicker(null))
-              },
-              onDragover: drop.onDragOver,
-              onDrop: drop.onDrop,
-              class: cm.cn(
-                cm.surfaceSecondary,
-                cm.flex({ direction: 'col', align: 'center', justify: 'center' }),
-                cm.cursorPointer,
-              ),
-              style: {
-                gridColumn: 'span 8 / span 8',
-                aspectRatio: '16 / 9',
-                borderRadius: SLOT_RADIUS,
-                border: '2px dashed var(--color-border)',
-              },
-            },
-            [
+        showPicker
+          ? h('div', { class: cm.cn(cm.grid({ cols: 12, gap: 'md', responsive: false })) }, [
+              // Hero drop zone (spans 8/12). grid-column span, aspect ratio, corner
+              // radius, and the dashed affordance border are ClassMap-can't-express
+              // (Rule 5); each uses a real theme token, never a hardcoded color.
               h(
                 'div',
                 {
-                  class: cm.cn(
-                    cm.w(16),
-                    cm.h(16),
-                    cm.bgWhite,
-                    cm.roundedFull,
-                    cm.flex({ align: 'center', justify: 'center' }),
-                    cm.sp('mb', 4),
-                  ),
-                },
-                [h(Icon, { name: 'upload', size: 28, className: cm.textPrimary })],
-              ),
-              h(
-                'p',
-                { class: cm.cn(cm.fontWeight('bold')) },
-                slotPropOrFallback(slots.dropZoneTitle, props.dropZoneTitle, titleFallback),
-              ),
-              h(
-                'p',
-                { class: cm.cn(cm.textSize('sm'), cm.textMuted, cm.sp('mt', 1)) },
-                slotPropOrFallback(slots.dropZoneHint, props.dropZoneHint, hintFallback),
-              ),
-            ],
-          ),
-          // Thumbnail slot grid (spans 4/12).
-          h(
-            'div',
-            {
-              class: cm.cn(cm.grid({ cols: 2, gap: 'md', responsive: false })),
-              style: { gridColumn: 'span 4 / span 4' },
-            },
-            props.slots.map((url, i) =>
-              h(
-                'div',
-                {
-                  key: i,
                   role: 'button',
                   tabindex: 0,
-                  'data-mol-id': `image-gallery-editor-slot-${i}`,
-                  'aria-label': url ? removeImageLabel : addImageLabel,
-                  onClick: () => handleSlotClick(i),
+                  'data-mol-id': 'image-gallery-editor-dropzone',
+                  onClick: () => openPicker(null),
                   onKeydown: (event: KeyboardEvent) => {
-                    activateWithKeyboard(event, () => handleSlotClick(i))
+                    activateWithKeyboard(event, () => openPicker(null))
                   },
-                  class: cm.cn(cm.surfaceSecondary, cm.position('relative'), cm.cursorPointer),
+                  onDragover: drop.onDragOver,
+                  onDrop: drop.onDrop,
+                  class: cm.cn(
+                    cm.surfaceSecondary,
+                    cm.flex({ direction: 'col', align: 'center', justify: 'center' }),
+                    cm.cursorPointer,
+                  ),
                   style: {
-                    aspectRatio: '1 / 1',
+                    gridColumn: 'span 8 / span 8',
+                    aspectRatio: '16 / 9',
                     borderRadius: SLOT_RADIUS,
-                    overflow: 'hidden',
+                    border: '2px dashed var(--color-border)',
                   },
                 },
-                url
-                  ? [
-                      h('img', {
-                        alt: '',
-                        src: url,
-                        class: cm.cn(cm.w('full'), cm.h('full')),
-                        // object-fit + a steady dim are not in the ClassMap
-                        // contract (Rule 5). The dim lets the always-visible
-                        // delete glyph read.
-                        style: { objectFit: 'cover', opacity: 0.6 },
-                      }),
-                      h(
-                        'div',
-                        {
-                          class: cm.cn(
-                            cm.position('absolute'),
-                            cm.inset0,
-                            cm.flex({ align: 'center', justify: 'center' }),
-                          ),
-                        },
-                        [h(Icon, { name: 'trash', size: 20 })],
+                [
+                  h(
+                    'div',
+                    {
+                      class: cm.cn(
+                        cm.w(16),
+                        cm.h(16),
+                        cm.bgWhite,
+                        cm.roundedFull,
+                        cm.flex({ align: 'center', justify: 'center' }),
+                        cm.sp('mb', 4),
                       ),
-                    ]
-                  : [
-                      h(
-                        'div',
-                        {
-                          class: cm.cn(
-                            cm.w('full'),
-                            cm.h('full'),
-                            cm.flex({ align: 'center', justify: 'center' }),
-                          ),
-                        },
-                        [
-                          h(Icon, {
-                            name: props.emptySlotIcon,
-                            size: 24,
-                            className: cm.textMuted,
-                          }),
-                        ],
-                      ),
-                    ],
+                    },
+                    [h(Icon, { name: 'upload', size: 28, className: cm.textPrimary })],
+                  ),
+                  h(
+                    'p',
+                    { class: cm.cn(cm.fontWeight('bold')) },
+                    slotPropOrFallback(slots.dropZoneTitle, props.dropZoneTitle, titleFallback),
+                  ),
+                  h(
+                    'p',
+                    { class: cm.cn(cm.textSize('sm'), cm.textMuted, cm.sp('mt', 1)) },
+                    slotPropOrFallback(slots.dropZoneHint, props.dropZoneHint, hintFallback),
+                  ),
+                ],
               ),
-            ),
-          ),
-        ]),
+              // Thumbnail slot grid (spans 4/12).
+              h(
+                'div',
+                {
+                  class: cm.cn(cm.grid({ cols: 2, gap: 'md', responsive: false })),
+                  style: { gridColumn: 'span 4 / span 4' },
+                },
+                slotList().map((url, i) =>
+                  h(
+                    'div',
+                    {
+                      key: i,
+                      role: 'button',
+                      tabindex: 0,
+                      'data-mol-id': `image-gallery-editor-slot-${i}`,
+                      'aria-label': url ? removeImageLabel : addImageLabel,
+                      onClick: () => handleSlotClick(i),
+                      onKeydown: (event: KeyboardEvent) => {
+                        activateWithKeyboard(event, () => handleSlotClick(i))
+                      },
+                      class: cm.cn(cm.surfaceSecondary, cm.position('relative'), cm.cursorPointer),
+                      style: {
+                        aspectRatio: '1 / 1',
+                        borderRadius: SLOT_RADIUS,
+                        overflow: 'hidden',
+                      },
+                    },
+                    url
+                      ? [
+                          h('img', {
+                            alt: '',
+                            src: url,
+                            class: cm.cn(cm.w('full'), cm.h('full')),
+                            // object-fit + a steady dim are not in the ClassMap
+                            // contract (Rule 5). The dim lets the always-visible
+                            // delete glyph read.
+                            style: { objectFit: 'cover', opacity: 0.6 },
+                          }),
+                          h(
+                            'div',
+                            {
+                              class: cm.cn(
+                                cm.position('absolute'),
+                                cm.inset0,
+                                cm.flex({ align: 'center', justify: 'center' }),
+                              ),
+                            },
+                            [h(Icon, { name: 'trash', size: 20 })],
+                          ),
+                        ]
+                      : [
+                          h(
+                            'div',
+                            {
+                              class: cm.cn(
+                                cm.w('full'),
+                                cm.h('full'),
+                                cm.flex({ align: 'center', justify: 'center' }),
+                              ),
+                            },
+                            [
+                              h(Icon, {
+                                name: props.emptySlotIcon,
+                                size: 24,
+                                className: cm.textMuted,
+                              }),
+                            ],
+                          ),
+                        ],
+                  ),
+                ),
+              ),
+            ])
+          : null,
         statusNodes.length > 0
           ? h(
               'p',
@@ -460,29 +472,34 @@ export const ImageGalleryEditor = defineComponent({
         // hide — a raw `hidden` class never generates without an @source scan of
         // THIS package. It is still `.click()`-triggered from the visible drop
         // zone / slots.
-        h('input', {
-          ref: fileInputRef,
-          type: 'file',
-          accept: IMAGE_ACCEPT,
-          style: { display: 'none' },
-          onChange: chooser.onChange,
-        }),
-        h(ConfirmDialog, {
-          open: removeIndex.value !== null,
-          onClose: () => {
-            removeIndex.value = null
-          },
-          title: removeTitle,
-          description: removeMessage,
-          onConfirm: () => {
-            const index = removeIndex.value
-            if (index === null) return
-            const next = [...props.slots]
-            next[index] = null
-            emit('change', next)
-            removeIndex.value = null
-          },
-        }),
+        ...(showPicker
+          ? [
+              h('input', {
+                ref: fileInputRef,
+                type: 'file',
+                accept: IMAGE_ACCEPT,
+                style: { display: 'none' },
+                onChange: chooser.onChange,
+              }),
+              h(ConfirmDialog, {
+                open: removeIndex.value !== null,
+                onClose: () => {
+                  removeIndex.value = null
+                },
+                title: removeTitle,
+                description: removeMessage,
+                onConfirm: () => {
+                  const index = removeIndex.value
+                  if (index === null) return
+                  const next = [...slotList()]
+                  next[index] = null
+                  emit('change', next)
+                  removeIndex.value = null
+                },
+              }),
+            ]
+          : []),
+        ...defaultChildren,
       ])
     }
   },

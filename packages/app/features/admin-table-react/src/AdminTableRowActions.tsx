@@ -5,7 +5,7 @@
  * @module
  */
 
-import { type JSX, useRef, useState } from 'react'
+import { type JSX, type ReactNode, useRef, useState } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
 import { type ElementHandle, getClassMap } from '@molecule/app-ui'
@@ -26,6 +26,13 @@ export interface AdminTableRowActionsProps<T> {
   ariaLabel?: string
   /** Keep selection within a clickable row. */
   stopActionPropagation?: boolean
+  /** Extra classes on the root wrapper (merged after its positioning class). */
+  className?: string
+  /**
+   * Extra content rendered inside the wrapper, right after the trigger button
+   * and before the popover menu. Omitted: the wrapper holds only the trigger.
+   */
+  children?: ReactNode
 }
 
 /**
@@ -38,6 +45,8 @@ export function AdminTableRowActions<T>({
   actions,
   ariaLabel,
   stopActionPropagation,
+  className,
+  children,
 }: AdminTableRowActionsProps<T>): JSX.Element {
   const cm = getClassMap()
   // The translated default when the caller passes no label; the hook re-renders
@@ -61,7 +70,7 @@ export function AdminTableRowActions<T>({
     onDismiss: () => setOpen(false),
   })
   return (
-    <Box as="div" ref={root} className={cm.cn(cm.position('relative'))}>
+    <Box as="div" ref={root} className={cm.cn(cm.position('relative'), className)}>
       {/* Reuse the shared ghost icon Button (theme-aware transparent + hover surface). */}
       <Button
         variant="ghost"
@@ -85,6 +94,7 @@ export function AdminTableRowActions<T>({
           more_vert
         </Text>
       </Button>
+      {children}
       {open ? (
         <OverlayPortal layer={layer} presentation="inline" server="inline">
           <Box

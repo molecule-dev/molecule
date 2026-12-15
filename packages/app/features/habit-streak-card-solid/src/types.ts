@@ -33,4 +33,6 @@ export interface HabitStreakCardProps {
   heatmapDays?: number
   /** Extra classes. */
   className?: string
+  /** Optional custom content rendered inside the card. */
+  children?: JSX.Element
 }

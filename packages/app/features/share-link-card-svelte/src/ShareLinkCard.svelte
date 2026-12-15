@@ -20,6 +20,7 @@
     qr,
     showQR = false,
     passwordProtect,
+    children,
     className,
     dataMolId,
   }: ShareLinkCardProps = $props()
@@ -56,7 +57,9 @@
           >{/if}</PresentWhileContent
       >
     {/if}
-    <CopyLinkField value={url} />
+    {#if url != null}
+      <CopyLinkField value={url} />
+    {/if}
     {#if showQR && qr}
       <div class={cm.cn(cm.flex({ align: 'center', justify: 'center' }), cm.sp('py', 2))}>
         {@render qr?.()}
@@ -78,5 +81,6 @@
         />
       </div>
     {/if}
+    {#if typeof children === 'function'}{@render children?.()}{:else if children != null}{children}{/if}
   </div>
 </Card>

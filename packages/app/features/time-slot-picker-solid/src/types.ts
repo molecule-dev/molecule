@@ -34,6 +34,8 @@ export interface TimeSlotPickerProps {
   columns?: 2 | 3 | 4
   /** Optional title above the slots. */
   title?: JSX.Element
+  /** Optional custom content rendered inside the picker. */
+  children?: JSX.Element
   /** Extra classes. */
   className?: string
 }

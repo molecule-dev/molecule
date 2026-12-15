@@ -57,23 +57,23 @@ export const PlanUpdated: Component<PlanUpdatedProps> = (props) => {
     props.receiptHref === undefined ? '/billing' : props.receiptHref
   const waiting = (): boolean => !auth.state().initialized || verification.status() === 'verifying'
   const failed = (): boolean => verification.status() === 'failed'
+  const pageClasses = (): string =>
+    cm.cn(cm.maxW('xl'), cm.mxAuto, cm.textCenter, cm.sp('px', 6), cm.sp('py', 16), props.className)
 
   return (
     <Show
       when={!waiting()}
       fallback={
-        <Flex align="center" justify="center" className={cm.sp('py', 12)}>
+        <Flex align="center" justify="center" className={cm.cn(cm.sp('py', 12), props.className)}>
           <Spinner />
+          {props.children}
         </Flex>
       }
     >
       <Show
         when={!failed()}
         fallback={
-          <section
-            class={cm.cn(cm.maxW('xl'), cm.mxAuto, cm.textCenter, cm.sp('px', 6), cm.sp('py', 16))}
-            data-mol-id="plan-updated-page"
-          >
+          <section class={pageClasses()} data-mol-id="plan-updated-page">
             <h2
               class={cm.cn(cm.textSize('2xl'), cm.fontWeight('bold'), cm.sp('mb', 4))}
               data-mol-id="plan-updated-error"
@@ -90,13 +90,11 @@ export const PlanUpdated: Component<PlanUpdatedProps> = (props) => {
             >
               {t('planUpdated.retry', undefined, { defaultValue: 'Try again' })}
             </Button>
+            {props.children}
           </section>
         }
       >
-        <section
-          class={cm.cn(cm.maxW('xl'), cm.mxAuto, cm.textCenter, cm.sp('px', 6), cm.sp('py', 16))}
-          data-mol-id="plan-updated-page"
-        >
+        <section class={pageClasses()} data-mol-id="plan-updated-page">
           <div
             class={cm.cn(
               cm.mxAuto,
@@ -168,6 +166,7 @@ export const PlanUpdated: Component<PlanUpdatedProps> = (props) => {
               </div>
             )}
           </Show>
+          {props.children}
         </section>
       </Show>
     </Show>

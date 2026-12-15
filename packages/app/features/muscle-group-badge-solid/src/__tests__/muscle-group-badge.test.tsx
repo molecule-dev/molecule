@@ -104,6 +104,18 @@ describe('defaultLabelFor', () => {
 })
 
 describe('<MuscleGroupBadge>', () => {
+  it('renders children after the muscle label and merges className on the badge', () => {
+    const { host } = mount({
+      group: 'chest',
+      className: 'workout-target',
+      children: <small>Primary</small>,
+    })
+    const root = host.firstElementChild
+    expect(root?.classList.contains('flex')).toBe(true)
+    expect(root?.classList.contains('workout-target')).toBe(true)
+    expect(root?.querySelector(':scope > svg + span + small')?.textContent).toBe('Primary')
+  })
+
   it('renders the translated label by default', () => {
     const { host } = mount({ group: 'chest' })
     expect(host.textContent).toContain('Chest')

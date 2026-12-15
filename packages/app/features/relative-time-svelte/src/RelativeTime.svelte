@@ -13,6 +13,7 @@
     refreshMs = 60_000,
     titleLocale,
     className,
+    children,
   }: RelativeTimeProps = $props()
 
   // Re-renders on a locale switch, so the label changes language at once. An
@@ -57,4 +58,6 @@
   )
 </script>
 
-<time datetime={iso} {title} class={className}>{text}</time>
+<time datetime={iso} {title} class={className}
+  >{text}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}</time
+>

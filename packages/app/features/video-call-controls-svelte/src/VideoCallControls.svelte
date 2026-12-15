@@ -7,13 +7,14 @@
   slots more buttons before Leave.
 -->
 <script lang="ts">
-  import { useTranslation } from '@molecule/app-svelte'
+  import { ContentOrElse, useTranslation } from '@molecule/app-svelte'
   import { getClassMap } from '@molecule/app-ui'
   import { Button } from '@molecule/app-ui-svelte'
 
   import type { VideoCallControlsProps } from './types.js'
 
   let {
+    children,
     audioEnabled,
     onToggleAudio,
     videoEnabled,
@@ -27,6 +28,20 @@
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
+
+  let childrenPresent = $state<boolean>()
+  const hasChildren = $derived(
+    typeof children === 'function'
+      ? childrenPresent !== false
+      : children != null && children !== '',
+  )
+  const showAudio = $derived(
+    !hasChildren || onToggleAudio !== undefined || audioEnabled !== undefined,
+  )
+  const showVideo = $derived(
+    !hasChildren || onToggleVideo !== undefined || videoEnabled !== undefined,
+  )
+  const showLeave = $derived(!hasChildren || onLeave !== undefined)
 
   const classes = $derived(
     cm.cn(cm.flex({ align: 'center', justify: 'center', gap: 'sm' }), cm.sp('p', 3), className),
@@ -49,21 +64,23 @@
 </script>
 
 <div class={classes}>
-  <Button
-    variant={audioEnabled ? 'solid' : 'outline'}
-    onClick={onToggleAudio}
-    aria-pressed={!audioEnabled}>{muteGlyph}</Button
-  ><Button
-    variant={videoEnabled ? 'solid' : 'outline'}
-    onClick={onToggleVideo}
-    aria-pressed={!videoEnabled}>{cameraGlyph}</Button
-  >{#if onToggleScreenShare}<Button
+  {#if showAudio}<Button
+      variant={audioEnabled ? 'solid' : 'outline'}
+      onClick={onToggleAudio}
+      aria-pressed={!audioEnabled}>{muteGlyph}</Button
+    >{/if}{#if showVideo}<Button
+      variant={videoEnabled ? 'solid' : 'outline'}
+      onClick={onToggleVideo}
+      aria-pressed={!videoEnabled}>{cameraGlyph}</Button
+    >{/if}{#if onToggleScreenShare}<Button
       variant={screenSharing ? 'solid' : 'outline'}
       onClick={onToggleScreenShare}
       aria-pressed={!!screenSharing}>{shareGlyph}</Button
-    >{/if}{#if typeof extraControls === 'function'}{@render extraControls?.()}{:else if extraControls}{extraControls}{/if}<Button
-    variant="solid"
-    color="error"
-    onClick={onLeave}>{leaveLabel}</Button
-  >
+    >{/if}{#if typeof extraControls === 'function'}{@render extraControls?.()}{:else if extraControls}{extraControls}{/if}{#if typeof children === 'function'}<ContentOrElse
+      bind:present={childrenPresent}>{@render children?.()}</ContentOrElse
+    >{:else if children !== undefined && children !== null}{children}{/if}{#if showLeave}<Button
+      variant="solid"
+      color="error"
+      onClick={onLeave}>{leaveLabel}</Button
+    >{/if}
 </div>

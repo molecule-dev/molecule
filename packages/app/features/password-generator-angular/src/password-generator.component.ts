@@ -156,7 +156,7 @@ import type { PasswordCharsetOptions } from './types.js'
     <button mol-button [variant]="'solid'" [size]="'md'" (click)="pickNow()" data-mol-id="password-pick">{{
       pickLabel()
     }}</button>
-  }`,
+  }<ng-content></ng-content>`,
 })
 export class PasswordGenerator implements OnInit, OnChanges, OnDestroy {
   /** Initial password length. Clamped to `[8, 64]`. Defaults to `20`. */

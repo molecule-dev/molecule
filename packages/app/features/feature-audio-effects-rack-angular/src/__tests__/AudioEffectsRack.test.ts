@@ -140,8 +140,11 @@ const HOST_TEMPLATE = `<div mol-audio-effects-rack [effects]="p['effects']" [onC
  * @param props - The rack's props.
  * @returns The mounted host.
  */
-function renderRack(props: AudioEffectsRackProps): Promise<Mounted> {
-  return mountComponent(HOST_TEMPLATE, props)
+function renderRack(props: AudioEffectsRackProps, inner = ''): Promise<Mounted> {
+  return mountComponent(
+    inner ? HOST_TEMPLATE.replace('</div>', `${inner}</div>`) : HOST_TEMPLATE,
+    props,
+  )
 }
 
 /**
@@ -432,5 +435,22 @@ describe('<AudioEffectsRack>', () => {
       'compressor',
       'reverb',
     ])
+  })
+
+  it('renders children inside the rack', async () => {
+    const { host } = await renderRack(
+      { effects: baseEffects },
+      '<span data-mol-id="rack-footer">Master bypass</span>',
+    )
+    const root = host.querySelector('[data-mol-id="audio-effects-rack"]')!
+    const footer = root.querySelector('[data-mol-id="rack-footer"]')
+    expect(footer?.textContent).toBe('Master bypass')
+    expect(footer?.parentElement).toBe(root)
+  })
+
+  it('merges className onto the root element', async () => {
+    const { host } = await renderRack({ effects: baseEffects, className: 'custom-rack' })
+    const root = host.querySelector('[data-mol-id="audio-effects-rack"]')!
+    expect(root.className.split(/\s+/)).toContain('custom-rack')
   })
 })

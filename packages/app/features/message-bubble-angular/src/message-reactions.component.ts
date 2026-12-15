@@ -4,11 +4,13 @@
  * @module
  */
 
-import { Component } from '@angular/core'
+import { NgTemplateOutlet } from '@angular/common'
+import { Component, type TemplateRef } from '@angular/core'
 
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
+import { hasText, isTemplate, textOf } from './nodes.js'
 import type { MessageReaction } from './types.js'
 
 /**
@@ -22,22 +24,51 @@ import type { MessageReaction } from './types.js'
 @Component({
   selector: 'div[mol-message-reactions]',
   standalone: true,
-  inputs: ['reactions', 'onToggle', 'onAdd', 'className'],
+  imports: [NgTemplateOutlet],
+  inputs: ['children', 'reactions', 'onToggle', 'onAdd', 'className'],
   host: {
     '[class]': 'classes()',
   },
   // prettier-ignore
-  template: `@for (reaction of reactions; track reaction.emoji) {<button type="button" (click)="toggle(reaction)" [attr.aria-pressed]="reaction.reactedByMe ?? null" [class]="chipClasses()"><span>{{ reaction.emoji }}</span><span>{{ reaction.count }}</span></button>}@if (onAdd) {<button type="button" (click)="add($event)" [class]="addClasses()">+</button>}`,
+  template: `@for (reaction of reactions ?? []; track reaction.emoji) {<button type="button" (click)="toggle(reaction)" [attr.aria-pressed]="reaction.reactedByMe ?? null" [class]="chipClasses()"><span>{{ reaction.emoji }}</span><span>{{ reaction.count }}</span></button>}@if (onAdd) {<button type="button" (click)="add($event)" [class]="addClasses()">+</button>}<ng-content></ng-content>@if (childrenTemplate(); as childrenTpl) {<ng-container [ngTemplateOutlet]="childrenTpl" />}@else if (hasText(children)) {{{ textOf(children) }}}`,
 })
 export class MessageReactions {
+  /** Composable children rendered inside the reactions row. */
+  children?: TemplateRef<unknown> | string | null
   /** The reactions to render, in order. */
-  reactions: MessageReaction[] = []
+  reactions?: MessageReaction[] = []
   /** Called when a chip is toggled (React's `onToggle`). */
   onToggle?: (emoji: string) => void
   /** Called when the "+" button is clicked (React's `onAdd`); the button renders only when it is set. */
   onAdd?: (event: Event) => void
   /** Extra classes. */
   className?: string
+
+  /**
+   * The children input as a template, when the caller passed a node.
+   * @returns The template, or null.
+   */
+  childrenTemplate(): TemplateRef<unknown> | null {
+    return isTemplate(this.children) ? this.children : null
+  }
+
+  /**
+   * Whether a field renders plain text.
+   * @param value - The field value.
+   * @returns True when the value is text.
+   */
+  hasText(value: unknown): boolean {
+    return hasText(value)
+  }
+
+  /**
+   * The text a field renders.
+   * @param value - The field value.
+   * @returns The text, or `''` for a template.
+   */
+  textOf(value: unknown): string {
+    return isTemplate(value) ? '' : textOf(value)
+  }
 
   /**
    * The current class map.

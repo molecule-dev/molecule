@@ -3,7 +3,16 @@ import type { JSX, ReactNode } from 'react'
 import { slot } from '@molecule/app-react/render'
 import { getClassMap } from '@molecule/app-ui'
 import { Card } from '@molecule/app-ui-react'
-import { Box, Text } from '@molecule/app-ui-react/elements'
+import { Box } from '@molecule/app-ui-react/elements'
+
+import {
+  KpiCardFooter,
+  KpiCardHeader,
+  KpiCardHeading,
+  KpiCardSubtitle,
+  KpiCardTitle,
+  KpiCardValue,
+} from './KpiCardParts.js'
 
 /** Direction of a KPI trend indicator: rising, falling, or unchanged. */
 export type KpiTrendDirection = 'up' | 'down' | 'flat'
@@ -21,9 +30,11 @@ export type KpiCardAccentSide = 'left' | 'top' | 'none'
 /** Props for {@link KpiCard}. */
 export interface KpiCardProps {
   /** Label describing the metric (usually `t('...')`). */
-  title: ReactNode
+  title?: ReactNode
   /** Large primary value — usually a string or formatted number. */
-  value: ReactNode
+  value?: ReactNode
+  /** Card content for a custom layout, or extra content after the metric. */
+  children?: ReactNode
   /** Optional supporting text below the value (e.g. "vs. last week"). */
   subtitle?: ReactNode
   /** Optional leading icon. */
@@ -88,6 +99,7 @@ export function KpiCard({
   icon,
   trend: trendProp,
   action,
+  children,
   accentSide = 'none',
   accentColor,
   upperLabel = false,
@@ -98,6 +110,9 @@ export function KpiCard({
 }: KpiCardProps): JSX.Element {
   const subtitle = slot(subtitleProp)
   const trend = slot(trendProp)
+  const showLegacy =
+    slot(children) == null ||
+    [title, value, icon, action, trend, subtitle].some((node) => slot(node) != null)
   const cm = getClassMap()
   const accent = accentColor ?? cm.kpiCardAccentColor
   const accentClass =
@@ -109,43 +124,25 @@ export function KpiCard({
   const liftClass = hoverLift ? cm.kpiCardHoverLift : ''
   return (
     <Card className={cm.cn(accentClass, liftClass, className)} data-mol-id={dataMolId}>
-      <Box as="div" className={cm.stack(3)}>
-        <Box as="div" className={cm.flex({ justify: 'between', align: 'center', gap: 'sm' })}>
-          <Box as="div" className={cm.flex({ align: 'center', gap: 'sm' })}>
-            {icon}
-            <Text
-              as="span"
-              className={cm.cn(
-                upperLabel
-                  ? cm.cn(cm.textSize('xs'), cm.fontWeight('bold'), cm.kpiCardTitleUppercase)
-                  : cm.cn(cm.textSize('sm'), cm.fontWeight('medium')),
-              )}
-            >
-              {title}
-            </Text>
-          </Box>
-          {action}
-        </Box>
-        <Box
-          as="div"
-          className={cm.cn(
-            cm.textSize('3xl'),
-            emphasizeValue ? cm.fontWeight('extrabold') : cm.fontWeight('bold'),
+      {showLegacy && (
+        <Box as="div" className={cm.stack(3)}>
+          <KpiCardHeader>
+            <KpiCardHeading>
+              {icon}
+              <KpiCardTitle upperLabel={upperLabel}>{title}</KpiCardTitle>
+            </KpiCardHeading>
+            {action}
+          </KpiCardHeader>
+          <KpiCardValue emphasizeValue={emphasizeValue}>{value}</KpiCardValue>
+          {(trend || subtitle) && (
+            <KpiCardFooter>
+              {trend}
+              {subtitle && <KpiCardSubtitle>{subtitle}</KpiCardSubtitle>}
+            </KpiCardFooter>
           )}
-        >
-          {value}
         </Box>
-        {(trend || subtitle) && (
-          <Box as="div" className={cm.flex({ align: 'center', gap: 'sm' })}>
-            {trend}
-            {subtitle && (
-              <Text as="span" className={cm.textSize('sm')}>
-                {subtitle}
-              </Text>
-            )}
-          </Box>
-        )}
-      </Box>
+      )}
+      {children}
     </Card>
   )
 }

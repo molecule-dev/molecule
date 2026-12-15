@@ -6,6 +6,8 @@
  * @module
  */
 
+import type { JSX } from 'solid-js'
+
 /** Props for {@link RatingDisplay}. */
 export interface RatingDisplayProps {
   /** Rating value (0–max). Fractional supported. */
@@ -27,4 +29,6 @@ export interface RatingDisplayProps {
   ariaLabel?: string
   /** Extra classes. */
   className?: string
+  /** Optional custom content rendered inside the root element after the stars and review count. */
+  children?: JSX.Element
 }

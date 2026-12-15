@@ -26,6 +26,8 @@
     receiptHref = '/billing',
     provider,
     verify = true,
+    children,
+    className,
   }: PlanUpdatedProps = $props()
 
   const cm = getClassMap()
@@ -43,17 +45,25 @@
 
   const waiting = $derived(!$authState.initialized || $status === 'verifying')
   const failed = $derived($status === 'failed')
+  const pageClasses = $derived(
+    cm.cn(cm.maxW('xl'), cm.mxAuto, cm.textCenter, cm.sp('px', 6), cm.sp('py', 16), className),
+  )
 </script>
 
+{#snippet additionalContent()}
+  {#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
+  {/if}
+{/snippet}
+
 {#if waiting}
-  <Flex align="center" justify="center" className={cm.sp('py', 12)}>
-    <Spinner />
+  <Flex align="center" justify="center" className={cm.cn(cm.sp('py', 12), className)}>
+    <Spinner />{@render additionalContent?.()}
   </Flex>
 {:else if failed}
-  <section
-    class={cm.cn(cm.maxW('xl'), cm.mxAuto, cm.textCenter, cm.sp('px', 6), cm.sp('py', 16))}
-    data-mol-id="plan-updated-page"
-  >
+  <section class={pageClasses} data-mol-id="plan-updated-page">
     <h2
       class={cm.cn(cm.textSize('2xl'), cm.fontWeight('bold'), cm.sp('mb', 4))}
       data-mol-id="plan-updated-error"
@@ -64,13 +74,10 @@
     </h2>
     <Button variant="solid" size="lg" onClick={verification.retry} data-mol-id="plan-updated-retry">
       {t('planUpdated.retry', undefined, { defaultValue: 'Try again' })}
-    </Button>
+    </Button>{@render additionalContent?.()}
   </section>
 {:else}
-  <section
-    class={cm.cn(cm.maxW('xl'), cm.mxAuto, cm.textCenter, cm.sp('px', 6), cm.sp('py', 16))}
-    data-mol-id="plan-updated-page"
-  >
+  <section class={pageClasses} data-mol-id="plan-updated-page">
     <div
       class={cm.cn(
         cm.mxAuto,
@@ -128,6 +135,6 @@
           {t('planUpdated.viewReceipt', undefined, { defaultValue: 'View receipt' })}
         </Link>
       </div>
-    {/if}
+    {/if}{@render additionalContent?.()}
   </section>
 {/if}

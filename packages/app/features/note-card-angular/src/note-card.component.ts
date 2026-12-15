@@ -89,7 +89,17 @@ const tintTone = (color: string | undefined): ColorVariant | undefined =>
   selector: 'article[mol-note-card]',
   standalone: true,
   hostDirectives: [MolPlacement],
-  inputs: ['title', 'body', 'color', 'pinned', 'modifiedAt', 'actions', 'onClick', 'className'],
+  inputs: [
+    'title',
+    'body',
+    'color',
+    'pinned',
+    'modifiedAt',
+    'actions',
+    'onClick',
+    'children',
+    'className',
+  ],
   host: {
     '[class]': 'classes()',
     '[style.background]': 'dataTint()',
@@ -126,6 +136,7 @@ const tintTone = (color: string | undefined): ColorVariant | undefined =>
       }
       <ng-content select="[slot=body]"></ng-content>
     </div>
+    <ng-content></ng-content>
     <footer #footerWrap [class]="footerClasses()">
       <span #modifiedWrap [class]="modifiedClass()">
         @if (modifiedText()) {
@@ -158,6 +169,8 @@ export class NoteCard {
   actions?: unknown
   /** Click handler; called with no arguments (React's `onClick`). */
   onClick?: () => void
+  /** Composable children are projected; input accepted for prop parity. */
+  children?: unknown
   /** Extra classes. */
   className?: string
 
@@ -385,17 +398,20 @@ export class NoteCard {
    */
   private reconcile(hasContent: SlotReader): void {
     const title = this.titleWrap?.nativeElement
+    const body = this.bodyWrap?.nativeElement
     const footer = this.footerWrap?.nativeElement
     const modified = this.modifiedWrap?.nativeElement
     const actions = this.actionsWrap?.nativeElement
-    if (!title || !footer || !modified || !actions) return
+    if (!title || !body || !footer || !modified || !actions) return
 
     const titleShown = this.titleText() !== '' || hasContent(title)
     this.titlePresent.set(titleShown)
+    const bodyShown = this.bodyText() !== '' || hasContent(body)
     const modifiedShown = this.modifiedText() !== '' || hasContent(modified)
     const actionsShown = hasContent(actions)
     const footerShown = modifiedShown || actionsShown
     setElementPresent(title, titleShown)
+    setElementPresent(body, bodyShown)
     setElementPresent(modified, modifiedShown)
     setElementPresent(actions, actionsShown)
     setElementPresent(footer, footerShown)

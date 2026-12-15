@@ -12,7 +12,14 @@
 
   import type { ActionMenuItem, ActionMenuProps } from './types.js'
 
-  let { items, trigger, align = 'right', triggerAriaLabel, className }: ActionMenuProps = $props()
+  let {
+    items,
+    trigger,
+    align = 'right',
+    triggerAriaLabel,
+    className,
+    children,
+  }: ActionMenuProps = $props()
 
   const { t } = useTranslation()
 
@@ -149,8 +156,7 @@
     {:else}
       {@render trigger?.()}
     {/if}
-  </Button>
-  {#if open}
+  </Button>{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}{#if open}
     <ul
       role="menu"
       data-mol-id="action-menu-list"

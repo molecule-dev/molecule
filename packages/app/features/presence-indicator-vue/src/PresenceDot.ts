@@ -62,8 +62,9 @@ export const PresenceDot = defineComponent({
     },
     ariaLabel: { type: String, default: undefined },
     className: { type: String, default: undefined },
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     // The dot's fill is the theme's colour for the state, never a hardcoded
@@ -93,20 +94,29 @@ export const PresenceDot = defineComponent({
         if (props.corner.includes('right')) style.right = '0px'
         if (props.corner.includes('left')) style.left = '0px'
       }
-      return h('span', {
-        role: 'status',
-        'aria-label':
-          props.ariaLabel ??
-          t(
-            'presenceIndicator.aria.presence',
-            { status: statusLabel(props.status, t) },
-            {
-              defaultValue: 'Presence: {{status}}',
-            },
-          ),
-        class: cm.cn(statusClass[props.status], props.className),
-        style,
-      })
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children != null
+          ? [props.children]
+          : []
+      return h(
+        'span',
+        {
+          role: 'status',
+          'aria-label':
+            props.ariaLabel ??
+            t(
+              'presenceIndicator.aria.presence',
+              { status: statusLabel(props.status, t) },
+              {
+                defaultValue: 'Presence: {{status}}',
+              },
+            ),
+          class: cm.cn(statusClass[props.status], props.className),
+          style,
+        },
+        defaultChildren,
+      )
     }
   },
 })

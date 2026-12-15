@@ -48,6 +48,7 @@ export const ThreadIndicator: Component<ThreadIndicatorProps> = (props): JSX.Ele
           {props.lastReplyAt}
         </span>
       ) : null}
+      {props.children}
     </button>
   )
 }

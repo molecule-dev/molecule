@@ -10,6 +10,8 @@
  * `@molecule/app-notification-badge-react` accepts.
  */
 export interface NotificationBadgeProps {
+  /** Projected content displayed after the count. */
+  children?: unknown
   /** Numeric count — renders as a pill. When 0 and `hideOnZero` is true, the badge isn't rendered. */
   count: number
   /** Hide the badge when `count` is 0. Defaults to true. */
@@ -27,6 +29,8 @@ export interface NotificationBadgeProps {
  * `@molecule/app-notification-badge-react` accepts.
  */
 export interface NotificationDotProps {
+  /** Decorative content projected inside the dot. */
+  children?: unknown
   /** When false, nothing is rendered. */
   visible?: boolean
   /** Color variant. */

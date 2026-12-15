@@ -5,6 +5,8 @@
  * @module
  */
 
+import type { Snippet } from 'svelte'
+
 /**
  * Built-in catalog of effect kinds the rack knows how to render. Each
  * entry has its own parameter schema in `EFFECT_PARAM_SCHEMAS`.
@@ -96,4 +98,6 @@ export interface AudioEffectsRackProps {
   onRemove?: (id: string) => void
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional children rendered inside the rack container. */
+  children?: Snippet | string
 }

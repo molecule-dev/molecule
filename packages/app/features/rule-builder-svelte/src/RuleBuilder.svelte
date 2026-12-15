@@ -28,7 +28,7 @@
     toggleGroupOp,
   } from './utilities.js'
 
-  let { schema, rules, onChange, className }: RuleBuilderProps = $props()
+  let { schema, rules, onChange, children, className }: RuleBuilderProps = $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
@@ -56,6 +56,11 @@
     (next) => onChange(next),
     () => onChange(emptyGroup()),
   )}
+  {#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
+  {/if}
 </div>
 
 {#snippet groupMarkup(

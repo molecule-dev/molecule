@@ -7,7 +7,14 @@
  * @module
  */
 
-import { type ComponentProps, flushSync, mount, unmount } from 'svelte'
+import {
+  type ComponentProps,
+  createRawSnippet,
+  flushSync,
+  mount,
+  type Snippet,
+  unmount,
+} from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // The ClassMap stub hands back `cm-` and the member's own name, a token no styling library gives.
@@ -64,6 +71,17 @@ function render(props: ComponentProps<typeof DayTimeline>): HTMLElement {
   flushSync()
   return container
 }
+
+/** A snippet rendering the given markup, the way a caller fills the default content. */
+const raw = (html: string): Snippet => createRawSnippet(() => ({ render: () => html }))
+
+/** The component's root inside a rendered container: the `role="list"` element. */
+const rootOf = (container: HTMLElement): HTMLElement =>
+  container.querySelector('[data-mol-id="day-timeline"]') as HTMLElement
+
+/** The event rail inside a rendered root: the root's last element without children. */
+const railOf = (root: HTMLElement): HTMLElement =>
+  root.querySelector('[data-mol-id="day-timeline-rail"]') as HTMLElement
 
 describe('formatHour', () => {
   it('formats whole hours with AM/PM', () => {
@@ -251,5 +269,55 @@ describe('<DayTimeline>', () => {
     })
     expect(container.querySelector('[role="list"]')).not.toBeNull()
     expect(container.querySelectorAll('[role="listitem"]')).toHaveLength(1)
+  })
+
+  it('renders children inside the list root, after the event rail', () => {
+    const container = render({
+      events: [{ id: 'a', title: 'A', startHour: 9, endHour: 10 }],
+      children: raw('<span data-child="legend">Legend</span>'),
+    })
+    const root = container.querySelector('[data-mol-id="day-timeline"]') as HTMLElement
+    const child = container.querySelector('[data-child="legend"]') as HTMLElement
+    expect(child.textContent).toBe('Legend')
+    // A direct child of the root, right after the rail: nothing wraps it.
+    expect(child.parentElement).toBe(root)
+    expect(child.previousElementSibling).toBe(
+      root.querySelector('[data-mol-id="day-timeline-rail"]'),
+    )
+    expect(root.lastElementChild).toBe(child)
+    // Plain-text children render in the same place.
+    const textRoot = rootOf(render({ events: [], children: 'Legend text' }))
+    const textNode = [...textRoot.childNodes].find(
+      (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim() !== '',
+    ) as Text
+    expect(textNode.textContent).toBe('Legend text')
+    expect(textNode.previousElementSibling).toBe(
+      textRoot.querySelector('[data-mol-id="day-timeline-rail"]'),
+    )
+  })
+
+  it('adds no node when children are omitted', () => {
+    const plain = rootOf(render({ events: [] }))
+    // After the rail there is nothing that renders: only Svelte's own template
+    // leftovers, its (invisible) block anchors and whitespace-only text, which
+    // the root's grid layout collapses. No wrapper, no placeholder, no content.
+    const renders = (node: ChildNode): boolean =>
+      node.nodeType !== Node.COMMENT_NODE &&
+      !(node.nodeType === Node.TEXT_NODE && node.textContent?.trim() === '')
+    const following: ChildNode[] = []
+    for (let node = railOf(plain).nextSibling; node; node = node.nextSibling) following.push(node)
+    expect(following.some(renders)).toBe(false)
+    // With children, the children themselves follow the rail.
+    const withChild = rootOf(
+      render({ events: [], children: raw('<span data-child="legend">Legend</span>') }),
+    )
+    const child = withChild.querySelector('[data-child="legend"]') as HTMLElement
+    expect(child.previousElementSibling).toBe(railOf(withChild))
+  })
+
+  it('merges className onto the list root', () => {
+    const container = render({ events: [], className: 'dt-extra' })
+    const root = container.querySelector('[data-mol-id="day-timeline"]') as HTMLElement
+    expect(root.className.split(/\s+/)).toContain('dt-extra')
   })
 })

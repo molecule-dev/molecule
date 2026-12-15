@@ -75,14 +75,14 @@ interface Mounted {
  * @param props - The props object the template reads as `p['name']`.
  * @returns The mounted host.
  */
-async function mount(props: Record<string, unknown>): Promise<Mounted> {
+async function mount(props: Record<string, unknown>, content = ''): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
     imports: [StageTimeline as Type<unknown>],
     changeDetection: ChangeDetectionStrategy.Eager,
     // prettier-ignore
-    template: `<div mol-stage-timeline [stages]="p['stages']" [currentIndex]="p['currentIndex']" [dataMolId]="p['dataMolId']" [className]="p['className']"></div>`,
+    template: `<div mol-stage-timeline [stages]="p['stages']" [currentIndex]="p['currentIndex']" [dataMolId]="p['dataMolId']" [className]="p['className']">${content}</div>`,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -122,8 +122,8 @@ const rootEl = (host: HTMLElement): HTMLElement => {
 
 const mounted: Mounted[] = []
 
-const render = async (props: Record<string, unknown> = {}): Promise<Mounted> => {
-  const m = await mount(props)
+const render = async (props: Record<string, unknown> = {}, content = ''): Promise<Mounted> => {
+  const m = await mount(props, content)
   mounted.push(m)
   return m
 }
@@ -240,5 +240,20 @@ describe('<StageTimeline>', () => {
     const m = await render({ stages: STAGES, currentIndex: 0 })
     expect(rootEl(m.host).getAttribute('role')).toBe('list')
     expect(m.host.querySelectorAll('[role="listitem"]')).toHaveLength(STAGES.length)
+  })
+
+  it('merges className onto the root element', async () => {
+    const m = await render({ stages: STAGES, currentIndex: 0, className: 'custom-timeline' })
+    expect(rootEl(m.host).className).toContain('custom-timeline')
+  })
+
+  it('renders children inside the timeline', async () => {
+    const m = await render(
+      { stages: STAGES, currentIndex: 1 },
+      '<div data-testid="timeline-extra">Extra details</div>',
+    )
+    expect(rootEl(m.host).querySelector('[data-testid="timeline-extra"]')?.textContent).toBe(
+      'Extra details',
+    )
   })
 })

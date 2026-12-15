@@ -43,4 +43,6 @@ export interface SortPickerProps<T extends string = string> {
   labelPosition?: 'inline' | 'above'
   /** Extra classes. */
   className?: string
+  /** Additional content projected after the select. */
+  children?: unknown
 }

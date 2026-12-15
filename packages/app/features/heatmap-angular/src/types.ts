@@ -59,4 +59,6 @@ export interface HeatmapProps {
   ariaLabel?: string
   /** Extra classes merged onto the SVG root. */
   className?: string
+  /** Optional custom SVG content projected inside the heatmap. */
+  children?: unknown
 }

@@ -7,11 +7,141 @@
 import { NgTemplateOutlet } from '@angular/common'
 import { Component, type ElementRef, signal, type TemplateRef, ViewChild } from '@angular/core'
 
-import { MolPlacement, setElementPresent, usePlacement } from '@molecule/app-angular'
+import {
+  MolPlacement,
+  placeContent,
+  placeContentBefore,
+  setElementPresent,
+  usePlacement,
+} from '@molecule/app-angular'
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
 import { hasText, isTemplate } from './slots.js'
+
+/**
+ * Header container for composing a {@link SettingsSection}.
+ */
+@Component({
+  selector: 'header[mol-settings-section-header]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class SettingsSectionHeader {
+  /** Header content, projected as default content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the header's class list (`cm.cn(cm.stack(1), className)`).
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.stack(1), this.className)
+  }
+}
+
+/**
+ * Heading element for composing a {@link SettingsSection}.
+ */
+@Component({
+  selector: 'h2[mol-settings-section-title]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class SettingsSectionTitle {
+  /** Section heading content, projected as default content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the title's class list (`cm.cn(cm.textSize('lg'), cm.fontWeight('semibold'), className)`).
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('lg'), cm.fontWeight('semibold'), this.className)
+  }
+}
+
+/**
+ * Description paragraph for composing a {@link SettingsSection}.
+ */
+@Component({
+  selector: 'p[mol-settings-section-description]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class SettingsSectionDescription {
+  /** Description content, projected as default content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the description's class list (`cm.cn(cm.textSize('sm'), className)`).
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('sm'), this.className)
+  }
+}
+
+/**
+ * Footer action row for composing a {@link SettingsSection}.
+ */
+@Component({
+  selector: 'footer[mol-settings-section-footer]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: {
+    '[class]': 'classes()',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<ng-content></ng-content>`,
+})
+export class SettingsSectionFooter {
+  /** Footer actions or status content, projected as default content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+
+  /**
+   * Computes the footer's class list (`cm.cn(cm.flex({ justify: 'end', align: 'center', gap: 'sm' }), className)`).
+   * @returns The class string.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ justify: 'end', align: 'center', gap: 'sm' }), this.className)
+  }
+}
 
 /**
  * One configuration section inside a settings page.
@@ -36,7 +166,7 @@ import { hasText, isTemplate } from './slots.js'
     '[attr.data-mol-id]': 'dataMolId ?? null',
   },
   // prettier-ignore
-  template: `<div [class]="innerClasses()"><header [class]="headerClasses()"><h2 [class]="titleClasses()">@if (titleTemplate(); as titleTpl) {<ng-container [ngTemplateOutlet]="titleTpl" />}@else if (hasTitleText()) {<ng-container>{{ textOf(title) }}</ng-container>}<ng-content select="[slot=title]"></ng-content></h2><p #descriptionEl [class]="descriptionClasses()">@if (descriptionTemplate(); as descriptionTpl) {<ng-container [ngTemplateOutlet]="descriptionTpl" />}@else if (hasDescriptionText()) {<ng-container>{{ textOf(description) }}</ng-container>}<ng-content select="[slot=description]"></ng-content></p></header><div><ng-content></ng-content></div><footer #footerEl [class]="footerClasses()">@if (footerTemplate(); as footerTpl) {<ng-container [ngTemplateOutlet]="footerTpl" />}@else if (hasFooterText()) {<ng-container>{{ textOf(footer) }}</ng-container>}<ng-content select="[slot=footer]"></ng-content></footer></div>`,
+  template: `<div [class]="innerClasses()"><header #headerEl [class]="headerClasses()"><h2 #titleEl [class]="titleClasses()">@if (titleTemplate(); as titleTpl) {<ng-container [ngTemplateOutlet]="titleTpl" />}@else if (hasTitleText()) {<ng-container>{{ textOf(title) }}</ng-container>}<ng-content select="[slot=title]"></ng-content></h2><p #descriptionEl [class]="descriptionClasses()">@if (descriptionTemplate(); as descriptionTpl) {<ng-container [ngTemplateOutlet]="descriptionTpl" />}@else if (hasDescriptionText()) {<ng-container>{{ textOf(description) }}</ng-container>}<ng-content select="[slot=description]"></ng-content></p></header><div #bodyEl><ng-content></ng-content></div><footer #footerEl [class]="footerClasses()">@if (footerTemplate(); as footerTpl) {<ng-container [ngTemplateOutlet]="footerTpl" />}@else if (hasFooterText()) {<ng-container>{{ textOf(footer) }}</ng-container>}<ng-content select="[slot=footer]"></ng-content></footer></div>`,
 })
 export class SettingsSection {
   /** Section heading — a projected node template, or plain text. */
@@ -52,9 +182,15 @@ export class SettingsSection {
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
 
+  /** The optional header wrapper (omitted when composing directly with children). */
+  @ViewChild('headerEl', { static: true }) private headerEl?: ElementRef<HTMLElement>
+  /** The optional title heading (its projected nodes or input decide whether it shows). */
+  @ViewChild('titleEl', { static: true }) private titleEl?: ElementRef<HTMLElement>
   /** The optional description paragraph (its projected nodes decide whether it shows). */
   @ViewChild('descriptionEl', { static: true })
   private descriptionEl?: ElementRef<HTMLElement>
+  /** The body wrapper (present in legacy mode; unwrapped when composing directly with children). */
+  @ViewChild('bodyEl', { static: true }) private bodyEl?: ElementRef<HTMLElement>
   /** The optional footer row (its projected nodes decide whether it shows). */
   @ViewChild('footerEl', { static: true }) private footerEl?: ElementRef<HTMLElement>
 
@@ -70,18 +206,32 @@ export class SettingsSection {
    */
   constructor() {
     usePlacement((hasContent) => {
+      const headerEl = this.headerEl?.nativeElement
+      const titleEl = this.titleEl?.nativeElement
       const descriptionEl = this.descriptionEl?.nativeElement
+      const bodyEl = this.bodyEl?.nativeElement
       const footerEl = this.footerEl?.nativeElement
+      const showTitle =
+        this.hasTitleText() || isTemplate(this.title) || (titleEl ? hasContent(titleEl) : false)
       const showDescription =
         this.hasDescriptionText() ||
         isTemplate(this.description) ||
         (descriptionEl ? hasContent(descriptionEl) : false)
       const showFooter =
         this.hasFooterText() || isTemplate(this.footer) || (footerEl ? hasContent(footerEl) : false)
+      const showLegacy = showTitle || showDescription || showFooter
       this.descriptionShown.set(showDescription)
       this.footerShown.set(showFooter)
-      setElementPresent(descriptionEl, showDescription)
-      setElementPresent(footerEl, showFooter)
+      setElementPresent(headerEl, showLegacy)
+      setElementPresent(descriptionEl, showLegacy && showDescription)
+      setElementPresent(footerEl, showLegacy && showFooter)
+      if (showLegacy) {
+        placeContent(bodyEl, null)
+        setElementPresent(bodyEl, true)
+      } else if (bodyEl) {
+        placeContentBefore(bodyEl, bodyEl)
+        setElementPresent(bodyEl, false)
+      }
     })
   }
 

@@ -18,7 +18,7 @@ import {
   inject,
   type OnChanges,
   signal,
-  type TemplateRef,
+  TemplateRef,
   untracked,
   ViewChild,
   ViewContainerRef,
@@ -84,8 +84,19 @@ function isNotFoundError(error: unknown): boolean {
   selector: 'mol-query-content',
   standalone: true,
   hostDirectives: [MolPlacement],
-  template: '<ng-container #outlet></ng-container>',
-  inputs: ['query', 'pending', 'missing', 'children', 'error', 'empty', 'recordKey', 'getRecordId'],
+  template:
+    '<ng-template #defaultContent><ng-content></ng-content></ng-template><div #wrapper [attr.class]="className || null"><ng-container #outlet></ng-container></div>',
+  inputs: [
+    'query',
+    'pending',
+    'missing',
+    'children',
+    'error',
+    'empty',
+    'recordKey',
+    'getRecordId',
+    'className',
+  ],
 })
 export class QueryContent<T = unknown> implements DoCheck, OnChanges {
   /** State from useQuery, or any compatible query observer. */
@@ -96,6 +107,8 @@ export class QueryContent<T = unknown> implements DoCheck, OnChanges {
    * loaded branch and excludes data retained from a previous query key.
    */
   recordKey: QueryContentProps<T>['recordKey'] = undefined
+  /** Extra classes; when provided, wraps the rendered branch in a `<div>` carrying them. */
+  className?: string
   /**
    * Extracts the ID from the loaded document. Null, undefined and an empty string
    * are pending. With it set, `children` receives the ID as template context `a1`.
@@ -117,6 +130,12 @@ export class QueryContent<T = unknown> implements DoCheck, OnChanges {
   /** Where the chosen branch renders. */
   @ViewChild('outlet', { read: ViewContainerRef, static: true })
   private outlet!: ViewContainerRef
+  /** Optional className wrapper element (removed from DOM when `className` is omitted). */
+  @ViewChild('wrapper', { static: true })
+  private wrapper?: ElementRef<HTMLDivElement>
+  /** Default projected `<ng-content>` template when `children` TemplateRef is omitted. */
+  @ViewChild('defaultContent', { read: TemplateRef, static: true })
+  private defaultContent?: TemplateRef<unknown>
   /** Marks this region for check when the observed document changes. */
   private readonly changeDetector = inject(ChangeDetectorRef)
   /** The observer the reactivity effect is subscribed to (a new prop re-subscribes it). */
@@ -137,10 +156,21 @@ export class QueryContent<T = unknown> implements DoCheck, OnChanges {
 
   constructor() {
     // The branch renders in front of the host's place and the host leaves the page, so the
-    // DOM is exactly the branch's own (React returns the branch element directly).
+    // DOM is exactly the branch's own (React returns the branch element directly) unless
+    // `className` is provided, in which case `#wrapper` wraps the rendered branch.
     usePlacement(() => {
-      placeContentBefore(this.host.nativeElement, this.host.nativeElement)
-      setElementPresent(this.host.nativeElement, false)
+      const wrapper = this.wrapper?.nativeElement
+      const host = this.host.nativeElement
+      if (this.className) {
+        setElementPresent(wrapper, true)
+        placeContentBefore(host, host)
+        setElementPresent(host, false)
+      } else {
+        placeContentBefore(wrapper, wrapper)
+        setElementPresent(wrapper, false)
+        placeContentBefore(host, host)
+        setElementPresent(host, false)
+      }
     })
     // A `useQuery` result exposes its state through getters that read the
     // observer's own signals. React re-renders a `QueryContent`'s parent on
@@ -189,7 +219,7 @@ export class QueryContent<T = unknown> implements DoCheck, OnChanges {
       return { template: this.pending ?? null, context: {} }
     }
     if (query.data === null) return { template: this.missing ?? null, context: {} }
-    const identifiedTemplate = identified ? this.children : null
+    const identifiedTemplate = identified ? (this.children ?? this.defaultContent ?? null) : null
     if (identified) {
       const id = this.recordIdentity()
       // No identity means no record-specific action: the branch stays pending.
@@ -203,7 +233,10 @@ export class QueryContent<T = unknown> implements DoCheck, OnChanges {
     }
     if (this.empty?.when(query.data))
       return { template: this.empty.render, context: { $implicit: query.data, a0: query.data } }
-    return { template: this.children, context: { $implicit: query.data, a0: query.data } }
+    return {
+      template: this.children ?? this.defaultContent ?? null,
+      context: { $implicit: query.data, a0: query.data },
+    }
   }
 
   /**

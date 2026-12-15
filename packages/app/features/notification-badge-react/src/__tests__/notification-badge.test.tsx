@@ -39,9 +39,7 @@ const { NotificationWrapper } = await import('../NotificationWrapper.js')
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(el)
 
 /**
- * Render a `NotificationWrapper` element. Its props type declares `children` as a
- * required prop, so the child is folded into the props object `createElement`
- * type-checks — passing it as a third argument alone does not satisfy the type.
+ * Render a `NotificationWrapper` element with its decorated child.
  * @param props - Wrapper props other than `children`.
  * @param children - The wrapped child node.
  * @returns The rendered static markup.
@@ -50,6 +48,18 @@ const wrapper = (props: Omit<NotificationWrapperProps, 'children'>, children: Re
   html(createElement(NotificationWrapper, { ...props, children }))
 
 describe('NotificationBadge', () => {
+  it('renders children after the count inside the styled badge', () => {
+    const markup = html(
+      createElement(
+        NotificationBadge,
+        { count: 3, className: 'custom' },
+        createElement('b', null, 'new'),
+      ),
+    )
+    expect(markup).toMatch(/class="[^"]*cm-roundedFull[^"]* custom"/)
+    expect(markup).toContain('>3<b>new</b></span>')
+  })
+
   it('renders the count', () => {
     expect(html(createElement(NotificationBadge, { count: 5 }))).toContain('>5<')
   })
@@ -113,6 +123,14 @@ describe('NotificationBadge', () => {
 })
 
 describe('NotificationDot', () => {
+  it('renders decorative children inside the styled dot', () => {
+    const markup = html(
+      createElement(NotificationDot, { className: 'custom' }, createElement('b', null, '!')),
+    )
+    expect(markup).toMatch(/class="[^"]*cm-roundedFull[^"]* custom"/)
+    expect(markup).toContain('><b>!</b></span>')
+  })
+
   it('renders by default (visible defaults to true)', () => {
     expect(html(createElement(NotificationDot, {}))).toContain('<span')
   })
@@ -162,6 +180,13 @@ describe('NotificationDot', () => {
 })
 
 describe('NotificationWrapper', () => {
+  it('places children before the badge inside the styled wrapper', () => {
+    const markup = wrapper({ count: 3, className: 'custom' }, createElement('b', null, 'Inbox'))
+    expect(markup).toContain('class="cm-position custom"')
+    expect(markup).toContain('><b>Inbox</b><span')
+    expect(markup).toContain('aria-label="3"')
+  })
+
   it('renders its child', () => {
     const markup = wrapper({ count: 3 }, createElement('button', { 'data-child': '' }, 'inbox'))
     expect(markup).toContain('data-child=""')

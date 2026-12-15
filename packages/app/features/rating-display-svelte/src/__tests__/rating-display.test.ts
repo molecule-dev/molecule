@@ -5,7 +5,7 @@
  * assertions, rendered with a real mount (jsdom) and the bonded ClassMap.
  */
 import '@molecule/app-framework-conformance/ui/setup'
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import RatingDisplay from '../RatingDisplay.svelte'
@@ -83,5 +83,13 @@ describe('RatingDisplay', () => {
     // Math.round(2.4) = 2: the first two stars pressed, the other three not.
     expect(markup.match(/aria-pressed="true"/g) ?? []).toHaveLength(2)
     expect(markup.match(/aria-pressed="false"/g) ?? []).toHaveLength(3)
+  })
+
+  it('renders children inside the root element', () => {
+    const children = createRawSnippet(() => ({
+      render: () => '<span>Verified</span>',
+    }))
+    const markup = render({ value: 4.5, children })
+    expect(markup).toContain('<span>Verified</span>')
   })
 })

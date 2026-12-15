@@ -36,6 +36,7 @@ import { ShareLinkManager } from './ShareLinkManager.jsx'
 
 /** Props for {@link ShareModal} — the React prop names, React's own contract. */
 export interface ShareModalProps {
+  className?: string
   /** The project whose public link the modal manages. */
   projectId: string
   /** Role pre-selected in the create control (read ONCE by the manager). */
@@ -95,7 +96,7 @@ export function ShareModal(props: ShareModalProps): JSX.Element {
       title={t('ide.chat.share.heading', undefined, { defaultValue: 'Share project' })}
       showCloseButton={false}
       initialFocus={doneTarget}
-      className={cm.textSize('sm')}
+      className={cm.cn(cm.textSize('sm'), props.className)}
       data-mol-id="share-modal"
     >
       {props.showLinks !== false && (

@@ -49,6 +49,14 @@ vi.mock('@molecule/app-ui-solid', async (importOriginal) => ({
 
 const { ProgressBar } = await import('../ProgressBar.jsx')
 const { ProgressCard } = await import('../ProgressCard.jsx')
+const {
+  ProgressCardDescription,
+  ProgressCardFooter,
+  ProgressCardHeader,
+  ProgressCardHeading,
+  ProgressCardTitle,
+  ProgressCardValue,
+} = await import('../ProgressCardParts.jsx')
 
 const disposers: Array<() => void> = []
 
@@ -153,6 +161,16 @@ describe('ProgressBar', () => {
     const markup = mount(() => <ProgressBar value={10} className="pb-cls" />).innerHTML
     expect(markup).toContain('pb-cls')
   })
+
+  it('renders children below the track', () => {
+    const markup = mount(() => (
+      <ProgressBar value={50}>
+        <div data-pb-child="">Extra info</div>
+      </ProgressBar>
+    )).innerHTML
+    expect(markup).toContain('data-pb-child=""')
+    expect(markup).toContain('Extra info')
+  })
 })
 
 describe('ProgressCard', () => {
@@ -207,5 +225,55 @@ describe('ProgressCard', () => {
   it('forwards className onto the Card', () => {
     const markup = mount(() => <ProgressCard title="T" value={40} className="pc-cls" />).innerHTML
     expect(markup).toContain('pc-cls')
+  })
+
+  it('renders custom children without legacy title or value props', () => {
+    const markup = mount(() => (
+      <ProgressCard className="custom-pc">
+        <div data-custom="">Custom body</div>
+      </ProgressCard>
+    )).innerHTML
+    expect(markup).toContain('custom-pc')
+    expect(markup).toContain('Custom body')
+    expect(markup).not.toContain('<h3')
+    expect(markup).not.toContain('role="progressbar"')
+  })
+
+  it('composes compound sub-components with className and dataMolId', () => {
+    const markup = mount(() => (
+      <ProgressCard>
+        <ProgressCardHeader className="hdr-cls" dataMolId="pc-hdr">
+          <ProgressCardHeading className="hdg-cls" dataMolId="pc-hdg">
+            <ProgressCardTitle id="t1" className="ttl-cls" dataMolId="pc-ttl">
+              Quota
+            </ProgressCardTitle>
+            <ProgressCardDescription id="d1" className="dsc-cls" dataMolId="pc-dsc">
+              Used space
+            </ProgressCardDescription>
+          </ProgressCardHeading>
+          <ProgressCardValue className="val-cls" dataMolId="pc-val">
+            75%
+          </ProgressCardValue>
+        </ProgressCardHeader>
+        <ProgressBar value={75} labelledBy="t1" describedBy="d1" />
+        <ProgressCardFooter className="ftr-cls" dataMolId="pc-ftr">
+          Resets monthly
+        </ProgressCardFooter>
+      </ProgressCard>
+    )).innerHTML
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('data-mol-id="pc-hdr"')
+    expect(markup).toContain('hdg-cls')
+    expect(markup).toContain('data-mol-id="pc-hdg"')
+    expect(markup).toContain('ttl-cls')
+    expect(markup).toContain('data-mol-id="pc-ttl"')
+    expect(markup).toContain('dsc-cls')
+    expect(markup).toContain('data-mol-id="pc-dsc"')
+    expect(markup).toContain('val-cls')
+    expect(markup).toContain('data-mol-id="pc-val"')
+    expect(markup).toContain('ftr-cls')
+    expect(markup).toContain('data-mol-id="pc-ftr"')
+    expect(markup).toContain('aria-labelledby="t1"')
+    expect(markup).toContain('aria-describedby="d1"')
   })
 })

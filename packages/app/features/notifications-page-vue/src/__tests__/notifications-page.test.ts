@@ -10,10 +10,11 @@
 
 import '@molecule/app-framework-conformance/ui/setup'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createApp, defineComponent, h, nextTick, type PropType } from 'vue'
+import { createApp, defineComponent, h, nextTick, type PropType, type Slots } from 'vue'
 
 import type { HttpClient, HttpResponse } from '@molecule/app-http'
 import { createMemoryRouter, type Router } from '@molecule/app-routing'
+import { getClassMap } from '@molecule/app-ui'
 import { moleculePlugin } from '@molecule/app-vue'
 
 import { NotificationsPage } from '../NotificationsPage.js'
@@ -126,8 +127,13 @@ async function flush(): Promise<void> {
  *
  * @param client - The HTTP client the page reads.
  * @param props - The page's props.
+ * @param slots - Content passed through Vue slots.
  */
-async function renderPage(client: HttpClient, props: NotificationsPageProps = {}): Promise<void> {
+async function renderPage(
+  client: HttpClient,
+  props: NotificationsPageProps = {},
+  slots: Slots = {},
+): Promise<void> {
   document.body.innerHTML = ''
   const host = document.createElement('div')
   document.body.appendChild(host)
@@ -136,7 +142,7 @@ async function renderPage(client: HttpClient, props: NotificationsPageProps = {}
     defineComponent({
       props: { page: { type: Object as PropType<NotificationsPageProps>, required: true } },
       setup(inner) {
-        return () => h(NotificationsPage, inner.page)
+        return () => h(NotificationsPage, inner.page, slots)
       },
     }),
     { page: props },
@@ -166,6 +172,24 @@ afterEach(() => {
 })
 
 describe('<NotificationsPage>', () => {
+  it('renders children after the page content and merges className on the section', async () => {
+    const props = { children: h('strong', 'Prop content'), className: 'custom-page' }
+    await renderPage(buildMockHttpClient(), props)
+    expect(document.querySelector('[data-mol-id="notifications-page"] > strong')?.textContent).toBe(
+      'Prop content',
+    )
+    mounted.app?.unmount()
+    await renderPage(buildMockHttpClient(), props, {
+      default: () => [h('strong', 'Extra content')],
+    })
+    const page = document.querySelector('[data-mol-id="notifications-page"]')
+    expect(page?.textContent).not.toContain('Prop content')
+    expect(page?.tagName).toBe('SECTION')
+    expect(page?.lastElementChild?.textContent).toBe('Extra content')
+    expect(page?.classList.contains('custom-page')).toBe(true)
+    expect(page?.classList.contains(getClassMap().maxW('4xl'))).toBe(true)
+  })
+
   it('hits the default endpoint with limit/offset and renders items', async () => {
     const get = vi.fn().mockResolvedValue(ok(makeResult(SAMPLE_ITEMS)))
     const client = buildMockHttpClient({ get })

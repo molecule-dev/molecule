@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { useCallback, useId, useRef } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
@@ -82,6 +82,8 @@ export interface AudioWaveformProps {
   waveColor?: string
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional children rendered inside the waveform container. */
+  children?: ReactNode
 }
 
 /**
@@ -142,6 +144,7 @@ export function AudioWaveform(props: AudioWaveformProps): ReactElement {
     progressColor,
     waveColor,
     className,
+    children,
   } = props
 
   const cm = getClassMap()
@@ -197,6 +200,7 @@ export function AudioWaveform(props: AudioWaveformProps): ReactElement {
         <Text as="p" className={cm.textSize('xs')} data-mol-id="audio-waveform-empty">
           {emptyLabel}
         </Text>
+        {children}
       </Box>
     )
   }
@@ -319,6 +323,7 @@ export function AudioWaveform(props: AudioWaveformProps): ReactElement {
           </G>
         ) : null}
       </Svg>
+      {children}
     </Box>
   )
 }

@@ -91,6 +91,7 @@ function toGridCols(desired: number): number {
           }
         </div>
       }
+      <ng-content></ng-content>
     </div>
   }`,
 })

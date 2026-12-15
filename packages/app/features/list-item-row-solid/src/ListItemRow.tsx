@@ -9,11 +9,85 @@
 
 import { type Component, createUniqueId, Show } from 'solid-js'
 
-import { PresentWhileNode, ResolveNode } from '@molecule/app-solid'
+import { PresentWhileNode, rendersNode, ResolveNode, resolveNode } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 import { OptimisticToggleButton } from '@molecule/app-ui-solid'
 
-import type { ListItemRowProps } from './types.js'
+import type {
+  ListItemRowActionsProps,
+  ListItemRowBodyProps,
+  ListItemRowLeadingProps,
+  ListItemRowMetadataProps,
+  ListItemRowProps,
+  ListItemRowSubtitleProps,
+  ListItemRowTitleProps,
+} from './types.js'
+
+/** Leading media/icon region of a list-item row. */
+export const ListItemRowLeading: Component<ListItemRowLeadingProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <div class={cm.cn(cm.shrink0, props.className)} data-mol-id={props.dataMolId}>
+      {props.children}
+    </div>
+  )
+}
+
+/** Flexible text column region of a list-item row. */
+export const ListItemRowBody: Component<ListItemRowBodyProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <div class={cm.cn(cm.flex1, cm.stack(0), props.className)} data-mol-id={props.dataMolId}>
+      {props.children}
+    </div>
+  )
+}
+
+/** Primary title line of a list-item row. */
+export const ListItemRowTitle: Component<ListItemRowTitleProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <div
+      class={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'), props.className)}
+      data-mol-id={props.dataMolId}
+    >
+      {props.children}
+    </div>
+  )
+}
+
+/** Secondary subtitle line of a list-item row. */
+export const ListItemRowSubtitle: Component<ListItemRowSubtitleProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <div class={cm.cn(cm.textSize('sm'), props.className)} data-mol-id={props.dataMolId}>
+      {props.children}
+    </div>
+  )
+}
+
+/** Tertiary metadata line of a list-item row. */
+export const ListItemRowMetadata: Component<ListItemRowMetadataProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <div class={cm.cn(cm.textSize('xs'), props.className)} data-mol-id={props.dataMolId}>
+      {props.children}
+    </div>
+  )
+}
+
+/** Trailing actions region positioned above the row open target. */
+export const ListItemRowActions: Component<ListItemRowActionsProps> = (props) => {
+  const cm = getClassMap()
+  return (
+    <div
+      class={cm.cn(cm.shrink0, cm.position('relative'), props.className)}
+      data-mol-id={props.dataMolId}
+    >
+      {props.children}
+    </div>
+  )
+}
 
 /**
  * Generic "thumbnail + text + actions" row — used everywhere: navigation
@@ -32,10 +106,23 @@ import type { ListItemRowProps } from './types.js'
 export const ListItemRow: Component<ListItemRowProps> = (props) => {
   const cm = getClassMap()
   const nameId = createUniqueId()
+  const content = resolveNode(() => props.children)
+  const titleNode = resolveNode(() => props.title)
+  const subtitleNode = resolveNode(() => props.subtitle)
+  const metadataNode = resolveNode(() => props.metadata)
   const isLink = (): boolean => Boolean(props.href && !props.disabled)
   const hasOpenTarget = (): boolean => isLink() || Boolean(props.onClick)
+  const hasChildren = (): boolean => rendersNode(content())
+  const hasTitle = (): boolean => rendersNode(titleNode())
+  const showTextColumn = (): boolean =>
+    !hasChildren() || hasTitle() || rendersNode(subtitleNode()) || rendersNode(metadataNode())
+  const contentId = (): string | undefined =>
+    hasOpenTarget() && hasChildren() && !hasTitle() ? `${nameId}-content` : undefined
+  const openLabelledBy = (): string => contentId() ?? nameId
+
   return (
     <div
+      id={contentId()}
       aria-current={props.selected ? 'true' : undefined}
       aria-disabled={props.disabled}
       class={cm.cn(
@@ -51,7 +138,7 @@ export const ListItemRow: Component<ListItemRowProps> = (props) => {
       {isLink() ? (
         <a
           href={props.href}
-          aria-labelledby={nameId}
+          aria-labelledby={openLabelledBy()}
           data-mol-id="list-item-row-open"
           onClick={props.onClick ? () => props.onClick?.() : undefined}
           class={cm.cn(cm.position('absolute'), cm.inset0, cm.cursorPointer)}
@@ -60,7 +147,7 @@ export const ListItemRow: Component<ListItemRowProps> = (props) => {
         props.onClick && (
           <button
             type="button"
-            aria-labelledby={nameId}
+            aria-labelledby={openLabelledBy()}
             data-mol-id="list-item-row-open"
             disabled={props.disabled}
             onClick={() => {
@@ -85,20 +172,22 @@ export const ListItemRow: Component<ListItemRowProps> = (props) => {
       <PresentWhileNode node={props.leading}>
         {(leading) => <div class={cm.cn(cm.shrink0, props.classNames?.leading)}>{leading()}</div>}
       </PresentWhileNode>
-      <div class={cm.cn(cm.flex1, cm.stack(0))}>
-        <div
-          id={hasOpenTarget() ? nameId : undefined}
-          class={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'), props.classNames?.title)}
-        >
-          {props.title}
+      <Show when={showTextColumn()}>
+        <div class={cm.cn(cm.flex1, cm.stack(0))}>
+          <div
+            id={hasOpenTarget() ? nameId : undefined}
+            class={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'), props.classNames?.title)}
+          >
+            {titleNode()}
+          </div>
+          {rendersNode(subtitleNode()) && (
+            <div class={cm.cn(cm.textSize('sm'), props.classNames?.subtitle)}>{subtitleNode()}</div>
+          )}
+          {rendersNode(metadataNode()) && (
+            <div class={cm.cn(cm.textSize('xs'), props.classNames?.metadata)}>{metadataNode()}</div>
+          )}
         </div>
-        {props.subtitle && (
-          <div class={cm.cn(cm.textSize('sm'), props.classNames?.subtitle)}>{props.subtitle}</div>
-        )}
-        {props.metadata && (
-          <div class={cm.cn(cm.textSize('xs'), props.classNames?.metadata)}>{props.metadata}</div>
-        )}
-      </div>
+      </Show>
       <ResolveNode node={props.actions}>
         {(actions, hasActions) => (
           <Show when={props.toggle || hasActions()}>
@@ -109,6 +198,7 @@ export const ListItemRow: Component<ListItemRowProps> = (props) => {
           </Show>
         )}
       </ResolveNode>
+      {content()}
     </div>
   )
 }

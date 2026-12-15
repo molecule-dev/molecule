@@ -51,7 +51,9 @@ vi.mock('@molecule/app-ui-vue', async (importOriginal) => {
   }
 })
 
-import { createApp, defineComponent, h } from 'vue'
+import { createApp, defineComponent, h, type VNode } from 'vue'
+
+import { getClassMap } from '@molecule/app-ui'
 
 import { ReputationBadge } from '../ReputationBadge.js'
 import type { ReputationBadgeProps, ReputationLevel } from '../types.js'
@@ -92,12 +94,17 @@ const mounted: { unmount: () => void }[] = []
  * Mount a {@link ReputationBadge} with these props.
  *
  * @param props - The component props.
+ * @param slot - Optional default slot content.
  * @returns The mount host, whose first element child is the rendered root.
  */
-function render(props: ReputationBadgeProps): HTMLElement {
+function render(props: ReputationBadgeProps, slot?: () => VNode): HTMLElement {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(ReputationBadge, props) }))
+  const app = createApp(
+    defineComponent({
+      render: () => h(ReputationBadge, props, slot ? { default: slot } : undefined),
+    }),
+  )
   app.mount(host)
   mounted.push(app)
   return host
@@ -126,6 +133,23 @@ afterEach(() => {
 })
 
 describe('<ReputationBadge>', () => {
+  it('renders children and merges className in both reputation badge variants', () => {
+    const child = () => h('span', 'Custom reputation')
+    const compact = render({ score: 42, className: 'composed-badge' }, child).firstElementChild
+    const cm = getClassMap()
+    expect(compact?.className).toBe(`${cm.flex({ align: 'center', gap: 'xs' })} composed-badge`)
+    expect(compact?.lastElementChild?.textContent).toBe('Custom reputation')
+
+    const full = render({
+      score: 42,
+      variant: 'full',
+      className: 'composed-badge',
+      children: child(),
+    }).firstElementChild
+    expect(full?.className).toBe(`${cm.stack(1)} composed-badge`)
+    expect(full?.lastElementChild?.textContent).toBe('Custom reputation')
+  })
+
   describe('compact variant (default)', () => {
     it('renders the score and a level badge with tier color', () => {
       const container = render({ score: 1500 })

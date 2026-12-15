@@ -88,9 +88,10 @@ interface Mounted {
  * Angular app would write it.
  *
  * @param props - The props object the template binds.
+ * @param content - List items projected into the feed.
  * @returns The mounted host.
  */
-async function mount(props: Record<string, unknown>): Promise<Mounted> {
+async function mount(props: Record<string, unknown>, content = ''): Promise<Mounted> {
   const Host = Component({
     selector: `mol-spec-host-${hostCounter++}`,
     standalone: true,
@@ -102,7 +103,7 @@ async function mount(props: Record<string, unknown>): Promise<Mounted> {
       [ariaLabel]="p['ariaLabel']"
       [className]="p['className']"
       [dataMolId]="p['dataMolId']"
-    ></ul>`,
+    >${content}</ul>`,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -183,6 +184,19 @@ describe('fmtRelativeShort', () => {
 })
 
 describe('NotificationFeed', () => {
+  it('appends children after the notification rows and merges className on the list', async () => {
+    const view = await mount(
+      { items: [item('a')], className: 'custom-feed' },
+      '<li>More notifications</li>',
+    )
+    mounted.push(view)
+    const list = view.host.querySelector('ul')
+    expect(list?.classList.contains('notificationFeedList')).toBe(true)
+    expect(list?.classList.contains('custom-feed')).toBe(true)
+    expect(list?.children).toHaveLength(2)
+    expect(list?.lastElementChild?.textContent).toBe('More notifications')
+  })
+
   it('renders each item title, body, and icon', async () => {
     const markup = await html({ items: [item('a'), item('b')] })
     expect(markup).toContain('title-a')

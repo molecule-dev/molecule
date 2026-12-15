@@ -207,4 +207,35 @@ describe('<NpsDistribution>', () => {
     expect(row0).not.toBeNull()
     expect(row0?.textContent).toContain('0')
   })
+
+  it('renders children and merges className onto the root element', async () => {
+    const Host = Component({
+      selector: 'mol-nps-children-host',
+      standalone: true,
+      imports: [NpsDistribution as Type<unknown>],
+      changeDetection: ChangeDetectionStrategy.Eager,
+      template: `<div mol-nps-distribution [scores]="[10, 9]" [className]="'custom-nps'"><div data-mol-id="nps-footnote">Quarterly summary</div></div>`,
+    })(class SpecHost {})
+    const appRef = await createApplication({
+      providers: [provideZonelessChangeDetection()],
+    })
+    const ref = createComponent(Host, { environmentInjector: appRef.injector })
+    const host = ref.location.nativeElement as HTMLElement
+    document.body.appendChild(host)
+    appRef.attachView(ref.hostView)
+    appRef.tick()
+    mounted.push({
+      host,
+      setProps: async () => {},
+      destroy: async () => {
+        appRef.destroy()
+        host.remove()
+      },
+    })
+    const wrapper = host.firstElementChild as HTMLElement
+    expect(wrapper.className).toContain('custom-nps')
+    expect(wrapper.querySelector('[data-mol-id="nps-footnote"]')?.textContent).toBe(
+      'Quarterly summary',
+    )
+  })
 })

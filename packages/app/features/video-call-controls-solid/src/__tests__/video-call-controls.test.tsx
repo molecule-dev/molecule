@@ -72,7 +72,8 @@ vi.mock('@molecule/app-ui-solid', async (importOriginal) => ({
   Button: (await import('./mock-button.jsx')).MockButton,
 }))
 
-const { ParticipantTile } = await import('../ParticipantTile.jsx')
+const { ParticipantTile, ParticipantTileMedia, ParticipantTileName, ParticipantTileStatus } =
+  await import('../ParticipantTile.jsx')
 const { VideoCallControls } = await import('../VideoCallControls.jsx')
 
 const disposers: Array<() => void> = []
@@ -171,6 +172,43 @@ describe('ParticipantTile', () => {
     const markup = html(() => <ParticipantTile name="A" className="tile-cls" />)
     expect(markup).toContain('tile-cls')
   })
+
+  it('renders children without empty legacy chrome and merges className', () => {
+    const markup = html(() => (
+      <ParticipantTile className="composed-tile">
+        <span data-custom="">Custom overlay</span>
+      </ParticipantTile>
+    ))
+    expect(markup).toContain('composed-tile')
+    expect(markup).toContain('data-custom=""')
+    expect(markup).toContain('Custom overlay')
+    expect(markup).not.toContain('bgScrim')
+  })
+
+  it('renders compound sub-components with className and dataMolId', () => {
+    const markup = html(() => (
+      <ParticipantTile className="composed-tile">
+        <ParticipantTileMedia className="media-cls" dataMolId="pt-media">
+          <video data-video="" />
+        </ParticipantTileMedia>
+        <ParticipantTileName className="name-cls" dataMolId="pt-name">
+          Alice
+        </ParticipantTileName>
+        <ParticipantTileStatus className="status-cls" dataMolId="pt-status">
+          LIVE
+        </ParticipantTileStatus>
+      </ParticipantTile>
+    ))
+    expect(markup).toContain('data-mol-id="pt-media"')
+    expect(markup).toContain('media-cls')
+    expect(markup).toContain('data-video=""')
+    expect(markup).toContain('data-mol-id="pt-name"')
+    expect(markup).toContain('name-cls')
+    expect(markup).toContain('Alice')
+    expect(markup).toContain('data-mol-id="pt-status"')
+    expect(markup).toContain('status-cls')
+    expect(markup).toContain('LIVE')
+  })
 })
 
 describe('VideoCallControls', () => {
@@ -213,5 +251,31 @@ describe('VideoCallControls', () => {
   it('forwards className', () => {
     const markup = html(() => <VideoCallControls {...base} className="vcc-cls" />)
     expect(markup).toContain('vcc-cls')
+  })
+
+  it('renders children directly without default buttons and merges className', () => {
+    const markup = html(() => (
+      <VideoCallControls className="composed-bar">
+        <button type="button" data-custom-ctrl="">
+          Chat
+        </button>
+      </VideoCallControls>
+    ))
+    expect(markup).toContain('composed-bar')
+    expect(markup).toContain('data-custom-ctrl=""')
+    expect(markup).toContain('Chat')
+    expect(markup).not.toContain('Leave')
+  })
+
+  it('renders children alongside legacy controls before Leave', () => {
+    const markup = html(() => (
+      <VideoCallControls {...base}>
+        <span data-child-ctrl="">Participants</span>
+      </VideoCallControls>
+    ))
+    expect(markup).toContain('data-child-ctrl=""')
+    expect(markup).toContain('Participants')
+    expect(markup).toContain('Leave')
+    expect(markup.indexOf('Participants')).toBeLessThan(markup.indexOf('Leave'))
   })
 })

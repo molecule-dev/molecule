@@ -37,7 +37,14 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 
 import type { JSX } from 'solid-js'
 
-const { TransactionsTable } = await import('../TransactionsTable.jsx')
+const {
+  TransactionsTable,
+  TransactionsTableBody,
+  TransactionsTableEmpty,
+  TransactionsTableError,
+  TransactionsTableFooter,
+  TransactionsTableHeader,
+} = await import('../TransactionsTable.jsx')
 import type { TransactionRowData } from '../types.js'
 
 const disposers: Array<() => void> = []
@@ -167,5 +174,68 @@ describe('TransactionsTable', () => {
       <TransactionsTable transactions={rows} footer={<nav>Page 1</nav>} />
     ))
     expect(container.innerHTML).toContain('<nav>Page 1</nav>')
+  })
+
+  it('renders children without the default table when transactions is omitted and merges className', () => {
+    const container = mount(() => (
+      <TransactionsTable className="composed-table">
+        <div data-custom="">Custom ledger</div>
+      </TransactionsTable>
+    ))
+    expect(container.innerHTML).toContain('composed-table')
+    expect(container.innerHTML).toContain('data-custom=""')
+    expect(container.innerHTML).toContain('Custom ledger')
+    expect(container.innerHTML).not.toContain('<table')
+  })
+
+  it('renders compound sub-components with className and dataMolId', () => {
+    const container = mount(() => (
+      <TransactionsTable className="composed-table">
+        <TransactionsTableHeader className="hdr-cls" dataMolId="tx-hdr">
+          Ledger Header
+        </TransactionsTableHeader>
+        <TransactionsTableBody className="body-cls" dataMolId="tx-body">
+          Ledger Body
+        </TransactionsTableBody>
+        <TransactionsTableEmpty className="empty-cls" dataMolId="tx-empty">
+          No Entries
+        </TransactionsTableEmpty>
+        <TransactionsTableError className="err-cls" dataMolId="tx-err">
+          Load Failed
+        </TransactionsTableError>
+        <TransactionsTableFooter className="ftr-cls" dataMolId="tx-ftr">
+          Page 1 of 3
+        </TransactionsTableFooter>
+      </TransactionsTable>
+    ))
+    const markup = container.innerHTML
+    expect(markup).toContain('data-mol-id="tx-hdr"')
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('Ledger Header')
+    expect(markup).toContain('data-mol-id="tx-body"')
+    expect(markup).toContain('body-cls')
+    expect(markup).toContain('Ledger Body')
+    expect(markup).toContain('data-mol-id="tx-empty"')
+    expect(markup).toContain('empty-cls')
+    expect(markup).toContain('No Entries')
+    expect(markup).toContain('data-mol-id="tx-err"')
+    expect(markup).toContain('role="alert"')
+    expect(markup).toContain('err-cls')
+    expect(markup).toContain('Load Failed')
+    expect(markup).toContain('data-mol-id="tx-ftr"')
+    expect(markup).toContain('ftr-cls')
+    expect(markup).toContain('Page 1 of 3')
+  })
+
+  it('appends custom children alongside transactions data', () => {
+    const container = mount(() => (
+      <TransactionsTable transactions={[rows[0]]} className="mixed-table">
+        <p data-summary="">1 row shown</p>
+      </TransactionsTable>
+    ))
+    expect(container.innerHTML).toContain('mixed-table')
+    expect(container.innerHTML).toContain('Groceries')
+    expect(container.innerHTML).toContain('data-summary=""')
+    expect(container.innerHTML).toContain('1 row shown')
   })
 })

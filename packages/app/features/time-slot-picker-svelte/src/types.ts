@@ -34,6 +34,8 @@ export interface TimeSlotPickerProps {
   columns?: 2 | 3 | 4
   /** Optional title above the slots: text, or a snippet. */
   title?: string | Snippet
+  /** Optional custom content rendered inside the picker. */
+  children?: Snippet | string
   /** Extra classes. */
   className?: string
 }

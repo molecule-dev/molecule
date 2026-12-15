@@ -19,4 +19,6 @@ export interface DiffViewerProps {
   filename?: string
   /** Extra classes. */
   className?: string
+  /** Extra content projected inside the root container after the diff body. */
+  children?: unknown
 }

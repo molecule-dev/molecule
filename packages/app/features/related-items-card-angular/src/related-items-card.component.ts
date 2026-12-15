@@ -12,6 +12,7 @@ import {
   placeContent,
   placeContentBefore,
   setElementPresent,
+  type SlotReader,
   usePlacement,
 } from '@molecule/app-angular'
 import type { UIClassMap } from '@molecule/app-ui'
@@ -57,21 +58,21 @@ import { getClassMap } from '@molecule/app-ui'
     '[attr.data-mol-id]': 'dataMolId ?? null',
   },
   template: `<div [class]="stackClasses()">
-    <header [class]="headerClasses()">
-      <div [class]="headerSectionClasses()">
+    <header #headerEl [class]="headerClasses()">
+      <div #headingEl [class]="headerSectionClasses()">
         <ng-content select="[slot=icon]"></ng-content>
-        <h3 [class]="titleClasses()">
+        <h3 #titleEl [class]="titleClasses()">
           {{ titleText() }}<ng-content select="[slot=title]"></ng-content>
         </h3>
       </div>
-      <div [class]="headerSectionClasses()">
+      <div #actionsEl [class]="headerSectionClasses()">
         <ng-content select="[slot=headerActions]"></ng-content>
         @if (viewAllHref) {
           <a [attr.href]="viewAllHref" [class]="linkClasses()">View all</a>
         }
       </div>
     </header>
-    @if (items.length > 0) {
+    @if (items && items.length > 0) {
       <ul [class]="listClasses()">
         @for (item of items; track $index) {
           <li>
@@ -103,14 +104,14 @@ import { getClassMap } from '@molecule/app-ui'
     }
     <span #emptySlot
       ><ng-content select="[slot=emptyState]"></ng-content>{{ emptyStateText() }}</span
-    >
+    ><ng-content></ng-content>
   </div>`,
 })
 export class RelatedItemsCard<T = unknown> {
   /** Card heading (string/number renders as text; nodes are `[slot=title]` content). */
   title?: unknown
-  /** Items to render. */
-  items: readonly T[] = []
+  /** Items to render (optional when composing with `children`). */
+  items?: readonly T[]
   /**
    * Render function for each item, as a `TemplateRef` whose context carries
    * the item as `$implicit`/`a0` and its index as `a1`.
@@ -127,11 +128,19 @@ export class RelatedItemsCard<T = unknown> {
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
 
+  /** The header row (detached when composing purely with children). */
+  @ViewChild('headerEl') private headerEl?: ElementRef<HTMLElement>
+  /** The heading group (checks for projected icon content). */
+  @ViewChild('headingEl') private headingEl?: ElementRef<HTMLDivElement>
+  /** The title heading (checks for projected title content). */
+  @ViewChild('titleEl') private titleEl?: ElementRef<HTMLHeadingElement>
+  /** The actions group (checks for projected actions content). */
+  @ViewChild('actionsEl') private actionsEl?: ElementRef<HTMLDivElement>
   /** The empty state's capture wrapper (revealed bare, or detached). */
   @ViewChild('emptySlot') emptySlot?: ElementRef<HTMLElement>
 
   constructor() {
-    usePlacement(() => this.reconcile())
+    usePlacement((hasContent) => this.reconcile(hasContent))
   }
 
   /**
@@ -274,10 +283,26 @@ export class RelatedItemsCard<T = unknown> {
    * it) with the point itself out of the DOM, or hidden inside it when the list
    * renders.
    */
-  private reconcile(): void {
+  private reconcile(hasContent: SlotReader): void {
+    const header = this.headerEl?.nativeElement
+    const heading = this.headingEl?.nativeElement
+    const titleEl = this.titleEl?.nativeElement
+    const actionsEl = this.actionsEl?.nativeElement
+    const hasTitleSlot = !!titleEl && hasContent(titleEl)
+    const hasIconSlot = !!heading && hasContent.nodes(heading).some((node) => node !== titleEl)
+    const hasActionsSlot = !!actionsEl && hasContent(actionsEl)
+    const showHeader =
+      this.title !== undefined ||
+      this.items !== undefined ||
+      this.viewAllHref !== undefined ||
+      hasTitleSlot ||
+      hasIconSlot ||
+      hasActionsSlot
+    setElementPresent(header, showHeader)
+
     const slot = this.emptySlot?.nativeElement
     if (!slot) return
-    if (this.items.length > 0) {
+    if ((this.items?.length ?? 0) > 0) {
       placeContent(slot, null)
       setElementPresent(slot, false)
       return

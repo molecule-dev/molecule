@@ -5,13 +5,15 @@
  */
 
 import { NgTemplateOutlet } from '@angular/common'
-import { Component, ElementRef, inject, type TemplateRef } from '@angular/core'
+import { Component, ElementRef, inject, type TemplateRef, ViewChild } from '@angular/core'
 
 import {
   Link,
   MolPlacement,
+  placeContent,
   placeContentBefore,
   setElementPresent,
+  type SlotReader,
   usePlacement,
 } from '@molecule/app-angular'
 import type { UIClassMap } from '@molecule/app-ui'
@@ -50,6 +52,149 @@ const deriveInitials = (value: unknown): string => {
     .toUpperCase()
 }
 
+/** The avatar container of a {@link MessagePreview}. */
+@Component({
+  selector: 'div[mol-message-preview-avatar]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class MessagePreviewAvatar {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the avatar wrapper styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.messagePreviewAvatarWrap, this.className)
+  }
+}
+
+/** The flexible text column of a {@link MessagePreview}. */
+@Component({
+  selector: 'div[mol-message-preview-body]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class MessagePreviewBody {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the body styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ direction: 'col', gap: 1 }), cm.flex1, cm.minW(0), this.className)
+  }
+}
+
+/** The header row (name + timestamp) of a {@link MessagePreview}. */
+@Component({
+  selector: 'div[mol-message-preview-header]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class MessagePreviewHeader {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the header styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.flex({ justify: 'between', align: 'center', gap: 2 }), this.className)
+  }
+}
+
+/** The sender/contact name inside a {@link MessagePreviewHeader}. */
+@Component({
+  selector: 'span[mol-message-preview-name]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class MessagePreviewName {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the name styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(
+      cm.textSize('sm'),
+      cm.fontWeight('semibold'),
+      cm.messagePreviewName,
+      this.className,
+    )
+  }
+}
+
+/** The timestamp inside a {@link MessagePreviewHeader}. */
+@Component({
+  selector: 'span[mol-message-preview-timestamp]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class MessagePreviewTimestamp {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the timestamp styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('xs'), cm.messagePreviewTimestamp, this.className)
+  }
+}
+
+/** The message snippet paragraph of a {@link MessagePreview}. */
+@Component({
+  selector: 'p[mol-message-preview-text]',
+  standalone: true,
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'classes()', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  template: '<ng-content></ng-content>',
+})
+export class MessagePreviewText {
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+  /**
+   * Merges the preview text styles with the caller's classes.
+   * @returns The region classes.
+   */
+  classes(): string {
+    const cm = getClassMap()
+    return cm.cn(cm.textSize('xs'), cm.messagePreviewText, this.className)
+  }
+}
+
 /**
  * MessagePreview component.
  *
@@ -78,6 +223,7 @@ const deriveInitials = (value: unknown): string => {
   imports: [Link, NgTemplateOutlet],
   hostDirectives: [MolPlacement],
   inputs: [
+    'children',
     'name',
     'preview',
     'timestamp',
@@ -95,9 +241,11 @@ const deriveInitials = (value: unknown): string => {
   // flex, so a line break between their children never draws a space, and the
   // preview paragraph's text stays glued.
   // prettier-ignore
-  template: `@if (!to) {<div [class]="wrapperClass()" [attr.role]="onClick ? 'button' : null" [attr.tabindex]="onClick ? 0 : null" (click)="handleClick($event)" (keydown)="handleKeyDown($event)"><div [class]="cm().messagePreviewAvatarWrap"><div [class]="avatarClasses()">{{ initialsLabel() }}</div>@if (presence) {<span aria-hidden="true" [class]="presenceClasses()"></span>}</div><div [class]="textColumnClasses()"><div [class]="nameRowClasses()"><span [class]="nameClasses()">{{ textOf(name) }}<ng-content select="[slot=name]"></ng-content>@if (nameTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}</span><span [class]="timestampClasses()">{{ textOf(timestamp) }}<ng-content select="[slot=timestamp]"></ng-content>@if (timestampTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}</span></div><div [class]="previewRowClasses()">@if (channelIcon) {<span [class]="channelIconClasses()" [style.font-size]="'14px'" aria-hidden="true">{{ channelIcon }}</span>}<p [class]="previewClasses()">{{ textOf(preview) }}<ng-content select="[slot=preview]"></ng-content>@if (previewTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}</p>@if (unreadValue() > 0) {<span [attr.aria-label]="unreadLabel()" [class]="unreadClasses()">{{ unreadValue() }}</span>}</div></div></div>} @else {<a [molLink]="to" [class]="wrapperClass()" (click)="handleClick($event)"><div [class]="cm().messagePreviewAvatarWrap"><div [class]="avatarClasses()">{{ initialsLabel() }}</div>@if (presence) {<span aria-hidden="true" [class]="presenceClasses()"></span>}</div><div [class]="textColumnClasses()"><div [class]="nameRowClasses()"><span [class]="nameClasses()">{{ textOf(name) }}@if (nameTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}</span><span [class]="timestampClasses()">{{ textOf(timestamp) }}@if (timestampTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}</span></div><div [class]="previewRowClasses()">@if (channelIcon) {<span [class]="channelIconClasses()" [style.font-size]="'14px'" aria-hidden="true">{{ channelIcon }}</span>}<p [class]="previewClasses()">{{ textOf(preview) }}@if (previewTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}</p>@if (unreadValue() > 0) {<span [attr.aria-label]="unreadLabel()" [class]="unreadClasses()">{{ unreadValue() }}</span>}</div></div></a>}`,
+  template: `<span #defaultContent><ng-content></ng-content>@if (childrenTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}{{ textOf(children) }}</span>@if (!to) {<div #rootEl [class]="wrapperClass()" [attr.role]="onClick ? 'button' : null" [attr.tabindex]="onClick ? 0 : null" (click)="handleClick($event)" (keydown)="handleKeyDown($event)"><div #avatarWrap [class]="cm().messagePreviewAvatarWrap"><div [class]="avatarClasses()">{{ initialsLabel() }}</div>@if (presence) {<span aria-hidden="true" [class]="presenceClasses()"></span>}</div><div #textCol [class]="textColumnClasses()"><div [class]="nameRowClasses()"><span #nameWrap [class]="nameClasses()">{{ textOf(name) }}<ng-content select="[slot=name]"></ng-content>@if (nameTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}</span><span #timestampWrap [class]="timestampClasses()">{{ textOf(timestamp) }}<ng-content select="[slot=timestamp]"></ng-content>@if (timestampTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}</span></div><div [class]="previewRowClasses()">@if (channelIcon) {<span [class]="channelIconClasses()" [style.font-size]="'14px'" aria-hidden="true">{{ channelIcon }}</span>}<p #previewWrap [class]="previewClasses()">{{ textOf(preview) }}<ng-content select="[slot=preview]"></ng-content>@if (previewTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}</p>@if (unreadValue() > 0) {<span [attr.aria-label]="unreadLabel()" [class]="unreadClasses()">{{ unreadValue() }}</span>}</div></div></div>} @else {<a #rootEl [molLink]="to" [class]="wrapperClass()" (click)="handleClick($event)"><div #avatarWrap [class]="cm().messagePreviewAvatarWrap"><div [class]="avatarClasses()">{{ initialsLabel() }}</div>@if (presence) {<span aria-hidden="true" [class]="presenceClasses()"></span>}</div><div #textCol [class]="textColumnClasses()"><div [class]="nameRowClasses()"><span #nameWrap [class]="nameClasses()">{{ textOf(name) }}@if (nameTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}</span><span #timestampWrap [class]="timestampClasses()">{{ textOf(timestamp) }}@if (timestampTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}</span></div><div [class]="previewRowClasses()">@if (channelIcon) {<span [class]="channelIconClasses()" [style.font-size]="'14px'" aria-hidden="true">{{ channelIcon }}</span>}<p #previewWrap [class]="previewClasses()">{{ textOf(preview) }}@if (previewTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}</p>@if (unreadValue() > 0) {<span [attr.aria-label]="unreadLabel()" [class]="unreadClasses()">{{ unreadValue() }}</span>}</div></div></a>}`,
 })
 export class MessagePreview {
+  /** Content supplied as an input or projected inside the row. */
+  children?: unknown
   /** Contact display name (`[slot=name]` projection, a `TemplateRef`, or a string). */
   name?: unknown
   /** Last-message preview line (`[slot=preview]` projection, a `TemplateRef`, or a string). */
@@ -129,13 +277,63 @@ export class MessagePreview {
   /** The component's host element (React renders no element of its own). */
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef)
 
+  /** The rendered root element (`<div>` or `<a>`). */
+  @ViewChild('rootEl') private rootEl?: ElementRef<HTMLElement>
+  /** The legacy avatar wrapper. */
+  @ViewChild('avatarWrap') private avatarWrap?: ElementRef<HTMLElement>
+  /** The legacy text column. */
+  @ViewChild('textCol') private textCol?: ElementRef<HTMLElement>
+  /** The legacy name span. */
+  @ViewChild('nameWrap') private nameWrap?: ElementRef<HTMLElement>
+  /** The legacy timestamp span. */
+  @ViewChild('timestampWrap') private timestampWrap?: ElementRef<HTMLElement>
+  /** The legacy preview paragraph. */
+  @ViewChild('previewWrap') private previewWrap?: ElementRef<HTMLElement>
+  /** The projected default children capture element. */
+  @ViewChild('defaultContent') private defaultContent?: ElementRef<HTMLElement>
+
   constructor() {
     // React's root is the row `<div>` (or `<a>`) itself: it renders in front of the host's
     // place and the host leaves the page.
-    usePlacement(() => {
-      placeContentBefore(this.host.nativeElement, this.host.nativeElement)
-      setElementPresent(this.host.nativeElement, false)
-    })
+    usePlacement((hasContent) => this.reconcile(hasContent))
+  }
+
+  /**
+   * Moves composed children into the active root element and hides empty
+   * legacy regions when composing directly with children.
+   *
+   * @param hasContent - Reads whether a capture element has content.
+   */
+  private reconcile(hasContent: SlotReader): void {
+    const content = this.defaultContent?.nativeElement
+    const root = this.rootEl?.nativeElement
+    const composed = hasContent(content)
+    const hasLegacy =
+      Boolean(this.name) ||
+      hasContent(this.nameWrap?.nativeElement) ||
+      Boolean(this.preview) ||
+      hasContent(this.previewWrap?.nativeElement) ||
+      Boolean(this.timestamp) ||
+      hasContent(this.timestampWrap?.nativeElement) ||
+      this.initials !== undefined ||
+      Boolean(this.presence) ||
+      Boolean(this.channelIcon) ||
+      this.unreadValue() > 0
+    const showLegacy = !composed || hasLegacy
+    setElementPresent(this.avatarWrap?.nativeElement, showLegacy)
+    setElementPresent(this.textCol?.nativeElement, showLegacy)
+    setElementPresent(content, false)
+    placeContent(content, root ?? null)
+    placeContentBefore(this.host.nativeElement, this.host.nativeElement)
+    setElementPresent(this.host.nativeElement, false)
+  }
+
+  /**
+   * The `children` prop as a `TemplateRef`, when a parent passed a node.
+   * @returns The template, or null.
+   */
+  childrenTemplate(): TemplateRef<unknown> | null {
+    return asTemplate(this.children)
   }
 
   /**

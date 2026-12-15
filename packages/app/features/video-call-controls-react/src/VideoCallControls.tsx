@@ -1,19 +1,22 @@
 import type { JSX, ReactNode } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
+import { slot } from '@molecule/app-react/render'
 import { getClassMap } from '@molecule/app-ui'
 import { Button } from '@molecule/app-ui-react'
 import { Box } from '@molecule/app-ui-react/elements'
 
 /** Props for the {@link VideoCallControls} component. */
 export interface VideoCallControlsProps {
-  audioEnabled: boolean
-  onToggleAudio: () => void
-  videoEnabled: boolean
-  onToggleVideo: () => void
+  /** Custom controls to compose directly inside the bar (before Leave when legacy controls are present). */
+  children?: ReactNode
+  audioEnabled?: boolean
+  onToggleAudio?: () => void
+  videoEnabled?: boolean
+  onToggleVideo?: () => void
   screenSharing?: boolean
   onToggleScreenShare?: () => void
-  onLeave: () => void
+  onLeave?: () => void
   /** Additional buttons to render before the leave button (chat, participants, etc.). */
   extraControls?: ReactNode
   /** Extra classes. */
@@ -26,6 +29,7 @@ export interface VideoCallControlsProps {
  * @param props - Component props (see {@link VideoCallControlsProps}).
  */
 export function VideoCallControls({
+  children,
   audioEnabled,
   onToggleAudio,
   videoEnabled,
@@ -38,6 +42,10 @@ export function VideoCallControls({
 }: VideoCallControlsProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
+  const hasChildren = slot(children) != null
+  const showAudio = !hasChildren || onToggleAudio !== undefined || audioEnabled !== undefined
+  const showVideo = !hasChildren || onToggleVideo !== undefined || videoEnabled !== undefined
+  const showLeave = !hasChildren || onLeave !== undefined
   return (
     <Box
       as="div"
@@ -47,24 +55,28 @@ export function VideoCallControls({
         className,
       )}
     >
-      <Button
-        variant={audioEnabled ? 'solid' : 'outline'}
-        onClick={onToggleAudio}
-        aria-pressed={!audioEnabled}
-      >
-        {audioEnabled
-          ? t('call.muteOn', {}, { defaultValue: '🎙' })
-          : t('call.muteOff', {}, { defaultValue: '🔇' })}
-      </Button>
-      <Button
-        variant={videoEnabled ? 'solid' : 'outline'}
-        onClick={onToggleVideo}
-        aria-pressed={!videoEnabled}
-      >
-        {videoEnabled
-          ? t('call.cameraOn', {}, { defaultValue: '📹' })
-          : t('call.cameraOff', {}, { defaultValue: '🚫' })}
-      </Button>
+      {showAudio && (
+        <Button
+          variant={audioEnabled ? 'solid' : 'outline'}
+          onClick={onToggleAudio}
+          aria-pressed={!audioEnabled}
+        >
+          {audioEnabled
+            ? t('call.muteOn', {}, { defaultValue: '🎙' })
+            : t('call.muteOff', {}, { defaultValue: '🔇' })}
+        </Button>
+      )}
+      {showVideo && (
+        <Button
+          variant={videoEnabled ? 'solid' : 'outline'}
+          onClick={onToggleVideo}
+          aria-pressed={!videoEnabled}
+        >
+          {videoEnabled
+            ? t('call.cameraOn', {}, { defaultValue: '📹' })
+            : t('call.cameraOff', {}, { defaultValue: '🚫' })}
+        </Button>
+      )}
       {onToggleScreenShare && (
         <Button
           variant={screenSharing ? 'solid' : 'outline'}
@@ -75,9 +87,12 @@ export function VideoCallControls({
         </Button>
       )}
       {extraControls}
-      <Button variant="solid" color="error" onClick={onLeave}>
-        {t('call.leave', {}, { defaultValue: 'Leave' })}
-      </Button>
+      {children}
+      {showLeave && (
+        <Button variant="solid" color="error" onClick={onLeave}>
+          {t('call.leave', {}, { defaultValue: 'Leave' })}
+        </Button>
+      )}
     </Box>
   )
 }

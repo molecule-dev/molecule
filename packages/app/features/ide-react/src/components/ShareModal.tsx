@@ -42,6 +42,7 @@ import { ShareLinkManager } from './ShareLinkManager.js'
  * @returns The rendered share modal.
  */
 export function ShareModal({
+  className,
   projectId,
   initialRole = DEFAULT_SHARE_ROLE,
   roles = [DEFAULT_SHARE_ROLE],
@@ -54,6 +55,7 @@ export function ShareModal({
   onClose,
   onCreated,
 }: {
+  className?: string
   projectId: string
   initialRole?: ShareRole
   /**
@@ -100,7 +102,7 @@ export function ShareModal({
       title={t('ide.chat.share.heading', undefined, { defaultValue: 'Share project' })}
       showCloseButton={false}
       initialFocus={done}
-      className={cm.textSize('sm')}
+      className={cm.cn(cm.textSize('sm'), className)}
       data-mol-id="share-modal"
     >
       {showLinks && (

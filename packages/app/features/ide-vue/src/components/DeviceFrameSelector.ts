@@ -20,12 +20,13 @@
 import { defineComponent, h, onBeforeUnmount, type PropType, ref, watch } from 'vue'
 
 import type { IconName } from '@molecule/app-icons'
-import type { DeviceFrameSelectorProps } from '@molecule/app-ide-panel-logic'
 import { DEVICE_FRAMES, DEVICE_META } from '@molecule/app-ide-panel-logic'
 import { getClassMap } from '@molecule/app-ui'
 import { Tooltip } from '@molecule/app-ui-vue'
 import { useTranslation } from '@molecule/app-vue'
 
+import { childrenProp, content } from '../composition.js'
+import type { DeviceFrameSelectorProps } from '../types.js'
 import { Icon } from './Icon.js'
 
 /** One device frame (the shared frame union, read off the panel-logic list). */
@@ -59,12 +60,12 @@ export const DeviceFrameSelector = defineComponent({
   name: 'DeviceFrameSelector',
   inheritAttrs: false,
   props: {
+    className: String,
+    children: childrenProp,
     /** The frame the preview currently shows. */
     current: { type: String as PropType<Frame>, required: true },
     /** Selects a frame from the menu. */
     onChange: { type: Function as PropType<(device: Frame) => void>, required: true },
-    /** Extra class on the trigger button. */
-    className: { type: String, required: false, default: undefined },
     /** Whether the current frame can be rotated — gates the Rotate item. */
     canRotate: { type: Boolean, required: false, default: undefined },
     /** Whether the preview is rotated to landscape — renders Rotate as CHECKED. */
@@ -74,7 +75,7 @@ export const DeviceFrameSelector = defineComponent({
     /** Open the preview URL in a new browser tab. */
     onOpenExternal: { type: Function as PropType<() => void>, required: false, default: undefined },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const { t } = useTranslation()
     const cm = getClassMap()
 
@@ -376,70 +377,80 @@ export const DeviceFrameSelector = defineComponent({
         }),
       ]
 
-      return h('div', { ref: rootRef, style: { position: 'relative', display: 'inline-flex' } }, [
-        h(Tooltip, { content: selectLabel, placement: 'bottom' }, () =>
-          h(
-            'button',
-            {
-              ref: triggerRef,
-              type: 'button',
-              'data-mol-id': 'preview-device-cycle',
-              'aria-haspopup': 'menu',
-              'aria-expanded': open.value,
-              'aria-label': `${selectLabel}: ${currentLabel}`,
-              onClick: () => (open.value ? closeMenu(false) : openMenu(currentIndex)),
-              onKeydown: onTriggerKeyDown,
-              class: cm.cn(
-                cm.button({ variant: 'ghost', size: 'xs' }),
-                cm.touchTarget,
-                props.className,
-              ),
-            },
-            [
-              h(Icon, {
-                name: DEVICE_META[props.current].icon,
-                size: 16,
-                'aria-hidden': 'true',
-              }),
-              h(Icon, {
-                name: 'chevron-down',
-                size: 12,
-                'aria-hidden': 'true',
-                style: { marginLeft: '1px' },
-              }),
-            ],
-          ),
-        ),
-        open.value
-          ? h(
-              'div',
+      const children = content(slots.default, props.children)
+      return h(
+        'div',
+        {
+          ref: rootRef,
+          class: children.length ? cm.cn(props.className) || undefined : undefined,
+          style: { position: 'relative', display: 'inline-flex' },
+        },
+        [
+          h(Tooltip, { content: selectLabel, placement: 'bottom' }, () =>
+            h(
+              'button',
               {
-                role: 'menu',
-                'aria-label': selectLabel,
-                // tabindex={-1}: the WAI-ARIA menu pattern keeps focus on the
-                // items, but the menu itself must be able to HOLD focus
-                // programmatically.
-                tabindex: -1,
-                onKeydown: onMenuKeyDown,
-                class: cm.cn(cm.surface, cm.borderAll, cm.shadowLifted, cm.textSize('xs')),
-                style: {
-                  position: 'absolute',
-                  top: '100%',
-                  right: '0px',
-                  marginTop: '4px',
-                  minWidth: '168px',
-                  padding: '4px',
-                  borderRadius: '8px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '2px',
-                  zIndex: 30,
-                },
+                ref: triggerRef,
+                type: 'button',
+                'data-mol-id': 'preview-device-cycle',
+                'aria-haspopup': 'menu',
+                'aria-expanded': open.value,
+                'aria-label': `${selectLabel}: ${currentLabel}`,
+                onClick: () => (open.value ? closeMenu(false) : openMenu(currentIndex)),
+                onKeydown: onTriggerKeyDown,
+                class: cm.cn(
+                  cm.button({ variant: 'ghost', size: 'xs' }),
+                  cm.touchTarget,
+                  props.className,
+                ),
               },
-              rows,
-            )
-          : null,
-      ])
+              [
+                h(Icon, {
+                  name: DEVICE_META[props.current].icon,
+                  size: 16,
+                  'aria-hidden': 'true',
+                }),
+                h(Icon, {
+                  name: 'chevron-down',
+                  size: 12,
+                  'aria-hidden': 'true',
+                  style: { marginLeft: '1px' },
+                }),
+              ],
+            ),
+          ),
+          open.value
+            ? h(
+                'div',
+                {
+                  role: 'menu',
+                  'aria-label': selectLabel,
+                  // tabindex={-1}: the WAI-ARIA menu pattern keeps focus on the
+                  // items, but the menu itself must be able to HOLD focus
+                  // programmatically.
+                  tabindex: -1,
+                  onKeydown: onMenuKeyDown,
+                  class: cm.cn(cm.surface, cm.borderAll, cm.shadowLifted, cm.textSize('xs')),
+                  style: {
+                    position: 'absolute',
+                    top: '100%',
+                    right: '0px',
+                    marginTop: '4px',
+                    minWidth: '168px',
+                    padding: '4px',
+                    borderRadius: '8px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '2px',
+                    zIndex: 30,
+                  },
+                },
+                rows,
+              )
+            : null,
+          ...children,
+        ],
+      )
     }
   },
 })

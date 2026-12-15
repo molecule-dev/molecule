@@ -8,7 +8,7 @@ import { getIcon } from 'material-file-icons'
 import type { JSX } from 'react'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 
-import type { SearchPanelProps, SearchResponse, SearchResult } from '@molecule/app-ide-panel-logic'
+import type { SearchResponse, SearchResult } from '@molecule/app-ide-panel-logic'
 import { DEFAULT_SEARCH_EXCLUDED_DIRS } from '@molecule/app-ide-panel-logic'
 import { getLogger } from '@molecule/app-logger'
 import { useHttpClient, useThemeMode, useTranslation } from '@molecule/app-react'
@@ -17,6 +17,7 @@ import type { ColorVariant } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
 import { useCoarsePointer, useNarrowViewport } from '../hooks/useViewport.js'
+import type { SearchPanelProps } from '../types.js'
 
 const logger = getLogger('search')
 
@@ -325,6 +326,7 @@ const FileResultGroup = memo(function FileResultGroup({
  * @returns The search panel element.
  */
 export function SearchPanel({
+  children,
   projectId,
   onResultClick,
   className,
@@ -877,6 +879,7 @@ export function SearchPanel({
           />
         ))}
       </div>
+      {children}
     </div>
   )
 }

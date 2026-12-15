@@ -51,6 +51,11 @@ export interface ActionMenuProps {
   triggerAriaLabel?: string
   /** Extra classes on the outer wrapper. */
   className?: string
+  /**
+   * Extra content rendered inside the wrapper, right after the trigger button
+   * and before the popover list. Omitted: the wrapper holds only the trigger.
+   */
+  children?: ReactNode
 }
 
 /**
@@ -67,6 +72,7 @@ export function ActionMenu({
   align = 'right',
   triggerAriaLabel,
   className,
+  children,
 }: ActionMenuProps): ReactElement {
   const trigger = slot(triggerProp)
   const { t } = useTranslation()
@@ -103,6 +109,7 @@ export function ActionMenu({
       >
         {trigger ?? '⋮'}
       </Button>
+      {children}
       {open && (
         <OverlayPortal layer={layer} presentation="inline" server="inline">
           <Box

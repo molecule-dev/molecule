@@ -761,6 +761,7 @@ export const AudioEffectsRack = (props: AudioEffectsRackProps): JSX.Element => {
           ))}
         </div>
       )}
+      {props.children}
     </div>
   )
 }

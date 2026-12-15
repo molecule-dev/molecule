@@ -169,4 +169,10 @@ describe('TrendChip', () => {
     const m = await render({ delta: 4, ariaLabel: 'up' }, '<strong slot="prefix">+</strong>')
     expect(m.host.innerHTML).toContain('<strong slot="prefix">+</strong>')
   })
+
+  it('renders custom children inside the chip', async () => {
+    const m = await render({ delta: 7 }, '<em data-unit="q">QoQ</em>')
+    expect(m.host.innerHTML).toContain('data-unit="q"')
+    expect(m.host.innerHTML).toContain('QoQ')
+  })
 })

@@ -63,8 +63,9 @@ export const PricingPage = defineComponent({
       default: 'Choose your plan',
     },
     className: String,
+    children: null,
   },
-  setup(props: PricingPageProps) {
+  setup(props: PricingPageProps, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const fetched = usePricingTiers<unknown>()
@@ -168,10 +169,16 @@ export const PricingPage = defineComponent({
       const usingFetched = props.tiers === undefined
       const tiers: PricingTierEntry<unknown>[] | null =
         props.tiers ?? fetched.data.value?.data ?? null
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children != null
+          ? [props.children]
+          : []
 
       if (usingFetched && fetched.loading.value && !tiers) {
         return h('section', { class: props.className, 'data-mol-id': 'pricing-page-loading' }, [
           h('p', t('pricingPage.loading', undefined, { defaultValue: 'Loading plans…' })),
+          ...defaultChildren,
         ])
       }
 
@@ -184,6 +191,7 @@ export const PricingPage = defineComponent({
               defaultValue: 'Could not load pricing. Try again later.',
             }),
           ),
+          ...defaultChildren,
         ])
       }
 
@@ -266,6 +274,7 @@ export const PricingPage = defineComponent({
               }),
             )
           : null,
+        ...defaultChildren,
       ])
     }
   },

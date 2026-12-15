@@ -241,6 +241,7 @@ export const VideoPlayer: Component<VideoPlayerProps> = (props) => {
           ⛶
         </Button>
       </div>
+      {props.children}
     </div>
   )
 }

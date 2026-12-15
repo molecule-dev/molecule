@@ -24,4 +24,6 @@ export interface MiniCalendarProps {
   isDisabled?: (date: Date) => boolean
   /** Extra classes. */
   className?: string
+  /** Content projected below the day grid. */
+  children?: unknown
 }

@@ -8,7 +8,7 @@
  * @module
  */
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /** Shared state the mocked i18n reads (hoisted, so `vi.mock` sees it). */
@@ -347,6 +347,36 @@ describe('<BarcodeScanner> — render', () => {
     expect(root?.getAttribute('aria-label')).toBeTruthy()
     expect(root?.getAttribute('role')).toBe('region')
     expect(host.querySelector('[data-mol-id="barcode-scanner-video"]')).not.toBeNull()
+  })
+
+  it('renders children inside the scanner container', async () => {
+    installGetUserMedia(() => Promise.reject(new DOMException('denied', 'NotAllowedError')))
+
+    const { host } = render({
+      onScan: vi.fn(),
+      barcodeDetector: null,
+      loadZxing: null,
+      children: createRawSnippet(() => ({
+        render: () => '<div data-mol-id="scanner-reticle">Aim here</div>',
+      })),
+    })
+    const root = host.querySelector('[data-mol-id="barcode-scanner"]')!
+    const reticle = root.querySelector('[data-mol-id="scanner-reticle"]')
+    expect(reticle?.textContent).toBe('Aim here')
+    expect(reticle?.parentElement).toBe(root)
+  })
+
+  it('merges className onto the root element', async () => {
+    installGetUserMedia(() => Promise.reject(new DOMException('denied', 'NotAllowedError')))
+
+    const { host } = render({
+      onScan: vi.fn(),
+      barcodeDetector: null,
+      loadZxing: null,
+      className: 'custom-scanner',
+    })
+    const root = host.querySelector('[data-mol-id="barcode-scanner"]')!
+    expect(root.className.split(/\s+/)).toContain('custom-scanner')
   })
 })
 

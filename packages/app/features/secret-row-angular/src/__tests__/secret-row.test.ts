@@ -174,6 +174,18 @@ beforeEach(() => {
 })
 
 describe('SecretRow', () => {
+  it('renders children inside the root and merges className', async () => {
+    const view = await mount(
+      `<div mol-secret-row [secret]="p['secret']" [className]="p['className']"><span>Secret help</span></div>`,
+      { secret: secret(), className: 'sr-cls' },
+    )
+    mounted.push(view)
+    const root = view.host.firstElementChild
+    expect(root?.className).toBe('cm-flex-center--sm cm-sp-py2 sr-cls')
+    expect(root?.textContent).toContain('Copy')
+    expect(root?.lastElementChild?.outerHTML).toBe('<span>Secret help</span>')
+  })
+
   it('renders the secret key and description', async () => {
     const host = await render({ secret: secret({ description: 'Stripe API key' }) })
     expect(host.textContent).toContain('STRIPE_API_KEY')

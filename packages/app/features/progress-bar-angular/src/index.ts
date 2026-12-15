@@ -45,4 +45,5 @@
 
 export * from './progress-bar.component.js'
 export * from './progress-card.component.js'
+export * from './progress-card-parts.component.js'
 export * from './types.js'

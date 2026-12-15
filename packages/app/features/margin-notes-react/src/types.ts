@@ -71,6 +71,8 @@ export interface MarginNotesProps extends ForwardedElementProps<BoxProps<ReactNo
   shownKinds?: string[]
   /** Called with the new list of shown kind ids whenever the reader flips a switch. */
   onShownKindsChange?: (shown: string[]) => void
+  /** Optional content rendered after the document rows inside the layout container. */
+  children?: ReactNode
 }
 
 /** One row of the layout: a run of blocks and the notes shown beside it. */

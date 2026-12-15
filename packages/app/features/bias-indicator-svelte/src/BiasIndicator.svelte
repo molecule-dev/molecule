@@ -26,6 +26,7 @@
     sourceLabel,
     className,
     dataMolId,
+    children,
   }: BiasIndicatorProps = $props()
 
   /** i18n key per bias bucket. */
@@ -105,7 +106,7 @@
       <PresentWhileContent tag="span" class={compactSourceClasses}
         >{#if typeof sourceLabel === 'function'}{@render sourceLabel?.()}{:else}{sourceLabel}{/if}</PresentWhileContent
       >
-    {/if}
+    {/if}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </span>
 {:else}
   <div
@@ -148,5 +149,6 @@
         </span>
       {/if}
     </div>
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </div>
 {/if}

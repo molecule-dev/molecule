@@ -53,6 +53,7 @@ export function EmbedSnippet(props: EmbedSnippetProps): ReactElement {
     feedbackMs = 1500,
     molId = 'embed-snippet',
     className,
+    children,
   } = props
 
   const cm = getClassMap()
@@ -147,6 +148,7 @@ export function EmbedSnippet(props: EmbedSnippetProps): ReactElement {
       >
         <Text as="code">{rendered}</Text>
       </Text>
+      {children}
     </Box>
   )
 }

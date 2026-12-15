@@ -116,6 +116,17 @@ beforeEach(() => {
 })
 
 describe('SecretRow', () => {
+  it('renders children inside the root and merges className', () => {
+    const root = mountRow({
+      secret: secret(),
+      className: 'sr-cls',
+      children: <span>Secret help</span>,
+    }).firstElementChild
+    expect(root?.className).toBe('flex-[object Object] sp-py-2 sr-cls')
+    expect(root?.textContent).toContain('Copy')
+    expect(root?.lastElementChild?.outerHTML).toBe('<span>Secret help</span>')
+  })
+
   it('renders the secret key and description', () => {
     const markup = renderRow({ secret: secret({ description: 'Stripe API key' }) })
     expect(markup).toContain('STRIPE_API_KEY')

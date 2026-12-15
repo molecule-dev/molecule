@@ -172,6 +172,10 @@ const SCALE_GRADIENT =
  * `[slot=sourceLabel]` content, and the caption element exists only when
  * something was projected — the same rule React follows with
  * `sourceLabel !== undefined`.
+ *
+ * React's `children` is the content projected without a slot: it renders at the
+ * end of the branch React renders, in either variant, with no element of its
+ * own around it.
  */
 @Component({
   selector: 'mol-bias-indicator',
@@ -180,7 +184,7 @@ const SCALE_GRADIENT =
   inputs: ['bias', 'reliability', 'compact', 'className', 'dataMolId'],
   // prettier-ignore
   template: `<div #fullRoot [attr.data-mol-id]="containerId()" [attr.data-bias-bucket]="bucket()" [attr.data-reliability-tier]="tier()" [class]="rootClasses()"><span #fullSource data-mol-id="bias-indicator-source" [class]="sourceClasses()"><ng-content select="[slot=sourceLabel]"></ng-content></span><div role="img" [attr.aria-label]="biasLabel()" data-mol-id="bias-indicator-scale" [class]="scaleClasses()" [style]="scaleStyle()"><span data-mol-id="bias-indicator-marker" aria-hidden="true" [class]="markerClasses()" [style]="markerStyle()"></span></div><div [class]="rowClasses()"><span data-mol-id="bias-indicator-bias-label" [class]="biasLabelClasses()">{{ biasLabel() }}</span>@if (tier()) {<span data-mol-id="bias-indicator-reliability" [attr.data-reliability-tier]="tier()" [class]="chipClasses()"><span aria-hidden="true" [class]="dotClasses()" [style]="tierDotStyle()"></span><span>{{ tierLabel() }}</span></span>}</div></div>
-    <span #compactRoot role="img" [attr.aria-label]="compactAriaLabel()" [attr.data-mol-id]="containerId()" [attr.data-bias-bucket]="bucket()" [attr.data-reliability-tier]="tier()" [class]="compactClasses()"><span aria-hidden="true" [class]="dotClasses()" [style]="dotStyle()"></span><span #compactSource [class]="compactSourceClasses()"><ng-content select="[slot=sourceLabel]"></ng-content></span></span>`,
+    <span #compactRoot role="img" [attr.aria-label]="compactAriaLabel()" [attr.data-mol-id]="containerId()" [attr.data-bias-bucket]="bucket()" [attr.data-reliability-tier]="tier()" [class]="compactClasses()"><span aria-hidden="true" [class]="dotClasses()" [style]="dotStyle()"></span><span #compactSource [class]="compactSourceClasses()"><ng-content select="[slot=sourceLabel]"></ng-content></span></span><span #projectedChildren><ng-content></ng-content></span>`,
 })
 export class BiasIndicator {
   /** Bias scalar (-1 far left … +1 far right). */
@@ -202,6 +206,12 @@ export class BiasIndicator {
   @ViewChild('compactRoot') private compactRoot?: ElementRef<HTMLElement>
   /** The compact source caption. */
   @ViewChild('compactSource') private compactSource?: ElementRef<HTMLElement>
+  /**
+   * The capture Angular projects the consumer's `children` into. It is the
+   * template's, not React's: its content renders at the end of the active
+   * root and the capture itself never renders.
+   */
+  @ViewChild('projectedChildren') private projectedChildren?: ElementRef<HTMLElement>
 
   /** The i18n handle (locale-reactive), read in an injection context. */
   private readonly i18n = useTranslation()
@@ -429,6 +439,14 @@ export class BiasIndicator {
     // Render the caption's content in the branch React renders it in.
     if (this.projectedSource && activeSource) {
       placeContent(this.projectedSource, activeSource)
+    }
+    // Render the `children` a consumer projects at the end of the branch React
+    // renders, with no element of their own around them. The capture that holds
+    // them is never in the page.
+    const children = this.projectedChildren?.nativeElement
+    if (children) {
+      if (hasContent(children)) placeContent(children, active)
+      setElementPresent(children, false)
     }
     // The caption element renders only when something was projected.
     const shown = hasContent(activeSource)

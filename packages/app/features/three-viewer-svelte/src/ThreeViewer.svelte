@@ -26,6 +26,7 @@
     cameraTarget,
     onLoad,
     onError,
+    children,
     className,
   }: ThreeViewerProps = $props()
 
@@ -269,4 +270,5 @@
       <span class={cm.textSize('sm')}>{errorLabel}</span>
     </div>
   {/if}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

@@ -9,10 +9,10 @@
  * @module
  */
 
-import { defineComponent, h, type PropType, type VNode } from 'vue'
+import { defineComponent, h, type PropType, type VNode, type VNodeChild } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
-import { useTranslation } from '@molecule/app-vue'
+import { toChildArray, useTranslation } from '@molecule/app-vue'
 
 import type { ActiveTool, DrawingTool } from './types.js'
 
@@ -32,6 +32,10 @@ export interface MapDrawingToolbarProps {
   hasDraft: boolean
   /** Called when the user clicks the cancel-draft button. */
   onCancelDraft: () => void
+  /** Extra classes merged onto the toolbar element. */
+  className?: string
+  /** Optional custom toolbar controls rendered after the built-in action buttons. */
+  children?: VNodeChild
 }
 
 /**
@@ -68,8 +72,12 @@ export const MapDrawingToolbar = defineComponent({
       type: Function as PropType<MapDrawingToolbarProps['onCancelDraft']>,
       required: true,
     },
+    /** Extra classes merged onto the toolbar element. */
+    className: { type: String as PropType<string | undefined>, default: undefined },
+    /** Optional custom toolbar controls rendered after the built-in action buttons. */
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -87,13 +95,15 @@ export const MapDrawingToolbar = defineComponent({
       const ariaLabel = t('mapDrawing.toolbar.aria', {}, { defaultValue: 'Map drawing tools' })
       const buttonClass = cm.cn(cm.button({ variant: 'ghost', size: 'sm' }))
 
+      const defaultChildren = toChildArray(slots.default ? slots.default() : props.children)
+
       return h(
         'div',
         {
           role: 'toolbar',
           'aria-label': ariaLabel,
           'data-mol-id': 'map-drawing-toolbar',
-          class: cm.cn(cm.flex({ align: 'center', gap: 'xs' }), cm.sp('p', 1)),
+          class: cm.cn(cm.flex({ align: 'center', gap: 'xs' }), cm.sp('p', 1), props.className),
         },
         [
           ...props.tools.map((tool) => {
@@ -148,6 +158,7 @@ export const MapDrawingToolbar = defineComponent({
             },
             labels.delete,
           ),
+          ...defaultChildren,
         ],
       )
     }

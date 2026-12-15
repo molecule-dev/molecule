@@ -54,6 +54,7 @@
 
 <script lang="ts">
   let {
+    children,
     items,
     placeholder,
     onSelect,
@@ -180,7 +181,7 @@
   showCloseButton={false}
   centered={!$isNarrowStore}
   aria-label={t('ide.quickPicker.label', undefined, { defaultValue: 'Quick picker' })}
-  {className}
+  className={cm.cn(className)}
   style={$isNarrowStore ? { maxHeight: 'min(60dvh, 480px)' } : undefined}
 >
   <!-- The input's borders are written expanded (React's `border: none` +
@@ -254,4 +255,5 @@
       {/each}
     {/if}
   </div>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </Modal>

@@ -48,12 +48,15 @@ import { QuickPicker } from './quick-picker.component.js'
   selector: 'div[mol-command-palette]',
   standalone: true,
   imports: [QuickPicker],
-  inputs: ['commands', 'onDismiss'],
+  inputs: ['commands', 'onDismiss', 'className'],
   hostDirectives: [MolPlacement],
   // prettier-ignore
-  template: `<div mol-quick-picker [items]="derivedItems" [onSelect]="pick" [onDismiss]="onDismiss" [placeholder]="placeholderText()"></div>`,
+  template: `<div mol-quick-picker [className]="className" [items]="derivedItems" [onSelect]="pick" [onDismiss]="onDismiss" [placeholder]="placeholderText()"><ng-content></ng-content></div>`,
 })
 export class CommandPalette implements OnChanges {
+  /** Additional classes on the rendered root. */
+  className?: string
+
   /** Available commands. */
   commands: Command[] = []
 

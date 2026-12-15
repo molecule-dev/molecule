@@ -44,6 +44,60 @@ export interface ContentPageShellProps {
   bare?: boolean
   /** Container width passed to ClassMap `container({ size })`. Defaults to `'md'`. */
   containerSize?: 'sm' | 'md' | 'lg' | 'xl'
+  /** Extra classes merged onto the outer shell wrapper. */
+  className?: string
+}
+
+/** Props accepted by the {@link ContentPageShellHero} component. */
+export interface ContentPageShellHeroProps {
+  /** Hero band content. */
+  children?: VNodeChild
+  /** Extra classes merged onto the hero section. */
+  className?: string
+  /** `data-mol-id` applied to the hero section. */
+  dataMolId?: string
+  /** Container width passed to ClassMap `container({ size })`. Defaults to `'md'`. */
+  containerSize?: 'sm' | 'md' | 'lg' | 'xl'
+}
+
+/** Props accepted by the {@link ContentPageShellEyebrow} component. */
+export interface ContentPageShellEyebrowProps {
+  /** Eyebrow content. */
+  children?: VNodeChild
+  /** Extra classes merged onto the eyebrow element. */
+  className?: string
+  /** `data-mol-id` applied to the eyebrow element. */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link ContentPageShellTitle} component. */
+export interface ContentPageShellTitleProps {
+  /** Title content. */
+  children?: VNodeChild
+  /** Extra classes merged onto the title heading. */
+  className?: string
+  /** `data-mol-id` applied to the title heading. */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link ContentPageShellSubtitle} component. */
+export interface ContentPageShellSubtitleProps {
+  /** Subtitle content. */
+  children?: VNodeChild
+  /** Extra classes merged onto the subtitle paragraph. */
+  className?: string
+  /** `data-mol-id` applied to the subtitle paragraph. */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link ContentPageShellBody} component. */
+export interface ContentPageShellBodyProps {
+  /** Surface card body content. */
+  children?: VNodeChild
+  /** Extra classes merged onto the surface card wrapper. */
+  className?: string
+  /** `data-mol-id` applied to the surface card wrapper. */
+  dataMolId?: string
 }
 
 /** Props accepted by the {@link LegalContentPage} component. */
@@ -67,6 +121,10 @@ export interface LegalContentPageProps {
   eyebrowKey?: string
   /** Default eyebrow text. Defaults to `Legal`. */
   eyebrowDefault?: string
+  /** Additional content rendered inside the page body after the legal copy. */
+  children?: VNodeChild
+  /** Extra classes merged onto the outer shell wrapper. */
+  className?: string
 }
 
 /** Shared options for the legal-modal composable + component. */
@@ -100,6 +158,8 @@ export interface LegalModalsApi {
 export interface LegalModalLinksProps extends UseLegalModalsOptions {
   /** className applied to each trigger `<button>` (match the footer's link style). */
   linkClassName?: string
+  /** Extra classes merged onto each trigger `<button>`. */
+  className?: string
   /** Which links to render. Defaults to `'both'`. */
   show?: 'both' | 'privacy' | 'terms'
   /**
@@ -112,6 +172,8 @@ export interface LegalModalLinksProps extends UseLegalModalsOptions {
    * Passed as a prop or as the same-named slot — both work.
    */
   termsLabel?: VNodeChild
+  /** Additional links or content rendered beside the triggers. */
+  children?: VNodeChild
 }
 
 /** Props accepted by the {@link LegalPageLayout} component. */
@@ -130,6 +192,8 @@ export interface LegalPageLayoutProps {
   mainClassName?: string
   /** Override the body wrapper's className. */
   bodyClassName?: string
+  /** Extra classes merged onto the root `<main>` element. */
+  className?: string
 }
 
 /** Props accepted by the {@link LegalPageSection} component. */
@@ -140,6 +204,8 @@ export interface LegalPageSectionProps {
   children?: VNodeChild
   /** Stack gap between heading and body (ClassMap `stack()`). Defaults to 2. */
   stackGap?: SpacingScale
+  /** Extra classes merged onto the root `<section>` element. */
+  className?: string
 }
 
 /** Props accepted by the {@link PlanUpdatedPage} component. */
@@ -168,6 +234,10 @@ export interface PlanUpdatedPageProps {
    * only for apps that grant the plan some other way.
    */
   verify?: boolean
+  /** Additional content rendered inside the page body. */
+  children?: VNodeChild
+  /** Extra classes merged onto the root container. */
+  className?: string
 }
 
 /** Props accepted by the {@link PrivacyPage} component. */
@@ -184,6 +254,8 @@ export interface PrivacyPageProps {
   children?: VNodeChild
   /** Stack gap between body children. */
   stackGap?: SpacingScale
+  /** Extra classes merged onto the root `<main>` element. */
+  className?: string
 }
 
 /** Props accepted by the {@link TermsPage} component. */
@@ -200,4 +272,6 @@ export interface TermsPageProps {
   children?: VNodeChild
   /** Stack gap between body children. */
   stackGap?: SpacingScale
+  /** Extra classes merged onto the root `<main>` element. */
+  className?: string
 }

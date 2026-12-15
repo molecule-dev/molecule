@@ -57,11 +57,13 @@ export interface SettingsSidebarItem {
  */
 export interface SettingsSidebarProps {
   /** Items to render, in order. */
-  items: SettingsSidebarItem[]
+  items?: SettingsSidebarItem[]
   /** The id of the active item (controlled — the caller owns it). */
-  activeId: string
+  activeId?: string
   /** Called with the clicked item's id. */
   onSelect?: (id: string) => void
+  /** Custom nav items or extra content rendered inside the sidebar `<nav>`, projected as default content. */
+  children?: unknown
   /** Optional footer, projected as `[slot=footer]` content or passed as text. */
   footer?: unknown
   /**
@@ -71,6 +73,46 @@ export interface SettingsSidebarProps {
   ariaLabel?: string
   /** Extra classes. */
   className?: string
+}
+
+/** Props accepted by the {@link SettingsSectionHeader} component. */
+export interface SettingsSectionHeaderProps {
+  /** Header content, projected as default content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link SettingsSectionTitle} component. */
+export interface SettingsSectionTitleProps {
+  /** Section heading content, projected as default content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link SettingsSectionDescription} component. */
+export interface SettingsSectionDescriptionProps {
+  /** Supporting description content under the section heading, projected as default content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
+}
+
+/** Props accepted by the {@link SettingsSectionFooter} component. */
+export interface SettingsSectionFooterProps {
+  /** Footer actions or status content, projected as default content. */
+  children?: unknown
+  /** Extra classes. */
+  className?: string
+  /** `data-mol-id` for AI-agent selectors. */
+  dataMolId?: string
 }
 
 /**

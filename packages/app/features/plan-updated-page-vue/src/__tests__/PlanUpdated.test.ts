@@ -92,7 +92,7 @@ vi.mock('@molecule/app-ui-vue', async (importOriginal) => {
   }
 })
 
-import { createApp, defineComponent, h, ref } from 'vue'
+import { createApp, defineComponent, h, ref, type VNode } from 'vue'
 
 import { PlanUpdated } from '../PlanUpdated.js'
 
@@ -101,10 +101,10 @@ afterEach(() => {
 })
 
 /** Renders a {@link PlanUpdated} and returns the markup it produced. */
-const html = (props: Record<string, unknown> = {}): string => {
+const html = (props: Record<string, unknown> = {}, children?: () => VNode): string => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(PlanUpdated, props) }))
+  const app = createApp(defineComponent({ render: () => h(PlanUpdated, props, children) }))
   app.mount(host)
   const markup = host.innerHTML
   app.unmount()
@@ -129,6 +129,13 @@ describe('PlanUpdated', () => {
     const markup = html()
     expect(markup).toContain('data-mol-id="plan-updated-page"')
     expect(markup).toContain('Thank you!')
+  })
+
+  it('renders children and merges className on the page root', () => {
+    const markup = html({ className: 'extra-class' }, () => h('span', 'More details'))
+    expect(markup).toContain('class="maxW mxAuto textCenter sp sp extra-class"')
+    expect(markup).toContain('<span>More details</span>')
+    expect(markup.indexOf('More details')).toBeGreaterThan(markup.indexOf('View receipt'))
   })
 
   // Until the purchase is confirmed server-side the plan is NOT granted, so a

@@ -609,4 +609,18 @@ describe('<PianoRoll>', () => {
     }
     expect(onNoteAdd).not.toHaveBeenCalled()
   })
+
+  it('merges className onto the root element', () => {
+    const container = mount({ notes: [], className: 'pr-custom' })
+    const root = container.querySelector('[data-mol-id="piano-roll"]')
+    expect(root?.className.split(' ')).toContain('pr-custom')
+  })
+
+  it('renders children when provided', () => {
+    const container = mount({
+      notes: [],
+      children: <div data-child="playhead">Playhead</div>,
+    })
+    expect(container.querySelector('[data-child="playhead"]')?.textContent).toBe('Playhead')
+  })
 })

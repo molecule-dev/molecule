@@ -121,4 +121,17 @@ describe('TagInput', () => {
     removeFirst?.()
     expect(onChange).toHaveBeenCalledWith(['beta'])
   })
+
+  it('renders custom children inside the tag input container', () => {
+    const markup = html(
+      createElement(
+        TagInput,
+        { value: ['react'], onChange: () => {} },
+        createElement('span', { 'data-tag-count': '' }, '1/5'),
+      ),
+    )
+    expect(markup).toContain('react')
+    expect(markup).toContain('data-tag-count=""')
+    expect(markup).toContain('1/5')
+  })
 })

@@ -49,4 +49,6 @@ export interface SearchAutocompleteProps<T = unknown> {
   minChars?: number
   /** Extra classes on the wrapper. */
   className?: string
+  /** Additional content after the search field and suggestions. */
+  children?: VNodeChild
 }

@@ -16,6 +16,7 @@ import {
   type Snippet,
   unmount,
 } from 'svelte'
+import { fromStore, writable } from 'svelte/store'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import InboxRow from '../InboxRow.svelte'
@@ -48,6 +49,28 @@ afterEach(async () => {
 })
 
 describe('InboxRow open button', () => {
+  it('keeps unsaved child input when the labels slot changes', () => {
+    const label = writable(false)
+    const labelled = fromStore(label)
+    const labelContent = raw('<span>Work</span>')
+    const { target: container } = render({
+      get labels() {
+        return labelled.current ? labelContent : undefined
+      },
+      children: raw('<input aria-label="Draft">'),
+    })
+    const draft = container.querySelector('input')
+    if (!draft) throw new Error('the draft input did not render')
+    draft.value = 'Unsaved text'
+    flushSync(() => label.set(true))
+    expect(container.textContent).toContain('Work')
+    expect(container.querySelector('input')).toBe(draft)
+    flushSync(() => label.set(false))
+    expect(container.textContent).not.toContain('Work')
+    expect(container.querySelector('input')).toBe(draft)
+    expect(draft.value).toBe('Unsaved text')
+  })
+
   it('clicking the open button calls onClick', () => {
     const onClick = vi.fn()
     const { button } = render({ sender: 'A', subject: 'S', onClick })

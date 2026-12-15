@@ -25,7 +25,6 @@
 -->
 
 <script module lang="ts">
-  import type { ToolCallCardProps } from '@molecule/app-ide-panel-logic'
   import type { ToolOutput } from '@molecule/app-ide-panel-logic/panels'
   import {
     basename,
@@ -44,6 +43,8 @@
     toolLabel,
     toolSummary,
   } from '@molecule/app-ide-panel-logic/panels'
+
+  import type { ToolCallCardProps } from '../types.js'
 
   /** A tool call's input or output, read field by field. */
   type Inp = Record<string, unknown>
@@ -243,6 +244,7 @@
   const logger = getLogger('tool-call-card')
 
   let {
+    children,
     id,
     name,
     input,
@@ -1065,9 +1067,14 @@
 {#if name === 'update_task_list'}
   <!-- Drawn once, pinned above the composer (PlanCard) — not repeated in the
        transcript on every update. -->
+  {#if children != null}
+    <div class={cm.cn(className) || undefined}>
+      {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
+    </div>
+  {/if}
 {:else if name === 'spawn_agent'}
   <div
-    class={className}
+    class={cm.cn(className) || undefined}
     data-mol-id="subagent-card"
     use:styleText={`margin-bottom: 8px; margin-top: 8px; border-radius: 8px; border: 1px solid ${
       subagent.borderClr
@@ -1173,11 +1180,11 @@
           </button>
         {/if}
       </div>
-    {/if}
+    {/if}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </div>
 {:else if name === 'save_plan'}
   <!-- A standard tool card row whose click opens the plan file. -->
-  <div class={className} use:styleText={'margin-bottom: 4px'}>
+  <div class={cm.cn(className) || undefined} use:styleText={'margin-bottom: 4px'}>
     <button
       type="button"
       data-mol-id="save-plan-row"
@@ -1225,12 +1232,12 @@
           ></polyline>
         </svg>
       {/if}
-    </button>
+    </button>{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </div>
 {:else if name === 'ask_user'}
   {#if askInput.question}
     <div
-      class={className}
+      class={cm.cn(className) || undefined}
       use:styleText={`margin-bottom: 8px; margin-top: 8px; border-radius: 8px; border: 1px solid ${questionBorder}; background: ${
         light ? '#f6f8fa' : 'rgba(255,255,255,0.04)'
       }; overflow: hidden`}
@@ -1586,11 +1593,15 @@
         >
           {askInput.hint}
         </div>
-      {/if}
+      {/if}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
+    </div>
+  {:else if children != null}
+    <div class={cm.cn(className) || undefined}>
+      {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
     </div>
   {/if}
 {:else}
-  <div class={className} use:styleText={'margin-bottom: 4px'}>
+  <div class={cm.cn(className) || undefined} use:styleText={'margin-bottom: 4px'}>
     <!-- The row is a plain presentation container (not `role="button"`), so
          inline filename buttons, the undo control, and the disclosure/open
          chevron button are sibling controls rather than nested inside an
@@ -1808,6 +1819,6 @@
           </div>
         {/if}
       </div>
-    {/if}
+    {/if}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </div>
 {/if}

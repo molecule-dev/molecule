@@ -96,4 +96,14 @@ describe('StatusTimeline', () => {
     )).innerHTML
     expect(markup).toContain('stl-cls')
   })
+
+  it('renders children inside the timeline list', () => {
+    const markup = mount(() => (
+      <StatusTimeline steps={steps} currentKey="review">
+        <li data-extra="">Archived</li>
+      </StatusTimeline>
+    )).innerHTML
+    expect(markup).toContain('data-extra=""')
+    expect(markup).toContain('Archived')
+  })
 })

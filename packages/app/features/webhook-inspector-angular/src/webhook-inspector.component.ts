@@ -127,7 +127,7 @@ const stringify = (value: string | unknown | undefined): string => {
           </span>
         }
       </div>
-    }`,
+    }<ng-content></ng-content>`,
 })
 export class WebhookInspector {
   /** Deliveries to render. */

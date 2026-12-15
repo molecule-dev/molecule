@@ -18,6 +18,8 @@
     hasSelection,
     hasDraft,
     onCancelDraft,
+    className,
+    children,
   }: MapDrawingToolbarProps = $props()
 
   const cm = getClassMap()
@@ -48,7 +50,7 @@
   role="toolbar"
   aria-label={t('mapDrawing.toolbar.aria', {}, { defaultValue: 'Map drawing tools' })}
   data-mol-id="map-drawing-toolbar"
-  class={cm.cn(cm.flex({ align: 'center', gap: 'xs' }), cm.sp('p', 1))}
+  class={cm.cn(cm.flex({ align: 'center', gap: 'xs' }), cm.sp('p', 1), className)}
 >
   {#each tools as tool (tool)}
     <button
@@ -92,4 +94,9 @@
   >
     {t('mapDrawing.tool.delete', {}, { defaultValue: 'Delete' })}
   </button>
+  {#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
+  {/if}
 </div>

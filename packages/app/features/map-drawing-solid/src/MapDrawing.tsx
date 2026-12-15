@@ -100,6 +100,8 @@ export interface MapDrawingProps {
   height?: number | string
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional content rendered inside the root container after the drawing surface. */
+  children?: JSX.Element
 }
 
 /**
@@ -404,6 +406,7 @@ export const MapDrawing: Component<MapDrawingProps> = (props): JSX.Element => {
           </Show>
         </svg>
       </div>
+      {props.children}
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import type { ReactElement, RefObject } from 'react'
+import type { ReactElement, ReactNode, RefObject } from 'react'
 import { useEffect, useState } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
@@ -84,6 +84,8 @@ export interface ReadingProgressBarProps {
   className?: string
   /** `data-mol-id` for AI-agent / E2E selectors. */
   dataMolId?: string
+  /** Optional custom content rendered inside the progressbar wrapper. */
+  children?: ReactNode
 }
 
 /**
@@ -111,6 +113,7 @@ export function ReadingProgressBar({
   color,
   className,
   dataMolId,
+  children,
 }: ReadingProgressBarProps): ReactElement {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -187,6 +190,7 @@ export function ReadingProgressBar({
       webStyle={wrapperStyle}
     >
       <Box as="div" data-mol-id="reading-progress-bar-fill" webStyle={fillStyle} />
+      {children}
     </Box>
   )
 }

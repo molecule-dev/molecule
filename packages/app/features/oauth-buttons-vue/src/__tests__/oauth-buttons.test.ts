@@ -56,7 +56,7 @@ vi.mock('@molecule/app-vue', async (importOriginal) => ({
   useTranslation: () => ({ t: tMock }),
 }))
 
-import { createApp, defineComponent, h, nextTick } from 'vue'
+import { createApp, defineComponent, h, nextTick, type VNodeChild } from 'vue'
 
 import { OAuthButtons } from '../OAuthButtons.js'
 import { OAuthDivider } from '../OAuthDivider.js'
@@ -65,11 +65,22 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-/** Mounts a component and returns its host root plus the markup it produced. */
-const render = (component: Parameters<typeof h>[0], props: Record<string, unknown>) => {
+/**
+ * Mounts a component and returns its host root plus the markup it produced.
+ *
+ * @param component - The component to render.
+ * @param props - The component props.
+ * @param slots - Optional Vue slots map.
+ * @returns The mounted host, markup reader, and unmount handle.
+ */
+const render = (
+  component: Parameters<typeof h>[0],
+  props: Record<string, unknown>,
+  slots?: Record<string, () => VNodeChild[]>,
+) => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(component, props) }))
+  const app = createApp(defineComponent({ render: () => h(component, props, slots) }))
   app.mount(host)
   return { host, markup: () => host.innerHTML, unmount: () => app.unmount() }
 }
@@ -286,6 +297,19 @@ describe('<OAuthButtons />', () => {
       if (interpolate) tMock.mockImplementation(interpolate)
     }
   })
+
+  it('renders children inside the button-group element', () => {
+    const { host, unmount } = render(
+      OAuthButtons,
+      { providers: ['google'] },
+      {
+        default: () => [h('button', { type: 'button', 'data-mol-id': 'custom-sso' }, 'SSO')],
+      },
+    )
+    const group = host.querySelector('[data-mol-id="oauth-buttons"]') as HTMLElement
+    expect(group.querySelector('[data-mol-id="custom-sso"]')?.textContent).toBe('SSO')
+    unmount()
+  })
 })
 
 describe('<OAuthDivider />', () => {
@@ -306,6 +330,18 @@ describe('<OAuthDivider />', () => {
     const wrapper = host.firstChild as HTMLElement
     expect(wrapper.className).toContain('cm-oauthDivider')
     expect(wrapper.className).toContain('extra-cls')
+    unmount()
+  })
+
+  it('renders children inside the divider wrapper', () => {
+    const { host, unmount } = render(
+      OAuthDivider,
+      {},
+      {
+        default: () => [h('span', { 'data-mol-id': 'divider-badge' }, 'SSO')],
+      },
+    )
+    expect(host.querySelector('[data-mol-id="divider-badge"]')?.textContent).toBe('SSO')
     unmount()
   })
 })

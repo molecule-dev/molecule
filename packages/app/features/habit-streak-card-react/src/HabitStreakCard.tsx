@@ -31,6 +31,8 @@ export interface HabitStreakCardProps {
   heatmapDays?: number
   /** Extra classes. */
   className?: string
+  /** Optional custom content rendered inside the card. */
+  children?: ReactNode
 }
 
 /**
@@ -60,6 +62,7 @@ export function HabitStreakCard({
   heatmap,
   heatmapDays = 30,
   className,
+  children,
 }: HabitStreakCardProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -137,6 +140,7 @@ export function HabitStreakCard({
             ))}
           </Box>
         )}
+        {children}
       </Box>
     </Card>
   )

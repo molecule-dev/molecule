@@ -61,6 +61,10 @@ export interface QuickSearchDialogProps<T extends ClientSearchDocument> {
   label?: string
   /** `data-mol-id` prefix. Defaults to `quick-search`. */
   molId?: string
+  /** Extra content rendered inside the dialog below the results pane. */
+  children?: ReactNode
+  /** Extra classes composed onto the dialog container. */
+  className?: string
 }
 
 /**
@@ -86,6 +90,8 @@ export function QuickSearchDialog<T extends ClientSearchDocument>({
   renderLink,
   label,
   molId = 'quick-search',
+  children,
+  className,
 }: QuickSearchDialogProps<T>): React.JSX.Element | null {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -96,6 +102,7 @@ export function QuickSearchDialog<T extends ClientSearchDocument>({
       open={open}
       onClose={onClose}
       size="lg"
+      className={className}
       initialFocus={session.inputRef}
       closeOnEscape={false}
       showCloseButton={false}
@@ -130,6 +137,7 @@ export function QuickSearchDialog<T extends ClientSearchDocument>({
           molId={molId}
         />
       </ScrollArea>
+      {children}
       <Text as="p" className={cm.cn(cm.dialogFooter, cm.resultMeta)} data-mol-id={`${molId}-keys`}>
         <Kbd>↑</Kbd> <Kbd>↓</Kbd> <Kbd>↵</Kbd> <Kbd>esc</Kbd>{' '}
         {t('searchUi.dialogKeys', undefined, {

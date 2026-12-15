@@ -44,6 +44,7 @@ import type { TabBarProps } from '@molecule/app-ide-panel-logic'
 import { getClassMap } from '@molecule/app-ui'
 import { useThemeMode, useTranslation } from '@molecule/app-vue'
 
+import { childrenProp, content } from '../composition.js'
 import { useCoarsePointer } from '../hooks/useViewport.js'
 
 // ---------------------------------------------------------------------------
@@ -482,6 +483,8 @@ export const TabBar = defineComponent({
   name: 'TabBar',
   inheritAttrs: false,
   props: {
+    className: String,
+    children: childrenProp,
     /** The open editor tabs. */
     tabs: { type: Array as PropType<TabBarProps['tabs']>, required: true },
     /** The active file's path, or null when no file is open. */
@@ -502,10 +505,8 @@ export const TabBar = defineComponent({
       required: false,
       default: undefined,
     },
-    /** Extra classes for the bar. */
-    className: { type: String, required: false, default: undefined },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const mode = useThemeMode()
     const isLight = computed(() => mode.value === 'light')
@@ -532,7 +533,8 @@ export const TabBar = defineComponent({
       const statusColors = light ? { ...LIGHT_STATUS_COLORS } : { ...DARK_STATUS_COLORS }
       const diagnosticColors = light ? { ...LIGHT_DIAGNOSTIC } : { ...DARK_DIAGNOSTIC }
 
-      if (props.tabs.length === 0) return null
+      const children = content(slots.default, props.children)
+      if (props.tabs.length === 0 && children.length === 0) return null
 
       return h(
         'div',
@@ -575,6 +577,7 @@ export const TabBar = defineComponent({
               }),
             ),
           ),
+          ...children,
         ],
       )
     }

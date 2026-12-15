@@ -34,7 +34,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-import { createApp, defineComponent, h, nextTick } from 'vue'
+import { createApp, defineComponent, h, nextTick, type VNodeChild } from 'vue'
 
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
 
@@ -77,10 +77,10 @@ const apps: ReturnType<typeof createApp>[] = []
  * @param props - The tree props.
  * @returns The host element the app rendered into.
  */
-function render(props: ThreadTreeProps): HTMLElement {
+function render(props: ThreadTreeProps, slots?: Record<string, () => VNodeChild[]>): HTMLElement {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(ThreadTree, props) }))
+  const app = createApp(defineComponent({ render: () => h(ThreadTree, props, slots) }))
   apps.push(app)
   app.mount(host)
   return host
@@ -243,5 +243,19 @@ describe('<ThreadTree>', () => {
       '[data-mol-id="thread-tree-comment-c1"] > ul',
     ) as HTMLUListElement
     expect(toggleEl.getAttribute('aria-controls')).toBe(reopened.id)
+  })
+
+  it('merges className onto the root element', () => {
+    render({ comments: SAMPLE, className: 'tt-custom' })
+    const root = document.querySelector('[data-mol-id="thread-tree"]')
+    expect(root?.className.split(' ')).toContain('tt-custom')
+  })
+
+  it('renders children when provided', () => {
+    render(
+      { comments: SAMPLE },
+      { default: () => [h('li', { 'data-child': 'footer' }, 'Load more replies')] },
+    )
+    expect(document.querySelector('[data-child="footer"]')?.textContent).toBe('Load more replies')
   })
 })

@@ -75,6 +75,8 @@ export interface TraceWaterfallProps {
    * Optional content shown when `spans` is empty. Angular projects it as `[slot=emptyState]` content — pass it in the host template, not as an input.
    */
   emptyState?: unknown
+  /** Optional custom content projected inside the waterfall container. */
+  children?: unknown
   /** Extra classes merged onto the root via `cm.cn`. */
   className?: string
 }

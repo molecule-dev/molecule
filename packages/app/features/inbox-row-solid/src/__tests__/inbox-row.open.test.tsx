@@ -10,6 +10,7 @@
  * @module
  */
 
+import { createSignal } from 'solid-js'
 import { render } from 'solid-js/web'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -78,6 +79,32 @@ function renderRow(props: InboxRowProps): {
 }
 
 describe('InboxRow open button', () => {
+  it('keeps unsaved child input when the labels slot changes', () => {
+    const [labelled, setLabelled] = createSignal(false)
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <InboxRow labels={labelled() && <span>Work</span>}>
+            <input aria-label="Draft" />
+          </InboxRow>
+        ),
+        container,
+      ),
+    )
+    const draft = container.querySelector('input')
+    if (!draft) throw new Error('the draft input did not render')
+    draft.value = 'Unsaved text'
+    setLabelled(true)
+    expect(container.textContent).toContain('Work')
+    expect(container.querySelector('input')).toBe(draft)
+    setLabelled(false)
+    expect(container.textContent).not.toContain('Work')
+    expect(container.querySelector('input')).toBe(draft)
+    expect(draft.value).toBe('Unsaved text')
+  })
+
   it('clicking the open button calls onClick', () => {
     const onClick = vi.fn()
     const { button } = renderRow({ sender: 'A', subject: 'S', onClick })

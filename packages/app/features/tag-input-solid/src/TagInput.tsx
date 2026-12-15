@@ -93,6 +93,7 @@ export const TagInput: Component<TagInputProps> = (props) => {
         }
         class={cm.cn(cm.flex1, cm.input(), props.classNames?.input)}
       />
+      {props.children}
     </div>
   )
 }

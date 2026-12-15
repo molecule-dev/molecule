@@ -40,56 +40,76 @@
   // React's `slot(description)`: a description that renders nothing is absent, so the bar carries no
   // `aria-describedby` and no paragraph. `ContentOrElse` reads what the snippet renders and
   // `PresentWhileContent present={…}` takes the paragraph out.
+  let titleRenders = $state<boolean>()
+  let iconRenders = $state<boolean>()
   let descriptionRenders = $state<boolean>()
   let valueLabelRenders = $state<boolean>()
+  const titlePresent = $derived(Boolean(title) && titleRenders !== false)
+  const iconPresent = $derived(Boolean(icon) && iconRenders !== false)
   const descriptionPresent = $derived(Boolean(description) && descriptionRenders !== false)
   const valueLabelPresent = $derived(Boolean(valueLabel) && valueLabelRenders !== false)
+  const showHeader = $derived(
+    titlePresent || iconPresent || descriptionPresent || valueLabelPresent,
+  )
 </script>
 
 <Card {className}>
   <div class={cm.stack(3)}>
-    <div class={cm.flex({ justify: 'between', align: 'start', gap: 'sm' })}>
-      <div class={cm.flex({ align: 'center', gap: 'sm' })}>
-        {#if icon}
-          {#if typeof icon === 'function'}{@render icon?.()}{:else}{icon}{/if}
-        {/if}
-        <div>
-          <h3 id={titleId} class={cm.cn(cm.textSize('base'), cm.fontWeight('semibold'))}>
-            {#if typeof title === 'function'}{@render title?.()}{:else}{title}{/if}
-          </h3>
-          {#if description}
-            <PresentWhileContent
-              tag="p"
-              present={descriptionPresent}
-              id={descriptionId}
-              class={cm.textSize('sm')}
+    {#if title || description || icon || valueLabel}
+      <PresentWhileContent
+        present={showHeader}
+        class={cm.flex({ justify: 'between', align: 'start', gap: 'sm' })}
+      >
+        <div class={cm.flex({ align: 'center', gap: 'sm' })}>
+          {#if icon}
+            <ContentOrElse bind:present={iconRenders}
+              >{#if typeof icon === 'function'}{@render icon?.()}{:else}{icon}{/if}</ContentOrElse
             >
-              <ContentOrElse bind:present={descriptionRenders}
-                >{#if typeof description === 'function'}{@render description?.()}{:else}{description}{/if}</ContentOrElse
-              >
-            </PresentWhileContent>
           {/if}
+          <div>
+            <h3 id={titleId} class={cm.cn(cm.textSize('base'), cm.fontWeight('semibold'))}>
+              {#if title}
+                <ContentOrElse bind:present={titleRenders}
+                  >{#if typeof title === 'function'}{@render title?.()}{:else}{title}{/if}</ContentOrElse
+                >
+              {/if}
+            </h3>
+            {#if description}
+              <PresentWhileContent
+                tag="p"
+                present={descriptionPresent}
+                id={descriptionId}
+                class={cm.textSize('sm')}
+              >
+                <ContentOrElse bind:present={descriptionRenders}
+                  >{#if typeof description === 'function'}{@render description?.()}{:else}{description}{/if}</ContentOrElse
+                >
+              </PresentWhileContent>
+            {/if}
+          </div>
         </div>
-      </div>
-      {#if valueLabel}
-        <PresentWhileContent
-          tag="span"
-          present={valueLabelPresent}
-          class={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'))}
-        >
-          <ContentOrElse bind:present={valueLabelRenders}
-            >{#if typeof valueLabel === 'function'}{@render valueLabel?.()}{:else}{valueLabel}{/if}</ContentOrElse
+        {#if valueLabel}
+          <PresentWhileContent
+            tag="span"
+            present={valueLabelPresent}
+            class={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'))}
           >
-        </PresentWhileContent>
-      {/if}
-    </div>
-    <ProgressBar
-      {value}
-      {max}
-      {color}
-      labelledBy={titleId}
-      describedBy={descriptionPresent ? descriptionId : undefined}
-    />
-    {#if children}{@render children?.()}{/if}
+            <ContentOrElse bind:present={valueLabelRenders}
+              >{#if typeof valueLabel === 'function'}{@render valueLabel?.()}{:else}{valueLabel}{/if}</ContentOrElse
+            >
+          </PresentWhileContent>
+        {/if}
+      </PresentWhileContent>
+    {/if}
+    {#if value !== undefined}
+      <ProgressBar
+        {value}
+        {max}
+        {color}
+        labelledBy={showHeader ? titleId : undefined}
+        describedBy={showHeader && descriptionPresent ? descriptionId : undefined}
+      />
+    {/if}
+    {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
   </div>
 </Card>

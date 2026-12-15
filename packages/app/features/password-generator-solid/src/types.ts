@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { JSX } from 'solid-js'
+
 /**
  * Character-class options that toggle which alphabets the generator
  * draws from. At least one of these must be `true` for the generator to
@@ -49,6 +51,8 @@ export interface PasswordGeneratorProps {
   ariaLabel?: string
   /** Optional `data-mol-id` attribute on the root element. */
   dataMolId?: string
+  /** Optional composable children rendered inside the generator wrapper. */
+  children?: JSX.Element
   /** Extra wrapper classes. */
   className?: string
 }

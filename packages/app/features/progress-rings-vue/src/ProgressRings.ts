@@ -8,7 +8,7 @@
  * @module
  */
 
-import { defineComponent, h, type PropType, type VNode } from 'vue'
+import { defineComponent, h, type PropType, type VNode, type VNodeChild } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
 import { useTranslation } from '@molecule/app-vue'
@@ -71,8 +71,9 @@ export const ProgressRings = defineComponent({
     className: { type: String as PropType<string> },
     dataMolId: { type: String as PropType<string> },
     ariaLabel: { type: String as PropType<string> },
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -130,6 +131,12 @@ export const ProgressRings = defineComponent({
         )
       })
 
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+
       return h(
         'svg',
         {
@@ -141,7 +148,7 @@ export const ProgressRings = defineComponent({
           height: size,
           viewBox: `0 0 ${size} ${size}`,
         },
-        groups,
+        [...groups, ...defaultChildren],
       )
     }
   },

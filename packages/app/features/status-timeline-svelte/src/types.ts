@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { Snippet } from 'svelte'
+
 /** A single step entry in a StatusTimeline. */
 export interface StatusTimelineStep {
   /** Stable identifier for this step (used as the `{#each}` key). */
@@ -24,4 +26,6 @@ export interface StatusTimelineProps {
   className?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
+  /** Optional children rendered inside the `<ol>` list. */
+  children?: Snippet | string
 }

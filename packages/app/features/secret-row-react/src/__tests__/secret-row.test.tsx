@@ -51,6 +51,7 @@ vi.mock('@molecule/app-clipboard', async (importOriginal) => ({
 }))
 
 import { copyTextWithFallback } from '@molecule/app-clipboard'
+import { getClassMap } from '@molecule/app-ui'
 
 const { SecretRow } = await import('../SecretRow.js')
 import type { SecretRowData } from '../SecretRow.js'
@@ -103,6 +104,22 @@ const secret = (over: Partial<SecretRowData> = {}): SecretRowData => ({
 })
 
 describe('SecretRow', () => {
+  it('renders children inside the root and merges className', () => {
+    const markup = html(
+      createElement(
+        SecretRow,
+        { secret: secret(), className: 'sr-cls' },
+        createElement('span', null, 'Secret help'),
+      ),
+    )
+    const cm = getClassMap()
+    expect(markup).toContain(
+      `<div class="${cm.flex({ align: 'center', gap: 'sm' })} ${cm.sp('py', 2)} sr-cls">`,
+    )
+    expect(markup).toContain('>Copy</button>')
+    expect(markup).toMatch(/<span>Secret help<\/span><\/div>$/)
+  })
+
   it('renders the secret key and description', () => {
     const markup = html(
       createElement(SecretRow, { secret: secret({ description: 'Stripe API key' }) }),

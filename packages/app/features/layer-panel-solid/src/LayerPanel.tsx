@@ -346,6 +346,7 @@ export const LayerPanel: Component<LayerPanelProps> = (props) => {
           )
         }}
       </For>
+      {props.children}
     </ul>
   )
 }

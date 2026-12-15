@@ -354,4 +354,26 @@ describe('<WhiteboardCanvas>', () => {
     expect(container.querySelectorAll('[data-mol-id="whiteboard-canvas-sticky"]').length).toBe(1)
     expect(getByText('hello')).toBeTruthy()
   })
+
+  it('renders children and merges className', () => {
+    const { container } = render(
+      <Wrap>
+        <WhiteboardCanvas
+          tool="select"
+          strokes={[]}
+          shapes={[]}
+          stickyNotes={[]}
+          onChange={vi.fn()}
+          width={400}
+          height={300}
+          className="custom-wb"
+        >
+          <div data-extra="">Custom overlay</div>
+        </WhiteboardCanvas>
+      </Wrap>,
+    )
+    const surface = container.querySelector('[data-mol-id="canvas-surface"]')
+    expect(surface?.getAttribute('class')).toContain('custom-wb')
+    expect(container.innerHTML).toContain('Custom overlay')
+  })
 })

@@ -39,11 +39,18 @@ vi.mock('@molecule/app-ui-svelte', async (importOriginal) => {
   return { ...(await importOriginal<Record<string, unknown>>()), Avatar }
 })
 
-import { mount, unmount } from 'svelte'
+import { createRawSnippet, mount, unmount } from 'svelte'
 
 import type { LeaderboardRowProps } from '../types.js'
 
-const { LeaderboardRow } = await import('../components.js')
+const {
+  LeaderboardRow,
+  LeaderboardRowBody,
+  LeaderboardRowName,
+  LeaderboardRowRank,
+  LeaderboardRowScore,
+  LeaderboardRowSubtitle,
+} = await import('../components.js')
 
 /** The mounted components, unmounted after each test. */
 const mounted: Array<ReturnType<typeof mount>> = []
@@ -168,5 +175,48 @@ describe('LeaderboardRow', () => {
     expect(row?.getAttribute('tabindex')).toBeNull()
     pressKey(row!, 'Enter')
     expect(onClick).not.toHaveBeenCalled()
+  })
+
+  it('composes children and compound sub-components without legacy wrappers', () => {
+    const rowMarkup = render({
+      className: 'custom-row',
+      children: createRawSnippet(() => ({ render: () => '<span data-custom="">Ada</span>' })),
+    })
+    expect(rowMarkup).toContain('custom-row')
+    expect(rowMarkup).toContain('Ada')
+    expect(rowMarkup).not.toContain('data-avatar')
+
+    const parts = [
+      { Comp: LeaderboardRowRank, cls: 'r-cls', id: 'lb-rank', text: '1' },
+      { Comp: LeaderboardRowBody, cls: 'b-cls', id: 'lb-body', text: 'Body' },
+      { Comp: LeaderboardRowName, cls: 'n-cls', id: 'lb-name', text: 'Ada' },
+      { Comp: LeaderboardRowSubtitle, cls: 's-cls', id: 'lb-sub', text: 'Team A' },
+      { Comp: LeaderboardRowScore, cls: 'sc-cls', id: 'lb-score', text: '9,500' },
+    ]
+    for (const { Comp, cls, id, text } of parts) {
+      const target = document.createElement('div')
+      document.body.appendChild(target)
+      mounted.push(
+        mount(Comp, { target, props: { className: cls, dataMolId: id, children: text } }),
+      )
+      expect(target.innerHTML).toContain(cls)
+      expect(target.innerHTML).toContain(`data-mol-id="${id}"`)
+      expect(target.innerHTML).toContain(text)
+    }
+  })
+
+  it('renders custom children alongside legacy props and merges className', () => {
+    const markup = render({
+      rank: 1,
+      name: 'Ada',
+      score: '9,500',
+      className: 'extra-row',
+      children: createRawSnippet(() => ({ render: () => '<em>MVP</em>' })),
+    })
+    expect(markup).toContain('extra-row')
+    expect(markup).toContain('🥇')
+    expect(markup).toContain('Ada')
+    expect(markup).toContain('9,500')
+    expect(markup).toContain('<em>MVP</em>')
   })
 })

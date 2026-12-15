@@ -41,6 +41,14 @@ vi.mock('@molecule/app-ui-react', async (importOriginal) => ({
 }))
 
 const { QuizCard } = await import('../QuizCard.js')
+const {
+  QuizCardExplanation,
+  QuizCardFooter,
+  QuizCardHeader,
+  QuizCardOptions,
+  QuizCardProgress,
+  QuizCardQuestion,
+} = await import('../QuizCardParts.js')
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(el)
 
@@ -95,5 +103,66 @@ describe('QuizCard', () => {
   it('forwards className onto the Card', () => {
     const markup = html(createElement(QuizCard, { question: 'Q', options, className: 'qc-cls' }))
     expect(markup).toContain('qc-cls')
+  })
+
+  it('renders children below the legacy quiz content', () => {
+    const markup = html(
+      createElement(
+        QuizCard,
+        { question: 'Q', options },
+        createElement('div', { 'data-extra': '' }, 'Hint'),
+      ),
+    )
+    expect(markup).toContain('Q')
+    expect(markup).toContain('data-extra=""')
+    expect(markup).toContain('Hint')
+  })
+
+  it('renders custom children without legacy question or options props', () => {
+    const markup = html(
+      createElement(
+        QuizCard,
+        { className: 'custom-quiz' },
+        createElement('div', { 'data-custom': '' }, 'Custom prompt'),
+      ),
+    )
+    expect(markup).toContain('custom-quiz')
+    expect(markup).toContain('Custom prompt')
+    expect(markup).not.toContain('<h2')
+    expect(markup).not.toContain('Submit answer')
+  })
+
+  it('composes compound sub-components with className and dataMolId', () => {
+    const markup = html(
+      createElement(
+        QuizCard,
+        null,
+        createElement(
+          QuizCardHeader,
+          { className: 'hdr-cls', dataMolId: 'qc-hdr' },
+          createElement(QuizCardProgress, { className: 'prg-cls', dataMolId: 'qc-prg' }, '1 / 5'),
+        ),
+        createElement(QuizCardQuestion, { className: 'qst-cls', dataMolId: 'qc-qst' }, 'Question?'),
+        createElement(QuizCardOptions, { className: 'opt-cls', dataMolId: 'qc-opt' }, 'Choice A'),
+        createElement(
+          QuizCardExplanation,
+          { className: 'exp-cls', dataMolId: 'qc-exp' },
+          'Because.',
+        ),
+        createElement(QuizCardFooter, { className: 'ftr-cls', dataMolId: 'qc-ftr' }, 'Next'),
+      ),
+    )
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('data-mol-id="qc-hdr"')
+    expect(markup).toContain('prg-cls')
+    expect(markup).toContain('data-mol-id="qc-prg"')
+    expect(markup).toContain('qst-cls')
+    expect(markup).toContain('data-mol-id="qc-qst"')
+    expect(markup).toContain('opt-cls')
+    expect(markup).toContain('data-mol-id="qc-opt"')
+    expect(markup).toContain('exp-cls')
+    expect(markup).toContain('data-mol-id="qc-exp"')
+    expect(markup).toContain('ftr-cls')
+    expect(markup).toContain('data-mol-id="qc-ftr"')
   })
 })

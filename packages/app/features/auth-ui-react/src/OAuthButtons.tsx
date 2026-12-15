@@ -1,4 +1,4 @@
-import { type JSX, useState } from 'react'
+import { type JSX, type ReactNode, useState } from 'react'
 
 import { OAuthButtons as OAuthButtonRow, OAuthDivider } from '@molecule/app-oauth-buttons-react'
 import { useOAuth, type UseOAuthConfig } from '@molecule/app-react'
@@ -31,6 +31,10 @@ export interface OAuthButtonsProps {
    * surface it elsewhere.
    */
   onError?: (error: string) => void
+  /**
+   * Content rendered under the provider buttons (a terms note, an SSO link, …).
+   */
+  children?: ReactNode
 }
 
 /**
@@ -64,6 +68,7 @@ export function OAuthButtons({
   dividerDefault = 'or continue with',
   onSuccess,
   onError,
+  children,
 }: OAuthButtonsProps): JSX.Element | null {
   const cm = getClassMap()
   const [error, setError] = useState<string | null>(null)
@@ -102,6 +107,7 @@ export function OAuthButtons({
         iconMode={iconMode}
         showLabels={showLabels}
       />
+      {children}
     </Box>
   )
 }

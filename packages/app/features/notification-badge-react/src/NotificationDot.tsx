@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 
 import { getClassMap } from '@molecule/app-ui'
 import { Box } from '@molecule/app-ui-react/elements'
@@ -7,6 +7,8 @@ import { variantBackground } from './variantBackground.js'
 
 /** Props for {@link NotificationDot}. */
 export interface NotificationDotProps {
+  /** Decorative content inside the dot. */
+  children?: ReactNode
   /** When false, nothing is rendered. */
   visible?: boolean
   /** Color variant. */
@@ -25,6 +27,7 @@ export interface NotificationDotProps {
  * @param props - Component props (see {@link NotificationDotProps}).
  */
 export function NotificationDot({
+  children,
   visible = true,
   variant = 'error',
   size = 8,
@@ -43,6 +46,8 @@ export function NotificationDot({
           ? { position: 'absolute', top: 2, right: 2, width: size, height: size }
           : { display: 'inline-block', width: size, height: size }
       }
-    />
+    >
+      {children}
+    </Box>
   )
 }

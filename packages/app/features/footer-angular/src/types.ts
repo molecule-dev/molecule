@@ -51,4 +51,6 @@ export interface AppFooterProps {
   className?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
+  /** Optional custom content rendered inside the `<footer>` element. */
+  children?: unknown
 }

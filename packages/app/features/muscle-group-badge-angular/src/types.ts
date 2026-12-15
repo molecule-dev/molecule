@@ -39,4 +39,6 @@ export interface MuscleGroupBadgeProps {
   dataMolId?: string
   /** Extra classes appended via the ClassMap `cn()` helper. */
   className?: string
+  /** Content projected after the muscle group label. */
+  children?: unknown
 }

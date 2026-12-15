@@ -11,6 +11,8 @@ import { getClassMap, type OverlayTarget } from '@molecule/app-ui'
 import { Modal } from '@molecule/app-ui-vue'
 import { useThemeMode, useTranslation } from '@molecule/app-vue'
 
+import { childrenProp, content } from '../composition.js'
+
 /**
  * Groups shortcuts by category, preserving insertion order.
  *
@@ -64,12 +66,14 @@ export const KeyboardShortcutsPanel = defineComponent({
   name: 'KeyboardShortcutsPanel',
   inheritAttrs: false,
   props: {
+    className: String,
+    children: childrenProp,
     /** List of shortcuts to display. */
     shortcuts: { type: Array as PropType<ShortcutEntry[]>, required: true },
     /** Called when the panel is dismissed. */
     onDismiss: { type: Function as PropType<() => void>, required: true },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const mode = useThemeMode()
@@ -173,6 +177,7 @@ export const KeyboardShortcutsPanel = defineComponent({
         Modal,
         {
           open: true,
+          className: cm.cn(props.className),
           onClose: props.onDismiss,
           ref: dialog,
           initialFocus: dialogTarget,
@@ -348,6 +353,7 @@ export const KeyboardShortcutsPanel = defineComponent({
                 }),
               ],
             ),
+            ...content(slots.default, props.children),
           ],
         },
       )

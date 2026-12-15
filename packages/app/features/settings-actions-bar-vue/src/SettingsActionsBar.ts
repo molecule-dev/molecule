@@ -117,6 +117,8 @@ export const SettingsActionsBar = defineComponent({
     cancelLabel: String as PropType<SettingsActionsBarProps['cancelLabel']>,
     /** Content before the buttons (or the `leading` slot). */
     leading: null,
+    /** Additional action elements or custom content (or the default slot). */
+    children: null,
     /** Extra classes. */
     className: String,
   },
@@ -126,6 +128,11 @@ export const SettingsActionsBar = defineComponent({
 
     return (): VNode => {
       const errorNodes = slotOrProp(slots.error, props.error)
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
       const isInline = props.variant === 'inline'
       return h(
         'div',
@@ -169,6 +176,7 @@ export const SettingsActionsBar = defineComponent({
               : []),
           ]),
           h('div', { class: cm.flex({ align: 'center', gap: 'sm' }) }, [
+            ...defaultChildren,
             ...(props.onCancel
               ? [
                   h(

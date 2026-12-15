@@ -69,6 +69,11 @@ export interface AdminTableProps<T> {
   className?: string
   /** Optional `data-mol-id` to attach to the rendered `<tbody>` for tests/AI. */
   tbodyDataMolId?: string
+  /**
+   * Extra content rendered inside the card, below the table and the `footer`.
+   * Omitted: nothing extra is rendered.
+   */
+  children?: JSX.Element
 }
 
 /** Props for the {@link AdminTableRowActions} component (React's prop names). */
@@ -84,4 +89,11 @@ export interface AdminTableRowActionsProps<T> {
    * (`adminTable.aria.rowActions`, English `'Row actions'`).
    */
   ariaLabel?: string
+  /** Extra classes on the root wrapper (merged after its positioning class). */
+  className?: string
+  /**
+   * Extra content rendered inside the wrapper, right after the trigger button
+   * and before the popover menu. Omitted: the wrapper holds only the trigger.
+   */
+  children?: JSX.Element
 }

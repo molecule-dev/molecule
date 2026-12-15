@@ -165,7 +165,8 @@ const SCALE_GRADIENT =
  * Colours come from semantic CSS custom properties (`--color-info`,
  * `--color-warning`, `--color-error`, `--color-success`,
  * `--color-foreground-secondary`) so per-app theming flows through without
- * code changes.
+ * code changes. Content passed as children renders at the end of the
+ * indicator, in either variant.
  *
  * @param props - Component props (see `BiasIndicatorProps`).
  * @returns The rendered indicator.
@@ -255,6 +256,7 @@ export const BiasIndicator: Component<BiasIndicatorProps> = (props) => {
               )}
             </Show>
           </div>
+          {props.children}
         </div>
       }
     >
@@ -276,6 +278,7 @@ export const BiasIndicator: Component<BiasIndicatorProps> = (props) => {
             <span class={cm.cn(cm.textSize('xs'), cm.textMuted)}>{sourceLabel()}</span>
           )}
         </PresentWhileNode>
+        {props.children}
       </span>
     </Show>
   )

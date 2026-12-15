@@ -35,6 +35,7 @@ export const LegalPageLayout = defineComponent({
   props: {
     dataMolId: String,
     title: null,
+    children: null,
     containerSize: {
       type: String as PropType<'sm' | 'md' | 'lg' | 'xl'>,
       default: 'md',
@@ -45,21 +46,24 @@ export const LegalPageLayout = defineComponent({
     },
     mainClassName: String,
     bodyClassName: String,
+    className: String,
   },
   setup(props: LegalPageLayoutProps, { slots }) {
     const cm = getClassMap()
 
     return (): VNode => {
       const title = nodeOrSlot(slots.title, props.title)
-      const body: VNodeChild[] = toChildArray(slots.default?.())
+      const body: VNodeChild[] = toChildArray(slots.default ? slots.default() : props.children)
 
       return h(
         'main',
         {
           'data-mol-id': props.dataMolId,
-          class:
+          class: cm.cn(
             props.mainClassName ??
-            cm.cn(cm.container({ size: props.containerSize }), cm.sp('py', 12)),
+              cm.cn(cm.container({ size: props.containerSize }), cm.sp('py', 12)),
+            props.className,
+          ),
         },
         [
           h(

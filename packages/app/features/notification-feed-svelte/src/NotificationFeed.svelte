@@ -16,7 +16,7 @@
   import { fmtRelativeShort } from './fmtRelativeShort.js'
   import type { FeedItem, NotificationFeedProps } from './types.js'
 
-  let { items, ariaLabel, className, dataMolId }: NotificationFeedProps = $props()
+  let { items, children, ariaLabel, className, dataMolId }: NotificationFeedProps = $props()
 
   const cm = $derived(getClassMap())
 </script>
@@ -66,5 +66,5 @@
         {@render card(item)}
       {/if}
     </li>
-  {/each}
+  {/each}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </ul>

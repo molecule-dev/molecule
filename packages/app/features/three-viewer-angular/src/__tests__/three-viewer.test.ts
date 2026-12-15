@@ -365,4 +365,21 @@ describe('<ThreeViewer>', () => {
     await render({ src: '/models/x.glb', autoRotate: true })
     expect(controlsInstances[0].autoRotate).toBe(true)
   })
+
+  it('merges className onto the outer wrapper', async () => {
+    const { host } = await render({ src: '/models/x.glb', className: 'tv-cls' })
+    const root = host.querySelector('[data-mol-id="three-viewer"]')
+    expect(root?.className).toContain('tv-cls')
+  })
+
+  it('renders custom children inside the viewer container', async () => {
+    const m = await mount(
+      `<div mol-three-viewer [src]="p['src']"><div data-hud="overlay">HUD</div></div>`,
+      ThreeViewer as Type<unknown>,
+      { src: '/models/x.glb' },
+    )
+    mounted.push(m)
+    const hud = m.host.querySelector('[data-mol-id="three-viewer"] [data-hud="overlay"]')
+    expect(hud?.textContent).toBe('HUD')
+  })
 })

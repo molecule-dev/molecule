@@ -39,6 +39,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 
 import ProgressBar from '../ProgressBar.svelte'
 import ProgressCard from '../ProgressCard.svelte'
+import ProgressCardComposition from './ProgressCardComposition.svelte'
 
 /** A snippet rendering the given markup, the way a caller fills a slot. */
 const raw = (html: string): Snippet => createRawSnippet(() => ({ render: () => html }))
@@ -155,6 +156,15 @@ describe('ProgressBar', () => {
     const markup = render(ProgressBar as never, { value: 10, className: 'pb-cls' })
     expect(markup).toContain('pb-cls')
   })
+
+  it('renders children below the track', () => {
+    const markup = render(ProgressBar as never, {
+      value: 50,
+      children: raw('<div data-pb-child="">Extra info</div>'),
+    })
+    expect(markup).toContain('data-pb-child=""')
+    expect(markup).toContain('Extra info')
+  })
 })
 
 describe('ProgressCard', () => {
@@ -214,5 +224,34 @@ describe('ProgressCard', () => {
   it('forwards className onto the Card', () => {
     const markup = render(ProgressCard as never, { title: 'T', value: 40, className: 'pc-cls' })
     expect(markup).toContain('pc-cls')
+  })
+
+  it('renders custom children without legacy title or value props', () => {
+    const markup = render(ProgressCard as never, {
+      className: 'custom-pc',
+      children: raw('<div data-custom="">Custom body</div>'),
+    })
+    expect(markup).toContain('custom-pc')
+    expect(markup).toContain('Custom body')
+    expect(markup).not.toContain('<h3')
+    expect(markup).not.toContain('role="progressbar"')
+  })
+
+  it('composes compound sub-components with className and dataMolId', () => {
+    const markup = render(ProgressCardComposition as never, {})
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('data-mol-id="pc-hdr"')
+    expect(markup).toContain('hdg-cls')
+    expect(markup).toContain('data-mol-id="pc-hdg"')
+    expect(markup).toContain('ttl-cls')
+    expect(markup).toContain('data-mol-id="pc-ttl"')
+    expect(markup).toContain('dsc-cls')
+    expect(markup).toContain('data-mol-id="pc-dsc"')
+    expect(markup).toContain('val-cls')
+    expect(markup).toContain('data-mol-id="pc-val"')
+    expect(markup).toContain('ftr-cls')
+    expect(markup).toContain('data-mol-id="pc-ftr"')
+    expect(markup).toContain('aria-labelledby="t1"')
+    expect(markup).toContain('aria-describedby="d1"')
   })
 })

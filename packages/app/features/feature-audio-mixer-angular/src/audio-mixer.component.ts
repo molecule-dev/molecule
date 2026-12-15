@@ -73,7 +73,8 @@ import type { Channel, ChannelChangePatch } from './types.js'
         [onChange]="onMasterChange"
         [isMaster]="true"
       ></div>
-    }`,
+    }
+    <ng-content></ng-content>`,
 })
 export class AudioMixer {
   /** Channels rendered as columns from left to right. Order is preserved. */

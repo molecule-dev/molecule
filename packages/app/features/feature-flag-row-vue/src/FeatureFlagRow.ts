@@ -62,14 +62,20 @@ export const FeatureFlagRow = defineComponent({
       type: Function as PropType<FeatureFlagRowProps['onToggle']>,
       required: true,
     },
+    children: { default: undefined },
     className: String,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
-    return (): VNode =>
-      h(
+    return (): VNode => {
+      const defaultChildren = slots.default
+        ? toChildArray(slots.default())
+        : props.children !== undefined && props.children !== null
+          ? toChildArray(props.children)
+          : []
+      return h(
         'div',
         {
           class: cm.cn(
@@ -133,7 +139,9 @@ export const FeatureFlagRow = defineComponent({
               ),
             ),
           ),
+          ...defaultChildren,
         ],
       )
+    }
   },
 })

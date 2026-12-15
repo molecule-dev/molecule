@@ -12,6 +12,7 @@
 import { defineComponent, h, type VNode, type VNodeChild } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
+import { toChildArray } from '@molecule/app-vue'
 
 /**
  * Resolves a node-valued prop that may also arrive as a same-named slot: the
@@ -40,6 +41,7 @@ const slotOrProp = (
 export const MessageMeta = defineComponent({
   name: 'MessageMeta',
   props: {
+    children: null,
     author: null,
     timestamp: null,
     className: String,
@@ -47,8 +49,17 @@ export const MessageMeta = defineComponent({
   setup(props, { slots }) {
     const cm = getClassMap()
 
-    return (): VNode =>
-      h(
+    return (): VNode => {
+      const defaultChildren = slots.default
+        ? toChildArray(slots.default())
+        : toChildArray(props.children)
+      const hasLegacy =
+        props.author !== undefined ||
+        slots.author !== undefined ||
+        props.timestamp !== undefined ||
+        slots.timestamp !== undefined
+      const showLegacy = defaultChildren.length === 0 || hasLegacy
+      return h(
         'div',
         {
           class: cm.cn(
@@ -58,9 +69,19 @@ export const MessageMeta = defineComponent({
           ),
         },
         [
-          h('span', { class: cm.fontWeight('semibold') }, slotOrProp(slots.author, props.author)),
-          h('span', {}, slotOrProp(slots.timestamp, props.timestamp)),
+          ...(showLegacy
+            ? [
+                h(
+                  'span',
+                  { class: cm.fontWeight('semibold') },
+                  slotOrProp(slots.author, props.author),
+                ),
+                h('span', {}, slotOrProp(slots.timestamp, props.timestamp)),
+              ]
+            : []),
+          ...defaultChildren,
         ],
       )
+    }
   },
 })

@@ -56,6 +56,8 @@ export interface FooterLink {
  * projected content in Angular, so they are typed `unknown`.
  */
 export interface AppShellTopNavProps {
+  /** Composable children rendered inside the top navigation bar. */
+  children?: unknown
   /** Left-side brand / logo slot, projected as `[slot=logo]` content. */
   logo?: unknown
   /** Centre nav items (usually the primary app sections). */
@@ -75,8 +77,10 @@ export interface AppShellTopNavProps {
  * `@molecule/app-nav-chrome-react` accepts.
  */
 export interface AppShellBottomNavProps {
-  /** Tab items (typically 3–5 primary destinations). */
-  items: NavItem[]
+  /** Composable children rendered inside the bottom nav bar. */
+  children?: unknown
+  /** Tab items (typically 3–5 primary destinations; optional when composing with `children`). */
+  items?: NavItem[]
   /** Which item is currently active (by `id`). */
   activeId?: string
   /** Called when an item is clicked. */
@@ -91,6 +95,8 @@ export interface AppShellBottomNavProps {
  * are projected content in Angular, so they are typed `unknown`.
  */
 export interface AppShellSideNavProps {
+  /** Composable children rendered inside the sidebar. */
+  children?: unknown
   /** Nav content: either a flat list of items or grouped sections. */
   items?: NavItem[]
   /** Grouped nav sections. */
@@ -113,6 +119,8 @@ export interface AppShellSideNavProps {
  * `right`) are projected content in Angular, so they are typed `unknown`.
  */
 export interface AppShellFooterProps {
+  /** Content to compose directly inside the footer. */
+  children?: unknown
   /** Optional brand / logo, projected as `[slot=logo]` content. */
   logo?: unknown
   /** Optional copyright text, projected as `[slot=copyright]` content. */
@@ -123,4 +131,44 @@ export interface AppShellFooterProps {
   right?: unknown
   /** Extra classes. */
   className?: string
+}
+
+/** Props for {@link AppShellFooterBrand}. */
+export interface AppShellFooterBrandProps {
+  /** Region content. */
+  children?: unknown
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link AppShellFooterCopyright}. */
+export interface AppShellFooterCopyrightProps {
+  /** Region content. */
+  children?: unknown
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link AppShellFooterLinks}. */
+export interface AppShellFooterLinksProps {
+  /** Region content. */
+  children?: unknown
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link AppShellFooterActions}. */
+export interface AppShellFooterActionsProps {
+  /** Region content. */
+  children?: unknown
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
 }

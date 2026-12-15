@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { VNodeChild } from 'vue'
+
 import type { FormatRelativeTimeOptions, RelativeTimeStyle } from './formatRelativeTime.js'
 
 /** Props accepted by the {@link RelativeTime} component. */
@@ -35,4 +37,6 @@ export interface RelativeTimeProps {
   titleLocale?: string
   /** Extra classes (applies to the surrounding `<time>` element). */
   className?: string
+  /** Optional custom content rendered inside the `<time>` element after the formatted label. */
+  children?: VNodeChild
 }

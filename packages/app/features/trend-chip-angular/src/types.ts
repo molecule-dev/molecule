@@ -29,6 +29,8 @@ export interface TrendChipProps {
   variant?: 'subtle' | 'pill'
   /** Optional accessible label override. */
   ariaLabel?: string
+  /** Optional custom content projected inside the chip. */
+  children?: unknown
   /** Extra classes. */
   className?: string
 }

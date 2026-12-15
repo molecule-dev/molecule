@@ -10,9 +10,10 @@ import { getIcon } from 'material-file-icons'
 import type { JSX } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 
-import type { QuickOpenProps } from '@molecule/app-ide-panel-logic'
 import { getLogger } from '@molecule/app-logger'
 import { useHttpClient, useTranslation } from '@molecule/app-react'
+
+import type { QuickOpenProps } from '../types.js'
 
 const logger = getLogger('quick-open')
 
@@ -40,7 +41,13 @@ function FileTypeIcon({ name }: { name: string }): JSX.Element {
  * @param props - Component props.
  * @returns The quick open element.
  */
-export function QuickOpen({ projectId, onFileOpen, onDismiss }: QuickOpenProps): JSX.Element {
+export function QuickOpen({
+  children,
+  className,
+  projectId,
+  onFileOpen,
+  onDismiss,
+}: QuickOpenProps): JSX.Element {
   const { t } = useTranslation()
   const http = useHttpClient()
   const [files, setFiles] = useState<string[]>([])
@@ -92,6 +99,7 @@ export function QuickOpen({ projectId, onFileOpen, onDismiss }: QuickOpenProps):
 
   return (
     <QuickPicker
+      className={className}
       items={items}
       placeholder={t('ide.quickOpen.placeholder', undefined, {
         defaultValue: 'Search files by name…',
@@ -102,7 +110,9 @@ export function QuickOpen({ projectId, onFileOpen, onDismiss }: QuickOpenProps):
       }}
       onDismiss={onDismiss}
       loading={loading}
-    />
+    >
+      {children}
+    </QuickPicker>
   )
 }
 

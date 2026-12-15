@@ -36,6 +36,8 @@ import { Icon } from './Icon.jsx'
 
 /** Props for {@link ActivityCard} — the React prop names, React's own contract. */
 export interface ActivityCardProps {
+  children?: JSX.Element
+  className?: string
   /** The captured activity to render. */
   activity: Activity
   /**
@@ -146,7 +148,7 @@ export function ActivityCard(props: ActivityCardProps): JSX.Element {
       aria-label={t('ide.activity.cardAria', undefined, {
         defaultValue: 'View captured activity',
       })}
-      class={cm.cn(cm.textSize('xs'), cm.w('full'))}
+      class={cm.cn(cm.textSize('xs'), cm.w('full'), props.className)}
       style={rootStyle()}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
@@ -188,6 +190,7 @@ export function ActivityCard(props: ActivityCardProps): JSX.Element {
       >
         {statusLabel()}
       </span>
+      {props.children}
     </button>
   )
 }

@@ -627,6 +627,7 @@ export const BarcodeScanner: Component<BarcodeScannerProps> = (props) => {
           <span class={cm.cn(cm.textSize('sm'), cm.fontWeight('medium'))}>{statusLabel()}</span>
         </div>
       </Show>
+      {props.children}
     </div>
   )
 }

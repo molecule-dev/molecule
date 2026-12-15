@@ -53,10 +53,52 @@ export interface ListingCardActionsProps {
   className?: string
 }
 
+/** Props for {@link ListingCardTitle}. */
+export interface ListingCardTitleProps {
+  /** Title content. */
+  children?: JSX.Element
+  /** Extra classes. */
+  className?: string
+  /** Optional `data-mol-id` identifier. */
+  dataMolId?: string
+}
+
+/** Props for {@link ListingCardSubtitle}. */
+export interface ListingCardSubtitleProps {
+  /** Subtitle content. */
+  children?: JSX.Element
+  /** Extra classes. */
+  className?: string
+  /** Optional `data-mol-id` identifier. */
+  dataMolId?: string
+}
+
+/** Props for {@link ListingCardPrice}. */
+export interface ListingCardPriceProps {
+  /** Price or metric content. */
+  children?: JSX.Element
+  /** Extra classes. */
+  className?: string
+  /** Optional `data-mol-id` identifier. */
+  dataMolId?: string
+}
+
+/** Props for {@link ListingCardMeta}. */
+export interface ListingCardMetaProps {
+  /** Metadata row content (rating, availability, badges). */
+  children?: JSX.Element
+  /** Extra classes. */
+  className?: string
+  /** Optional `data-mol-id` identifier. */
+  dataMolId?: string
+}
+
 /** Props for {@link ListingCardBody}. */
 export interface ListingCardBodyProps {
+  /** Composed body content (e.g. {@link ListingCardTitle}, {@link ListingCardSubtitle}, {@link ListingCardPrice}, {@link ListingCardMeta}). */
+  children?: JSX.Element
   /** Primary title / name. */
-  title: JSX.Element
+  title?: JSX.Element
   /** Secondary line (subtitle, location, category). */
   subtitle?: JSX.Element
   /** Price / metric line. */

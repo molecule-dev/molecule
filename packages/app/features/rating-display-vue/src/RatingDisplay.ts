@@ -8,7 +8,7 @@
  * @module
  */
 
-import { defineComponent, h, type PropType, type VNode } from 'vue'
+import { defineComponent, h, type PropType, type VNode, type VNodeChild } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
 import { useTranslation } from '@molecule/app-vue'
@@ -82,8 +82,9 @@ export const RatingDisplay = defineComponent({
     onChange: { type: Function as PropType<RatingDisplayProps['onChange']>, default: undefined },
     ariaLabel: { type: String, default: undefined },
     className: { type: String, default: undefined },
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const { t } = useTranslation()
     const cm = getClassMap()
 
@@ -116,6 +117,11 @@ export const RatingDisplay = defineComponent({
             : icon,
         )
       }
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
       return h('span', { class: cm.cn(layout, props.className) }, [
         h(
           'span',
@@ -144,6 +150,7 @@ export const RatingDisplay = defineComponent({
                 [`(${props.reviewCount})`],
               )
             : h('span', { class: cm.textSize('sm') }, [`(${props.reviewCount})`])),
+        ...defaultChildren,
       ])
     }
   },

@@ -24,7 +24,7 @@ import {
 
 import { getClassMap } from '@molecule/app-ui'
 import { Button, Modal } from '@molecule/app-ui-vue'
-import { useTranslation } from '@molecule/app-vue'
+import { toChildArray, useTranslation } from '@molecule/app-vue'
 
 import type { OnboardingStep } from './types.js'
 
@@ -93,8 +93,12 @@ export const OnboardingModal = defineComponent({
       type: Number,
       default: 0,
     },
+    /** Optional composable children rendered inside the modal body. */
+    children: null,
+    /** Extra classes merged onto the modal content container. */
+    className: String,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     // Names the dialog after the current step's title (React's `useId()`): the
@@ -149,7 +153,7 @@ export const OnboardingModal = defineComponent({
         { open: props.open, onClose: close, 'aria-labelledby': titleId },
         {
           default: () => [
-            h('div', { class: cm.stack(4) }, [
+            h('div', { class: cm.cn(cm.stack(4), props.className) }, [
               shown.media
                 ? h(
                     'div',
@@ -163,6 +167,7 @@ export const OnboardingModal = defineComponent({
                 nodesOf(shown.title),
               ),
               h('div', { class: cm.textSize('sm') }, nodesOf(shown.body)),
+              ...toChildArray(slots.default ? slots.default() : props.children),
               h('footer', { class: cm.flex({ align: 'center', justify: 'between', gap: 'sm' }) }, [
                 h(
                   'div',

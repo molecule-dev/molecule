@@ -79,15 +79,16 @@ afterEach(async () => {
  * Angular app would write it.
  *
  * @param props - The inputs the template binds as `p['name']`.
+ * @param inner - Optional projected child markup inside the `<svg>`.
  * @returns The mounted host.
  */
-async function render(props: Record<string, unknown> = {}): Promise<Mounted> {
+async function render(props: Record<string, unknown> = {}, inner = ''): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
     imports: [AnimationCanvas as Type<unknown>],
     changeDetection: ChangeDetectionStrategy.Eager,
-    template: TEMPLATE,
+    template: inner ? TEMPLATE.replace('></svg>', `>${inner}</svg>`) : TEMPLATE,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -273,5 +274,36 @@ describe('AnimationCanvas', () => {
     expect(groups.length).toBeGreaterThanOrEqual(1)
     const a = m.host.querySelector('[data-mol-id="animation-canvas-shape-a"]')!
     expect(a.getAttribute('opacity')).toBe('1')
+  })
+
+  it('renders children inside the canvas', async () => {
+    const keyframes = [
+      { time: 0, state: [oneShape('a', 0, 0)] },
+      { time: 1, state: [oneShape('a', 100, 0)] },
+    ]
+    const m = await render(
+      { keyframes, currentTime: 0, width: 400, height: 200 },
+      '<svg:g data-mol-id="custom-overlay"></svg:g>',
+    )
+    const root = m.host.querySelector('[data-mol-id="animation-canvas"]')!
+    const overlay = root.querySelector('[data-mol-id="custom-overlay"]')
+    expect(overlay).not.toBeNull()
+    expect(overlay?.parentElement).toBe(root)
+  })
+
+  it('merges className onto the root svg', async () => {
+    const keyframes = [
+      { time: 0, state: [oneShape('a', 0, 0)] },
+      { time: 1, state: [oneShape('a', 100, 0)] },
+    ]
+    const m = await render({
+      keyframes,
+      currentTime: 0,
+      width: 400,
+      height: 200,
+      className: 'custom-canvas',
+    })
+    const root = m.host.querySelector('[data-mol-id="animation-canvas"]')!
+    expect(root.getAttribute('class')?.split(/\s+/)).toContain('custom-canvas')
   })
 })

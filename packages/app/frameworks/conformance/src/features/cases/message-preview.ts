@@ -243,7 +243,45 @@ export const messagePreviewFeature: FeatureCases = {
           props: { name: 'Maya Patel', preview: 'Thanks!', timestamp: '2m' },
           interactions: [{ type: 'props', props: { initials: 'ZZ' } }],
         },
+        {
+          name: 'children compose the row without legacy wrappers',
+          props: { className: 'custom-preview-row' },
+          children: [
+            {
+              component: 'MessagePreviewAvatar',
+              children: [{ tag: 'span', children: ['MP'] }],
+            },
+            {
+              component: 'MessagePreviewBody',
+              children: [
+                {
+                  component: 'MessagePreviewHeader',
+                  children: [
+                    { component: 'MessagePreviewName', children: ['Maya Patel'] },
+                    { component: 'MessagePreviewTimestamp', children: ['2m'] },
+                  ],
+                },
+                { component: 'MessagePreviewText', children: ['Thanks!'] },
+              ],
+            },
+          ],
+        },
+        {
+          name: 'custom children follow legacy preview content',
+          props: { name: 'Maya Patel', preview: 'Thanks!', timestamp: '2m' },
+          children: [{ tag: 'em', children: ['Pinned'] }],
+        },
       ],
     },
+    ...['Avatar', 'Body', 'Header', 'Name', 'Timestamp', 'Text'].map((region) => ({
+      component: `MessagePreview${region}`,
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'custom-region', dataMolId: 'preview-region' },
+          children: [{ tag: 'strong', children: [region] }],
+        },
+      ],
+    })),
   ],
 }

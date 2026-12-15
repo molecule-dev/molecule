@@ -12,6 +12,7 @@ import { defineComponent, h, type PropType, type VNode, type VNodeChild } from '
 
 import { getClassMap } from '@molecule/app-ui'
 import { Avatar } from '@molecule/app-ui-vue'
+import { toChildArray } from '@molecule/app-vue'
 
 import { MessageMeta } from './MessageMeta.js'
 import type { MessageData } from './types.js'
@@ -40,10 +41,8 @@ const node = (value: VNodeChild | null | undefined): VNodeChild[] => (value != n
 export const MessageBubble = defineComponent({
   name: 'MessageBubble',
   props: {
-    message: {
-      type: Object as PropType<MessageData>,
-      required: true,
-    },
+    children: null,
+    message: Object as PropType<MessageData>,
     isSelf: {
       type: Boolean,
       default: false,
@@ -54,11 +53,14 @@ export const MessageBubble = defineComponent({
     },
     className: String,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
 
     return (): VNode => {
-      const { author, body, timestamp, attachments, reactions, thread } = props.message
+      const defaultChildren = slots.default
+        ? toChildArray(slots.default())
+        : toChildArray(props.children)
+      const message = props.message
       return h(
         'article',
         {
@@ -71,18 +73,34 @@ export const MessageBubble = defineComponent({
             props.className,
           ),
         },
-        [
-          h('div', { class: cm.shrink0 }, [
-            h(Avatar, { src: author.avatarSrc, alt: author.name, name: author.name, size: 'sm' }),
-          ]),
-          h('div', { class: cm.cn(cm.flex1, cm.stack(1)) }, [
-            props.showMeta ? h(MessageMeta, { author: author.name, timestamp }) : null,
-            h('div', { class: cm.cn(cm.sp('p', 3)) }, node(body)),
-            ...(attachments ? [h('div', { class: cm.sp('mt', 1) }, node(attachments))] : []),
-            ...(reactions ? [h('div', { class: cm.sp('mt', 1) }, node(reactions))] : []),
-            ...(thread ? [h('div', { class: cm.sp('mt', 1) }, node(thread))] : []),
-          ]),
-        ],
+        message
+          ? [
+              h('div', { class: cm.shrink0 }, [
+                h(Avatar, {
+                  src: message.author.avatarSrc,
+                  alt: message.author.name,
+                  name: message.author.name,
+                  size: 'sm',
+                }),
+              ]),
+              h('div', { class: cm.cn(cm.flex1, cm.stack(1)) }, [
+                props.showMeta
+                  ? h(MessageMeta, { author: message.author.name, timestamp: message.timestamp })
+                  : null,
+                h('div', { class: cm.cn(cm.sp('p', 3)) }, node(message.body)),
+                ...(message.attachments
+                  ? [h('div', { class: cm.sp('mt', 1) }, node(message.attachments))]
+                  : []),
+                ...(message.reactions
+                  ? [h('div', { class: cm.sp('mt', 1) }, node(message.reactions))]
+                  : []),
+                ...(message.thread
+                  ? [h('div', { class: cm.sp('mt', 1) }, node(message.thread))]
+                  : []),
+                ...defaultChildren,
+              ]),
+            ]
+          : defaultChildren,
       )
     }
   },

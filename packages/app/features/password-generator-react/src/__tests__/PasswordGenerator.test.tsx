@@ -142,6 +142,19 @@ describe('<PasswordGenerator>', () => {
       const root = container.querySelector('[data-mol-component="password-generator"]')
       expect(root?.getAttribute('data-mol-id')).toBe('signup-pwgen')
     })
+
+    it('renders children and merges className onto the root element', () => {
+      const { container } = render(
+        <PasswordGenerator className="custom-pwgen">
+          <div data-mol-id="password-strength">Strong</div>
+        </PasswordGenerator>,
+      )
+      const root = container.querySelector(
+        '[data-mol-component="password-generator"]',
+      ) as HTMLElement
+      expect(root.className).toContain('custom-pwgen')
+      expect(root.querySelector('[data-mol-id="password-strength"]')?.textContent).toBe('Strong')
+    })
   })
 
   describe('regenerate', () => {

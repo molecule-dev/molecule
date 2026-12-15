@@ -68,6 +68,8 @@ export interface TagInputProps {
     index: number
     remove: () => void
   }>
+  /** Additional content rendered inside the tag input container, projected as default content. */
+  children?: unknown
 }
 
 /**
@@ -88,6 +90,8 @@ export interface TagListProps {
    * as `a1` (React's `renderTag(tag, index)` render prop).
    */
   renderTag?: TemplateRef<{ $implicit: string; a0: string; a1: number }>
+  /** Additional list items or custom content rendered after the value tags, projected as default content. */
+  children?: unknown
 }
 
 /** Options for {@link useTagInput}. */

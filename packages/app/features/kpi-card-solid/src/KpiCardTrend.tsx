@@ -7,6 +7,7 @@
  */
 
 import type { Component } from 'solid-js'
+import { Dynamic } from 'solid-js/web'
 
 import { getClassMap } from '@molecule/app-ui'
 
@@ -34,7 +35,9 @@ export const KpiCardTrend: Component<KpiCardTrendProps> = (props) => {
   const direction = (): KpiTrendDirection =>
     props.direction ?? (props.delta > 0 ? 'up' : props.delta < 0 ? 'down' : 'flat')
   return (
-    <span
+    <Dynamic
+      component="span"
+      data-mol-id={props.dataMolId}
       class={cm.cn(
         cm.flex({ align: 'center', gap: 'xs' }),
         cm.textSize('sm'),
@@ -42,8 +45,11 @@ export const KpiCardTrend: Component<KpiCardTrendProps> = (props) => {
         props.className,
       )}
     >
-      <span aria-hidden="true">{arrow(direction())}</span>
-      <span>{`${Math.abs(props.delta)}${props.suffix ?? '%'}`}</span>
-    </span>
+      <Dynamic component="span" aria-hidden="true">
+        {arrow(direction())}
+      </Dynamic>
+      <Dynamic component="span">{`${Math.abs(props.delta)}${props.suffix ?? '%'}`}</Dynamic>
+      {props.children}
+    </Dynamic>
   )
 }

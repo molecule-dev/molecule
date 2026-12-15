@@ -2,7 +2,7 @@ import type { JSX } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
 import { getClassMap } from '@molecule/app-ui'
-import { Circle, G, Svg } from '@molecule/app-ui-react/elements'
+import { Circle, G, type ShapeNode, Svg } from '@molecule/app-ui-react/elements'
 
 /** Single ring entry — value/max plus the colored accent and an optional label. */
 export interface ProgressRing {
@@ -40,6 +40,8 @@ export interface ProgressRingsProps {
   dataMolId?: string
   /** Optional aria-label for the whole graphic. Falls back to translated summary. */
   ariaLabel?: string
+  /** Optional custom SVG content rendered inside the root SVG. */
+  children?: ShapeNode
 }
 
 /** Internal: one ring's geometry (radius + arc lengths). */
@@ -95,6 +97,7 @@ export function ProgressRings({
   className,
   dataMolId,
   ariaLabel,
+  children,
 }: ProgressRingsProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -157,6 +160,7 @@ export function ProgressRings({
           </G>
         )
       })}
+      {children}
     </Svg>
   )
 }

@@ -9,7 +9,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp, defineComponent, h } from 'vue'
+import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
 // A ClassMap proxy echoing each accessed member back as its token (e.g.
 // `stack`), so tests can mount without a real bond — the same approach the
@@ -52,12 +52,16 @@ afterEach(() => {
  * Mounts an {@link NpsDistribution} and returns its host element.
  *
  * @param props - The component props.
+ * @param slots - Optional Vue slots map.
  * @returns The host element the app mounted into.
  */
-const render = (props: NpsDistributionProps): HTMLElement => {
+const render = (
+  props: NpsDistributionProps,
+  slots?: Record<string, () => VNodeChild[]>,
+): HTMLElement => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(NpsDistribution, props) }))
+  const app = createApp(defineComponent({ render: () => h(NpsDistribution, props, slots) }))
   app.mount(host)
   return host
 }
@@ -137,5 +141,19 @@ describe('<NpsDistribution>', () => {
     const row0 = host.querySelector('[data-nps-score="0"]')
     expect(row0).not.toBeNull()
     expect(row0?.textContent).toContain('0')
+  })
+
+  it('renders children and merges className onto the root element', () => {
+    const host = render(
+      { scores: [10, 9], className: 'custom-nps' },
+      {
+        default: () => [h('div', { 'data-mol-id': 'nps-footnote' }, 'Quarterly summary')],
+      },
+    )
+    const wrapper = root(host)
+    expect(wrapper.className).toContain('custom-nps')
+    expect(wrapper.querySelector('[data-mol-id="nps-footnote"]')?.textContent).toBe(
+      'Quarterly summary',
+    )
   })
 })

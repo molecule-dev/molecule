@@ -22,6 +22,8 @@ export interface KanbanColumnProps {
   headerActions?: ReactNode
   /** Optional footer (e.g. "Add card" button). */
   footer?: ReactNode
+  /** Additional content after the card list and footer. */
+  children?: ReactNode
   /** Extra classes. */
   className?: string
 }
@@ -42,6 +44,7 @@ export function KanbanColumnView({
   onCardDragStart,
   headerActions,
   footer,
+  children,
   className,
   drag,
 }: KanbanColumnProps & {
@@ -87,6 +90,7 @@ export function KanbanColumnView({
         })}
       </Box>
       {footer}
+      {children}
     </Box>
   )
   return DropTarget ? <DropTarget id={column.id}>{columnView}</DropTarget> : columnView

@@ -8,7 +8,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp, defineComponent, h } from 'vue'
+import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
 import { setClassMap, type UIClassMap } from '@molecule/app-ui'
@@ -74,10 +74,14 @@ afterEach(() => {
  * @param props - The rack's props.
  * @returns The host container the app mounted into.
  */
-function render(props: AudioEffectsRackProps): HTMLElement {
+function render(props: AudioEffectsRackProps, slot?: () => VNodeChild[]): HTMLElement {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(AudioEffectsRack, props) }))
+  const app = createApp(
+    defineComponent({
+      render: () => h(AudioEffectsRack, props, slot ? { default: slot } : undefined),
+    }),
+  )
   app.mount(host)
   mounted.push(() => {
     app.unmount()
@@ -371,5 +375,21 @@ describe('<AudioEffectsRack>', () => {
       'compressor',
       'reverb',
     ])
+  })
+
+  it('renders children inside the rack', () => {
+    const container = render({ effects: baseEffects }, () => [
+      h('span', { 'data-mol-id': 'rack-footer' }, 'Master bypass'),
+    ])
+    const root = container.querySelector('[data-mol-id="audio-effects-rack"]')!
+    const footer = root.querySelector('[data-mol-id="rack-footer"]')
+    expect(footer?.textContent).toBe('Master bypass')
+    expect(footer?.parentElement).toBe(root)
+  })
+
+  it('merges className onto the root element', () => {
+    const container = render({ effects: baseEffects, className: 'custom-rack' })
+    const root = container.querySelector('[data-mol-id="audio-effects-rack"]')!
+    expect(root.className.split(/\s+/)).toContain('custom-rack')
   })
 })

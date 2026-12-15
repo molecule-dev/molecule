@@ -7,5 +7,9 @@
 
 export { default as AppShellBottomNav } from './AppShellBottomNav.svelte'
 export { default as AppShellFooter } from './AppShellFooter.svelte'
+export { default as AppShellFooterActions } from './AppShellFooterActions.svelte'
+export { default as AppShellFooterBrand } from './AppShellFooterBrand.svelte'
+export { default as AppShellFooterCopyright } from './AppShellFooterCopyright.svelte'
+export { default as AppShellFooterLinks } from './AppShellFooterLinks.svelte'
 export { default as AppShellSideNav } from './AppShellSideNav.svelte'
 export { default as AppShellTopNav } from './AppShellTopNav.svelte'

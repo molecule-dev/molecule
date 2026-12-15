@@ -95,6 +95,7 @@ vi.mock('@molecule/app-clipboard', async (importOriginal) => ({
 }))
 
 import { copyTextWithFallback } from '@molecule/app-clipboard'
+import { getClassMap } from '@molecule/app-ui'
 
 const { SocialShareButtons } = await import('../social-share-buttons.component.js')
 
@@ -172,11 +173,12 @@ const mounted: Mounted[] = []
  * template and returns the host.
  *
  * @param props - The row's props.
+ * @param children - The markup to project into the row.
  * @returns The mounted host.
  */
-const render = async (props: Record<string, unknown> = {}): Promise<Mounted> => {
+const render = async (props: Record<string, unknown> = {}, children = ''): Promise<Mounted> => {
   const m = await mount(
-    `<div mol-social-share-buttons [url]="p['url']" [title]="p['title']" [platforms]="p['platforms']" [size]="p['size']" [className]="p['className']"></div>`,
+    `<div mol-social-share-buttons [url]="p['url']" [title]="p['title']" [platforms]="p['platforms']" [size]="p['size']" [className]="p['className']">${children}</div>`,
     SocialShareButtons as Type<unknown>,
     props,
   )
@@ -219,6 +221,19 @@ describe('SocialShareButtons', () => {
   it('forwards className', async () => {
     const m = await render({ url: 'https://x.test', className: 'ssb-cls' })
     expect(m.host.innerHTML).toContain('ssb-cls')
+  })
+
+  it('renders children after the share buttons and merges className', async () => {
+    const { host } = await render(
+      { url: 'https://x.test', platforms: ['copy'], className: 'ssb-cls' },
+      '<span>More ways to share</span>',
+    )
+    const root = host.firstElementChild
+    const cm = getClassMap()
+    expect(root?.className).toBe(`${cm.flex({ align: 'center', gap: 'xs' })} ssb-cls`)
+    expect(root?.firstElementChild?.getAttribute('aria-label')).toBe('Copy')
+    expect(root?.lastElementChild?.localName).toBe('span')
+    expect(root?.lastElementChild?.textContent).toBe('More ways to share')
   })
 
   it('copies the url when the copy button is clicked', async () => {

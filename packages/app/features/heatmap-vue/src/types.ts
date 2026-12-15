@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { VNodeChild } from 'vue'
+
 /** A single data point: a date (`yyyy-mm-dd` ISO string) and a numeric value. */
 export interface HeatmapDay {
   /** ISO date string `yyyy-mm-dd`. */
@@ -58,4 +60,6 @@ export interface HeatmapProps {
   ariaLabel?: string
   /** Extra classes merged onto the SVG root. */
   className?: string
+  /** Optional custom SVG content rendered inside the heatmap. */
+  children?: VNodeChild
 }

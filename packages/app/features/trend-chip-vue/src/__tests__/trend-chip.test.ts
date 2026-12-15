@@ -117,4 +117,17 @@ describe('TrendChip', () => {
     const asSlot = render({ delta: 4, ariaLabel: 'up' }, { prefix: () => [h('strong', '+')] })
     expect(asSlot).toContain('<strong>+</strong>')
   })
+
+  it('renders custom children inside the chip', () => {
+    const slotMarkup = render(
+      { delta: 7 },
+      { default: () => [h('em', { 'data-unit': 'q' }, 'QoQ')] },
+    )
+    expect(slotMarkup).toContain('data-unit="q"')
+    expect(slotMarkup).toContain('QoQ')
+
+    const propMarkup = render({ delta: 7, children: h('em', { 'data-unit': 'p' }, 'YoY') })
+    expect(propMarkup).toContain('data-unit="p"')
+    expect(propMarkup).toContain('YoY')
+  })
 })

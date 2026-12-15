@@ -8,7 +8,7 @@
  * @module
  */
 
-import { mount, unmount } from 'svelte'
+import { createRawSnippet, mount, type Snippet, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // A Proxy ClassMap that echoes each accessed member name back as its token, so
@@ -143,5 +143,14 @@ describe('ImageGallery', () => {
   it('forwards className', () => {
     const markup = render({ images: ['/a.jpg'], className: 'ig-cls' })
     expect(markup).toContain('ig-cls')
+  })
+
+  it('renders children inside the gallery', () => {
+    const child: Snippet = createRawSnippet(() => ({
+      render: () => '<span data-child="">Caption</span>',
+    }))
+    const markup = render({ images: ['/a.jpg'], children: child })
+    expect(markup).toContain('data-child=""')
+    expect(markup).toContain('Caption')
   })
 })

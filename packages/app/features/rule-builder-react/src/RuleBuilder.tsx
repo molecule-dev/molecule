@@ -39,6 +39,8 @@ export interface RuleBuilderProps {
    * root rule. Output is a deterministic JSON-serializable structure.
    */
   onChange: (next: Rule) => void
+  /** Additional content rendered after the rule editor. */
+  children?: ReactNode
   /** Optional extra root-level class. */
   className?: string
 }
@@ -53,10 +55,17 @@ export interface RuleBuilderProps {
  * @param props.schema
  * @param props.rules
  * @param props.onChange
+ * @param props.children
  * @param props.className
  * @returns The rendered rule builder.
  */
-export function RuleBuilder({ schema, rules, onChange, className }: RuleBuilderProps): ReactNode {
+export function RuleBuilder({
+  schema,
+  rules,
+  onChange,
+  children,
+  className,
+}: RuleBuilderProps): ReactNode {
   const cm = getClassMap()
 
   const root: RuleGroup =
@@ -75,6 +84,7 @@ export function RuleBuilder({ schema, rules, onChange, className }: RuleBuilderP
         onReplace={(next) => onChange(next)}
         onRemove={() => onChange(emptyGroup())}
       />
+      {children}
     </Box>
   )
 }

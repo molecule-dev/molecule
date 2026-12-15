@@ -27,6 +27,8 @@ export interface FilterPillProps {
   /** Panel position relative to the trigger. */
   panelAlign?: 'left' | 'right'
   dataMolId?: string
+  /** Extra classes merged onto the pill root wrapper. */
+  className?: string
 }
 
 /** Pill button + dropdown panel. */
@@ -38,6 +40,7 @@ export function FilterPill({
   leadingIcon,
   panelAlign = 'left',
   dataMolId,
+  className,
 }: FilterPillProps): JSX.Element {
   const cm = getClassMap()
   // An open pill shows its panel only while the panel has something to show: an
@@ -54,7 +57,7 @@ export function FilterPill({
     return () => document.removeEventListener('mousedown', handler)
   }, [open])
   return (
-    <Box as="div" className={cm.cn(cm.position('relative'))} ref={ref}>
+    <Box as="div" className={cm.cn(cm.position('relative'), className)} ref={ref}>
       <Pressable
         as="button"
         type="button"

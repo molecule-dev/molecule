@@ -55,6 +55,7 @@ import { getClassMap } from '@molecule/app-ui'
 import { Tooltip } from '@molecule/app-ui-vue'
 import { usePreview, useTranslation } from '@molecule/app-vue'
 
+import { childrenProp, content } from '../composition.js'
 import { useCoarsePointer, useNarrowViewport } from '../hooks/useViewport.js'
 import { DeviceFrameSelector } from './DeviceFrameSelector.js'
 import { Icon } from './Icon.js'
@@ -83,6 +84,8 @@ function syncValueAttr(vnode: VNode): void {
  * props arrive as the React node props or as the same-named slots.
  */
 export interface PreviewPanelProps {
+  /** Additional content rendered in the component. */
+  children?: VNodeChild
   /** Custom loading indicator shown while the dev server is starting. */
   loadingIndicator?: VNodeChild
   /** Custom loading indicator shown when the dev server restarts mid-session. */
@@ -405,6 +408,8 @@ export const PreviewPanel = defineComponent({
   name: 'PreviewPanel',
   inheritAttrs: false,
   props: {
+    className: String,
+    children: childrenProp,
     /**
      * A custom indicator shown while the dev server is starting: the React node
      * prop, or the `loadingIndicator` slot (the conformance kit supplies both).
@@ -471,8 +476,6 @@ export const PreviewPanel = defineComponent({
       required: false,
       default: undefined,
     },
-    /** Extra classes for the root. */
-    className: { type: String, required: false, default: undefined },
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -1023,6 +1026,7 @@ export const PreviewPanel = defineComponent({
                 : null,
             ],
           ),
+          ...content(slots.default, props.children),
         ],
       )
     }

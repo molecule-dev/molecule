@@ -32,6 +32,7 @@ import type { ActiveTool, DrawingTool } from './types.js'
     'hasSelection',
     'hasDraft',
     'onCancelDraft',
+    'className',
   ],
   host: {
     role: 'toolbar',
@@ -40,7 +41,7 @@ import type { ActiveTool, DrawingTool } from './types.js'
     '[class]': 'classes()',
   },
   // prettier-ignore
-  template: `@for (tool of tools ?? []; track tool) {<button type="button" [attr.aria-pressed]="activeTool === tool ? 'true' : 'false'" [attr.data-mol-id]="'map-drawing-tool-' + tool" [attr.data-active]="activeTool === tool ? 'true' : 'false'" (click)="selectTool(tool)" [class]="buttonClasses()">{{ toolLabel(tool) }}</button>}<button type="button" [attr.aria-pressed]="activeTool === 'select' ? 'true' : 'false'" data-mol-id="map-drawing-tool-select" [attr.data-active]="activeTool === 'select' ? 'true' : 'false'" (click)="selectMode()" [class]="buttonClasses()">{{ selectLabel() }}</button><button type="button" data-mol-id="map-drawing-tool-cancel-draft" [disabled]="!hasDraft" [attr.aria-disabled]="hasDraft ? 'false' : 'true'" (click)="cancelClick($event)" [class]="buttonClasses()">{{ cancelLabel() }}</button><button type="button" data-mol-id="map-drawing-tool-delete" [disabled]="!hasSelection" [attr.aria-disabled]="hasSelection ? 'false' : 'true'" (click)="deleteClick($event)" [class]="buttonClasses()">{{ deleteLabel() }}</button>`,
+  template: `@for (tool of tools ?? []; track tool) {<button type="button" [attr.aria-pressed]="activeTool === tool ? 'true' : 'false'" [attr.data-mol-id]="'map-drawing-tool-' + tool" [attr.data-active]="activeTool === tool ? 'true' : 'false'" (click)="selectTool(tool)" [class]="buttonClasses()">{{ toolLabel(tool) }}</button>}<button type="button" [attr.aria-pressed]="activeTool === 'select' ? 'true' : 'false'" data-mol-id="map-drawing-tool-select" [attr.data-active]="activeTool === 'select' ? 'true' : 'false'" (click)="selectMode()" [class]="buttonClasses()">{{ selectLabel() }}</button><button type="button" data-mol-id="map-drawing-tool-cancel-draft" [disabled]="!hasDraft" [attr.aria-disabled]="hasDraft ? 'false' : 'true'" (click)="cancelClick($event)" [class]="buttonClasses()">{{ cancelLabel() }}</button><button type="button" data-mol-id="map-drawing-tool-delete" [disabled]="!hasSelection" [attr.aria-disabled]="hasSelection ? 'false' : 'true'" (click)="deleteClick($event)" [class]="buttonClasses()">{{ deleteLabel() }}</button><ng-content></ng-content>`,
 })
 export class MapDrawingToolbar {
   /** Drawing tools to expose (in declaration order). */
@@ -57,6 +58,8 @@ export class MapDrawingToolbar {
   hasDraft?: boolean
   /** Called when the user clicks the cancel-draft button. */
   onCancelDraft?: (event?: Event) => void
+  /** Extra classes merged onto the toolbar element. */
+  className?: string
 
   /** The i18n translator (re-read on every locale switch). */
   private readonly i18n = useTranslation()
@@ -74,7 +77,11 @@ export class MapDrawingToolbar {
    * @returns The class string.
    */
   classes(): string {
-    return this.cm().cn(this.cm().flex({ align: 'center', gap: 'xs' }), this.cm().sp('p', 1))
+    return this.cm().cn(
+      this.cm().flex({ align: 'center', gap: 'xs' }),
+      this.cm().sp('p', 1),
+      this.className,
+    )
   }
 
   /**

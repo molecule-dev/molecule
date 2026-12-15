@@ -5,7 +5,7 @@
  * assertions, rendered with a real mount (jsdom) and the bonded ClassMap.
  */
 import '@molecule/app-framework-conformance/ui/setup'
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import Host from '@molecule/app-framework-conformance/adapters/svelte-bindings/Host.svelte'
@@ -120,6 +120,17 @@ describe('TypingIndicator', () => {
     expect(m.status?.getAttribute('class')).toBe(
       cm.cn(cm.flex({ align: 'center', gap: 'xs' }), 'ti-cls'),
     )
+  })
+
+  it('renders custom children alongside the dots', () => {
+    const m = render({
+      children: createRawSnippet(() => ({
+        render: () => '<span data-label="typing">Alice</span>',
+      })),
+    })
+    mounted.push(m)
+    expect(document.body.innerHTML).toContain('data-label="typing"')
+    expect(document.body.innerHTML).toContain('Alice')
   })
 
   it('uses the ClassMap pulse recipe through the UI element', () => {

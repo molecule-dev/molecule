@@ -57,8 +57,22 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 
 import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
-import { HeroSection } from '../HeroSection.js'
-import { PageHeader } from '../PageHeader.js'
+import {
+  HeroSection,
+  HeroSectionActions,
+  HeroSectionContent,
+  HeroSectionDescription,
+  HeroSectionEyebrow,
+  HeroSectionMedia,
+  HeroSectionTitle,
+  PageHeader,
+  PageHeaderActions,
+  PageHeaderHeading,
+  PageHeaderMeta,
+  PageHeaderRow,
+  PageHeaderSubtitle,
+  PageHeaderTitle,
+} from '../index.js'
 
 /** Every class token the markup carries, in document order. */
 function classTokens(markup: string): string[] {
@@ -82,7 +96,7 @@ afterEach(() => {
 
 /** Renders one component with the given props and returns the markup it produced. */
 const render = (
-  component: typeof PageHeader | typeof HeroSection,
+  component: Parameters<typeof h>[0],
   props: Record<string, unknown> = {},
   slots?: Record<string, () => VNodeChild[]>,
 ): string => {
@@ -146,6 +160,62 @@ describe('HeroSection', () => {
     const markup = render(HeroSection, { title: 'T', dataMolId: 'hero-x', className: 'hero-cls' })
     expect(markup).toContain('data-mol-id="hero-x"')
     expect(markup).toContain('hero-cls')
+  })
+
+  it('renders children directly without requiring title', () => {
+    const markup = render(
+      HeroSection,
+      { className: 'custom-hero' },
+      { default: () => [h('div', { 'data-composed': '' }, 'Custom hero')] },
+    )
+    expect(markup).toContain('custom-hero')
+    expect(markup).toContain('data-composed=""')
+    expect(markup).not.toContain('<h1')
+  })
+
+  it('renders compound sub-components with children and className', () => {
+    expect(
+      render(
+        HeroSectionContent,
+        { align: 'center', className: 'c-cls', dataMolId: 'hs-c' },
+        { default: () => ['Col'] },
+      ),
+    ).toContain('c-cls')
+    expect(
+      render(
+        HeroSectionEyebrow,
+        { className: 'e-cls', dataMolId: 'hs-e' },
+        { default: () => ['NEW'] },
+      ),
+    ).toContain('e-cls')
+    expect(
+      render(
+        HeroSectionTitle,
+        { className: 't-cls', dataMolId: 'hs-t' },
+        { default: () => ['Headline'] },
+      ),
+    ).toContain('t-cls')
+    expect(
+      render(
+        HeroSectionDescription,
+        { className: 'd-cls', dataMolId: 'hs-d' },
+        { default: () => ['Ship faster'] },
+      ),
+    ).toContain('d-cls')
+    expect(
+      render(
+        HeroSectionActions,
+        { className: 'a-cls', dataMolId: 'hs-a' },
+        { default: () => ['Go'] },
+      ),
+    ).toContain('a-cls')
+    expect(
+      render(
+        HeroSectionMedia,
+        { className: 'm-cls', dataMolId: 'hs-m' },
+        { default: () => ['Img'] },
+      ),
+    ).toContain('m-cls')
   })
 })
 
@@ -212,5 +282,57 @@ describe('PageHeader', () => {
     const markup = render(PageHeader, { title: 'T', dataMolId: 'ph-x', className: 'ph-cls' })
     expect(markup).toContain('data-mol-id="ph-x"')
     expect(markup).toContain('ph-cls')
+  })
+
+  it('renders children directly without requiring title', () => {
+    const markup = render(
+      PageHeader,
+      { className: 'custom-ph' },
+      { default: () => [h('div', { 'data-composed': '' }, 'Custom header')] },
+    )
+    expect(markup).toContain('custom-ph')
+    expect(markup).toContain('data-composed=""')
+    expect(markup).not.toContain('<h1')
+  })
+
+  it('renders compound sub-components with children and className', () => {
+    expect(
+      render(PageHeaderRow, { className: 'r-cls', dataMolId: 'ph-r' }, { default: () => ['Row'] }),
+    ).toContain('r-cls')
+    expect(
+      render(
+        PageHeaderHeading,
+        { className: 'h-cls', dataMolId: 'ph-h' },
+        { default: () => ['Head'] },
+      ),
+    ).toContain('h-cls')
+    const title = render(
+      PageHeaderTitle,
+      { emphasis: 'extrabold', className: 't-cls', dataMolId: 'ph-t' },
+      { default: () => ['Projects'] },
+    )
+    expect(title).toContain('t-cls')
+    expect(title).toContain('cm-fontWeight-extrabold')
+    expect(
+      render(
+        PageHeaderSubtitle,
+        { className: 's-cls', dataMolId: 'ph-s' },
+        { default: () => ['Sub'] },
+      ),
+    ).toContain('s-cls')
+    expect(
+      render(
+        PageHeaderActions,
+        { className: 'a-cls', dataMolId: 'ph-a' },
+        { default: () => ['Act'] },
+      ),
+    ).toContain('a-cls')
+    expect(
+      render(
+        PageHeaderMeta,
+        { className: 'm-cls', dataMolId: 'ph-m' },
+        { default: () => ['Meta'] },
+      ),
+    ).toContain('m-cls')
   })
 })

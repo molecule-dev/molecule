@@ -109,4 +109,16 @@ describe('WebhookInspector', () => {
     const markup = html(createElement(WebhookInspector, { deliveries, className: 'wi-cls' }))
     expect(markup).toContain('wi-cls')
   })
+
+  it('renders children and merges className', () => {
+    const markup = html(
+      createElement(
+        WebhookInspector,
+        { deliveries, className: 'custom-wi' },
+        createElement('div', { 'data-extra': '' }, 'Load more deliveries'),
+      ),
+    )
+    expect(markup).toContain('custom-wi')
+    expect(markup).toContain('Load more deliveries')
+  })
 })

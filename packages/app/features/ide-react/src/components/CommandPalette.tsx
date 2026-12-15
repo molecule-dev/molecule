@@ -7,9 +7,9 @@
 import type { JSX } from 'react'
 import { useMemo } from 'react'
 
-import type { CommandPaletteProps } from '@molecule/app-ide-panel-logic'
 import { useTranslation } from '@molecule/app-react'
 
+import type { CommandPaletteProps } from '../types.js'
 import type { QuickPickerItem } from '../types.js'
 import { QuickPicker } from './QuickPicker.js'
 
@@ -19,7 +19,12 @@ import { QuickPicker } from './QuickPicker.js'
  * @param props - Component props.
  * @returns The command palette element.
  */
-export function CommandPalette({ commands, onDismiss }: CommandPaletteProps): JSX.Element {
+export function CommandPalette({
+  children,
+  className,
+  commands,
+  onDismiss,
+}: CommandPaletteProps): JSX.Element {
   const { t } = useTranslation()
   const items: QuickPickerItem[] = useMemo(
     () =>
@@ -41,6 +46,7 @@ export function CommandPalette({ commands, onDismiss }: CommandPaletteProps): JS
 
   return (
     <QuickPicker
+      className={className}
       items={items}
       placeholder={t('ide.commandPalette.placeholder', undefined, {
         defaultValue: 'Type a command…',
@@ -51,7 +57,9 @@ export function CommandPalette({ commands, onDismiss }: CommandPaletteProps): JS
         onDismiss()
       }}
       onDismiss={onDismiss}
-    />
+    >
+      {children}
+    </QuickPicker>
   )
 }
 

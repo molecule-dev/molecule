@@ -12,7 +12,15 @@
  * @module
  */
 
+import '@angular/compiler'
 import '@molecule/app-framework-conformance/ui/setup'
+import {
+  ChangeDetectionStrategy,
+  Component,
+  createComponent,
+  provideZonelessChangeDetection,
+} from '@angular/core'
+import { createApplication } from '@angular/platform-browser'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { resetChatStoresForTests } from '@molecule/app-angular/chat'
@@ -21,6 +29,7 @@ import { setIconSet } from '@molecule/app-icons'
 import { setClassMap } from '@molecule/app-ui'
 import { classMap } from '@molecule/app-ui-tailwind'
 
+import { ChatPanel } from '../index.js'
 import {
   buildChatProvider,
   buildRejectingHttpClient,
@@ -152,6 +161,28 @@ async function click(element: Element): Promise<void> {
 }
 
 describe('ChatPanel outer panel (P2)', () => {
+  it('renders a composed chat panel without project services', async () => {
+    const Host = Component({
+      changeDetection: ChangeDetectionStrategy.Eager,
+      standalone: true,
+      imports: [ChatPanel],
+      template: `<div mol-chat-panel [className]="'custom-chat'"><strong>Project overview</strong></div>`,
+    })(class ComposedChatHost {})
+    const app = await createApplication({ providers: [provideZonelessChangeDetection()] })
+    try {
+      const ref = createComponent(Host, { environmentInjector: app.injector })
+      app.attachView(ref.hostView)
+      app.tick()
+      const panel = (ref.location.nativeElement as HTMLElement).firstElementChild
+      expect(panel?.classList.contains('custom-chat')).toBe(true)
+      expect(panel?.classList.contains(classMap.surface)).toBe(true)
+      expect(panel?.children).toHaveLength(1)
+      expect(panel?.firstElementChild?.outerHTML).toBe('<strong>Project overview</strong>')
+    } finally {
+      app.destroy()
+    }
+  })
+
   it(
     'fetches the conversation list on mount and titles the header from the saved conversation',
     { timeout: PANEL_TEST_TIMEOUT_MS },

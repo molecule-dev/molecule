@@ -53,4 +53,5 @@
  */
 
 export * from './quiz-card.component.js'
+export * from './quiz-card-parts.component.js'
 export * from './types.js'

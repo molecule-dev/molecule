@@ -71,6 +71,11 @@ export const progressBarFeature: FeatureCases = {
           props: { value: 50, label: 'Storage', valueLabel: '50%' },
           interactions: [{ type: 'props', props: { label: undefined, valueLabel: undefined } }],
         },
+        {
+          name: 'children below the track',
+          props: { value: 50, className: 'parity-token' },
+          children: extras,
+        },
       ],
     },
     {
@@ -124,6 +129,107 @@ export const progressBarFeature: FeatureCases = {
           interactions: [
             { type: 'props', props: { description: undefined, valueLabel: undefined } },
           ],
+        },
+        {
+          name: 'arbitrary children without legacy props',
+          props: { className: 'parity-token' },
+          children: extras,
+        },
+        {
+          name: 'composed with compound sub-components as children',
+          children: [
+            {
+              component: 'ProgressCardHeader',
+              children: [
+                {
+                  component: 'ProgressCardHeading',
+                  children: [
+                    {
+                      component: 'ProgressCardTitle',
+                      props: { id: 'pb-title' },
+                      children: ['Storage'],
+                    },
+                    {
+                      component: 'ProgressCardDescription',
+                      props: { id: 'pb-desc' },
+                      children: ['8.5 GB of 10 GB'],
+                    },
+                  ],
+                },
+                { component: 'ProgressCardValue', children: ['85%'] },
+              ],
+            },
+            {
+              component: 'ProgressBar',
+              props: {
+                value: 85,
+                color: 'warning',
+                labelledBy: 'pb-title',
+                describedBy: 'pb-desc',
+              },
+            },
+            { component: 'ProgressCardFooter', children: ['Resets monthly'] },
+          ],
+        },
+      ],
+    },
+    {
+      component: 'ProgressCardHeader',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'pc-header' },
+          children: ['Header'],
+        },
+      ],
+    },
+    {
+      component: 'ProgressCardHeading',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'pc-heading' },
+          children: ['Heading'],
+        },
+      ],
+    },
+    {
+      component: 'ProgressCardTitle',
+      cases: [
+        {
+          name: 'children with id, className and data-mol-id',
+          props: { id: 'pc-title-id', className: 'parity-token', dataMolId: 'pc-title' },
+          children: ['Storage'],
+        },
+      ],
+    },
+    {
+      component: 'ProgressCardDescription',
+      cases: [
+        {
+          name: 'children with id, className and data-mol-id',
+          props: { id: 'pc-desc-id', className: 'parity-token', dataMolId: 'pc-desc' },
+          children: ['8.5 GB of 10 GB'],
+        },
+      ],
+    },
+    {
+      component: 'ProgressCardValue',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'pc-value' },
+          children: ['85%'],
+        },
+      ],
+    },
+    {
+      component: 'ProgressCardFooter',
+      cases: [
+        {
+          name: 'children with className and data-mol-id',
+          props: { className: 'parity-token', dataMolId: 'pc-footer' },
+          children: ['Resets monthly'],
         },
       ],
     },

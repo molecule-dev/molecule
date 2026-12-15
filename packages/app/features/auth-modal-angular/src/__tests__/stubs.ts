@@ -27,6 +27,8 @@ class ModalStubBase {
   size?: string
   /** The control to focus when opening. */
   initialFocus?: OverlayTarget
+  /** Extra CSS classes forwarded to the dialog. */
+  className?: string
   private wasOpen = false
 
   constructor() {
@@ -46,9 +48,9 @@ export const ModalStub = Component({
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'mol-modal',
   standalone: true,
-  inputs: ['open', 'title', 'size', 'initialFocus'],
+  inputs: ['open', 'title', 'size', 'initialFocus', 'className'],
   outputs: ['close'],
-  template: `@if (open) {<div [attr.data-initial-focus]="initialFocus ? 'true' : null"><h2 data-mol-title="">{{ title }}</h2><ng-content></ng-content></div>}`,
+  template: `@if (open) {<div [attr.data-initial-focus]="initialFocus ? 'true' : null" [class]="className ?? null"><h2 data-mol-title="">{{ title }}</h2><ng-content></ng-content></div>}`,
 })(ModalStubBase)
 
 /** The stub icon's state (nothing renders). */
@@ -118,8 +120,12 @@ class AuthModalStubBase {
   onBeforeAuth?: () => void
   /** Run after a successful login. */
   onAuthenticated?: () => void
+  /** Human-verification challenge template. */
+  captchaSlot?: unknown
   /** Whether the captcha is solved. */
   captchaSolved?: boolean
+  /** Extra CSS classes forwarded to the modal dialog. */
+  className?: string
 }
 
 /**
@@ -138,7 +144,9 @@ export const AuthModalStub = Component({
     'oauthConfig',
     'onBeforeAuth',
     'onAuthenticated',
+    'captchaSlot',
     'captchaSolved',
+    'className',
   ],
-  template: `<div data-testid="auth-modal"></div><ng-content></ng-content>`,
+  template: `<div data-testid="auth-modal" [class]="className ?? null"></div><ng-content></ng-content>`,
 })(AuthModalStubBase)

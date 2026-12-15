@@ -70,6 +70,8 @@ export type NotificationsPageTypeIconMap = Readonly<Record<string, string>>
  * Props for `<NotificationsPage>`.
  */
 export interface NotificationsPageProps {
+  /** Content appended after the notifications and pagination. */
+  children?: unknown
   /** Items per page. Defaults to `20`. */
   pageSize?: number
   /**

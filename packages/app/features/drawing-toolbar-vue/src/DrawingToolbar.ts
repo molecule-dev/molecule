@@ -69,6 +69,7 @@ export const DrawingToolbar = defineComponent({
       default: 'horizontal',
     },
     className: String,
+    children: null,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -105,6 +106,7 @@ export const DrawingToolbar = defineComponent({
             ),
           ),
           ...slotOrProp(slots.extras, props.extras),
+          ...slotOrProp(slots.default, props.children),
         ],
       )
   },

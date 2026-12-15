@@ -35,9 +35,10 @@ export const TabFilter = defineComponent({
     onChange: { type: Function as PropType<(id: string) => void>, required: true },
     scrollable: { type: Boolean, default: true },
     filled: { type: Boolean, default: true },
+    children: null,
     className: String,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
 
     /**
@@ -50,51 +51,60 @@ export const TabFilter = defineComponent({
         ? [props.defaultTab, ...props.tabs.filter((tab) => tab.id !== props.defaultTab!.id)]
         : props.tabs
 
-    return (): VNode =>
-      h(
+    return (): VNode => {
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      return h(
         'div',
         {
           role: 'tablist',
           class: cm.cn(cm.flex({ align: 'center', gap: 'xs' }), props.className),
           style: props.scrollable ? { overflowX: 'auto', whiteSpace: 'nowrap' } : undefined,
         },
-        visibleTabs().map((tab) => {
-          const active = tab.id === props.activeId
-          return h(
-            'button',
-            {
-              key: tab.id,
-              type: 'button',
-              role: 'tab',
-              'aria-selected': active,
-              'data-state': active ? 'active' : 'inactive',
-              'data-mol-id': `tab-filter-${tab.id}`,
-              disabled: tab.disabled,
-              onClick: () => props.onChange(tab.id),
-              class: cm.cn(
-                cm.tabsTrigger({
-                  variant: props.filled ? 'solid-rounded' : 'soft-rounded',
-                  size: 'md',
-                }),
-                active ? cm.fontWeight('semibold') : cm.fontWeight('medium'),
-                cm.touchTargetCompact,
-              ),
-            },
-            [
-              h('span', { class: cm.flex({ align: 'center', gap: 'xs' }) }, [
-                tab.icon,
-                h('span', {}, [tab.label]),
-                tab.count !== undefined
-                  ? h(
-                      'span',
-                      { class: cm.cn(cm.textSize('xs'), cm.fontWeight('medium')) },
-                      `(${tab.count.toLocaleString()})`,
-                    )
-                  : null,
-              ]),
-            ],
-          )
-        }),
+        [
+          ...visibleTabs().map((tab) => {
+            const active = tab.id === props.activeId
+            return h(
+              'button',
+              {
+                key: tab.id,
+                type: 'button',
+                role: 'tab',
+                'aria-selected': active,
+                'data-state': active ? 'active' : 'inactive',
+                'data-mol-id': `tab-filter-${tab.id}`,
+                disabled: tab.disabled,
+                onClick: () => props.onChange(tab.id),
+                class: cm.cn(
+                  cm.tabsTrigger({
+                    variant: props.filled ? 'solid-rounded' : 'soft-rounded',
+                    size: 'md',
+                  }),
+                  active ? cm.fontWeight('semibold') : cm.fontWeight('medium'),
+                  cm.touchTargetCompact,
+                ),
+              },
+              [
+                h('span', { class: cm.flex({ align: 'center', gap: 'xs' }) }, [
+                  tab.icon,
+                  h('span', {}, [tab.label]),
+                  tab.count !== undefined
+                    ? h(
+                        'span',
+                        { class: cm.cn(cm.textSize('xs'), cm.fontWeight('medium')) },
+                        `(${tab.count.toLocaleString()})`,
+                      )
+                    : null,
+                ]),
+              ],
+            )
+          }),
+          ...defaultChildren,
+        ],
       )
+    }
   },
 })

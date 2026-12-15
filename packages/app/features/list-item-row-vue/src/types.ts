@@ -26,8 +26,10 @@ export interface ListItemRowClassNames {
 
 /** Props accepted by the {@link ListItemRow} component. */
 export interface ListItemRowProps {
+  /** Content to compose directly inside the row. */
+  children?: VNodeChild
   /** Title — first line. A prop or the same-named slot — both work. */
-  title: VNodeChild
+  title?: VNodeChild
   /** Optional second line (excerpt, description). A prop or the same-named slot — both work. */
   subtitle?: VNodeChild
   /** Optional third line (metadata — timestamps, counts, tags). A prop or the same-named slot — both work. */
@@ -91,4 +93,64 @@ export interface ListItemRowProps {
   className?: string
   /** Per-slot class name overrides. */
   classNames?: ListItemRowClassNames
+}
+
+/** Props for {@link ListItemRowLeading}. */
+export interface ListItemRowLeadingProps {
+  /** Region content. */
+  children?: VNodeChild
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link ListItemRowBody}. */
+export interface ListItemRowBodyProps {
+  /** Region content. */
+  children?: VNodeChild
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link ListItemRowTitle}. */
+export interface ListItemRowTitleProps {
+  /** Region content. */
+  children?: VNodeChild
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link ListItemRowSubtitle}. */
+export interface ListItemRowSubtitleProps {
+  /** Region content. */
+  children?: VNodeChild
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link ListItemRowMetadata}. */
+export interface ListItemRowMetadataProps {
+  /** Region content. */
+  children?: VNodeChild
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
+}
+
+/** Props for {@link ListItemRowActions}. */
+export interface ListItemRowActionsProps {
+  /** Region content. */
+  children?: VNodeChild
+  /** Extra classes on the region. */
+  className?: string
+  /** Identifier for the region element. */
+  dataMolId?: string
 }

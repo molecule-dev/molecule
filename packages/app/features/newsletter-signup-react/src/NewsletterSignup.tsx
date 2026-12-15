@@ -10,7 +10,7 @@ import { Box, FormArea, Text } from '@molecule/app-ui-react/elements'
 /** Props for {@link NewsletterSignup}. */
 export interface NewsletterSignupProps {
   /** Called with the email on submit. Return a Promise to block double-submit. */
-  onSubscribe: (email: string) => void | Promise<void>
+  onSubscribe?: (email: string) => void | Promise<void>
   /** Optional title above the form. */
   title?: ReactNode
   /** Optional supporting copy under the title. */
@@ -23,6 +23,8 @@ export interface NewsletterSignupProps {
   successContent?: ReactNode
   /** Layout — `'inline'` default (input + button on one row) or `'stacked'`. */
   layout?: 'inline' | 'stacked'
+  /** Additional fields or custom content rendered inside the form. */
+  children?: ReactNode
   /** Extra classes. */
   className?: string
 }
@@ -40,6 +42,7 @@ export function NewsletterSignup({
   buttonLabel,
   successContent,
   layout = 'inline',
+  children,
   className,
 }: NewsletterSignupProps): JSX.Element {
   const title = slot(titleProp)
@@ -61,7 +64,7 @@ export function NewsletterSignup({
     setSubmitting(true)
     setError(null)
     try {
-      await onSubscribe(email)
+      await onSubscribe?.(email)
       setSubmitted(true)
       setEmail('')
     } catch (err: unknown) {
@@ -116,6 +119,7 @@ export function NewsletterSignup({
             : (buttonLabel ?? t('newsletter.subscribe', {}, { defaultValue: 'Subscribe' }))}
         </Button>
       </Box>
+      {children}
       {error && (
         <Text as="p" className={cm.textSize('sm')}>
           {error}

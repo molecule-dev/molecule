@@ -13,7 +13,15 @@
  */
 
 import { fromByteArray } from 'base64-js'
-import { type Component, createEffect, createSignal, For, onCleanup, Show } from 'solid-js'
+import {
+  type Component,
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  onCleanup,
+  Show,
+} from 'solid-js'
 
 import {
   createBrowserFileInput,
@@ -22,7 +30,13 @@ import {
   type PickedFile,
 } from '@molecule/app-filesystem'
 import { warn } from '@molecule/app-logger'
-import { PresentWhileNode, ResolveNode, useTranslation } from '@molecule/app-solid'
+import {
+  PresentWhileNode,
+  rendersNode,
+  ResolveNode,
+  resolveNode,
+  useTranslation,
+} from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 import { ConfirmDialog, Icon } from '@molecule/app-ui-solid'
 
@@ -74,6 +88,15 @@ function reportSelectionError(error: unknown): void {
  * @returns The rendered image gallery editor.
  */
 export const ImageGalleryEditor: Component<ImageGalleryEditorProps> = (props) => {
+  const slotList = (): (string | null)[] => props.slots ?? []
+  const dropZoneTitle = createMemo(() => props.dropZoneTitle)
+  const dropZoneHint = createMemo(() => props.dropZoneHint)
+  const content = resolveNode(() => props.children)
+  const showPicker = (): boolean =>
+    props.slots !== undefined ||
+    dropZoneTitle() != null ||
+    dropZoneHint() != null ||
+    !rendersNode(content())
   const cm = getClassMap()
   const { t } = useTranslation()
   // Slot text is re-resolved through accessors so a locale switch re-renders
@@ -98,7 +121,7 @@ export const ImageGalleryEditor: Component<ImageGalleryEditorProps> = (props) =>
   let inputEl: HTMLInputElement | undefined
   let mounted = true
   const ownedPreviews = new Set<string>()
-  createEffect(() => releasePreviews(ownedPreviews, props.slots))
+  createEffect(() => releasePreviews(ownedPreviews, slotList()))
   onCleanup(() => {
     mounted = false
     releasePreviews(ownedPreviews, [])
@@ -114,7 +137,7 @@ export const ImageGalleryEditor: Component<ImageGalleryEditorProps> = (props) =>
     const previews = new Set<string>()
     const limit = maxImages()
     try {
-      const visible = props.slots.slice(0, Math.max(0, limit))
+      const visible = slotList().slice(0, Math.max(0, limit))
       const available =
         slot === null ? visible.filter((url) => url === null).length : Number(slot < visible.length)
       const urls = props.onPickFiles
@@ -124,7 +147,7 @@ export const ImageGalleryEditor: Component<ImageGalleryEditorProps> = (props) =>
         releasePreviews(previews, [])
         return
       }
-      const next = [...props.slots]
+      const next = [...slotList()]
       if (slot !== null) {
         next[slot] = urls[0] ?? null
       } else {
@@ -137,8 +160,8 @@ export const ImageGalleryEditor: Component<ImageGalleryEditorProps> = (props) =>
       const changed = next.slice(0, limit)
       releasePreviews(previews, changed)
       for (const url of previews) ownedPreviews.add(url)
-      props.onChange(changed)
-      releasePreviews(ownedPreviews, [...props.slots, ...changed])
+      props.onChange?.(changed)
+      releasePreviews(ownedPreviews, [...slotList(), ...changed])
     } catch (error) {
       for (const url of previews) ownedPreviews.delete(url)
       releasePreviews(previews, [])
@@ -190,7 +213,7 @@ export const ImageGalleryEditor: Component<ImageGalleryEditorProps> = (props) =>
    * @param index - The slot's position.
    */
   const handleSlotClick = (index: number): void => {
-    if (props.slots[index]) {
+    if (slotList()[index]) {
       setRemoveIndex(index)
     } else {
       openPicker(index)
@@ -211,7 +234,7 @@ export const ImageGalleryEditor: Component<ImageGalleryEditorProps> = (props) =>
   }
 
   return (
-    <section>
+    <section class={cm.cn(props.className) || undefined}>
       <ResolveNode node={props.header}>
         {(header, hasHeader) => (
           <ResolveNode node={props.counter}>
@@ -238,115 +261,117 @@ export const ImageGalleryEditor: Component<ImageGalleryEditorProps> = (props) =>
           </ResolveNode>
         )}
       </ResolveNode>
-      <div class={cm.cn(cm.grid({ cols: 12, gap: 'md', responsive: false }))}>
-        {/* Hero drop zone (spans 8/12). grid-column span, aspect ratio, corner
+      <Show when={showPicker()}>
+        <div class={cm.cn(cm.grid({ cols: 12, gap: 'md', responsive: false }))}>
+          {/* Hero drop zone (spans 8/12). grid-column span, aspect ratio, corner
             radius, and the dashed affordance border are ClassMap-can't-express
             (Rule 5); each uses a real theme token, never a hardcoded color. */}
-        {/* mol-bespoke-button: the role="button" is the keyboard a11y contract on
+          {/* mol-bespoke-button: the role="button" is the keyboard a11y contract on
             a bespoke 16:9 drop-zone surface, not a CTA — the dashed affordance
             border and tile radius are the documented ClassMap-can't-express
             cases (Rule 5); the button recipe's CTA chrome does not apply. */}
-        <div
-          role="button"
-          tabIndex={0}
-          data-mol-id="image-gallery-editor-dropzone"
-          onClick={() => openPicker(null)}
-          onKeyDown={(event) => activateWithKeyboard(event, () => openPicker(null))}
-          onDragOver={drop.onDragOver}
-          onDrop={drop.onDrop}
-          class={cm.cn(
-            cm.surfaceSecondary,
-            cm.flex({ direction: 'col', align: 'center', justify: 'center' }),
-            cm.cursorPointer,
-          )}
-          style={{
-            'grid-column': 'span 8 / span 8',
-            'aspect-ratio': '16 / 9',
-            'border-radius': SLOT_RADIUS,
-            border: '2px dashed var(--color-border)',
-          }}
-        >
           <div
+            role="button"
+            tabIndex={0}
+            data-mol-id="image-gallery-editor-dropzone"
+            onClick={() => openPicker(null)}
+            onKeyDown={(event) => activateWithKeyboard(event, () => openPicker(null))}
+            onDragOver={drop.onDragOver}
+            onDrop={drop.onDrop}
             class={cm.cn(
-              cm.w(16),
-              cm.h(16),
-              cm.bgWhite,
-              cm.roundedFull,
-              cm.flex({ align: 'center', justify: 'center' }),
-              cm.sp('mb', 4),
+              cm.surfaceSecondary,
+              cm.flex({ direction: 'col', align: 'center', justify: 'center' }),
+              cm.cursorPointer,
             )}
+            style={{
+              'grid-column': 'span 8 / span 8',
+              'aspect-ratio': '16 / 9',
+              'border-radius': SLOT_RADIUS,
+              border: '2px dashed var(--color-border)',
+            }}
           >
-            <Icon name="upload" size={28} className={cm.textPrimary} />
+            <div
+              class={cm.cn(
+                cm.w(16),
+                cm.h(16),
+                cm.bgWhite,
+                cm.roundedFull,
+                cm.flex({ align: 'center', justify: 'center' }),
+                cm.sp('mb', 4),
+              )}
+            >
+              <Icon name="upload" size={28} className={cm.textPrimary} />
+            </div>
+            <p class={cm.cn(cm.fontWeight('bold'))}>{dropZoneTitle() ?? title()}</p>
+            <p class={cm.cn(cm.textSize('sm'), cm.textMuted, cm.sp('mt', 1))}>
+              {dropZoneHint() ?? hint()}
+            </p>
           </div>
-          <p class={cm.cn(cm.fontWeight('bold'))}>{props.dropZoneTitle ?? title()}</p>
-          <p class={cm.cn(cm.textSize('sm'), cm.textMuted, cm.sp('mt', 1))}>
-            {props.dropZoneHint ?? hint()}
-          </p>
-        </div>
-        {/* Thumbnail slot grid (spans 4/12). */}
-        <div
-          class={cm.cn(cm.grid({ cols: 2, gap: 'md', responsive: false }))}
-          style={{ 'grid-column': 'span 4 / span 4' }}
-        >
-          <For each={props.slots}>
-            {(url, i) => (
-              <div
-                role="button"
-                tabIndex={0}
-                data-mol-id={`image-gallery-editor-slot-${i()}`}
-                aria-label={url ? removeImageLabel() : addImageLabel()}
-                onClick={() => handleSlotClick(i())}
-                onKeyDown={(event) => activateWithKeyboard(event, () => handleSlotClick(i()))}
-                class={cm.cn(cm.surfaceSecondary, cm.position('relative'), cm.cursorPointer)}
-                style={{
-                  'aspect-ratio': '1 / 1',
-                  'border-radius': SLOT_RADIUS,
-                  overflow: 'hidden',
-                }}
-              >
-                <Show
-                  when={url}
-                  fallback={
-                    <div
-                      class={cm.cn(
-                        cm.w('full'),
-                        cm.h('full'),
-                        cm.flex({ align: 'center', justify: 'center' }),
-                      )}
-                    >
-                      <Icon
-                        name={props.emptySlotIcon ?? 'image'}
-                        size={24}
-                        className={cm.textMuted}
-                      />
-                    </div>
-                  }
+          {/* Thumbnail slot grid (spans 4/12). */}
+          <div
+            class={cm.cn(cm.grid({ cols: 2, gap: 'md', responsive: false }))}
+            style={{ 'grid-column': 'span 4 / span 4' }}
+          >
+            <For each={props.slots}>
+              {(url, i) => (
+                <div
+                  role="button"
+                  tabIndex={0}
+                  data-mol-id={`image-gallery-editor-slot-${i()}`}
+                  aria-label={url ? removeImageLabel() : addImageLabel()}
+                  onClick={() => handleSlotClick(i())}
+                  onKeyDown={(event) => activateWithKeyboard(event, () => handleSlotClick(i()))}
+                  class={cm.cn(cm.surfaceSecondary, cm.position('relative'), cm.cursorPointer)}
+                  style={{
+                    'aspect-ratio': '1 / 1',
+                    'border-radius': SLOT_RADIUS,
+                    overflow: 'hidden',
+                  }}
                 >
-                  {/* object-fit + a steady dim are not in the ClassMap contract
+                  <Show
+                    when={url}
+                    fallback={
+                      <div
+                        class={cm.cn(
+                          cm.w('full'),
+                          cm.h('full'),
+                          cm.flex({ align: 'center', justify: 'center' }),
+                        )}
+                      >
+                        <Icon
+                          name={props.emptySlotIcon ?? 'image'}
+                          size={24}
+                          className={cm.textMuted}
+                        />
+                      </div>
+                    }
+                  >
+                    {/* object-fit + a steady dim are not in the ClassMap contract
                       (Rule 5). The dim lets the always-visible delete glyph read;
                       the affordance itself is always visible — it works on touch,
                       unlike the old hover-reveal. */}
-                  <img
-                    alt=""
-                    src={url ?? undefined}
-                    class={cm.cn(cm.w('full'), cm.h('full'))}
-                    style={{ 'object-fit': 'cover', opacity: 0.6 }}
-                  />
-                  <div
-                    class={cm.cn(
-                      cm.position('absolute'),
-                      cm.inset0,
-                      cm.flex({ align: 'center', justify: 'center' }),
-                    )}
-                  >
-                    <Icon name="trash" size={20} />
-                  </div>
-                </Show>
-              </div>
-            )}
-          </For>
+                    <img
+                      alt=""
+                      src={url ?? undefined}
+                      class={cm.cn(cm.w('full'), cm.h('full'))}
+                      style={{ 'object-fit': 'cover', opacity: 0.6 }}
+                    />
+                    <div
+                      class={cm.cn(
+                        cm.position('absolute'),
+                        cm.inset0,
+                        cm.flex({ align: 'center', justify: 'center' }),
+                      )}
+                    >
+                      <Icon name="trash" size={20} />
+                    </div>
+                  </Show>
+                </div>
+              )}
+            </For>
+          </div>
         </div>
-      </div>
+      </Show>
       <PresentWhileNode node={props.statusMessage}>
         {(statusMessage) => (
           <p
@@ -361,29 +386,32 @@ export const ImageGalleryEditor: Component<ImageGalleryEditorProps> = (props) =>
           hide — a raw `hidden` class never generates without an @source scan of
           THIS package. It is still `.click()`-triggered from the visible drop
           zone / slots. */}
-      <input
-        ref={(element) => {
-          inputEl = element
-        }}
-        type="file"
-        accept={IMAGE_ACCEPT}
-        onChange={chooser.onChange}
-        style={{ display: 'none' }}
-      />
-      <ConfirmDialog
-        open={removeIndex() !== null}
-        onClose={() => setRemoveIndex(null)}
-        title={removeTitle()}
-        description={removeMessage()}
-        onConfirm={() => {
-          const index = removeIndex()
-          if (index === null) return
-          const next = [...props.slots]
-          next[index] = null
-          props.onChange?.(next)
-          setRemoveIndex(null)
-        }}
-      />
+      <Show when={showPicker()}>
+        <input
+          ref={(element) => {
+            inputEl = element
+          }}
+          type="file"
+          accept={IMAGE_ACCEPT}
+          onChange={chooser.onChange}
+          style={{ display: 'none' }}
+        />
+        <ConfirmDialog
+          open={removeIndex() !== null}
+          onClose={() => setRemoveIndex(null)}
+          title={removeTitle()}
+          description={removeMessage()}
+          onConfirm={() => {
+            const index = removeIndex()
+            if (index === null) return
+            const next = [...slotList()]
+            next[index] = null
+            props.onChange?.(next)
+            setRemoveIndex(null)
+          }}
+        />
+      </Show>
+      {content()}
     </section>
   )
 }

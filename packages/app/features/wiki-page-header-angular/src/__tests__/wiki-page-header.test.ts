@@ -73,7 +73,14 @@ vi.mock('@molecule/app-ui-angular', async (importOriginal) => {
   }
 })
 
-const { WikiPageHeader } = await import('../wiki-page-header.component.js')
+const {
+  WikiPageHeader,
+  WikiPageHeaderActions,
+  WikiPageHeaderMain,
+  WikiPageHeaderMeta,
+  WikiPageHeaderTags,
+  WikiPageHeaderTitle,
+} = await import('../wiki-page-header.component.js')
 
 /** A mounted spec host: its DOM and a teardown. */
 interface Mounted {
@@ -94,13 +101,14 @@ interface Mounted {
  */
 async function mount(
   template: string,
-  component: Type<unknown>,
+  component: Type<unknown> | Type<unknown>[],
   props: Record<string, unknown> = {},
 ): Promise<Mounted> {
+  const imports = Array.isArray(component) ? component : [component]
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [component],
+    imports,
     changeDetection: ChangeDetectionStrategy.Eager,
     template,
   })(
@@ -193,5 +201,68 @@ describe('WikiPageHeader', () => {
   it('forwards className', async () => {
     const m = await render({ title: 'T', className: 'wph-cls' })
     expect(m.host.innerHTML).toContain('wph-cls')
+  })
+
+  it('renders children and merges className without requiring legacy props', async () => {
+    const m = await render(
+      { className: 'wph-custom' },
+      '<span data-custom>Custom wiki header</span>',
+    )
+    expect(m.host.innerHTML).toContain('wph-custom')
+    expect(m.host.innerHTML).toContain('data-custom=""')
+    expect(m.host.innerHTML).toContain('Custom wiki header')
+    expect(m.host.innerHTML).not.toContain('<h1')
+  })
+
+  it('renders children alongside legacy props', async () => {
+    const m = await render(
+      { title: 'Guide', className: 'wph-legacy' },
+      '<p data-extra-child>Extra notice</p>',
+    )
+    expect(m.host.innerHTML).toContain('wph-legacy')
+    expect(m.host.innerHTML).toContain('Guide')
+    expect(m.host.innerHTML).toContain('data-extra-child=""')
+    expect(m.host.innerHTML).toContain('Extra notice')
+  })
+
+  it('renders compound sub-components with children, className, and dataMolId', async () => {
+    const m = await mount(
+      `
+        <header mol-wiki-page-header [className]="'wph-composed'">
+          <div mol-wiki-page-header-main [className]="'wph-main'" [dataMolId]="'wph-main-id'">
+            <h1 mol-wiki-page-header-title [className]="'wph-title'" [dataMolId]="'wph-title-id'">API Reference</h1>
+            <div mol-wiki-page-header-actions [className]="'wph-actions'" [dataMolId]="'wph-actions-id'">
+              <button type="button">Share</button>
+            </div>
+          </div>
+          <div mol-wiki-page-header-meta [className]="'wph-meta'" [dataMolId]="'wph-meta-id'">
+            <span>v4</span>
+            <span mol-wiki-page-header-tags [className]="'wph-tags'" [dataMolId]="'wph-tags-id'">
+              <span>docs</span>
+            </span>
+          </div>
+        </header>
+      `,
+      [
+        WikiPageHeader as Type<unknown>,
+        WikiPageHeaderMain as Type<unknown>,
+        WikiPageHeaderTitle as Type<unknown>,
+        WikiPageHeaderActions as Type<unknown>,
+        WikiPageHeaderMeta as Type<unknown>,
+        WikiPageHeaderTags as Type<unknown>,
+      ],
+    )
+    mounted.push(m)
+    expect(m.host.innerHTML).toContain('wph-composed')
+    expect(m.host.innerHTML).toContain('data-mol-id="wph-main-id"')
+    expect(m.host.innerHTML).toContain('wph-main')
+    expect(m.host.innerHTML).toContain('data-mol-id="wph-title-id"')
+    expect(m.host.innerHTML).toContain('API Reference')
+    expect(m.host.innerHTML).toContain('data-mol-id="wph-actions-id"')
+    expect(m.host.innerHTML).toContain('Share')
+    expect(m.host.innerHTML).toContain('data-mol-id="wph-meta-id"')
+    expect(m.host.innerHTML).toContain('v4')
+    expect(m.host.innerHTML).toContain('data-mol-id="wph-tags-id"')
+    expect(m.host.innerHTML).toContain('docs')
   })
 })

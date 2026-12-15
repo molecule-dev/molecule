@@ -243,6 +243,7 @@ export const VoteCluster: Component<VoteClusterProps> = (props) => {
       >
         <DownArrow size={20} />
       </button>
+      {props.children}
     </div>
   )
 }

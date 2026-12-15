@@ -169,6 +169,101 @@ export const weatherCardFeature: FeatureCases = {
             { type: 'props', props: { region: null } },
           ],
         },
+        {
+          name: 'children alongside legacy content',
+          props: { locationName: 'Seattle', temperature: 58, className: 'parity-token' },
+          children: [{ tag: 'p', attrs: { 'data-extra': '' }, children: ['Rain expected'] }],
+        },
+        {
+          name: 'composed with children and compound sub-components',
+          props: { className: 'parity-token' },
+          children: [
+            {
+              component: 'WeatherCardHeader',
+              children: [
+                {
+                  tag: 'div',
+                  children: [
+                    { component: 'WeatherCardEyebrow', children: ['Right now'] },
+                    { component: 'WeatherCardTitle', children: ['Denver'] },
+                  ],
+                },
+              ],
+            },
+            {
+              component: 'WeatherCardBody',
+              children: [{ tag: 'span', children: ['72°F'] }],
+            },
+            {
+              component: 'WeatherCardMeta',
+              children: [{ tag: 'span', children: ['Feels like 70°'] }],
+            },
+            {
+              component: 'WeatherCardFooter',
+              children: [{ tag: 'span', children: ['Hourly forecast'] }],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      component: 'WeatherCardHeader',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'wc-header' },
+          children: [{ tag: 'span', children: ['Header content'] }],
+        },
+      ],
+    },
+    {
+      component: 'WeatherCardEyebrow',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'wc-eyebrow' },
+          children: ['Right now'],
+        },
+      ],
+    },
+    {
+      component: 'WeatherCardTitle',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'wc-title' },
+          children: ['Denver'],
+        },
+      ],
+    },
+    {
+      component: 'WeatherCardBody',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'wc-body' },
+          children: [{ tag: 'span', children: ['72°F'] }],
+        },
+      ],
+    },
+    {
+      component: 'WeatherCardMeta',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'wc-meta' },
+          children: [{ tag: 'span', children: ['Feels like 70°'] }],
+        },
+      ],
+    },
+    {
+      component: 'WeatherCardFooter',
+      cases: [
+        {
+          name: 'renders children with className and dataMolId',
+          props: { className: 'parity-token', dataMolId: 'wc-footer' },
+          children: [{ tag: 'span', children: ['Hourly forecast'] }],
+        },
       ],
     },
   ],

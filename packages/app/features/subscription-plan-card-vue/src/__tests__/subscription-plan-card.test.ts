@@ -71,11 +71,22 @@ vi.mock('@molecule/app-ui-vue', async (importOriginal) => {
   }
 })
 
-import { createApp, defineComponent, h } from 'vue'
+import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
 import { inlineStyleMismatch } from '@molecule/app-framework-conformance/ui'
 
 import { SubscriptionPlanCard } from '../SubscriptionPlanCard.js'
+import {
+  SubscriptionPlanCardAmount,
+  SubscriptionPlanCardBadge,
+  SubscriptionPlanCardDescription,
+  SubscriptionPlanCardFeatures,
+  SubscriptionPlanCardFooter,
+  SubscriptionPlanCardHeader,
+  SubscriptionPlanCardInterval,
+  SubscriptionPlanCardPrice,
+  SubscriptionPlanCardTitle,
+} from '../SubscriptionPlanCardParts.js'
 import type { SubscriptionPlanCardProps } from '../types.js'
 
 afterEach(() => {
@@ -87,12 +98,16 @@ afterEach(() => {
  * markup it produced.
  *
  * @param props - The card's props.
+ * @param slots - Optional named/default slots.
  * @returns The markup.
  */
-const render = (props: SubscriptionPlanCardProps): string => {
+const render = (
+  props: SubscriptionPlanCardProps,
+  slots?: Record<string, () => VNodeChild[]>,
+): string => {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp(defineComponent({ render: () => h(SubscriptionPlanCard, props) }))
+  const app = createApp(defineComponent({ render: () => h(SubscriptionPlanCard, props, slots) }))
   app.mount(host)
   const markup = host.innerHTML
   app.unmount()
@@ -173,5 +188,72 @@ describe('SubscriptionPlanCard', () => {
       className: 'spc-cls',
     })
     expect(markup).toContain('spc-cls')
+  })
+
+  it('renders children directly without requiring legacy props', () => {
+    const markup = render(
+      { className: 'spc-custom', recommended: true },
+      { default: () => [h('span', { 'data-custom': '' }, 'Custom plan')] },
+    )
+    expect(markup).toContain('spc-custom')
+    expect(markup).toContain('Custom plan')
+    expect(markup).not.toContain('<header')
+    expect(markup).not.toContain('<ul')
+  })
+
+  it('renders children alongside legacy content', () => {
+    const markup = render(
+      { name: 'Pro', price: '$19', features: ['Unlimited'] },
+      { default: () => [h('em', { 'data-extra': '' }, 'Billed annually')] },
+    )
+    expect(markup).toContain('Pro')
+    expect(markup).toContain('Billed annually')
+  })
+
+  it('renders compound sub-components with children and className', () => {
+    const markup = render(
+      { className: 'spc-root' },
+      {
+        default: () => [
+          h(SubscriptionPlanCardHeader, { className: 'spc-hdr', dataMolId: 'hdr' }, () => [
+            h(SubscriptionPlanCardBadge, { className: 'spc-bdg', dataMolId: 'bdg' }, () => [
+              'Popular',
+            ]),
+            h(SubscriptionPlanCardTitle, { className: 'spc-ttl', dataMolId: 'ttl' }, () => ['Pro']),
+            h(SubscriptionPlanCardDescription, { className: 'spc-desc', dataMolId: 'desc' }, () => [
+              'For teams',
+            ]),
+          ]),
+          h(SubscriptionPlanCardPrice, { className: 'spc-pr', dataMolId: 'pr' }, () => [
+            h(SubscriptionPlanCardAmount, { className: 'spc-amt', dataMolId: 'amt' }, () => [
+              '$19',
+            ]),
+            h(SubscriptionPlanCardInterval, { className: 'spc-int', dataMolId: 'int' }, () => [
+              '/mo',
+            ]),
+          ]),
+          h(SubscriptionPlanCardFeatures, { className: 'spc-feat', dataMolId: 'feat' }, () => [
+            h('li', 'Unlimited'),
+          ]),
+          h(SubscriptionPlanCardFooter, { className: 'spc-ftr', dataMolId: 'ftr' }, () => [
+            'Choose',
+          ]),
+        ],
+      },
+    )
+    for (const token of [
+      'spc-hdr',
+      'spc-bdg',
+      'spc-ttl',
+      'spc-desc',
+      'spc-pr',
+      'spc-amt',
+      'spc-int',
+      'spc-feat',
+      'spc-ftr',
+      'For teams',
+    ]) {
+      expect(markup).toContain(token)
+    }
   })
 })

@@ -39,7 +39,7 @@
   import { useCoarsePointer } from '../hooks/useViewport.js'
   import Icon from './Icon.svelte'
 
-  let { activity, onActivityClick }: ActivityCardProps = $props()
+  let { activity, onActivityClick, children, className }: ActivityCardProps = $props()
 
   const { t, locale } = useTranslation()
   const cm = $derived(getClassMap())
@@ -144,7 +144,7 @@
   data-activity-type={activity.type}
   data-activity-status={activity.status}
   aria-label={t('ide.activity.cardAria', undefined, { defaultValue: 'View captured activity' })}
-  class={cm.cn(cm.textSize('xs'), cm.w('full'))}
+  class={cm.cn(cm.textSize('xs'), cm.w('full'), className)}
   style={rootStyle}
   onclick={() => onActivityClick?.(activity)}
   {onmouseenter}
@@ -161,5 +161,5 @@
   </span>
   <span data-mol-id={`activity-status-${activity.id}`} style={pillStyle}>
     {statusText}
-  </span>
+  </span>{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </button>

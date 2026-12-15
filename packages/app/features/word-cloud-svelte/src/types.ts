@@ -5,6 +5,8 @@
  * @module
  */
 
+import type { Snippet } from 'svelte'
+
 /** A single word datum: text + numeric weight + optional explicit color. */
 export interface Word {
   /** The word text. */
@@ -61,4 +63,6 @@ export interface WordCloudProps {
   ariaLabel?: string
   /** Extra classes merged onto the SVG root via `cm.cn`. */
   className?: string
+  /** Optional composable SVG child content rendered inside the SVG after the words. */
+  children?: Snippet | string
 }

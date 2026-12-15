@@ -183,6 +183,7 @@ export const LoyaltyTierBadge: Component<LoyaltyTierBadgeProps> = (props) => {
             </span>
           )
         )}
+        {props.children}
       </div>
     </div>
   )

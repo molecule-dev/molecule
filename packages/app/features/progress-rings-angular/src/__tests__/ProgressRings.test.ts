@@ -67,13 +67,17 @@ interface Mounted {
  * @param props - The props object the template reads as `p['rings']` etc.
  * @returns The mounted host.
  */
-async function mount(component: Type<unknown>, props: Record<string, unknown>): Promise<Mounted> {
+async function mount(
+  component: Type<unknown>,
+  props: Record<string, unknown>,
+  template = TEMPLATE,
+): Promise<Mounted> {
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
     imports: [component],
     changeDetection: ChangeDetectionStrategy.Eager,
-    template: TEMPLATE,
+    template,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -112,8 +116,8 @@ afterEach(async () => {
  * @param props - The component props.
  * @returns The mount container.
  */
-async function render(props: Record<string, unknown>): Promise<HTMLElement> {
-  const mounted = await mount(ProgressRings, props)
+async function render(props: Record<string, unknown>, template?: string): Promise<HTMLElement> {
+  const mounted = await mount(ProgressRings, props, template)
   teardowns.push(mounted.destroy)
   return mounted.host
 }
@@ -294,6 +298,26 @@ describe('<ProgressRings>', () => {
       const container = await render({ rings: [{ value: 1, max: 2, color: '#a' }] })
       const arc = container.querySelectorAll('circle')[1]
       expect(arc?.getAttribute('stroke-linecap')).toBe('round')
+    })
+  })
+
+  describe('composability', () => {
+    it('renders children inside the root SVG', async () => {
+      const container = await render(
+        { rings: [{ value: 1, max: 2, color: '#a' }] },
+        `<svg mol-progress-rings [rings]="p['rings']"><svg:text data-testid="ring-overlay">50%</svg:text></svg>`,
+      )
+      const svg = container.querySelector('svg')
+      const child = svg?.querySelector('[data-testid="ring-overlay"]')
+      expect(child?.textContent).toBe('50%')
+    })
+
+    it('merges className onto the root element', async () => {
+      const container = await render({
+        className: 'custom-rings',
+        rings: [{ value: 1, max: 2, color: '#a' }],
+      })
+      expect(container.querySelector('svg')?.getAttribute('class')).toContain('custom-rings')
     })
   })
 })

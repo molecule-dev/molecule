@@ -82,6 +82,7 @@ export const StatusTimeline: Component<StatusTimelineProps> = (props) => {
           )
         }}
       </For>
+      {props.children}
     </ol>
   )
 }

@@ -49,7 +49,7 @@ import type { RelativeTimeProps } from './types.js'
     '[attr.title]': 'title()',
     '[class]': 'className ?? null',
   },
-  template: '{{ text() }}',
+  template: '{{ text() }}<ng-content></ng-content>',
 })
 export class RelativeTime implements RelativeTimeProps, OnChanges, OnInit, OnDestroy {
   /** ISO string, Date, or epoch ms. */

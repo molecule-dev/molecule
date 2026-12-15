@@ -83,7 +83,9 @@ export const ShareLinkCard: Component<ShareLinkCardProps> = (props) => {
             </ResolveNode>
           )}
         </ResolveNode>
-        <CopyLinkField value={props.url} />
+        <Show when={props.url != null}>
+          <CopyLinkField value={props.url!} />
+        </Show>
         {/* React's `showQR && qr && …`: the qr slot is read (and created) only while showQR. */}
         <Show when={props.showQR}>
           <PresentWhileNode node={props.qr}>
@@ -109,6 +111,7 @@ export const ShareLinkCard: Component<ShareLinkCardProps> = (props) => {
             />
           </div>
         )}
+        {props.children}
       </div>
     </Card>
   )

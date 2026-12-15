@@ -5,7 +5,7 @@
  * assertions, rendered with a real mount (jsdom) and a mocked ClassMap/i18n
  * provider.
  */
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // A ClassMap proxy echoing each accessed member back as its token, so tests can
@@ -280,5 +280,18 @@ describe('<ReadingProgressBar>', () => {
     const removedResize = removeSpy.mock.calls.some(([type]) => type === 'resize')
     expect(removedScroll).toBe(true)
     expect(removedResize).toBe(true)
+  })
+
+  it('renders children inside the progressbar', () => {
+    const children = createRawSnippet(() => ({
+      render: () => '<span data-testid="progress-label">Reading</span>',
+    }))
+    renderBar({ children })
+    expect(bar().querySelector('[data-testid="progress-label"]')?.textContent).toBe('Reading')
+  })
+
+  it('merges className onto the root element', () => {
+    renderBar({ className: 'custom-rpb' })
+    expect(bar().getAttribute('class')).toContain('custom-rpb')
   })
 })

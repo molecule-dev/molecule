@@ -26,6 +26,8 @@ export interface DrawingToolbarProps {
   orientation?: 'horizontal' | 'vertical'
   /** Extra classes. */
   className?: string
+  /** Extra controls rendered after the tool buttons. */
+  children?: ReactNode
 }
 
 const DEFAULT_TOOLS: DrawingTool[] = [
@@ -52,6 +54,7 @@ export function DrawingToolbar({
   extras,
   orientation = 'horizontal',
   className,
+  children,
 }: DrawingToolbarProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -80,6 +83,7 @@ export function DrawingToolbar({
         </Button>
       ))}
       {extras}
+      {children}
     </Box>
   )
 }

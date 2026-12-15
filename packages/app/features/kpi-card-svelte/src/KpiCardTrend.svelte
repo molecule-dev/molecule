@@ -9,7 +9,14 @@
 
   import type { KpiCardTrendProps, KpiTrendDirection } from './types.js'
 
-  let { delta, direction, suffix = '%', className }: KpiCardTrendProps = $props()
+  let {
+    delta,
+    direction,
+    suffix = '%',
+    className,
+    children,
+    dataMolId,
+  }: KpiCardTrendProps = $props()
 
   const cm = $derived(getClassMap())
   const effectiveDirection = $derived<KpiTrendDirection>(
@@ -29,7 +36,8 @@
   )
 </script>
 
-<span class={trendClass}>
+<span class={trendClass} data-mol-id={dataMolId}>
   <span aria-hidden="true">{arrow}</span>
   <span>{amount}</span>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children != null}{children}{/if}
 </span>

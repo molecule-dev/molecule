@@ -37,7 +37,7 @@ export const DefinitionList: Component<DefinitionListProps> = (props) => {
         props.className,
       )}
     >
-      {props.fields.map((field) => (
+      {props.fields?.map((field) => (
         <div class={cm.stack(0 as const)}>
           <dt
             class={cm.cn(
@@ -52,6 +52,7 @@ export const DefinitionList: Component<DefinitionListProps> = (props) => {
           <dd class={cm.textSize('sm')}>{field.value}</dd>
         </div>
       ))}
+      {props.children}
     </dl>
   )
 }

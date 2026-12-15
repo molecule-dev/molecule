@@ -77,8 +77,10 @@ export const PlanUpdated = defineComponent({
       type: Boolean,
       default: true,
     },
+    children: null,
+    className: String,
   },
-  setup(props: PlanUpdatedProps) {
+  setup(props: PlanUpdatedProps, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const { state } = useAuth()
@@ -90,19 +92,38 @@ export const PlanUpdated = defineComponent({
     })
 
     return (): VNode => {
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children != null
+          ? [props.children]
+          : []
+
       if (!state.value.initialized || verification.status.value === 'verifying') {
         return h(
           Flex,
-          { align: 'center', justify: 'center', className: cm.sp('py', 12) },
-          { default: () => [h(Spinner)] },
+          {
+            align: 'center',
+            justify: 'center',
+            className: cm.cn(cm.sp('py', 12), props.className),
+          },
+          { default: () => [h(Spinner), ...defaultChildren] },
         )
       }
+
+      const pageClasses = cm.cn(
+        cm.maxW('xl'),
+        cm.mxAuto,
+        cm.textCenter,
+        cm.sp('px', 6),
+        cm.sp('py', 16),
+        props.className,
+      )
 
       if (verification.status.value === 'failed') {
         return h(
           'section',
           {
-            class: cm.cn(cm.maxW('xl'), cm.mxAuto, cm.textCenter, cm.sp('px', 6), cm.sp('py', 16)),
+            class: pageClasses,
             'data-mol-id': 'plan-updated-page',
           },
           [
@@ -128,6 +149,7 @@ export const PlanUpdated = defineComponent({
                 default: () => [t('planUpdated.retry', undefined, { defaultValue: 'Try again' })],
               },
             ),
+            ...defaultChildren,
           ],
         )
       }
@@ -135,7 +157,7 @@ export const PlanUpdated = defineComponent({
       return h(
         'section',
         {
-          class: cm.cn(cm.maxW('xl'), cm.mxAuto, cm.textCenter, cm.sp('px', 6), cm.sp('py', 16)),
+          class: pageClasses,
           'data-mol-id': 'plan-updated-page',
         },
         [
@@ -257,6 +279,7 @@ export const PlanUpdated = defineComponent({
                   },
                 ),
               ]),
+          ...defaultChildren,
         ],
       )
     }

@@ -73,7 +73,7 @@ export const NodeEditorRadioGroup: Component<NodeEditorRadioGroupProps<string>> 
   })
 
   return (
-    <div role="radiogroup" class={cm.cn(cm.grid({ cols: 1, gap: 2 }))}>
+    <div role="radiogroup" class={cm.cn(cm.grid({ cols: 1, gap: 2 }), props.className)}>
       <For each={optionValues()}>
         {(value) => {
           const option = (): NodeEditorRadioOption<string> => optionByValue().get(value)!
@@ -130,6 +130,7 @@ export const NodeEditorRadioGroup: Component<NodeEditorRadioGroupProps<string>> 
           )
         }}
       </For>
+      {props.children}
     </div>
   )
 }

@@ -9,11 +9,12 @@
  */
 
 import '@molecule/app-framework-conformance/ui/setup'
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { HttpClient, HttpResponse } from '@molecule/app-http'
 import { createMemoryRouter } from '@molecule/app-routing'
+import { getClassMap } from '@molecule/app-ui'
 
 import type {
   NotificationsPageItem,
@@ -162,6 +163,16 @@ afterEach(() => {
 })
 
 describe('<NotificationsPage>', () => {
+  it('renders children after the page content and merges className on the section', () => {
+    const children = createRawSnippet(() => ({ render: () => '<strong>Extra content</strong>' }))
+    renderPage(buildMockHttpClient(), { children, className: 'custom-page' })
+    const page = document.querySelector('[data-mol-id="notifications-page"]')
+    expect(page?.tagName).toBe('SECTION')
+    expect(page?.lastElementChild?.textContent).toBe('Extra content')
+    expect(page?.classList.contains('custom-page')).toBe(true)
+    expect(page?.classList.contains(getClassMap().maxW('4xl'))).toBe(true)
+  })
+
   it('hits the default endpoint with limit/offset and renders items', async () => {
     const get = vi.fn().mockResolvedValue(ok(makeResult(SAMPLE_ITEMS)))
     const client = buildMockHttpClient({ get })

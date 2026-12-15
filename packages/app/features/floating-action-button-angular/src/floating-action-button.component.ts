@@ -54,7 +54,7 @@ const CORNER = {
   hostDirectives: [MolPlacement],
   inputs: ['icon', 'label', 'onClick', 'href', 'position', 'size', 'showTooltip', 'className'],
   // prettier-ignore
-  template: `@if (isLink()) {<a #linkRoot [molLink]="href ?? ''" [attr.aria-label]="ariaLabel()" [attr.title]="titleAttr()" [attr.class]="commonClass()" [style]="rootStyleText()"><span data-icon-anchor></span></a>} @else {<button #buttonRoot type="button" [attr.aria-label]="ariaLabel()" [attr.title]="titleAttr()" [attr.class]="commonClass()" [style]="rootStyleText()" (click)="onClick?.($event)"><span data-icon-anchor></span></button>}<span #iconCapture style="display: none"><ng-content select="[slot=icon]"></ng-content></span>`,
+  template: `@if (isLink()) {<a #linkRoot [molLink]="href ?? ''" [attr.aria-label]="ariaLabel()" [attr.title]="titleAttr()" [attr.class]="commonClass()" [style]="rootStyleText()"><span data-icon-anchor></span><span data-children-anchor></span></a>} @else {<button #buttonRoot type="button" [attr.aria-label]="ariaLabel()" [attr.title]="titleAttr()" [attr.class]="commonClass()" [style]="rootStyleText()" (click)="onClick?.($event)"><span data-icon-anchor></span><span data-children-anchor></span></button>}<span #iconCapture style="display: none"><ng-content select="[slot=icon]"></ng-content></span><span #childrenCapture style="display: none"><ng-content></ng-content></span>`,
 })
 export class FloatingActionButton {
   /** Icon — projected `[slot=icon]` content (an input cannot carry a node). */
@@ -76,6 +76,8 @@ export class FloatingActionButton {
 
   /** The icon slot's capture span (kept out of the DOM; its content is the icon). */
   @ViewChild('iconCapture') iconCapture?: ElementRef<HTMLSpanElement>
+  /** The default children capture span (kept out of the DOM; its content is projected into the root). */
+  @ViewChild('childrenCapture') childrenCapture?: ElementRef<HTMLSpanElement>
 
   /** The `<a>` root, while `href` is set. */
   @ViewChild('linkRoot') private linkRoot?: ElementRef<HTMLElement>
@@ -93,6 +95,8 @@ export class FloatingActionButton {
 
   /** The icon anchor, kept once it leaves the DOM so later content is placed too. */
   private anchor: HTMLElement | null = null
+  /** The default children anchor, kept once it leaves the DOM so later content is placed too. */
+  private childrenAnchor: HTMLElement | null = null
 
   constructor() {
     // React's root is the `<a>`/`<button>` itself: it renders in front of the host's place
@@ -173,23 +177,53 @@ export class FloatingActionButton {
   }
 
   /**
-   * Places the icon slot's content into the current root — React renders
-   * `{icon}` bare there. Runs on every placement so a branch switch
-   * (button ↔ link) that re-created the root gets the content again. The root is
-   * found through its template ref, not the host: the root stands beside the
-   * host, not inside it.
+   * Places one capture span's projected content before its anchor inside the root
+   * and detaches both the anchor and the capture span.
+   *
+   * @param root - The rendered `<a>` or `<button>` root.
+   * @param selector - Selector for the anchor inside `root`.
+   * @param savedAnchor - Previously cached anchor element for this slot.
+   * @param capture - Capture span holding projected content.
+   * @returns The active anchor element.
    */
-  private placeIcon(): void {
-    const root = (this.linkRoot?.nativeElement ?? this.buttonRoot?.nativeElement) as
-      HTMLElement | undefined
-    const anchor = root?.querySelector<HTMLElement>('[data-icon-anchor]') ?? this.anchor
-    const capture = this.iconCapture?.nativeElement
-    if (!root || !anchor || !capture) return
-    this.anchor = anchor
+  private placeSlot(
+    root: HTMLElement,
+    selector: string,
+    savedAnchor: HTMLElement | null,
+    capture: HTMLElement | undefined,
+  ): HTMLElement | null {
+    const anchor = root.querySelector<HTMLElement>(selector) ?? savedAnchor
+    if (!anchor || !capture) return savedAnchor
     if (anchor.parentNode === null) setElementPresent(anchor, true)
     const parent = anchor.parentElement
     if (parent) placeContent(capture, parent, anchor)
     setElementPresent(anchor, false)
     setElementPresent(capture, false)
+    return anchor
+  }
+
+  /**
+   * Places the icon slot's content and default children into the current root —
+   * React renders `{icon}{children}` bare there. Runs on every placement so a
+   * branch switch (button ↔ link) that re-created the root gets the content
+   * again. The root is found through its template ref, not the host: the root
+   * stands beside the host, not inside it.
+   */
+  private placeIcon(): void {
+    const root = (this.linkRoot?.nativeElement ?? this.buttonRoot?.nativeElement) as
+      HTMLElement | undefined
+    if (!root) return
+    this.anchor = this.placeSlot(
+      root,
+      '[data-icon-anchor]',
+      this.anchor,
+      this.iconCapture?.nativeElement,
+    )
+    this.childrenAnchor = this.placeSlot(
+      root,
+      '[data-children-anchor]',
+      this.childrenAnchor,
+      this.childrenCapture?.nativeElement,
+    )
   }
 }

@@ -52,4 +52,11 @@ export interface DayTimelineProps {
   dataMolId?: string
   /** Extra classes appended via the ClassMap `cn()` helper. */
   className?: string
+  /**
+   * Extra content inside the timeline's root, after the event rail (a legend,
+   * an add-event row). In Angular it is projected content (an input cannot
+   * carry a node): write it between the host element's tags. Omitted: nothing
+   * extra renders.
+   */
+  children?: unknown
 }

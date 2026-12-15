@@ -8,8 +8,10 @@
  * @module
  */
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { getClassMap } from '@molecule/app-ui'
 
 import type { Badge, BadgeShelfProps } from '../types.js'
 
@@ -96,6 +98,25 @@ afterEach(async () => {
 })
 
 describe('<BadgeShelf>', () => {
+  it('renders children and merges className on the badge shelf', () => {
+    const children = createRawSnippet(() => ({ render: () => '<li>Custom badge</li>' }))
+    const container = render({
+      badges: sampleBadges.slice(0, 1),
+      className: 'composed-shelf',
+      children,
+    })
+    const shelf = container.querySelector('[data-mol-id="badge-shelf"]')
+    expect(shelf?.className).toBe(
+      `${getClassMap().flex({ align: 'center', gap: 'xs' })} composed-shelf`,
+    )
+    expect(shelf?.querySelector('[data-mol-id="badge-shelf-item"]')).toBeInstanceOf(HTMLElement)
+    expect(shelf?.lastElementChild?.textContent).toBe('Custom badge')
+
+    const customOnly = render({ badges: [], className: 'composed-shelf', children })
+    expect(customOnly.firstElementChild?.children).toHaveLength(1)
+    expect(customOnly.firstElementChild?.lastElementChild?.textContent).toBe('Custom badge')
+  })
+
   it('returns null when no badges are supplied', () => {
     expect(render({ badges: [] }).firstElementChild).toBeNull()
   })

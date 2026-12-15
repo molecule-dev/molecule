@@ -295,6 +295,7 @@ export const TraceWaterfall = defineComponent({
     selectedSpanId: String,
     onSpanClick: Function as PropType<(span: Span) => void>,
     emptyState: null,
+    children: null,
     className: String,
   },
   setup(props, { slots }) {
@@ -328,6 +329,11 @@ export const TraceWaterfall = defineComponent({
       const ariaLabel = t('traceWaterfall.aria.label', undefined, {
         defaultValue: 'Distributed trace waterfall',
       })
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
 
       return h(
         'div',
@@ -361,6 +367,7 @@ export const TraceWaterfall = defineComponent({
               ),
             ),
           ),
+          ...defaultChildren,
         ],
       )
     }

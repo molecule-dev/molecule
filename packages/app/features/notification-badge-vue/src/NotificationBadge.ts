@@ -26,6 +26,7 @@ import { variantBackground } from './variantBackground.js'
 export const NotificationBadge = defineComponent({
   name: 'NotificationBadge',
   props: {
+    children: null,
     count: { type: Number, required: true },
     hideOnZero: { type: Boolean, default: true },
     max: { type: Number, default: 99 },
@@ -35,7 +36,7 @@ export const NotificationBadge = defineComponent({
     },
     className: { type: String, default: undefined },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
 
     return (): VNode | null => {
@@ -56,7 +57,7 @@ export const NotificationBadge = defineComponent({
           ),
           style: { minWidth: '20px', height: '20px' },
         },
-        display,
+        [display, ...(slots.default?.() ?? (props.children == null ? [] : [props.children]))],
       )
     }
   },

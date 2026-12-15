@@ -265,4 +265,42 @@ describe('<DayTimeline>', () => {
     expect(container.querySelector('[role="list"]')).not.toBeNull()
     expect(container.querySelectorAll('[role="listitem"]')).toHaveLength(1)
   })
+
+  it('renders children inside the list root, after the event rail', () => {
+    const container = mount(() => (
+      <DayTimeline events={[{ id: 'a', title: 'A', startHour: 9, endHour: 10 }]}>
+        <span data-child="legend">Legend</span>
+      </DayTimeline>
+    ))
+    const root = container.querySelector('[data-mol-id="day-timeline"]') as HTMLElement
+    const child = container.querySelector('[data-child="legend"]') as HTMLElement
+    expect(child.textContent).toBe('Legend')
+    // A direct child of the root, right after the rail: nothing wraps it.
+    expect(child.parentElement).toBe(root)
+    expect(child.previousElementSibling).toBe(
+      root.querySelector('[data-mol-id="day-timeline-rail"]'),
+    )
+    expect(root.lastElementChild).toBe(child)
+  })
+
+  it('adds no node when children are omitted', () => {
+    const rootOf = (container: HTMLElement): HTMLElement =>
+      container.querySelector('[data-mol-id="day-timeline"]') as HTMLElement
+    const plain = mount(() => <DayTimeline events={[]} />)
+    const withChild = mount(() => (
+      <DayTimeline events={[]}>
+        <span data-child="legend">Legend</span>
+      </DayTimeline>
+    ))
+    // Take the child away again: what is left is exactly a render without
+    // children (no wrapper, no placeholder, no stray whitespace).
+    withChild.querySelector('[data-child="legend"]')?.remove()
+    expect(rootOf(withChild).innerHTML).toBe(rootOf(plain).innerHTML)
+  })
+
+  it('merges className onto the list root', () => {
+    const container = mount(() => <DayTimeline events={[]} className="dt-extra" />)
+    const root = container.querySelector('[data-mol-id="day-timeline"]') as HTMLElement
+    expect(root.className.split(/\s+/)).toContain('dt-extra')
+  })
 })

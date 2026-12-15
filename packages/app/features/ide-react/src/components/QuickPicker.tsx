@@ -25,6 +25,7 @@ import type { QuickPickerProps } from '../types.js'
  * @returns The quick picker element.
  */
 export function QuickPicker({
+  children,
   items,
   placeholder,
   onSelect,
@@ -225,6 +226,7 @@ export function QuickPicker({
             </button>
           ))}
       </div>
+      {children}
     </Modal>
   )
 }

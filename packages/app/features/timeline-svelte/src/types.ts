@@ -33,6 +33,8 @@ export interface TimelineProps {
   renderDateSeparator?: Snippet<[TimelineEventData, TimelineEventData | undefined]>
   /** Rendered when there are no events. */
   emptyState?: string | number | Snippet
+  /** Optional custom content rendered inside the timeline container. */
+  children?: Snippet | string
   /** Extra classes on the outer wrapper. */
   className?: string
 }
@@ -43,6 +45,8 @@ export interface TimelineEventProps {
   event: TimelineEventData
   /** Whether this is the last event in the list (suppresses the connector). */
   isLast?: boolean
+  /** Optional custom content rendered inside the event body column. */
+  children?: Snippet | string
   /** Extra classes. */
   className?: string
 }
@@ -53,6 +57,8 @@ export interface TimelineRailProps {
   marker?: string | number | Snippet
   /** Whether to render the vertical connector below the marker. Defaults to `true`. */
   connector?: boolean
+  /** Optional custom marker content rendered when `marker` is omitted (or alongside it). */
+  children?: Snippet | string
   /** Extra classes on the outer wrapper. */
   className?: string
 }

@@ -26,7 +26,7 @@ import type { Badge } from './types.js'
  * full list.
  *
  * @param props - Component props (see `BadgeShelfProps`).
- * @returns The rendered shelf, or `null` if no badges are supplied.
+ * @returns The rendered shelf when badges or children are supplied.
  */
 export const BadgeShelf = defineComponent({
   name: 'BadgeShelf',
@@ -40,9 +40,10 @@ export const BadgeShelf = defineComponent({
       type: Function as PropType<((badge: Badge | null) => void) | undefined>,
       default: undefined,
     },
+    children: null,
     className: String,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -69,11 +70,17 @@ export const BadgeShelf = defineComponent({
           )
 
     return (): VNode | null => {
-      if (!props.badges || props.badges.length === 0) return null
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
+      const badgeCount = props.badges?.length ?? 0
+      if (badgeCount === 0 && defaultChildren.length === 0) return null
 
       const limit = props.limit ?? 5
-      const visible = props.badges.slice(0, limit)
-      const overflow = Math.max(0, props.badges.length - visible.length)
+      const visible = (props.badges ?? []).slice(0, limit)
+      const overflow = Math.max(0, badgeCount - visible.length)
       const interactive = typeof props.onClick === 'function'
 
       /**
@@ -98,7 +105,7 @@ export const BadgeShelf = defineComponent({
           'data-mol-id': 'badge-shelf',
           'aria-label': t(
             'badgeShelf.aria',
-            { count: props.badges.length },
+            { count: badgeCount },
             { defaultValue: '{{count}} badges earned' },
           ),
         },
@@ -173,6 +180,7 @@ export const BadgeShelf = defineComponent({
                 ),
               ]
             : []),
+          ...defaultChildren,
         ],
       )
     }

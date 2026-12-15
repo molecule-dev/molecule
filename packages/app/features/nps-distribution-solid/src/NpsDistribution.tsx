@@ -150,6 +150,7 @@ export const NpsDistribution: Component<NpsDistributionProps> = (props) => {
           </span>
         </div>
       </Show>
+      {props.children}
     </div>
   )
 }

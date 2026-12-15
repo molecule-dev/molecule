@@ -8,7 +8,7 @@
  */
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp, defineComponent, h, nextTick, ref } from 'vue'
+import { createApp, defineComponent, h, nextTick, ref, type VNodeChild } from 'vue'
 
 import { copyTextWithFallback } from '@molecule/app-clipboard'
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
@@ -62,6 +62,12 @@ interface GridOptions {
   columns?: number
   /** Records every committed edit. */
   spy?: (ref: string, value: unknown) => void
+  /** Optional extra root classes. */
+  className?: string
+  /** Optional children prop. */
+  children?: VNodeChild
+  /** Optional default slot. */
+  slot?: () => VNodeChild[]
 }
 
 /**
@@ -83,12 +89,12 @@ async function mountGrid(options: GridOptions = {}): Promise<{
     setup() {
       const cells = ref<CellMap>(new Map(options.initialCells ?? new Map()))
       const selection = ref<SpreadsheetSelection>({ r1: 0, c1: 0, r2: 0, c2: 0 })
-      return () =>
-        h(SpreadsheetGrid, {
+      return () => {
+        const gridProps = {
           rows: options.rows ?? 5,
           columns: options.columns ?? 5,
           cells: cells.value,
-          onCellChange: (ref, value) => {
+          onCellChange: (ref: string, value: string | number | boolean | null) => {
             options.spy?.(ref, value)
             const next = new Map(cells.value)
             if (value === null) next.delete(ref)
@@ -96,7 +102,7 @@ async function mountGrid(options: GridOptions = {}): Promise<{
             cells.value = next
           },
           selection: selection.value,
-          onSelectionChange: (next) => {
+          onSelectionChange: (next: SpreadsheetSelection) => {
             selection.value = next
           },
           frozenRows: options.frozenRows,
@@ -105,7 +111,13 @@ async function mountGrid(options: GridOptions = {}): Promise<{
           viewportHeight: 200,
           cellWidth: 80,
           cellHeight: 24,
-        })
+          className: options.className,
+          children: options.children,
+        }
+        return options.slot
+          ? h(SpreadsheetGrid, gridProps, { default: options.slot })
+          : h(SpreadsheetGrid, gridProps)
+      }
     },
   })
 
@@ -469,6 +481,32 @@ describe('<SpreadsheetGrid> keyboard focus (a11y)', () => {
     // in-cell editor for the selected cell.
     await fire(a1, new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     expect(container.querySelector('[data-mol-id="spreadsheet-grid-editor-A1"]')).not.toBeNull()
+    unmount()
+  })
+})
+
+describe('<SpreadsheetGrid> composability', () => {
+  it('merges className onto the grid root', async () => {
+    const { container, unmount } = await mountGrid({
+      rows: 3,
+      columns: 3,
+      className: 'custom-grid-cls',
+    })
+    const grid = container.querySelector('[role="grid"]')!
+    expect(grid.className).toContain('custom-grid-cls')
+    unmount()
+  })
+
+  it('renders children inside the grid container', async () => {
+    const { container, unmount } = await mountGrid({
+      rows: 3,
+      columns: 3,
+      slot: () => [h('div', { 'data-testid': 'grid-overlay' }, 'Grid overlay')],
+    })
+    const grid = container.querySelector('[role="grid"]')!
+    const overlay = grid.querySelector('[data-testid="grid-overlay"]')
+    expect(overlay).not.toBeNull()
+    expect(overlay?.textContent).toBe('Grid overlay')
     unmount()
   })
 })

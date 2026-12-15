@@ -8,7 +8,7 @@
  * @module
  */
 
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // A ClassMap proxy echoing each accessed member back as its token (e.g.
@@ -110,6 +110,18 @@ describe('defaultLabelFor', () => {
 })
 
 describe('<MuscleGroupBadge>', () => {
+  it('renders children after the muscle label and merges className on the badge', () => {
+    const { host } = render({
+      group: 'chest',
+      className: 'workout-target',
+      children: createRawSnippet(() => ({ render: () => '<small>Primary</small>' })),
+    })
+    const root = host.firstElementChild
+    expect(root?.classList.contains('flex')).toBe(true)
+    expect(root?.classList.contains('workout-target')).toBe(true)
+    expect(root?.querySelector(':scope > svg + span + small')?.textContent).toBe('Primary')
+  })
+
   it('renders the translated label by default', () => {
     const { host } = render({ group: 'chest' })
     expect(host.textContent).toContain('Chest')

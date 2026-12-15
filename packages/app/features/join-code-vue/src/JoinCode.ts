@@ -8,7 +8,7 @@
  * @module
  */
 
-import { defineComponent, h, type PropType, ref, type VNode, watch } from 'vue'
+import { defineComponent, h, type PropType, ref, type VNode, type VNodeChild, watch } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
 import { useTranslation } from '@molecule/app-vue'
@@ -75,8 +75,9 @@ export const JoinCode = defineComponent({
       type: String as PropType<string>,
       default: undefined,
     },
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -274,7 +275,7 @@ export const JoinCode = defineComponent({
     return (): VNode => {
       const current = value()
       const inputMode = alphabetOf() === 'numeric' ? 'numeric' : 'text'
-      const slots = Array.from({ length: slotCount() }, (_, index) => {
+      const slotNodes = Array.from({ length: slotCount() }, (_, index) => {
         const slotValue = current[index] ?? ''
         return h('input', {
           key: index,
@@ -306,6 +307,13 @@ export const JoinCode = defineComponent({
           style: { width: '3rem' },
         })
       })
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? Array.isArray(props.children)
+            ? props.children
+            : [props.children]
+          : []
 
       return h(
         'div',
@@ -314,7 +322,7 @@ export const JoinCode = defineComponent({
           role: 'group',
           'aria-label': t('joinCode.label', undefined, { defaultValue: 'Join code' }),
         },
-        slots,
+        [...slotNodes, ...defaultChildren],
       )
     }
   },

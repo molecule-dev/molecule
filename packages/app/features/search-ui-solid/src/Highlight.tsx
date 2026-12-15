@@ -34,6 +34,7 @@ export const Highlight = (props: HighlightProps): JSX.Element => {
           seg.text
         ),
       )}
+      {props.children}
     </>
   )
 }

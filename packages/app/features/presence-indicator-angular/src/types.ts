@@ -22,6 +22,8 @@ export interface PresenceDotProps {
   ariaLabel?: string
   /** Extra classes. */
   className?: string
+  /** Content projected inside the status indicator. */
+  children?: unknown
 }
 
 /**

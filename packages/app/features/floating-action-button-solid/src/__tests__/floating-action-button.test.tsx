@@ -150,4 +150,24 @@ describe('FloatingActionButton', () => {
     // tailwind-merge a conflicting caller class wins (default is overridable).
     expect(cls.indexOf('fab-override')).toBeGreaterThan(cls.indexOf('gradientPrimary'))
   })
+
+  it('renders custom children in both button and link modes', () => {
+    const btnMarkup = html(() => (
+      <FloatingActionButton label="Add" onClick={() => {}}>
+        <span data-testid="fab-child">+</span>
+      </FloatingActionButton>
+    ))
+    expect(btnMarkup).toContain('data-testid="fab-child"')
+    expect(btnMarkup).toContain('+')
+
+    const linkMarkup = html(() => (
+      <MoleculeProvider router={createMemoryRouter()}>
+        <FloatingActionButton label="Add" href="/new">
+          <span data-testid="fab-link-child">Go</span>
+        </FloatingActionButton>
+      </MoleculeProvider>
+    ))
+    expect(linkMarkup).toContain('data-testid="fab-link-child"')
+    expect(linkMarkup).toContain('Go')
+  })
 })

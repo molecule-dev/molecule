@@ -77,7 +77,15 @@ vi.mock('@molecule/app-ui-angular', async (importOriginal) => {
   return { ...(await importOriginal<Record<string, unknown>>()), Avatar, Card }
 })
 
-const { VendorCard } = await import('../vendor-card.component.js')
+const {
+  VendorCard,
+  VendorCardActions,
+  VendorCardBody,
+  VendorCardDescription,
+  VendorCardHeader,
+  VendorCardMeta,
+  VendorCardTitle,
+} = await import('../vendor-card.component.js')
 
 /** A mounted spec host: its DOM and a teardown. */
 interface Mounted {
@@ -101,7 +109,15 @@ async function render(props: Record<string, unknown> = {}, projected = ''): Prom
   const Host = Component({
     selector: 'mol-spec-host',
     standalone: true,
-    imports: [VendorCard as Type<unknown>],
+    imports: [
+      VendorCard as Type<unknown>,
+      VendorCardBody as Type<unknown>,
+      VendorCardHeader as Type<unknown>,
+      VendorCardTitle as Type<unknown>,
+      VendorCardDescription as Type<unknown>,
+      VendorCardMeta as Type<unknown>,
+      VendorCardActions as Type<unknown>,
+    ],
     changeDetection: ChangeDetectionStrategy.Eager,
     template: `<div mol-vendor-card [name]="p['name']" [logoSrc]="p['logoSrc']" [description]="p['description']" [rating]="p['rating']" [reviewCount]="p['reviewCount']" [memberSince]="p['memberSince']" [badges]="p['badges']" [actions]="p['actions']" [className]="p['className']">${projected}</div>`,
   })(
@@ -172,5 +188,53 @@ describe('VendorCard', () => {
   it('forwards className onto the Card', async () => {
     const m = await render({ name: 'V', className: 'vc-cls' })
     expect(m.host.innerHTML).toContain('vc-cls')
+  })
+
+  it('renders children without legacy layout and merges className', async () => {
+    const m = await render({ className: 'composed-card' }, '<p data-custom="">Custom vendor</p>')
+    const markup = m.host.innerHTML
+    expect(markup).toContain('composed-card')
+    expect(markup).toContain('data-custom=""')
+    expect(markup).toContain('Custom vendor')
+    expect(markup).not.toContain('data-avatar')
+  })
+
+  it('renders compound sub-components with className and dataMolId', async () => {
+    const m = await render(
+      { className: 'composed-card' },
+      `<div mol-vendor-card-body className="body-cls" dataMolId="vc-body">
+        <header mol-vendor-card-header className="hdr-cls" dataMolId="vc-hdr">
+          <h3 mol-vendor-card-title className="title-cls" dataMolId="vc-title">Acme</h3>
+          <p mol-vendor-card-description className="desc-cls" dataMolId="vc-desc">Fast shipping</p>
+        </header>
+        <div mol-vendor-card-meta className="meta-cls" dataMolId="vc-meta">4.9 ★</div>
+        <div mol-vendor-card-actions className="act-cls" dataMolId="vc-act">Follow</div>
+      </div>`,
+    )
+    const markup = m.host.innerHTML
+    expect(markup).toContain('data-mol-id="vc-body"')
+    expect(markup).toContain('body-cls')
+    expect(markup).toContain('data-mol-id="vc-hdr"')
+    expect(markup).toContain('hdr-cls')
+    expect(markup).toContain('data-mol-id="vc-title"')
+    expect(markup).toContain('title-cls')
+    expect(markup).toContain('Acme')
+    expect(markup).toContain('data-mol-id="vc-desc"')
+    expect(markup).toContain('desc-cls')
+    expect(markup).toContain('Fast shipping')
+    expect(markup).toContain('data-mol-id="vc-meta"')
+    expect(markup).toContain('meta-cls')
+    expect(markup).toContain('4.9 ★')
+    expect(markup).toContain('data-mol-id="vc-act"')
+    expect(markup).toContain('act-cls')
+    expect(markup).toContain('Follow')
+  })
+
+  it('appends custom children alongside legacy vendor props', async () => {
+    const m = await render({ name: 'Acme Supplies' }, '<span data-extra="">Verified partner</span>')
+    const markup = m.host.innerHTML
+    expect(markup).toContain('Acme Supplies')
+    expect(markup).toContain('data-extra=""')
+    expect(markup).toContain('Verified partner')
   })
 })

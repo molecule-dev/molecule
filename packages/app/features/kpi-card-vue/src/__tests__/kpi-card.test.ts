@@ -51,6 +51,7 @@ import { type Component, createApp, defineComponent, h, type VNodeChild } from '
 
 import { KpiCard } from '../KpiCard.js'
 import { KpiCardGrid } from '../KpiCardGrid.js'
+import { KpiCardHeader, KpiCardTitle, KpiCardValue } from '../KpiCardParts.js'
 import { KpiCardTrend } from '../KpiCardTrend.js'
 
 afterEach(() => {
@@ -81,6 +82,17 @@ const html = (
 }
 
 describe('KpiCardTrend', () => {
+  it('renders children after the trend delta', () => {
+    const markup = html(
+      KpiCardTrend,
+      { delta: 0, className: 'custom-trend', dataMolId: 'trend' },
+      { default: () => [h('strong', 'Unchanged')] },
+    )
+    expect(markup).toContain('custom-trend')
+    expect(markup).toContain('data-mol-id="trend"')
+    expect(markup).toContain('0%</span><strong>Unchanged</strong>')
+  })
+
   it('derives "up" (▲) from a positive delta', () => {
     expect(html(KpiCardTrend, { delta: 12.3 })).toContain('▲')
   })
@@ -152,6 +164,43 @@ describe('KpiCardGrid', () => {
 })
 
 describe('KpiCard', () => {
+  it('renders compound children directly inside the card', () => {
+    const markup = html(
+      KpiCard,
+      { className: 'custom-card' },
+      {
+        default: () => [
+          h(
+            KpiCardHeader,
+            { className: 'custom-header', dataMolId: 'header' },
+            {
+              default: () => [h(KpiCardTitle, { upperLabel: true, children: 'Active users' })],
+            },
+          ),
+          h(KpiCardValue, { emphasizeValue: true, children: '0' }),
+        ],
+      },
+    )
+    expect(markup).toContain('custom-card')
+    expect(markup).toContain('custom-header')
+    expect(markup).toContain('data-mol-id="header"')
+    expect(markup).toContain('cm-fontWeight-extrabold')
+    expect(markup).toContain('>Active users</span>')
+    expect(markup).toContain('>0</div>')
+    expect(markup).not.toContain('cm-stack')
+  })
+
+  it('renders children alongside legacy card content', () => {
+    const markup = html(KpiCard, {
+      title: 'Active users',
+      value: 0,
+      children: h('em', 'Estimated'),
+    })
+    expect(markup).toContain('>Active users</span>')
+    expect(markup).toContain('>0</div>')
+    expect(markup).toContain('</div><em>Estimated</em>')
+  })
+
   it('renders title and value', () => {
     const markup = html(KpiCard, {}, { title: () => ['Revenue'], value: () => ['$1,200'] })
     expect(markup).toContain('Revenue')

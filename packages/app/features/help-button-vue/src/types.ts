@@ -27,4 +27,6 @@ export interface HelpButtonProps {
   hasNotification?: boolean
   /** Extra classes. */
   className?: string
+  /** Optional custom content rendered inside the button (replaces the default "?" glyph). */
+  children?: VNodeChild
 }

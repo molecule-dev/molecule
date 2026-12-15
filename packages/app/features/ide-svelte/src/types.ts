@@ -7,15 +7,20 @@
  * @module
  */
 
+import type { Snippet } from 'svelte'
+
 import type { ChatMessage, ContextCompaction, ContextUsage } from '@molecule/app-ai-chat'
 import type { IconName } from '@molecule/app-icons'
+import type * as panelLogic from '@molecule/app-ide-panel-logic'
 import type {
   AutoCommitState,
   ChatEventCardAction,
   ChatEventCardSegment,
   ChatUserIdentity,
   CommandId,
-  DeviceFrameSelectorProps,
+  ReportResult,
+  ShareLinkResult,
+  ShareRole,
 } from '@molecule/app-ide-panel-logic'
 import type {
   ModelPicker,
@@ -24,6 +29,171 @@ import type {
 } from '@molecule/app-ide-panel-logic/panels'
 
 export * from './props.js'
+
+/** Props for {@link ReportModal} — the React prop names, React's own contract. */
+export interface ReportModalProps {
+  /** Extra classes merged onto the root element. */
+  className?: string
+  /** Additional content inside the component. */
+  children?: Snippet | string
+  /** The project the report is about (the POST route's id). */
+  projectId: string
+  /** The conversation to attach for context; omit for none. */
+  conversationId?: string | null
+  /** Seeds the title field (from `/report <title>`); read ONCE at mount. */
+  initialTitle?: string
+  /** Called when the modal should close (Escape, the backdrop, Cancel). */
+  onClose: () => void
+  /** Hands the recorded report back to the host on a successful POST. */
+  onSubmitted: (result: ReportResult) => void
+  /** The product's name, shown in the subheading. */
+  productName?: string
+  /** The running build version, attached to the report's diagnostics. */
+  appVersion?: string
+}
+
+/** Props for {@link ShareModal} — the React prop names, React's own contract. */
+export interface ShareModalProps {
+  /** Extra classes merged onto the root element. */
+  className?: string
+  /** The project whose public link the modal manages. */
+  projectId: string
+  /** Role pre-selected in the create control (read ONCE by the manager). */
+  initialRole?: ShareRole
+  /**
+   * The roles this host's backend actually grants through a public link, in
+   * the order to offer them. Defaults to `[viewer]`.
+   */
+  roles?: readonly ShareRole[]
+  /** Whether the CALLER may manage share links at all. Defaults `true`. */
+  canManage?: boolean
+  /** Whether the caller may CREATE a link. Defaults to `canManage`. */
+  canCreate?: boolean
+  /** Whether the caller may REVOKE a link. Defaults to `canManage`. */
+  canRevoke?: boolean
+  /** Whether to render the public-link section. Defaults to `true`. */
+  showLinks?: boolean
+  /** Changing this value re-fetches the link list. */
+  refreshSignal?: number
+  /** Host sections rendered below the links, inside the dialog. */
+  children?: Snippet | string
+  /** Called when the modal should close (Escape, the backdrop, Done). */
+  onClose: () => void
+  /** Called after a link is created, with the created link. */
+  onCreated?: (result: ShareLinkResult) => void
+}
+
+/** Props for {@link ShareLinkManager} — the React prop names, React's own contract. */
+export interface ShareLinkManagerProps {
+  /** Extra classes merged onto the root element. */
+  className?: string
+  /** Additional content inside the component. */
+  children?: Snippet | string
+  /** The project whose public link is managed. */
+  projectId: string
+  /**
+   * Umbrella default for `canCreate` and `canRevoke`. A caller who can
+   * neither create nor revoke may still view and copy an existing link.
+   */
+  canManage?: boolean
+  /** Whether the caller may CREATE a link. Defaults to `canManage`. */
+  canCreate?: boolean
+  /** Whether the caller may REVOKE a link. Defaults to `canManage`. */
+  canRevoke?: boolean
+  /**
+   * The roles this host's backend actually grants through a public link, in
+   * the order to offer them. Defaults to `[viewer]`.
+   */
+  roles?: readonly ShareRole[]
+  /** Role pre-selected in the create control when more than one is offered. */
+  initialRole?: ShareRole
+  /** Bump to reload the link list (the host's live-update channel). */
+  refreshSignal?: number
+  /** Called after a link is created, with the created link. */
+  onCreated?: (result: ShareLinkResult) => void
+  /** Called after a link is revoked, with the revoked link's id. */
+  onRevoked?: (id: string) => void
+}
+
+/** Svelte props for `CommandPalette`. */
+export interface CommandPaletteProps extends panelLogic.CommandPaletteProps {
+  /** Additional content inside the component. */
+  children?: Snippet | string
+  /** Extra classes merged onto the root element. */
+  className?: string
+}
+
+/** Svelte props for `DeviceFrameSelector`. */
+export interface DeviceFrameSelectorProps extends panelLogic.DeviceFrameSelectorProps {
+  /** Additional content inside the component. */
+  children?: Snippet | string
+  /** Extra classes merged onto the root element. */
+  className?: string
+}
+
+/** Svelte props for `EditorPanel`. */
+export interface EditorPanelProps extends panelLogic.EditorPanelProps {
+  /** Additional content inside the component. */
+  children?: Snippet | string
+  /** Extra classes merged onto the root element. */
+  className?: string
+}
+
+/** Svelte props for `FileExplorer`. */
+export interface FileExplorerProps extends panelLogic.FileExplorerProps {
+  /** Additional content inside the component. */
+  children?: Snippet | string
+  /** Extra classes merged onto the root element. */
+  className?: string
+}
+
+/** Svelte props for `KeyboardShortcutsPanel`. */
+export interface KeyboardShortcutsPanelProps extends panelLogic.KeyboardShortcutsPanelProps {
+  /** Additional content inside the component. */
+  children?: Snippet | string
+  /** Extra classes merged onto the root element. */
+  className?: string
+}
+
+/** Svelte props for `QuickOpen`. */
+export interface QuickOpenProps extends panelLogic.QuickOpenProps {
+  /** Additional content inside the component. */
+  children?: Snippet | string
+  /** Extra classes merged onto the root element. */
+  className?: string
+}
+
+/** Svelte props for `ResizeHandle`. */
+export interface ResizeHandleProps extends panelLogic.ResizeHandleProps {
+  /** Additional content inside the component. */
+  children?: Snippet | string
+  /** Extra classes merged onto the root element. */
+  className?: string
+}
+
+/** Svelte props for `SearchPanel`. */
+export interface SearchPanelProps extends panelLogic.SearchPanelProps {
+  /** Additional content inside the component. */
+  children?: Snippet | string
+  /** Extra classes merged onto the root element. */
+  className?: string
+}
+
+/** Svelte props for `TabBar`. */
+export interface TabBarProps extends panelLogic.TabBarProps {
+  /** Additional content inside the component. */
+  children?: Snippet | string
+  /** Extra classes merged onto the root element. */
+  className?: string
+}
+
+/** Svelte props for `ToolCallCard`. */
+export interface ToolCallCardProps extends panelLogic.ToolCallCardProps {
+  /** Additional content inside the component. */
+  children?: Snippet | string
+  /** Extra classes merged onto the root element. */
+  className?: string
+}
 
 /**
  * A commit card as the panel renders it (React's `CommitCard`): the full git

@@ -26,6 +26,7 @@
     onReset,
     className,
     dataMolId,
+    children,
   }: AdjustmentSliderProps = $props()
 
   const cm = $derived(getClassMap())
@@ -147,4 +148,5 @@
       style="width: 100%"
     />
   </div>
+  {@render children?.()}
 </div>

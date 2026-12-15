@@ -8,6 +8,8 @@ import { Box } from '@molecule/app-ui-react/elements'
 
 /** Props for {@link MessageComposer}. */
 export interface MessageComposerProps {
+  /** Optional extra controls rendered at the end of the composer bar. */
+  children?: ReactNode
   /** Called when the user submits. */
   onSubmit: (value: string) => void
   /** Optional placeholder. */
@@ -29,6 +31,7 @@ export interface MessageComposerProps {
  * @param props - Component props (see {@link MessageComposerProps}).
  */
 export function MessageComposer({
+  children,
   onSubmit,
   placeholder,
   submitOnEnter = true,
@@ -71,6 +74,7 @@ export function MessageComposer({
       <Button onClick={submit} disabled={disabled || !value.trim()}>
         {t('composer.send', {}, { defaultValue: 'Send' })}
       </Button>
+      {children}
     </Box>
   )
 }

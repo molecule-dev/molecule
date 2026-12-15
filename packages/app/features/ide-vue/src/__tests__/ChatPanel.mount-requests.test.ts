@@ -43,6 +43,7 @@ import type { ChatSoundsSlice } from '../components/chat-panel/use-chat-sounds.j
 import { createChatSounds } from '../components/chat-panel/use-chat-sounds.js'
 import type { ChatStreamSlice } from '../components/chat-panel/use-chat-stream.js'
 import type { ChatSystemCardsSlice } from '../components/chat-panel/use-chat-system-cards.js'
+import { ChatPanel } from '../index.js'
 import {
   buildChatProvider,
   buildRejectingHttpClient,
@@ -325,6 +326,24 @@ afterEach(() => {
 })
 
 describe('mount requests, in React order', () => {
+  it('renders a composed chat panel without project services', () => {
+    const host = document.createElement('div')
+    const app = createApp({
+      render: () => h(ChatPanel, { className: 'custom-chat' }, () => h('strong', 'Local notes')),
+    })
+    app.mount(host)
+    try {
+      const root = host.firstElementChild
+      expect(root?.tagName).toBe('DIV')
+      expect(root?.classList.contains('custom-chat')).toBe(true)
+      expect(root?.classList.contains(classMap.h('full'))).toBe(true)
+      expect(root?.children).toHaveLength(1)
+      expect(root?.firstElementChild?.outerHTML).toBe('<strong>Local notes</strong>')
+    } finally {
+      app.unmount()
+    }
+  })
+
   it('the panel makes its mount requests in the recorded effect order', async () => {
     const events: string[] = []
     const requests: Recorded[] = []

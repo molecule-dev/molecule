@@ -8,7 +8,7 @@ import { NotificationBadge } from './NotificationBadge.js'
 /** Props for {@link NotificationWrapper}. */
 export interface NotificationWrapperProps {
   /** The child that should receive the badge (icon button, avatar, nav item). */
-  children: ReactNode
+  children?: ReactNode
   /** Notification count. */
   count: number
   /** Hide the badge when count is 0. Defaults to true. */

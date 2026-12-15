@@ -13,6 +13,7 @@
   let {
     labelKey = 'oauth.orContinueWith',
     labelDefault = 'or continue with',
+    children,
     className,
   }: OAuthDividerProps = $props()
 
@@ -23,5 +24,10 @@
 <div class={cm.cn(cm.oauthDivider, cm.flex({ align: 'center', gap: 4 }), className)}>
   <span class={cm.cn(cm.flex1, cm.separator())}></span>
   <span>{t(labelKey, {}, { defaultValue: labelDefault })}</span>
+  {#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
+  {/if}
   <span class={cm.cn(cm.flex1, cm.separator())}></span>
 </div>

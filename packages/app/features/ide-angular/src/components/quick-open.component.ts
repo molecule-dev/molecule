@@ -112,12 +112,15 @@ class QuickOpenFileIcon implements AfterViewInit, DoCheck {
   selector: 'div[mol-quick-open]',
   standalone: true,
   imports: [QuickPicker, QuickOpenFileIcon],
-  inputs: ['projectId', 'onFileOpen', 'onDismiss'],
+  inputs: ['projectId', 'onFileOpen', 'onDismiss', 'className'],
   hostDirectives: [MolPlacement],
   // prettier-ignore
-  template: `<div mol-quick-picker [items]="items()" [onSelect]="pick" [onDismiss]="onDismiss" [loading]="loading()" [placeholder]="placeholderText()"></div><ng-template #fileIcon><span mol-quick-open-file-icon></span></ng-template>`,
+  template: `<div mol-quick-picker [className]="className" [items]="items()" [onSelect]="pick" [onDismiss]="onDismiss" [loading]="loading()" [placeholder]="placeholderText()"><ng-content></ng-content></div><ng-template #fileIcon><span mol-quick-open-file-icon></span></ng-template>`,
 })
 export class QuickOpen implements OnChanges, AfterViewInit {
+  /** Additional classes on the rendered root. */
+  className?: string
+
   /** Project ID used for API calls. */
   projectId = ''
 

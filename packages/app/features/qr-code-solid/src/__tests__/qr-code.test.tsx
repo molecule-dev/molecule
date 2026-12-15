@@ -227,4 +227,21 @@ describe('<QrCode>', () => {
     const svg = container.querySelector('svg')!
     expect(svg.getAttribute('class')).toContain('my-extra')
   })
+
+  it('renders children inside the root SVG', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <QrCode value="x">
+            <g data-testid="qr-overlay" />
+          </QrCode>
+        ),
+        container,
+      ),
+    )
+    const svg = container.querySelector('svg')!
+    expect(svg.querySelector('[data-testid="qr-overlay"]')).not.toBeNull()
+  })
 })

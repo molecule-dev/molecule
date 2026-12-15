@@ -325,4 +325,19 @@ describe('<ExifPanel>', () => {
     const panel = container.querySelector('[data-mol-id="exif-panel"]')
     expect(panel?.className).toContain('my-extra-class')
   })
+
+  it('renders children inside the panel root', () => {
+    const { container } = render(
+      <Wrap>
+        <ExifPanel exif={fullExif}>
+          <span data-child="extra">Histogram</span>
+        </ExifPanel>
+      </Wrap>,
+    )
+    const panel = container.querySelector('[data-mol-id="exif-panel"]') as HTMLElement
+    const child = panel.querySelector('[data-child="extra"]') as HTMLElement
+    expect(child).not.toBeNull()
+    expect(child.textContent).toBe('Histogram')
+    expect(child.parentElement).toBe(panel)
+  })
 })

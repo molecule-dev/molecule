@@ -308,4 +308,15 @@ describe('<TransportBar>', () => {
     const { host } = renderBar({ isPlaying: false, onPlayToggle: () => {}, onStop: () => {} })
     expect(byMolId(host, 'transport-bar-time-display')).toBeNull()
   })
+
+  it('merges className onto the root element', () => {
+    const { host } = renderBar({
+      isPlaying: false,
+      onPlayToggle: () => {},
+      onStop: () => {},
+      className: 'custom-transport',
+    })
+    const root = byMolId(host, 'transport-bar')
+    expect(root?.className).toContain('custom-transport')
+  })
 })

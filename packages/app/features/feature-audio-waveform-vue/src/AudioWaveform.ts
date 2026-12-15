@@ -126,8 +126,9 @@ export const AudioWaveform = defineComponent({
       type: String,
       default: undefined,
     },
+    children: null,
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     // React calls `useId()` before its empty-state return, so every rendered
@@ -195,6 +196,14 @@ export const AudioWaveform = defineComponent({
         { defaultValue: 'No waveform data available.' },
       )
 
+      const defaultChildren: VNodeChild[] = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? Array.isArray(props.children)
+            ? props.children
+            : [props.children]
+          : []
+
       if (barCount === 0) {
         return h(
           'div',
@@ -209,6 +218,7 @@ export const AudioWaveform = defineComponent({
             h('p', { class: cm.textSize('xs'), 'data-mol-id': 'audio-waveform-empty' }, [
               emptyLabel,
             ] as VNodeChild[]),
+            ...defaultChildren,
           ],
         )
       }
@@ -326,6 +336,7 @@ export const AudioWaveform = defineComponent({
                 : null,
             ],
           ),
+          ...defaultChildren,
         ],
       )
     }

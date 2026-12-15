@@ -3,11 +3,11 @@
  *
  * @module
  */
-import { defineComponent, h, type PropType, ref, type VNode } from 'vue'
+import { defineComponent, h, type PropType, ref, type VNode, type VNodeChild } from 'vue'
 
 import { OAuthButtons as OAuthButtonRow, OAuthDivider } from '@molecule/app-oauth-buttons-vue'
 import { getClassMap } from '@molecule/app-ui'
-import { useOAuth, type UseOAuthConfig } from '@molecule/app-vue'
+import { toChildArray, useOAuth, type UseOAuthConfig } from '@molecule/app-vue'
 
 /** Props for {@link OAuthButtons}. */
 export interface OAuthButtonsProps {
@@ -35,6 +35,11 @@ export interface OAuthButtonsProps {
    * surface it elsewhere.
    */
   onError?: (error: string) => void
+  /**
+   * Content rendered under the provider buttons (a terms note, an SSO link, …):
+   * the default slot, or this prop.
+   */
+  children?: VNodeChild
 }
 
 /**
@@ -57,7 +62,8 @@ export interface OAuthButtonsProps {
  * instead of failing silently, and a success fires `onSuccess` so the
  * host can navigate into the app. The two callbacks are Vue listeners:
  * bind them as `@success="…"` / `@error="…"` (or the `onSuccess` /
- * `onError` props).
+ * `onError` props). Content passed as the default slot (or a `children` prop)
+ * renders under the provider buttons.
  *
  * @example
  * ```ts
@@ -81,6 +87,8 @@ export interface OAuthButtonsProps {
 export const OAuthButtons = defineComponent({
   name: 'OAuthButtons',
   props: {
+    // Node-valued: the caller passes the content as the default slot.
+    children: null,
     oauthConfig: { type: Object as PropType<UseOAuthConfig>, required: true },
     className: String,
     iconSize: { type: Number, default: 30 },
@@ -95,7 +103,7 @@ export const OAuthButtons = defineComponent({
     /** Called when the OAuth callback exchange fails, with the visible error message. */
     error: (message: string) => typeof message === 'string',
   },
-  setup(props, { emit }) {
+  setup(props, { emit, slots }) {
     const cm = getClassMap()
     const error = ref<string | null>(null)
     // A getter over the props, so a changed `oauthConfig` reaches the composable
@@ -136,6 +144,7 @@ export const OAuthButtons = defineComponent({
           iconMode: props.iconMode,
           showLabels: props.showLabels,
         }),
+        ...toChildArray(slots.default ? slots.default() : props.children),
       ])
     }
   },

@@ -70,6 +70,7 @@ export const TimeSlotPicker = defineComponent({
     // Node-valued (a VNode or text): `null` accepts any runtime type, the way
     // Vue declares a slot-ish prop.
     title: null,
+    children: null,
     className: String,
   },
   setup(props, { slots }) {
@@ -86,6 +87,11 @@ export const TimeSlotPicker = defineComponent({
         typeof ariaTitle === 'string'
           ? ariaTitle
           : t('timeSlot.aria', {}, { defaultValue: 'Time slots' })
+      const defaultChildren = slots.default
+        ? slots.default()
+        : props.children !== undefined && props.children !== null
+          ? [props.children]
+          : []
 
       return h('div', { class: cm.cn(cm.stack(2), props.className) }, [
         titleNodes.length > 0
@@ -127,6 +133,7 @@ export const TimeSlotPicker = defineComponent({
             )
           }),
         ),
+        ...defaultChildren,
       ])
     }
   },

@@ -56,6 +56,25 @@ const openButton = (container: HTMLElement): HTMLButtonElement => {
 }
 
 describe('InboxRow open button', () => {
+  it('keeps unsaved child input when the labels slot changes', () => {
+    const row = (labelled: boolean) => (
+      <InboxRow labels={labelled ? <span>Work</span> : null}>
+        <input aria-label="Draft" />
+      </InboxRow>
+    )
+    const { container, rerender } = render(row(false))
+    const draft = container.querySelector('input')
+    if (!draft) throw new Error('the draft input did not render')
+    draft.value = 'Unsaved text'
+    rerender(row(true))
+    expect(container.textContent).toContain('Work')
+    expect(container.querySelector('input')).toBe(draft)
+    rerender(row(false))
+    expect(container.textContent).not.toContain('Work')
+    expect(container.querySelector('input')).toBe(draft)
+    expect(draft.value).toBe('Unsaved text')
+  })
+
   it('clicking the open button calls onClick', () => {
     const onClick = vi.fn()
     const { container } = render(

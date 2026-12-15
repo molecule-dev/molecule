@@ -57,6 +57,8 @@ export interface GpaCardProps {
   trendLabel?: JSX.Element
   /** Extra classes merged onto the root element. */
   className?: string
+  /** Optional custom content rendered inside the card. */
+  children?: JSX.Element
 }
 
 /** Props for `Gradebook` — the same props `@molecule/app-gradebook-react` accepts. */
@@ -69,6 +71,8 @@ export interface GradebookProps {
   onCellClick?: (grade: Grade, column: GradebookColumn) => void
   /** Extra classes merged onto the root `<table>` wrapper. */
   className?: string
+  /** Optional custom content rendered inside the root element. */
+  children?: JSX.Element
 }
 
 /** Column identifiers exposed via `onCellClick`. */

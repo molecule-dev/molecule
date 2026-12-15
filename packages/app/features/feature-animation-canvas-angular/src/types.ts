@@ -119,4 +119,6 @@ export interface AnimationCanvasProps {
   height: number
   /** Extra classes merged onto the outer wrapper. */
   className?: string
+  /** Optional children rendered inside the canvas SVG. */
+  children?: unknown
 }

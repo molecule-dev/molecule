@@ -1,5 +1,6 @@
 import { type Component, For, type JSX, Show } from 'solid-js'
 
+import { rendersNode, resolveNode } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 
 import { MessageBubble } from './MessageBubble.jsx'
@@ -23,6 +24,8 @@ import type { MessageData, MessageListProps } from './types.js'
  */
 export const MessageList: Component<MessageListProps> = (props): JSX.Element => {
   const cm = getClassMap()
+  const content = resolveNode(() => props.children)
+  const messages = (): MessageData[] => props.messages ?? []
 
   /** One stable record per message id, created on first sight. */
   interface Row {
@@ -31,7 +34,7 @@ export const MessageList: Component<MessageListProps> = (props): JSX.Element => 
   const records = new Map<string, Row>()
   const keyedRows = (): Row[] => {
     const seen = new Set<string>()
-    const rows = props.messages.map((message) => {
+    const rows = messages().map((message) => {
       seen.add(message.id)
       let row = records.get(message.id)
       if (!row) {
@@ -44,12 +47,12 @@ export const MessageList: Component<MessageListProps> = (props): JSX.Element => 
     return rows
   }
   const messageFor = (id: string): MessageData =>
-    props.messages.find((message) => message.id === id) as MessageData
-  const indexFor = (id: string): number => props.messages.findIndex((message) => message.id === id)
+    messages().find((message) => message.id === id) as MessageData
+  const indexFor = (id: string): number => messages().findIndex((message) => message.id === id)
 
   return (
     <Show
-      when={props.messages.length === 0 ? props.emptyState : undefined}
+      when={messages().length === 0 && !rendersNode(content()) ? props.emptyState : undefined}
       fallback={
         <div class={cm.cn(cm.stack(3), props.className)}>
           <For each={keyedRows()}>
@@ -63,6 +66,7 @@ export const MessageList: Component<MessageListProps> = (props): JSX.Element => 
               </div>
             )}
           </For>
+          {content()}
         </div>
       }
     >

@@ -106,6 +106,7 @@ const isExternalHref = (href: string): boolean => /^https?:\/\//i.test(href)
         {{ activeLocaleName() }}
       </button>
       <span [class]="linkClasses()">{{ versionText() }}</span>
+      <ng-content></ng-content>
     </footer>
     @if (isModalMode()) {
       <mol-modal

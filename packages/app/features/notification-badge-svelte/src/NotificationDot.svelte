@@ -13,6 +13,7 @@
   import { variantBackground } from './variantBackground.js'
 
   let {
+    children,
     visible = true,
     variant = 'error',
     size = 8,
@@ -29,4 +30,6 @@
   )
 </script>
 
-{#if visible}<span aria-hidden="true" class={classes} use:reactStyle={style}></span>{/if}
+{#if visible}<span aria-hidden="true" class={classes} use:reactStyle={style}
+    >{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}</span
+  >{/if}

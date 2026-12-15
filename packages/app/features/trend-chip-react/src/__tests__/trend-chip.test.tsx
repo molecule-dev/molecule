@@ -78,4 +78,12 @@ describe('TrendChip', () => {
     expect(markup).toContain('aria-label="Up one percent"')
     expect(markup).toContain('tc-cls')
   })
+
+  it('renders custom children inside the chip', () => {
+    const markup = html(
+      createElement(TrendChip, { delta: 7 }, createElement('em', { 'data-unit': 'q' }, 'QoQ')),
+    )
+    expect(markup).toContain('data-unit="q"')
+    expect(markup).toContain('QoQ')
+  })
 })

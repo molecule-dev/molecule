@@ -56,6 +56,10 @@ const logger = getLogger('report-modal')
 
 /** Props for {@link ReportModal} — the React prop names, React's own contract. */
 export interface ReportModalProps {
+  /** Additional classes on the rendered root. */
+  className?: string
+  /** Content projected into the component. */
+  children?: unknown
   /** The project the report is about (the POST route's id). */
   projectId: string
   /** The conversation to attach for context; omit for none. */
@@ -81,6 +85,7 @@ export interface ReportModalProps {
   standalone: true,
   imports: [Modal],
   inputs: [
+    'className',
     'projectId',
     'conversationId',
     'initialTitle',
@@ -91,7 +96,7 @@ export interface ReportModalProps {
   ],
   hostDirectives: [MolPlacement],
   // prettier-ignore
-  template: `<mol-modal [open]="true" [title]="t('ide.chat.report.heading', undefined, { defaultValue: 'Report a bug' })" [showCloseButton]="false" [initialFocus]="titleTarget" [className]="cm.textSize('sm')" (close)="onClose()" data-mol-id="report-modal">
+  template: `<mol-modal [open]="true" [title]="t('ide.chat.report.heading', undefined, { defaultValue: 'Report a bug' })" [showCloseButton]="false" [initialFocus]="titleTarget" [className]="cm.cn(cm.textSize('sm'), className)" (close)="onClose()" data-mol-id="report-modal">
     <div [class]="cm.textMuted" [attr.style]="s.subheading">{{ subheadingText() }}</div>
     <div [attr.style]="s.fields">
       <label [attr.style]="s.fieldLabel">
@@ -119,9 +124,12 @@ export interface ReportModalProps {
       <button type="button" data-mol-id="report-cancel" (click)="cancel($event)" [class]="cm.cn(cm.button({ variant: 'ghost', size: 'sm' }), cm.touchTargetCompact)">{{ t('common.cancel', undefined, { defaultValue: 'Cancel' }) }}</button>
       <button type="button" data-mol-id="report-submit" (click)="submit()" [disabled]="!isFormValid() || submitting()" [class]="cm.cn(cm.button({ variant: 'solid', color: 'primary', size: 'sm' }), cm.touchTargetCompact)">{{ submitting() ? t('ide.chat.report.submitting', undefined, { defaultValue: 'Submitting…' }) : t('ide.chat.report.submit', undefined, { defaultValue: 'Submit report' }) }}</button>
     </div>
-  </mol-modal>`,
+  <ng-content></ng-content></mol-modal>`,
 })
 export class ReportModal implements OnInit {
+  /** Additional classes on the rendered root. */
+  className?: string
+
   /** The project the report is about (the POST route's id). */
   projectId = ''
 
