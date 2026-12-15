@@ -16,6 +16,7 @@
   import ReactNode from './ReactNode.svelte'
 
   let {
+    className,
     open,
     onClose,
     title,
@@ -62,7 +63,7 @@
   )
 </script>
 
-<Modal {open} {onClose} aria-labelledby={headingId} aria-describedby={describedById}>
+<Modal {open} {onClose} {className} aria-labelledby={headingId} aria-describedby={describedById}>
   <div class={cm.stack(3)}>
     <h2
       id={headingId}
@@ -74,7 +75,7 @@
     <p id={descriptionId} {@attach contentPresence(reportDescription)} class={cm.textSize('sm')}>
       <ReactNode node={description} />
     </p>
-    {@render children?.()}
+    {#if typeof children === 'function'}{@render children?.()}{:else if children != null}{children}{/if}
     <div class={cm.flex({ justify: 'end', gap: 'sm' })}>
       <Button variant="ghost" onClick={onClose} disabled={loading}>
         {#if cancelLabel}<ReactNode node={cancelLabel} />{:else}{t(

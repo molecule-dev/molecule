@@ -4,13 +4,13 @@
  * @module
  */
 
-import { defineComponent, h, type PropType, type VNode } from 'vue'
+import { defineComponent, h, type PropType, type VNodeChild } from 'vue'
 
 import type { EmptyStateProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { toChildArray } from '@molecule/app-vue'
 
-import { childProp, classOf, styleOf } from '../utilities/attrs.js'
+import { childProp, classOf, renderedDefaultChildren, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 
 /**
@@ -25,6 +25,7 @@ export const EmptyState = defineComponent({
   name: 'MEmptyState',
   inheritAttrs: false,
   props: {
+    children: childProp,
     icon: childProp,
     title: childProp,
     description: childProp,
@@ -39,6 +40,8 @@ export const EmptyState = defineComponent({
     const element = useElementRef<HTMLDivElement>(expose)
 
     return () => {
+      const composed = renderedDefaultChildren(slots.default, props.children)
+      const hasComposed = composed !== undefined
       const iconNode = props.icon ?? slots.icon?.()
       const icon = toChildArray(iconNode).length > 0 ? iconNode : undefined
       const title = props.title ?? slots.title?.()
@@ -46,9 +49,10 @@ export const EmptyState = defineComponent({
       const actionNode = props.action ?? slots.action?.()
       const action = toChildArray(actionNode).length > 0 ? actionNode : undefined
 
-      const children: VNode[] = []
+      const children: VNodeChild[] = []
       if (icon) children.push(h('div', { class: cm.emptyStateIcon }, [icon]))
-      children.push(h('h2', { class: cm.emptyStateTitle }, [title]))
+      if (!hasComposed || title != null)
+        children.push(h('h2', { class: cm.emptyStateTitle }, [title]))
       if (description) children.push(h('p', { class: cm.emptyStateDescription }, [description]))
       if (action) children.push(h('div', { class: cm.emptyStateAction }, [action]))
 
@@ -61,7 +65,7 @@ export const EmptyState = defineComponent({
           'data-testid': props.testId,
           'data-mol-id': props.automationId,
         },
-        children,
+        [...children, ...(composed ?? [])],
       )
     }
   },

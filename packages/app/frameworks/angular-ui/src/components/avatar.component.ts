@@ -18,8 +18,10 @@ import { getClassMap } from '@molecule/app-ui'
 
 import { type HasElement, hostElement } from '../utilities/element.js'
 import { getInitials } from '../utilities/initials.js'
+import { asTemplate, nodeText } from '../utilities/node-value.js'
 import { MolIconSvg, type ResolvedIcon, resolveIcon } from '../utilities/render-icon.js'
 import { styleText } from '../utilities/style.js'
+import { MolTemplateOutlet } from './template-outlet.directive.js'
 
 /**
  * Avatar component.
@@ -35,8 +37,9 @@ import { styleText } from '../utilities/style.js'
   selector: 'div[mol-avatar]',
   standalone: true,
   hostDirectives: [MolPlacement],
-  imports: [MolIconSvg],
+  imports: [MolIconSvg, MolTemplateOutlet],
   inputs: [
+    'children',
     'src',
     'alt',
     'name',
@@ -67,9 +70,21 @@ import { styleText } from '../utilities/style.js'
         <svg mol-icon [data]="userIcon()" #userGlyph />
         <ng-content select="[slot=fallback]"></ng-content>
       </div>
-    }`,
+    }
+    <ng-content>
+      @if (children != null) {
+        <ng-container [molTemplateOutlet]="asTemplate(children)"></ng-container
+        >{{ nodeText(children) }}
+      }
+    </ng-content>`,
 })
 export class Avatar implements HasElement<HTMLDivElement> {
+  /** Content supplied as an input when the consumer projects no children. */
+  children?: unknown
+  /** Resolves template-valued children. */
+  readonly asTemplate = asTemplate
+  /** Renders string or number children. */
+  readonly nodeText = nodeText
   /** Image source. */
   src?: string
   /** Image alt text. */

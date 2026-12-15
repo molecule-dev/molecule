@@ -35,4 +35,10 @@ export const vi: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'Quyền truy cập vào thiết bị này sẽ bị thu hồi trong thời gian ngắn. Vui lòng đăng xuất?',
   'settings.signOutDevice': 'Đăng xuất',
+  'settings.done': 'Xong',
+  'settings.failedToLogout': 'Đăng xuất không thành công.',
+  'settings.twoFactorPassword': 'Mật khẩu hiện tại',
+  'settings.twoFactorRecoveryCodes':
+    'Hãy lưu giữ các mã khôi phục này ở một nơi an toàn. Mỗi mã chỉ có thể được sử dụng một lần.',
+  'settings.twoFactorRecoveryCodesTitle': 'Mã khôi phục',
 }

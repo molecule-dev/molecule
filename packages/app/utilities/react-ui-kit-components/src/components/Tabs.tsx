@@ -6,10 +6,11 @@
 
 import { forwardRef, useId, useRef } from 'react'
 
-import type { ElementHandle, KitKeyboardEvent, TabsProps } from '@molecule/app-ui'
+import type { ElementHandle, KitKeyboardEvent } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
 import type { KitComponent, KitHosts } from '../hosts.js'
+import type { ReactTabsProps } from '../types.js'
 import { renderNode } from '../utilities/renderNode.js'
 import { useTabValue } from './tabsState.js'
 
@@ -18,12 +19,13 @@ import { useTabValue } from './tabsState.js'
  */
 export function createTabs(
   hosts: Pick<KitHosts, 'Box' | 'Pressable'>,
-): KitComponent<TabsProps<string>> {
+): KitComponent<ReactTabsProps<string>> {
   const { Box, Pressable } = hosts
-  const Tabs = forwardRef<ElementHandle, TabsProps<string>>(
+  const Tabs = forwardRef<ElementHandle, ReactTabsProps<string>>(
     (
       {
         items = [],
+        children,
         value,
         defaultValue,
         onChange,
@@ -159,6 +161,7 @@ export function createTabs(
               {renderNode(activeItem.content)}
             </Box>
           )}
+          {children}
         </Box>
       )
     },

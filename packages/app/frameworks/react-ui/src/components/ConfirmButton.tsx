@@ -15,6 +15,7 @@ import React, {
 } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
+import { slot } from '@molecule/app-react/render'
 import type { ButtonProps, ElementHandle } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { Pressable, registerInline, Text } from '@molecule/app-ui-react/elements'
@@ -28,7 +29,7 @@ import { rootProps } from '../utilities/rootProps.js'
  */
 export interface ConfirmButtonProps extends Omit<
   ButtonProps,
-  'onClick' | 'children' | 'onConfirm' | keyof React.DOMAttributes<ElementHandle>
+  'onConfirm' | Exclude<keyof React.DOMAttributes<ElementHandle>, 'children'>
 > {
   /**
    * Fired ONLY on the confirming (second) click — i.e. when the action
@@ -46,7 +47,9 @@ export interface ConfirmButtonProps extends Omit<
   /**
    * Visible label in the idle (armed-to-be-clicked) state.
    */
-  label: React.ReactNode
+  label?: React.ReactNode
+  /** Custom idle content in place of the label. */
+  children?: React.ReactNode
   /**
    * Visible label in the armed state — the "click again to confirm" step.
    * Defaults to a localized "Confirm?" via the i18n bond.
@@ -115,6 +118,7 @@ export const ConfirmButton: NamedExoticComponent<
       onConfirm,
       onError,
       label,
+      children,
       confirmLabel,
       pendingLabel,
       confirmAriaLabel,
@@ -207,7 +211,7 @@ export const ConfirmButton: NamedExoticComponent<
         ? (pendingLabel ?? defaultPendingText)
         : phase === 'armed'
           ? (confirmLabel ?? defaultConfirmText)
-          : label
+          : (slot(children) ?? label)
 
     const statePrefix =
       phase === 'pending'

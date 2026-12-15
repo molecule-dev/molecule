@@ -34,4 +34,10 @@ export const ms: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorVerify': 'Sahkan & dayakan',
   'settings.revokeDeviceWarning': 'Akses peranti ini akan dibatalkan tidak lama lagi. Log keluar?',
   'settings.signOutDevice': 'Daftar keluar',
+  'settings.done': 'Selesai',
+  'settings.failedToLogout': 'Gagal log keluar.',
+  'settings.twoFactorPassword': 'Kata laluan semasa',
+  'settings.twoFactorRecoveryCodes':
+    'Simpan kod pemulihan ini di tempat yang selamat. Setiap kod boleh digunakan sekali sahaja.',
+  'settings.twoFactorRecoveryCodesTitle': 'Kod pemulihan',
 }

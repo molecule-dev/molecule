@@ -21,7 +21,7 @@
  * - `<LogOutDeleteSection>` — sign out + delete account
  *   (`DELETE /api/users/:id`).
  * Apps compose via JSX children — pick sections, order them, and interleave
- * custom sections.
+ * custom sections built with `<SettingsSection>`.
  *
  * @example
  * ```tsx
@@ -81,5 +81,6 @@ export * from './context.js'
 export * from './DevicesSection.js'
 export * from './LogOutDeleteSection.js'
 export * from './SettingsContainer.js'
+export * from './SettingsSection.js'
 export * from './ThisDeviceSection.js'
 export * from './TiersUpgradeSection.js'

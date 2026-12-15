@@ -35,4 +35,10 @@ export const te: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'ఈ పరికరం యొక్క యాక్సెస్ త్వరలో రద్దు చేయబడుతుంది. దీని నుండి సైన్ అవుట్ చేస్తారా?',
   'settings.signOutDevice': 'సైన్ అవుట్',
+  'settings.done': 'పూర్తయింది',
+  'settings.failedToLogout': 'సైన్ అవుట్ చేయడంలో విఫలమయ్యారు.',
+  'settings.twoFactorPassword': 'ప్రస్తుత పాస్‌వర్డ్',
+  'settings.twoFactorRecoveryCodes':
+    'ఈ రికవరీ కోడ్‌లను సురక్షితమైన చోట భద్రపరచుకోండి. ప్రతి కోడ్‌ను ఒక్కసారి మాత్రమే ఉపయోగించవచ్చు.',
+  'settings.twoFactorRecoveryCodesTitle': 'రికవరీ కోడ్‌లు',
 }

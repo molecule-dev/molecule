@@ -35,4 +35,10 @@ export const is: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'Aðgangur að þessu tæki verður afturkallaður innan skamms. Skrá það út?',
   'settings.signOutDevice': 'Skrá út',
+  'settings.done': 'Lokið',
+  'settings.failedToLogout': 'Mistókst að skrá sig út.',
+  'settings.twoFactorPassword': 'Núverandi lykilorð',
+  'settings.twoFactorRecoveryCodes':
+    'Geymið þessa endurheimtarkóða á öruggum stað. Hægt er að nota hvern kóða einu sinni.',
+  'settings.twoFactorRecoveryCodesTitle': 'Endurheimtarkóðar',
 }

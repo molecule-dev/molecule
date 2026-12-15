@@ -16,6 +16,7 @@ import {
   inject,
   type OnDestroy,
   signal,
+  type TemplateRef,
 } from '@angular/core'
 
 import { useAuth, useHostPresence, useRouter, useTranslation } from '@molecule/app-angular'
@@ -27,6 +28,7 @@ import { createDomContext } from '../utilities/dom-context.js'
 import { nextInstanceId } from '../utilities/ids.js'
 import { getInitials } from '../utilities/initials.js'
 import { styleText } from '../utilities/style.js'
+import { MolTemplateOutlet } from './template-outlet.directive.js'
 
 /** The auth user shape this family reads. */
 interface AccountUser {
@@ -70,6 +72,8 @@ export interface UserMenuPopoverProps {
  * `UserMenuPopoverTriggerProps`, in Angular's form).
  */
 export interface UserMenuPopoverTriggerProps {
+  /** Custom content for the account button. */
+  children?: string | TemplateRef<unknown>
   /** i18n key for the trigger's aria-label (default `userMenu.open`). */
   ariaLabelKey?: string
   /** Fallback aria-label (default `Open user menu`). */
@@ -101,6 +105,8 @@ export interface UserMenuPopoverPanelProps {
  * `UserMenuPopoverSignOutProps`, in Angular's form).
  */
 export interface UserMenuPopoverSignOutProps {
+  /** Custom content for the sign-out button. */
+  children?: string | TemplateRef<unknown>
   /** i18n key for the button label (default `userMenu.signOut`). */
   labelKey?: string
   /** Fallback label (default `Sign out`). */
@@ -284,7 +290,8 @@ class UserMenuPopoverContextValue implements UserMenuPopoverContext {
 @Component({
   selector: 'button[mol-user-menu-popover-trigger]',
   standalone: true,
-  inputs: ['ariaLabelKey', 'ariaLabelDefault', 'dataMolId', 'className'],
+  imports: [MolTemplateOutlet],
+  inputs: ['ariaLabelKey', 'ariaLabelDefault', 'dataMolId', 'className', 'children'],
   host: {
     type: 'button',
     '[attr.aria-expanded]': 'open() ? "true" : "false"',
@@ -294,17 +301,27 @@ class UserMenuPopoverContextValue implements UserMenuPopoverContext {
     '[class]': 'classes()',
     '(click)': 'toggle()',
   },
-  template: `<span aria-hidden="true" [class]="initialsClasses()" [style]="initialsStyle()">{{
-      initials()
-    }}</span
-    ><span [class]="cm().cn(cm().flex1, cm().minW(0))"
-      ><span [class]="nameClasses()">{{ displayName() }}</span>
-      @if (email(); as accountEmail) {
-        <span [class]="secondaryClasses()">{{ accountEmail }}</span>
-      }
-    </span>`,
+  template: `<ng-content>
+    @if (typeof children === 'string') {
+      {{ children }}
+    } @else if (children) {
+      <ng-container [molTemplateOutlet]="children"></ng-container>
+    } @else {
+      <span aria-hidden="true" [class]="initialsClasses()" [style]="initialsStyle()">{{
+        initials()
+      }}</span
+      ><span [class]="cm().cn(cm().flex1, cm().minW(0))"
+        ><span [class]="nameClasses()">{{ displayName() }}</span>
+        @if (email(); as accountEmail) {
+          <span [class]="secondaryClasses()">{{ accountEmail }}</span>
+        }
+      </span>
+    }
+  </ng-content>`,
 })
 export class UserMenuPopoverTrigger {
+  /** Custom trigger content when passed as an input. */
+  children?: UserMenuPopoverTriggerProps['children']
   /** i18n key for the trigger's aria-label (default `userMenu.open`). */
   ariaLabelKey?: UserMenuPopoverTriggerProps['ariaLabelKey']
   /** Fallback aria-label (default `Open user menu`). */
@@ -568,16 +585,27 @@ export class UserMenuPopoverPanel {
 @Component({
   selector: 'button[mol-user-menu-popover-sign-out]',
   standalone: true,
-  inputs: ['labelKey', 'labelDefault', 'dataMolId', 'className'],
+  imports: [MolTemplateOutlet],
+  inputs: ['labelKey', 'labelDefault', 'dataMolId', 'className', 'children'],
   host: {
     type: 'button',
     '[attr.data-mol-id]': 'dataMolId',
     '[class]': 'classes()',
     '(click)': 'signOut()',
   },
-  template: `{{ label() }}`,
+  template: `<ng-content>
+    @if (typeof children === 'string') {
+      {{ children }}
+    } @else if (children) {
+      <ng-container [molTemplateOutlet]="children"></ng-container>
+    } @else {
+      {{ label() }}
+    }
+  </ng-content>`,
 })
 export class UserMenuPopoverSignOut {
+  /** Custom content when passed as an input. */
+  children?: UserMenuPopoverSignOutProps['children']
   /** i18n key for the button label (default `userMenu.signOut`). */
   labelKey?: UserMenuPopoverSignOutProps['labelKey']
   /** Fallback label (default `Sign out`). */

@@ -33,9 +33,10 @@
   import ReactNode from './ReactNode.svelte'
 
   let {
+    children,
     ref = $bindable(null),
     trigger,
-    items,
+    items = [],
     onSelect,
     placement = 'bottom-start',
     open: controlledOpen,
@@ -458,6 +459,7 @@
           </div>
         {/if}
       {/each}
+      {#if typeof children === 'function'}{@render children?.()}{:else if children != null}{children}{/if}
     </div></BodyPortal
   >
 {/if}

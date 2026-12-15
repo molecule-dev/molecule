@@ -20,6 +20,8 @@ import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { Flex, Input, Spinner } from '@molecule/app-ui-angular'
 
+import type { AccountSectionProps } from './types.js'
+
 /** The controlled values the account form edits (React's local `AccountValues`). */
 export interface AccountValues {
   name: string
@@ -53,6 +55,8 @@ export interface AccountValues {
   selector: 'section[mol-settings-account]',
   standalone: true,
   imports: [Flex, Input, Spinner],
+  inputs: ['className', 'showName', 'showEmail'],
+  host: { '[class]': 'cm.cn(className)' },
   template: `<div mol-flex [align]="'center'" [gap]="'sm'" [className]="cm.sp('mb', 3)">
       <h3 [class]="cm.sectionHeading">
         {{ t('settings.account', undefined, { defaultValue: 'Account' }) }}
@@ -61,67 +65,104 @@ export interface AccountValues {
         <div mol-spinner [size]="'xs'"></div>
       }
     </div>
-    <form [class]="cm.stack(3)" (submit)="submitForm($event)" (focusout)="saveOnFormBlur($event)">
-      <div>
-        <label for="settings-name" [class]="cm.formLabelSmall">{{
-          t('settings.name', undefined, { defaultValue: 'Name' })
-        }}</label>
-        <div
-          mol-input
-          #nameField
-          [id]="'settings-name'"
-          type="text"
-          autocomplete="name"
-          [size]="'sm'"
-          [value]="nameValue()"
-          [name]="'name'"
-          (change)="nameChange($event)"
-        ></div>
-      </div>
-      <div>
-        <label for="settings-email" [class]="cm.formLabelSmall">{{
-          t('settings.email', undefined, { defaultValue: 'Email' })
-        }}</label>
-        <div
-          mol-input
-          #emailField
-          [id]="'settings-email'"
-          type="email"
-          autocomplete="email"
-          [size]="'sm'"
-          [value]="emailValue()"
-          [name]="'email'"
-          (change)="emailChange($event)"
-        ></div>
-        @if (emailError(); as fieldError) {
-          <p
-            id="settings-email-error"
-            role="alert"
-            [class]="cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))"
-          >
-            {{ fieldError }}
-          </p>
+    @if (showName !== false || showEmail !== false) {
+      <form [class]="cm.stack(3)" (submit)="submitForm($event)" (focusout)="saveOnFormBlur($event)">
+        @if (showName !== false) {
+          <div>
+            <label for="settings-name" [class]="cm.formLabelSmall">{{
+              t('settings.name', undefined, { defaultValue: 'Name' })
+            }}</label>
+            <div
+              mol-input
+              #nameField
+              [id]="'settings-name'"
+              type="text"
+              autocomplete="name"
+              [size]="'sm'"
+              [value]="nameValue()"
+              [name]="'name'"
+              (change)="nameChange($event)"
+            ></div>
+          </div>
         }
-        @if (saveError(); as submitError) {
+        @if (showEmail !== false) {
+          <div>
+            <label for="settings-email" [class]="cm.formLabelSmall">{{
+              t('settings.email', undefined, { defaultValue: 'Email' })
+            }}</label>
+            <div
+              mol-input
+              #emailField
+              [id]="'settings-email'"
+              type="email"
+              autocomplete="email"
+              [size]="'sm'"
+              [value]="emailValue()"
+              [name]="'email'"
+              (change)="emailChange($event)"
+            ></div>
+            @if (emailError(); as fieldError) {
+              <p
+                id="settings-email-error"
+                role="alert"
+                [class]="cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))"
+              >
+                {{ fieldError }}
+              </p>
+            }
+            @if (saveError(); as submitError) {
+              <p role="alert" [class]="cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))">
+                {{ submitError }}
+              </p>
+            }
+          </div>
+        } @else if (saveError(); as submitError) {
           <p role="alert" [class]="cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))">
             {{ submitError }}
           </p>
         }
-      </div>
-    </form>`,
+      </form>
+    }
+    <ng-content></ng-content>`,
 })
-export class AccountSection implements AfterViewInit {
+export class AccountSection implements AfterViewInit, AccountSectionProps {
+  /** Additional classes on the section root. */
+  className?: string
+  /** Show the built-in name field. Defaults to true. */
+  showName?: boolean = true
+
   /** The account fields over the shared profile lifecycle. */
   protected readonly profile = useProfileForm<UserProfile, AccountValues>({
     defaultValues: { name: '', email: '' },
     toValues: (user) => ({ name: user.name ?? '', email: user.email ?? '' }),
-    toPatch: ({ email, ...changes }) => (email ? { ...changes, email } : changes),
+    toPatch: ({ name, email }) => ({
+      ...(this.showName !== false && name !== undefined ? { name } : {}),
+      ...(this.showEmail !== false && email ? { email } : {}),
+    }),
   })
 
   /** The name field's registration (its onChange marks the field edited). */
   protected readonly nameReg = this.profile.register('name')
   /** The email field's registration, with the email format validation. */
-  protected readonly emailReg = this.profile.register('email', { email: true })
+  protected emailReg = this.profile.register('email', { email: true })
+
+  private emailVisible = true
+
+  /** Show the built-in email field. Defaults to true. */
+  get showEmail(): boolean {
+    return this.emailVisible
+  }
+
+  /**
+   * Enables email validation only while its field is visible.
+   * @param value - Whether to show the built-in email field.
+   */
+  set showEmail(value: boolean | undefined) {
+    const visible = value !== false
+    if (visible === this.emailVisible) return
+    this.emailVisible = visible
+    this.emailReg = this.profile.register('email', { email: visible })
+  }
 
   /** Reactive translation, read in the injection context. */
   protected readonly i18n = useTranslation()
@@ -130,8 +171,21 @@ export class AccountSection implements AfterViewInit {
 
   /** The name field's host (the native control is looked up inside it). */
   @ViewChild('nameField', { read: ElementRef }) nameField?: ElementRef<HTMLElement>
+  private emailFieldHost?: ElementRef<HTMLElement>
   /** The email field's host. */
-  @ViewChild('emailField', { read: ElementRef }) emailField?: ElementRef<HTMLElement>
+  get emailField(): ElementRef<HTMLElement> | undefined {
+    return this.emailFieldHost
+  }
+
+  /**
+   * Syncs the native field when Angular recreates the input.
+   * @param host - The email field's current host.
+   */
+  @ViewChild('emailField', { read: ElementRef })
+  set emailField(host: ElementRef<HTMLElement> | undefined) {
+    this.emailFieldHost = host
+    this.syncEmailAria(this.emailError())
+  }
 
   /** The bonded ClassMap (styling tokens resolve at render time). */
   protected readonly cm: UIClassMap = getClassMap()
@@ -252,7 +306,7 @@ export class AccountSection implements AfterViewInit {
   private resolveEmailControl(): void {
     this.emailControl =
       (this.emailField?.nativeElement.querySelector('input') as HTMLInputElement | null) ?? null
-    if (this.emailControl) this.emailReg.ref?.(this.emailControl)
+    this.emailReg.ref?.(this.emailControl)
   }
 
   /**

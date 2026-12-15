@@ -46,6 +46,10 @@ let confirmDialogInstances = 0
  * the component emits them through its `close` and `confirm` outputs.
  */
 export interface ConfirmDialogProps {
+  /** Content projected into the dialog body. */
+  children?: unknown
+  /** Extra classes on the dialog panel. */
+  className?: string
   /** Whether the dialog is open. */
   open: boolean
   /** Called when the dialog should close (carried by the `close` output). */
@@ -80,9 +84,20 @@ export interface ConfirmDialogProps {
   standalone: true,
   hostDirectives: [MolPlacement],
   imports: [Button, Modal, MolTemplateOutlet],
-  inputs: ['open', 'title', 'description', 'confirmLabel', 'cancelLabel', 'destructive', 'loading'],
+  inputs: [
+    'children',
+    'open',
+    'title',
+    'description',
+    'confirmLabel',
+    'cancelLabel',
+    'destructive',
+    'loading',
+    'className',
+  ],
   outputs: ['close', 'confirm'],
   template: `<mol-modal
+    [className]="className"
     #modal
     [open]="open"
     (close)="close.emit($event)"
@@ -106,7 +121,12 @@ export interface ConfirmDialogProps {
         }
         <ng-content select="[slot=description]"></ng-content>
       </p>
-      <ng-content></ng-content>
+      <ng-content>
+        @if (children != null) {
+          <ng-container [molTemplateOutlet]="asTemplate(children)"></ng-container
+          >{{ nodeText(children) }}
+        }
+      </ng-content>
       <div [class]="cm().flex({ justify: 'end', gap: 'sm' })">
         <button mol-button [variant]="'ghost'" [disabled]="!!loading" (click)="close.emit($event)">
           @if (isGiven(cancelLabel)) {
@@ -134,6 +154,10 @@ export interface ConfirmDialogProps {
   >`,
 })
 export class ConfirmDialog {
+  /** Content supplied as an input when the consumer projects no children. */
+  children?: unknown
+  /** Extra classes on the dialog panel. */
+  className?: ConfirmDialogProps['className']
   /**
    * Per-instance id of the rendered title heading, wired as the dialog's
    * accessible name: the binding on `<mol-modal>` reaches the dialog `<div>`,

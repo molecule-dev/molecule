@@ -8,11 +8,16 @@ import {
   type Component,
   createEffect,
   createSignal,
+  createUniqueId,
   type JSX,
   on,
   onCleanup,
+  Show,
   splitProps,
 } from 'solid-js'
+
+import { rendersNode, resolveNode } from '@molecule/app-solid'
+import { getClassMap } from '@molecule/app-ui'
 
 import type { ButtonProps } from '../types.js'
 import { reactDomProps, type WithRef } from '../utilities/dom.js'
@@ -22,7 +27,7 @@ import { Button } from './Button.jsx'
 /** Props for {@link OptimisticToggleButton}. Labels come from the application's translations. */
 export interface OptimisticToggleButtonProps extends Omit<
   ButtonProps,
-  'children' | 'onClick' | 'loading' | 'loadingText' | 'type' | 'value'
+  'onClick' | 'loading' | 'loadingText' | 'type' | 'value'
 > {
   /** The loaded server value. Mount the button only after its initial record exists. */
   value: boolean
@@ -30,6 +35,7 @@ export interface OptimisticToggleButtonProps extends Omit<
   commit: (desired: boolean) => Promise<boolean>
   /** Label when the displayed value is true. */
   activeLabel: JSX.Element
+
   /** Label when the displayed value is false. */
   inactiveLabel: JSX.Element
   /** Receives a failed save after the controller has restored the last confirmed value. */
@@ -50,6 +56,9 @@ export const OptimisticToggleButton: Component<
 > = (props) => {
   const [local, rest] = splitProps(props, [
     'value',
+    'children',
+    'aria-label',
+    'aria-labelledby',
     'commit',
     'activeLabel',
     'inactiveLabel',
@@ -79,16 +88,43 @@ export const OptimisticToggleButton: Component<
     ),
   )
 
+  const content = resolveNode(() => local.children)
+  const cm = getClassMap()
+  const labelId = createUniqueId()
+  const hasContent = (): boolean => rendersNode(content())
+  const useStateLabel = (): boolean =>
+    hasContent() && local['aria-label'] == null && local['aria-labelledby'] == null
+  const label = resolveNode(() =>
+    !hasContent() || useStateLabel()
+      ? state().value
+        ? local.activeLabel
+        : local.inactiveLabel
+      : undefined,
+  )
+  const hiddenLabel = (): boolean =>
+    useStateLabel() && typeof label() !== 'string' && rendersNode(label())
+  const accessibleLabel = (): string | undefined => {
+    const value = label()
+    return useStateLabel() && typeof value === 'string' ? value : local['aria-label']
+  }
+
   return (
     <Button
       data-mol-id="optimistic-toggle"
       {...reactDomProps(rest)}
+      aria-label={accessibleLabel()}
+      aria-labelledby={hiddenLabel() ? labelId : local['aria-labelledby']}
       type="button"
       aria-pressed={state().value}
       aria-busy={state().pending}
       onClick={() => controller.update((current) => !current)}
     >
-      {state().value ? local.activeLabel : local.inactiveLabel}
+      {hasContent() ? content() : label()}
+      <Show when={hiddenLabel()}>
+        <span class={cm.srOnly} id={labelId}>
+          {label()}
+        </span>
+      </Show>
     </Button>
   )
 }

@@ -67,6 +67,8 @@ export interface ConfirmDialogProps {
   destructive?: boolean
   /** Extra body content between description and footer. */
   children?: ReactNode
+  /** Additional classes on the dialog surface. */
+  className?: string
   /** Disables both buttons. Set it yourself while your `onConfirm` promise is pending — the dialog does not track it and does not auto-close. */
   loading?: boolean
 }
@@ -88,6 +90,7 @@ export function ConfirmDialog({
   onConfirm,
   destructive = true,
   children,
+  className,
   loading,
 }: ConfirmDialogProps): JSX.Element {
   const cm = getClassMap()
@@ -105,6 +108,7 @@ export function ConfirmDialog({
   const description = slot(descriptionProp)
   return (
     <Modal
+      className={className}
       open={open}
       onClose={onClose}
       aria-labelledby={title === undefined ? undefined : titleId}

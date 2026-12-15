@@ -9,19 +9,22 @@ import { type ComponentObjectPropsOptions, defineComponent, h, shallowRef, type 
 import { createBrowserFileInput, fromBrowserFile, type PickedFile } from '@molecule/app-filesystem'
 import type { FileFieldHandle, FileFieldProps } from '@molecule/app-ui'
 
+import { childProp, defaultChildren } from '../utilities/attrs.js'
+
 /** Renders a browse target and exposes `pick()` through the caller's template ref. */
 export const FileField = defineComponent({
   name: 'FileField',
   inheritAttrs: false,
   expose: ['pick'],
   props: {
+    children: childProp,
     accept: String,
     className: String,
     disabled: { type: Boolean, default: undefined },
     maxSize: Number,
     multiple: Boolean,
   } satisfies ComponentObjectPropsOptions<
-    Pick<FileFieldProps, 'accept' | 'className' | 'disabled' | 'maxSize' | 'multiple'>
+    Pick<FileFieldProps, 'children' | 'accept' | 'className' | 'disabled' | 'maxSize' | 'multiple'>
   >,
   emits: {
     valueChange: (_files: readonly PickedFile[]) => true,
@@ -68,7 +71,7 @@ export const FileField = defineComponent({
             disabled: props.disabled,
             onChange: handlers.onChange,
           }),
-          slots.default?.(),
+          defaultChildren(slots.default, props.children),
         ],
       )
     return { pick, renderField }

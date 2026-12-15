@@ -34,4 +34,10 @@ export const gu: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorVerify': 'ચકાસો અને સક્ષમ કરો',
   'settings.revokeDeviceWarning': 'આ ઉપકરણનો ઍક્સેસ ટૂંક સમયમાં રદ કરવામાં આવશે. સાઇન આઉટ કરીએ?',
   'settings.signOutDevice': 'સાઇન આઉટ કરો',
+  'settings.done': 'થઈ ગયું',
+  'settings.failedToLogout': 'સાઇન આઉટ કરવામાં નિષ્ફળ.',
+  'settings.twoFactorPassword': 'હાલનો પાસવર્ડ',
+  'settings.twoFactorRecoveryCodes':
+    'આ રિકવરી કોડ્સને ક્યાંક સુરક્ષિત જગ્યાએ સાચવો. દરેક કોડનો ઉપયોગ એકવાર કરી શકાય છે.',
+  'settings.twoFactorRecoveryCodesTitle': 'પુનઃપ્રાપ્તિ કોડ્સ',
 }

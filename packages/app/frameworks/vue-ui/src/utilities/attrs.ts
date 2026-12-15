@@ -14,11 +14,44 @@
 
 import { normalizeClass, normalizeStyle, type Prop, type VNodeChild } from 'vue'
 
+import { toChildArray } from '@molecule/app-vue'
+
 /** Accept a value whose shape must be established by the receiving component. */
 export const opaqueProp: Prop<unknown> = { type: null }
 
 /** Accept a renderable Vue child without coercing booleans or unwrapping VNodes. */
 export const childProp: Prop<VNodeChild> = { type: null }
+
+/**
+ * Reads the default slot or the equivalent children prop once per render.
+ *
+ * @param slot - The component's default slot.
+ * @param children - Children passed as a prop in a render function.
+ * @returns The children for h(), or undefined if the caller supplied neither.
+ */
+export function defaultChildren(
+  slot: (() => VNodeChild[]) | undefined,
+  children: VNodeChild,
+): VNodeChild[] | undefined {
+  if (slot) return slot()
+  if (children == null) return undefined
+  return Array.isArray(children) ? children : [children]
+}
+
+/**
+ * Keeps the original VNodes and fragment keys when a default slot overrides built-in content.
+ *
+ * @param slot - The component's default slot.
+ * @param children - Children passed as a prop in a render function.
+ * @returns The original children if any render, or undefined to use the component's fallback.
+ */
+export function renderedDefaultChildren(
+  slot: (() => VNodeChild[]) | undefined,
+  children: VNodeChild,
+): VNodeChild[] | undefined {
+  const nodes = defaultChildren(slot, children)
+  return nodes && toChildArray(nodes).length ? nodes : undefined
+}
 
 /** Preserve the caller's descriptions when a field adds a hint or an error. */
 export function fieldDescription(external: unknown, message?: string): string | undefined {

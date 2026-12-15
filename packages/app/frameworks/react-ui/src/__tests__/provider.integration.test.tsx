@@ -34,14 +34,19 @@ import { setClassMap } from '@molecule/app-ui'
 import {
   Accordion,
   Alert,
+  Avatar,
   Button,
   Checkbox,
+  ConfirmButton,
   Dropdown,
+  EmptyState,
   FloatingInput,
   FormField,
   Icon,
   Input,
   Modal,
+  OptimisticToggleButton,
+  PageHeader,
   Progress,
   RadioGroup,
   Select,
@@ -215,6 +220,117 @@ function WithRouter({ children }: { children: React.ReactNode }): React.ReactEle
 }
 
 describe('@molecule/app-ui-react × REAL react-dom + REAL @molecule/app-ui bonds', () => {
+  it('renders composed children and merges custom classes', async () => {
+    const view = render(
+      <WithRouter>
+        <Accordion className="custom" items={[{ value: 'docs', header: 'Docs', content: 'Guide' }]}>
+          <strong>More guides</strong>
+        </Accordion>
+        <Avatar className="custom" name="Ada Lovelace">
+          <span>Online</span>
+        </Avatar>
+        <Table className="custom" data={[]} columns={[{ key: 'name', header: 'Name' }]}>
+          <small>Table note</small>
+        </Table>
+        <Tabs className="custom" items={[{ value: 'all', label: 'All', content: 'All records' }]}>
+          <small>Tabs note</small>
+        </Tabs>
+        <EmptyState className="custom" title="No reports">
+          <span>Create a report</span>
+        </EmptyState>
+        <PageHeader className="custom" title="Reports">
+          <span>Page actions</span>
+        </PageHeader>
+        <EmptyState>
+          <span>Empty content</span>
+        </EmptyState>
+        <PageHeader>
+          <span>Header content</span>
+        </PageHeader>
+        <EmptyState testId="legacy-empty" icon="Folder" />
+        <PageHeader testId="legacy-header" actions="Export" />
+        <ConfirmButton className="custom" label="Legacy idle" onConfirm={() => {}}>
+          <span>Archive</span>
+        </ConfirmButton>
+        <OptimisticToggleButton
+          className="custom"
+          value={false}
+          activeLabel="Unpin"
+          inactiveLabel="Pin"
+          commit={async (v) => v}
+        >
+          <span>7</span>
+        </OptimisticToggleButton>
+        <OptimisticToggleButton
+          value={false}
+          activeLabel={<strong>Unpin report</strong>}
+          inactiveLabel={<strong>Pin report</strong>}
+          commit={async (v) => v}
+        >
+          <span aria-hidden="true">42</span>
+        </OptimisticToggleButton>
+        <Dropdown className="custom" trigger={<button>Menu</button>}>
+          <button role="menuitem">Custom command</button>
+        </Dropdown>
+      </WithRouter>,
+    )
+
+    const accordion = view.getByText('More guides').parentElement!
+    expect(accordion.classList.value).toBe('accordionRoot custom')
+    expect(accordion.firstElementChild?.textContent).toContain('Docs')
+    expect(accordion.lastElementChild).toBe(view.getByText('More guides'))
+    const avatar = view.getByText('Online').parentElement!
+    expect(avatar.classList.value).toBe('avatar custom')
+    expect(avatar.textContent).toBe('ALOnline')
+    const table = view.getByRole('table')
+    expect(table.classList.contains('custom')).toBe(true)
+    expect(table.nextElementSibling).toBe(view.getByText('Table note'))
+    const panel = view.getByRole('tabpanel')
+    expect(panel.parentElement?.classList.contains('custom')).toBe(true)
+    expect(panel.nextElementSibling).toBe(view.getByText('Tabs note'))
+
+    for (const [heading, text, baseClass] of [
+      ['No reports', 'Create a report', 'emptyState'],
+      ['Reports', 'Page actions', 'pageHeader'],
+    ]) {
+      const root = view.getByText(text).parentElement!
+      expect(root.classList.value).toBe(baseClass + ' custom')
+      expect(root.firstElementChild?.textContent).toBe(heading)
+      expect(root.lastElementChild).toBe(view.getByText(text))
+    }
+    for (const text of ['Empty content', 'Header content']) {
+      const child = view.getByText(text)
+      expect(Array.from(child.parentElement!.children)).toEqual([child])
+    }
+    expect(view.getByTestId('legacy-empty').querySelector('h2')?.textContent).toBe('')
+    const legacyRow = view.getByTestId('legacy-header').firstElementChild
+    expect(legacyRow?.firstElementChild?.firstElementChild?.tagName).toBe('H1')
+    expect(legacyRow?.firstElementChild?.textContent).toBe('')
+    expect(legacyRow?.lastElementChild?.textContent).toBe('Export')
+
+    const confirm = view.getByRole('button', { name: 'Archive' })
+    expect(confirm.classList.value).toBe('button custom')
+    fireEvent.click(confirm)
+    expect(confirm.textContent).toBe('Confirm?')
+    const toggle = view.getByRole('button', { name: 'Pin' })
+    expect(toggle.classList.value).toBe('button custom')
+    expect(toggle.textContent).toBe('7')
+    await act(async () => fireEvent.click(toggle))
+    expect(view.getByRole('button', { name: 'Unpin' })).toBe(toggle)
+    expect(toggle.textContent).toBe('7')
+    const nodeToggle = view.getByRole('button', { name: 'Pin report' })
+    const labelId = nodeToggle.getAttribute('aria-labelledby')!
+    expect(document.getElementById(labelId)?.classList.contains('srOnly')).toBe(true)
+    await act(async () => fireEvent.click(nodeToggle))
+    expect(view.getByRole('button', { name: 'Unpin report' })).toBe(nodeToggle)
+    expect(document.getElementById(labelId)?.textContent).toBe('Unpin report')
+    expect(view.getByText('42').parentElement).toBe(nodeToggle)
+    expect(view.queryByText('Custom command')).toBeNull()
+    fireEvent.click(view.getByRole('button', { name: 'Menu' }))
+    expect(view.getByRole('menu').classList.value).toBe('dropdownContent custom')
+    expect(view.getByRole('menuitem').parentElement).toBe(view.getByRole('menu'))
+  })
+
   it('FAILURE DISAMBIGUATION: missing ClassMap vs missing icon set produce distinct, actionable errors', () => {
     // Both misconfigurations surface at first render. A weak executor must be
     // able to tell "you never called setClassMap" apart from "your icon bond

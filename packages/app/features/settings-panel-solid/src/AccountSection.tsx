@@ -4,12 +4,14 @@
  * @module
  */
 
-import { createEffect, type JSX, onMount, Show } from 'solid-js'
+import { createEffect, createMemo, type JSX, onMount, Show } from 'solid-js'
 
 import type { UserProfile } from '@molecule/app-auth'
 import { useAuthClient, useProfileForm, useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 import { Flex, Input, Spinner } from '@molecule/app-ui-solid'
+
+import type { AccountSectionProps } from './types.js'
 
 /** The profile values `AccountSection` edits (its controlled form fields). */
 export interface AccountValues {
@@ -26,16 +28,20 @@ export interface AccountValues {
  * field leaves the stored address untouched, and a name-only account can still
  * save its name.
  *
+ * @param props - Component props.
  * @returns The account settings section.
  */
-export function AccountSection(): JSX.Element {
+export function AccountSection(props: AccountSectionProps = {}): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
   const authClient = useAuthClient<UserProfile>()
   const profile = useProfileForm<UserProfile, AccountValues>({
     defaultValues: { name: '', email: '' },
     toValues: (user) => ({ name: user.name ?? '', email: user.email ?? '' }),
-    toPatch: ({ email, ...changes }) => (email ? { ...changes, email } : changes),
+    toPatch: ({ name, email }) => ({
+      ...(props.showName !== false && name !== undefined ? { name } : {}),
+      ...(props.showEmail !== false && email ? { email } : {}),
+    }),
   })
 
   onMount(() => {
@@ -48,7 +54,7 @@ export function AccountSection(): JSX.Element {
   })
 
   const name = profile.register('name')
-  const email = profile.register('email', { email: true })
+  const email = createMemo(() => profile.register('email', { email: props.showEmail !== false }))
   // The field's controlled value. `formState()` is the form's notification
   // stream as an accessor, so the input follows loads, saves and account
   // switches; the registration's own `value` is a one-time snapshot.
@@ -102,7 +108,7 @@ export function AccountSection(): JSX.Element {
   // `"true"` while invalid and `"false"` while valid, matching React's Input,
   // and `aria-describedby` points at the error element only while invalid.
   const bindEmail = (node: HTMLElement | null): void => {
-    bindInput(email, emailValue)(node)
+    bindInput(email(), emailValue)(node)
     const input = node as HTMLInputElement | null
     createEffect(() => {
       if (!input) return
@@ -117,8 +123,16 @@ export function AccountSection(): JSX.Element {
     })
   }
 
+  const saveErrorAlert = (): JSX.Element => (
+    <Show when={profile.error()}>
+      <p role="alert" class={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))}>
+        {saveError()}
+      </p>
+    </Show>
+  )
+
   return (
-    <section>
+    <section class={props.className ? cm.cn(props.className) : undefined}>
       <Flex align="center" gap="sm" className={cm.sp('mb', 3)}>
         <h3 class={cm.sectionHeading}>
           {t('settings.account', undefined, { defaultValue: 'Account' })}
@@ -127,57 +141,63 @@ export function AccountSection(): JSX.Element {
           <Spinner size="xs" />
         </Show>
       </Flex>
-      <form class={cm.stack(3)} onSubmit={profile.formProps.onSubmit}>
-        <div>
-          <label for="settings-name" class={cm.formLabelSmall}>
-            {t('settings.name', undefined, { defaultValue: 'Name' })}
-          </label>
-          <Input
-            value={nameValue()}
-            name={name.name}
-            onChange={name.onChange}
-            onBlur={saveOnBlur(name.onBlur)}
-            // `ref` is a forwarded prop here (the Input spreads its rest onto
-            // the native input), not a component-level Solid ref, so it rides
-            // a spread the way every forwarded attribute does.
-            {...{ ref: bindName }}
-            id="settings-name"
-            type="text"
-            autoComplete="name"
-            size="sm"
-          />
-        </div>
-        <div>
-          <label for="settings-email" class={cm.formLabelSmall}>
-            {t('settings.email', undefined, { defaultValue: 'Email' })}
-          </label>
-          <Input
-            value={emailValue()}
-            name={email.name}
-            onChange={email.onChange}
-            onBlur={saveOnBlur(email.onBlur)}
-            {...{ ref: bindEmail }}
-            id="settings-email"
-            type="email"
-            autoComplete="email"
-            size="sm"
-          />
-          <Show when={emailError()}>
-            <p
-              id="settings-email-error"
-              role="alert"
-              class={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))}
-            >
-              {emailError()}
-            </p>
+      <Show
+        when={props.showName !== false || props.showEmail !== false}
+        fallback={saveErrorAlert()}
+      >
+        <form class={cm.stack(3)} onSubmit={profile.formProps.onSubmit}>
+          <Show when={props.showName !== false}>
+            <div>
+              <label for="settings-name" class={cm.formLabelSmall}>
+                {t('settings.name', undefined, { defaultValue: 'Name' })}
+              </label>
+              <Input
+                value={nameValue()}
+                name={name.name}
+                onChange={name.onChange}
+                onBlur={saveOnBlur(name.onBlur)}
+                // `ref` is a forwarded prop here (the Input spreads its rest onto
+                // the native input), not a component-level Solid ref, so it rides
+                // a spread the way every forwarded attribute does.
+                {...{ ref: bindName }}
+                id="settings-name"
+                type="text"
+                autoComplete="name"
+                size="sm"
+              />
+            </div>
           </Show>
-          <Show when={profile.error()}>
-            <p role="alert" class={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))}>
-              {saveError()}
-            </p>
+          <Show when={props.showEmail !== false} fallback={saveErrorAlert()}>
+            <div>
+              <label for="settings-email" class={cm.formLabelSmall}>
+                {t('settings.email', undefined, { defaultValue: 'Email' })}
+              </label>
+              <Input
+                value={emailValue()}
+                name={email().name}
+                onChange={(event) => email().onChange(event)}
+                onBlur={saveOnBlur(() => email().onBlur())}
+                {...{ ref: bindEmail }}
+                id="settings-email"
+                type="email"
+                autoComplete="email"
+                size="sm"
+              />
+              <Show when={emailError()}>
+                <p
+                  id="settings-email-error"
+                  role="alert"
+                  class={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))}
+                >
+                  {emailError()}
+                </p>
+              </Show>
+              {saveErrorAlert()}
+            </div>
           </Show>
-        </div>
-      </form>
+        </form>
+      </Show>
+      {props.children}
     </section>
   )
 }

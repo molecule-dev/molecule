@@ -8,7 +8,7 @@ import { type Component, createSignal, For, type JSX, Show, splitProps } from 's
 
 import type { LocaleConfig } from '@molecule/app-i18n'
 import type { IconName } from '@molecule/app-icons'
-import { useTranslation } from '@molecule/app-solid'
+import { ResolveNode, useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 
 import { reactDomProps, toStyleProps } from '../utilities/dom.js'
@@ -26,7 +26,7 @@ import { Modal } from './Modal.jsx'
  */
 export interface LanguagePickerProps extends Omit<
   JSX.ButtonHTMLAttributes<HTMLButtonElement>,
-  'aria-label' | 'onClick' | 'type' | 'children'
+  'aria-label' | 'onClick' | 'type'
 > {
   /** i18n key for the trigger button label / aria-label. Defaults to `'footer.language'`. */
   labelKey?: string
@@ -73,6 +73,7 @@ export const LanguagePicker: Component<LanguagePickerProps> = (props) => {
     'display',
     'className',
     'renderTrigger',
+    'children',
     'style',
     'testId',
   ])
@@ -113,10 +114,23 @@ export const LanguagePicker: Component<LanguagePickerProps> = (props) => {
           data-testid={local.testId}
           {...reactDomProps(rest)}
         >
-          <Icon name={local.icon ?? 'globe'} size={local.iconSize ?? 16} />
-          <Show when={triggerLabel() != null}>
-            <span>{triggerLabel()}</span>
-          </Show>
+          <ResolveNode node={local.children}>
+            {(content, present) => (
+              <Show
+                when={present()}
+                fallback={
+                  <>
+                    <Icon name={local.icon ?? 'globe'} size={local.iconSize ?? 16} />
+                    <Show when={triggerLabel() != null}>
+                      <span>{triggerLabel()}</span>
+                    </Show>
+                  </>
+                }
+              >
+                {content()}
+              </Show>
+            )}
+          </ResolveNode>
         </button>
       </Show>
       <Show when={local.renderTrigger}>{local.renderTrigger?.(() => setOpen(true))}</Show>

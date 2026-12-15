@@ -4,24 +4,23 @@
  * @module
  */
 
-import type { ForwardRefExoticComponent, RefAttributes } from 'react'
+import type { ForwardRefExoticComponent, NamedExoticComponent, RefAttributes } from 'react'
 
 import type { ReactSelectProps } from '@molecule/app-react-ui-kit-components'
 import { createDomKit } from '@molecule/app-react-ui-kit-components/dom'
 import type {
-  AccordionProps,
   AlertProps,
-  AvatarProps,
   CheckboxProps,
+  ElementHandle,
   PaginationProps,
   RadioGroupProps,
   SpinnerProps,
   SwitchProps,
-  TableProps,
-  TabsProps,
   TextareaProps,
+  ToastProps,
 } from '@molecule/app-ui'
 
+import type { AccordionProps, AvatarProps, TableProps, TabsProps } from './types.js'
 import { accessibleKit } from './utilities/accessibleKit.js'
 
 const kit = accessibleKit(createDomKit())
@@ -68,4 +67,4 @@ export const Textarea: ForwardRefExoticComponent<
   TextareaProps & RefAttributes<HTMLTextAreaElement>
 > = kit.Textarea
 /** The shared notification tree. */
-export const Toast = kit.Toast
+export const Toast: NamedExoticComponent<ToastProps & RefAttributes<ElementHandle>> = kit.Toast

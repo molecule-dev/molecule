@@ -377,6 +377,24 @@ describe('ResponsiveAppShell across the breakpoint', () => {
 })
 
 describe('ResponsiveAppShell contract', () => {
+  it('renders composed children and merges custom classes', () => {
+    render(
+      <ResponsiveAppShell>
+        <ResponsiveAppShell.TopBar brand="Reports" actions="Export" className="custom">
+          <strong>Quarterly</strong>
+        </ResponsiveAppShell.TopBar>
+      </ResponsiveAppShell>,
+    )
+    const bar = screen.getByRole('banner')
+    expect(bar.classList.contains('custom')).toBe(true)
+    expect(bar.classList.contains('surface')).toBe(true)
+    expect(Array.from(bar.children, (node) => node.textContent)).toEqual([
+      'Reports',
+      'Quarterly',
+      'Export',
+    ])
+  })
+
   it('exposes the sub-components both as dot-properties and named exports', () => {
     expect(ResponsiveAppShell.TopBar).toBe(ResponsiveAppShellTopBar)
     expect(ResponsiveAppShell.Sidebar).toBe(ResponsiveAppShellSidebar)

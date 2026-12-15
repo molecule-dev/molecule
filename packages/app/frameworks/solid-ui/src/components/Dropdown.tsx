@@ -175,7 +175,7 @@ export const Dropdown = withDisplayName<WithRef<DropdownProps<string>, HTMLDivEl
   // `<For>` keys by object identity, so the render iterates the KEYS and reads
   // each item through the lookup.
   const items = createKeyedList(
-    () => props.items,
+    () => props.items ?? [],
     (item, index) => (item.separator ? `separator-${index}` : item.value),
   )
   // Which end of the menu keyboard-driven opens should focus: ArrowDown
@@ -284,7 +284,7 @@ export const Dropdown = withDisplayName<WithRef<DropdownProps<string>, HTMLDivEl
           setActiveIndex(-1)
           return
         }
-        const focusable = focusableItemIndexes(untrack(() => props.items))
+        const focusable = focusableItemIndexes(untrack(() => props.items ?? []))
         const wantLast = pendingOpenFocus === 'last'
         pendingOpenFocus = 'first'
         if (focusable.length === 0) return
@@ -348,7 +348,7 @@ export const Dropdown = withDisplayName<WithRef<DropdownProps<string>, HTMLDivEl
   )
 
   const handleMenuKeyDown = (e: KeyboardEvent): void => {
-    const focusable = focusableItemIndexes(props.items)
+    const focusable = focusableItemIndexes(props.items ?? [])
     if (focusable.length === 0) return
     const currentPos = focusable.indexOf(activeIndex())
 
@@ -510,6 +510,7 @@ export const Dropdown = withDisplayName<WithRef<DropdownProps<string>, HTMLDivEl
                 />
               )}
             </For>
+            {props.children}
           </div>
         </BodyPortal>
       </Show>

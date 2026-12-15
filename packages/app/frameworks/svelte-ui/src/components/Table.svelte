@@ -19,6 +19,7 @@
   import Spinner from './Spinner.svelte'
 
   let {
+    children,
     ref = $bindable(null),
     data,
     columns,
@@ -172,4 +173,5 @@
       {/if}
     </tbody>
   </table>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children != null}{children}{/if}
 </div>

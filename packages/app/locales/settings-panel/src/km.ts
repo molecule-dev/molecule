@@ -35,4 +35,10 @@ export const km: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'ការចូលប្រើរបស់ឧបករណ៍នេះនឹងត្រូវបានដកហូតក្នុងពេលឆាប់ៗនេះ។ ចាកចេញពីគណនី?',
   'settings.signOutDevice': 'ចាកចេញ',
+  'settings.done': 'រួចរាល់',
+  'settings.failedToLogout': 'មិនអាចចាកចេញបានទេ។',
+  'settings.twoFactorPassword': 'ពាក្យសម្ងាត់បច្ចុប្បន្ន',
+  'settings.twoFactorRecoveryCodes':
+    'រក្សាទុកលេខកូដសង្គ្រោះទាំងនេះនៅកន្លែងដែលមានសុវត្ថិភាព។ លេខកូដនីមួយៗអាចប្រើបានតែម្តង។',
+  'settings.twoFactorRecoveryCodesTitle': 'លេខកូដសង្គ្រោះ',
 }

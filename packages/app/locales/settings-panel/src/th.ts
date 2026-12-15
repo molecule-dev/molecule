@@ -34,4 +34,10 @@ export const th: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'สิทธิ์การเข้าถึงของอุปกรณ์นี้จะถูกยกเลิกในไม่ช้า ต้องการออกจากระบบหรือไม่?',
   'settings.signOutDevice': 'ออกจากระบบ',
+  'settings.done': 'เสร็จแล้ว',
+  'settings.failedToLogout': 'ไม่สามารถออกจากระบบได้',
+  'settings.twoFactorPassword': 'รหัสผ่านปัจจุบัน',
+  'settings.twoFactorRecoveryCodes':
+    'โปรดเก็บรหัสกู้คืนเหล่านี้ไว้ในที่ปลอดภัย รหัสแต่ละรหัสสามารถใช้ได้เพียงครั้งเดียว',
+  'settings.twoFactorRecoveryCodesTitle': 'รหัสกู้คืน',
 }

@@ -20,7 +20,7 @@ import {
   useTranslation,
 } from '@molecule/app-vue'
 
-import { childProp } from '../utilities/attrs.js'
+import { childProp, defaultChildren } from '../utilities/attrs.js'
 
 /**
  * Props for {@link AuthGuard}.
@@ -112,6 +112,7 @@ export const AuthGuard = defineComponent({
   name: 'MAuthGuard',
   inheritAttrs: false,
   props: {
+    children: childProp,
     /**
      * Node rendered while `useAuth().status` is `'loading'` — no session
      * decision yet. Arrives as the `loadingFallback` prop or the
@@ -218,7 +219,7 @@ export const AuthGuard = defineComponent({
         // this branch stops matching and the children render.
         return null
       }
-      return slots.default ? slots.default() : h(RoutedView)
+      return defaultChildren(slots.default, props.children) ?? h(RoutedView)
     }
   },
 })

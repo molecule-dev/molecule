@@ -35,4 +35,10 @@ export const ru: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'Доступ к этому устройству будет вскоре отозван. Выйти из системы?',
   'settings.signOutDevice': 'выход',
+  'settings.done': 'Сделанный',
+  'settings.failedToLogout': 'Не удалось выйти из системы.',
+  'settings.twoFactorPassword': 'Текущий пароль',
+  'settings.twoFactorRecoveryCodes':
+    'Сохраните эти коды восстановления в надежном месте. Каждый код можно использовать только один раз.',
+  'settings.twoFactorRecoveryCodesTitle': 'коды восстановления',
 }

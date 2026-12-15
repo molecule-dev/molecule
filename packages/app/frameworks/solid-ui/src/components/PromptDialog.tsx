@@ -29,6 +29,8 @@ import { Modal } from './Modal.jsx'
 
 /** Props for {@link PromptDialog}. */
 export interface PromptDialogProps {
+  /** Extra classes applied to the modal. */
+  className?: string
   /** Whether the dialog is open. */
   open: boolean
   /** Called when the dialog should close (escape, backdrop, cancel, or a fulfilled `onSubmit`). */
@@ -161,6 +163,7 @@ export const PromptDialog: Component<PromptDialogProps> = (props) => {
 
   return (
     <Modal
+      className={props.className}
       open={local.open}
       onClose={handleClose}
       initialFocus={inputTarget}

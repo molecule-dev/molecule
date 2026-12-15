@@ -6,7 +6,7 @@
 
 import { type Component, Index, Show, splitProps } from 'solid-js'
 
-import { PresentWhileNode, useTranslation } from '@molecule/app-solid'
+import { rendersNode, ResolveNode, resolveNode, useTranslation } from '@molecule/app-solid'
 import { Link } from '@molecule/app-solid/link'
 import { getClassMap } from '@molecule/app-ui'
 
@@ -37,6 +37,8 @@ export const PageHeader: Component<WithRef<PageHeaderProps, HTMLDivElement>> = (
 
   const { t } = useTranslation()
   const cm = getClassMap()
+  const composed = resolveNode(() => props.children)
+  const showTitle = (): boolean => local.title != null || !rendersNode(composed())
 
   return (
     <div
@@ -79,18 +81,28 @@ export const PageHeader: Component<WithRef<PageHeaderProps, HTMLDivElement>> = (
           </Index>
         </nav>
       </Show>
-      <div class={cm.flex({ justify: 'between', align: 'center' })}>
-        <div>
-          <h1 class={cm.pageHeaderTitle}>{local.title}</h1>
-          <Show when={local.description}>
-            <p class={cm.pageHeaderDescription}>{local.description}</p>
+      <ResolveNode node={local.actions}>
+        {(actions, hasActions) => (
+          <Show when={showTitle() || local.description || hasActions()}>
+            <div class={cm.flex({ justify: 'between', align: 'center' })}>
+              <Show when={showTitle() || local.description}>
+                <div>
+                  <Show when={showTitle()}>
+                    <h1 class={cm.pageHeaderTitle}>{local.title}</h1>
+                  </Show>
+                  <Show when={local.description}>
+                    <p class={cm.pageHeaderDescription}>{local.description}</p>
+                  </Show>
+                </div>
+              </Show>
+              <Show when={hasActions()}>
+                <div class={cm.pageHeaderActions}>{actions()}</div>
+              </Show>
+            </div>
           </Show>
-        </div>
-        {/* React's `slot(actions)`: actions that render nothing add no actions block. */}
-        <PresentWhileNode node={local.actions}>
-          {(actions) => <div class={cm.pageHeaderActions}>{actions()}</div>}
-        </PresentWhileNode>
-      </div>
+        )}
+      </ResolveNode>
+      {composed()}
     </div>
   )
 }

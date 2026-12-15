@@ -12,7 +12,7 @@
   import { SettingsPanelContext } from './context.js'
   import type { SettingsContainerProps } from './types.js'
 
-  let { onClose, children }: SettingsContainerProps = $props()
+  let { onClose, children, className }: SettingsContainerProps = $props()
 
   const cm = $derived(getClassMap())
 
@@ -22,6 +22,10 @@
   setContext(SettingsPanelContext, { onClose: () => onClose() })
 </script>
 
-<div class={cm.cn(cm.sp('p', 6), cm.stack(6))}>
-  {@render children?.()}
+<div class={cm.cn(cm.sp('p', 6), cm.stack(6), className)}>
+  {#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
+  {/if}
 </div>

@@ -12,20 +12,24 @@
   import { getClassMap } from '@molecule/app-ui'
   import { Flex, Input, Spinner } from '@molecule/app-ui-svelte'
 
-  import type { AccountValues } from './types.js'
+  import type { AccountSectionProps, AccountValues } from './types.js'
 
+  const { showName = true, showEmail = true, children, className }: AccountSectionProps = $props()
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
   const authClient = useAuthClient<UserProfile>()
   const profile = useProfileForm<UserProfile, AccountValues>({
     defaultValues: { name: '', email: '' },
     toValues: (user) => ({ name: user.name ?? '', email: user.email ?? '' }),
-    toPatch: ({ email, ...changes }) => (email ? { ...changes, email } : changes),
+    toPatch: ({ name, email }) => ({
+      ...(showName && name !== undefined ? { name } : {}),
+      ...(showEmail && email ? { email } : {}),
+    }),
   })
   const { formState, isSubmitting, error: profileError, submit: submitProfile } = profile
 
   const nameField = profile.register('name')
-  const emailField = profile.register('email', { email: true })
+  const emailField = $derived(profile.register('email', { email: showEmail }))
 
   $effect(() => {
     // The auth client owns the route, response mapping and stale-read guards.
@@ -42,8 +46,8 @@
   // elements by the ids this section gave them — the same elements, the
   // same callback.
   $effect(() => {
-    nameField.ref?.(document.getElementById('settings-name'))
-    emailField.ref?.(document.getElementById('settings-email'))
+    nameField.ref?.(showName ? document.getElementById('settings-name') : null)
+    emailField.ref?.(showEmail ? document.getElementById('settings-email') : null)
     return () => {
       nameField.ref?.(null)
       emailField.ref?.(null)
@@ -59,63 +63,80 @@
     }
 </script>
 
-<section>
+{#snippet profileErrorMessage()}
+  {#if $profileError}
+    <p role="alert" class={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))}>
+      {$profileError instanceof Error
+        ? $profileError.message
+        : t('settings.failedToUpdateProfile', undefined, {
+            defaultValue: 'Failed to update profile',
+          })}
+    </p>
+  {/if}
+{/snippet}
+
+<section class={cm.cn(className) || undefined}>
   <Flex align="center" gap="sm" className={cm.sp('mb', 3)}>
     <h3 class={cm.sectionHeading}>
       {t('settings.account', undefined, { defaultValue: 'Account' })}
     </h3>
     {#if $isSubmitting}<Spinner size="xs" />{/if}
   </Flex>
-  <form onsubmit={profile.formProps.onSubmit} class={cm.stack(3)}>
-    <div>
-      <label for="settings-name" class={cm.formLabelSmall}>
-        {t('settings.name', undefined, { defaultValue: 'Name' })}
-      </label>
-      <Input
-        value={$formState.values.name}
-        name={nameField.name}
-        onChange={nameField.onChange}
-        onBlur={saveOnBlur(nameField.onBlur)}
-        id="settings-name"
-        type="text"
-        autoComplete="name"
-        size="sm"
-      />
-    </div>
-    <div>
-      <label for="settings-email" class={cm.formLabelSmall}>
-        {t('settings.email', undefined, { defaultValue: 'Email' })}
-      </label>
-      <Input
-        value={$formState.values.email}
-        name={emailField.name}
-        onChange={emailField.onChange}
-        onBlur={saveOnBlur(emailField.onBlur)}
-        id="settings-email"
-        type="email"
-        autoComplete="email"
-        size="sm"
-        aria-invalid={emailError ? 'true' : undefined}
-        aria-describedby={emailError ? 'settings-email-error' : undefined}
-      />
-      {#if emailError}
-        <p
-          id="settings-email-error"
-          role="alert"
-          class={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))}
-        >
-          {emailError}
-        </p>
+  {#if showName || showEmail}
+    <form onsubmit={profile.formProps.onSubmit} class={cm.stack(3)}>
+      {#if showName}
+        <div>
+          <label for="settings-name" class={cm.formLabelSmall}>
+            {t('settings.name', undefined, { defaultValue: 'Name' })}
+          </label>
+          <Input
+            value={$formState.values.name}
+            name={nameField.name}
+            onChange={nameField.onChange}
+            onBlur={saveOnBlur(nameField.onBlur)}
+            id="settings-name"
+            type="text"
+            autoComplete="name"
+            size="sm"
+          />
+        </div>
       {/if}
-      {#if $profileError}
-        <p role="alert" class={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))}>
-          {$profileError instanceof Error
-            ? $profileError.message
-            : t('settings.failedToUpdateProfile', undefined, {
-                defaultValue: 'Failed to update profile',
-              })}
-        </p>
+      {#if showEmail}
+        <div>
+          <label for="settings-email" class={cm.formLabelSmall}>
+            {t('settings.email', undefined, { defaultValue: 'Email' })}
+          </label>
+          <Input
+            value={$formState.values.email}
+            name={emailField.name}
+            onChange={emailField.onChange}
+            onBlur={saveOnBlur(emailField.onBlur)}
+            id="settings-email"
+            type="email"
+            autoComplete="email"
+            size="sm"
+            aria-invalid={emailError ? 'true' : undefined}
+            aria-describedby={emailError ? 'settings-email-error' : undefined}
+          />
+          {#if emailError}
+            <p
+              id="settings-email-error"
+              role="alert"
+              class={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))}
+            >
+              {emailError}
+            </p>
+          {/if}
+          {@render profileErrorMessage?.()}
+        </div>
+      {:else}
+        {@render profileErrorMessage?.()}
       {/if}
-    </div>
-  </form>
+    </form>
+  {/if}
+  {#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
+  {/if}
 </section>

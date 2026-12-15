@@ -11,12 +11,16 @@ import {
   type PropType,
   type Ref,
   ref,
+  useId,
   type VNodeChild,
   watch,
 } from 'vue'
 
+import { getClassMap } from '@molecule/app-ui'
+import { toChildArray } from '@molecule/app-vue'
+
 import type { ButtonProps } from '../types.js'
-import { childProp, restAttrs } from '../utilities/attrs.js'
+import { childProp, classOf, renderedDefaultChildren, restAttrs } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { Button } from './Button.js'
 
@@ -164,7 +168,7 @@ function createOptimisticToggle(
  */
 export interface OptimisticToggleButtonProps extends Omit<
   ButtonProps,
-  'children' | 'onClick' | 'loading' | 'loadingText' | 'type' | 'value'
+  'onClick' | 'loading' | 'loadingText' | 'type' | 'value'
 > {
   /** The loaded server value. Mount the button only after its record exists. */
   value: boolean
@@ -172,6 +176,7 @@ export interface OptimisticToggleButtonProps extends Omit<
   commit?: (desired: boolean) => Promise<boolean>
   /** Label when the displayed value is true (prop or same-named slot). */
   activeLabel: VNodeChild
+
   /** Label when the displayed value is false (prop or same-named slot). */
   inactiveLabel: VNodeChild
   /** Receives a failed save after the controller has restored the last confirmed value. */
@@ -192,6 +197,7 @@ export const OptimisticToggleButton = defineComponent({
   name: 'MOptimisticToggleButton',
   inheritAttrs: false,
   props: {
+    children: childProp,
     /** The loaded server value. Mount the button only after its record exists. */
     value: {
       type: Boolean as PropType<OptimisticToggleButtonProps['value']>,
@@ -249,6 +255,8 @@ export const OptimisticToggleButton = defineComponent({
   setup(props, { attrs, slots, emit, expose }) {
     // React forwards its ref to the Button it renders, so read that
     // component's exposed element.
+    const cm = getClassMap()
+    const labelId = useId()
     const element = useElementRef<HTMLButtonElement>(expose)
     const setElement = (instance: Element | ComponentPublicInstance | null): void => {
       const node: unknown =
@@ -276,9 +284,17 @@ export const OptimisticToggleButton = defineComponent({
     )
 
     return () => {
-      const activeLabel = props.activeLabel ?? slots.activeLabel?.()
-      const inactiveLabel = props.inactiveLabel ?? slots.inactiveLabel?.()
-      const label = state.value.value ? activeLabel : inactiveLabel
+      const content = renderedDefaultChildren(slots.default, props.children)
+      const useStateLabel =
+        content !== undefined && attrs['aria-label'] == null && attrs['aria-labelledby'] == null
+      const label =
+        !content || useStateLabel
+          ? state.value.value
+            ? (props.activeLabel ?? slots.activeLabel?.())
+            : (props.inactiveLabel ?? slots.inactiveLabel?.())
+          : undefined
+      const hiddenLabel =
+        useStateLabel && typeof label !== 'string' && toChildArray(label).length > 0
 
       return h(
         Button,
@@ -286,6 +302,8 @@ export const OptimisticToggleButton = defineComponent({
           ref: setElement,
           'data-mol-id': 'optimistic-toggle',
           ...restAttrs(attrs),
+          ...(useStateLabel && typeof label === 'string' ? { 'aria-label': label } : {}),
+          ...(hiddenLabel ? { 'aria-labelledby': labelId } : {}),
           variant: props.variant,
           color: props.color,
           size: props.size,
@@ -293,7 +311,7 @@ export const OptimisticToggleButton = defineComponent({
           disabled: props.disabled,
           leftIcon: props.leftIcon ?? slots.leftIcon?.(),
           rightIcon: props.rightIcon ?? slots.rightIcon?.(),
-          className: props.className,
+          className: cm.cn(...classOf(props.className, attrs)),
           style: props.style,
           testId: props.testId,
           type: 'button',
@@ -301,7 +319,12 @@ export const OptimisticToggleButton = defineComponent({
           'aria-busy': state.value.pending,
           onClick: () => toggle.update((current) => !current),
         },
-        { default: () => label },
+        {
+          default: () =>
+            hiddenLabel
+              ? [...(content ?? []), h('span', { class: cm.srOnly, id: labelId }, [label])]
+              : (content ?? label),
+        },
       )
     }
   },

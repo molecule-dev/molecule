@@ -11,7 +11,7 @@ import type { AvatarProps, Size } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { toChildArray, useTranslation } from '@molecule/app-vue'
 
-import { childProp, classOf, restAttrs, styleOf } from '../utilities/attrs.js'
+import { childProp, classOf, defaultChildren, restAttrs, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { getInitials } from '../utilities/initials.js'
 import { setDisplayName } from './displayName.js'
@@ -77,6 +77,7 @@ export const Avatar = defineComponent({
       default: true,
     },
     fallback: childProp,
+    children: childProp,
     className: String,
     style: [String, Object] as PropType<AvatarProps['style']>,
     testId: String,
@@ -116,25 +117,28 @@ export const Avatar = defineComponent({
           'data-testid': props.testId,
           ...restAttrs(attrs),
         },
-        !showFallback
-          ? h('img', {
-              src: props.src,
-              alt:
-                props.alt ||
-                props.name ||
-                t('ui.avatar.alt', undefined, { defaultValue: 'Avatar' }),
-              class: cm.avatarImage,
-              onError: () => {
-                imageError.value = true
-              },
-            })
-          : h('div', { class: cm.avatarFallback }, [
-              fallback
-                ? fallback
-                : props.name
-                  ? h('span', { class: cm.avatarInitials }, getInitials(props.name))
-                  : renderFallbackIcon('user', cm.avatarFallbackIcon),
-            ]),
+        [
+          !showFallback
+            ? h('img', {
+                src: props.src,
+                alt:
+                  props.alt ||
+                  props.name ||
+                  t('ui.avatar.alt', undefined, { defaultValue: 'Avatar' }),
+                class: cm.avatarImage,
+                onError: () => {
+                  imageError.value = true
+                },
+              })
+            : h('div', { class: cm.avatarFallback }, [
+                fallback
+                  ? fallback
+                  : props.name
+                    ? h('span', { class: cm.avatarInitials }, getInitials(props.name))
+                    : renderFallbackIcon('user', cm.avatarFallbackIcon),
+              ]),
+          ...(defaultChildren(slots.default, props.children) ?? []),
+        ],
       )
     }
   },

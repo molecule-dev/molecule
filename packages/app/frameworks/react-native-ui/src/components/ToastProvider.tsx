@@ -15,6 +15,7 @@ import { ToastContext, useToastQueue } from './toastState.js'
 export interface ToastContainerProps {
   children?: ReactNode
   position?: ToastProps['position']
+  className?: string
 }
 
 /**
@@ -27,18 +28,25 @@ export function bindNativeToasts(hosts: { Toast: FC<ToastProps>; Box: KitHosts['
   ToastProvider: FC<ToastContainerProps>
 } {
   const { Toast, Box } = hosts
-  const ToastContainer: FC<ToastContainerProps> = ({ children, position = 'bottom-right' }) => (
-    <Box as="div" className={getClassMap().toastContainer({ position })}>
-      {children}
-    </Box>
-  )
+  const ToastContainer: FC<ToastContainerProps> = ({
+    children,
+    position = 'bottom-right',
+    className,
+  }) => {
+    const cm = getClassMap()
+    return (
+      <Box as="div" className={cm.cn(cm.toastContainer({ position }), className)}>
+        {children}
+      </Box>
+    )
+  }
 
-  const ToastProvider: FC<ToastContainerProps> = ({ children, position }) => {
+  const ToastProvider: FC<ToastContainerProps> = ({ children, position, className }) => {
     const { toasts, toast, dismiss } = useToastQueue()
     return (
       <ToastContext.Provider value={{ toast, dismiss }}>
         {children}
-        <ToastContainer position={position}>
+        <ToastContainer position={position} className={className}>
           {toasts.map((item) => (
             <Toast key={item.id} {...item.props} onDismiss={() => dismiss(item.id)} />
           ))}

@@ -1,24 +1,34 @@
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 
 import { useTheme, useTranslation } from '@molecule/app-react'
 import { getClassMap } from '@molecule/app-ui'
 import { Flex, Switch } from '@molecule/app-ui-react'
 import { Box, Text } from '@molecule/app-ui-react/elements'
 
+/** Props for {@link AppearanceSection}. */
+export interface AppearanceSectionProps {
+  /** Additional preferences displayed after the theme toggle. */
+  children?: ReactNode
+  /** Classes applied to the section. */
+  className?: string
+}
+
 /**
  * Appearance section — dark-mode toggle wired to the theme bond.
  *
- * Apps that expose other appearance knobs (font size, density, etc.)
- * can either add more sub-components to this package or render their
- * own section in line with `<AppearanceSection>` via children.
+ * @param props - Section content and styling.
+ * @returns The appearance settings section.
  */
-export function AppearanceSection(): JSX.Element {
+export function AppearanceSection({
+  children,
+  className,
+}: AppearanceSectionProps = {}): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
   const { mode, toggleTheme } = useTheme()
 
   return (
-    <Box as="section">
+    <Box as="section" className={cm.cn(className) || undefined}>
       <Text as="h3" className={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
         {t('settings.appearance', undefined, { defaultValue: 'Appearance' })}
       </Text>
@@ -34,6 +44,7 @@ export function AppearanceSection(): JSX.Element {
           size="sm"
         />
       </Flex>
+      {children}
     </Box>
   )
 }

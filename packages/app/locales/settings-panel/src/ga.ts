@@ -35,4 +35,10 @@ export const ga: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'Cuirfear deireadh le rochtain an fheiste seo go luath. Ar mhaith leat é a shíniú amach?',
   'settings.signOutDevice': 'Sínigh amach',
+  'settings.done': 'Déanta',
+  'settings.failedToLogout': 'Theip ar shíniú amach.',
+  'settings.twoFactorPassword': 'Focal faire reatha',
+  'settings.twoFactorRecoveryCodes':
+    'Sábháil na cóid aisghabhála seo in áit shábháilte. Is féidir gach cód a úsáid uair amháin.',
+  'settings.twoFactorRecoveryCodesTitle': 'Cóid aisghabhála',
 }

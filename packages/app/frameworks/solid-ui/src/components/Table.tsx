@@ -44,6 +44,7 @@ export const Table = withDisplayName<
   const [local, rest] = splitProps(props, [
     'data',
     'columns',
+    'children',
     'rowKey',
     'bordered',
     'striped',
@@ -227,6 +228,7 @@ export const Table = withDisplayName<
           </Show>
         </tbody>
       </table>
+      {local.children}
     </div>
   )
 }, 'Table')

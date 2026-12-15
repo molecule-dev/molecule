@@ -1,7 +1,11 @@
 import { createElement, forwardRef, useState } from 'react'
 
-import type { ReactKit, ReactSelectProps } from '@molecule/app-react-ui-kit-components'
-import type { ElementHandle, TabsProps, TextareaProps } from '@molecule/app-ui'
+import type {
+  ReactKit,
+  ReactSelectProps,
+  ReactTabsProps,
+} from '@molecule/app-react-ui-kit-components'
+import type { ElementHandle, TextareaProps } from '@molecule/app-ui'
 
 import { useFieldAttributes } from './fieldAttributes.js'
 
@@ -17,7 +21,7 @@ export function accessibleKit(kit: ReactKit): ReactKit {
   )
   Textarea.displayName = 'Textarea'
 
-  const Tabs = forwardRef<ElementHandle, TabsProps>(
+  const Tabs = forwardRef<ElementHandle, ReactTabsProps>(
     ({ items = [], value, defaultValue, onChange, ...props }, ref) => {
       const [selected, setSelected] = useState(
         () => defaultValue ?? items.find((item) => !item.disabled)?.value,

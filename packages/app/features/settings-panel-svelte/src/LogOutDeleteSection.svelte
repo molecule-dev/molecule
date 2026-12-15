@@ -7,6 +7,7 @@
   navigates to `/login`.
 -->
 <script lang="ts">
+  import { onDestroy } from 'svelte'
   import { get } from 'svelte/store'
 
   import type { UserProfile } from '@molecule/app-auth'
@@ -16,7 +17,16 @@
   import { Alert, Button, Input, Modal } from '@molecule/app-ui-svelte'
 
   import { useSettingsPanelContext } from './context.js'
+  import type { LogOutDeleteSectionProps } from './types.js'
 
+  const {
+    onBeforeLogout,
+    onAfterLogout,
+    onBeforeDelete,
+    requireTwoFactorOnDelete = false,
+    children,
+    className,
+  }: LogOutDeleteSectionProps = $props()
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
   const { navigate } = useRouter()
@@ -26,40 +36,84 @@
 
   let showModal = $state(false)
   let password = $state('')
-  let loading = $state(false)
+  let twoFactorCode = $state('')
+  let deletePhase = $state<'before' | 'request' | null>(null)
+  const loading = $derived(deletePhase !== null)
+  let deleteGeneration = 0
   let error = $state('')
+  let signingOut = $state(false)
+  let logoutError = $state('')
+
+  onDestroy(() => {
+    deleteGeneration += 1
+  })
+
+  const closeDelete = (): void => {
+    deleteGeneration += 1
+    if (deletePhase === 'before') deletePhase = null
+    showModal = false
+    twoFactorCode = ''
+  }
 
   const handleLogout = async (): Promise<void> => {
-    await logout()
-    onClose()
-    navigate('/login')
+    if (signingOut || loading) return
+    signingOut = true
+    logoutError = ''
+    try {
+      if (onBeforeLogout) await onBeforeLogout()
+      await logout()
+    } catch (err) {
+      logoutError =
+        serverErrorMessage(err) ??
+        t('settings.failedToLogout', undefined, { defaultValue: 'Failed to sign out.' })
+      return
+    } finally {
+      signingOut = false
+    }
+
+    try {
+      onAfterLogout?.()
+    } finally {
+      onClose()
+      navigate('/login')
+    }
   }
 
   const handleDelete = async (e: { preventDefault: () => void }): Promise<void> => {
     e.preventDefault()
     const userId = get(user)?.id
-    if (!userId) return
-    loading = true
+    const code = twoFactorCode.trim()
+    if (!userId || loading || signingOut || (requireTwoFactorOnDelete && !code)) return
+    const data = requireTwoFactorOnDelete ? { password, twoFactorCode: code } : { password }
+    const generation = deleteGeneration
+    let requestSent = false
+    deletePhase = 'before'
     error = ''
     try {
-      await http.delete(`/api/users/${userId}`, { data: { password } })
+      if (onBeforeDelete) await onBeforeDelete()
+      if (generation !== deleteGeneration || get(user)?.id !== userId) return
+      requestSent = true
+      deletePhase = 'request'
+      await http.delete(`/api/users/${userId}`, { data })
       await logout()
       onClose()
       navigate('/login')
     } catch (err) {
-      error =
-        serverErrorMessage(err) ??
-        t('settings.failedToDeleteAccount', undefined, {
-          defaultValue: 'Failed to delete account.',
-        })
+      if (generation === deleteGeneration) {
+        error =
+          serverErrorMessage(err) ??
+          t('settings.failedToDeleteAccount', undefined, {
+            defaultValue: 'Failed to delete account.',
+          })
+      }
     } finally {
-      loading = false
+      if (requestSent || generation === deleteGeneration) deletePhase = null
     }
   }
 </script>
 
 {#if $user}
-  <section class={cm.stack(3)}>
+  <section class={cm.cn(cm.stack(3), className)}>
     <Button color="error" fullWidth onClick={handleLogout} data-mol-id="user-menu-logout">
       {t('settings.logOut', undefined, { defaultValue: 'Sign out' })}
     </Button>
@@ -71,11 +125,19 @@
     >
       {t('settings.deleteAccount', undefined, { defaultValue: 'Delete account' })}
     </Button>
+    {#if logoutError}
+      <Alert status="error">{logoutError}</Alert>
+    {/if}
+    {#if typeof children === 'function'}
+      {@render children?.()}
+    {:else if children !== undefined && children !== null}
+      {children}
+    {/if}
   </section>
 
   <Modal
     open={showModal}
-    onClose={() => (showModal = false)}
+    onClose={closeDelete}
     title={t('settings.deleteAccountModal.title', undefined, {
       defaultValue: 'Delete Account',
     })}
@@ -103,6 +165,22 @@
           required
         />
       </div>
+      {#if requireTwoFactorOnDelete}
+        <div>
+          <label for="delete-two-factor-code" class={cm.formLabel}>
+            {t('settings.twoFactorCode', undefined, { defaultValue: 'Authentication code' })}
+          </label>
+          <Input
+            id="delete-two-factor-code"
+            type="text"
+            value={twoFactorCode}
+            onValueChange={(value) => (twoFactorCode = value)}
+            autoComplete="one-time-code"
+            data-mol-id="delete-two-factor-code"
+            required
+          />
+        </div>
+      {/if}
       <Button type="submit" color="error" fullWidth {loading}>
         {loading
           ? t('settings.deleteAccountModal.deleting', undefined, {

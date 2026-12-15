@@ -10,6 +10,8 @@ import { useHttpClient, useRouter, useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 import { Button, Flex } from '@molecule/app-ui-solid'
 
+import type { BillingSectionProps } from './types.js'
+
 /**
  * Billing section — current plan + Upgrade button.
  *
@@ -29,12 +31,7 @@ import { Button, Flex } from '@molecule/app-ui-solid'
  * @param props - Component props.
  * @returns The billing section.
  */
-export function BillingSection(props: {
-  /** Fallback plan label until (or unless) `/api/billing/status` answers. */
-  plan?: string
-  /** The app's page for choosing a plan, which the Upgrade button opens. */
-  upgradeTo: string
-}): JSX.Element {
+export function BillingSection(props: BillingSectionProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
   const { navigate } = useRouter()
@@ -65,7 +62,7 @@ export function BillingSection(props: {
     })
 
   return (
-    <section>
+    <section class={props.className ? cm.cn(props.className) : undefined}>
       <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
         {t('settings.billing', undefined, { defaultValue: 'Billing' })}
       </h3>
@@ -80,6 +77,7 @@ export function BillingSection(props: {
           </Button>
         ) : null}
       </Flex>
+      {props.children}
     </section>
   )
 }

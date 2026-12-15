@@ -22,7 +22,15 @@ import type { FormProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { useTranslation } from '@molecule/app-vue'
 
-import { classOf, fieldDescription, opaqueProp, restAttrs, styleOf } from '../utilities/attrs.js'
+import {
+  childProp,
+  classOf,
+  defaultChildren,
+  fieldDescription,
+  opaqueProp,
+  restAttrs,
+  styleOf,
+} from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { setDisplayName } from './displayName.js'
 import { formSubmitErrorMessages } from './formSubmitError.js'
@@ -47,6 +55,7 @@ export const Form = defineComponent({
   name: 'MForm',
   inheritAttrs: false,
   props: {
+    children: childProp,
     action: String,
     method: String as PropType<FormProps['method']>,
     noValidate: Boolean,
@@ -160,7 +169,7 @@ export const Form = defineComponent({
         h(
           'fieldset',
           { disabled: props.submitting || pending.value, class: cm.formFieldsetContents },
-          slots.default?.(),
+          defaultChildren(slots.default, props.children),
         ),
       )
 
@@ -233,6 +242,7 @@ export const FormField = defineComponent({
   name: 'MFormField',
   inheritAttrs: false,
   props: {
+    children: childProp,
     label: String,
     name: String,
     error: String,
@@ -257,7 +267,7 @@ export const FormField = defineComponent({
       const hintId = `${generatedId}-field-hint`
       const describedBy = props.error ? errorId : props.hint ? hintId : undefined
 
-      const children = slots.default?.() ?? []
+      const children = defaultChildren(slots.default, props.children) ?? []
       const only = children.length === 1 ? children[0] : undefined
       const connected =
         only && isVNode(only)
@@ -315,6 +325,7 @@ export const Label = defineComponent({
   name: 'MLabel',
   inheritAttrs: false,
   props: {
+    children: childProp,
     required: Boolean,
     className: String,
     lang: String,
@@ -336,7 +347,7 @@ export const Label = defineComponent({
           ),
           style: styleOf(undefined, attrs),
         },
-        slots.default?.(),
+        defaultChildren(slots.default, props.children),
       )
   },
 })

@@ -109,6 +109,7 @@ export const Accordion = withDisplayName<WithRef<AccordionProps<string>, HTMLDiv
   (props) => {
     const [local, rest] = splitProps(props, [
       'items',
+      'children',
       'value',
       'defaultValue',
       'onChange',
@@ -143,7 +144,7 @@ export const Accordion = withDisplayName<WithRef<AccordionProps<string>, HTMLDiv
     // `<For>` keys by object identity, so the render iterates the KEYS and reads
     // each item through the lookup (`props.item` stays a reactive getter).
     const items = createKeyedList(
-      () => local.items,
+      () => local.items ?? [],
       (item) => item.value,
     )
 
@@ -194,6 +195,7 @@ export const Accordion = withDisplayName<WithRef<AccordionProps<string>, HTMLDiv
           <For each={items.keys()}>
             {(key) => <AccordionItemComponent item={items.get(key)!} disabled={local.disabled} />}
           </For>
+          {local.children}
         </div>
       </AccordionContext.Provider>
     )

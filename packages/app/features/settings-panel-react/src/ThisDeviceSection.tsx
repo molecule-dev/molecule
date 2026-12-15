@@ -1,9 +1,17 @@
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 
 import { useDevice, useTranslation } from '@molecule/app-react'
 import { getClassMap } from '@molecule/app-ui'
 import { Flex } from '@molecule/app-ui-react'
 import { Box, Text } from '@molecule/app-ui-react/elements'
+
+/** Props for {@link ThisDeviceSection}. */
+export interface ThisDeviceSectionProps {
+  /** Additional content displayed after the device details. */
+  children?: ReactNode
+  /** Classes applied to the section. */
+  className?: string
+}
 
 /**
  * "This device" detail strip — OS, browser, online/offline.
@@ -12,12 +20,15 @@ import { Box, Text } from '@molecule/app-ui-react/elements'
  * (`deviceInfo` and `isOnline()`), so the bonded device provider decides what
  * it shows. No side effects, no app-specific state.
  */
-export function ThisDeviceSection(): JSX.Element {
+export function ThisDeviceSection({
+  children,
+  className,
+}: ThisDeviceSectionProps = {}): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
   const { deviceInfo, isOnline } = useDevice()
   return (
-    <Box as="section">
+    <Box as="section" className={cm.cn(className) || undefined}>
       <Text as="h3" className={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
         {t('settings.thisDevice', undefined, { defaultValue: 'This Device' })}
       </Text>
@@ -50,6 +61,7 @@ export function ThisDeviceSection(): JSX.Element {
           </Text>
         </Flex>
       </Box>
+      {children}
     </Box>
   )
 }

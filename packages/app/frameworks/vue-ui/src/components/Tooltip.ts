@@ -20,7 +20,14 @@ import { measureTooltipPosition, OverlayLayer } from '@molecule/app-overlay-dom'
 import type { TooltipPlacement, TooltipProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
-import { childProp, classOf, fieldDescription, restAttrs, styleOf } from '../utilities/attrs.js'
+import {
+  childProp,
+  classOf,
+  defaultChildren,
+  fieldDescription,
+  restAttrs,
+  styleOf,
+} from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { setDisplayName } from './displayName.js'
 
@@ -120,6 +127,7 @@ export const Tooltip = defineComponent({
   name: 'MTooltip',
   inheritAttrs: false,
   props: {
+    children: childProp,
     content: {
       ...childProp,
       required: true,
@@ -324,7 +332,7 @@ export const Tooltip = defineComponent({
       // anything other than a single element node (plain text, a fragment,
       // multiple nodes) there is no single DOM node to attach the id to, so
       // the association is skipped rather than guessed.
-      const child = slots.default?.()
+      const child = defaultChildren(slots.default, props.children)
       const single = Array.isArray(child) && child.length === 1 ? child[0] : child
       const describedChildren =
         isVisible.value && isVNode(single) && typeof single.type !== 'symbol'

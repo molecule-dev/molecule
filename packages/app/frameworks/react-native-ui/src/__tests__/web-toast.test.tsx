@@ -206,4 +206,11 @@ describe('ToastProvider on React Native Web', () => {
     expect(() => render(<App />)).toThrow('`useToast` must be used within a `ToastProvider`')
     consoleError.mockRestore()
   })
+
+  it('merges custom classes with the positioning classes of a composed toast container', () => {
+    const { getByText } = render(<ToastContainer className="custom">Saved</ToastContainer>)
+    expect(getByText('Saved').className).toBe(
+      classMap.cn(classMap.toastContainer({ position: 'bottom-right' }), 'custom'),
+    )
+  })
 })

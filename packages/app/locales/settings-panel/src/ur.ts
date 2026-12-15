@@ -34,4 +34,10 @@ export const ur: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorVerify': 'تصدیق کریں اور فعال کریں۔',
   'settings.revokeDeviceWarning': 'اس آلہ کی رسائی جلد ہی منسوخ کر دی جائے گی۔ اسے سائن آؤٹ کریں؟',
   'settings.signOutDevice': 'سائن آؤٹ کریں۔',
+  'settings.done': 'ہو گیا',
+  'settings.failedToLogout': 'سائن آؤٹ کرنے میں ناکام۔',
+  'settings.twoFactorPassword': 'موجودہ پاس ورڈ',
+  'settings.twoFactorRecoveryCodes':
+    'ان ریکوری کوڈز کو کسی محفوظ جگہ پر محفوظ کریں۔ ہر کوڈ کو ایک بار استعمال کیا جا سکتا ہے۔',
+  'settings.twoFactorRecoveryCodesTitle': 'ریکوری کوڈز',
 }

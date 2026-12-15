@@ -9,12 +9,17 @@
 <script lang="ts">
   import { untrack } from 'svelte'
 
+  import { getClassMap } from '@molecule/app-ui'
+
+  import { useGeneratedId } from '../dom.js'
   import { createOptimisticValue, type OptimisticValueState } from '../optimistic-value.js'
   import type { OptimisticToggleButtonProps } from '../types.js'
   import Button from './Button.svelte'
   import ReactNode from './ReactNode.svelte'
 
   let {
+    children,
+    className,
     ref = $bindable(null),
     value,
     commit,
@@ -48,16 +53,31 @@
     lastReceived = value
     if (!shown.pending) controller.sync(value)
   })
+  const label = $derived(shown.value ? activeLabel : inactiveLabel)
+  const labelId = useGeneratedId()
+  const defaultName = $derived(
+    children != null && props['aria-label'] == null && props['aria-labelledby'] == null
+      ? label
+      : undefined,
+  )
 </script>
 
 <Button
   bind:ref
   data-mol-id="optimistic-toggle"
   {...props}
+  {...typeof defaultName === 'string' ? { 'aria-label': defaultName } : {}}
+  {...typeof defaultName === 'function' ? { 'aria-labelledby': labelId } : {}}
+  {className}
   type="button"
   aria-pressed={shown.value}
   aria-busy={shown.pending}
   onClick={() => controller.update((current) => !current)}
 >
-  {#if shown.value}<ReactNode node={activeLabel} />{:else}<ReactNode node={inactiveLabel} />{/if}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children != null}{children}{:else}<ReactNode
+      node={label}
+    />{/if}
+  {#if typeof defaultName === 'function'}<span id={labelId} class={getClassMap().srOnly}
+      >{@render defaultName?.()}</span
+    >{/if}
 </Button>

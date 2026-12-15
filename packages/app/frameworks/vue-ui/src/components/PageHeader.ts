@@ -11,7 +11,7 @@ import { getClassMap } from '@molecule/app-ui'
 import { toChildArray, useTranslation } from '@molecule/app-vue'
 import { Link } from '@molecule/app-vue/link'
 
-import { childProp, classOf, styleOf } from '../utilities/attrs.js'
+import { childProp, classOf, renderedDefaultChildren, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 
 /**
@@ -25,10 +25,8 @@ export const PageHeader = defineComponent({
   name: 'MPageHeader',
   inheritAttrs: false,
   props: {
-    title: {
-      type: String,
-      required: true,
-    },
+    children: childProp,
+    title: String,
     description: String,
     actions: childProp,
     breadcrumbs: {
@@ -46,6 +44,8 @@ export const PageHeader = defineComponent({
     const element = useElementRef<HTMLDivElement>(expose)
 
     return () => {
+      const composed = renderedDefaultChildren(slots.default, props.children)
+      const hasComposed = composed !== undefined
       const actionsNode = props.actions ?? slots.actions?.()
       const actions = toChildArray(actionsNode).length > 0 ? actionsNode : undefined
       const breadcrumbs = props.breadcrumbs
@@ -79,16 +79,17 @@ export const PageHeader = defineComponent({
         )
       }
 
-      const heading: VNodeChild[] = [h('h1', { class: cm.pageHeaderTitle }, props.title)]
+      const heading: VNodeChild[] = []
+      if (!hasComposed || props.title != null)
+        heading.push(h('h1', { class: cm.pageHeaderTitle }, props.title))
       if (props.description)
         heading.push(h('p', { class: cm.pageHeaderDescription }, props.description))
 
-      const row: VNodeChild[] = [h('div', null, heading)]
-      row.push(actions ? h('div', { class: cm.pageHeaderActions }, [actions]) : null)
-
-      children.push(
-        h('div', { class: cm.cn(cm.flex({ justify: 'between', align: 'center' })) }, row),
-      )
+      const row: VNodeChild[] = []
+      if (heading.length) row.push(h('div', null, heading))
+      if (actions) row.push(h('div', { class: cm.pageHeaderActions }, [actions]))
+      if (row.length)
+        children.push(h('div', { class: cm.flex({ justify: 'between', align: 'center' }) }, row))
 
       return h(
         'div',
@@ -99,7 +100,7 @@ export const PageHeader = defineComponent({
           'data-testid': props.testId,
           'data-mol-id': props.automationId,
         },
-        children,
+        [...children, ...(composed ?? [])],
       )
     }
   },

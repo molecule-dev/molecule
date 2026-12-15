@@ -34,4 +34,10 @@ export const bn: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorVerify': 'যাচাই ও সক্রিয় করুন',
   'settings.revokeDeviceWarning': 'এই ডিভাইসটির অ্যাক্সেস শীঘ্রই বাতিল করা হবে। সাইন আউট করবেন?',
   'settings.signOutDevice': 'সাইন আউট',
+  'settings.done': 'সম্পন্ন হয়েছে',
+  'settings.failedToLogout': 'সাইন আউট করতে ব্যর্থ হয়েছেন।',
+  'settings.twoFactorPassword': 'বর্তমান পাসওয়ার্ড',
+  'settings.twoFactorRecoveryCodes':
+    'এই রিকভারি কোডগুলো কোনো নিরাপদ স্থানে সংরক্ষণ করুন। প্রতিটি কোড একবার ব্যবহার করা যাবে।',
+  'settings.twoFactorRecoveryCodesTitle': 'পুনরুদ্ধার কোড',
 }

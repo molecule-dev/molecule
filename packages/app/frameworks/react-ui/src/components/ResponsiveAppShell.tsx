@@ -332,6 +332,8 @@ function ResponsiveAppShellBase({
  * Props for the {@link ResponsiveAppShellTopBar} sub-component.
  */
 export interface ResponsiveAppShellTopBarProps {
+  /** Additional content between the brand and trailing actions. */
+  children?: ReactNode
   /**
    * Brand/title node, rendered after the menu trigger — typically a
    * `<Link to="/…">` with the app name or logo. The shell wraps it in a
@@ -368,6 +370,7 @@ export interface ResponsiveAppShellTopBarProps {
  */
 export function ResponsiveAppShellTopBar({
   brand,
+  children,
   actions,
   mobileOnly = false,
   className,
@@ -441,6 +444,7 @@ export function ResponsiveAppShellTopBar({
           </Box>
         ) : null}
       </Box>
+      {children}
       {actions ? (
         <Box as="div" className={cm.cn(cm.flex({ align: 'center', gap: 'sm' }), cm.shrink0)}>
           {actions}

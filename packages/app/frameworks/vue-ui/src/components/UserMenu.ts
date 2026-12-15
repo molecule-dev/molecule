@@ -4,12 +4,13 @@
  * @module
  */
 
-import { defineComponent, h, type PropType, ref, watch } from 'vue'
+import { defineComponent, h, type PropType, ref, type VNodeChild, watch } from 'vue'
 
 import type { IconName } from '@molecule/app-icons'
 import { getClassMap } from '@molecule/app-ui'
 import { useLocation, useTranslation } from '@molecule/app-vue'
 
+import { childProp, classOf, defaultChildren } from '../utilities/attrs.js'
 import { Button } from './Button.js'
 import { Icon } from './Icon.js'
 import { Modal } from './Modal.js'
@@ -24,6 +25,8 @@ import { PanelCloseProvider } from './PanelClose.js'
  * attributes — exactly like the React source.
  */
 export interface UserMenuProps {
+  /** Content for the drawer. */
+  children?: VNodeChild
   /**
    * i18n key for the trigger button's aria-label. Defaults to
    * `'userMenu.open'`. Apps whose existing locales use a different key
@@ -76,6 +79,7 @@ export const UserMenu = defineComponent({
   name: 'MUserMenu',
   inheritAttrs: false,
   props: {
+    children: childProp,
     ariaLabelKey: {
       type: String,
       default: 'userMenu.open',
@@ -110,7 +114,7 @@ export const UserMenu = defineComponent({
       default: 'right',
     },
   },
-  setup(props, { slots }) {
+  setup(props, { attrs, slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const open = ref(false)
@@ -140,7 +144,7 @@ export const UserMenu = defineComponent({
           // 40x40 trigger floor: the icon-only `size="sm"` button measured
           // 42x26px fleet-wide (flagged as a tiny target in every app QA).
           // Apps can still widen via `className`; the floor is the default.
-          className: cm.cn(cm.minH(10), cm.minW(10), props.className),
+          className: cm.cn(cm.minH(10), cm.minW(10), ...classOf(props.className, attrs)),
           disabled: props.disabled,
         },
         {
@@ -162,7 +166,7 @@ export const UserMenu = defineComponent({
             h(
               PanelCloseProvider,
               { close: () => (open.value = false) },
-              { default: () => slots.default?.() },
+              { default: () => defaultChildren(slots.default, props.children) },
             ),
           ],
         },

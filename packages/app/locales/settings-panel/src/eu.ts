@@ -36,4 +36,10 @@ export const eu: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'Gailu honen sarbidea laster ezeztatuko da. Saioa itxi nahi duzu?',
   'settings.signOutDevice': 'Saioa itxi',
+  'settings.done': 'Eginda',
+  'settings.failedToLogout': 'Saioa ixte huts egin du.',
+  'settings.twoFactorPassword': 'Uneko pasahitza',
+  'settings.twoFactorRecoveryCodes':
+    'Gorde berreskuratze-kode hauek leku seguru batean. Kode bakoitza behin bakarrik erabil daiteke.',
+  'settings.twoFactorRecoveryCodesTitle': 'Berreskuratze kodeak',
 }

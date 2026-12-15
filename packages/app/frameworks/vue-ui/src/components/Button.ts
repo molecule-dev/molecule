@@ -10,7 +10,7 @@ import type { ButtonProps, ButtonSize, ButtonVariant, ColorVariant } from '@mole
 import { getClassMap } from '@molecule/app-ui'
 import { toChildArray } from '@molecule/app-vue'
 
-import { childProp, classOf, restAttrs, styleOf } from '../utilities/attrs.js'
+import { childProp, classOf, defaultChildren, restAttrs, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { setDisplayName } from './displayName.js'
 import { Spinner } from './Spinner.js'
@@ -25,6 +25,7 @@ export const Button = defineComponent({
   name: 'MButton',
   inheritAttrs: false,
   props: {
+    children: childProp,
     variant: {
       type: String as PropType<ButtonVariant>,
       default: 'solid',
@@ -85,7 +86,10 @@ export const Button = defineComponent({
       if (props.loading) children.push(h(Spinner, { size: 'sm', className: cm.buttonIconLeft }))
       if (!props.loading && !!leftIcon)
         children.push(h('span', { class: cm.buttonIconLeft }, [leftIcon]))
-      const label = props.loading && props.loadingText ? props.loadingText : slots.default?.()
+      const label =
+        props.loading && props.loadingText
+          ? props.loadingText
+          : defaultChildren(slots.default, props.children)
       if (label !== undefined) children.push(label)
       if (!props.loading && !!rightIcon)
         children.push(h('span', { class: cm.buttonIconRight }, [rightIcon]))

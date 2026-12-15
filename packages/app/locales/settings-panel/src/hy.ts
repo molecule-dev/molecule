@@ -34,4 +34,10 @@ export const hy: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorVerify': 'Հաստատել և միացնել',
   'settings.revokeDeviceWarning': 'Այս սարքի մուտքը շուտով կչեղարկվի։ Դուրս գալ դրանից։',
   'settings.signOutDevice': 'Ելք',
+  'settings.done': 'Կատարված է',
+  'settings.failedToLogout': 'Չհաջողվեց դուրս գալ։',
+  'settings.twoFactorPassword': 'Ընթացիկ գաղտնաբառ',
+  'settings.twoFactorRecoveryCodes':
+    'Պահպանեք այս վերականգնման կոդերը անվտանգ տեղում: Յուրաքանչյուր կոդ կարող է օգտագործվել մեկ անգամ:',
+  'settings.twoFactorRecoveryCodesTitle': 'Վերականգնման կոդեր',
 }

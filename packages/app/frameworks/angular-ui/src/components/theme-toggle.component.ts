@@ -4,7 +4,7 @@
  * @module
  */
 
-import { Component } from '@angular/core'
+import { Component, type TemplateRef } from '@angular/core'
 
 import { useTheme, useTranslation } from '@molecule/app-angular'
 import type { IconName } from '@molecule/app-icons'
@@ -12,6 +12,7 @@ import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
 import { Icon } from './icon.component.js'
+import { MolTemplateOutlet } from './template-outlet.directive.js'
 
 /**
  * Props for {@link ThemeToggle} (React's `ThemeToggleProps`, in Angular's
@@ -19,6 +20,8 @@ import { Icon } from './icon.component.js'
  * on the host element, exactly React's spread target.
  */
 export interface ThemeToggleProps {
+  /** Custom trigger content. */
+  children?: string | TemplateRef<unknown>
   /** i18n key for the `aria-label` (default `theme.toggle`). */
   ariaLabelKey?: string
   /** Fallback `aria-label` if the i18n key is missing. */
@@ -51,8 +54,9 @@ export interface ThemeToggleProps {
 @Component({
   selector: 'button[mol-theme-toggle]',
   standalone: true,
-  imports: [Icon],
+  imports: [Icon, MolTemplateOutlet],
   inputs: [
+    'children',
     'ariaLabelKey',
     'ariaLabelDefault',
     'darkIcon',
@@ -72,13 +76,21 @@ export interface ThemeToggleProps {
     '[class]': 'classes()',
     '(click)': 'theme.toggleTheme()',
   },
-  template: `@if (mode() === 'dark') {
+  template: `<ng-content>
+    @if (typeof children === 'string') {
+      {{ children }}
+    } @else if (children) {
+      <ng-container [molTemplateOutlet]="children"></ng-container>
+    } @else if (mode() === 'dark') {
       <svg mol-icon-root [name]="darkIcon ?? 'moon'" [size]="iconSizePx()"></svg>
     } @else {
       <svg mol-icon-root [name]="lightIcon ?? 'sun'" [size]="iconSizePx()"></svg>
-    }`,
+    }
+  </ng-content>`,
 })
 export class ThemeToggle {
+  /** Custom trigger content when passed as an input. */
+  children?: ThemeToggleProps['children']
   /** i18n key for the `aria-label` (default `theme.toggle`). */
   ariaLabelKey?: ThemeToggleProps['ariaLabelKey']
   /** Fallback `aria-label` if the i18n key is missing. */

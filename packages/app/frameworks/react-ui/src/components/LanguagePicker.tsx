@@ -2,6 +2,7 @@ import { type JSX, type ReactNode, useState } from 'react'
 
 import type { IconName } from '@molecule/app-icons'
 import { useTranslation } from '@molecule/app-react'
+import { slot } from '@molecule/app-react/render'
 import type { ButtonElementProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { Box, Pressable, Text } from '@molecule/app-ui-react/elements'
@@ -20,7 +21,7 @@ import { Modal } from './Modal.js'
  */
 export interface LanguagePickerProps extends Omit<
   ButtonElementProps,
-  'aria-label' | 'onClick' | 'type' | 'children'
+  'aria-label' | 'onClick' | 'type'
 > {
   /** i18n key for the trigger button label / aria-label. Defaults to `'footer.language'`. */
   labelKey?: string
@@ -46,6 +47,8 @@ export interface LanguagePickerProps extends Omit<
   display?: 'name' | 'code' | 'icon'
   /** Optional className appended to the trigger button. */
   className?: string
+  /** Trigger content in place of the locale icon and name. */
+  children?: ReactNode
   /** Optional render override: receives `{ open }` and replaces the default trigger. */
   renderTrigger?: (open: () => void) => ReactNode
 }
@@ -79,6 +82,7 @@ export function LanguagePicker({
   iconSize = 16,
   display = 'name',
   className,
+  children,
   style,
   testId,
   renderTrigger,
@@ -110,8 +114,12 @@ export function LanguagePicker({
           data-testid={testId}
           {...rootProps(rest)}
         >
-          <Icon name={icon} size={iconSize} />
-          {triggerLabel != null ? <Text as="span">{triggerLabel}</Text> : null}
+          {slot(children) ?? (
+            <>
+              <Icon name={icon} size={iconSize} />
+              {triggerLabel != null ? <Text as="span">{triggerLabel}</Text> : null}
+            </>
+          )}
         </Pressable>
       )}
       <Modal

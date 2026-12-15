@@ -30,7 +30,7 @@ import { defineComponent, h, type PropType, ref, type VNodeChild } from 'vue'
 import { getClassMap, type HTMLElementProps } from '@molecule/app-ui'
 import { toChildArray, useTranslation } from '@molecule/app-vue'
 
-import { childProp, classOf, restAttrs, styleOf } from '../utilities/attrs.js'
+import { childProp, classOf, defaultChildren, restAttrs, styleOf } from '../utilities/attrs.js'
 import { Alert } from './Alert.js'
 import { Button } from './Button.js'
 
@@ -73,6 +73,7 @@ export const LoadErrorBanner = defineComponent({
   name: 'MLoadErrorBanner',
   inheritAttrs: false,
   props: {
+    children: childProp,
     message: childProp,
     detail: childProp,
     // Declared as a prop (not an emit) because the pending state is driven
@@ -119,7 +120,7 @@ export const LoadErrorBanner = defineComponent({
 
       const stack: VNodeChild[] = [h('p', { class: cm.textSize('sm') }, [message])]
       if (detail) stack.push(h('p', { class: cm.cn(cm.textSize('xs'), cm.textMuted) }, [detail]))
-      const children = slots.default?.()
+      const children = defaultChildren(slots.default, props.children)
       if (children !== undefined) stack.push(children)
       if (props.onRetry) {
         stack.push(

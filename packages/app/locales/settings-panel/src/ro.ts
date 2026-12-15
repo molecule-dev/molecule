@@ -36,4 +36,10 @@ export const ro: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'Accesul acestui dispozitiv va fi revocat în curând. Deconectați-l?',
   'settings.signOutDevice': 'Sign out',
+  'settings.done': 'Făcut',
+  'settings.failedToLogout': 'Deconectare eșuată.',
+  'settings.twoFactorPassword': 'Parola actuală',
+  'settings.twoFactorRecoveryCodes':
+    'Păstrează aceste coduri de recuperare într-un loc sigur. Fiecare cod poate fi folosit o singură dată.',
+  'settings.twoFactorRecoveryCodesTitle': 'Coduri de recuperare',
 }

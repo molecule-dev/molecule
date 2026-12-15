@@ -17,6 +17,8 @@ export interface SettingsContainerProps {
   onClose: () => void
   /** The section sub-components to host. */
   children?: JSX.Element
+  /** Additional classes on the container root. */
+  className?: string
 }
 
 /**
@@ -39,7 +41,7 @@ export function SettingsContainer(props: SettingsContainerProps): JSX.Element {
   }
   return (
     <SettingsPanelContext.Provider value={value}>
-      <div class={cm.cn(cm.sp('p', 6), cm.stack(6))}>{props.children}</div>
+      <div class={cm.cn(cm.sp('p', 6), cm.stack(6), props.className)}>{props.children}</div>
     </SettingsPanelContext.Provider>
   )
 }

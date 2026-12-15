@@ -35,7 +35,7 @@ import { useLocation } from '@molecule/app-vue'
 
 import { reactStyleProps } from '../style.js'
 import type { DropdownItem, DropdownProps } from '../types.js'
-import { childProp, classOf } from '../utilities/attrs.js'
+import { childProp, classOf, defaultChildren } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { setDisplayName } from './displayName.js'
 
@@ -180,10 +180,11 @@ export const Dropdown = defineComponent({
   name: 'MDropdown',
   inheritAttrs: false,
   props: {
+    children: childProp,
     trigger: childProp,
     items: {
       type: Array as PropType<DropdownItem<string>[]>,
-      required: true,
+      default: () => [],
     },
     placement: {
       type: String as PropType<Placement>,
@@ -476,18 +477,21 @@ export const Dropdown = defineComponent({
                   'data-mol-id': props.automationId ? `${props.automationId}-menu` : undefined,
                   onKeydown: handleMenuKeyDown,
                 },
-                props.items.map((item, index) =>
-                  h(DropdownMenuItem, {
-                    key: item.separator ? `separator-${index}` : item.value,
-                    item,
-                    isActive: index === activeIndex.value,
-                    onSelect: handleSelect,
-                    onClose: closeAndRefocusTrigger,
-                    registerRef: (node: RefNode): void => {
-                      itemRefs[index] = refElement(node)
-                    },
-                  }),
-                ),
+                [
+                  ...props.items.map((item, index) =>
+                    h(DropdownMenuItem, {
+                      key: item.separator ? `separator-${index}` : item.value,
+                      item,
+                      isActive: index === activeIndex.value,
+                      onSelect: handleSelect,
+                      onClose: closeAndRefocusTrigger,
+                      registerRef: (node: RefNode): void => {
+                        itemRefs[index] = refElement(node)
+                      },
+                    }),
+                  ),
+                  ...(defaultChildren(slots.default, props.children) ?? []),
+                ],
               ),
             ])
           : null
@@ -561,6 +565,7 @@ setDisplayName(Dropdown, 'Dropdown')
 export const DropdownLabel = defineComponent({
   name: 'MDropdownLabel',
   props: {
+    children: childProp,
     className: String,
     lang: String,
   },
@@ -576,7 +581,7 @@ export const DropdownLabel = defineComponent({
           class: cm.cn(cm.dropdownLabel, ...classOf(props.className, attrs)),
           lang: props.lang,
         },
-        slots.default?.(),
+        defaultChildren(slots.default, props.children),
       )
   },
 })

@@ -35,4 +35,10 @@ export const ar: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'سيتم إلغاء صلاحية الوصول إلى هذا الجهاز قريبًا. هل تريد تسجيل الخروج؟',
   'settings.signOutDevice': 'تسجيل الخروج',
+  'settings.done': 'منتهي',
+  'settings.failedToLogout': 'فشل تسجيل الخروج.',
+  'settings.twoFactorPassword': 'كلمة المرور الحالية',
+  'settings.twoFactorRecoveryCodes':
+    'احفظ رموز الاسترداد هذه في مكان آمن. يمكن استخدام كل رمز مرة واحدة فقط.',
+  'settings.twoFactorRecoveryCodesTitle': 'رموز الاسترداد',
 }

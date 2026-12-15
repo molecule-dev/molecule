@@ -35,4 +35,10 @@ export const zu: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorVerify': 'Qinisekisa futhi unike amandla',
   'settings.revokeDeviceWarning': 'Ukufinyelela kwale divayisi kuzohoxiswa maduze. Phuma ngemvume?',
   'settings.signOutDevice': 'Phuma ngemvume',
+  'settings.done': 'Kuqediwe',
+  'settings.failedToLogout': 'Yehlulekile ukuphuma ngemvume.',
+  'settings.twoFactorPassword': 'I-password Yamanje',
+  'settings.twoFactorRecoveryCodes':
+    'Londoloza lawa makhodi okutakula endaweni ephephile. Ikhodi ngayinye ingasetshenziswa kanye.',
+  'settings.twoFactorRecoveryCodesTitle': 'Amakhodi okutakula',
 }

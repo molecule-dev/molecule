@@ -175,7 +175,7 @@ export function TiersUpgradeSection(props: TiersUpgradeSectionProps): JSX.Elemen
 
   return (
     <>
-      <section>
+      <section class={props.className ? cm.cn(props.className) : undefined}>
         <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
           {t('settings.billing', undefined, { defaultValue: 'Billing' })}
         </h3>
@@ -216,6 +216,7 @@ export function TiersUpgradeSection(props: TiersUpgradeSectionProps): JSX.Elemen
             {cancelError()}
           </Alert>
         </Show>
+        {props.children}
       </section>
 
       <Modal

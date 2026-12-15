@@ -26,7 +26,7 @@ import {
 } from 'solid-js'
 
 import { OverlayLayer } from '@molecule/app-overlay-dom'
-import { useAuth, useLocation, useTranslation } from '@molecule/app-solid'
+import { ResolveNode, useAuth, useLocation, useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 
 import { getInitials } from '../utilities/initials.js'
@@ -171,6 +171,8 @@ export const UserMenuPopover: Component<UserMenuPopoverProps> = (props) => {
  * Props for {@link UserMenuPopoverTrigger}.
  */
 export interface UserMenuPopoverTriggerProps {
+  /** Custom content for the trigger button. */
+  children?: JSX.Element
   /** i18n key for the trigger's aria-label. Default: `'userMenu.open'`. */
   ariaLabelKey?: string
   /** Fallback aria-label if the i18n key is missing. Default: `'Open user menu'`. */
@@ -219,41 +221,61 @@ export const UserMenuPopoverTrigger: Component<UserMenuPopoverTriggerProps> = (p
         local.className,
       )}
     >
-      <span
-        aria-hidden="true"
-        class={cm.cn(
-          cm.w(10),
-          cm.h(10),
-          cm.roundedFull,
-          cm.flex({ align: 'center', justify: 'center' }),
-          cm.textSize('sm'),
-          cm.fontWeight('bold'),
-          cm.shrink0,
+      <ResolveNode node={props.children}>
+        {(content, present) => (
+          <Show
+            when={present()}
+            fallback={
+              <>
+                <span
+                  aria-hidden="true"
+                  class={cm.cn(
+                    cm.w(10),
+                    cm.h(10),
+                    cm.roundedFull,
+                    cm.flex({ align: 'center', justify: 'center' }),
+                    cm.textSize('sm'),
+                    cm.fontWeight('bold'),
+                    cm.shrink0,
+                  )}
+                  style={{
+                    'background-color': 'var(--color-primary)',
+                    color: 'var(--color-on-primary, #ffffff)',
+                  }}
+                >
+                  {getInitials(context.displayName())}
+                </span>
+                <span class={cm.cn(cm.flex1, cm.minW(0))}>
+                  <span
+                    class={cm.cn(
+                      cm.textSize('sm'),
+                      cm.fontWeight('semibold'),
+                      cm.displayBlock,
+                      cm.textTruncate,
+                    )}
+                  >
+                    {context.displayName()}
+                  </span>
+                  <Show when={context.email()}>
+                    <span
+                      class={cm.cn(
+                        cm.textSize('xs'),
+                        cm.displayBlock,
+                        cm.textTruncate,
+                        cm.textMuted,
+                      )}
+                    >
+                      {context.email()}
+                    </span>
+                  </Show>
+                </span>
+              </>
+            }
+          >
+            {content()}
+          </Show>
         )}
-        style={{
-          'background-color': 'var(--color-primary)',
-          color: 'var(--color-on-primary, #ffffff)',
-        }}
-      >
-        {getInitials(context.displayName())}
-      </span>
-      <span class={cm.cn(cm.flex1, cm.minW(0))}>
-        <span
-          class={cm.cn(
-            cm.textSize('sm'),
-            cm.fontWeight('semibold'),
-            cm.displayBlock,
-            cm.textTruncate,
-          )}
-        >
-          {context.displayName()}
-        </span>
-        <Show when={context.email()}>
-          <span class={cm.cn(cm.textSize('xs'), cm.displayBlock, cm.textTruncate, cm.textMuted)}>
-            {context.email()}
-          </span>
-        </Show>
-      </span>
+      </ResolveNode>
     </button>
   )
 }
@@ -350,6 +372,8 @@ export function useUserMenuPopoverClose(): () => void {
  * Props for {@link UserMenuPopoverSignOut}.
  */
 export interface UserMenuPopoverSignOutProps {
+  /** Custom content for the sign-out button. */
+  children?: JSX.Element
   /** i18n key for the button label. Default: `'userMenu.signOut'`. */
   labelKey?: string
   /** Fallback label if the i18n key is missing. Default: `'Sign out'`. */
@@ -401,13 +425,22 @@ export const UserMenuPopoverSignOut: Component<UserMenuPopoverSignOutProps> = (p
           local.className,
         )}
       >
-        {t(
-          local.labelKey ?? 'userMenu.signOut',
-          {},
-          {
-            defaultValue: local.labelDefault ?? 'Sign out',
-          },
-        )}
+        <ResolveNode node={props.children}>
+          {(content, present) => (
+            <Show
+              when={present()}
+              fallback={t(
+                local.labelKey ?? 'userMenu.signOut',
+                {},
+                {
+                  defaultValue: local.labelDefault ?? 'Sign out',
+                },
+              )}
+            >
+              {content()}
+            </Show>
+          )}
+        </ResolveNode>
       </button>
     </Show>
   )

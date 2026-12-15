@@ -34,6 +34,8 @@ import { MolTemplateOutlet } from './template-outlet.directive.js'
  * host (React's rest spread).
  */
 export interface LanguagePickerProps {
+  /** Content of the button that opens the language picker. */
+  children?: string | TemplateRef<unknown>
   /** i18n key for the trigger label / aria-label (default `footer.language`). */
   labelKey?: string
   /** Fallback label if the i18n key is missing (default `Language`). */
@@ -76,6 +78,7 @@ export interface LanguagePickerProps {
   hostDirectives: [MolPlacement],
   imports: [Icon, Modal, MolTemplateOutlet],
   inputs: [
+    'children',
     'labelKey',
     'labelDefault',
     'modalTitleKey',
@@ -105,10 +108,18 @@ export interface LanguagePickerProps {
         [class]="classes()"
         [style]="hostStyle()"
       >
-        <svg mol-icon-root [name]="icon ?? 'globe'" [size]="iconSize ?? 16"></svg>
-        @if (triggerLabel(); as label) {
-          <span>{{ label }}</span>
-        }
+        <ng-content>
+          @if (typeof children === 'string') {
+            {{ children }}
+          } @else if (children) {
+            <ng-container [molTemplateOutlet]="children"></ng-container>
+          } @else {
+            <svg mol-icon-root [name]="icon ?? 'globe'" [size]="iconSize ?? 16"></svg>
+            @if (triggerLabel(); as label) {
+              <span>{{ label }}</span>
+            }
+          }
+        </ng-content>
       </button>
     }
     <mol-modal
@@ -134,6 +145,8 @@ export interface LanguagePickerProps {
     >`,
 })
 export class LanguagePicker {
+  /** Custom trigger content when passed as an input. */
+  children?: LanguagePickerProps['children']
   /** i18n key for the trigger label / aria-label (default `footer.language`). */
   labelKey?: LanguagePickerProps['labelKey']
   /** Fallback label if the i18n key is missing (default `Language`). */

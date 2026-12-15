@@ -53,6 +53,7 @@ import { getClassMap } from '@molecule/app-ui'
 import { type HasElement, hostElement } from '../utilities/element.js'
 import { ElementLanguage } from '../utilities/element-language.js'
 import { nextInstanceId } from '../utilities/ids.js'
+import { nodeText } from '../utilities/node-value.js'
 import { styleText } from '../utilities/style.js'
 import { MolTemplateOutlet } from './template-outlet.directive.js'
 
@@ -94,6 +95,7 @@ type DropdownAlign = 'start' | 'center' | 'end'
   imports: [MolTemplateOutlet],
   hostDirectives: [MolPlacement],
   inputs: [
+    'children',
     'trigger',
     'items',
     'placement',
@@ -152,14 +154,31 @@ type DropdownAlign = 'start' | 'center' | 'end'
             </div>
           }
         }
+        <ng-content>
+          @if (children != null) {
+            <ng-container [molTemplateOutlet]="asTemplate(children)"></ng-container
+            >{{ nodeText(children) }}
+          }
+        </ng-content>
       </div></ng-template
     >`,
 })
 export class Dropdown implements AfterViewInit, DoCheck, OnDestroy, HasElement<HTMLDivElement> {
+  /** Content supplied as an input when the consumer projects no children. */
+  children?: unknown
+  /** Renders string or number children. */
+  readonly nodeText = nodeText
   /** Dropdown trigger (node-valued prop). */
   trigger?: unknown
-  /** Dropdown items. */
-  items: DropdownItem<string>[] = []
+  private entries: DropdownItem<string>[] = []
+  /** Menu entries supplied alongside any composed content. */
+  get items(): DropdownItem<string>[] {
+    return this.entries
+  }
+  /** An omitted item list leaves the menu available for composed content. */
+  set items(value: DropdownItem<string>[] | undefined) {
+    this.entries = value ?? []
+  }
   /** Menu placement. */
   placement: DropdownPlacement = 'bottom-start'
   /** Whether the dropdown is open (controlled). */

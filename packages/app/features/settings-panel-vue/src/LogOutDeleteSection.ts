@@ -8,15 +8,16 @@
  * @module
  */
 
-import { defineComponent, h, type Ref, ref, type VNodeChild } from 'vue'
+import { defineComponent, h, onUnmounted, type PropType, type Ref, ref, type VNodeChild } from 'vue'
 
 import type { UserProfile } from '@molecule/app-auth'
 import { serverErrorMessage } from '@molecule/app-http'
 import { getClassMap } from '@molecule/app-ui'
 import { Alert, Button, Input, Modal } from '@molecule/app-ui-vue'
-import { useAuth, useHttpClient, useRouter, useTranslation } from '@molecule/app-vue'
+import { toChildArray, useAuth, useHttpClient, useRouter, useTranslation } from '@molecule/app-vue'
 
 import { useSettingsPanelContext } from './context.js'
+import type { LogOutDeleteSectionProps } from './types.js'
 
 /**
  * Bottom actions section — Log out + Delete account.
@@ -30,7 +31,15 @@ import { useSettingsPanelContext } from './context.js'
  */
 export const LogOutDeleteSection = defineComponent({
   name: 'LogOutDeleteSection',
-  setup() {
+  props: {
+    children: null,
+    className: String,
+    onBeforeLogout: Function as PropType<LogOutDeleteSectionProps['onBeforeLogout']>,
+    onAfterLogout: Function as PropType<LogOutDeleteSectionProps['onAfterLogout']>,
+    onBeforeDelete: Function as PropType<LogOutDeleteSectionProps['onBeforeDelete']>,
+    requireTwoFactorOnDelete: Boolean,
+  },
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const router = useRouter()
@@ -40,14 +49,37 @@ export const LogOutDeleteSection = defineComponent({
 
     const showModal: Ref<boolean> = ref(false)
     const password: Ref<string> = ref('')
+    const twoFactorCode = ref('')
     const loading: Ref<boolean> = ref(false)
     const error: Ref<string> = ref('')
+    const logoutError = ref('')
+    let signingOut = false
+    let deleteGeneration = 0
+    onUnmounted(() => {
+      deleteGeneration++
+    })
 
     /** Signs out, dismisses the panel and returns to the login route. */
     const handleLogout = async (): Promise<void> => {
-      await logout()
-      onClose()
-      router.navigate('/login')
+      if (signingOut || loading.value) return
+      signingOut = true
+      logoutError.value = ''
+      try {
+        if (props.onBeforeLogout) await props.onBeforeLogout()
+        await logout()
+        try {
+          props.onAfterLogout?.()
+        } finally {
+          onClose()
+          router.navigate('/login')
+        }
+      } catch (err) {
+        logoutError.value =
+          serverErrorMessage(err) ??
+          t('settings.failedToLogout', undefined, { defaultValue: 'Failed to sign out.' })
+      } finally {
+        signingOut = false
+      }
     }
 
     /**
@@ -59,15 +91,25 @@ export const LogOutDeleteSection = defineComponent({
     const handleDelete = async (event: Event): Promise<void> => {
       event.preventDefault()
       const userId = user.value?.id
-      if (!userId) return
+      const code = twoFactorCode.value.trim()
+      if (!userId || loading.value || signingOut || (props.requireTwoFactorOnDelete && !code))
+        return
+      const data = {
+        password: password.value,
+        ...(props.requireTwoFactorOnDelete ? { twoFactorCode: code } : {}),
+      }
+      const generation = deleteGeneration
       loading.value = true
       error.value = ''
       try {
-        await http.delete(`/api/users/${userId}`, { data: { password: password.value } })
+        if (props.onBeforeDelete) await props.onBeforeDelete()
+        if (generation !== deleteGeneration || user.value?.id !== userId) return
+        await http.delete(`/api/users/${userId}`, { data })
         await logout()
         onClose()
         router.navigate('/login')
       } catch (err) {
+        if (generation !== deleteGeneration) return
         error.value =
           serverErrorMessage(err) ??
           t('settings.failedToDeleteAccount', undefined, {
@@ -81,7 +123,7 @@ export const LogOutDeleteSection = defineComponent({
     return (): VNodeChild => {
       if (!user.value) return null
       return [
-        h('section', { class: cm.stack(3) }, [
+        h('section', { class: cm.cn(cm.stack(3), props.className) }, [
           h(
             Button,
             {
@@ -102,12 +144,18 @@ export const LogOutDeleteSection = defineComponent({
             },
             () => [t('settings.deleteAccount', undefined, { defaultValue: 'Delete account' })],
           ),
+          ...(logoutError.value ? [h(Alert, { status: 'error' }, () => [logoutError.value])] : []),
+          ...toChildArray(slots.default ? slots.default() : props.children),
         ]),
         h(
           Modal,
           {
             open: showModal.value,
-            onClose: () => (showModal.value = false),
+            onClose: () => {
+              deleteGeneration++
+              showModal.value = false
+              twoFactorCode.value = ''
+            },
             title: t('settings.deleteAccountModal.title', undefined, {
               defaultValue: 'Delete Account',
             }),
@@ -140,6 +188,27 @@ export const LogOutDeleteSection = defineComponent({
                     required: true,
                   }),
                 ]),
+                ...(props.requireTwoFactorOnDelete
+                  ? [
+                      h('div', [
+                        h('label', { for: 'delete-two-factor-code', class: cm.formLabel }, [
+                          t('settings.twoFactorCode', undefined, {
+                            defaultValue: 'Authentication code',
+                          }),
+                        ]),
+                        h(Input, {
+                          id: 'delete-two-factor-code',
+                          'data-mol-id': 'delete-two-factor-code',
+                          type: 'text',
+                          value: twoFactorCode.value,
+                          onChange: (event: Event) =>
+                            (twoFactorCode.value = (event.target as HTMLInputElement).value),
+                          autoComplete: 'one-time-code',
+                          required: true,
+                        }),
+                      ]),
+                    ]
+                  : []),
                 h(
                   Button,
                   { type: 'submit', color: 'error', fullWidth: true, loading: loading.value },

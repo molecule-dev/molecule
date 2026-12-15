@@ -29,14 +29,10 @@ export { FormArea } from './elements/FormArea.js'
 export { TextField } from './elements/TextField.js'
 export type * from './types.js'
 export type {
-  AccordionProps,
   AlertProps,
-  AvatarProps,
   BaseProps,
   PaginationProps,
   RadioGroupProps,
   SpinnerProps,
-  TableProps,
-  TabsProps,
   ToastProps,
 } from '@molecule/app-ui'

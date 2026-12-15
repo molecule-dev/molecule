@@ -10,12 +10,15 @@
   import { getClassMap } from '@molecule/app-ui'
   import { Flex } from '@molecule/app-ui-svelte'
 
+  import type { ThisDeviceSectionProps } from './types.js'
+
+  const { children, className }: ThisDeviceSectionProps = $props()
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
   const { deviceInfo, isOnline } = useDevice()
 </script>
 
-<section>
+<section class={cm.cn(className) || undefined}>
   <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
     {t('settings.thisDevice', undefined, { defaultValue: 'This Device' })}
   </h3>
@@ -47,4 +50,9 @@
       </dd>
     </Flex>
   </dl>
+  {#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
+  {/if}
 </section>

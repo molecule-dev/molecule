@@ -8,7 +8,16 @@
  * @module
  */
 
-import { defineComponent, h, onMounted, onUnmounted, type Ref, ref, type VNodeChild } from 'vue'
+import {
+  defineComponent,
+  h,
+  onMounted,
+  onUnmounted,
+  type PropType,
+  type Ref,
+  ref,
+  type VNodeChild,
+} from 'vue'
 
 import type { PushToggleResult } from '@molecule/app-push'
 import {
@@ -18,8 +27,10 @@ import {
 } from '@molecule/app-push'
 import { getClassMap } from '@molecule/app-ui'
 import { Flex, Switch } from '@molecule/app-ui-vue'
-import { useHttpClient, useTranslation } from '@molecule/app-vue'
+import { toChildArray, useHttpClient, useTranslation } from '@molecule/app-vue'
 import { usePush } from '@molecule/app-vue/push'
+
+import type { NotificationsSectionProps } from './types.js'
 
 /**
  * Push-notification toggle section — the full receive-side enable chain:
@@ -38,7 +49,12 @@ import { usePush } from '@molecule/app-vue/push'
  */
 export const NotificationsSection = defineComponent({
   name: 'NotificationsSection',
-  setup() {
+  props: {
+    children: null,
+    className: String,
+    onToggle: Function as PropType<NotificationsSectionProps['onToggle']>,
+  },
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const http = useHttpClient()
@@ -107,6 +123,7 @@ export const NotificationsSection = defineComponent({
           const result = await enablePushOnCurrentDevice({ http, requestPermission, register })
           if (result.ok) {
             enabled.value = true
+            props.onToggle?.(true)
           } else {
             error.value = failureMessage(result)
           }
@@ -115,7 +132,9 @@ export const NotificationsSection = defineComponent({
           // The switch goes off locally either way; a failed server clear is
           // still reported so the user knows sends may continue.
           enabled.value = false
-          if (!result.ok) {
+          if (result.ok) {
+            props.onToggle?.(false)
+          } else {
             error.value = failureMessage(result)
           }
         }
@@ -125,7 +144,7 @@ export const NotificationsSection = defineComponent({
     }
 
     return (): VNodeChild =>
-      h('section', [
+      h('section', { class: props.className ? cm.cn(props.className) : undefined }, [
         h('h3', { class: cm.cn(cm.sectionHeading, cm.sp('mb', 3)) }, [
           t('settings.notifications', undefined, { defaultValue: 'Notifications' }),
         ]),
@@ -157,6 +176,7 @@ export const NotificationsSection = defineComponent({
               [error.value],
             )
           : null,
+        ...toChildArray(slots.default ? slots.default() : props.children),
       ])
   },
 })

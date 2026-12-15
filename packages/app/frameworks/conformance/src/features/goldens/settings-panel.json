@@ -9,6 +9,7 @@
   "NotificationsSection",
   "SettingsContainer",
   "SettingsPanelContext",
+  "SettingsSection",
   "ThisDeviceSection",
   "TiersUpgradeSection",
   "disablePushOnCurrentDevice",
@@ -1989,6 +1990,137 @@
        "i18n",
        "Locale changed",
        "en"
+      ]
+     }
+    ]
+   }
+  },
+  "SettingsSection": {
+   "renders custom settings with a heading and description": {
+    "snapshots": [
+     "<section class=\"c666c8c10 c8f7225b7\" data-mol-id=\"reading-preferences\">\n<h3 class=\"c445db9b9 c7f74399a c8c7220fe ce823b5bf\">\nReading preferences\n</h3>\n<p class=\"c445db9b9 c8c7220fe ce823b5bf\">\nChoose how articles are displayed.\n</p>\n<button type=\"button\">\nSet text size\n</button>\n</section>\n@route /"
+    ],
+    "calls": [
+     {
+      "name": "logger.debug",
+      "args": [
+       "i18n",
+       "Locale changed",
+       "en"
+      ]
+     }
+    ]
+   },
+   "renders custom content without a heading or description": {
+    "snapshots": [
+     "<section class=\"c8f7225b7\">\n<p>\nCustom settings\n</p>\n</section>\n@route /"
+    ],
+    "calls": [
+     {
+      "name": "logger.debug",
+      "args": [
+       "i18n",
+       "Locale changed",
+       "en"
+      ]
+     }
+    ]
+   },
+   "renders custom settings with a heading and description, then a locale switch": {
+    "snapshots": [
+     "<section class=\"c666c8c10 c8f7225b7\" data-mol-id=\"reading-preferences\">\n<h3 class=\"c445db9b9 c7f74399a c8c7220fe ce823b5bf\">\nReading preferences\n</h3>\n<p class=\"c445db9b9 c8c7220fe ce823b5bf\">\nChoose how articles are displayed.\n</p>\n<button type=\"button\">\nSet text size\n</button>\n</section>\n@route /",
+     "<section class=\"c666c8c10 c8f7225b7\" data-mol-id=\"reading-preferences\">\n<h3 class=\"c445db9b9 c7f74399a c8c7220fe ce823b5bf\">\nReading preferences\n</h3>\n<p class=\"c445db9b9 c8c7220fe ce823b5bf\">\nChoose how articles are displayed.\n</p>\n<button type=\"button\">\nSet text size\n</button>\n</section>\n@route /"
+    ],
+    "calls": [
+     {
+      "name": "logger.debug",
+      "args": [
+       "i18n",
+       "Locale changed",
+       "en"
+      ]
+     },
+     {
+      "name": "logger.debug",
+      "args": [
+       "i18n",
+       "Locale changed",
+       "en-XA"
+      ]
+     }
+    ]
+   },
+   "renders custom settings with a heading and description, then children emptied and refilled": {
+    "snapshots": [
+     "<section class=\"c666c8c10 c8f7225b7\" data-mol-id=\"reading-preferences\">\n<h3 class=\"c445db9b9 c7f74399a c8c7220fe ce823b5bf\">\nReading preferences\n</h3>\n<p class=\"c445db9b9 c8c7220fe ce823b5bf\">\nChoose how articles are displayed.\n</p>\n<button type=\"button\">\nSet text size\n</button>\n</section>\n@route /",
+     "<section class=\"c666c8c10 c8f7225b7\" data-mol-id=\"reading-preferences\">\n<h3 class=\"c445db9b9 c7f74399a c8c7220fe ce823b5bf\">\nReading preferences\n</h3>\n<p class=\"c445db9b9 c8c7220fe ce823b5bf\">\nChoose how articles are displayed.\n</p>\n</section>\n@route /",
+     "<section class=\"c666c8c10 c8f7225b7\" data-mol-id=\"reading-preferences\">\n<h3 class=\"c445db9b9 c7f74399a c8c7220fe ce823b5bf\">\nReading preferences\n</h3>\n<p class=\"c445db9b9 c8c7220fe ce823b5bf\">\nChoose how articles are displayed.\n</p>\n</section>\n@route /",
+     "<section class=\"c666c8c10 c8f7225b7\" data-mol-id=\"reading-preferences\">\n<h3 class=\"c445db9b9 c7f74399a c8c7220fe ce823b5bf\">\nReading preferences\n</h3>\n<p class=\"c445db9b9 c8c7220fe ce823b5bf\">\nChoose how articles are displayed.\n</p>\n<button type=\"button\">\nSet text size\n</button>\n</section>\n@route /"
+    ],
+    "calls": [
+     {
+      "name": "logger.debug",
+      "args": [
+       "i18n",
+       "Locale changed",
+       "en"
+      ]
+     }
+    ]
+   },
+   "renders custom settings with a heading and description, with a stateful children": {
+    "snapshots": [
+     "<section class=\"c666c8c10 c8f7225b7\" data-mol-id=\"reading-preferences\">\n<h3 class=\"c445db9b9 c7f74399a c8c7220fe ce823b5bf\">\nReading preferences\n</h3>\n<p class=\"c445db9b9 c8c7220fe ce823b5bf\">\nChoose how articles are displayed.\n</p>\n<button type=\"button\">\nSet text size\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</section>\n@route /\n@lifetime children created=1 disposed=0",
+     "<section class=\"c666c8c10 c8f7225b7\" data-mol-id=\"reading-preferences\">\n<h3 class=\"c445db9b9 c7f74399a c8c7220fe ce823b5bf\">\nReading preferences\n</h3>\n<p class=\"c445db9b9 c8c7220fe ce823b5bf\">\nChoose how articles are displayed.\n</p>\n<button type=\"button\">\nSet text size\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</section>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": [
+     {
+      "name": "logger.debug",
+      "args": [
+       "i18n",
+       "Locale changed",
+       "en"
+      ]
+     }
+    ]
+   },
+   "renders custom content without a heading or description, with a stateful children": {
+    "snapshots": [
+     "<section class=\"c8f7225b7\">\n<p>\nCustom settings\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</p>\n</section>\n@route /\n@lifetime children created=1 disposed=0",
+     "<section class=\"c8f7225b7\">\n<p>\nCustom settings\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</p>\n</section>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": [
+     {
+      "name": "logger.debug",
+      "args": [
+       "i18n",
+       "Locale changed",
+       "en"
+      ]
+     }
+    ]
+   },
+   "renders custom settings with a heading and description, then a locale switch, with a stateful children": {
+    "snapshots": [
+     "<section class=\"c666c8c10 c8f7225b7\" data-mol-id=\"reading-preferences\">\n<h3 class=\"c445db9b9 c7f74399a c8c7220fe ce823b5bf\">\nReading preferences\n</h3>\n<p class=\"c445db9b9 c8c7220fe ce823b5bf\">\nChoose how articles are displayed.\n</p>\n<button type=\"button\">\nSet text size\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</section>\n@route /\n@lifetime children created=1 disposed=0",
+     "<section class=\"c666c8c10 c8f7225b7\" data-mol-id=\"reading-preferences\">\n<h3 class=\"c445db9b9 c7f74399a c8c7220fe ce823b5bf\">\nReading preferences\n</h3>\n<p class=\"c445db9b9 c8c7220fe ce823b5bf\">\nChoose how articles are displayed.\n</p>\n<button type=\"button\">\nSet text size\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</section>\n@route /\n@lifetime children created=1 disposed=0",
+     "<section class=\"c666c8c10 c8f7225b7\" data-mol-id=\"reading-preferences\">\n<h3 class=\"c445db9b9 c7f74399a c8c7220fe ce823b5bf\">\nReading preferences\n</h3>\n<p class=\"c445db9b9 c8c7220fe ce823b5bf\">\nChoose how articles are displayed.\n</p>\n<button type=\"button\">\nSet text size\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</section>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": [
+     {
+      "name": "logger.debug",
+      "args": [
+       "i18n",
+       "Locale changed",
+       "en"
+      ]
+     },
+     {
+      "name": "logger.debug",
+      "args": [
+       "i18n",
+       "Locale changed",
+       "en-XA"
       ]
      }
     ]

@@ -11,7 +11,7 @@ import { getClassMap } from '@molecule/app-ui'
 import { toChildArray, useTranslation } from '@molecule/app-vue'
 
 import type { TableColumn, TableProps } from '../types.js'
-import { childProp, classOf, restAttrs, styleOf } from '../utilities/attrs.js'
+import { childProp, classOf, defaultChildren, restAttrs, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { renderIcon } from '../utilities/renderIcon.js'
 import { setDisplayName } from './displayName.js'
@@ -41,6 +41,7 @@ export const Table = defineComponent({
   name: 'MTable',
   inheritAttrs: false,
   props: {
+    children: childProp,
     data: {
       type: Array as PropType<Record<string, unknown>[]>,
       required: true,
@@ -230,6 +231,7 @@ export const Table = defineComponent({
             ),
           ],
         ),
+        ...(defaultChildren(slots.default, props.children) ?? []),
       ])
     }
   },

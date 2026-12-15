@@ -36,4 +36,10 @@ export const ca: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     "L'accés d'aquest dispositiu serà revocat en breu. Voleu tancar la sessió?",
   'settings.signOutDevice': 'Tanca la sessió',
+  'settings.done': 'Fet',
+  'settings.failedToLogout': "No s'ha pogut tancar la sessió.",
+  'settings.twoFactorPassword': 'Contrasenya actual',
+  'settings.twoFactorRecoveryCodes':
+    'Guarda aquests codis de recuperació en un lloc segur. Cada codi es pot utilitzar una vegada.',
+  'settings.twoFactorRecoveryCodesTitle': 'Codis de recuperació',
 }

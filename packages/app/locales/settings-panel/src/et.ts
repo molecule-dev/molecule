@@ -36,4 +36,10 @@ export const et: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'Selle seadme juurdepääs tühistatakse peagi. Kas soovite välja logida?',
   'settings.signOutDevice': 'Logi välja',
+  'settings.done': 'Valmis',
+  'settings.failedToLogout': 'Väljalogimine ebaõnnestus.',
+  'settings.twoFactorPassword': 'Praegune parool',
+  'settings.twoFactorRecoveryCodes':
+    'Salvesta need taastekoodid kuhugi kindlasse kohta. Iga koodi saab kasutada üks kord.',
+  'settings.twoFactorRecoveryCodesTitle': 'Taastamiskoodid',
 }

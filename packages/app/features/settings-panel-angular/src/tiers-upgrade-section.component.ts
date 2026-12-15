@@ -20,6 +20,8 @@ import { getClassMap } from '@molecule/app-ui'
 import { Alert, Button, ConfirmButton, Flex, Modal } from '@molecule/app-ui-angular'
 import { openUrl } from '@molecule/app-utilities'
 
+import type { TiersUpgradeSectionProps } from './types.js'
+
 /** One tier price as the section renders it (React's local `TierPrice`). */
 export interface TierPrice {
   stripePriceId?: string
@@ -57,8 +59,8 @@ export interface Tier {
   standalone: true,
   hostDirectives: [MolPlacement],
   imports: [Alert, Button, ConfirmButton, Flex, Modal],
-  inputs: ['redirectToCheckout'],
-  template: `<section>
+  inputs: ['redirectToCheckout', 'className'],
+  template: `<section [class]="cm.cn(className)">
       <h3 [class]="cm.cn(cm.sectionHeading, cm.sp('mb', 3))">
         {{ t('settings.billing', undefined, { defaultValue: 'Billing' }) }}
       </h3>
@@ -100,6 +102,7 @@ export interface Tier {
       @if (cancelError(); as cancelMessage) {
         <div mol-alert [status]="'error'" [className]="cm.sp('mt', 3)">{{ cancelMessage }}</div>
       }
+      <ng-content></ng-content>
     </section>
     <mol-modal
       [open]="showUpgrade()"
@@ -135,13 +138,15 @@ export interface Tier {
       </ul>
     </mol-modal>`,
 })
-export class TiersUpgradeSection {
+export class TiersUpgradeSection implements TiersUpgradeSectionProps {
   /**
    * How the page leaves for the checkout URL the server returns. Defaults to
    * a full-page navigation (`openUrl`); an app passes its own opener (React's
    * `redirectToCheckout` prop).
    */
   redirectToCheckout: (checkoutUrl: string) => void = openUrl
+  /** Additional classes on the section root. */
+  className?: string
 
   /** Reactive translation, read in the injection context. */
   protected readonly i18n = useTranslation()

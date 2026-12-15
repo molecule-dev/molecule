@@ -32,6 +32,7 @@ export type {
   ContainerProps,
   // Base types
   CSSProperties,
+  DropdownProps,
   // EmptyState
   EmptyStateProps,
   EventHandler,

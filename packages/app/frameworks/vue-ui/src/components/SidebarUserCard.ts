@@ -4,12 +4,12 @@
  * @module
  */
 
-import { defineComponent, h, type PropType, ref, watch } from 'vue'
+import { defineComponent, h, type PropType, ref, type VNodeChild, watch } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
 import { useAuth, useLocation, useTranslation } from '@molecule/app-vue'
 
-import { classOf, restAttrs, styleOf } from '../utilities/attrs.js'
+import { childProp, classOf, defaultChildren, restAttrs, styleOf } from '../utilities/attrs.js'
 import { getInitials } from '../utilities/initials.js'
 import { Modal } from './Modal.js'
 import { PanelCloseProvider } from './PanelClose.js'
@@ -34,6 +34,8 @@ interface AccountUserShape {
  * spread onto the same `<button>` element.
  */
 export interface SidebarUserCardProps {
+  /** Content for the default slot. */
+  children?: VNodeChild
   /**
    * Display name override. When omitted, falls back to the auth user's
    * `name`, then `email`, then a guest label.
@@ -83,6 +85,7 @@ export const SidebarUserCard = defineComponent({
   name: 'MSidebarUserCard',
   inheritAttrs: false,
   props: {
+    children: childProp,
     name: String,
     secondaryLine: String,
     avatarUrl: String,
@@ -225,7 +228,7 @@ export const SidebarUserCard = defineComponent({
               h(
                 PanelCloseProvider,
                 { close: () => (open.value = false) },
-                { default: () => slots.default?.() },
+                { default: () => defaultChildren(slots.default, props.children) },
               ),
             ],
           },

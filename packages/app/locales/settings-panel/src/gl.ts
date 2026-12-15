@@ -36,4 +36,10 @@ export const gl: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'O acceso a este dispositivo será revogado en breve. Queres pechar sesión?',
   'settings.signOutDevice': 'Pechar sesión',
+  'settings.done': 'Feito',
+  'settings.failedToLogout': 'Non se puido pechar sesión.',
+  'settings.twoFactorPassword': 'Contrasinal actual',
+  'settings.twoFactorRecoveryCodes':
+    'Garda estes códigos de recuperación nun lugar seguro. Cada código pódese usar unha vez.',
+  'settings.twoFactorRecoveryCodesTitle': 'Códigos de recuperación',
 }

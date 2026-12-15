@@ -22,6 +22,10 @@
  *   device (`GET/DELETE /api/devices`).
  * - `<LogOutDeleteSection>` — sign out + delete account
  *   (`DELETE /api/users/:id`).
+ * - `<SettingsSection>` renders custom settings with an optional heading and description.
+ *
+ * Each section accepts a default slot or `children` prop after its built-in content.
+ * Pass `className` to style the section root.
  *
  * @example
  * ```ts
@@ -89,6 +93,7 @@ export * from './context.js'
 export * from './DevicesSection.js'
 export * from './LogOutDeleteSection.js'
 export * from './SettingsContainer.js'
+export * from './SettingsSection.js'
 export * from './ThisDeviceSection.js'
 export * from './TiersUpgradeSection.js'
 export * from './types.js'

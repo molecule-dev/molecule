@@ -36,4 +36,10 @@ export const fil: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'Malapit nang babawiin ang access ng device na ito. Gusto mo bang mag-sign out?',
   'settings.signOutDevice': 'Mag-sign out',
+  'settings.done': 'Tapos na',
+  'settings.failedToLogout': 'Hindi nakapag-sign out.',
+  'settings.twoFactorPassword': 'Kasalukuyang password',
+  'settings.twoFactorRecoveryCodes':
+    'I-save ang mga recovery code na ito sa isang ligtas na lugar. Maaaring gamitin ang bawat code nang isang beses.',
+  'settings.twoFactorRecoveryCodesTitle': 'Mga recovery code',
 }

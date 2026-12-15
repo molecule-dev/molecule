@@ -9,3 +9,4 @@
 
 export { default as NotificationsSection } from './NotificationsSection.svelte'
 export * from './pushToggle.js'
+export type { NotificationsSectionProps } from './types.js'

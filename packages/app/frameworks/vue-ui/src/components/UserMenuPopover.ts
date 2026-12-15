@@ -59,7 +59,7 @@ import { OverlayLayer } from '@molecule/app-overlay-dom'
 import { getClassMap } from '@molecule/app-ui'
 import { useAuth, useLocation, useTranslation } from '@molecule/app-vue'
 
-import { classOf } from '../utilities/attrs.js'
+import { childProp, classOf, defaultChildren, renderedDefaultChildren } from '../utilities/attrs.js'
 import { getInitials } from '../utilities/initials.js'
 
 /** The auth user fields the popover resolves its identity from. */
@@ -151,6 +151,7 @@ export const UserMenuPopover = defineComponent({
   name: 'MUserMenuPopover',
   inheritAttrs: false,
   props: {
+    children: childProp,
     /**
      * Label shown when there is no authenticated user. Defaults to the
      * `userMenuPopover.guest` translation (English fallback `"Account"`).
@@ -235,7 +236,7 @@ export const UserMenuPopover = defineComponent({
           ref: containerRef,
           class: cm.cn(cm.position('relative'), ...classOf(props.className, attrs)),
         },
-        slots.default?.(),
+        defaultChildren(slots.default, props.children),
       )
   },
 })
@@ -246,6 +247,8 @@ export const UserMenuPopover = defineComponent({
  * Vue port of `@molecule/app-ui-react`'s `UserMenuPopoverTriggerProps`.
  */
 export interface UserMenuPopoverTriggerProps {
+  /** Custom content for the trigger button. */
+  children?: VNodeChild
   /** i18n key for the trigger's aria-label. Default: `'userMenu.open'`. */
   ariaLabelKey?: string
   /** Fallback aria-label if the i18n key is missing. Default: `'Open user menu'`. */
@@ -271,6 +274,7 @@ export const UserMenuPopoverTrigger = defineComponent({
   name: 'MUserMenuPopoverTrigger',
   inheritAttrs: false,
   props: {
+    children: childProp,
     /** i18n key for the trigger's aria-label. Default: `'userMenu.open'`. */
     ariaLabelKey: {
       type: String as PropType<UserMenuPopoverTriggerProps['ariaLabelKey']>,
@@ -289,7 +293,7 @@ export const UserMenuPopoverTrigger = defineComponent({
     /** Extra className composed onto the trigger button. */
     className: String as PropType<UserMenuPopoverTriggerProps['className']>,
   },
-  setup(props, { attrs }) {
+  setup(props, { attrs, slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const { open, setOpen, displayName, email, panelId } =
@@ -342,7 +346,7 @@ export const UserMenuPopoverTrigger = defineComponent({
             ...classOf(props.className, attrs),
           ),
         },
-        [
+        renderedDefaultChildren(slots.default, props.children) ?? [
           h(
             'span',
             {
@@ -412,6 +416,7 @@ export const UserMenuPopoverPanel = defineComponent({
   name: 'MUserMenuPopoverPanel',
   inheritAttrs: false,
   props: {
+    children: childProp,
     /** Extra className composed onto the absolute-positioned panel. */
     className: String as PropType<UserMenuPopoverPanelProps['className']>,
     /** i18n key for the panel's aria-label. Default: `'userMenu.panelLabel'`. */
@@ -466,7 +471,7 @@ export const UserMenuPopoverPanel = defineComponent({
               class: cm.cn(cm.sp('mt', 4), cm.stack(1)),
               'aria-label': t(props.ariaLabelKey, {}, { defaultValue: props.ariaLabelDefault }),
             },
-            slots.default?.(),
+            defaultChildren(slots.default, props.children),
           ),
         ],
       )
@@ -480,6 +485,8 @@ export const UserMenuPopoverPanel = defineComponent({
  * Vue port of `@molecule/app-ui-react`'s `UserMenuPopoverSignOutProps`.
  */
 export interface UserMenuPopoverSignOutProps {
+  /** Custom content for the sign-out button. */
+  children?: VNodeChild
   /** i18n key for the button label. Default: `'userMenu.signOut'`. */
   labelKey?: string
   /** Fallback label if the i18n key is missing. Default: `'Sign out'`. */
@@ -505,6 +512,7 @@ export const UserMenuPopoverSignOut = defineComponent({
   name: 'MUserMenuPopoverSignOut',
   inheritAttrs: false,
   props: {
+    children: childProp,
     /** i18n key for the button label. Default: `'userMenu.signOut'`. */
     labelKey: {
       type: String as PropType<UserMenuPopoverSignOutProps['labelKey']>,
@@ -523,7 +531,7 @@ export const UserMenuPopoverSignOut = defineComponent({
     /** Extra className composed onto the button. */
     className: String as PropType<UserMenuPopoverSignOutProps['className']>,
   },
-  setup(props, { attrs }) {
+  setup(props, { attrs, slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const auth = useAuth()
@@ -559,7 +567,8 @@ export const UserMenuPopoverSignOut = defineComponent({
             ...classOf(props.className, attrs),
           ),
         },
-        t(props.labelKey, {}, { defaultValue: props.labelDefault }),
+        renderedDefaultChildren(slots.default, props.children) ??
+          t(props.labelKey, {}, { defaultValue: props.labelDefault }),
       )
     }
   },

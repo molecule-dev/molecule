@@ -35,4 +35,10 @@ export const ja: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'このデバイスのアクセス権はまもなく取り消されます。ログアウトしますか？',
   'settings.signOutDevice': 'サインアウト',
+  'settings.done': '終わり',
+  'settings.failedToLogout': 'ログアウトに失敗しました。',
+  'settings.twoFactorPassword': '現在のパスワード',
+  'settings.twoFactorRecoveryCodes':
+    'これらの復旧コードは安全な場所に保管してください。各コードは一度だけ使用できます。',
+  'settings.twoFactorRecoveryCodesTitle': '復旧コード',
 }

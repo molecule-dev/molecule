@@ -2,8 +2,9 @@
 
 import type { ForwardRefExoticComponent, ReactNode, RefAttributes } from 'react'
 
-import type { DropdownProps, ElementHandle } from '@molecule/app-ui'
+import type { ElementHandle } from '@molecule/app-ui'
 
+import type { DropdownProps } from '../types.js'
 import * as shared from './Dropdown.js'
 
 /** Opens a list of options and forwards the menu's mounted host. */

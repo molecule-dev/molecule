@@ -24,6 +24,8 @@ import { Modal } from './Modal.jsx'
 
 /** Props for {@link ConfirmDialog}. */
 export interface ConfirmDialogProps {
+  /** Extra classes applied to the modal. */
+  className?: string
   /** Whether the dialog is open. */
   open: boolean
   /** Called when the dialog should close (escape, backdrop, cancel). */
@@ -89,6 +91,7 @@ export const ConfirmDialog: Component<ConfirmDialogProps> = (props) => {
 
   return (
     <Modal
+      className={props.className}
       open={local.open}
       onClose={local.onClose}
       aria-labelledby={

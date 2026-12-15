@@ -34,4 +34,10 @@ export const sl: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorVerify': 'Preveri in omogoči',
   'settings.revokeDeviceWarning': 'Dostop te naprave bo kmalu preklican. Želite jo odjaviti?',
   'settings.signOutDevice': 'Odjava',
+  'settings.done': 'Končano',
+  'settings.failedToLogout': 'Odjava ni uspela.',
+  'settings.twoFactorPassword': 'Trenutno geslo',
+  'settings.twoFactorRecoveryCodes':
+    'Te kode za obnovitev shranite na varno mesto. Vsako kodo je mogoče uporabiti enkrat.',
+  'settings.twoFactorRecoveryCodesTitle': 'Kode za obnovitev',
 }

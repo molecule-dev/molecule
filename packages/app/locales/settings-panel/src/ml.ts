@@ -34,4 +34,10 @@ export const ml: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorVerify': 'പരിശോധിച്ചുറപ്പിക്കുക, പ്രാപ്തമാക്കുക',
   'settings.revokeDeviceWarning': 'ഈ ഉപകരണത്തിന്റെ ആക്‌സസ് ഉടൻ റദ്ദാക്കപ്പെടും. സൈൻ ഔട്ട് ചെയ്യണോ?',
   'settings.signOutDevice': 'സൈൻ ഔട്ട്',
+  'settings.done': 'ചെയ്തുകഴിഞ്ഞു',
+  'settings.failedToLogout': 'സൈൻ ഔട്ട് ചെയ്യാനായില്ല.',
+  'settings.twoFactorPassword': 'നിലവിലെ പാസ്വേഡ്',
+  'settings.twoFactorRecoveryCodes':
+    'ഈ വീണ്ടെടുക്കൽ കോഡുകൾ എവിടെയെങ്കിലും സുരക്ഷിതമായി സൂക്ഷിക്കുക. ഓരോ കോഡും ഒരിക്കൽ ഉപയോഗിക്കാം.',
+  'settings.twoFactorRecoveryCodesTitle': 'വീണ്ടെടുക്കൽ കോഡുകൾ',
 }

@@ -13,7 +13,7 @@ import { type ComponentPublicInstance, defineComponent, h, onMounted, type VNode
 import type { UserProfile } from '@molecule/app-auth'
 import { getClassMap } from '@molecule/app-ui'
 import { Flex, Input, Spinner } from '@molecule/app-ui-vue'
-import { useAuthClient, useProfileForm, useTranslation } from '@molecule/app-vue'
+import { toChildArray, useAuthClient, useProfileForm, useTranslation } from '@molecule/app-vue'
 
 /** The account section's controlled values. */
 export interface AccountValues {
@@ -34,14 +34,23 @@ export interface AccountValues {
  */
 export const AccountSection = defineComponent({
   name: 'AccountSection',
-  setup() {
+  props: {
+    children: null,
+    className: String,
+    showName: { type: Boolean, default: true },
+    showEmail: { type: Boolean, default: true },
+  },
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const authClient = useAuthClient<UserProfile>()
     const profile = useProfileForm<UserProfile, AccountValues>({
       defaultValues: { name: '', email: '' },
       toValues: (user) => ({ name: user.name ?? '', email: user.email ?? '' }),
-      toPatch: ({ email, ...changes }) => (email ? { ...changes, email } : changes),
+      toPatch: ({ name, email }) => ({
+        ...(props.showName && name !== undefined ? { name } : {}),
+        ...(props.showEmail && email ? { email } : {}),
+      }),
     })
 
     onMounted(() => {
@@ -97,82 +106,86 @@ export const AccountSection = defineComponent({
       // state change (values, errors, submit flag), like React's re-render.
       void profile.formState.value
       const name = profile.register('name')
-      const email = profile.register('email', { email: true })
+      const email = profile.register('email', { email: props.showEmail })
       registrations.name = name
       registrations.email = email
       const emailError = profile.getError('email')
+      const saveError = profile.error.value
+        ? h('p', { role: 'alert', class: cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1)) }, [
+            profile.error.value instanceof Error
+              ? profile.error.value.message
+              : t('settings.failedToUpdateProfile', undefined, {
+                  defaultValue: 'Failed to update profile',
+                }),
+          ])
+        : null
 
-      return h('section', [
+      return h('section', { class: props.className ? cm.cn(props.className) : undefined }, [
         h(Flex, { align: 'center', gap: 'sm', className: cm.sp('mb', 3) }, () => [
           h('h3', { class: cm.sectionHeading }, [
             t('settings.account', undefined, { defaultValue: 'Account' }),
           ]),
           profile.isSubmitting.value ? h(Spinner, { size: 'xs' }) : null,
         ]),
-        h('form', { ...profile.formProps, class: cm.stack(3) }, [
-          h('div', [
-            h(
-              'label',
-              { for: 'settings-name', class: cm.formLabelSmall },
-              t('settings.name', undefined, { defaultValue: 'Name' }),
-            ),
-            h(Input, {
-              ref: nameFieldRef,
-              name: name.name,
-              value: name.value,
-              onChange: name.onChange,
-              onBlur: saveOnBlur(name.onBlur),
-              id: 'settings-name',
-              type: 'text',
-              autoComplete: 'name',
-              size: 'sm',
-            }),
-          ]),
-          h('div', [
-            h(
-              'label',
-              { for: 'settings-email', class: cm.formLabelSmall },
-              t('settings.email', undefined, { defaultValue: 'Email' }),
-            ),
-            h(Input, {
-              ref: emailFieldRef,
-              name: email.name,
-              value: email.value,
-              onChange: email.onChange,
-              onBlur: saveOnBlur(email.onBlur),
-              id: 'settings-email',
-              type: 'email',
-              autoComplete: 'email',
-              size: 'sm',
-              'aria-invalid': emailError ? true : undefined,
-              'aria-describedby': emailError ? 'settings-email-error' : undefined,
-            }),
-            emailError
-              ? h(
-                  'p',
-                  {
-                    id: 'settings-email-error',
-                    role: 'alert',
-                    class: cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1)),
-                  },
-                  [emailError],
-                )
-              : null,
-            profile.error.value
-              ? h(
-                  'p',
-                  { role: 'alert', class: cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1)) },
-                  [
-                    profile.error.value instanceof Error
-                      ? profile.error.value.message
-                      : t('settings.failedToUpdateProfile', undefined, {
-                          defaultValue: 'Failed to update profile',
-                        }),
-                  ],
-                )
-              : null,
-          ]),
-        ]),
+        props.showName || props.showEmail
+          ? h('form', { ...profile.formProps, class: cm.stack(3) }, [
+              props.showName
+                ? h('div', [
+                    h(
+                      'label',
+                      { for: 'settings-name', class: cm.formLabelSmall },
+                      t('settings.name', undefined, { defaultValue: 'Name' }),
+                    ),
+                    h(Input, {
+                      ref: nameFieldRef,
+                      name: name.name,
+                      value: name.value,
+                      onChange: name.onChange,
+                      onBlur: saveOnBlur(name.onBlur),
+                      id: 'settings-name',
+                      type: 'text',
+                      autoComplete: 'name',
+                      size: 'sm',
+                    }),
+                  ])
+                : null,
+              props.showEmail
+                ? h('div', [
+                    h(
+                      'label',
+                      { for: 'settings-email', class: cm.formLabelSmall },
+                      t('settings.email', undefined, { defaultValue: 'Email' }),
+                    ),
+                    h(Input, {
+                      ref: emailFieldRef,
+                      name: email.name,
+                      value: email.value,
+                      onChange: email.onChange,
+                      onBlur: saveOnBlur(email.onBlur),
+                      id: 'settings-email',
+                      type: 'email',
+                      autoComplete: 'email',
+                      size: 'sm',
+                      'aria-invalid': emailError ? true : undefined,
+                      'aria-describedby': emailError ? 'settings-email-error' : undefined,
+                    }),
+                    emailError
+                      ? h(
+                          'p',
+                          {
+                            id: 'settings-email-error',
+                            role: 'alert',
+                            class: cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1)),
+                          },
+                          [emailError],
+                        )
+                      : null,
+                    saveError,
+                  ])
+                : saveError,
+            ])
+          : saveError,
+        ...toChildArray(slots.default ? slots.default() : props.children),
       ])
     }
   },

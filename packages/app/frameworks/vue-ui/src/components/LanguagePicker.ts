@@ -10,7 +10,13 @@ import type { IconName } from '@molecule/app-icons'
 import { getClassMap, type HTMLElementProps } from '@molecule/app-ui'
 import { useTranslation } from '@molecule/app-vue'
 
-import { classOf, restAttrs, styleOf } from '../utilities/attrs.js'
+import {
+  childProp,
+  classOf,
+  renderedDefaultChildren,
+  restAttrs,
+  styleOf,
+} from '../utilities/attrs.js'
 import { Icon } from './Icon.js'
 import { Modal } from './Modal.js'
 
@@ -23,6 +29,8 @@ import { Modal } from './Modal.js'
  * the trigger button, exactly as React's `...rest` spread does.
  */
 export interface LanguagePickerProps extends Omit<HTMLElementProps, 'aria-label' | 'onClick'> {
+  /** Custom content for the trigger button. */
+  children?: VNodeChild
   /** i18n key for the trigger button label / aria-label. Defaults to `'footer.language'`. */
   labelKey?: string
   /** Fallback label if the i18n key is missing. Defaults to `'Language'`. */
@@ -61,6 +69,7 @@ export const LanguagePicker = defineComponent({
   name: 'MLanguagePicker',
   inheritAttrs: false,
   props: {
+    children: childProp,
     labelKey: {
       type: String as PropType<LanguagePickerProps['labelKey']>,
       default: 'footer.language',
@@ -97,7 +106,7 @@ export const LanguagePicker = defineComponent({
       default: undefined,
     },
   },
-  setup(props, { attrs }) {
+  setup(props, { attrs, slots }) {
     const cm = getClassMap()
     const { t, locale, setLocale, locales } = useTranslation()
     const open = ref(false)
@@ -125,7 +134,7 @@ export const LanguagePicker = defineComponent({
               'data-testid': props.testId,
               ...restAttrs(attrs),
             },
-            [
+            renderedDefaultChildren(slots.default, props.children) ?? [
               h(Icon, { name: props.icon, size: props.iconSize }),
               triggerLabel != null ? h('span', triggerLabel) : null,
             ],

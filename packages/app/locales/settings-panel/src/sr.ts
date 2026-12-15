@@ -35,4 +35,10 @@ export const sr: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'Приступ овом уређају ће ускоро бити опозван. Да ли желите да га одјавите?',
   'settings.signOutDevice': 'Одјавите се',
+  'settings.done': 'Готово',
+  'settings.failedToLogout': 'Одјављивање није успело.',
+  'settings.twoFactorPassword': 'Тренутна лозинка',
+  'settings.twoFactorRecoveryCodes':
+    'Сачувајте ове кодове за опоравак на сигурном месту. Сваки код се може користити једном.',
+  'settings.twoFactorRecoveryCodesTitle': 'Кодови за опоравак',
 }

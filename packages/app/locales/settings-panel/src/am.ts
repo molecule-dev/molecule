@@ -33,4 +33,10 @@ export const am: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorVerify': 'አረጋግጥ እና አንቃ',
   'settings.revokeDeviceWarning': 'የዚህ መሣሪያ መዳረሻ በቅርቡ ይሻራል። ይወጡ?',
   'settings.signOutDevice': 'ውጣ',
+  'settings.done': 'ተጠናቅቋል',
+  'settings.failedToLogout': 'መውጣት አልተሳካም።',
+  'settings.twoFactorPassword': 'የአሁኑ ሚስጥራዊ ማለፊያ ቁልፍ',
+  'settings.twoFactorRecoveryCodes':
+    'እነዚህን የመልሶ ማግኛ ኮዶች ደህንነቱ በተጠበቀ ቦታ ያስቀምጡ። እያንዳንዱ ኮድ አንድ ጊዜ ጥቅም ላይ ሊውል ይችላል።',
+  'settings.twoFactorRecoveryCodesTitle': 'የመልሶ ማግኛ ኮዶች',
 }

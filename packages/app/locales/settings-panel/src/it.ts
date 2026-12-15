@@ -36,4 +36,10 @@ export const it: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     "L'accesso a questo dispositivo verrà revocato a breve. Vuoi disconnetterti?",
   'settings.signOutDevice': 'disconnessione',
+  'settings.done': 'Fatto',
+  'settings.failedToLogout': 'Impossibile effettuare il logout.',
+  'settings.twoFactorPassword': 'Password attuale',
+  'settings.twoFactorRecoveryCodes':
+    'Conserva questi codici di recupero in un luogo sicuro. Ogni codice può essere utilizzato una sola volta.',
+  'settings.twoFactorRecoveryCodesTitle': 'codici di recupero',
 }

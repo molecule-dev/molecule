@@ -14,6 +14,7 @@
   import Icon from './Icon.svelte'
 
   let {
+    children,
     ariaLabelKey = 'theme.toggle',
     ariaLabelDefault = 'Toggle theme',
     darkIcon = 'moon',
@@ -43,8 +44,8 @@
   {...reactAttrs(withoutEvents(rest))}
   use:spreadEvents={rest}
 >
-  {#if $mode === 'dark'}<Icon name={darkIcon} size={iconSize} />{:else}<Icon
-      name={lightIcon}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children != null}{children}{:else if $mode === 'dark'}<Icon
+      name={darkIcon}
       size={iconSize}
-    />{/if}
+    />{:else}<Icon name={lightIcon} size={iconSize} />{/if}
 </button>

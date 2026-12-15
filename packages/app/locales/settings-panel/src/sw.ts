@@ -36,4 +36,10 @@ export const sw: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'Ufikiaji wa kifaa hiki utafutwa hivi karibuni. Utaondoka kwenye akaunti yako?',
   'settings.signOutDevice': 'Toka',
+  'settings.done': 'Imekamilika',
+  'settings.failedToLogout': 'Imeshindwa kutoka.',
+  'settings.twoFactorPassword': 'Nenosiri la sasa',
+  'settings.twoFactorRecoveryCodes':
+    'Hifadhi misimbo hii ya urejeshaji mahali salama. Kila msimbo unaweza kutumika mara moja.',
+  'settings.twoFactorRecoveryCodesTitle': 'Misimbo ya kurejesha',
 }

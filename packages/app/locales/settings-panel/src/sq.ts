@@ -36,4 +36,10 @@ export const sq: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'Qasja e kësaj pajisjeje do të anulohet së shpejti. Do ta çregjistrosh?',
   'settings.signOutDevice': 'Dil nga llogaria',
+  'settings.done': 'U krye',
+  'settings.failedToLogout': 'Dalja dështoi.',
+  'settings.twoFactorPassword': 'Fjalëkalimi aktual',
+  'settings.twoFactorRecoveryCodes':
+    'Ruaji këto kode rikuperimi diku të sigurt. Çdo kod mund të përdoret një herë.',
+  'settings.twoFactorRecoveryCodesTitle': 'Kodet e rikuperimit',
 }

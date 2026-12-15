@@ -4,10 +4,11 @@
  * @module
  */
 
-import { Component, ElementRef, inject, ViewChild } from '@angular/core'
+import { Component, ElementRef, inject, signal, ViewChild } from '@angular/core'
 
 import {
   MolPlacement,
+  placeContent,
   setElementPresent,
   type SlotReader,
   usePlacement,
@@ -16,7 +17,9 @@ import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
 import { type HasElement, hostElement } from '../utilities/element.js'
+import { asTemplate, nodeText } from '../utilities/node-value.js'
 import { styleText } from '../utilities/style.js'
+import { MolTemplateOutlet } from './template-outlet.directive.js'
 
 /**
  * EmptyState component.
@@ -30,8 +33,10 @@ import { styleText } from '../utilities/style.js'
 @Component({
   selector: 'div[mol-empty-state]',
   standalone: true,
+  imports: [MolTemplateOutlet],
   hostDirectives: [MolPlacement],
   inputs: [
+    'children',
     'icon',
     'title',
     'description',
@@ -51,17 +56,42 @@ import { styleText } from '../utilities/style.js'
     '[attr.data-mol-id]': 'automationId',
   },
   template: `<div [class]="cm().emptyStateIcon" #iconSlot>
-      <ng-content select="[slot=icon]"></ng-content>
+      <ng-content select="[slot=icon]">
+        @if (composed()) {
+          <ng-container [molTemplateOutlet]="asTemplate(icon)"></ng-container>{{ nodeText(icon) }}
+        }
+      </ng-content>
     </div>
-    <h2 [class]="cm().emptyStateTitle">{{ title }}</h2>
+    <h2 #heading [class]="cm().emptyStateTitle">{{ title }}</h2>
     @if (description) {
       <p [class]="cm().emptyStateDescription">{{ description }}</p>
     }
     <div [class]="cm().emptyStateAction" #actionSlot>
-      <ng-content select="[slot=action]"></ng-content>
-    </div>`,
+      <ng-content select="[slot=action]">
+        @if (composed()) {
+          <ng-container [molTemplateOutlet]="asTemplate(action)"></ng-container
+          >{{ nodeText(action) }}
+        }
+      </ng-content>
+    </div>
+    <span #bodySlot
+      ><ng-content>
+        @if (children != null) {
+          <ng-container [molTemplateOutlet]="asTemplate(children)"></ng-container
+          >{{ nodeText(children) }}
+        }
+      </ng-content></span
+    >`,
 })
 export class EmptyState implements HasElement<HTMLDivElement> {
+  /** Content supplied as an input when the consumer projects no children. */
+  children?: unknown
+  /** Whether the caller supplied body content alongside the legacy regions. */
+  readonly composed = signal(false)
+  /** Resolves template-valued icon and action inputs. */
+  readonly asTemplate = asTemplate
+  /** Renders a text-valued icon or action. */
+  readonly nodeText = nodeText
   /** An `icon` node prop (TemplateRef), when passed as a prop instead of a slot. */
   icon?: unknown
   /** Heading text. */
@@ -83,6 +113,10 @@ export class EmptyState implements HasElement<HTMLDivElement> {
   @ViewChild('iconSlot') iconSlot?: ElementRef<HTMLDivElement>
   /** The action wrapper. */
   @ViewChild('actionSlot') actionSlot?: ElementRef<HTMLDivElement>
+  /** Composed content projected after the legacy regions. */
+  @ViewChild('bodySlot') bodySlot?: ElementRef<HTMLSpanElement>
+  /** Legacy heading preserved when composition is unused. */
+  @ViewChild('heading') heading?: ElementRef<HTMLHeadingElement>
 
   private hasIcon = false
   private hasAction = false
@@ -126,6 +160,12 @@ export class EmptyState implements HasElement<HTMLDivElement> {
    * @param hasContent - Reads whether a slot has content.
    */
   private syncWrappers(hasContent: SlotReader): void {
+    const body = this.bodySlot?.nativeElement
+    const composed = this.children != null || hasContent(body)
+    this.composed.set(composed)
+    setElementPresent(this.heading?.nativeElement, this.title != null || !composed)
+    setElementPresent(body, false)
+    placeContent(body, this.host.nativeElement)
     this.hasIcon =
       this.icon !== undefined && this.icon !== null
         ? true

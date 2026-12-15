@@ -35,4 +35,10 @@ export const mn: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorVerify': 'Баталгаажуулах ба идэвхжүүлэх',
   'settings.revokeDeviceWarning': 'Энэ төхөөрөмжийн хандалтыг удахгүй цуцлах болно. Гарах уу?',
   'settings.signOutDevice': 'Гарах',
+  'settings.done': 'Дууссан',
+  'settings.failedToLogout': 'Гарч чадсангүй.',
+  'settings.twoFactorPassword': 'Одоогийн нууц үг',
+  'settings.twoFactorRecoveryCodes':
+    'Эдгээр сэргээх кодуудыг аюулгүй газар хадгална уу. Код бүрийг нэг удаа ашиглаж болно.',
+  'settings.twoFactorRecoveryCodesTitle': 'Сэргээх кодууд',
 }

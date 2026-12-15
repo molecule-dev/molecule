@@ -33,4 +33,10 @@ export const ko: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorVerify': '확인 및 활성화',
   'settings.revokeDeviceWarning': '이 기기의 접근 권한이 곧 취소됩니다. 로그아웃하시겠습니까?',
   'settings.signOutDevice': '로그아웃',
+  'settings.done': '완료',
+  'settings.failedToLogout': '로그아웃에 실패했습니다.',
+  'settings.twoFactorPassword': '현재 비밀번호',
+  'settings.twoFactorRecoveryCodes':
+    '이 복구 코드를 안전한 곳에 보관하세요. 각 코드는 한 번만 사용할 수 있습니다.',
+  'settings.twoFactorRecoveryCodesTitle': '복구 코드',
 }

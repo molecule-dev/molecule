@@ -4,13 +4,19 @@
  * @module
  */
 
-import { defineComponent, h, type PropType } from 'vue'
+import { defineComponent, h, type PropType, type VNodeChild } from 'vue'
 
 import type { IconName } from '@molecule/app-icons'
 import { getClassMap, type HTMLElementProps } from '@molecule/app-ui'
 import { useTheme, useTranslation } from '@molecule/app-vue'
 
-import { classOf, restAttrs, styleOf } from '../utilities/attrs.js'
+import {
+  childProp,
+  classOf,
+  renderedDefaultChildren,
+  restAttrs,
+  styleOf,
+} from '../utilities/attrs.js'
 import { Icon } from './Icon.js'
 
 /**
@@ -26,6 +32,8 @@ export interface ThemeToggleProps extends Omit<
   HTMLElementProps,
   'aria-label' | 'aria-pressed' | 'onClick'
 > {
+  /** Custom content for the toggle button. */
+  children?: VNodeChild
   /** i18n key for the `aria-label`. Defaults to `'theme.toggle'`. */
   ariaLabelKey?: string
   /** Fallback `aria-label` if the i18n key is missing. Defaults to `'Toggle theme'`. */
@@ -53,6 +61,7 @@ export const ThemeToggle = defineComponent({
   name: 'MThemeToggle',
   inheritAttrs: false,
   props: {
+    children: childProp,
     ariaLabelKey: {
       type: String as PropType<ThemeToggleProps['ariaLabelKey']>,
       default: 'theme.toggle',
@@ -77,7 +86,7 @@ export const ThemeToggle = defineComponent({
     style: [String, Object] as PropType<ThemeToggleProps['style']>,
     testId: String as PropType<ThemeToggleProps['testId']>,
   },
-  setup(props, { attrs }) {
+  setup(props, { attrs, slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const { mode, toggleTheme } = useTheme()
@@ -97,10 +106,11 @@ export const ThemeToggle = defineComponent({
           'data-testid': props.testId,
           ...restAttrs(attrs),
         },
-        h(Icon, {
-          name: mode.value === 'dark' ? props.darkIcon : props.lightIcon,
-          size: props.iconSize,
-        }),
+        renderedDefaultChildren(slots.default, props.children) ??
+          h(Icon, {
+            name: mode.value === 'dark' ? props.darkIcon : props.lightIcon,
+            size: props.iconSize,
+          }),
       )
   },
 })

@@ -22,6 +22,10 @@ export interface DevicesSectionProps {
    * `$implicit`); pass an empty template to suppress the control entirely.
    */
   renderRowIcon?: TemplateRef<unknown> | null
+  /** Additional content projected into the section from the host template. */
+  children?: unknown
+  /** Additional classes on the section root. */
+  className?: string
 }
 
 /**
@@ -49,7 +53,8 @@ export interface DevicesSectionProps {
   selector: 'section[mol-settings-devices]',
   standalone: true,
   imports: [Button, Flex, Icon, NgTemplateOutlet, Spinner],
-  inputs: ['renderRowIcon'],
+  inputs: ['renderRowIcon', 'className'],
+  host: { '[class]': 'cm.cn(className)' },
   // prettier-ignore
   template: `<div mol-flex [align]="'center'" [gap]="'sm'" [className]="cm.sp('mb', 3)">
       <h3 [class]="cm.sectionHeading">
@@ -134,15 +139,18 @@ export interface DevicesSectionProps {
           {{ t('settings.noDevices', undefined, { defaultValue: 'No devices found' }) }}
         </p>
       }
-    }`,
+    }
+    <ng-content></ng-content>`,
 })
-export class DevicesSection {
+export class DevicesSection implements DevicesSectionProps {
   /**
    * A custom trailing element per row (React's `renderRowIcon` callback).
    * The template's context carries the device as `$implicit` / `a0`; giving
    * one replaces the built-in revoke control.
    */
   renderRowIcon?: TemplateRef<unknown> | null
+  /** Additional classes on the section root. */
+  className?: string
 
   /** Reactive translation, read in the injection context. */
   protected readonly i18n = useTranslation()

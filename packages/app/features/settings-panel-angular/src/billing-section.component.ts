@@ -11,6 +11,8 @@ import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { Button, Flex } from '@molecule/app-ui-angular'
 
+import type { BillingSectionProps } from './types.js'
+
 /**
  * BillingSection component.
  *
@@ -34,7 +36,8 @@ import { Button, Flex } from '@molecule/app-ui-angular'
   selector: 'section[mol-settings-billing]',
   standalone: true,
   imports: [Button, Flex],
-  inputs: ['plan', { name: 'upgradeTo', required: true }],
+  inputs: ['plan', { name: 'upgradeTo', required: true }, 'className'],
+  host: { '[class]': 'cm.cn(className)' },
   template: `<h3 [class]="cm.cn(cm.sectionHeading, cm.sp('mb', 3))">
       {{ t('settings.billing', undefined, { defaultValue: 'Billing' }) }}
     </h3>
@@ -48,13 +51,16 @@ import { Button, Flex } from '@molecule/app-ui-angular'
           {{ t('settings.upgrade', undefined, { defaultValue: 'Upgrade' }) }}
         </button>
       }
-    </div>`,
+    </div>
+    <ng-content></ng-content>`,
 })
-export class BillingSection {
+export class BillingSection implements BillingSectionProps {
   /** Fallback plan name when `/api/billing/status` is unavailable. */
   plan?: string
   /** The app's page for choosing a plan, which the Upgrade button opens. */
   upgradeTo!: string
+  /** Additional classes on the section root. */
+  className?: string
 
   /** Reactive translation, read in the injection context. */
   protected readonly i18n = useTranslation()

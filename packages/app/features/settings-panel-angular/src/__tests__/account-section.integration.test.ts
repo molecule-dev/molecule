@@ -249,8 +249,11 @@ let current: { flush(): Promise<void>; destroy(): Promise<void> } | null = null
  * parks hook lanes at the container's site while it stays connected, so the
  * teardown must REMOVE it for the next mount to start fresh.
  * @param client - The auth client.
+ * @returns A setter that changes one input and flushes the view.
  */
-async function mountAccount(client: AuthClient<unknown>): Promise<void> {
+async function mountAccount(
+  client: AuthClient<unknown>,
+): Promise<(name: string, value: unknown) => Promise<void>> {
   const appRef: ApplicationRef = await createApplication({
     providers: [provideZonelessChangeDetection(), provideDomPlacement(), provideAuth(client)],
   })
@@ -275,6 +278,10 @@ async function mountAccount(client: AuthClient<unknown>): Promise<void> {
       appRef.destroy()
       container.remove()
     },
+  }
+  return async (name, value) => {
+    ref.setInput(name, value)
+    await tick()
   }
 }
 
@@ -312,6 +319,34 @@ afterEach(async () => {
 })
 
 describe('AccountSection actual caller', () => {
+  it('can hide the built-in name and email fields', async () => {
+    const client = clientFor<UserProfile>(first)
+    const update = publishUpdates(client)
+    const setInput = await mountAccount(client)
+    expect(field('Name').value).toBe(first.name)
+    expect(field('Email').value).toBe(first.email)
+
+    await type(field('Email'), 'invalid-draft')
+    await blur(field('Email'))
+    expect(document.querySelector('#settings-email-error')).not.toBeNull()
+    await setInput('showEmail', false)
+    expect(document.querySelector('#settings-email')).toBeNull()
+    await type(field('Name'), 'Visible name')
+    await blur(field('Name'))
+    expect(update).toHaveBeenCalledExactlyOnceWith({ name: 'Visible name' })
+
+    await setInput('showName', false)
+    expect(document.querySelector('#settings-name')).toBeNull()
+    expect(document.querySelector('form')).toBeNull()
+    await setInput('showEmail', true)
+    expect(document.querySelector('#settings-name')).toBeNull()
+    expect(field('Email').value).toBe(first.email)
+    await type(field('Email'), 'invalid-draft')
+    await blur(field('Email'))
+    expect(field('Email').getAttribute('aria-invalid')).toBe('true')
+    expect(update).toHaveBeenCalledTimes(1)
+  })
+
   it('keeps a dirty name while a same-account background read refreshes pristine email', async () => {
     const client = clientFor<UserProfile>(first)
     await mountAccount(client)

@@ -35,4 +35,10 @@ export const pa: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'ਇਸ ਡਿਵਾਈਸ ਦੀ ਪਹੁੰਚ ਜਲਦੀ ਹੀ ਰੱਦ ਕਰ ਦਿੱਤੀ ਜਾਵੇਗੀ। ਕੀ ਇਸਨੂੰ ਸਾਈਨ ਆਊਟ ਕਰਨਾ ਹੈ?',
   'settings.signOutDevice': 'ਸਾਇਨ ਆਉਟ',
+  'settings.done': 'ਹੋ ਗਿਆ',
+  'settings.failedToLogout': 'ਸਾਈਨ ਆਊਟ ਕਰਨ ਵਿੱਚ ਅਸਫਲ।',
+  'settings.twoFactorPassword': 'ਵਰਤਮਾਨ ਪਾਸਵਰਡ',
+  'settings.twoFactorRecoveryCodes':
+    'ਇਹਨਾਂ ਰਿਕਵਰੀ ਕੋਡਾਂ ਨੂੰ ਕਿਤੇ ਸੁਰੱਖਿਅਤ ਰੱਖੋ। ਹਰੇਕ ਕੋਡ ਨੂੰ ਇੱਕ ਵਾਰ ਵਰਤਿਆ ਜਾ ਸਕਦਾ ਹੈ।',
+  'settings.twoFactorRecoveryCodesTitle': 'ਰਿਕਵਰੀ ਕੋਡ',
 }

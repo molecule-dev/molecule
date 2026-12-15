@@ -26,6 +26,7 @@ export const PageHeader = forwardRef<HTMLDivElement, PageHeaderProps>(
       description,
       actions: actionsProp,
       breadcrumbs,
+      children: childrenProp,
       className,
       style,
       testId,
@@ -34,8 +35,11 @@ export const PageHeader = forwardRef<HTMLDivElement, PageHeaderProps>(
     ref,
   ) => {
     const actions = slot(actionsProp)
+    const children = slot(childrenProp)
     const { t } = useTranslation()
     const cm = getClassMap()
+    const showTitle = title != null || children == null
+    const hasText = showTitle || !!description
 
     return (
       <Box
@@ -72,23 +76,30 @@ export const PageHeader = forwardRef<HTMLDivElement, PageHeaderProps>(
             ))}
           </Box>
         )}
-        <Box as="div" className={cm.cn(cm.flex({ justify: 'between', align: 'center' }))}>
-          <Box as="div">
-            <Text as="h1" className={cm.pageHeaderTitle}>
-              {title}
-            </Text>
-            {description && (
-              <Text as="p" className={cm.pageHeaderDescription}>
-                {description}
-              </Text>
+        {(hasText || !!actions) && (
+          <Box as="div" className={cm.cn(cm.flex({ justify: 'between', align: 'center' }))}>
+            {hasText && (
+              <Box as="div">
+                {showTitle && (
+                  <Text as="h1" className={cm.pageHeaderTitle}>
+                    {title}
+                  </Text>
+                )}
+                {description && (
+                  <Text as="p" className={cm.pageHeaderDescription}>
+                    {description}
+                  </Text>
+                )}
+              </Box>
             )}
+            {actions ? (
+              <Box as="div" className={cm.pageHeaderActions}>
+                {actions}
+              </Box>
+            ) : null}
           </Box>
-          {actions ? (
-            <Box as="div" className={cm.pageHeaderActions}>
-              {actions}
-            </Box>
-          ) : null}
-        </Box>
+        )}
+        {children}
       </Box>
     )
   },

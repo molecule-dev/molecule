@@ -34,4 +34,10 @@ export const yo: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorVerify': 'Ṣàyẹ̀wò kí o sì mú un ṣiṣẹ́',
   'settings.revokeDeviceWarning': 'A o fagile iwọle ẹrọ yii laipẹ. Ṣe o le jade?',
   'settings.signOutDevice': 'ifowosi jada',
+  'settings.done': 'Ti pari',
+  'settings.failedToLogout': 'Kò ṣeéṣe láti jáde.',
+  'settings.twoFactorPassword': 'Ọ̀rọ̀ìpamọ́ lọ́wọ́lọ́wọ́',
+  'settings.twoFactorRecoveryCodes':
+    'Fi àwọn kódù ìgbàpadà wọ̀nyí pamọ́ sí ibi ààbò. A lè lo kódù kọ̀ọ̀kan lẹ́ẹ̀kan.',
+  'settings.twoFactorRecoveryCodesTitle': 'Àwọn kódù ìgbàpadà',
 }

@@ -17,6 +17,8 @@ import { usePush } from '@molecule/app-solid/push'
 import { getClassMap, molIdProps } from '@molecule/app-ui'
 import { Flex, Switch } from '@molecule/app-ui-solid'
 
+import type { NotificationsSectionProps } from './types.js'
+
 /**
  * Push-notification toggle section — the full receive-side enable chain:
  * browser permission → runtime VAPID public key
@@ -30,9 +32,10 @@ import { Flex, Switch } from '@molecule/app-ui-solid'
  * message — a dev build without a service worker fails fast instead of
  * hanging the switch.
  *
+ * @param props - Component props.
  * @returns The notifications settings section.
  */
-export function NotificationsSection(): JSX.Element {
+export function NotificationsSection(props: NotificationsSectionProps = {}): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
   const http = useHttpClient()
@@ -88,6 +91,7 @@ export function NotificationsSection(): JSX.Element {
         const result = await enablePushOnCurrentDevice({ http, requestPermission, register })
         if (result.ok) {
           setEnabled(true)
+          props.onToggle?.(true)
         } else {
           setError(failureMessage(result))
         }
@@ -96,7 +100,9 @@ export function NotificationsSection(): JSX.Element {
         // The switch goes off locally either way; a failed server clear is
         // still reported so the user knows sends may continue.
         setEnabled(false)
-        if (!result.ok) {
+        if (result.ok) {
+          props.onToggle?.(false)
+        } else {
           setError(failureMessage(result))
         }
       }
@@ -106,7 +112,7 @@ export function NotificationsSection(): JSX.Element {
   }
 
   return (
-    <section>
+    <section class={props.className ? cm.cn(props.className) : undefined}>
       <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
         {t('settings.notifications', undefined, { defaultValue: 'Notifications' })}
       </h3>
@@ -136,6 +142,7 @@ export function NotificationsSection(): JSX.Element {
           {error()}
         </p>
       </Show>
+      {props.children}
     </section>
   )
 }

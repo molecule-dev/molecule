@@ -31,6 +31,8 @@ import { Modal } from './Modal.js'
  * every Vue listener (React declares them required).
  */
 export interface ConfirmDialogProps {
+  /** Extra classes applied to the modal. */
+  className?: string
   /** Whether the dialog is open. */
   open: boolean
   /** Called when the dialog should close (escape, backdrop, cancel). */
@@ -66,6 +68,8 @@ export const ConfirmDialog = defineComponent({
   name: 'MConfirmDialog',
   inheritAttrs: false,
   props: {
+    className: String,
+    children: childProp,
     /** Whether the dialog is open. */
     open: {
       type: Boolean as PropType<ConfirmDialogProps['open']>,
@@ -107,7 +111,7 @@ export const ConfirmDialog = defineComponent({
       const description = props.description ?? slots.description?.()
       const confirmLabel = props.confirmLabel ?? slots.confirmLabel?.()
       const cancelLabel = props.cancelLabel ?? slots.cancelLabel?.()
-      const children = slots.default?.()
+      const children = slots.default?.() ?? props.children
       // A title that renders nothing (React's `slot(title)`: no prop, an empty
       // slot, a false `v-if`) names nothing, so the dialog points at no heading.
       const headingId = toChildArray(title).length > 0 ? titleId : undefined
@@ -116,6 +120,7 @@ export const ConfirmDialog = defineComponent({
       return h(
         Modal,
         {
+          className: props.className,
           open: props.open,
           'aria-labelledby': headingId,
           'aria-describedby': hasDescription ? descriptionId : undefined,

@@ -10,6 +10,7 @@ describe('@molecule/app-settings-panel-angular', () => {
   it('exports container + core section sub-components without push exports on the root entry', () => {
     const expected = [
       'SettingsContainer',
+      'SettingsSection',
       'AccountSection',
       'AuthSection',
       'BillingSection',

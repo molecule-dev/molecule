@@ -35,4 +35,10 @@ export const bg: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'Достъпът на това устройство ще бъде отнет скоро. Искате ли да излезете от него?',
   'settings.signOutDevice': 'Изход',
+  'settings.done': 'Готово',
+  'settings.failedToLogout': 'Излизането не бе успешно.',
+  'settings.twoFactorPassword': 'Текуща парола',
+  'settings.twoFactorRecoveryCodes':
+    'Запазете тези кодове за възстановяване на сигурно място. Всеки код може да се използва веднъж.',
+  'settings.twoFactorRecoveryCodesTitle': 'Кодове за възстановяване',
 }

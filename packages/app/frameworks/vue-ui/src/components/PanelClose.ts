@@ -19,6 +19,8 @@ import {
   type VNodeChild,
 } from 'vue'
 
+import { childProp, defaultChildren } from '../utilities/attrs.js'
+
 /**
  * Injection key carrying the close callback for the drawer a panel is
  * mounted in. Module-local, like React's context object: only this
@@ -55,6 +57,7 @@ export interface PanelCloseProviderProps {
 export const PanelCloseProvider = defineComponent({
   name: 'MPanelCloseProvider',
   props: {
+    children: childProp,
     /**
      * Callback that dismisses the enclosing drawer/modal. Required in
      * React's types but runtime-optional there too (the kit nests a
@@ -70,7 +73,7 @@ export const PanelCloseProvider = defineComponent({
     // Read through at call time so a re-provided `close` prop is honored,
     // like React re-rendering the provider with a new context value.
     provide(PanelCloseKey, () => props.close?.())
-    return () => slots.default?.()
+    return () => defaultChildren(slots.default, props.children)
   },
 })
 

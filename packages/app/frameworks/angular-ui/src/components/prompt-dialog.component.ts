@@ -46,6 +46,10 @@ import { MolTemplateOutlet } from './template-outlet.directive.js'
  * and signature and is carried by the component's `close` output.
  */
 export interface PromptDialogProps {
+  /** Content projected into the dialog body. */
+  children?: unknown
+  /** Extra classes on the dialog panel. */
+  className?: string
   /** Whether the dialog is open. */
   open: boolean
   /** Called when the dialog should close (carried by the `close` output). */
@@ -89,7 +93,9 @@ export interface PromptDialogProps {
   hostDirectives: [MolPlacement],
   imports: [Button, Input, Modal, MolTemplateOutlet],
   inputs: [
+    'children',
     'open',
+    'className',
     'title',
     'description',
     'placeholder',
@@ -104,6 +110,7 @@ export interface PromptDialogProps {
   ],
   outputs: ['close'],
   template: `<mol-modal
+    [className]="className"
     #modal
     [open]="open"
     [initialFocus]="inputTarget"
@@ -143,7 +150,12 @@ export interface PromptDialogProps {
           [attr.data-mol-id]="inputMolId"
           (change)="onInput($event)"
         ></div>
-        <ng-content></ng-content>
+        <ng-content>
+          @if (children != null) {
+            <ng-container [molTemplateOutlet]="asTemplate(children)"></ng-container
+            >{{ nodeText(children) }}
+          }
+        </ng-content>
         <div [class]="cm().flex({ justify: 'end', gap: 'sm' })">
           <button
             mol-button
@@ -180,6 +192,10 @@ export interface PromptDialogProps {
   >`,
 })
 export class PromptDialog implements AfterViewInit, DoCheck {
+  /** Content supplied as an input when the consumer projects no children. */
+  children?: unknown
+  /** Extra classes on the dialog panel. */
+  className?: PromptDialogProps['className']
   /** Whether the dialog is open. */
   open: PromptDialogProps['open'] = false
   /** Dialog heading (node-valued prop). */

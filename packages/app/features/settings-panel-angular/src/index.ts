@@ -7,6 +7,8 @@
  * `<SettingsContainer [onClose]="…">` owns the layout and publishes `onClose`
  * via the settings-panel context; each section component is standalone and
  * loads its own data through the binding's hooks:
+ * - `SettingsSection` (as `<section mol-settings-section>`) — a custom section
+ *   with an optional title and description.
  * - `AccountSection` (as `<section mol-settings-account>`) — name/email edit
  *   (`PATCH /api/users/:id` over the auth client's profile transport).
  * - `AppearanceSection` — dark-mode toggle (`useTheme()`).
@@ -101,6 +103,7 @@ export * from './context.js'
 export * from './devices-section.component.js'
 export * from './log-out-delete-section.component.js'
 export * from './settings-container.component.js'
+export * from './settings-section.component.js'
 export * from './this-device-section.component.js'
 export * from './tiers-upgrade-section.component.js'
 export * from './types.js'

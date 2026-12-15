@@ -21,6 +21,8 @@ export interface SettingsContainerProps {
    * the host template, not as a value.
    */
   children?: unknown
+  /** Additional classes on the container. */
+  className?: string
 }
 
 /**
@@ -38,15 +40,17 @@ export interface SettingsContainerProps {
 @Component({
   selector: 'div[mol-settings-container]',
   standalone: true,
-  inputs: ['onClose'],
+  inputs: ['onClose', 'className'],
   host: {
     '[class]': 'classes()',
   },
   template: `<ng-content></ng-content>`,
 })
-export class SettingsContainer {
+export class SettingsContainer implements SettingsContainerProps {
   /** Closes the settings panel, published to sections through the container context. */
   onClose?: () => void
+  /** Additional classes on the container. */
+  className?: string
 
   private readonly host = inject(ElementRef)
 
@@ -67,6 +71,6 @@ export class SettingsContainer {
    * @returns The class string.
    */
   classes(): string {
-    return this.cm.cn(this.cm.sp('p', 6), this.cm.stack(6))
+    return this.cm.cn(this.cm.sp('p', 6), this.cm.stack(6), this.className)
   }
 }

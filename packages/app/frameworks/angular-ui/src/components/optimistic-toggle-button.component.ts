@@ -27,6 +27,7 @@ import type { ButtonVariant, ColorVariant, Size, UIClassMap } from '@molecule/ap
 import { getClassMap } from '@molecule/app-ui'
 
 import { type HasElement, hostElement } from '../utilities/element.js'
+import { nextInstanceId } from '../utilities/ids.js'
 import { asTemplate, nodeText } from '../utilities/node-value.js'
 import type { OptimisticValue, OptimisticValueState } from '../utilities/optimistic-value.js'
 import { createOptimisticValue } from '../utilities/optimistic-value.js'
@@ -43,6 +44,12 @@ import { MolTemplateOutlet } from './template-outlet.directive.js'
  * `[slot=leftIcon]` / `[slot=rightIcon]`).
  */
 export interface OptimisticToggleButtonProps {
+  /** Custom content shown in place of the active or inactive label. */
+  children?: unknown
+  /** Explicit accessible name for the button. */
+  'aria-label'?: string
+  /** Element naming the button. */
+  'aria-labelledby'?: string
   /** The loaded server value. */
   value: boolean
   /** Saves the desired boolean and returns the server-confirmed boolean. */
@@ -92,6 +99,7 @@ export interface OptimisticToggleButtonProps {
   hostDirectives: [MolPlacement],
   imports: [MolTemplateOutlet],
   inputs: [
+    'children',
     'value',
     'commit',
     'activeLabel',
@@ -136,6 +144,14 @@ export interface OptimisticToggleButtonProps {
       ><ng-content select="[slot=inactiveLabel]"></ng-content
       ><ng-container [molTemplateOutlet]="asTemplate(inactiveLabel)"></ng-container
       >{{ nodeText(inactiveLabel) }}</span
+    ><span #childrenSlot
+      ><ng-content>
+        @if (children != null) {
+          <ng-container [molTemplateOutlet]="asTemplate(children)"></ng-container
+          >{{ nodeText(children) }}
+        }
+      </ng-content></span
+    ><span #accessibleSlot [attr.id]="labelId" [class]="cm().srOnly"></span
     ><span #rightSlot [class]="cm().buttonIconRight"
       ><ng-content select="[slot=rightIcon]"></ng-content
       ><ng-container [molTemplateOutlet]="asTemplate(rightIcon)"></ng-container
@@ -143,6 +159,8 @@ export interface OptimisticToggleButtonProps {
     >`,
 })
 export class OptimisticToggleButton implements DoCheck, OnDestroy, HasElement<HTMLButtonElement> {
+  /** Content supplied as an input when the consumer projects no children. */
+  children?: unknown
   /** The loaded server value. */
   value: OptimisticToggleButtonProps['value'] = false
   /** Saves the desired boolean and returns the server-confirmed boolean. */
@@ -198,6 +216,12 @@ export class OptimisticToggleButton implements DoCheck, OnDestroy, HasElement<HT
   @ViewChild('activeSlot') activeSlot?: ElementRef<HTMLSpanElement>
   /** The inactive-label capture span. */
   @ViewChild('inactiveSlot') inactiveSlot?: ElementRef<HTMLSpanElement>
+  /** Composed visible button content. */
+  @ViewChild('childrenSlot') childrenSlot?: ElementRef<HTMLSpanElement>
+  /** Hidden action label when the caller provides custom button content. */
+  @ViewChild('accessibleSlot') accessibleSlot?: ElementRef<HTMLSpanElement>
+  /** Stable target for the button's accessible name. */
+  readonly labelId = nextInstanceId()
   /** The right icon wrapper. */
   @ViewChild('rightSlot') rightSlot?: ElementRef<HTMLSpanElement>
 
@@ -208,8 +232,7 @@ export class OptimisticToggleButton implements DoCheck, OnDestroy, HasElement<HT
   private lastReceived = false
   private hasLeft = false
   private hasRight = false
-  /** The slot whose content is currently shown on the button. */
-  private visibleFrom: HTMLSpanElement | null = null
+  private defaultName?: { attribute: string; value: string }
 
   /** Creates the optimistic controller and mirrors its state into the signal. */
   constructor() {
@@ -283,11 +306,34 @@ export class OptimisticToggleButton implements DoCheck, OnDestroy, HasElement<HT
   private reconcile(hasContent: SlotReader): void {
     this.hasLeft = hasContent(this.leftSlot?.nativeElement)
     this.hasRight = hasContent(this.rightSlot?.nativeElement)
+    const composed = this.children != null || hasContent(this.childrenSlot?.nativeElement)
+    setElementPresent(this.childrenSlot?.nativeElement, false)
     setElementPresent(this.activeSlot?.nativeElement, false)
     setElementPresent(this.inactiveSlot?.nativeElement, false)
     setElementPresent(this.leftSlot?.nativeElement, this.hasLeft)
     setElementPresent(this.rightSlot?.nativeElement, this.hasRight)
-    this.syncLabels()
+    const active = this.state().value
+    const stateLabel = active ? this.activeSlot : this.inactiveSlot
+    const label = active ? this.activeLabel : this.inactiveLabel
+    const hasLabel =
+      composed && (typeof label === 'string' || hasContent(stateLabel?.nativeElement))
+    const needsHiddenLabel = this.syncDefaultName(hasLabel, label)
+    const accessibleSlot = this.accessibleSlot?.nativeElement
+    setElementPresent(accessibleSlot, needsHiddenLabel)
+    const shown = composed ? this.childrenSlot : stateLabel
+    for (const slot of [this.activeSlot, this.inactiveSlot, this.childrenSlot]) {
+      if (slot !== shown) {
+        placeContent(
+          slot?.nativeElement,
+          needsHiddenLabel && slot === stateLabel ? (accessibleSlot ?? null) : null,
+        )
+      }
+    }
+    placeContent(
+      shown?.nativeElement,
+      this.host.nativeElement,
+      accessibleSlot ?? this.rightSlot?.nativeElement ?? null,
+    )
   }
 
   /**
@@ -307,21 +353,34 @@ export class OptimisticToggleButton implements DoCheck, OnDestroy, HasElement<HT
   }
 
   /**
-   * Shows exactly the displayed value's projected children on the button —
-   * React renders exactly one label and no wrapper element, with the right
-   * icon (or nothing) after it.
+   * Leaves caller-bound ARIA attributes in control of the button's name.
+   * @param hasLabel - Whether composed content replaces a rendered action label.
+   * @param label - The current action's input value, if supplied as a prop.
+   * @returns Whether the label's nodes should be placed in the hidden naming element.
    */
-  private syncLabels(): void {
-    const state = this.controller.getState()
-    const shown = state.value
-      ? (this.activeSlot?.nativeElement ?? null)
-      : (this.inactiveSlot?.nativeElement ?? null)
-    const hidden = state.value
-      ? (this.inactiveSlot?.nativeElement ?? null)
-      : (this.activeSlot?.nativeElement ?? null)
-    if (hidden) placeContent(hidden, null)
-    // The label goes before the right icon's place (its placeholder while the
-    // icon is absent, which placeContent resolves), else at the end.
-    if (shown) placeContent(shown, this.host.nativeElement, this.rightSlot?.nativeElement ?? null)
+  private syncDefaultName(hasLabel: boolean, label: unknown): boolean {
+    const button = this.host.nativeElement
+    const previous = this.defaultName
+    const explicit = ['aria-label', 'aria-labelledby'].some((attribute) => {
+      const current = button.getAttribute(attribute)
+      return current !== null && (previous?.attribute !== attribute || previous.value !== current)
+    })
+    const name =
+      hasLabel && !explicit
+        ? typeof label === 'string'
+          ? { attribute: 'aria-label', value: label }
+          : { attribute: 'aria-labelledby', value: this.labelId }
+        : undefined
+    if (
+      previous &&
+      previous.attribute !== name?.attribute &&
+      button.getAttribute(previous.attribute) === previous.value
+    ) {
+      button.removeAttribute(previous.attribute)
+    }
+    if (name && button.getAttribute(name.attribute) !== name.value)
+      button.setAttribute(name.attribute, name.value)
+    this.defaultName = name
+    return name?.attribute === 'aria-labelledby'
   }
 }

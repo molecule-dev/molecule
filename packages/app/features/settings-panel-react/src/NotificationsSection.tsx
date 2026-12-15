@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 
 import type { PushToggleResult } from '@molecule/app-push'
@@ -13,6 +13,16 @@ import { getClassMap } from '@molecule/app-ui'
 import { Flex, Switch } from '@molecule/app-ui-react'
 import { Box, Text } from '@molecule/app-ui-react/elements'
 
+/** Props for {@link NotificationsSection}. */
+export interface NotificationsSectionProps {
+  /** Additional content displayed after the push controls. */
+  children?: ReactNode
+  /** Classes applied to the section. */
+  className?: string
+  /** Called after a user-initiated change succeeds. */
+  onToggle?: (enabled: boolean) => void
+}
+
 /**
  * Push-notification toggle section — the full receive-side enable chain:
  * browser permission → runtime VAPID public key
@@ -26,7 +36,11 @@ import { Box, Text } from '@molecule/app-ui-react/elements'
  * message — a dev build without a service worker fails fast instead of
  * hanging the switch.
  */
-export function NotificationsSection(): JSX.Element {
+export function NotificationsSection({
+  children,
+  className,
+  onToggle,
+}: NotificationsSectionProps = {}): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
   const http = useHttpClient()
@@ -84,6 +98,7 @@ export function NotificationsSection(): JSX.Element {
         const result = await enablePushOnCurrentDevice({ http, requestPermission, register })
         if (result.ok) {
           setEnabled(true)
+          onToggle?.(true)
         } else {
           setError(failureMessage(result))
         }
@@ -92,7 +107,9 @@ export function NotificationsSection(): JSX.Element {
         // The switch goes off locally either way; a failed server clear is
         // still reported so the user knows sends may continue.
         setEnabled(false)
-        if (!result.ok) {
+        if (result.ok) {
+          onToggle?.(false)
+        } else {
           setError(failureMessage(result))
         }
       }
@@ -102,7 +119,7 @@ export function NotificationsSection(): JSX.Element {
   }
 
   return (
-    <Box as="section">
+    <Box as="section" className={cm.cn(className) || undefined}>
       <Text as="h3" className={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
         {t('settings.notifications', undefined, { defaultValue: 'Notifications' })}
       </Text>
@@ -133,6 +150,7 @@ export function NotificationsSection(): JSX.Element {
           {error}
         </Text>
       ) : null}
+      {children}
     </Box>
   )
 }

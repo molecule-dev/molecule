@@ -8,10 +8,11 @@ import React, { forwardRef } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
 import { slot } from '@molecule/app-react/render'
-import type { ElementHandle, TableColumn, TableProps } from '@molecule/app-ui'
+import type { ElementHandle, TableColumn } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
 import type { KitComponent, KitHosts } from '../hosts.js'
+import type { ReactTableProps } from '../types.js'
 import { renderNode } from '../utilities/renderNode.js'
 import { rootProps } from '../utilities/rootProps.js'
 import { createSpinner } from './Spinner.js'
@@ -31,13 +32,14 @@ export function createTable(
     | 'renderIcon'
     | 'LoadingSpinner'
   >,
-): KitComponent<TableProps<Record<string, unknown>>> {
+): KitComponent<ReactTableProps<Record<string, unknown>>> {
   const { Box, ScrollArea, TableBox, TableCell, TableRows, Text, renderIcon } = hosts
   const Spinner = hosts.LoadingSpinner ?? createSpinner({ Box, Text })
-  const Table = forwardRef<ElementHandle, TableProps<Record<string, unknown>>>(
+  const Table = forwardRef<ElementHandle, ReactTableProps<Record<string, unknown>>>(
     (
       {
         data = [],
+        children,
         columns = [],
         rowKey,
         bordered,
@@ -187,6 +189,7 @@ export function createTable(
               />
             </TableBox>
           </TableBox>
+          {children}
         </ScrollArea>
       )
     },

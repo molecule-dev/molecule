@@ -93,6 +93,8 @@ export interface PromptDialogProps {
   cancelMolId?: string
   /** Extra body content under the input (error banners, hints). */
   children?: React.ReactNode
+  /** Additional classes on the dialog surface. */
+  className?: string
 }
 
 /**
@@ -115,6 +117,7 @@ export function PromptDialog({
   confirmMolId,
   cancelMolId,
   children,
+  className,
 }: PromptDialogProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -163,6 +166,7 @@ export function PromptDialog({
 
   return (
     <Modal
+      className={className}
       open={open}
       onClose={pending ? () => {} : onClose}
       // The dialog exists to take one string, so opening it puts focus in the input.

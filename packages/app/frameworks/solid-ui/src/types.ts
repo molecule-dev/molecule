@@ -12,7 +12,6 @@
 
 import type { JSX } from 'solid-js'
 
-import type { WithNodes } from '@molecule/app-solid'
 import type {
   AccordionItem as CoreAccordionItem,
   AccordionProps as CoreAccordionProps,
@@ -98,12 +97,21 @@ export type {
 export type Children = JSX.Element
 
 /** An accordion item, with its header and content typed as Solid nodes. */
+/** Solid types for the renderable slots and props of the shared UI components. */
+type WithNodes<P, K extends string> = { [N in keyof P]: N extends K ? JSX.Element : P[N] } & {
+  [N in Exclude<K, keyof P>]?: JSX.Element
+}
+
+/** Accordion item with Solid header and content nodes. */
 export type AccordionItem<T = string> = WithNodes<CoreAccordionItem<T>, 'header' | 'content'>
 
 /** Accordion props, with each item's nodes typed as Solid nodes. */
-export type AccordionProps<T = string> = Omit<CoreAccordionProps<T>, 'items'> & {
+export type AccordionProps<T = string> = Omit<
+  WithNodes<CoreAccordionProps<T>, 'children'>,
+  'items'
+> & {
   /** The accordion's items. */
-  items: AccordionItem<T>[]
+  items?: AccordionItem<T>[]
 }
 
 /** Alert props, with its children and icon typed as Solid nodes. */
@@ -112,7 +120,7 @@ export type AlertProps = Omit<WithNodes<CoreAlertProps, 'children' | 'icon'>, 'o
 }
 
 /** Avatar props, with its fallback typed as a Solid node. */
-export type AvatarProps = WithNodes<CoreAvatarProps, 'fallback'>
+export type AvatarProps = WithNodes<CoreAvatarProps, 'fallback' | 'children'>
 
 /** Badge props, with its children typed as Solid nodes. */
 export type BadgeProps = WithNodes<CoreBadgeProps, 'children'>
@@ -140,15 +148,15 @@ export type DropdownItem<T = string> = WithNodes<CoreDropdownItem<T>, 'label' | 
 
 /** Dropdown props, with its trigger and each item's nodes typed as Solid nodes. */
 export type DropdownProps<T = string> = Omit<
-  WithNodes<CoreDropdownProps<T>, 'trigger'>,
+  WithNodes<CoreDropdownProps<T>, 'trigger' | 'children'>,
   'items'
 > & {
   /** The menu's items. */
-  items: DropdownItem<T>[]
+  items?: DropdownItem<T>[]
 }
 
 /** Empty state props, with its icon and action typed as Solid nodes. */
-export type EmptyStateProps = WithNodes<CoreEmptyStateProps, 'icon' | 'action'>
+export type EmptyStateProps = WithNodes<CoreEmptyStateProps, 'icon' | 'action' | 'children'>
 
 /** Flex props, with its children typed as Solid nodes. */
 export type FlexProps = WithNodes<CoreFlexProps, 'children'>
@@ -185,7 +193,7 @@ export type ModalProps = Omit<WithNodes<CoreModalProps, 'children' | 'footer'>, 
 }
 
 /** Page header props, with its actions typed as Solid nodes. */
-export type PageHeaderProps = WithNodes<CorePageHeaderProps, 'actions'>
+export type PageHeaderProps = WithNodes<CorePageHeaderProps, 'actions' | 'children'>
 
 /** Page shell props, with its children, sidebar and topbar typed as Solid nodes. */
 export type PageShellProps = Omit<
@@ -211,7 +219,7 @@ export type SwitchProps = WithNodes<CoreSwitchProps, 'label'>
 export type TabItem<T = string> = WithNodes<CoreTabItem<T>, 'label' | 'content' | 'icon'>
 
 /** Tabs props, with each tab's nodes typed as Solid nodes. */
-export type TabsProps<T = string> = Omit<CoreTabsProps<T>, 'items'> & {
+export type TabsProps<T = string> = Omit<WithNodes<CoreTabsProps<T>, 'children'>, 'items'> & {
   /** The tabs. */
   items: TabItem<T>[]
 }
@@ -230,7 +238,10 @@ export type TableColumn<T> = Omit<WithNodes<CoreTableColumn<T>, 'header'>, 'rend
 }
 
 /** Table props, with its empty content and each column's nodes typed as Solid nodes. */
-export type TableProps<T> = Omit<WithNodes<CoreTableProps<T>, 'emptyContent'>, 'columns'> & {
+export type TableProps<T> = Omit<
+  WithNodes<CoreTableProps<T>, 'emptyContent' | 'children'>,
+  'columns'
+> & {
   /** The table's columns. */
   columns: TableColumn<T>[]
 }

@@ -14,6 +14,10 @@ import type { Device } from './types.js'
 
 /** Props for {@link DevicesSection}. */
 export interface DevicesSectionProps {
+  /** Content to render after the device list. */
+  children?: JSX.Element
+  /** Additional classes on the section root. */
+  className?: string
   /**
    * Custom trailing element per device row, replacing the built-in revoke
    * control. Render nothing to suppress the control entirely.
@@ -120,7 +124,7 @@ export function DevicesSection(props: DevicesSectionProps): JSX.Element {
   }
 
   return (
-    <section>
+    <section class={props.className ? cm.cn(props.className) : undefined}>
       <Flex align="center" gap="sm" className={cm.sp('mb', 3)}>
         <h3 class={cm.sectionHeading}>
           {t('settings.devices', undefined, { defaultValue: 'Devices' })}
@@ -170,6 +174,7 @@ export function DevicesSection(props: DevicesSectionProps): JSX.Element {
           </For>
         </ul>
       </Show>
+      {props.children}
     </section>
   )
 }

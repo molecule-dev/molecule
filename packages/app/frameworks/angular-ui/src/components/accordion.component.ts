@@ -44,6 +44,7 @@ export interface AccordionItemData {
   standalone: true,
   imports: [MolIconSvg, NgTemplateOutlet],
   inputs: [
+    'children',
     'items',
     'value',
     'defaultValue',
@@ -63,44 +64,52 @@ export interface AccordionItemData {
     '[attr.data-mol-id]': 'molId()',
   },
   template: `@for (item of items ?? []; track item.value) {
-    <div [class]="cm().accordionItem" [attr.data-state]="isOpen(item.value) ? 'open' : 'closed'">
-      <button
-        type="button"
-        [attr.id]="ids(item.value).trigger"
-        [class]="cm().cn(cm().accordion({ variant: 'default' }), cm().accordionTriggerBase)"
-        (click)="toggle(item.value)"
-        [attr.aria-expanded]="isOpen(item.value) ? 'true' : 'false'"
-        [attr.aria-controls]="ids(item.value).content"
-        [attr.data-state]="isOpen(item.value) ? 'open' : 'closed'"
-        [disabled]="item.disabled || disabled"
-      >
-        @if (asTemplate(item.header); as tpl) {
-          <ng-container [ngTemplateOutlet]="tpl" />
-        } @else {
-          {{ nodeText(item.header) }}
-        }
-        <svg mol-icon [data]="chevron()" />
-      </button>
-      <div
-        [attr.id]="ids(item.value).content"
-        role="region"
-        [attr.aria-labelledby]="ids(item.value).trigger"
-        [attr.data-state]="isOpen(item.value) ? 'open' : 'closed'"
-        [class]="cm().accordionContent"
-        [style.display]="isOpen(item.value) ? 'block' : 'none'"
-      >
-        <div [class]="cm().accordionContentInner">
-          @if (asTemplate(item.content); as tpl) {
+      <div [class]="cm().accordionItem" [attr.data-state]="isOpen(item.value) ? 'open' : 'closed'">
+        <button
+          type="button"
+          [attr.id]="ids(item.value).trigger"
+          [class]="cm().cn(cm().accordion({ variant: 'default' }), cm().accordionTriggerBase)"
+          (click)="toggle(item.value)"
+          [attr.aria-expanded]="isOpen(item.value) ? 'true' : 'false'"
+          [attr.aria-controls]="ids(item.value).content"
+          [attr.data-state]="isOpen(item.value) ? 'open' : 'closed'"
+          [disabled]="item.disabled || disabled"
+        >
+          @if (asTemplate(item.header); as tpl) {
             <ng-container [ngTemplateOutlet]="tpl" />
           } @else {
-            {{ nodeText(item.content) }}
+            {{ nodeText(item.header) }}
           }
+          <svg mol-icon [data]="chevron()" />
+        </button>
+        <div
+          [attr.id]="ids(item.value).content"
+          role="region"
+          [attr.aria-labelledby]="ids(item.value).trigger"
+          [attr.data-state]="isOpen(item.value) ? 'open' : 'closed'"
+          [class]="cm().accordionContent"
+          [style.display]="isOpen(item.value) ? 'block' : 'none'"
+        >
+          <div [class]="cm().accordionContentInner">
+            @if (asTemplate(item.content); as tpl) {
+              <ng-container [ngTemplateOutlet]="tpl" />
+            } @else {
+              {{ nodeText(item.content) }}
+            }
+          </div>
         </div>
       </div>
-    </div>
-  }`,
+    }
+    <ng-content>
+      @if (children != null) {
+        <ng-container [ngTemplateOutlet]="asTemplate(children)"></ng-container
+        >{{ nodeText(children) }}
+      }
+    </ng-content>`,
 })
 export class Accordion implements HasElement<HTMLDivElement> {
+  /** Content supplied as an input when the consumer projects no children. */
+  children?: unknown
   /** The items to render. */
   items?: AccordionItemData[]
   /** Controlled expanded value(s). */

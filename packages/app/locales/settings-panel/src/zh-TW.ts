@@ -33,4 +33,9 @@ export const zhTW: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorVerify': '驗證並啟用',
   'settings.revokeDeviceWarning': '此設備的存取權限即將被撤銷。是否登出登入？',
   'settings.signOutDevice': '登出',
+  'settings.done': '完畢',
+  'settings.failedToLogout': '登出失敗。',
+  'settings.twoFactorPassword': '目前密碼',
+  'settings.twoFactorRecoveryCodes': '請將這些恢復代碼保存在安全的地方。每個代碼只能使用一次。',
+  'settings.twoFactorRecoveryCodesTitle': '恢復程式碼',
 }

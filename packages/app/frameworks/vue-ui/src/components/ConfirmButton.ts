@@ -17,11 +17,17 @@
 import { defineComponent, h, onUnmounted, type PropType, ref, type VNodeChild, watch } from 'vue'
 
 import { OverlayLayer } from '@molecule/app-overlay-dom'
-import type { ButtonProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { useTranslation } from '@molecule/app-vue'
 
-import { childProp, classOf, restAttrs, styleOf } from '../utilities/attrs.js'
+import type { ButtonProps } from '../types.js'
+import {
+  childProp,
+  classOf,
+  renderedDefaultChildren,
+  restAttrs,
+  styleOf,
+} from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 
 /** The arm/commit lifecycle a {@link ConfirmButton} moves through. */
@@ -38,7 +44,7 @@ type ConfirmPhase = 'idle' | 'armed' | 'pending'
  */
 export interface ConfirmButtonProps extends Omit<
   ButtonProps,
-  'onClick' | 'children' | 'onConfirm' | 'type' | 'value'
+  'onClick' | 'onConfirm' | 'type' | 'value'
 > {
   /**
    * Fired ONLY on the confirming (second) click — when the action actually
@@ -57,6 +63,7 @@ export interface ConfirmButtonProps extends Omit<
   onError?: (error: unknown) => void
   /** Visible label in the idle (armed-to-be-clicked) state. */
   label?: VNodeChild
+
   /** Visible label in the armed state — the "click again to confirm" step. */
   confirmLabel?: VNodeChild
   /** Visible label while `onConfirm` is pending. */
@@ -92,6 +99,7 @@ export const ConfirmButton = defineComponent({
   name: 'MConfirmButton',
   inheritAttrs: false,
   props: {
+    children: childProp,
     /**
      * Fired ONLY on the confirming (second) click — when the action actually
      * commits. Declared as a plain prop (not an emit) because the button
@@ -228,7 +236,7 @@ export const ConfirmButton = defineComponent({
           ? (pendingLabel ?? defaultPendingText)
           : phase.value === 'armed'
             ? (confirmLabel ?? defaultConfirmText)
-            : label
+            : (renderedDefaultChildren(slots.default, props.children) ?? label)
 
       const rawAttrs = restAttrs(attrs)
       const idleAriaLabel =

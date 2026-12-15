@@ -254,6 +254,8 @@ const ResponsiveAppShellBase: Component<ResponsiveAppShellProps> = (props) => {
  * Props for the {@link ResponsiveAppShellTopBar} sub-component.
  */
 export interface ResponsiveAppShellTopBarProps {
+  /** Content between the brand and actions. */
+  children?: JSX.Element
   /** Brand/title node, rendered after the menu trigger. */
   brand?: JSX.Element
   /** Trailing actions — user menu, theme toggle, search, etc. */
@@ -336,6 +338,7 @@ export const ResponsiveAppShellTopBar: Component<ResponsiveAppShellTopBarProps> 
             <div style={toStyleProps({ minWidth: 0 })}>{local.brand}</div>
           </Show>
         </div>
+        {props.children}
         <Show when={local.actions}>
           <div class={cm.cn(cm.flex({ align: 'center', gap: 'sm' }), cm.shrink0)}>
             {local.actions}

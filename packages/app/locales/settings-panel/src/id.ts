@@ -34,4 +34,10 @@ export const id: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorVerify': 'Verifikasi & aktifkan',
   'settings.revokeDeviceWarning': 'Akses perangkat ini akan segera dicabut. Keluar dari akun?',
   'settings.signOutDevice': 'Keluar',
+  'settings.done': 'Selesai',
+  'settings.failedToLogout': 'Gagal keluar.',
+  'settings.twoFactorPassword': 'Kata sandi saat ini',
+  'settings.twoFactorRecoveryCodes':
+    'Simpan kode pemulihan ini di tempat yang aman. Setiap kode hanya dapat digunakan sekali.',
+  'settings.twoFactorRecoveryCodesTitle': 'Kode pemulihan',
 }

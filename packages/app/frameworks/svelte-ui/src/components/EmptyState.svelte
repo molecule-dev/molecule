@@ -10,6 +10,7 @@
   import type { EmptyStateProps } from '../types.js'
 
   let {
+    children,
     ref = $bindable(null),
     icon,
     title,
@@ -33,9 +34,10 @@
 >
   {#if icon}<PresentWhileContent class={cm.emptyStateIcon}>{@render icon?.()}</PresentWhileContent
     >{/if}
-  <h2 class={cm.emptyStateTitle}>{title}</h2>
+  {#if title != null || children == null}<h2 class={cm.emptyStateTitle}>{title ?? ''}</h2>{/if}
   {#if description}<p class={cm.emptyStateDescription}>{description}</p>{/if}
   {#if action}<PresentWhileContent class={cm.emptyStateAction}
       >{@render action?.()}</PresentWhileContent
     >{/if}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children != null}{children}{/if}
 </div>

@@ -12,7 +12,7 @@ import { computed, defineComponent, h, type VNodeChild } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
 import { Flex } from '@molecule/app-ui-vue'
-import { useDevice, useTranslation } from '@molecule/app-vue'
+import { toChildArray, useDevice, useTranslation } from '@molecule/app-vue'
 
 /**
  * "This device" detail strip — OS, browser, online/offline.
@@ -25,7 +25,8 @@ import { useDevice, useTranslation } from '@molecule/app-vue'
  */
 export const ThisDeviceSection = defineComponent({
   name: 'ThisDeviceSection',
-  setup() {
+  props: { children: null, className: String },
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t, locale } = useTranslation()
     const { deviceInfo, isOnline } = useDevice()
@@ -46,7 +47,7 @@ export const ThisDeviceSection = defineComponent({
       ])
 
     return (): VNodeChild =>
-      h('section', [
+      h('section', { class: props.className ? cm.cn(props.className) : undefined }, [
         h('h3', { class: cm.cn(cm.sectionHeading, cm.sp('mb', 3)) }, [
           t('settings.thisDevice', undefined, { defaultValue: 'This Device' }),
         ]),
@@ -67,6 +68,7 @@ export const ThisDeviceSection = defineComponent({
               : t('settings.offline', undefined, { defaultValue: 'Offline' }),
           ),
         ]),
+        ...toChildArray(slots.default ? slots.default() : props.children),
       ])
   },
 })

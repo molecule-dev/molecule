@@ -12,6 +12,7 @@
 import { defineComponent, h, type PropType, provide, type VNodeChild } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
+import { toChildArray } from '@molecule/app-vue'
 
 import { SettingsPanelContext } from './context.js'
 
@@ -21,6 +22,8 @@ export interface SettingsContainerProps {
   onClose: () => void
   /** The section sub-components to host (the default slot content). */
   children?: VNodeChild
+  /** Additional classes on the container root. */
+  className?: string
 }
 
 /**
@@ -38,6 +41,8 @@ export interface SettingsContainerProps {
 export const SettingsContainer = defineComponent({
   name: 'SettingsContainer',
   props: {
+    children: null,
+    className: String,
     /** Dismisses the settings panel; published to sections as the panel context. */
     onClose: {
       type: Function as PropType<() => void>,
@@ -56,6 +61,10 @@ export const SettingsContainer = defineComponent({
     })
 
     return (): VNodeChild =>
-      h('div', { class: cm.cn(cm.sp('p', 6), cm.stack(6)) }, slots.default?.())
+      h(
+        'div',
+        { class: cm.cn(cm.sp('p', 6), cm.stack(6), props.className) },
+        slots.default ? slots.default() : toChildArray(props.children),
+      )
   },
 })

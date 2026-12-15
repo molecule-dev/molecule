@@ -7,6 +7,7 @@
  * `<SettingsContainer onClose={…}>` owns the layout and publishes `onClose`
  * through Svelte context; each section component is independent and loads
  * its own data through the `@molecule/app-svelte` hooks:
+ * - `<SettingsSection>` — a wrapper for custom settings content.
  * - `<AccountSection>` — name/email edit (`PATCH /api/users/:id`).
  * - `<AppearanceSection>` — dark-mode toggle (`useTheme()`).
  * - `<AuthSection>` — password change + TOTP two-factor
@@ -85,6 +86,7 @@ export { SettingsPanelContext, useSettingsPanelContext } from './context.js'
 export { default as DevicesSection } from './DevicesSection.svelte'
 export { default as LogOutDeleteSection } from './LogOutDeleteSection.svelte'
 export { default as SettingsContainer } from './SettingsContainer.svelte'
+export { default as SettingsSection } from './SettingsSection.svelte'
 export { default as ThisDeviceSection } from './ThisDeviceSection.svelte'
 export { default as TiersUpgradeSection } from './TiersUpgradeSection.svelte'
 export * from './types.js'

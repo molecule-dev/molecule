@@ -112,8 +112,10 @@ export interface AccordionEntry {
 
 /** Props for {@link Accordion}. */
 export interface AccordionProps extends WithElementRef<object, HTMLDivElement> {
+  /** Content supplied by the caller. */
+  children?: Snippet | string
   /** The accordion entries. */
-  items: AccordionEntry[]
+  items?: AccordionEntry[]
   /** Controlled expanded value(s). */
   value?: string | string[]
   /** Initially expanded value(s). */
@@ -190,6 +192,8 @@ export interface AuthGuardProps {
 
 /** Props for {@link Avatar}. */
 export interface AvatarProps extends WithElementRef<object, HTMLDivElement> {
+  /** Content supplied by the caller. */
+  children?: Snippet | string
   /** Image source; the fallback shows when absent or failed. */
   src?: string
   /** Image alt text. */
@@ -412,6 +416,8 @@ export interface CheckboxProps
 
 /** Props for {@link ConfirmButton}. */
 export interface ConfirmButtonProps extends WithElementRef<object, HTMLButtonElement> {
+  /** Content supplied by the caller. */
+  children?: Snippet | string
   /**
    * Fired ONLY on the confirming (second) click. If the returned promise
    * rejects, `onError` is called when provided; otherwise ConfirmButton renders
@@ -455,6 +461,8 @@ export interface ConfirmButtonProps extends WithElementRef<object, HTMLButtonEle
 
 /** Props for {@link ConfirmDialog}. */
 export interface ConfirmDialogProps {
+  /** Extra classes on the dialog panel. */
+  className?: string
   /** Whether the dialog is open. */
   open: boolean
   /** Called when the dialog should close (escape, backdrop, cancel). */
@@ -472,7 +480,7 @@ export interface ConfirmDialogProps {
   /** Is the confirm action destructive? Defaults to true. */
   destructive?: boolean
   /** Extra body content between description and footer. */
-  children?: Snippet
+  children?: Snippet | string
   /** Disables both buttons while the confirm action is pending. */
   loading?: boolean
   /** Any extra props. */
@@ -537,6 +545,8 @@ export interface DropdownTriggerProps {
  * Props for {@link Dropdown}. The ref element is the role="menu" menu, not the trigger (test id and automation id go to the trigger).
  */
 export interface DropdownProps extends WithElementRef<object, HTMLDivElement> {
+  /** Content supplied by the caller. */
+  children?: Snippet | string
   /**
    * Trigger content: a string or a snippet. A snippet receives the
    * {@link DropdownTriggerProps} to spread on its element, which then becomes
@@ -545,7 +555,7 @@ export interface DropdownProps extends WithElementRef<object, HTMLDivElement> {
    */
   trigger?: Snippet<[DropdownTriggerProps]> | string
   /** Menu entries. */
-  items: DropdownItem[]
+  items?: DropdownItem[]
   /** Called with the chosen item's value. */
   onSelect?: (value: string) => void
   /** Preferred menu placement relative to the trigger. */
@@ -596,6 +606,8 @@ export interface DropdownSeparatorProps extends WithElementRef<object, HTMLDivEl
 
 /** Props for {@link EmptyState}. */
 export interface EmptyStateProps extends WithElementRef<object, HTMLDivElement> {
+  /** Content supplied by the caller. */
+  children?: Snippet | string
   /** Leading icon. */
   icon?: Snippet
   /** Title. */
@@ -831,6 +843,8 @@ export interface LabelProps extends WithElementRef<Pick<ElementProps, 'lang'>, H
 
 /** Props for {@link LanguagePicker}. */
 export interface LanguagePickerProps {
+  /** Content supplied by the caller. */
+  children?: Snippet | string
   /** i18n key for the trigger button label / aria-label. */
   labelKey?: string
   /** Fallback label if the i18n key is missing. */
@@ -925,6 +939,10 @@ export interface ModalProps extends WithElementRef<object, HTMLDivElement> {
 
 /** Props for {@link OptimisticToggleButton}; labels come from the app's translations. */
 export interface OptimisticToggleButtonProps extends WithElementRef<object, HTMLButtonElement> {
+  /** Content supplied by the caller. */
+  children?: Snippet | string
+  /** Extra classes on the button. */
+  className?: string
   /** The loaded server value. Mount the button only after its initial record exists. */
   value: boolean
   /** Saves the desired boolean and returns the server-confirmed boolean; reject on failure. */
@@ -941,6 +959,8 @@ export interface OptimisticToggleButtonProps extends WithElementRef<object, HTML
 
 /** Props for {@link PageHeader}. */
 export interface PageHeaderProps extends WithElementRef<object, HTMLDivElement> {
+  /** Content supplied by the caller. */
+  children?: Snippet | string
   /** Page title. */
   title?: string
   /** Description under the title. */
@@ -1075,6 +1095,8 @@ export interface ProgressProps extends WithElementRef<object, HTMLDivElement> {
 
 /** Props for {@link PromptDialog}. */
 export interface PromptDialogProps {
+  /** Extra classes on the dialog panel. */
+  className?: string
   /** Whether the dialog is open. */
   open: boolean
   /** Called when the dialog should close (escape, backdrop, cancel, or a fulfilled submit). */
@@ -1102,7 +1124,7 @@ export interface PromptDialogProps {
   /** data-mol-id for the cancel button. */
   cancelMolId?: string
   /** Extra body content under the input. */
-  children?: Snippet
+  children?: Snippet | string
   /** Any extra props. */
   [key: string]: unknown
 }
@@ -1237,6 +1259,8 @@ export interface ResponsiveAppShellSidebarProps {
 
 /** Props for {@link ResponsiveAppShellTopBar}. */
 export interface ResponsiveAppShellTopBarProps {
+  /** Content supplied by the caller. */
+  children?: Snippet | string
   /**
    * Brand/title node, rendered after the menu trigger — typically a link with
    * the app name or logo.
@@ -1478,6 +1502,8 @@ export interface TableColumnSpec {
  * Props for {@link Table}. The ref element is the table, not its scroll wrapper.
  */
 export interface TableProps extends WithElementRef<object, HTMLTableElement> {
+  /** Content supplied by the caller. */
+  children?: Snippet | string
   /** The rows. */
   data: Record<string, unknown>[]
   /** The columns. */
@@ -1530,6 +1556,8 @@ export interface TabItem {
 
 /** Props for {@link Tabs}. */
 export interface TabsProps extends WithElementRef<object, HTMLDivElement> {
+  /** Content supplied by the caller. */
+  children?: Snippet | string
   /** The tab entries. */
   items: TabItem[]
   /** Controlled active value. */
@@ -1611,6 +1639,8 @@ export interface TextareaProps
 
 /** Props for {@link ThemeToggle}. */
 export interface ThemeToggleProps {
+  /** Content supplied by the caller. */
+  children?: Snippet | string
   /** i18n key for the aria-label. */
   ariaLabelKey?: string
   /** Fallback aria-label if the i18n key is missing. */
@@ -1777,6 +1807,8 @@ export interface UserMenuPopoverPanelProps {
 
 /** Props for {@link UserMenuPopoverSignOut}. */
 export interface UserMenuPopoverSignOutProps {
+  /** Content supplied by the caller. */
+  children?: Snippet | string
   /** i18n key for the button label. */
   labelKey?: string
   /** Fallback label if the i18n key is missing. */
@@ -1791,6 +1823,8 @@ export interface UserMenuPopoverSignOutProps {
 
 /** Props for {@link UserMenuPopoverTrigger}. */
 export interface UserMenuPopoverTriggerProps {
+  /** Content supplied by the caller. */
+  children?: Snippet | string
   /** i18n key for the trigger's aria-label. */
   ariaLabelKey?: string
   /** Fallback aria-label if the i18n key is missing. */

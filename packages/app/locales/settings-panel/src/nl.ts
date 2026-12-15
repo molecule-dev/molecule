@@ -35,4 +35,10 @@ export const nl: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'De toegang tot dit apparaat wordt binnenkort ingetrokken. Wilt u zich afmelden?',
   'settings.signOutDevice': 'Uitloggen',
+  'settings.done': 'Klaar',
+  'settings.failedToLogout': 'Het uitloggen is mislukt.',
+  'settings.twoFactorPassword': 'Huidig wachtwoord',
+  'settings.twoFactorRecoveryCodes':
+    'Bewaar deze herstelcodes op een veilige plek. Elke code kan slechts één keer worden gebruikt.',
+  'settings.twoFactorRecoveryCodesTitle': 'Herstelcodes',
 }

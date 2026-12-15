@@ -8,10 +8,11 @@ import { forwardRef, useState } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
 import { slot } from '@molecule/app-react/render'
-import type { AvatarProps, ElementHandle } from '@molecule/app-ui'
+import type { ElementHandle } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
 import type { KitComponent, KitHosts } from '../hosts.js'
+import type { ReactAvatarProps } from '../types.js'
 import { getInitials } from '../utilities/initials.js'
 import { renderNode } from '../utilities/renderNode.js'
 import { rootProps } from '../utilities/rootProps.js'
@@ -21,9 +22,9 @@ import { rootProps } from '../utilities/rootProps.js'
  */
 export function createAvatar(
   hosts: Pick<KitHosts, 'Box' | 'Image' | 'Text' | 'renderIcon'>,
-): KitComponent<AvatarProps> {
+): KitComponent<ReactAvatarProps> {
   const { Box, Image, Text, renderIcon } = hosts
-  const Avatar = forwardRef<ElementHandle, AvatarProps>(
+  const Avatar = forwardRef<ElementHandle, ReactAvatarProps>(
     (
       {
         src,
@@ -32,6 +33,7 @@ export function createAvatar(
         size = 'md',
         rounded = true,
         fallback: fallbackProp,
+        children,
         className,
         style,
         testId,
@@ -85,6 +87,7 @@ export function createAvatar(
               )}
             </Box>
           )}
+          {children}
         </Box>
       )
     },

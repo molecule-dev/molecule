@@ -1,7 +1,7 @@
 import { type Component, type JSX, Show, splitProps } from 'solid-js'
 
 import type { IconName } from '@molecule/app-icons'
-import { useTheme, useTranslation } from '@molecule/app-solid'
+import { ResolveNode, useTheme, useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 
 import { reactDomProps, toStyleProps } from '../utilities/dom.js'
@@ -61,6 +61,7 @@ export const ThemeToggle: Component<ThemeToggleProps> = (props) => {
     'darkIcon',
     'lightIcon',
     'iconSize',
+    'children',
     'className',
     'style',
     'testId',
@@ -93,9 +94,18 @@ export const ThemeToggle: Component<ThemeToggleProps> = (props) => {
       data-testid={local.testId}
       {...reactDomProps(rest)}
     >
-      <Show when={mode() === 'dark'} fallback={<Icon name={lightIcon()} size={iconSize()} />}>
-        <Icon name={darkIcon()} size={iconSize()} />
-      </Show>
+      <ResolveNode node={local.children}>
+        {(content, present) => (
+          <Show
+            when={present()}
+            fallback={
+              <Icon name={mode() === 'dark' ? darkIcon() : lightIcon()} size={iconSize()} />
+            }
+          >
+            {content()}
+          </Show>
+        )}
+      </ResolveNode>
     </button>
   )
 }

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 import type {
   AccordionItem,
@@ -13,6 +13,8 @@ import type {
   CheckboxProps,
   ColorVariant,
   ContainerProps,
+  DropdownProps,
+  EmptyStateProps,
   FlexProps,
   FormFieldProps,
   FormProps,
@@ -21,6 +23,7 @@ import type {
   InputType,
   ModalProps,
   ModalSize,
+  PageHeaderProps,
   PaginationProps,
   RadioGroupProps,
   RadioOption,
@@ -54,6 +57,16 @@ import {
 
 describe('@molecule/app-ui', () => {
   describe('Types compile correctly', () => {
+    it('accepts custom children alongside data or in place of preset content', () => {
+      type Content = { children: string; className: string }
+      expectTypeOf<Content>().toExtend<
+        AccordionProps & AvatarProps & EmptyStateProps & PageHeaderProps
+      >()
+      expectTypeOf<Content & { trigger: string }>().toExtend<DropdownProps>()
+      expectTypeOf<Content & { items: [] }>().toExtend<TabsProps>()
+      expectTypeOf<Content & { columns: []; data: [] }>().toExtend<TableProps<{ id: number }>>()
+    })
+
     it('should compile BaseProps type', () => {
       const props: BaseProps = {
         className: 'test-class',

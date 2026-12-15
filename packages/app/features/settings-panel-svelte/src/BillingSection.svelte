@@ -19,7 +19,9 @@
   import { getClassMap } from '@molecule/app-ui'
   import { Button, Flex } from '@molecule/app-ui-svelte'
 
-  let { plan, upgradeTo }: { plan?: string; upgradeTo: string } = $props()
+  import type { BillingSectionProps } from './types.js'
+
+  const { plan, upgradeTo, children, className }: BillingSectionProps = $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
@@ -50,7 +52,7 @@
   })
 </script>
 
-<section>
+<section class={cm.cn(className) || undefined}>
   <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
     {t('settings.billing', undefined, { defaultValue: 'Billing' })}
   </h3>
@@ -68,4 +70,9 @@
       </Button>
     {/if}
   </Flex>
+  {#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
+  {/if}
 </section>

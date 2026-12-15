@@ -93,6 +93,17 @@ function renderDialog(
 }
 
 describe('PromptDialog', () => {
+  it('renders composed children and merges custom classes', () => {
+    const view = render(
+      <PromptDialog open title="Rename" onClose={() => {}} onSubmit={() => {}} className="custom">
+        <small>Enter a short name.</small>
+      </PromptDialog>,
+    )
+    const dialog = view.getByRole('dialog')
+    expect(dialog.classList.value).toBe('modal custom')
+    expect(dialog.contains(view.getByText('Enter a short name.'))).toBe(true)
+  })
+
   it('seeds the input from initialValue and accepts edits', () => {
     const { getByLabelText } = renderDialog()
     const input = getByLabelText('Rename board', { selector: 'input' }) as HTMLInputElement

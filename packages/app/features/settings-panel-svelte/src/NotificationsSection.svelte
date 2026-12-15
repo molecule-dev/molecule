@@ -23,6 +23,9 @@
   import { getClassMap } from '@molecule/app-ui'
   import { Flex, Switch } from '@molecule/app-ui-svelte'
 
+  import type { NotificationsSectionProps } from './types.js'
+
+  const { onToggle, children, className }: NotificationsSectionProps = $props()
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
   const http = useHttpClient()
@@ -81,6 +84,7 @@
         const result = await enablePushOnCurrentDevice({ http, requestPermission, register })
         if (result.ok) {
           enabled = true
+          onToggle?.(true)
         } else {
           error = failureMessage(result)
         }
@@ -89,7 +93,9 @@
         // The switch goes off locally either way; a failed server clear is
         // still reported so the user knows sends may continue.
         enabled = false
-        if (!result.ok) {
+        if (result.ok) {
+          onToggle?.(false)
+        } else {
           error = failureMessage(result)
         }
       }
@@ -99,7 +105,7 @@
   }
 </script>
 
-<section>
+<section class={cm.cn(className) || undefined}>
   <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
     {t('settings.notifications', undefined, { defaultValue: 'Notifications' })}
   </h3>
@@ -126,5 +132,10 @@
     >
       {error}
     </p>
+  {/if}
+  {#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
   {/if}
 </section>

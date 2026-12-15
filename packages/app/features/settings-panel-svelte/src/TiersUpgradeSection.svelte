@@ -21,7 +21,7 @@
 
   import type { Tier, TierPrice, TiersUpgradeSectionProps } from './types.js'
 
-  let { redirectToCheckout = openUrl }: TiersUpgradeSectionProps = $props()
+  const { redirectToCheckout = openUrl, children, className }: TiersUpgradeSectionProps = $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
@@ -144,7 +144,7 @@
   }
 </script>
 
-<section>
+<section class={cm.cn(className) || undefined}>
   <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
     {t('settings.billing', undefined, { defaultValue: 'Billing' })}
   </h3>
@@ -180,6 +180,11 @@
     <Alert status="error" className={cm.sp('mt', 3)}>
       {cancelError}
     </Alert>
+  {/if}
+  {#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
   {/if}
 </section>
 

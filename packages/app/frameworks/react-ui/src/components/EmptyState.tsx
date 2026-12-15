@@ -25,6 +25,7 @@ export const EmptyState = forwardRef<HTMLDivElement, EmptyStateProps>(
       title,
       description,
       action: actionProp,
+      children: childrenProp,
       className,
       style,
       testId,
@@ -34,6 +35,7 @@ export const EmptyState = forwardRef<HTMLDivElement, EmptyStateProps>(
   ) => {
     const icon = slot(iconProp)
     const action = slot(actionProp)
+    const children = slot(childrenProp)
     const cm = getClassMap()
 
     return (
@@ -50,9 +52,11 @@ export const EmptyState = forwardRef<HTMLDivElement, EmptyStateProps>(
             {icon}
           </Box>
         ) : null}
-        <Text as="h2" className={cm.emptyStateTitle}>
-          {title}
-        </Text>
+        {(title != null || children == null) && (
+          <Text as="h2" className={cm.emptyStateTitle}>
+            {title}
+          </Text>
+        )}
         {description ? (
           <Text as="p" className={cm.emptyStateDescription}>
             {description}
@@ -63,6 +67,7 @@ export const EmptyState = forwardRef<HTMLDivElement, EmptyStateProps>(
             {action}
           </Box>
         ) : null}
+        {children}
       </Box>
     )
   },

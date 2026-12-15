@@ -46,8 +46,10 @@ export interface TooltipProps
 }
 
 /** Renderer-neutral content props accept React nodes in this adapter. */
-type WithNodes<Props, Slots extends keyof Props> = {
+type WithNodes<Props, Slots extends string> = {
   [Key in keyof Props]: Key extends Slots ? ReactNode : Props[Key]
+} & {
+  [Key in Exclude<Slots, keyof Props>]?: ReactNode
 }
 
 /** Content accepted by the React renderer. */
@@ -63,7 +65,9 @@ export type CardSectionProps = WithNodes<Core.CardSectionProps, 'children'>
 /** Width-constrained container with React children. */
 export type ContainerProps = WithNodes<Core.ContainerProps, 'children'>
 /** Empty state with a React illustration and action. */
-export type EmptyStateProps = WithNodes<Core.EmptyStateProps, 'icon' | 'action'>
+export type EmptyStateProps = WithNodes<Core.EmptyStateProps, 'icon' | 'action' | 'children'>
+/** Dropdown with additional React content inside the menu. */
+export type DropdownProps<T = string> = WithNodes<Core.DropdownProps<T>, 'children'>
 /** Flex layout with React children. */
 export type FlexProps = WithNodes<Core.FlexProps, 'children'>
 /** Labeled wrapper for a field and its validation message. */
@@ -75,16 +79,21 @@ export type GridProps = WithNodes<Core.GridProps, 'children'>
 /** Text input with React adornments and typed field events. */
 export type InputProps = WithNodes<Core.InputProps, 'leftElement' | 'rightElement'>
 /** Page header with a React action slot. */
-export type PageHeaderProps = WithNodes<Core.PageHeaderProps, 'actions'>
+export type PageHeaderProps = WithNodes<Core.PageHeaderProps, 'actions' | 'children'>
 /** Page shell with sidebar, top bar and main content. */
 export type PageShellProps = WithNodes<Core.PageShellProps, 'children' | 'sidebar' | 'topbar'>
+
+export type {
+  ReactAccordionProps as AccordionProps,
+  ReactAvatarProps as AvatarProps,
+  ReactTableProps as TableProps,
+  ReactTabsProps as TabsProps,
+} from '@molecule/app-react-ui-kit-components'
 
 // Renderer-neutral types retain their shared event contracts.
 export type {
   AccordionItem,
-  AccordionProps,
   AlertProps,
-  AvatarProps,
   BaseProps,
   ButtonElementProps,
   ButtonVariant,
@@ -122,8 +131,6 @@ export type {
   SwitchProps,
   TabItem,
   TableColumn,
-  TableProps,
-  TabsProps,
   TextareaElementProps,
   TextareaProps,
   TooltipPlacement,

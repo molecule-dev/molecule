@@ -6,10 +6,11 @@
 
 import { forwardRef, type ReactElement, useId } from 'react'
 
-import type { AccordionItem, AccordionProps, ElementHandle } from '@molecule/app-ui'
+import type { AccordionItem, ElementHandle } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
 import type { KitComponent, KitHosts } from '../hosts.js'
+import type { ReactAccordionProps } from '../types.js'
 import { renderNode } from '../utilities/renderNode.js'
 import { useAccordionValue } from './accordionState.js'
 
@@ -20,7 +21,7 @@ import { useAccordionValue } from './accordionState.js'
  */
 export function createAccordion(
   hosts: Pick<KitHosts, 'Box' | 'Pressable' | 'renderIcon' | 'hideCollapsedPanels'>,
-): KitComponent<AccordionProps> {
+): KitComponent<ReactAccordionProps> {
   const { Box, Pressable, renderIcon, hideCollapsedPanels } = hosts
   /**
    * Renders an accordion trigger and its panel.
@@ -77,9 +78,10 @@ export function createAccordion(
     )
   }
 
-  const Accordion = forwardRef<ElementHandle, AccordionProps>(function Accordion(
+  const Accordion = forwardRef<ElementHandle, ReactAccordionProps>(function Accordion(
     {
       items = [],
+      children,
       value,
       defaultValue,
       onChange,
@@ -120,6 +122,7 @@ export function createAccordion(
             toggle={toggleItem}
           />
         ))}
+        {children}
       </Box>
     )
   })

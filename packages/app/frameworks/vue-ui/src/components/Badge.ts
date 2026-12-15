@@ -9,7 +9,7 @@ import { defineComponent, h, type PropType } from 'vue'
 import type { BadgeProps, ColorVariant, Size } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
-import { classOf, restAttrs, styleOf } from '../utilities/attrs.js'
+import { childProp, classOf, defaultChildren, restAttrs, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { setDisplayName } from './displayName.js'
 
@@ -24,6 +24,7 @@ export const Badge = defineComponent({
   name: 'MBadge',
   inheritAttrs: false,
   props: {
+    children: childProp,
     color: {
       type: String as PropType<ColorVariant>,
       default: 'primary',
@@ -61,7 +62,7 @@ export const Badge = defineComponent({
           'data-testid': props.testId,
           ...restAttrs(attrs),
         },
-        slots.default?.(),
+        defaultChildren(slots.default, props.children),
       )
     }
   },

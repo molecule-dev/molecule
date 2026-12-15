@@ -36,4 +36,10 @@ export const sv: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'Åtkomsten till den här enheten kommer att återkallas inom kort. Vill du logga ut?',
   'settings.signOutDevice': 'Logga ut',
+  'settings.done': 'Gjort',
+  'settings.failedToLogout': 'Misslyckades med att logga ut.',
+  'settings.twoFactorPassword': 'Nuvarande lösenord',
+  'settings.twoFactorRecoveryCodes':
+    'Spara dessa återställningskoder på ett säkert ställe. Varje kod kan användas en gång.',
+  'settings.twoFactorRecoveryCodesTitle': 'Återställningskoder',
 }

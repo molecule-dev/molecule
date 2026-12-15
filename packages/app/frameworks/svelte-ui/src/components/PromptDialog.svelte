@@ -21,6 +21,7 @@
   import ReactNode from './ReactNode.svelte'
 
   let {
+    className,
     open,
     onClose,
     title,
@@ -116,6 +117,7 @@
 </script>
 
 <Modal
+  {className}
   {open}
   onClose={pending ? () => undefined : onClose}
   initialFocus={inputTarget}
@@ -143,7 +145,7 @@
         disabled={pending}
         data-mol-id={inputMolId}
       />
-      {@render children?.()}
+      {#if typeof children === 'function'}{@render children?.()}{:else if children != null}{children}{/if}
       <div class={cm.flex({ justify: 'end', gap: 'sm' })}>
         <Button
           type="button"

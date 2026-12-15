@@ -35,4 +35,10 @@ export const uz: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'Bu qurilmaning kirish huquqi tez orada bekor qilinadi. Hisobdan chiqilsinmi?',
   'settings.signOutDevice': 'tizimdan chiqish',
+  'settings.done': 'Bajarildi',
+  'settings.failedToLogout': "Tizimdan chiqib bo'lmadi.",
+  'settings.twoFactorPassword': 'Joriy parol',
+  'settings.twoFactorRecoveryCodes':
+    'Ushbu tiklash kodlarini xavfsiz joyda saqlang. Har bir koddan bir marta foydalanish mumkin.',
+  'settings.twoFactorRecoveryCodesTitle': 'Qayta tiklash kodlari',
 }

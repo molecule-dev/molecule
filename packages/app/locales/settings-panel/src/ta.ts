@@ -35,4 +35,10 @@ export const ta: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'இந்தச் சாதனத்திற்கான அணுகல் விரைவில் ரத்து செய்யப்படும். வெளியேறவா?',
   'settings.signOutDevice': 'வெளியேறு',
+  'settings.done': 'முடிந்தது',
+  'settings.failedToLogout': 'வெளியேற முடியவில்லை.',
+  'settings.twoFactorPassword': 'தற்போதைய கடவுச்சொல்',
+  'settings.twoFactorRecoveryCodes':
+    'இந்த மீட்புக் குறியீடுகளைப் பாதுகாப்பான இடத்தில் சேமித்து வைக்கவும். ஒவ்வொரு குறியீட்டையும் ஒருமுறை மட்டுமே பயன்படுத்த முடியும்.',
+  'settings.twoFactorRecoveryCodesTitle': 'மீட்பு குறியீடுகள்',
 }

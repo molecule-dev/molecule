@@ -69,6 +69,31 @@ afterEach(() => {
 })
 
 describe('UserMenuPopoverTrigger', () => {
+  it('renders composed children and merges custom classes', () => {
+    render(
+      <UserMenuPopover>
+        <UserMenuPopoverTrigger className="custom">
+          <strong>Account</strong>
+        </UserMenuPopoverTrigger>
+        <UserMenuPopoverPanel>
+          <UserMenuPopoverSignOut className="custom">
+            <span>Log off</span>
+          </UserMenuPopoverSignOut>
+        </UserMenuPopoverPanel>
+      </UserMenuPopover>,
+    )
+    const trigger = screen.getByRole('button', { name: 'Open user menu' })
+    expect(trigger.textContent).toBe('Account')
+    expect(trigger.classList.contains('custom')).toBe(true)
+    expect(trigger.classList.contains('userMenuPopoverTrigger')).toBe(true)
+    fireEvent.click(trigger)
+    const signOut = screen.getByRole('button', { name: 'Log off' })
+    expect(signOut.classList.contains('custom')).toBe(true)
+    expect(signOut.classList.contains('userMenuPopoverSignOut')).toBe(true)
+    fireEvent.click(signOut)
+    expect(logout).toHaveBeenCalledOnce()
+  })
+
   it('renders the initials, display name, and email and toggles the panel', () => {
     render(
       <UserMenuPopover>

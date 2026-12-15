@@ -34,4 +34,10 @@ export const lo: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorVerify': 'ຢືນຢັນ ແລະ ເປີດໃຊ້',
   'settings.revokeDeviceWarning': 'ການເຂົ້າເຖິງຂອງອຸປະກອນນີ້ຈະຖືກຍົກເລີກໃນໄວໆນີ້. ອອກຈາກລະບົບບໍ?',
   'settings.signOutDevice': 'ອອກຈາກລະບົບ',
+  'settings.done': 'ສຳເລັດແລ້ວ',
+  'settings.failedToLogout': 'ອອກຈາກລະບົບບໍ່ສຳເລັດ.',
+  'settings.twoFactorPassword': 'ລະຫັດຜ່ານປັດຈຸບັນ',
+  'settings.twoFactorRecoveryCodes':
+    'ບັນທຶກລະຫັດກູ້ຄືນເຫຼົ່ານີ້ໄວ້ບ່ອນທີ່ປອດໄພ. ລະຫັດແຕ່ລະອັນສາມາດໃຊ້ໄດ້ພຽງຄັ້ງດຽວ.',
+  'settings.twoFactorRecoveryCodesTitle': 'ລະຫັດກູ້ຄືນ',
 }

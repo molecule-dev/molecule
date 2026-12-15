@@ -34,4 +34,10 @@ export const si: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorVerify': 'සත්‍යාපනය කර සබල කරන්න',
   'settings.revokeDeviceWarning': 'මෙම උපාංගයේ ප්‍රවේශය ඉක්මනින් අවලංගු කෙරේ. එයින් ඉවත් වන්නද?',
   'settings.signOutDevice': 'වරන්න',
+  'settings.done': 'කළා',
+  'settings.failedToLogout': 'වරනය වීමට අසමත් විය.',
+  'settings.twoFactorPassword': 'වත්මන් මුර පදය',
+  'settings.twoFactorRecoveryCodes':
+    'මෙම ප්‍රතිසාධන කේත ආරක්ෂිත ස්ථානයක සුරකින්න. සෑම කේතයක්ම එක් වරක් භාවිතා කළ හැක.',
+  'settings.twoFactorRecoveryCodesTitle': 'ප්‍රතිසාධන කේත',
 }

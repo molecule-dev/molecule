@@ -160,6 +160,7 @@ export const SLOT_LEGACY = 'scripts/component-slot-legacy.json'
  * rows, headers, sections, toolbars, or interactive compound components here.
  */
 export const VOID_EXEMPT_COMPONENTS = {
+  AnalyticsRouteListener: 'renderless route-change analytics listener (returns null)',
   Checkbox: 'void checkbox form control; label is provided via label prop',
   DropdownSeparator: 'void horizontal menu divider (<hr> / separator)',
   FloatingInput: 'void text input form control (<input>)',
@@ -204,6 +205,7 @@ export const VOID_EXEMPT_COMPONENTS = {
  * root element and therefore have no `className` prop.
  */
 export const NON_VISUAL_CLASSNAME_EXEMPT = {
+  AnalyticsRouteListener: 'renderless route-change analytics listener (returns null)',
   AuthGuard: 'renderless route/session guard',
   I18nDefaultProvider: 'renderless i18n context provider',
   MolIconSvg: 'Angular internal SVG helper for Icon (receives class from Icon)',

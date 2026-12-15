@@ -114,8 +114,10 @@ describe('ConfirmDialog', () => {
   })
 
   it('renders extra children between description and footer', () => {
-    renderDialog({}, createElement('input', { 'data-extra': '' }))
+    const view = renderDialog({ className: 'custom' }, createElement('input', { 'data-extra': '' }))
     // Modal portals to document.body, so query there, not the render container.
-    expect(document.body.querySelector('[data-extra]')).toBeTruthy()
+    const dialog = view.getByRole('dialog')
+    expect(dialog.classList.value).toBe('modal custom')
+    expect(dialog.querySelector('[data-extra]')).toBeTruthy()
   })
 })

@@ -16,6 +16,7 @@
   import ReactNode from './ReactNode.svelte'
 
   let {
+    children,
     ref = $bindable(null),
     onConfirm,
     onError,
@@ -157,6 +158,8 @@
         { defaultValue: 'Confirm?' },
       )}{/if}
   {:else}
-    <ReactNode node={label} />
+    {#if typeof children === 'function'}{@render children?.()}{:else if children != null}{children}{:else}<ReactNode
+        node={label}
+      />{/if}
   {/if}
 </button>{#if errorMessage}<span role="alert" class={cm.formError}>{errorMessage}</span>{/if}

@@ -17,13 +17,7 @@ import React, {
 } from 'react'
 
 import { useLocation } from '@molecule/app-react'
-import type {
-  DropdownItem,
-  DropdownProps,
-  ElementHandle,
-  KitKeyboardEvent,
-  KitMouseEvent,
-} from '@molecule/app-ui'
+import type { DropdownItem, ElementHandle, KitKeyboardEvent, KitMouseEvent } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { Box, Pressable, Text } from '@molecule/app-ui-react/elements'
 import {
@@ -32,6 +26,7 @@ import {
   useOverlayLayer,
 } from '@molecule/app-ui-react/platform'
 
+import type { DropdownProps } from '../types.js'
 import { isReactNode } from '../utilities/isReactNode.js'
 import { mergeRefs } from '../utilities/mergeRefs.js'
 
@@ -166,7 +161,8 @@ export const Dropdown: NamedExoticComponent<DropdownProps<string> & RefAttribute
     (
       {
         trigger,
-        items,
+        items = [],
+        children,
         onSelect,
         placement = 'bottom-start',
         open: controlledOpen,
@@ -424,6 +420,7 @@ export const Dropdown: NamedExoticComponent<DropdownProps<string> & RefAttribute
               }}
             />
           ))}
+          {children}
         </Box>
       )
 

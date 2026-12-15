@@ -22,7 +22,7 @@ import { serverErrorMessage } from '@molecule/app-http'
 import { getClassMap } from '@molecule/app-ui'
 import { Alert, Button, ConfirmButton, Flex, Modal } from '@molecule/app-ui-vue'
 import { openUrl } from '@molecule/app-utilities'
-import { useHttpClient, useTranslation } from '@molecule/app-vue'
+import { toChildArray, useHttpClient, useTranslation } from '@molecule/app-vue'
 
 import type { TiersUpgradeSectionProps } from './types.js'
 
@@ -59,6 +59,8 @@ export interface Tier {
 export const TiersUpgradeSection = defineComponent({
   name: 'TiersUpgradeSection',
   props: {
+    children: null,
+    className: String,
     /**
      * How the page leaves for the checkout URL the server returns. Defaults
      * to a full-page navigation (`openUrl`, which refuses anything but
@@ -70,7 +72,7 @@ export const TiersUpgradeSection = defineComponent({
       default: openUrl,
     },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const http = useHttpClient()
@@ -203,7 +205,7 @@ export const TiersUpgradeSection = defineComponent({
     }
 
     return (): VNodeChild => [
-      h('section', [
+      h('section', { class: props.className ? cm.cn(props.className) : undefined }, [
         h('h3', { class: cm.cn(cm.sectionHeading, cm.sp('mb', 3)) }, [
           t('settings.billing', undefined, { defaultValue: 'Billing' }),
         ]),
@@ -237,6 +239,7 @@ export const TiersUpgradeSection = defineComponent({
         cancelError.value
           ? h(Alert, { status: 'error', className: cm.sp('mt', 3) }, () => [cancelError.value])
           : null,
+        ...toChildArray(slots.default ? slots.default() : props.children),
       ]),
       h(
         Modal,

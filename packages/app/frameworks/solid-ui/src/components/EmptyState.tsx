@@ -6,7 +6,7 @@
 
 import { type Component, Show, splitProps } from 'solid-js'
 
-import { PresentWhileNode } from '@molecule/app-solid'
+import { PresentWhileNode, rendersNode, resolveNode } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 
 import type { EmptyStateProps } from '../types.js'
@@ -35,6 +35,8 @@ export const EmptyState: Component<WithRef<EmptyStateProps, HTMLDivElement>> = (
   ])
 
   const cm = getClassMap()
+  const composed = resolveNode(() => props.children)
+  const showTitle = (): boolean => local.title != null || !rendersNode(composed())
 
   // React's `slot(...)`: an icon or action that renders nothing adds no element.
   return (
@@ -50,13 +52,16 @@ export const EmptyState: Component<WithRef<EmptyStateProps, HTMLDivElement>> = (
       <PresentWhileNode node={local.icon}>
         {(icon) => <div class={cm.emptyStateIcon}>{icon()}</div>}
       </PresentWhileNode>
-      <h2 class={cm.emptyStateTitle}>{local.title}</h2>
+      <Show when={showTitle()}>
+        <h2 class={cm.emptyStateTitle}>{local.title}</h2>
+      </Show>
       <Show when={local.description}>
         <p class={cm.emptyStateDescription}>{local.description}</p>
       </Show>
       <PresentWhileNode node={local.action}>
         {(action) => <div class={cm.emptyStateAction}>{action()}</div>}
       </PresentWhileNode>
+      {composed()}
     </div>
   )
 }

@@ -34,4 +34,10 @@ export const mr: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorVerify': 'पडताळणी करा आणि सक्षम करा',
   'settings.revokeDeviceWarning': 'या डिव्हाइसचा ॲक्सेस लवकरच रद्द केला जाईल. साइन आउट करायचे का?',
   'settings.signOutDevice': 'साइन आउट',
+  'settings.done': 'पूर्ण झाले',
+  'settings.failedToLogout': 'लॉग आउट करण्यात अयशस्वी झाले.',
+  'settings.twoFactorPassword': 'सध्याचा पासवर्ड',
+  'settings.twoFactorRecoveryCodes':
+    'हे रिकव्हरी कोड सुरक्षित ठिकाणी जतन करून ठेवा. प्रत्येक कोड एकदाच वापरता येतो.',
+  'settings.twoFactorRecoveryCodesTitle': 'रिकव्हरी कोड',
 }

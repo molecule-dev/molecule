@@ -16,9 +16,9 @@ import type { TextInput } from 'react-native'
 
 import { useTranslation } from '@molecule/app-react'
 import type { createKit } from '@molecule/app-react-ui-kit-components'
-import type { AlertProps, ElementHandle, TabsProps } from '@molecule/app-ui'
+import type { AlertProps, ElementHandle } from '@molecule/app-ui'
 
-import type { CheckboxProps, SelectProps, SwitchProps, TextareaProps } from '../types.js'
+import type { CheckboxProps, SelectProps, SwitchProps, TabsProps, TextareaProps } from '../types.js'
 
 /** Preserve explicit descriptions alongside the message rendered by the shared field. */
 function useFieldAccessibility(

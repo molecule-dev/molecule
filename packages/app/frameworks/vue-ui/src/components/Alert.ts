@@ -11,7 +11,7 @@ import type { AlertProps, ColorVariant } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { toChildArray, useTranslation } from '@molecule/app-vue'
 
-import { childProp, classOf, restAttrs, styleOf } from '../utilities/attrs.js'
+import { childProp, classOf, defaultChildren, restAttrs, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { renderIcon } from '../utilities/renderIcon.js'
 import { setDisplayName } from './displayName.js'
@@ -57,6 +57,7 @@ export const Alert = defineComponent({
   name: 'MAlert',
   inheritAttrs: false,
   props: {
+    children: childProp,
     title: childProp,
     status: {
       type: String as PropType<ColorVariant>,
@@ -117,7 +118,11 @@ export const Alert = defineComponent({
           (icon || defaultIcon) && h('span', { class: cm.alertIconWrapper }, [icon || defaultIcon]),
           h('div', { class: cm.alertContent }, [
             props.title && h('h5', { class: cm.alertTitle }, [props.title]),
-            h('div', { class: cm.alertDescription }, slots.default?.()),
+            h(
+              'div',
+              { class: cm.alertDescription },
+              defaultChildren(slots.default, props.children),
+            ),
           ]),
           props.dismissible &&
             h(

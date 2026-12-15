@@ -15,6 +15,7 @@
   import Modal from './Modal.svelte'
 
   let {
+    children,
     labelKey = 'footer.language',
     labelDefault = 'Language',
     modalTitleKey = 'languagePicker.modalTitle',
@@ -54,8 +55,10 @@
     {...reactAttrs(withoutEvents(rest))}
     use:spreadEvents={rest}
   >
-    <Icon name={icon} size={iconSize} />
-    {#if triggerLabel != null}<span>{triggerLabel}</span>{/if}
+    {#if typeof children === 'function'}{@render children?.()}{:else if children != null}{children}{:else}
+      <Icon name={icon} size={iconSize} />
+      {#if triggerLabel != null}<span>{triggerLabel}</span>{/if}
+    {/if}
   </button>
 {/if}
 <Modal

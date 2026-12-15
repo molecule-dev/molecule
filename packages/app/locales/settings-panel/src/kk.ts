@@ -35,4 +35,10 @@ export const kk: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'Бұл құрылғының кіру мүмкіндігі жақын арада қайтарып алынады. Жүйеден шығу керек пе?',
   'settings.signOutDevice': 'Шығу',
+  'settings.done': 'Дайын',
+  'settings.failedToLogout': 'Шығу сәтсіз аяқталды.',
+  'settings.twoFactorPassword': 'Ағымдағы құпия сөз',
+  'settings.twoFactorRecoveryCodes':
+    'Бұл қалпына келтіру кодтарын қауіпсіз жерде сақтаңыз. Әрбір кодты бір рет пайдалануға болады.',
+  'settings.twoFactorRecoveryCodesTitle': 'Қалпына келтіру кодтары',
 }

@@ -34,4 +34,10 @@ export const lt: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorVerify': 'Patvirtinti ir įgalinti',
   'settings.revokeDeviceWarning': 'Šio įrenginio prieiga netrukus bus panaikinta. Atsijungti?',
   'settings.signOutDevice': 'Atsijungti',
+  'settings.done': 'Atlikta',
+  'settings.failedToLogout': 'Nepavyko atsijungti.',
+  'settings.twoFactorPassword': 'Dabartinis slaptažodis',
+  'settings.twoFactorRecoveryCodes':
+    'Šiuos atkūrimo kodus išsaugokite saugioje vietoje. Kiekvieną kodą galima panaudoti vieną kartą.',
+  'settings.twoFactorRecoveryCodesTitle': 'Atkūrimo kodai',
 }

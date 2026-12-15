@@ -10,7 +10,7 @@ import type { PageShellProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { toChildArray, useTranslation } from '@molecule/app-vue'
 
-import { childProp, classOf, styleOf } from '../utilities/attrs.js'
+import { childProp, classOf, defaultChildren, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 
 /**
@@ -31,6 +31,7 @@ export const PageShell = defineComponent({
   name: 'MPageShell',
   inheritAttrs: false,
   props: {
+    children: childProp,
     sidebar: childProp,
     topbar: childProp,
     sidebarCollapsed: {
@@ -97,7 +98,9 @@ export const PageShell = defineComponent({
 
       const mainArea: VNodeChild[] = []
       if (topbar) mainArea.push(h('header', { class: cm.pageShellTopbar }, [topbar]))
-      mainArea.push(h('main', { class: cm.pageShellContent }, slots.default?.()))
+      mainArea.push(
+        h('main', { class: cm.pageShellContent }, defaultChildren(slots.default, props.children)),
+      )
       children.push(h('div', { class: cm.flex1 }, mainArea))
 
       return h(

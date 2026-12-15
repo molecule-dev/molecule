@@ -22,7 +22,13 @@
 
   import type { AuthSectionProps, TwoFactorSetup } from './types.js'
 
-  const { twoFactor = true }: AuthSectionProps = $props()
+  const {
+    twoFactor = true,
+    requirePasswordForTwoFactor = false,
+    onTwoFactorEnabled,
+    children,
+    className,
+  }: AuthSectionProps = $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
@@ -39,6 +45,8 @@
   let tfModal = $state<null | 'enable' | 'disable'>(null)
   let tfSetup = $state<TwoFactorSetup | null>(null)
   let tfToken = $state('')
+  let tfPassword = $state('')
+  let recoveryCodes = $state<string[]>([])
   let tfLoading = $state(false)
   let tfError = $state('')
 
@@ -68,12 +76,15 @@
     tfModal = null
     tfSetup = null
     tfToken = ''
+    tfPassword = ''
+    recoveryCodes = []
     tfError = ''
   }
 
   const startEnable = async (): Promise<void> => {
-    if (!userId) return
+    if (!userId || tfLoading) return
     tfError = ''
+    tfSetup = null
     tfLoading = true
     tfModal = 'enable'
     try {
@@ -94,20 +105,43 @@
   }
 
   const submitTf = async (action: 'enable' | 'disable'): Promise<void> => {
-    if (!userId) return
+    if (!userId || tfLoading || !tfToken || (requirePasswordForTwoFactor && !tfPassword)) return
     tfError = ''
     tfLoading = true
+    let result: { recoveryCodes?: string[] } | undefined
     try {
-      await http.post(`/api/users/${userId}/verify-two-factor`, { action, token: tfToken })
-      twoFactorEnabled = action === 'enable'
-      closeTf()
+      const response = await http.post<{ recoveryCodes?: string[] }>(
+        `/api/users/${userId}/verify-two-factor`,
+        {
+          action,
+          token: tfToken,
+          ...(requirePasswordForTwoFactor ? { password: tfPassword } : {}),
+        },
+      )
+      result = response && 'data' in response ? response.data : response
     } catch (err) {
       tfError =
         serverErrorMessage(err) ??
         t('settings.twoFactorInvalidCode', undefined, { defaultValue: 'Invalid code' })
+      return
     } finally {
       tfLoading = false
     }
+
+    twoFactorEnabled = action === 'enable'
+    const codes =
+      action === 'enable' && Array.isArray(result?.recoveryCodes)
+        ? [...new Set(result.recoveryCodes.filter((code) => typeof code === 'string'))]
+        : []
+    if (codes.length) {
+      recoveryCodes = codes
+      tfSetup = null
+      tfToken = ''
+      tfPassword = ''
+    } else {
+      closeTf()
+    }
+    if (action === 'enable') onTwoFactorEnabled?.(result)
   }
 
   const handleChangePassword = async (e: { preventDefault: () => void }): Promise<void> => {
@@ -125,7 +159,7 @@
 </script>
 
 {#if $user && !$user.oauthServer}
-  <section>
+  <section class={cm.cn(className) || undefined}>
     <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
       {t('settings.authentication', undefined, { defaultValue: 'Authentication' })}
     </h3>
@@ -151,6 +185,7 @@
               onClick={() => {
                 tfError = ''
                 tfToken = ''
+                tfPassword = ''
                 tfModal = 'disable'
               }}
               data-mol-id="two-factor-disable"
@@ -170,6 +205,11 @@
         </Flex>
       {/if}
     </div>
+    {#if typeof children === 'function'}
+      {@render children?.()}
+    {:else if children !== undefined && children !== null}
+      {children}
+    {/if}
   </section>
 
   <Modal
@@ -234,14 +274,21 @@
   {#if twoFactor}
     <Modal
       open={tfModal !== null}
-      onClose={closeTf}
-      title={tfModal === 'disable'
-        ? t('settings.twoFactorDisableTitle', undefined, {
-            defaultValue: 'Disable two-factor authentication',
+      onClose={() => {
+        // A successful submission can return recovery codes that are only shown once.
+        if (!tfLoading || (!tfSetup && tfModal === 'enable')) closeTf()
+      }}
+      title={recoveryCodes.length
+        ? t('settings.twoFactorRecoveryCodesTitle', undefined, {
+            defaultValue: 'Recovery codes',
           })
-        : t('settings.twoFactorEnableTitle', undefined, {
-            defaultValue: 'Enable two-factor authentication',
-          })}
+        : tfModal === 'disable'
+          ? t('settings.twoFactorDisableTitle', undefined, {
+              defaultValue: 'Disable two-factor authentication',
+            })
+          : t('settings.twoFactorEnableTitle', undefined, {
+              defaultValue: 'Enable two-factor authentication',
+            })}
     >
       {#if tfError}
         <Alert status="error" className={cm.sp('mb', 4)}>
@@ -268,7 +315,23 @@
           {/if}
         </div>
       {/if}
-      {#if tfModal === 'disable' || tfSetup}
+      {#if recoveryCodes.length}
+        <div class={cm.stack(4)}>
+          <p class={cm.cn(cm.textSize('sm'), cm.textMuted)}>
+            {t('settings.twoFactorRecoveryCodes', undefined, {
+              defaultValue: 'Save these recovery codes somewhere safe. Each code can be used once.',
+            })}
+          </p>
+          <ul class={cm.cn(cm.stack(1), cm.textSize('sm'))}>
+            {#each recoveryCodes as code (code)}
+              <li><code>{code}</code></li>
+            {/each}
+          </ul>
+          <Button fullWidth onClick={closeTf} data-mol-id="two-factor-recovery-done">
+            {t('settings.done', undefined, { defaultValue: 'Done' })}
+          </Button>
+        </div>
+      {:else if tfModal === 'disable' || tfSetup}
         <form
           onsubmit={(e) => {
             e.preventDefault()
@@ -276,6 +339,22 @@
           }}
           class={cm.stack(4)}
         >
+          {#if requirePasswordForTwoFactor}
+            <div>
+              <label for="tf-password" class={cm.formLabel}>
+                {t('settings.twoFactorPassword', undefined, { defaultValue: 'Current password' })}
+              </label>
+              <Input
+                id="tf-password"
+                type="password"
+                value={tfPassword}
+                onValueChange={(value) => (tfPassword = value)}
+                autoComplete="current-password"
+                data-mol-id="two-factor-password"
+                required
+              />
+            </div>
+          {/if}
           <div>
             <label for="tf-token" class={cm.formLabel}>
               {t('settings.twoFactorCode', undefined, { defaultValue: 'Authentication code' })}

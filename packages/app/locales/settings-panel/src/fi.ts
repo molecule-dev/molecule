@@ -36,4 +36,10 @@ export const fi: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'Tämän laitteen käyttöoikeus peruutetaan pian. Kirjaudutaanko ulos?',
   'settings.signOutDevice': 'Kirjaudu ulos',
+  'settings.done': 'Tehty',
+  'settings.failedToLogout': 'Uloskirjautuminen epäonnistui.',
+  'settings.twoFactorPassword': 'Nykyinen salasana',
+  'settings.twoFactorRecoveryCodes':
+    'Tallenna nämä palautuskoodit turvalliseen paikkaan. Jokaista koodia voi käyttää kerran.',
+  'settings.twoFactorRecoveryCodesTitle': 'Palautuskoodit',
 }

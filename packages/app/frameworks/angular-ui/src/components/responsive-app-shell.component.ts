@@ -109,6 +109,8 @@ export interface ResponsiveAppShellProps {
  * `ResponsiveAppShellTopBarProps`, in Angular's form).
  */
 export interface ResponsiveAppShellTopBarProps {
+  /** Content projected between the brand and trailing actions. */
+  children?: unknown
   /** Brand/title node, rendered after the menu trigger. */
   brand?: string | number | TemplateRef<unknown>
   /** Trailing actions — user menu, theme toggle, search, etc. */
@@ -338,7 +340,7 @@ class ShellContextValueImpl implements ShellContextValue {
   standalone: true,
   hostDirectives: [MolPlacement],
   imports: [MolIconSvg, MolTemplateOutlet],
-  inputs: ['brand', 'actions', 'mobileOnly', 'className', 'dataMolId', 'testId'],
+  inputs: ['children', 'brand', 'actions', 'mobileOnly', 'className', 'dataMolId', 'testId'],
   host: {
     '[class]': 'classes()',
     '[style]': 'hostStyle()',
@@ -368,6 +370,12 @@ class ShellContextValueImpl implements ShellContextValue {
         ><ng-container [molTemplateOutlet]="asTemplate(brand)"></ng-container>{{ nodeText(brand) }}
       </div>
     </div>
+    <ng-content>
+      @if (children != null) {
+        <ng-container [molTemplateOutlet]="asTemplate(children)"></ng-container
+        >{{ nodeText(children) }}
+      }
+    </ng-content>
     <div #actionsSlot [class]="cm().cn(cm().flex({ align: 'center', gap: 'sm' }), cm().shrink0)">
       <ng-content select="[slot=actions]"></ng-content
       ><ng-container [molTemplateOutlet]="asTemplate(actions)"></ng-container
@@ -375,6 +383,8 @@ class ShellContextValueImpl implements ShellContextValue {
     </div>`,
 })
 export class ResponsiveAppShellTopBar implements OnInit {
+  /** Content supplied as an input when the consumer projects no children. */
+  children?: unknown
   /** Brand/title node (React's `brand`), rendered after the menu trigger. */
   brand?: ResponsiveAppShellTopBarProps['brand']
   /** Trailing actions node (React's `actions`). */

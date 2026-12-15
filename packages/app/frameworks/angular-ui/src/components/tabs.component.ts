@@ -40,6 +40,7 @@ import { MolTemplateOutlet } from './template-outlet.directive.js'
   standalone: true,
   imports: [MolTemplateOutlet],
   inputs: [
+    'children',
     'items',
     'value',
     'defaultValue',
@@ -112,9 +113,17 @@ import { MolTemplateOutlet } from './template-outlet.directive.js'
           [textContent]="contentText()"
         ></div>
       }
-    }`,
+    }
+    <ng-content>
+      @if (children != null) {
+        <ng-container [molTemplateOutlet]="asTemplate(children)"></ng-container
+        >{{ nodeText(children) }}
+      }
+    </ng-content>`,
 })
 export class Tabs implements OnInit, HasElement<HTMLDivElement> {
+  /** Content supplied as an input when the consumer projects no children. */
+  children?: unknown
   /** The tabs. */
   items: TabItem<string>[] = []
   /** Controlled active value. */

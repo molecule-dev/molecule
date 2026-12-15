@@ -21,7 +21,7 @@
 
   import type { Device, DevicesSectionProps } from './types.js'
 
-  let { renderRowIcon }: DevicesSectionProps = $props()
+  const { renderRowIcon, children, className }: DevicesSectionProps = $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
@@ -65,7 +65,7 @@
   }
 </script>
 
-<section>
+<section class={cm.cn(className) || undefined}>
   <Flex align="center" gap="sm" className={cm.sp('mb', 3)}>
     <h3 class={cm.sectionHeading}>
       {t('settings.devices', undefined, { defaultValue: 'Devices' })}
@@ -137,5 +137,10 @@
     <p class={cm.cn(cm.textSize('sm'), cm.textMuted)}>
       {t('settings.noDevices', undefined, { defaultValue: 'No devices found' })}
     </p>
+  {/if}
+  {#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
   {/if}
 </section>

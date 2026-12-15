@@ -34,4 +34,10 @@ export const cy: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'Bydd mynediad y ddyfais hon yn cael ei ddirymu cyn bo hir. Allgofnodi?',
   'settings.signOutDevice': 'Allgofnodi',
+  'settings.done': "Wedi'i wneud",
+  'settings.failedToLogout': 'Methwyd allgofnodi.',
+  'settings.twoFactorPassword': 'Cyfrinair cyfredol',
+  'settings.twoFactorRecoveryCodes':
+    'Cadwch y codau adfer hyn yn rhywle diogel. Gellir defnyddio pob cod unwaith.',
+  'settings.twoFactorRecoveryCodesTitle': 'Codau adfer',
 }

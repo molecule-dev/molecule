@@ -4,9 +4,12 @@
  * @module
  */
 
-import React, { forwardRef } from 'react'
+import React, { forwardRef, useId } from 'react'
 
 import { useOptimisticValue } from '@molecule/app-react'
+import { slot } from '@molecule/app-react/render'
+import { getClassMap } from '@molecule/app-ui'
+import { Box } from '@molecule/app-ui-react/elements'
 
 import type { ButtonProps } from '../types.js'
 import { rootProps } from '../utilities/rootProps.js'
@@ -15,7 +18,7 @@ import { Button } from './Button.js'
 /** Props for {@link OptimisticToggleButton}. Labels come from the application's translations. */
 export interface OptimisticToggleButtonProps extends Omit<
   ButtonProps,
-  'children' | 'onClick' | 'loading' | 'loadingText' | 'type' | 'value'
+  'onClick' | 'loading' | 'loadingText' | 'type' | 'value'
 > {
   /** The loaded server value. Mount the button only after its initial record exists. */
   value: boolean
@@ -53,23 +56,42 @@ export interface OptimisticToggleButtonProps extends Omit<
  * ```
  */
 export const OptimisticToggleButton = forwardRef<HTMLButtonElement, OptimisticToggleButtonProps>(
-  ({ value, commit, activeLabel, inactiveLabel, onError, ...props }, ref) => {
+  (
+    { value, commit, activeLabel, inactiveLabel, children: childrenProp, onError, ...props },
+    ref,
+  ) => {
+    const children = slot(childrenProp)
     const toggle = useOptimisticValue({
       value,
       commit: (desired) => commit(desired),
       onError: (error) => onError?.(error),
     })
+    const label = toggle.value ? activeLabel : inactiveLabel
+    const labelId = useId()
+    const defaultName =
+      children != null && props['aria-label'] == null && props['aria-labelledby'] == null
+        ? slot(label)
+        : undefined
+    const referenceLabel =
+      defaultName != null && typeof defaultName !== 'string' && typeof defaultName !== 'boolean'
     return (
       <Button
         data-mol-id="optimistic-toggle"
         {...rootProps(props)}
+        {...(typeof defaultName === 'string' ? { 'aria-label': defaultName } : {})}
+        {...(referenceLabel ? { 'aria-labelledby': labelId } : {})}
         ref={ref}
         type="button"
         aria-pressed={toggle.value}
         aria-busy={toggle.pending}
         onClick={() => toggle.update((current) => !current)}
       >
-        {toggle.value ? activeLabel : inactiveLabel}
+        {children ?? label}
+        {referenceLabel && (
+          <Box as="span" id={labelId} className={getClassMap().srOnly}>
+            {defaultName}
+          </Box>
+        )}
       </Button>
     )
   },

@@ -35,4 +35,10 @@ export const az: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'Bu cihazın girişi tezliklə ləğv ediləcək. Hesabdan çıxmaq istəyirsiniz?',
   'settings.signOutDevice': 'Çıxış',
+  'settings.done': 'Hazırdır',
+  'settings.failedToLogout': 'Hesabdan çıxmaq alınmadı.',
+  'settings.twoFactorPassword': 'Cari parol',
+  'settings.twoFactorRecoveryCodes':
+    'Bu bərpa kodlarını təhlükəsiz bir yerdə saxlayın. Hər kod bir dəfə istifadə edilə bilər.',
+  'settings.twoFactorRecoveryCodesTitle': 'Bərpa kodları',
 }

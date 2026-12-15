@@ -11,6 +11,7 @@
   import type { PageHeaderProps } from '../types.js'
 
   let {
+    children,
     ref = $bindable(null),
     title,
     description,
@@ -24,6 +25,7 @@
 
   const { t } = useTranslation()
   const cm = $derived(getClassMap())
+  const showTitle = $derived(title != null || children == null)
   const breadcrumbLabel = $derived(
     t('ui.pageHeader.breadcrumbs', undefined, { defaultValue: 'Breadcrumb' }),
   )
@@ -50,13 +52,18 @@
       {/each}
     </nav>
   {/if}
-  <div class={cm.cn(cm.flex({ justify: 'between', align: 'center' }))}>
-    <div>
-      <h1 class={cm.pageHeaderTitle}>{title}</h1>
-      {#if description}<p class={cm.pageHeaderDescription}>{description}</p>{/if}
+  {#if showTitle || description || actions}
+    <div class={cm.cn(cm.flex({ justify: 'between', align: 'center' }))}>
+      {#if showTitle || description}
+        <div>
+          {#if showTitle}<h1 class={cm.pageHeaderTitle}>{title ?? ''}</h1>{/if}
+          {#if description}<p class={cm.pageHeaderDescription}>{description}</p>{/if}
+        </div>
+      {/if}
+      {#if actions}<PresentWhileContent class={cm.pageHeaderActions}
+          >{@render actions?.()}</PresentWhileContent
+        >{/if}
     </div>
-    {#if actions}<PresentWhileContent class={cm.pageHeaderActions}
-        >{@render actions?.()}</PresentWhileContent
-      >{/if}
-  </div>
+  {/if}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children != null}{children}{/if}
 </div>

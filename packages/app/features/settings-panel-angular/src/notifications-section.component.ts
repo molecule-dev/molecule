@@ -30,6 +30,16 @@ import { Flex, Switch } from '@molecule/app-ui-angular'
 
 import { ControlledSwitchSync } from './controlled-switch.js'
 
+/** Props for `NotificationsSection`. */
+export interface NotificationsSectionProps {
+  /** Additional content projected into the section from the host template. */
+  children?: unknown
+  /** Additional classes on the section root. */
+  className?: string
+  /** Called after successfully enabling or disabling push on the current device. */
+  onToggle?: (enabled: boolean) => void
+}
+
 /**
  * NotificationsSection component.
  *
@@ -50,6 +60,8 @@ import { ControlledSwitchSync } from './controlled-switch.js'
   selector: 'section[mol-settings-notifications]',
   standalone: true,
   imports: [Flex, Switch],
+  inputs: ['className', 'onToggle'],
+  host: { '[class]': 'cm.cn(className)' },
   template: `<h3 [class]="cm.cn(cm.sectionHeading, cm.sp('mb', 3))">
       {{ t('settings.notifications', undefined, { defaultValue: 'Notifications' }) }}
     </h3>
@@ -77,9 +89,15 @@ import { ControlledSwitchSync } from './controlled-switch.js'
       >
         {{ pushError }}
       </p>
-    }`,
+    }
+    <ng-content></ng-content>`,
 })
-export class NotificationsSection implements AfterViewInit {
+export class NotificationsSection implements AfterViewInit, NotificationsSectionProps {
+  /** Additional classes on the section root. */
+  className?: string
+  /** Called after successfully enabling or disabling push on the current device. */
+  onToggle?: (enabled: boolean) => void
+
   /** Reactive translation, read in the injection context. */
   protected readonly i18n = useTranslation()
 
@@ -206,6 +224,7 @@ export class NotificationsSection implements AfterViewInit {
         })
         if (result.ok) {
           this.enabled.set(true)
+          this.onToggle?.(true)
         } else {
           this.error.set(this.failureMessage(result))
         }
@@ -217,7 +236,9 @@ export class NotificationsSection implements AfterViewInit {
         // The switch goes off locally either way; a failed server clear is
         // still reported so the user knows sends may continue.
         this.enabled.set(false)
-        if (!result.ok) {
+        if (result.ok) {
+          this.onToggle?.(false)
+        } else {
           this.error.set(this.failureMessage(result))
         }
       }

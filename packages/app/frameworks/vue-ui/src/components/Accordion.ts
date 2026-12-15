@@ -18,7 +18,7 @@ import {
 import { getClassMap } from '@molecule/app-ui'
 
 import type { AccordionItem as AccordionItemType, AccordionProps } from '../types.js'
-import { classOf, restAttrs, styleOf } from '../utilities/attrs.js'
+import { childProp, classOf, defaultChildren, restAttrs, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { renderIcon } from '../utilities/renderIcon.js'
 import { setDisplayName } from './displayName.js'
@@ -113,9 +113,10 @@ export const Accordion = defineComponent({
   name: 'MAccordion',
   inheritAttrs: false,
   props: {
+    children: childProp,
     items: {
       type: Array as PropType<AccordionItemType<string>[]>,
-      required: true,
+      default: () => [],
     },
     value: {
       type: [String, Array] as PropType<string | string[]>,
@@ -137,7 +138,7 @@ export const Accordion = defineComponent({
     disabled: Boolean,
   },
   emits: { change: (_value: string | string[]) => true },
-  setup(props, { attrs, emit, expose }) {
+  setup(props, { attrs, slots, emit, expose }) {
     const cm = getClassMap()
     const element = useElementRef<HTMLDivElement>(expose)
 
@@ -203,13 +204,16 @@ export const Accordion = defineComponent({
           'data-testid': props.testId,
           ...restAttrs(attrs),
         },
-        props.items.map((item) =>
-          h(AccordionItemComponent, {
-            key: item.value,
-            item,
-            disabled: props.disabled,
-          }),
-        ),
+        [
+          ...props.items.map((item) =>
+            h(AccordionItemComponent, {
+              key: item.value,
+              item,
+              disabled: props.disabled,
+            }),
+          ),
+          ...(defaultChildren(slots.default, props.children) ?? []),
+        ],
       )
   },
 })

@@ -16,6 +16,7 @@
   import ReactNode from './ReactNode.svelte'
 
   let {
+    children,
     ref = $bindable(null),
     items,
     value,
@@ -147,4 +148,5 @@
       <ReactNode node={activeItem.content} />
     </div>
   {/if}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children != null}{children}{/if}
 </div>

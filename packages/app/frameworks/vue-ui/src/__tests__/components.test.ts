@@ -123,7 +123,7 @@ const mockDefineComponent = vi.fn((opts: Record<string, unknown>) => {
   return {
     ...opts,
     setup: (props: unknown, context: Record<string, unknown>) =>
-      setup(props, { expose: mockExpose, ...context }),
+      setup(props, { attrs: {}, slots: {}, expose: mockExpose, ...context }),
   }
 })
 
@@ -4328,10 +4328,11 @@ describe('Accordion component', () => {
     expect(props).toHaveProperty('testId')
   })
 
-  it('should require items', async () => {
+  it('defaults items to an empty list for composed content', async () => {
     const { Accordion } = await import('../components/Accordion.js')
-    const props = Accordion.props as Record<string, { required?: boolean }>
-    expect(props.items.required).toBe(true)
+    const items = Accordion.props?.items as { required?: boolean; default: () => unknown[] }
+    expect(items.required).toBeUndefined()
+    expect(items.default()).toEqual([])
   })
 
   it('should have correct defaults', async () => {
@@ -4452,10 +4453,11 @@ describe('Dropdown components', () => {
     expect(props).toHaveProperty('width')
   })
 
-  it('should require items', async () => {
+  it('defaults items to an empty list for composed content', async () => {
     const { Dropdown } = await import('../components/Dropdown.js')
-    const props = Dropdown.props as Record<string, { required?: boolean }>
-    expect(props.items.required).toBe(true)
+    const items = Dropdown.props?.items as { required?: boolean; default: () => unknown[] }
+    expect(items.required).toBeUndefined()
+    expect(items.default()).toEqual([])
   })
 
   it('should have correct defaults', async () => {
@@ -4861,10 +4863,10 @@ describe('PageHeader component', () => {
     expect(props).toHaveProperty('testId')
   })
 
-  it('should require the title', async () => {
+  it('accepts a composed header without a title', async () => {
     const { PageHeader } = await import('../components/PageHeader.js')
-    const props = PageHeader.props as Record<string, { required?: boolean }>
-    expect(props.title.required).toBe(true)
+    const props = PageHeader.props as Record<string, unknown>
+    expect(props.title).toBe(String)
   })
 
   it('should render the title in an h1 inside the between/center row', async () => {

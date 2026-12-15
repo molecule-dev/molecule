@@ -34,4 +34,10 @@ export const uk: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorVerify': 'Перевірити та ввімкнути',
   'settings.revokeDeviceWarning': 'Доступ цього пристрою буде скасовано незабаром. Вийти?',
   'settings.signOutDevice': 'Вийти',
+  'settings.done': 'Готово',
+  'settings.failedToLogout': 'Не вдалося вийти.',
+  'settings.twoFactorPassword': 'Поточний пароль',
+  'settings.twoFactorRecoveryCodes':
+    'Збережіть ці коди відновлення в безпечному місці. Кожен код можна використати один раз.',
+  'settings.twoFactorRecoveryCodesTitle': 'Коди відновлення',
 }

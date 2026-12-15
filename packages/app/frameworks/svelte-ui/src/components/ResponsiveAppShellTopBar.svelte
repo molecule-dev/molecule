@@ -16,6 +16,7 @@
   import ReactNode from './ReactNode.svelte'
 
   let {
+    children,
     brand,
     actions,
     mobileOnly = false,
@@ -62,6 +63,7 @@
           ><IconGlyph name="menu" className={cm.iconMd} /></button
         >{/if}{#if brand}<div use:reactStyle={{ minWidth: 0 }}><ReactNode node={brand} /></div>{/if}
     </div>
+    {#if typeof children === 'function'}{@render children?.()}{:else if children != null}{children}{/if}
     {#if actions}<div class={cm.cn(cm.flex({ align: 'center', gap: 'sm' }), cm.shrink0)}>
         <ReactNode node={actions} />
       </div>{/if}

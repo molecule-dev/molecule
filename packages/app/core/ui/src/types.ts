@@ -879,6 +879,9 @@ export interface SpinnerProps extends BaseProps {
  * Props for the Avatar component.
  */
 export interface AvatarProps extends HTMLElementProps {
+  /** Content displayed inside the avatar alongside its image or fallback. */
+  children?: Children
+
   /**
    * Image source URL.
    */
@@ -1339,6 +1342,9 @@ export interface TabItem<T = string> {
  * Props for the Tabs component (switchable tabbed content panels).
  */
 export interface TabsProps<T = string> extends BaseProps {
+  /** Additional content displayed after the tab panels. */
+  children?: Children
+
   /**
    * Tab items.
    */
@@ -1408,10 +1414,13 @@ export interface AccordionItem<T = string> {
  * Props for the Accordion component.
  */
 export interface AccordionProps<T = string> extends BaseProps {
+  /** Additional content displayed after the accordion items. */
+  children?: Children
+
   /**
    * Accordion items.
    */
-  items: AccordionItem<T>[]
+  items?: AccordionItem<T>[]
 
   /**
    * Expanded item(s).
@@ -1484,6 +1493,9 @@ export interface TableColumn<T> {
  * Ref element: the `<table>`.
  */
 export interface TableProps<T> extends HTMLElementProps {
+  /** Additional content displayed below the table inside its container. */
+  children?: Children
+
   /**
    * Table data.
    */
@@ -1709,6 +1721,9 @@ export interface DropdownItem<T = string> {
  * Ref element: the `role="menu"` element, empty while closed (`testId` and `automationId` go to the trigger).
  */
 export interface DropdownProps<T = string> extends BaseProps {
+  /** Custom menu content displayed after any items while the menu is open. */
+  children?: Children
+
   /**
    * Dropdown trigger element.
    */
@@ -1717,7 +1732,7 @@ export interface DropdownProps<T = string> extends BaseProps {
   /**
    * Dropdown items.
    */
-  items: DropdownItem<T>[]
+  items?: DropdownItem<T>[]
 
   /**
    * Called when an item is selected.
@@ -1775,10 +1790,12 @@ export interface PageShellProps extends BaseProps {
 
 /** Props for the EmptyState component — shown when a list or section has no data. */
 export interface EmptyStateProps extends BaseProps {
+  /** Custom content displayed inside the empty state. */
+  children?: Children
   /** Icon or illustration to display. */
   icon?: Children
   /** Main heading text. */
-  title: string
+  title?: string
   /** Description text. */
   description?: string
   /** Primary action button (e.g., "Create first item"). */
@@ -1791,8 +1808,10 @@ export interface EmptyStateProps extends BaseProps {
 
 /** Props for the PageHeader component — consistent page title area. */
 export interface PageHeaderProps extends BaseProps {
+  /** Custom content displayed inside the header. */
+  children?: Children
   /** Page title. */
-  title: string
+  title?: string
   /** Page description. */
   description?: string
   /** Action buttons (e.g., "Create", "Export"). */

@@ -1,9 +1,21 @@
-import { type JSX, useEffect, useState } from 'react'
+import { type JSX, type ReactNode, useEffect, useState } from 'react'
 
 import { useHttpClient, useNavigate, useTranslation } from '@molecule/app-react'
 import { getClassMap } from '@molecule/app-ui'
 import { Button, Flex } from '@molecule/app-ui-react'
 import { Box, Text } from '@molecule/app-ui-react/elements'
+
+/** Props for {@link BillingSection}. */
+export interface BillingSectionProps {
+  /** Fallback plan label when the billing status is unavailable. */
+  plan?: string
+  /** The route to open when the user chooses Upgrade. */
+  upgradeTo: string
+  /** Additional content displayed after the plan row. */
+  children?: ReactNode
+  /** Classes applied to the section. */
+  className?: string
+}
 
 /**
  * Billing section — current plan + Upgrade button.
@@ -24,10 +36,9 @@ import { Box, Text } from '@molecule/app-ui-react/elements'
 export function BillingSection({
   plan,
   upgradeTo,
-}: {
-  plan?: string
-  upgradeTo: string
-}): JSX.Element {
+  children,
+  className,
+}: BillingSectionProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -57,7 +68,7 @@ export function BillingSection({
   }, [http])
 
   return (
-    <Box as="section">
+    <Box as="section" className={cm.cn(className) || undefined}>
       <Text as="h3" className={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
         {t('settings.billing', undefined, { defaultValue: 'Billing' })}
       </Text>
@@ -76,6 +87,7 @@ export function BillingSection({
           </Button>
         ) : null}
       </Flex>
+      {children}
     </Box>
   )
 }

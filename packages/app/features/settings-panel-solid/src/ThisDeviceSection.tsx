@@ -10,6 +10,8 @@ import { useDevice, useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 import { Flex } from '@molecule/app-ui-solid'
 
+import type { ThisDeviceSectionProps } from './types.js'
+
 /**
  * "This device" detail strip — OS, browser, online/offline.
  *
@@ -17,9 +19,10 @@ import { Flex } from '@molecule/app-ui-solid'
  * (`deviceInfo` and `isOnline()`), so the bonded device provider decides what
  * it shows. No side effects, no app-specific state.
  *
+ * @param props - Component props.
  * @returns The this-device settings section.
  */
-export function ThisDeviceSection(): JSX.Element {
+export function ThisDeviceSection(props: ThisDeviceSectionProps = {}): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
   const { deviceInfo, isOnline } = useDevice()
@@ -32,7 +35,7 @@ export function ThisDeviceSection(): JSX.Element {
       ? t('settings.online', undefined, { defaultValue: 'Online' })
       : t('settings.offline', undefined, { defaultValue: 'Offline' })
   return (
-    <section>
+    <section class={props.className ? cm.cn(props.className) : undefined}>
       <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
         {t('settings.thisDevice', undefined, { defaultValue: 'This Device' })}
       </h3>
@@ -61,6 +64,7 @@ export function ThisDeviceSection(): JSX.Element {
           <dd>{network()}</dd>
         </Flex>
       </dl>
+      {props.children}
     </section>
   )
 }

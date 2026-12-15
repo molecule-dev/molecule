@@ -21,7 +21,7 @@ import type { ModalProps, ModalSize, OverlayTarget } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { toChildArray, useTranslation } from '@molecule/app-vue'
 
-import { childProp, classOf, restAttrs, styleOf } from '../utilities/attrs.js'
+import { childProp, classOf, defaultChildren, restAttrs, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { renderIcon } from '../utilities/renderIcon.js'
 import { setDisplayName } from './displayName.js'
@@ -55,6 +55,7 @@ export const Modal = defineComponent({
   name: 'MModal',
   inheritAttrs: false,
   props: {
+    children: childProp,
     open: {
       type: Boolean,
       required: true,
@@ -200,7 +201,7 @@ export const Modal = defineComponent({
                       closeButton(cm.dialogClose),
                     ])
                   : closeButton(cm.dialogCloseFloating),
-                h('div', { class: cm.dialogBody }, slots.default?.()),
+                h('div', { class: cm.dialogBody }, defaultChildren(slots.default, props.children)),
                 !!footer && h('div', { class: cm.dialogFooter }, footer),
               ],
             ),

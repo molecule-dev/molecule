@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 
 import type { UserProfile } from '@molecule/app-auth'
@@ -15,6 +15,10 @@ export interface TwoFactorSetup {
   secret?: string
 }
 
+interface TwoFactorResult {
+  recoveryCodes?: string[]
+}
+
 /** Reads the value supplied by the input in either renderer. */
 function inputValue(event: KitEvent): string {
   const target = event.target
@@ -28,6 +32,18 @@ export interface AuthSectionProps {
    * (no `POST /users/:id/verify-two-factor` route). Default true.
    */
   twoFactor?: boolean
+  /**
+   * Require the current password alongside the authenticator code on enable or
+   * disable. The app's verify-two-factor endpoint must validate the password.
+   * Defaults to false.
+   */
+  requirePasswordForTwoFactor?: boolean
+  /** Receives the server's response body after successful enrollment. */
+  onTwoFactorEnabled?: (result: unknown) => void
+  /** Additional content displayed after the authentication controls. */
+  children?: ReactNode
+  /** Classes applied to the section. */
+  className?: string
 }
 
 /**
@@ -51,7 +67,13 @@ export interface AuthSectionProps {
  * @param props.twoFactor - Show the two-factor row (default true).
  * @returns The section, or null for an OAuth-only user.
  */
-export function AuthSection({ twoFactor = true }: AuthSectionProps = {}): JSX.Element | null {
+export function AuthSection({
+  twoFactor = true,
+  requirePasswordForTwoFactor = false,
+  onTwoFactorEnabled,
+  children,
+  className,
+}: AuthSectionProps = {}): JSX.Element | null {
   const cm = getClassMap()
   const { t } = useTranslation()
   const { user } = useAuth<UserProfile>()
@@ -65,9 +87,11 @@ export function AuthSection({ twoFactor = true }: AuthSectionProps = {}): JSX.El
   const userId = user?.id
   const isOauthOnly = Boolean(user?.oauthServer)
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false)
-  const [tfModal, setTfModal] = useState<null | 'enable' | 'disable'>(null)
+  const [tfModal, setTfModal] = useState<null | 'enable' | 'disable' | 'recovery'>(null)
   const [tfSetup, setTfSetup] = useState<TwoFactorSetup | null>(null)
   const [tfToken, setTfToken] = useState('')
+  const [tfPassword, setTfPassword] = useState('')
+  const [recoveryCodes, setRecoveryCodes] = useState<string[]>([])
   const [tfLoading, setTfLoading] = useState(false)
   const [tfError, setTfError] = useState('')
 
@@ -100,6 +124,8 @@ export function AuthSection({ twoFactor = true }: AuthSectionProps = {}): JSX.El
     setTfModal(null)
     setTfSetup(null)
     setTfToken('')
+    setTfPassword('')
+    setRecoveryCodes([])
     setTfError('')
   }
 
@@ -127,21 +153,36 @@ export function AuthSection({ twoFactor = true }: AuthSectionProps = {}): JSX.El
   }
 
   const submitTf = async (action: 'enable' | 'disable'): Promise<void> => {
-    if (!userId) return
+    if (!userId || tfLoading || !tfToken || (requirePasswordForTwoFactor && !tfPassword)) return
     setTfError('')
     setTfLoading(true)
+    let result: TwoFactorResult | undefined
     try {
-      await http.post(`/api/users/${userId}/verify-two-factor`, { action, token: tfToken })
+      const response = await http.post<TwoFactorResult>(`/api/users/${userId}/verify-two-factor`, {
+        action,
+        token: tfToken,
+        ...(requirePasswordForTwoFactor ? { password: tfPassword } : {}),
+      })
+      result = response && 'data' in response ? response.data : response
       setTwoFactorEnabled(action === 'enable')
       closeTf()
+      if (action === 'enable' && Array.isArray(result?.recoveryCodes)) {
+        const codes = [...new Set(result.recoveryCodes.filter((code) => typeof code === 'string'))]
+        if (codes.length) {
+          setRecoveryCodes(codes)
+          setTfModal('recovery')
+        }
+      }
     } catch (err) {
       setTfError(
         serverErrorMessage(err) ??
           t('settings.twoFactorInvalidCode', undefined, { defaultValue: 'Invalid code' }),
       )
+      return
     } finally {
       setTfLoading(false)
     }
+    if (action === 'enable') onTwoFactorEnabled?.(result)
   }
 
   const handleChangePassword = async (e: KitEvent): Promise<void> => {
@@ -159,7 +200,7 @@ export function AuthSection({ twoFactor = true }: AuthSectionProps = {}): JSX.El
 
   return (
     <>
-      <Box as="section">
+      <Box as="section" className={cm.cn(className) || undefined}>
         <Text as="h3" className={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
           {t('settings.authentication', undefined, { defaultValue: 'Authentication' })}
         </Text>
@@ -206,6 +247,7 @@ export function AuthSection({ twoFactor = true }: AuthSectionProps = {}): JSX.El
             </Flex>
           )}
         </Box>
+        {children}
       </Box>
 
       <Modal
@@ -272,13 +314,17 @@ export function AuthSection({ twoFactor = true }: AuthSectionProps = {}): JSX.El
           open={tfModal !== null}
           onClose={closeTf}
           title={
-            tfModal === 'disable'
-              ? t('settings.twoFactorDisableTitle', undefined, {
-                  defaultValue: 'Disable two-factor authentication',
+            tfModal === 'recovery'
+              ? t('settings.twoFactorRecoveryCodesTitle', undefined, {
+                  defaultValue: 'Recovery codes',
                 })
-              : t('settings.twoFactorEnableTitle', undefined, {
-                  defaultValue: 'Enable two-factor authentication',
-                })
+              : tfModal === 'disable'
+                ? t('settings.twoFactorDisableTitle', undefined, {
+                    defaultValue: 'Disable two-factor authentication',
+                  })
+                : t('settings.twoFactorEnableTitle', undefined, {
+                    defaultValue: 'Enable two-factor authentication',
+                  })
           }
         >
           {tfError && (
@@ -315,7 +361,29 @@ export function AuthSection({ twoFactor = true }: AuthSectionProps = {}): JSX.El
               ) : null}
             </Box>
           ) : null}
-          {(tfModal === 'disable' || tfSetup) && (
+          {tfModal === 'recovery' && (
+            <Box as="div" className={cm.stack(4)}>
+              <Text as="p" className={cm.cn(cm.textSize('sm'), cm.textMuted)}>
+                {t('settings.twoFactorRecoveryCodes', undefined, {
+                  defaultValue:
+                    'Save these recovery codes somewhere safe. Each code can be used once.',
+                })}
+              </Text>
+              <Box as="ul" role="list" className={cm.stack(1)}>
+                {recoveryCodes.map((code) => (
+                  <Box as="li" key={code}>
+                    <Text as="code" className={cm.textSize('sm')}>
+                      {code}
+                    </Text>
+                  </Box>
+                ))}
+              </Box>
+              <Button fullWidth onClick={closeTf} data-mol-id="two-factor-recovery-done">
+                {t('settings.done', undefined, { defaultValue: 'Done' })}
+              </Button>
+            </Box>
+          )}
+          {(tfModal === 'disable' || (tfModal === 'enable' && tfSetup)) && (
             <FormArea
               as="form"
               onSubmit={(e) => {
@@ -337,6 +405,24 @@ export function AuthSection({ twoFactor = true }: AuthSectionProps = {}): JSX.El
                   required
                 />
               </Box>
+              {requirePasswordForTwoFactor && (
+                <Box as="div">
+                  <Text as="label" htmlFor="tf-password" className={cm.formLabel}>
+                    {t('settings.twoFactorPassword', undefined, {
+                      defaultValue: 'Current password',
+                    })}
+                  </Text>
+                  <Input
+                    id="tf-password"
+                    type="password"
+                    value={tfPassword}
+                    onChange={(e) => setTfPassword(inputValue(e))}
+                    autoComplete="current-password"
+                    required
+                    data-mol-id="two-factor-password"
+                  />
+                </Box>
+              )}
               <Button
                 type="submit"
                 color={tfModal === 'disable' ? 'error' : undefined}

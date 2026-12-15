@@ -20,6 +20,7 @@ import { getClassMap } from '@molecule/app-ui'
 import { Flex, Switch } from '@molecule/app-ui-angular'
 
 import { ControlledSwitchSync } from './controlled-switch.js'
+import type { AppearanceSectionProps } from './types.js'
 
 /**
  * AppearanceSection component.
@@ -41,6 +42,8 @@ import { ControlledSwitchSync } from './controlled-switch.js'
   selector: 'section[mol-settings-appearance]',
   standalone: true,
   imports: [Flex, Switch],
+  inputs: ['className'],
+  host: { '[class]': 'cm.cn(className)' },
   template: `<h3 [class]="cm.cn(cm.sectionHeading, cm.sp('mb', 3))">
       {{ t('settings.appearance', undefined, { defaultValue: 'Appearance' }) }}
     </h3>
@@ -56,9 +59,13 @@ import { ControlledSwitchSync } from './controlled-switch.js'
         (change)="theme.toggleTheme()"
         [size]="'sm'"
       ></mol-switch>
-    </div>`,
+    </div>
+    <ng-content></ng-content>`,
 })
-export class AppearanceSection implements AfterViewInit {
+export class AppearanceSection implements AfterViewInit, AppearanceSectionProps {
+  /** Additional classes on the section root. */
+  className?: string
+
   /** The theme bond's state and actions. */
   protected readonly theme = useTheme()
 

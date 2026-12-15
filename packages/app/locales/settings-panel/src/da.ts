@@ -35,4 +35,10 @@ export const da: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'Denne enheds adgang vil snart blive tilbagekaldt. Vil du logge den ud?',
   'settings.signOutDevice': 'Log ud',
+  'settings.done': 'Færdig',
+  'settings.failedToLogout': 'Kunne ikke logge ud.',
+  'settings.twoFactorPassword': 'Nuværende adgangskode',
+  'settings.twoFactorRecoveryCodes':
+    'Gem disse gendannelseskoder et sikkert sted. Hver kode kan bruges én gang.',
+  'settings.twoFactorRecoveryCodesTitle': 'Gendannelseskoder',
 }

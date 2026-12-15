@@ -34,6 +34,7 @@ import React, {
 } from 'react'
 
 import { useAuth, useLocation, useTranslation } from '@molecule/app-react'
+import { slot } from '@molecule/app-react/render'
 import type { ElementHandle } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { Box, Pressable, Text } from '@molecule/app-ui-react/elements'
@@ -165,6 +166,8 @@ export function UserMenuPopover({
  * Props for {@link UserMenuPopoverTrigger}.
  */
 export interface UserMenuPopoverTriggerProps {
+  /** Trigger content in place of the account summary. */
+  children?: ReactNode
   /** i18n key for the trigger's aria-label. Default: `'userMenu.open'`. */
   ariaLabelKey?: string
   /** Fallback aria-label if the i18n key is missing. Default: `'Open user menu'`. */
@@ -183,6 +186,7 @@ export interface UserMenuPopoverTriggerProps {
  * @returns The popover trigger button.
  */
 export function UserMenuPopoverTrigger({
+  children,
   ariaLabelKey = 'userMenu.open',
   ariaLabelDefault = 'Open user menu',
   dataMolId = 'user-menu',
@@ -214,46 +218,50 @@ export function UserMenuPopoverTrigger({
         className,
       )}
     >
-      <Text
-        as="span"
-        aria-hidden="true"
-        className={cm.cn(
-          cm.w(10),
-          cm.h(10),
-          cm.roundedFull,
-          cm.flex({ align: 'center', justify: 'center' }),
-          cm.textSize('sm'),
-          cm.fontWeight('bold'),
-          cm.shrink0,
-        )}
-        webStyle={{
-          backgroundColor: 'var(--color-primary)',
-          color: 'var(--color-on-primary, #ffffff)',
-        }}
-      >
-        {getInitials(displayName)}
-      </Text>
-      <Box as="span" className={cm.cn(cm.flex1, cm.minW(0))}>
-        <Text
-          as="span"
-          className={cm.cn(
-            cm.textSize('sm'),
-            cm.fontWeight('semibold'),
-            cm.displayBlock,
-            cm.textTruncate,
-          )}
-        >
-          {displayName}
-        </Text>
-        {email ? (
+      {slot(children) ?? (
+        <>
           <Text
             as="span"
-            className={cm.cn(cm.textSize('xs'), cm.displayBlock, cm.textTruncate, cm.textMuted)}
+            aria-hidden="true"
+            className={cm.cn(
+              cm.w(10),
+              cm.h(10),
+              cm.roundedFull,
+              cm.flex({ align: 'center', justify: 'center' }),
+              cm.textSize('sm'),
+              cm.fontWeight('bold'),
+              cm.shrink0,
+            )}
+            webStyle={{
+              backgroundColor: 'var(--color-primary)',
+              color: 'var(--color-on-primary, #ffffff)',
+            }}
           >
-            {email}
+            {getInitials(displayName)}
           </Text>
-        ) : null}
-      </Box>
+          <Box as="span" className={cm.cn(cm.flex1, cm.minW(0))}>
+            <Text
+              as="span"
+              className={cm.cn(
+                cm.textSize('sm'),
+                cm.fontWeight('semibold'),
+                cm.displayBlock,
+                cm.textTruncate,
+              )}
+            >
+              {displayName}
+            </Text>
+            {email ? (
+              <Text
+                as="span"
+                className={cm.cn(cm.textSize('xs'), cm.displayBlock, cm.textTruncate, cm.textMuted)}
+              >
+                {email}
+              </Text>
+            ) : null}
+          </Box>
+        </>
+      )}
     </Pressable>
   )
 }
@@ -358,6 +366,8 @@ export function useUserMenuPopoverClose(): () => void {
  * Props for {@link UserMenuPopoverSignOut}.
  */
 export interface UserMenuPopoverSignOutProps {
+  /** Button content in place of the sign-out label. */
+  children?: ReactNode
   /** i18n key for the button label. Default: `'userMenu.signOut'`. */
   labelKey?: string
   /** Fallback label if the i18n key is missing. Default: `'Sign out'`. */
@@ -376,6 +386,7 @@ export interface UserMenuPopoverSignOutProps {
  * @returns The sign-out button.
  */
 export function UserMenuPopoverSignOut({
+  children,
   labelKey = 'userMenu.signOut',
   labelDefault = 'Sign out',
   dataMolId = 'user-menu-sign-out',
@@ -413,7 +424,7 @@ export function UserMenuPopoverSignOut({
         className,
       )}
     >
-      {t(labelKey, {}, { defaultValue: labelDefault })}
+      {slot(children) ?? t(labelKey, {}, { defaultValue: labelDefault })}
     </Pressable>
   )
 }

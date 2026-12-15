@@ -36,4 +36,10 @@ export const tr: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'Bu cihazın erişimi kısa süre içinde iptal edilecektir. Oturumu kapatmak ister misiniz?',
   'settings.signOutDevice': 'oturumu Kapat',
+  'settings.done': 'Tamamlamak',
+  'settings.failedToLogout': 'Oturum kapatma başarısız oldu.',
+  'settings.twoFactorPassword': 'Mevcut Şifre',
+  'settings.twoFactorRecoveryCodes':
+    'Bu kurtarma kodlarını güvenli bir yere kaydedin. Her kod yalnızca bir kez kullanılabilir.',
+  'settings.twoFactorRecoveryCodesTitle': 'Kurtarma kodları',
 }

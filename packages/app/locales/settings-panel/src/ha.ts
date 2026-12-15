@@ -34,4 +34,10 @@ export const ha: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorVerify': 'Tabbatar & kunna',
   'settings.revokeDeviceWarning': "Za a soke damar shiga wannan na'urar nan ba da jimawa ba. Fita?",
   'settings.signOutDevice': 'Fita daga',
+  'settings.done': 'An gama',
+  'settings.failedToLogout': 'An kasa fitar da sanarwa.',
+  'settings.twoFactorPassword': 'Kalmar shiga na halin yanzu',
+  'settings.twoFactorRecoveryCodes':
+    'Ajiye waɗannan lambobin dawo da su a wani wuri mai aminci. Ana iya amfani da kowace lambar sau ɗaya.',
+  'settings.twoFactorRecoveryCodesTitle': 'Lambobin dawo da su',
 }

@@ -59,6 +59,7 @@ export interface AngularTableColumn extends Omit<TableColumn<Record<string, unkn
   hostDirectives: [MolPlacement],
   imports: [MolIconSvg, MolTemplateOutlet, Spinner],
   inputs: [
+    'children',
     'data',
     'columns',
     'rowKey',
@@ -154,9 +155,17 @@ export interface AngularTableColumn extends Omit<TableColumn<Record<string, unkn
           }
         }
       </tbody>
-    </table>`,
+    </table>
+    <ng-content>
+      @if (children != null) {
+        <ng-container [molTemplateOutlet]="asTemplate(children)"></ng-container
+        >{{ nodeText(children) }}
+      }
+    </ng-content>`,
 })
 export class Table implements AfterViewInit, AfterViewChecked, HasElement<HTMLTableElement> {
+  /** Content supplied as an input when the consumer projects no children. */
+  children?: unknown
   /** The rows. */
   data: Record<string, unknown>[] = []
   /** The columns. */

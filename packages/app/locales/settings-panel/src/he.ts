@@ -34,4 +34,9 @@ export const he: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorVerify': 'אימות והפעלה',
   'settings.revokeDeviceWarning': 'גישת המכשיר תבוטל בקרוב. האם להתנתק?',
   'settings.signOutDevice': 'יציאה',
+  'settings.done': 'נַעֲשָׂה',
+  'settings.failedToLogout': 'היציאה נכשלה.',
+  'settings.twoFactorPassword': 'סיסמה נוכחית',
+  'settings.twoFactorRecoveryCodes': 'שמור את קודי השחזור במקום בטוח. ניתן להשתמש בכל קוד פעם אחת.',
+  'settings.twoFactorRecoveryCodesTitle': 'קודי שחזור',
 }

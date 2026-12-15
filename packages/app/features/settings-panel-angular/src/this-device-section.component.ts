@@ -11,6 +11,8 @@ import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { Flex } from '@molecule/app-ui-angular'
 
+import type { ThisDeviceSectionProps } from './types.js'
+
 /**
  * ThisDeviceSection component.
  *
@@ -30,6 +32,8 @@ import { Flex } from '@molecule/app-ui-angular'
   selector: 'section[mol-settings-this-device]',
   standalone: true,
   imports: [Flex],
+  inputs: ['className'],
+  host: { '[class]': 'cm.cn(className)' },
   template: `<h3 [class]="cm.cn(cm.sectionHeading, cm.sp('mb', 3))">
       {{ t('settings.thisDevice', undefined, { defaultValue: 'This Device' }) }}
     </h3>
@@ -52,9 +56,13 @@ import { Flex } from '@molecule/app-ui-angular'
         </dt>
         <dd>{{ networkLabel() }}</dd>
       </div>
-    </dl>`,
+    </dl>
+    <ng-content></ng-content>`,
 })
-export class ThisDeviceSection {
+export class ThisDeviceSection implements ThisDeviceSectionProps {
+  /** Additional classes on the section root. */
+  className?: string
+
   /** The bonded device provider's info (read once, like React's memoized hook). */
   protected readonly device = useDevice()
 

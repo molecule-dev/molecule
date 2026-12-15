@@ -35,4 +35,10 @@ export const nb: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'Tilgangen til denne enheten vil snart bli tilbakekalt. Vil du logge den ut?',
   'settings.signOutDevice': 'Logg ut',
+  'settings.done': 'Ferdig',
+  'settings.failedToLogout': 'Kunne ikke logge ut.',
+  'settings.twoFactorPassword': 'Nåværende passord',
+  'settings.twoFactorRecoveryCodes':
+    'Lagre disse gjenopprettingskodene et trygt sted. Hver kode kan brukes én gang.',
+  'settings.twoFactorRecoveryCodesTitle': 'Gjenopprettingskoder',
 }

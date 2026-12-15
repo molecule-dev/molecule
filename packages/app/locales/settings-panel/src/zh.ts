@@ -33,4 +33,9 @@ export const zh: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorVerify': '验证并启用',
   'settings.revokeDeviceWarning': '此设备的访问权限即将被撤销。是否退出登录？',
   'settings.signOutDevice': '登出',
+  'settings.done': '完毕',
+  'settings.failedToLogout': '登出失败。',
+  'settings.twoFactorPassword': '当前密码',
+  'settings.twoFactorRecoveryCodes': '请将这些恢复代码保存在安全的地方。每个代码只能使用一次。',
+  'settings.twoFactorRecoveryCodesTitle': '恢复代码',
 }

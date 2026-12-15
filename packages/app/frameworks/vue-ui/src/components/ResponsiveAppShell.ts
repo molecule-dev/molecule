@@ -28,7 +28,7 @@ import { OverlayLayer } from '@molecule/app-overlay-dom'
 import { getClassMap } from '@molecule/app-ui'
 import { useLocation, useTranslation } from '@molecule/app-vue'
 
-import { childProp, classOf, nodeProp, styleOf } from '../utilities/attrs.js'
+import { childProp, classOf, defaultChildren, nodeProp, styleOf } from '../utilities/attrs.js'
 import { renderIcon } from '../utilities/renderIcon.js'
 
 /** The fleet-wide responsive breakpoint, as a `matchMedia` query. */
@@ -161,6 +161,8 @@ let nextShellInstanceId = 0
  * Props for the {@link ResponsiveAppShell} root.
  */
 export interface ResponsiveAppShellProps {
+  /** Content for the default slot. */
+  children?: VNodeChild
   /**
    * Sidebar (and drawer) width: `'sm'` (208px), `'md'` (240px, default),
    * `'lg'` (256px) or an exact pixel number.
@@ -189,6 +191,7 @@ const ResponsiveAppShellBase = defineComponent({
   name: 'MResponsiveAppShell',
   inheritAttrs: false,
   props: {
+    children: childProp,
     sidebarWidth: [String, Number] as PropType<ShellSidebarWidth>,
     className: String,
     dataMolId: {
@@ -266,7 +269,7 @@ const ResponsiveAppShellBase = defineComponent({
           style: { flexDirection: isDesktop.value ? 'row' : 'column' },
           'data-mol-id': props.dataMolId,
         },
-        slots.default?.(),
+        defaultChildren(slots.default, props.children),
       )
   },
 })
@@ -275,6 +278,8 @@ const ResponsiveAppShellBase = defineComponent({
  * Props for the {@link ResponsiveAppShellTopBar} sub-component.
  */
 export interface ResponsiveAppShellTopBarProps {
+  /** Content between the brand and actions. */
+  children?: VNodeChild
   /**
    * Brand/title node, rendered after the menu trigger — typically a link with
    * the app name or logo. The shell wraps it in a flex row; style the node
@@ -311,6 +316,7 @@ export const ResponsiveAppShellTopBar = defineComponent({
   name: 'MResponsiveAppShellTopBar',
   inheritAttrs: false,
   props: {
+    children: childProp,
     brand: childProp,
     actions: childProp,
     mobileOnly: {
@@ -395,6 +401,7 @@ export const ResponsiveAppShellTopBar = defineComponent({
               brand ? h('div', { style: { minWidth: 0 } }, brand) : null,
             ],
           ),
+          ...(defaultChildren(slots.default, props.children) ?? []),
           actions
             ? h(
                 'div',
@@ -412,6 +419,8 @@ export const ResponsiveAppShellTopBar = defineComponent({
  * Props for the {@link ResponsiveAppShellSidebar} sub-component.
  */
 export interface ResponsiveAppShellSidebarProps {
+  /** Content for the default slot. */
+  children?: VNodeChild
   /**
    * Accessible name for the sidebar's `<nav>` landmark. Defaults to the
    * `appShell.primaryNav` translation (English fallback `"Primary
@@ -444,6 +453,7 @@ export const ResponsiveAppShellSidebar = defineComponent({
   name: 'MResponsiveAppShellSidebar',
   inheritAttrs: false,
   props: {
+    children: childProp,
     navLabel: String,
     footer: childProp,
     className: String,
@@ -492,7 +502,7 @@ export const ResponsiveAppShellSidebar = defineComponent({
           h(
             'nav',
             { 'aria-label': resolvedNavLabel, class: cm.cn(cm.flex1, cm.stack(1)) },
-            slots.default?.(),
+            defaultChildren(slots.default, props.children),
           ),
           footer
             ? h(
@@ -518,6 +528,8 @@ export const ResponsiveAppShellSidebar = defineComponent({
  * Props for the {@link ResponsiveAppShellDrawer} sub-component.
  */
 export interface ResponsiveAppShellDrawerProps {
+  /** Content for the default slot. */
+  children?: VNodeChild
   /**
    * Header row content (typically the brand), rendered next to the close
    * button.
@@ -560,6 +572,7 @@ export const ResponsiveAppShellDrawer = defineComponent({
   name: 'MResponsiveAppShellDrawer',
   inheritAttrs: false,
   props: {
+    children: childProp,
     header: childProp,
     navLabel: String,
     footer: childProp,
@@ -709,7 +722,7 @@ export const ResponsiveAppShellDrawer = defineComponent({
                 h(
                   'nav',
                   { 'aria-label': resolvedNavLabel, class: cm.cn(cm.flex1, cm.stack(1)) },
-                  slots.default?.(),
+                  defaultChildren(slots.default, props.children),
                 ),
                 footer
                   ? h(
@@ -738,6 +751,8 @@ export const ResponsiveAppShellDrawer = defineComponent({
  * Props for the {@link ResponsiveAppShellContent} sub-component.
  */
 export interface ResponsiveAppShellContentProps {
+  /** Content for the default slot. */
+  children?: VNodeChild
   /** Extra classes on the `<main>`. */
   className?: string
   /** Inline styles on the `<main>` (rarely needed — layout is owned). */
@@ -760,6 +775,7 @@ export const ResponsiveAppShellContent = defineComponent({
   name: 'MResponsiveAppShellContent',
   inheritAttrs: false,
   props: {
+    children: childProp,
     className: String,
     style: [String, Object] as PropType<ResponsiveAppShellContentProps['style']>,
     dataMolId: {
@@ -786,7 +802,7 @@ export const ResponsiveAppShellContent = defineComponent({
           'data-mol-id': props.dataMolId,
           'data-testid': props.testId,
         },
-        slots.default?.(),
+        defaultChildren(slots.default, props.children),
       )
     }
   },

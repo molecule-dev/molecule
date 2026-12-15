@@ -4,6 +4,13 @@ import type { TextStyle, ViewStyle } from 'react-native'
 
 import type * as UI from '@molecule/app-ui'
 
+export type {
+  ReactAccordionProps as AccordionProps,
+  ReactAvatarProps as AvatarProps,
+  ReactTableProps as TableProps,
+  ReactTabsProps as TabsProps,
+} from '@molecule/app-react-ui-kit-components'
+
 type WebHandler = Extract<keyof UI.HTMLElementProps, `on${string}`> | 'onChange' | 'onInput'
 
 /** Exposes the supported notifications and rejects web handlers even in spread props. */
@@ -15,8 +22,10 @@ type NativeControlProps<Props, Notification extends WebHandler = never> = Omit<
 }
 
 /** Gives framework-neutral content slots their React rendering contract. */
-type Slots<Props, Name extends keyof Props> = {
+type Slots<Props, Name extends string> = {
   [Key in keyof Props]: Key extends Name ? ReactNode : Props[Key]
+} & {
+  [Key in Exclude<Name, keyof Props>]?: ReactNode
 }
 
 type ViewProps<Props extends { style?: UI.CSSProperties }> = Omit<Props, 'style'> & {
@@ -43,8 +52,11 @@ export type SpacerProps = ViewProps<UI.SpacerProps>
 export type SkeletonProps = Omit<UI.SkeletonProps, 'width' | 'height'> &
   Pick<ViewStyle, 'width' | 'height'>
 /** Dropdown with a React trigger, option labels and icons. */
-export type DropdownProps<T = string> = Omit<Slots<UI.DropdownProps<T>, 'trigger'>, 'items'> & {
-  items: Slots<UI.DropdownItem<T>, 'icon' | 'label'>[]
+export type DropdownProps<T = string> = Omit<
+  Slots<UI.DropdownProps<T>, 'children' | 'trigger'>,
+  'items'
+> & {
+  items?: Slots<UI.DropdownItem<T>, 'icon' | 'label'>[]
 }
 
 /** Native button props. `onClick` signals activation. */

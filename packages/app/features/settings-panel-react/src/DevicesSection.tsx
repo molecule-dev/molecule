@@ -39,6 +39,10 @@ async function fetchDevices(http: HttpClient): Promise<Device[] | null> {
 
 /** Props for {@link DevicesSection}. */
 export interface DevicesSectionProps {
+  /** Additional content displayed after the device list. */
+  children?: ReactNode
+  /** Classes applied to the section. */
+  className?: string
   /**
    * Custom trailing element per device row, replacing the built-in revoke
    * control. Render nothing to suppress the control entirely.
@@ -62,7 +66,11 @@ export interface DevicesSectionProps {
  * `renderRowIcon` callback (which then replaces the built-in revoke
  * control); pass `() => null` to suppress it entirely.
  */
-export function DevicesSection({ renderRowIcon }: DevicesSectionProps = {}): JSX.Element {
+export function DevicesSection({
+  renderRowIcon,
+  children,
+  className,
+}: DevicesSectionProps = {}): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
   const http = useHttpClient()
@@ -144,7 +152,7 @@ export function DevicesSection({ renderRowIcon }: DevicesSectionProps = {}): JSX
   }
 
   return (
-    <Box as="section">
+    <Box as="section" className={cm.cn(className) || undefined}>
       <Flex align="center" gap="sm" className={cm.sp('mb', 3)}>
         <Text as="h3" className={cm.sectionHeading}>
           {t('settings.devices', undefined, { defaultValue: 'Devices' })}
@@ -190,6 +198,7 @@ export function DevicesSection({ renderRowIcon }: DevicesSectionProps = {}): JSX
           </Text>
         )
       )}
+      {children}
     </Box>
   )
 }

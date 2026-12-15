@@ -36,4 +36,10 @@ export const de: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'Die Zugriffsrechte dieses Geräts werden in Kürze gesperrt. Abmelden?',
   'settings.signOutDevice': 'Abmelden',
+  'settings.done': 'Erledigt',
+  'settings.failedToLogout': 'Abmeldung fehlgeschlagen.',
+  'settings.twoFactorPassword': 'Aktuelles Passwort',
+  'settings.twoFactorRecoveryCodes':
+    'Bewahren Sie diese Wiederherstellungscodes an einem sicheren Ort auf. Jeder Code kann nur einmal verwendet werden.',
+  'settings.twoFactorRecoveryCodesTitle': 'Wiederherstellungscodes',
 }

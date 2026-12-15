@@ -11,12 +11,16 @@ import { defineComponent, h, onMounted, type PropType, type Ref, ref, type VNode
 
 import { getClassMap } from '@molecule/app-ui'
 import { Button, Flex, Icon, Spinner } from '@molecule/app-ui-vue'
-import { useHttpClient, useTranslation } from '@molecule/app-vue'
+import { toChildArray, useHttpClient, useTranslation } from '@molecule/app-vue'
 
 import type { Device } from './types.js'
 
 /** Props for the `DevicesSection` component. */
 export interface DevicesSectionProps {
+  /** Content to render after the device list. */
+  children?: VNodeChild
+  /** Additional classes on the section root. */
+  className?: string
   /**
    * Custom trailing element per device row, replacing the built-in revoke
    * control. Render nothing to suppress the control entirely.
@@ -45,6 +49,8 @@ export interface DevicesSectionProps {
 export const DevicesSection = defineComponent({
   name: 'DevicesSection',
   props: {
+    children: null,
+    className: String,
     /**
      * Replaces each row's built-in trailing control with the node it returns
      * for that device (`() => null` suppresses the control entirely).
@@ -55,7 +61,7 @@ export const DevicesSection = defineComponent({
       default: undefined,
     },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const http = useHttpClient()
@@ -153,7 +159,7 @@ export const DevicesSection = defineComponent({
     }
 
     return (): VNodeChild =>
-      h('section', [
+      h('section', { class: props.className ? cm.cn(props.className) : undefined }, [
         h(Flex, { align: 'center', gap: 'sm', className: cm.sp('mb', 3) }, () => [
           h('h3', { class: cm.sectionHeading }, [
             t('settings.devices', undefined, { defaultValue: 'Devices' }),
@@ -207,6 +213,7 @@ export const DevicesSection = defineComponent({
                 t('settings.noDevices', undefined, { defaultValue: 'No devices found' }),
               ])
             : null,
+        ...toChildArray(slots.default ? slots.default() : props.children),
       ])
   },
 })

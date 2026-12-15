@@ -34,4 +34,10 @@ export const lv: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorVerify': 'Verificēt un iespējot',
   'settings.revokeDeviceWarning': 'Šīs ierīces piekļuve drīz tiks atsaukta. Vai izrakstīties?',
   'settings.signOutDevice': 'Izrakstīties',
+  'settings.done': 'Pabeigts',
+  'settings.failedToLogout': 'Neizdevās izrakstīties.',
+  'settings.twoFactorPassword': 'Pašreizējā parole',
+  'settings.twoFactorRecoveryCodes':
+    'Saglabājiet šos atkopšanas kodus drošā vietā. Katru kodu var izmantot vienu reizi.',
+  'settings.twoFactorRecoveryCodesTitle': 'Atkopšanas kodi',
 }

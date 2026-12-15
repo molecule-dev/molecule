@@ -34,4 +34,10 @@ export const fa: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorVerify': 'تأیید و فعال کردن',
   'settings.revokeDeviceWarning': 'دسترسی این دستگاه به زودی لغو خواهد شد. از سیستم خارج شوید؟',
   'settings.signOutDevice': 'خروج از سیستم',
+  'settings.done': 'انجام شد',
+  'settings.failedToLogout': 'خروج از سیستم ناموفق بود.',
+  'settings.twoFactorPassword': 'رمز عبور فعلی',
+  'settings.twoFactorRecoveryCodes':
+    'این کدهای بازیابی را در جایی امن ذخیره کنید. هر کد فقط یک بار قابل استفاده است.',
+  'settings.twoFactorRecoveryCodesTitle': 'کدهای بازیابی',
 }

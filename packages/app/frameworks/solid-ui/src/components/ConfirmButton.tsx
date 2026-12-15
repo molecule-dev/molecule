@@ -16,7 +16,7 @@ import {
 } from 'solid-js'
 
 import { OverlayLayer } from '@molecule/app-overlay-dom'
-import { useTranslation } from '@molecule/app-solid'
+import { ResolveNode, useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 
 import type { ButtonProps } from '../types.js'
@@ -27,7 +27,7 @@ import { reactDomProps, toStyleProps, type WithRef } from '../utilities/dom.js'
  */
 export interface ConfirmButtonProps extends Omit<
   ButtonProps,
-  'onClick' | 'children' | 'loading' | 'loadingText' | 'type'
+  'onClick' | 'loading' | 'loadingText' | 'type'
 > {
   /**
    * Fired ONLY on the confirming (second) click — i.e. when the action
@@ -44,7 +44,8 @@ export interface ConfirmButtonProps extends Omit<
    */
   onError?: (error: unknown) => void
   /** Visible label in the idle (armed-to-be-clicked) state. */
-  label: JSX.Element
+  label?: JSX.Element
+
   /**
    * Visible label in the armed state — the "click again to confirm" step.
    * Defaults to a localized "Confirm?" via the i18n bond.
@@ -82,6 +83,7 @@ export const ConfirmButton: Component<WithRef<ConfirmButtonProps, HTMLButtonElem
     'onConfirm',
     'onError',
     'label',
+    'children',
     'confirmLabel',
     'pendingLabel',
     'confirmAriaLabel',
@@ -173,11 +175,19 @@ export const ConfirmButton: Component<WithRef<ConfirmButtonProps, HTMLButtonElem
     t('confirmButton.pending', {}, { defaultValue: 'Working…' })
 
   const visibleLabel = (): JSX.Element =>
-    phase() === 'pending'
-      ? (local.pendingLabel ?? defaultPendingText())
-      : phase() === 'armed'
-        ? (local.confirmLabel ?? defaultConfirmText())
-        : local.label
+    phase() === 'pending' ? (
+      (local.pendingLabel ?? defaultPendingText())
+    ) : phase() === 'armed' ? (
+      (local.confirmLabel ?? defaultConfirmText())
+    ) : (
+      <ResolveNode node={local.children}>
+        {(content, present) => (
+          <Show when={present()} fallback={local.label}>
+            {content()}
+          </Show>
+        )}
+      </ResolveNode>
+    )
 
   const effectiveAriaLabel = (): string | undefined => {
     const idleLabel = local['aria-label']

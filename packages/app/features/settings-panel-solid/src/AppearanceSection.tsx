@@ -10,6 +10,8 @@ import { useTheme, useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 import { Flex, Switch } from '@molecule/app-ui-solid'
 
+import type { AppearanceSectionProps } from './types.js'
+
 /**
  * Appearance section — dark-mode toggle wired to the theme bond.
  *
@@ -17,15 +19,16 @@ import { Flex, Switch } from '@molecule/app-ui-solid'
  * can either add more sub-components to this package or render their
  * own section in line with `<AppearanceSection>` via children.
  *
+ * @param props - Component props.
  * @returns The appearance settings section.
  */
-export function AppearanceSection(): JSX.Element {
+export function AppearanceSection(props: AppearanceSectionProps = {}): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
   const { mode, toggleTheme } = useTheme()
 
   return (
-    <section>
+    <section class={props.className ? cm.cn(props.className) : undefined}>
       <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
         {t('settings.appearance', undefined, { defaultValue: 'Appearance' })}
       </h3>
@@ -41,6 +44,7 @@ export function AppearanceSection(): JSX.Element {
           size="sm"
         />
       </Flex>
+      {props.children}
     </section>
   )
 }

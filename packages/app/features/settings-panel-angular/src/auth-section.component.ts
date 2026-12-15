@@ -32,6 +32,8 @@ import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { Alert, Button, Flex, Input, Modal } from '@molecule/app-ui-angular'
 
+import type { AuthSectionProps } from './types.js'
+
 /** The two-factor enrollment data `POST /users/:id/verify-two-factor` returns. */
 export interface TwoFactorSetup {
   QRImageUrl?: string
@@ -70,8 +72,9 @@ export interface TwoFactorSetup {
   standalone: true,
   hostDirectives: [MolPlacement],
   imports: [Alert, Button, Flex, Input, Modal],
+  inputs: ['className', 'requirePasswordForTwoFactor', 'onTwoFactorEnabled'],
   // prettier-ignore
-  template: `@if (showSection()) {<section>
+  template: `@if (showSection()) {<section [class]="cm.cn(className)">
       <h3 [class]="cm.cn(cm.sectionHeading, cm.sp('mb', 3))">
         {{ t('settings.authentication', undefined, { defaultValue: 'Authentication' }) }}
       </h3>
@@ -111,6 +114,7 @@ export interface TwoFactorSetup {
         </div>
         }
       </div>
+      <ng-content></ng-content>
     </section>
     <mol-modal
       [open]="showPasswordModal()"
@@ -195,7 +199,23 @@ export interface TwoFactorSetup {
           }
         </div>
       }
-      @if (tfModal() === 'disable' || tfSetup()) {
+      @if (tfModal() === 'recovery') {
+        <div [class]="cm.stack(4)">
+          <p [class]="cm.cn(cm.textSize('sm'), cm.textMuted)">
+            {{ t('settings.twoFactorRecoveryCodes', undefined, {
+              defaultValue: 'Save these recovery codes somewhere safe. Each code can be used once.',
+            }) }}
+          </p>
+          <ul role="list" [class]="cm.stack(1)">
+            @for (code of tfRecoveryCodes(); track $index) {
+              <li><code [class]="cm.textSize('sm')">{{ code }}</code></li>
+            }
+          </ul>
+          <button mol-button type="button" [fullWidth]="true" (click)="closeTf()" data-mol-id="two-factor-recovery-done">
+            {{ t('settings.done', undefined, { defaultValue: 'Done' }) }}
+          </button>
+        </div>
+      } @else if (tfModal() === 'disable' || tfSetup()) {
         <form [class]="cm.stack(4)" (submit)="submitTfForm($event)">
           <div>
             <label for="tf-token" [class]="cm.formLabel">{{
@@ -211,6 +231,23 @@ export interface TwoFactorSetup {
               (change)="tfToken.set($any($event.target).value)"
             ></div>
           </div>
+          @if (requirePasswordForTwoFactor) {
+            <div>
+              <label for="tf-password" [class]="cm.formLabel">{{
+                t('settings.twoFactorPassword', undefined, { defaultValue: 'Current password' })
+              }}</label>
+              <div
+                mol-input
+                [id]="'tf-password'"
+                type="password"
+                autocomplete="current-password"
+                [required]="true"
+                [value]="tfPassword()"
+                (change)="tfPassword.set($any($event.target).value)"
+                data-mol-id="two-factor-password"
+              ></div>
+            </div>
+          }
           <button
             mol-button
             type="submit"
@@ -228,7 +265,17 @@ export interface TwoFactorSetup {
       }
     </mol-modal>}}`,
 })
-export class AuthSection implements OnInit {
+export class AuthSection implements OnInit, AuthSectionProps {
+  /** Additional classes on the section root. */
+  className?: string
+  /**
+   * Require the current password for enable and disable requests. Defaults to false.
+   * The application's two-factor endpoint must enforce the password requirement.
+   */
+  requirePasswordForTwoFactor?: boolean = false
+  /** Called with the response body after two-factor authentication is enabled. */
+  onTwoFactorEnabled?: (result: unknown) => void
+
   /**
    * Show the two-factor row. Set false when the API has no two-factor provider
    * (no `POST /users/:id/verify-two-factor` route). Default true.
@@ -263,12 +310,16 @@ export class AuthSection implements OnInit {
 
   /** Whether two-factor is enabled (read from `/users/me`). */
   protected readonly twoFactorEnabled = signal(false)
-  /** The open two-factor modal: `'enable'`, `'disable'` or null. */
-  protected readonly tfModal = signal<null | 'enable' | 'disable'>(null)
+  /** The open two-factor modal and its current step. */
+  protected readonly tfModal = signal<null | 'enable' | 'disable' | 'recovery'>(null)
   /** The enrollment setup data (QR image + secret). */
   protected readonly tfSetup = signal<TwoFactorSetup | null>(null)
   /** The two-factor code field's value. */
   protected readonly tfToken = signal('')
+  /** The optional current password for a two-factor change. */
+  protected readonly tfPassword = signal('')
+  /** The one-time recovery codes returned after enabling two-factor. */
+  protected readonly tfRecoveryCodes = signal<string[]>([])
   /** Whether a two-factor request is running. */
   protected readonly tfLoading = signal(false)
   /** The two-factor modal's error message. */
@@ -319,6 +370,11 @@ export class AuthSection implements OnInit {
    * @returns The title text.
    */
   protected tfTitle(): string {
+    if (this.tfModal() === 'recovery') {
+      return this.t('settings.twoFactorRecoveryCodesTitle', undefined, {
+        defaultValue: 'Recovery codes',
+      })
+    }
     return this.tfModal() === 'disable'
       ? this.t('settings.twoFactorDisableTitle', undefined, {
           defaultValue: 'Disable two-factor authentication',
@@ -381,8 +437,10 @@ export class AuthSection implements OnInit {
    * Opens the disable-two-factor modal (React's disable button handler).
    */
   protected openDisableTf(): void {
+    if (this.tfLoading()) return
     this.tfError.set('')
     this.tfToken.set('')
+    this.tfPassword.set('')
     this.tfModal.set('disable')
   }
 
@@ -392,7 +450,7 @@ export class AuthSection implements OnInit {
    */
   protected async startEnable(): Promise<void> {
     const userId = this.auth.user()?.id
-    if (!userId) return
+    if (!userId || this.tfLoading()) return
     this.tfError.set('')
     this.tfLoading.set(true)
     this.tfModal.set('enable')
@@ -420,23 +478,47 @@ export class AuthSection implements OnInit {
    */
   private async submitTf(action: 'enable' | 'disable'): Promise<void> {
     const userId = this.auth.user()?.id
-    if (!userId) return
+    const token = this.tfToken()
+    const password = this.tfPassword()
+    if (!userId || this.tfLoading() || !token || (this.requirePasswordForTwoFactor && !password))
+      return
     this.tfError.set('')
     this.tfLoading.set(true)
+    let result: unknown
     try {
-      await this.http.post(`/api/users/${userId}/verify-two-factor`, {
+      const response = await this.http.post<unknown>(`/api/users/${userId}/verify-two-factor`, {
         action,
-        token: this.tfToken(),
+        token,
+        ...(this.requirePasswordForTwoFactor ? { password } : {}),
       })
-      this.twoFactorEnabled.set(action === 'enable')
-      this.closeTf()
+      result = response.data
     } catch (err) {
       this.tfError.set(
         serverErrorMessage(err) ??
           this.t('settings.twoFactorInvalidCode', undefined, { defaultValue: 'Invalid code' }),
       )
+      return
     } finally {
       this.tfLoading.set(false)
+    }
+    this.twoFactorEnabled.set(action === 'enable')
+    this.closeTf()
+    if (action === 'enable') {
+      if (
+        result &&
+        typeof result === 'object' &&
+        'recoveryCodes' in result &&
+        Array.isArray(result.recoveryCodes)
+      ) {
+        const codes = result.recoveryCodes.filter(
+          (code): code is string => typeof code === 'string',
+        )
+        if (codes.length) {
+          this.tfRecoveryCodes.set(codes)
+          this.tfModal.set('recovery')
+        }
+      }
+      this.onTwoFactorEnabled?.(result)
     }
   }
 
@@ -446,7 +528,8 @@ export class AuthSection implements OnInit {
    */
   protected submitTfForm(event: Event): void {
     event.preventDefault()
-    void this.submitTf(this.tfModal() === 'disable' ? 'disable' : 'enable')
+    const action = this.tfModal()
+    if (action === 'enable' || action === 'disable') void this.submitTf(action)
   }
 
   /**
@@ -456,6 +539,8 @@ export class AuthSection implements OnInit {
     this.tfModal.set(null)
     this.tfSetup.set(null)
     this.tfToken.set('')
+    this.tfPassword.set('')
+    this.tfRecoveryCodes.set([])
     this.tfError.set('')
   }
 

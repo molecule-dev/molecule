@@ -9,7 +9,7 @@ import { defineComponent, h, mergeProps, type PropType } from 'vue'
 import type { Size } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
-import { classOf, restAttrs, styleOf } from '../utilities/attrs.js'
+import { childProp, classOf, defaultChildren, restAttrs, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { setDisplayName } from './displayName.js'
 
@@ -35,6 +35,7 @@ export const Card = defineComponent({
   name: 'MCard',
   inheritAttrs: false,
   props: {
+    children: childProp,
     variant: {
       type: String as PropType<'elevated' | 'outlined' | 'filled'>,
       default: 'elevated',
@@ -109,7 +110,7 @@ export const Card = defineComponent({
             onKeydown: handleKeyDown,
           },
         ),
-        slots.default?.(),
+        defaultChildren(slots.default, props.children),
       )
     }
   },
@@ -129,6 +130,7 @@ export const CardHeader = defineComponent({
   name: 'MCardHeader',
   inheritAttrs: false,
   props: {
+    children: childProp,
     className: String,
     style: [String, Object] as PropType<Record<string, string | number> | string>,
   },
@@ -147,7 +149,7 @@ export const CardHeader = defineComponent({
           onClick: (event: MouseEvent) => emit('click', event),
           ...restAttrs(attrs),
         },
-        slots.default?.(),
+        defaultChildren(slots.default, props.children),
       )
   },
 })
@@ -166,6 +168,7 @@ export const CardTitle = defineComponent({
   name: 'MCardTitle',
   inheritAttrs: false,
   props: {
+    children: childProp,
     className: String,
     style: [String, Object] as PropType<Record<string, string | number> | string>,
   },
@@ -184,7 +187,7 @@ export const CardTitle = defineComponent({
           onClick: (event: MouseEvent) => emit('click', event),
           ...restAttrs(attrs),
         },
-        slots.default?.(),
+        defaultChildren(slots.default, props.children),
       )
   },
 })
@@ -203,6 +206,7 @@ export const CardDescription = defineComponent({
   name: 'MCardDescription',
   inheritAttrs: false,
   props: {
+    children: childProp,
     className: String,
     lang: String,
     style: [String, Object] as PropType<Record<string, string | number> | string>,
@@ -223,7 +227,7 @@ export const CardDescription = defineComponent({
           onClick: (event: MouseEvent) => emit('click', event),
           ...restAttrs(attrs),
         },
-        slots.default?.(),
+        defaultChildren(slots.default, props.children),
       )
   },
 })
@@ -242,6 +246,7 @@ export const CardContent = defineComponent({
   name: 'MCardContent',
   inheritAttrs: false,
   props: {
+    children: childProp,
     className: String,
     style: [String, Object] as PropType<Record<string, string | number> | string>,
   },
@@ -260,7 +265,7 @@ export const CardContent = defineComponent({
           onClick: (event: MouseEvent) => emit('click', event),
           ...restAttrs(attrs),
         },
-        slots.default?.(),
+        defaultChildren(slots.default, props.children),
       )
   },
 })
@@ -279,6 +284,7 @@ export const CardFooter = defineComponent({
   name: 'MCardFooter',
   inheritAttrs: false,
   props: {
+    children: childProp,
     className: String,
     style: [String, Object] as PropType<Record<string, string | number> | string>,
   },
@@ -297,7 +303,7 @@ export const CardFooter = defineComponent({
           onClick: (event: MouseEvent) => emit('click', event),
           ...restAttrs(attrs),
         },
-        slots.default?.(),
+        defaultChildren(slots.default, props.children),
       )
   },
 })

@@ -44,7 +44,11 @@ vi.mock('@molecule/app-icons', async (importOriginal) => ({
 vi.mock('@molecule/app-react', async () => ({
   ...(await vi.importActual<typeof AppReact>('@molecule/app-react')),
   useLocation: () => ({ pathname: '/', search: '' }),
+  useAuth: () => ({ isAuthenticated: true, user: { name: 'Ada' } }),
+  useTheme: () => ({ mode: 'light', toggleTheme: () => {} }),
   useTranslation: () => ({
+    locale: 'en',
+    locales: [{ code: 'en', name: 'English' }],
     t: (key: string, _values: unknown, options?: { defaultValue?: string }) =>
       options?.defaultValue ?? key,
   }),
@@ -55,6 +59,50 @@ const ui = await import('../index.js')
 afterEach(cleanup)
 
 const AUTO = 'parity-auto'
+
+describe('empty and numeric child overrides', () => {
+  it('renders composed children and merges custom classes', () => {
+    function components(children?: React.ReactNode): React.ReactElement {
+      return (
+        <>
+          <ui.EmptyState className="custom">{children}</ui.EmptyState>
+          <ui.PageHeader className="custom">{children}</ui.PageHeader>
+          <ui.ConfirmButton className="custom" label="Archive" onConfirm={() => {}}>
+            {children}
+          </ui.ConfirmButton>
+          <ui.LanguagePicker className="custom">{children}</ui.LanguagePicker>
+          <ui.ThemeToggle className="custom">{children}</ui.ThemeToggle>
+          <ui.OptimisticToggleButton
+            className="custom"
+            value={false}
+            activeLabel="Unpin"
+            inactiveLabel="Pin"
+            commit={async (v) => v}
+          >
+            {children}
+          </ui.OptimisticToggleButton>
+          <ui.UserMenuPopover>
+            <ui.UserMenuPopoverTrigger className="custom">{children}</ui.UserMenuPopoverTrigger>
+            <ui.UserMenuPopoverSignOut className="custom">{children}</ui.UserMenuPopoverSignOut>
+          </ui.UserMenuPopover>
+        </>
+      )
+    }
+
+    const view = render(components())
+    const legacy = view.container.innerHTML
+    for (const empty of [false, '', [], <>{[null, false, '']}</>]) {
+      view.rerender(components(empty))
+      expect(view.container.innerHTML).toBe(legacy)
+    }
+    view.rerender(components(0))
+    const roots = view.container.querySelectorAll('.custom')
+    expect(roots).toHaveLength(8)
+    for (const root of roots) expect(root.textContent).toBe('0')
+    expect(view.container.querySelector('h1,h2')).toBeNull()
+  })
+})
+
 /** Components whose own `title` prop (their heading) takes the place of the HTML attribute. */
 const OWN_TITLE = new Set(['Modal', 'Alert', 'Toast'])
 const marked = (): HTMLElement | null => document.querySelector(`[data-mol-id="${AUTO}"]`)
@@ -136,6 +184,28 @@ const baseCases: Array<[string, (props: Record<string, unknown>) => React.ReactE
 ]
 
 describe('declared props reach the DOM', () => {
+  it('renders composed children and merges custom classes', () => {
+    const view = render(
+      <>
+        <ui.LanguagePicker className="custom">
+          <strong>EN</strong>
+        </ui.LanguagePicker>
+        <ui.ThemeToggle className="custom">
+          <span>Night mode</span>
+        </ui.ThemeToggle>
+      </>,
+    )
+    const picker = view.getByRole('button', { name: 'Language' })
+    expect(picker.textContent).toBe('EN')
+    expect(picker.classList.contains('custom')).toBe(true)
+    const theme = view.getByRole('button', { name: 'Toggle theme' })
+    expect(theme.textContent).toBe('Night mode')
+    expect(theme.querySelector('svg')).toBeNull()
+    expect(theme.classList.contains('custom')).toBe(true)
+    fireEvent.click(picker)
+    expect(view.getByRole('dialog', { name: 'Choose language' })).toBeDefined()
+  })
+
   for (const [name, renderWith] of [...elementCases, ...baseCases]) {
     it(`${name} renders automationId as data-mol-id`, () => {
       render(renderWith({ automationId: AUTO }))

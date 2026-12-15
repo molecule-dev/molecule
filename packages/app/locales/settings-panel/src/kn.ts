@@ -35,4 +35,10 @@ export const kn: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'ಈ ಸಾಧನದ ಪ್ರವೇಶವನ್ನು ಶೀಘ್ರದಲ್ಲೇ ರದ್ದುಗೊಳಿಸಲಾಗುತ್ತದೆ. ಸೈನ್ ಔಟ್ ಮಾಡುವುದೇ?',
   'settings.signOutDevice': 'ಸೈನ್ ಔಟ್ ಮಾಡಿ',
+  'settings.done': 'ಮುಗಿದಿದೆ',
+  'settings.failedToLogout': 'ಸೈನ್ ಔಟ್ ಮಾಡಲು ವಿಫಲವಾಗಿದೆ.',
+  'settings.twoFactorPassword': 'ಪ್ರಸ್ತುತ ಪಾಸ್‌ವರ್ಡ್',
+  'settings.twoFactorRecoveryCodes':
+    'ಈ ಮರುಪಡೆಯುವಿಕೆ ಕೋಡ್‌ಗಳನ್ನು ಎಲ್ಲೋ ಸುರಕ್ಷಿತ ಸ್ಥಳದಲ್ಲಿ ಉಳಿಸಿ. ಪ್ರತಿಯೊಂದು ಕೋಡ್ ಅನ್ನು ಒಮ್ಮೆ ಬಳಸಬಹುದು.',
+  'settings.twoFactorRecoveryCodesTitle': 'ಮರುಪಡೆಯುವಿಕೆ ಕೋಡ್‌ಗಳು',
 }

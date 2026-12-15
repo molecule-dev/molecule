@@ -11,7 +11,20 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
 import { classMap } from '@molecule/app-ui-tailwind'
 
-import { Accordion, Card, Checkbox, RadioGroup, Switch, Table, Tabs, Toast } from '../index.js'
+import {
+  Accordion,
+  Avatar,
+  Card,
+  Checkbox,
+  Dropdown,
+  DropdownLabel,
+  DropdownSeparator,
+  RadioGroup,
+  Switch,
+  Table,
+  Tabs,
+  Toast,
+} from '../index.js'
 
 /**
  * A stand-in for the device ClassMap's split, with the two rules the kit's components rely on: a
@@ -141,6 +154,8 @@ vi.mock('react-native', () => {
     Text: host('text'),
     Pressable: host('pressable'),
     ScrollView: host('scroll'),
+    Modal: ({ visible, children }: { visible?: boolean; children?: ReactNode }) =>
+      visible ? <div role="dialog">{children}</div> : null,
     Switch: ({ value, disabled, onValueChange, role, testID }: HostProps) =>
       createElement('input', {
         type: 'checkbox',
@@ -246,6 +261,50 @@ const columns = [
   { key: 'name', header: 'Name' },
   { key: 'role', header: 'Role' },
 ]
+
+describe('Device kit composition', () => {
+  it('renders composed children and merges custom classes', () => {
+    const { getByTestId, getByText, getByRole, queryByText } = render(
+      <>
+        <Accordion testId="accordion" items={[{ value: 'a', header: 'Section', content: 'Body' }]}>
+          Accordion footer
+        </Accordion>
+        <Avatar testId="avatar" name="Reader">
+          Online
+        </Avatar>
+        <Tabs testId="tabs" items={[{ value: 'a', label: 'First', content: 'Panel' }]}>
+          Tab footer
+        </Tabs>
+        <Table data={data} columns={columns}>
+          Table footer
+        </Table>
+        <Dropdown
+          trigger={<DropdownLabel>Open menu</DropdownLabel>}
+          items={[{ value: 'a', label: 'First action' }]}
+        >
+          <DropdownSeparator className="custom-separator" />
+          <DropdownLabel className="custom-label">More actions</DropdownLabel>
+          Menu footer
+        </Dropdown>
+      </>,
+    )
+
+    expect(getByTestId('accordion').textContent).toMatch(/Section.*Accordion footer/)
+    expect(getByTestId('avatar').textContent).toBe('ROnline')
+    expect(getByTestId('tabs').textContent).toBe('FirstPanelTab footer')
+    const table = getByRole('table', { hidden: true })
+    const footer = getByText('Table footer')
+    expect(table.contains(footer)).toBe(false)
+    expect(footer.closest('[data-kind="scroll"]')?.contains(table)).toBe(true)
+    expect(queryByText('More actions')).toBeNull()
+    fireEvent.click(getByText('Open menu'))
+    const menu = getByRole('dialog')
+    expect(menu.textContent).toBe('First actionMore actionsMenu footer')
+    carries(one(menu, '.custom-separator'), classMap.dropdownSeparator)
+    carries(one(menu, '.custom-label'), classMap.dropdownLabel)
+    expect(getByText('Menu footer').dataset.kind).toBe('text')
+  })
+})
 
 describe('Card on a device', () => {
   it('holds its text in a Text with the classes the card hands its text', () => {

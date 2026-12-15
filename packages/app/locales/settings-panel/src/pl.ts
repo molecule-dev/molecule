@@ -36,4 +36,10 @@ export const pl: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'Dostęp do tego urządzenia zostanie wkrótce cofnięty. Wylogować się?',
   'settings.signOutDevice': 'Wyloguj się',
+  'settings.done': 'Zrobione',
+  'settings.failedToLogout': 'Nie udało się wylogować.',
+  'settings.twoFactorPassword': 'Aktualne hasło',
+  'settings.twoFactorRecoveryCodes':
+    'Zapisz te kody odzyskiwania w bezpiecznym miejscu. Każdego kodu można użyć tylko raz.',
+  'settings.twoFactorRecoveryCodesTitle': 'Kody odzyskiwania',
 }

@@ -8,7 +8,9 @@ import type { VNodeChild } from 'vue'
 
 import type * as Core from '@molecule/app-ui'
 
-type WithNodes<P, K extends keyof P> = { [N in keyof P]: N extends K ? VNodeChild : P[N] }
+type WithNodes<P, K extends string> = { [N in keyof P]: N extends K ? VNodeChild : P[N] } & {
+  [N in Exclude<K, keyof P>]?: VNodeChild
+}
 
 /** Vue types for the renderable slots and props of the shared UI components. */
 export type Children = VNodeChild
@@ -19,7 +21,7 @@ export type AlertProps = Omit<WithNodes<Core.AlertProps, 'children' | 'icon'>, '
 }
 
 /** Avatar dimensions and optional fallback node. */
-export type AvatarProps = WithNodes<Core.AvatarProps, 'fallback'>
+export type AvatarProps = WithNodes<Core.AvatarProps, 'fallback' | 'children'>
 
 /** Badge appearance and body. */
 export type BadgeProps = WithNodes<Core.BadgeProps, 'children'>
@@ -43,7 +45,7 @@ export type CheckboxProps = WithNodes<Core.CheckboxProps, 'label'>
 export type ContainerProps = WithNodes<Core.ContainerProps, 'children'>
 
 /** Empty state with a Vue illustration and action. */
-export type EmptyStateProps = WithNodes<Core.EmptyStateProps, 'icon' | 'action'>
+export type EmptyStateProps = WithNodes<Core.EmptyStateProps, 'icon' | 'action' | 'children'>
 
 /** Flex layout with Vue children. */
 export type FlexProps = WithNodes<Core.FlexProps, 'children'>
@@ -58,7 +60,7 @@ export type FormProps = WithNodes<Core.FormProps, 'children'>
 export type GridProps = WithNodes<Core.GridProps, 'children'>
 
 /** Page header with a Vue action slot. */
-export type PageHeaderProps = WithNodes<Core.PageHeaderProps, 'actions'>
+export type PageHeaderProps = WithNodes<Core.PageHeaderProps, 'actions' | 'children'>
 
 /** Page shell with sidebar, top bar and main content. */
 export type PageShellProps = WithNodes<Core.PageShellProps, 'children' | 'sidebar' | 'topbar'>
@@ -109,20 +111,25 @@ export type TabItem<T = string> = WithNodes<Core.TabItem<T>, 'label' | 'icon' | 
 export type RadioOption<T = string> = WithNodes<Core.RadioOption<T>, 'label'>
 
 /** Accordion selection and the items it renders. */
-export type AccordionProps<T = string> = Omit<Core.AccordionProps<T>, 'items'> & {
-  items: AccordionItem<T>[]
+export type AccordionProps<T = string> = Omit<
+  WithNodes<Core.AccordionProps<T>, 'children'>,
+  'items'
+> & {
+  items?: AccordionItem<T>[]
 }
 
 /** Dropdown menu with a renderable trigger and items. */
 export type DropdownProps<T = string> = Omit<
-  WithNodes<Core.DropdownProps<T>, 'trigger'>,
+  WithNodes<Core.DropdownProps<T>, 'trigger' | 'children'>,
   'items'
 > & {
-  items: DropdownItem<T>[]
+  items?: DropdownItem<T>[]
 }
 
 /** Controlled or uncontrolled selection across tab items. */
-export type TabsProps<T = string> = Omit<Core.TabsProps<T>, 'items'> & { items: TabItem<T>[] }
+export type TabsProps<T = string> = Omit<WithNodes<Core.TabsProps<T>, 'children'>, 'items'> & {
+  items: TabItem<T>[]
+}
 
 /** Selection and labelled options for a radio group. */
 export type RadioGroupProps<T = string> = Omit<Core.RadioGroupProps<T>, 'options'> & {
@@ -135,7 +142,10 @@ export type TableColumn<T> = Omit<WithNodes<Core.TableColumn<T>, 'header'>, 'ren
 }
 
 /** Table rows, columns, and fallback content. */
-export type TableProps<T> = Omit<WithNodes<Core.TableProps<T>, 'emptyContent'>, 'columns'> & {
+export type TableProps<T> = Omit<
+  WithNodes<Core.TableProps<T>, 'emptyContent' | 'children'>,
+  'columns'
+> & {
   columns: TableColumn<T>[]
 }
 

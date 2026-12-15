@@ -35,4 +35,10 @@ export const my: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'ဤစက်ပစ္စည်း၏ အသုံးပြုခွင့်ကို မကြာမီ ရုပ်သိမ်းပါမည်။ ထွက်လိုပါသလား။',
   'settings.signOutDevice': 'ဆိုင်းအောက်',
+  'settings.done': 'ပြီးပါပြီ',
+  'settings.failedToLogout': 'ထွက်၍မရပါ။',
+  'settings.twoFactorPassword': 'လက်ရှိစကားဝှက်',
+  'settings.twoFactorRecoveryCodes':
+    'ဤပြန်လည်ရယူရေးကုဒ်များကို လုံခြုံသောနေရာတွင် သိမ်းဆည်းပါ။ ကုဒ်တစ်ခုစီကို တစ်ကြိမ်သာ အသုံးပြုနိုင်ပါသည်။',
+  'settings.twoFactorRecoveryCodesTitle': 'ပြန်လည်ရယူရေးကုဒ်များ',
 }

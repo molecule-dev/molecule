@@ -19,7 +19,7 @@ import type { Size } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
 import type { TabItem, TabsProps } from '../types.js'
-import { classOf, restAttrs, styleOf } from '../utilities/attrs.js'
+import { childProp, classOf, defaultChildren, restAttrs, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { setDisplayName } from './displayName.js'
 
@@ -39,6 +39,7 @@ export const Tabs = defineComponent({
   name: 'MTabs',
   inheritAttrs: false,
   props: {
+    children: childProp,
     items: {
       type: Array as PropType<TabItem<string>[]>,
       required: true,
@@ -57,7 +58,7 @@ export const Tabs = defineComponent({
     disabled: Boolean,
   },
   emits: { change: (_value: string) => true },
-  setup(props, { attrs, emit, expose }) {
+  setup(props, { attrs, slots, emit, expose }) {
     const cm = getClassMap()
     const element = useElementRef<HTMLDivElement>(expose)
     const internalValue = ref<string | undefined>(
@@ -219,6 +220,7 @@ export const Tabs = defineComponent({
               },
               rawContent ?? undefined,
             ),
+          ...(defaultChildren(slots.default, props.children) ?? []),
         ],
       )
     }

@@ -28,6 +28,7 @@ export const Avatar = withDisplayName<WithRef<AvatarProps, HTMLDivElement>>((pro
     'size',
     'rounded',
     'fallback',
+    'children',
     'className',
     'style',
     'testId',
@@ -87,6 +88,7 @@ export const Avatar = withDisplayName<WithRef<AvatarProps, HTMLDivElement>>((pro
           onError={() => setImageError(true)}
         />
       </Show>
+      {local.children}
     </div>
   )
 }, 'Avatar')

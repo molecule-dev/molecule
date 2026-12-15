@@ -1,4 +1,4 @@
-import { type JSX, useEffect } from 'react'
+import { type JSX, type ReactNode, useEffect } from 'react'
 
 import type { UserProfile } from '@molecule/app-auth'
 import { useAuthClient, useProfileForm, useTranslation } from '@molecule/app-react'
@@ -12,6 +12,18 @@ export type AccountValues = {
   email: string
 }
 
+/** Props for {@link AccountSection}. */
+export interface AccountSectionProps {
+  /** Show the built-in name field. Defaults to true. */
+  showName?: boolean
+  /** Show the built-in email field. Defaults to true. */
+  showEmail?: boolean
+  /** Additional account settings displayed after the built-in fields. */
+  children?: ReactNode
+  /** Classes applied to the section. */
+  className?: string
+}
+
 /**
  * Account fields over the shared profile lifecycle. Background validation uses
  * the auth client's configured route, mapping and session ownership guards.
@@ -21,16 +33,25 @@ export type AccountValues = {
  * field leaves the stored address untouched, and a name-only account can still
  * save its name.
  *
+ * @param props - Field visibility, additional content and styling.
  * @returns The account settings section.
  */
-export function AccountSection(): JSX.Element {
+export function AccountSection({
+  showName = true,
+  showEmail = true,
+  children,
+  className,
+}: AccountSectionProps = {}): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
   const authClient = useAuthClient<UserProfile>()
   const profile = useProfileForm<UserProfile, AccountValues>({
     defaultValues: { name: '', email: '' },
     toValues: (user) => ({ name: user.name ?? '', email: user.email ?? '' }),
-    toPatch: ({ email, ...changes }) => (email ? { ...changes, email } : changes),
+    toPatch: ({ name, email }) => ({
+      ...(showName && name !== undefined ? { name } : {}),
+      ...(showEmail && email ? { email } : {}),
+    }),
   })
 
   useEffect(() => {
@@ -43,8 +64,17 @@ export function AccountSection(): JSX.Element {
   }, [authClient])
 
   const name = profile.register('name')
-  const email = profile.register('email', { email: true })
+  const email = profile.register('email', { email: showEmail })
   const emailError = profile.getError('email')
+  const saveError = profile.error ? (
+    <Text as="p" role="alert" className={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))}>
+      {profile.error instanceof Error
+        ? profile.error.message
+        : t('settings.failedToUpdateProfile', undefined, {
+            defaultValue: 'Failed to update profile',
+          })}
+    </Text>
+  ) : null
   const saveOnBlur =
     (onBlur: () => void): (() => void) =>
     () => {
@@ -53,66 +83,63 @@ export function AccountSection(): JSX.Element {
     }
 
   return (
-    <Box as="section">
+    <Box as="section" className={cm.cn(className) || undefined}>
       <Flex align="center" gap="sm" className={cm.sp('mb', 3)}>
         <Text as="h3" className={cm.sectionHeading}>
           {t('settings.account', undefined, { defaultValue: 'Account' })}
         </Text>
         {profile.isSubmitting && <Spinner size="xs" />}
       </Flex>
-      <FormArea as="form" {...profile.formProps} className={cm.stack(3)}>
-        <Box as="div">
-          <Text as="label" htmlFor="settings-name" className={cm.formLabelSmall}>
-            {t('settings.name', undefined, { defaultValue: 'Name' })}
-          </Text>
-          <Input
-            {...name}
-            id="settings-name"
-            type="text"
-            onBlur={saveOnBlur(name.onBlur)}
-            autoComplete="name"
-            size="sm"
-          />
-        </Box>
-        <Box as="div">
-          <Text as="label" htmlFor="settings-email" className={cm.formLabelSmall}>
-            {t('settings.email', undefined, { defaultValue: 'Email' })}
-          </Text>
-          <Input
-            {...email}
-            id="settings-email"
-            type="email"
-            onBlur={saveOnBlur(email.onBlur)}
-            autoComplete="email"
-            size="sm"
-            aria-invalid={emailError ? true : undefined}
-            aria-describedby={emailError ? 'settings-email-error' : undefined}
-          />
-          {emailError ? (
-            <Text
-              as="p"
-              id="settings-email-error"
-              role="alert"
-              className={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))}
-            >
-              {emailError}
-            </Text>
-          ) : null}
-          {profile.error ? (
-            <Text
-              as="p"
-              role="alert"
-              className={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))}
-            >
-              {profile.error instanceof Error
-                ? profile.error.message
-                : t('settings.failedToUpdateProfile', undefined, {
-                    defaultValue: 'Failed to update profile',
-                  })}
-            </Text>
-          ) : null}
-        </Box>
-      </FormArea>
+      {(showName || showEmail) && (
+        <FormArea as="form" {...profile.formProps} className={cm.stack(3)}>
+          {showName && (
+            <Box as="div">
+              <Text as="label" htmlFor="settings-name" className={cm.formLabelSmall}>
+                {t('settings.name', undefined, { defaultValue: 'Name' })}
+              </Text>
+              <Input
+                {...name}
+                id="settings-name"
+                type="text"
+                onBlur={saveOnBlur(name.onBlur)}
+                autoComplete="name"
+                size="sm"
+              />
+            </Box>
+          )}
+          {showEmail ? (
+            <Box as="div">
+              <Text as="label" htmlFor="settings-email" className={cm.formLabelSmall}>
+                {t('settings.email', undefined, { defaultValue: 'Email' })}
+              </Text>
+              <Input
+                {...email}
+                id="settings-email"
+                type="email"
+                onBlur={saveOnBlur(email.onBlur)}
+                autoComplete="email"
+                size="sm"
+                aria-invalid={emailError ? true : undefined}
+                aria-describedby={emailError ? 'settings-email-error' : undefined}
+              />
+              {emailError ? (
+                <Text
+                  as="p"
+                  id="settings-email-error"
+                  role="alert"
+                  className={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))}
+                >
+                  {emailError}
+                </Text>
+              ) : null}
+              {saveError}
+            </Box>
+          ) : (
+            saveError
+          )}
+        </FormArea>
+      )}
+      {children}
     </Box>
   )
 }

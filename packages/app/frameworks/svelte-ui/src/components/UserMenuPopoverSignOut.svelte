@@ -15,6 +15,7 @@
   } from '../user-menu-popover.svelte.js'
 
   let {
+    children,
     labelKey = 'userMenu.signOut',
     labelDefault = 'Sign out',
     dataMolId = 'user-menu-sign-out',
@@ -56,6 +57,10 @@
       className,
     )}
   >
-    {t(labelKey, {}, { defaultValue: labelDefault })}
+    {#if typeof children === 'function'}{@render children?.()}{:else if children != null}{children}{:else}{t(
+        labelKey,
+        {},
+        { defaultValue: labelDefault },
+      )}{/if}
   </button>
 {/if}

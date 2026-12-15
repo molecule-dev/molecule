@@ -46,6 +46,8 @@ import { MolTemplateOutlet } from './template-outlet.directive.js'
  * `disabled`) are all accepted here too.
  */
 export interface ConfirmButtonProps {
+  /** Content projected as the idle button label. */
+  children?: unknown
   /**
    * Fired ONLY on the confirming (second) click — i.e. when the action
    * actually commits. While the returned promise is pending the button stays
@@ -110,6 +112,7 @@ export interface ConfirmButtonProps {
   hostDirectives: [MolPlacement],
   imports: [MolTemplateOutlet],
   inputs: [
+    'children',
     'variant',
     'color',
     'size',
@@ -147,9 +150,6 @@ export interface ConfirmButtonProps {
     @if (phase() === 'pending' && !hasPendingLabel() && !isGiven(pendingLabel)) {
       Working…
     }
-    @if (phase() === 'idle' && isGiven(label)) {
-      <ng-container [molTemplateOutlet]="asTemplate(label)"></ng-container>{{ nodeText(label) }}
-    }
     @if (phase() === 'armed' && isGiven(confirmLabel)) {
       <ng-container [molTemplateOutlet]="asTemplate(confirmLabel)"></ng-container
       >{{ nodeText(confirmLabel) }}
@@ -158,7 +158,18 @@ export interface ConfirmButtonProps {
       <ng-container [molTemplateOutlet]="asTemplate(pendingLabel)"></ng-container
       >{{ nodeText(pendingLabel) }}
     }
-    <span #labelSlot><ng-content select="[slot=label]"></ng-content></span
+    <span #childrenSlot
+      ><ng-content>
+        @if (children != null) {
+          <ng-container [molTemplateOutlet]="asTemplate(children)"></ng-container
+          >{{ nodeText(children) }}
+        }
+      </ng-content></span
+    ><span #labelSlot>
+      @if (phase() === 'idle' && isGiven(label)) {
+        <ng-container [molTemplateOutlet]="asTemplate(label)"></ng-container>{{ nodeText(label) }}
+      }
+      <ng-content select="[slot=label]"></ng-content></span
     ><span #confirmSlot><ng-content select="[slot=confirmLabel]"></ng-content></span
     ><span #pendingSlot><ng-content select="[slot=pendingLabel]"></ng-content></span
     ><ng-template #errorAlert
@@ -166,6 +177,8 @@ export interface ConfirmButtonProps {
     >`,
 })
 export class ConfirmButton implements OnDestroy, HasElement<HTMLButtonElement> {
+  /** Content supplied as an input when the consumer projects no children. */
+  children?: unknown
   /** Button variant (passed through to the button classes). */
   variant?: ConfirmButtonProps['variant']
   /** Button color; the armed state always shows the error color. */
@@ -219,6 +232,8 @@ export class ConfirmButton implements OnDestroy, HasElement<HTMLButtonElement> {
 
   /** The label slot capture span (kept out of the DOM). */
   @ViewChild('labelSlot') labelSlot?: ElementRef<HTMLSpanElement>
+  /** Composed idle content, shown before falling back to the label. */
+  @ViewChild('childrenSlot') childrenSlot?: ElementRef<HTMLSpanElement>
   /** The armed-state label capture span. */
   @ViewChild('confirmSlot') confirmSlot?: ElementRef<HTMLSpanElement>
   /** The pending-state label capture span. */
@@ -421,12 +436,15 @@ export class ConfirmButton implements OnDestroy, HasElement<HTMLButtonElement> {
   private syncLabels(hasContent: SlotReader): void {
     this.hasConfirmLabel.set(hasContent(this.confirmSlot?.nativeElement))
     this.hasPendingLabel.set(hasContent(this.pendingSlot?.nativeElement))
-    for (const span of [this.labelSlot, this.confirmSlot, this.pendingSlot])
+    const idleSlot = hasContent(this.childrenSlot?.nativeElement)
+      ? this.childrenSlot
+      : this.labelSlot
+    for (const span of [this.childrenSlot, this.labelSlot, this.confirmSlot, this.pendingSlot])
       setElementPresent(span?.nativeElement, false)
     const phase = this.phase()
     const target =
       phase === 'idle'
-        ? (this.labelSlot?.nativeElement ?? null)
+        ? (idleSlot?.nativeElement ?? null)
         : phase === 'armed' && this.hasConfirmLabel()
           ? (this.confirmSlot?.nativeElement ?? null)
           : phase === 'pending' && this.hasPendingLabel()

@@ -35,4 +35,10 @@ export const hi: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'इस डिवाइस की पहुंच जल्द ही रद्द कर दी जाएगी। क्या आप इससे लॉग आउट करना चाहते हैं?',
   'settings.signOutDevice': 'साइन आउट',
+  'settings.done': 'हो गया',
+  'settings.failedToLogout': 'लॉग आउट करने में विफल।',
+  'settings.twoFactorPassword': 'वर्तमान पासवर्ड',
+  'settings.twoFactorRecoveryCodes':
+    'इन रिकवरी कोड्स को किसी सुरक्षित स्थान पर सहेज कर रखें। प्रत्येक कोड का उपयोग केवल एक बार किया जा सकता है।',
+  'settings.twoFactorRecoveryCodesTitle': 'रिकवरी कोड',
 }

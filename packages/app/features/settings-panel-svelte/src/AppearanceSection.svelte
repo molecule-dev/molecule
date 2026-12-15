@@ -9,12 +9,15 @@
   import { getClassMap } from '@molecule/app-ui'
   import { Flex, Switch } from '@molecule/app-ui-svelte'
 
+  import type { AppearanceSectionProps } from './types.js'
+
+  const { children, className }: AppearanceSectionProps = $props()
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
   const { mode, toggleTheme } = useTheme()
 </script>
 
-<section>
+<section class={cm.cn(className) || undefined}>
   <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
     {t('settings.appearance', undefined, { defaultValue: 'Appearance' })}
   </h3>
@@ -30,4 +33,9 @@
       size="sm"
     />
   </Flex>
+  {#if typeof children === 'function'}
+    {@render children?.()}
+  {:else if children !== undefined && children !== null}
+    {children}
+  {/if}
 </section>

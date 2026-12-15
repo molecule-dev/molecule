@@ -46,6 +46,8 @@ import { Modal } from './Modal.js'
  * to decide whether to close.
  */
 export interface PromptDialogProps {
+  /** Extra classes applied to the modal. */
+  className?: string
   /** Whether the dialog is open. */
   open: boolean
   /** Called when the dialog should close (escape, backdrop, cancel, or a fulfilled submit). */
@@ -92,6 +94,8 @@ export const PromptDialog = defineComponent({
   name: 'MPromptDialog',
   inheritAttrs: false,
   props: {
+    className: String,
+    children: childProp,
     /** Whether the dialog is open. */
     open: {
       type: Boolean as PropType<PromptDialogProps['open']>,
@@ -187,7 +191,7 @@ export const PromptDialog = defineComponent({
       const description = props.description ?? slots.description?.()
       const confirmLabel = props.confirmLabel ?? slots.confirmLabel?.()
       const cancelLabel = props.cancelLabel ?? slots.cancelLabel?.()
-      const children = slots.default?.()
+      const children = slots.default?.() ?? props.children
       // A title that renders nothing (React's `slot(title)`: no prop, an empty
       // slot, a false `v-if`) names nothing, so the dialog points at no heading.
       const headingId = toChildArray(title).length > 0 ? titleId : undefined
@@ -196,6 +200,7 @@ export const PromptDialog = defineComponent({
       return h(
         Modal,
         {
+          className: props.className,
           open: props.open,
           initialFocus: inputTarget,
           'aria-labelledby': headingId,

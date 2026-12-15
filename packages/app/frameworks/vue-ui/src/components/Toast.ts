@@ -23,11 +23,19 @@ import {
 import { I18nError } from '@molecule/app-i18n'
 import type { IconName } from '@molecule/app-icons'
 import { focusStaysWithin } from '@molecule/app-overlay-dom'
-import type { ColorVariant, ToastProps } from '@molecule/app-ui'
+import type { ColorVariant } from '@molecule/app-ui'
 import { getClassMap, ToastCountdown } from '@molecule/app-ui'
 import { toChildArray, useTranslation } from '@molecule/app-vue'
 
-import { attrListener, classOf, restAttrs, styleOf } from '../utilities/attrs.js'
+import type { ToastProps } from '../types.js'
+import {
+  attrListener,
+  childProp,
+  classOf,
+  defaultChildren,
+  restAttrs,
+  styleOf,
+} from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { renderIcon } from '../utilities/renderIcon.js'
 import { setDisplayName } from './displayName.js'
@@ -87,6 +95,7 @@ export const Toast = defineComponent({
   name: 'MToast',
   inheritAttrs: false,
   props: {
+    children: childProp,
     title: String,
     description: String,
     status: {
@@ -144,7 +153,7 @@ export const Toast = defineComponent({
       const title = toChildArray(titleNode).length > 0 ? titleNode : undefined
       const descriptionNode = props.description ?? slots.description?.()
       const description = toChildArray(descriptionNode).length > 0 ? descriptionNode : undefined
-      const childrenNode = slots.default?.()
+      const childrenNode = defaultChildren(slots.default, props.children)
       const childrenContent = toChildArray(childrenNode).length > 0 ? childrenNode : undefined
       const body = description ?? childrenContent
 
@@ -234,6 +243,7 @@ export const ToastContainer = defineComponent({
   name: 'MToastContainer',
   inheritAttrs: false,
   props: {
+    children: childProp,
     position: {
       type: String as PropType<ToastPosition>,
       default: 'bottom-right',
@@ -259,7 +269,7 @@ export const ToastContainer = defineComponent({
               ...classOf(props.className, attrs),
             ),
           },
-          slots.default?.(),
+          defaultChildren(slots.default, props.children),
         ),
       ])
     }
@@ -282,13 +292,14 @@ let toastCounter = 0
 export const ToastProvider = defineComponent({
   name: 'MToastProvider',
   props: {
+    children: childProp,
     position: {
       type: String as PropType<ToastPosition>,
       default: 'bottom-right',
     },
   },
   setup(props, { slots }) {
-    const toasts = reactive<ToastEntry[]>([])
+    const toasts: ToastEntry[] = reactive([])
 
     const addToast = (toast: Omit<ToastEntry, 'id'> & { id?: string }): string => {
       // A caller's `id` is the toast's handle and its element id; otherwise one is generated.
@@ -305,7 +316,7 @@ export const ToastProvider = defineComponent({
     provide(toastContextKey, { toasts, addToast, removeToast })
 
     return () => [
-      slots.default?.(),
+      defaultChildren(slots.default, props.children),
       h(
         ToastContainer,
         { position: props.position },

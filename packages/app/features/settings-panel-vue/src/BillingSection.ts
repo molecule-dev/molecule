@@ -11,7 +11,7 @@ import { defineComponent, h, onMounted, onUnmounted, type Ref, ref, type VNodeCh
 
 import { getClassMap } from '@molecule/app-ui'
 import { Button, Flex } from '@molecule/app-ui-vue'
-import { useHttpClient, useRouter, useTranslation } from '@molecule/app-vue'
+import { toChildArray, useHttpClient, useRouter, useTranslation } from '@molecule/app-vue'
 
 /**
  * Billing section — current plan + Upgrade button.
@@ -34,6 +34,8 @@ import { useHttpClient, useRouter, useTranslation } from '@molecule/app-vue'
 export const BillingSection = defineComponent({
   name: 'BillingSection',
   props: {
+    children: null,
+    className: String,
     /** Fallback plan label when the status endpoint is unavailable. */
     plan: {
       type: String,
@@ -44,7 +46,7 @@ export const BillingSection = defineComponent({
       required: true,
     },
   },
-  setup(props) {
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const router = useRouter()
@@ -74,7 +76,7 @@ export const BillingSection = defineComponent({
     })
 
     return (): VNodeChild =>
-      h('section', [
+      h('section', { class: props.className ? cm.cn(props.className) : undefined }, [
         h('h3', { class: cm.cn(cm.sectionHeading, cm.sp('mb', 3)) }, [
           t('settings.billing', undefined, { defaultValue: 'Billing' }),
         ]),
@@ -95,6 +97,7 @@ export const BillingSection = defineComponent({
               )
             : null,
         ]),
+        ...toChildArray(slots.default ? slots.default() : props.children),
       ])
   },
 })

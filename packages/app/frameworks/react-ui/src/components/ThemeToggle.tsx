@@ -1,7 +1,8 @@
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 
 import type { IconName } from '@molecule/app-icons'
 import { useTheme, useTranslation } from '@molecule/app-react'
+import { slot } from '@molecule/app-react/render'
 import type { ButtonElementProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { Pressable, registerInline } from '@molecule/app-ui-react/elements'
@@ -21,6 +22,8 @@ export interface ThemeToggleProps extends Omit<
   ButtonElementProps,
   'aria-label' | 'aria-pressed' | 'onClick' | 'type'
 > {
+  /** Trigger content in place of the current theme's icon. */
+  children?: ReactNode
   /** i18n key for the `aria-label`. Defaults to `'theme.toggle'`. */
   ariaLabelKey?: string
   /** Fallback `aria-label` if the i18n key is missing. Defaults to `'Toggle theme'`. */
@@ -59,6 +62,7 @@ export function ThemeToggle({
   lightIcon = 'sun',
   iconSize = 20,
   className,
+  children,
   style,
   testId,
   ...rest
@@ -81,11 +85,7 @@ export function ThemeToggle({
       data-testid={testId}
       {...rootProps(rest)}
     >
-      {mode === 'dark' ? (
-        <Icon name={darkIcon} size={iconSize} />
-      ) : (
-        <Icon name={lightIcon} size={iconSize} />
-      )}
+      {slot(children) ?? <Icon name={mode === 'dark' ? darkIcon : lightIcon} size={iconSize} />}
     </Pressable>
   )
 }

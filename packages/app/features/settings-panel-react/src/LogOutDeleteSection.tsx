@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type JSX, type ReactNode, useEffect, useRef, useState } from 'react'
 
 import type { UserProfile } from '@molecule/app-auth'
 import { serverErrorMessage } from '@molecule/app-http'
@@ -9,6 +9,22 @@ import { Box, FormArea, Text } from '@molecule/app-ui-react/elements'
 
 import { useSettingsPanelContext } from './context.js'
 
+/** Props for {@link LogOutDeleteSection}. */
+export interface LogOutDeleteSectionProps {
+  /** Additional content displayed after the account actions. */
+  children?: ReactNode
+  /** Classes applied to the section. */
+  className?: string
+  /** Awaited before an explicit sign-out. Reject to cancel it. */
+  onBeforeLogout?: () => void | Promise<void>
+  /** Called after an explicit sign-out succeeds, before closing the panel. */
+  onAfterLogout?: () => void
+  /** Awaited before requesting account deletion. Reject or dismiss the dialog to cancel it. */
+  onBeforeDelete?: () => void | Promise<void>
+  /** Require a code verified by the app's account deletion endpoint. */
+  requireTwoFactorOnDelete?: boolean
+}
+
 /**
  * Bottom actions section — Log out + Delete account.
  *
@@ -17,36 +33,82 @@ import { useSettingsPanelContext } from './context.js'
  * the `<SettingsContainer>` context to dismiss the panel after either
  * action and navigates to `/login`.
  */
-export function LogOutDeleteSection(): React.JSX.Element | null {
+export function LogOutDeleteSection({
+  children,
+  className,
+  onBeforeLogout,
+  onAfterLogout,
+  onBeforeDelete,
+  requireTwoFactorOnDelete = false,
+}: LogOutDeleteSectionProps = {}): JSX.Element | null {
   const cm = getClassMap()
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { user, logout } = useAuth<UserProfile>()
   const http = useHttpClient()
   const { onClose } = useSettingsPanelContext()
+  const userId = user?.id
 
   const [showModal, setShowModal] = useState(false)
   const [password, setPassword] = useState('')
+  const [twoFactorCode, setTwoFactorCode] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [signingOut, setSigningOut] = useState(false)
+  const [logoutError, setLogoutError] = useState('')
+  const deleteDialog = useRef(0)
 
-  const handleLogout = async (): Promise<void> => {
-    await logout()
+  useEffect(() => {
+    return () => {
+      deleteDialog.current += 1
+    }
+  }, [userId])
+
+  const finish = (): void => {
     onClose()
     navigate('/login')
   }
 
+  const handleLogout = async (): Promise<void> => {
+    if (signingOut) return
+    setSigningOut(true)
+    setLogoutError('')
+    try {
+      if (onBeforeLogout) await onBeforeLogout()
+      await logout()
+    } catch (err) {
+      setLogoutError(
+        serverErrorMessage(err) ??
+          t('settings.failedToLogout', undefined, { defaultValue: 'Failed to sign out.' }),
+      )
+      return
+    } finally {
+      setSigningOut(false)
+    }
+    try {
+      onAfterLogout?.()
+    } finally {
+      finish()
+    }
+  }
+
   const handleDelete = async (e: KitEvent): Promise<void> => {
     e.preventDefault()
-    if (!user?.id) return
+    const code = twoFactorCode.trim()
+    if (!userId || loading || (requireTwoFactorOnDelete && !code)) return
+    const dialog = deleteDialog.current
     setLoading(true)
     setError('')
     try {
-      await http.delete(`/api/users/${user.id}`, { data: { password } })
+      if (onBeforeDelete) await onBeforeDelete()
+      if (dialog !== deleteDialog.current) return
+      await http.delete(`/api/users/${userId}`, {
+        data: { password, ...(requireTwoFactorOnDelete ? { twoFactorCode: code } : {}) },
+      })
       await logout()
-      onClose()
-      navigate('/login')
+      finish()
     } catch (err) {
+      if (dialog !== deleteDialog.current) return
       setError(
         serverErrorMessage(err) ??
           t('settings.failedToDeleteAccount', undefined, {
@@ -62,7 +124,7 @@ export function LogOutDeleteSection(): React.JSX.Element | null {
 
   return (
     <>
-      <Box as="section" className={cm.stack(3)}>
+      <Box as="section" className={cm.cn(cm.stack(3), className)}>
         <Button color="error" fullWidth onClick={handleLogout} data-mol-id="user-menu-logout">
           {t('settings.logOut', undefined, { defaultValue: 'Sign out' })}
         </Button>
@@ -74,11 +136,17 @@ export function LogOutDeleteSection(): React.JSX.Element | null {
         >
           {t('settings.deleteAccount', undefined, { defaultValue: 'Delete account' })}
         </Button>
+        {logoutError ? <Alert status="error">{logoutError}</Alert> : null}
+        {children}
       </Box>
 
       <Modal
         open={showModal}
-        onClose={() => setShowModal(false)}
+        onClose={() => {
+          deleteDialog.current += 1
+          setShowModal(false)
+          setTwoFactorCode('')
+        }}
         title={t('settings.deleteAccountModal.title', undefined, {
           defaultValue: 'Delete Account',
         })}
@@ -110,6 +178,26 @@ export function LogOutDeleteSection(): React.JSX.Element | null {
               required
             />
           </Box>
+          {requireTwoFactorOnDelete && (
+            <Box as="div">
+              <Text as="label" htmlFor="delete-two-factor-code" className={cm.formLabel}>
+                {t('settings.twoFactorCode', undefined, { defaultValue: 'Authentication code' })}
+              </Text>
+              <Input
+                id="delete-two-factor-code"
+                type="text"
+                value={twoFactorCode}
+                onChange={({ target }) => {
+                  if (target && 'value' in target && typeof target.value === 'string') {
+                    setTwoFactorCode(target.value)
+                  }
+                }}
+                autoComplete="one-time-code"
+                required
+                data-mol-id="delete-two-factor-code"
+              />
+            </Box>
+          )}
           <Button type="submit" color="error" fullWidth loading={loading}>
             {loading
               ? t('settings.deleteAccountModal.deleting', undefined, {

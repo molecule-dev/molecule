@@ -28,6 +28,7 @@ import { withDisplayName } from './displayName.js'
 export const Tabs = withDisplayName<WithRef<TabsProps<string>, HTMLDivElement>>((props) => {
   const [local, rest] = splitProps(props, [
     'items',
+    'children',
     'value',
     'defaultValue',
     'onChange',
@@ -187,6 +188,7 @@ export const Tabs = withDisplayName<WithRef<TabsProps<string>, HTMLDivElement>>(
           {activeItem()?.content}
         </div>
       </Show>
+      {local.children}
     </div>
   )
 }, 'Tabs')

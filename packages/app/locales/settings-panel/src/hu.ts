@@ -36,4 +36,10 @@ export const hu: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'Ennek az eszköznek a hozzáférése hamarosan visszavonásra kerül. Kijelentkezik?',
   'settings.signOutDevice': 'Kijelentkezés',
+  'settings.done': 'Kész',
+  'settings.failedToLogout': 'Nem sikerült kijelentkezni.',
+  'settings.twoFactorPassword': 'Jelenlegi jelszó',
+  'settings.twoFactorRecoveryCodes':
+    'Mentsd el ezeket a helyreállítási kódokat biztonságos helyre. Minden kód egyszer használható.',
+  'settings.twoFactorRecoveryCodesTitle': 'Helyreállítási kódok',
 }

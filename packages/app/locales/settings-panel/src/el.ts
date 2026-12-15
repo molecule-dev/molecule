@@ -36,4 +36,10 @@ export const el: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'Η πρόσβαση αυτής της συσκευής θα ανακληθεί σύντομα. Θέλετε να την αποσυνδέσετε;',
   'settings.signOutDevice': 'Αποσύνδεση',
+  'settings.done': 'Γινώμενος',
+  'settings.failedToLogout': 'Αποτυχία αποσύνδεσης.',
+  'settings.twoFactorPassword': 'Τρέχων κωδικός πρόσβασης',
+  'settings.twoFactorRecoveryCodes':
+    'Αποθηκεύστε αυτούς τους κωδικούς ανάκτησης σε ασφαλές μέρος. Κάθε κωδικός μπορεί να χρησιμοποιηθεί μία φορά.',
+  'settings.twoFactorRecoveryCodesTitle': 'Κωδικοί ανάκτησης',
 }

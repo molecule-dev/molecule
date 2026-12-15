@@ -132,6 +132,32 @@ afterEach(() => {
 })
 
 describe('AccountSection actual caller', () => {
+  it('can hide the built-in name and email fields', async () => {
+    const client = clientFor<UserProfile>({ ...first, email: 'legacy-invalid-address' })
+    const update = publishUpdates(client)
+    const [showName, setShowName] = createSignal(false)
+    const [showEmail, setShowEmail] = createSignal(true)
+    mount(
+      withProvider(client, () => <AccountSection showName={showName()} showEmail={showEmail()} />),
+    )
+    await settle()
+    expect(document.querySelector('#settings-name')).toBeNull()
+    expect(field('settings-email').value).toBe('legacy-invalid-address')
+    type(field('settings-email'), 'invalid-draft')
+    blur(field('settings-email'))
+    await vi.waitFor(() => expect(document.querySelector('[role="alert"]')).not.toBeNull())
+
+    setShowName(true)
+    setShowEmail(false)
+    expect(document.querySelector('#settings-email')).toBeNull()
+    type(field('settings-name'), 'Ada Updated')
+    blur(field('settings-name'))
+    await vi.waitFor(() => expect(update).toHaveBeenCalledExactlyOnceWith({ name: 'Ada Updated' }))
+
+    setShowName(false)
+    expect(document.querySelector('section form')).toBeNull()
+  })
+
   it('keeps a dirty name while a same-account background read refreshes pristine email', async () => {
     const client = clientFor<UserProfile>(first)
     mount(withProvider(client, () => <AccountSection />))

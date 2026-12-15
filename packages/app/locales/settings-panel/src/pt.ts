@@ -36,4 +36,10 @@ export const pt: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'O acesso a este dispositivo será revogado em breve. Deseja sair da sessão?',
   'settings.signOutDevice': 'sair',
+  'settings.done': 'Feito',
+  'settings.failedToLogout': 'Falha ao encerrar a sessão.',
+  'settings.twoFactorPassword': 'Senha atual',
+  'settings.twoFactorRecoveryCodes':
+    'Guarde esses códigos de recuperação em um local seguro. Cada código pode ser usado apenas uma vez.',
+  'settings.twoFactorRecoveryCodesTitle': 'Códigos de recuperação',
 }

@@ -16,7 +16,7 @@ import type {
 import { getClassMap } from '@molecule/app-ui'
 
 import type { ContainerProps } from '../types.js'
-import { classOf, restAttrs, styleOf } from '../utilities/attrs.js'
+import { childProp, classOf, defaultChildren, restAttrs, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { setDisplayName } from './displayName.js'
 
@@ -60,6 +60,7 @@ export const Container = defineComponent({
   name: 'MContainer',
   inheritAttrs: false,
   props: {
+    children: childProp,
     maxWidth: {
       type: String as PropType<ContainerProps['maxWidth']>,
       default: 'lg',
@@ -101,7 +102,7 @@ export const Container = defineComponent({
           onClick: (event: MouseEvent) => emit('click', event),
           ...restAttrs(attrs),
         },
-        slots.default?.(),
+        defaultChildren(slots.default, props.children),
       )
     }
   },
@@ -120,6 +121,7 @@ export const Flex = defineComponent({
   name: 'MFlex',
   inheritAttrs: false,
   props: {
+    children: childProp,
     direction: {
       type: String as PropType<'row' | 'column' | 'row-reverse' | 'column-reverse'>,
       default: 'row',
@@ -175,7 +177,7 @@ export const Flex = defineComponent({
           // that go with the click.
           ...restAttrs(attrs),
         },
-        slots.default?.(),
+        defaultChildren(slots.default, props.children),
       )
     }
   },
@@ -194,6 +196,7 @@ export const Grid = defineComponent({
   name: 'MGrid',
   inheritAttrs: false,
   props: {
+    children: childProp,
     columns: [Number, String] as PropType<number | string>,
     rows: [Number, String] as PropType<number | string>,
     gap: [String, Number] as PropType<GridProps['gap']>,
@@ -240,7 +243,7 @@ export const Grid = defineComponent({
           onClick: (event: MouseEvent) => emit('click', event),
           ...restAttrs(attrs),
         },
-        slots.default?.(),
+        defaultChildren(slots.default, props.children),
       )
     }
   },

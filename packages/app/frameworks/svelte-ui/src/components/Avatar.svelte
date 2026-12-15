@@ -15,6 +15,7 @@
   import IconGlyph from './IconGlyph.svelte'
 
   let {
+    children,
     ref = $bindable(null),
     src,
     alt,
@@ -84,4 +85,5 @@
       {/if}
     </div>
   {/if}
+  {#if typeof children === 'function'}{@render children?.()}{:else if children != null}{children}{/if}
 </div>

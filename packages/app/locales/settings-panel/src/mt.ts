@@ -36,4 +36,10 @@ export const mt: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'L-aċċess għal dan l-apparat se jiġi revokat dalwaqt. Trid toħroġ minnu?',
   'settings.signOutDevice': 'Oħroġ',
+  'settings.done': 'Magħmul',
+  'settings.failedToLogout': 'Ma rnexxiliex noħroġ.',
+  'settings.twoFactorPassword': 'Password attwali',
+  'settings.twoFactorRecoveryCodes':
+    "Żomm dawn il-kodiċijiet ta' rkupru f'post sigur. Kull kodiċi jista' jintuża darba.",
+  'settings.twoFactorRecoveryCodesTitle': "Kodiċijiet ta' rkupru",
 }

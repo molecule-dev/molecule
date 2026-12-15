@@ -34,4 +34,10 @@ export const cs: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorVerify': 'Ověřit a povolit',
   'settings.revokeDeviceWarning': 'Přístup k tomuto zařízení bude brzy odebrán. Odhlásit ho?',
   'settings.signOutDevice': 'Odhlásit se',
+  'settings.done': 'Hotovo',
+  'settings.failedToLogout': 'Odhlášení se nezdařilo.',
+  'settings.twoFactorPassword': 'Aktuální heslo',
+  'settings.twoFactorRecoveryCodes':
+    'Tyto kódy pro obnovení si uložte na bezpečné místo. Každý kód lze použít jednou.',
+  'settings.twoFactorRecoveryCodesTitle': 'Kódy pro obnovení',
 }

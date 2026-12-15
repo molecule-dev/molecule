@@ -36,4 +36,10 @@ export const ky: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'Бул түзмөктүн кирүү мүмкүнчүлүгү жакында жокко чыгарылат. Чыгасызбы?',
   'settings.signOutDevice': 'Чыгуу',
+  'settings.done': 'Бүттү',
+  'settings.failedToLogout': 'Чыгуу ишке ашкан жок.',
+  'settings.twoFactorPassword': 'Учурдагы сырсөз',
+  'settings.twoFactorRecoveryCodes':
+    'Бул калыбына келтирүү коддорун коопсуз жерде сактаңыз. Ар бир кодду бир жолу колдонсо болот.',
+  'settings.twoFactorRecoveryCodesTitle': 'Калыбына келтирүү коддору',
 }

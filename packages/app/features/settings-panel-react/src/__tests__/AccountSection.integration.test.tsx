@@ -93,6 +93,32 @@ afterEach(() => {
 })
 
 describe('AccountSection actual caller', () => {
+  it('can hide the built-in name and email fields', async () => {
+    const client = clientFor<UserProfile>(first)
+    const update = publishUpdates(client)
+    const view = (showName: boolean, showEmail: boolean): React.JSX.Element => (
+      <AuthProvider client={client}>
+        <AccountSection showName={showName} showEmail={showEmail}>
+          <label>
+            Username <input />
+          </label>
+        </AccountSection>
+      </AuthProvider>
+    )
+    const { rerender } = render(view(false, true))
+    expect(screen.queryByLabelText('Name')).toBeNull()
+    fireEvent.change(control('Email'), { target: { value: 'invalid' } })
+    rerender(view(true, false))
+    expect(screen.queryByLabelText('Email')).toBeNull()
+    fireEvent.change(control('Name'), { target: { value: 'Alice renamed' } })
+    fireEvent.blur(control('Name'))
+    await waitFor(() => expect(update).toHaveBeenCalledExactlyOnceWith({ name: 'Alice renamed' }))
+    rerender(view(false, false))
+    expect(screen.queryByLabelText('Name')).toBeNull()
+    expect(screen.queryByLabelText('Email')).toBeNull()
+    expect(screen.getByLabelText('Username').closest('section')?.querySelector('form')).toBeNull()
+  })
+
   it('keeps a dirty name while a same-account background read refreshes pristine email', async () => {
     const client = clientFor<UserProfile>(first)
     render(

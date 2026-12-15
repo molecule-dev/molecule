@@ -1,4 +1,4 @@
-import { type JSX, useEffect, useState } from 'react'
+import { type JSX, type ReactNode, useEffect, useState } from 'react'
 
 import { serverErrorMessage } from '@molecule/app-http'
 import { useHttpClient, useTranslation } from '@molecule/app-react'
@@ -16,6 +16,10 @@ export interface TierPrice {
 
 /** Props for {@link TiersUpgradeSection}. */
 export interface TiersUpgradeSectionProps {
+  /** Additional content displayed after the billing controls. */
+  children?: ReactNode
+  /** Classes applied to the section. */
+  className?: string
   /**
    * How the page leaves for the checkout URL the server returns. Defaults to a
    * full-page navigation (`openUrl` from `@molecule/app-utilities`).
@@ -52,6 +56,8 @@ export interface Tier {
  */
 export function TiersUpgradeSection({
   redirectToCheckout = openUrl,
+  children,
+  className,
 }: TiersUpgradeSectionProps = {}): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -176,7 +182,7 @@ export function TiersUpgradeSection({
 
   return (
     <>
-      <Box as="section">
+      <Box as="section" className={cm.cn(className) || undefined}>
         <Text as="h3" className={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
           {t('settings.billing', undefined, { defaultValue: 'Billing' })}
         </Text>
@@ -214,6 +220,7 @@ export function TiersUpgradeSection({
             {cancelError}
           </Alert>
         ) : null}
+        {children}
       </Box>
 
       <Modal

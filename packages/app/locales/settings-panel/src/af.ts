@@ -36,4 +36,10 @@ export const af: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceWarning':
     'Hierdie toestel se toegang sal binnekort herroep word. Meld dit af?',
   'settings.signOutDevice': 'Teken uit',
+  'settings.done': 'Klaar',
+  'settings.failedToLogout': 'Kon nie uitteken nie.',
+  'settings.twoFactorPassword': 'Huidige wagwoord',
+  'settings.twoFactorRecoveryCodes':
+    'Stoor hierdie herstelkodes êrens veilig. Elke kode kan een keer gebruik word.',
+  'settings.twoFactorRecoveryCodesTitle': 'Herstelkodes',
 }

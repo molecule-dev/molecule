@@ -138,6 +138,36 @@ afterEach(() => {
 })
 
 describe('AccountSection actual caller', () => {
+  it('can hide the built-in name and email fields', async () => {
+    const client = clientFor<UserProfile>({ ...first, email: 'legacy-invalid-address' })
+    const update = publishUpdates(client)
+    const showName = ref(false)
+    const showEmail = ref(true)
+    sectionClient = client as AuthClient<object>
+    await render(
+      defineComponent({
+        render: () => h(AccountSection, { showName: showName.value, showEmail: showEmail.value }),
+      }),
+    )
+    expect(document.querySelector('#settings-name')).toBeNull()
+    expect(control('Email').value).toBe('legacy-invalid-address')
+    typeLikeUser(control('Email'), 'invalid-draft')
+    blurLikeUser(control('Email'))
+    await waitFor(() => expect(document.querySelector('[role="alert"]')).not.toBeNull())
+
+    showName.value = true
+    showEmail.value = false
+    await flush()
+    expect(document.querySelector('#settings-email')).toBeNull()
+    typeLikeUser(control('Name'), 'Ada Updated')
+    blurLikeUser(control('Name'))
+    await waitFor(() => expect(update).toHaveBeenCalledExactlyOnceWith({ name: 'Ada Updated' }))
+
+    showName.value = false
+    await flush()
+    expect(document.querySelector('section form')).toBeNull()
+  })
+
   it('keeps a dirty name while a same-account background read refreshes pristine email', async () => {
     http.get.mockReturnValue(new Promise(() => {}))
     const client = clientFor<UserProfile>(first)

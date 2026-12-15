@@ -34,4 +34,10 @@ export const be: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorVerify': 'Праверыць і ўключыць',
   'settings.revokeDeviceWarning': 'Доступ гэтай прылады неўзабаве будзе адменены. Выйсці?',
   'settings.signOutDevice': 'Выйсці',
+  'settings.done': 'Гатова',
+  'settings.failedToLogout': 'Не атрымалася выйсці.',
+  'settings.twoFactorPassword': 'Бягучы пароль',
+  'settings.twoFactorRecoveryCodes':
+    'Захавайце гэтыя коды аднаўлення ў бяспечным месцы. Кожны код можна выкарыстаць адзін раз.',
+  'settings.twoFactorRecoveryCodesTitle': 'Коды аднаўлення',
 }

@@ -183,6 +183,27 @@ const container: FeatureCases['families'][number] = {
   ],
 }
 
+/** `SettingsSection`: custom content with optional heading and description. */
+const section: FeatureCases['families'][number] = {
+  component: 'SettingsSection',
+  cases: [
+    {
+      name: 'renders custom settings with a heading and description',
+      props: {
+        title: 'Reading preferences',
+        description: 'Choose how articles are displayed.',
+        className: 'reading-preferences',
+        dataMolId: 'reading-preferences',
+      },
+      children: [{ tag: 'button', attrs: { type: 'button' }, children: ['Set text size'] }],
+    },
+    {
+      name: 'renders custom content without a heading or description',
+      children: [{ tag: 'p', children: ['Custom settings'] }],
+    },
+  ],
+}
+
 /** `AccountSection`: profile fields over the auth client's profile transport. */
 const account: FeatureCases['families'][number] = {
   component: 'AccountSection',
@@ -1133,6 +1154,7 @@ export const settingsPanelFeature: FeatureCases = {
   composition: 'app',
   families: [
     container,
+    section,
     account,
     appearance,
     auth,

@@ -34,4 +34,10 @@ export const ne: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorVerify': 'प्रमाणित गर्नुहोस् र सक्षम गर्नुहोस्',
   'settings.revokeDeviceWarning': 'यो उपकरणको पहुँच चाँडै नै खारेज गरिनेछ। साइन आउट गर्ने हो?',
   'settings.signOutDevice': 'साइन आउट गर्नुहोस्',
+  'settings.done': 'भयो',
+  'settings.failedToLogout': 'साइन आउट गर्न असफल भयो।',
+  'settings.twoFactorPassword': 'हालको पासवर्ड',
+  'settings.twoFactorRecoveryCodes':
+    'यी रिकभरी कोडहरू कतै सुरक्षित राख्नुहोस्। प्रत्येक कोड एक पटक प्रयोग गर्न सकिन्छ।',
+  'settings.twoFactorRecoveryCodesTitle': 'रिकभरी कोडहरू',
 }

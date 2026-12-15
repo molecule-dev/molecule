@@ -18,6 +18,7 @@
   } from '../user-menu-popover.svelte.js'
 
   let {
+    children,
     ariaLabelKey = 'userMenu.open',
     ariaLabelDefault = 'Open user menu',
     dataMolId = 'user-menu',
@@ -47,34 +48,41 @@
     className,
   )}
 >
-  <span
-    aria-hidden="true"
-    class={cm.cn(
-      cm.w(10),
-      cm.h(10),
-      cm.roundedFull,
-      cm.flex({ align: 'center', justify: 'center' }),
-      cm.textSize('sm'),
-      cm.fontWeight('bold'),
-      cm.shrink0,
-    )}
-    use:reactStyle={{
-      backgroundColor: 'var(--color-primary)',
-      color: 'var(--color-on-primary, #ffffff)',
-    }}
-  >
-    {reactInitials(ctx.displayName)}
-  </span>
-  <span class={cm.cn(cm.flex1, cm.minW(0))}>
+  {#if typeof children === 'function'}{@render children?.()}{:else if children != null}{children}{:else}
     <span
-      class={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'), cm.displayBlock, cm.textTruncate)}
+      aria-hidden="true"
+      class={cm.cn(
+        cm.w(10),
+        cm.h(10),
+        cm.roundedFull,
+        cm.flex({ align: 'center', justify: 'center' }),
+        cm.textSize('sm'),
+        cm.fontWeight('bold'),
+        cm.shrink0,
+      )}
+      use:reactStyle={{
+        backgroundColor: 'var(--color-primary)',
+        color: 'var(--color-on-primary, #ffffff)',
+      }}
     >
-      {ctx.displayName}
+      {reactInitials(ctx.displayName)}
     </span>
-    {#if ctx.email}
-      <span class={cm.cn(cm.textSize('xs'), cm.displayBlock, cm.textTruncate, cm.textMuted)}>
-        {ctx.email}
+    <span class={cm.cn(cm.flex1, cm.minW(0))}>
+      <span
+        class={cm.cn(
+          cm.textSize('sm'),
+          cm.fontWeight('semibold'),
+          cm.displayBlock,
+          cm.textTruncate,
+        )}
+      >
+        {ctx.displayName}
       </span>
-    {/if}
-  </span>
+      {#if ctx.email}
+        <span class={cm.cn(cm.textSize('xs'), cm.displayBlock, cm.textTruncate, cm.textMuted)}>
+          {ctx.email}
+        </span>
+      {/if}
+    </span>
+  {/if}
 </button>

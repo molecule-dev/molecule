@@ -11,7 +11,7 @@ import { defineComponent, h, type VNodeChild } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
 import { Flex, Switch } from '@molecule/app-ui-vue'
-import { useTheme, useTranslation } from '@molecule/app-vue'
+import { toChildArray, useTheme, useTranslation } from '@molecule/app-vue'
 
 /**
  * Appearance section — dark-mode toggle wired to the theme bond.
@@ -24,13 +24,14 @@ import { useTheme, useTranslation } from '@molecule/app-vue'
  */
 export const AppearanceSection = defineComponent({
   name: 'AppearanceSection',
-  setup() {
+  props: { children: null, className: String },
+  setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const { mode, toggleTheme } = useTheme()
 
     return (): VNodeChild =>
-      h('section', [
+      h('section', { class: props.className ? cm.cn(props.className) : undefined }, [
         h('h3', { class: cm.cn(cm.sectionHeading, cm.sp('mb', 3)) }, [
           t('settings.appearance', undefined, { defaultValue: 'Appearance' }),
         ]),
@@ -46,6 +47,7 @@ export const AppearanceSection = defineComponent({
             size: 'sm',
           }),
         ]),
+        ...toChildArray(slots.default ? slots.default() : props.children),
       ])
   },
 })

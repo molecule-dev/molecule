@@ -34,4 +34,10 @@ export const ka: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorVerify': 'დადასტურება და ჩართვა',
   'settings.revokeDeviceWarning': 'ამ მოწყობილობაზე წვდომა მალე გაუქმდება. გსურთ მისი გასვლა?',
   'settings.signOutDevice': 'გასვლა',
+  'settings.done': 'დასრულებულია',
+  'settings.failedToLogout': 'გასვლა ვერ მოხერხდა.',
+  'settings.twoFactorPassword': 'მიმდინარე პაროლი',
+  'settings.twoFactorRecoveryCodes':
+    'შეინახეთ ეს აღდგენის კოდები უსაფრთხო ადგილას. თითოეული კოდის გამოყენება ერთხელ არის შესაძლებელი.',
+  'settings.twoFactorRecoveryCodesTitle': 'აღდგენის კოდები',
 }

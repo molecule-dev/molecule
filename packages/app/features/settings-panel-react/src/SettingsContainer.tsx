@@ -11,6 +11,8 @@ export interface SettingsContainerProps {
   onClose: () => void
   /** The section sub-components to host. */
   children: ReactNode
+  /** Classes applied to the outer layout. */
+  className?: string
 }
 
 /**
@@ -22,7 +24,11 @@ export interface SettingsContainerProps {
  * @param props - Component props.
  * @returns The settings panel container.
  */
-export function SettingsContainer({ onClose, children }: SettingsContainerProps): ReactElement {
+export function SettingsContainer({
+  onClose,
+  children,
+  className,
+}: SettingsContainerProps): ReactElement {
   // One context value per handler, so consumers re-render only when `onClose`
   // changes. Created before `cm`: the compiler cannot tell the class map is never
   // mutated, and a memo created while it is live would lose its memoization.
@@ -30,7 +36,7 @@ export function SettingsContainer({ onClose, children }: SettingsContainerProps)
   const cm = getClassMap()
   return (
     <SettingsPanelContext.Provider value={value}>
-      <Box as="div" className={cm.cn(cm.sp('p', 6), cm.stack(6))}>
+      <Box as="div" className={cm.cn(cm.sp('p', 6), cm.stack(6), className)}>
         {children}
       </Box>
     </SettingsPanelContext.Provider>
