@@ -38,6 +38,7 @@ function check(name, bin, args, input) {
 if (format.length) check('prettier', './node_modules/.bin/prettier', ['--check', ...format])
 if (code.length)
   check('eslint', './node_modules/.bin/eslint', [
+    ...(code.length >= 16 ? ['--concurrency', 'auto'] : []),
     '--no-error-on-unmatched-pattern',
     '--max-warnings',
     '0',

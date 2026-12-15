@@ -3,13 +3,19 @@
  * `ci-typecheck-tests.mjs`): small changes stay scoped, while scheduled runs,
  * config edits, or unknown diff bases fail closed to the full-fleet check.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { planFormatCheck, resolveChangedFiles } from '../ci-format-check.mjs'
+import {
+  listRepositoryFormatFiles,
+  planFormatCheck,
+  resolveChangedFiles,
+  runPrettierParallel,
+} from '../ci-format-check.mjs'
 import { planTestTypecheck, runTypecheckParallel } from '../ci-typecheck-tests.mjs'
 
 describe('ci-format-check scoping', () => {
@@ -22,16 +28,60 @@ describe('ci-format-check scoping', () => {
     expect(planFormatCheck(['package-lock.json'], () => true).mode).toBe('full')
   })
 
-  it('scopes to existing Prettier-supported files and skips non-Prettier changes', () => {
+  it('scopes to existing Prettier-supported files (including Svelte) and skips non-Prettier changes', () => {
     const scoped = planFormatCheck(
-      ['packages/a/src/index.ts', 'rust/crates/foo/src/lib.rs', 'packages/b/README.md'],
+      [
+        'packages/a/src/index.ts',
+        'packages/a/src/Button.svelte',
+        'rust/crates/foo/src/lib.rs',
+        'packages/b/README.md',
+      ],
       (file) => file !== 'packages/b/README.md',
     )
     expect(scoped.mode).toBe('scoped')
-    expect(scoped.files).toEqual(['packages/a/src/index.ts'])
+    expect(scoped.files).toEqual(['packages/a/src/Button.svelte', 'packages/a/src/index.ts'])
 
     const skipped = planFormatCheck(['rust/crates/foo/src/lib.rs', 'go/pkg/a.go'], () => true)
     expect(skipped.mode).toBe('skip')
+  })
+
+  it('runs Prettier chunks in parallel and reports unformatted files', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'ci-fmt-parallel-'))
+    try {
+      writeFileSync(join(root, '.prettierrc'), '{"semi":false,"singleQuote":true}\n')
+      const good = join(root, 'good.ts')
+      const bad = join(root, 'bad.ts')
+      writeFileSync(good, 'export const ok = true\n')
+      writeFileSync(bad, 'export   const   bad=1;;;\n')
+      const prettierBin = join(import.meta.dirname, '../../node_modules/.bin/prettier')
+
+      const pass = await runPrettierParallel(['good.ts'], { root, concurrency: 2, prettierBin })
+      expect(pass.ok).toBe(true)
+
+      const fail = await runPrettierParallel(['good.ts', 'bad.ts'], {
+        root,
+        concurrency: 2,
+        chunkSize: 1,
+        prettierBin,
+      })
+      expect(fail.ok).toBe(false)
+      expect(fail.failures.map((f) => f.output).join('\n')).toContain('bad.ts')
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('skips symlinks in listRepositoryFormatFiles so Prettier never rejects CLAUDE.md-style links', () => {
+    const root = mkdtempSync(join(tmpdir(), 'ci-fmt-symlink-'))
+    try {
+      writeFileSync(join(root, 'AGENTS.md'), '# Agents\n')
+      symlinkSync('AGENTS.md', join(root, 'CLAUDE.md'))
+      execFileSync('git', ['-C', root, 'init', '-q'])
+      execFileSync('git', ['-C', root, 'add', 'AGENTS.md', 'CLAUDE.md'])
+      expect(listRepositoryFormatFiles(root)).toEqual(['AGENTS.md'])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 
   it('returns null (full check) on schedule events or missing push before-SHA', () => {

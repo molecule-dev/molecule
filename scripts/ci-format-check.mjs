@@ -11,9 +11,11 @@
  *
  * @module
  */
-import { execFileSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
-import { dirname, extname, join } from 'node:path'
+import { Buffer } from 'node:buffer'
+import { execFileSync, spawn } from 'node:child_process'
+import { existsSync, lstatSync } from 'node:fs'
+import { availableParallelism } from 'node:os'
+import { basename, dirname, extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { isMainModule } from './lib/is-main.mjs'
@@ -29,14 +31,35 @@ const PRETTIER_EXTENSIONS = new Set([
   '.jsx',
   '.mjs',
   '.cjs',
+  '.svelte',
+  '.vue',
   '.json',
+  '.jsonc',
   '.md',
+  '.mdx',
   '.css',
   '.scss',
+  '.less',
   '.html',
   '.yml',
   '.yaml',
+  '.graphql',
+  '.gql',
 ])
+
+const PRETTIER_DOTFILES = new Set(['.prettierrc'])
+
+/**
+ * Whether a repository-relative path is a candidate for Prettier formatting checks.
+ *
+ * @param file - Repository-relative file path.
+ * @returns True when Prettier knows how to check the file.
+ */
+function isPrettierCandidate(file) {
+  return (
+    PRETTIER_EXTENSIONS.has(extname(file).toLowerCase()) || PRETTIER_DOTFILES.has(basename(file))
+  )
+}
 
 const FULL_CHECK_TRIGGERS = [
   /^\.prettierrc(?:\..+)?$/,
@@ -48,15 +71,31 @@ const FULL_CHECK_TRIGGERS = [
 ]
 
 /**
+ * Whether `path` exists as a regular file (never a symlink — Prettier refuses explicitly passed
+ * symbolic links such as `CLAUDE.md -> AGENTS.md`).
+ *
+ * @param fullPath - Absolute file path.
+ * @returns True when `fullPath` is a regular file.
+ */
+function isRegularFile(fullPath) {
+  try {
+    return existsSync(fullPath) && lstatSync(fullPath).isFile()
+  } catch (_error) {
+    // Missing or unreadable paths cannot be regular files.
+    return false
+  }
+}
+
+/**
  * Decide whether to run a full format check or a scoped check on specific files.
  *
  * @param changedFiles - Repo-relative changed paths, or `null` when unknown.
- * @param fileExists - Predicate verifying a changed path exists on disk.
+ * @param fileExists - Predicate verifying a changed path exists as a regular file on disk.
  * @returns Decision.
  */
 export function planFormatCheck(
   changedFiles,
-  fileExists = (relPath) => existsSync(join(ROOT, relPath)),
+  fileExists = (relPath) => isRegularFile(join(ROOT, relPath)),
 ) {
   if (!Array.isArray(changedFiles)) {
     return {
@@ -68,9 +107,7 @@ export function planFormatCheck(
   if (changedFiles.some((file) => FULL_CHECK_TRIGGERS.some((re) => re.test(file)))) {
     return { mode: 'full', files: [], reason: 'formatter config or CI workflow changed' }
   }
-  const files = changedFiles
-    .filter((file) => PRETTIER_EXTENSIONS.has(extname(file).toLowerCase()) && fileExists(file))
-    .sort()
+  const files = changedFiles.filter((file) => isPrettierCandidate(file) && fileExists(file)).sort()
   if (files.length === 0) {
     return { mode: 'skip', files: [], reason: 'no Prettier-formatted files changed' }
   }
@@ -121,25 +158,117 @@ export function resolveChangedFiles(
   }
 }
 
+/**
+ * Lists all tracked and non-ignored repository files eligible for Prettier formatting checks.
+ *
+ * @param [root] - Repository root directory.
+ * @returns Sorted repository-relative paths, or `null` when git listing fails.
+ */
+export function listRepositoryFormatFiles(root = ROOT) {
+  try {
+    const out = execFileSync(
+      'git',
+      ['-C', root, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+      {
+        encoding: 'utf8',
+        maxBuffer: 1 << 26,
+      },
+    )
+    return out
+      .split('\0')
+      .filter((file) => file && isPrettierCandidate(file) && isRegularFile(join(root, file)))
+      .sort()
+  } catch (_error) {
+    return null
+  }
+}
+
+/**
+ * Runs `prettier --check --ignore-unknown` across `files` in parallel chunks so large waves and
+ * full-repository format checks utilize every available CPU core instead of single-threading.
+ *
+ * @param files - Repository-relative file paths to check.
+ * @param [options] - Execution options.
+ * @param [options.root] - Repository root directory.
+ * @param [options.concurrency] - Maximum concurrent Prettier worker processes.
+ * @param [options.chunkSize] - Maximum files passed to each Prettier invocation.
+ * @param [options.prettierBin] - Override path to the Prettier CLI executable (for tests).
+ * @returns Result object indicating success and any failed chunks with captured output.
+ */
+export async function runPrettierParallel(
+  files,
+  {
+    root = ROOT,
+    concurrency = Math.min(8, Math.max(1, availableParallelism())),
+    chunkSize = 1500,
+    prettierBin = join(root, 'node_modules/.bin/prettier'),
+  } = {},
+) {
+  if (files.length === 0) return { ok: true, failures: [] }
+  const workers = Math.max(1, Math.min(concurrency, files.length))
+  const effectiveChunk = Math.min(chunkSize, Math.max(20, Math.ceil(files.length / (workers * 2))))
+  const chunks = []
+  for (let i = 0; i < files.length; i += effectiveChunk) {
+    chunks.push(files.slice(i, i + effectiveChunk))
+  }
+  const actualWorkers = Math.min(workers, chunks.length)
+  let next = 0
+  const failures = []
+
+  const runChunk = (chunk) =>
+    new Promise((resolve) => {
+      const child = spawn(prettierBin, ['--check', '--ignore-unknown', ...chunk], {
+        cwd: root,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+      const stdout = []
+      const stderr = []
+      child.stdout?.on('data', (d) => stdout.push(d))
+      child.stderr?.on('data', (d) => stderr.push(d))
+      child.on('error', (error) => resolve({ code: 1, output: `${error.message}\n` }))
+      child.on('close', (code) =>
+        resolve({
+          code: code ?? 1,
+          output: Buffer.concat([...stdout, ...stderr]).toString('utf8'),
+        }),
+      )
+    })
+
+  await Promise.all(
+    Array.from({ length: actualWorkers }, async () => {
+      while (next < chunks.length) {
+        const index = next++
+        const result = await runChunk(chunks[index])
+        if (result.code !== 0) {
+          failures.push({ index, output: result.output })
+        }
+      }
+    }),
+  )
+
+  failures.sort((a, b) => a.index - b.index)
+  return { ok: failures.length === 0, failures }
+}
+
 if (isMainModule(import.meta.url)) {
   const plan = planFormatCheck(resolveChangedFiles())
   console.log(`ci-format-check: ${plan.mode} (${plan.reason})`)
   if (plan.mode === 'skip') process.exit(0)
+  let files = plan.files
   if (plan.mode === 'full') {
-    execFileSync('npm', ['run', 'format:check'], { cwd: ROOT, stdio: 'inherit' })
-  } else {
-    // Pass files in chunks so large PRs never hit ARG_MAX.
-    const CHUNK_SIZE = 200
-    for (let i = 0; i < plan.files.length; i += CHUNK_SIZE) {
-      const chunk = plan.files.slice(i, i + CHUNK_SIZE)
-      execFileSync(
-        join(ROOT, 'node_modules/.bin/prettier'),
-        ['--check', '--ignore-unknown', ...chunk],
-        {
-          cwd: ROOT,
-          stdio: 'inherit',
-        },
-      )
+    const allFiles = listRepositoryFormatFiles(ROOT)
+    if (!allFiles) {
+      execFileSync('npm', ['run', 'format:check'], { cwd: ROOT, stdio: 'inherit' })
+      process.exit(0)
     }
+    files = allFiles
   }
+  const { ok, failures } = await runPrettierParallel(files, { root: ROOT })
+  if (!ok) {
+    for (const failure of failures) {
+      if (failure.output) process.stderr.write(failure.output)
+    }
+    process.exit(1)
+  }
+  console.log(`ci-format-check: all ${files.length} candidate file(s) use Prettier code style`)
 }
