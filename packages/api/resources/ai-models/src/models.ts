@@ -508,7 +508,26 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   https://paper.people.com.cn/rmrb/pc/content/202611/06/content_30189674.html
  *   (see CHINA_PUBLIC_HOLIDAYS)
  * - DeepSeek: https://api-docs.deepseek.com/quick_start/pricing +
- *   /updates/ (2026-11-23: ADDED deepseek-v4-flash-vision-exp — owner ✅ —
+ *   /updates/ (2026-12-15: `deepseek-flash`'s US re-host moved to the
+ *   `DeepSeek-V4.1-Flash-1214` snapshot — owner ✅ — no price moved. Verified
+ *   today on the providers' own surfaces. DeepSeek's pricing card (still an
+ *   SPA; read in the route's JS chunk): MODEL VERSION is now
+ *   `DeepSeek-V4.1-Flash-1214` for `deepseek-flash` (`DeepSeek-V4-Pro-0813`
+ *   for `deepseek-v4-pro`), and footnote (1) says the retired names'
+ *   requests "are served by the DeepSeek-V4.1-Flash-1214 model and billed at
+ *   the Flash price" — so -1017 is no longer the weights native serves. Every
+ *   price is unchanged and was re-read cell by cell: cache hit 0.003 / 0.022,
+ *   input 0.15 / 0.66, output 0.6 / 1.98 off-peak, ×2 at peak, the peak-hours
+ *   sentence verbatim as below; 1M ctx, max out 384K. DeepInfra's live cards
+ *   for `deepseek-ai/DeepSeek-V4.1-Flash-1214` and `-1017`, read the same
+ *   day: identical — cents_per_input_token 0.00002 ($0.20/MTok),
+ *   cents_per_output_token 0.00006 ($0.60/MTok),
+ *   rate_per_input_token_cached 0.03 (= $0.006/MTok), no cache-write premium;
+ *   ctx 1,048,576 / max out 393,216; -1214 is public, not deprecated, no
+ *   `replaced_by`, imported 2026-12-14, "an upgraded DeepSeek-V4.1-Flash
+ *   release that uses parallel tool calling" — so `regionPricing.us` is
+ *   unchanged and the bump is a weights decision, as the -1017 one was.
+ *   Earlier, 2026-11-23: ADDED deepseek-v4-flash-vision-exp — owner ✅ —
  *   as a US-only DeepInfra re-host entry. Verified on the providers' own
  *   surfaces today: DeepSeek's pricing page footnote (1) — the retired name
  *   "is still accepted, but the corresponding models have been retired,
@@ -3025,8 +3044,9 @@ export const MODELS: readonly ModelDefinition[] = [
     // DeepSeek charges no cache-write premium — write bills at input.
     cacheWritePricePerMTok: 0.15,
     // Native first (the default region); the DeepInfra US re-host
-    // (`deepseek-ai/DeepSeek-V4.1-Flash-1017` since 2026-11-12, was the undated
-    // `deepseek-ai/DeepSeek-V4.1-Flash`; molecule-dev region-model-maps.ts)
+    // (`deepseek-ai/DeepSeek-V4.1-Flash-1214` since 2026-12-15; was the dated
+    // `-1017` from 2026-11-12 and the undated `deepseek-ai/DeepSeek-V4.1-Flash`
+    // before that; molecule-dev region-model-maps.ts)
     // is offered as a SECOND region since 2026-09-14, when the native endpoint
     // queued every completion for hours (SSE keep-alives, no token, three
     // Synthase turns lost) while DeepInfra answered at once. Its card, read
@@ -3042,6 +3062,12 @@ export const MODELS: readonly ModelDefinition[] = [
     // Re-verified 2026-11-12 on both ids: still identical ($0.20/$0.60, cache
     // 3%); the map moved to -1017, the weights DeepSeek's card says native
     // `deepseek-flash` serves.
+    // Re-verified 2026-12-15 on -1017 and its new `DeepSeek-V4.1-Flash-1214`
+    // successor: still identical ($0.20/$0.60, cache 3%, no cache-write
+    // premium; -1214 public and not deprecated). The map moved to -1214 — the
+    // same staleness as above, one snapshot later: DeepSeek's own pricing card
+    // now lists `deepseek-flash`'s MODEL VERSION as DeepSeek-V4.1-Flash-1214,
+    // so -1017 had left `us` on older weights than native.
     regions: ['cn', 'us'],
     regionPricing: {
       us: { inputPricePerMTok: 0.2, outputPricePerMTok: 0.6, cacheReadPricePerMTok: 0.006 },
@@ -3067,7 +3093,9 @@ export const MODELS: readonly ModelDefinition[] = [
     // pricing page's footnote (1) (re-read 2026-11-23) says the legacy
     // `deepseek-v4-flash-vision-exp` name "is still accepted, but the
     // corresponding models have been retired, their requests are served by
-    // the DeepSeek-V4.1-Flash-1017 model and billed at the Flash price" — so
+    // the DeepSeek-V4.1-Flash-1017 model and billed at the Flash price" (the
+    // same sentence names DeepSeek-V4.1-Flash-1214 on the 2026-12-15 re-read —
+    // the routing target is whichever Flash snapshot is current) — so
     // the only host still serving the actual vision-tuned weights is the
     // DeepInfra US re-host. US-ONLY, the qwen3-coder-plus shape: base rates
     // below are the native reference (the Flash card the routed id bills,
