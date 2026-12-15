@@ -2688,7 +2688,12 @@
     "settings.twoFactorUnavailable": "এই অ্যাপটির জন্য দ্বি-স্তরীয় প্রমাণীকরণ উপলব্ধ নেই।",
     "settings.twoFactorVerify": "যাচাই ও সক্রিয় করুন",
     "settings.revokeDeviceWarning": "এই ডিভাইসটির অ্যাক্সেস শীঘ্রই বাতিল করা হবে। সাইন আউট করবেন?",
-    "settings.signOutDevice": "সাইন আউট"
+    "settings.signOutDevice": "সাইন আউট",
+    "settings.done": "সম্পন্ন হয়েছে",
+    "settings.failedToLogout": "সাইন আউট করতে ব্যর্থ হয়েছেন।",
+    "settings.twoFactorPassword": "বর্তমান পাসওয়ার্ড",
+    "settings.twoFactorRecoveryCodes": "এই রিকভারি কোডগুলো কোনো নিরাপদ স্থানে সংরক্ষণ করুন। প্রতিটি কোড একবার ব্যবহার করা যাবে।",
+    "settings.twoFactorRecoveryCodesTitle": "পুনরুদ্ধার কোড"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: কোনো প্রোভাইডার সেট করা নেই। `setProvider()` ফাংশনটিকে একটি `ShareProvider` ইমপ্লিমেন্টেশন দিয়ে কল করুন — Molecule এর জন্য কোনো প্রোভাইডার সরবরাহ করে না; আপনার নেটিভ রানটাইমে ইন্টারফেসটি ইমপ্লিমেন্ট করুন এবং এটিকে বন্ড করুন।"

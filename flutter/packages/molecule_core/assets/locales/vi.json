@@ -2688,7 +2688,12 @@
     "settings.twoFactorUnavailable": "Ứng dụng này không hỗ trợ xác thực hai yếu tố.",
     "settings.twoFactorVerify": "Xác minh và kích hoạt",
     "settings.revokeDeviceWarning": "Quyền truy cập vào thiết bị này sẽ bị thu hồi trong thời gian ngắn. Vui lòng đăng xuất?",
-    "settings.signOutDevice": "Đăng xuất"
+    "settings.signOutDevice": "Đăng xuất",
+    "settings.done": "Xong",
+    "settings.failedToLogout": "Đăng xuất không thành công.",
+    "settings.twoFactorPassword": "Mật khẩu hiện tại",
+    "settings.twoFactorRecoveryCodes": "Hãy lưu giữ các mã khôi phục này ở một nơi an toàn. Mỗi mã chỉ có thể được sử dụng một lần.",
+    "settings.twoFactorRecoveryCodesTitle": "Mã khôi phục"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Chưa thiết lập nhà cung cấp. Hãy gọi `setProvider()` với một triển khai `ShareProvider` — Molecule không cung cấp nhà cung cấp nào cho nó; hãy triển khai giao diện trên môi trường chạy gốc của bạn và liên kết nó."

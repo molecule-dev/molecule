@@ -2688,7 +2688,12 @@
     "settings.twoFactorUnavailable": "Hindi available ang two-factor authentication para sa app na ito.",
     "settings.twoFactorVerify": "I-verify at paganahin",
     "settings.revokeDeviceWarning": "Malapit nang babawiin ang access ng device na ito. Gusto mo bang mag-sign out?",
-    "settings.signOutDevice": "Mag-sign out"
+    "settings.signOutDevice": "Mag-sign out",
+    "settings.done": "Tapos na",
+    "settings.failedToLogout": "Hindi nakapag-sign out.",
+    "settings.twoFactorPassword": "Kasalukuyang password",
+    "settings.twoFactorRecoveryCodes": "I-save ang mga recovery code na ito sa isang ligtas na lugar. Maaaring gamitin ang bawat code nang isang beses.",
+    "settings.twoFactorRecoveryCodesTitle": "Mga recovery code"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Walang nakatakdang provider. Tawagin ang `setProvider()` gamit ang isang implementasyong `ShareProvider` — Walang ipinapadalang provider ang Molecule para dito; ipatupad ang interface sa iyong native runtime at i-bond ito."

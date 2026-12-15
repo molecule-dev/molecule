@@ -2688,7 +2688,12 @@
     "settings.twoFactorUnavailable": "A kétfaktoros hitelesítés nem érhető el ehhez az alkalmazáshoz.",
     "settings.twoFactorVerify": "Ellenőrzés és engedélyezés",
     "settings.revokeDeviceWarning": "Ennek az eszköznek a hozzáférése hamarosan visszavonásra kerül. Kijelentkezik?",
-    "settings.signOutDevice": "Kijelentkezés"
+    "settings.signOutDevice": "Kijelentkezés",
+    "settings.done": "Kész",
+    "settings.failedToLogout": "Nem sikerült kijelentkezni.",
+    "settings.twoFactorPassword": "Jelenlegi jelszó",
+    "settings.twoFactorRecoveryCodes": "Mentsd el ezeket a helyreállítási kódokat biztonságos helyre. Minden kód egyszer használható.",
+    "settings.twoFactorRecoveryCodesTitle": "Helyreállítási kódok"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Nincs beállítva szolgáltató. Hívd meg `setProvider()` függvényt `ShareProvider` implementációval — A Molecule nem szállít hozzá szolgáltatót; implementáld a felületet a natív futási környezetedben, és bondold azt."

@@ -2688,7 +2688,12 @@
     "settings.twoFactorUnavailable": "या ॲपसाठी द्विघटक प्रमाणीकरण उपलब्ध नाही.",
     "settings.twoFactorVerify": "पडताळणी करा आणि सक्षम करा",
     "settings.revokeDeviceWarning": "या डिव्हाइसचा ॲक्सेस लवकरच रद्द केला जाईल. साइन आउट करायचे का?",
-    "settings.signOutDevice": "साइन आउट"
+    "settings.signOutDevice": "साइन आउट",
+    "settings.done": "पूर्ण झाले",
+    "settings.failedToLogout": "लॉग आउट करण्यात अयशस्वी झाले.",
+    "settings.twoFactorPassword": "सध्याचा पासवर्ड",
+    "settings.twoFactorRecoveryCodes": "हे रिकव्हरी कोड सुरक्षित ठिकाणी जतन करून ठेवा. प्रत्येक कोड एकदाच वापरता येतो.",
+    "settings.twoFactorRecoveryCodesTitle": "रिकव्हरी कोड"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: कोणताही प्रोव्हायडर सेट केलेला नाही. `ShareProvider` इम्प्लिमेंटेशनसह `setProvider()` कॉल करा — मॉलिक्यूलमध्ये यासाठी कोणताही प्रोव्हायडर दिलेला नाही; तुमच्या नेटिव्ह रनटाइमवर इंटरफेस इम्प्लिमेंट करा आणि त्याला बाँड करा."

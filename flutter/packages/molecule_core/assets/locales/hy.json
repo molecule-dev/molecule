@@ -2688,7 +2688,12 @@
     "settings.twoFactorUnavailable": "Երկփուլային նույնականացումը հասանելի չէ այս հավելվածի համար։",
     "settings.twoFactorVerify": "Հաստատել և միացնել",
     "settings.revokeDeviceWarning": "Այս սարքի մուտքը շուտով կչեղարկվի։ Դուրս գալ դրանից։",
-    "settings.signOutDevice": "Ելք"
+    "settings.signOutDevice": "Ելք",
+    "settings.done": "Կատարված է",
+    "settings.failedToLogout": "Չհաջողվեց դուրս գալ։",
+    "settings.twoFactorPassword": "Ընթացիկ գաղտնաբառ",
+    "settings.twoFactorRecoveryCodes": "Պահպանեք այս վերականգնման կոդերը անվտանգ տեղում: Յուրաքանչյուր կոդ կարող է օգտագործվել մեկ անգամ:",
+    "settings.twoFactorRecoveryCodesTitle": "Վերականգնման կոդեր"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Մատակարար սահմանված չէ։ Կանչեք `setProvider()`-ը `ShareProvider` իրականացմամբ. Molecule-ը դրա համար մատակարար չի տրամադրում։ Իրականացրեք ինտերֆեյսը ձեր բնօրինակ գործարկման ժամանակի վրա և կապեք այն։"

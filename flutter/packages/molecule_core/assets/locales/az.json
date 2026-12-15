@@ -2688,7 +2688,12 @@
     "settings.twoFactorUnavailable": "Bu tətbiq üçün iki faktorlu identifikasiya mövcud deyil.",
     "settings.twoFactorVerify": "Təsdiqləyin və aktivləşdirin",
     "settings.revokeDeviceWarning": "Bu cihazın girişi tezliklə ləğv ediləcək. Hesabdan çıxmaq istəyirsiniz?",
-    "settings.signOutDevice": "Çıxış"
+    "settings.signOutDevice": "Çıxış",
+    "settings.done": "Hazırdır",
+    "settings.failedToLogout": "Hesabdan çıxmaq alınmadı.",
+    "settings.twoFactorPassword": "Cari parol",
+    "settings.twoFactorRecoveryCodes": "Bu bərpa kodlarını təhlükəsiz bir yerdə saxlayın. Hər kod bir dəfə istifadə edilə bilər.",
+    "settings.twoFactorRecoveryCodesTitle": "Bərpa kodları"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Provayder təyin edilməyib. `ShareProvider` implementasiyası ilə `setProvider()` çağırın — Molecule bunun üçün heç bir provayder göndərmir; interfeysi yerli işləmə müddətinizdə tətbiq edin və onu bağlayın."

@@ -2684,7 +2684,12 @@
     "settings.twoFactorUnavailable": "Бул колдонмо үчүн эки факторлуу аутентификация жеткиликтүү эмес.",
     "settings.twoFactorVerify": "Текшерүү жана иштетүү",
     "settings.revokeDeviceWarning": "Бул түзмөктүн кирүү мүмкүнчүлүгү жакында жокко чыгарылат. Чыгасызбы?",
-    "settings.signOutDevice": "Чыгуу"
+    "settings.signOutDevice": "Чыгуу",
+    "settings.done": "Бүттү",
+    "settings.failedToLogout": "Чыгуу ишке ашкан жок.",
+    "settings.twoFactorPassword": "Учурдагы сырсөз",
+    "settings.twoFactorRecoveryCodes": "Бул калыбына келтирүү коддорун коопсуз жерде сактаңыз. Ар бир кодду бир жолу колдонсо болот.",
+    "settings.twoFactorRecoveryCodesTitle": "Калыбына келтирүү коддору"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Провайдер коюлган эмес. `setProvider()` функциясын `ShareProvider` реализациясы менен чакырыңыз — Molecule ага эч кандай провайдер жөнөтпөйт; интерфейсти өзүңүздүн жергиликтүү иштөө убактыңызга ишке ашырып, аны байланыштырыңыз."

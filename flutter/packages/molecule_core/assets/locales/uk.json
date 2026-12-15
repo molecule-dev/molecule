@@ -2694,7 +2694,12 @@
     "settings.twoFactorUnavailable": "Двофакторна автентифікація недоступна для цього додатка.",
     "settings.twoFactorVerify": "Перевірити та ввімкнути",
     "settings.revokeDeviceWarning": "Доступ цього пристрою буде скасовано незабаром. Вийти?",
-    "settings.signOutDevice": "Вийти"
+    "settings.signOutDevice": "Вийти",
+    "settings.done": "Готово",
+    "settings.failedToLogout": "Не вдалося вийти.",
+    "settings.twoFactorPassword": "Поточний пароль",
+    "settings.twoFactorRecoveryCodes": "Збережіть ці коди відновлення в безпечному місці. Кожен код можна використати один раз.",
+    "settings.twoFactorRecoveryCodesTitle": "Коди відновлення"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Постачальника не встановлено. Викличте `setProvider()` з реалізацією `ShareProvider` — Molecule не надає для нього жодного постачальника; реалізуйте інтерфейс у вашому рідному середовищі виконання та зв'яжіть його."

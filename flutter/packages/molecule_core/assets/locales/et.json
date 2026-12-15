@@ -2688,7 +2688,12 @@
     "settings.twoFactorUnavailable": "Kahefaktoriline autentimine pole selle rakenduse jaoks saadaval.",
     "settings.twoFactorVerify": "Kinnita ja luba",
     "settings.revokeDeviceWarning": "Selle seadme juurdepääs tühistatakse peagi. Kas soovite välja logida?",
-    "settings.signOutDevice": "Logi välja"
+    "settings.signOutDevice": "Logi välja",
+    "settings.done": "Valmis",
+    "settings.failedToLogout": "Väljalogimine ebaõnnestus.",
+    "settings.twoFactorPassword": "Praegune parool",
+    "settings.twoFactorRecoveryCodes": "Salvesta need taastekoodid kuhugi kindlasse kohta. Iga koodi saab kasutada üks kord.",
+    "settings.twoFactorRecoveryCodesTitle": "Taastamiskoodid"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Pakkujat pole määratud. Kutsu `setProvider()` välja `ShareProvider` implementatsiooniga — Molecule ei paku selle jaoks pakkujat; implementeeri liides oma natiivses käituskeskkonnas ja seo see."

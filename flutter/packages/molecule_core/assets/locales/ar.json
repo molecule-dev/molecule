@@ -2700,7 +2700,12 @@
     "settings.twoFactorUnavailable": "لا تتوفر خاصية المصادقة الثنائية لهذا التطبيق.",
     "settings.twoFactorVerify": "التحقق والتفعيل",
     "settings.revokeDeviceWarning": "سيتم إلغاء صلاحية الوصول إلى هذا الجهاز قريبًا. هل تريد تسجيل الخروج؟",
-    "settings.signOutDevice": "تسجيل الخروج"
+    "settings.signOutDevice": "تسجيل الخروج",
+    "settings.done": "منتهي",
+    "settings.failedToLogout": "فشل تسجيل الخروج.",
+    "settings.twoFactorPassword": "كلمة المرور الحالية",
+    "settings.twoFactorRecoveryCodes": "احفظ رموز الاسترداد هذه في مكان آمن. يمكن استخدام كل رمز مرة واحدة فقط.",
+    "settings.twoFactorRecoveryCodesTitle": "رموز الاسترداد"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: لم يتم تعيين موفر. استدعِ `setProvider()` مع تطبيق `ShareProvider` — لا يوفر Molecule موفرًا له؛ قم بتنفيذ الواجهة على وقت التشغيل الأصلي الخاص بك وقم بربطها."

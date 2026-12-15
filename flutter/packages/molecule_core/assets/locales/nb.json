@@ -2688,7 +2688,12 @@
     "settings.twoFactorUnavailable": "Tofaktorautentisering er ikke tilgjengelig for denne appen.",
     "settings.twoFactorVerify": "Bekreft og aktiver",
     "settings.revokeDeviceWarning": "Tilgangen til denne enheten vil snart bli tilbakekalt. Vil du logge den ut?",
-    "settings.signOutDevice": "Logg ut"
+    "settings.signOutDevice": "Logg ut",
+    "settings.done": "Ferdig",
+    "settings.failedToLogout": "Kunne ikke logge ut.",
+    "settings.twoFactorPassword": "Nåværende passord",
+    "settings.twoFactorRecoveryCodes": "Lagre disse gjenopprettingskodene et trygt sted. Hver kode kan brukes én gang.",
+    "settings.twoFactorRecoveryCodesTitle": "Gjenopprettingskoder"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Ingen leverandør angitt. Kall `setProvider()` med en `ShareProvider`-implementering — Molecule sender ingen leverandør for den; implementer grensesnittet på din native runtime og bind den."

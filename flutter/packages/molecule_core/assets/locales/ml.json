@@ -2688,7 +2688,12 @@
     "settings.twoFactorUnavailable": "ഈ ആപ്പിന് ടു-ഫാക്ടർ പ്രാമാണീകരണം ലഭ്യമല്ല.",
     "settings.twoFactorVerify": "പരിശോധിച്ചുറപ്പിക്കുക, പ്രാപ്തമാക്കുക",
     "settings.revokeDeviceWarning": "ഈ ഉപകരണത്തിന്റെ ആക്‌സസ് ഉടൻ റദ്ദാക്കപ്പെടും. സൈൻ ഔട്ട് ചെയ്യണോ?",
-    "settings.signOutDevice": "സൈൻ ഔട്ട്"
+    "settings.signOutDevice": "സൈൻ ഔട്ട്",
+    "settings.done": "ചെയ്തുകഴിഞ്ഞു",
+    "settings.failedToLogout": "സൈൻ ഔട്ട് ചെയ്യാനായില്ല.",
+    "settings.twoFactorPassword": "നിലവിലെ പാസ്വേഡ്",
+    "settings.twoFactorRecoveryCodes": "ഈ വീണ്ടെടുക്കൽ കോഡുകൾ എവിടെയെങ്കിലും സുരക്ഷിതമായി സൂക്ഷിക്കുക. ഓരോ കോഡും ഒരിക്കൽ ഉപയോഗിക്കാം.",
+    "settings.twoFactorRecoveryCodesTitle": "വീണ്ടെടുക്കൽ കോഡുകൾ"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: ദാതാവിനെ സജ്ജമാക്കിയിട്ടില്ല. `ShareProvider` നടപ്പിലാക്കലിനൊപ്പം `setProvider()` വിളിക്കുക — മോളിക്യൂൾ അതിനായി ഒരു ദാതാവിനെയും അയയ്ക്കുന്നില്ല; നിങ്ങളുടെ നേറ്റീവ് റൺടൈമിൽ ഇന്റർഫേസ് നടപ്പിലാക്കി അത് ബോണ്ട് ചെയ്യുക."

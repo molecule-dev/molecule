@@ -2688,7 +2688,12 @@
     "settings.twoFactorUnavailable": "Tvíþátta auðkenning er ekki í boði fyrir þetta forrit.",
     "settings.twoFactorVerify": "Staðfesta og virkja",
     "settings.revokeDeviceWarning": "Aðgangur að þessu tæki verður afturkallaður innan skamms. Skrá það út?",
-    "settings.signOutDevice": "Skrá út"
+    "settings.signOutDevice": "Skrá út",
+    "settings.done": "Lokið",
+    "settings.failedToLogout": "Mistókst að skrá sig út.",
+    "settings.twoFactorPassword": "Núverandi lykilorð",
+    "settings.twoFactorRecoveryCodes": "Geymið þessa endurheimtarkóða á öruggum stað. Hægt er að nota hvern kóða einu sinni.",
+    "settings.twoFactorRecoveryCodesTitle": "Endurheimtarkóðar"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Enginn veitandi stilltur. Kallaðu á `setProvider()` með `ShareProvider` útfærslu — Molecule sendir engan veitanda fyrir það; útfærðu viðmótið á innfædda keyrslutímanum þínum og tengdu það."

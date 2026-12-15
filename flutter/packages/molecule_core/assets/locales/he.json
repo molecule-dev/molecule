@@ -2691,7 +2691,12 @@
     "settings.twoFactorUnavailable": "אימות דו-שלבי אינו זמין עבור אפליקציה זו.",
     "settings.twoFactorVerify": "אימות והפעלה",
     "settings.revokeDeviceWarning": "גישת המכשיר תבוטל בקרוב. האם להתנתק?",
-    "settings.signOutDevice": "יציאה"
+    "settings.signOutDevice": "יציאה",
+    "settings.done": "נַעֲשָׂה",
+    "settings.failedToLogout": "היציאה נכשלה.",
+    "settings.twoFactorPassword": "סיסמה נוכחית",
+    "settings.twoFactorRecoveryCodes": "שמור את קודי השחזור במקום בטוח. ניתן להשתמש בכל קוד פעם אחת.",
+    "settings.twoFactorRecoveryCodesTitle": "קודי שחזור"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: לא הוגדר ספק. קריאה ל-`setProvider()` עם מימוש של `ShareProvider` — Molecule לא שולחת ספק עבורו; יש לממש את הממשק בזמן הריצה המקורי שלך וליצור קשר איתו."

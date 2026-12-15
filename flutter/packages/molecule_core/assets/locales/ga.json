@@ -2697,7 +2697,12 @@
     "settings.twoFactorUnavailable": "Níl fíordheimhniú dhá fhachtóir ar fáil don aip seo.",
     "settings.twoFactorVerify": "Fíoraigh & cumasaigh",
     "settings.revokeDeviceWarning": "Cuirfear deireadh le rochtain an fheiste seo go luath. Ar mhaith leat é a shíniú amach?",
-    "settings.signOutDevice": "Sínigh amach"
+    "settings.signOutDevice": "Sínigh amach",
+    "settings.done": "Déanta",
+    "settings.failedToLogout": "Theip ar shíniú amach.",
+    "settings.twoFactorPassword": "Focal faire reatha",
+    "settings.twoFactorRecoveryCodes": "Sábháil na cóid aisghabhála seo in áit shábháilte. Is féidir gach cód a úsáid uair amháin.",
+    "settings.twoFactorRecoveryCodesTitle": "Cóid aisghabhála"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Níl aon soláthraí socraithe. Glaoigh ar `setProvider()` le cur i bhfeidhm `ShareProvider` — Ní sheolann Molecule aon soláthraí dó; cuir an comhéadan i bhfeidhm ar do rith-am dúchais agus ceangail é."

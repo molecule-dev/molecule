@@ -2688,7 +2688,12 @@
     "settings.twoFactorUnavailable": "Ushbu ilova uchun ikki faktorli autentifikatsiya mavjud emas.",
     "settings.twoFactorVerify": "Tasdiqlash va yoqish",
     "settings.revokeDeviceWarning": "Bu qurilmaning kirish huquqi tez orada bekor qilinadi. Hisobdan chiqilsinmi?",
-    "settings.signOutDevice": "tizimdan chiqish"
+    "settings.signOutDevice": "tizimdan chiqish",
+    "settings.done": "Bajarildi",
+    "settings.failedToLogout": "Tizimdan chiqib bo'lmadi.",
+    "settings.twoFactorPassword": "Joriy parol",
+    "settings.twoFactorRecoveryCodes": "Ushbu tiklash kodlarini xavfsiz joyda saqlang. Har bir koddan bir marta foydalanish mumkin.",
+    "settings.twoFactorRecoveryCodesTitle": "Qayta tiklash kodlari"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Provayder o'rnatilmagan. `ShareProvider` implementatsiyasi bilan `setProvider()` chaqiring — Molecule buning uchun provayder yubormaydi; interfeysni o'zingizning mahalliy ish vaqtingizda amalga oshiring va uni bog'lang."

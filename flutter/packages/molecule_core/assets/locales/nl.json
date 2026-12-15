@@ -2688,7 +2688,12 @@
     "settings.twoFactorUnavailable": "Tweefactorauthenticatie is niet beschikbaar voor deze app.",
     "settings.twoFactorVerify": "Verifiëren en inschakelen",
     "settings.revokeDeviceWarning": "De toegang tot dit apparaat wordt binnenkort ingetrokken. Wilt u zich afmelden?",
-    "settings.signOutDevice": "Uitloggen"
+    "settings.signOutDevice": "Uitloggen",
+    "settings.done": "Klaar",
+    "settings.failedToLogout": "Het uitloggen is mislukt.",
+    "settings.twoFactorPassword": "Huidig wachtwoord",
+    "settings.twoFactorRecoveryCodes": "Bewaar deze herstelcodes op een veilige plek. Elke code kan slechts één keer worden gebruikt.",
+    "settings.twoFactorRecoveryCodesTitle": "Herstelcodes"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Geen provider ingesteld. Roep `setProvider()` aan met een `ShareProvider` implementatie — Molecule levert geen provider hiervoor; implementeer de interface in uw eigen runtime en koppel deze."

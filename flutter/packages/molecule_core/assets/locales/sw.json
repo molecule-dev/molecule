@@ -2688,7 +2688,12 @@
     "settings.twoFactorUnavailable": "Uthibitishaji wa vipengele viwili haupatikani kwa programu hii.",
     "settings.twoFactorVerify": "Thibitisha na uwashe",
     "settings.revokeDeviceWarning": "Ufikiaji wa kifaa hiki utafutwa hivi karibuni. Utaondoka kwenye akaunti yako?",
-    "settings.signOutDevice": "Toka"
+    "settings.signOutDevice": "Toka",
+    "settings.done": "Imekamilika",
+    "settings.failedToLogout": "Imeshindwa kutoka.",
+    "settings.twoFactorPassword": "Nenosiri la sasa",
+    "settings.twoFactorRecoveryCodes": "Hifadhi misimbo hii ya urejeshaji mahali salama. Kila msimbo unaweza kutumika mara moja.",
+    "settings.twoFactorRecoveryCodesTitle": "Misimbo ya kurejesha"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Hakuna mtoa huduma aliyewekwa. Ita `setProvider()` ukitumia utekelezaji wa `ShareProvider` — Molekuli haitoi mtoa huduma kwa ajili yake; tekeleza kiolesura kwenye muda wako asilia wa utekelezaji na ukiunganishe."

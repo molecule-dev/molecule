@@ -2688,7 +2688,12 @@
     "settings.twoFactorUnavailable": "Autentifikimi me dy faktorë nuk është i disponueshëm për këtë aplikacion.",
     "settings.twoFactorVerify": "Verifiko dhe aktivizo",
     "settings.revokeDeviceWarning": "Qasja e kësaj pajisjeje do të anulohet së shpejti. Do ta çregjistrosh?",
-    "settings.signOutDevice": "Dil nga llogaria"
+    "settings.signOutDevice": "Dil nga llogaria",
+    "settings.done": "U krye",
+    "settings.failedToLogout": "Dalja dështoi.",
+    "settings.twoFactorPassword": "Fjalëkalimi aktual",
+    "settings.twoFactorRecoveryCodes": "Ruaji këto kode rikuperimi diku të sigurt. Çdo kod mund të përdoret një herë.",
+    "settings.twoFactorRecoveryCodesTitle": "Kodet e rikuperimit"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Nuk është caktuar asnjë ofrues. Thirrni `setProvider()` me një implementim `ShareProvider` — Molecule nuk ofron asnjë ofrues për të; implementoni ndërfaqen në kohën tuaj të ekzekutimit vendas dhe lidheni atë."

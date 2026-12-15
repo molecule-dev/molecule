@@ -2694,7 +2694,12 @@
     "settings.twoFactorUnavailable": "Двухфакторная аутентификация для этого приложения недоступна.",
     "settings.twoFactorVerify": "Проверить и включить",
     "settings.revokeDeviceWarning": "Доступ к этому устройству будет вскоре отозван. Выйти из системы?",
-    "settings.signOutDevice": "выход"
+    "settings.signOutDevice": "выход",
+    "settings.done": "Сделанный",
+    "settings.failedToLogout": "Не удалось выйти из системы.",
+    "settings.twoFactorPassword": "Текущий пароль",
+    "settings.twoFactorRecoveryCodes": "Сохраните эти коды восстановления в надежном месте. Каждый код можно использовать только один раз.",
+    "settings.twoFactorRecoveryCodesTitle": "коды восстановления"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Провайдер не установлен. Вызовите `setProvider()` с реализацией `ShareProvider` — Molecule не предоставляет для него провайдер; реализуйте интерфейс в своей собственной среде выполнения и свяжите его."

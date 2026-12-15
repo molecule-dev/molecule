@@ -2688,7 +2688,12 @@
     "settings.twoFactorUnavailable": "यस एपको लागि दुई-कारक प्रमाणीकरण उपलब्ध छैन।",
     "settings.twoFactorVerify": "प्रमाणित गर्नुहोस् र सक्षम गर्नुहोस्",
     "settings.revokeDeviceWarning": "यो उपकरणको पहुँच चाँडै नै खारेज गरिनेछ। साइन आउट गर्ने हो?",
-    "settings.signOutDevice": "साइन आउट गर्नुहोस्"
+    "settings.signOutDevice": "साइन आउट गर्नुहोस्",
+    "settings.done": "भयो",
+    "settings.failedToLogout": "साइन आउट गर्न असफल भयो।",
+    "settings.twoFactorPassword": "हालको पासवर्ड",
+    "settings.twoFactorRecoveryCodes": "यी रिकभरी कोडहरू कतै सुरक्षित राख्नुहोस्। प्रत्येक कोड एक पटक प्रयोग गर्न सकिन्छ।",
+    "settings.twoFactorRecoveryCodesTitle": "रिकभरी कोडहरू"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: कुनै प्रदायक सेट गरिएको छैन। `ShareProvider` कार्यान्वयनको साथ `setProvider()` कल गर्नुहोस् — Molecule ले यसको लागि कुनै प्रदायक पठाउँदैन; तपाईंको नेटिभ रनटाइममा इन्टरफेस लागू गर्नुहोस् र यसलाई बन्ड गर्नुहोस्।"

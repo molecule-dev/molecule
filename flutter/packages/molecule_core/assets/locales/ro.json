@@ -2691,7 +2691,12 @@
     "settings.twoFactorUnavailable": "Autentificarea cu doi factori nu este disponibilă pentru această aplicație.",
     "settings.twoFactorVerify": "Verificați și activați",
     "settings.revokeDeviceWarning": "Accesul acestui dispozitiv va fi revocat în curând. Deconectați-l?",
-    "settings.signOutDevice": "Sign out"
+    "settings.signOutDevice": "Sign out",
+    "settings.done": "Făcut",
+    "settings.failedToLogout": "Deconectare eșuată.",
+    "settings.twoFactorPassword": "Parola actuală",
+    "settings.twoFactorRecoveryCodes": "Păstrează aceste coduri de recuperare într-un loc sigur. Fiecare cod poate fi folosit o singură dată.",
+    "settings.twoFactorRecoveryCodesTitle": "Coduri de recuperare"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Niciun furnizor setat. Apelați `setProvider()` cu o implementare `ShareProvider` — Molecule nu oferă niciun furnizor pentru aceasta; implementați interfața pe runtime-ul nativ și conectați-o la un link."

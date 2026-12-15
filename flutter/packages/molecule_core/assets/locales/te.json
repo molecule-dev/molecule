@@ -2688,7 +2688,12 @@
     "settings.twoFactorUnavailable": "ఈ యాప్‌కు టూ-ఫ్యాక్టర్ అథెంటికేషన్ అందుబాటులో లేదు.",
     "settings.twoFactorVerify": "ధృవీకరించి, ప్రారంభించండి",
     "settings.revokeDeviceWarning": "ఈ పరికరం యొక్క యాక్సెస్ త్వరలో రద్దు చేయబడుతుంది. దీని నుండి సైన్ అవుట్ చేస్తారా?",
-    "settings.signOutDevice": "సైన్ అవుట్"
+    "settings.signOutDevice": "సైన్ అవుట్",
+    "settings.done": "పూర్తయింది",
+    "settings.failedToLogout": "సైన్ అవుట్ చేయడంలో విఫలమయ్యారు.",
+    "settings.twoFactorPassword": "ప్రస్తుత పాస్‌వర్డ్",
+    "settings.twoFactorRecoveryCodes": "ఈ రికవరీ కోడ్‌లను సురక్షితమైన చోట భద్రపరచుకోండి. ప్రతి కోడ్‌ను ఒక్కసారి మాత్రమే ఉపయోగించవచ్చు.",
+    "settings.twoFactorRecoveryCodesTitle": "రికవరీ కోడ్‌లు"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: ప్రొవైడర్ ఏదీ సెట్ చేయబడలేదు. `ShareProvider` ఇంప్లిమెంటేషన్‌తో `setProvider()` కాల్ చేయండి — మాలిక్యూల్ దీని కోసం ఏ ప్రొవైడర్‌ను అందించదు; మీ నేటివ్ రన్‌టైమ్‌లో ఇంటర్‌ఫేస్‌ను ఇంప్లిమెంట్ చేసి, దానిని బాండ్ చేయండి."

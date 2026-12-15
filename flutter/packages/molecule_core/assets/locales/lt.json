@@ -2691,7 +2691,12 @@
     "settings.twoFactorUnavailable": "Dviejų veiksnių autentifikavimas šiai programai negalimas.",
     "settings.twoFactorVerify": "Patvirtinti ir įgalinti",
     "settings.revokeDeviceWarning": "Šio įrenginio prieiga netrukus bus panaikinta. Atsijungti?",
-    "settings.signOutDevice": "Atsijungti"
+    "settings.signOutDevice": "Atsijungti",
+    "settings.done": "Atlikta",
+    "settings.failedToLogout": "Nepavyko atsijungti.",
+    "settings.twoFactorPassword": "Dabartinis slaptažodis",
+    "settings.twoFactorRecoveryCodes": "Šiuos atkūrimo kodus išsaugokite saugioje vietoje. Kiekvieną kodą galima panaudoti vieną kartą.",
+    "settings.twoFactorRecoveryCodesTitle": "Atkūrimo kodai"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Nenustatytas tiekėjas. Iškvieskite `setProvider()` su `ShareProvider` įdiegimu — „Molecule“ neteikia jokio tiekėjo; įdiekite sąsają savo gimtojoje vykdymo aplinkoje ir ją sujunkite."

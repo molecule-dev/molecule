@@ -2688,7 +2688,12 @@
     "settings.twoFactorUnavailable": "ການພິສູດຢືນຢັນສອງປັດໄຈບໍ່ສາມາດໃຊ້ໄດ້ສຳລັບແອັບນີ້.",
     "settings.twoFactorVerify": "ຢືນຢັນ ແລະ ເປີດໃຊ້",
     "settings.revokeDeviceWarning": "ການເຂົ້າເຖິງຂອງອຸປະກອນນີ້ຈະຖືກຍົກເລີກໃນໄວໆນີ້. ອອກຈາກລະບົບບໍ?",
-    "settings.signOutDevice": "ອອກຈາກລະບົບ"
+    "settings.signOutDevice": "ອອກຈາກລະບົບ",
+    "settings.done": "ສຳເລັດແລ້ວ",
+    "settings.failedToLogout": "ອອກຈາກລະບົບບໍ່ສຳເລັດ.",
+    "settings.twoFactorPassword": "ລະຫັດຜ່ານປັດຈຸບັນ",
+    "settings.twoFactorRecoveryCodes": "ບັນທຶກລະຫັດກູ້ຄືນເຫຼົ່ານີ້ໄວ້ບ່ອນທີ່ປອດໄພ. ລະຫັດແຕ່ລະອັນສາມາດໃຊ້ໄດ້ພຽງຄັ້ງດຽວ.",
+    "settings.twoFactorRecoveryCodesTitle": "ລະຫັດກູ້ຄືນ"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: ບໍ່ໄດ້ຕັ້ງຜູ້ໃຫ້ບໍລິການໄວ້. ເອີ້ນ `setProvider()` ດ້ວຍການຈັດຕັ້ງປະຕິບັດ `ShareProvider` — Molecule ບໍ່ໄດ້ສົ່ງຜູ້ໃຫ້ບໍລິການໃຫ້ມັນ; ຈັດຕັ້ງປະຕິບັດອິນເຕີເຟດໃນ runtime ພື້ນເມືອງຂອງທ່ານ ແລະ ເຊື່ອມຕໍ່ມັນ."

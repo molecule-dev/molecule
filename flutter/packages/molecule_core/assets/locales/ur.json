@@ -2688,7 +2688,12 @@
     "settings.twoFactorUnavailable": "اس ایپ کے لیے دو عنصر کی توثیق دستیاب نہیں ہے۔",
     "settings.twoFactorVerify": "تصدیق کریں اور فعال کریں۔",
     "settings.revokeDeviceWarning": "اس آلہ کی رسائی جلد ہی منسوخ کر دی جائے گی۔ اسے سائن آؤٹ کریں؟",
-    "settings.signOutDevice": "سائن آؤٹ کریں۔"
+    "settings.signOutDevice": "سائن آؤٹ کریں۔",
+    "settings.done": "ہو گیا",
+    "settings.failedToLogout": "سائن آؤٹ کرنے میں ناکام۔",
+    "settings.twoFactorPassword": "موجودہ پاس ورڈ",
+    "settings.twoFactorRecoveryCodes": "ان ریکوری کوڈز کو کسی محفوظ جگہ پر محفوظ کریں۔ ہر کوڈ کو ایک بار استعمال کیا جا سکتا ہے۔",
+    "settings.twoFactorRecoveryCodesTitle": "ریکوری کوڈز"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: کوئی فراہم کنندہ سیٹ نہیں ہے۔ ایک `ShareProvider` نفاذ کے ساتھ `setProvider()` کال کریں — مالیکیول اس کے لئے کوئی فراہم کنندہ نہیں بھیجتا ہے۔ انٹرفیس کو اپنے مقامی رن ٹائم پر لاگو کریں اور اسے بانڈ کریں۔"

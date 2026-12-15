@@ -2700,7 +2700,12 @@
     "settings.twoFactorUnavailable": "Nid yw dilysu dau ffactor ar gael ar gyfer yr ap hwn.",
     "settings.twoFactorVerify": "Dilysu a galluogi",
     "settings.revokeDeviceWarning": "Bydd mynediad y ddyfais hon yn cael ei ddirymu cyn bo hir. Allgofnodi?",
-    "settings.signOutDevice": "Allgofnodi"
+    "settings.signOutDevice": "Allgofnodi",
+    "settings.done": "Wedi'i wneud",
+    "settings.failedToLogout": "Methwyd allgofnodi.",
+    "settings.twoFactorPassword": "Cyfrinair cyfredol",
+    "settings.twoFactorRecoveryCodes": "Cadwch y codau adfer hyn yn rhywle diogel. Gellir defnyddio pob cod unwaith.",
+    "settings.twoFactorRecoveryCodesTitle": "Codau adfer"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Dim darparwr wedi'i osod. Ffoniwch `setProvider()` gyda gweithrediad `ShareProvider` — Nid yw Molecule yn cludo darparwr ar ei gyfer; gweithredwch y rhyngwyneb ar eich amser rhedeg brodorol a'i fondio."

@@ -2688,7 +2688,12 @@
     "settings.twoFactorUnavailable": "ਇਸ ਐਪ ਲਈ ਦੋ-ਕਾਰਕ ਪ੍ਰਮਾਣੀਕਰਨ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।",
     "settings.twoFactorVerify": "ਪੁਸ਼ਟੀ ਕਰੋ ਅਤੇ ਸਮਰੱਥ ਬਣਾਓ",
     "settings.revokeDeviceWarning": "ਇਸ ਡਿਵਾਈਸ ਦੀ ਪਹੁੰਚ ਜਲਦੀ ਹੀ ਰੱਦ ਕਰ ਦਿੱਤੀ ਜਾਵੇਗੀ। ਕੀ ਇਸਨੂੰ ਸਾਈਨ ਆਊਟ ਕਰਨਾ ਹੈ?",
-    "settings.signOutDevice": "ਸਾਇਨ ਆਉਟ"
+    "settings.signOutDevice": "ਸਾਇਨ ਆਉਟ",
+    "settings.done": "ਹੋ ਗਿਆ",
+    "settings.failedToLogout": "ਸਾਈਨ ਆਊਟ ਕਰਨ ਵਿੱਚ ਅਸਫਲ।",
+    "settings.twoFactorPassword": "ਵਰਤਮਾਨ ਪਾਸਵਰਡ",
+    "settings.twoFactorRecoveryCodes": "ਇਹਨਾਂ ਰਿਕਵਰੀ ਕੋਡਾਂ ਨੂੰ ਕਿਤੇ ਸੁਰੱਖਿਅਤ ਰੱਖੋ। ਹਰੇਕ ਕੋਡ ਨੂੰ ਇੱਕ ਵਾਰ ਵਰਤਿਆ ਜਾ ਸਕਦਾ ਹੈ।",
+    "settings.twoFactorRecoveryCodesTitle": "ਰਿਕਵਰੀ ਕੋਡ"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: ਕੋਈ ਪ੍ਰਦਾਤਾ ਸੈੱਟ ਨਹੀਂ ਹੈ। `ShareProvider` ਲਾਗੂਕਰਨ ਨਾਲ `setProvider()` ਕਾਲ ਕਰੋ — Molecule ਇਸਦੇ ਲਈ ਕੋਈ ਪ੍ਰਦਾਤਾ ਨਹੀਂ ਭੇਜਦਾ; ਆਪਣੇ ਮੂਲ ਰਨਟਾਈਮ 'ਤੇ ਇੰਟਰਫੇਸ ਲਾਗੂ ਕਰੋ ਅਤੇ ਇਸਨੂੰ ਬਾਂਡ ਕਰੋ।"

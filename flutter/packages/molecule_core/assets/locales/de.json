@@ -2688,7 +2688,12 @@
     "settings.twoFactorUnavailable": "Die Zwei-Faktor-Authentifizierung ist für diese App nicht verfügbar.",
     "settings.twoFactorVerify": "Überprüfen und aktivieren",
     "settings.revokeDeviceWarning": "Die Zugriffsrechte dieses Geräts werden in Kürze gesperrt. Abmelden?",
-    "settings.signOutDevice": "Abmelden"
+    "settings.signOutDevice": "Abmelden",
+    "settings.done": "Erledigt",
+    "settings.failedToLogout": "Abmeldung fehlgeschlagen.",
+    "settings.twoFactorPassword": "Aktuelles Passwort",
+    "settings.twoFactorRecoveryCodes": "Bewahren Sie diese Wiederherstellungscodes an einem sicheren Ort auf. Jeder Code kann nur einmal verwendet werden.",
+    "settings.twoFactorRecoveryCodesTitle": "Wiederherstellungscodes"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Kein Provider festgelegt. Rufen Sie `setProvider()` mit einer `ShareProvider` Implementierung auf – Molecule liefert keinen Provider dafür; implementieren Sie die Schnittstelle in Ihrer nativen Laufzeitumgebung und binden Sie sie ein."

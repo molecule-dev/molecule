@@ -2691,7 +2691,12 @@
     "settings.twoFactorUnavailable": "Dvoufázové ověřování není pro tuto aplikaci k dispozici.",
     "settings.twoFactorVerify": "Ověřit a povolit",
     "settings.revokeDeviceWarning": "Přístup k tomuto zařízení bude brzy odebrán. Odhlásit ho?",
-    "settings.signOutDevice": "Odhlásit se"
+    "settings.signOutDevice": "Odhlásit se",
+    "settings.done": "Hotovo",
+    "settings.failedToLogout": "Odhlášení se nezdařilo.",
+    "settings.twoFactorPassword": "Aktuální heslo",
+    "settings.twoFactorRecoveryCodes": "Tyto kódy pro obnovení si uložte na bezpečné místo. Každý kód lze použít jednou.",
+    "settings.twoFactorRecoveryCodesTitle": "Kódy pro obnovení"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Není nastaven žádný poskytovatel. Zavolejte `setProvider()` s implementací `ShareProvider` — Molecule pro něj nedodává žádného poskytovatele; implementujte rozhraní v nativním běhovém prostředí a propojte ho."

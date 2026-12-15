@@ -2688,7 +2688,12 @@
     "settings.twoFactorUnavailable": "ორფაქტორიანი ავთენტიფიკაცია ამ აპლიკაციისთვის მიუწვდომელია.",
     "settings.twoFactorVerify": "დადასტურება და ჩართვა",
     "settings.revokeDeviceWarning": "ამ მოწყობილობაზე წვდომა მალე გაუქმდება. გსურთ მისი გასვლა?",
-    "settings.signOutDevice": "გასვლა"
+    "settings.signOutDevice": "გასვლა",
+    "settings.done": "დასრულებულია",
+    "settings.failedToLogout": "გასვლა ვერ მოხერხდა.",
+    "settings.twoFactorPassword": "მიმდინარე პაროლი",
+    "settings.twoFactorRecoveryCodes": "შეინახეთ ეს აღდგენის კოდები უსაფრთხო ადგილას. თითოეული კოდის გამოყენება ერთხელ არის შესაძლებელი.",
+    "settings.twoFactorRecoveryCodesTitle": "აღდგენის კოდები"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: პროვაიდერი არ არის დაყენებული. გამოიძახეთ `setProvider()` `ShareProvider` იმპლემენტაციით — Molecule მისთვის პროვაიდერს არ აწვდის; დანერგეთ ინტერფეისი თქვენს მშობლიურ გაშვების დროს და დააკავშირეთ იგი."

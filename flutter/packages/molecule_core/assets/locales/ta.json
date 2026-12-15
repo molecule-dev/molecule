@@ -2688,7 +2688,12 @@
     "settings.twoFactorUnavailable": "இந்த செயலியில் இரு காரணி அங்கீகாரம் கிடைக்காது.",
     "settings.twoFactorVerify": "சரிபார்த்து இயக்கு",
     "settings.revokeDeviceWarning": "இந்தச் சாதனத்திற்கான அணுகல் விரைவில் ரத்து செய்யப்படும். வெளியேறவா?",
-    "settings.signOutDevice": "வெளியேறு"
+    "settings.signOutDevice": "வெளியேறு",
+    "settings.done": "முடிந்தது",
+    "settings.failedToLogout": "வெளியேற முடியவில்லை.",
+    "settings.twoFactorPassword": "தற்போதைய கடவுச்சொல்",
+    "settings.twoFactorRecoveryCodes": "இந்த மீட்புக் குறியீடுகளைப் பாதுகாப்பான இடத்தில் சேமித்து வைக்கவும். ஒவ்வொரு குறியீட்டையும் ஒருமுறை மட்டுமே பயன்படுத்த முடியும்.",
+    "settings.twoFactorRecoveryCodesTitle": "மீட்பு குறியீடுகள்"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: வழங்குநர் எதுவும் அமைக்கப்படவில்லை. `ShareProvider` செயலாக்கத்துடன் `setProvider()` அழைக்கவும் — Molecule அதற்கான வழங்குநரை வழங்கவில்லை; உங்கள் நேட்டிவ் ரன்டைமில் இடைமுகத்தைச் செயல்படுத்தி, அதை இணைக்கவும்."

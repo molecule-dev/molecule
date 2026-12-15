@@ -2688,7 +2688,12 @@
     "settings.twoFactorUnavailable": "Энэ аппликейшнд хоёр хүчин зүйлийн баталгаажуулалт боломжгүй байна.",
     "settings.twoFactorVerify": "Баталгаажуулах ба идэвхжүүлэх",
     "settings.revokeDeviceWarning": "Энэ төхөөрөмжийн хандалтыг удахгүй цуцлах болно. Гарах уу?",
-    "settings.signOutDevice": "Гарах"
+    "settings.signOutDevice": "Гарах",
+    "settings.done": "Дууссан",
+    "settings.failedToLogout": "Гарч чадсангүй.",
+    "settings.twoFactorPassword": "Одоогийн нууц үг",
+    "settings.twoFactorRecoveryCodes": "Эдгээр сэргээх кодуудыг аюулгүй газар хадгална уу. Код бүрийг нэг удаа ашиглаж болно.",
+    "settings.twoFactorRecoveryCodesTitle": "Сэргээх кодууд"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Үйлчилгээ үзүүлэгч тохируулагдаагүй байна. `ShareProvider` хэрэгжилттэй `setProvider()` дуудна уу — Molecule үүнд ямар ч үйлчилгээ үзүүлэгч илгээдэггүй; интерфэйсийг өөрийн төрөлх ажиллах хугацаанд хэрэгжүүлж, холбоно уу."

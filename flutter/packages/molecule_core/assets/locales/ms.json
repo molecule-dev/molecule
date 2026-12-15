@@ -2688,7 +2688,12 @@
     "settings.twoFactorUnavailable": "Pengesahan dua faktor tidak tersedia untuk aplikasi ini.",
     "settings.twoFactorVerify": "Sahkan & dayakan",
     "settings.revokeDeviceWarning": "Akses peranti ini akan dibatalkan tidak lama lagi. Log keluar?",
-    "settings.signOutDevice": "Daftar keluar"
+    "settings.signOutDevice": "Daftar keluar",
+    "settings.done": "Selesai",
+    "settings.failedToLogout": "Gagal log keluar.",
+    "settings.twoFactorPassword": "Kata laluan semasa",
+    "settings.twoFactorRecoveryCodes": "Simpan kod pemulihan ini di tempat yang selamat. Setiap kod boleh digunakan sekali sahaja.",
+    "settings.twoFactorRecoveryCodesTitle": "Kod pemulihan"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Tiada pembekal ditetapkan. Panggil `setProvider()` dengan pelaksanaan `ShareProvider` — Molecule tidak menghantar sebarang pembekal untuknya; laksanakan antara muka pada runtime natif anda dan ikatkannya."

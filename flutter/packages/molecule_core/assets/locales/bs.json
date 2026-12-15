@@ -2691,7 +2691,12 @@
     "settings.twoFactorUnavailable": "Dvofaktorska autentifikacija nije dostupna za ovu aplikaciju.",
     "settings.twoFactorVerify": "Potvrdi i omogući",
     "settings.revokeDeviceWarning": "Pristup ovom uređaju će uskoro biti opozvan. Želite li ga odjaviti?",
-    "settings.signOutDevice": "Odjava"
+    "settings.signOutDevice": "Odjava",
+    "settings.done": "Gotovo",
+    "settings.failedToLogout": "Odjava nije uspjela.",
+    "settings.twoFactorPassword": "Trenutna lozinka",
+    "settings.twoFactorRecoveryCodes": "Sačuvajte ove kodove za oporavak na sigurnom mjestu. Svaki kod se može koristiti jednom.",
+    "settings.twoFactorRecoveryCodesTitle": "Kodovi za oporavak"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Nije postavljen provajder. Pozovite `setProvider()` s implementacijom `ShareProvider` — Molecule ne isporučuje provajdera za to; implementirajte interfejs na vašem izvornom okruženju za izvršavanje i povežite ga."

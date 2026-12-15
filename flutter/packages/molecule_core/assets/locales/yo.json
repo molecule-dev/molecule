@@ -2684,7 +2684,12 @@
     "settings.twoFactorUnavailable": "Ìfọwọ́sowọ́pọ̀ ìfàṣẹsí méjì kò sí fún àpù yìí.",
     "settings.twoFactorVerify": "Ṣàyẹ̀wò kí o sì mú un ṣiṣẹ́",
     "settings.revokeDeviceWarning": "A o fagile iwọle ẹrọ yii laipẹ. Ṣe o le jade?",
-    "settings.signOutDevice": "ifowosi jada"
+    "settings.signOutDevice": "ifowosi jada",
+    "settings.done": "Ti pari",
+    "settings.failedToLogout": "Kò ṣeéṣe láti jáde.",
+    "settings.twoFactorPassword": "Ọ̀rọ̀ìpamọ́ lọ́wọ́lọ́wọ́",
+    "settings.twoFactorRecoveryCodes": "Fi àwọn kódù ìgbàpadà wọ̀nyí pamọ́ sí ibi ààbò. A lè lo kódù kọ̀ọ̀kan lẹ́ẹ̀kan.",
+    "settings.twoFactorRecoveryCodesTitle": "Àwọn kódù ìgbàpadà"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Kò sí ètò olùpèsè. Pe `setProvider()` pẹ̀lú ìgbékalẹ̀ `ShareProvider` — Molecule kò fi olùpèsè ránṣẹ́ fún un; ṣe àgbékalẹ̀ ìfọwọ́sowọ́pọ̀ náà lórí àkókò ìṣiṣẹ́ rẹ kí o sì so ó pọ̀."

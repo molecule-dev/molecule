@@ -2684,7 +2684,12 @@
     "settings.twoFactorUnavailable": "Ba a samun tantance abubuwa biyu don wannan app ɗin ba.",
     "settings.twoFactorVerify": "Tabbatar & kunna",
     "settings.revokeDeviceWarning": "Za a soke damar shiga wannan na'urar nan ba da jimawa ba. Fita?",
-    "settings.signOutDevice": "Fita daga"
+    "settings.signOutDevice": "Fita daga",
+    "settings.done": "An gama",
+    "settings.failedToLogout": "An kasa fitar da sanarwa.",
+    "settings.twoFactorPassword": "Kalmar shiga na halin yanzu",
+    "settings.twoFactorRecoveryCodes": "Ajiye waɗannan lambobin dawo da su a wani wuri mai aminci. Ana iya amfani da kowace lambar sau ɗaya.",
+    "settings.twoFactorRecoveryCodesTitle": "Lambobin dawo da su"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Babu saitin mai bada sabis. Kira `setProvider()` tare da aiwatar da `ShareProvider` — Molecule ba ya aika da mai bada sabis don sa; aiwatar da hanyar haɗin yanar gizo akan lokacin aiki na asali kuma haɗa shi."

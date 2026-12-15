@@ -2697,7 +2697,12 @@
     "settings.twoFactorUnavailable": "L-awtentikazzjoni b'żewġ fatturi mhijiex disponibbli għal din l-app.",
     "settings.twoFactorVerify": "Ivverifika u attiva",
     "settings.revokeDeviceWarning": "L-aċċess għal dan l-apparat se jiġi revokat dalwaqt. Trid toħroġ minnu?",
-    "settings.signOutDevice": "Oħroġ"
+    "settings.signOutDevice": "Oħroġ",
+    "settings.done": "Magħmul",
+    "settings.failedToLogout": "Ma rnexxiliex noħroġ.",
+    "settings.twoFactorPassword": "Password attwali",
+    "settings.twoFactorRecoveryCodes": "Żomm dawn il-kodiċijiet ta' rkupru f'post sigur. Kull kodiċi jista' jintuża darba.",
+    "settings.twoFactorRecoveryCodesTitle": "Kodiċijiet ta' rkupru"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: L-ebda fornitur ma ġie stabbilit. Sejħa `setProvider()` b'implimentazzjoni ta `ShareProvider` — Molecule ma tibgħat l-ebda fornitur għaliha; implimenta l-interface fuq ir-runtime nattiv tiegħek u għaqqadha."

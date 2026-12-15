@@ -2684,7 +2684,12 @@
     "settings.twoFactorUnavailable": "Nyocha ihe abụọ adịghị maka ngwa a.",
     "settings.twoFactorVerify": "Nyochaa ma mee ka ọ rụọ ọrụ",
     "settings.revokeDeviceWarning": "A ga-akagbu ohere ngwaọrụ a n'oge na-adịghị anya. Pụọ ya?",
-    "settings.signOutDevice": "pụọ"
+    "settings.signOutDevice": "pụọ",
+    "settings.done": "Emechaala",
+    "settings.failedToLogout": "Ịpụghị agaghị.",
+    "settings.twoFactorPassword": "Okwuntughe Ugbu a",
+    "settings.twoFactorRecoveryCodes": "Chekwaa koodu mgbake ndị a n'ebe dị nchebe. Enwere ike iji koodu ọ bụla otu ugboro.",
+    "settings.twoFactorRecoveryCodesTitle": "Koodu mgbake"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Enweghị ntọala onye na-enye ọrụ. Kpọọ `setProvider()` site na iji `ShareProvider` — Molecule anaghị ebufe onye na-enye ọrụ maka ya; tinye interface ahụ na oge ọrụ gị wee jikọta ya."

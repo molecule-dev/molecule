@@ -2691,7 +2691,12 @@
     "settings.twoFactorUnavailable": "Dvojfaktorové overenie nie je pre túto aplikáciu k dispozícii.",
     "settings.twoFactorVerify": "Overiť a povoliť",
     "settings.revokeDeviceWarning": "Prístup tohto zariadenia bude čoskoro zrušený. Odhlásiť ho?",
-    "settings.signOutDevice": "Odhlásiť sa"
+    "settings.signOutDevice": "Odhlásiť sa",
+    "settings.done": "Hotovo",
+    "settings.failedToLogout": "Odhlásenie zlyhalo.",
+    "settings.twoFactorPassword": "Aktuálne heslo",
+    "settings.twoFactorRecoveryCodes": "Tieto kódy na obnovenie si uložte na bezpečné miesto. Každý kód je možné použiť raz.",
+    "settings.twoFactorRecoveryCodesTitle": "Kódy na obnovenie"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Nie je nastavený poskytovateľ. Zavolajte `setProvider()` s implementáciou `ShareProvider` — Molecule preň neposkytuje žiadneho poskytovateľa; implementujte rozhranie vo vašom natívnom runtime prostredí a prepojte ho."

@@ -2688,7 +2688,12 @@
     "settings.twoFactorUnavailable": "แอปนี้ไม่รองรับการยืนยันตัวตนสองขั้นตอน",
     "settings.twoFactorVerify": "ตรวจสอบและเปิดใช้งาน",
     "settings.revokeDeviceWarning": "สิทธิ์การเข้าถึงของอุปกรณ์นี้จะถูกยกเลิกในไม่ช้า ต้องการออกจากระบบหรือไม่?",
-    "settings.signOutDevice": "ออกจากระบบ"
+    "settings.signOutDevice": "ออกจากระบบ",
+    "settings.done": "เสร็จแล้ว",
+    "settings.failedToLogout": "ไม่สามารถออกจากระบบได้",
+    "settings.twoFactorPassword": "รหัสผ่านปัจจุบัน",
+    "settings.twoFactorRecoveryCodes": "โปรดเก็บรหัสกู้คืนเหล่านี้ไว้ในที่ปลอดภัย รหัสแต่ละรหัสสามารถใช้ได้เพียงครั้งเดียว",
+    "settings.twoFactorRecoveryCodesTitle": "รหัสกู้คืน"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: ไม่ได้ตั้งค่าผู้ให้บริการ เรียกใช้ `setProvider()` ด้วยการใช้งาน `ShareProvider` — Molecule ไม่ได้จัดส่งผู้ให้บริการสำหรับอินเทอร์เฟซนี้ โปรดใช้งานอินเทอร์เฟซบนรันไทม์เนทีฟของคุณและเชื่อมโยงเข้าด้วยกัน"
