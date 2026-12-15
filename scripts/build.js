@@ -14,6 +14,7 @@ import {
   existsSync,
   globSync,
   lstatSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
   realpathSync,
@@ -304,34 +305,294 @@ function buildTscBatch(names, plans) {
   })
 }
 
-/** Keep the existing level order/worker bound and original one-package/ngc path. */
+/** Inline ESM batch runner for real `@angular/compiler-cli` (`ngc`) projects. */
+const NGC_BATCH_RUNNER = [
+  "import { join } from 'node:path'",
+  "import 'reflect-metadata'",
+  "import { formatDiagnostics, NodeJSFileSystem, performCompilation, readConfiguration, setFileSystem } from '@angular/compiler-cli'",
+  'setFileSystem(new NodeJSFileSystem())',
+  'for (const dir of process.argv.slice(1)) {',
+  "  const parsed = readConfiguration(join(dir, 'tsconfig.json'))",
+  '  if (parsed.errors.length) { console.error(formatDiagnostics(parsed.errors)); process.exit(1) }',
+  '  const res = performCompilation({ rootNames: parsed.rootNames, options: parsed.options, emitFlags: parsed.emitFlags })',
+  '  if (res.diagnostics.length) {',
+  '    console.error(formatDiagnostics(res.diagnostics))',
+  '    if (res.diagnostics.some((d) => d.category === 1)) process.exit(1)',
+  '  }',
+  '}',
+].join('\n')
+
+/** Inline ESM batch runner for real `@sveltejs/package` builds after batched `svelte-check`. */
+const SVELTE_PACKAGE_BATCH_RUNNER = [
+  "import { pathToFileURL } from 'node:url'",
+  'const [pkgIndex, pkgConfig, ...dirs] = process.argv.slice(1)',
+  'const { build } = await import(pathToFileURL(pkgIndex).href)',
+  'const { load_config } = await import(pathToFileURL(pkgConfig).href)',
+  'for (const cwd of dirs) {',
+  '  const config = await load_config({ cwd })',
+  "  await build({ cwd, input: 'src', output: 'dist', types: true, preserve_output: false, tsconfig: './tsconfig.json', config })",
+  '}',
+].join('\n')
+
+const STD_SVELTE_BUILD =
+  'svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && svelte-package --input src --output dist --tsconfig ./tsconfig.json'
+
+/** Check whether any directory between `pkgDir` and `root` defines a shadow bin. */
+function hasShadowBin(pkgDir, root, binName) {
+  for (let dir = resolve(pkgDir); dir !== root; dir = dirname(dir)) {
+    if (existsSync(join(dir, 'node_modules/.bin', binName))) return true
+    if (dirname(dir) === dir) return true
+  }
+  return false
+}
+
+let verifiedNgcRoot = null
+/** Plan for batching standard `ngc` packages against the verified root `@angular/compiler-cli`. */
+function ngcPlan(pkgDir) {
+  try {
+    const root = process.cwd()
+    const manifest = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'))
+    if (manifest.scripts?.build !== 'ngc') return null
+    if (hasShadowBin(pkgDir, root, 'ngc')) return null
+    if (verifiedNgcRoot !== root) {
+      const ngManifestPath = join(root, 'node_modules/@angular/compiler-cli/package.json')
+      if (!existsSync(ngManifestPath)) return null
+      const ngManifest = JSON.parse(readFileSync(ngManifestPath, 'utf8'))
+      const expectedBin = realpathSync(join(dirname(ngManifestPath), ngManifest.bin?.ngc ?? ''))
+      if (realpathSync(join(root, 'node_modules/.bin/ngc')) !== expectedBin) return null
+      verifiedNgcRoot = root
+    }
+    const dir = resolve(pkgDir)
+    if (!existsSync(join(dir, 'tsconfig.json'))) return null
+    return { dir }
+  } catch (_error) {
+    return null
+  }
+}
+
+let verifiedSvelte = null
+/** Plan for batching standard `svelte-check && svelte-package` packages by shared compilerOptions. */
+function sveltePlan(pkgDir) {
+  try {
+    const root = process.cwd()
+    const manifest = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'))
+    if (manifest.scripts?.build !== STD_SVELTE_BUILD) return null
+    if (hasShadowBin(pkgDir, root, 'svelte-check') || hasShadowBin(pkgDir, root, 'svelte-package'))
+      return null
+    const dir = resolve(pkgDir)
+    if (
+      existsSync(join(dir, 'svelte.config.js')) ||
+      existsSync(join(dir, 'svelte.config.mjs')) ||
+      existsSync(join(dir, 'svelte.config.cjs'))
+    )
+      return null
+    if (!verifiedSvelte || verifiedSvelte.root !== root) {
+      const checkManifestPath = join(root, 'node_modules/svelte-check/package.json')
+      const pkgManifestPath = join(root, 'node_modules/@sveltejs/package/package.json')
+      if (!existsSync(checkManifestPath) || !existsSync(pkgManifestPath)) return null
+      const checkManifest = JSON.parse(readFileSync(checkManifestPath, 'utf8'))
+      const pkgManifest = JSON.parse(readFileSync(pkgManifestPath, 'utf8'))
+      const checkRel =
+        typeof checkManifest.bin === 'string'
+          ? checkManifest.bin
+          : checkManifest.bin?.['svelte-check']
+      const pkgRel =
+        typeof pkgManifest.bin === 'string' ? pkgManifest.bin : pkgManifest.bin?.['svelte-package']
+      const checkBin = realpathSync(join(dirname(checkManifestPath), checkRel ?? ''))
+      const pkgBin = realpathSync(join(dirname(pkgManifestPath), pkgRel ?? ''))
+      if (realpathSync(join(root, 'node_modules/.bin/svelte-check')) !== checkBin) return null
+      if (realpathSync(join(root, 'node_modules/.bin/svelte-package')) !== pkgBin) return null
+      const pkgIndex = realpathSync(join(dirname(pkgManifestPath), 'src/index.js'))
+      const pkgConfig = realpathSync(join(dirname(pkgManifestPath), 'src/config.js'))
+      verifiedSvelte = { root, checkBin, pkgIndex, pkgConfig }
+    }
+    const rawConfig = JSON.parse(readFileSync(join(dir, 'tsconfig.json'), 'utf8'))
+    if (rawConfig.extends || rawConfig.references) return null
+    const opts = rawConfig.compilerOptions
+    if (!opts || opts.paths || opts.baseUrl || opts.typeRoots) return null
+    const inc = rawConfig.include
+    const exc = rawConfig.exclude
+    if (
+      !Array.isArray(inc) ||
+      inc.length !== 1 ||
+      inc[0] !== 'src/**/*' ||
+      !Array.isArray(exc) ||
+      exc.length !== 3 ||
+      exc[0] !== 'node_modules' ||
+      exc[1] !== 'dist' ||
+      exc[2] !== 'src/**/__tests__/**'
+    )
+      return null
+    const { rootDir: _r, outDir: _o, ...sharedOpts } = opts
+    const key = JSON.stringify(
+      Object.fromEntries(Object.entries(sharedOpts).sort(([a], [b]) => a.localeCompare(b))),
+    )
+    return { dir, key, sharedOpts, ...verifiedSvelte }
+  } catch (_error) {
+    return null
+  }
+}
+
+/** Spawn a batched Node command and record `.build-failed` across every package in the group. */
+function runBatchCommand(names, cmd, args, { cwd = process.cwd(), onFinally = null } = {}) {
+  return new Promise((resolveBatch, reject) => {
+    const child = spawn(cmd, args, {
+      cwd,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env },
+    })
+    let output = ''
+    child.stdout.on('data', (chunk) => {
+      output += chunk
+    })
+    child.stderr.on('data', (chunk) => {
+      output += chunk
+    })
+    child.on('error', (error) => {
+      try {
+        onFinally?.()
+      } finally {
+        reject(error)
+      }
+    })
+    child.on('close', (code) => {
+      try {
+        onFinally?.()
+        for (const name of names) recordBuildOutcome(packages.get(name).path, code === 0)
+        if (code === 0) resolveBatch()
+        else reject(new Error(names.join(', ') + ' failed:\n' + output))
+      } catch (error) {
+        reject(error)
+      }
+    })
+  })
+}
+
+let svelteBatchSeq = 0
+/** Run batched `svelte-check` across matching Svelte packages, then batched `@sveltejs/package`. */
+async function buildSvelteBatch(names, plans) {
+  const root = plans[0].root
+  const cacheDir = join(root, 'node_modules/.cache/mol-svelte-check')
+  mkdirSync(cacheDir, { recursive: true })
+  const batchConfig = join(cacheDir, `batch-${process.pid}-${++svelteBatchSeq}.json`)
+  writeFileSync(
+    batchConfig,
+    JSON.stringify(
+      {
+        compilerOptions: { ...plans[0].sharedOpts, noEmit: true },
+        include: plans.map((p) => join(p.dir, 'src/**/*')),
+        exclude: plans.map((p) => join(p.dir, 'src/**/__tests__/**')),
+      },
+      null,
+      2,
+    ),
+  )
+  await runBatchCommand(
+    names,
+    process.execPath,
+    [plans[0].checkBin, '--tsconfig', batchConfig, '--fail-on-warnings'],
+    { cwd: root, onFinally: () => rmSync(batchConfig, { force: true }) },
+  )
+  await runBatchCommand(
+    names,
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      SVELTE_PACKAGE_BATCH_RUNNER,
+      plans[0].pkgIndex,
+      plans[0].pkgConfig,
+      ...plans.map((p) => p.dir),
+    ],
+    { cwd: root },
+  )
+}
+
+/** Run batched `@angular/compiler-cli` (`ngc`) compilation in one warm Node process. */
+function buildNgcBatch(names, plans) {
+  return runBatchCommand(
+    names,
+    process.execPath,
+    ['--input-type=module', '-e', NGC_BATCH_RUNNER, ...plans.map((p) => p.dir)],
+    { cwd: process.cwd() },
+  )
+}
+
+/** Batch tsc, ngc, and svelte-check/svelte-package within each level while preserving fallbacks. */
 function levelTasks(names) {
   if (names.length === 1) return [() => buildOne(names[0], packages.get(names[0]).path)]
   const tasks = []
-  let pending = [],
-    plans = []
-  const flush = () => {
-    if (!pending.length) return
-    const group = pending,
-      info = plans
+  let tscPending = [],
+    tscPlans = []
+  let ngcPending = [],
+    ngcPlans = []
+  const svelteByKey = new Map()
+  const flushTsc = () => {
+    if (!tscPending.length) return
+    const group = tscPending,
+      info = tscPlans
     tasks.push(
       group.length === 1
         ? () => buildOne(group[0], packages.get(group[0]).path)
         : () => buildTscBatch(group, info),
     )
-    pending = []
-    plans = []
+    tscPending = []
+    tscPlans = []
+  }
+  const flushNgc = () => {
+    if (!ngcPending.length) return
+    const group = ngcPending,
+      info = ngcPlans
+    tasks.push(
+      group.length === 1
+        ? () => buildOne(group[0], packages.get(group[0]).path)
+        : () => buildNgcBatch(group, info),
+    )
+    ngcPending = []
+    ngcPlans = []
+  }
+  const flushSvelte = (key) => {
+    const bucket = svelteByKey.get(key)
+    if (!bucket?.names.length) return
+    const group = bucket.names,
+      info = bucket.plans
+    tasks.push(
+      group.length === 1
+        ? () => buildOne(group[0], packages.get(group[0]).path)
+        : () => buildSvelteBatch(group, info),
+    )
+    svelteByKey.delete(key)
   }
   for (const name of names) {
-    const plan = tscPlan(packages.get(name).path)
-    if (!plan) tasks.push(() => buildOne(name, packages.get(name).path))
-    else {
-      pending.push(name)
-      plans.push(plan)
-      if (pending.length === 8) flush()
+    const pkgPath = packages.get(name).path
+    const tPlan = tscPlan(pkgPath)
+    if (tPlan) {
+      tscPending.push(name)
+      tscPlans.push(tPlan)
+      if (tscPending.length === 16) flushTsc()
+      continue
     }
+    const nPlan = ngcPlan(pkgPath)
+    if (nPlan) {
+      ngcPending.push(name)
+      ngcPlans.push(nPlan)
+      if (ngcPending.length === 16) flushNgc()
+      continue
+    }
+    const sPlan = sveltePlan(pkgPath)
+    if (sPlan) {
+      const bucket = svelteByKey.get(sPlan.key) ?? { names: [], plans: [] }
+      bucket.names.push(name)
+      bucket.plans.push(sPlan)
+      svelteByKey.set(sPlan.key, bucket)
+      if (bucket.names.length === 16) flushSvelte(sPlan.key)
+      continue
+    }
+    tasks.push(() => buildOne(name, pkgPath))
   }
-  flush()
+  flushTsc()
+  flushNgc()
+  for (const key of [...svelteByKey.keys()]) flushSvelte(key)
   return tasks
 }
 

@@ -417,3 +417,102 @@ it('keeps an independently configured root compiler command and its package cwd'
       .sort(),
   ).toEqual(['a', 'b', 'c'].map((name) => root + '/packages/' + name))
 }, 30_000)
+
+it('batches real ngc packages in one process and marks .build-failed on errors', () => {
+  const root = fixture()
+  const ngCliPkg = require.resolve('@angular/compiler-cli/package.json')
+  const ngCliMeta = JSON.parse(fs.readFileSync(ngCliPkg, 'utf8'))
+  const molNodeModules = path.resolve(path.dirname(compilerFile), '..')
+  fs.rmSync(root + '/node_modules', { recursive: true, force: true })
+  fs.symlinkSync(molNodeModules, root + '/node_modules', 'dir')
+  for (const name of ['ng1', 'ng2']) {
+    write(root + `/packages/${name}/package.json`, {
+      name: `@molecule/${name}`,
+      version: '1.0.0',
+      type: 'module',
+      scripts: { build: 'ngc' },
+    })
+    write(root + `/packages/${name}/tsconfig.json`, {
+      compilerOptions: {
+        target: 'ES2022',
+        module: 'NodeNext',
+        moduleResolution: 'NodeNext',
+        declaration: true,
+        outDir: 'dist',
+        rootDir: 'src',
+        strict: true,
+        skipLibCheck: true,
+        types: [],
+      },
+      include: ['src/**/*'],
+    })
+    write(root + `/packages/${name}/src/index.ts`, `export const ${name} = 1\n`)
+  }
+  const ok = run(root, ['--only=@molecule/ng1,@molecule/ng2'])
+  expect(ok.status, ok.stdout + ok.stderr).toBe(0)
+  expect(fs.existsSync(root + '/packages/ng1/dist/index.js')).toBe(true)
+  expect(fs.existsSync(root + '/packages/ng2/dist/index.d.ts')).toBe(true)
+  // Batched runner executes via node -e instead of spawning separate ngc CLI binaries.
+  expect(
+    ok.trace.filter((a) => path.basename(a[0]) === path.basename(ngCliMeta.bin.ngc)),
+  ).toHaveLength(0)
+
+  // Counterexample: a real TS error inside one batched ngc package fails the build and marks .build-failed.
+  write(root + '/packages/ng2/src/index.ts', 'export const ng2: string = 123\n')
+  const bad = run(root, ['--only=@molecule/ng1,@molecule/ng2'])
+  expect(bad.status).not.toBe(0)
+  expect(bad.stdout + bad.stderr).toContain('TS2322')
+  expect(fs.existsSync(root + '/packages/ng2/dist/.build-failed')).toBe(true)
+}, 60_000)
+
+it('batches real svelte-check and svelte-package builds and cleans temp batch configs', () => {
+  const root = fixture()
+  const molNodeModules = path.resolve(path.dirname(compilerFile), '..')
+  fs.rmSync(root + '/node_modules', { recursive: true, force: true })
+  fs.symlinkSync(molNodeModules, root + '/node_modules', 'dir')
+  const svelteBuild =
+    'svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && svelte-package --input src --output dist --tsconfig ./tsconfig.json'
+  for (const name of ['sv1', 'sv2']) {
+    write(root + `/packages/${name}/package.json`, {
+      name: `@molecule/${name}`,
+      version: '1.0.0',
+      type: 'module',
+      scripts: { build: svelteBuild },
+    })
+    write(root + `/packages/${name}/tsconfig.json`, {
+      compilerOptions: {
+        types: ['node', 'svelte'],
+        target: 'ES2022',
+        module: 'NodeNext',
+        moduleResolution: 'NodeNext',
+        lib: ['ES2022', 'DOM', 'DOM.Iterable'],
+        declaration: true,
+        declarationMap: true,
+        sourceMap: true,
+        rootDir: 'src',
+        outDir: 'dist',
+        strict: true,
+        esModuleInterop: true,
+        skipLibCheck: true,
+        forceConsistentCasingInFileNames: true,
+        resolveJsonModule: true,
+      },
+      include: ['src/**/*'],
+      exclude: ['node_modules', 'dist', 'src/**/__tests__/**'],
+    })
+    write(root + `/packages/${name}/src/index.ts`, `export const ${name} = true\n`)
+  }
+  const ok = run(root, ['--only=@molecule/sv1,@molecule/sv2'])
+  expect(ok.status, ok.stdout + ok.stderr).toBe(0)
+  expect(fs.existsSync(root + '/packages/sv1/dist/index.js')).toBe(true)
+  expect(fs.existsSync(root + '/packages/sv2/dist/index.d.ts')).toBe(true)
+  // Both Svelte packages checked in a single svelte-check process.
+  const checkCalls = ok.trace.filter((a) => a[0]?.includes('svelte-check'))
+  expect(checkCalls).toHaveLength(1)
+
+  // Counterexample: a type error fails svelte-check and refuses emission.
+  write(root + '/packages/sv2/src/index.ts', 'export const sv2: number = "nope"\n')
+  const bad = run(root, ['--only=@molecule/sv1,@molecule/sv2'])
+  expect(bad.status).not.toBe(0)
+  expect(bad.stdout + bad.stderr).toContain('nope')
+}, 60_000)
