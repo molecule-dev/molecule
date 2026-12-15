@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-nps-distribution-react",
-  "version": "4.1.1",
+  "version": "4.2.0",
   "description": "Net Promoter Score distribution chart — 0-10 horizontal bars with detractor/passive/promoter color tiers and computed NPS score",
   "homepage": "https://www.molecule.dev/packages/app-nps-distribution-react",
   "type": "module",
@@ -45,8 +45,8 @@
   "devDependencies": {
     "@molecule/app-i18n": "1.4.1",
     "@molecule/app-react": "5.0.3",
-    "@molecule/app-ui": "1.20.0",
-    "@molecule/app-ui-react": "4.15.6",
+    "@molecule/app-ui": "1.21.0",
+    "@molecule/app-ui-react": "4.16.0",
     "@molecule/app-ui-tailwind": "1.7.1",
     "@testing-library/react": "16.3.3",
     "@types/node": "26.6.5",

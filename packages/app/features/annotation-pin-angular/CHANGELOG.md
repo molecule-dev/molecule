@@ -1,5 +1,11 @@
 # @molecule/app-annotation-pin-angular
 
+## 1.2.0
+
+### Minor Changes
+
+- Support composable `children`, `className`, and compound sub-components across all frameworks
+
 ## 1.1.5
 
 ### Patch Changes

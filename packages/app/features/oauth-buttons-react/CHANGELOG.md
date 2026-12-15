@@ -1,5 +1,11 @@
 # @molecule/app-oauth-buttons-react
 
+## 4.5.0
+
+### Minor Changes
+
+- Support composable `children`, `className`, and compound sub-components across all frameworks
+
 ## 4.4.0
 
 ### Minor Changes

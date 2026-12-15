@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-mind-map-canvas-react",
-  "version": "4.1.0",
+  "version": "4.2.0",
   "description": "React mind-map canvas — tree-structured nodes with parent/child links, automatic radial/horizontal/vertical tree layout, fold/unfold subtrees, inline edit-on-double-click; thin domain wrapper over @molecule/app-feature-canvas-react.",
   "homepage": "https://www.molecule.dev/packages/app-mind-map-canvas-react",
   "type": "module",
@@ -47,11 +47,11 @@
     "react": "^18.0.0 || ^19.0.0"
   },
   "devDependencies": {
-    "@molecule/app-feature-canvas-react": "4.1.0",
+    "@molecule/app-feature-canvas-react": "4.2.0",
     "@molecule/app-i18n": "1.4.1",
     "@molecule/app-react": "5.0.3",
-    "@molecule/app-ui": "1.20.0",
-    "@molecule/app-ui-react": "4.15.6",
+    "@molecule/app-ui": "1.21.0",
+    "@molecule/app-ui-react": "4.16.0",
     "@testing-library/react": "16.3.3",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",

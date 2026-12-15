@@ -1,5 +1,12 @@
 # @molecule/api-resource-ai-models
 
+## 1.27.1
+
+### Patch Changes
+
+- Documents that MiniMax-M4-Highspeed is left out of the catalog until the MiniMax API serves it.
+- Notes that the DeepInfra US region for deepseek-flash now serves the DeepSeek-V4.1-Flash-1214 snapshot (pricing unchanged).
+
 ## 1.27.0
 
 ### Minor Changes

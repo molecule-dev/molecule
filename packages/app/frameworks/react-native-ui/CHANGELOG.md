@@ -1,5 +1,16 @@
 # @molecule/app-ui-react-native
 
+## 2.6.0
+
+### Minor Changes
+
+- Support composable `children` and `className` across all non-void UI kit components
+
+### Patch Changes
+
+- Updated dependencies
+  - @molecule/app-react-ui-kit-components@1.2.0
+
 ## 2.5.1
 
 ### Patch Changes

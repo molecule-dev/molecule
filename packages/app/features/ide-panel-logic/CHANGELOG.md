@@ -1,5 +1,11 @@
 # @molecule/app-ide-panel-logic
 
+## 1.7.0
+
+### Minor Changes
+
+- Improve slash-command menu and model picker layout, add `/models` alias and provider filtering, sync host commands in `/settings`, and silently refresh stale model catalogs.
+
 ## 1.6.0
 
 ### Minor Changes

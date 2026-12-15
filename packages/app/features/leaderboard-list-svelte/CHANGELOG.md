@@ -1,5 +1,11 @@
 # @molecule/app-leaderboard-list-svelte
 
+## 2.1.0
+
+### Minor Changes
+
+- Support composable `children`, `className`, and compound sub-components across all frameworks
+
 ## 2.0.3
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @molecule/app-ui-vue
 
+## 1.12.0
+
+### Minor Changes
+
+- Support composable `children` and `className` across all non-void UI kit components
+
 ## 1.11.8
 
 ### Patch Changes

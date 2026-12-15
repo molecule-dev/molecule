@@ -1,5 +1,11 @@
 # @molecule/app-pagination-bar-react
 
+## 4.3.0
+
+### Minor Changes
+
+- Support composable `children`, `className`, and compound sub-components across all frameworks
+
 ## 4.2.1
 
 ### Patch Changes

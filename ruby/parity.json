@@ -4274,8 +4274,8 @@
   "@molecule/api-resource-ai-models": {
     "group": "resources",
     "source": "packages/api/resources/ai-models",
-    "version": "1.27.0",
-    "sha256": "041070dbab9c024e6b49ca32c7539d14f8162412131152e457bc7ec7676acf87",
+    "version": "1.27.1",
+    "sha256": "8e78d0225405ee9e0c947cd19d123d7345404f5b2154d13f9c34c4263bdc1d4f",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-resource"],
     "status": "verified"
   },

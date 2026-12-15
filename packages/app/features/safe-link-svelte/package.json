@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-safe-link-svelte",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "description": "SafeLink Svelte router wrapper that appends a #top fragment when target matches current path. Avoids dead-link probes that return no URL/DOM mutation on same-path clicks.",
   "homepage": "https://www.molecule.dev/packages/app-safe-link-svelte",
   "type": "module",
@@ -60,8 +60,8 @@
     "@molecule/app-icons": "1.0.5",
     "@molecule/app-routing": "1.5.3",
     "@molecule/app-svelte": "4.0.4",
-    "@molecule/app-ui": "1.20.0",
-    "@molecule/app-ui-svelte": "1.12.8",
+    "@molecule/app-ui": "1.21.0",
+    "@molecule/app-ui-svelte": "1.13.0",
     "@sveltejs/package": "3.0.2",
     "@sveltejs/vite-plugin-svelte": "7.1.2",
     "@types/node": "26.6.5",

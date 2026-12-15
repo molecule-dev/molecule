@@ -1,5 +1,17 @@
 # @molecule/app-ide-angular
 
+## 1.4.0
+
+### Minor Changes
+
+- Support composable `children`, `className`, and compound sub-components across all frameworks
+- Improve slash-command menu and model picker layout, add `/models` alias and provider filtering, sync host commands in `/settings`, and silently refresh stale model catalogs.
+
+### Patch Changes
+
+- Updated dependencies
+  - @molecule/app-ide-panel-logic@1.7.0
+
 ## 1.3.0
 
 ### Minor Changes

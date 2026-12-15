@@ -1,5 +1,11 @@
 # @molecule/app-locales-settings-panel
 
+## 1.3.0
+
+### Minor Changes
+
+- Add composable `SettingsSection`, `children` and `className` support across all settings sections, and account/auth/logout lifecycle customization hooks
+
 ## 1.2.0
 
 ### Minor Changes

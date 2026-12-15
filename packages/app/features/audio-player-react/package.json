@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-audio-player-react",
-  "version": "4.2.2",
+  "version": "4.3.0",
   "description": "Audio player for React DOM and React Native with play, pause, seek, mute, and captions.",
   "homepage": "https://www.molecule.dev/packages/app-audio-player-react",
   "type": "module",
@@ -54,8 +54,8 @@
     "@molecule/app-bond": "1.1.0",
     "@molecule/app-logger": "1.1.1",
     "@molecule/app-react": "5.0.3",
-    "@molecule/app-ui": "1.20.0",
-    "@molecule/app-ui-react": "4.15.6",
+    "@molecule/app-ui": "1.21.0",
+    "@molecule/app-ui-react": "4.16.0",
     "@molecule/app-ui-tailwind": "1.7.1",
     "@molecule/app-utilities": "1.2.0",
     "@testing-library/react": "16.3.3",

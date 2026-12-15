@@ -1,5 +1,11 @@
 # @molecule/app-auth-shell-react
 
+## 5.1.0
+
+### Minor Changes
+
+- Support composable `children`, `className`, and compound sub-components across all frameworks
+
 ## 5.0.1
 
 ### Patch Changes

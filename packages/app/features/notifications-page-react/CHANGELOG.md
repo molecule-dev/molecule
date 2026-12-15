@@ -1,5 +1,11 @@
 # @molecule/app-notifications-page-react
 
+## 4.4.0
+
+### Minor Changes
+
+- Support composable `children`, `className`, and compound sub-components across all frameworks
+
 ## 4.3.1
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-now-playing-bar-react",
-  "version": "4.1.2",
+  "version": "4.2.0",
   "description": "Persistent now-playing bar — track artwork, title/artist, transport controls (prev/play-pause/next), scrubber, and volume slider",
   "homepage": "https://www.molecule.dev/packages/app-now-playing-bar-react",
   "type": "module",
@@ -43,8 +43,8 @@
   "devDependencies": {
     "@molecule/app-i18n": "1.4.1",
     "@molecule/app-react": "5.0.3",
-    "@molecule/app-ui": "1.20.0",
-    "@molecule/app-ui-react": "4.15.6",
+    "@molecule/app-ui": "1.21.0",
+    "@molecule/app-ui-react": "4.16.0",
     "@testing-library/react": "16.3.3",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",

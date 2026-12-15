@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-rule-builder-solid",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "description": "Visual condition / rule builder — nested AND / OR groups of field-operator-value leaves, used for feature-flag targeting, automation triggers, segmentation, and IoT scenarios",
   "homepage": "https://www.molecule.dev/packages/app-rule-builder-solid",
   "type": "module",
@@ -57,8 +57,8 @@
     "@molecule/app-i18n": "1.4.1",
     "@molecule/app-icons": "1.0.5",
     "@molecule/app-solid": "4.0.3",
-    "@molecule/app-ui": "1.20.0",
-    "@molecule/app-ui-solid": "1.12.8",
+    "@molecule/app-ui": "1.21.0",
+    "@molecule/app-ui-solid": "1.13.0",
     "@types/node": "26.6.5",
     "jsdom": "31.0.1",
     "solid-js": "1.9.17",

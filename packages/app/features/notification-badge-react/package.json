@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-notification-badge-react",
-  "version": "4.1.2",
+  "version": "4.2.0",
   "description": "Unread count badge and positioned wrapper for attaching to any child",
   "homepage": "https://www.molecule.dev/packages/app-notification-badge-react",
   "type": "module",
@@ -40,8 +40,8 @@
   },
   "devDependencies": {
     "@molecule/app-react": "5.0.3",
-    "@molecule/app-ui": "1.20.0",
-    "@molecule/app-ui-react": "4.15.6",
+    "@molecule/app-ui": "1.21.0",
+    "@molecule/app-ui-react": "4.16.0",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",

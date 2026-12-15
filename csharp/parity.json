@@ -7903,8 +7903,8 @@
     "@molecule/api-resource-ai-models": {
       "group": "resources",
       "source": "packages/api/resources/ai-models",
-      "version": "1.27.0",
-      "sourceSha256": "ae696f7f0a0f8bdf96abd0660aa8df23ca81082b1b82972674c779ce43f6e9df",
+      "version": "1.27.1",
+      "sourceSha256": "a329050e28993902cd598214c9baa59eaa481f64287b7f0711b9052a0da586b7",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-resource"],
       "status": "verified",
       "evidence": [

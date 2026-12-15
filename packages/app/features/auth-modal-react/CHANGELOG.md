@@ -1,5 +1,11 @@
 # @molecule/app-auth-modal-react
 
+## 5.1.0
+
+### Minor Changes
+
+- Support composable `children`, `className`, and compound sub-components across all frameworks
+
 ## 5.0.3
 
 ### Patch Changes

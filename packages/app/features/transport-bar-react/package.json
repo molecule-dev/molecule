@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-feature-transport-bar-react",
-  "version": "4.1.1",
+  "version": "4.2.0",
   "description": "Transport-control bar (play / pause / stop / record / skip / loop) used by music-daw + video-editor for editor playback control",
   "homepage": "https://www.molecule.dev/packages/app-feature-transport-bar-react",
   "type": "module",
@@ -44,8 +44,8 @@
   "devDependencies": {
     "@molecule/app-i18n": "1.4.1",
     "@molecule/app-react": "5.0.3",
-    "@molecule/app-ui": "1.20.0",
-    "@molecule/app-ui-react": "4.15.6",
+    "@molecule/app-ui": "1.21.0",
+    "@molecule/app-ui-react": "4.16.0",
     "@testing-library/react": "16.3.3",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",

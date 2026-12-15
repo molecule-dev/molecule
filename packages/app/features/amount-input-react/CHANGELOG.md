@@ -1,5 +1,11 @@
 # @molecule/app-amount-input-react
 
+## 4.1.0
+
+### Minor Changes
+
+- Support composable `children`, `className`, and compound sub-components across all frameworks
+
 ## 4.0.6
 
 ### Patch Changes

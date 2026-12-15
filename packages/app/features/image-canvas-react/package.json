@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-feature-image-canvas-react",
-  "version": "4.0.2",
+  "version": "4.1.0",
   "description": "Canvas2D image-editing surface — accepts an image source, applies a filter chain (brightness, contrast, saturation, hue, sepia, grayscale, blur, sharpen), supports zoom + pan, exports back to data URL",
   "homepage": "https://www.molecule.dev/packages/app-feature-image-canvas-react",
   "type": "module",
@@ -44,7 +44,7 @@
   "devDependencies": {
     "@molecule/app-i18n": "1.4.1",
     "@molecule/app-react": "5.0.3",
-    "@molecule/app-ui": "1.20.0",
+    "@molecule/app-ui": "1.21.0",
     "@testing-library/react": "16.3.3",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",

@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-password-strength-meter-react",
-  "version": "4.1.1",
+  "version": "4.2.0",
   "description": "Real-time password strength meter — 5-segment colored bar, score label, optional rule checklist, in-package lightweight scorer",
   "homepage": "https://www.molecule.dev/packages/app-password-strength-meter-react",
   "type": "module",
@@ -44,8 +44,8 @@
   "devDependencies": {
     "@molecule/app-i18n": "1.4.1",
     "@molecule/app-react": "5.0.3",
-    "@molecule/app-ui": "1.20.0",
-    "@molecule/app-ui-react": "4.15.6",
+    "@molecule/app-ui": "1.21.0",
+    "@molecule/app-ui-react": "4.16.0",
     "@testing-library/react": "16.3.3",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",

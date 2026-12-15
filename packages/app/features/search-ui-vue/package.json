@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-search-ui-vue",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Vue search UI for @molecule/app-client-search — a search box with filter chips and tips, a ranked results list with matched terms marked, and a quick-search dialog; styled through the ClassMap",
   "homepage": "https://www.molecule.dev/packages/app-search-ui-vue",
   "type": "module",
@@ -59,8 +59,8 @@
     "@molecule/app-framework-conformance": "0.0.0",
     "@molecule/app-i18n": "1.4.1",
     "@molecule/app-icons": "1.0.5",
-    "@molecule/app-ui": "1.20.0",
-    "@molecule/app-ui-vue": "1.11.8",
+    "@molecule/app-ui": "1.21.0",
+    "@molecule/app-ui-vue": "1.12.0",
     "@molecule/app-vue": "4.0.3",
     "@types/node": "26.6.5",
     "jsdom": "31.0.1",

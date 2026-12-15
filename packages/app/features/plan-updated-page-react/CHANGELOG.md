@@ -1,5 +1,11 @@
 # @molecule/app-plan-updated-page-react
 
+## 4.4.0
+
+### Minor Changes
+
+- Support composable `children`, `className`, and compound sub-components across all frameworks
+
 ## 4.3.2
 
 ### Patch Changes

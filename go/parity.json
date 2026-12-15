@@ -25529,7 +25529,7 @@
       "group": "resources",
       "source": "packages/api/resources/ai-models",
       "sourceSha256": "a329050e28993902cd598214c9baa59eaa481f64287b7f0711b9052a0da586b7",
-      "version": "1.27.0",
+      "version": "1.27.1",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n",

@@ -1,5 +1,11 @@
 # @molecule/app-feature-video-timeline-angular
 
+## 1.4.0
+
+### Minor Changes
+
+- Support composable `children`, `className`, and compound sub-components across all frameworks
+
 ## 1.3.2
 
 ### Patch Changes

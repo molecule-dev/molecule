@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-survey-question-react",
-  "version": "5.0.1",
+  "version": "5.1.0",
   "description": "Multi-type survey-question renderer (11 kinds: multi-choice, true-false, short/long text, numeric, rating-scale, NPS, date, file-upload, matrix)",
   "homepage": "https://www.molecule.dev/packages/app-survey-question-react",
   "type": "module",
@@ -46,8 +46,8 @@
     "@molecule/app-filesystem": "1.1.2",
     "@molecule/app-i18n": "1.4.1",
     "@molecule/app-react": "5.0.3",
-    "@molecule/app-ui": "1.20.0",
-    "@molecule/app-ui-react": "4.15.6",
+    "@molecule/app-ui": "1.21.0",
+    "@molecule/app-ui-react": "4.16.0",
     "@testing-library/react": "16.3.3",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",

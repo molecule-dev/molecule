@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-social-share-buttons-react",
-  "version": "4.2.1",
+  "version": "4.3.0",
   "description": "Twitter/LinkedIn/Facebook/copy share button group",
   "homepage": "https://www.molecule.dev/packages/app-social-share-buttons-react",
   "type": "module",
@@ -42,8 +42,8 @@
   "devDependencies": {
     "@molecule/app-clipboard": "1.0.5",
     "@molecule/app-react": "5.0.3",
-    "@molecule/app-ui": "1.20.0",
-    "@molecule/app-ui-react": "4.15.6",
+    "@molecule/app-ui": "1.21.0",
+    "@molecule/app-ui-react": "4.16.0",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",

@@ -1,5 +1,11 @@
 # @molecule/app-settings-panel-react
 
+## 6.1.0
+
+### Minor Changes
+
+- Add composable `SettingsSection`, `children` and `className` support across all settings sections, and account/auth/logout lifecycle customization hooks
+
 ## 6.0.1
 
 ### Patch Changes

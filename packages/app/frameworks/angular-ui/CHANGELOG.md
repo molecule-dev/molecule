@@ -1,5 +1,11 @@
 # @molecule/app-ui-angular
 
+## 1.14.0
+
+### Minor Changes
+
+- Support composable `children` and `className` across all non-void UI kit components
+
 ## 1.13.9
 
 ### Patch Changes

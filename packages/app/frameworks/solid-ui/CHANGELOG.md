@@ -1,5 +1,11 @@
 # @molecule/app-ui-solid
 
+## 1.13.0
+
+### Minor Changes
+
+- Support composable `children` and `className` across all non-void UI kit components
+
 ## 1.12.8
 
 ### Patch Changes

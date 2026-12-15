@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-feature-canvas-solid",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Shared pan/zoom/select/transform infrastructure + node/edge primitives + pointer-event utilities for whiteboard / mind-map / design-canvas / presentation slide-canvas wrappers",
   "homepage": "https://www.molecule.dev/packages/app-feature-canvas-solid",
   "type": "module",
@@ -57,8 +57,8 @@
     "@molecule/app-i18n": "1.4.1",
     "@molecule/app-icons": "1.0.5",
     "@molecule/app-solid": "4.0.3",
-    "@molecule/app-ui": "1.20.0",
-    "@molecule/app-ui-solid": "1.12.8",
+    "@molecule/app-ui": "1.21.0",
+    "@molecule/app-ui-solid": "1.13.0",
     "@types/node": "26.6.5",
     "jsdom": "31.0.1",
     "solid-js": "1.9.17",

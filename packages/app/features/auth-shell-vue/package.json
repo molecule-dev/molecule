@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-auth-shell-vue",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "description": "Auth-page layout shell — centered card with heading/subheading/form/footer + back-link below. Composable children for per-app decorative background + brand mark.",
   "homepage": "https://www.molecule.dev/packages/app-auth-shell-vue",
   "type": "module",
@@ -57,8 +57,8 @@
     "@molecule/app-icons": "1.0.5",
     "@molecule/app-logger": "1.1.1",
     "@molecule/app-storage": "1.1.1",
-    "@molecule/app-ui": "1.20.0",
-    "@molecule/app-ui-vue": "1.11.8",
+    "@molecule/app-ui": "1.21.0",
+    "@molecule/app-ui-vue": "1.12.0",
     "@molecule/app-vue": "4.0.3",
     "@types/node": "26.6.5",
     "jsdom": "31.0.1",

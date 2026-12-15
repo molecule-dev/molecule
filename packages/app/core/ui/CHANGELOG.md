@@ -1,5 +1,11 @@
 # @molecule/app-ui
 
+## 1.21.0
+
+### Minor Changes
+
+- Support composable `children` and `className` across all non-void UI kit components
+
 ## 1.20.0
 
 ### Minor Changes

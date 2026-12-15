@@ -1,5 +1,11 @@
 # @molecule/app-list-item-row-solid
 
+## 1.4.0
+
+### Minor Changes
+
+- Support composable `children`, `className`, and compound sub-components across all frameworks
+
 ## 1.3.0
 
 ### Minor Changes

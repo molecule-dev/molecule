@@ -1,5 +1,11 @@
 # @molecule/app-avatar-stack-svelte
 
+## 1.3.0
+
+### Minor Changes
+
+- Support composable `children`, `className`, and compound sub-components across all frameworks
+
 ## 1.2.4
 
 ### Patch Changes

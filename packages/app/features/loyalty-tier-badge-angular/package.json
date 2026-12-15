@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-loyalty-tier-badge-angular",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Bronze/Silver/Gold/Platinum loyalty tier badge with progress to next tier — hotels, airlines, retail rewards",
   "homepage": "https://www.molecule.dev/packages/app-loyalty-tier-badge-angular",
   "type": "module",
@@ -62,8 +62,8 @@
     "@molecule/app-framework-conformance": "0.0.0",
     "@molecule/app-i18n": "1.4.1",
     "@molecule/app-icons": "1.0.5",
-    "@molecule/app-ui": "1.20.0",
-    "@molecule/app-ui-angular": "1.13.9",
+    "@molecule/app-ui": "1.21.0",
+    "@molecule/app-ui-angular": "1.14.0",
     "@molecule/app-ui-tailwind": "1.7.1",
     "@testing-library/dom": "10.4.2",
     "@types/node": "26.6.5",

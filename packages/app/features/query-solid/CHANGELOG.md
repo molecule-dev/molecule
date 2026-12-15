@@ -1,5 +1,11 @@
 # @molecule/app-query-solid
 
+## 1.6.0
+
+### Minor Changes
+
+- Support composable `children`, `className`, and compound sub-components across all frameworks
+
 ## 1.5.1
 
 ### Patch Changes

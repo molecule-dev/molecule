@@ -1,5 +1,11 @@
 # @molecule/app-react-ui-kit-components
 
+## 1.2.0
+
+### Minor Changes
+
+- Support composable `children` and `className` across all non-void UI kit components
+
 ## 1.1.1
 
 ### Patch Changes

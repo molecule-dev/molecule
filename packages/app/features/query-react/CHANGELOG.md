@@ -1,5 +1,11 @@
 # @molecule/app-query-react
 
+## 1.10.0
+
+### Minor Changes
+
+- Support composable `children`, `className`, and compound sub-components across all frameworks
+
 ## 1.9.1
 
 ### Patch Changes

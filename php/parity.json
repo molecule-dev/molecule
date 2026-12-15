@@ -9388,8 +9388,8 @@
     "@molecule/api-resource-ai-models": {
       "group": "resources",
       "source": "packages/api/resources/ai-models",
-      "version": "1.27.0",
-      "digest": "0feeaabbe6d777d5b78aa07a37ad9c25dfca9e015de8a9be298cac1213d6b34a",
+      "version": "1.27.1",
+      "digest": "e9ec3d3a0f886794b9b1e181a31808009ad73c446e1f7beb314d0fb94f7a5e51",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n",

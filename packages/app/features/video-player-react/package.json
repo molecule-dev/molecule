@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-video-player-react",
-  "version": "4.1.1",
+  "version": "4.2.0",
   "description": "Video player for React DOM and React Native with playback, seeking, mute, fullscreen, and captions.",
   "homepage": "https://www.molecule.dev/packages/app-video-player-react",
   "type": "module",
@@ -54,8 +54,8 @@
     "@molecule/app-bond": "1.1.0",
     "@molecule/app-logger": "1.1.1",
     "@molecule/app-react": "5.0.3",
-    "@molecule/app-ui": "1.20.0",
-    "@molecule/app-ui-react": "4.15.6",
+    "@molecule/app-ui": "1.21.0",
+    "@molecule/app-ui-react": "4.16.0",
     "@molecule/app-ui-tailwind": "1.7.1",
     "@molecule/app-utilities": "1.2.0",
     "@molecule/app-video": "2.0.1",

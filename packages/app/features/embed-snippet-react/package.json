@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-embed-snippet-react",
-  "version": "4.2.1",
+  "version": "4.3.0",
   "description": "Configurable iframe-snippet generator + copy button — pre-formatted HTML/script snippets for embeddable widgets",
   "homepage": "https://www.molecule.dev/packages/app-embed-snippet-react",
   "type": "module",
@@ -47,8 +47,8 @@
     "@molecule/app-clipboard": "1.0.5",
     "@molecule/app-i18n": "1.4.1",
     "@molecule/app-react": "5.0.3",
-    "@molecule/app-ui": "1.20.0",
-    "@molecule/app-ui-react": "4.15.6",
+    "@molecule/app-ui": "1.21.0",
+    "@molecule/app-ui-react": "4.16.0",
     "@testing-library/react": "16.3.3",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",

@@ -1,5 +1,11 @@
 # @molecule/app-typing-indicator-svelte
 
+## 1.3.0
+
+### Minor Changes
+
+- Support composable `children`, `className`, and compound sub-components across all frameworks
+
 ## 1.2.1
 
 ### Patch Changes

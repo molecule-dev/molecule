@@ -1,5 +1,11 @@
 # @molecule/app-tag-input-react
 
+## 5.2.0
+
+### Minor Changes
+
+- Support composable `children`, `className`, and compound sub-components across all frameworks
+
 ## 5.1.0
 
 ### Minor Changes
