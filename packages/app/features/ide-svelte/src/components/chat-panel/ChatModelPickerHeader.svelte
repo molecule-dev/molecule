@@ -29,14 +29,14 @@
 
 <div
   class={ctx.env.cm.cn(ctx.env.cm.textSize('xs'), ctx.env.cm.textMuted)}
-  style="padding: 6px 12px; border-bottom: 1px solid rgba(128,128,128,0.12); display: flex; align-items: center; gap: 10px; flex-shrink: 0; flex-wrap: wrap"
+  style="padding: 8px 12px; border-bottom: 1px solid rgba(128,128,128,0.14); background: rgba(128,128,128,0.04); display: flex; align-items: center; gap: 10px; flex-shrink: 0; flex-wrap: wrap"
 >
   <!-- Mode dropdown — re-scopes the OPEN picker in place. Each option shows the
        mode's currently active model. The /model --plan etc. flags merely
        preselect it. Wider flex-basis than Sort because its option labels carry
        model names. -->
   <div style="display: flex; align-items: center; gap: 6px; flex: 1 1 190px; min-width: 0">
-    <span style="flex-shrink: 0">
+    <span style="flex-shrink: 0; font-weight: 500">
       {ctx.env.t('ide.chat.modelModeLabel', undefined, { defaultValue: 'Mode' })}
     </span>
     <select
@@ -62,7 +62,7 @@
         ctx.env.cm.borderAll,
         ctx.env.cm.textSize('xs'),
       )}
-      style="border-radius: 4px; padding: 2px 18px 2px 6px; color: inherit; cursor: pointer; height: 24px; box-sizing: border-box; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis"
+      style="border-radius: 6px; padding: 2px 20px 2px 8px; color: inherit; cursor: pointer; height: 26px; box-sizing: border-box; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis"
     >
       {#each ctx.pickers.pickerModeOptions as o (o.value)}
         <option value={o.value}>{o.label}</option>
@@ -73,7 +73,7 @@
        now shown by the right-aligned per-row "current" pill below). Reuses the
        removed `/models` table's sortModels helper. -->
   <div style="display: flex; align-items: center; gap: 6px; flex: 1 1 150px; min-width: 0">
-    <span style="flex-shrink: 0">
+    <span style="flex-shrink: 0; font-weight: 500">
       {ctx.env.t('ide.chat.modelSortLabel', undefined, { defaultValue: 'Sort' })}
     </span>
     <select
@@ -89,7 +89,7 @@
         ctx.env.cm.borderAll,
         ctx.env.cm.textSize('xs'),
       )}
-      style="border-radius: 4px; padding: 2px 18px 2px 6px; color: inherit; cursor: pointer; height: 24px; box-sizing: border-box; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis"
+      style="border-radius: 6px; padding: 2px 20px 2px 8px; color: inherit; cursor: pointer; height: 26px; box-sizing: border-box; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis"
     >
       <option value="name">
         {ctx.env.t('ide.chat.models.colName', undefined, { defaultValue: 'Model' })}
@@ -133,7 +133,7 @@
           ctx.env.cm.borderAll,
           ctx.env.cm.textMuted,
         )}
-        style="display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; padding: 0; color: inherit; cursor: pointer; height: 24px; width: 24px; flex-shrink: 0; box-sizing: border-box"
+        style="display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; padding: 0; color: inherit; cursor: pointer; height: 26px; width: 26px; flex-shrink: 0; box-sizing: border-box"
       >
         <Icon
           name={ctx.pickers.modelSort.direction === 'asc' ? 'chevron-up' : 'chevron-down'}

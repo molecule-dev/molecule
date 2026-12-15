@@ -671,7 +671,13 @@ describe("chat-panel sections render React's elements with no host or capture el
       { provide: ChatTimeline, useValue: { computeSettingsList: (): unknown[] => [] } },
       { provide: ChatSkills, useValue: {} },
       { provide: ChatTests, useValue: {} },
-      { provide: ChatCommands, useValue: { executeCommand: async (): Promise<void> => {} } },
+      {
+        provide: ChatCommands,
+        useValue: {
+          executeCommand: async (): Promise<void> => {},
+          allCommands: (): unknown[] => [],
+        },
+      },
       { provide: ChatInput, useValue: { setInputAndCursorEnd: (): void => {} } },
       {
         provide: ChatChat,

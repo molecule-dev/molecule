@@ -26,6 +26,7 @@ import type { ChatConfig, ChatMessage, ChatProvider } from '@molecule/app-ai-cha
 import type { HttpClient } from '@molecule/app-http'
 import { createSimpleI18nProvider } from '@molecule/app-i18n'
 import { setIconSet } from '@molecule/app-icons'
+import { MODEL_CATALOG_STALE_MS } from '@molecule/app-ide-panel-logic/panels'
 import { HttpProvider, I18nProvider, ThemeProvider } from '@molecule/app-react'
 import { resetAIModelsCache } from '@molecule/app-react/ai-models'
 import {
@@ -124,10 +125,14 @@ type PatchCall = { path: string; body: unknown }
  * @param patchCalls - Sink for recorded PATCH calls.
  * @returns A controllable HTTP client.
  */
-function buildHttpClient(patchCalls: PatchCall[]): HttpClient {
+function buildHttpClient(
+  patchCalls: PatchCall[],
+  getModels: () => typeof MODELS = () => MODELS,
+): HttpClient {
   const reject = (): Promise<never> => Promise.reject(new Error('http disabled in test'))
   const get = async (path: string): Promise<unknown> => {
-    if (path.startsWith('/ai/models')) return { data: { models: MODELS, defaults: FREE_DEFAULTS } }
+    if (path.startsWith('/ai/models'))
+      return { data: { models: getModels(), defaults: FREE_DEFAULTS } }
     if (/^\/projects\/[^/]+$/.test(path)) return { data: { settings: {} } }
     return Promise.reject(new Error('http disabled in test'))
   }
@@ -213,11 +218,12 @@ function renderChatPanel(
   projectId: string,
   onManageCustomModels?: () => void,
   isPro = true,
+  getModels?: () => typeof MODELS,
 ): HTMLElement {
   const wrap = (children: ReactNode): ReactElement => (
     <I18nProvider provider={createSimpleI18nProvider('en')}>
       <ThemeProvider provider={buildThemeProvider()}>
-        <HttpProvider client={buildHttpClient(patchCalls)}>
+        <HttpProvider client={buildHttpClient(patchCalls, getModels)}>
           <ChatContextProvider provider={buildChatProvider()}>{children}</ChatContextProvider>
         </HttpProvider>
       </ThemeProvider>
@@ -454,5 +460,79 @@ describe('ChatPanel /model picker — mode dropdown + manage seam', () => {
     await waitFor(() =>
       expect(container.querySelector('[data-mol-id="chat-model-mode-select"]')).toBeNull(),
     )
+  })
+
+  it('opens the model picker on the /models alias and filters by provider name', async () => {
+    const container = renderChatPanel([], 'proj-picker-alias')
+    const textarea = (await waitFor(() => {
+      const el = container.querySelector('textarea')
+      if (!el) throw new Error('chat textarea not mounted')
+      return el
+    })) as HTMLTextAreaElement
+
+    // Typing `/models` in the slash-command menu matches `/model` via its alias
+    // and surfaces the command menu header + current-model state pill.
+    fireEvent.change(textarea, { target: { value: '/models' } })
+    await waitFor(() => {
+      const menu = container.querySelector('[data-mol-id="chat-command-menu"]')
+      if (!menu) throw new Error('command menu not open')
+      expect(menu.querySelector('[data-mol-id="chat-command-menu-header"]')?.textContent).toContain(
+        'Slash commands',
+      )
+      expect(menu.querySelector('[data-mol-id="chat-command-state-model"]')).not.toBeNull()
+    })
+
+    // Adding a space + provider query opens the model picker filtered by provider.
+    fireEvent.change(textarea, { target: { value: '/models deepseek' } })
+    await waitFor(() => {
+      expect(container.querySelector('[data-mol-id="chat-model-picker"]')).not.toBeNull()
+      expect(modelRow(container, 'Free Model')).not.toBeNull()
+    })
+    expect(modelRow(container, 'Pro Model')).toBeNull()
+  })
+
+  it('revalidates the model catalog silently when reopening the picker after the stale window', async () => {
+    let now = 1_700_000_000_000
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => now)
+    let catalog = [...MODELS]
+    let fetchCount = 0
+    try {
+      const container = renderChatPanel([], 'proj-picker-revalidate', undefined, true, () => {
+        fetchCount += 1
+        return catalog
+      })
+      const textarea = (await waitFor(() => {
+        const el = container.querySelector('textarea')
+        if (!el) throw new Error('chat textarea not mounted')
+        return el
+      })) as HTMLTextAreaElement
+
+      // Initial open uses the fresh catalog from mount without a duplicate fetch.
+      fireEvent.change(textarea, { target: { value: '/model ' } })
+      await waitFor(() => expect(modelRow(container, 'Free Model')).not.toBeNull())
+      expect(fetchCount).toBe(1)
+
+      // Close, advance past the stale window, and add a new model server-side.
+      fireEvent.change(textarea, { target: { value: '' } })
+      now += MODEL_CATALOG_STALE_MS + 1_000
+      catalog = [
+        ...MODELS,
+        {
+          ...MODELS[0],
+          id: 'fresh-model',
+          provider: 'google',
+          label: 'Fresh Model',
+          description: 'added after mount',
+          freeTier: false,
+        },
+      ]
+
+      // Reopening refreshes silently and surfaces the new model without a page reload.
+      fireEvent.change(textarea, { target: { value: '/models ' } })
+      await waitFor(() => expect(modelRow(container, 'Fresh Model')).not.toBeNull())
+      expect(fetchCount).toBe(2)
+    } finally {
+      nowSpy.mockRestore()
+    }
   })
 })

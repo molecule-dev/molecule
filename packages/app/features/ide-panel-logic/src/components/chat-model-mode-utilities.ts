@@ -62,7 +62,7 @@ export interface PerModeModelSettings {
  * @returns `{ mode, query }` for a mode-scoped command, else `null`.
  */
 export function parseModelModeCommand(input: string): { mode: ModelMode; query: string } | null {
-  const match = input.trim().match(/^\/model\s+--(plan|execute|commit|compact)\b\s*(.*)$/i)
+  const match = input.trim().match(/^\/models?\s+--(plan|execute|commit|compact)\b\s*(.*)$/i)
   if (!match) return null
   return { mode: match[1].toLowerCase() as ModelMode, query: match[2].trim() }
 }

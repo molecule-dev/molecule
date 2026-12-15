@@ -129,7 +129,11 @@
     onmouseleave={(event) => {
       event.currentTarget.style.background = menuOpen ? 'rgba(128,128,128,0.25)' : 'transparent'
     }}
-    use:styleText={`display: inline-flex; align-items: center; gap: 4px; padding: 1px 4px; border-radius: 4px; background: ${
+    use:styleText={`display: inline-flex; align-items: center; gap: 4px; padding: ${
+      row.regionPill.interactive ? '1px 7px' : '1px 4px'
+    }; border-radius: ${row.regionPill.interactive ? '999px' : '4px'}; border: ${
+      row.regionPill.interactive ? '1px solid rgba(128,128,128,0.22)' : 'none'
+    }; background: ${
       menuOpen ? 'rgba(128,128,128,0.25)' : 'transparent'
     }; cursor: ${row.regionPill.interactive ? 'pointer' : 'default'}`}
   >
@@ -189,7 +193,7 @@
               ctx.env.cm.textMuted,
               ctx.env.cm.w('full'),
             )}
-            style="padding: 6px 12px; border: none; border-top: 1px solid rgba(128,128,128,0.12); background: rgba(128,128,128,0.04); cursor: pointer; text-align: left"
+            style="padding: 8px 12px; border: none; border-top: 1px solid rgba(128,128,128,0.14); background: rgba(128,128,128,0.05); font-weight: 500; cursor: pointer; text-align: left"
           >
             {ctx.env.t(
               'ide.chat.olderModelsCollapse',
@@ -202,25 +206,33 @@
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div
           onmouseenter={(event) => {
-            if (!row.locked) event.currentTarget.style.background = 'rgba(128,128,128,0.15)'
+            if (!row.locked)
+              event.currentTarget.style.background =
+                idx === picker.selectedIdx
+                  ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 14%, transparent)'
+                  : 'rgba(128,128,128,0.12)'
           }}
           onmouseleave={(event) => {
             event.currentTarget.style.background =
-              idx === picker.selectedIdx && !row.locked ? 'rgba(128,128,128,0.1)' : 'transparent'
+              idx === picker.selectedIdx && !row.locked
+                ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 14%, transparent)'
+                : 'transparent'
           }}
           class={ctx.env.cm.cn(ctx.env.cm.w('full'), ctx.env.cm.accentCard({ tone: 'custom' }))}
           use:styleText={`position: relative; --mol-accent: ${row.accent}; border-top: 1px solid rgba(128,128,128,0.12); opacity: ${
-            row.locked ? 0.45 : isDeprecatedRow ? 0.7 : 1
+            row.locked ? 0.45 : isDeprecatedRow ? 0.72 : 1
           }; background: ${
-            idx === picker.selectedIdx && !row.locked ? 'rgba(128,128,128,0.1)' : 'transparent'
+            idx === picker.selectedIdx && !row.locked
+              ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 14%, transparent)'
+              : 'transparent'
           }`}
         >
           <button
             type="button"
             onclick={() => selectModelRow(model, row, picker.mode)}
             class={ctx.env.cm.w('full')}
-            use:styleText={`display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: ${
-              row.regionPill.show ? '8px 12px 3px 30px' : '8px 12px 8px 30px'
+            use:styleText={`display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: ${
+              row.regionPill.show ? '9px 12px 4px 30px' : '9px 12px 9px 30px'
             }; border: none; background: transparent; cursor: ${
               row.locked ? 'default' : 'pointer'
             }; color: inherit; text-align: left; font-size: 13px`}
@@ -230,12 +242,14 @@
                    right-aligned current/lock pill instead of pushing it past a
                    narrow (390px) pane's edge. -->
               <span
-                class={ctx.env.cm.fontWeight('medium')}
+                class={ctx.env.cm.fontWeight('semibold')}
                 style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap"
               >
                 {model.label}
               </span>
-              <span style="font-size: 10px; color: {row.accent}; opacity: 0.85; flex-shrink: 0">
+              <span
+                style="font-size: 10px; font-weight: 500; color: {row.accent}; background: color-mix(in srgb, {row.accent} 12%, transparent); border: 1px solid color-mix(in srgb, {row.accent} 30%, transparent); padding: 0px 6px; border-radius: 999px; line-height: 16px; flex-shrink: 0"
+              >
                 {model.provider}
               </span>
               {#if model.id === ctx.pickers.currentPickerModelId}
@@ -249,7 +263,7 @@
               {/if}
               {#if row.lockReason === 'paid'}
                 <span
-                  style="font-size: 10px; margin-left: auto; background: rgba(128,128,128,0.2); padding: 1px 5px; border-radius: 3px"
+                  style="font-size: 10px; font-weight: 500; margin-left: auto; background: rgba(128,128,128,0.18); padding: 1px 7px; border-radius: 999px"
                 >
                   {ctx.env.t('ide.chat.proRequired', undefined, { defaultValue: 'Pro' })}
                 </span>
@@ -260,14 +274,15 @@
               {#if row.lockReason === 'mode'}
                 <span
                   class={ctx.env.cm.textMuted}
-                  style="font-size: 10px; margin-left: auto; background: rgba(128,128,128,0.2); padding: 1px 5px; border-radius: 3px"
+                  style="font-size: 10px; font-weight: 500; margin-left: auto; background: rgba(128,128,128,0.18); padding: 1px 7px; border-radius: 999px"
                 >
                   {row.freeInLabel}
                 </span>
               {/if}
             </div>
-            <span style="font-size: 12px; opacity: 0.7">{model.description}</span>
-            <span style="font-size: 11px; opacity: 0.65"
+            <span style="font-size: 12px; opacity: 0.75; line-height: 1.4">{model.description}</span
+            >
+            <span style="font-size: 11px; opacity: 0.72; font-variant-numeric: tabular-nums"
               >{`${formatTokenCount(model.contextWindow)} ctx · ${formatTokenCount(model.maxOutputTokens)} out · `}{#if row.isCustom}<span
                   title={ctx.env.t('ide.chat.models.usageRateYourKeyHint', undefined, {
                     defaultValue: 'Billed to your own provider key, not your plan.',
@@ -314,11 +329,11 @@
             >
             {#if !row.regionPill.show && row.badges.length > 0}
               <span
-                style="display: flex; gap: 4px; flex-wrap: wrap; align-items: center; margin-top: 1px; width: 100%"
+                style="display: flex; gap: 4px; flex-wrap: wrap; align-items: center; margin-top: 2px; width: 100%"
               >
                 {#each row.badges as b (b.label)}
                   <span
-                    style="font-size: 10px; color: {b.fg}; background: {b.bg}; padding: 1px 5px; border-radius: 3px"
+                    style="font-size: 10px; font-weight: 500; color: {b.fg}; background: {b.bg}; padding: 1px 7px; border-radius: 999px"
                   >
                     {b.label}
                   </span>
@@ -333,13 +348,13 @@
             <div
               role="presentation"
               onclick={() => selectModelRow(model, row, picker.mode)}
-              use:styleText={`display: flex; gap: 4px; flex-wrap: wrap; align-items: center; padding: 0 12px 8px 30px; cursor: ${
+              use:styleText={`display: flex; gap: 4px; flex-wrap: wrap; align-items: center; padding: 0 12px 9px 30px; cursor: ${
                 row.locked ? 'default' : 'pointer'
               }`}
             >
               {#each row.badges as b (b.label)}
                 <span
-                  style="font-size: 10px; color: {b.fg}; background: {b.bg}; padding: 1px 5px; border-radius: 3px"
+                  style="font-size: 10px; font-weight: 500; color: {b.fg}; background: {b.bg}; padding: 1px 7px; border-radius: 999px"
                 >
                   {b.label}
                 </span>
@@ -435,7 +450,7 @@
             ctx.env.cm.textMuted,
             ctx.env.cm.w('full'),
           )}
-          style="padding: 6px 12px; border: none; border-top: 1px solid rgba(128,128,128,0.12); background: rgba(128,128,128,0.04); cursor: pointer; text-align: left"
+          style="padding: 8px 12px; border: none; border-top: 1px solid rgba(128,128,128,0.14); background: rgba(128,128,128,0.05); font-weight: 500; cursor: pointer; text-align: left"
         >
           {ctx.env.t(
             'ide.chat.olderModelsExpand',

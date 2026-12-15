@@ -14,6 +14,8 @@ import {
   compareModels,
   effectiveModelRegion,
   filterModelsByPickerQuery,
+  isModelPickerInput,
+  MODEL_CATALOG_STALE_MS,
   MODEL_REGION_FLAGS,
   modelHasPeakPricing,
   modelPeakMultiplier,
@@ -486,22 +488,43 @@ describe('filterModelsByPickerQuery', () => {
   it('returns the whole list (same reference) when nothing is typed', () => {
     expect(filterModelsByPickerQuery('', all)).toBe(all)
     expect(filterModelsByPickerQuery('/model ', all)).toBe(all)
+    expect(filterModelsByPickerQuery('/models ', all)).toBe(all)
   })
 
-  it('matches an id or a label case-insensitively', () => {
+  it('matches an id, label, or provider case-insensitively (for both /model and /models)', () => {
     expect(filterModelsByPickerQuery('/model MID', all).map((m) => m.id)).toEqual(['mid'])
     // 'Fast' only appears in Cheap Fast's label.
     expect(filterModelsByPickerQuery('/model fast', all).map((m) => m.id)).toEqual(['cheap'])
+    expect(filterModelsByPickerQuery('/models fast', all).map((m) => m.id)).toEqual(['cheap'])
+    const withProvider = [...all, model({ id: 'ds', provider: 'deepseek', label: 'V4 Flash' })]
+    expect(filterModelsByPickerQuery('/models deepseek', withProvider).map((m) => m.id)).toEqual([
+      'ds',
+    ])
   })
 
   it('filters by the text after a mode flag', () => {
     expect(filterModelsByPickerQuery('/model --plan powerful', all).map((m) => m.id)).toEqual([
       'pricey',
     ])
+    expect(filterModelsByPickerQuery('/models --execute powerful', all).map((m) => m.id)).toEqual([
+      'pricey',
+    ])
   })
 
   it('returns an empty list when nothing matches', () => {
     expect(filterModelsByPickerQuery('/model zzz', all)).toEqual([])
+  })
+})
+
+describe('isModelPickerInput & MODEL_CATALOG_STALE_MS', () => {
+  it('recognizes both /model and /models with trailing whitespace', () => {
+    expect(isModelPickerInput('/model ')).toBe(true)
+    expect(isModelPickerInput('/models ')).toBe(true)
+    expect(isModelPickerInput('/MODELS --plan ')).toBe(true)
+    expect(isModelPickerInput('/model')).toBe(false)
+    expect(isModelPickerInput('/models')).toBe(false)
+    expect(isModelPickerInput('/modelx ')).toBe(false)
+    expect(MODEL_CATALOG_STALE_MS).toBeGreaterThanOrEqual(60_000)
   })
 })
 

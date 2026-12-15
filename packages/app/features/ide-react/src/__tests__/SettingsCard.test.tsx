@@ -272,4 +272,28 @@ describe('SettingsCard (SYN11 — complete settings view, single source of truth
       expect(code.getAttribute('translate')).toBe('no')
     }
   })
+
+  it('renders host-supplied extra commands when passed via the commands prop', () => {
+    const { container } = render(
+      <Wrap>
+        <SettingsCard
+          settings={buildSettingsList(SAMPLE_VALUES)}
+          commands={[
+            {
+              id: 'deploy',
+              label: '/deploy',
+              description: 'Deploy the current project',
+              category: 'collaborate',
+            },
+          ]}
+          onRunCommand={vi.fn()}
+          isLight
+        />
+      </Wrap>,
+    )
+    const row = container.querySelector('[data-mol-id="settings-command-deploy"]')
+    expect(row, 'host command must appear in the command reference').not.toBeNull()
+    expect(row?.textContent).toContain('/deploy')
+    expect(row?.textContent).toContain('Deploy the current project')
+  })
 })

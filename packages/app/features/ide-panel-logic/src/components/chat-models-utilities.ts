@@ -479,10 +479,28 @@ export function resolveRemovedModelFallback(
 }
 
 /**
+ * How long a fetched model catalog is considered fresh before opening the
+ * `/model` picker triggers a silent background revalidation (`5 minutes`).
+ * Keeps long-lived IDE tabs automatically in sync with newly added, repriced,
+ * or deprecated models without flashing a loading state on every open.
+ */
+export const MODEL_CATALOG_STALE_MS = 5 * 60_000
+
+/**
+ * Whether composer text opens the live `/model` (or `/models`) picker popup.
+ *
+ * @param value - The current composer input string.
+ * @returns `true` when the text starts with `/model ` or `/models `.
+ */
+export function isModelPickerInput(value: string): boolean {
+  return /^\/models?\s+/i.test(value)
+}
+
+/**
  * Filters the catalog for the `/model` picker's open query. For a mode-scoped
  * command the filter is the text after the flag; otherwise it is the text after
- * `/model `. Matches the model id or label case-insensitively; an empty query
- * returns every model unchanged.
+ * `/model ` (or `/models `). Matches the model id, label, or provider
+ * case-insensitively; an empty query returns every model unchanged.
  *
  * @param text - The picker's raw input text.
  * @param models - The available models from the catalog.
@@ -493,11 +511,16 @@ export function filterModelsByPickerQuery(
   models: AppModelDefinition[],
 ): AppModelDefinition[] {
   const modeMatch = parseModelModeCommand(text)
-  const q = (modeMatch ? modeMatch.query : (text.match(/^\/model\s+(.*)/i)?.[1] ?? ''))
+  const q = (modeMatch ? modeMatch.query : (text.match(/^\/models?\s+(.*)/i)?.[1] ?? ''))
     .trim()
     .toLowerCase()
   if (!q) return models
-  return models.filter((m) => m.id.toLowerCase().includes(q) || m.label.toLowerCase().includes(q))
+  return models.filter(
+    (m) =>
+      m.id.toLowerCase().includes(q) ||
+      m.label.toLowerCase().includes(q) ||
+      m.provider.toLowerCase().includes(q),
+  )
 }
 
 /**

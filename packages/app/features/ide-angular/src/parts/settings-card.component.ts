@@ -23,11 +23,12 @@ import { Component } from '@angular/core'
 
 import { DEFAULT_AGENT_NAME } from '@molecule/app-ai-chat'
 import { useTranslation } from '@molecule/app-angular'
-import type { CommandGroup, CommandId } from '@molecule/app-ide-panel-logic'
+import type { CommandDef, CommandGroup, CommandId } from '@molecule/app-ide-panel-logic'
 import {
   chatCardStyle,
   commandCategoryLabel,
   commandDescription,
+  COMMANDS,
   groupCommandsByCategory,
   isRegistryCommandId,
   settingDescription,
@@ -88,7 +89,15 @@ const STYLES = {
   selector: 'div[mol-settings-card]',
   standalone: true,
   imports: [Tooltip],
-  inputs: ['settings', 'onRunCommand', 'onPrefillInput', 'isLight', 'agentName', 'embedded'],
+  inputs: [
+    'settings',
+    'commands',
+    'onRunCommand',
+    'onPrefillInput',
+    'isLight',
+    'agentName',
+    'embedded',
+  ],
   host: {
     'data-mol-id': 'settings-card',
     '[class]': 'rootClass()',
@@ -98,11 +107,14 @@ const STYLES = {
   template: `@if (!embedded) {<div [attr.style]="s.headingRow"><div [attr.style]="s.headingGroup"><div [class]="headingClass()" [attr.style]="s.headingTitle">{{ t('ide.chat.settings.heading', undefined, { defaultValue: 'Settings' }) }}</div></div></div>}
 <div data-mol-id="settings-list">@for (setting of settings; track setting.id) {<div [attr.data-mol-id]="'setting-row-' + setting.id" [class]="cm.borderT" [attr.style]="rowStyle()"><div [attr.style]="s.body"><div [attr.style]="s.labelRow"><span [class]="cm.fontWeight('medium')">{{ labelOf(setting) }}</span><span [class]="cm.textMuted" [attr.style]="valueStyle()">{{ setting.value }}</span></div><div [class]="cm.textMuted" [attr.style]="s.description">{{ descriptionOf(setting) }}</div></div>@if (setting.editCommand) {<div [attr.style]="s.shrink"><mol-tooltip placement="top"><button type="button" [attr.data-mol-id]="'setting-edit-' + setting.id" (click)="edit(setting)" [class]="editClass()">{{ t('ide.chat.settings.edit', undefined, { defaultValue: 'Edit' }) }}</button><ng-container ngProjectAs="[slot=content]">{{ editTooltip(setting) }}</ng-container></mol-tooltip></div>}</div>}</div>
 <div [class]="headingClass()" [attr.style]="s.commandsHeading">{{ t('ide.chat.settings.commandsHeading', undefined, { defaultValue: 'Slash commands' }) }}</div>
-<div data-mol-id="settings-commands">@for (group of groups; track group.category.key) {<div [attr.style]="s.group"><div [class]="cm.textMuted" [attr.style]="s.category">{{ categoryLabelOf(group) }}</div>@for (cmd of group.commands; track cmd.id) {<div [attr.data-mol-id]="'settings-command-' + cmd.id" [attr.style]="s.commandRow"><code [attr.style]="s.code" translate="no">{{ cmd.usage ?? cmd.label }}</code><div [class]="cm.textMuted" [attr.style]="s.description">{{ commandDescriptionOf(cmd.id, cmd.description) }}</div></div>}</div>}</div>`,
+<div data-mol-id="settings-commands">@for (group of groups(); track group.category.key) {<div [attr.style]="s.group"><div [class]="cm.textMuted" [attr.style]="s.category">{{ categoryLabelOf(group) }}</div>@for (cmd of group.commands; track cmd.id) {<div [attr.data-mol-id]="'settings-command-' + cmd.id" [attr.style]="s.commandRow"><code [attr.style]="s.code" translate="no">{{ cmd.usage ?? cmd.label }}</code><div [class]="cm.textMuted" [attr.style]="s.description">{{ commandDescriptionOf(cmd.id, cmd.description) }}</div></div>}</div>}</div>`,
 })
 export class SettingsCard {
   /** The ordered settings rows (built from the shared `SETTINGS` metadata). */
   settings: readonly SettingDescriptor[] = []
+
+  /** Slash commands to list in the reference (defaults to built-in `COMMANDS`). */
+  commands: readonly CommandDef[] = COMMANDS
 
   /** Runs a slash command (a setting whose edit is the bare command). */
   onRunCommand!: (id: CommandId) => void
@@ -122,8 +134,14 @@ export class SettingsCard {
   /** The bonded ClassMap (styling tokens resolve at render time). */
   protected readonly cm: UIClassMap = getClassMap()
 
-  /** The command reference groups (the static registry, grouped once). */
-  protected readonly groups: CommandGroup[] = groupCommandsByCategory()
+  /**
+   * The command reference groups derived from the provided command list.
+   *
+   * @returns The grouped commands.
+   */
+  protected groups(): CommandGroup[] {
+    return groupCommandsByCategory(this.commands ?? COMMANDS)
+  }
 
   /** Reactive translation, read in the injection context. */
   private readonly i18n = useTranslation()

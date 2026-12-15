@@ -55,10 +55,15 @@ const opus = model({ id: 'claude-opus-4-6', provider: 'anthropic', label: 'Opus'
 const sonnet = model({ id: 'claude-sonnet-4-6', provider: 'anthropic', label: 'Sonnet' })
 
 describe('parseModelModeCommand', () => {
-  it('parses --plan and --execute, case-insensitively', () => {
+  it('parses --plan and --execute, case-insensitively (for both /model and /models)', () => {
     expect(parseModelModeCommand('/model --plan')).toEqual({ mode: 'plan', query: '' })
     expect(parseModelModeCommand('/model --execute')).toEqual({ mode: 'execute', query: '' })
+    expect(parseModelModeCommand('/models --plan')).toEqual({ mode: 'plan', query: '' })
     expect(parseModelModeCommand('  /MODEL  --PLAN  ')).toEqual({ mode: 'plan', query: '' })
+    expect(parseModelModeCommand('  /MODELS --EXECUTE  sonnet ')).toEqual({
+      mode: 'execute',
+      query: 'sonnet',
+    })
   })
 
   it('captures a trailing filter query after the flag', () => {

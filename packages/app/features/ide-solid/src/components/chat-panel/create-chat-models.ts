@@ -15,14 +15,21 @@
  */
 
 import type { Accessor, Setter } from 'solid-js'
-import { createEffect, createSignal } from 'solid-js'
+import { createEffect, createSignal, onCleanup } from 'solid-js'
 
-import type { AppModelDefinition, AppModeModelDefaults, EffortLevel } from '@molecule/app-ai-models'
+import {
+  type AppModelDefinition,
+  type AppModeModelDefaults,
+  type EffortLevel,
+  loadAIModelCatalog,
+  pickFreeTierModel,
+} from '@molecule/app-ai-models'
 import { resolveAutoCommitSeconds } from '@molecule/app-ide-panel-logic'
 import type { EffortMode } from '@molecule/app-ide-panel-logic/panels'
 import {
   effectiveModeModelId,
   mergeSoundsConfig,
+  MODEL_CATALOG_STALE_MS,
   parseChatProjectSettings,
   resolveRemovedModelFallback,
 } from '@molecule/app-ide-panel-logic/panels'
@@ -116,9 +123,32 @@ export function createChatModels(ctx: ChatInnerCtx): ChatModelsSlice {
   // The catalog primitive is created at this slice's ledger slot (see the
   // module note); these read through it once it exists.
   const [catalog, setCatalog] = createSignal<UseAIModelsResult | null>(null)
-  const availableModels = (): AppModelDefinition[] => catalog()?.models() ?? NO_MODELS
-  const serverModelDefaults = (): AppModeModelDefaults | undefined => catalog()?.defaults()
-  const freeTierModel = (): AppModelDefinition | undefined => catalog()?.freeTierModel()
+  const [refreshedCatalog, setRefreshedCatalog] = createSignal<{
+    scope: string
+    models: AppModelDefinition[]
+    defaults: AppModeModelDefaults | undefined
+  } | null>(null)
+  let modelsFetchedAt = Date.now()
+  let refreshedScope: string | null = null
+  const catalogScope = (): string => ctx.props.projectId ?? ''
+  const activeRefresh = (): {
+    scope: string
+    models: AppModelDefinition[]
+    defaults: AppModeModelDefaults | undefined
+  } | null => {
+    const fresh = refreshedCatalog()
+    return fresh && fresh.scope === catalogScope() ? fresh : null
+  }
+  const availableModels = (): AppModelDefinition[] =>
+    activeRefresh()?.models ?? catalog()?.models() ?? NO_MODELS
+  const serverModelDefaults = (): AppModeModelDefaults | undefined => {
+    const fresh = activeRefresh()
+    return fresh ? fresh.defaults : catalog()?.defaults()
+  }
+  const freeTierModel = (): AppModelDefinition | undefined => {
+    const fresh = activeRefresh()
+    return fresh ? pickFreeTierModel(fresh.models) : catalog()?.freeTierModel()
+  }
   const modelsLoading = (): boolean => catalog()?.loading() ?? true
   const freeTierModelId = (): string => freeTierModel()?.id ?? availableModels()[0]?.id ?? ''
   const isFreeTier = (): boolean => !ctx.props.isPro
@@ -206,6 +236,45 @@ export function createChatModels(ctx: ChatInnerCtx): ChatModelsSlice {
       // its `/ai/models` request at that exact place in the mount order.
       2: () => {
         setCatalog(useAIModels(() => ctx.props.projectId))
+        createEffect(() => {
+          const models = catalog()?.models() ?? NO_MODELS
+          void catalog()?.defaults()
+          void catalogScope()
+          if (models.length > 0) {
+            modelsFetchedAt = Date.now()
+          }
+          refreshedScope = null
+          setRefreshedCatalog(null)
+        })
+        createEffect(() => {
+          const modelPickerOpen = (ctx.composer?.modelPicker() ?? null) !== null
+          const loading = modelsLoading()
+          const modelsError = catalog()?.error() ?? null
+          const projectId = ctx.props.projectId
+          const scope = catalogScope()
+          if (!modelPickerOpen || loading) return
+          const stale = Date.now() - modelsFetchedAt >= MODEL_CATALOG_STALE_MS
+          const needsRetry = Boolean(modelsError) && refreshedScope !== scope
+          if (!stale && !needsRetry) return
+          let cancelled = false
+          onCleanup(() => {
+            cancelled = true
+          })
+          void loadAIModelCatalog(http, undefined, projectId)
+            .then((fresh) => {
+              if (cancelled) return
+              modelsFetchedAt = Date.now()
+              refreshedScope = scope
+              setRefreshedCatalog({
+                scope,
+                models: fresh.models,
+                defaults: fresh.defaults,
+              })
+            })
+            .catch((_error) => {
+              // Keep displaying the cached catalog on a transient refresh failure.
+            })
+        })
         createEffect(() => {
           http
             .get<{ settings?: Record<string, unknown> }>(`/projects/${ctx.props.projectId}`)

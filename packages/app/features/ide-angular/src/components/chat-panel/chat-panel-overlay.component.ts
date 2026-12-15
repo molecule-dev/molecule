@@ -20,7 +20,12 @@ import {
   type TestFailure,
   type TestSelection,
 } from '@molecule/app-ide-panel-logic'
-import type { CommandId, SettingDescriptor, SkillInfo } from '@molecule/app-ide-panel-logic/panels'
+import type {
+  CommandDef,
+  CommandId,
+  SettingDescriptor,
+  SkillInfo,
+} from '@molecule/app-ide-panel-logic/panels'
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { Modal, styleText } from '@molecule/app-ui-angular'
@@ -54,7 +59,7 @@ import { ChatTimeline } from './chat-timeline.slice.js'
   ],
   hostDirectives: [MolPlacement],
   // prettier-ignore
-  template: `@if (overlayValue(); as variant) {<mol-modal [open]="true" [showCloseButton]="false" [size]="'lg'" [attr.aria-label]="heading(variant)" (close)="close()" data-mol-id="chat-panel-overlay"><div [class]="headerClass" [attr.style]="headerStyle"><span [class]="titleClass">{{ heading(variant) }}</span><button type="button" data-mol-id="panel-overlay-close" [attr.aria-label]="closeLabel()" (click)="close()" [attr.style]="closeStyle()">{{ '✕' }}</button></div><div style="overflow-y: auto; flex: 1">@if (variant === 'settings') {<div mol-settings-card [settings]="settings()" [onRunCommand]="runCommand" [onPrefillInput]="prefillInput" [isLight]="isLight()" [agentName]="agentName()" [embedded]="true"></div>}@if (variant === 'skills') {<div mol-skills-card [projectId]="projectId()" [initialQuery]="query()" [onLoad]="loadSkill" [onCreate]="createSkill" [loadedSkillPaths]="skills.loadedSkillPaths()" [defaultSkillPaths]="skills.defaultSkillPaths()" [onToggleDefault]="toggleDefaultSkill" [onResetDefault]="resetDefaultSkills" [defaultsExplicit]="skills.defaultSkillsExplicit()" [isLight]="isLight()" [embedded]="true"></div>}@if (variant === 'scripts') {<div mol-scripts-card [projectId]="projectId()" [initialQuery]="query()" [isLight]="isLight()" [agentName]="agentName()" [embedded]="true"></div>}@if (variant === 'tests') {@if (nativeHistoryTemplate(); as history) {<ng-container [ngTemplateOutlet]="history"></ng-container>} @else if (nativeHistoryComponent(); as historyComponent) {<ng-container [ngComponentOutlet]="historyComponent"></ng-container>}<div mol-tests-card [tests]="tests.testsList()" [status]="tests.testsStatus()" [run]="tests.testsRun()" [agentName]="agentName()" [initialQuery]="query()" [canRun]="canRunTests()" [onRun]="startTestsRun" [onCancel]="cancelTestsRun" [onSkipCurrent]="skipCurrentTest" [onFix]="fixTests" [fixDisabledReason]="fixDisabledReason()" [isLight]="isLight()" [embedded]="true"></div>}</div></mol-modal>}`,
+  template: `@if (overlayValue(); as variant) {<mol-modal [open]="true" [showCloseButton]="false" [size]="'lg'" [attr.aria-label]="heading(variant)" (close)="close()" data-mol-id="chat-panel-overlay"><div [class]="headerClass" [attr.style]="headerStyle"><span [class]="titleClass">{{ heading(variant) }}</span><button type="button" data-mol-id="panel-overlay-close" [attr.aria-label]="closeLabel()" (click)="close()" [attr.style]="closeStyle()">{{ '✕' }}</button></div><div style="overflow-y: auto; flex: 1">@if (variant === 'settings') {<div mol-settings-card [settings]="settings()" [commands]="allCommands()" [onRunCommand]="runCommand" [onPrefillInput]="prefillInput" [isLight]="isLight()" [agentName]="agentName()" [embedded]="true"></div>}@if (variant === 'skills') {<div mol-skills-card [projectId]="projectId()" [initialQuery]="query()" [onLoad]="loadSkill" [onCreate]="createSkill" [loadedSkillPaths]="skills.loadedSkillPaths()" [defaultSkillPaths]="skills.defaultSkillPaths()" [onToggleDefault]="toggleDefaultSkill" [onResetDefault]="resetDefaultSkills" [defaultsExplicit]="skills.defaultSkillsExplicit()" [isLight]="isLight()" [embedded]="true"></div>}@if (variant === 'scripts') {<div mol-scripts-card [projectId]="projectId()" [initialQuery]="query()" [isLight]="isLight()" [agentName]="agentName()" [embedded]="true"></div>}@if (variant === 'tests') {@if (nativeHistoryTemplate(); as history) {<ng-container [ngTemplateOutlet]="history"></ng-container>} @else if (nativeHistoryComponent(); as historyComponent) {<ng-container [ngComponentOutlet]="historyComponent"></ng-container>}<div mol-tests-card [tests]="tests.testsList()" [status]="tests.testsStatus()" [run]="tests.testsRun()" [agentName]="agentName()" [initialQuery]="query()" [canRun]="canRunTests()" [onRun]="startTestsRun" [onCancel]="cancelTestsRun" [onSkipCurrent]="skipCurrentTest" [onFix]="fixTests" [fixDisabledReason]="fixDisabledReason()" [isLight]="isLight()" [embedded]="true"></div>}</div></mol-modal>}`,
 })
 export class ChatPanelOverlay {
   /** The shared panel state (the props the cards and the dialog read). */
@@ -239,6 +244,15 @@ export class ChatPanelOverlay {
    */
   protected settings(): readonly SettingDescriptor[] {
     return this.timeline.computeSettingsList()
+  }
+
+  /**
+   * The merged built-in and host slash commands shown in the settings reference.
+   *
+   * @returns React's `allCommands` list.
+   */
+  protected allCommands(): readonly CommandDef[] {
+    return this.commands.allCommands()
   }
 
   /**

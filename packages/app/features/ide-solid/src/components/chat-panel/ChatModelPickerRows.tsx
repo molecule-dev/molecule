@@ -122,8 +122,9 @@ export function ChatModelPickerRows(props: ChatModelPickerRowsProps): JSX.Elemen
                   display: 'inline-flex',
                   'align-items': 'center',
                   gap: '4px',
-                  padding: '1px 4px',
-                  'border-radius': '4px',
+                  padding: interactive ? '1px 7px' : '1px 4px',
+                  'border-radius': interactive ? '999px' : '4px',
+                  border: interactive ? '1px solid rgba(128,128,128,0.22)' : 'none',
                   background: menuOpen ? 'rgba(128,128,128,0.25)' : 'transparent',
                   cursor: interactive ? 'pointer' : 'default',
                 }}
@@ -199,10 +200,11 @@ export function ChatModelPickerRows(props: ChatModelPickerRowsProps): JSX.Elemen
                   onClick={() => ctx.pickers.setShowDeprecated((s) => !s)}
                   class={cm.cn(cm.textSize('xs'), cm.textMuted, cm.w('full'))}
                   style={{
-                    padding: '6px 12px',
+                    padding: '8px 12px',
                     border: 'none',
-                    'border-top': '1px solid rgba(128,128,128,0.12)',
-                    background: 'rgba(128,128,128,0.04)',
+                    'border-top': '1px solid rgba(128,128,128,0.14)',
+                    background: 'rgba(128,128,128,0.05)',
+                    'font-weight': 500,
                     cursor: 'pointer',
                     'text-align': 'left',
                   }}
@@ -221,12 +223,16 @@ export function ChatModelPickerRows(props: ChatModelPickerRowsProps): JSX.Elemen
                    overlaps metrics or capability badges on narrow panes. */
                 onMouseEnter={(event) => {
                   const view = row()
-                  if (!view.locked) event.currentTarget.style.background = 'rgba(128,128,128,0.15)'
+                  if (!view.locked)
+                    event.currentTarget.style.background =
+                      index() === ctx.composer.modelPicker()?.selectedIdx
+                        ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 14%, transparent)'
+                        : 'rgba(128,128,128,0.12)'
                 }}
                 onMouseLeave={(event) => {
                   event.currentTarget.style.background =
                     index() === ctx.composer.modelPicker()?.selectedIdx && !row().locked
-                      ? 'rgba(128,128,128,0.1)'
+                      ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 14%, transparent)'
                       : 'transparent'
                 }}
                 // The provider color is the row's accent: an inset bar
@@ -240,11 +246,11 @@ export function ChatModelPickerRows(props: ChatModelPickerRowsProps): JSX.Elemen
                   opacity: row().locked
                     ? '0.45'
                     : index() >= ctx.pickers.currentModels().length
-                      ? '0.7'
+                      ? '0.72'
                       : '1',
                   background:
                     index() === ctx.composer.modelPicker()?.selectedIdx && !row().locked
-                      ? 'rgba(128,128,128,0.1)'
+                      ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 14%, transparent)'
                       : 'transparent',
                 }}
               >
@@ -257,8 +263,8 @@ export function ChatModelPickerRows(props: ChatModelPickerRowsProps): JSX.Elemen
                     display: 'flex',
                     'flex-direction': 'column',
                     'align-items': 'flex-start',
-                    gap: '2px',
-                    padding: row().regionPill.show ? '8px 12px 3px 30px' : '8px 12px 8px 30px',
+                    gap: '3px',
+                    padding: row().regionPill.show ? '9px 12px 4px 30px' : '9px 12px 9px 30px',
                     border: 'none',
                     background: 'transparent',
                     cursor: row().locked ? 'default' : 'pointer',
@@ -279,7 +285,7 @@ export function ChatModelPickerRows(props: ChatModelPickerRowsProps): JSX.Elemen
                       right-aligned current/lock pill instead of pushing it past
                       a narrow (390px) pane's edge. */}
                     <span
-                      class={cm.fontWeight('medium')}
+                      class={cm.fontWeight('semibold')}
                       style={{
                         'min-width': '0px',
                         overflow: 'hidden',
@@ -292,8 +298,13 @@ export function ChatModelPickerRows(props: ChatModelPickerRowsProps): JSX.Elemen
                     <span
                       style={{
                         'font-size': '10px',
+                        'font-weight': 500,
                         color: row().accent,
-                        opacity: '0.85',
+                        background: `color-mix(in srgb, ${row().accent} 12%, transparent)`,
+                        border: `1px solid color-mix(in srgb, ${row().accent} 30%, transparent)`,
+                        padding: '0px 6px',
+                        'border-radius': '999px',
+                        'line-height': '16px',
                         'flex-shrink': '0',
                       }}
                     >
@@ -326,10 +337,11 @@ export function ChatModelPickerRows(props: ChatModelPickerRowsProps): JSX.Elemen
                       <span
                         style={{
                           'font-size': '10px',
+                          'font-weight': 500,
                           'margin-left': 'auto',
-                          background: 'rgba(128,128,128,0.2)',
-                          padding: '1px 5px',
-                          'border-radius': '3px',
+                          background: 'rgba(128,128,128,0.18)',
+                          padding: '1px 7px',
+                          'border-radius': '999px',
                         }}
                       >
                         {t('ide.chat.proRequired', undefined, { defaultValue: 'Pro' })}
@@ -343,18 +355,27 @@ export function ChatModelPickerRows(props: ChatModelPickerRowsProps): JSX.Elemen
                         class={cm.textMuted}
                         style={{
                           'font-size': '10px',
+                          'font-weight': 500,
                           'margin-left': 'auto',
-                          background: 'rgba(128,128,128,0.2)',
-                          padding: '1px 5px',
-                          'border-radius': '3px',
+                          background: 'rgba(128,128,128,0.18)',
+                          padding: '1px 7px',
+                          'border-radius': '999px',
                         }}
                       >
                         {row().freeInLabel}
                       </span>
                     </Show>
                   </div>
-                  <span style={{ 'font-size': '12px', opacity: '0.7' }}>{model.description}</span>
-                  <span style={{ 'font-size': '11px', opacity: '0.65' }}>
+                  <span style={{ 'font-size': '12px', opacity: '0.75', 'line-height': '1.4' }}>
+                    {model.description}
+                  </span>
+                  <span
+                    style={{
+                      'font-size': '11px',
+                      opacity: '0.72',
+                      'font-variant-numeric': 'tabular-nums',
+                    }}
+                  >
                     {formatTokenCount(model.contextWindow)} ctx ·{' '}
                     {formatTokenCount(model.maxOutputTokens)} out ·{' '}
                     <Show
@@ -439,7 +460,7 @@ export function ChatModelPickerRows(props: ChatModelPickerRowsProps): JSX.Elemen
                         gap: '4px',
                         'flex-wrap': 'wrap',
                         'align-items': 'center',
-                        'margin-top': '1px',
+                        'margin-top': '2px',
                         width: '100%',
                       }}
                     >
@@ -448,10 +469,11 @@ export function ChatModelPickerRows(props: ChatModelPickerRowsProps): JSX.Elemen
                           <span
                             style={{
                               'font-size': '10px',
+                              'font-weight': 500,
                               color: badge.fg,
                               background: badge.bg,
-                              padding: '1px 5px',
-                              'border-radius': '3px',
+                              padding: '1px 7px',
+                              'border-radius': '999px',
                             }}
                           >
                             {badge.label}
@@ -473,7 +495,7 @@ export function ChatModelPickerRows(props: ChatModelPickerRowsProps): JSX.Elemen
                       gap: '4px',
                       'flex-wrap': 'wrap',
                       'align-items': 'center',
-                      padding: '0 12px 8px 30px',
+                      padding: '0 12px 9px 30px',
                       cursor: row().locked ? 'default' : 'pointer',
                     }}
                   >
@@ -482,10 +504,11 @@ export function ChatModelPickerRows(props: ChatModelPickerRowsProps): JSX.Elemen
                         <span
                           style={{
                             'font-size': '10px',
+                            'font-weight': 500,
                             color: badge.fg,
                             background: badge.bg,
-                            padding: '1px 5px',
-                            'border-radius': '3px',
+                            padding: '1px 7px',
+                            'border-radius': '999px',
                           }}
                         >
                           {badge.label}
@@ -633,10 +656,11 @@ export function ChatModelPickerRows(props: ChatModelPickerRowsProps): JSX.Elemen
           onClick={() => ctx.pickers.setShowDeprecated(true)}
           class={cm.cn(cm.textSize('xs'), cm.textMuted, cm.w('full'))}
           style={{
-            padding: '6px 12px',
+            padding: '8px 12px',
             border: 'none',
-            'border-top': '1px solid rgba(128,128,128,0.12)',
-            background: 'rgba(128,128,128,0.04)',
+            'border-top': '1px solid rgba(128,128,128,0.14)',
+            background: 'rgba(128,128,128,0.05)',
+            'font-weight': 500,
             cursor: 'pointer',
             'text-align': 'left',
           }}

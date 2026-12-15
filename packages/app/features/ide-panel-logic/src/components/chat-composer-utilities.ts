@@ -100,11 +100,15 @@ export function filterCommandMenu(
   shareAllowed: boolean,
 ): CommandDef[] {
   if (!menu) return []
+  const typed = menu.text.toLowerCase()
   return commands.filter(
     (c) =>
       // A showAll menu (slash-button toggle over existing text) lists every
-      // command; a typed menu filters by the composer's text.
-      (menu.showAll === true || c.label.startsWith(menu.text)) &&
+      // command; a typed menu filters by the composer's text against the
+      // command label or any registered alias (e.g. /models → /model).
+      (menu.showAll === true ||
+        c.label.toLowerCase().startsWith(typed) ||
+        (c.aliases?.some((alias) => `/${alias}`.toLowerCase().startsWith(typed)) ?? false)) &&
       // Viewers see only commands they can actually run (viewer-safe reads +
       // the /teamsay side channel) — no dead entries in the menu.
       (canEdit !== false || viewerCommandAllowed(c) || c.sideChannel === true) &&
@@ -471,8 +475,8 @@ export function routeComposerSubmit(
   // Handle /mic (alias /dictate) locally — opens the dictation engine picker
   if (/^\/(mic|dictate)$/i.test(trimmed)) return { kind: 'mic' }
 
-  // Handle /model <name> command locally
-  const modelCmdMatch = trimmed.match(/^\/model(?:\s+(.+))?$/i)
+  // Handle /model <name> (and /models <name>) command locally
+  const modelCmdMatch = trimmed.match(/^\/models?(?:\s+(.+))?$/i)
   if (modelCmdMatch) return { kind: 'model', query: modelCmdMatch[1]?.trim() }
 
   // Handle /effort locally — effort is PER-MODE (settings.effortByMode; the

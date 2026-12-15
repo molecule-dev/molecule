@@ -18,6 +18,7 @@ import { DEFAULT_AGENT_NAME } from '@molecule/app-ai-chat'
 import { APP_VERSION } from '@molecule/app-ide-panel-logic'
 import {
   COMMAND_CATEGORIES,
+  commandCategoryLabel,
   commandDescription,
   type CommandId,
   isRegistryCommandId,
@@ -54,15 +55,18 @@ export function renderChatCommandMenu(ctx: ChatCtx): VNodeChild {
   // is what the selection highlight compares against.
   let flatIdx = 0
   // Determine which categories have commands in the filtered set.
-  const grouped = COMMAND_CATEGORIES.map(({ key, label }) => ({
+  const grouped = COMMAND_CATEGORIES.map(({ key }) => ({
     key,
-    label,
+    label: commandCategoryLabel(t, key),
     cmds: filteredCmds.filter((command) => command.category === key),
   })).filter((group) => group.cmds.length > 0)
+
+  const selectedBg = 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 14%, transparent)'
 
   return h(
     'div',
     {
+      'data-mol-id': 'chat-command-menu',
       class: cm.cn(cm.surface, cm.borderAll),
       style: {
         position: 'absolute',
@@ -70,15 +74,47 @@ export function renderChatCommandMenu(ctx: ChatCtx): VNodeChild {
         left: '0px',
         right: '0px',
         marginBottom: '0px',
-        borderRadius: '6px 6px 0 0',
+        borderRadius: '10px 10px 0 0',
         zIndex: '100',
-        boxShadow: '0 -4px 16px rgba(0,0,0,0.25)',
+        boxShadow: '0 -8px 24px rgba(0,0,0,0.28)',
         display: 'flex',
         flexDirection: 'column',
+        overflow: 'hidden',
         maxHeight: ctx.env.popupMaxHeight.value,
       },
     },
     [
+      h(
+        'div',
+        {
+          'data-mol-id': 'chat-command-menu-header',
+          style: {
+            padding: '7px 12px',
+            borderBottom: '1px solid rgba(128,128,128,0.14)',
+            background: 'rgba(128,128,128,0.04)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+            flexShrink: '0',
+          },
+        },
+        [
+          h('span', { class: cm.cn(cm.fontWeight('semibold'), cm.textSize('xs')) }, [
+            t('ide.chat.settings.commandsHeading', undefined, {
+              defaultValue: 'Slash commands',
+            }),
+          ]),
+          h(
+            'span',
+            {
+              class: cm.cn(cm.textMuted, cm.textSize('xs')),
+              style: { fontVariantNumeric: 'tabular-nums', opacity: '0.75' },
+            },
+            [String(filteredCmds.length)],
+          ),
+        ],
+      ),
       h(
         'div',
         { style: { overflowY: 'auto', flex: '1' } },
@@ -90,9 +126,12 @@ export function renderChatCommandMenu(ctx: ChatCtx): VNodeChild {
               {
                 class: cm.textMuted,
                 style: {
-                  fontSize: '11px',
-                  fontWeight: '500',
-                  padding: '6px 12px 2px',
+                  fontSize: '10px',
+                  fontWeight: '600',
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
+                  padding: groupIdx > 0 ? '8px 12px 4px' : '7px 12px 4px',
+                  opacity: '0.8',
                   ...(groupIdx > 0 ? { borderTop: '1px solid rgba(128,128,128,0.12)' } : {}),
                 },
               },
@@ -101,33 +140,33 @@ export function renderChatCommandMenu(ctx: ChatCtx): VNodeChild {
             // Commands in this group.
             ...group.cmds.map((command) => {
               const thisIdx = flatIdx++
-              // Inline state suffix.
-              let suffix = ''
+              // Live state pill.
+              let stateBadge = ''
               if (command.id === 'model') {
                 // Reflect the model the ACTIVE conversation mode will
                 // actually use — the full server chain (per-mode → saved
                 // default → server per-mode default → clamp), never a
                 // UI-seeded default. Falls through to the free-tier id only
-                // before the catalog loads so the parentheses never render
-                // empty.
+                // before the catalog loads so the pill never renders empty.
                 const effectiveId =
                   ctx.models.effectiveModelForMode(mode === 'plan' ? 'plan' : 'execute') ||
                   freeTierModel
                 const modelLabel =
                   availableModels.find((model) => model.id === effectiveId)?.label ?? effectiveId
-                suffix = modelLabel ? ` (${modelLabel})` : ''
-              } else if (command.id === 'maxloops') suffix = ` (${currentMaxLoops})`
-              else if (command.id === 'autofix') suffix = ` (${autoFixEnabled ? 'on' : 'off'})`
+                stateBadge = modelLabel
+              } else if (command.id === 'maxloops') stateBadge = `${currentMaxLoops}`
+              else if (command.id === 'autofix') stateBadge = autoFixEnabled ? 'on' : 'off'
               else if (command.id === 'sounds') {
                 const modes = SOUND_EVENTS.map((event) => soundsConfig[event])
                 const allSame = modes.every((soundMode) => soundMode === modes[0])
-                suffix = ` (${allSame ? SOUND_MODE_LABELS[modes[0]] : 'mixed'})`
+                stateBadge = allSame ? SOUND_MODE_LABELS[modes[0]] : 'mixed'
               } else if (command.id === 'version') {
                 // Show the app's current version right in the /version
-                // description. `||` not `??`: an empty-string version prop
+                // row. `||` not `??`: an empty-string version prop
                 // must still fall back to APP_VERSION.
-                suffix = ` (v${version || APP_VERSION})`
+                stateBadge = `v${version || APP_VERSION}`
               }
+              const isSelected = thisIdx === commandMenu.selectedIdx
               return h(
                 'button',
                 {
@@ -139,68 +178,85 @@ export function renderChatCommandMenu(ctx: ChatCtx): VNodeChild {
                   },
                   onMouseenter: (event: MouseEvent) => {
                     const el = event.currentTarget
-                    if (el instanceof HTMLElement) el.style.background = 'rgba(128,128,128,0.15)'
+                    if (el instanceof HTMLElement)
+                      el.style.background = isSelected ? selectedBg : 'rgba(128,128,128,0.12)'
                   },
                   onMouseleave: (event: MouseEvent) => {
                     const el = event.currentTarget
                     if (el instanceof HTMLElement)
-                      el.style.background =
-                        thisIdx === commandMenu.selectedIdx
-                          ? 'rgba(128,128,128,0.1)'
-                          : 'transparent'
+                      el.style.background = isSelected ? selectedBg : 'transparent'
                   },
                   class: cm.w('full'),
                   style: {
                     display: 'flex',
-                    alignItems: 'center',
-                    gap: '10px',
-                    padding: '5px 12px 5px 20px',
+                    alignItems: 'baseline',
+                    gap: '12px',
+                    padding: '7px 12px',
                     border: 'none',
                     cursor: 'pointer',
                     color: 'inherit',
                     textAlign: 'left',
                     fontSize: '13px',
-                    background:
-                      thisIdx === commandMenu.selectedIdx ? 'rgba(128,128,128,0.1)' : 'transparent',
+                    background: isSelected ? selectedBg : 'transparent',
                   },
                 },
                 [
                   h(
                     'span',
                     {
-                      class: cm.fontWeight('medium'),
+                      class: cm.fontWeight('semibold'),
                       style: {
-                        fontFamily: 'monospace',
-                        opacity: '0.9',
+                        fontFamily: 'var(--mol-font-mono, monospace)',
+                        fontSize: '12px',
                         flexShrink: '0',
                         // Fixed label column so every description starts at
-                        // the same x (widest label is '/autocommit' = 11ch).
-                        // ClassMap can't express a fixed column width, so it
-                        // is inline — matching this popup's existing
-                        // convention.
-                        minWidth: '12ch',
+                        // the same x (widest built-in label is '/autoapprove' = 12ch).
+                        minWidth: '13ch',
                       },
                     },
                     [command.label],
                   ),
-                  h('span', { class: cm.textMuted, style: { fontSize: '12px' } }, [
-                    isRegistryCommandId(command.id)
-                      ? commandDescription(t, command.id, { agentName })
-                      : command.description,
-                    suffix
-                      ? h(
-                          'span',
-                          {
-                            style: {
-                              opacity: '1',
-                              color: 'var(--color-primary)',
-                              fontWeight: '500',
-                            },
+                  h(
+                    'span',
+                    {
+                      class: cm.textMuted,
+                      style: {
+                        flex: '1',
+                        minWidth: '0px',
+                        fontSize: '12px',
+                        lineHeight: '1.4',
+                      },
+                    },
+                    [
+                      isRegistryCommandId(command.id)
+                        ? commandDescription(t, command.id, { agentName })
+                        : command.description,
+                    ],
+                  ),
+                  stateBadge
+                    ? h(
+                        'span',
+                        {
+                          'data-mol-id': `chat-command-state-${command.id}`,
+                          style: {
+                            marginLeft: 'auto',
+                            flexShrink: '0',
+                            fontSize: '10px',
+                            fontWeight: '500',
+                            fontVariantNumeric: 'tabular-nums',
+                            padding: '1px 7px',
+                            borderRadius: '999px',
+                            color: 'var(--mol-color-primary, #6366f1)',
+                            background:
+                              'color-mix(in srgb, var(--mol-color-primary, #6366f1) 14%, transparent)',
+                            border:
+                              '1px solid color-mix(in srgb, var(--mol-color-primary, #6366f1) 34%, transparent)',
+                            whiteSpace: 'nowrap',
                           },
-                          [suffix],
-                        )
-                      : null,
-                  ]),
+                        },
+                        [stateBadge],
+                      )
+                    : null,
                 ],
               )
             }),

@@ -136,6 +136,7 @@ export function ChatPanelOverlay(props: ChatPanelOverlayProps): JSX.Element {
             <Show when={overlay() === 'settings'}>
               <SettingsCard
                 settings={ctx.timeline.computeSettingsList()}
+                commands={ctx.commands.allCommands()}
                 onRunCommand={(commandId) =>
                   void ctx.renderHandlers.stableExecuteCommand(commandId)
                 }

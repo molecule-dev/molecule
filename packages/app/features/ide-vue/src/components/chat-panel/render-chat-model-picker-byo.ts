@@ -47,15 +47,15 @@ export function renderChatModelPickerByo(ctx: ChatCtx): VNodeChild {
         const target = event.currentTarget as HTMLElement | null
         if (target) {
           target.style.background =
-            'color-mix(in srgb, var(--mol-color-primary, #6366f1) 24%, transparent)'
+            'color-mix(in srgb, var(--mol-color-primary, #6366f1) 18%, transparent)'
         }
       },
       onMouseleave: (event: MouseEvent) => {
         const target = event.currentTarget as HTMLElement | null
         if (target) {
           target.style.background = isSelected
-            ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 24%, transparent)'
-            : 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 12%, transparent)'
+            ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 18%, transparent)'
+            : 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 10%, transparent)'
         }
       },
       class: cm.cn(cm.textSize('xs'), cm.fontWeight('medium'), cm.w('full')),
@@ -63,14 +63,13 @@ export function renderChatModelPickerByo(ctx: ChatCtx): VNodeChild {
         flexShrink: '0',
         padding: '9px 12px',
         border: 'none',
-        borderTop:
-          '1px solid color-mix(in srgb, var(--mol-color-primary, #6366f1) 42%, transparent)',
+        borderTop: '1px solid rgba(128,128,128,0.16)',
         color: 'var(--mol-color-primary, #6366f1)',
         cursor: 'pointer',
         textAlign: 'center',
         background: isSelected
-          ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 24%, transparent)'
-          : 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 12%, transparent)',
+          ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 18%, transparent)'
+          : 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 10%, transparent)',
       },
     },
     [

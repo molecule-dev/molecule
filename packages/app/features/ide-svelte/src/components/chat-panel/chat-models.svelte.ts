@@ -21,12 +21,19 @@ import { untrack } from 'svelte'
 import { SvelteSet } from 'svelte/reactivity'
 import { fromStore, get, writable } from 'svelte/store'
 
-import type { AppModelDefinition, AppModeModelDefaults, EffortLevel } from '@molecule/app-ai-models'
+import {
+  type AppModelDefinition,
+  type AppModeModelDefaults,
+  type EffortLevel,
+  loadAIModelCatalog,
+  pickFreeTierModel,
+} from '@molecule/app-ai-models'
 import { resolveAutoCommitSeconds } from '@molecule/app-ide-panel-logic'
 import {
   effectiveModeModelId,
   type EffortMode,
   mergeSoundsConfig,
+  MODEL_CATALOG_STALE_MS,
   parseChatProjectSettings,
   resolveRemovedModelFallback,
 } from '@molecule/app-ide-panel-logic/panels'
@@ -136,6 +143,8 @@ interface CatalogView {
   readonly freeTierModel: { readonly current: AppModelDefinition | undefined }
   /** Whether the scope's first fetch is in flight. */
   readonly loading: { readonly current: boolean }
+  /** Fetch error for the scope, if any. */
+  readonly error: { readonly current: Error | null }
 }
 
 /**
@@ -146,6 +155,13 @@ interface CatalogView {
  */
 export function createChatModels(ctx: ChatContext): ChatModelsSlice {
   let catalog = $state.raw<CatalogView | null>(null)
+  let refreshedCatalog = $state.raw<{
+    scope: string
+    models: AppModelDefinition[]
+    defaults: AppModeModelDefaults | undefined
+  } | null>(null)
+  let modelsFetchedAt = Date.now()
+  let refreshedScope: string | null = null
   let savedChatModel = $state('')
   let planModel = $state('')
   let executeModel = $state('')
@@ -174,27 +190,43 @@ export function createChatModels(ctx: ChatContext): ChatModelsSlice {
   const liveProjectId = $derived(ctx.props.projectId)
   const liveModelSelectionSignal = $derived(ctx.props.modelSelectionSignal)
 
+  const activeRefresh = (): {
+    scope: string
+    models: AppModelDefinition[]
+    defaults: AppModeModelDefaults | undefined
+  } | null => {
+    const scopeKey = liveProjectId ?? ''
+    return refreshedCatalog && refreshedCatalog.scope === scopeKey ? refreshedCatalog : null
+  }
+
   /**
    * The catalog's models for the current scope.
    *
    * @returns The models, or the shared empty list before the catalog resolves.
    */
-  const availableModels = (): AppModelDefinition[] => catalog?.models.current ?? NO_MODELS
+  const availableModels = (): AppModelDefinition[] =>
+    activeRefresh()?.models ?? catalog?.models.current ?? NO_MODELS
 
   /**
    * The server's per-mode default model ids for the current scope.
    *
    * @returns The defaults, or `undefined` while the catalog loads.
    */
-  const serverDefaults = (): AppModeModelDefaults | undefined => catalog?.defaults.current
+  const serverDefaults = (): AppModeModelDefaults | undefined => {
+    const fresh = activeRefresh()
+    return fresh ? fresh.defaults : catalog?.defaults.current
+  }
 
   /**
    * The id of the model a free conversation falls back to.
    *
    * @returns The free-tier model's id, else the first catalog entry's, else `''`.
    */
-  const freeTierModelId = (): string =>
-    catalog?.freeTierModel.current?.id ?? availableModels()[0]?.id ?? ''
+  const freeTierModelId = (): string => {
+    const fresh = activeRefresh()
+    const freeTier = fresh ? pickFreeTierModel(fresh.models) : catalog?.freeTierModel.current
+    return freeTier?.id ?? availableModels()[0]?.id ?? ''
+  }
 
   /** React's `setSavedChatModel`. */
   const setSavedChatModel: ChatSetState<string> = (value) => {
@@ -334,6 +366,47 @@ export function createChatModels(ctx: ChatContext): ChatModelsSlice {
             defaults: fromStore(catalogHook.defaults),
             freeTierModel: fromStore(catalogHook.freeTierModel),
             loading: fromStore(catalogHook.loading),
+            error: fromStore(catalogHook.error),
+          }
+        })
+        $effect(() => {
+          const models = catalog?.models.current ?? NO_MODELS
+          void catalog?.defaults.current
+          void liveProjectId
+          if (models.length > 0) {
+            modelsFetchedAt = Date.now()
+          }
+          refreshedScope = null
+          refreshedCatalog = null
+        })
+        $effect(() => {
+          const modelPickerOpen = (ctx.composer?.modelPicker ?? null) !== null
+          const loading = catalog ? catalog.loading.current : true
+          const modelsError = catalog?.error.current ?? null
+          const projectId = liveProjectId
+          const scopeKey = projectId ?? ''
+          const http = ctx.env.http
+          if (!modelPickerOpen || loading) return
+          const stale = Date.now() - modelsFetchedAt >= MODEL_CATALOG_STALE_MS
+          const needsRetry = Boolean(modelsError) && refreshedScope !== scopeKey
+          if (!stale && !needsRetry) return
+          let cancelled = false
+          void loadAIModelCatalog(http, undefined, projectId)
+            .then((fresh) => {
+              if (cancelled) return
+              modelsFetchedAt = Date.now()
+              refreshedScope = scopeKey
+              refreshedCatalog = {
+                scope: scopeKey,
+                models: fresh.models,
+                defaults: fresh.defaults,
+              }
+            })
+            .catch((_error) => {
+              // Keep displaying the cached catalog on a transient refresh failure.
+            })
+          return () => {
+            cancelled = true
           }
         })
         $effect(() => {

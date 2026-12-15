@@ -17,10 +17,15 @@
   values spell their `px`, which Svelte does not add for React).
 -->
 <script module lang="ts">
+  import type { CommandDef } from '@molecule/app-ide-panel-logic'
+
   import type * as types from '../types.js'
 
-  /** Re-exported from the plain-TS contract module (src/types.ts). */
-  export type SettingsCardProps = types.SettingsCardProps
+  /** Re-exported from the plain-TS contract module (src/types.ts), plus optional command override. */
+  export type SettingsCardProps = types.SettingsCardProps & {
+    /** Slash commands to list in the reference (defaults to built-in `COMMANDS`). */
+    commands?: readonly CommandDef[]
+  }
 </script>
 
 <script lang="ts">
@@ -30,6 +35,7 @@
   import {
     commandCategoryLabel,
     commandDescription,
+    COMMANDS,
     groupCommandsByCategory,
     isRegistryCommandId,
     settingDescription,
@@ -42,6 +48,7 @@
 
   let {
     settings,
+    commands = COMMANDS,
     onRunCommand,
     onPrefillInput,
     isLight,
@@ -52,8 +59,7 @@
   const { t } = useTranslation()
   const cm = getClassMap()
 
-  // React groups the static registry once per render; the registry never changes.
-  const groups = $derived(groupCommandsByCategory())
+  const groups = $derived(groupCommandsByCategory(commands))
 
   /** The theme's row border colour. */
   const rowBorder = $derived(isLight ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.08)')

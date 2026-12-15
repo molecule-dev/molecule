@@ -47,6 +47,7 @@ export function ChatModelPicker(props: ChatModelPickerProps): JSX.Element {
   return (
     <Show when={visible()}>
       <div
+        data-mol-id="chat-model-picker"
         class={cm.cn(cm.surface, cm.borderAll)}
         style={{
           position: 'absolute',
@@ -54,11 +55,12 @@ export function ChatModelPicker(props: ChatModelPickerProps): JSX.Element {
           left: '0px',
           right: '0px',
           'margin-bottom': '0px',
-          'border-radius': '6px 6px 0 0',
+          'border-radius': '10px 10px 0 0',
           'z-index': 100,
-          'box-shadow': '0 -4px 16px rgba(0,0,0,0.25)',
+          'box-shadow': '0 -8px 24px rgba(0,0,0,0.28)',
           display: 'flex',
           'flex-direction': 'column',
+          overflow: 'hidden',
           'max-height': ctx.env.popupMaxHeight(),
         }}
       >

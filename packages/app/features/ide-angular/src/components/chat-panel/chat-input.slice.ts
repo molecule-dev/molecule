@@ -21,7 +21,11 @@
 
 import { inject, Injectable, Injector } from '@angular/core'
 
-import { parseEffortCommand, parseModelModeCommand } from '@molecule/app-ide-panel-logic/panels'
+import {
+  isModelPickerInput,
+  parseEffortCommand,
+  parseModelModeCommand,
+} from '@molecule/app-ide-panel-logic/panels'
 
 import { ChatAutoFix } from './chat-auto-fix.slice.js'
 import { ChatChat } from './chat-chat.slice.js'
@@ -92,12 +96,12 @@ export class ChatInput implements ChatInputSlice {
     }
     this.state.slice(ChatPopups).setFilePicker(null)
 
-    // Show model picker when typing "/model <filter>" — scoped to the mode a
-    // --plan / --execute flag names, else to the LIVE conversation mode
-    // (discovery = plan), so a plain pick changes the mode the user is in.
+    // Show model picker when typing "/model <filter>" or "/models <filter>" —
+    // scoped to the mode a --plan / --execute flag names, else to the LIVE
+    // conversation mode (discovery = plan), so a plain pick changes the mode
+    // the user is in.
     const liveModelMode = this.state.slice(ChatChat).liveModelMode()
-    const modelMatch = val.match(/^\/model\s+/i)
-    if (modelMatch) {
+    if (isModelPickerInput(val)) {
       composer.setModelPicker({
         selectedIdx: -1,
         mode: parseModelModeCommand(val)?.mode ?? liveModelMode,

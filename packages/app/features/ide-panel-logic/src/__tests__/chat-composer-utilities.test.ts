@@ -108,12 +108,32 @@ describe('filterCommandMenu', () => {
     expect(filterCommandMenu(commands, null, true, true)).toEqual([])
   })
 
-  it('filters by the typed text, matching the start of the label', () => {
+  it('filters by the typed text, matching labels and registered aliases case-insensitively', () => {
     const menu: CommandMenu = { selectedIdx: -1, text: '/co' }
     expect(filterCommandMenu(commands, menu, true, true).map((c) => c.id)).toEqual([
       'commit',
       'cost',
     ])
+    const withAliases = [
+      ...commands,
+      cmd({ id: 'model', label: '/model', aliases: ['models'] }),
+      cmd({ id: 'test', label: '/test', aliases: ['tests'] }),
+    ]
+    expect(
+      filterCommandMenu(withAliases, { selectedIdx: -1, text: '/models' }, true, true).map(
+        (c) => c.id,
+      ),
+    ).toEqual(['model'])
+    expect(
+      filterCommandMenu(withAliases, { selectedIdx: -1, text: '/MODELS' }, true, true).map(
+        (c) => c.id,
+      ),
+    ).toEqual(['model'])
+    expect(
+      filterCommandMenu(withAliases, { selectedIdx: -1, text: '/tests' }, true, true).map(
+        (c) => c.id,
+      ),
+    ).toEqual(['test'])
   })
 
   it('lists every command in showAll mode regardless of the text', () => {
@@ -652,7 +672,7 @@ describe('routeComposerSubmit', () => {
     expect(routeComposerSubmit('/dictate', submitState())).toEqual({ kind: 'mic' })
   })
 
-  it('routes the generic /model forms', () => {
+  it('routes the generic /model and /models forms', () => {
     expect(routeComposerSubmit('/model', submitState())).toEqual({
       kind: 'model',
       query: undefined,
@@ -660,6 +680,18 @@ describe('routeComposerSubmit', () => {
     expect(routeComposerSubmit('/model opus', submitState())).toEqual({
       kind: 'model',
       query: 'opus',
+    })
+    expect(routeComposerSubmit('/models', submitState())).toEqual({
+      kind: 'model',
+      query: undefined,
+    })
+    expect(routeComposerSubmit('/models opus', submitState())).toEqual({
+      kind: 'model',
+      query: 'opus',
+    })
+    expect(routeComposerSubmit('/models --plan', submitState())).toEqual({
+      kind: 'model-mode',
+      mode: 'plan',
     })
   })
 

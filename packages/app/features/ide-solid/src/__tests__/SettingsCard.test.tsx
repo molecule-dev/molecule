@@ -82,6 +82,7 @@ function renderCard(overrides: Record<string, unknown> = {}): {
           (overrides.settings as ReturnType<typeof buildSettingsList>) ??
           buildSettingsList(SAMPLE_VALUES)
         }
+        commands={overrides.commands as Parameters<typeof SettingsCard>[0]['commands']}
         onRunCommand={(id) => runs.push(id)}
         onPrefillInput={(input) => prefills.push(input)}
         isLight={(overrides.isLight as boolean | undefined) ?? true}
@@ -218,5 +219,22 @@ describe('SettingsCard (SYN11 — complete settings view, single source of truth
       // translated — a locale switch leaves it exactly as typed.
       expect(code.getAttribute('translate')).toBe('no')
     }
+  })
+
+  it('renders host-supplied extra commands when passed via the commands prop', () => {
+    const { container } = renderCard({
+      commands: [
+        {
+          id: 'deploy',
+          label: '/deploy',
+          description: 'Deploy the current project',
+          category: 'collaborate',
+        },
+      ],
+    })
+    const row = molId(container, 'settings-command-deploy')
+    expect(row, 'host command must appear in the command reference').not.toBeNull()
+    expect(row?.textContent).toContain('/deploy')
+    expect(row?.textContent).toContain('Deploy the current project')
   })
 })

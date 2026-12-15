@@ -30,8 +30,9 @@ import { ChatPickers } from './chat-pickers.slice.js'
 
 /** The header row's inline style. */
 const HEADER_STYLE = styleText({
-  padding: '6px 12px',
-  borderBottom: '1px solid rgba(128,128,128,0.12)',
+  padding: '8px 12px',
+  borderBottom: '1px solid rgba(128,128,128,0.14)',
+  background: 'rgba(128,128,128,0.04)',
   display: 'flex',
   alignItems: 'center',
   gap: 10,
@@ -58,15 +59,15 @@ const SORT_GROUP_STYLE = styleText({
 })
 
 /** A group label's inline style. */
-const LABEL_STYLE = styleText({ flexShrink: 0 })
+const LABEL_STYLE = styleText({ flexShrink: 0, fontWeight: 500 })
 
 /** A select's inline style (identical for both selects). */
 const SELECT_STYLE = styleText({
-  borderRadius: 4,
-  padding: '2px 18px 2px 6px',
+  borderRadius: 6,
+  padding: '2px 20px 2px 8px',
   color: 'inherit',
   cursor: 'pointer',
-  height: 24,
+  height: 26,
   boxSizing: 'border-box',
   flex: 1,
   minWidth: 0,
@@ -80,12 +81,12 @@ const DIRECTION_STYLE = styleText({
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
-  borderRadius: 4,
+  borderRadius: 6,
   padding: 0,
   color: 'inherit',
   cursor: 'pointer',
-  height: 24,
-  width: 24,
+  height: 26,
+  width: 26,
   flexShrink: 0,
   boxSizing: 'border-box',
 })

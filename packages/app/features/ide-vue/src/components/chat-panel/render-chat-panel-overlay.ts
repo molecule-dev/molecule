@@ -108,6 +108,7 @@ export function renderChatPanelOverlay(ctx: ChatCtx): VNodeChild {
           panelOverlay === 'settings'
             ? h(SettingsCard, {
                 settings: ctx.timeline.computeSettingsList(),
+                commands: ctx.commands.allCommands.value,
                 onRunCommand: (commandId: CommandId) => {
                   void ctx.commands.executeCommand(commandId)
                 },

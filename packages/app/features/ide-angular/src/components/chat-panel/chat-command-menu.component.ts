@@ -23,6 +23,7 @@ import { useHostPresence } from '@molecule/app-angular'
 import { APP_VERSION } from '@molecule/app-ide-panel-logic'
 import {
   COMMAND_CATEGORIES,
+  commandCategoryLabel,
   commandDescription,
   type CommandId,
   isRegistryCommandId,
@@ -41,6 +42,9 @@ import { ChatPickers } from './chat-pickers.slice.js'
 import { ChatRenderHandlers } from './chat-render-handlers.slice.js'
 import { ChatSounds } from './chat-sounds.slice.js'
 
+/** Selected command row highlight background. */
+const SELECTED_ROW_BG = 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 14%, transparent)'
+
 /** One rendered command row, with the flat index React's selection counts. */
 interface CommandMenuRow {
   /** The command's id (the row's click target). */
@@ -49,8 +53,8 @@ interface CommandMenuRow {
   label: string
   /** The localized / declared description. */
   description: string
-  /** The live state suffix, or an empty string. */
-  suffix: string
+  /** The live state badge text, or an empty string. */
+  stateBadge: string
   /** The row's flat index across every rendered group. */
   index: number
 }
@@ -72,11 +76,12 @@ interface CommandMenuGroup {
   selector: 'div[mol-chat-command-menu]',
   standalone: true,
   host: {
+    'data-mol-id': 'chat-command-menu',
     '[class]': 'rootClass',
     '[attr.style]': 'rootStyle()',
   },
   // prettier-ignore
-  template: `@if (groups(); as menu) {<div style="overflow-y: auto; flex: 1">@for (group of menu; track group.key) {<div><div [class]="cm.textMuted" [attr.style]="headerStyle(group.bordered)">{{ group.label }}</div>@for (row of group.rows; track row.id) {<button type="button" (click)="execute(row.id)" (mouseenter)="onRowEnter($event)" (mouseleave)="onRowLeave($event, row.index)" [class]="rowClass" [attr.style]="rowStyle(row.index)"><span [class]="labelClass" [attr.style]="labelStyle">{{ row.label }}</span><span [class]="cm.textMuted" [attr.style]="descriptionStyle">{{ row.description }}@if (row.suffix) {<span [attr.style]="suffixStyle">{{ row.suffix }}</span>}</span></button>}</div>}</div>}`,
+  template: `@if (groups(); as menu) {<div data-mol-id="chat-command-menu-header" [attr.style]="menuHeaderStyle"><span [class]="menuTitleClass">{{ commandsHeading() }}</span><span [class]="menuCountClass" [attr.style]="menuCountStyle">{{ filteredCount() }}</span></div><div style="overflow-y: auto; flex: 1">@for (group of menu; track group.key) {<div><div [class]="cm.textMuted" [attr.style]="headerStyle(group.bordered)">{{ group.label }}</div>@for (row of group.rows; track row.id) {<button type="button" (click)="execute(row.id)" (mouseenter)="onRowEnter($event, row.index)" (mouseleave)="onRowLeave($event, row.index)" [class]="rowClass" [attr.style]="rowStyle(row.index)"><span [class]="labelClass" [attr.style]="labelStyle">{{ row.label }}</span><span [class]="cm.textMuted" [attr.style]="descriptionStyle">{{ row.description }}</span>@if (row.stateBadge) {<span [attr.data-mol-id]="'chat-command-state-' + row.id" [attr.style]="stateBadgeStyle">{{ row.stateBadge }}</span>}</button>}</div>}</div>}`,
 })
 export class ChatCommandMenu {
   /** The shared panel state (the props the suffix reads). */
@@ -109,25 +114,85 @@ export class ChatCommandMenu {
   /** The rows' ClassMap class (`cm.w('full')`). */
   protected readonly rowClass: string
 
-  /** The slash label's ClassMap class (`cm.fontWeight('medium')`). */
+  /** The menu header title's ClassMap classes. */
+  protected readonly menuTitleClass: string
+
+  /** The menu header count's ClassMap classes. */
+  protected readonly menuCountClass: string
+
+  /** The menu header bar's inline style. */
+  protected readonly menuHeaderStyle = styleText({
+    padding: '7px 12px',
+    borderBottom: '1px solid rgba(128,128,128,0.14)',
+    background: 'rgba(128,128,128,0.04)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '8px',
+    flexShrink: 0,
+  })
+
+  /** The menu header count's inline style. */
+  protected readonly menuCountStyle = styleText({
+    fontVariantNumeric: 'tabular-nums',
+    opacity: 0.75,
+  })
+
+  /** The slash label's ClassMap class (`cm.fontWeight('semibold')`). */
   protected readonly labelClass: string
 
   /** The description line's inline style. */
-  protected readonly descriptionStyle = styleText({ fontSize: '12px' })
+  protected readonly descriptionStyle = styleText({
+    flex: 1,
+    minWidth: 0,
+    fontSize: '12px',
+    lineHeight: 1.4,
+  })
 
-  /** The suffix's inline style (the primary colour, full opacity). */
-  protected readonly suffixStyle = styleText({
-    opacity: 1,
-    color: 'var(--color-primary)',
+  /** The state pill's inline style. */
+  protected readonly stateBadgeStyle = styleText({
+    marginLeft: 'auto',
+    flexShrink: 0,
+    fontSize: '10px',
     fontWeight: 500,
+    fontVariantNumeric: 'tabular-nums',
+    padding: '1px 7px',
+    borderRadius: '999px',
+    color: 'var(--mol-color-primary, #6366f1)',
+    background: 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 14%, transparent)',
+    border: '1px solid color-mix(in srgb, var(--mol-color-primary, #6366f1) 34%, transparent)',
+    whiteSpace: 'nowrap',
   })
 
   /** Composes the fixed ClassMap classes once, and keeps the host in the page only while the menu shows. */
   constructor() {
     this.rootClass = this.cm.cn(this.cm.surface, this.cm.borderAll)
     this.rowClass = this.cm.w('full')
-    this.labelClass = this.cm.fontWeight('medium')
+    this.menuTitleClass = this.cm.cn(this.cm.fontWeight('semibold'), this.cm.textSize('xs'))
+    this.menuCountClass = this.cm.cn(this.cm.textMuted, this.cm.textSize('xs'))
+    this.labelClass = this.cm.fontWeight('semibold')
     useHostPresence(() => this.groups() !== null)
+  }
+
+  /**
+   * The localized header heading ("Slash commands").
+   *
+   * @returns The heading text.
+   */
+  protected commandsHeading(): string {
+    void this.state.env.locale()
+    return this.state.env.t('ide.chat.settings.commandsHeading', undefined, {
+      defaultValue: 'Slash commands',
+    })
+  }
+
+  /**
+   * The visible command count shown in the menu header.
+   *
+   * @returns The count of filtered commands.
+   */
+  protected filteredCount(): number {
+    return this.pickers.filteredCmds().length
   }
 
   /**
@@ -137,13 +202,14 @@ export class ChatCommandMenu {
    * @returns The groups to render, or null.
    */
   protected groups(): CommandMenuGroup[] | null {
+    void this.state.env.locale()
     if (!this.composer.commandMenu()) return null
     const filtered = this.pickers.filteredCmds()
     if (filtered.length === 0) return null
     let flatIdx = 0
-    const grouped = COMMAND_CATEGORIES.map(({ key, label }) => ({
+    const grouped = COMMAND_CATEGORIES.map(({ key }) => ({
       key: key as string,
-      label,
+      label: commandCategoryLabel(this.state.env.t, key),
       rows: filtered
         .filter((cmd) => cmd.category === key)
         .map((cmd) => {
@@ -151,7 +217,7 @@ export class ChatCommandMenu {
             id: cmd.id as CommandId,
             label: cmd.label,
             description: this.descriptionOf(cmd.id, cmd.description),
-            suffix: this.suffixOf(cmd.id),
+            stateBadge: this.stateBadgeOf(cmd.id),
             index: flatIdx,
           }
           flatIdx += 1
@@ -177,34 +243,34 @@ export class ChatCommandMenu {
   }
 
   /**
-   * The live state suffix a stateful row carries, exactly as React builds it.
+   * The live state pill a stateful row carries, exactly as React builds it.
    *
    * @param id - The command's id.
-   * @returns The suffix (with its leading space), or an empty string.
+   * @returns The state pill text, or an empty string.
    */
-  private suffixOf(id: string): string {
+  private stateBadgeOf(id: string): string {
     if (id === 'model') {
       // Reflect the model the ACTIVE conversation mode will actually use —
       // never a UI-seeded default. Falls through to the free-tier id only
-      // before the catalog loads so the parentheses never render empty (P3-16).
+      // before the catalog loads so the pill never renders empty (P3-16).
       const effId =
         this.models.effectiveModelForMode(this.chat.mode() === 'plan' ? 'plan' : 'execute') ||
         this.models.FREE_TIER_MODEL()
       const modelLabel = this.models.AVAILABLE_MODELS().find((m) => m.id === effId)?.label ?? effId
-      return modelLabel ? ` (${modelLabel})` : ''
+      return modelLabel
     }
-    if (id === 'maxloops') return ` (${this.models.currentMaxLoops()})`
-    if (id === 'autofix') return ` (${this.models.autoFixEnabled() ? 'on' : 'off'})`
+    if (id === 'maxloops') return `${this.models.currentMaxLoops()}`
+    if (id === 'autofix') return this.models.autoFixEnabled() ? 'on' : 'off'
     if (id === 'sounds') {
       const config = this.sounds.soundsConfig()
       const modes = SOUND_EVENTS.map((event) => config[event])
       const allSame = modes.every((mode) => mode === modes[0])
-      return ` (${allSame ? SOUND_MODE_LABELS[modes[0]] : 'mixed'})`
+      return allSame ? SOUND_MODE_LABELS[modes[0]] : 'mixed'
     }
     if (id === 'version') {
       // `||` not `??`: an empty-string version prop must still fall back to
-      // APP_VERSION (else the suffix is a bare "v").
-      return ` (v${this.state.props().version || APP_VERSION})`
+      // APP_VERSION (else the pill is a bare "v").
+      return `v${this.state.props().version || APP_VERSION}`
     }
     return ''
   }
@@ -221,11 +287,12 @@ export class ChatCommandMenu {
       left: 0,
       right: 0,
       marginBottom: 0,
-      borderRadius: '6px 6px 0 0',
+      borderRadius: '10px 10px 0 0',
       zIndex: 100,
-      boxShadow: '0 -4px 16px rgba(0,0,0,0.25)',
+      boxShadow: '0 -8px 24px rgba(0,0,0,0.28)',
       display: 'flex',
       flexDirection: 'column',
+      overflow: 'hidden',
       maxHeight: this.state.env.popupMaxHeight(),
     })
   }
@@ -238,9 +305,12 @@ export class ChatCommandMenu {
    */
   protected headerStyle(bordered: boolean): string | null {
     return styleText({
-      fontSize: '11px',
-      fontWeight: 500,
-      padding: '6px 12px 2px',
+      fontSize: '10px',
+      fontWeight: 600,
+      letterSpacing: '0.06em',
+      textTransform: 'uppercase',
+      padding: bordered ? '8px 12px 4px' : '7px 12px 4px',
+      opacity: 0.8,
       ...(bordered ? { borderTop: '1px solid rgba(128,128,128,0.12)' } : {}),
     })
   }
@@ -255,27 +325,27 @@ export class ChatCommandMenu {
     const selected = index === this.composer.commandMenu()?.selectedIdx
     return styleText({
       display: 'flex',
-      alignItems: 'center',
-      gap: '10px',
-      padding: '5px 12px 5px 20px',
+      alignItems: 'baseline',
+      gap: '12px',
+      padding: '7px 12px',
       border: 'none',
       cursor: 'pointer',
       color: 'inherit',
       textAlign: 'left',
       fontSize: '13px',
-      background: selected ? 'rgba(128,128,128,0.1)' : 'transparent',
+      background: selected ? SELECTED_ROW_BG : 'transparent',
     })
   }
 
   /** The slash label's inline style (fixed monospace column). */
   protected readonly labelStyle = styleText({
-    fontFamily: 'monospace',
-    opacity: 0.9,
+    fontFamily: 'var(--mol-font-mono, monospace)',
+    fontSize: '12px',
     flexShrink: 0,
     // Fixed label column so every description starts at the same x (widest
-    // label is '/autocommit' = 11ch). ClassMap can't express a fixed column
-    // width, so it's inline.
-    minWidth: '12ch',
+    // built-in label is '/autoapprove' = 12ch). ClassMap can't express a fixed
+    // column width, so it's inline.
+    minWidth: '13ch',
   })
 
   /**
@@ -291,10 +361,14 @@ export class ChatCommandMenu {
    * React's `onMouseEnter` row tint.
    *
    * @param event - The mouse event (its target is the row).
+   * @param index - The row's flat index.
    */
-  protected onRowEnter(event: Event): void {
+  protected onRowEnter(event: Event, index: number): void {
     const element = event.currentTarget as HTMLElement
-    element.style.background = 'rgba(128,128,128,0.15)'
+    element.style.background =
+      index === this.composer.commandMenu()?.selectedIdx
+        ? SELECTED_ROW_BG
+        : 'rgba(128,128,128,0.12)'
   }
 
   /**
@@ -307,7 +381,7 @@ export class ChatCommandMenu {
   protected onRowLeave(event: Event, index: number): void {
     const element = event.currentTarget as HTMLElement
     element.style.background =
-      index === this.composer.commandMenu()?.selectedIdx ? 'rgba(128,128,128,0.1)' : 'transparent'
+      index === this.composer.commandMenu()?.selectedIdx ? SELECTED_ROW_BG : 'transparent'
   }
 
   /**

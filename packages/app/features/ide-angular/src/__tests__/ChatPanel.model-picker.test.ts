@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetChatStoresForTests } from '@molecule/app-angular/chat'
 import type { HttpClient } from '@molecule/app-http'
 import { setIconSet } from '@molecule/app-icons'
+import { MODEL_CATALOG_STALE_MS } from '@molecule/app-ide-panel-logic/panels'
 import { setClassMap } from '@molecule/app-ui'
 import { classMap } from '@molecule/app-ui-tailwind'
 
@@ -116,11 +117,14 @@ type PatchCall = { path: string; body: unknown }
  * @param patchCalls - Sink for recorded PATCH calls.
  * @returns A controllable HTTP client.
  */
-function buildHttpClient(patchCalls: PatchCall[]): HttpClient {
+function buildHttpClient(
+  patchCalls: PatchCall[],
+  getModels: () => typeof MODELS = () => MODELS,
+): HttpClient {
   const reject = (): Promise<never> => Promise.reject(new Error('http disabled in test'))
   const get: HttpClient['get'] = async (path: string) => {
     if (path.startsWith('/ai/models'))
-      return responseOf({ models: MODELS, defaults: FREE_DEFAULTS })
+      return responseOf({ models: getModels(), defaults: FREE_DEFAULTS })
     if (/^\/projects\/[^/]+$/.test(path)) return responseOf({ settings: {} })
     return reject()
   }
@@ -163,13 +167,14 @@ async function renderChatPanel(
   projectId: string,
   onManageCustomModels?: (context?: { mode?: 'plan' | 'execute' }) => void,
   isPro = true,
+  getModels?: () => typeof MODELS,
 ): Promise<HTMLElement> {
   mounted?.unmount()
   mounted = null
   const props: Record<string, unknown> = { projectId, isPro }
   if (onManageCustomModels) props['onManageCustomModels'] = onManageCustomModels
   mounted = await mountPanel({
-    http: buildHttpClient(patchCalls),
+    http: buildHttpClient(patchCalls, getModels),
     chat: buildChatProvider([]),
     props,
   })
@@ -442,6 +447,81 @@ describe('ChatPanel /model picker — mode dropdown + manage seam', () => {
       await vi.waitFor(() =>
         expect(container.querySelector('[data-mol-id="chat-model-mode-select"]')).toBeNull(),
       )
+    },
+  )
+
+  it(
+    'opens the model picker on the /models alias and filters by provider name',
+    { timeout: PANEL_TEST_TIMEOUT_MS },
+    async () => {
+      const container = await renderChatPanel([], 'proj-picker-alias')
+
+      await typeIntoComposer(container, '/models')
+      await vi.waitFor(() => {
+        const menu = container.querySelector('[data-mol-id="chat-command-menu"]')
+        expect(menu, 'command menu not open').not.toBeNull()
+        expect(
+          menu!.querySelector('[data-mol-id="chat-command-menu-header"]')?.textContent,
+        ).toContain('Slash commands')
+        expect(menu!.querySelector('[data-mol-id="chat-command-state-model"]')).not.toBeNull()
+      })
+
+      await typeIntoComposer(container, '/models deepseek')
+      await vi.waitFor(() => {
+        expect(container.querySelector('[data-mol-id="chat-model-picker"]')).not.toBeNull()
+        expect(modelRow(container, 'Free Model')).not.toBeNull()
+      })
+      expect(modelRow(container, 'Pro Model')).toBeNull()
+    },
+  )
+
+  it(
+    'revalidates the model catalog silently when reopening the picker after the stale window',
+    { timeout: PANEL_TEST_TIMEOUT_MS },
+    async () => {
+      let now = 1_700_000_000_000
+      const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => now)
+      let catalog = [...MODELS]
+      let fetchCount = 0
+      try {
+        const container = await renderChatPanel(
+          [],
+          'proj-picker-revalidate',
+          undefined,
+          true,
+          () => {
+            fetchCount += 1
+            return catalog
+          },
+        )
+
+        await typeIntoComposer(container, '/model ')
+        await vi.waitFor(() => expect(modelRow(container, 'Free Model')).not.toBeNull())
+        expect(fetchCount).toBe(1)
+
+        await typeIntoComposer(container, '')
+        now += MODEL_CATALOG_STALE_MS + 1_000
+        catalog = [
+          ...MODELS,
+          {
+            ...MODELS[0],
+            id: 'fresh-model',
+            provider: 'google',
+            label: 'Fresh Model',
+            description: 'added after mount',
+            freeTier: false,
+          },
+        ]
+
+        await typeIntoComposer(container, '/models ')
+        await vi.waitFor(() => {
+          mounted?.tick()
+          expect(modelRow(container, 'Fresh Model')).not.toBeNull()
+        })
+        expect(fetchCount).toBe(2)
+      } finally {
+        nowSpy.mockRestore()
+      }
     },
   )
 })

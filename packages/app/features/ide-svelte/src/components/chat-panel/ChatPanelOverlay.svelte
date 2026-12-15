@@ -73,6 +73,7 @@
       {#if overlay === 'settings'}
         <SettingsCard
           settings={ctx.timeline.computeSettingsList()}
+          commands={ctx.commands.allCommands}
           onRunCommand={(commandId: CommandId) => void ctx.commands.executeCommand(commandId)}
           onPrefillInput={(input: string) => ctx.input.setInputAndCursorEnd(`${input} `)}
           isLight={ctx.env.isLight}

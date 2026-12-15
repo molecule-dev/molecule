@@ -93,17 +93,22 @@ const CURRENT_BADGE_STYLE = styleText({
 /** The Pro / "free in <mode>" lock pill's inline style. */
 const LOCK_STYLE = styleText({
   fontSize: '10px',
+  fontWeight: 500,
   marginLeft: 'auto',
-  background: 'rgba(128,128,128,0.2)',
-  padding: '1px 5px',
-  borderRadius: '3px',
+  background: 'rgba(128,128,128,0.18)',
+  padding: '1px 7px',
+  borderRadius: '999px',
 })
 
 /** The model description's inline style. */
-const DESCRIPTION_STYLE = styleText({ fontSize: '12px', opacity: 0.7 })
+const DESCRIPTION_STYLE = styleText({ fontSize: '12px', opacity: 0.75, lineHeight: 1.4 })
 
 /** The model detail line's inline style. */
-const DETAIL_STYLE = styleText({ fontSize: '11px', opacity: 0.65 })
+const DETAIL_STYLE = styleText({
+  fontSize: '11px',
+  opacity: 0.72,
+  fontVariantNumeric: 'tabular-nums',
+})
 
 /** The capability-badges row's inline style. */
 const BADGES_STYLE = styleText({
@@ -111,7 +116,7 @@ const BADGES_STYLE = styleText({
   gap: '4px',
   flexWrap: 'wrap',
   alignItems: 'center',
-  marginTop: '1px',
+  marginTop: '2px',
   width: '100%',
 })
 
@@ -123,13 +128,17 @@ const OPTION_RATE_STYLE = styleText({ fontSize: '10px' })
 
 /** The "Older models" disclosure button's inline style. */
 const DISCLOSURE_STYLE = styleText({
-  padding: '6px 12px',
+  padding: '8px 12px',
   border: 'none',
-  borderTop: '1px solid rgba(128,128,128,0.12)',
-  background: 'rgba(128,128,128,0.04)',
+  borderTop: '1px solid rgba(128,128,128,0.14)',
+  background: 'rgba(128,128,128,0.05)',
+  fontWeight: 500,
   cursor: 'pointer',
   textAlign: 'left',
 })
+
+/** Selected model row highlight tint. */
+const SELECTED_ROW_BG = 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 14%, transparent)'
 
 /** The selected-region tint shared by the menu and an active option. */
 const SELECTED_TINT = 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 16%, transparent)'
@@ -148,7 +157,7 @@ const LIST_STYLE = styleText({ overflowY: 'auto', flex: 1 })
   // prettier-ignore
   host: { '[attr.style]': 'listStyle' },
   // prettier-ignore
-  template: `@for (item of rows(); track item.model.id) {@if (item.dividerBefore) {<button type="button" (click)="toggleDeprecated()" [attr.class]="disclosureClass" [attr.style]="disclosureStyle">{{ collapseText() }}</button>}<div (mouseenter)="onRowEnter($event, item)" (mouseleave)="onRowLeave($event, item)" [attr.class]="rowClass" [attr.style]="rowWrapperStyle(item)"><button type="button" (click)="onRowClick(item)" [attr.class]="rowButtonClass" [attr.style]="rowStyle(item)"><div [attr.style]="headerRowStyle"><span [attr.class]="cm.fontWeight('medium')" [attr.style]="labelStyle">{{ item.model.label }}</span><span [attr.style]="providerStyle(item)">{{ item.model.provider }}</span>@if (item.model.id === currentPickerModelId()) {<span [attr.data-mol-id]="'model-current-' + item.model.id" [attr.class]="cm.fontWeight('medium')" [attr.style]="currentBadgeStyle">{{ currentBadgeText() }}</span>}@if (item.view.lockReason === 'paid') {<span [attr.style]="lockStyle">{{ proText() }}</span>}@if (item.view.lockReason === 'mode') {<span [attr.class]="cm.textMuted" [attr.style]="lockStyle">{{ item.view.freeInLabel }}</span>}</div><span [attr.style]="descriptionStyle">{{ item.model.description }}</span><span [attr.style]="detailStyle">{{ contextText(item) }} ctx · {{ outputText(item) }} out · @if (item.view.isCustom) {<span [attr.title]="yourKeyHint()">{{ yourKeyText() }}</span>} @else {<span [attr.style]="priceStyle(item)" [attr.title]="usageRateHint()">{{ usageRateValue(item) }}</span>}@if (item.hasPeak) { · <span [attr.style]="peakStyle(item)" [attr.title]="peakHint(item)">{{ peakText(item) }}</span>}@if (item.model.knowledgeCutoff) { · {{ item.model.knowledgeCutoff }}}</span>@if (!item.view.regionPill.show && item.view.badges.length > 0) {<span [attr.style]="badgesStyle">@for (badge of item.view.badges; track badge.label) {<span [attr.style]="badgeStyle(badge)">{{ badge.label }}</span>}</span>}</button>@if (item.view.regionPill.show) {<div role="presentation" (click)="onRowClick(item)" [attr.style]="regionBarStyle(item)">@for (badge of item.view.badges; track badge.label) {<span [attr.style]="badgeStyle(badge)">{{ badge.label }}</span>}<span [attr.style]="regionControlStyle">@if (menuOpen(item.model.id)) {<ng-container *ngTemplateOutlet="regionTrigger; context: { $implicit: item }"></ng-container>} @else {<mol-tooltip placement="top"><ng-container *ngTemplateOutlet="regionTrigger; context: { $implicit: item }"></ng-container><ng-container ngProjectAs="[slot=content]">{{ item.view.regionPill.hint }}</ng-container></mol-tooltip>}@if (menuOpen(item.model.id)) {@if (regionMenu(); as menu) {<span role="menu" [attr.aria-label]="menuLabel()" [attr.class]="menuClass" [attr.style]="menuStyle(menu)">@for (option of item.view.regionPill.options; track option) {<span role="menuitemradio" [attr.aria-checked]="isActiveRegion(item, option)" tabindex="0" [attr.data-mol-id]="'model-region-' + item.model.id + '-' + option" (click)="onOptionClick($event, item, option)" (keydown)="onOptionKeydown($event, item, option)" (mouseenter)="onOptionEnter($event, item, option)" (mouseleave)="onOptionLeave($event, item, option)" [attr.class]="optionClass(item, option)" [attr.style]="optionStyle(item, option)"><span mol-region-flag [code]="regionFlag(option)" [height]="12"></span><span>{{ regionLabel(option) }}</span><span [attr.class]="isActiveRegion(item, option) ? null : cm.textMuted" [attr.style]="optionRateStyle">({{ optionRateText(item, option) }})</span></span>}</span>}}</span></div>}</div>}@if (!showDeprecated() && deprecatedModels().length > 0) {<button type="button" (click)="expandDeprecated()" [attr.class]="disclosureClass" [attr.style]="disclosureStyle">{{ expandText() }}</button>}<ng-template #regionTrigger let-item><span [attr.role]="interactive(item) ? 'button' : null" [attr.tabindex]="interactive(item) ? 0 : null" [attr.aria-label]="item.view.regionPill.hint" [attr.aria-haspopup]="interactive(item) ? 'menu' : null" [attr.aria-expanded]="interactive(item) ? menuOpen(item.model.id) : null" [attr.data-mol-id]="'model-region-' + item.model.id" (click)="onRegionClick($event, item)" (keydown)="onRegionKeydown($event, item)" (mouseenter)="onRegionEnter($event, item)" (mouseleave)="onRegionLeave($event, item)" [attr.style]="regionTriggerStyle(item)">@if (interactive(item)) {<svg mol-icon [name]="'chevron-down'" [size]="10" aria-hidden="true" [className]="cm.textMuted"></svg>}<span [attr.class]="cm.textMuted" [attr.style]="regionLabelStyle">{{ item.view.regionPill.label }}</span><span mol-region-flag [code]="regionFlag(item.view.regionPill.region)" [height]="14"></span></span></ng-template>`,
+  template: `@for (item of rows(); track item.model.id) {@if (item.dividerBefore) {<button type="button" (click)="toggleDeprecated()" [attr.class]="disclosureClass" [attr.style]="disclosureStyle">{{ collapseText() }}</button>}<div (mouseenter)="onRowEnter($event, item)" (mouseleave)="onRowLeave($event, item)" [attr.class]="rowClass" [attr.style]="rowWrapperStyle(item)"><button type="button" (click)="onRowClick(item)" [attr.class]="rowButtonClass" [attr.style]="rowStyle(item)"><div [attr.style]="headerRowStyle"><span [attr.class]="cm.fontWeight('semibold')" [attr.style]="labelStyle">{{ item.model.label }}</span><span [attr.style]="providerStyle(item)">{{ item.model.provider }}</span>@if (item.model.id === currentPickerModelId()) {<span [attr.data-mol-id]="'model-current-' + item.model.id" [attr.class]="cm.fontWeight('medium')" [attr.style]="currentBadgeStyle">{{ currentBadgeText() }}</span>}@if (item.view.lockReason === 'paid') {<span [attr.style]="lockStyle">{{ proText() }}</span>}@if (item.view.lockReason === 'mode') {<span [attr.class]="cm.textMuted" [attr.style]="lockStyle">{{ item.view.freeInLabel }}</span>}</div><span [attr.style]="descriptionStyle">{{ item.model.description }}</span><span [attr.style]="detailStyle">{{ contextText(item) }} ctx · {{ outputText(item) }} out · @if (item.view.isCustom) {<span [attr.title]="yourKeyHint()">{{ yourKeyText() }}</span>} @else {<span [attr.style]="priceStyle(item)" [attr.title]="usageRateHint()">{{ usageRateValue(item) }}</span>}@if (item.hasPeak) { · <span [attr.style]="peakStyle(item)" [attr.title]="peakHint(item)">{{ peakText(item) }}</span>}@if (item.model.knowledgeCutoff) { · {{ item.model.knowledgeCutoff }}}</span>@if (!item.view.regionPill.show && item.view.badges.length > 0) {<span [attr.style]="badgesStyle">@for (badge of item.view.badges; track badge.label) {<span [attr.style]="badgeStyle(badge)">{{ badge.label }}</span>}</span>}</button>@if (item.view.regionPill.show) {<div role="presentation" (click)="onRowClick(item)" [attr.style]="regionBarStyle(item)">@for (badge of item.view.badges; track badge.label) {<span [attr.style]="badgeStyle(badge)">{{ badge.label }}</span>}<span [attr.style]="regionControlStyle">@if (menuOpen(item.model.id)) {<ng-container *ngTemplateOutlet="regionTrigger; context: { $implicit: item }"></ng-container>} @else {<mol-tooltip placement="top"><ng-container *ngTemplateOutlet="regionTrigger; context: { $implicit: item }"></ng-container><ng-container ngProjectAs="[slot=content]">{{ item.view.regionPill.hint }}</ng-container></mol-tooltip>}@if (menuOpen(item.model.id)) {@if (regionMenu(); as menu) {<span role="menu" [attr.aria-label]="menuLabel()" [attr.class]="menuClass" [attr.style]="menuStyle(menu)">@for (option of item.view.regionPill.options; track option) {<span role="menuitemradio" [attr.aria-checked]="isActiveRegion(item, option)" tabindex="0" [attr.data-mol-id]="'model-region-' + item.model.id + '-' + option" (click)="onOptionClick($event, item, option)" (keydown)="onOptionKeydown($event, item, option)" (mouseenter)="onOptionEnter($event, item, option)" (mouseleave)="onOptionLeave($event, item, option)" [attr.class]="optionClass(item, option)" [attr.style]="optionStyle(item, option)"><span mol-region-flag [code]="regionFlag(option)" [height]="12"></span><span>{{ regionLabel(option) }}</span><span [attr.class]="isActiveRegion(item, option) ? null : cm.textMuted" [attr.style]="optionRateStyle">({{ optionRateText(item, option) }})</span></span>}</span>}}</span></div>}</div>}@if (!showDeprecated() && deprecatedModels().length > 0) {<button type="button" (click)="expandDeprecated()" [attr.class]="disclosureClass" [attr.style]="disclosureStyle">{{ expandText() }}</button>}<ng-template #regionTrigger let-item><span [attr.role]="interactive(item) ? 'button' : null" [attr.tabindex]="interactive(item) ? 0 : null" [attr.aria-label]="item.view.regionPill.hint" [attr.aria-haspopup]="interactive(item) ? 'menu' : null" [attr.aria-expanded]="interactive(item) ? menuOpen(item.model.id) : null" [attr.data-mol-id]="'model-region-' + item.model.id" (click)="onRegionClick($event, item)" (keydown)="onRegionKeydown($event, item)" (mouseenter)="onRegionEnter($event, item)" (mouseleave)="onRegionLeave($event, item)" [attr.style]="regionTriggerStyle(item)">@if (interactive(item)) {<svg mol-icon [name]="'chevron-down'" [size]="10" aria-hidden="true" [className]="cm.textMuted"></svg>}<span [attr.class]="cm.textMuted" [attr.style]="regionLabelStyle">{{ item.view.regionPill.label }}</span><span mol-region-flag [code]="regionFlag(item.view.regionPill.region)" [height]="14"></span></span></ng-template>`,
 })
 export class ChatModelPickerRows {
   /** The shared state, read for the env (ClassMap, theme, translator) and props. */
@@ -341,9 +350,8 @@ export class ChatModelPickerRows {
       position: 'relative',
       '--mol-accent': item.view.accent,
       borderTop: '1px solid rgba(128,128,128,0.12)',
-      opacity: item.view.locked ? 0.45 : item.isDeprecatedRow ? 0.7 : 1,
-      background:
-        this.isSelected(item) && !item.view.locked ? 'rgba(128,128,128,0.1)' : 'transparent',
+      opacity: item.view.locked ? 0.45 : item.isDeprecatedRow ? 0.72 : 1,
+      background: this.isSelected(item) && !item.view.locked ? SELECTED_ROW_BG : 'transparent',
     })
   }
 
@@ -358,8 +366,8 @@ export class ChatModelPickerRows {
       display: 'flex',
       flexDirection: 'column',
       alignItems: 'flex-start',
-      gap: '2px',
-      padding: item.view.regionPill.show ? '8px 12px 3px 30px' : '8px 12px 8px 30px',
+      gap: '3px',
+      padding: item.view.regionPill.show ? '9px 12px 4px 30px' : '9px 12px 9px 30px',
       border: 'none',
       background: 'transparent',
       cursor: item.view.locked ? 'default' : 'pointer',
@@ -381,7 +389,7 @@ export class ChatModelPickerRows {
       gap: '4px',
       flexWrap: 'wrap',
       alignItems: 'center',
-      padding: '0 12px 8px 30px',
+      padding: '0 12px 9px 30px',
       cursor: item.view.locked ? 'default' : 'pointer',
     })
   }
@@ -393,7 +401,17 @@ export class ChatModelPickerRows {
    * @returns The `style` attribute text.
    */
   protected providerStyle(item: ModelRowItem): string | null {
-    return styleText({ fontSize: '10px', color: item.view.accent, opacity: 0.85, flexShrink: 0 })
+    return styleText({
+      fontSize: '10px',
+      fontWeight: 500,
+      color: item.view.accent,
+      background: `color-mix(in srgb, ${item.view.accent} 12%, transparent)`,
+      border: `1px solid color-mix(in srgb, ${item.view.accent} 30%, transparent)`,
+      padding: '0px 6px',
+      borderRadius: '999px',
+      lineHeight: '16px',
+      flexShrink: 0,
+    })
   }
 
   /**
@@ -405,10 +423,11 @@ export class ChatModelPickerRows {
   protected badgeStyle(badge: ModelPickerRowView['badges'][number]): string | null {
     return styleText({
       fontSize: '10px',
+      fontWeight: 500,
       color: badge.fg,
       background: badge.bg,
-      padding: '1px 5px',
-      borderRadius: '3px',
+      padding: '1px 7px',
+      borderRadius: '999px',
     })
   }
 
@@ -447,8 +466,9 @@ export class ChatModelPickerRows {
       display: 'inline-flex',
       alignItems: 'center',
       gap: '4px',
-      padding: '1px 4px',
-      borderRadius: 4,
+      padding: interactive ? '1px 7px' : '1px 4px',
+      borderRadius: interactive ? '999px' : 4,
+      border: interactive ? '1px solid rgba(128,128,128,0.22)' : 'none',
       background: this.menuOpen(item.model.id) ? 'rgba(128,128,128,0.25)' : 'transparent',
       cursor: interactive ? 'pointer' : 'default',
     })
@@ -799,7 +819,9 @@ export class ChatModelPickerRows {
    */
   protected onRowEnter(event: Event, item: ModelRowItem): void {
     if (!item.view.locked) {
-      ;(event.currentTarget as HTMLElement).style.background = 'rgba(128,128,128,0.15)'
+      ;(event.currentTarget as HTMLElement).style.background = this.isSelected(item)
+        ? SELECTED_ROW_BG
+        : 'rgba(128,128,128,0.12)'
     }
   }
 
@@ -811,7 +833,7 @@ export class ChatModelPickerRows {
    */
   protected onRowLeave(event: Event, item: ModelRowItem): void {
     ;(event.currentTarget as HTMLElement).style.background =
-      this.isSelected(item) && !item.view.locked ? 'rgba(128,128,128,0.1)' : 'transparent'
+      this.isSelected(item) && !item.view.locked ? SELECTED_ROW_BG : 'transparent'
   }
 
   /**

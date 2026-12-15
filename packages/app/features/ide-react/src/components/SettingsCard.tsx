@@ -29,11 +29,12 @@ import type { JSX } from 'react'
 import { DEFAULT_AGENT_NAME } from '@molecule/app-ai-chat'
 import { chatCardStyle } from '@molecule/app-ide-panel-logic'
 import { settingDescription, settingLabel } from '@molecule/app-ide-panel-logic'
-import type { CommandId } from '@molecule/app-ide-panel-logic/panels'
+import type { CommandDef, CommandId } from '@molecule/app-ide-panel-logic/panels'
 import type { SettingDescriptor } from '@molecule/app-ide-panel-logic/panels'
 import {
   commandCategoryLabel,
   commandDescription,
+  COMMANDS,
   isRegistryCommandId,
 } from '@molecule/app-ide-panel-logic/panels'
 import { groupCommandsByCategory } from '@molecule/app-ide-panel-logic/panels'
@@ -55,6 +56,7 @@ import { Tooltip } from '@molecule/app-ui-react/components/Tooltip.js'
  */
 export function SettingsCard({
   settings,
+  commands = COMMANDS,
   onRunCommand,
   onPrefillInput,
   isLight,
@@ -62,6 +64,7 @@ export function SettingsCard({
   embedded,
 }: {
   settings: readonly SettingDescriptor[]
+  commands?: readonly CommandDef[]
   onRunCommand: (id: CommandId) => void
   onPrefillInput?: (input: string) => void
   isLight: boolean
@@ -70,7 +73,7 @@ export function SettingsCard({
 }): JSX.Element {
   const { t } = useTranslation()
   const cm = getClassMap()
-  const groups = groupCommandsByCategory()
+  const groups = groupCommandsByCategory(commands)
   const rowBorder = isLight ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.08)'
 
   return (

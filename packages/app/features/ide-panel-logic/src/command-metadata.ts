@@ -204,6 +204,7 @@ export const COMMANDS = [
     description: 'Switch the model for any mode (plan, execute, commit messages, compaction)',
     category: 'model',
     usage: '/model [name | --plan | --execute | --commit | --compact]',
+    aliases: ['models'],
   },
   { id: 'plan', label: '/plan', description: 'Toggle plan/execute mode', category: 'model' },
   {

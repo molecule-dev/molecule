@@ -53,8 +53,8 @@ export function ChatModelPickerByoSeam(props: ChatModelPickerByoSeamProps): JSX.
    */
   const background = (): string =>
     ctx.composer.modelPicker()?.selectedIdx === ctx.pickers.visibleModels().length
-      ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 24%, transparent)'
-      : 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 12%, transparent)'
+      ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 18%, transparent)'
+      : 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 10%, transparent)'
 
   return (
     <Show when={ctx.props.onManageCustomModels}>
@@ -76,7 +76,7 @@ export function ChatModelPickerByoSeam(props: ChatModelPickerByoSeamProps): JSX.
             }}
             onMouseEnter={(event) => {
               event.currentTarget.style.background =
-                'color-mix(in srgb, var(--mol-color-primary, #6366f1) 24%, transparent)'
+                'color-mix(in srgb, var(--mol-color-primary, #6366f1) 18%, transparent)'
             }}
             onMouseLeave={(event) => {
               event.currentTarget.style.background = background()
@@ -86,8 +86,7 @@ export function ChatModelPickerByoSeam(props: ChatModelPickerByoSeamProps): JSX.
               'flex-shrink': '0',
               padding: '9px 12px',
               border: 'none',
-              'border-top':
-                '1px solid color-mix(in srgb, var(--mol-color-primary, #6366f1) 42%, transparent)',
+              'border-top': '1px solid rgba(128,128,128,0.16)',
               color: 'var(--mol-color-primary, #6366f1)',
               cursor: 'pointer',
               'text-align': 'center',

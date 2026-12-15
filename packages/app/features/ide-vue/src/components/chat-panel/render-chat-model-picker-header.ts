@@ -37,8 +37,9 @@ export function renderChatModelPickerHeader(ctx: ChatCtx): VNodeChild {
     {
       class: cm.cn(cm.textSize('xs'), cm.textMuted),
       style: {
-        padding: '6px 12px',
-        borderBottom: '1px solid rgba(128,128,128,0.12)',
+        padding: '8px 12px',
+        borderBottom: '1px solid rgba(128,128,128,0.14)',
+        background: 'rgba(128,128,128,0.04)',
         display: 'flex',
         alignItems: 'center',
         gap: '10px',
@@ -61,7 +62,7 @@ export function renderChatModelPickerHeader(ctx: ChatCtx): VNodeChild {
           },
         },
         [
-          h('span', { style: { flexShrink: '0' } }, [modeLabel]),
+          h('span', { style: { flexShrink: '0', fontWeight: '500' } }, [modeLabel]),
           h(
             'select',
             {
@@ -83,13 +84,13 @@ export function renderChatModelPickerHeader(ctx: ChatCtx): VNodeChild {
               },
               class: cm.cn(cm.surfaceSecondary, cm.borderAll, cm.textSize('xs')),
               style: {
-                borderRadius: '4px',
+                borderRadius: '6px',
                 // Extra right padding clears the native dropdown arrow so the
                 // selected label never runs underneath it.
-                padding: '2px 18px 2px 6px',
+                padding: '2px 20px 2px 8px',
                 color: 'inherit',
                 cursor: 'pointer',
-                height: '24px',
+                height: '26px',
                 boxSizing: 'border-box',
                 flex: '1',
                 minWidth: '0',
@@ -127,7 +128,7 @@ export function renderChatModelPickerHeader(ctx: ChatCtx): VNodeChild {
           },
         },
         [
-          h('span', { style: { flexShrink: '0' } }, [sortLabel]),
+          h('span', { style: { flexShrink: '0', fontWeight: '500' } }, [sortLabel]),
           h(
             'select',
             {
@@ -139,13 +140,13 @@ export function renderChatModelPickerHeader(ctx: ChatCtx): VNodeChild {
               },
               class: cm.cn(cm.surfaceSecondary, cm.borderAll, cm.textSize('xs')),
               style: {
-                borderRadius: '4px',
+                borderRadius: '6px',
                 // Extra right padding clears the native dropdown arrow so the
                 // selected label never runs underneath it.
-                padding: '2px 18px 2px 6px',
+                padding: '2px 20px 2px 8px',
                 color: 'inherit',
                 cursor: 'pointer',
-                height: '24px',
+                height: '26px',
                 boxSizing: 'border-box',
                 flex: '1',
                 minWidth: '0',
@@ -211,13 +212,13 @@ export function renderChatModelPickerHeader(ctx: ChatCtx): VNodeChild {
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    borderRadius: '4px',
+                    borderRadius: '6px',
                     padding: '0',
                     color: 'inherit',
                     cursor: 'pointer',
-                    // Square button matching the selects' 24px height exactly.
-                    height: '24px',
-                    width: '24px',
+                    // Square button matching the selects' 26px height exactly.
+                    height: '26px',
+                    width: '26px',
                     flexShrink: '0',
                     boxSizing: 'border-box',
                   },

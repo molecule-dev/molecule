@@ -29,10 +29,10 @@ import { ChatInnerState } from './chat-inner-state.js'
 import { ChatPickers } from './chat-pickers.slice.js'
 
 /** The footer's selected-state background tint (the keyboard-highlighted row). */
-const SELECTED_BG = 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 24%, transparent)'
+const SELECTED_BG = 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 18%, transparent)'
 
 /** The footer's resting background tint. */
-const RESTING_BG = 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 12%, transparent)'
+const RESTING_BG = 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 10%, transparent)'
 
 /** The hover background tint. */
 const HOVER_BG = SELECTED_BG
@@ -105,7 +105,7 @@ export class ChatModelPickerByo {
       flexShrink: 0,
       padding: '9px 12px',
       border: 'none',
-      borderTop: '1px solid color-mix(in srgb, var(--mol-color-primary, #6366f1) 42%, transparent)',
+      borderTop: '1px solid rgba(128,128,128,0.16)',
       color: 'var(--mol-color-primary, #6366f1)',
       cursor: 'pointer',
       textAlign: 'center',

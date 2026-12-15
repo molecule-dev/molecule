@@ -57,7 +57,7 @@ const SettingsCardHost = Component({
   standalone: true,
   imports: [SettingsCard],
   changeDetection: ChangeDetectionStrategy.Eager,
-  template: `<div mol-settings-card [settings]="p['settings']" [onRunCommand]="p['onRunCommand']" [onPrefillInput]="p['onPrefillInput']" [isLight]="p['isLight']" [agentName]="p['agentName']" [embedded]="p['embedded']"></div>`,
+  template: `<div mol-settings-card [settings]="p['settings']" [commands]="p['commands']" [onRunCommand]="p['onRunCommand']" [onPrefillInput]="p['onPrefillInput']" [isLight]="p['isLight']" [agentName]="p['agentName']" [embedded]="p['embedded']"></div>`,
 })(
   class SettingsCardHost {
     /** The props the current mount renders with. */
@@ -270,5 +270,22 @@ describe('SettingsCard (SYN11 — complete settings view, single source of truth
       // translated — a locale switch leaves it exactly as typed.
       expect(code.getAttribute('translate')).toBe('no')
     }
+  })
+
+  it('renders host-supplied extra commands when passed via the commands prop', async () => {
+    const { container } = await renderCard({
+      commands: [
+        {
+          id: 'deploy',
+          label: '/deploy',
+          description: 'Deploy the current project',
+          category: 'collaborate',
+        },
+      ],
+    })
+    const row = molId(container, 'settings-command-deploy')
+    expect(row, 'host command must appear in the command reference').not.toBeNull()
+    expect(row?.textContent).toContain('/deploy')
+    expect(row?.textContent).toContain('Deploy the current project')
   })
 })

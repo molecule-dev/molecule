@@ -24,11 +24,12 @@ import type { JSX } from 'solid-js'
 import { For, Show } from 'solid-js'
 
 import { DEFAULT_AGENT_NAME } from '@molecule/app-ai-chat'
-import type { CommandId } from '@molecule/app-ide-panel-logic'
+import type { CommandDef, CommandId } from '@molecule/app-ide-panel-logic'
 import { chatCardStyle } from '@molecule/app-ide-panel-logic'
 import {
   commandCategoryLabel,
   commandDescription,
+  COMMANDS,
   groupCommandsByCategory,
   isRegistryCommandId,
   settingDescription,
@@ -43,6 +44,8 @@ import { Tooltip } from '@molecule/app-ui-solid'
 export interface SettingsCardProps {
   /** The ordered settings rows (built from the shared `SETTINGS` metadata). */
   settings: readonly SettingDescriptor[]
+  /** Slash commands to list in the reference (defaults to built-in `COMMANDS`). */
+  commands?: readonly CommandDef[]
   /** Runs a slash command (a setting whose edit is the bare command). */
   onRunCommand: (id: CommandId) => void
   /** Prefills the chat input with a scoped command (a mode-scoped model edit). */
@@ -199,7 +202,7 @@ export function SettingsCard(props: SettingsCardProps): JSX.Element {
         {t('ide.chat.settings.commandsHeading', undefined, { defaultValue: 'Slash commands' })}
       </div>
       <div data-mol-id="settings-commands">
-        <For each={groupCommandsByCategory()}>
+        <For each={groupCommandsByCategory(props.commands ?? COMMANDS)}>
           {(group) => (
             <div style={{ 'margin-bottom': '6px' }}>
               <div class={cm.textMuted} style={{ 'font-size': '11px', 'margin-bottom': '2px' }}>

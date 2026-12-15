@@ -23,6 +23,7 @@ import type {
 } from '@molecule/app-ide-panel-logic/panels'
 import {
   COMMAND_CATEGORIES,
+  commandCategoryLabel,
   commandDescription,
   isRegistryCommandId,
   SOUND_EVENTS,
@@ -89,9 +90,9 @@ export function ChatCommandMenu(props: ChatCommandMenuProps): JSX.Element {
    */
   const grouped = (): CommandMenuGroup[] => {
     let flatIndex = 0
-    return COMMAND_CATEGORIES.map(({ key, label }) => ({
+    return COMMAND_CATEGORIES.map(({ key }) => ({
       key,
-      label,
+      label: commandCategoryLabel(t, key),
       rows: ctx.pickers
         .filteredCmds()
         .filter((cmd) => cmd.category === key)
@@ -100,42 +101,45 @@ export function ChatCommandMenu(props: ChatCommandMenuProps): JSX.Element {
   }
 
   /**
-   * The live-state suffix a command's description carries, e.g. the current
-   * model for `/model` or the sound modes for `/sounds`.
+   * The live-state pill text a command row carries, e.g. the current model for
+   * `/model` or the sound modes for `/sounds`.
    * @param cmd - The command whose row renders.
-   * @returns The suffix, or an empty string when the command has none.
+   * @returns The pill text, or an empty string when the command has none.
    */
-  const suffixFor = (cmd: CommandDef): string => {
+  const stateBadgeFor = (cmd: CommandDef): string => {
     if (cmd.id === 'model') {
       // Reflect the model the ACTIVE conversation mode will actually use — the
       // full server chain — and fall through to the free-tier id only before
-      // the catalog loads, so the parentheses never render empty.
+      // the catalog loads, so the pill never renders empty.
       const effectiveId =
         ctx.models.effectiveModelForMode(ctx.chat.mode() === 'plan' ? 'plan' : 'execute') ||
         ctx.models.FREE_TIER_MODEL()
       const modelLabel =
         ctx.models.AVAILABLE_MODELS().find((entry) => entry.id === effectiveId)?.label ??
         effectiveId
-      return modelLabel ? ` (${modelLabel})` : ''
+      return modelLabel
     }
-    if (cmd.id === 'maxloops') return ` (${ctx.models.currentMaxLoops()})`
-    if (cmd.id === 'autofix') return ` (${ctx.models.autoFixEnabled() ? 'on' : 'off'})`
+    if (cmd.id === 'maxloops') return `${ctx.models.currentMaxLoops()}`
+    if (cmd.id === 'autofix') return ctx.models.autoFixEnabled() ? 'on' : 'off'
     if (cmd.id === 'sounds') {
       const modes = SOUND_EVENTS.map((event) => ctx.sounds.soundsConfig()[event])
       const allSame = modes.every((mode) => mode === modes[0])
-      return ` (${allSame ? SOUND_MODE_LABELS[modes[0]] : 'mixed'})`
+      return allSame ? SOUND_MODE_LABELS[modes[0]] : 'mixed'
     }
     // `||` not `??`: an empty-string version prop must still fall back to
-    // APP_VERSION (else the suffix is a bare "v").
-    if (cmd.id === 'version') return ` (v${ctx.props.version || APP_VERSION})`
+    // APP_VERSION (else the pill is a bare "v").
+    if (cmd.id === 'version') return `v${ctx.props.version || APP_VERSION}`
     return ''
   }
+
+  const selectedBg = 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 14%, transparent)'
 
   return (
     <Show when={ctx.composer.commandMenu()}>
       {(menu) => (
         <Show when={ctx.pickers.filteredCmds().length > 0}>
           <div
+            data-mol-id="chat-command-menu"
             class={cm.cn(cm.surface, cm.borderAll)}
             style={styleOf({
               position: 'absolute',
@@ -143,14 +147,40 @@ export function ChatCommandMenu(props: ChatCommandMenuProps): JSX.Element {
               left: 0,
               right: 0,
               'margin-bottom': 0,
-              'border-radius': '6px 6px 0 0',
+              'border-radius': '10px 10px 0 0',
               'z-index': 100,
-              'box-shadow': '0 -4px 16px rgba(0,0,0,0.25)',
+              'box-shadow': '0 -8px 24px rgba(0,0,0,0.28)',
               display: 'flex',
               'flex-direction': 'column',
+              overflow: 'hidden',
               'max-height': ctx.env.popupMaxHeight(),
             })}
           >
+            <div
+              data-mol-id="chat-command-menu-header"
+              style={styleOf({
+                padding: '7px 12px',
+                'border-bottom': '1px solid rgba(128,128,128,0.14)',
+                background: 'rgba(128,128,128,0.04)',
+                display: 'flex',
+                'align-items': 'center',
+                'justify-content': 'space-between',
+                gap: '8px',
+                'flex-shrink': 0,
+              })}
+            >
+              <span class={cm.cn(cm.fontWeight('semibold'), cm.textSize('xs'))}>
+                {t('ide.chat.settings.commandsHeading', undefined, {
+                  defaultValue: 'Slash commands',
+                })}
+              </span>
+              <span
+                class={cm.cn(cm.textMuted, cm.textSize('xs'))}
+                style={styleOf({ 'font-variant-numeric': 'tabular-nums', opacity: 0.75 })}
+              >
+                {ctx.pickers.filteredCmds().length}
+              </span>
+            </div>
             <div style={{ 'overflow-y': 'auto', flex: 1 }}>
               {grouped().map((group, groupIndex) => (
                 <div>
@@ -158,9 +188,12 @@ export function ChatCommandMenu(props: ChatCommandMenuProps): JSX.Element {
                   <div
                     class={cm.textMuted}
                     style={{
-                      'font-size': '11px',
-                      'font-weight': 500,
-                      padding: '6px 12px 2px',
+                      'font-size': '10px',
+                      'font-weight': 600,
+                      'letter-spacing': '0.06em',
+                      'text-transform': 'uppercase',
+                      padding: groupIndex > 0 ? '8px 12px 4px' : '7px 12px 4px',
+                      opacity: 0.8,
                       ...(groupIndex > 0
                         ? { 'border-top': '1px solid rgba(128,128,128,0.12)' }
                         : {}),
@@ -170,7 +203,8 @@ export function ChatCommandMenu(props: ChatCommandMenuProps): JSX.Element {
                   </div>
                   {/* Commands in this group */}
                   {group.rows.map((row) => {
-                    const suffix = suffixFor(row.cmd)
+                    const stateBadge = stateBadgeFor(row.cmd)
+                    const isSelected = (): boolean => row.index === menu().selectedIdx
                     return (
                       <button
                         /* mol-bespoke-button: command menu row — full-width list item in the / popup */
@@ -179,64 +213,79 @@ export function ChatCommandMenu(props: ChatCommandMenuProps): JSX.Element {
                           void ctx.renderHandlers.stableExecuteCommand(row.cmd.id as CommandId)
                         }
                         onMouseEnter={(event) => {
-                          event.currentTarget.style.background = 'rgba(128,128,128,0.15)'
+                          event.currentTarget.style.background = isSelected()
+                            ? selectedBg
+                            : 'rgba(128,128,128,0.12)'
                         }}
                         onMouseLeave={(event) => {
-                          event.currentTarget.style.background =
-                            row.index === menu().selectedIdx
-                              ? 'rgba(128,128,128,0.1)'
-                              : 'transparent'
+                          event.currentTarget.style.background = isSelected()
+                            ? selectedBg
+                            : 'transparent'
                         }}
                         class={cm.w('full')}
                         style={{
                           display: 'flex',
-                          'align-items': 'center',
-                          gap: '10px',
-                          padding: '5px 12px 5px 20px',
+                          'align-items': 'baseline',
+                          gap: '12px',
+                          padding: '7px 12px',
                           border: 'none',
                           cursor: 'pointer',
                           color: 'inherit',
                           'text-align': 'left',
                           'font-size': '13px',
-                          background:
-                            row.index === menu().selectedIdx
-                              ? 'rgba(128,128,128,0.1)'
-                              : 'transparent',
+                          background: isSelected() ? selectedBg : 'transparent',
                         }}
                       >
                         <span
-                          class={cm.fontWeight('medium')}
+                          class={cm.fontWeight('semibold')}
                           style={{
-                            'font-family': 'monospace',
-                            opacity: 0.9,
+                            'font-family': 'var(--mol-font-mono, monospace)',
+                            'font-size': '12px',
                             'flex-shrink': 0,
                             // Fixed label column so every description starts at
-                            // the same x (widest label is '/autocommit' = 11ch).
-                            // ClassMap can't express a fixed column width, so it's
-                            // inline — matching this popup's existing convention.
-                            'min-width': '12ch',
+                            // the same x (widest built-in label is '/autoapprove' = 12ch).
+                            'min-width': '13ch',
                           }}
                         >
                           {row.cmd.label}
                         </span>
-                        <span class={cm.textMuted} style={{ 'font-size': '12px' }}>
+                        <span
+                          class={cm.textMuted}
+                          style={{
+                            flex: 1,
+                            'min-width': 0,
+                            'font-size': '12px',
+                            'line-height': 1.4,
+                          }}
+                        >
                           {isRegistryCommandId(row.cmd.id)
                             ? commandDescription(t, row.cmd.id, {
                                 agentName: ctx.props.agentName ?? DEFAULT_AGENT_NAME,
                               })
                             : row.cmd.description}
-                          {suffix !== '' && (
-                            <span
-                              style={{
-                                opacity: 1,
-                                color: 'var(--color-primary)',
-                                'font-weight': 500,
-                              }}
-                            >
-                              {suffix}
-                            </span>
-                          )}
                         </span>
+                        {stateBadge !== '' && (
+                          <span
+                            data-mol-id={`chat-command-state-${row.cmd.id}`}
+                            style={{
+                              'margin-left': 'auto',
+                              'flex-shrink': 0,
+                              'font-size': '10px',
+                              'font-weight': 500,
+                              'font-variant-numeric': 'tabular-nums',
+                              padding: '1px 7px',
+                              'border-radius': '999px',
+                              color: 'var(--mol-color-primary, #6366f1)',
+                              background:
+                                'color-mix(in srgb, var(--mol-color-primary, #6366f1) 14%, transparent)',
+                              border:
+                                '1px solid color-mix(in srgb, var(--mol-color-primary, #6366f1) 34%, transparent)',
+                              'white-space': 'nowrap',
+                            }}
+                          >
+                            {stateBadge}
+                          </span>
+                        )}
                       </button>
                     )
                   })}

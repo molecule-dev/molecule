@@ -17,9 +17,14 @@
  * @module
  */
 
-import { computed, inject, Injectable, Injector, signal } from '@angular/core'
+import { computed, DestroyRef, inject, Injectable, Injector, signal } from '@angular/core'
 
-import type { AppModelDefinition, AppModeModelDefaults } from '@molecule/app-ai-models'
+import {
+  type AppModelDefinition,
+  type AppModeModelDefaults,
+  loadAIModelCatalog,
+  pickFreeTierModel,
+} from '@molecule/app-ai-models'
 import { useAIModels, type UseAIModelsResult } from '@molecule/app-angular/ai-models'
 import { resolveAutoCommitSeconds } from '@molecule/app-ide-panel-logic'
 import {
@@ -27,6 +32,7 @@ import {
   type EffortLevel,
   type EffortMode,
   mergeSoundsConfig,
+  MODEL_CATALOG_STALE_MS,
   parseChatProjectSettings,
   resolveRemovedModelFallback,
 } from '@molecule/app-ide-panel-logic/panels'
@@ -34,6 +40,7 @@ import { getLogger } from '@molecule/app-logger'
 
 import { ChatAutoCommit } from './chat-auto-commit.slice.js'
 import { ChatChat } from './chat-chat.slice.js'
+import { ChatComposer } from './chat-composer.slice.js'
 import { ChatInnerState, registerChatEffect } from './chat-inner-state.js'
 import type { ChatSetState } from './chat-popups.slice.js'
 import { ChatSkills } from './chat-skills.slice.js'
@@ -124,14 +131,42 @@ export class ChatModels implements ChatModelsSlice {
   /** The element injector `registerChatEffect` registers the reads in. */
   private readonly injector = inject(Injector)
 
+  /** Cancels in-flight catalog refreshes on unmount. */
+  private readonly destroyRef = inject(DestroyRef)
+
   /** The subscribed model catalog, bound when `effects.2` is registered. */
   private readonly catalog = signal<UseAIModelsResult | null>(null)
+
+  /** Latest silently refreshed catalog for the active scope, when newer than `useAIModels`. */
+  private readonly refreshedCatalog = signal<{
+    scope: string
+    models: AppModelDefinition[]
+    defaults: AppModeModelDefaults | undefined
+  } | null>(null)
+
+  /** Timestamp of the last completed catalog load (initial or silent refresh). */
+  private modelsFetchedAt = Date.now()
+
+  /** Scope that has already completed a silent refresh since the last catalog update. */
+  private refreshedScope: string | null = null
+
+  /** Generation counter used to ignore superseded silent catalog refreshes. */
+  private refreshGeneration = 0
 
   /** The removed model id whose notice already fired (React's `removedModelNotifiedRef`). */
   private readonly removedModelNotifiedRef: { current: string | null } = { current: null }
 
   /** The project whose settings and catalog this slice reads. */
   private readonly projectId = computed(() => this.state.props().projectId)
+
+  /** The active catalog scope key (`projectId ?? ''`). */
+  private readonly catalogScope = computed(() => this.projectId() ?? '')
+
+  /** The silent refresh matching the current scope, if any. */
+  private readonly activeRefresh = computed(() => {
+    const fresh = this.refreshedCatalog()
+    return fresh && fresh.scope === this.catalogScope() ? fresh : null
+  })
 
   /** The host's settings-change counter (React's `modelSelectionSignal`). */
   private readonly modelSelectionSignal = computed(() => this.state.props().modelSelectionSignal)
@@ -141,21 +176,24 @@ export class ChatModels implements ChatModelsSlice {
 
   /** The project's model catalog (platform models plus its own custom ones). */
   readonly AVAILABLE_MODELS = computed<AppModelDefinition[]>(
-    () => this.catalog()?.models() ?? NO_MODELS,
+    () => this.activeRefresh()?.models ?? this.catalog()?.models() ?? NO_MODELS,
   )
 
   /** The server's per-mode default model ids, or `undefined` while loading. */
-  readonly serverModelDefaults = computed<AppModeModelDefaults | undefined>(() =>
-    this.catalog()?.defaults(),
-  )
+  readonly serverModelDefaults = computed<AppModeModelDefaults | undefined>(() => {
+    const fresh = this.activeRefresh()
+    return fresh ? fresh.defaults : this.catalog()?.defaults()
+  })
 
   /** Whether the model catalog is still loading. */
   readonly modelsLoading = computed(() => this.catalog()?.loading() ?? true)
 
   /** The free tier's model id (React's `freeTierModel?.id ?? models[0]?.id ?? ''`). */
-  readonly FREE_TIER_MODEL = computed(
-    () => this.catalog()?.freeTierModel()?.id ?? this.AVAILABLE_MODELS()[0]?.id ?? '',
-  )
+  readonly FREE_TIER_MODEL = computed(() => {
+    const fresh = this.activeRefresh()
+    const freeTier = fresh ? pickFreeTierModel(fresh.models) : this.catalog()?.freeTierModel()
+    return freeTier?.id ?? this.AVAILABLE_MODELS()[0]?.id ?? ''
+  })
 
   /** The legacy single chat model, read as a fallback. */
   readonly savedChatModel = signal('')
@@ -284,6 +322,46 @@ export class ChatModels implements ChatModelsSlice {
       // catalog's subscription and fetch land at this effect position — after
       // the chat session's history load, before the settings read below.
       this.catalog.set(useAIModels(this.projectId))
+      this.destroyRef.onDestroy(() => {
+        this.refreshGeneration += 1
+      })
+      registerChatEffect(this.injector, () => {
+        const models = this.catalog()?.models() ?? NO_MODELS
+        void this.catalog()?.defaults()
+        void this.catalogScope()
+        if (models.length > 0) {
+          this.modelsFetchedAt = Date.now()
+        }
+        this.refreshedScope = null
+        this.refreshedCatalog.set(null)
+      })
+      registerChatEffect(this.injector, () => {
+        const modelPickerOpen =
+          (this.injector.get(ChatComposer, null)?.modelPicker() ?? null) !== null
+        const loading = this.modelsLoading()
+        const modelsError = this.catalog()?.error() ?? null
+        const projectId = this.projectId()
+        const scope = this.catalogScope()
+        if (!modelPickerOpen || loading) return
+        const stale = Date.now() - this.modelsFetchedAt >= MODEL_CATALOG_STALE_MS
+        const needsRetry = Boolean(modelsError) && this.refreshedScope !== scope
+        if (!stale && !needsRetry) return
+        const generation = ++this.refreshGeneration
+        void loadAIModelCatalog(this.state.env.http, undefined, projectId)
+          .then((fresh) => {
+            if (generation !== this.refreshGeneration) return
+            this.modelsFetchedAt = Date.now()
+            this.refreshedScope = scope
+            this.refreshedCatalog.set({
+              scope,
+              models: fresh.models,
+              defaults: fresh.defaults,
+            })
+          })
+          .catch((_error: unknown) => {
+            // Keep displaying the cached catalog on a transient refresh failure.
+          })
+      })
       registerChatEffect(this.injector, () => {
         this.loadSettings(this.projectId())
       })

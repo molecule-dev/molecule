@@ -21,10 +21,10 @@
 
   /** The footer's resting tint (the picker's own primary color-mix idiom). */
   const RESTING_BACKGROUND =
-    'color-mix(in srgb, var(--mol-color-primary, #6366f1) 12%, transparent)'
+    'color-mix(in srgb, var(--mol-color-primary, #6366f1) 10%, transparent)'
   /** The footer's tint while it is the picker's highlighted (last) row. */
   const HIGHLIGHTED_BACKGROUND =
-    'color-mix(in srgb, var(--mol-color-primary, #6366f1) 24%, transparent)'
+    'color-mix(in srgb, var(--mol-color-primary, #6366f1) 18%, transparent)'
 
   /**
    * Applies React's inline style to the footer button, one property at a time.
@@ -53,8 +53,7 @@
       node.style.flexShrink = '0'
       node.style.padding = '9px 12px'
       node.style.border = 'none'
-      node.style.borderTop =
-        '1px solid color-mix(in srgb, var(--mol-color-primary, #6366f1) 42%, transparent)'
+      node.style.borderTop = '1px solid rgba(128,128,128,0.16)'
       node.style.color = 'var(--mol-color-primary, #6366f1)'
       node.style.cursor = 'pointer'
       node.style.textAlign = 'center'

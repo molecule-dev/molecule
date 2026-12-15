@@ -74,8 +74,9 @@ export function ChatModelPickerHeader(props: ChatModelPickerHeaderProps): JSX.El
     <div
       class={cm.cn(cm.textSize('xs'), cm.textMuted)}
       style={{
-        padding: '6px 12px',
-        'border-bottom': '1px solid rgba(128,128,128,0.12)',
+        padding: '8px 12px',
+        'border-bottom': '1px solid rgba(128,128,128,0.14)',
+        background: 'rgba(128,128,128,0.04)',
         display: 'flex',
         'align-items': 'center',
         gap: '10px',
@@ -94,7 +95,7 @@ export function ChatModelPickerHeader(props: ChatModelPickerHeaderProps): JSX.El
           'min-width': '0px',
         }}
       >
-        <span style={{ 'flex-shrink': '0' }}>
+        <span style={{ 'flex-shrink': '0', 'font-weight': 500 }}>
           {t('ide.chat.modelModeLabel', undefined, { defaultValue: 'Mode' })}
         </span>
         <select
@@ -119,13 +120,13 @@ export function ChatModelPickerHeader(props: ChatModelPickerHeaderProps): JSX.El
           }}
           class={cm.cn(cm.surfaceSecondary, cm.borderAll, cm.textSize('xs'))}
           style={{
-            'border-radius': '4px',
+            'border-radius': '6px',
             // Extra right padding clears the native dropdown arrow so the
             // selected label never runs underneath it.
-            padding: '2px 18px 2px 6px',
+            padding: '2px 20px 2px 8px',
             color: 'inherit',
             cursor: 'pointer',
-            height: '24px',
+            height: '26px',
             'box-sizing': 'border-box',
             // Fill the group; min-width 0 lets the select shrink below its
             // option text, and ellipsis (honored by Chromium for selects) trims
@@ -154,7 +155,7 @@ export function ChatModelPickerHeader(props: ChatModelPickerHeaderProps): JSX.El
           'min-width': '0px',
         }}
       >
-        <span style={{ 'flex-shrink': '0' }}>
+        <span style={{ 'flex-shrink': '0', 'font-weight': 500 }}>
           {t('ide.chat.modelSortLabel', undefined, { defaultValue: 'Sort' })}
         </span>
         <select
@@ -171,13 +172,13 @@ export function ChatModelPickerHeader(props: ChatModelPickerHeaderProps): JSX.El
           }
           class={cm.cn(cm.surfaceSecondary, cm.borderAll, cm.textSize('xs'))}
           style={{
-            'border-radius': '4px',
+            'border-radius': '6px',
             // Extra right padding clears the native dropdown arrow so the
             // selected label never runs underneath it.
-            padding: '2px 18px 2px 6px',
+            padding: '2px 20px 2px 8px',
             color: 'inherit',
             cursor: 'pointer',
-            height: '24px',
+            height: '26px',
             'box-sizing': 'border-box',
             flex: '1',
             'min-width': '0px',
@@ -229,13 +230,13 @@ export function ChatModelPickerHeader(props: ChatModelPickerHeaderProps): JSX.El
               display: 'inline-flex',
               'align-items': 'center',
               'justify-content': 'center',
-              'border-radius': '4px',
+              'border-radius': '6px',
               padding: '0px',
               color: 'inherit',
               cursor: 'pointer',
-              // Square button matching the selects' 24px height exactly.
-              height: '24px',
-              width: '24px',
+              // Square button matching the selects' 26px height exactly.
+              height: '26px',
+              width: '26px',
               'flex-shrink': '0',
               'box-sizing': 'border-box',
             }}

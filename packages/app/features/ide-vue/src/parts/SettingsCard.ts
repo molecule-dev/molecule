@@ -19,11 +19,12 @@
 import { defineComponent, h, type PropType, type VNodeChild } from 'vue'
 
 import { DEFAULT_AGENT_NAME } from '@molecule/app-ai-chat'
-import type { CommandId } from '@molecule/app-ide-panel-logic'
+import type { CommandDef, CommandId } from '@molecule/app-ide-panel-logic'
 import { chatCardStyle } from '@molecule/app-ide-panel-logic'
 import {
   commandCategoryLabel,
   commandDescription,
+  COMMANDS,
   groupCommandsByCategory,
   isRegistryCommandId,
   settingDescription,
@@ -38,6 +39,8 @@ import { useTranslation } from '@molecule/app-vue'
 export interface SettingsCardProps {
   /** The ordered settings rows (built from the shared `SETTINGS` metadata). */
   settings: readonly SettingDescriptor[]
+  /** Slash commands to list in the reference (defaults to built-in `COMMANDS`). */
+  commands?: readonly CommandDef[]
   /** Runs a slash command (a setting whose edit is the bare command). */
   onRunCommand: (id: CommandId) => void
   /** Prefills the chat input with a scoped command (a mode-scoped model edit). */
@@ -61,6 +64,12 @@ export const SettingsCard = defineComponent({
   props: {
     /** The ordered settings rows. */
     settings: { type: Array as PropType<readonly SettingDescriptor[]>, required: true },
+    /** Slash commands to list in the reference. */
+    commands: {
+      type: Array as PropType<readonly CommandDef[]>,
+      required: false,
+      default: () => COMMANDS,
+    },
     /** Runs a slash command. */
     onRunCommand: {
       type: Function as PropType<(id: CommandId) => void>,
@@ -83,7 +92,7 @@ export const SettingsCard = defineComponent({
     const { t } = useTranslation()
 
     return (): VNodeChild => {
-      const groups = groupCommandsByCategory()
+      const groups = groupCommandsByCategory(props.commands ?? COMMANDS)
       const rowBorder = props.isLight ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.08)'
       const valueBg = props.isLight ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.08)'
 

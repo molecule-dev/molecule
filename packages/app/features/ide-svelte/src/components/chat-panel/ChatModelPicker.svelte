@@ -21,8 +21,9 @@
 
 {#if ctx.composer.modelPicker && (ctx.models.modelsLoading || ctx.pickers.visibleModels.length > 0 || ctx.pickers.deprecatedModels.length > 0)}
   <div
+    data-mol-id="chat-model-picker"
     class={ctx.env.cm.cn(ctx.env.cm.surface, ctx.env.cm.borderAll)}
-    style="position: absolute; bottom: 100%; left: 0; right: 0; margin-bottom: 0; border-radius: 6px 6px 0 0; z-index: 100; box-shadow: 0 -4px 16px rgba(0,0,0,0.25); display: flex; flex-direction: column; max-height: {ctx
+    style="position: absolute; bottom: 100%; left: 0; right: 0; margin-bottom: 0; border-radius: 10px 10px 0 0; z-index: 100; box-shadow: 0 -8px 24px rgba(0,0,0,0.28); display: flex; flex-direction: column; overflow: hidden; max-height: {ctx
       .env.popupMaxHeight}"
   >
     <ChatModelPickerHeader {ctx} />

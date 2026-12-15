@@ -35,6 +35,7 @@ export function renderChatModelPicker(ctx: ChatCtx): VNodeChild {
   return h(
     'div',
     {
+      'data-mol-id': 'chat-model-picker',
       class: cm.cn(cm.surface, cm.borderAll),
       style: {
         position: 'absolute',
@@ -42,11 +43,12 @@ export function renderChatModelPicker(ctx: ChatCtx): VNodeChild {
         left: '0',
         right: '0',
         marginBottom: '0',
-        borderRadius: '6px 6px 0 0',
+        borderRadius: '10px 10px 0 0',
         zIndex: '100',
-        boxShadow: '0 -4px 16px rgba(0,0,0,0.25)',
+        boxShadow: '0 -8px 24px rgba(0,0,0,0.28)',
         display: 'flex',
         flexDirection: 'column',
+        overflow: 'hidden',
         maxHeight: ctx.env.popupMaxHeight.value,
       },
     },

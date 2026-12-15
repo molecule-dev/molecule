@@ -86,10 +86,11 @@ export function renderChatModelPickerRows(ctx: ChatCtx): VNodeChild {
             onClick: () => ctx.pickers.setShowDeprecated((s) => !s),
             class: cm.cn(cm.textSize('xs'), cm.textMuted, cm.w('full')),
             style: {
-              padding: '6px 12px',
+              padding: '8px 12px',
               border: 'none',
-              borderTop: '1px solid rgba(128,128,128,0.12)',
-              background: 'rgba(128,128,128,0.04)',
+              borderTop: '1px solid rgba(128,128,128,0.14)',
+              background: 'rgba(128,128,128,0.05)',
+              fontWeight: '500',
               cursor: 'pointer',
               textAlign: 'left',
             },
@@ -151,14 +152,18 @@ export function renderChatModelPickerRows(ctx: ChatCtx): VNodeChild {
           key: model.id,
           onMouseenter: (event: MouseEvent) => {
             const target = event.currentTarget as HTMLElement | null
-            if (target && !row.locked) target.style.background = 'rgba(128,128,128,0.15)'
+            if (target && !row.locked)
+              target.style.background =
+                idx === modelPicker.selectedIdx
+                  ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 14%, transparent)'
+                  : 'rgba(128,128,128,0.12)'
           },
           onMouseleave: (event: MouseEvent) => {
             const target = event.currentTarget as HTMLElement | null
             if (!target) return
             target.style.background =
               idx === modelPicker.selectedIdx && !row.locked
-                ? 'rgba(128,128,128,0.1)'
+                ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 14%, transparent)'
                 : 'transparent'
           },
           // The provider color is the row's accent: an inset bar
@@ -169,10 +174,10 @@ export function renderChatModelPickerRows(ctx: ChatCtx): VNodeChild {
             position: 'relative',
             '--mol-accent': row.accent,
             borderTop: '1px solid rgba(128,128,128,0.12)',
-            opacity: row.locked ? '0.45' : isDeprecatedRow ? '0.7' : '1',
+            opacity: row.locked ? '0.45' : isDeprecatedRow ? '0.72' : '1',
             background:
               idx === modelPicker.selectedIdx && !row.locked
-                ? 'rgba(128,128,128,0.1)'
+                ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 14%, transparent)'
                 : 'transparent',
           },
         },
@@ -188,8 +193,8 @@ export function renderChatModelPickerRows(ctx: ChatCtx): VNodeChild {
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'flex-start',
-                gap: '2px',
-                padding: row.regionPill.show ? '8px 12px 3px 30px' : '8px 12px 8px 30px',
+                gap: '3px',
+                padding: row.regionPill.show ? '9px 12px 4px 30px' : '9px 12px 9px 30px',
                 border: 'none',
                 background: 'transparent',
                 cursor: row.locked ? 'default' : 'pointer',
@@ -210,7 +215,7 @@ export function renderChatModelPickerRows(ctx: ChatCtx): VNodeChild {
                     'span',
                     {
                       key: 'label',
-                      class: cm.fontWeight('medium'),
+                      class: cm.fontWeight('semibold'),
                       style: {
                         minWidth: '0',
                         overflow: 'hidden',
@@ -226,8 +231,13 @@ export function renderChatModelPickerRows(ctx: ChatCtx): VNodeChild {
                       key: 'provider',
                       style: {
                         fontSize: '10px',
+                        fontWeight: '500',
                         color: row.accent,
-                        opacity: '0.85',
+                        background: `color-mix(in srgb, ${row.accent} 12%, transparent)`,
+                        border: `1px solid color-mix(in srgb, ${row.accent} 30%, transparent)`,
+                        padding: '0px 6px',
+                        borderRadius: '999px',
+                        lineHeight: '16px',
                         flexShrink: '0',
                       },
                     },
@@ -266,10 +276,11 @@ export function renderChatModelPickerRows(ctx: ChatCtx): VNodeChild {
                           key: 'paid',
                           style: {
                             fontSize: '10px',
+                            fontWeight: '500',
                             marginLeft: 'auto',
-                            background: 'rgba(128,128,128,0.2)',
-                            padding: '1px 5px',
-                            borderRadius: '3px',
+                            background: 'rgba(128,128,128,0.18)',
+                            padding: '1px 7px',
+                            borderRadius: '999px',
                           },
                         },
                         [t('ide.chat.proRequired', undefined, { defaultValue: 'Pro' })],
@@ -286,10 +297,11 @@ export function renderChatModelPickerRows(ctx: ChatCtx): VNodeChild {
                           class: cm.textMuted,
                           style: {
                             fontSize: '10px',
+                            fontWeight: '500',
                             marginLeft: 'auto',
-                            background: 'rgba(128,128,128,0.2)',
-                            padding: '1px 5px',
-                            borderRadius: '3px',
+                            background: 'rgba(128,128,128,0.18)',
+                            padding: '1px 7px',
+                            borderRadius: '999px',
                           },
                         },
                         [row.freeInLabel],
@@ -297,12 +309,24 @@ export function renderChatModelPickerRows(ctx: ChatCtx): VNodeChild {
                     : null,
                 ],
               ),
-              h('span', { key: 'description', style: { fontSize: '12px', opacity: '0.7' } }, [
-                model.description,
-              ]),
               h(
                 'span',
-                { key: 'meta', style: { fontSize: '11px', opacity: '0.65' } },
+                {
+                  key: 'description',
+                  style: { fontSize: '12px', opacity: '0.75', lineHeight: '1.4' },
+                },
+                [model.description],
+              ),
+              h(
+                'span',
+                {
+                  key: 'meta',
+                  style: {
+                    fontSize: '11px',
+                    opacity: '0.72',
+                    fontVariantNumeric: 'tabular-nums',
+                  },
+                },
                 buildMetaLine(ctx, model, row),
               ),
               !row.regionPill.show && row.badges.length > 0
@@ -315,7 +339,7 @@ export function renderChatModelPickerRows(ctx: ChatCtx): VNodeChild {
                         gap: '4px',
                         flexWrap: 'wrap',
                         alignItems: 'center',
-                        marginTop: '1px',
+                        marginTop: '2px',
                         width: '100%',
                       },
                     },
@@ -326,10 +350,11 @@ export function renderChatModelPickerRows(ctx: ChatCtx): VNodeChild {
                           key: b.label,
                           style: {
                             fontSize: '10px',
+                            fontWeight: '500',
                             color: b.fg,
                             background: b.bg,
-                            padding: '1px 5px',
-                            borderRadius: '3px',
+                            padding: '1px 7px',
+                            borderRadius: '999px',
                           },
                         },
                         [b.label],
@@ -361,10 +386,11 @@ export function renderChatModelPickerRows(ctx: ChatCtx): VNodeChild {
           onClick: () => ctx.pickers.setShowDeprecated(true),
           class: cm.cn(cm.textSize('xs'), cm.textMuted, cm.w('full')),
           style: {
-            padding: '6px 12px',
+            padding: '8px 12px',
             border: 'none',
-            borderTop: '1px solid rgba(128,128,128,0.12)',
-            background: 'rgba(128,128,128,0.04)',
+            borderTop: '1px solid rgba(128,128,128,0.14)',
+            background: 'rgba(128,128,128,0.05)',
+            fontWeight: '500',
             cursor: 'pointer',
             textAlign: 'left',
           },
@@ -545,8 +571,9 @@ function renderRegionBar(
         display: 'inline-flex',
         alignItems: 'center',
         gap: '4px',
-        padding: '1px 4px',
-        borderRadius: '4px',
+        padding: interactive ? '1px 7px' : '1px 4px',
+        borderRadius: interactive ? '999px' : '4px',
+        border: interactive ? '1px solid rgba(128,128,128,0.22)' : 'none',
         background: menuOpen ? 'rgba(128,128,128,0.25)' : 'transparent',
         cursor: interactive ? 'pointer' : 'default',
       },
@@ -580,7 +607,7 @@ function renderRegionBar(
         gap: '4px',
         flexWrap: 'wrap',
         alignItems: 'center',
-        padding: '0 12px 8px 30px',
+        padding: '0 12px 9px 30px',
         cursor: regionRow.locked ? 'default' : 'pointer',
       },
     },
@@ -592,10 +619,11 @@ function renderRegionBar(
             key: b.label,
             style: {
               fontSize: '10px',
+              fontWeight: '500',
               color: b.fg,
               background: b.bg,
-              padding: '1px 5px',
-              borderRadius: '3px',
+              padding: '1px 7px',
+              borderRadius: '999px',
             },
           },
           [b.label],

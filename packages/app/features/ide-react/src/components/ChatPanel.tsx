@@ -36,8 +36,13 @@ import type {
   ContextUsage,
 } from '@molecule/app-ai-chat'
 import { DEFAULT_AGENT_NAME, DEFAULT_PRODUCT_NAME } from '@molecule/app-ai-chat'
-import type { AppModelDefinition } from '@molecule/app-ai-models'
-import { formatTokenCount, partitionByDeprecation } from '@molecule/app-ai-models'
+import type { AppModelDefinition, AppModeModelDefaults } from '@molecule/app-ai-models'
+import {
+  formatTokenCount,
+  loadAIModelCatalog,
+  partitionByDeprecation,
+  pickFreeTierModel,
+} from '@molecule/app-ai-models'
 import type { VoiceEngineDef } from '@molecule/app-ai-voice'
 import {
   getProvider as getVoiceProvider,
@@ -130,6 +135,7 @@ import {
   ChatTestsController,
   collectUndoTargets,
   COMMAND_CATEGORIES,
+  commandCategoryLabel,
   type CommandDef,
   commandDescription,
   COMMANDS,
@@ -150,6 +156,7 @@ import {
   formatTokenTotal,
   getTestsBarVisible,
   initialUndoneToolCallIds,
+  isModelPickerInput,
   isRegistryCommandId,
   isStaleAnonymousLimit,
   isWorkVisible,
@@ -160,6 +167,7 @@ import {
   mergeSoundsConfig,
   MIC_ENGINE_STORAGE_KEY,
   missingRequiredParams,
+  MODEL_CATALOG_STALE_MS,
   MODEL_REGION_FLAGS,
   modelHasPeakPricing,
   modelPeakWindowLabels,
@@ -1909,11 +1917,58 @@ function ChatInner({
   // Project-scoped so any custom (bring-your-own AI) models the project has
   // configured are included alongside the platform catalog.
   const {
-    models: AVAILABLE_MODELS,
-    defaults: serverModelDefaults,
-    freeTierModel,
+    models: catalogModels,
+    defaults: catalogDefaults,
+    freeTierModel: catalogFreeTierModel,
     loading: modelsLoading,
+    error: modelsError,
   } = useAIModels(projectId)
+  const catalogScope = projectId ?? ''
+  const [refreshedCatalog, setRefreshedCatalog] = useState<{
+    scope: string
+    models: AppModelDefinition[]
+    defaults: AppModeModelDefaults | undefined
+  } | null>(null)
+  const refreshedScopeRef = useRef<string | null>(null)
+  const modelsFetchedAtRef = useRef<number>(Date.now())
+  useEffect(() => {
+    if (catalogModels.length > 0) {
+      modelsFetchedAtRef.current = Date.now()
+    }
+    refreshedScopeRef.current = null
+    setRefreshedCatalog(null)
+  }, [catalogModels, catalogDefaults, catalogScope])
+  const modelPickerOpen = modelPicker !== null
+  useEffect(() => {
+    if (!modelPickerOpen || modelsLoading) return
+    const stale = Date.now() - modelsFetchedAtRef.current >= MODEL_CATALOG_STALE_MS
+    const needsRetry = Boolean(modelsError) && refreshedScopeRef.current !== catalogScope
+    if (!stale && !needsRetry) return
+    let cancelled = false
+    void loadAIModelCatalog(http, undefined, projectId)
+      .then((fresh) => {
+        if (cancelled) return
+        modelsFetchedAtRef.current = Date.now()
+        refreshedScopeRef.current = catalogScope
+        setRefreshedCatalog({
+          scope: catalogScope,
+          models: fresh.models,
+          defaults: fresh.defaults,
+        })
+      })
+      .catch((_error) => {
+        // Keep displaying the cached catalog on a transient refresh failure.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [modelPickerOpen, modelsLoading, modelsError, http, projectId, catalogScope])
+  const activeRefresh = refreshedCatalog?.scope === catalogScope ? refreshedCatalog : null
+  const AVAILABLE_MODELS = activeRefresh?.models ?? catalogModels
+  const serverModelDefaults = activeRefresh?.defaults ?? catalogDefaults
+  const freeTierModel = activeRefresh
+    ? pickFreeTierModel(activeRefresh.models)
+    : catalogFreeTierModel
   const FREE_TIER_MODEL = freeTierModel?.id ?? AVAILABLE_MODELS[0]?.id ?? ''
   const DEFAULT_MODEL = FREE_TIER_MODEL
   const isFreeTier = !isPro
@@ -3278,11 +3333,11 @@ function ChatInner({
       }
       setFilePicker(null)
 
-      // Show model picker when typing "/model <filter>" — scoped to the mode a
-      // --plan / --execute flag names, else to the LIVE conversation mode
-      // (discovery = plan), so a plain pick changes the mode the user is in.
-      const modelMatch = val.match(/^\/model\s+/i)
-      if (modelMatch) {
+      // Show model picker when typing "/model <filter>" or "/models <filter>" —
+      // scoped to the mode a --plan / --execute flag names, else to the LIVE
+      // conversation mode (discovery = plan), so a plain pick changes the mode
+      // the user is in.
+      if (isModelPickerInput(val)) {
         setModelPicker({
           selectedIdx: -1,
           mode: parseModelModeCommand(val)?.mode ?? liveModelMode,
@@ -5918,6 +5973,7 @@ function ChatInner({
 
             return (
               <div
+                data-mol-id="chat-command-menu"
                 className={cm.cn(cm.surface, cm.borderAll)}
                 style={{
                   position: 'absolute',
@@ -5925,14 +5981,40 @@ function ChatInner({
                   left: 0,
                   right: 0,
                   marginBottom: 0,
-                  borderRadius: '6px 6px 0 0',
+                  borderRadius: '10px 10px 0 0',
                   zIndex: 100,
-                  boxShadow: '0 -4px 16px rgba(0,0,0,0.25)',
+                  boxShadow: '0 -8px 24px rgba(0,0,0,0.28)',
                   display: 'flex',
                   flexDirection: 'column',
+                  overflow: 'hidden',
                   maxHeight: popupMaxHeight,
                 }}
               >
+                <div
+                  data-mol-id="chat-command-menu-header"
+                  style={{
+                    padding: '7px 12px',
+                    borderBottom: '1px solid rgba(128,128,128,0.14)',
+                    background: 'rgba(128,128,128,0.04)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '8px',
+                    flexShrink: 0,
+                  }}
+                >
+                  <span className={cm.cn(cm.fontWeight('semibold'), cm.textSize('xs'))}>
+                    {t('ide.chat.settings.commandsHeading', undefined, {
+                      defaultValue: 'Slash commands',
+                    })}
+                  </span>
+                  <span
+                    className={cm.cn(cm.textMuted, cm.textSize('xs'))}
+                    style={{ fontVariantNumeric: 'tabular-nums', opacity: 0.75 }}
+                  >
+                    {filteredCmds.length}
+                  </span>
+                </div>
                 <div style={{ overflowY: 'auto', flex: 1 }}>
                   {grouped.map((group, gi) => (
                     <div key={group.key}>
@@ -5940,19 +6022,22 @@ function ChatInner({
                       <div
                         className={cm.textMuted}
                         style={{
-                          fontSize: '11px',
-                          fontWeight: 500,
-                          padding: '6px 12px 2px',
+                          fontSize: '10px',
+                          fontWeight: 600,
+                          letterSpacing: '0.06em',
+                          textTransform: 'uppercase',
+                          padding: gi > 0 ? '8px 12px 4px' : '7px 12px 4px',
+                          opacity: 0.8,
                           ...(gi > 0 ? { borderTop: '1px solid rgba(128,128,128,0.12)' } : {}),
                         }}
                       >
-                        {group.label}
+                        {commandCategoryLabel(t, group.key)}
                       </div>
                       {/* Commands in this group */}
                       {group.cmds.map((cmd) => {
                         const thisIdx = flatIdx++
-                        // Inline state suffix
-                        let suffix = ''
+                        // Inline state pill
+                        let stateBadge = ''
                         if (cmd.id === 'model') {
                           // Reflect the model the ACTIVE conversation mode will
                           // actually use — the full server chain (per-mode →
@@ -5960,30 +6045,32 @@ function ChatInner({
                           // never a UI-seeded default (which mislabeled plan
                           // mode with the free-tier executor). Falls through to
                           // the free-tier id only before the catalog loads so
-                          // the parentheses never render empty (P3-16).
+                          // the pill never renders empty (P3-16).
                           const effId =
                             effectiveModelForMode(mode === 'plan' ? 'plan' : 'execute') ||
                             FREE_TIER_MODEL
                           const modelLabel =
                             AVAILABLE_MODELS.find((m) => m.id === effId)?.label ?? effId
-                          suffix = modelLabel ? ` (${modelLabel})` : ''
-                        } else if (cmd.id === 'maxloops') suffix = ` (${currentMaxLoops})`
-                        else if (cmd.id === 'autofix')
-                          suffix = ` (${autoFixEnabled ? 'on' : 'off'})`
+                          stateBadge = modelLabel
+                        } else if (cmd.id === 'maxloops') stateBadge = `${currentMaxLoops}`
+                        else if (cmd.id === 'autofix') stateBadge = autoFixEnabled ? 'on' : 'off'
                         else if (cmd.id === 'sounds') {
                           const modes = SOUND_EVENTS.map((e) => soundsConfig[e])
                           const allSame = modes.every((m) => m === modes[0])
-                          suffix = ` (${allSame ? SOUND_MODE_LABELS[modes[0]] : 'mixed'})`
+                          stateBadge = allSame ? SOUND_MODE_LABELS[modes[0]] : 'mixed'
                         } else if (cmd.id === 'version') {
                           // Show the app's current version right in the /version
-                          // description (P4-08) — same inline-suffix mechanism as the
-                          // live state above. Uses the host-supplied `version` prop (the
-                          // real build version), falling back to APP_VERSION; the same
-                          // value feeds the /version command output.
-                          // `||` not `??`: an empty-string version prop must still fall
-                          // back to APP_VERSION (else the suffix is a bare "v").
-                          suffix = ` (v${version || APP_VERSION})`
+                          // row (P4-08) — same state-pill mechanism as the live
+                          // state above. Uses the host-supplied `version` prop
+                          // (the real build version), falling back to APP_VERSION;
+                          // the same value feeds the /version command output.
+                          // `||` not `??`: an empty-string version prop must still
+                          // fall back to APP_VERSION (else the pill is a bare "v").
+                          stateBadge = `v${version || APP_VERSION}`
                         }
+                        const isSelected = thisIdx === commandMenu!.selectedIdx
+                        const selectedBg =
+                          'color-mix(in srgb, var(--mol-color-primary, #6366f1) 14%, transparent)'
                         return (
                           <button
                             /* mol-bespoke-button: command menu row — full-width list item in the / popup */
@@ -5991,62 +6078,77 @@ function ChatInner({
                             type="button"
                             onClick={() => void stableExecuteCommand(cmd.id as CommandId)}
                             onMouseEnter={(e) => {
-                              e.currentTarget.style.background = 'rgba(128,128,128,0.15)'
+                              e.currentTarget.style.background = isSelected
+                                ? selectedBg
+                                : 'rgba(128,128,128,0.12)'
                             }}
                             onMouseLeave={(e) => {
-                              e.currentTarget.style.background =
-                                thisIdx === commandMenu!.selectedIdx
-                                  ? 'rgba(128,128,128,0.1)'
-                                  : 'transparent'
+                              e.currentTarget.style.background = isSelected
+                                ? selectedBg
+                                : 'transparent'
                             }}
                             className={cm.w('full')}
                             style={{
                               display: 'flex',
-                              alignItems: 'center',
-                              gap: '10px',
-                              padding: '5px 12px 5px 20px',
+                              alignItems: 'baseline',
+                              gap: '12px',
+                              padding: '7px 12px',
                               border: 'none',
                               cursor: 'pointer',
                               color: 'inherit',
                               textAlign: 'left',
                               fontSize: '13px',
-                              background:
-                                thisIdx === commandMenu!.selectedIdx
-                                  ? 'rgba(128,128,128,0.1)'
-                                  : 'transparent',
+                              background: isSelected ? selectedBg : 'transparent',
                             }}
                           >
                             <span
-                              className={cm.fontWeight('medium')}
+                              className={cm.fontWeight('semibold')}
                               style={{
-                                fontFamily: 'monospace',
-                                opacity: 0.9,
+                                fontFamily: 'var(--mol-font-mono, monospace)',
+                                fontSize: '12px',
                                 flexShrink: 0,
                                 // Fixed label column so every description starts at
-                                // the same x (widest label is '/autocommit' = 11ch).
-                                // ClassMap can't express a fixed column width, so it's
-                                // inline — matching this popup's existing convention.
-                                minWidth: '12ch',
+                                // the same x (widest built-in label is '/autoapprove' = 12ch).
+                                minWidth: '13ch',
                               }}
                             >
                               {cmd.label}
                             </span>
-                            <span className={cm.textMuted} style={{ fontSize: '12px' }}>
+                            <span
+                              className={cm.textMuted}
+                              style={{
+                                flex: 1,
+                                minWidth: 0,
+                                fontSize: '12px',
+                                lineHeight: 1.4,
+                              }}
+                            >
                               {isRegistryCommandId(cmd.id)
                                 ? commandDescription(t, cmd.id, { agentName })
                                 : cmd.description}
-                              {suffix && (
-                                <span
-                                  style={{
-                                    opacity: 1,
-                                    color: 'var(--color-primary)',
-                                    fontWeight: 500,
-                                  }}
-                                >
-                                  {suffix}
-                                </span>
-                              )}
                             </span>
+                            {stateBadge && (
+                              <span
+                                data-mol-id={`chat-command-state-${cmd.id}`}
+                                style={{
+                                  marginLeft: 'auto',
+                                  flexShrink: 0,
+                                  fontSize: '10px',
+                                  fontWeight: 500,
+                                  fontVariantNumeric: 'tabular-nums',
+                                  padding: '1px 7px',
+                                  borderRadius: '999px',
+                                  color: 'var(--mol-color-primary, #6366f1)',
+                                  background:
+                                    'color-mix(in srgb, var(--mol-color-primary, #6366f1) 14%, transparent)',
+                                  border:
+                                    '1px solid color-mix(in srgb, var(--mol-color-primary, #6366f1) 34%, transparent)',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                {stateBadge}
+                              </span>
+                            )}
                           </button>
                         )
                       })}
@@ -6275,6 +6377,7 @@ function ChatInner({
         {modelPicker &&
           (modelsLoading || visibleModels.length > 0 || deprecatedModels.length > 0) && (
             <div
+              data-mol-id="chat-model-picker"
               className={cm.cn(cm.surface, cm.borderAll)}
               style={{
                 position: 'absolute',
@@ -6282,18 +6385,19 @@ function ChatInner({
                 left: 0,
                 right: 0,
                 marginBottom: 0,
-                borderRadius: '6px 6px 0 0',
+                borderRadius: '10px 10px 0 0',
                 zIndex: 100,
-                boxShadow: '0 -4px 16px rgba(0,0,0,0.25)',
+                boxShadow: '0 -8px 24px rgba(0,0,0,0.28)',
                 display: 'flex',
                 flexDirection: 'column',
+                overflow: 'hidden',
                 maxHeight: popupMaxHeight,
               }}
             >
               {/* Picker header — Mode + Sort controls. Layout rules (the old
                   version was visibly ragged: content-width selects at different
                   heights, ragged wrap on narrow panes):
-                  - every control is exactly 24px tall (boxSizing border-box);
+                  - every control is exactly 26px tall (boxSizing border-box);
                   - each label+control group is a flex item that GROWS, so on
                     one row the two selects split the width proportionally and
                     line up edge-to-edge, and when the header wraps (~390px
@@ -6303,8 +6407,9 @@ function ChatInner({
               <div
                 className={cm.cn(cm.textSize('xs'), cm.textMuted)}
                 style={{
-                  padding: '6px 12px',
-                  borderBottom: '1px solid rgba(128,128,128,0.12)',
+                  padding: '8px 12px',
+                  borderBottom: '1px solid rgba(128,128,128,0.14)',
+                  background: 'rgba(128,128,128,0.04)',
                   display: 'flex',
                   alignItems: 'center',
                   gap: 10,
@@ -6325,7 +6430,7 @@ function ChatInner({
                     minWidth: 0,
                   }}
                 >
-                  <span style={{ flexShrink: 0 }}>
+                  <span style={{ flexShrink: 0, fontWeight: 500 }}>
                     {t('ide.chat.modelModeLabel', undefined, { defaultValue: 'Mode' })}
                   </span>
                   <SelectField
@@ -6351,13 +6456,13 @@ function ChatInner({
                     }}
                     className={cm.cn(cm.surfaceSecondary, cm.borderAll, cm.textSize('xs'))}
                     webStyle={{
-                      borderRadius: 4,
+                      borderRadius: 6,
                       // Extra right padding clears the native dropdown arrow so
                       // the selected label never runs underneath it.
-                      padding: '2px 18px 2px 6px',
+                      padding: '2px 20px 2px 8px',
                       color: 'inherit',
                       cursor: 'pointer',
-                      height: 24,
+                      height: 26,
                       boxSizing: 'border-box',
                       // Fill the group; min-width 0 lets the select shrink below
                       // its option text, and ellipsis (honored by Chromium for
@@ -6385,7 +6490,7 @@ function ChatInner({
                     minWidth: 0,
                   }}
                 >
-                  <span style={{ flexShrink: 0 }}>
+                  <span style={{ flexShrink: 0, fontWeight: 500 }}>
                     {t('ide.chat.modelSortLabel', undefined, { defaultValue: 'Sort' })}
                   </span>
                   <SelectField
@@ -6400,13 +6505,13 @@ function ChatInner({
                     }}
                     className={cm.cn(cm.surfaceSecondary, cm.borderAll, cm.textSize('xs'))}
                     webStyle={{
-                      borderRadius: 4,
+                      borderRadius: 6,
                       // Extra right padding clears the native dropdown arrow so
                       // the selected label never runs underneath it.
-                      padding: '2px 18px 2px 6px',
+                      padding: '2px 20px 2px 8px',
                       color: 'inherit',
                       cursor: 'pointer',
-                      height: 24,
+                      height: 26,
                       boxSizing: 'border-box',
                       flex: 1,
                       minWidth: 0,
@@ -6422,7 +6527,7 @@ function ChatInner({
                     placement="top"
                   >
                     <button
-                      /* mol-bespoke-button: icon-only sort-direction toggle — 24px square matched to the adjacent selects' height */
+                      /* mol-bespoke-button: icon-only sort-direction toggle — 26px square matched to the adjacent selects' height */
                       type="button"
                       data-mol-id="model-sort-direction"
                       aria-label={t('ide.chat.modelSortDirection', undefined, {
@@ -6439,13 +6544,13 @@ function ChatInner({
                         display: 'inline-flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        borderRadius: 4,
+                        borderRadius: 6,
                         padding: 0,
                         color: 'inherit',
                         cursor: 'pointer',
-                        // Square button matching the selects' 24px height exactly.
-                        height: 24,
-                        width: 24,
+                        // Square button matching the selects' 26px height exactly.
+                        height: 26,
+                        width: 26,
                         flexShrink: 0,
                         boxSizing: 'border-box',
                       }}
@@ -6530,10 +6635,11 @@ function ChatInner({
                             onClick={() => setShowDeprecated((s) => !s)}
                             className={cm.cn(cm.textSize('xs'), cm.textMuted, cm.w('full'))}
                             style={{
-                              padding: '6px 12px',
+                              padding: '8px 12px',
                               border: 'none',
-                              borderTop: '1px solid rgba(128,128,128,0.12)',
-                              background: 'rgba(128,128,128,0.04)',
+                              borderTop: '1px solid rgba(128,128,128,0.14)',
+                              background: 'rgba(128,128,128,0.05)',
+                              fontWeight: 500,
                               cursor: 'pointer',
                               textAlign: 'left',
                             }}
@@ -6552,12 +6658,15 @@ function ChatInner({
                              overlaps metrics or capability badges on narrow panes. */
                           onMouseEnter={(e) => {
                             if (!row.locked)
-                              e.currentTarget.style.background = 'rgba(128,128,128,0.15)'
+                              e.currentTarget.style.background =
+                                idx === modelPicker.selectedIdx
+                                  ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 14%, transparent)'
+                                  : 'rgba(128,128,128,0.12)'
                           }}
                           onMouseLeave={(e) => {
                             e.currentTarget.style.background =
                               idx === modelPicker.selectedIdx && !row.locked
-                                ? 'rgba(128,128,128,0.1)'
+                                ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 14%, transparent)'
                                 : 'transparent'
                           }}
                           // The provider color is the row's accent: an inset bar
@@ -6568,10 +6677,10 @@ function ChatInner({
                             position: 'relative',
                             ['--mol-accent' as string]: row.accent,
                             borderTop: '1px solid rgba(128,128,128,0.12)',
-                            opacity: row.locked ? 0.45 : isDeprecatedRow ? 0.7 : 1,
+                            opacity: row.locked ? 0.45 : isDeprecatedRow ? 0.72 : 1,
                             background:
                               idx === modelPicker.selectedIdx && !row.locked
-                                ? 'rgba(128,128,128,0.1)'
+                                ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 14%, transparent)'
                                 : 'transparent',
                           }}
                         >
@@ -6584,10 +6693,10 @@ function ChatInner({
                               display: 'flex',
                               flexDirection: 'column',
                               alignItems: 'flex-start',
-                              gap: '2px',
+                              gap: '3px',
                               padding: row.regionPill.show
-                                ? '8px 12px 3px 30px'
-                                : '8px 12px 8px 30px',
+                                ? '9px 12px 4px 30px'
+                                : '9px 12px 9px 30px',
                               border: 'none',
                               background: 'transparent',
                               cursor: row.locked ? 'default' : 'pointer',
@@ -6608,7 +6717,7 @@ function ChatInner({
                                 right-aligned current/lock pill instead of pushing
                                 it past a narrow (390px) pane's edge. */}
                               <span
-                                className={cm.fontWeight('medium')}
+                                className={cm.fontWeight('semibold')}
                                 style={{
                                   minWidth: 0,
                                   overflow: 'hidden',
@@ -6621,8 +6730,13 @@ function ChatInner({
                               <span
                                 style={{
                                   fontSize: '10px',
+                                  fontWeight: 500,
                                   color: row.accent,
-                                  opacity: 0.85,
+                                  background: `color-mix(in srgb, ${row.accent} 12%, transparent)`,
+                                  border: `1px solid color-mix(in srgb, ${row.accent} 30%, transparent)`,
+                                  padding: '0px 6px',
+                                  borderRadius: '999px',
+                                  lineHeight: '16px',
                                   flexShrink: 0,
                                 }}
                               >
@@ -6657,10 +6771,11 @@ function ChatInner({
                                 <span
                                   style={{
                                     fontSize: '10px',
+                                    fontWeight: 500,
                                     marginLeft: 'auto',
-                                    background: 'rgba(128,128,128,0.2)',
-                                    padding: '1px 5px',
-                                    borderRadius: '3px',
+                                    background: 'rgba(128,128,128,0.18)',
+                                    padding: '1px 7px',
+                                    borderRadius: '999px',
                                   }}
                                 >
                                   {t('ide.chat.proRequired', undefined, {
@@ -6676,20 +6791,27 @@ function ChatInner({
                                   className={cm.textMuted}
                                   style={{
                                     fontSize: '10px',
+                                    fontWeight: 500,
                                     marginLeft: 'auto',
-                                    background: 'rgba(128,128,128,0.2)',
-                                    padding: '1px 5px',
-                                    borderRadius: '3px',
+                                    background: 'rgba(128,128,128,0.18)',
+                                    padding: '1px 7px',
+                                    borderRadius: '999px',
                                   }}
                                 >
                                   {row.freeInLabel}
                                 </span>
                               )}
                             </div>
-                            <span style={{ fontSize: '12px', opacity: 0.7 }}>
+                            <span style={{ fontSize: '12px', opacity: 0.75, lineHeight: 1.4 }}>
                               {model.description}
                             </span>
-                            <span style={{ fontSize: '11px', opacity: 0.65 }}>
+                            <span
+                              style={{
+                                fontSize: '11px',
+                                opacity: 0.72,
+                                fontVariantNumeric: 'tabular-nums',
+                              }}
+                            >
                               {formatTokenCount(model.contextWindow)} ctx ·{' '}
                               {formatTokenCount(model.maxOutputTokens)} out ·{' '}
                               {row.isCustom ? (
@@ -6768,7 +6890,7 @@ function ChatInner({
                                   gap: '4px',
                                   flexWrap: 'wrap',
                                   alignItems: 'center',
-                                  marginTop: '1px',
+                                  marginTop: '2px',
                                   width: '100%',
                                 }}
                               >
@@ -6777,10 +6899,11 @@ function ChatInner({
                                     key={b.label}
                                     style={{
                                       fontSize: '10px',
+                                      fontWeight: 500,
                                       color: b.fg,
                                       background: b.bg,
-                                      padding: '1px 5px',
-                                      borderRadius: '3px',
+                                      padding: '1px 7px',
+                                      borderRadius: '999px',
                                     }}
                                   >
                                     {b.label}
@@ -6850,8 +6973,11 @@ function ChatInner({
                                     display: 'inline-flex',
                                     alignItems: 'center',
                                     gap: '4px',
-                                    padding: '1px 4px',
-                                    borderRadius: 4,
+                                    padding: interactive ? '1px 7px' : '1px 4px',
+                                    borderRadius: interactive ? '999px' : 4,
+                                    border: interactive
+                                      ? '1px solid rgba(128,128,128,0.22)'
+                                      : 'none',
                                     background: menuOpen ? 'rgba(128,128,128,0.25)' : 'transparent',
                                     cursor: interactive ? 'pointer' : 'default',
                                   }}
@@ -6888,7 +7014,7 @@ function ChatInner({
                                     gap: '4px',
                                     flexWrap: 'wrap',
                                     alignItems: 'center',
-                                    padding: '0 12px 8px 30px',
+                                    padding: '0 12px 9px 30px',
                                     cursor: row.locked ? 'default' : 'pointer',
                                   }}
                                 >
@@ -6897,10 +7023,11 @@ function ChatInner({
                                       key={b.label}
                                       style={{
                                         fontSize: '10px',
+                                        fontWeight: 500,
                                         color: b.fg,
                                         background: b.bg,
-                                        padding: '1px 5px',
-                                        borderRadius: '3px',
+                                        padding: '1px 7px',
+                                        borderRadius: '999px',
                                       }}
                                     >
                                       {b.label}
@@ -7034,10 +7161,11 @@ function ChatInner({
                       onClick={() => setShowDeprecated(true)}
                       className={cm.cn(cm.textSize('xs'), cm.textMuted, cm.w('full'))}
                       style={{
-                        padding: '6px 12px',
+                        padding: '8px 12px',
                         border: 'none',
-                        borderTop: '1px solid rgba(128,128,128,0.12)',
-                        background: 'rgba(128,128,128,0.04)',
+                        borderTop: '1px solid rgba(128,128,128,0.14)',
+                        background: 'rgba(128,128,128,0.05)',
+                        fontWeight: 500,
                         cursor: 'pointer',
                         textAlign: 'left',
                       }}
@@ -7077,28 +7205,27 @@ function ChatInner({
                   }}
                   onMouseEnter={(e) => {
                     e.currentTarget.style.background =
-                      'color-mix(in srgb, var(--mol-color-primary, #6366f1) 24%, transparent)'
+                      'color-mix(in srgb, var(--mol-color-primary, #6366f1) 18%, transparent)'
                   }}
                   onMouseLeave={(e) => {
                     e.currentTarget.style.background =
                       modelPicker.selectedIdx === visibleModels.length
-                        ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 24%, transparent)'
-                        : 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 12%, transparent)'
+                        ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 18%, transparent)'
+                        : 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 10%, transparent)'
                   }}
                   className={cm.cn(cm.textSize('xs'), cm.fontWeight('medium'), cm.w('full'))}
                   style={{
                     flexShrink: 0,
                     padding: '9px 12px',
                     border: 'none',
-                    borderTop:
-                      '1px solid color-mix(in srgb, var(--mol-color-primary, #6366f1) 42%, transparent)',
+                    borderTop: '1px solid rgba(128,128,128,0.16)',
                     color: 'var(--mol-color-primary, #6366f1)',
                     cursor: 'pointer',
                     textAlign: 'center',
                     background:
                       modelPicker.selectedIdx === visibleModels.length
-                        ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 24%, transparent)'
-                        : 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 12%, transparent)',
+                        ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 18%, transparent)'
+                        : 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 10%, transparent)',
                   }}
                 >
                   {t('ide.chat.manageCustomModels', undefined, {
@@ -7570,6 +7697,7 @@ function ChatInner({
               {panelOverlay === 'settings' && (
                 <SettingsCard
                   settings={computeSettingsList()}
+                  commands={allCommands}
                   onRunCommand={(commandId) => void executeCommand(commandId)}
                   onPrefillInput={(input) => setInputAndCursorEnd(`${input} `)}
                   isLight={isLight}

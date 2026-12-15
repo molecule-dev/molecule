@@ -14,13 +14,19 @@
 
 import { computed, type ComputedRef, onMounted, type Ref, ref, shallowRef, watch } from 'vue'
 
-import type { AppModelDefinition, AppModeModelDefaults } from '@molecule/app-ai-models'
+import {
+  type AppModelDefinition,
+  type AppModeModelDefaults,
+  loadAIModelCatalog,
+  pickFreeTierModel,
+} from '@molecule/app-ai-models'
 import { resolveAutoCommitSeconds } from '@molecule/app-ide-panel-logic'
 import {
   effectiveModeModelId,
   type EffortLevel,
   type EffortMode,
   mergeSoundsConfig,
+  MODEL_CATALOG_STALE_MS,
   parseChatProjectSettings,
   resolveRemovedModelFallback,
 } from '@molecule/app-ide-panel-logic/panels'
@@ -136,16 +142,31 @@ export function createChatModels(ctx: ChatCtx): ChatModelsSlice {
   onMounted(() => {
     catalog.value = useAIModels(() => ctx.props.projectId)
   })
+  const refreshedCatalog = shallowRef<{
+    scope: string
+    models: AppModelDefinition[]
+    defaults: AppModeModelDefaults | undefined
+  } | null>(null)
+  let modelsFetchedAt = Date.now()
+  let refreshedScope: string | null = null
+  const catalogScope = computed(() => ctx.props.projectId ?? '')
+  const activeRefresh = computed(() => {
+    const fresh = refreshedCatalog.value
+    return fresh && fresh.scope === catalogScope.value ? fresh : null
+  })
   const AVAILABLE_MODELS = computed<AppModelDefinition[]>(
-    () => catalog.value?.models.value ?? NO_MODELS,
+    () => activeRefresh.value?.models ?? catalog.value?.models.value ?? NO_MODELS,
   )
-  const serverModelDefaults = computed<AppModeModelDefaults | undefined>(
-    () => catalog.value?.defaults.value,
-  )
+  const serverModelDefaults = computed<AppModeModelDefaults | undefined>(() => {
+    const fresh = activeRefresh.value
+    return fresh ? fresh.defaults : catalog.value?.defaults.value
+  })
   const modelsLoading = computed(() => catalog.value?.loading.value ?? true)
-  const FREE_TIER_MODEL = computed(
-    () => catalog.value?.freeTierModel.value?.id ?? AVAILABLE_MODELS.value[0]?.id ?? '',
-  )
+  const FREE_TIER_MODEL = computed(() => {
+    const fresh = activeRefresh.value
+    const freeTier = fresh ? pickFreeTierModel(fresh.models) : catalog.value?.freeTierModel.value
+    return freeTier?.id ?? AVAILABLE_MODELS.value[0]?.id ?? ''
+  })
   const isFreeTier = computed(() => !ctx.props.isPro)
 
   const savedChatModel = ref('')
@@ -367,6 +388,55 @@ export function createChatModels(ctx: ChatCtx): ChatModelsSlice {
     setCurrentMaxLoops,
     effects: {
       2: () => {
+        watch(
+          [
+            () => catalog.value?.models.value ?? NO_MODELS,
+            () => catalog.value?.defaults.value,
+            catalogScope,
+          ],
+          ([models]) => {
+            if (models.length > 0) {
+              modelsFetchedAt = Date.now()
+            }
+            refreshedScope = null
+            refreshedCatalog.value = null
+          },
+          { flush: 'post' },
+        )
+        watch(
+          [
+            () => (ctx.composer?.modelPicker.value ?? null) !== null,
+            modelsLoading,
+            () => catalog.value?.error.value ?? null,
+            () => ctx.props.projectId,
+            catalogScope,
+          ],
+          ([modelPickerOpen, loading, modelsError, projectId, scopeValue], _prev, onCleanup) => {
+            if (!modelPickerOpen || loading) return
+            const stale = Date.now() - modelsFetchedAt >= MODEL_CATALOG_STALE_MS
+            const needsRetry = Boolean(modelsError) && refreshedScope !== scopeValue
+            if (!stale && !needsRetry) return
+            let cancelled = false
+            onCleanup(() => {
+              cancelled = true
+            })
+            void loadAIModelCatalog(ctx.env.http, undefined, projectId)
+              .then((fresh) => {
+                if (cancelled) return
+                modelsFetchedAt = Date.now()
+                refreshedScope = scopeValue
+                refreshedCatalog.value = {
+                  scope: scopeValue,
+                  models: fresh.models,
+                  defaults: fresh.defaults,
+                }
+              })
+              .catch((_error) => {
+                // Keep displaying the cached catalog on a transient refresh failure.
+              })
+          },
+          { flush: 'post' },
+        )
         onMounted(loadSettings)
         watch([() => ctx.props.projectId, () => ctx.env.http], loadSettings, { flush: 'post' })
       },
