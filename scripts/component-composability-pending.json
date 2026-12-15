@@ -1,0 +1,5636 @@
+{
+  "packages/app/features/achievement-card-angular": {
+    "missingChildren": [
+      "AchievementCard"
+    ]
+  },
+  "packages/app/features/achievement-card-react": {
+    "missingChildren": [
+      "AchievementCard"
+    ]
+  },
+  "packages/app/features/achievement-card-solid": {
+    "missingChildren": [
+      "AchievementCard"
+    ]
+  },
+  "packages/app/features/achievement-card-svelte": {
+    "missingChildren": [
+      "AchievementCard"
+    ]
+  },
+  "packages/app/features/achievement-card-vue": {
+    "missingChildren": [
+      "AchievementCard"
+    ]
+  },
+  "packages/app/features/action-menu-angular": {
+    "missingChildren": [
+      "ActionMenu"
+    ]
+  },
+  "packages/app/features/action-menu-react": {
+    "missingChildren": [
+      "ActionMenu"
+    ]
+  },
+  "packages/app/features/action-menu-solid": {
+    "missingChildren": [
+      "ActionMenu"
+    ]
+  },
+  "packages/app/features/action-menu-svelte": {
+    "missingChildren": [
+      "ActionMenu"
+    ]
+  },
+  "packages/app/features/action-menu-vue": {
+    "missingChildren": [
+      "ActionMenu"
+    ]
+  },
+  "packages/app/features/activity-feed-angular": {
+    "missingChildren": [
+      "ActivityFeed",
+      "ActivityFeedGroup",
+      "ActivityFeedItem"
+    ]
+  },
+  "packages/app/features/activity-feed-react": {
+    "missingChildren": [
+      "ActivityFeed",
+      "ActivityFeedGroup",
+      "ActivityFeedItem"
+    ]
+  },
+  "packages/app/features/activity-feed-solid": {
+    "missingChildren": [
+      "ActivityFeed",
+      "ActivityFeedGroup",
+      "ActivityFeedItem"
+    ]
+  },
+  "packages/app/features/activity-feed-svelte": {
+    "missingChildren": [
+      "ActivityFeed",
+      "ActivityFeedGroup",
+      "ActivityFeedItem"
+    ]
+  },
+  "packages/app/features/activity-feed-vue": {
+    "missingChildren": [
+      "ActivityFeed",
+      "ActivityFeedGroup",
+      "ActivityFeedItem"
+    ]
+  },
+  "packages/app/features/activity-timeline-angular": {
+    "missingChildren": [
+      "ActivityTimeline",
+      "ActivityTimelineDot",
+      "ActivityTimelineRow"
+    ],
+    "missingClassName": [
+      "ActivityTimelineRow"
+    ]
+  },
+  "packages/app/features/activity-timeline-react": {
+    "missingChildren": [
+      "ActivityTimeline",
+      "ActivityTimelineDot",
+      "ActivityTimelineRow"
+    ],
+    "missingClassName": [
+      "ActivityTimelineRow"
+    ]
+  },
+  "packages/app/features/activity-timeline-solid": {
+    "missingChildren": [
+      "ActivityTimeline",
+      "ActivityTimelineDot",
+      "ActivityTimelineRow"
+    ],
+    "missingClassName": [
+      "ActivityTimelineRow"
+    ]
+  },
+  "packages/app/features/activity-timeline-svelte": {
+    "missingChildren": [
+      "ActivityTimeline",
+      "ActivityTimelineDot",
+      "ActivityTimelineRow"
+    ],
+    "missingClassName": [
+      "ActivityTimelineRow"
+    ]
+  },
+  "packages/app/features/activity-timeline-vue": {
+    "missingChildren": [
+      "ActivityTimeline",
+      "ActivityTimelineDot",
+      "ActivityTimelineRow"
+    ],
+    "missingClassName": [
+      "ActivityTimelineRow"
+    ]
+  },
+  "packages/app/features/address-display-angular": {
+    "missingChildren": [
+      "AddressDisplay"
+    ]
+  },
+  "packages/app/features/address-display-react": {
+    "missingChildren": [
+      "AddressDisplay"
+    ]
+  },
+  "packages/app/features/address-display-solid": {
+    "missingChildren": [
+      "AddressDisplay"
+    ]
+  },
+  "packages/app/features/address-display-svelte": {
+    "missingChildren": [
+      "AddressDisplay"
+    ]
+  },
+  "packages/app/features/address-display-vue": {
+    "missingChildren": [
+      "AddressDisplay"
+    ]
+  },
+  "packages/app/features/adjustment-slider-angular": {
+    "missingChildren": [
+      "AdjustmentSlider"
+    ]
+  },
+  "packages/app/features/adjustment-slider-react": {
+    "missingChildren": [
+      "AdjustmentSlider"
+    ]
+  },
+  "packages/app/features/adjustment-slider-solid": {
+    "missingChildren": [
+      "AdjustmentSlider"
+    ]
+  },
+  "packages/app/features/adjustment-slider-svelte": {
+    "missingChildren": [
+      "AdjustmentSlider"
+    ]
+  },
+  "packages/app/features/adjustment-slider-vue": {
+    "missingChildren": [
+      "AdjustmentSlider"
+    ]
+  },
+  "packages/app/features/admin-table-angular": {
+    "missingChildren": [
+      "AdminTable",
+      "AdminTableRowActions"
+    ],
+    "missingClassName": [
+      "AdminTableRowActions"
+    ]
+  },
+  "packages/app/features/admin-table-react": {
+    "missingChildren": [
+      "AdminTable",
+      "AdminTableRowActions"
+    ],
+    "missingClassName": [
+      "AdminTableRowActions"
+    ]
+  },
+  "packages/app/features/admin-table-solid": {
+    "missingChildren": [
+      "AdminTable",
+      "AdminTableRowActions"
+    ],
+    "missingClassName": [
+      "AdminTableRowActions"
+    ]
+  },
+  "packages/app/features/admin-table-svelte": {
+    "missingChildren": [
+      "AdminTable",
+      "AdminTableRowActions"
+    ],
+    "missingClassName": [
+      "AdminTableRowActions"
+    ]
+  },
+  "packages/app/features/admin-table-vue": {
+    "missingChildren": [
+      "AdminTable",
+      "AdminTableRowActions"
+    ],
+    "missingClassName": [
+      "AdminTableRowActions"
+    ]
+  },
+  "packages/app/features/amount-input-angular": {
+    "missingChildren": [
+      "AmountInput"
+    ]
+  },
+  "packages/app/features/amount-input-react": {
+    "missingChildren": [
+      "AmountInput"
+    ]
+  },
+  "packages/app/features/amount-input-solid": {
+    "missingChildren": [
+      "AmountInput"
+    ]
+  },
+  "packages/app/features/amount-input-svelte": {
+    "missingChildren": [
+      "AmountInput"
+    ]
+  },
+  "packages/app/features/amount-input-vue": {
+    "missingChildren": [
+      "AmountInput"
+    ]
+  },
+  "packages/app/features/analytics-angular": {
+    "missingChildren": [
+      "AnalyticsRouteListener"
+    ],
+    "missingClassName": [
+      "AnalyticsRouteListener"
+    ]
+  },
+  "packages/app/features/analytics-solid": {
+    "missingChildren": [
+      "AnalyticsRouteListener"
+    ],
+    "missingClassName": [
+      "AnalyticsRouteListener"
+    ]
+  },
+  "packages/app/features/analytics-svelte": {
+    "missingChildren": [
+      "AnalyticsRouteListener"
+    ],
+    "missingClassName": [
+      "AnalyticsRouteListener"
+    ]
+  },
+  "packages/app/features/analytics-vue": {
+    "missingChildren": [
+      "AnalyticsRouteListener"
+    ],
+    "missingClassName": [
+      "AnalyticsRouteListener"
+    ]
+  },
+  "packages/app/features/animation-canvas-react": {
+    "missingChildren": [
+      "AnimationCanvas"
+    ]
+  },
+  "packages/app/features/annotation-pin-angular": {
+    "missingChildren": [
+      "AnnotationPin"
+    ]
+  },
+  "packages/app/features/annotation-pin-react": {
+    "missingChildren": [
+      "AnnotationPin"
+    ]
+  },
+  "packages/app/features/annotation-pin-solid": {
+    "missingChildren": [
+      "AnnotationPin"
+    ]
+  },
+  "packages/app/features/annotation-pin-svelte": {
+    "missingChildren": [
+      "AnnotationPin"
+    ]
+  },
+  "packages/app/features/annotation-pin-vue": {
+    "missingChildren": [
+      "AnnotationPin"
+    ]
+  },
+  "packages/app/features/audio-effects-rack-react": {
+    "missingChildren": [
+      "AudioEffectsRack"
+    ]
+  },
+  "packages/app/features/audio-mixer-react": {
+    "missingChildren": [
+      "AudioMixer"
+    ]
+  },
+  "packages/app/features/audio-player-angular": {
+    "missingChildren": [
+      "AudioPlayer"
+    ]
+  },
+  "packages/app/features/audio-player-react": {
+    "missingChildren": [
+      "AudioPlayer"
+    ]
+  },
+  "packages/app/features/audio-player-solid": {
+    "missingChildren": [
+      "AudioPlayer"
+    ]
+  },
+  "packages/app/features/audio-player-svelte": {
+    "missingChildren": [
+      "AudioPlayer"
+    ]
+  },
+  "packages/app/features/audio-player-vue": {
+    "missingChildren": [
+      "AudioPlayer"
+    ]
+  },
+  "packages/app/features/audio-recorder-angular": {
+    "missingChildren": [
+      "AudioRecorder"
+    ]
+  },
+  "packages/app/features/audio-recorder-react": {
+    "missingChildren": [
+      "AudioRecorder"
+    ]
+  },
+  "packages/app/features/audio-recorder-solid": {
+    "missingChildren": [
+      "AudioRecorder"
+    ]
+  },
+  "packages/app/features/audio-recorder-svelte": {
+    "missingChildren": [
+      "AudioRecorder"
+    ]
+  },
+  "packages/app/features/audio-recorder-vue": {
+    "missingChildren": [
+      "AudioRecorder"
+    ]
+  },
+  "packages/app/features/audio-waveform-react": {
+    "missingChildren": [
+      "AudioWaveform"
+    ]
+  },
+  "packages/app/features/audit-log-row-angular": {
+    "missingChildren": [
+      "AuditLogRow"
+    ]
+  },
+  "packages/app/features/audit-log-row-react": {
+    "missingChildren": [
+      "AuditLogRow"
+    ]
+  },
+  "packages/app/features/audit-log-row-solid": {
+    "missingChildren": [
+      "AuditLogRow"
+    ]
+  },
+  "packages/app/features/audit-log-row-svelte": {
+    "missingChildren": [
+      "AuditLogRow"
+    ]
+  },
+  "packages/app/features/audit-log-row-vue": {
+    "missingChildren": [
+      "AuditLogRow"
+    ]
+  },
+  "packages/app/features/auth-brand-header-angular": {
+    "missingChildren": [
+      "AuthBrandHeaderChip"
+    ],
+    "missingClassName": [
+      "AuthBrandHeaderChip"
+    ]
+  },
+  "packages/app/features/auth-brand-header-react": {
+    "missingChildren": [
+      "AuthBrandHeaderChip"
+    ],
+    "missingClassName": [
+      "AuthBrandHeaderChip"
+    ]
+  },
+  "packages/app/features/auth-brand-header-solid": {
+    "missingChildren": [
+      "AuthBrandHeaderChip"
+    ],
+    "missingClassName": [
+      "AuthBrandHeaderChip"
+    ]
+  },
+  "packages/app/features/auth-brand-header-svelte": {
+    "missingChildren": [
+      "AuthBrandHeaderChip"
+    ],
+    "missingClassName": [
+      "AuthBrandHeaderChip"
+    ]
+  },
+  "packages/app/features/auth-brand-header-vue": {
+    "missingChildren": [
+      "AuthBrandHeaderChip"
+    ],
+    "missingClassName": [
+      "AuthBrandHeaderChip"
+    ]
+  },
+  "packages/app/features/auth-modal-angular": {
+    "missingChildren": [
+      "AuthModal",
+      "AuthModalMount"
+    ],
+    "missingClassName": [
+      "AuthModal",
+      "AuthModalMount"
+    ]
+  },
+  "packages/app/features/auth-modal-react": {
+    "missingChildren": [
+      "AuthModal",
+      "AuthModalMount"
+    ],
+    "missingClassName": [
+      "AuthModal",
+      "AuthModalMount"
+    ]
+  },
+  "packages/app/features/auth-modal-solid": {
+    "missingChildren": [
+      "AuthModal",
+      "AuthModalMount"
+    ],
+    "missingClassName": [
+      "AuthModal",
+      "AuthModalMount"
+    ]
+  },
+  "packages/app/features/auth-modal-svelte": {
+    "missingChildren": [
+      "AuthModal",
+      "AuthModalMount"
+    ],
+    "missingClassName": [
+      "AuthModalMount"
+    ]
+  },
+  "packages/app/features/auth-modal-vue": {
+    "missingChildren": [
+      "AuthModal",
+      "AuthModalMount"
+    ],
+    "missingClassName": [
+      "AuthModal",
+      "AuthModalMount"
+    ]
+  },
+  "packages/app/features/auth-shell-angular": {
+    "missingChildren": [
+      "AuthShellBackLink",
+      "AuthShellHeading"
+    ],
+    "missingClassName": [
+      "AuthFormStateProvider",
+      "AuthShell",
+      "AuthShellBackLink",
+      "AuthShellDecoration",
+      "AuthShellFooter",
+      "AuthShellHeading"
+    ]
+  },
+  "packages/app/features/auth-shell-react": {
+    "missingChildren": [
+      "AuthShellBackLink",
+      "AuthShellHeading"
+    ],
+    "missingClassName": [
+      "AuthFormStateProvider",
+      "AuthShell",
+      "AuthShellBackLink",
+      "AuthShellDecoration",
+      "AuthShellFooter",
+      "AuthShellHeading"
+    ]
+  },
+  "packages/app/features/auth-shell-solid": {
+    "missingChildren": [
+      "AuthShellBackLink",
+      "AuthShellHeading"
+    ],
+    "missingClassName": [
+      "AuthFormStateProvider",
+      "AuthShell",
+      "AuthShellBackLink",
+      "AuthShellDecoration",
+      "AuthShellFooter",
+      "AuthShellHeading"
+    ]
+  },
+  "packages/app/features/auth-shell-svelte": {
+    "missingChildren": [
+      "AuthShellBackLink",
+      "AuthShellHeading"
+    ],
+    "missingClassName": [
+      "AuthFormStateProvider",
+      "AuthShell",
+      "AuthShellBackLink",
+      "AuthShellDecoration",
+      "AuthShellFooter",
+      "AuthShellHeading"
+    ]
+  },
+  "packages/app/features/auth-shell-vue": {
+    "missingChildren": [
+      "AuthShellBackLink",
+      "AuthShellHeading"
+    ],
+    "missingClassName": [
+      "AuthFormStateProvider",
+      "AuthShell",
+      "AuthShellBackLink",
+      "AuthShellDecoration",
+      "AuthShellFooter",
+      "AuthShellHeading"
+    ]
+  },
+  "packages/app/features/auth-ui-angular": {
+    "missingChildren": [
+      "OAuthButtons"
+    ]
+  },
+  "packages/app/features/auth-ui-react": {
+    "missingChildren": [
+      "OAuthButtons"
+    ]
+  },
+  "packages/app/features/auth-ui-solid": {
+    "missingChildren": [
+      "OAuthButtons"
+    ]
+  },
+  "packages/app/features/auth-ui-svelte": {
+    "missingChildren": [
+      "OAuthButtons"
+    ]
+  },
+  "packages/app/features/auth-ui-vue": {
+    "missingChildren": [
+      "OAuthButtons"
+    ]
+  },
+  "packages/app/features/author-bio-card-angular": {
+    "missingChildren": [
+      "AuthorBioCard"
+    ]
+  },
+  "packages/app/features/author-bio-card-react": {
+    "missingChildren": [
+      "AuthorBioCard"
+    ]
+  },
+  "packages/app/features/author-bio-card-solid": {
+    "missingChildren": [
+      "AuthorBioCard"
+    ]
+  },
+  "packages/app/features/author-bio-card-svelte": {
+    "missingChildren": [
+      "AuthorBioCard"
+    ]
+  },
+  "packages/app/features/author-bio-card-vue": {
+    "missingChildren": [
+      "AuthorBioCard"
+    ],
+    "missingClassName": [
+      "AuthorBioCard"
+    ]
+  },
+  "packages/app/features/avatar-stack-angular": {
+    "missingChildren": [
+      "AvatarStack",
+      "UserChip"
+    ]
+  },
+  "packages/app/features/avatar-stack-react": {
+    "missingChildren": [
+      "AvatarStack",
+      "UserChip"
+    ]
+  },
+  "packages/app/features/avatar-stack-solid": {
+    "missingChildren": [
+      "AvatarStack",
+      "UserChip"
+    ]
+  },
+  "packages/app/features/avatar-stack-svelte": {
+    "missingChildren": [
+      "AvatarStack",
+      "UserChip"
+    ]
+  },
+  "packages/app/features/avatar-stack-vue": {
+    "missingChildren": [
+      "AvatarStack",
+      "UserChip"
+    ]
+  },
+  "packages/app/features/barcode-scanner-react": {
+    "missingChildren": [
+      "BarcodeScanner"
+    ]
+  },
+  "packages/app/features/bias-indicator-angular": {
+    "missingChildren": [
+      "BiasIndicator"
+    ]
+  },
+  "packages/app/features/bias-indicator-react": {
+    "missingChildren": [
+      "BiasIndicator"
+    ]
+  },
+  "packages/app/features/bias-indicator-solid": {
+    "missingChildren": [
+      "BiasIndicator"
+    ]
+  },
+  "packages/app/features/bias-indicator-svelte": {
+    "missingChildren": [
+      "BiasIndicator"
+    ]
+  },
+  "packages/app/features/bias-indicator-vue": {
+    "missingChildren": [
+      "BiasIndicator"
+    ]
+  },
+  "packages/app/features/billing-angular": {
+    "missingChildren": [
+      "BillingStatusBadge",
+      "PricingPage"
+    ],
+    "missingClassName": [
+      "LimitsItem",
+      "LimitsList"
+    ]
+  },
+  "packages/app/features/billing-react": {
+    "missingChildren": [
+      "BillingStatusBadge",
+      "PricingPage"
+    ],
+    "missingClassName": [
+      "LimitsItem",
+      "LimitsList"
+    ]
+  },
+  "packages/app/features/billing-solid": {
+    "missingChildren": [
+      "BillingStatusBadge",
+      "PricingPage"
+    ],
+    "missingClassName": [
+      "LimitsItem",
+      "LimitsList"
+    ]
+  },
+  "packages/app/features/billing-svelte": {
+    "missingChildren": [
+      "BillingStatusBadge",
+      "PricingPage"
+    ],
+    "missingClassName": [
+      "LimitsItem",
+      "LimitsList"
+    ]
+  },
+  "packages/app/features/billing-vue": {
+    "missingChildren": [
+      "BillingStatusBadge",
+      "PricingPage"
+    ],
+    "missingClassName": [
+      "LimitsItem",
+      "LimitsList"
+    ]
+  },
+  "packages/app/features/breadcrumb-angular": {
+    "missingChildren": [
+      "Breadcrumb"
+    ]
+  },
+  "packages/app/features/breadcrumb-react": {
+    "missingChildren": [
+      "Breadcrumb"
+    ]
+  },
+  "packages/app/features/breadcrumb-solid": {
+    "missingChildren": [
+      "Breadcrumb"
+    ]
+  },
+  "packages/app/features/breadcrumb-svelte": {
+    "missingChildren": [
+      "Breadcrumb"
+    ]
+  },
+  "packages/app/features/breadcrumb-vue": {
+    "missingChildren": [
+      "Breadcrumb"
+    ]
+  },
+  "packages/app/features/bulk-action-toolbar-angular": {
+    "missingChildren": [
+      "BulkActionToolbar"
+    ]
+  },
+  "packages/app/features/bulk-action-toolbar-react": {
+    "missingChildren": [
+      "BulkActionToolbar"
+    ]
+  },
+  "packages/app/features/bulk-action-toolbar-solid": {
+    "missingChildren": [
+      "BulkActionToolbar"
+    ]
+  },
+  "packages/app/features/bulk-action-toolbar-svelte": {
+    "missingChildren": [
+      "BulkActionToolbar"
+    ]
+  },
+  "packages/app/features/bulk-action-toolbar-vue": {
+    "missingChildren": [
+      "BulkActionToolbar"
+    ]
+  },
+  "packages/app/features/canvas-engine-angular": {
+    "missingChildren": [
+      "CanvasEngine"
+    ],
+    "missingClassName": [
+      "VectorElementSvg"
+    ]
+  },
+  "packages/app/features/canvas-engine-react": {
+    "missingChildren": [
+      "VectorElementSvg"
+    ],
+    "missingClassName": [
+      "VectorElementSvg"
+    ]
+  },
+  "packages/app/features/canvas-engine-solid": {
+    "missingChildren": [
+      "CanvasEngine",
+      "VectorElementSvg"
+    ],
+    "missingClassName": [
+      "VectorElementSvg"
+    ]
+  },
+  "packages/app/features/canvas-engine-svelte": {
+    "missingChildren": [
+      "CanvasEngine",
+      "VectorElementSvg"
+    ],
+    "missingClassName": [
+      "VectorElementSvg"
+    ]
+  },
+  "packages/app/features/canvas-engine-vue": {
+    "missingChildren": [
+      "CanvasEngine",
+      "VectorElementSvg"
+    ],
+    "missingClassName": [
+      "VectorElementSvg"
+    ]
+  },
+  "packages/app/features/canvas-react": {
+    "missingChildren": [
+      "CanvasEdge"
+    ]
+  },
+  "packages/app/features/card-grid-angular": {
+    "missingChildren": [
+      "BentoGrid"
+    ]
+  },
+  "packages/app/features/card-grid-react": {
+    "missingChildren": [
+      "BentoGrid"
+    ]
+  },
+  "packages/app/features/card-grid-solid": {
+    "missingChildren": [
+      "BentoGrid"
+    ]
+  },
+  "packages/app/features/card-grid-svelte": {
+    "missingChildren": [
+      "BentoGrid"
+    ]
+  },
+  "packages/app/features/card-grid-vue": {
+    "missingChildren": [
+      "BentoGrid"
+    ]
+  },
+  "packages/app/features/chapter-list-react": {
+    "missingChildren": [
+      "ChapterList"
+    ]
+  },
+  "packages/app/features/chart-wrapper-angular": {
+    "missingChildren": [
+      "ChartLegend"
+    ]
+  },
+  "packages/app/features/chart-wrapper-react": {
+    "missingChildren": [
+      "ChartLegend"
+    ]
+  },
+  "packages/app/features/chart-wrapper-solid": {
+    "missingChildren": [
+      "ChartLegend"
+    ]
+  },
+  "packages/app/features/chart-wrapper-svelte": {
+    "missingChildren": [
+      "ChartLegend"
+    ]
+  },
+  "packages/app/features/chart-wrapper-vue": {
+    "missingChildren": [
+      "ChartLegend"
+    ]
+  },
+  "packages/app/features/chatbot-tester-angular": {
+    "missingChildren": [
+      "ChatbotTester",
+      "ChatbotTesterInput",
+      "ChatbotTesterMessages"
+    ],
+    "missingClassName": [
+      "ChatbotTesterInput",
+      "ChatbotTesterMessages"
+    ]
+  },
+  "packages/app/features/chatbot-tester-react": {
+    "missingChildren": [
+      "ChatbotTester",
+      "ChatbotTesterInput",
+      "ChatbotTesterMessages"
+    ],
+    "missingClassName": [
+      "ChatbotTesterInput",
+      "ChatbotTesterMessages"
+    ]
+  },
+  "packages/app/features/chatbot-tester-solid": {
+    "missingChildren": [
+      "ChatbotTester",
+      "ChatbotTesterInput",
+      "ChatbotTesterMessages"
+    ],
+    "missingClassName": [
+      "ChatbotTesterInput",
+      "ChatbotTesterMessages"
+    ]
+  },
+  "packages/app/features/chatbot-tester-svelte": {
+    "missingChildren": [
+      "ChatbotTester",
+      "ChatbotTesterInput",
+      "ChatbotTesterMessages"
+    ],
+    "missingClassName": [
+      "ChatbotTesterInput",
+      "ChatbotTesterMessages"
+    ]
+  },
+  "packages/app/features/chatbot-tester-vue": {
+    "missingChildren": [
+      "ChatbotTester",
+      "ChatbotTesterInput",
+      "ChatbotTesterMessages"
+    ],
+    "missingClassName": [
+      "ChatbotTesterInput",
+      "ChatbotTesterMessages"
+    ]
+  },
+  "packages/app/features/checklist-angular": {
+    "missingChildren": [
+      "Checklist"
+    ]
+  },
+  "packages/app/features/checklist-react": {
+    "missingChildren": [
+      "Checklist"
+    ]
+  },
+  "packages/app/features/checklist-solid": {
+    "missingChildren": [
+      "Checklist"
+    ]
+  },
+  "packages/app/features/checklist-svelte": {
+    "missingChildren": [
+      "Checklist"
+    ]
+  },
+  "packages/app/features/checklist-vue": {
+    "missingChildren": [
+      "Checklist"
+    ]
+  },
+  "packages/app/features/class-schedule-angular": {
+    "missingChildren": [
+      "ClassSchedule"
+    ]
+  },
+  "packages/app/features/class-schedule-react": {
+    "missingChildren": [
+      "ClassSchedule"
+    ]
+  },
+  "packages/app/features/class-schedule-solid": {
+    "missingChildren": [
+      "ClassSchedule"
+    ]
+  },
+  "packages/app/features/class-schedule-svelte": {
+    "missingChildren": [
+      "ClassSchedule"
+    ]
+  },
+  "packages/app/features/class-schedule-vue": {
+    "missingChildren": [
+      "ClassSchedule"
+    ]
+  },
+  "packages/app/features/code-block-angular": {
+    "missingChildren": [
+      "CodeBlock"
+    ]
+  },
+  "packages/app/features/code-block-react": {
+    "missingChildren": [
+      "CodeBlock"
+    ]
+  },
+  "packages/app/features/code-block-solid": {
+    "missingChildren": [
+      "CodeBlock"
+    ]
+  },
+  "packages/app/features/code-block-svelte": {
+    "missingChildren": [
+      "CodeBlock"
+    ]
+  },
+  "packages/app/features/code-block-vue": {
+    "missingChildren": [
+      "CodeBlock"
+    ]
+  },
+  "packages/app/features/color-picker-angular": {
+    "missingChildren": [
+      "ColorPicker"
+    ]
+  },
+  "packages/app/features/color-picker-react": {
+    "missingChildren": [
+      "ColorPicker"
+    ]
+  },
+  "packages/app/features/color-picker-solid": {
+    "missingChildren": [
+      "ColorPicker"
+    ]
+  },
+  "packages/app/features/color-picker-svelte": {
+    "missingChildren": [
+      "ColorPicker"
+    ]
+  },
+  "packages/app/features/color-picker-vue": {
+    "missingChildren": [
+      "ColorPicker"
+    ]
+  },
+  "packages/app/features/color-swatch-picker-angular": {
+    "missingChildren": [
+      "ColorSwatchPicker"
+    ]
+  },
+  "packages/app/features/color-swatch-picker-react": {
+    "missingChildren": [
+      "ColorSwatchPicker"
+    ]
+  },
+  "packages/app/features/color-swatch-picker-solid": {
+    "missingChildren": [
+      "ColorSwatchPicker"
+    ]
+  },
+  "packages/app/features/color-swatch-picker-svelte": {
+    "missingChildren": [
+      "ColorSwatchPicker"
+    ]
+  },
+  "packages/app/features/color-swatch-picker-vue": {
+    "missingChildren": [
+      "ColorSwatchPicker"
+    ]
+  },
+  "packages/app/features/comparison-row-angular": {
+    "missingChildren": [
+      "ComparisonRow"
+    ]
+  },
+  "packages/app/features/comparison-row-react": {
+    "missingChildren": [
+      "ComparisonRow"
+    ]
+  },
+  "packages/app/features/comparison-row-solid": {
+    "missingChildren": [
+      "ComparisonRow"
+    ]
+  },
+  "packages/app/features/comparison-row-svelte": {
+    "missingChildren": [
+      "ComparisonRow"
+    ]
+  },
+  "packages/app/features/comparison-row-vue": {
+    "missingChildren": [
+      "ComparisonRow"
+    ]
+  },
+  "packages/app/features/contact-display-angular": {
+    "missingChildren": [
+      "ContactDisplay"
+    ]
+  },
+  "packages/app/features/contact-display-react": {
+    "missingChildren": [
+      "ContactDisplay"
+    ]
+  },
+  "packages/app/features/contact-display-solid": {
+    "missingChildren": [
+      "ContactDisplay"
+    ]
+  },
+  "packages/app/features/contact-display-svelte": {
+    "missingChildren": [
+      "ContactDisplay"
+    ]
+  },
+  "packages/app/features/contact-display-vue": {
+    "missingChildren": [
+      "ContactDisplay"
+    ]
+  },
+  "packages/app/features/contact-form-angular": {
+    "missingChildren": [
+      "ContactForm"
+    ]
+  },
+  "packages/app/features/contact-form-react": {
+    "missingChildren": [
+      "ContactForm"
+    ]
+  },
+  "packages/app/features/contact-form-solid": {
+    "missingChildren": [
+      "ContactForm"
+    ]
+  },
+  "packages/app/features/contact-form-svelte": {
+    "missingChildren": [
+      "ContactForm"
+    ]
+  },
+  "packages/app/features/contact-form-vue": {
+    "missingChildren": [
+      "ContactForm"
+    ]
+  },
+  "packages/app/features/cookie-banner-angular": {
+    "missingChildren": [
+      "CookieBanner"
+    ]
+  },
+  "packages/app/features/cookie-banner-react": {
+    "missingChildren": [
+      "CookieBanner"
+    ]
+  },
+  "packages/app/features/cookie-banner-solid": {
+    "missingChildren": [
+      "CookieBanner"
+    ]
+  },
+  "packages/app/features/cookie-banner-svelte": {
+    "missingChildren": [
+      "CookieBanner"
+    ]
+  },
+  "packages/app/features/cookie-banner-vue": {
+    "missingChildren": [
+      "CookieBanner"
+    ]
+  },
+  "packages/app/features/copy-link-field-angular": {
+    "missingChildren": [
+      "CopyLinkField"
+    ]
+  },
+  "packages/app/features/copy-link-field-react": {
+    "missingChildren": [
+      "CopyLinkField"
+    ]
+  },
+  "packages/app/features/copy-link-field-solid": {
+    "missingChildren": [
+      "CopyLinkField"
+    ]
+  },
+  "packages/app/features/copy-link-field-svelte": {
+    "missingChildren": [
+      "CopyLinkField"
+    ]
+  },
+  "packages/app/features/copy-link-field-vue": {
+    "missingChildren": [
+      "CopyLinkField"
+    ]
+  },
+  "packages/app/features/countdown-angular": {
+    "missingChildren": [
+      "Countdown"
+    ]
+  },
+  "packages/app/features/countdown-react": {
+    "missingChildren": [
+      "Countdown"
+    ]
+  },
+  "packages/app/features/countdown-solid": {
+    "missingChildren": [
+      "Countdown"
+    ]
+  },
+  "packages/app/features/countdown-svelte": {
+    "missingChildren": [
+      "Countdown"
+    ]
+  },
+  "packages/app/features/countdown-vue": {
+    "missingChildren": [
+      "Countdown"
+    ]
+  },
+  "packages/app/features/currency-display-angular": {
+    "missingChildren": [
+      "CurrencyDisplay"
+    ]
+  },
+  "packages/app/features/currency-display-react": {
+    "missingChildren": [
+      "CurrencyDisplay"
+    ]
+  },
+  "packages/app/features/currency-display-solid": {
+    "missingChildren": [
+      "CurrencyDisplay"
+    ]
+  },
+  "packages/app/features/currency-display-svelte": {
+    "missingChildren": [
+      "CurrencyDisplay"
+    ]
+  },
+  "packages/app/features/currency-display-vue": {
+    "missingChildren": [
+      "CurrencyDisplay"
+    ]
+  },
+  "packages/app/features/danger-zone-angular": {
+    "missingClassName": [
+      "ConfirmDialog"
+    ]
+  },
+  "packages/app/features/danger-zone-react": {
+    "missingClassName": [
+      "ConfirmDialog"
+    ]
+  },
+  "packages/app/features/danger-zone-solid": {
+    "missingClassName": [
+      "ConfirmDialog"
+    ]
+  },
+  "packages/app/features/danger-zone-vue": {
+    "missingClassName": [
+      "ConfirmDialog"
+    ]
+  },
+  "packages/app/features/data-table-ui-angular": {
+    "missingChildren": [
+      "DataTableCard",
+      "TableFooter",
+      "TableToolbar"
+    ]
+  },
+  "packages/app/features/data-table-ui-react": {
+    "missingChildren": [
+      "DataTableCard",
+      "TableFooter",
+      "TableToolbar"
+    ]
+  },
+  "packages/app/features/data-table-ui-solid": {
+    "missingChildren": [
+      "DataTableCard",
+      "TableFooter",
+      "TableToolbar"
+    ]
+  },
+  "packages/app/features/data-table-ui-svelte": {
+    "missingChildren": [
+      "DataTableCard",
+      "TableFooter",
+      "TableToolbar"
+    ]
+  },
+  "packages/app/features/data-table-ui-vue": {
+    "missingChildren": [
+      "DataTableCard",
+      "TableFooter",
+      "TableToolbar"
+    ]
+  },
+  "packages/app/features/day-timeline-angular": {
+    "missingChildren": [
+      "DayTimeline"
+    ]
+  },
+  "packages/app/features/day-timeline-react": {
+    "missingChildren": [
+      "DayTimeline"
+    ]
+  },
+  "packages/app/features/day-timeline-solid": {
+    "missingChildren": [
+      "DayTimeline"
+    ]
+  },
+  "packages/app/features/day-timeline-svelte": {
+    "missingChildren": [
+      "DayTimeline"
+    ]
+  },
+  "packages/app/features/day-timeline-vue": {
+    "missingChildren": [
+      "DayTimeline"
+    ]
+  },
+  "packages/app/features/detail-header-angular": {
+    "missingChildren": [
+      "DetailHeader"
+    ]
+  },
+  "packages/app/features/detail-header-react": {
+    "missingChildren": [
+      "DetailHeader"
+    ]
+  },
+  "packages/app/features/detail-header-solid": {
+    "missingChildren": [
+      "DetailHeader"
+    ]
+  },
+  "packages/app/features/detail-header-svelte": {
+    "missingChildren": [
+      "DetailHeader"
+    ]
+  },
+  "packages/app/features/detail-header-vue": {
+    "missingChildren": [
+      "DetailHeader"
+    ]
+  },
+  "packages/app/features/detail-page-layout-angular": {
+    "missingChildren": [
+      "DetailPageLayout"
+    ]
+  },
+  "packages/app/features/detail-page-layout-react": {
+    "missingChildren": [
+      "DetailPageLayout"
+    ]
+  },
+  "packages/app/features/detail-page-layout-solid": {
+    "missingChildren": [
+      "DetailPageLayout"
+    ]
+  },
+  "packages/app/features/detail-page-layout-svelte": {
+    "missingChildren": [
+      "DetailPageLayout"
+    ]
+  },
+  "packages/app/features/detail-page-layout-vue": {
+    "missingChildren": [
+      "DetailPageLayout"
+    ]
+  },
+  "packages/app/features/diff-viewer-angular": {
+    "missingChildren": [
+      "DiffViewer"
+    ]
+  },
+  "packages/app/features/diff-viewer-react": {
+    "missingChildren": [
+      "DiffViewer"
+    ]
+  },
+  "packages/app/features/diff-viewer-solid": {
+    "missingChildren": [
+      "DiffViewer"
+    ]
+  },
+  "packages/app/features/diff-viewer-svelte": {
+    "missingChildren": [
+      "DiffViewer"
+    ]
+  },
+  "packages/app/features/diff-viewer-vue": {
+    "missingChildren": [
+      "DiffViewer"
+    ]
+  },
+  "packages/app/features/drawing-toolbar-angular": {
+    "missingChildren": [
+      "DrawingToolbar"
+    ]
+  },
+  "packages/app/features/drawing-toolbar-react": {
+    "missingChildren": [
+      "DrawingToolbar"
+    ]
+  },
+  "packages/app/features/drawing-toolbar-solid": {
+    "missingChildren": [
+      "DrawingToolbar"
+    ]
+  },
+  "packages/app/features/drawing-toolbar-svelte": {
+    "missingChildren": [
+      "DrawingToolbar"
+    ]
+  },
+  "packages/app/features/drawing-toolbar-vue": {
+    "missingChildren": [
+      "DrawingToolbar"
+    ]
+  },
+  "packages/app/features/editor-layout-angular": {
+    "missingChildren": [
+      "EditorLayout"
+    ]
+  },
+  "packages/app/features/editor-layout-react": {
+    "missingChildren": [
+      "EditorLayout"
+    ]
+  },
+  "packages/app/features/editor-layout-solid": {
+    "missingChildren": [
+      "EditorLayout"
+    ]
+  },
+  "packages/app/features/editor-layout-svelte": {
+    "missingChildren": [
+      "EditorLayout"
+    ]
+  },
+  "packages/app/features/editor-layout-vue": {
+    "missingChildren": [
+      "EditorLayout"
+    ]
+  },
+  "packages/app/features/editor-toolbar-angular": {
+    "missingChildren": [
+      "EditorToolbar"
+    ]
+  },
+  "packages/app/features/editor-toolbar-react": {
+    "missingChildren": [
+      "EditorToolbar"
+    ]
+  },
+  "packages/app/features/editor-toolbar-solid": {
+    "missingChildren": [
+      "EditorToolbar"
+    ]
+  },
+  "packages/app/features/editor-toolbar-svelte": {
+    "missingChildren": [
+      "EditorToolbar"
+    ]
+  },
+  "packages/app/features/editor-toolbar-vue": {
+    "missingChildren": [
+      "EditorToolbar"
+    ]
+  },
+  "packages/app/features/embed-snippet-angular": {
+    "missingChildren": [
+      "EmbedSnippet"
+    ]
+  },
+  "packages/app/features/embed-snippet-react": {
+    "missingChildren": [
+      "EmbedSnippet"
+    ]
+  },
+  "packages/app/features/embed-snippet-solid": {
+    "missingChildren": [
+      "EmbedSnippet"
+    ]
+  },
+  "packages/app/features/embed-snippet-svelte": {
+    "missingChildren": [
+      "EmbedSnippet"
+    ]
+  },
+  "packages/app/features/embed-snippet-vue": {
+    "missingChildren": [
+      "EmbedSnippet"
+    ]
+  },
+  "packages/app/features/embeddable-chat-widget": {
+    "missingChildren": [
+      "EmbeddableChatLauncher",
+      "EmbeddableChatPanel",
+      "EmbeddableChatWidget"
+    ],
+    "missingClassName": [
+      "EmbeddableChatPanel",
+      "EmbeddableChatWidget"
+    ]
+  },
+  "packages/app/features/embeddable-chat-widget-angular": {
+    "missingChildren": [
+      "EmbeddableChatLauncher",
+      "EmbeddableChatPanel",
+      "EmbeddableChatWidget"
+    ],
+    "missingClassName": [
+      "EmbeddableChatPanel",
+      "EmbeddableChatWidget"
+    ]
+  },
+  "packages/app/features/embeddable-chat-widget-solid": {
+    "missingChildren": [
+      "EmbeddableChatLauncher",
+      "EmbeddableChatPanel",
+      "EmbeddableChatWidget"
+    ],
+    "missingClassName": [
+      "EmbeddableChatPanel",
+      "EmbeddableChatWidget"
+    ]
+  },
+  "packages/app/features/embeddable-chat-widget-svelte": {
+    "missingChildren": [
+      "EmbeddableChatLauncher",
+      "EmbeddableChatPanel",
+      "EmbeddableChatWidget"
+    ],
+    "missingClassName": [
+      "EmbeddableChatWidget"
+    ]
+  },
+  "packages/app/features/embeddable-chat-widget-vue": {
+    "missingChildren": [
+      "EmbeddableChatLauncher",
+      "EmbeddableChatPanel",
+      "EmbeddableChatWidget"
+    ],
+    "missingClassName": [
+      "EmbeddableChatPanel",
+      "EmbeddableChatWidget"
+    ]
+  },
+  "packages/app/features/emoji-reactions-angular": {
+    "missingChildren": [
+      "EmojiReactions"
+    ]
+  },
+  "packages/app/features/emoji-reactions-react": {
+    "missingChildren": [
+      "EmojiReactions"
+    ]
+  },
+  "packages/app/features/emoji-reactions-solid": {
+    "missingChildren": [
+      "EmojiReactions"
+    ]
+  },
+  "packages/app/features/emoji-reactions-svelte": {
+    "missingChildren": [
+      "EmojiReactions"
+    ]
+  },
+  "packages/app/features/emoji-reactions-vue": {
+    "missingChildren": [
+      "EmojiReactions"
+    ]
+  },
+  "packages/app/features/empty-state-angular": {
+    "missingChildren": [
+      "CtaCard",
+      "EmptyState"
+    ]
+  },
+  "packages/app/features/empty-state-react": {
+    "missingChildren": [
+      "CtaCard",
+      "EmptyState"
+    ]
+  },
+  "packages/app/features/empty-state-solid": {
+    "missingChildren": [
+      "CtaCard",
+      "EmptyState"
+    ]
+  },
+  "packages/app/features/empty-state-svelte": {
+    "missingChildren": [
+      "CtaCard",
+      "EmptyState"
+    ]
+  },
+  "packages/app/features/empty-state-vue": {
+    "missingChildren": [
+      "CtaCard",
+      "EmptyState"
+    ]
+  },
+  "packages/app/features/exif-panel-angular": {
+    "missingChildren": [
+      "ExifPanel"
+    ]
+  },
+  "packages/app/features/exif-panel-react": {
+    "missingChildren": [
+      "ExifPanel"
+    ]
+  },
+  "packages/app/features/exif-panel-solid": {
+    "missingChildren": [
+      "ExifPanel"
+    ]
+  },
+  "packages/app/features/exif-panel-svelte": {
+    "missingChildren": [
+      "ExifPanel"
+    ]
+  },
+  "packages/app/features/exif-panel-vue": {
+    "missingChildren": [
+      "ExifPanel"
+    ]
+  },
+  "packages/app/features/faceted-search-angular": {
+    "missingChildren": [
+      "SegmentedControl"
+    ],
+    "missingClassName": [
+      "FilterPill"
+    ]
+  },
+  "packages/app/features/faceted-search-react": {
+    "missingChildren": [
+      "SegmentedControl"
+    ],
+    "missingClassName": [
+      "FilterPill"
+    ]
+  },
+  "packages/app/features/faceted-search-solid": {
+    "missingChildren": [
+      "SegmentedControl"
+    ],
+    "missingClassName": [
+      "FilterPill"
+    ]
+  },
+  "packages/app/features/faceted-search-svelte": {
+    "missingChildren": [
+      "SegmentedControl"
+    ],
+    "missingClassName": [
+      "FilterPill"
+    ]
+  },
+  "packages/app/features/faceted-search-vue": {
+    "missingChildren": [
+      "SegmentedControl"
+    ],
+    "missingClassName": [
+      "FilterPill"
+    ]
+  },
+  "packages/app/features/feature-animation-canvas-angular": {
+    "missingChildren": [
+      "AnimationCanvas"
+    ]
+  },
+  "packages/app/features/feature-animation-canvas-solid": {
+    "missingChildren": [
+      "AnimationCanvas"
+    ]
+  },
+  "packages/app/features/feature-animation-canvas-svelte": {
+    "missingChildren": [
+      "AnimationCanvas"
+    ]
+  },
+  "packages/app/features/feature-animation-canvas-vue": {
+    "missingChildren": [
+      "AnimationCanvas"
+    ]
+  },
+  "packages/app/features/feature-audio-effects-rack-angular": {
+    "missingChildren": [
+      "AudioEffectsRack"
+    ]
+  },
+  "packages/app/features/feature-audio-effects-rack-solid": {
+    "missingChildren": [
+      "AudioEffectsRack"
+    ]
+  },
+  "packages/app/features/feature-audio-effects-rack-svelte": {
+    "missingChildren": [
+      "AudioEffectsRack"
+    ]
+  },
+  "packages/app/features/feature-audio-effects-rack-vue": {
+    "missingChildren": [
+      "AudioEffectsRack"
+    ]
+  },
+  "packages/app/features/feature-audio-mixer-angular": {
+    "missingChildren": [
+      "AudioMixer"
+    ]
+  },
+  "packages/app/features/feature-audio-mixer-solid": {
+    "missingChildren": [
+      "AudioMixer"
+    ]
+  },
+  "packages/app/features/feature-audio-mixer-svelte": {
+    "missingChildren": [
+      "AudioMixer"
+    ]
+  },
+  "packages/app/features/feature-audio-mixer-vue": {
+    "missingChildren": [
+      "AudioMixer"
+    ]
+  },
+  "packages/app/features/feature-audio-waveform-angular": {
+    "missingChildren": [
+      "AudioWaveform"
+    ]
+  },
+  "packages/app/features/feature-audio-waveform-solid": {
+    "missingChildren": [
+      "AudioWaveform"
+    ]
+  },
+  "packages/app/features/feature-audio-waveform-svelte": {
+    "missingChildren": [
+      "AudioWaveform"
+    ]
+  },
+  "packages/app/features/feature-audio-waveform-vue": {
+    "missingChildren": [
+      "AudioWaveform"
+    ]
+  },
+  "packages/app/features/feature-barcode-scanner-angular": {
+    "missingChildren": [
+      "BarcodeScanner"
+    ]
+  },
+  "packages/app/features/feature-barcode-scanner-solid": {
+    "missingChildren": [
+      "BarcodeScanner"
+    ]
+  },
+  "packages/app/features/feature-barcode-scanner-svelte": {
+    "missingChildren": [
+      "BarcodeScanner"
+    ]
+  },
+  "packages/app/features/feature-barcode-scanner-vue": {
+    "missingChildren": [
+      "BarcodeScanner"
+    ]
+  },
+  "packages/app/features/feature-canvas-angular": {
+    "missingChildren": [
+      "CanvasEdge"
+    ]
+  },
+  "packages/app/features/feature-canvas-solid": {
+    "missingChildren": [
+      "CanvasEdge"
+    ]
+  },
+  "packages/app/features/feature-canvas-svelte": {
+    "missingChildren": [
+      "CanvasEdge"
+    ]
+  },
+  "packages/app/features/feature-canvas-vue": {
+    "missingChildren": [
+      "CanvasEdge"
+    ]
+  },
+  "packages/app/features/feature-chapter-list-angular": {
+    "missingChildren": [
+      "ChapterList"
+    ]
+  },
+  "packages/app/features/feature-chapter-list-solid": {
+    "missingChildren": [
+      "ChapterList"
+    ]
+  },
+  "packages/app/features/feature-chapter-list-svelte": {
+    "missingChildren": [
+      "ChapterList"
+    ]
+  },
+  "packages/app/features/feature-chapter-list-vue": {
+    "missingChildren": [
+      "ChapterList"
+    ]
+  },
+  "packages/app/features/feature-flag-row-angular": {
+    "missingChildren": [
+      "FeatureFlagRow"
+    ]
+  },
+  "packages/app/features/feature-flag-row-react": {
+    "missingChildren": [
+      "FeatureFlagRow"
+    ]
+  },
+  "packages/app/features/feature-flag-row-solid": {
+    "missingChildren": [
+      "FeatureFlagRow"
+    ]
+  },
+  "packages/app/features/feature-flag-row-svelte": {
+    "missingChildren": [
+      "FeatureFlagRow"
+    ]
+  },
+  "packages/app/features/feature-flag-row-vue": {
+    "missingChildren": [
+      "FeatureFlagRow"
+    ]
+  },
+  "packages/app/features/feature-graph-view-angular": {
+    "missingChildren": [
+      "GraphView"
+    ]
+  },
+  "packages/app/features/feature-graph-view-solid": {
+    "missingChildren": [
+      "GraphView"
+    ]
+  },
+  "packages/app/features/feature-graph-view-svelte": {
+    "missingChildren": [
+      "GraphView"
+    ]
+  },
+  "packages/app/features/feature-graph-view-vue": {
+    "missingChildren": [
+      "GraphView"
+    ]
+  },
+  "packages/app/features/feature-image-canvas-angular": {
+    "missingChildren": [
+      "ImageCanvas"
+    ]
+  },
+  "packages/app/features/feature-image-canvas-solid": {
+    "missingChildren": [
+      "ImageCanvas"
+    ]
+  },
+  "packages/app/features/feature-image-canvas-svelte": {
+    "missingChildren": [
+      "ImageCanvas"
+    ]
+  },
+  "packages/app/features/feature-image-canvas-vue": {
+    "missingChildren": [
+      "ImageCanvas"
+    ]
+  },
+  "packages/app/features/feature-piano-roll-angular": {
+    "missingChildren": [
+      "PianoRoll"
+    ]
+  },
+  "packages/app/features/feature-piano-roll-solid": {
+    "missingChildren": [
+      "PianoRoll"
+    ]
+  },
+  "packages/app/features/feature-piano-roll-svelte": {
+    "missingChildren": [
+      "PianoRoll"
+    ]
+  },
+  "packages/app/features/feature-piano-roll-vue": {
+    "missingChildren": [
+      "PianoRoll"
+    ]
+  },
+  "packages/app/features/feature-thread-tree-angular": {
+    "missingChildren": [
+      "ThreadTree"
+    ]
+  },
+  "packages/app/features/feature-thread-tree-solid": {
+    "missingChildren": [
+      "ThreadTree"
+    ]
+  },
+  "packages/app/features/feature-thread-tree-svelte": {
+    "missingChildren": [
+      "ThreadTree"
+    ]
+  },
+  "packages/app/features/feature-thread-tree-vue": {
+    "missingChildren": [
+      "ThreadTree"
+    ]
+  },
+  "packages/app/features/feature-track-lane-angular": {
+    "missingChildren": [
+      "TrackLane"
+    ]
+  },
+  "packages/app/features/feature-track-lane-solid": {
+    "missingChildren": [
+      "TrackLane"
+    ]
+  },
+  "packages/app/features/feature-track-lane-svelte": {
+    "missingChildren": [
+      "TrackLane"
+    ]
+  },
+  "packages/app/features/feature-track-lane-vue": {
+    "missingChildren": [
+      "TrackLane"
+    ]
+  },
+  "packages/app/features/feature-transport-bar-svelte": {
+    "missingChildren": [
+      "TransportBar"
+    ]
+  },
+  "packages/app/features/feature-video-scrubber-angular": {
+    "missingChildren": [
+      "VideoScrubber"
+    ]
+  },
+  "packages/app/features/feature-video-scrubber-solid": {
+    "missingChildren": [
+      "VideoScrubber"
+    ]
+  },
+  "packages/app/features/feature-video-scrubber-svelte": {
+    "missingChildren": [
+      "VideoScrubber"
+    ]
+  },
+  "packages/app/features/feature-video-scrubber-vue": {
+    "missingChildren": [
+      "VideoScrubber"
+    ]
+  },
+  "packages/app/features/feature-video-timeline-angular": {
+    "missingChildren": [
+      "VideoTimeline"
+    ]
+  },
+  "packages/app/features/feature-video-timeline-solid": {
+    "missingChildren": [
+      "VideoTimeline"
+    ]
+  },
+  "packages/app/features/feature-video-timeline-svelte": {
+    "missingChildren": [
+      "VideoTimeline"
+    ]
+  },
+  "packages/app/features/feature-video-timeline-vue": {
+    "missingChildren": [
+      "VideoTimeline"
+    ]
+  },
+  "packages/app/features/file-card-angular": {
+    "missingChildren": [
+      "FileCard",
+      "FileIcon"
+    ],
+    "missingClassName": [
+      "FileIcon"
+    ]
+  },
+  "packages/app/features/file-card-react": {
+    "missingChildren": [
+      "FileCard",
+      "FileIcon"
+    ],
+    "missingClassName": [
+      "FileIcon"
+    ]
+  },
+  "packages/app/features/file-card-solid": {
+    "missingChildren": [
+      "FileCard",
+      "FileIcon"
+    ],
+    "missingClassName": [
+      "FileIcon"
+    ]
+  },
+  "packages/app/features/file-card-svelte": {
+    "missingChildren": [
+      "FileCard",
+      "FileIcon"
+    ],
+    "missingClassName": [
+      "FileIcon"
+    ]
+  },
+  "packages/app/features/file-card-vue": {
+    "missingChildren": [
+      "FileCard",
+      "FileIcon"
+    ],
+    "missingClassName": [
+      "FileIcon"
+    ]
+  },
+  "packages/app/features/filter-bar-angular": {
+    "missingChildren": [
+      "FilterBar"
+    ]
+  },
+  "packages/app/features/filter-bar-react": {
+    "missingChildren": [
+      "FilterBar"
+    ]
+  },
+  "packages/app/features/filter-bar-solid": {
+    "missingChildren": [
+      "FilterBar"
+    ]
+  },
+  "packages/app/features/filter-bar-svelte": {
+    "missingChildren": [
+      "FilterBar"
+    ]
+  },
+  "packages/app/features/filter-bar-vue": {
+    "missingChildren": [
+      "FilterBar"
+    ]
+  },
+  "packages/app/features/flashcard-card-angular": {
+    "missingChildren": [
+      "FlashcardCard"
+    ]
+  },
+  "packages/app/features/flashcard-card-react": {
+    "missingChildren": [
+      "FlashcardCard"
+    ]
+  },
+  "packages/app/features/flashcard-card-solid": {
+    "missingChildren": [
+      "FlashcardCard"
+    ]
+  },
+  "packages/app/features/flashcard-card-svelte": {
+    "missingChildren": [
+      "FlashcardCard"
+    ]
+  },
+  "packages/app/features/flashcard-card-vue": {
+    "missingChildren": [
+      "FlashcardCard"
+    ]
+  },
+  "packages/app/features/floating-action-button-angular": {
+    "missingChildren": [
+      "FloatingActionButton"
+    ]
+  },
+  "packages/app/features/floating-action-button-react": {
+    "missingChildren": [
+      "FloatingActionButton"
+    ]
+  },
+  "packages/app/features/floating-action-button-solid": {
+    "missingChildren": [
+      "FloatingActionButton"
+    ]
+  },
+  "packages/app/features/floating-action-button-svelte": {
+    "missingChildren": [
+      "FloatingActionButton"
+    ]
+  },
+  "packages/app/features/floating-action-button-vue": {
+    "missingChildren": [
+      "FloatingActionButton"
+    ]
+  },
+  "packages/app/features/footer-angular": {
+    "missingChildren": [
+      "AppFooter"
+    ]
+  },
+  "packages/app/features/footer-react": {
+    "missingChildren": [
+      "AppFooter"
+    ]
+  },
+  "packages/app/features/footer-solid": {
+    "missingChildren": [
+      "AppFooter"
+    ]
+  },
+  "packages/app/features/footer-svelte": {
+    "missingChildren": [
+      "AppFooter"
+    ]
+  },
+  "packages/app/features/footer-vue": {
+    "missingChildren": [
+      "AppFooter"
+    ]
+  },
+  "packages/app/features/forum-thread-row-angular": {
+    "missingChildren": [
+      "ForumThreadRow"
+    ]
+  },
+  "packages/app/features/forum-thread-row-react": {
+    "missingChildren": [
+      "ForumThreadRow"
+    ]
+  },
+  "packages/app/features/forum-thread-row-solid": {
+    "missingChildren": [
+      "ForumThreadRow"
+    ]
+  },
+  "packages/app/features/forum-thread-row-svelte": {
+    "missingChildren": [
+      "ForumThreadRow"
+    ]
+  },
+  "packages/app/features/forum-thread-row-vue": {
+    "missingChildren": [
+      "ForumThreadRow"
+    ]
+  },
+  "packages/app/features/gradebook-angular": {
+    "missingChildren": [
+      "GpaCard",
+      "Gradebook"
+    ]
+  },
+  "packages/app/features/gradebook-react": {
+    "missingChildren": [
+      "GpaCard",
+      "Gradebook"
+    ]
+  },
+  "packages/app/features/gradebook-solid": {
+    "missingChildren": [
+      "GpaCard",
+      "Gradebook"
+    ]
+  },
+  "packages/app/features/gradebook-svelte": {
+    "missingChildren": [
+      "GpaCard",
+      "Gradebook"
+    ]
+  },
+  "packages/app/features/gradebook-vue": {
+    "missingChildren": [
+      "GpaCard",
+      "Gradebook"
+    ]
+  },
+  "packages/app/features/graph-view-react": {
+    "missingChildren": [
+      "GraphView"
+    ]
+  },
+  "packages/app/features/habit-streak-card-angular": {
+    "missingChildren": [
+      "HabitStreakCard"
+    ]
+  },
+  "packages/app/features/habit-streak-card-react": {
+    "missingChildren": [
+      "HabitStreakCard"
+    ]
+  },
+  "packages/app/features/habit-streak-card-solid": {
+    "missingChildren": [
+      "HabitStreakCard"
+    ]
+  },
+  "packages/app/features/habit-streak-card-svelte": {
+    "missingChildren": [
+      "HabitStreakCard"
+    ]
+  },
+  "packages/app/features/habit-streak-card-vue": {
+    "missingChildren": [
+      "HabitStreakCard"
+    ]
+  },
+  "packages/app/features/header-react": {
+    "missingChildren": [
+      "AppHeader"
+    ]
+  },
+  "packages/app/features/header-solid": {
+    "missingChildren": [
+      "AppHeader"
+    ]
+  },
+  "packages/app/features/header-svelte": {
+    "missingChildren": [
+      "AppHeader"
+    ]
+  },
+  "packages/app/features/header-vue": {
+    "missingChildren": [
+      "AppHeader"
+    ]
+  },
+  "packages/app/features/heatmap-angular": {
+    "missingChildren": [
+      "Heatmap"
+    ]
+  },
+  "packages/app/features/heatmap-react": {
+    "missingChildren": [
+      "Heatmap"
+    ]
+  },
+  "packages/app/features/heatmap-solid": {
+    "missingChildren": [
+      "Heatmap"
+    ]
+  },
+  "packages/app/features/heatmap-svelte": {
+    "missingChildren": [
+      "Heatmap"
+    ]
+  },
+  "packages/app/features/heatmap-vue": {
+    "missingChildren": [
+      "Heatmap"
+    ]
+  },
+  "packages/app/features/help-button-angular": {
+    "missingChildren": [
+      "HelpButton"
+    ]
+  },
+  "packages/app/features/help-button-react": {
+    "missingChildren": [
+      "HelpButton"
+    ]
+  },
+  "packages/app/features/help-button-solid": {
+    "missingChildren": [
+      "HelpButton"
+    ]
+  },
+  "packages/app/features/help-button-svelte": {
+    "missingChildren": [
+      "HelpButton"
+    ]
+  },
+  "packages/app/features/help-button-vue": {
+    "missingChildren": [
+      "HelpButton"
+    ]
+  },
+  "packages/app/features/hero-metric-card-angular": {
+    "missingChildren": [
+      "HeroMetricCard",
+      "HeroMetricTrendChip"
+    ]
+  },
+  "packages/app/features/hero-metric-card-react": {
+    "missingChildren": [
+      "HeroMetricCard",
+      "HeroMetricTrendChip"
+    ]
+  },
+  "packages/app/features/hero-metric-card-solid": {
+    "missingChildren": [
+      "HeroMetricCard",
+      "HeroMetricTrendChip"
+    ]
+  },
+  "packages/app/features/hero-metric-card-svelte": {
+    "missingChildren": [
+      "HeroMetricCard",
+      "HeroMetricTrendChip"
+    ]
+  },
+  "packages/app/features/hero-metric-card-vue": {
+    "missingChildren": [
+      "HeroMetricCard",
+      "HeroMetricTrendChip"
+    ]
+  },
+  "packages/app/features/home-page-angular": {
+    "missingChildren": [
+      "Home"
+    ],
+    "missingClassName": [
+      "Home"
+    ]
+  },
+  "packages/app/features/home-page-react": {
+    "missingChildren": [
+      "Home"
+    ],
+    "missingClassName": [
+      "Home"
+    ]
+  },
+  "packages/app/features/home-page-solid": {
+    "missingChildren": [
+      "Home"
+    ],
+    "missingClassName": [
+      "Home"
+    ]
+  },
+  "packages/app/features/home-page-svelte": {
+    "missingChildren": [
+      "Home"
+    ],
+    "missingClassName": [
+      "Home"
+    ]
+  },
+  "packages/app/features/home-page-vue": {
+    "missingChildren": [
+      "Home"
+    ],
+    "missingClassName": [
+      "Home"
+    ]
+  },
+  "packages/app/features/http-inspector-angular": {
+    "missingChildren": [
+      "HttpInspector"
+    ]
+  },
+  "packages/app/features/http-inspector-react": {
+    "missingChildren": [
+      "HttpInspector"
+    ]
+  },
+  "packages/app/features/http-inspector-solid": {
+    "missingChildren": [
+      "HttpInspector"
+    ]
+  },
+  "packages/app/features/http-inspector-svelte": {
+    "missingChildren": [
+      "HttpInspector"
+    ]
+  },
+  "packages/app/features/http-inspector-vue": {
+    "missingChildren": [
+      "HttpInspector"
+    ]
+  },
+  "packages/app/features/ide-angular": {
+    "missingChildren": [
+      "ActivityCard",
+      "ChatPanel",
+      "ChatTimestamp",
+      "CommandPalette",
+      "DeviceFrameSelector",
+      "EditorPanel",
+      "FileTypeIcon",
+      "KeyboardShortcutsPanel",
+      "PreviewPanel",
+      "QuickOpen",
+      "QuickPicker",
+      "ReportModal",
+      "ResizeHandle",
+      "SearchPanel",
+      "ShareLinkManager",
+      "TabBar",
+      "TestsCard",
+      "ToolCallCard",
+      "UserAvatar"
+    ],
+    "missingClassName": [
+      "ActivityCard",
+      "ChatTimestamp",
+      "CommandPalette",
+      "FileTypeIcon",
+      "KeyboardShortcutsPanel",
+      "QuickOpen",
+      "ReportModal",
+      "ShareLinkManager",
+      "ShareModal",
+      "TestsCard",
+      "UserAvatar"
+    ]
+  },
+  "packages/app/features/ide-react": {
+    "missingChildren": [
+      "ActivityCard",
+      "ChatPanel",
+      "ChatTimestamp",
+      "CommandPalette",
+      "DeviceFrameSelector",
+      "EditorPanel",
+      "FileExplorer",
+      "KeyboardShortcutsPanel",
+      "PreviewPanel",
+      "QuickOpen",
+      "QuickPicker",
+      "ReportModal",
+      "ResizeHandle",
+      "SearchPanel",
+      "ShareLinkManager",
+      "TabBar",
+      "TestsCard",
+      "ToolCallCard",
+      "UserAvatar"
+    ],
+    "missingClassName": [
+      "ActivityCard",
+      "ChatTimestamp",
+      "CommandPalette",
+      "KeyboardShortcutsPanel",
+      "QuickOpen",
+      "ReportModal",
+      "ShareLinkManager",
+      "ShareModal",
+      "TestsCard",
+      "UserAvatar"
+    ]
+  },
+  "packages/app/features/ide-solid": {
+    "missingChildren": [
+      "ActivityCard",
+      "ChatPanel",
+      "ChatTimestamp",
+      "CommandPalette",
+      "DeviceFrameSelector",
+      "EditorPanel",
+      "FileExplorer",
+      "KeyboardShortcutsPanel",
+      "PreviewPanel",
+      "QuickOpen",
+      "QuickPicker",
+      "ReportModal",
+      "ResizeHandle",
+      "SearchPanel",
+      "ShareLinkManager",
+      "TabBar",
+      "TestsCard",
+      "ToolCallCard",
+      "UserAvatar"
+    ],
+    "missingClassName": [
+      "ActivityCard",
+      "ChatTimestamp",
+      "CommandPalette",
+      "KeyboardShortcutsPanel",
+      "QuickOpen",
+      "ReportModal",
+      "ShareLinkManager",
+      "ShareModal",
+      "TestsCard",
+      "UserAvatar"
+    ]
+  },
+  "packages/app/features/ide-svelte": {
+    "missingChildren": [
+      "ActivityCard",
+      "ChatPanel",
+      "ChatTimestamp",
+      "CommandPalette",
+      "DeviceFrameSelector",
+      "EditorPanel",
+      "FileExplorer",
+      "KeyboardShortcutsPanel",
+      "PreviewPanel",
+      "QuickOpen",
+      "QuickPicker",
+      "ReportModal",
+      "ResizeHandle",
+      "SearchPanel",
+      "ShareLinkManager",
+      "ShareModal",
+      "TabBar",
+      "TestsCard",
+      "ToolCallCard",
+      "UserAvatar"
+    ],
+    "missingClassName": [
+      "ActivityCard",
+      "ChatTimestamp",
+      "CommandPalette",
+      "DeviceFrameSelector",
+      "EditorPanel",
+      "KeyboardShortcutsPanel",
+      "QuickOpen",
+      "ReportModal",
+      "ResizeHandle",
+      "SearchPanel",
+      "ShareLinkManager",
+      "ShareModal",
+      "TabBar",
+      "TestsCard",
+      "UserAvatar"
+    ]
+  },
+  "packages/app/features/ide-vue": {
+    "missingChildren": [
+      "ActivityCard",
+      "ChatPanel",
+      "ChatTimestamp",
+      "CommandPalette",
+      "DeviceFrameSelector",
+      "EditorPanel",
+      "FileExplorer",
+      "KeyboardShortcutsPanel",
+      "PreviewPanel",
+      "QuickOpen",
+      "QuickPicker",
+      "ReportModal",
+      "ResizeHandle",
+      "SearchPanel",
+      "ShareLinkManager",
+      "TabBar",
+      "TestsCard",
+      "ToolCallCard",
+      "UserAvatar"
+    ],
+    "missingClassName": [
+      "ActivityCard",
+      "ChatPanel",
+      "ChatTimestamp",
+      "CommandPalette",
+      "FileExplorer",
+      "Icon",
+      "KeyboardShortcutsPanel",
+      "PreviewPanel",
+      "QuickOpen",
+      "ReportModal",
+      "ResizeHandle",
+      "SearchPanel",
+      "ShareLinkManager",
+      "ShareModal",
+      "SidebarTabs",
+      "TabBar",
+      "TestsCard",
+      "ToolCallCard",
+      "UserAvatar"
+    ]
+  },
+  "packages/app/features/image-canvas-react": {
+    "missingChildren": [
+      "ImageCanvas"
+    ]
+  },
+  "packages/app/features/image-gallery-angular": {
+    "missingChildren": [
+      "ImageGallery"
+    ]
+  },
+  "packages/app/features/image-gallery-editor-angular": {
+    "missingChildren": [
+      "ImageGalleryEditor"
+    ],
+    "missingClassName": [
+      "ImageGalleryEditor"
+    ]
+  },
+  "packages/app/features/image-gallery-editor-react": {
+    "missingChildren": [
+      "ImageGalleryEditor"
+    ],
+    "missingClassName": [
+      "ImageGalleryEditor"
+    ]
+  },
+  "packages/app/features/image-gallery-editor-solid": {
+    "missingChildren": [
+      "ImageGalleryEditor"
+    ],
+    "missingClassName": [
+      "ImageGalleryEditor"
+    ]
+  },
+  "packages/app/features/image-gallery-editor-svelte": {
+    "missingChildren": [
+      "ImageGalleryEditor"
+    ]
+  },
+  "packages/app/features/image-gallery-editor-vue": {
+    "missingChildren": [
+      "ImageGalleryEditor"
+    ],
+    "missingClassName": [
+      "ImageGalleryEditor"
+    ]
+  },
+  "packages/app/features/image-gallery-react": {
+    "missingChildren": [
+      "ImageGallery"
+    ]
+  },
+  "packages/app/features/image-gallery-solid": {
+    "missingChildren": [
+      "ImageGallery"
+    ]
+  },
+  "packages/app/features/image-gallery-svelte": {
+    "missingChildren": [
+      "ImageGallery"
+    ]
+  },
+  "packages/app/features/image-gallery-vue": {
+    "missingChildren": [
+      "ImageGallery"
+    ]
+  },
+  "packages/app/features/inbox-row-angular": {
+    "missingChildren": [
+      "InboxRow"
+    ]
+  },
+  "packages/app/features/inbox-row-react": {
+    "missingChildren": [
+      "InboxRow"
+    ]
+  },
+  "packages/app/features/inbox-row-solid": {
+    "missingChildren": [
+      "InboxRow"
+    ]
+  },
+  "packages/app/features/inbox-row-svelte": {
+    "missingChildren": [
+      "InboxRow"
+    ]
+  },
+  "packages/app/features/inbox-row-vue": {
+    "missingChildren": [
+      "InboxRow"
+    ]
+  },
+  "packages/app/features/info-display-angular": {
+    "missingChildren": [
+      "DefinitionList",
+      "InfoCard"
+    ]
+  },
+  "packages/app/features/info-display-react": {
+    "missingChildren": [
+      "DefinitionList",
+      "InfoCard"
+    ]
+  },
+  "packages/app/features/info-display-solid": {
+    "missingChildren": [
+      "DefinitionList",
+      "InfoCard"
+    ]
+  },
+  "packages/app/features/info-display-svelte": {
+    "missingChildren": [
+      "DefinitionList",
+      "InfoCard"
+    ]
+  },
+  "packages/app/features/info-display-vue": {
+    "missingChildren": [
+      "DefinitionList",
+      "InfoCard"
+    ]
+  },
+  "packages/app/features/inline-edit-angular": {
+    "missingChildren": [
+      "InlineEdit"
+    ]
+  },
+  "packages/app/features/inline-edit-react": {
+    "missingChildren": [
+      "InlineEdit"
+    ]
+  },
+  "packages/app/features/inline-edit-solid": {
+    "missingChildren": [
+      "InlineEdit"
+    ]
+  },
+  "packages/app/features/inline-edit-svelte": {
+    "missingChildren": [
+      "InlineEdit"
+    ]
+  },
+  "packages/app/features/inline-edit-vue": {
+    "missingChildren": [
+      "InlineEdit"
+    ]
+  },
+  "packages/app/features/integration-card-angular": {
+    "missingChildren": [
+      "IntegrationCard"
+    ]
+  },
+  "packages/app/features/integration-card-react": {
+    "missingChildren": [
+      "IntegrationCard"
+    ]
+  },
+  "packages/app/features/integration-card-solid": {
+    "missingChildren": [
+      "IntegrationCard"
+    ]
+  },
+  "packages/app/features/integration-card-svelte": {
+    "missingChildren": [
+      "IntegrationCard"
+    ]
+  },
+  "packages/app/features/integration-card-vue": {
+    "missingChildren": [
+      "IntegrationCard"
+    ]
+  },
+  "packages/app/features/job-listing-row-angular": {
+    "missingChildren": [
+      "JobListingRow"
+    ]
+  },
+  "packages/app/features/job-listing-row-react": {
+    "missingChildren": [
+      "JobListingRow"
+    ]
+  },
+  "packages/app/features/job-listing-row-solid": {
+    "missingChildren": [
+      "JobListingRow"
+    ]
+  },
+  "packages/app/features/job-listing-row-svelte": {
+    "missingChildren": [
+      "JobListingRow"
+    ]
+  },
+  "packages/app/features/job-listing-row-vue": {
+    "missingChildren": [
+      "JobListingRow"
+    ]
+  },
+  "packages/app/features/join-code-angular": {
+    "missingChildren": [
+      "JoinCode"
+    ]
+  },
+  "packages/app/features/join-code-react": {
+    "missingChildren": [
+      "JoinCode"
+    ]
+  },
+  "packages/app/features/join-code-solid": {
+    "missingChildren": [
+      "JoinCode"
+    ]
+  },
+  "packages/app/features/join-code-svelte": {
+    "missingChildren": [
+      "JoinCode"
+    ]
+  },
+  "packages/app/features/join-code-vue": {
+    "missingChildren": [
+      "JoinCode"
+    ]
+  },
+  "packages/app/features/kanban-board-angular": {
+    "missingChildren": [
+      "KanbanBoard",
+      "KanbanCard",
+      "KanbanColumn",
+      "KanbanColumnHeader"
+    ]
+  },
+  "packages/app/features/kanban-board-react": {
+    "missingChildren": [
+      "KanbanBoard",
+      "KanbanCard",
+      "KanbanColumn",
+      "KanbanColumnHeader"
+    ]
+  },
+  "packages/app/features/kanban-board-solid": {
+    "missingChildren": [
+      "KanbanBoard",
+      "KanbanCard",
+      "KanbanColumn",
+      "KanbanColumnHeader"
+    ]
+  },
+  "packages/app/features/kanban-board-svelte": {
+    "missingChildren": [
+      "KanbanBoard",
+      "KanbanCard",
+      "KanbanColumn",
+      "KanbanColumnHeader"
+    ]
+  },
+  "packages/app/features/kanban-board-vue": {
+    "missingChildren": [
+      "KanbanBoard",
+      "KanbanCard",
+      "KanbanColumn",
+      "KanbanColumnHeader"
+    ]
+  },
+  "packages/app/features/kpi-card-angular": {
+    "missingChildren": [
+      "KpiCard",
+      "KpiCardTrend"
+    ]
+  },
+  "packages/app/features/kpi-card-react": {
+    "missingChildren": [
+      "KpiCard",
+      "KpiCardTrend"
+    ]
+  },
+  "packages/app/features/kpi-card-solid": {
+    "missingChildren": [
+      "KpiCard",
+      "KpiCardTrend"
+    ]
+  },
+  "packages/app/features/kpi-card-svelte": {
+    "missingChildren": [
+      "KpiCard",
+      "KpiCardTrend"
+    ]
+  },
+  "packages/app/features/kpi-card-vue": {
+    "missingChildren": [
+      "KpiCard",
+      "KpiCardTrend"
+    ]
+  },
+  "packages/app/features/layer-panel-angular": {
+    "missingChildren": [
+      "LayerPanel"
+    ]
+  },
+  "packages/app/features/layer-panel-react": {
+    "missingChildren": [
+      "LayerPanel"
+    ]
+  },
+  "packages/app/features/layer-panel-solid": {
+    "missingChildren": [
+      "LayerPanel"
+    ]
+  },
+  "packages/app/features/layer-panel-svelte": {
+    "missingChildren": [
+      "LayerPanel"
+    ]
+  },
+  "packages/app/features/layer-panel-vue": {
+    "missingChildren": [
+      "LayerPanel"
+    ]
+  },
+  "packages/app/features/leaderboard-row-angular": {
+    "missingChildren": [
+      "LeaderboardRow"
+    ]
+  },
+  "packages/app/features/leaderboard-row-react": {
+    "missingChildren": [
+      "LeaderboardRow"
+    ]
+  },
+  "packages/app/features/leaderboard-row-solid": {
+    "missingChildren": [
+      "LeaderboardRow"
+    ]
+  },
+  "packages/app/features/leaderboard-row-svelte": {
+    "missingChildren": [
+      "LeaderboardRow"
+    ]
+  },
+  "packages/app/features/leaderboard-row-vue": {
+    "missingChildren": [
+      "LeaderboardRow"
+    ]
+  },
+  "packages/app/features/legal-pages-angular": {
+    "missingChildren": [
+      "LegalContentPage",
+      "LegalModalLinks",
+      "PlanUpdatedPage"
+    ],
+    "missingClassName": [
+      "ContentPageShell",
+      "LegalContentPage",
+      "LegalModalLinks",
+      "LegalPageLayout",
+      "LegalPageSection",
+      "PlanUpdatedPage",
+      "PrivacyPage",
+      "TermsPage"
+    ]
+  },
+  "packages/app/features/legal-pages-react": {
+    "missingChildren": [
+      "LegalContentPage",
+      "LegalModalLinks",
+      "PlanUpdatedPage"
+    ],
+    "missingClassName": [
+      "ContentPageShell",
+      "LegalContentPage",
+      "LegalModalLinks",
+      "LegalPageLayout",
+      "LegalPageSection",
+      "PlanUpdatedPage",
+      "PrivacyPage",
+      "TermsPage"
+    ]
+  },
+  "packages/app/features/legal-pages-solid": {
+    "missingChildren": [
+      "LegalContentPage",
+      "LegalModalLinks",
+      "PlanUpdatedPage"
+    ],
+    "missingClassName": [
+      "ContentPageShell",
+      "LegalContentPage",
+      "LegalModalLinks",
+      "LegalPageLayout",
+      "LegalPageSection",
+      "PlanUpdatedPage",
+      "PrivacyPage",
+      "TermsPage"
+    ]
+  },
+  "packages/app/features/legal-pages-svelte": {
+    "missingChildren": [
+      "LegalContentPage",
+      "LegalModalLinks",
+      "PlanUpdatedPage"
+    ],
+    "missingClassName": [
+      "ContentPageShell",
+      "LegalContentPage",
+      "LegalModalLinks",
+      "LegalPageLayout",
+      "LegalPageSection",
+      "PlanUpdatedPage",
+      "PrivacyPage",
+      "TermsPage"
+    ]
+  },
+  "packages/app/features/legal-pages-vue": {
+    "missingChildren": [
+      "LegalContentPage",
+      "LegalModalLinks",
+      "PlanUpdatedPage"
+    ],
+    "missingClassName": [
+      "ContentPageShell",
+      "LegalContentPage",
+      "LegalModalLinks",
+      "LegalPageLayout",
+      "LegalPageSection",
+      "PlanUpdatedPage",
+      "PrivacyPage",
+      "TermsPage"
+    ]
+  },
+  "packages/app/features/list-item-row-angular": {
+    "missingChildren": [
+      "ListItemRow"
+    ]
+  },
+  "packages/app/features/list-item-row-react": {
+    "missingChildren": [
+      "ListItemRow"
+    ]
+  },
+  "packages/app/features/list-item-row-solid": {
+    "missingChildren": [
+      "ListItemRow"
+    ]
+  },
+  "packages/app/features/list-item-row-svelte": {
+    "missingChildren": [
+      "ListItemRow"
+    ]
+  },
+  "packages/app/features/list-item-row-vue": {
+    "missingChildren": [
+      "ListItemRow"
+    ]
+  },
+  "packages/app/features/listing-card-angular": {
+    "missingChildren": [
+      "ListingCardBody"
+    ]
+  },
+  "packages/app/features/listing-card-react": {
+    "missingChildren": [
+      "ListingCardBody"
+    ]
+  },
+  "packages/app/features/listing-card-solid": {
+    "missingChildren": [
+      "ListingCardBody"
+    ]
+  },
+  "packages/app/features/listing-card-svelte": {
+    "missingChildren": [
+      "ListingCardBody"
+    ]
+  },
+  "packages/app/features/listing-card-vue": {
+    "missingChildren": [
+      "ListingCardBody"
+    ]
+  },
+  "packages/app/features/log-viewer-angular": {
+    "missingChildren": [
+      "LogViewer"
+    ]
+  },
+  "packages/app/features/log-viewer-react": {
+    "missingChildren": [
+      "LogViewer"
+    ]
+  },
+  "packages/app/features/log-viewer-solid": {
+    "missingChildren": [
+      "LogViewer"
+    ]
+  },
+  "packages/app/features/log-viewer-svelte": {
+    "missingChildren": [
+      "LogViewer"
+    ]
+  },
+  "packages/app/features/log-viewer-vue": {
+    "missingChildren": [
+      "LogViewer"
+    ]
+  },
+  "packages/app/features/loyalty-tier-badge-angular": {
+    "missingChildren": [
+      "LoyaltyTierBadge"
+    ]
+  },
+  "packages/app/features/loyalty-tier-badge-react": {
+    "missingChildren": [
+      "LoyaltyTierBadge"
+    ]
+  },
+  "packages/app/features/loyalty-tier-badge-solid": {
+    "missingChildren": [
+      "LoyaltyTierBadge"
+    ]
+  },
+  "packages/app/features/loyalty-tier-badge-svelte": {
+    "missingChildren": [
+      "LoyaltyTierBadge"
+    ]
+  },
+  "packages/app/features/loyalty-tier-badge-vue": {
+    "missingChildren": [
+      "LoyaltyTierBadge"
+    ]
+  },
+  "packages/app/features/map-drawing-angular": {
+    "missingChildren": [
+      "MapDrawing",
+      "MapDrawingToolbar"
+    ],
+    "missingClassName": [
+      "MapDrawingToolbar"
+    ]
+  },
+  "packages/app/features/map-drawing-react": {
+    "missingChildren": [
+      "MapDrawing",
+      "MapDrawingToolbar"
+    ],
+    "missingClassName": [
+      "MapDrawingToolbar"
+    ]
+  },
+  "packages/app/features/map-drawing-solid": {
+    "missingChildren": [
+      "MapDrawing",
+      "MapDrawingToolbar"
+    ],
+    "missingClassName": [
+      "MapDrawingToolbar"
+    ]
+  },
+  "packages/app/features/map-drawing-svelte": {
+    "missingChildren": [
+      "MapDrawing",
+      "MapDrawingToolbar"
+    ],
+    "missingClassName": [
+      "MapDrawingToolbar"
+    ]
+  },
+  "packages/app/features/map-drawing-vue": {
+    "missingChildren": [
+      "MapDrawing",
+      "MapDrawingToolbar"
+    ],
+    "missingClassName": [
+      "MapDrawingToolbar"
+    ]
+  },
+  "packages/app/features/margin-notes-angular": {
+    "missingChildren": [
+      "MarginNotes"
+    ]
+  },
+  "packages/app/features/margin-notes-react": {
+    "missingChildren": [
+      "MarginNotes"
+    ]
+  },
+  "packages/app/features/margin-notes-solid": {
+    "missingChildren": [
+      "MarginNotes"
+    ]
+  },
+  "packages/app/features/margin-notes-svelte": {
+    "missingChildren": [
+      "MarginNotes"
+    ]
+  },
+  "packages/app/features/margin-notes-vue": {
+    "missingChildren": [
+      "MarginNotes"
+    ]
+  },
+  "packages/app/features/medication-row-angular": {
+    "missingChildren": [
+      "MedicationRow"
+    ]
+  },
+  "packages/app/features/medication-row-react": {
+    "missingChildren": [
+      "MedicationRow"
+    ]
+  },
+  "packages/app/features/medication-row-solid": {
+    "missingChildren": [
+      "MedicationRow"
+    ]
+  },
+  "packages/app/features/medication-row-svelte": {
+    "missingChildren": [
+      "MedicationRow"
+    ]
+  },
+  "packages/app/features/medication-row-vue": {
+    "missingChildren": [
+      "MedicationRow"
+    ]
+  },
+  "packages/app/features/message-bubble-angular": {
+    "missingChildren": [
+      "MessageAttachments",
+      "MessageBubble",
+      "MessageComposer",
+      "MessageList",
+      "MessageMeta",
+      "MessageReactions",
+      "ThreadIndicator"
+    ]
+  },
+  "packages/app/features/message-bubble-react": {
+    "missingChildren": [
+      "MessageAttachments",
+      "MessageBubble",
+      "MessageComposer",
+      "MessageList",
+      "MessageMeta",
+      "MessageReactions",
+      "ThreadIndicator"
+    ]
+  },
+  "packages/app/features/message-bubble-solid": {
+    "missingChildren": [
+      "MessageAttachments",
+      "MessageBubble",
+      "MessageComposer",
+      "MessageList",
+      "MessageMeta",
+      "MessageReactions",
+      "ThreadIndicator"
+    ]
+  },
+  "packages/app/features/message-bubble-svelte": {
+    "missingChildren": [
+      "MessageAttachments",
+      "MessageBubble",
+      "MessageComposer",
+      "MessageList",
+      "MessageMeta",
+      "MessageReactions",
+      "ThreadIndicator"
+    ]
+  },
+  "packages/app/features/message-bubble-vue": {
+    "missingChildren": [
+      "MessageAttachments",
+      "MessageBubble",
+      "MessageComposer",
+      "MessageList",
+      "MessageMeta",
+      "MessageReactions",
+      "ThreadIndicator"
+    ]
+  },
+  "packages/app/features/message-preview-angular": {
+    "missingChildren": [
+      "MessagePreview"
+    ]
+  },
+  "packages/app/features/message-preview-react": {
+    "missingChildren": [
+      "MessagePreview"
+    ]
+  },
+  "packages/app/features/message-preview-solid": {
+    "missingChildren": [
+      "MessagePreview"
+    ]
+  },
+  "packages/app/features/message-preview-svelte": {
+    "missingChildren": [
+      "MessagePreview"
+    ]
+  },
+  "packages/app/features/message-preview-vue": {
+    "missingChildren": [
+      "MessagePreview"
+    ]
+  },
+  "packages/app/features/mind-map-canvas-angular": {
+    "missingChildren": [
+      "MindMapCanvas"
+    ]
+  },
+  "packages/app/features/mind-map-canvas-react": {
+    "missingChildren": [
+      "MindMapCanvas"
+    ]
+  },
+  "packages/app/features/mind-map-canvas-solid": {
+    "missingChildren": [
+      "MindMapCanvas"
+    ]
+  },
+  "packages/app/features/mind-map-canvas-svelte": {
+    "missingChildren": [
+      "MindMapCanvas"
+    ]
+  },
+  "packages/app/features/mind-map-canvas-vue": {
+    "missingChildren": [
+      "MindMapCanvas"
+    ]
+  },
+  "packages/app/features/mini-calendar-angular": {
+    "missingChildren": [
+      "MiniCalendar"
+    ]
+  },
+  "packages/app/features/mini-calendar-react": {
+    "missingChildren": [
+      "MiniCalendar"
+    ]
+  },
+  "packages/app/features/mini-calendar-solid": {
+    "missingChildren": [
+      "MiniCalendar"
+    ]
+  },
+  "packages/app/features/mini-calendar-svelte": {
+    "missingChildren": [
+      "MiniCalendar"
+    ]
+  },
+  "packages/app/features/mini-calendar-vue": {
+    "missingChildren": [
+      "MiniCalendar"
+    ]
+  },
+  "packages/app/features/moderation-queue-angular": {
+    "missingChildren": [
+      "ModerationQueue"
+    ]
+  },
+  "packages/app/features/moderation-queue-react": {
+    "missingChildren": [
+      "ModerationQueue"
+    ]
+  },
+  "packages/app/features/moderation-queue-solid": {
+    "missingChildren": [
+      "ModerationQueue"
+    ]
+  },
+  "packages/app/features/moderation-queue-svelte": {
+    "missingChildren": [
+      "ModerationQueue"
+    ]
+  },
+  "packages/app/features/moderation-queue-vue": {
+    "missingChildren": [
+      "ModerationQueue"
+    ]
+  },
+  "packages/app/features/muscle-group-badge-angular": {
+    "missingChildren": [
+      "MuscleGroupBadge"
+    ]
+  },
+  "packages/app/features/muscle-group-badge-react": {
+    "missingChildren": [
+      "MuscleGroupBadge"
+    ]
+  },
+  "packages/app/features/muscle-group-badge-solid": {
+    "missingChildren": [
+      "MuscleGroupBadge"
+    ]
+  },
+  "packages/app/features/muscle-group-badge-svelte": {
+    "missingChildren": [
+      "MuscleGroupBadge"
+    ]
+  },
+  "packages/app/features/muscle-group-badge-vue": {
+    "missingChildren": [
+      "MuscleGroupBadge"
+    ]
+  },
+  "packages/app/features/nav-chrome-angular": {
+    "missingChildren": [
+      "AppShellBottomNav",
+      "AppShellFooter",
+      "AppShellSideNav",
+      "AppShellTopNav"
+    ]
+  },
+  "packages/app/features/nav-chrome-react": {
+    "missingChildren": [
+      "AppShellBottomNav",
+      "AppShellFooter",
+      "AppShellSideNav",
+      "AppShellTopNav"
+    ]
+  },
+  "packages/app/features/nav-chrome-solid": {
+    "missingChildren": [
+      "AppShellBottomNav",
+      "AppShellFooter",
+      "AppShellSideNav",
+      "AppShellTopNav"
+    ]
+  },
+  "packages/app/features/nav-chrome-svelte": {
+    "missingChildren": [
+      "AppShellBottomNav",
+      "AppShellFooter",
+      "AppShellSideNav",
+      "AppShellTopNav"
+    ]
+  },
+  "packages/app/features/nav-chrome-vue": {
+    "missingChildren": [
+      "AppShellBottomNav",
+      "AppShellFooter",
+      "AppShellSideNav",
+      "AppShellTopNav"
+    ]
+  },
+  "packages/app/features/newsletter-signup-angular": {
+    "missingChildren": [
+      "NewsletterSignup"
+    ]
+  },
+  "packages/app/features/newsletter-signup-react": {
+    "missingChildren": [
+      "NewsletterSignup"
+    ]
+  },
+  "packages/app/features/newsletter-signup-solid": {
+    "missingChildren": [
+      "NewsletterSignup"
+    ]
+  },
+  "packages/app/features/newsletter-signup-svelte": {
+    "missingChildren": [
+      "NewsletterSignup"
+    ]
+  },
+  "packages/app/features/newsletter-signup-vue": {
+    "missingChildren": [
+      "NewsletterSignup"
+    ]
+  },
+  "packages/app/features/node-editor-panel-angular": {
+    "missingChildren": [
+      "NodeEditorRadioGroup",
+      "NodeEditorSlider",
+      "NodeEditorToggle"
+    ],
+    "missingClassName": [
+      "NodeEditorPanel",
+      "NodeEditorRadioGroup",
+      "NodeEditorSection",
+      "NodeEditorSlider",
+      "NodeEditorToggle"
+    ]
+  },
+  "packages/app/features/node-editor-panel-react": {
+    "missingChildren": [
+      "NodeEditorRadioGroup",
+      "NodeEditorSlider",
+      "NodeEditorToggle"
+    ],
+    "missingClassName": [
+      "NodeEditorPanel",
+      "NodeEditorRadioGroup",
+      "NodeEditorSection",
+      "NodeEditorSlider",
+      "NodeEditorToggle"
+    ]
+  },
+  "packages/app/features/node-editor-panel-solid": {
+    "missingChildren": [
+      "NodeEditorRadioGroup",
+      "NodeEditorSlider",
+      "NodeEditorToggle"
+    ],
+    "missingClassName": [
+      "NodeEditorPanel",
+      "NodeEditorRadioGroup",
+      "NodeEditorSection",
+      "NodeEditorSlider",
+      "NodeEditorToggle"
+    ]
+  },
+  "packages/app/features/node-editor-panel-svelte": {
+    "missingChildren": [
+      "NodeEditorRadioGroup",
+      "NodeEditorSlider",
+      "NodeEditorToggle"
+    ],
+    "missingClassName": [
+      "NodeEditorPanel",
+      "NodeEditorRadioGroup",
+      "NodeEditorSection",
+      "NodeEditorSlider",
+      "NodeEditorToggle"
+    ]
+  },
+  "packages/app/features/node-editor-panel-vue": {
+    "missingChildren": [
+      "NodeEditorRadioGroup",
+      "NodeEditorSlider",
+      "NodeEditorToggle"
+    ],
+    "missingClassName": [
+      "NodeEditorPanel",
+      "NodeEditorRadioGroup",
+      "NodeEditorSection",
+      "NodeEditorSlider",
+      "NodeEditorToggle"
+    ]
+  },
+  "packages/app/features/note-card-angular": {
+    "missingChildren": [
+      "NoteCard"
+    ]
+  },
+  "packages/app/features/note-card-react": {
+    "missingChildren": [
+      "NoteCard"
+    ]
+  },
+  "packages/app/features/note-card-solid": {
+    "missingChildren": [
+      "NoteCard"
+    ]
+  },
+  "packages/app/features/note-card-svelte": {
+    "missingChildren": [
+      "NoteCard"
+    ]
+  },
+  "packages/app/features/note-card-vue": {
+    "missingChildren": [
+      "NoteCard"
+    ]
+  },
+  "packages/app/features/notification-badge-angular": {
+    "missingChildren": [
+      "NotificationBadge",
+      "NotificationDot",
+      "NotificationWrapper"
+    ]
+  },
+  "packages/app/features/notification-badge-react": {
+    "missingChildren": [
+      "NotificationBadge",
+      "NotificationDot"
+    ]
+  },
+  "packages/app/features/notification-badge-solid": {
+    "missingChildren": [
+      "NotificationBadge",
+      "NotificationDot"
+    ]
+  },
+  "packages/app/features/notification-badge-svelte": {
+    "missingChildren": [
+      "NotificationBadge",
+      "NotificationDot"
+    ]
+  },
+  "packages/app/features/notification-badge-vue": {
+    "missingChildren": [
+      "NotificationBadge",
+      "NotificationDot"
+    ]
+  },
+  "packages/app/features/notification-center-angular": {
+    "missingChildren": [
+      "NotificationCenter"
+    ]
+  },
+  "packages/app/features/notification-center-react": {
+    "missingChildren": [
+      "NotificationCenter"
+    ]
+  },
+  "packages/app/features/notification-center-solid": {
+    "missingChildren": [
+      "NotificationCenter"
+    ]
+  },
+  "packages/app/features/notification-center-svelte": {
+    "missingChildren": [
+      "NotificationCenter"
+    ]
+  },
+  "packages/app/features/notification-center-vue": {
+    "missingChildren": [
+      "NotificationCenter"
+    ]
+  },
+  "packages/app/features/notification-feed-angular": {
+    "missingChildren": [
+      "NotificationFeed"
+    ]
+  },
+  "packages/app/features/notification-feed-react": {
+    "missingChildren": [
+      "NotificationFeed"
+    ]
+  },
+  "packages/app/features/notification-feed-solid": {
+    "missingChildren": [
+      "NotificationFeed"
+    ]
+  },
+  "packages/app/features/notification-feed-svelte": {
+    "missingChildren": [
+      "NotificationFeed"
+    ]
+  },
+  "packages/app/features/notification-feed-vue": {
+    "missingChildren": [
+      "NotificationFeed"
+    ]
+  },
+  "packages/app/features/notifications-page-angular": {
+    "missingChildren": [
+      "NotificationsPage"
+    ]
+  },
+  "packages/app/features/notifications-page-react": {
+    "missingChildren": [
+      "NotificationsPage"
+    ]
+  },
+  "packages/app/features/notifications-page-solid": {
+    "missingChildren": [
+      "NotificationsPage"
+    ]
+  },
+  "packages/app/features/notifications-page-svelte": {
+    "missingChildren": [
+      "NotificationsPage"
+    ]
+  },
+  "packages/app/features/notifications-page-vue": {
+    "missingChildren": [
+      "NotificationsPage"
+    ]
+  },
+  "packages/app/features/now-playing-bar-angular": {
+    "missingChildren": [
+      "NowPlayingBar"
+    ]
+  },
+  "packages/app/features/now-playing-bar-react": {
+    "missingChildren": [
+      "NowPlayingBar"
+    ]
+  },
+  "packages/app/features/now-playing-bar-solid": {
+    "missingChildren": [
+      "NowPlayingBar"
+    ]
+  },
+  "packages/app/features/now-playing-bar-svelte": {
+    "missingChildren": [
+      "NowPlayingBar"
+    ]
+  },
+  "packages/app/features/now-playing-bar-vue": {
+    "missingChildren": [
+      "NowPlayingBar"
+    ]
+  },
+  "packages/app/features/nps-distribution-angular": {
+    "missingChildren": [
+      "NpsDistribution"
+    ]
+  },
+  "packages/app/features/nps-distribution-react": {
+    "missingChildren": [
+      "NpsDistribution"
+    ]
+  },
+  "packages/app/features/nps-distribution-solid": {
+    "missingChildren": [
+      "NpsDistribution"
+    ]
+  },
+  "packages/app/features/nps-distribution-svelte": {
+    "missingChildren": [
+      "NpsDistribution"
+    ]
+  },
+  "packages/app/features/nps-distribution-vue": {
+    "missingChildren": [
+      "NpsDistribution"
+    ]
+  },
+  "packages/app/features/oauth-buttons-angular": {
+    "missingChildren": [
+      "OAuthButtons",
+      "OAuthDivider"
+    ]
+  },
+  "packages/app/features/oauth-buttons-react": {
+    "missingChildren": [
+      "OAuthButtons",
+      "OAuthDivider"
+    ]
+  },
+  "packages/app/features/oauth-buttons-solid": {
+    "missingChildren": [
+      "OAuthButtons",
+      "OAuthDivider"
+    ]
+  },
+  "packages/app/features/oauth-buttons-svelte": {
+    "missingChildren": [
+      "OAuthButtons",
+      "OAuthDivider"
+    ]
+  },
+  "packages/app/features/oauth-buttons-vue": {
+    "missingChildren": [
+      "OAuthButtons",
+      "OAuthDivider"
+    ]
+  },
+  "packages/app/features/onboarding-modal-angular": {
+    "missingChildren": [
+      "OnboardingModal"
+    ],
+    "missingClassName": [
+      "OnboardingModal"
+    ]
+  },
+  "packages/app/features/onboarding-modal-react": {
+    "missingChildren": [
+      "OnboardingModal"
+    ],
+    "missingClassName": [
+      "OnboardingModal"
+    ]
+  },
+  "packages/app/features/onboarding-modal-solid": {
+    "missingChildren": [
+      "OnboardingModal"
+    ],
+    "missingClassName": [
+      "OnboardingModal"
+    ]
+  },
+  "packages/app/features/onboarding-modal-svelte": {
+    "missingChildren": [
+      "OnboardingModal"
+    ],
+    "missingClassName": [
+      "OnboardingModal"
+    ]
+  },
+  "packages/app/features/onboarding-modal-vue": {
+    "missingChildren": [
+      "OnboardingModal"
+    ],
+    "missingClassName": [
+      "OnboardingModal"
+    ]
+  },
+  "packages/app/features/order-timeline-angular": {
+    "missingChildren": [
+      "OrderTimeline"
+    ]
+  },
+  "packages/app/features/order-timeline-react": {
+    "missingChildren": [
+      "OrderTimeline"
+    ]
+  },
+  "packages/app/features/order-timeline-solid": {
+    "missingChildren": [
+      "OrderTimeline"
+    ]
+  },
+  "packages/app/features/order-timeline-svelte": {
+    "missingChildren": [
+      "OrderTimeline"
+    ]
+  },
+  "packages/app/features/order-timeline-vue": {
+    "missingChildren": [
+      "OrderTimeline"
+    ]
+  },
+  "packages/app/features/page-chrome-angular": {
+    "missingChildren": [
+      "HeroSection",
+      "PageHeader"
+    ]
+  },
+  "packages/app/features/page-chrome-react": {
+    "missingChildren": [
+      "HeroSection",
+      "PageHeader"
+    ]
+  },
+  "packages/app/features/page-chrome-solid": {
+    "missingChildren": [
+      "HeroSection",
+      "PageHeader"
+    ]
+  },
+  "packages/app/features/page-chrome-svelte": {
+    "missingChildren": [
+      "HeroSection",
+      "PageHeader"
+    ]
+  },
+  "packages/app/features/page-chrome-vue": {
+    "missingChildren": [
+      "HeroSection",
+      "PageHeader"
+    ]
+  },
+  "packages/app/features/pagination-bar-angular": {
+    "missingChildren": [
+      "PaginationBar"
+    ]
+  },
+  "packages/app/features/pagination-bar-react": {
+    "missingChildren": [
+      "PaginationBar"
+    ]
+  },
+  "packages/app/features/pagination-bar-solid": {
+    "missingChildren": [
+      "PaginationBar"
+    ]
+  },
+  "packages/app/features/pagination-bar-svelte": {
+    "missingChildren": [
+      "PaginationBar"
+    ]
+  },
+  "packages/app/features/pagination-bar-vue": {
+    "missingChildren": [
+      "PaginationBar"
+    ]
+  },
+  "packages/app/features/password-generator-angular": {
+    "missingChildren": [
+      "PasswordGenerator"
+    ]
+  },
+  "packages/app/features/password-generator-react": {
+    "missingChildren": [
+      "PasswordGenerator"
+    ]
+  },
+  "packages/app/features/password-generator-solid": {
+    "missingChildren": [
+      "PasswordGenerator"
+    ]
+  },
+  "packages/app/features/password-generator-svelte": {
+    "missingChildren": [
+      "PasswordGenerator"
+    ]
+  },
+  "packages/app/features/password-generator-vue": {
+    "missingChildren": [
+      "PasswordGenerator"
+    ]
+  },
+  "packages/app/features/password-strength-meter-angular": {
+    "missingChildren": [
+      "PasswordStrengthMeter"
+    ]
+  },
+  "packages/app/features/password-strength-meter-react": {
+    "missingChildren": [
+      "PasswordStrengthMeter"
+    ]
+  },
+  "packages/app/features/password-strength-meter-solid": {
+    "missingChildren": [
+      "PasswordStrengthMeter"
+    ]
+  },
+  "packages/app/features/password-strength-meter-svelte": {
+    "missingChildren": [
+      "PasswordStrengthMeter"
+    ]
+  },
+  "packages/app/features/password-strength-meter-vue": {
+    "missingChildren": [
+      "PasswordStrengthMeter"
+    ]
+  },
+  "packages/app/features/photo-lightbox-angular": {
+    "missingChildren": [
+      "PhotoLightbox"
+    ],
+    "missingClassName": [
+      "PhotoLightbox"
+    ]
+  },
+  "packages/app/features/photo-lightbox-react": {
+    "missingChildren": [
+      "PhotoLightbox"
+    ],
+    "missingClassName": [
+      "PhotoLightbox"
+    ]
+  },
+  "packages/app/features/photo-lightbox-solid": {
+    "missingChildren": [
+      "PhotoLightbox"
+    ],
+    "missingClassName": [
+      "PhotoLightbox"
+    ]
+  },
+  "packages/app/features/photo-lightbox-svelte": {
+    "missingChildren": [
+      "PhotoLightbox"
+    ],
+    "missingClassName": [
+      "PhotoLightbox"
+    ]
+  },
+  "packages/app/features/photo-lightbox-vue": {
+    "missingChildren": [
+      "PhotoLightbox"
+    ],
+    "missingClassName": [
+      "PhotoLightbox"
+    ]
+  },
+  "packages/app/features/piano-roll-react": {
+    "missingChildren": [
+      "PianoRoll"
+    ]
+  },
+  "packages/app/features/plan-updated-page-angular": {
+    "missingChildren": [
+      "PlanUpdated"
+    ],
+    "missingClassName": [
+      "PlanUpdated"
+    ]
+  },
+  "packages/app/features/plan-updated-page-react": {
+    "missingChildren": [
+      "PlanUpdated"
+    ],
+    "missingClassName": [
+      "PlanUpdated"
+    ]
+  },
+  "packages/app/features/plan-updated-page-solid": {
+    "missingChildren": [
+      "PlanUpdated"
+    ],
+    "missingClassName": [
+      "PlanUpdated"
+    ]
+  },
+  "packages/app/features/plan-updated-page-svelte": {
+    "missingChildren": [
+      "PlanUpdated"
+    ],
+    "missingClassName": [
+      "PlanUpdated"
+    ]
+  },
+  "packages/app/features/plan-updated-page-vue": {
+    "missingChildren": [
+      "PlanUpdated"
+    ],
+    "missingClassName": [
+      "PlanUpdated"
+    ]
+  },
+  "packages/app/features/presence-indicator-angular": {
+    "missingChildren": [
+      "PresenceDot"
+    ]
+  },
+  "packages/app/features/presence-indicator-react": {
+    "missingChildren": [
+      "PresenceDot"
+    ]
+  },
+  "packages/app/features/presence-indicator-solid": {
+    "missingChildren": [
+      "PresenceDot"
+    ]
+  },
+  "packages/app/features/presence-indicator-svelte": {
+    "missingChildren": [
+      "PresenceDot"
+    ]
+  },
+  "packages/app/features/presence-indicator-vue": {
+    "missingChildren": [
+      "PresenceDot"
+    ]
+  },
+  "packages/app/features/price-range-slider-angular": {
+    "missingChildren": [
+      "PriceRangeSlider"
+    ]
+  },
+  "packages/app/features/price-range-slider-react": {
+    "missingChildren": [
+      "PriceRangeSlider"
+    ]
+  },
+  "packages/app/features/price-range-slider-solid": {
+    "missingChildren": [
+      "PriceRangeSlider"
+    ]
+  },
+  "packages/app/features/price-range-slider-svelte": {
+    "missingChildren": [
+      "PriceRangeSlider"
+    ]
+  },
+  "packages/app/features/price-range-slider-vue": {
+    "missingChildren": [
+      "PriceRangeSlider"
+    ]
+  },
+  "packages/app/features/pricing-page-angular": {
+    "missingChildren": [
+      "PlanUpdatedPage",
+      "PricingPage"
+    ]
+  },
+  "packages/app/features/pricing-page-react": {
+    "missingChildren": [
+      "PlanUpdatedPage",
+      "PricingPage"
+    ]
+  },
+  "packages/app/features/pricing-page-solid": {
+    "missingChildren": [
+      "PlanUpdatedPage",
+      "PricingPage"
+    ]
+  },
+  "packages/app/features/pricing-page-svelte": {
+    "missingChildren": [
+      "PlanUpdatedPage",
+      "PricingPage"
+    ]
+  },
+  "packages/app/features/pricing-page-vue": {
+    "missingChildren": [
+      "PlanUpdatedPage",
+      "PricingPage"
+    ]
+  },
+  "packages/app/features/pricing-table-angular": {
+    "missingChildren": [
+      "PricingTable"
+    ]
+  },
+  "packages/app/features/pricing-table-react": {
+    "missingChildren": [
+      "PricingTable"
+    ]
+  },
+  "packages/app/features/pricing-table-solid": {
+    "missingChildren": [
+      "PricingTable"
+    ]
+  },
+  "packages/app/features/pricing-table-svelte": {
+    "missingChildren": [
+      "PricingTable"
+    ]
+  },
+  "packages/app/features/pricing-table-vue": {
+    "missingChildren": [
+      "PricingTable"
+    ]
+  },
+  "packages/app/features/progress-bar-angular": {
+    "missingChildren": [
+      "ProgressBar"
+    ]
+  },
+  "packages/app/features/progress-bar-react": {
+    "missingChildren": [
+      "ProgressBar"
+    ]
+  },
+  "packages/app/features/progress-bar-solid": {
+    "missingChildren": [
+      "ProgressBar"
+    ]
+  },
+  "packages/app/features/progress-bar-svelte": {
+    "missingChildren": [
+      "ProgressBar"
+    ]
+  },
+  "packages/app/features/progress-bar-vue": {
+    "missingChildren": [
+      "ProgressBar"
+    ]
+  },
+  "packages/app/features/progress-rings-angular": {
+    "missingChildren": [
+      "ProgressRings"
+    ]
+  },
+  "packages/app/features/progress-rings-react": {
+    "missingChildren": [
+      "ProgressRings"
+    ]
+  },
+  "packages/app/features/progress-rings-solid": {
+    "missingChildren": [
+      "ProgressRings"
+    ]
+  },
+  "packages/app/features/progress-rings-svelte": {
+    "missingChildren": [
+      "ProgressRings"
+    ]
+  },
+  "packages/app/features/progress-rings-vue": {
+    "missingChildren": [
+      "ProgressRings"
+    ]
+  },
+  "packages/app/features/qr-code-angular": {
+    "missingChildren": [
+      "QrCode"
+    ]
+  },
+  "packages/app/features/qr-code-react": {
+    "missingChildren": [
+      "QrCode"
+    ]
+  },
+  "packages/app/features/qr-code-solid": {
+    "missingChildren": [
+      "QrCode"
+    ]
+  },
+  "packages/app/features/qr-code-svelte": {
+    "missingChildren": [
+      "QrCode"
+    ]
+  },
+  "packages/app/features/qr-code-vue": {
+    "missingChildren": [
+      "QrCode"
+    ]
+  },
+  "packages/app/features/query-angular": {
+    "missingChildren": [
+      "QueryContent"
+    ],
+    "missingClassName": [
+      "QueryContent"
+    ]
+  },
+  "packages/app/features/query-react": {
+    "missingChildren": [
+      "QueryContent"
+    ],
+    "missingClassName": [
+      "QueryContent"
+    ]
+  },
+  "packages/app/features/query-solid": {
+    "missingChildren": [
+      "QueryContent"
+    ],
+    "missingClassName": [
+      "QueryContent"
+    ]
+  },
+  "packages/app/features/query-svelte": {
+    "missingClassName": [
+      "QueryContent"
+    ]
+  },
+  "packages/app/features/quiz-card-angular": {
+    "missingChildren": [
+      "QuizCard"
+    ]
+  },
+  "packages/app/features/quiz-card-react": {
+    "missingChildren": [
+      "QuizCard"
+    ]
+  },
+  "packages/app/features/quiz-card-solid": {
+    "missingChildren": [
+      "QuizCard"
+    ]
+  },
+  "packages/app/features/quiz-card-svelte": {
+    "missingChildren": [
+      "QuizCard"
+    ]
+  },
+  "packages/app/features/quiz-card-vue": {
+    "missingChildren": [
+      "QuizCard"
+    ]
+  },
+  "packages/app/features/rating-display-angular": {
+    "missingChildren": [
+      "RatingDisplay"
+    ]
+  },
+  "packages/app/features/rating-display-react": {
+    "missingChildren": [
+      "RatingDisplay"
+    ]
+  },
+  "packages/app/features/rating-display-solid": {
+    "missingChildren": [
+      "RatingDisplay"
+    ]
+  },
+  "packages/app/features/rating-display-svelte": {
+    "missingChildren": [
+      "RatingDisplay"
+    ]
+  },
+  "packages/app/features/rating-display-vue": {
+    "missingChildren": [
+      "RatingDisplay"
+    ]
+  },
+  "packages/app/features/rating-form-angular": {
+    "missingChildren": [
+      "RatingForm"
+    ]
+  },
+  "packages/app/features/rating-form-react": {
+    "missingChildren": [
+      "RatingForm"
+    ]
+  },
+  "packages/app/features/rating-form-solid": {
+    "missingChildren": [
+      "RatingForm"
+    ]
+  },
+  "packages/app/features/rating-form-svelte": {
+    "missingChildren": [
+      "RatingForm"
+    ]
+  },
+  "packages/app/features/rating-form-vue": {
+    "missingChildren": [
+      "RatingForm"
+    ]
+  },
+  "packages/app/features/reading-progress-bar-angular": {
+    "missingChildren": [
+      "ReadingProgressBar"
+    ]
+  },
+  "packages/app/features/reading-progress-bar-react": {
+    "missingChildren": [
+      "ReadingProgressBar"
+    ]
+  },
+  "packages/app/features/reading-progress-bar-solid": {
+    "missingChildren": [
+      "ReadingProgressBar"
+    ]
+  },
+  "packages/app/features/reading-progress-bar-svelte": {
+    "missingChildren": [
+      "ReadingProgressBar"
+    ]
+  },
+  "packages/app/features/reading-progress-bar-vue": {
+    "missingChildren": [
+      "ReadingProgressBar"
+    ]
+  },
+  "packages/app/features/related-items-card-angular": {
+    "missingChildren": [
+      "RelatedItemsCard"
+    ]
+  },
+  "packages/app/features/related-items-card-react": {
+    "missingChildren": [
+      "RelatedItemsCard"
+    ]
+  },
+  "packages/app/features/related-items-card-solid": {
+    "missingChildren": [
+      "RelatedItemsCard"
+    ]
+  },
+  "packages/app/features/related-items-card-svelte": {
+    "missingChildren": [
+      "RelatedItemsCard"
+    ]
+  },
+  "packages/app/features/related-items-card-vue": {
+    "missingChildren": [
+      "RelatedItemsCard"
+    ]
+  },
+  "packages/app/features/relative-time-angular": {
+    "missingChildren": [
+      "RelativeTime"
+    ]
+  },
+  "packages/app/features/relative-time-react": {
+    "missingChildren": [
+      "RelativeTime"
+    ]
+  },
+  "packages/app/features/relative-time-solid": {
+    "missingChildren": [
+      "RelativeTime"
+    ]
+  },
+  "packages/app/features/relative-time-svelte": {
+    "missingChildren": [
+      "RelativeTime"
+    ]
+  },
+  "packages/app/features/relative-time-vue": {
+    "missingChildren": [
+      "RelativeTime"
+    ]
+  },
+  "packages/app/features/reorderable-list-angular": {
+    "missingChildren": [
+      "ReorderableList"
+    ]
+  },
+  "packages/app/features/reorderable-list-react": {
+    "missingChildren": [
+      "ReorderableList"
+    ]
+  },
+  "packages/app/features/reorderable-list-solid": {
+    "missingChildren": [
+      "ReorderableList"
+    ]
+  },
+  "packages/app/features/reorderable-list-svelte": {
+    "missingChildren": [
+      "ReorderableList"
+    ]
+  },
+  "packages/app/features/reorderable-list-vue": {
+    "missingChildren": [
+      "ReorderableList"
+    ]
+  },
+  "packages/app/features/reputation-badge-angular": {
+    "missingChildren": [
+      "BadgeShelf",
+      "ReputationBadge"
+    ]
+  },
+  "packages/app/features/reputation-badge-react": {
+    "missingChildren": [
+      "BadgeShelf",
+      "ReputationBadge"
+    ]
+  },
+  "packages/app/features/reputation-badge-solid": {
+    "missingChildren": [
+      "BadgeShelf",
+      "ReputationBadge"
+    ]
+  },
+  "packages/app/features/reputation-badge-svelte": {
+    "missingChildren": [
+      "BadgeShelf",
+      "ReputationBadge"
+    ]
+  },
+  "packages/app/features/reputation-badge-vue": {
+    "missingChildren": [
+      "BadgeShelf",
+      "ReputationBadge"
+    ]
+  },
+  "packages/app/features/rule-builder-react": {
+    "missingChildren": [
+      "RuleBuilder"
+    ]
+  },
+  "packages/app/features/rule-builder-solid": {
+    "missingChildren": [
+      "RuleBuilder"
+    ]
+  },
+  "packages/app/features/rule-builder-svelte": {
+    "missingChildren": [
+      "RuleBuilder"
+    ]
+  },
+  "packages/app/features/rule-builder-vue": {
+    "missingChildren": [
+      "RuleBuilder"
+    ]
+  },
+  "packages/app/features/safe-link-vue": {
+    "missingChildren": [
+      "SafeLink"
+    ]
+  },
+  "packages/app/features/search-autocomplete-angular": {
+    "missingChildren": [
+      "SearchAutocomplete"
+    ]
+  },
+  "packages/app/features/search-autocomplete-react": {
+    "missingChildren": [
+      "SearchAutocomplete"
+    ]
+  },
+  "packages/app/features/search-autocomplete-solid": {
+    "missingChildren": [
+      "SearchAutocomplete"
+    ]
+  },
+  "packages/app/features/search-autocomplete-svelte": {
+    "missingChildren": [
+      "SearchAutocomplete"
+    ]
+  },
+  "packages/app/features/search-autocomplete-vue": {
+    "missingChildren": [
+      "SearchAutocomplete"
+    ]
+  },
+  "packages/app/features/search-ui-angular": {
+    "missingChildren": [
+      "Highlight",
+      "QuickSearchDialog",
+      "SearchBox",
+      "SearchResults"
+    ],
+    "missingClassName": [
+      "QuickSearchDialog"
+    ]
+  },
+  "packages/app/features/search-ui-react": {
+    "missingChildren": [
+      "Highlight",
+      "QuickSearchDialog",
+      "SearchBox",
+      "SearchResults"
+    ],
+    "missingClassName": [
+      "QuickSearchDialog"
+    ]
+  },
+  "packages/app/features/search-ui-solid": {
+    "missingChildren": [
+      "Highlight",
+      "QuickSearchDialog",
+      "SearchBox",
+      "SearchResults"
+    ],
+    "missingClassName": [
+      "QuickSearchDialog"
+    ]
+  },
+  "packages/app/features/search-ui-svelte": {
+    "missingChildren": [
+      "Highlight",
+      "QuickSearchDialog",
+      "SearchBox",
+      "SearchResults"
+    ],
+    "missingClassName": [
+      "QuickSearchDialog"
+    ]
+  },
+  "packages/app/features/search-ui-vue": {
+    "missingChildren": [
+      "Highlight",
+      "QuickSearchDialog",
+      "SearchBox",
+      "SearchResults"
+    ],
+    "missingClassName": [
+      "QuickSearchDialog"
+    ]
+  },
+  "packages/app/features/secret-row-angular": {
+    "missingChildren": [
+      "SecretRow"
+    ]
+  },
+  "packages/app/features/secret-row-react": {
+    "missingChildren": [
+      "SecretRow"
+    ]
+  },
+  "packages/app/features/secret-row-solid": {
+    "missingChildren": [
+      "SecretRow"
+    ]
+  },
+  "packages/app/features/secret-row-svelte": {
+    "missingChildren": [
+      "SecretRow"
+    ]
+  },
+  "packages/app/features/secret-row-vue": {
+    "missingChildren": [
+      "SecretRow"
+    ]
+  },
+  "packages/app/features/settings-actions-bar-angular": {
+    "missingChildren": [
+      "SettingsActionsBar"
+    ]
+  },
+  "packages/app/features/settings-actions-bar-react": {
+    "missingChildren": [
+      "SettingsActionsBar"
+    ]
+  },
+  "packages/app/features/settings-actions-bar-solid": {
+    "missingChildren": [
+      "SettingsActionsBar"
+    ]
+  },
+  "packages/app/features/settings-actions-bar-svelte": {
+    "missingChildren": [
+      "SettingsActionsBar"
+    ]
+  },
+  "packages/app/features/settings-actions-bar-vue": {
+    "missingChildren": [
+      "SettingsActionsBar"
+    ]
+  },
+  "packages/app/features/settings-container-angular": {
+    "missingChildren": [
+      "SettingsSidebar"
+    ]
+  },
+  "packages/app/features/settings-container-react": {
+    "missingChildren": [
+      "SettingsSidebar"
+    ]
+  },
+  "packages/app/features/settings-container-solid": {
+    "missingChildren": [
+      "SettingsSidebar"
+    ]
+  },
+  "packages/app/features/settings-container-svelte": {
+    "missingChildren": [
+      "SettingsSidebar"
+    ]
+  },
+  "packages/app/features/settings-container-vue": {
+    "missingChildren": [
+      "SettingsSidebar"
+    ]
+  },
+  "packages/app/features/settings-panel-angular": {
+    "missingChildren": [
+      "AccountSection",
+      "AppearanceSection",
+      "AuthSection",
+      "BillingSection",
+      "DevicesSection",
+      "LogOutDeleteSection",
+      "ThisDeviceSection",
+      "TiersUpgradeSection"
+    ],
+    "missingClassName": [
+      "AccountSection",
+      "AppearanceSection",
+      "AuthSection",
+      "BillingSection",
+      "DevicesSection",
+      "LogOutDeleteSection",
+      "SettingsContainer",
+      "ThisDeviceSection",
+      "TiersUpgradeSection"
+    ]
+  },
+  "packages/app/features/settings-panel-react": {
+    "missingChildren": [
+      "AccountSection",
+      "AppearanceSection",
+      "AuthSection",
+      "BillingSection",
+      "DevicesSection",
+      "LogOutDeleteSection",
+      "ThisDeviceSection",
+      "TiersUpgradeSection"
+    ],
+    "missingClassName": [
+      "AccountSection",
+      "AppearanceSection",
+      "AuthSection",
+      "BillingSection",
+      "DevicesSection",
+      "LogOutDeleteSection",
+      "SettingsContainer",
+      "ThisDeviceSection",
+      "TiersUpgradeSection"
+    ]
+  },
+  "packages/app/features/settings-panel-solid": {
+    "missingChildren": [
+      "AccountSection",
+      "AppearanceSection",
+      "AuthSection",
+      "BillingSection",
+      "DevicesSection",
+      "LogOutDeleteSection",
+      "ThisDeviceSection",
+      "TiersUpgradeSection"
+    ],
+    "missingClassName": [
+      "AccountSection",
+      "AppearanceSection",
+      "AuthSection",
+      "BillingSection",
+      "DevicesSection",
+      "LogOutDeleteSection",
+      "SettingsContainer",
+      "ThisDeviceSection",
+      "TiersUpgradeSection"
+    ]
+  },
+  "packages/app/features/settings-panel-svelte": {
+    "missingChildren": [
+      "AccountSection",
+      "AppearanceSection",
+      "AuthSection",
+      "BillingSection",
+      "DevicesSection",
+      "LogOutDeleteSection",
+      "ThisDeviceSection",
+      "TiersUpgradeSection"
+    ],
+    "missingClassName": [
+      "AppearanceSection",
+      "AuthSection",
+      "BillingSection",
+      "DevicesSection",
+      "LogOutDeleteSection",
+      "SettingsContainer",
+      "ThisDeviceSection",
+      "TiersUpgradeSection"
+    ]
+  },
+  "packages/app/features/settings-panel-vue": {
+    "missingChildren": [
+      "AccountSection",
+      "AppearanceSection",
+      "AuthSection",
+      "BillingSection",
+      "DevicesSection",
+      "LogOutDeleteSection",
+      "ThisDeviceSection",
+      "TiersUpgradeSection"
+    ],
+    "missingClassName": [
+      "AccountSection",
+      "AppearanceSection",
+      "AuthSection",
+      "BillingSection",
+      "DevicesSection",
+      "LogOutDeleteSection",
+      "SettingsContainer",
+      "ThisDeviceSection",
+      "TiersUpgradeSection"
+    ]
+  },
+  "packages/app/features/share-link-card-angular": {
+    "missingChildren": [
+      "ShareLinkCard"
+    ]
+  },
+  "packages/app/features/share-link-card-react": {
+    "missingChildren": [
+      "ShareLinkCard"
+    ]
+  },
+  "packages/app/features/share-link-card-solid": {
+    "missingChildren": [
+      "ShareLinkCard"
+    ]
+  },
+  "packages/app/features/share-link-card-svelte": {
+    "missingChildren": [
+      "ShareLinkCard"
+    ]
+  },
+  "packages/app/features/share-link-card-vue": {
+    "missingChildren": [
+      "ShareLinkCard"
+    ]
+  },
+  "packages/app/features/social-share-buttons-angular": {
+    "missingChildren": [
+      "SocialShareButtons"
+    ]
+  },
+  "packages/app/features/social-share-buttons-react": {
+    "missingChildren": [
+      "SocialShareButtons"
+    ]
+  },
+  "packages/app/features/social-share-buttons-solid": {
+    "missingChildren": [
+      "SocialShareButtons"
+    ]
+  },
+  "packages/app/features/social-share-buttons-svelte": {
+    "missingChildren": [
+      "SocialShareButtons"
+    ]
+  },
+  "packages/app/features/social-share-buttons-vue": {
+    "missingChildren": [
+      "SocialShareButtons"
+    ]
+  },
+  "packages/app/features/sort-picker-angular": {
+    "missingChildren": [
+      "SortPicker"
+    ]
+  },
+  "packages/app/features/sort-picker-react": {
+    "missingChildren": [
+      "SortPicker"
+    ]
+  },
+  "packages/app/features/sort-picker-solid": {
+    "missingChildren": [
+      "SortPicker"
+    ]
+  },
+  "packages/app/features/sort-picker-svelte": {
+    "missingChildren": [
+      "SortPicker"
+    ]
+  },
+  "packages/app/features/sort-picker-vue": {
+    "missingChildren": [
+      "SortPicker"
+    ]
+  },
+  "packages/app/features/sparkline-angular": {
+    "missingChildren": [
+      "Sparkline"
+    ]
+  },
+  "packages/app/features/sparkline-react": {
+    "missingChildren": [
+      "Sparkline"
+    ]
+  },
+  "packages/app/features/sparkline-solid": {
+    "missingChildren": [
+      "Sparkline"
+    ]
+  },
+  "packages/app/features/sparkline-svelte": {
+    "missingChildren": [
+      "Sparkline"
+    ]
+  },
+  "packages/app/features/sparkline-vue": {
+    "missingChildren": [
+      "Sparkline"
+    ]
+  },
+  "packages/app/features/spreadsheet-grid-angular": {
+    "missingChildren": [
+      "SpreadsheetGrid"
+    ],
+    "missingClassName": [
+      "SpreadsheetGrid"
+    ]
+  },
+  "packages/app/features/spreadsheet-grid-react": {
+    "missingChildren": [
+      "SpreadsheetGrid"
+    ],
+    "missingClassName": [
+      "SpreadsheetGrid"
+    ]
+  },
+  "packages/app/features/spreadsheet-grid-solid": {
+    "missingChildren": [
+      "SpreadsheetGrid"
+    ],
+    "missingClassName": [
+      "SpreadsheetGrid"
+    ]
+  },
+  "packages/app/features/spreadsheet-grid-svelte": {
+    "missingChildren": [
+      "SpreadsheetGrid"
+    ]
+  },
+  "packages/app/features/spreadsheet-grid-vue": {
+    "missingChildren": [
+      "SpreadsheetGrid"
+    ],
+    "missingClassName": [
+      "SpreadsheetGrid"
+    ]
+  },
+  "packages/app/features/stage-timeline-angular": {
+    "missingChildren": [
+      "StageTimeline"
+    ]
+  },
+  "packages/app/features/stage-timeline-react": {
+    "missingChildren": [
+      "StageTimeline"
+    ]
+  },
+  "packages/app/features/stage-timeline-solid": {
+    "missingChildren": [
+      "StageTimeline"
+    ]
+  },
+  "packages/app/features/stage-timeline-svelte": {
+    "missingChildren": [
+      "StageTimeline"
+    ]
+  },
+  "packages/app/features/stage-timeline-vue": {
+    "missingChildren": [
+      "StageTimeline"
+    ]
+  },
+  "packages/app/features/status-summary-angular": {
+    "missingChildren": [
+      "StatusSummary"
+    ]
+  },
+  "packages/app/features/status-summary-react": {
+    "missingChildren": [
+      "StatusSummary"
+    ]
+  },
+  "packages/app/features/status-summary-solid": {
+    "missingChildren": [
+      "StatusSummary"
+    ]
+  },
+  "packages/app/features/status-summary-svelte": {
+    "missingChildren": [
+      "StatusSummary"
+    ]
+  },
+  "packages/app/features/status-summary-vue": {
+    "missingChildren": [
+      "StatusSummary"
+    ]
+  },
+  "packages/app/features/status-timeline-angular": {
+    "missingChildren": [
+      "StatusTimeline"
+    ]
+  },
+  "packages/app/features/status-timeline-react": {
+    "missingChildren": [
+      "StatusTimeline"
+    ]
+  },
+  "packages/app/features/status-timeline-solid": {
+    "missingChildren": [
+      "StatusTimeline"
+    ]
+  },
+  "packages/app/features/status-timeline-svelte": {
+    "missingChildren": [
+      "StatusTimeline"
+    ]
+  },
+  "packages/app/features/status-timeline-vue": {
+    "missingChildren": [
+      "StatusTimeline"
+    ]
+  },
+  "packages/app/features/stepper-angular": {
+    "missingChildren": [
+      "Stepper"
+    ]
+  },
+  "packages/app/features/stepper-react": {
+    "missingChildren": [
+      "Stepper"
+    ]
+  },
+  "packages/app/features/stepper-solid": {
+    "missingChildren": [
+      "Stepper"
+    ]
+  },
+  "packages/app/features/stepper-svelte": {
+    "missingChildren": [
+      "Stepper"
+    ]
+  },
+  "packages/app/features/stepper-vue": {
+    "missingChildren": [
+      "Stepper"
+    ]
+  },
+  "packages/app/features/storefront-chrome-angular": {
+    "missingChildren": [
+      "StorefrontAnnouncementBar",
+      "StorefrontFooter",
+      "StorefrontTopNav"
+    ]
+  },
+  "packages/app/features/storefront-chrome-react": {
+    "missingChildren": [
+      "StorefrontAnnouncementBar",
+      "StorefrontFooter",
+      "StorefrontTopNav"
+    ]
+  },
+  "packages/app/features/storefront-chrome-solid": {
+    "missingChildren": [
+      "StorefrontAnnouncementBar",
+      "StorefrontFooter",
+      "StorefrontTopNav"
+    ]
+  },
+  "packages/app/features/storefront-chrome-svelte": {
+    "missingChildren": [
+      "StorefrontAnnouncementBar",
+      "StorefrontFooter",
+      "StorefrontTopNav"
+    ]
+  },
+  "packages/app/features/storefront-chrome-vue": {
+    "missingChildren": [
+      "StorefrontAnnouncementBar",
+      "StorefrontFooter",
+      "StorefrontTopNav"
+    ]
+  },
+  "packages/app/features/subscription-plan-card-angular": {
+    "missingChildren": [
+      "SubscriptionPlanCard"
+    ]
+  },
+  "packages/app/features/subscription-plan-card-react": {
+    "missingChildren": [
+      "SubscriptionPlanCard"
+    ]
+  },
+  "packages/app/features/subscription-plan-card-solid": {
+    "missingChildren": [
+      "SubscriptionPlanCard"
+    ]
+  },
+  "packages/app/features/subscription-plan-card-svelte": {
+    "missingChildren": [
+      "SubscriptionPlanCard"
+    ]
+  },
+  "packages/app/features/subscription-plan-card-vue": {
+    "missingChildren": [
+      "SubscriptionPlanCard"
+    ]
+  },
+  "packages/app/features/survey-question-angular": {
+    "missingChildren": [
+      "SurveyQuestion"
+    ]
+  },
+  "packages/app/features/survey-question-react": {
+    "missingChildren": [
+      "SurveyQuestion"
+    ]
+  },
+  "packages/app/features/survey-question-solid": {
+    "missingChildren": [
+      "SurveyQuestion"
+    ]
+  },
+  "packages/app/features/survey-question-svelte": {
+    "missingChildren": [
+      "SurveyQuestion"
+    ]
+  },
+  "packages/app/features/survey-question-vue": {
+    "missingChildren": [
+      "SurveyQuestion"
+    ]
+  },
+  "packages/app/features/tab-filter-angular": {
+    "missingChildren": [
+      "TabFilter"
+    ]
+  },
+  "packages/app/features/tab-filter-react": {
+    "missingChildren": [
+      "TabFilter"
+    ]
+  },
+  "packages/app/features/tab-filter-solid": {
+    "missingChildren": [
+      "TabFilter"
+    ]
+  },
+  "packages/app/features/tab-filter-svelte": {
+    "missingChildren": [
+      "TabFilter"
+    ]
+  },
+  "packages/app/features/tab-filter-vue": {
+    "missingChildren": [
+      "TabFilter"
+    ]
+  },
+  "packages/app/features/tag-input-angular": {
+    "missingChildren": [
+      "TagInput",
+      "TagList"
+    ]
+  },
+  "packages/app/features/tag-input-react": {
+    "missingChildren": [
+      "TagInput",
+      "TagList"
+    ]
+  },
+  "packages/app/features/tag-input-solid": {
+    "missingChildren": [
+      "TagInput",
+      "TagList"
+    ]
+  },
+  "packages/app/features/tag-input-svelte": {
+    "missingChildren": [
+      "TagInput",
+      "TagList"
+    ]
+  },
+  "packages/app/features/tag-input-vue": {
+    "missingChildren": [
+      "TagInput",
+      "TagList"
+    ]
+  },
+  "packages/app/features/thread-tree-react": {
+    "missingChildren": [
+      "ThreadTree"
+    ]
+  },
+  "packages/app/features/three-viewer-angular": {
+    "missingChildren": [
+      "ThreeViewer"
+    ]
+  },
+  "packages/app/features/three-viewer-react": {
+    "missingChildren": [
+      "ThreeViewer"
+    ]
+  },
+  "packages/app/features/three-viewer-solid": {
+    "missingChildren": [
+      "ThreeViewer"
+    ]
+  },
+  "packages/app/features/three-viewer-svelte": {
+    "missingChildren": [
+      "ThreeViewer"
+    ]
+  },
+  "packages/app/features/three-viewer-vue": {
+    "missingChildren": [
+      "ThreeViewer"
+    ]
+  },
+  "packages/app/features/ticker-row-angular": {
+    "missingChildren": [
+      "TickerRow"
+    ]
+  },
+  "packages/app/features/ticker-row-react": {
+    "missingChildren": [
+      "TickerRow"
+    ]
+  },
+  "packages/app/features/ticker-row-solid": {
+    "missingChildren": [
+      "TickerRow"
+    ]
+  },
+  "packages/app/features/ticker-row-svelte": {
+    "missingChildren": [
+      "TickerRow"
+    ]
+  },
+  "packages/app/features/ticker-row-vue": {
+    "missingChildren": [
+      "TickerRow"
+    ]
+  },
+  "packages/app/features/time-slot-picker-angular": {
+    "missingChildren": [
+      "TimeSlotPicker"
+    ]
+  },
+  "packages/app/features/time-slot-picker-react": {
+    "missingChildren": [
+      "TimeSlotPicker"
+    ]
+  },
+  "packages/app/features/time-slot-picker-solid": {
+    "missingChildren": [
+      "TimeSlotPicker"
+    ]
+  },
+  "packages/app/features/time-slot-picker-svelte": {
+    "missingChildren": [
+      "TimeSlotPicker"
+    ]
+  },
+  "packages/app/features/time-slot-picker-vue": {
+    "missingChildren": [
+      "TimeSlotPicker"
+    ]
+  },
+  "packages/app/features/timeline-angular": {
+    "missingChildren": [
+      "Timeline",
+      "TimelineEvent",
+      "TimelineRail"
+    ]
+  },
+  "packages/app/features/timeline-react": {
+    "missingChildren": [
+      "Timeline",
+      "TimelineEvent",
+      "TimelineRail"
+    ]
+  },
+  "packages/app/features/timeline-solid": {
+    "missingChildren": [
+      "Timeline",
+      "TimelineEvent",
+      "TimelineRail"
+    ]
+  },
+  "packages/app/features/timeline-svelte": {
+    "missingChildren": [
+      "Timeline",
+      "TimelineEvent",
+      "TimelineRail"
+    ]
+  },
+  "packages/app/features/timeline-vue": {
+    "missingChildren": [
+      "Timeline",
+      "TimelineEvent",
+      "TimelineRail"
+    ]
+  },
+  "packages/app/features/trace-waterfall-angular": {
+    "missingChildren": [
+      "TraceWaterfall"
+    ]
+  },
+  "packages/app/features/trace-waterfall-react": {
+    "missingChildren": [
+      "TraceWaterfall"
+    ]
+  },
+  "packages/app/features/trace-waterfall-solid": {
+    "missingChildren": [
+      "TraceWaterfall"
+    ]
+  },
+  "packages/app/features/trace-waterfall-svelte": {
+    "missingChildren": [
+      "TraceWaterfall"
+    ]
+  },
+  "packages/app/features/trace-waterfall-vue": {
+    "missingChildren": [
+      "TraceWaterfall"
+    ]
+  },
+  "packages/app/features/track-lane-react": {
+    "missingChildren": [
+      "TrackLane"
+    ]
+  },
+  "packages/app/features/transactions-table-angular": {
+    "missingChildren": [
+      "TransactionsTable"
+    ]
+  },
+  "packages/app/features/transactions-table-react": {
+    "missingChildren": [
+      "TransactionsTable"
+    ]
+  },
+  "packages/app/features/transactions-table-solid": {
+    "missingChildren": [
+      "TransactionsTable"
+    ]
+  },
+  "packages/app/features/transactions-table-svelte": {
+    "missingChildren": [
+      "TransactionsTable"
+    ]
+  },
+  "packages/app/features/transactions-table-vue": {
+    "missingChildren": [
+      "TransactionsTable"
+    ]
+  },
+  "packages/app/features/trend-chip-angular": {
+    "missingChildren": [
+      "TrendChip"
+    ]
+  },
+  "packages/app/features/trend-chip-react": {
+    "missingChildren": [
+      "TrendChip"
+    ]
+  },
+  "packages/app/features/trend-chip-solid": {
+    "missingChildren": [
+      "TrendChip"
+    ]
+  },
+  "packages/app/features/trend-chip-svelte": {
+    "missingChildren": [
+      "TrendChip"
+    ]
+  },
+  "packages/app/features/trend-chip-vue": {
+    "missingChildren": [
+      "TrendChip"
+    ]
+  },
+  "packages/app/features/typing-indicator-angular": {
+    "missingChildren": [
+      "TypingIndicator"
+    ]
+  },
+  "packages/app/features/typing-indicator-react": {
+    "missingChildren": [
+      "TypingIndicator"
+    ]
+  },
+  "packages/app/features/typing-indicator-solid": {
+    "missingChildren": [
+      "TypingIndicator"
+    ]
+  },
+  "packages/app/features/typing-indicator-svelte": {
+    "missingChildren": [
+      "TypingIndicator"
+    ]
+  },
+  "packages/app/features/typing-indicator-vue": {
+    "missingChildren": [
+      "TypingIndicator"
+    ]
+  },
+  "packages/app/features/vendor-card-angular": {
+    "missingChildren": [
+      "VendorCard"
+    ]
+  },
+  "packages/app/features/vendor-card-react": {
+    "missingChildren": [
+      "VendorCard"
+    ]
+  },
+  "packages/app/features/vendor-card-solid": {
+    "missingChildren": [
+      "VendorCard"
+    ]
+  },
+  "packages/app/features/vendor-card-svelte": {
+    "missingChildren": [
+      "VendorCard"
+    ]
+  },
+  "packages/app/features/vendor-card-vue": {
+    "missingChildren": [
+      "VendorCard"
+    ]
+  },
+  "packages/app/features/video-call-controls-angular": {
+    "missingChildren": [
+      "ParticipantTile",
+      "VideoCallControls"
+    ]
+  },
+  "packages/app/features/video-call-controls-react": {
+    "missingChildren": [
+      "ParticipantTile",
+      "VideoCallControls"
+    ]
+  },
+  "packages/app/features/video-call-controls-solid": {
+    "missingChildren": [
+      "ParticipantTile",
+      "VideoCallControls"
+    ]
+  },
+  "packages/app/features/video-call-controls-svelte": {
+    "missingChildren": [
+      "ParticipantTile",
+      "VideoCallControls"
+    ]
+  },
+  "packages/app/features/video-call-controls-vue": {
+    "missingChildren": [
+      "ParticipantTile",
+      "VideoCallControls"
+    ]
+  },
+  "packages/app/features/video-player-angular": {
+    "missingChildren": [
+      "VideoPlayer"
+    ]
+  },
+  "packages/app/features/video-player-react": {
+    "missingChildren": [
+      "VideoPlayer"
+    ]
+  },
+  "packages/app/features/video-player-solid": {
+    "missingChildren": [
+      "VideoPlayer"
+    ]
+  },
+  "packages/app/features/video-player-svelte": {
+    "missingChildren": [
+      "VideoPlayer"
+    ]
+  },
+  "packages/app/features/video-player-vue": {
+    "missingChildren": [
+      "VideoPlayer"
+    ]
+  },
+  "packages/app/features/video-scrubber-react": {
+    "missingChildren": [
+      "VideoScrubber"
+    ]
+  },
+  "packages/app/features/video-timeline-react": {
+    "missingChildren": [
+      "VideoTimeline"
+    ]
+  },
+  "packages/app/features/vote-cluster-angular": {
+    "missingChildren": [
+      "VoteCluster"
+    ]
+  },
+  "packages/app/features/vote-cluster-react": {
+    "missingChildren": [
+      "VoteCluster"
+    ]
+  },
+  "packages/app/features/vote-cluster-solid": {
+    "missingChildren": [
+      "VoteCluster"
+    ]
+  },
+  "packages/app/features/vote-cluster-svelte": {
+    "missingChildren": [
+      "VoteCluster"
+    ]
+  },
+  "packages/app/features/vote-cluster-vue": {
+    "missingChildren": [
+      "VoteCluster"
+    ]
+  },
+  "packages/app/features/weather-card-angular": {
+    "missingChildren": [
+      "WeatherCard"
+    ]
+  },
+  "packages/app/features/weather-card-react": {
+    "missingChildren": [
+      "WeatherCard"
+    ]
+  },
+  "packages/app/features/weather-card-solid": {
+    "missingChildren": [
+      "WeatherCard"
+    ]
+  },
+  "packages/app/features/weather-card-svelte": {
+    "missingChildren": [
+      "WeatherCard"
+    ]
+  },
+  "packages/app/features/weather-card-vue": {
+    "missingChildren": [
+      "WeatherCard"
+    ]
+  },
+  "packages/app/features/webhook-inspector-angular": {
+    "missingChildren": [
+      "WebhookInspector"
+    ]
+  },
+  "packages/app/features/webhook-inspector-react": {
+    "missingChildren": [
+      "WebhookInspector"
+    ]
+  },
+  "packages/app/features/webhook-inspector-solid": {
+    "missingChildren": [
+      "WebhookInspector"
+    ]
+  },
+  "packages/app/features/webhook-inspector-svelte": {
+    "missingChildren": [
+      "WebhookInspector"
+    ]
+  },
+  "packages/app/features/webhook-inspector-vue": {
+    "missingChildren": [
+      "WebhookInspector"
+    ]
+  },
+  "packages/app/features/whiteboard-canvas-angular": {
+    "missingChildren": [
+      "WhiteboardCanvas"
+    ]
+  },
+  "packages/app/features/whiteboard-canvas-react": {
+    "missingChildren": [
+      "WhiteboardCanvas"
+    ]
+  },
+  "packages/app/features/whiteboard-canvas-solid": {
+    "missingChildren": [
+      "WhiteboardCanvas"
+    ]
+  },
+  "packages/app/features/whiteboard-canvas-svelte": {
+    "missingChildren": [
+      "WhiteboardCanvas"
+    ]
+  },
+  "packages/app/features/whiteboard-canvas-vue": {
+    "missingChildren": [
+      "WhiteboardCanvas"
+    ]
+  },
+  "packages/app/features/wiki-page-header-angular": {
+    "missingChildren": [
+      "WikiPageHeader"
+    ]
+  },
+  "packages/app/features/wiki-page-header-react": {
+    "missingChildren": [
+      "WikiPageHeader"
+    ]
+  },
+  "packages/app/features/wiki-page-header-solid": {
+    "missingChildren": [
+      "WikiPageHeader"
+    ]
+  },
+  "packages/app/features/wiki-page-header-svelte": {
+    "missingChildren": [
+      "WikiPageHeader"
+    ]
+  },
+  "packages/app/features/wiki-page-header-vue": {
+    "missingChildren": [
+      "WikiPageHeader"
+    ]
+  },
+  "packages/app/features/word-cloud-angular": {
+    "missingChildren": [
+      "WordCloud"
+    ]
+  },
+  "packages/app/features/word-cloud-react": {
+    "missingChildren": [
+      "WordCloud"
+    ]
+  },
+  "packages/app/features/word-cloud-solid": {
+    "missingChildren": [
+      "WordCloud"
+    ]
+  },
+  "packages/app/features/word-cloud-svelte": {
+    "missingChildren": [
+      "WordCloud"
+    ]
+  },
+  "packages/app/features/word-cloud-vue": {
+    "missingChildren": [
+      "WordCloud"
+    ]
+  },
+  "packages/app/frameworks/angular-ui": {
+    "missingChildren": [
+      "Accordion",
+      "Avatar",
+      "ConfirmButton",
+      "Dropdown",
+      "EmptyState",
+      "LanguagePicker",
+      "OptimisticToggleButton",
+      "PageHeader",
+      "ResponsiveAppShellTopBar",
+      "Table",
+      "Tabs",
+      "ThemeToggle",
+      "UserMenuPopoverSignOut",
+      "UserMenuPopoverTrigger"
+    ],
+    "missingClassName": [
+      "ConfirmDialog",
+      "PromptDialog"
+    ]
+  },
+  "packages/app/frameworks/react-native-ui": {
+    "missingChildren": [
+      "Accordion",
+      "Avatar",
+      "Dropdown",
+      "Table"
+    ],
+    "missingClassName": [
+      "DropdownLabel",
+      "DropdownSeparator"
+    ]
+  },
+  "packages/app/frameworks/react-ui": {
+    "missingChildren": [
+      "Accordion",
+      "Avatar",
+      "ConfirmButton",
+      "Dropdown",
+      "EmptyState",
+      "LanguagePicker",
+      "OptimisticToggleButton",
+      "PageHeader",
+      "ResponsiveAppShellTopBar",
+      "Table",
+      "Tabs",
+      "ThemeToggle",
+      "UserMenuPopoverSignOut",
+      "UserMenuPopoverTrigger"
+    ],
+    "missingClassName": [
+      "ConfirmDialog",
+      "PromptDialog"
+    ]
+  },
+  "packages/app/frameworks/solid-ui": {
+    "missingChildren": [
+      "Accordion",
+      "Avatar",
+      "ConfirmButton",
+      "Dropdown",
+      "EmptyState",
+      "LanguagePicker",
+      "OptimisticToggleButton",
+      "PageHeader",
+      "ResponsiveAppShellTopBar",
+      "Table",
+      "Tabs",
+      "ThemeToggle",
+      "UserMenuPopoverSignOut",
+      "UserMenuPopoverTrigger"
+    ],
+    "missingClassName": [
+      "ConfirmDialog",
+      "PromptDialog"
+    ]
+  },
+  "packages/app/frameworks/svelte-ui": {
+    "missingChildren": [
+      "Accordion",
+      "Avatar",
+      "ConfirmButton",
+      "Dropdown",
+      "EmptyState",
+      "LanguagePicker",
+      "OptimisticToggleButton",
+      "PageHeader",
+      "ResponsiveAppShellTopBar",
+      "Table",
+      "Tabs",
+      "ThemeToggle",
+      "UserMenuPopoverSignOut",
+      "UserMenuPopoverTrigger"
+    ],
+    "missingClassName": [
+      "ConfirmDialog",
+      "PromptDialog"
+    ]
+  },
+  "packages/app/frameworks/vue-ui": {
+    "missingChildren": [
+      "Accordion",
+      "Avatar",
+      "ConfirmButton",
+      "Dropdown",
+      "EmptyState",
+      "LanguagePicker",
+      "OptimisticToggleButton",
+      "PageHeader",
+      "ResponsiveAppShellTopBar",
+      "Table",
+      "Tabs",
+      "ThemeToggle",
+      "UserMenuPopoverSignOut",
+      "UserMenuPopoverTrigger"
+    ],
+    "missingClassName": [
+      "ConfirmDialog",
+      "OptimisticToggleButton",
+      "PromptDialog",
+      "UserMenu"
+    ]
+  }
+}

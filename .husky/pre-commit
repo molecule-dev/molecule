@@ -148,6 +148,8 @@ fi
 #   and three new elements landed with no table entry (2026-11-25).
 # - check-feature-modals: only the UI kits author the modal attribute, where the overlay
 #   owns focus, dismissal and scroll locking.
+# - check-component-composability: every non-void component across all frameworks accepts and
+#   renders `children` + `className`, and introduces zero new rigid named slot props.
 # - check-published-tests: no publishable package's build puts src/**/__tests__ in its
 #   tarball (precommit-changeset.mjs above counts on it). 193 packages whose tsconfig
 #   lacked the exclude shipped dist/__tests__/*.test.js to npm until 2026-11-16.
@@ -192,6 +194,7 @@ if printf '%s\n' "$ALL_STAGED" | grep -qE '^packages/.+/src/' ||
     "scripts/check-jsx-specifiers.mjs" \
     "scripts/check-intrinsic-jsx.mjs" \
     "scripts/check-feature-modals.mjs" \
+    "scripts/check-component-composability.mjs --base=${DIFF_BASE:-HEAD}" \
     "scripts/check-published-tests.mjs" \
     "scripts/check-entry-sources.mjs" \
     "scripts/check-undeclared-imports.mjs" \

@@ -1,0 +1,3729 @@
+{
+  "packages/app/features/achievement-card-react": {
+    "AchievementCard": [
+      "description",
+      "earnedAt",
+      "icon",
+      "name",
+      "tier"
+    ]
+  },
+  "packages/app/features/achievement-card-solid": {
+    "AchievementCard": [
+      "description",
+      "earnedAt",
+      "icon",
+      "name",
+      "tier"
+    ]
+  },
+  "packages/app/features/achievement-card-svelte": {
+    "AchievementCard": [
+      "description",
+      "earnedAt",
+      "icon",
+      "name",
+      "tier"
+    ]
+  },
+  "packages/app/features/achievement-card-vue": {
+    "AchievementCard": [
+      "description",
+      "earnedAt",
+      "icon",
+      "name",
+      "tier"
+    ]
+  },
+  "packages/app/features/action-menu-react": {
+    "ActionMenu": [
+      "trigger"
+    ]
+  },
+  "packages/app/features/action-menu-solid": {
+    "ActionMenu": [
+      "trigger"
+    ]
+  },
+  "packages/app/features/action-menu-svelte": {
+    "ActionMenu": [
+      "trigger"
+    ]
+  },
+  "packages/app/features/action-menu-vue": {
+    "ActionMenu": [
+      "trigger"
+    ]
+  },
+  "packages/app/features/activity-feed-angular": {
+    "ActivityFeedGroup": [
+      "heading"
+    ]
+  },
+  "packages/app/features/activity-feed-react": {
+    "ActivityFeed": [
+      "emptyState",
+      "footer"
+    ],
+    "ActivityFeedGroup": [
+      "heading"
+    ]
+  },
+  "packages/app/features/activity-feed-solid": {
+    "ActivityFeed": [
+      "emptyState",
+      "footer"
+    ],
+    "ActivityFeedGroup": [
+      "heading"
+    ]
+  },
+  "packages/app/features/activity-feed-svelte": {
+    "ActivityFeed": [
+      "emptyState",
+      "footer"
+    ],
+    "ActivityFeedGroup": [
+      "heading"
+    ]
+  },
+  "packages/app/features/activity-feed-vue": {
+    "ActivityFeed": [
+      "emptyState",
+      "footer"
+    ],
+    "ActivityFeedGroup": [
+      "heading"
+    ]
+  },
+  "packages/app/features/activity-timeline-react": {
+    "ActivityTimeline": [
+      "footer",
+      "header"
+    ]
+  },
+  "packages/app/features/activity-timeline-solid": {
+    "ActivityTimeline": [
+      "footer",
+      "header"
+    ]
+  },
+  "packages/app/features/address-display-react": {
+    "AddressDisplay": [
+      "actions",
+      "leading",
+      "name"
+    ]
+  },
+  "packages/app/features/address-display-solid": {
+    "AddressDisplay": [
+      "actions",
+      "leading",
+      "name"
+    ]
+  },
+  "packages/app/features/address-display-vue": {
+    "AddressDisplay": [
+      "actions",
+      "leading",
+      "name"
+    ]
+  },
+  "packages/app/features/admin-table-angular": {
+    "AdminTable": [
+      "footer"
+    ]
+  },
+  "packages/app/features/admin-table-react": {
+    "AdminTable": [
+      "footer"
+    ]
+  },
+  "packages/app/features/admin-table-solid": {
+    "AdminTable": [
+      "footer"
+    ]
+  },
+  "packages/app/features/admin-table-vue": {
+    "AdminTable": [
+      "footer"
+    ]
+  },
+  "packages/app/features/annotation-pin-angular": {
+    "AnnotationPin": [
+      "label",
+      "note"
+    ]
+  },
+  "packages/app/features/annotation-pin-react": {
+    "AnnotationPin": [
+      "label",
+      "note"
+    ]
+  },
+  "packages/app/features/annotation-pin-solid": {
+    "AnnotationPin": [
+      "label",
+      "note"
+    ]
+  },
+  "packages/app/features/annotation-pin-svelte": {
+    "AnnotationPin": [
+      "label",
+      "note"
+    ]
+  },
+  "packages/app/features/annotation-pin-vue": {
+    "AnnotationPin": [
+      "label",
+      "note"
+    ]
+  },
+  "packages/app/features/announcement-bar-angular": {
+    "AnnouncementBar": [
+      "icon"
+    ]
+  },
+  "packages/app/features/announcement-bar-react": {
+    "AnnouncementBar": [
+      "action",
+      "icon"
+    ]
+  },
+  "packages/app/features/announcement-bar-solid": {
+    "AnnouncementBar": [
+      "action",
+      "icon"
+    ]
+  },
+  "packages/app/features/announcement-bar-svelte": {
+    "AnnouncementBar": [
+      "action",
+      "icon"
+    ]
+  },
+  "packages/app/features/announcement-bar-vue": {
+    "AnnouncementBar": [
+      "action",
+      "icon"
+    ]
+  },
+  "packages/app/features/audio-player-react": {
+    "AudioPlayer": [
+      "subtitle",
+      "title",
+      "visualizer"
+    ]
+  },
+  "packages/app/features/audio-player-solid": {
+    "AudioPlayer": [
+      "subtitle",
+      "title",
+      "visualizer"
+    ]
+  },
+  "packages/app/features/audio-player-vue": {
+    "AudioPlayer": [
+      "subtitle",
+      "title",
+      "visualizer"
+    ]
+  },
+  "packages/app/features/auth-modal-angular": {
+    "AuthModal": [
+      "captchaSlot"
+    ]
+  },
+  "packages/app/features/auth-modal-react": {
+    "AuthModal": [
+      "captchaSlot"
+    ]
+  },
+  "packages/app/features/auth-modal-solid": {
+    "AuthModal": [
+      "captchaSlot"
+    ]
+  },
+  "packages/app/features/auth-modal-vue": {
+    "AuthModal": [
+      "captchaSlot"
+    ]
+  },
+  "packages/app/features/auth-shell-react": {
+    "AuthShell": [
+      "brand",
+      "decoration",
+      "footer"
+    ]
+  },
+  "packages/app/features/auth-shell-solid": {
+    "AuthShell": [
+      "brand",
+      "decoration",
+      "footer"
+    ]
+  },
+  "packages/app/features/auth-shell-svelte": {
+    "AuthShell": [
+      "brand",
+      "decoration",
+      "footer"
+    ]
+  },
+  "packages/app/features/auth-shell-vue": {
+    "AuthShell": [
+      "brand",
+      "decoration",
+      "footer"
+    ]
+  },
+  "packages/app/features/avatar-stack-react": {
+    "UserChip": [
+      "nameLinkProps",
+      "subtitle",
+      "trailing"
+    ]
+  },
+  "packages/app/features/avatar-stack-solid": {
+    "UserChip": [
+      "subtitle",
+      "trailing"
+    ]
+  },
+  "packages/app/features/avatar-stack-svelte": {
+    "UserChip": [
+      "subtitle",
+      "trailing"
+    ]
+  },
+  "packages/app/features/avatar-stack-vue": {
+    "UserChip": [
+      "subtitle",
+      "trailing"
+    ]
+  },
+  "packages/app/features/bias-indicator-react": {
+    "BiasIndicator": [
+      "sourceLabel"
+    ]
+  },
+  "packages/app/features/bias-indicator-solid": {
+    "BiasIndicator": [
+      "sourceLabel"
+    ]
+  },
+  "packages/app/features/bias-indicator-svelte": {
+    "BiasIndicator": [
+      "sourceLabel"
+    ]
+  },
+  "packages/app/features/bias-indicator-vue": {
+    "BiasIndicator": [
+      "sourceLabel"
+    ]
+  },
+  "packages/app/features/billing-angular": {
+    "PricingPage": [
+      "renderLimits"
+    ]
+  },
+  "packages/app/features/billing-react": {
+    "PricingPage": [
+      "renderLimits"
+    ]
+  },
+  "packages/app/features/billing-solid": {
+    "PricingPage": [
+      "renderLimits"
+    ]
+  },
+  "packages/app/features/billing-svelte": {
+    "PricingPage": [
+      "renderLimits"
+    ]
+  },
+  "packages/app/features/billing-vue": {
+    "PricingPage": [
+      "renderLimits"
+    ]
+  },
+  "packages/app/features/breadcrumb-react": {
+    "Breadcrumb": [
+      "separator"
+    ]
+  },
+  "packages/app/features/breadcrumb-solid": {
+    "Breadcrumb": [
+      "separator"
+    ]
+  },
+  "packages/app/features/breadcrumb-svelte": {
+    "Breadcrumb": [
+      "separator"
+    ]
+  },
+  "packages/app/features/breadcrumb-vue": {
+    "Breadcrumb": [
+      "separator"
+    ]
+  },
+  "packages/app/features/chart-wrapper-react": {
+    "ChartCard": [
+      "actions",
+      "description",
+      "footer",
+      "summary",
+      "title"
+    ]
+  },
+  "packages/app/features/chart-wrapper-solid": {
+    "ChartCard": [
+      "actions",
+      "description",
+      "footer",
+      "summary",
+      "title"
+    ]
+  },
+  "packages/app/features/chart-wrapper-svelte": {
+    "ChartCard": [
+      "actions",
+      "description",
+      "footer",
+      "summary",
+      "title"
+    ]
+  },
+  "packages/app/features/chart-wrapper-vue": {
+    "ChartCard": [
+      "actions",
+      "description",
+      "footer",
+      "summary",
+      "title"
+    ]
+  },
+  "packages/app/features/chatbot-tester-react": {
+    "ChatbotTester": [
+      "botPickerLabel",
+      "emptyState",
+      "error"
+    ],
+    "ChatbotTesterMessages": [
+      "emptyState"
+    ]
+  },
+  "packages/app/features/chatbot-tester-solid": {
+    "ChatbotTester": [
+      "botPickerLabel",
+      "emptyState",
+      "error"
+    ],
+    "ChatbotTesterMessages": [
+      "emptyState"
+    ]
+  },
+  "packages/app/features/chatbot-tester-svelte": {
+    "ChatbotTester": [
+      "botPickerLabel",
+      "emptyState",
+      "error"
+    ],
+    "ChatbotTesterMessages": [
+      "emptyState"
+    ]
+  },
+  "packages/app/features/chatbot-tester-vue": {
+    "ChatbotTester": [
+      "botPickerLabel",
+      "emptyState",
+      "error"
+    ],
+    "ChatbotTesterMessages": [
+      "emptyState"
+    ]
+  },
+  "packages/app/features/checklist-react": {
+    "Checklist": [
+      "title"
+    ]
+  },
+  "packages/app/features/checklist-solid": {
+    "Checklist": [
+      "title"
+    ]
+  },
+  "packages/app/features/checklist-svelte": {
+    "Checklist": [
+      "title"
+    ]
+  },
+  "packages/app/features/checklist-vue": {
+    "Checklist": [
+      "title"
+    ]
+  },
+  "packages/app/features/collapsible-section-angular": {
+    "CollapsibleSection": [
+      "actions",
+      "badge",
+      "indicator",
+      "renderIndicator",
+      "title"
+    ]
+  },
+  "packages/app/features/collapsible-section-react": {
+    "CollapsibleSection": [
+      "actions",
+      "badge",
+      "indicator",
+      "renderIndicator",
+      "title"
+    ]
+  },
+  "packages/app/features/collapsible-section-solid": {
+    "CollapsibleSection": [
+      "actions",
+      "badge",
+      "indicator",
+      "renderIndicator",
+      "title"
+    ]
+  },
+  "packages/app/features/collapsible-section-svelte": {
+    "CollapsibleSection": [
+      "actions",
+      "badge",
+      "indicator",
+      "renderIndicator",
+      "title"
+    ]
+  },
+  "packages/app/features/collapsible-section-vue": {
+    "CollapsibleSection": [
+      "actions",
+      "badge",
+      "indicator",
+      "renderIndicator",
+      "title"
+    ]
+  },
+  "packages/app/features/color-swatch-picker-react": {
+    "ColorSwatchPicker": [
+      "preview"
+    ]
+  },
+  "packages/app/features/color-swatch-picker-solid": {
+    "ColorSwatchPicker": [
+      "preview"
+    ]
+  },
+  "packages/app/features/color-swatch-picker-svelte": {
+    "ColorSwatchPicker": [
+      "preview"
+    ]
+  },
+  "packages/app/features/color-swatch-picker-vue": {
+    "ColorSwatchPicker": [
+      "preview"
+    ]
+  },
+  "packages/app/features/comparison-row-angular": {
+    "ComparisonRow": [
+      "formatDelta"
+    ]
+  },
+  "packages/app/features/comparison-row-react": {
+    "ComparisonRow": [
+      "current",
+      "label",
+      "periodLabel",
+      "previous"
+    ]
+  },
+  "packages/app/features/comparison-row-solid": {
+    "ComparisonRow": [
+      "current",
+      "label",
+      "periodLabel",
+      "previous"
+    ]
+  },
+  "packages/app/features/comparison-row-svelte": {
+    "ComparisonRow": [
+      "current",
+      "formatDelta",
+      "label",
+      "periodLabel",
+      "previous"
+    ]
+  },
+  "packages/app/features/comparison-row-vue": {
+    "ComparisonRow": [
+      "current",
+      "label",
+      "periodLabel",
+      "previous"
+    ]
+  },
+  "packages/app/features/contact-display-react": {
+    "ContactDisplay": [
+      "actions"
+    ]
+  },
+  "packages/app/features/contact-display-solid": {
+    "ContactDisplay": [
+      "actions"
+    ]
+  },
+  "packages/app/features/contact-display-vue": {
+    "ContactDisplay": [
+      "actions"
+    ]
+  },
+  "packages/app/features/contact-form-angular": {
+    "ContactForm": [
+      "description",
+      "extraFields",
+      "submitLabel",
+      "successContent",
+      "title"
+    ]
+  },
+  "packages/app/features/contact-form-react": {
+    "ContactForm": [
+      "description",
+      "extraFields",
+      "submitLabel",
+      "successContent",
+      "title"
+    ]
+  },
+  "packages/app/features/contact-form-solid": {
+    "ContactForm": [
+      "description",
+      "extraFields",
+      "submitLabel",
+      "successContent",
+      "title"
+    ]
+  },
+  "packages/app/features/contact-form-svelte": {
+    "ContactForm": [
+      "description",
+      "extraFields",
+      "submitLabel",
+      "successContent",
+      "title"
+    ]
+  },
+  "packages/app/features/contact-form-vue": {
+    "ContactForm": [
+      "description",
+      "extraFields",
+      "submitLabel",
+      "successContent",
+      "title"
+    ]
+  },
+  "packages/app/features/cookie-banner-react": {
+    "CookieBanner": [
+      "description",
+      "title"
+    ]
+  },
+  "packages/app/features/cookie-banner-solid": {
+    "CookieBanner": [
+      "description",
+      "title"
+    ]
+  },
+  "packages/app/features/cookie-banner-vue": {
+    "CookieBanner": [
+      "description",
+      "title"
+    ]
+  },
+  "packages/app/features/countdown-angular": {
+    "Countdown": [
+      "expired",
+      "render"
+    ]
+  },
+  "packages/app/features/countdown-react": {
+    "Countdown": [
+      "expired"
+    ]
+  },
+  "packages/app/features/countdown-solid": {
+    "Countdown": [
+      "expired"
+    ]
+  },
+  "packages/app/features/countdown-svelte": {
+    "Countdown": [
+      "expired",
+      "render"
+    ]
+  },
+  "packages/app/features/countdown-vue": {
+    "Countdown": [
+      "expired"
+    ]
+  },
+  "packages/app/features/danger-zone-react": {
+    "ConfirmDialog": [
+      "cancelLabel",
+      "confirmLabel",
+      "description",
+      "title"
+    ],
+    "DangerZoneSection": [
+      "actionLabel",
+      "description",
+      "title"
+    ]
+  },
+  "packages/app/features/danger-zone-solid": {
+    "ConfirmDialog": [
+      "cancelLabel",
+      "confirmLabel",
+      "description",
+      "title"
+    ],
+    "DangerZoneSection": [
+      "actionLabel",
+      "description",
+      "title"
+    ]
+  },
+  "packages/app/features/danger-zone-vue": {
+    "ConfirmDialog": [
+      "cancelLabel",
+      "confirmLabel",
+      "description",
+      "title"
+    ],
+    "DangerZoneSection": [
+      "actionLabel",
+      "description",
+      "title"
+    ]
+  },
+  "packages/app/features/data-table-ui-react": {
+    "DataTableCard": [
+      "emptyMessage",
+      "title",
+      "titleAction"
+    ],
+    "RowWithActions": [
+      "actions"
+    ],
+    "TableFooter": [
+      "left",
+      "right"
+    ],
+    "TableToolbar": [
+      "below",
+      "left",
+      "right"
+    ]
+  },
+  "packages/app/features/data-table-ui-solid": {
+    "DataTableCard": [
+      "emptyMessage",
+      "title",
+      "titleAction"
+    ],
+    "RowWithActions": [
+      "actions"
+    ],
+    "TableFooter": [
+      "left",
+      "right"
+    ],
+    "TableToolbar": [
+      "below",
+      "left",
+      "right"
+    ]
+  },
+  "packages/app/features/data-table-ui-vue": {
+    "DataTableCard": [
+      "emptyMessage",
+      "title",
+      "titleAction"
+    ],
+    "RowWithActions": [
+      "actions"
+    ],
+    "TableFooter": [
+      "left",
+      "right"
+    ],
+    "TableToolbar": [
+      "below",
+      "left",
+      "right"
+    ]
+  },
+  "packages/app/features/detail-header-react": {
+    "DetailHeader": [
+      "actions",
+      "leading",
+      "meta",
+      "search",
+      "status",
+      "subtitle",
+      "title"
+    ]
+  },
+  "packages/app/features/detail-header-solid": {
+    "DetailHeader": [
+      "actions",
+      "leading",
+      "meta",
+      "search",
+      "status",
+      "subtitle",
+      "title"
+    ]
+  },
+  "packages/app/features/detail-header-svelte": {
+    "DetailHeader": [
+      "actions",
+      "leading",
+      "meta",
+      "search",
+      "status",
+      "subtitle",
+      "title"
+    ]
+  },
+  "packages/app/features/detail-header-vue": {
+    "DetailHeader": [
+      "actions",
+      "leading",
+      "meta",
+      "search",
+      "status",
+      "subtitle",
+      "title"
+    ]
+  },
+  "packages/app/features/detail-page-layout-react": {
+    "DetailPageLayout": [
+      "breadcrumb",
+      "main",
+      "sidebar",
+      "topBar"
+    ]
+  },
+  "packages/app/features/detail-page-layout-solid": {
+    "DetailPageLayout": [
+      "breadcrumb",
+      "main",
+      "sidebar",
+      "topBar"
+    ]
+  },
+  "packages/app/features/detail-page-layout-svelte": {
+    "DetailPageLayout": [
+      "breadcrumb",
+      "main",
+      "sidebar",
+      "topBar"
+    ]
+  },
+  "packages/app/features/detail-page-layout-vue": {
+    "DetailPageLayout": [
+      "breadcrumb",
+      "main",
+      "sidebar",
+      "topBar"
+    ]
+  },
+  "packages/app/features/drawing-toolbar-react": {
+    "DrawingToolbar": [
+      "extras"
+    ]
+  },
+  "packages/app/features/drawing-toolbar-solid": {
+    "DrawingToolbar": [
+      "extras"
+    ]
+  },
+  "packages/app/features/drawing-toolbar-svelte": {
+    "DrawingToolbar": [
+      "extras"
+    ]
+  },
+  "packages/app/features/drawing-toolbar-vue": {
+    "DrawingToolbar": [
+      "extras"
+    ]
+  },
+  "packages/app/features/editor-layout-react": {
+    "EditorLayout": [
+      "canvas",
+      "sidePanel",
+      "topBar"
+    ]
+  },
+  "packages/app/features/editor-layout-solid": {
+    "EditorLayout": [
+      "canvas",
+      "sidePanel",
+      "topBar"
+    ]
+  },
+  "packages/app/features/editor-layout-svelte": {
+    "EditorLayout": [
+      "canvas",
+      "sidePanel",
+      "topBar"
+    ]
+  },
+  "packages/app/features/editor-layout-vue": {
+    "EditorLayout": [
+      "canvas",
+      "sidePanel",
+      "topBar"
+    ]
+  },
+  "packages/app/features/editor-toolbar-react": {
+    "EditorToolbar": [
+      "badge",
+      "leading",
+      "title"
+    ]
+  },
+  "packages/app/features/editor-toolbar-solid": {
+    "EditorToolbar": [
+      "badge",
+      "leading",
+      "title"
+    ]
+  },
+  "packages/app/features/editor-toolbar-svelte": {
+    "EditorToolbar": [
+      "badge",
+      "leading",
+      "title"
+    ]
+  },
+  "packages/app/features/editor-toolbar-vue": {
+    "EditorToolbar": [
+      "badge",
+      "leading",
+      "title"
+    ]
+  },
+  "packages/app/features/emoji-reactions-angular": {
+    "EmojiReactions": [
+      "renderTooltip"
+    ]
+  },
+  "packages/app/features/emoji-reactions-react": {
+    "EmojiReactions": [
+      "renderTooltip"
+    ]
+  },
+  "packages/app/features/emoji-reactions-solid": {
+    "EmojiReactions": [
+      "renderTooltip"
+    ]
+  },
+  "packages/app/features/emoji-reactions-svelte": {
+    "EmojiReactions": [
+      "renderTooltip"
+    ]
+  },
+  "packages/app/features/emoji-reactions-vue": {
+    "EmojiReactions": [
+      "renderTooltip"
+    ]
+  },
+  "packages/app/features/empty-state-angular": {
+    "EmptyState": [
+      "view"
+    ]
+  },
+  "packages/app/features/empty-state-react": {
+    "CtaCard": [
+      "action",
+      "description",
+      "eyebrow",
+      "media",
+      "title"
+    ],
+    "EmptyState": [
+      "action",
+      "description",
+      "icon",
+      "title",
+      "view"
+    ]
+  },
+  "packages/app/features/empty-state-solid": {
+    "CtaCard": [
+      "action",
+      "description",
+      "eyebrow",
+      "media",
+      "title"
+    ],
+    "EmptyState": [
+      "action",
+      "description",
+      "icon",
+      "title"
+    ]
+  },
+  "packages/app/features/empty-state-svelte": {
+    "CtaCard": [
+      "action",
+      "description",
+      "eyebrow",
+      "media",
+      "title"
+    ],
+    "EmptyState": [
+      "action",
+      "description",
+      "icon",
+      "title"
+    ]
+  },
+  "packages/app/features/empty-state-vue": {
+    "CtaCard": [
+      "action",
+      "description",
+      "eyebrow",
+      "media",
+      "title"
+    ],
+    "EmptyState": [
+      "action",
+      "description",
+      "icon",
+      "title",
+      "view"
+    ]
+  },
+  "packages/app/features/faceted-search-angular": {
+    "FilterPill": [
+      "label"
+    ]
+  },
+  "packages/app/features/faceted-search-react": {
+    "FilterPill": [
+      "label"
+    ]
+  },
+  "packages/app/features/faceted-search-solid": {
+    "FilterPill": [
+      "label"
+    ]
+  },
+  "packages/app/features/faceted-search-svelte": {
+    "FilterPill": [
+      "label"
+    ]
+  },
+  "packages/app/features/faceted-search-vue": {
+    "FilterPill": [
+      "label"
+    ]
+  },
+  "packages/app/features/feature-chapter-list-angular": {
+    "ChapterList": [
+      "rowTrailing"
+    ]
+  },
+  "packages/app/features/feature-chapter-list-svelte": {
+    "ChapterList": [
+      "rowTrailing"
+    ]
+  },
+  "packages/app/features/feature-track-lane-angular": {
+    "TrackLane": [
+      "name"
+    ]
+  },
+  "packages/app/features/feature-track-lane-solid": {
+    "TrackLane": [
+      "name"
+    ]
+  },
+  "packages/app/features/feature-track-lane-svelte": {
+    "TrackLane": [
+      "name"
+    ]
+  },
+  "packages/app/features/feature-track-lane-vue": {
+    "TrackLane": [
+      "name"
+    ]
+  },
+  "packages/app/features/feature-transport-bar-solid": {
+    "TransportBar": [
+      "timeDisplay"
+    ]
+  },
+  "packages/app/features/feature-transport-bar-svelte": {
+    "TransportBar": [
+      "timeDisplay"
+    ]
+  },
+  "packages/app/features/feature-transport-bar-vue": {
+    "TransportBar": [
+      "timeDisplay"
+    ]
+  },
+  "packages/app/features/file-card-react": {
+    "FileCard": [
+      "actions"
+    ]
+  },
+  "packages/app/features/file-card-solid": {
+    "FileCard": [
+      "actions"
+    ]
+  },
+  "packages/app/features/file-card-svelte": {
+    "FileCard": [
+      "actions"
+    ]
+  },
+  "packages/app/features/file-card-vue": {
+    "FileCard": [
+      "actions"
+    ]
+  },
+  "packages/app/features/filter-bar-react": {
+    "FilterBar": [
+      "actions"
+    ]
+  },
+  "packages/app/features/filter-bar-solid": {
+    "FilterBar": [
+      "actions"
+    ]
+  },
+  "packages/app/features/filter-bar-svelte": {
+    "FilterBar": [
+      "actions"
+    ]
+  },
+  "packages/app/features/filter-bar-vue": {
+    "FilterBar": [
+      "actions"
+    ]
+  },
+  "packages/app/features/flashcard-card-react": {
+    "FlashcardCard": [
+      "back",
+      "front",
+      "progress"
+    ]
+  },
+  "packages/app/features/flashcard-card-solid": {
+    "FlashcardCard": [
+      "back",
+      "front",
+      "progress"
+    ]
+  },
+  "packages/app/features/flashcard-card-svelte": {
+    "FlashcardCard": [
+      "back",
+      "front",
+      "progress"
+    ]
+  },
+  "packages/app/features/flashcard-card-vue": {
+    "FlashcardCard": [
+      "back",
+      "front",
+      "progress"
+    ]
+  },
+  "packages/app/features/floating-action-button-react": {
+    "FloatingActionButton": [
+      "icon"
+    ]
+  },
+  "packages/app/features/floating-action-button-solid": {
+    "FloatingActionButton": [
+      "icon"
+    ]
+  },
+  "packages/app/features/floating-action-button-svelte": {
+    "FloatingActionButton": [
+      "icon"
+    ]
+  },
+  "packages/app/features/floating-action-button-vue": {
+    "FloatingActionButton": [
+      "icon"
+    ]
+  },
+  "packages/app/features/forum-thread-row-react": {
+    "ForumThreadRow": [
+      "author",
+      "createdAt",
+      "excerpt",
+      "tags",
+      "title",
+      "voteControls"
+    ]
+  },
+  "packages/app/features/forum-thread-row-solid": {
+    "ForumThreadRow": [
+      "author",
+      "createdAt",
+      "excerpt",
+      "tags",
+      "title",
+      "voteControls"
+    ]
+  },
+  "packages/app/features/forum-thread-row-svelte": {
+    "ForumThreadRow": [
+      "author",
+      "createdAt",
+      "excerpt",
+      "tags",
+      "title",
+      "voteControls"
+    ]
+  },
+  "packages/app/features/forum-thread-row-vue": {
+    "ForumThreadRow": [
+      "author",
+      "createdAt",
+      "excerpt",
+      "tags",
+      "title",
+      "voteControls"
+    ]
+  },
+  "packages/app/features/gradebook-react": {
+    "GpaCard": [
+      "trendLabel"
+    ]
+  },
+  "packages/app/features/gradebook-solid": {
+    "GpaCard": [
+      "trendLabel"
+    ]
+  },
+  "packages/app/features/gradebook-vue": {
+    "GpaCard": [
+      "trendLabel"
+    ]
+  },
+  "packages/app/features/habit-streak-card-react": {
+    "HabitStreakCard": [
+      "icon",
+      "name"
+    ]
+  },
+  "packages/app/features/habit-streak-card-solid": {
+    "HabitStreakCard": [
+      "icon",
+      "name"
+    ]
+  },
+  "packages/app/features/habit-streak-card-svelte": {
+    "HabitStreakCard": [
+      "icon",
+      "name"
+    ]
+  },
+  "packages/app/features/habit-streak-card-vue": {
+    "HabitStreakCard": [
+      "icon",
+      "name"
+    ]
+  },
+  "packages/app/features/header-react": {
+    "AppHeader": [
+      "extraActions",
+      "themeToggle",
+      "userMenu"
+    ]
+  },
+  "packages/app/features/header-solid": {
+    "AppHeader": [
+      "extraActions",
+      "themeToggle",
+      "userMenu"
+    ]
+  },
+  "packages/app/features/header-svelte": {
+    "AppHeader": [
+      "extraActions",
+      "themeToggle",
+      "userMenu"
+    ]
+  },
+  "packages/app/features/header-vue": {
+    "AppHeader": [
+      "extraActions",
+      "themeToggle",
+      "userMenu"
+    ]
+  },
+  "packages/app/features/help-button-react": {
+    "HelpButton": [
+      "icon"
+    ]
+  },
+  "packages/app/features/help-button-solid": {
+    "HelpButton": [
+      "icon"
+    ]
+  },
+  "packages/app/features/help-button-svelte": {
+    "HelpButton": [
+      "icon"
+    ]
+  },
+  "packages/app/features/help-button-vue": {
+    "HelpButton": [
+      "icon"
+    ]
+  },
+  "packages/app/features/hero-metric-card-react": {
+    "HeroMetricCard": [
+      "icon",
+      "progressRing",
+      "subtitle",
+      "title",
+      "unit",
+      "value"
+    ]
+  },
+  "packages/app/features/hero-metric-card-solid": {
+    "HeroMetricCard": [
+      "icon",
+      "progressRing",
+      "subtitle",
+      "title",
+      "unit",
+      "value"
+    ]
+  },
+  "packages/app/features/hero-metric-card-svelte": {
+    "HeroMetricCard": [
+      "icon",
+      "progressRing",
+      "subtitle",
+      "title",
+      "unit",
+      "value"
+    ]
+  },
+  "packages/app/features/hero-metric-card-vue": {
+    "HeroMetricCard": [
+      "icon",
+      "progressRing",
+      "subtitle",
+      "title",
+      "unit",
+      "value"
+    ]
+  },
+  "packages/app/features/ide-react": {
+    "ChatPanel": [
+      "nativeTests",
+      "renderConversationHeader",
+      "shareModalContent",
+      "spinner"
+    ],
+    "PreviewPanel": [
+      "loadingIndicator",
+      "restartingIndicator"
+    ]
+  },
+  "packages/app/features/ide-solid": {
+    "ChatPanel": [
+      "nativeTests",
+      "renderConversationHeader",
+      "shareModalContent",
+      "spinner"
+    ],
+    "PreviewPanel": [
+      "loadingIndicator",
+      "restartingIndicator"
+    ]
+  },
+  "packages/app/features/ide-svelte": {
+    "ChatPanel": [
+      "nativeTests",
+      "renderConversationHeader",
+      "shareModalContent",
+      "spinner"
+    ],
+    "PreviewPanel": [
+      "loadingIndicator",
+      "restartingIndicator"
+    ]
+  },
+  "packages/app/features/image-gallery-editor-react": {
+    "ImageGalleryEditor": [
+      "counter",
+      "dropZoneHint",
+      "dropZoneTitle",
+      "header",
+      "statusMessage"
+    ]
+  },
+  "packages/app/features/image-gallery-editor-solid": {
+    "ImageGalleryEditor": [
+      "counter",
+      "dropZoneHint",
+      "dropZoneTitle",
+      "header",
+      "statusMessage"
+    ]
+  },
+  "packages/app/features/image-gallery-editor-svelte": {
+    "ImageGalleryEditor": [
+      "counter",
+      "dropZoneHint",
+      "dropZoneTitle",
+      "header",
+      "statusMessage"
+    ]
+  },
+  "packages/app/features/image-gallery-editor-vue": {
+    "ImageGalleryEditor": [
+      "counter",
+      "dropZoneHint",
+      "dropZoneTitle",
+      "header",
+      "statusMessage"
+    ]
+  },
+  "packages/app/features/inbox-row-react": {
+    "InboxRow": [
+      "labels",
+      "preview",
+      "selectionSlot",
+      "sender",
+      "subject",
+      "timestamp"
+    ]
+  },
+  "packages/app/features/inbox-row-solid": {
+    "InboxRow": [
+      "labels",
+      "preview",
+      "selectionSlot",
+      "sender",
+      "subject",
+      "timestamp"
+    ]
+  },
+  "packages/app/features/inbox-row-vue": {
+    "InboxRow": [
+      "labels",
+      "preview",
+      "selectionSlot",
+      "sender",
+      "subject",
+      "timestamp"
+    ]
+  },
+  "packages/app/features/info-display-react": {
+    "InfoCard": [
+      "actions",
+      "icon",
+      "title"
+    ]
+  },
+  "packages/app/features/info-display-solid": {
+    "InfoCard": [
+      "actions",
+      "icon",
+      "title"
+    ]
+  },
+  "packages/app/features/info-display-vue": {
+    "InfoCard": [
+      "actions",
+      "icon",
+      "title"
+    ]
+  },
+  "packages/app/features/inline-edit-angular": {
+    "InlineEdit": [
+      "renderRead"
+    ]
+  },
+  "packages/app/features/inline-edit-react": {
+    "InlineEdit": [
+      "renderRead"
+    ]
+  },
+  "packages/app/features/inline-edit-solid": {
+    "InlineEdit": [
+      "renderRead"
+    ]
+  },
+  "packages/app/features/inline-edit-svelte": {
+    "InlineEdit": [
+      "renderRead"
+    ]
+  },
+  "packages/app/features/inline-edit-vue": {
+    "InlineEdit": [
+      "renderRead"
+    ]
+  },
+  "packages/app/features/integration-card-react": {
+    "IntegrationCard": [
+      "action",
+      "description",
+      "icon",
+      "title"
+    ]
+  },
+  "packages/app/features/integration-card-solid": {
+    "IntegrationCard": [
+      "action",
+      "description",
+      "icon",
+      "title"
+    ]
+  },
+  "packages/app/features/integration-card-svelte": {
+    "IntegrationCard": [
+      "action",
+      "description",
+      "icon",
+      "title"
+    ]
+  },
+  "packages/app/features/integration-card-vue": {
+    "IntegrationCard": [
+      "action",
+      "description",
+      "icon",
+      "title"
+    ]
+  },
+  "packages/app/features/job-listing-row-react": {
+    "JobListingRow": [
+      "actions",
+      "company",
+      "leading",
+      "location",
+      "postedAt",
+      "salary",
+      "tags",
+      "title",
+      "type"
+    ]
+  },
+  "packages/app/features/job-listing-row-solid": {
+    "JobListingRow": [
+      "actions",
+      "company",
+      "leading",
+      "location",
+      "postedAt",
+      "salary",
+      "tags",
+      "title",
+      "type"
+    ]
+  },
+  "packages/app/features/job-listing-row-svelte": {
+    "JobListingRow": [
+      "actions",
+      "company",
+      "leading",
+      "location",
+      "postedAt",
+      "salary",
+      "tags",
+      "title",
+      "type"
+    ]
+  },
+  "packages/app/features/job-listing-row-vue": {
+    "JobListingRow": [
+      "actions",
+      "company",
+      "leading",
+      "location",
+      "postedAt",
+      "salary",
+      "tags",
+      "title",
+      "type"
+    ]
+  },
+  "packages/app/features/kanban-board-angular": {
+    "KanbanBoard": [
+      "renderFooter",
+      "renderHeaderActions"
+    ],
+    "KanbanColumn": [
+      "footer",
+      "headerActions"
+    ],
+    "KanbanColumnHeader": [
+      "actions",
+      "title"
+    ]
+  },
+  "packages/app/features/kanban-board-react": {
+    "KanbanBoard": [
+      "renderFooter",
+      "renderHeaderActions"
+    ],
+    "KanbanColumn": [
+      "footer",
+      "headerActions"
+    ],
+    "KanbanColumnHeader": [
+      "actions",
+      "title"
+    ]
+  },
+  "packages/app/features/kanban-board-solid": {
+    "KanbanBoard": [
+      "renderFooter",
+      "renderHeaderActions"
+    ],
+    "KanbanColumn": [
+      "footer",
+      "headerActions"
+    ],
+    "KanbanColumnHeader": [
+      "actions",
+      "title"
+    ]
+  },
+  "packages/app/features/kanban-board-svelte": {
+    "KanbanBoard": [
+      "renderFooter",
+      "renderHeaderActions"
+    ],
+    "KanbanColumn": [
+      "footer",
+      "headerActions"
+    ],
+    "KanbanColumnHeader": [
+      "actions",
+      "title"
+    ]
+  },
+  "packages/app/features/kanban-board-vue": {
+    "KanbanBoard": [
+      "renderFooter",
+      "renderHeaderActions"
+    ],
+    "KanbanColumn": [
+      "footer",
+      "headerActions"
+    ],
+    "KanbanColumnHeader": [
+      "actions",
+      "title"
+    ]
+  },
+  "packages/app/features/kpi-card-react": {
+    "KpiCard": [
+      "action",
+      "icon",
+      "subtitle",
+      "title",
+      "trend",
+      "value"
+    ]
+  },
+  "packages/app/features/kpi-card-solid": {
+    "KpiCard": [
+      "action",
+      "icon",
+      "subtitle",
+      "title",
+      "trend",
+      "value"
+    ]
+  },
+  "packages/app/features/kpi-card-svelte": {
+    "KpiCard": [
+      "action",
+      "icon",
+      "subtitle",
+      "title",
+      "trend",
+      "value"
+    ]
+  },
+  "packages/app/features/kpi-card-vue": {
+    "KpiCard": [
+      "action",
+      "icon",
+      "subtitle",
+      "title",
+      "trend",
+      "value"
+    ]
+  },
+  "packages/app/features/leaderboard-list-react": {
+    "LeaderboardList": [
+      "actions",
+      "emptyState",
+      "title"
+    ]
+  },
+  "packages/app/features/leaderboard-list-solid": {
+    "LeaderboardList": [
+      "actions",
+      "emptyState",
+      "title"
+    ]
+  },
+  "packages/app/features/leaderboard-list-svelte": {
+    "LeaderboardList": [
+      "actions",
+      "emptyState",
+      "title"
+    ]
+  },
+  "packages/app/features/leaderboard-list-vue": {
+    "LeaderboardList": [
+      "actions",
+      "emptyState",
+      "title"
+    ]
+  },
+  "packages/app/features/leaderboard-row-react": {
+    "LeaderboardRow": [
+      "name",
+      "score",
+      "subtitle"
+    ]
+  },
+  "packages/app/features/leaderboard-row-solid": {
+    "LeaderboardRow": [
+      "name",
+      "score",
+      "subtitle"
+    ]
+  },
+  "packages/app/features/leaderboard-row-svelte": {
+    "LeaderboardRow": [
+      "name",
+      "score",
+      "subtitle"
+    ]
+  },
+  "packages/app/features/leaderboard-row-vue": {
+    "LeaderboardRow": [
+      "name",
+      "score",
+      "subtitle"
+    ]
+  },
+  "packages/app/features/legal-pages-react": {
+    "ContentPageShell": [
+      "eyebrow",
+      "footer",
+      "header",
+      "subtitle",
+      "title"
+    ],
+    "LegalContentPage": [
+      "footer",
+      "header"
+    ],
+    "LegalModalLinks": [
+      "privacyLabel",
+      "termsLabel"
+    ],
+    "LegalPageLayout": [
+      "title"
+    ],
+    "LegalPageSection": [
+      "title"
+    ]
+  },
+  "packages/app/features/legal-pages-solid": {
+    "ContentPageShell": [
+      "eyebrow",
+      "footer",
+      "header",
+      "subtitle",
+      "title"
+    ],
+    "LegalContentPage": [
+      "footer",
+      "header"
+    ],
+    "LegalModalLinks": [
+      "privacyLabel",
+      "termsLabel"
+    ],
+    "LegalPageLayout": [
+      "title"
+    ],
+    "LegalPageSection": [
+      "title"
+    ]
+  },
+  "packages/app/features/legal-pages-svelte": {
+    "ContentPageShell": [
+      "eyebrow",
+      "footer",
+      "header",
+      "subtitle",
+      "title"
+    ],
+    "LegalContentPage": [
+      "footer",
+      "header"
+    ],
+    "LegalModalLinks": [
+      "privacyLabel",
+      "termsLabel"
+    ],
+    "LegalPageLayout": [
+      "title"
+    ],
+    "LegalPageSection": [
+      "title"
+    ]
+  },
+  "packages/app/features/legal-pages-vue": {
+    "ContentPageShell": [
+      "eyebrow",
+      "footer",
+      "header",
+      "subtitle",
+      "title"
+    ],
+    "LegalContentPage": [
+      "footer",
+      "header"
+    ],
+    "LegalModalLinks": [
+      "privacyLabel",
+      "termsLabel"
+    ],
+    "LegalPageLayout": [
+      "title"
+    ],
+    "LegalPageSection": [
+      "title"
+    ]
+  },
+  "packages/app/features/list-item-row-react": {
+    "ListItemRow": [
+      "actions",
+      "leading",
+      "metadata",
+      "subtitle",
+      "title"
+    ]
+  },
+  "packages/app/features/list-item-row-solid": {
+    "ListItemRow": [
+      "actions",
+      "leading",
+      "metadata",
+      "subtitle",
+      "title"
+    ]
+  },
+  "packages/app/features/list-item-row-svelte": {
+    "ListItemRow": [
+      "actions",
+      "leading",
+      "metadata",
+      "subtitle",
+      "title"
+    ]
+  },
+  "packages/app/features/list-item-row-vue": {
+    "ListItemRow": [
+      "actions",
+      "leading",
+      "metadata",
+      "subtitle",
+      "title",
+      "toggle"
+    ]
+  },
+  "packages/app/features/listing-card-react": {
+    "ListingCardBody": [
+      "meta",
+      "price",
+      "subtitle",
+      "title"
+    ],
+    "ListingCardMedia": [
+      "overlay"
+    ]
+  },
+  "packages/app/features/listing-card-solid": {
+    "ListingCardBody": [
+      "meta",
+      "price",
+      "subtitle",
+      "title"
+    ],
+    "ListingCardMedia": [
+      "overlay"
+    ]
+  },
+  "packages/app/features/listing-card-vue": {
+    "ListingCardBody": [
+      "meta",
+      "price",
+      "subtitle",
+      "title"
+    ],
+    "ListingCardMedia": [
+      "overlay"
+    ]
+  },
+  "packages/app/features/log-viewer-react": {
+    "LogViewer": [
+      "emptyState"
+    ]
+  },
+  "packages/app/features/log-viewer-solid": {
+    "LogViewer": [
+      "emptyState"
+    ]
+  },
+  "packages/app/features/log-viewer-svelte": {
+    "LogViewer": [
+      "emptyState"
+    ]
+  },
+  "packages/app/features/log-viewer-vue": {
+    "LogViewer": [
+      "emptyState"
+    ]
+  },
+  "packages/app/features/map-drawing-react": {
+    "MapDrawing": [
+      "mapSlot"
+    ]
+  },
+  "packages/app/features/map-drawing-solid": {
+    "MapDrawing": [
+      "mapSlot"
+    ]
+  },
+  "packages/app/features/map-drawing-svelte": {
+    "MapDrawing": [
+      "mapSlot"
+    ]
+  },
+  "packages/app/features/map-drawing-vue": {
+    "MapDrawing": [
+      "mapSlot"
+    ]
+  },
+  "packages/app/features/medication-row-react": {
+    "MedicationRow": [
+      "actions",
+      "dosage",
+      "form",
+      "instructions",
+      "name",
+      "prescriber"
+    ]
+  },
+  "packages/app/features/medication-row-solid": {
+    "MedicationRow": [
+      "actions",
+      "dosage",
+      "form",
+      "instructions",
+      "name",
+      "prescriber"
+    ]
+  },
+  "packages/app/features/medication-row-svelte": {
+    "MedicationRow": [
+      "actions",
+      "dosage",
+      "form",
+      "instructions",
+      "name",
+      "prescriber"
+    ]
+  },
+  "packages/app/features/medication-row-vue": {
+    "MedicationRow": [
+      "actions",
+      "dosage",
+      "form",
+      "instructions",
+      "name",
+      "prescriber"
+    ]
+  },
+  "packages/app/features/message-bubble-angular": {
+    "MessageList": [
+      "renderDateSeparator"
+    ]
+  },
+  "packages/app/features/message-bubble-react": {
+    "MessageComposer": [
+      "leading",
+      "trailing"
+    ],
+    "MessageList": [
+      "emptyState",
+      "renderDateSeparator"
+    ],
+    "MessageMeta": [
+      "author",
+      "timestamp"
+    ],
+    "ThreadIndicator": [
+      "lastReplyAt"
+    ]
+  },
+  "packages/app/features/message-bubble-solid": {
+    "MessageComposer": [
+      "leading",
+      "trailing"
+    ],
+    "MessageList": [
+      "emptyState",
+      "renderDateSeparator"
+    ],
+    "MessageMeta": [
+      "author",
+      "timestamp"
+    ],
+    "ThreadIndicator": [
+      "lastReplyAt"
+    ]
+  },
+  "packages/app/features/message-bubble-svelte": {
+    "MessageComposer": [
+      "leading",
+      "trailing"
+    ],
+    "MessageList": [
+      "emptyState",
+      "renderDateSeparator"
+    ],
+    "MessageMeta": [
+      "author",
+      "timestamp"
+    ],
+    "ThreadIndicator": [
+      "lastReplyAt"
+    ]
+  },
+  "packages/app/features/message-bubble-vue": {
+    "MessageComposer": [
+      "leading",
+      "trailing"
+    ],
+    "MessageList": [
+      "emptyState",
+      "renderDateSeparator"
+    ],
+    "MessageMeta": [
+      "author",
+      "timestamp"
+    ],
+    "ThreadIndicator": [
+      "lastReplyAt"
+    ]
+  },
+  "packages/app/features/message-preview-react": {
+    "MessagePreview": [
+      "name",
+      "preview",
+      "timestamp"
+    ]
+  },
+  "packages/app/features/message-preview-solid": {
+    "MessagePreview": [
+      "name",
+      "preview",
+      "timestamp"
+    ]
+  },
+  "packages/app/features/message-preview-vue": {
+    "MessagePreview": [
+      "name",
+      "preview",
+      "timestamp"
+    ]
+  },
+  "packages/app/features/moderation-queue-react": {
+    "ModerationQueue": [
+      "emptyState"
+    ]
+  },
+  "packages/app/features/moderation-queue-solid": {
+    "ModerationQueue": [
+      "emptyState"
+    ]
+  },
+  "packages/app/features/moderation-queue-svelte": {
+    "ModerationQueue": [
+      "emptyState"
+    ]
+  },
+  "packages/app/features/moderation-queue-vue": {
+    "ModerationQueue": [
+      "emptyState"
+    ]
+  },
+  "packages/app/features/nav-chrome-react": {
+    "AppShellFooter": [
+      "copyright",
+      "logo",
+      "right"
+    ],
+    "AppShellSideNav": [
+      "footer",
+      "header"
+    ],
+    "AppShellTopNav": [
+      "logo",
+      "right"
+    ]
+  },
+  "packages/app/features/nav-chrome-solid": {
+    "AppShellFooter": [
+      "copyright",
+      "logo",
+      "right"
+    ],
+    "AppShellSideNav": [
+      "footer",
+      "header"
+    ],
+    "AppShellTopNav": [
+      "logo",
+      "right"
+    ]
+  },
+  "packages/app/features/nav-chrome-svelte": {
+    "AppShellFooter": [
+      "copyright",
+      "logo",
+      "right"
+    ],
+    "AppShellSideNav": [
+      "footer",
+      "header"
+    ],
+    "AppShellTopNav": [
+      "logo",
+      "right"
+    ]
+  },
+  "packages/app/features/nav-chrome-vue": {
+    "AppShellFooter": [
+      "copyright",
+      "logo",
+      "right"
+    ],
+    "AppShellSideNav": [
+      "footer",
+      "header"
+    ],
+    "AppShellTopNav": [
+      "logo",
+      "right"
+    ]
+  },
+  "packages/app/features/newsletter-signup-angular": {
+    "NewsletterSignup": [
+      "buttonLabel",
+      "description",
+      "successContent",
+      "title"
+    ]
+  },
+  "packages/app/features/newsletter-signup-react": {
+    "NewsletterSignup": [
+      "buttonLabel",
+      "description",
+      "successContent",
+      "title"
+    ]
+  },
+  "packages/app/features/newsletter-signup-solid": {
+    "NewsletterSignup": [
+      "buttonLabel",
+      "description",
+      "successContent",
+      "title"
+    ]
+  },
+  "packages/app/features/newsletter-signup-svelte": {
+    "NewsletterSignup": [
+      "buttonLabel",
+      "description",
+      "successContent",
+      "title"
+    ]
+  },
+  "packages/app/features/newsletter-signup-vue": {
+    "NewsletterSignup": [
+      "buttonLabel",
+      "description",
+      "successContent",
+      "title"
+    ]
+  },
+  "packages/app/features/node-editor-panel-react": {
+    "NodeEditorPanel": [
+      "footer",
+      "title"
+    ],
+    "NodeEditorSection": [
+      "label",
+      "trailing"
+    ],
+    "NodeEditorSlider": [
+      "label",
+      "valueDisplay"
+    ],
+    "NodeEditorToggle": [
+      "subtitle",
+      "title"
+    ]
+  },
+  "packages/app/features/node-editor-panel-solid": {
+    "NodeEditorPanel": [
+      "footer",
+      "title"
+    ],
+    "NodeEditorSection": [
+      "label",
+      "trailing"
+    ],
+    "NodeEditorSlider": [
+      "label",
+      "valueDisplay"
+    ],
+    "NodeEditorToggle": [
+      "subtitle",
+      "title"
+    ]
+  },
+  "packages/app/features/node-editor-panel-vue": {
+    "NodeEditorPanel": [
+      "footer",
+      "title"
+    ],
+    "NodeEditorSection": [
+      "label",
+      "trailing"
+    ],
+    "NodeEditorSlider": [
+      "label",
+      "valueDisplay"
+    ],
+    "NodeEditorToggle": [
+      "subtitle",
+      "title"
+    ]
+  },
+  "packages/app/features/note-card-react": {
+    "NoteCard": [
+      "actions",
+      "body",
+      "modifiedAt",
+      "title"
+    ]
+  },
+  "packages/app/features/note-card-solid": {
+    "NoteCard": [
+      "actions",
+      "body",
+      "modifiedAt",
+      "title"
+    ]
+  },
+  "packages/app/features/note-card-svelte": {
+    "NoteCard": [
+      "actions",
+      "body",
+      "modifiedAt",
+      "title"
+    ]
+  },
+  "packages/app/features/note-card-vue": {
+    "NoteCard": [
+      "actions",
+      "body",
+      "modifiedAt",
+      "title"
+    ]
+  },
+  "packages/app/features/notification-center-react": {
+    "NotificationCenter": [
+      "emptyState",
+      "title"
+    ]
+  },
+  "packages/app/features/notification-center-solid": {
+    "NotificationCenter": [
+      "emptyState",
+      "title"
+    ]
+  },
+  "packages/app/features/notification-center-vue": {
+    "NotificationCenter": [
+      "emptyState",
+      "title"
+    ]
+  },
+  "packages/app/features/now-playing-bar-react": {
+    "NowPlayingBar": [
+      "trailing"
+    ]
+  },
+  "packages/app/features/now-playing-bar-solid": {
+    "NowPlayingBar": [
+      "trailing"
+    ]
+  },
+  "packages/app/features/now-playing-bar-svelte": {
+    "NowPlayingBar": [
+      "trailing"
+    ]
+  },
+  "packages/app/features/now-playing-bar-vue": {
+    "NowPlayingBar": [
+      "trailing"
+    ]
+  },
+  "packages/app/features/oauth-logos-react": {
+    "OAuthProviderLogo": [
+      "fallback"
+    ]
+  },
+  "packages/app/features/oauth-logos-solid": {
+    "OAuthProviderLogo": [
+      "fallback"
+    ]
+  },
+  "packages/app/features/oauth-logos-svelte": {
+    "OAuthProviderLogo": [
+      "fallback"
+    ]
+  },
+  "packages/app/features/oauth-logos-vue": {
+    "OAuthProviderLogo": [
+      "fallback"
+    ]
+  },
+  "packages/app/features/order-timeline-react": {
+    "OrderTimeline": [
+      "eta"
+    ]
+  },
+  "packages/app/features/order-timeline-solid": {
+    "OrderTimeline": [
+      "eta"
+    ]
+  },
+  "packages/app/features/order-timeline-svelte": {
+    "OrderTimeline": [
+      "eta"
+    ]
+  },
+  "packages/app/features/order-timeline-vue": {
+    "OrderTimeline": [
+      "eta"
+    ]
+  },
+  "packages/app/features/page-chrome-react": {
+    "HeroSection": [
+      "description",
+      "eyebrow",
+      "media",
+      "primaryAction",
+      "secondaryAction",
+      "title"
+    ],
+    "PageHeader": [
+      "actions",
+      "breadcrumbs",
+      "icon",
+      "meta",
+      "subtitle",
+      "title"
+    ]
+  },
+  "packages/app/features/page-chrome-solid": {
+    "HeroSection": [
+      "description",
+      "eyebrow",
+      "media",
+      "primaryAction",
+      "secondaryAction",
+      "title"
+    ],
+    "PageHeader": [
+      "actions",
+      "breadcrumbs",
+      "icon",
+      "meta",
+      "subtitle",
+      "title"
+    ]
+  },
+  "packages/app/features/page-chrome-svelte": {
+    "HeroSection": [
+      "description",
+      "eyebrow",
+      "media",
+      "primaryAction",
+      "secondaryAction",
+      "title"
+    ],
+    "PageHeader": [
+      "actions",
+      "breadcrumbs",
+      "icon",
+      "meta",
+      "subtitle",
+      "title"
+    ]
+  },
+  "packages/app/features/page-chrome-vue": {
+    "HeroSection": [
+      "description",
+      "eyebrow",
+      "media",
+      "primaryAction",
+      "secondaryAction",
+      "title"
+    ],
+    "PageHeader": [
+      "actions",
+      "breadcrumbs",
+      "icon",
+      "meta",
+      "subtitle",
+      "title"
+    ]
+  },
+  "packages/app/features/price-range-slider-react": {
+    "PriceRangeSlider": [
+      "label"
+    ]
+  },
+  "packages/app/features/price-range-slider-solid": {
+    "PriceRangeSlider": [
+      "label"
+    ]
+  },
+  "packages/app/features/price-range-slider-svelte": {
+    "PriceRangeSlider": [
+      "label"
+    ]
+  },
+  "packages/app/features/price-range-slider-vue": {
+    "PriceRangeSlider": [
+      "label"
+    ]
+  },
+  "packages/app/features/pricing-page-angular": {
+    "PricingPage": [
+      "renderLimits"
+    ]
+  },
+  "packages/app/features/pricing-page-react": {
+    "PlanUpdatedPage": [
+      "ctaLabel"
+    ],
+    "PricingPage": [
+      "renderLimits"
+    ]
+  },
+  "packages/app/features/pricing-page-solid": {
+    "PlanUpdatedPage": [
+      "ctaLabel"
+    ],
+    "PricingPage": [
+      "renderLimits"
+    ]
+  },
+  "packages/app/features/pricing-page-svelte": {
+    "PlanUpdatedPage": [
+      "ctaLabel"
+    ],
+    "PricingPage": [
+      "renderLimits"
+    ]
+  },
+  "packages/app/features/pricing-page-vue": {
+    "PlanUpdatedPage": [
+      "ctaLabel"
+    ],
+    "PricingPage": [
+      "renderLimits"
+    ]
+  },
+  "packages/app/features/progress-bar-react": {
+    "ProgressBar": [
+      "label",
+      "valueLabel"
+    ],
+    "ProgressCard": [
+      "description",
+      "icon",
+      "title",
+      "valueLabel"
+    ]
+  },
+  "packages/app/features/progress-bar-solid": {
+    "ProgressBar": [
+      "label",
+      "valueLabel"
+    ],
+    "ProgressCard": [
+      "description",
+      "icon",
+      "title",
+      "valueLabel"
+    ]
+  },
+  "packages/app/features/progress-bar-svelte": {
+    "ProgressBar": [
+      "label",
+      "valueLabel"
+    ],
+    "ProgressCard": [
+      "description",
+      "icon",
+      "title",
+      "valueLabel"
+    ]
+  },
+  "packages/app/features/progress-bar-vue": {
+    "ProgressBar": [
+      "label",
+      "valueLabel"
+    ],
+    "ProgressCard": [
+      "description",
+      "icon",
+      "title",
+      "valueLabel"
+    ]
+  },
+  "packages/app/features/pull-to-refresh-angular": {
+    "PullToRefresh": [
+      "renderIndicator"
+    ]
+  },
+  "packages/app/features/pull-to-refresh-react": {
+    "PullToRefresh": [
+      "renderIndicator"
+    ]
+  },
+  "packages/app/features/pull-to-refresh-solid": {
+    "PullToRefresh": [
+      "renderIndicator"
+    ]
+  },
+  "packages/app/features/pull-to-refresh-svelte": {
+    "PullToRefresh": [
+      "renderIndicator"
+    ]
+  },
+  "packages/app/features/pull-to-refresh-vue": {
+    "PullToRefresh": [
+      "renderIndicator"
+    ]
+  },
+  "packages/app/features/query-angular": {
+    "QueryContent": [
+      "error",
+      "missing",
+      "pending"
+    ]
+  },
+  "packages/app/features/query-react": {
+    "QueryContent": [
+      "missing",
+      "pending"
+    ]
+  },
+  "packages/app/features/query-solid": {
+    "QueryContent": [
+      "missing",
+      "pending"
+    ]
+  },
+  "packages/app/features/query-svelte": {
+    "QueryContent": [
+      "error",
+      "missing",
+      "pending"
+    ]
+  },
+  "packages/app/features/quiz-card-react": {
+    "QuizCard": [
+      "explanation",
+      "progress",
+      "question",
+      "timer"
+    ]
+  },
+  "packages/app/features/quiz-card-solid": {
+    "QuizCard": [
+      "explanation",
+      "progress",
+      "question",
+      "timer"
+    ]
+  },
+  "packages/app/features/quiz-card-svelte": {
+    "QuizCard": [
+      "explanation",
+      "progress",
+      "question",
+      "timer"
+    ]
+  },
+  "packages/app/features/quiz-card-vue": {
+    "QuizCard": [
+      "explanation",
+      "progress",
+      "question",
+      "timer"
+    ]
+  },
+  "packages/app/features/rating-form-angular": {
+    "RatingForm": [
+      "submitLabel",
+      "title"
+    ]
+  },
+  "packages/app/features/rating-form-react": {
+    "RatingForm": [
+      "submitLabel",
+      "title"
+    ]
+  },
+  "packages/app/features/rating-form-solid": {
+    "RatingForm": [
+      "submitLabel",
+      "title"
+    ]
+  },
+  "packages/app/features/rating-form-svelte": {
+    "RatingForm": [
+      "submitLabel",
+      "title"
+    ]
+  },
+  "packages/app/features/rating-form-vue": {
+    "RatingForm": [
+      "submitLabel",
+      "title"
+    ]
+  },
+  "packages/app/features/related-items-card-angular": {
+    "RelatedItemsCard": [
+      "renderItem"
+    ]
+  },
+  "packages/app/features/related-items-card-react": {
+    "RelatedItemsCard": [
+      "emptyState",
+      "headerActions",
+      "icon",
+      "renderItem",
+      "title"
+    ]
+  },
+  "packages/app/features/related-items-card-solid": {
+    "RelatedItemsCard": [
+      "emptyState",
+      "headerActions",
+      "icon",
+      "renderItem",
+      "title"
+    ]
+  },
+  "packages/app/features/related-items-card-svelte": {
+    "RelatedItemsCard": [
+      "renderItem"
+    ]
+  },
+  "packages/app/features/related-items-card-vue": {
+    "RelatedItemsCard": [
+      "emptyState",
+      "headerActions",
+      "icon",
+      "renderItem",
+      "title"
+    ]
+  },
+  "packages/app/features/reorderable-list-angular": {
+    "ReorderableList": [
+      "renderHandle",
+      "renderItem"
+    ]
+  },
+  "packages/app/features/reorderable-list-react": {
+    "ReorderableList": [
+      "renderHandle",
+      "renderItem"
+    ]
+  },
+  "packages/app/features/reorderable-list-solid": {
+    "ReorderableList": [
+      "renderHandle",
+      "renderItem"
+    ]
+  },
+  "packages/app/features/reorderable-list-svelte": {
+    "ReorderableList": [
+      "renderHandle",
+      "renderItem"
+    ]
+  },
+  "packages/app/features/reorderable-list-vue": {
+    "ReorderableList": [
+      "renderHandle",
+      "renderItem"
+    ]
+  },
+  "packages/app/features/search-ui-angular": {
+    "QuickSearchDialog": [
+      "renderLink"
+    ],
+    "SearchResults": [
+      "action",
+      "renderLink"
+    ]
+  },
+  "packages/app/features/search-ui-react": {
+    "QuickSearchDialog": [
+      "renderLink"
+    ],
+    "SearchBox": [
+      "afterField"
+    ],
+    "SearchResults": [
+      "renderLink"
+    ]
+  },
+  "packages/app/features/search-ui-solid": {
+    "QuickSearchDialog": [
+      "renderLink"
+    ],
+    "SearchBox": [
+      "afterField"
+    ],
+    "SearchResults": [
+      "renderLink"
+    ]
+  },
+  "packages/app/features/search-ui-svelte": {
+    "QuickSearchDialog": [
+      "renderLink"
+    ],
+    "SearchBox": [
+      "afterField"
+    ],
+    "SearchResults": [
+      "action",
+      "renderLink"
+    ]
+  },
+  "packages/app/features/search-ui-vue": {
+    "QuickSearchDialog": [
+      "renderLink"
+    ],
+    "SearchBox": [
+      "afterField"
+    ],
+    "SearchResults": [
+      "renderLink"
+    ]
+  },
+  "packages/app/features/settings-actions-bar-react": {
+    "SettingsActionsBar": [
+      "error",
+      "leading"
+    ]
+  },
+  "packages/app/features/settings-actions-bar-solid": {
+    "SettingsActionsBar": [
+      "error",
+      "leading"
+    ]
+  },
+  "packages/app/features/settings-actions-bar-vue": {
+    "SettingsActionsBar": [
+      "error",
+      "leading"
+    ]
+  },
+  "packages/app/features/settings-container-react": {
+    "SettingsLayout": [
+      "header",
+      "sidebar"
+    ],
+    "SettingsSection": [
+      "description",
+      "footer",
+      "title"
+    ],
+    "SettingsSidebar": [
+      "footer"
+    ]
+  },
+  "packages/app/features/settings-container-solid": {
+    "SettingsLayout": [
+      "header",
+      "sidebar"
+    ],
+    "SettingsSection": [
+      "description",
+      "footer",
+      "title"
+    ],
+    "SettingsSidebar": [
+      "footer"
+    ]
+  },
+  "packages/app/features/settings-container-svelte": {
+    "SettingsLayout": [
+      "header",
+      "sidebar"
+    ],
+    "SettingsSection": [
+      "description",
+      "footer",
+      "title"
+    ],
+    "SettingsSidebar": [
+      "footer"
+    ]
+  },
+  "packages/app/features/settings-container-vue": {
+    "SettingsLayout": [
+      "header",
+      "sidebar"
+    ],
+    "SettingsSection": [
+      "description",
+      "footer",
+      "title"
+    ],
+    "SettingsSidebar": [
+      "footer"
+    ]
+  },
+  "packages/app/features/settings-panel-react": {
+    "DevicesSection": [
+      "renderRowIcon"
+    ]
+  },
+  "packages/app/features/settings-panel-solid": {
+    "DevicesSection": [
+      "renderRowIcon"
+    ]
+  },
+  "packages/app/features/settings-panel-svelte": {
+    "DevicesSection": [
+      "renderRowIcon"
+    ]
+  },
+  "packages/app/features/settings-panel-vue": {
+    "DevicesSection": [
+      "renderRowIcon"
+    ]
+  },
+  "packages/app/features/share-link-card-angular": {
+    "ShareLinkCard": [
+      "passwordProtect"
+    ]
+  },
+  "packages/app/features/share-link-card-react": {
+    "ShareLinkCard": [
+      "description",
+      "passwordProtect",
+      "qr",
+      "title"
+    ]
+  },
+  "packages/app/features/share-link-card-solid": {
+    "ShareLinkCard": [
+      "description",
+      "passwordProtect",
+      "qr",
+      "title"
+    ]
+  },
+  "packages/app/features/share-link-card-svelte": {
+    "ShareLinkCard": [
+      "description",
+      "passwordProtect",
+      "qr",
+      "title"
+    ]
+  },
+  "packages/app/features/share-link-card-vue": {
+    "ShareLinkCard": [
+      "description",
+      "passwordProtect",
+      "qr",
+      "title"
+    ]
+  },
+  "packages/app/features/shell-layout-react": {
+    "AppShellLayout": [
+      "footer",
+      "header"
+    ]
+  },
+  "packages/app/features/shell-layout-solid": {
+    "AppShellLayout": [
+      "footer",
+      "header"
+    ]
+  },
+  "packages/app/features/shell-layout-svelte": {
+    "AppShellLayout": [
+      "footer",
+      "header"
+    ]
+  },
+  "packages/app/features/shell-layout-vue": {
+    "AppShellLayout": [
+      "footer",
+      "header"
+    ]
+  },
+  "packages/app/features/sidebar-layout-react": {
+    "SidebarLayout": [
+      "themeToggle",
+      "userMenu"
+    ]
+  },
+  "packages/app/features/sidebar-layout-solid": {
+    "SidebarLayout": [
+      "themeToggle",
+      "userMenu"
+    ]
+  },
+  "packages/app/features/sidebar-layout-svelte": {
+    "SidebarLayout": [
+      "themeToggle",
+      "userMenu"
+    ]
+  },
+  "packages/app/features/sidebar-layout-vue": {
+    "SidebarLayout": [
+      "themeToggle",
+      "userMenu"
+    ]
+  },
+  "packages/app/features/sort-picker-react": {
+    "SortPicker": [
+      "label"
+    ]
+  },
+  "packages/app/features/sort-picker-solid": {
+    "SortPicker": [
+      "label"
+    ]
+  },
+  "packages/app/features/sort-picker-svelte": {
+    "SortPicker": [
+      "label"
+    ]
+  },
+  "packages/app/features/sort-picker-vue": {
+    "SortPicker": [
+      "label"
+    ]
+  },
+  "packages/app/features/spreadsheet-grid-angular": {
+    "SpreadsheetGrid": [
+      "renderCell"
+    ]
+  },
+  "packages/app/features/spreadsheet-grid-react": {
+    "SpreadsheetGrid": [
+      "renderCell"
+    ]
+  },
+  "packages/app/features/spreadsheet-grid-solid": {
+    "SpreadsheetGrid": [
+      "renderCell"
+    ]
+  },
+  "packages/app/features/spreadsheet-grid-svelte": {
+    "SpreadsheetGrid": [
+      "renderCell"
+    ]
+  },
+  "packages/app/features/spreadsheet-grid-vue": {
+    "SpreadsheetGrid": [
+      "renderCell"
+    ]
+  },
+  "packages/app/features/status-badge-react": {
+    "StatusBadge": [
+      "icon"
+    ]
+  },
+  "packages/app/features/status-badge-solid": {
+    "StatusBadge": [
+      "icon"
+    ]
+  },
+  "packages/app/features/status-badge-svelte": {
+    "StatusBadge": [
+      "icon"
+    ]
+  },
+  "packages/app/features/status-badge-vue": {
+    "StatusBadge": [
+      "icon"
+    ]
+  },
+  "packages/app/features/status-summary-react": {
+    "StatusSummary": [
+      "footer",
+      "header"
+    ]
+  },
+  "packages/app/features/status-summary-solid": {
+    "StatusSummary": [
+      "footer",
+      "header"
+    ]
+  },
+  "packages/app/features/status-summary-svelte": {
+    "StatusSummary": [
+      "footer",
+      "header"
+    ]
+  },
+  "packages/app/features/status-summary-vue": {
+    "StatusSummary": [
+      "footer",
+      "header"
+    ]
+  },
+  "packages/app/features/storefront-chrome-react": {
+    "StorefrontAnnouncementBar": [
+      "cta",
+      "message"
+    ],
+    "StorefrontFooter": [
+      "brand",
+      "copyright",
+      "tagline"
+    ],
+    "StorefrontTopNav": [
+      "brand",
+      "signOutLabel"
+    ]
+  },
+  "packages/app/features/storefront-chrome-solid": {
+    "StorefrontAnnouncementBar": [
+      "cta",
+      "message"
+    ],
+    "StorefrontFooter": [
+      "brand",
+      "copyright",
+      "tagline"
+    ],
+    "StorefrontTopNav": [
+      "brand",
+      "signOutLabel"
+    ]
+  },
+  "packages/app/features/storefront-chrome-vue": {
+    "StorefrontAnnouncementBar": [
+      "cta",
+      "message"
+    ],
+    "StorefrontFooter": [
+      "brand",
+      "copyright",
+      "tagline"
+    ],
+    "StorefrontTopNav": [
+      "brand",
+      "signOutLabel"
+    ]
+  },
+  "packages/app/features/subscription-plan-card-react": {
+    "SubscriptionPlanCard": [
+      "badge",
+      "ctaLabel",
+      "description",
+      "interval",
+      "name",
+      "price"
+    ]
+  },
+  "packages/app/features/subscription-plan-card-solid": {
+    "SubscriptionPlanCard": [
+      "badge",
+      "ctaLabel",
+      "description",
+      "interval",
+      "name",
+      "price"
+    ]
+  },
+  "packages/app/features/subscription-plan-card-svelte": {
+    "SubscriptionPlanCard": [
+      "badge",
+      "ctaLabel",
+      "description",
+      "interval",
+      "name",
+      "price"
+    ]
+  },
+  "packages/app/features/subscription-plan-card-vue": {
+    "SubscriptionPlanCard": [
+      "badge",
+      "ctaLabel",
+      "description",
+      "interval",
+      "name",
+      "price"
+    ]
+  },
+  "packages/app/features/tag-input-angular": {
+    "TagInput": [
+      "renderTag"
+    ],
+    "TagList": [
+      "renderTag"
+    ]
+  },
+  "packages/app/features/tag-input-react": {
+    "TagInput": [
+      "renderTag"
+    ],
+    "TagList": [
+      "renderTag"
+    ]
+  },
+  "packages/app/features/tag-input-solid": {
+    "TagInput": [
+      "renderTag"
+    ],
+    "TagList": [
+      "renderTag"
+    ]
+  },
+  "packages/app/features/tag-input-svelte": {
+    "TagInput": [
+      "renderTag"
+    ],
+    "TagList": [
+      "renderTag"
+    ]
+  },
+  "packages/app/features/tag-input-vue": {
+    "TagInput": [
+      "renderTag"
+    ],
+    "TagList": [
+      "renderTag"
+    ]
+  },
+  "packages/app/features/ticker-row-react": {
+    "TickerRow": [
+      "changeDisplay",
+      "icon",
+      "meta",
+      "name",
+      "price",
+      "sparkline",
+      "symbol"
+    ]
+  },
+  "packages/app/features/ticker-row-solid": {
+    "TickerRow": [
+      "changeDisplay",
+      "icon",
+      "meta",
+      "name",
+      "price",
+      "sparkline",
+      "symbol"
+    ]
+  },
+  "packages/app/features/ticker-row-svelte": {
+    "TickerRow": [
+      "changeDisplay",
+      "icon",
+      "meta",
+      "name",
+      "price",
+      "sparkline",
+      "symbol"
+    ]
+  },
+  "packages/app/features/ticker-row-vue": {
+    "TickerRow": [
+      "changeDisplay",
+      "icon",
+      "meta",
+      "name",
+      "price",
+      "sparkline",
+      "symbol"
+    ]
+  },
+  "packages/app/features/time-slot-picker-react": {
+    "TimeSlotPicker": [
+      "title"
+    ]
+  },
+  "packages/app/features/time-slot-picker-solid": {
+    "TimeSlotPicker": [
+      "title"
+    ]
+  },
+  "packages/app/features/time-slot-picker-svelte": {
+    "TimeSlotPicker": [
+      "title"
+    ]
+  },
+  "packages/app/features/time-slot-picker-vue": {
+    "TimeSlotPicker": [
+      "title"
+    ]
+  },
+  "packages/app/features/timeline-angular": {
+    "Timeline": [
+      "emptyState",
+      "renderDateSeparator"
+    ],
+    "TimelineRail": [
+      "marker"
+    ]
+  },
+  "packages/app/features/timeline-react": {
+    "Timeline": [
+      "emptyState",
+      "renderDateSeparator"
+    ],
+    "TimelineRail": [
+      "marker"
+    ]
+  },
+  "packages/app/features/timeline-solid": {
+    "Timeline": [
+      "emptyState",
+      "renderDateSeparator"
+    ],
+    "TimelineRail": [
+      "marker"
+    ]
+  },
+  "packages/app/features/timeline-svelte": {
+    "Timeline": [
+      "emptyState",
+      "renderDateSeparator"
+    ],
+    "TimelineRail": [
+      "marker"
+    ]
+  },
+  "packages/app/features/timeline-vue": {
+    "Timeline": [
+      "emptyState",
+      "renderDateSeparator"
+    ],
+    "TimelineRail": [
+      "marker"
+    ]
+  },
+  "packages/app/features/top-nav-layout-react": {
+    "TopNavLayout": [
+      "userMenu"
+    ]
+  },
+  "packages/app/features/top-nav-layout-solid": {
+    "TopNavLayout": [
+      "userMenu"
+    ]
+  },
+  "packages/app/features/top-nav-layout-svelte": {
+    "TopNavLayout": [
+      "userMenu"
+    ]
+  },
+  "packages/app/features/top-nav-layout-vue": {
+    "TopNavLayout": [
+      "userMenu"
+    ]
+  },
+  "packages/app/features/trace-waterfall-react": {
+    "TraceWaterfall": [
+      "emptyState"
+    ]
+  },
+  "packages/app/features/trace-waterfall-solid": {
+    "TraceWaterfall": [
+      "emptyState"
+    ]
+  },
+  "packages/app/features/trace-waterfall-svelte": {
+    "TraceWaterfall": [
+      "emptyState"
+    ]
+  },
+  "packages/app/features/trace-waterfall-vue": {
+    "TraceWaterfall": [
+      "emptyState"
+    ]
+  },
+  "packages/app/features/track-lane-react": {
+    "TrackLane": [
+      "name"
+    ]
+  },
+  "packages/app/features/transactions-table-angular": {
+    "TransactionsTable": [
+      "emptyState",
+      "error",
+      "footer",
+      "headers",
+      "retryLabel"
+    ]
+  },
+  "packages/app/features/transactions-table-react": {
+    "TransactionsTable": [
+      "emptyState",
+      "error",
+      "footer",
+      "headers",
+      "retryLabel"
+    ]
+  },
+  "packages/app/features/transactions-table-solid": {
+    "TransactionsTable": [
+      "emptyState",
+      "error",
+      "footer",
+      "headers",
+      "retryLabel"
+    ]
+  },
+  "packages/app/features/transactions-table-svelte": {
+    "TransactionsTable": [
+      "emptyState",
+      "error",
+      "footer",
+      "headers",
+      "retryLabel"
+    ]
+  },
+  "packages/app/features/transactions-table-vue": {
+    "TransactionsTable": [
+      "emptyState",
+      "error",
+      "footer",
+      "headers",
+      "retryLabel"
+    ]
+  },
+  "packages/app/features/transport-bar-react": {
+    "TransportBar": [
+      "timeDisplay"
+    ]
+  },
+  "packages/app/features/trend-chip-react": {
+    "TrendChip": [
+      "prefix"
+    ]
+  },
+  "packages/app/features/trend-chip-solid": {
+    "TrendChip": [
+      "prefix"
+    ]
+  },
+  "packages/app/features/trend-chip-svelte": {
+    "TrendChip": [
+      "prefix"
+    ]
+  },
+  "packages/app/features/trend-chip-vue": {
+    "TrendChip": [
+      "prefix"
+    ]
+  },
+  "packages/app/features/vendor-card-react": {
+    "VendorCard": [
+      "actions",
+      "badges",
+      "description",
+      "memberSince",
+      "name"
+    ]
+  },
+  "packages/app/features/vendor-card-solid": {
+    "VendorCard": [
+      "actions",
+      "badges",
+      "description",
+      "memberSince",
+      "name"
+    ]
+  },
+  "packages/app/features/vendor-card-svelte": {
+    "VendorCard": [
+      "actions",
+      "badges",
+      "description",
+      "memberSince",
+      "name"
+    ]
+  },
+  "packages/app/features/vendor-card-vue": {
+    "VendorCard": [
+      "actions",
+      "badges",
+      "description",
+      "memberSince",
+      "name"
+    ]
+  },
+  "packages/app/features/video-call-controls-react": {
+    "ParticipantTile": [
+      "avatarSlot",
+      "name",
+      "videoSlot"
+    ],
+    "VideoCallControls": [
+      "extraControls"
+    ]
+  },
+  "packages/app/features/video-call-controls-solid": {
+    "ParticipantTile": [
+      "avatarSlot",
+      "name",
+      "videoSlot"
+    ],
+    "VideoCallControls": [
+      "extraControls"
+    ]
+  },
+  "packages/app/features/video-call-controls-svelte": {
+    "ParticipantTile": [
+      "avatarSlot",
+      "name",
+      "videoSlot"
+    ],
+    "VideoCallControls": [
+      "extraControls"
+    ]
+  },
+  "packages/app/features/video-call-controls-vue": {
+    "ParticipantTile": [
+      "avatarSlot",
+      "name",
+      "videoSlot"
+    ],
+    "VideoCallControls": [
+      "extraControls"
+    ]
+  },
+  "packages/app/features/weather-card-react": {
+    "WeatherCard": [
+      "alertLabel",
+      "eyebrow",
+      "feelsLikeLabel",
+      "highLowLabel",
+      "updatedLabel"
+    ]
+  },
+  "packages/app/features/weather-card-solid": {
+    "WeatherCard": [
+      "alertLabel",
+      "eyebrow",
+      "feelsLikeLabel",
+      "highLowLabel",
+      "updatedLabel"
+    ]
+  },
+  "packages/app/features/weather-card-svelte": {
+    "WeatherCard": [
+      "alertLabel",
+      "eyebrow",
+      "feelsLikeLabel",
+      "highLowLabel",
+      "updatedLabel"
+    ]
+  },
+  "packages/app/features/weather-card-vue": {
+    "WeatherCard": [
+      "alertLabel",
+      "eyebrow",
+      "feelsLikeLabel",
+      "highLowLabel",
+      "updatedLabel"
+    ]
+  },
+  "packages/app/features/wiki-page-header-react": {
+    "WikiPageHeader": [
+      "breadcrumb",
+      "extraActions",
+      "tags",
+      "title",
+      "updatedAt",
+      "updatedBy",
+      "version"
+    ]
+  },
+  "packages/app/features/wiki-page-header-solid": {
+    "WikiPageHeader": [
+      "breadcrumb",
+      "extraActions",
+      "tags",
+      "title",
+      "updatedAt",
+      "updatedBy",
+      "version"
+    ]
+  },
+  "packages/app/features/wiki-page-header-svelte": {
+    "WikiPageHeader": [
+      "breadcrumb",
+      "extraActions",
+      "tags",
+      "title",
+      "updatedAt",
+      "updatedBy",
+      "version"
+    ]
+  },
+  "packages/app/features/wiki-page-header-vue": {
+    "WikiPageHeader": [
+      "breadcrumb",
+      "extraActions",
+      "tags",
+      "title",
+      "updatedAt",
+      "updatedBy",
+      "version"
+    ]
+  },
+  "packages/app/frameworks/react-native-ui": {
+    "Progress": [
+      "label"
+    ]
+  },
+  "packages/app/frameworks/react-ui": {
+    "AuthGuard": [
+      "loadingFallback"
+    ],
+    "ConfirmButton": [
+      "confirmLabel",
+      "label",
+      "pendingLabel"
+    ],
+    "ConfirmDialog": [
+      "cancelLabel",
+      "confirmLabel",
+      "description",
+      "title"
+    ],
+    "LanguagePicker": [
+      "renderTrigger"
+    ],
+    "LoadErrorBanner": [
+      "detail",
+      "message",
+      "retryLabel"
+    ],
+    "OptimisticToggleButton": [
+      "activeLabel",
+      "inactiveLabel"
+    ],
+    "PromptDialog": [
+      "cancelLabel",
+      "confirmLabel",
+      "description",
+      "title"
+    ],
+    "ResponsiveAppShellDrawer": [
+      "footer",
+      "header"
+    ],
+    "ResponsiveAppShellSidebar": [
+      "footer"
+    ],
+    "ResponsiveAppShellTopBar": [
+      "actions",
+      "brand"
+    ]
+  },
+  "packages/app/frameworks/solid-ui": {
+    "AuthGuard": [
+      "loadingFallback"
+    ],
+    "ConfirmButton": [
+      "confirmLabel",
+      "label",
+      "pendingLabel"
+    ],
+    "ConfirmDialog": [
+      "cancelLabel",
+      "confirmLabel",
+      "description",
+      "title"
+    ],
+    "LanguagePicker": [
+      "renderTrigger"
+    ],
+    "LoadErrorBanner": [
+      "detail",
+      "message",
+      "retryLabel"
+    ],
+    "OptimisticToggleButton": [
+      "activeLabel",
+      "inactiveLabel"
+    ],
+    "PromptDialog": [
+      "cancelLabel",
+      "confirmLabel",
+      "description",
+      "title"
+    ],
+    "ResponsiveAppShellDrawer": [
+      "footer",
+      "header"
+    ],
+    "ResponsiveAppShellSidebar": [
+      "footer"
+    ],
+    "ResponsiveAppShellTopBar": [
+      "actions",
+      "brand"
+    ]
+  },
+  "packages/app/frameworks/svelte-ui": {
+    "Alert": [
+      "icon"
+    ],
+    "AuthGuard": [
+      "loadingFallback"
+    ],
+    "Avatar": [
+      "fallback"
+    ],
+    "Button": [
+      "leftIcon",
+      "rightIcon"
+    ],
+    "Checkbox": [
+      "label"
+    ],
+    "ConfirmButton": [
+      "confirmLabel",
+      "label",
+      "pendingLabel"
+    ],
+    "ConfirmDialog": [
+      "cancelLabel",
+      "confirmLabel",
+      "description",
+      "title"
+    ],
+    "Dropdown": [
+      "trigger"
+    ],
+    "EmptyState": [
+      "action",
+      "icon"
+    ],
+    "Input": [
+      "leftElement",
+      "rightElement"
+    ],
+    "LanguagePicker": [
+      "renderTrigger"
+    ],
+    "LoadErrorBanner": [
+      "detail",
+      "message",
+      "retryLabel"
+    ],
+    "Modal": [
+      "footer",
+      "title"
+    ],
+    "OptimisticToggleButton": [
+      "activeLabel",
+      "inactiveLabel"
+    ],
+    "PageHeader": [
+      "actions"
+    ],
+    "PageShell": [
+      "sidebar",
+      "topbar"
+    ],
+    "PromptDialog": [
+      "cancelLabel",
+      "confirmLabel",
+      "description",
+      "title"
+    ],
+    "ResponsiveAppShellDrawer": [
+      "footer",
+      "header"
+    ],
+    "ResponsiveAppShellSidebar": [
+      "footer"
+    ],
+    "ResponsiveAppShellTopBar": [
+      "actions",
+      "brand"
+    ],
+    "Switch": [
+      "label"
+    ],
+    "Table": [
+      "emptyContent"
+    ],
+    "Toast": [
+      "description",
+      "title"
+    ],
+    "Tooltip": [
+      "content"
+    ]
+  }
+}

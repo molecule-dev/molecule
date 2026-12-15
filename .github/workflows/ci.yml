@@ -893,6 +893,11 @@ jobs:
       - run: npm run check:intrinsic-jsx
       # Feature dialogs get focus and dismissal behavior from the UI kits.
       - run: npm run check:feature-modals
+      # Every non-void component across all frameworks must accept and render children + className,
+      # and introduce zero new rigid named slot props (compose with children + compound sub-components).
+      - run: npm run check:component-composability -- --base=ci
+        env:
+          GITHUB_EVENT_BEFORE: ${{ github.event.before }}
       # No publishable package's build puts src/**/__tests__ in its tarball: tsc and
       # ngc through the tsconfig exclude, svelte-package through `files` negations.
       # 193 packages shipped dist/__tests__/*.test.js until 2026-11-16, and the
