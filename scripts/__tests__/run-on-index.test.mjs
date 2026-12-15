@@ -183,6 +183,43 @@ describe('run-on-index', () => {
     expect(result.stdout).toContain('--check,-x')
   })
 
+  it('runs multiple commands concurrently while preserving declaration-order output and first failure code', () => {
+    const root = fixture()
+    write(
+      root,
+      'scripts/slow-fail.mjs',
+      'setTimeout(() => { console.log("first"); process.exit(4) }, 160)\n',
+    )
+    write(
+      root,
+      'scripts/fast-fail.mjs',
+      'setTimeout(() => { console.log("second"); process.exit(7) }, 20)\n',
+    )
+    write(root, 'scripts/third.mjs', 'setTimeout(() => { console.log("third") }, 160)\n')
+    write(root, 'scripts/fourth.mjs', 'setTimeout(() => { console.log("fourth") }, 160)\n')
+    git(root, [
+      'add',
+      'scripts/slow-fail.mjs',
+      'scripts/fast-fail.mjs',
+      'scripts/third.mjs',
+      'scripts/fourth.mjs',
+    ])
+
+    const started = Date.now()
+    const result = run(
+      root,
+      ['scripts/slow-fail.mjs', 'scripts/fast-fail.mjs', 'scripts/third.mjs', 'scripts/fourth.mjs'],
+      { ...process.env, MOL_RUN_ON_INDEX_CONCURRENCY: '4' },
+    )
+    const elapsedMs = Date.now() - started
+
+    // Even though fast-fail (exit 7) finishes first, exit status and stdout follow command order.
+    expect(result.status).toBe(4)
+    expect(result.stdout.trim().split('\n')).toEqual(['first', 'second', 'third', 'fourth'])
+    // Serial would be >= 500ms + process spawns; 4-way parallel finishes well under 450ms.
+    expect(elapsedMs).toBeLessThan(450)
+  })
+
   it('refuses a script the commit does not carry', () => {
     const root = fixture()
     write(root, 'scripts/untracked.mjs', 'console.log("ran")\n')

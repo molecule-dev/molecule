@@ -25,15 +25,80 @@
  * @module
  */
 
-import { execFileSync, spawnSync } from 'node:child_process'
+import { Buffer } from 'node:buffer'
+import { execFileSync, spawn } from 'node:child_process'
 import console from 'node:console'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { availableParallelism, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 
 import { aggregateRoot } from './lib/aggregate-root.mjs'
 import { isMainModule } from './lib/is-main.mjs'
+
+/**
+ * Default worker cap when running multiple read-only whole-tree checks against one exported index.
+ *
+ * @param count - Number of commands queued.
+ * @returns Positive integer worker count.
+ */
+function defaultConcurrency(count) {
+  const configured = Number(process.env.MOL_RUN_ON_INDEX_CONCURRENCY)
+  const cap =
+    Number.isFinite(configured) && configured >= 1
+      ? Math.floor(configured)
+      : Math.min(6, Math.max(1, availableParallelism()))
+  return Math.max(1, Math.min(count, cap))
+}
+
+/**
+ * Executes one exported script asynchronously, either inheriting stdio (single-command mode) or
+ * buffering stdout/stderr so parallel runs flush cleanly in declaration order.
+ *
+ * @param scriptPath - Absolute path to the exported script.
+ * @param args - Arguments for the script.
+ * @param options - Working directory, environment, and whether to inherit stdio.
+ * @returns Exit code, optional spawn error/signal, and buffered stdout/stderr.
+ */
+function runCommand(scriptPath, args, { cwd, env, inherit }) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [scriptPath, ...args], {
+      cwd,
+      env,
+      stdio: inherit ? 'inherit' : ['ignore', 'pipe', 'pipe'],
+    })
+    const stdout = []
+    const stderr = []
+    if (!inherit) {
+      child.stdout?.on('data', (chunk) => stdout.push(chunk))
+      child.stderr?.on('data', (chunk) => stderr.push(chunk))
+    }
+    let settled = false
+    const finish = (result) => {
+      if (settled) return
+      settled = true
+      resolve(result)
+    }
+    child.on('error', (error) =>
+      finish({
+        code: 1,
+        error,
+        signal: null,
+        stdout: Buffer.concat(stdout),
+        stderr: Buffer.concat(stderr),
+      }),
+    )
+    child.on('close', (code, signal) =>
+      finish({
+        code: code ?? 1,
+        error: null,
+        signal,
+        stdout: Buffer.concat(stdout),
+        stderr: Buffer.concat(stderr),
+      }),
+    )
+  })
+}
 
 /**
  * Exports the index of `repo` into `dest` and links the checkout's
@@ -57,15 +122,19 @@ export function exportIndex(repo, dest, files) {
 }
 
 /**
- * Runs each command from an export of the index.
+ * Runs each command from an export of the index. Multiple read-only checks run concurrently up to
+ * `concurrency` (default: up to 6 cores, overridable via `MOL_RUN_ON_INDEX_CONCURRENCY`) while
+ * flushing output and picking the first failing exit status in declaration order.
  *
  * @param repo - The repository root.
  * @param commands - Each a script path relative to the root, then its arguments.
  * @param scope - Hook mode: 'tree' gives checks the staged path list, 'changed' exports
  * only changed files and prettier configuration for documentation commits.
+ * @param [options] - Optional execution overrides.
+ * @param [options.concurrency] - Maximum parallel commands.
  * @returns The first failing command's exit status, or 0.
  */
-export function runOnIndex(repo, commands, scope) {
+export async function runOnIndex(repo, commands, scope, { concurrency } = {}) {
   const scratch = mkdtempSync(join(tmpdir(), 'molecule-index-'))
   let status = 0
   try {
@@ -101,30 +170,57 @@ export function runOnIndex(repo, commands, scope) {
       files = [...new Set(`${config}${present}`.split('\0').filter(Boolean))].join('\0') + '\0'
     }
     exportIndex(repo, tree, files)
-    for (const command of commands) {
-      const [script, ...args] = command.split(' ').filter(Boolean)
-      if (!existsSync(join(tree, script))) {
-        console.error(`run-on-index: the commit does not carry ${script}`)
-        status ||= 1
-        continue
-      }
-      const child = spawnSync(process.execPath, [join(tree, script), ...args], {
-        cwd: tree,
-        env: {
-          ...process.env,
-          MOL_INDEX_REPO: repo,
-          ...(scope ? { MOL_INDEX_PATHS_FILE: pathsFile } : {}),
-        },
-        stdio: 'inherit',
-      })
-      const code = child.error ? 1 : (child.status ?? 1)
-      if (code !== 0) {
-        console.error(
-          `run-on-index: ${script} failed (${child.error?.message ?? child.signal ?? code})`,
-        )
-        status ||= code
+    const env = {
+      ...process.env,
+      MOL_INDEX_REPO: repo,
+      ...(scope ? { MOL_INDEX_PATHS_FILE: pathsFile } : {}),
+    }
+    const workers =
+      Number.isFinite(concurrency) && concurrency >= 1
+        ? Math.min(commands.length, Math.floor(concurrency))
+        : defaultConcurrency(commands.length)
+    const inherit = workers <= 1
+    const results = new Array(commands.length)
+    let nextStart = 0
+    let nextFlush = 0
+
+    const flushReady = () => {
+      while (nextFlush < results.length && results[nextFlush]) {
+        const entry = results[nextFlush]
+        if (entry.missing) {
+          console.error(`run-on-index: the commit does not carry ${entry.script}`)
+          status ||= 1
+        } else {
+          if (entry.stdout?.length) process.stdout.write(entry.stdout)
+          if (entry.stderr?.length) process.stderr.write(entry.stderr)
+          if (entry.code !== 0) {
+            console.error(
+              `run-on-index: ${entry.script} failed (${entry.error?.message ?? entry.signal ?? entry.code})`,
+            )
+            status ||= entry.code
+          }
+        }
+        nextFlush++
       }
     }
+
+    const worker = async () => {
+      while (nextStart < commands.length) {
+        const index = nextStart++
+        const [script, ...args] = commands[index].split(' ').filter(Boolean)
+        const scriptPath = join(tree, script)
+        if (!existsSync(scriptPath)) {
+          results[index] = { script, missing: true, code: 1 }
+        } else {
+          const out = await runCommand(scriptPath, args, { cwd: tree, env, inherit })
+          results[index] = { script, missing: false, ...out }
+        }
+        flushReady()
+      }
+    }
+
+    await Promise.all(Array.from({ length: Math.max(1, workers) }, () => worker()))
+    flushReady()
   } finally {
     rmSync(scratch, { recursive: true, force: true })
   }
@@ -138,5 +234,5 @@ if (isMainModule(import.meta.url)) {
     process.exit(2)
   }
   const repo = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
-  process.exit(runOnIndex(repo, commands, process.env.MOL_RUN_ON_INDEX))
+  process.exit(await runOnIndex(repo, commands, process.env.MOL_RUN_ON_INDEX))
 }
