@@ -294,12 +294,17 @@ export function readCacheInputs(root) {
     builder: builderInputs(root, ts, tools),
     cache: bytesHash(fileURLToPath(import.meta.url)),
   })
-  // tsc does not consume package-root release/docs bodies. Parsed compiler
-  // inputs below still win if a config explicitly names one. Other compilers
-  // may use arbitrary template assets, so keep their whole-package inventory.
+  // Standard TypeScript, Angular, and Svelte compilers do not consume package-root
+  // release/docs bodies. Parsed compiler inputs below still win if a config explicitly
+  // names one. Other custom build scripts keep their whole-package inventory.
+  const docsExcludedBuilds = new Set([
+    'tsc',
+    'ngc',
+    'svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && svelte-package --input src --output dist --tsconfig ./tsconfig.json',
+  ])
   const excluded = new Set(outputs)
   for (const pkg of packages.values()) {
-    if (pkg.manifest.scripts.build !== 'tsc') continue
+    if (!docsExcludedBuilds.has(pkg.manifest.scripts.build)) continue
     for (const name of ['README.md', 'CHANGELOG.md']) excluded.add(join(root, pkg.path, name))
   }
   for (const pkg of packages.values()) {

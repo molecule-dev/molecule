@@ -201,6 +201,28 @@ describe('CI dist proof', () => {
     expect(distCache(root, 'apply')).toEqual({ fresh: 3, rebuild: 0 })
   })
 
+  it('reuses unchanged ngc dist after package-root README/CHANGELOG edits while hashing src/README.md', () => {
+    const fx = fixture()
+    mkdirSync(join(fx.root, 'node_modules/ngc-pkg'))
+    writeFileSync(join(fx.root, 'node_modules/ngc-pkg/bin.js'), '// ngc\n')
+    writeFileSync(
+      join(fx.root, 'node_modules/ngc-pkg/package.json'),
+      JSON.stringify({ name: 'ngc-pkg', version: '1.0.0', bin: { ngc: 'bin.js' } }),
+    )
+    symlinkSync(
+      join(fx.root, 'node_modules/ngc-pkg/bin.js'),
+      join(fx.root, 'node_modules/.bin/ngc'),
+    )
+    fx.lock.packages['node_modules/ngc-pkg'] = { version: '1.0.0', bin: { ngc: 'bin.js' } }
+    setLeafBuild(fx, 'ngc')
+    expect(distCache(fx.root, 'write')).toEqual({ written: 3 })
+    fx.write('packages/leaf/README.md', '# Updated Angular docs\n')
+    fx.write('packages/leaf/CHANGELOG.md', '## 1.0.1\n')
+    expect(distCache(fx.root, 'apply')).toEqual({ fresh: 3, rebuild: 0 })
+    fx.write('packages/leaf/src/README.md', 'Source asset\n')
+    expect(distCache(fx.root, 'apply')).toEqual({ fresh: 1, rebuild: 2 })
+  })
+
   it.each(['src/README.md', 'template.html'])(
     'keeps source-tree documentation and arbitrary package assets (%s) in the proof',
     (file) => {
