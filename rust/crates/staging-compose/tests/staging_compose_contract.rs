@@ -125,11 +125,18 @@ impl Drop for Fixture {
     }
 }
 
+// Serialize tests that write and execute temporary shell scripts in the same process:
+// on Linux, another test's concurrent `fork` can inherit the writable fd briefly and
+// cause `execve` to fail with `ETXTBSY` (rust-lang/rust#114554).
+#[cfg(unix)]
+static DOCKER_STUB_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 #[cfg(unix)]
 #[tokio::test]
 async fn staging_compose_driver_manages_branch_lifecycle_and_preserves_failed_cleanup() {
     use std::os::unix::fs::PermissionsExt;
 
+    let _guard = DOCKER_STUB_LOCK.lock().await;
     let mut fixture = Fixture::new();
     let config = &mut fixture.0;
     let docker = config.project_path.join("rust-docker-fixture");
@@ -167,7 +174,8 @@ esac
     let driver = ComposeDriver::new(Layout::React, "rust-api")
         .unwrap()
         .with_docker_path(docker.clone());
-    assert!(driver.check_prerequisites().await.unwrap().met);
+    let prereqs = driver.check_prerequisites().await.unwrap();
+    assert!(prereqs.met, "prerequisites missing: {:?}", prereqs.missing);
     let mut first = environment();
     first.driver_meta = Some(
         json!({"apiPort":49100, "dbPort":49102, "discarded":"rust-unowned"})
@@ -452,6 +460,7 @@ fn staging_compose_live_cli_validates_standalone_and_react_plans() {
 async fn staging_compose_handles_digit_and_long_slugs_nginx_caching_ndjson_noise_and_not_found() {
     use std::os::unix::fs::PermissionsExt;
 
+    let _guard = DOCKER_STUB_LOCK.lock().await;
     assert!(NODE_DEPLOYMENT_IMAGE.starts_with("node:"));
     assert!(is_compose_version_sufficient(REQUIRED_COMPOSE_VERSION));
     assert!(!is_compose_version_sufficient(Version {
