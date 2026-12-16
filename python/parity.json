@@ -3321,7 +3321,7 @@
     "@molecule/api-code-sandbox": {
       "group": "core",
       "source": "packages/api/core/code-sandbox",
-      "version": "1.10.0",
+      "version": "1.11.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n"
@@ -3381,7 +3381,7 @@
     "@molecule/api-code-sandbox-e2b": {
       "group": "bonds",
       "source": "packages/api/bonds/code-sandbox/e2b",
-      "version": "1.4.6",
+      "version": "1.5.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-code-sandbox",

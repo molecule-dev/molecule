@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-code-sandbox-e2b",
-  "version": "1.4.6",
+  "version": "1.5.0",
   "description": "E2B (e2b.dev) Firecracker microVM code sandbox provider — golden templates, fork, pause/resume",
   "type": "module",
   "main": "dist/index.js",
@@ -30,7 +30,7 @@
   "license": "Apache-2.0",
   "devDependencies": {
     "@molecule/api-bond": "1.0.5",
-    "@molecule/api-code-sandbox": "1.10.0",
+    "@molecule/api-code-sandbox": "1.11.0",
     "@types/node": "26.6.5",
     "typescript": "6.0.3",
     "vitest": "4.1.12"

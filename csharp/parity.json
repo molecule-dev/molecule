@@ -2529,8 +2529,8 @@
     "@molecule/api-code-sandbox": {
       "group": "core",
       "source": "packages/api/core/code-sandbox",
-      "version": "1.10.0",
-      "sourceSha256": "1197820123b5c533da2a796a1b7da48dbf833fddeaabb6447c00e30bcd7b8b52",
+      "version": "1.11.0",
+      "sourceSha256": "2a12775d8d079f3ecf6100ff6a46d5117836e47820729071c87097644ebabda5",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
       "evidence": [
@@ -2561,8 +2561,8 @@
     "@molecule/api-code-sandbox-e2b": {
       "group": "bonds",
       "source": "packages/api/bonds/code-sandbox/e2b",
-      "version": "1.4.6",
-      "sourceSha256": "2da0b392f22462d2d87866ca1dfb5a3d80ade0dacc04ca0650d07ebdb004b42f",
+      "version": "1.5.0",
+      "sourceSha256": "d9f4f83a1a4e4d276687e0fda69332ce57e046ed3df02de9f5ac3304b18dd4c6",
       "dependencies": ["@molecule/api-bond", "@molecule/api-code-sandbox", "@molecule/api-i18n"],
       "status": "verified",
       "evidence": [

@@ -109,7 +109,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/agent-runtime/claude-code",
     "version": "1.1.5",
-    "sha256": "cbee54dc6f638fb24037001e2b4b1d7736ed52ee9bbd3929cd20cedd6b76e720",
+    "sha256": "c989a0f8e1e819952449612ac23d2e75cdf1d2a86cec9196a0d009a2dd8df255",
     "dependencies": [
       "@molecule/api-agent-run",
       "@molecule/api-ai-tools",
@@ -121,7 +121,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/agent-runtime/pi",
     "version": "1.0.14",
-    "sha256": "336bd0c29918368024f2616e2a77463ca279dc97bd308319da99a94858b3f832",
+    "sha256": "393d652bff196afa3ef9d18e90d2c5d92de86420af4571ffab4cbc657f5aa1bd",
     "dependencies": [
       "@molecule/api-agent-run",
       "@molecule/api-ai-tools",
@@ -883,15 +883,15 @@
     "group": "bonds",
     "source": "packages/api/bonds/code-sandbox/docker",
     "version": "1.3.3",
-    "sha256": "8fea2a9420db35d60cfd643d8bf0654b581192105c3e0bf6ce8db5c0ba89ba92",
+    "sha256": "cf695b80a618de3c00187cbc76cc6372afa3e1a3017cade5a48cf239c61f1a71",
     "dependencies": ["@molecule/api-bond", "@molecule/api-code-sandbox", "@molecule/api-i18n"],
     "status": "verified"
   },
   "@molecule/api-code-sandbox-e2b": {
     "group": "bonds",
     "source": "packages/api/bonds/code-sandbox/e2b",
-    "version": "1.4.6",
-    "sha256": "e6ff339ea5d07ca242d9f54ba7ab9a87817d5418db12a3842453651559fa316d",
+    "version": "1.5.0",
+    "sha256": "4605ddc27f6bffd524c2adb79b70231207c75697a4e9790b6f043f2a71df3800",
     "dependencies": ["@molecule/api-bond", "@molecule/api-code-sandbox", "@molecule/api-i18n"],
     "status": "verified"
   },
@@ -899,7 +899,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/code-sandbox/flyio-sprites",
     "version": "1.0.12",
-    "sha256": "7f209456fb88e1152d874ea1dc4b7d297d880f0bce06ee26f64d6d784567e9dd",
+    "sha256": "96f5eb373b28818d27dad1b0ebbeec26450b9a0cdab318afe776bcaa65ecd822",
     "dependencies": ["@molecule/api-bond", "@molecule/api-code-sandbox", "@molecule/api-i18n"],
     "status": "verified"
   },
@@ -907,7 +907,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/code-sandbox/flyio",
     "version": "1.5.6",
-    "sha256": "32e594509daa42869fc6679247511f360208fd0b4125018afb8e95a1afa8a898",
+    "sha256": "89647b4e918cba0ecd3adc2ae362d3fe31bbb0bcdbaaab3da20fcc6610124635",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-code-sandbox",
@@ -1082,7 +1082,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/deploy-rollout/sandbox",
     "version": "1.1.1",
-    "sha256": "c6bbba064049039360b77f703142b7b6634bade22b773fa25482ea42602b9f50",
+    "sha256": "4e2b54e3e5f467eccaef3e396d909cb100d3a45703206d1bdd4272ffb127bab4",
     "dependencies": ["@molecule/api-code-sandbox", "@molecule/api-deploy-rollout"],
     "status": "verified"
   },
@@ -2932,8 +2932,8 @@
   "@molecule/api-code-sandbox": {
     "group": "core",
     "source": "packages/api/core/code-sandbox",
-    "version": "1.10.0",
-    "sha256": "de187d9c9b57f711a04949879036354cead63988ef04f6d47c5c4f3cff25fc12",
+    "version": "1.11.0",
+    "sha256": "d70765796ece37373ab702f3bd8955e307f63d944c02b0baf4ff976b1afb1870",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
     "status": "verified"
   },

@@ -1,5 +1,11 @@
 # @molecule/api-code-sandbox-e2b
 
+## 1.5.0
+
+### Minor Changes
+
+- Add passive `countActive()` capability to `SandboxProvider` and implement it in the E2B bond.
+
 ## 1.4.6
 
 ### Patch Changes
