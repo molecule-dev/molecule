@@ -1,5 +1,11 @@
 # @molecule/app-settings-panel-angular
 
+## 4.1.1
+
+### Patch Changes
+
+- Pass field labels directly to `Input` controls so settings forms use default top-left inside labels.
+
 ## 4.1.0
 
 ### Minor Changes

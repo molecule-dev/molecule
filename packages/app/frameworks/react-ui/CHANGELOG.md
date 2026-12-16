@@ -1,5 +1,16 @@
 # @molecule/app-ui-react
 
+## 4.17.0
+
+### Minor Changes
+
+- Normalize `Input`, `Select`, `Textarea`, and native date/time control alignment, font sizes, line heights, and heights; default labeled fields to clickable top-left inside labels with `labelPosition="outside"` opt-in.
+
+### Patch Changes
+
+- Updated dependencies
+  - @molecule/app-react-ui-kit-components@1.3.0
+
 ## 4.16.0
 
 ### Minor Changes
