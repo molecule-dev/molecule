@@ -67,6 +67,13 @@ async function complete(
 /**
  * Extracts the first balanced `{...}` object from model text (fences and prose tolerated).
  *
+ * When a model closes every inner object and omits only the single outermost
+ * closing `}` at end of output (observed on DeepSeek V4.1 Flash emitting
+ * `{"source":{"probabilities":{...}}` for 3-deep minified JSON), appends that
+ * missing outer `}` so the completed answer object still parses cleanly.
+ * Genuine mid-string, mid-value, or deeper (`depth > 1`) truncations stay
+ * rejected (`null`).
+ *
  * @param raw - Model output.
  * @returns The JSON substring, or `null`.
  */
@@ -96,6 +103,9 @@ export function extractJsonObject(raw: string): string | null {
       depth--
       if (depth === 0) return s.slice(start, i + 1)
     }
+  }
+  if (!inString && !escaped && depth === 1 && s.endsWith('}')) {
+    return `${s.slice(start)}}`
   }
   return null
 }
@@ -222,7 +232,16 @@ export function createProvider(config: LlmDecisionsConfig = {}): AIDecisionsProv
       const system = [
         'You answer typed questions about a piece of state with calibrated probabilities.',
         'Use ONLY the given option keys and level indexes. Probabilities within one question sum to 1.',
-        'Respond with ONLY one JSON object mapping every question id to its answer object. No prose, no code fences.',
+        'Respond with ONLY one valid JSON object mapping every question id to its answer object. No prose, no code fences.',
+        'Format with one property per line, e.g.:',
+        '{',
+        '  "question_id": {',
+        '    "probabilities": {',
+        '      "option_a": 0.8,',
+        '      "option_b": 0.2',
+        '    }',
+        '  }',
+        '}',
       ].join('\n')
       // Compact, never indented: indentation grows with nesting depth x width, and 43 KB of
       // nested arrays became a 64-million-character prompt (a request-sized input must not

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { AIProvider, ChatParams } from '@molecule/api-ai'
 import { bond, configure, reset } from '@molecule/api-bond'
 
-import { createProvider, provider } from '../provider.js'
+import { createProvider, extractJsonObject, provider } from '../provider.js'
 
 let lastParams: ChatParams | null = null
 
@@ -147,5 +147,47 @@ describe('ai-decisions-llm', () => {
     expect(blocks[0]).toEqual({ type: 'image', mediaType: 'image/png', data: 'iVBORw0KGgo=' })
     expect(blocks[1]).toMatchObject({ type: 'text' })
     expect(JSON.stringify(blocks[1])).toContain('attached image(s) are part of the state')
+  })
+
+  it('recovers a complete answer object missing only the single outermost closing brace', async () => {
+    bondAI('{"queue":{"probabilities":{"billing":0.95,"tech":0.05}}')
+    const r = await provider.decide({
+      state: 'charged twice',
+      questions: { queue: QUESTIONS.queue },
+    })
+    expect(r.answers.queue).toEqual({
+      type: 'choice',
+      choice: 'billing',
+      probabilities: { billing: 0.95, tech: 0.05 },
+      confidence: 0.95,
+    })
+  })
+
+  it('recovers a multi-question object missing only the single outermost closing brace', async () => {
+    bondAI(
+      '{"queue":{"probabilities":{"billing":0.9,"tech":0.1}},"urgency":{"probabilities":[0.1,0.2,0.7]},"refund":{"probability":0.85}',
+    )
+    const r = await provider.decide({ state: 'charged twice', questions: QUESTIONS })
+    expect(r.answers.queue.choice).toBe('billing')
+    expect(r.answers.urgency.level).toBe(2)
+    expect(r.answers.refund.answer).toBe(true)
+  })
+
+  it('still rejects truncated or malformed outputs with missing inner braces or values', async () => {
+    expect(extractJsonObject('{"queue":{"probabilities":{"billing":0.95')).toBeNull()
+    expect(extractJsonObject('{"queue":{"probabilities":{"billing":0.95}')).toBeNull()
+    expect(
+      extractJsonObject('{"queue":{"probabilities":{"billing":0.95,"tech":0.05}} trailing'),
+    ).toBeNull()
+
+    bondAI('{"queue":{"probabilities":{"billing":0.95}')
+    await expect(
+      provider.decide({ state: 's', questions: { queue: QUESTIONS.queue } }),
+    ).rejects.toThrow(/could not parse/)
+
+    bondAI('{"queue":{"probabilities":{"billing":0.95,"tech":0.05}}')
+    await expect(provider.decide({ state: 's', questions: QUESTIONS })).rejects.toThrow(
+      /no answer for question "urgency"/,
+    )
   })
 })
