@@ -1,5 +1,11 @@
 # @molecule/app-settings-panel-vue
 
+## 3.1.2
+
+### Patch Changes
+
+- Match SettingsSection spacing with built-in sections and add optional headingId for aria-labelledby.
+
 ## 3.1.1
 
 ### Patch Changes

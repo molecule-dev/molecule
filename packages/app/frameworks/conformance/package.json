@@ -270,7 +270,7 @@
     "@molecule/app-section-divider-react": "4.1.1",
     "@molecule/app-settings-actions-bar-react": "4.3.0",
     "@molecule/app-settings-container-react": "4.3.0",
-    "@molecule/app-settings-panel-react": "6.1.1",
+    "@molecule/app-settings-panel-react": "6.1.2",
     "@molecule/app-share-link-card-react": "4.3.0",
     "@molecule/app-shell-layout-react": "4.1.1",
     "@molecule/app-sidebar-layout-react": "4.2.2",

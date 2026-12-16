@@ -1,5 +1,11 @@
 # @molecule/app-settings-panel-react
 
+## 6.1.2
+
+### Patch Changes
+
+- Match SettingsSection spacing with built-in sections and add optional headingId for aria-labelledby.
+
 ## 6.1.1
 
 ### Patch Changes
