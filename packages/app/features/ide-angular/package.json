@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-ide-angular",
-  "version": "1.4.2",
+  "version": "1.5.0",
   "description": "Angular IDE components for molecule.dev workspace",
   "homepage": "https://www.molecule.dev/packages/app-ide-angular",
   "type": "module",
@@ -50,7 +50,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@molecule/app-ide-panel-logic": "1.7.1",
+    "@molecule/app-ide-panel-logic": "1.8.0",
     "material-file-icons": "2.4.0"
   },
   "peerDependencies": {

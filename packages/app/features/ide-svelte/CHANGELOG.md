@@ -1,5 +1,16 @@
 # @molecule/app-ide-svelte
 
+## 2.4.0
+
+### Minor Changes
+
+- Add composable ChatWorkTrayItem component to place custom chips inside ChatPanel's work tray.
+
+### Patch Changes
+
+- Updated dependencies
+  - @molecule/app-ide-panel-logic@1.8.0
+
 ## 2.3.2
 
 ### Patch Changes

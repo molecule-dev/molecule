@@ -1,5 +1,11 @@
 # @molecule/app-ide-panel-logic
 
+## 1.8.0
+
+### Minor Changes
+
+- Add composable ChatWorkTrayItem component to place custom chips inside ChatPanel's work tray.
+
 ## 1.7.1
 
 ### Patch Changes
