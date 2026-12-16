@@ -137,9 +137,12 @@ describe('classMap', () => {
   })
 
   describe('input()', () => {
-    it('should return default input classes', () => {
+    it('should return default input classes (left-aligned, visible placeholder)', () => {
       const result = classMap.input()
       expect(result).toContain('border')
+      expect(result).toContain('text-left')
+      expect(result).not.toContain('text-center')
+      expect(result).not.toContain('placeholder:opacity-0')
     })
 
     it('should return error variant when error is true', () => {
@@ -149,33 +152,94 @@ describe('classMap', () => {
 
     it('should map size', () => {
       const sm = classMap.input({ size: 'xs' })
+      const md = classMap.input({ size: 'md' })
       const lg = classMap.input({ size: 'xl' })
-      expect(sm).toContain('h-[35px]')
+      expect(sm).toContain('h-[40px]')
+      expect(md).toContain('h-[45px]')
       expect(lg).toContain('h-[55px]')
+    })
+
+    it('should reserve top padding when hasLabel is true', () => {
+      expect(classMap.input({ size: 'sm', hasLabel: true })).toContain('pt-[16px]')
+      expect(classMap.input({ size: 'md', hasLabel: true })).toContain('pt-[18px]')
+      expect(classMap.input({ size: 'lg', hasLabel: true })).toContain('pt-[22px]')
+    })
+
+    it('should support explicit alignment overrides', () => {
+      expect(classMap.input({ align: 'center' })).toContain('text-center')
+      expect(classMap.input({ align: 'right' })).toContain('text-right')
     })
   })
 
   describe('textarea()', () => {
-    it('should return default textarea classes', () => {
+    it('should return default textarea classes matching input typography and alignment', () => {
       const result = classMap.textarea()
-      expect(result).toBeTruthy()
+      expect(result).toContain('text-left')
+      expect(result).toContain('text-[16px]')
+      expect(result).toContain('leading-[22px]')
+      expect(result).not.toContain('placeholder:opacity-0')
     })
 
     it('should return error variant', () => {
       const result = classMap.textarea({ error: true })
       expect(result).toContain('border-b-error')
     })
+
+    it('should reserve top padding when hasLabel is true', () => {
+      expect(classMap.textarea({ size: 'sm', hasLabel: true })).toContain('pt-[16px]')
+      expect(classMap.textarea({ size: 'md', hasLabel: true })).toContain('pt-[18px]')
+      expect(classMap.textarea({ size: 'lg', hasLabel: true })).toContain('pt-[22px]')
+    })
   })
 
   describe('select()', () => {
-    it('should return default select classes', () => {
-      const result = classMap.select()
-      expect(result).toBeTruthy()
+    it('should return default select classes matching input geometry and alignment', () => {
+      for (const size of ['sm', 'md', 'lg'] as const) {
+        for (const hasLabel of [false, true] as const) {
+          const inp = classMap.input({ size, hasLabel }).split(/\s+/)
+          const sel = classMap.select({ size, hasLabel }).split(/\s+/)
+          const ta = classMap.textarea({ size, hasLabel }).split(/\s+/)
+          const fontCls = inp.find((c) => /^text-\[\d+px\]$/.test(c))
+          const lineCls = inp.find((c) => /^leading-\[\d+px\]$/.test(c))
+          const heightCls = inp.find((c) => /^h-\[\d+px\]$/.test(c))
+          const ptCls = inp.find((c) => /^pt-\[\d+px\]$/.test(c))
+          expect(sel).toContain(fontCls)
+          expect(sel).toContain(lineCls)
+          expect(sel).toContain(heightCls)
+          expect(sel).toContain(ptCls)
+          expect(sel).toContain('text-left')
+          expect(ta).toContain(fontCls)
+          expect(ta).toContain(lineCls)
+          expect(ta).toContain('text-left')
+          if (hasLabel) expect(ta).toContain(ptCls)
+        }
+      }
     })
 
     it('should return error variant', () => {
       const result = classMap.select({ error: true })
       expect(result).toContain('border-b-error')
+    })
+
+    it('should use auto height for multiple selects', () => {
+      const result = classMap.select({ multiple: true })
+      expect(result).toContain('h-auto')
+      expect(result).not.toContain('h-[45px]')
+    })
+  })
+
+  describe('fieldLabelInside()', () => {
+    it('should position top-left inside with pointer-events-none so the whole control stays clickable', () => {
+      const result = classMap.fieldLabelInside()
+      expect(result).toContain('absolute')
+      expect(result).toContain('pointer-events-none')
+      expect(result).toContain('uppercase')
+      expect(result).toContain('peer-focus:text-primary')
+    })
+
+    it('should apply required and error modifiers', () => {
+      expect(classMap.fieldLabelInside({ required: true })).toContain("after:content-['*']")
+      expect(classMap.fieldLabelInside({ error: true })).toContain('text-error')
     })
   })
 

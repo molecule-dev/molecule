@@ -18,13 +18,17 @@ import {
   type CardClassOptions,
   type ClassMapValue,
   createEchoClassMap,
+  type FieldLabelInsideClassOptions,
   type FlexClassOptions,
   type GridClassOptions,
+  type InputClassOptions,
   type Measure,
+  type SelectClassOptions,
   type SeparatorClassOptions,
   type SpacingProperty,
   type SpacingScale,
   type StyleCondition,
+  type TextareaClassOptions,
   type UIClassMap,
 } from '@molecule/app-ui'
 
@@ -559,6 +563,32 @@ export function createPlainCssBond(): StyleBond {
             )
       },
       label: () => define('field-label', 'font-size: 0.875rem; font-weight: 500; line-height: 1'),
+      fieldLabelInside: (opts: FieldLabelInsideClassOptions = {}) => {
+        const size =
+          opts.size === 'xs' || opts.size === 'sm'
+            ? 'sm'
+            : opts.size === 'lg' || opts.size === 'xl'
+              ? 'lg'
+              : 'md'
+        const sizeDecl =
+          size === 'sm'
+            ? 'padding: 3px 6px 1px; font-size: 10px'
+            : size === 'lg'
+              ? 'padding: 5px 6px 1px; font-size: 11px'
+              : 'padding: 4px 6px 1px; font-size: 11px'
+        const colorDecl = opts.error
+          ? `color: ${colorToCss('error')}`
+          : `color: ${colorToCss('foreground-secondary')}`
+        return joinClasses(
+          define(
+            'field-label-inside',
+            'position: absolute; top: 1px; left: 1px; right: 1px; font-weight: 500; line-height: 1; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none',
+          ),
+          define(`field-label-inside-${size}`, sizeDecl),
+          define(`field-label-inside-${opts.error ? 'error' : 'default'}`, colorDecl),
+        )
+      },
+      inputAdornmentLabeled: define('input-adornment-labeled', 'padding-top: 14px'),
       formError: define(
         'form-error',
         `font-size: 0.875rem; line-height: 1.25rem; color: ${colorToCss('error')}; margin-top: 0.25rem`,
@@ -567,11 +597,97 @@ export function createPlainCssBond(): StyleBond {
         'form-hint',
         `font-size: 0.875rem; line-height: 1.25rem; color: ${colorToCss('foreground-secondary')}; margin-top: 0.25rem`,
       ),
-      input: () =>
-        define(
-          'field-input',
-          `display: flex; width: 100%; border: 1px solid transparent; border-bottom-color: rgba(170,170,170,0.33); background-color: transparent; border-radius: 1px; padding: 22px 3px 5px; height: 45px; font-size: 18px; line-height: 1; color: ${colorToCss('foreground')}`,
-        ),
+      input: (opts: InputClassOptions = {}) => {
+        const size =
+          opts.size === 'xs' || opts.size === 'sm'
+            ? 'sm'
+            : opts.size === 'lg' || opts.size === 'xl'
+              ? 'lg'
+              : 'md'
+        const align = opts.align ?? 'left'
+        const labeled = Boolean(opts.hasLabel)
+        const sizeDecl =
+          size === 'sm'
+            ? `height: 40px; font-size: 14px; line-height: 19px; padding: ${labeled ? '16px 6px 3px' : '10px 6px 9px'}`
+            : size === 'lg'
+              ? `height: 55px; font-size: 18px; line-height: 26px; padding: ${labeled ? '22px 6px 5px' : '14px 6px 13px'}`
+              : `height: 45px; font-size: 16px; line-height: 22px; padding: ${labeled ? '18px 6px 3px' : '11px 6px 10px'}`
+        const borderBottom = opts.error ? colorToCss('error') : 'rgba(170,170,170,0.33)'
+        return joinClasses(
+          define(
+            'field-input',
+            `display: block; width: 100%; border: 1px solid transparent; background-color: transparent; border-radius: 1px; color: ${colorToCss('foreground')}`,
+          ),
+          define(`field-input-size-${size}${labeled ? '-labeled' : ''}`, sizeDecl),
+          define(`field-input-align-${align}`, `text-align: ${align}`),
+          define(
+            `field-input-state-${opts.error ? 'error' : 'default'}`,
+            `border-bottom-color: ${borderBottom}`,
+          ),
+        )
+      },
+      select: (opts: SelectClassOptions = {}) => {
+        const size =
+          opts.size === 'xs' || opts.size === 'sm'
+            ? 'sm'
+            : opts.size === 'lg' || opts.size === 'xl'
+              ? 'lg'
+              : 'md'
+        const align = opts.align ?? 'left'
+        const labeled = Boolean(opts.hasLabel) && !opts.multiple
+        const sizeDecl = opts.multiple
+          ? `height: auto; font-size: ${size === 'sm' ? '14px' : size === 'lg' ? '18px' : '16px'}; line-height: ${size === 'sm' ? '19px' : size === 'lg' ? '26px' : '22px'}; padding: 6px`
+          : size === 'sm'
+            ? `height: 40px; font-size: 14px; line-height: 19px; padding: ${labeled ? '16px 6px 3px' : '10px 6px 9px'}`
+            : size === 'lg'
+              ? `height: 55px; font-size: 18px; line-height: 26px; padding: ${labeled ? '22px 6px 5px' : '14px 6px 13px'}`
+              : `height: 45px; font-size: 16px; line-height: 22px; padding: ${labeled ? '18px 6px 3px' : '11px 6px 10px'}`
+        const borderBottom = opts.error ? colorToCss('error') : 'rgba(170,170,170,0.33)'
+        return joinClasses(
+          define(
+            'field-select',
+            `display: block; width: 100%; appearance: none; border: 1px solid transparent; background-color: transparent; border-radius: 1px; color: ${colorToCss('foreground')}`,
+          ),
+          define(
+            `field-select-size-${size}${opts.multiple ? '-multi' : labeled ? '-labeled' : ''}`,
+            sizeDecl,
+          ),
+          define(`field-select-align-${align}`, `text-align: ${align}`),
+          define(
+            `field-select-state-${opts.error ? 'error' : 'default'}`,
+            `border-bottom-color: ${borderBottom}`,
+          ),
+        )
+      },
+      textarea: (opts: TextareaClassOptions = {}) => {
+        const size =
+          opts.size === 'xs' || opts.size === 'sm'
+            ? 'sm'
+            : opts.size === 'lg' || opts.size === 'xl'
+              ? 'lg'
+              : 'md'
+        const align = opts.align ?? 'left'
+        const labeled = Boolean(opts.hasLabel)
+        const sizeDecl =
+          size === 'sm'
+            ? `font-size: 14px; line-height: 19px; padding: ${labeled ? '16px 6px 6px' : '6px'}`
+            : size === 'lg'
+              ? `font-size: 18px; line-height: 26px; padding: ${labeled ? '22px 6px 8px' : '8px 6px'}`
+              : `font-size: 16px; line-height: 22px; padding: ${labeled ? '18px 6px 6px' : '6px'}`
+        const borderBottom = opts.error ? colorToCss('error') : 'rgba(170,170,170,0.33)'
+        return joinClasses(
+          define(
+            'field-textarea',
+            `display: block; width: 100%; min-height: 80px; border: 1px solid transparent; background-color: transparent; border-radius: 1px; color: ${colorToCss('foreground')}`,
+          ),
+          define(`field-textarea-size-${size}${labeled ? '-labeled' : ''}`, sizeDecl),
+          define(`field-textarea-align-${align}`, `text-align: ${align}`),
+          define(
+            `field-textarea-state-${opts.error ? 'error' : 'default'}`,
+            `border-bottom-color: ${borderBottom}`,
+          ),
+        )
+      },
       srOnly: define(
         'visually-hidden',
         'position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border-width: 0',

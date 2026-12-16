@@ -20,7 +20,10 @@
     value,
     onValueChange,
     size = 'md',
+    align,
     label,
+    labelPosition = 'inside',
+    multiple,
     placeholder,
     error,
     hint,
@@ -58,8 +61,16 @@
       error ? `${selectId}-error` : hint ? `${selectId}-hint` : undefined,
     ),
   )
+  const isMultiple = $derived(!!multiple)
+  const isInsideLabel = $derived(!!label && labelPosition !== 'outside' && !isMultiple)
+  const isOutsideLabel = $derived(!!label && !isInsideLabel)
   const selectClasses = $derived(
-    cm.cn(cm.select({ error: !!error, size }), cm.selectNative, cm.inputPadRight, className),
+    cm.cn(
+      cm.select({ error: !!error, size, align, hasLabel: isInsideLabel, multiple: isMultiple }),
+      cm.selectNative,
+      !isMultiple && cm.inputPadRight,
+      className,
+    ),
   )
   const showClearOption = $derived(clearable && !placeholder)
   const groupedOptions = $derived.by(() => {
@@ -83,9 +94,9 @@
     void groupedOptions
     void placeholder
     void showClearOption
-    const multiple = !!rest.multiple
+    const multipleFlag = isMultiple
     const nodes = Array.from(ref.options)
-    if (multiple) {
+    if (multipleFlag) {
       const values = Array.isArray(value) ? value.map(String) : []
       for (const option of nodes) option.selected = values.includes(option.value)
       return
@@ -119,7 +130,7 @@
 </script>
 
 <div class={field.root}>
-  {#if label}
+  {#if isOutsideLabel}
     <label for={selectId} class={cm.cn(cm.label({ required: !!required }), cm.labelBlock)}
       >{label}</label
     >
@@ -130,6 +141,7 @@
       use:registerFieldControl={fieldControl}
       id={selectId}
       {name}
+      multiple={isMultiple || undefined}
       {disabled}
       {required}
       aria-invalid={!!error || fieldInvalid || (invalid ?? false)}
@@ -159,9 +171,23 @@
         {/if}
       {/each}
     </select>
-    <div class={cm.inputRightElement} use:reactStyle={{ pointerEvents: 'none' }}>
-      <IconGlyph name="chevron-down" className={cm.cn(cm.iconSm, cm.textMuted)} />
-    </div>
+    {#if isInsideLabel}
+      <label
+        for={selectId}
+        class={cm.cn(
+          cm.fieldLabelInside({ size, required: !!required, error: !!error }),
+          cm.inputPadRight,
+        )}>{label}</label
+      >
+    {/if}
+    {#if !isMultiple}
+      <div
+        class={cm.cn(cm.inputRightElement, isInsideLabel && cm.inputAdornmentLabeled)}
+        use:reactStyle={{ pointerEvents: 'none' }}
+      >
+        <IconGlyph name="chevron-down" className={cm.cn(cm.iconSm, cm.textMuted)} />
+      </div>
+    {/if}
   </div>
   {#if error}
     <p id={`${selectId}-error`} class={cm.formError}>{error}</p>

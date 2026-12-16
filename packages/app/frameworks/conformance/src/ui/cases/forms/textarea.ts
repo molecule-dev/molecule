@@ -25,8 +25,19 @@ export const textareaCases: UIComponentCases = {
       a11y: UNLABELLED,
       props: { size, name: 'notes' },
     })),
+    { name: 'align left', a11y: UNLABELLED, props: { align: 'left', name: 'notes' } },
+    { name: 'align center', a11y: UNLABELLED, props: { align: 'center', name: 'notes' } },
+    { name: 'align right', a11y: UNLABELLED, props: { align: 'right', name: 'notes' } },
     { name: 'label', props: { label: 'Bio', name: 'bio' } },
+    {
+      name: 'label outside',
+      props: { label: 'Bio', labelPosition: 'outside', name: 'bio-outside' },
+    },
     { name: 'label required', props: { label: 'Bio', required: true, name: 'bio' } },
+    {
+      name: 'label with error',
+      props: { label: 'Bio', error: 'Too short.', name: 'bio-err' },
+    },
     { name: 'placeholder', props: { placeholder: 'Tell us about yourself', name: 'bio' } },
     {
       name: 'hint',

@@ -95,6 +95,7 @@ const FUNCTION_MEMBERS = new Set([
   'switchBase',
   'switchThumb',
   'label',
+  'fieldLabelInside',
   'card',
   'badge',
   'alert',

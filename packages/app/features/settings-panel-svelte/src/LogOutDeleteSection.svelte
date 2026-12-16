@@ -154,11 +154,11 @@
     {/if}
     <form onsubmit={handleDelete} class={cm.stack(4)}>
       <div>
-        <label for="delete-pw" class={cm.formLabel}>
-          {t('settings.deleteAccountModal.password', undefined, { defaultValue: 'Password' })}
-        </label>
         <Input
           id="delete-pw"
+          label={t('settings.deleteAccountModal.password', undefined, {
+            defaultValue: 'Password',
+          })}
           type="password"
           value={password}
           onChange={(e) => (password = (e.target as HTMLInputElement).value)}
@@ -167,11 +167,11 @@
       </div>
       {#if requireTwoFactorOnDelete}
         <div>
-          <label for="delete-two-factor-code" class={cm.formLabel}>
-            {t('settings.twoFactorCode', undefined, { defaultValue: 'Authentication code' })}
-          </label>
           <Input
             id="delete-two-factor-code"
+            label={t('settings.twoFactorCode', undefined, {
+              defaultValue: 'Authentication code',
+            })}
             type="text"
             value={twoFactorCode}
             onValueChange={(value) => (twoFactorCode = value)}

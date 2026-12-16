@@ -55,7 +55,9 @@ export function createSelect(
         onValueChange,
         onValuesChange,
         size = 'md',
+        align,
         label,
+        labelPosition = 'inside',
         placeholder,
         error,
         hint,
@@ -74,19 +76,28 @@ export function createSelect(
     ) => {
       const { t } = useTranslation()
       const cm = getClassMap()
-      // A column around the label, the control's row and the message, so the control's margin
-      // moves the control on every renderer (the same layout in every framework's kit).
+      // A column around the optional outside label, the control's row and the message, so the
+      // control's margin moves the control on every renderer (the same layout in every framework's kit).
       const field = fieldLayout(cm)
       // Fall back to a generated id so label htmlFor / aria-describedby never
       // point at `undefined-error` (which also collides across multiple
       // id-less selects on the same page).
       const generatedId = useId()
       const selectId = id || name || generatedId
+      const isMultiple = !!multiple
+      const isInsideLabel = !!label && labelPosition !== 'outside' && !isMultiple
+      const isOutsideLabel = !!label && !isInsideLabel
 
       const selectClasses = cm.cn(
-        cm.select({ error: !!error, size }),
+        cm.select({
+          error: !!error,
+          size,
+          align,
+          hasLabel: isInsideLabel,
+          multiple: isMultiple,
+        }),
         cm.selectNative,
-        cm.inputPadRight,
+        !isMultiple && cm.inputPadRight,
         className,
       )
 
@@ -113,7 +124,7 @@ export function createSelect(
 
       return (
         <Box as="div" className={field.root}>
-          {label && (
+          {isOutsideLabel && (
             <Text
               as="label"
               htmlFor={selectId}
@@ -145,9 +156,27 @@ export function createSelect(
                 {...controlProps}
               />
             )}
-            <Box as="div" className={cm.inputRightElement} style={{ pointerEvents: 'none' }}>
-              {renderIcon('chevron-down', cm.cn(cm.iconSm, cm.textMuted))}
-            </Box>
+            {isInsideLabel && (
+              <Text
+                as="label"
+                htmlFor={selectId}
+                className={cm.cn(
+                  cm.fieldLabelInside({ size, required: !!required, error: !!error }),
+                  cm.inputPadRight,
+                )}
+              >
+                {label}
+              </Text>
+            )}
+            {!isMultiple && (
+              <Box
+                as="div"
+                className={cm.cn(cm.inputRightElement, isInsideLabel && cm.inputAdornmentLabeled)}
+                style={{ pointerEvents: 'none' }}
+              >
+                {renderIcon('chevron-down', cm.cn(cm.iconSm, cm.textMuted))}
+              </Box>
+            )}
           </Box>
           {error && (
             <Text as="p" id={`${selectId}-error`} className={cm.formError}>

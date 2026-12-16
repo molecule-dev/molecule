@@ -306,15 +306,11 @@ export const AuthSection = defineComponent({
                 : null,
               h('form', { onSubmit: handleChangePassword, class: cm.stack(4) }, [
                 h('div', [
-                  h(
-                    'label',
-                    { for: 'current-pw', class: cm.formLabel },
-                    t('settings.changePasswordModal.currentPassword', undefined, {
-                      defaultValue: 'Current Password',
-                    }),
-                  ),
                   h(Input, {
                     id: 'current-pw',
+                    label: t('settings.changePasswordModal.currentPassword', undefined, {
+                      defaultValue: 'Current Password',
+                    }),
                     type: 'password',
                     value: currentPassword.value,
                     onChange: (e: Event) =>
@@ -324,15 +320,11 @@ export const AuthSection = defineComponent({
                   }),
                 ]),
                 h('div', [
-                  h(
-                    'label',
-                    { for: 'new-pw', class: cm.formLabel },
-                    t('settings.changePasswordModal.newPassword', undefined, {
-                      defaultValue: 'New Password',
-                    }),
-                  ),
                   h(Input, {
                     id: 'new-pw',
+                    label: t('settings.changePasswordModal.newPassword', undefined, {
+                      defaultValue: 'New Password',
+                    }),
                     type: 'password',
                     value: newPassword.value,
                     onChange: (e: Event) =>
@@ -452,15 +444,11 @@ export const AuthSection = defineComponent({
                       },
                       [
                         h('div', [
-                          h(
-                            'label',
-                            { for: 'tf-token', class: cm.formLabel },
-                            t('settings.twoFactorCode', undefined, {
-                              defaultValue: 'Authentication code',
-                            }),
-                          ),
                           h(Input, {
                             id: 'tf-token',
+                            label: t('settings.twoFactorCode', undefined, {
+                              defaultValue: 'Authentication code',
+                            }),
                             type: 'text',
                             value: tfToken.value,
                             onChange: (e: Event) =>
@@ -472,13 +460,11 @@ export const AuthSection = defineComponent({
                         ...(props.requirePasswordForTwoFactor
                           ? [
                               h('div', [
-                                h('label', { for: 'tf-password', class: cm.formLabel }, [
-                                  t('settings.twoFactorPassword', undefined, {
-                                    defaultValue: 'Current password',
-                                  }),
-                                ]),
                                 h(Input, {
                                   id: 'tf-password',
+                                  label: t('settings.twoFactorPassword', undefined, {
+                                    defaultValue: 'Current password',
+                                  }),
                                   'data-mol-id': 'two-factor-password',
                                   type: 'password',
                                   value: tfPassword.value,

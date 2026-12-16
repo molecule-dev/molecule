@@ -43,8 +43,30 @@ export const inputCases: UIComponentCases = {
     })),
     { name: 'align left', a11y: UNLABELLED, props: { align: 'left', name: 'left' } },
     { name: 'align center', a11y: UNLABELLED, props: { align: 'center', name: 'center' } },
+    { name: 'align right', a11y: UNLABELLED, props: { align: 'right', name: 'right' } },
     { name: 'label', props: { label: 'Email address', name: 'email' } },
+    {
+      name: 'label outside',
+      props: { label: 'Email address', labelPosition: 'outside', name: 'email-outside' },
+    },
     { name: 'label required', props: { label: 'Email address', required: true, name: 'email' } },
+    {
+      name: 'label with error',
+      props: { label: 'Email address', error: 'That email is taken.', name: 'email-err' },
+    },
+    {
+      name: 'label with placeholder',
+      props: { label: 'Email address', placeholder: 'you@example.com', name: 'email-ph' },
+    },
+    {
+      name: 'label with left element',
+      slots: { leftElement: adornment('mail') },
+      props: { label: 'Email address', name: 'email-left' },
+    },
+    {
+      name: 'date input with label',
+      props: { type: 'date', label: 'Due date', name: 'due-date' },
+    },
     { name: 'placeholder', props: { placeholder: 'you@example.com', name: 'email' } },
     {
       name: 'hint',

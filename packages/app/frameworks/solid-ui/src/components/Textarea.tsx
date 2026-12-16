@@ -20,7 +20,9 @@ import { withDisplayName } from './displayName.js'
 export const Textarea = withDisplayName<WithRef<TextareaProps, HTMLTextAreaElement>>((props) => {
   const [local, rest] = splitProps(props, [
     'size',
+    'align',
     'label',
+    'labelPosition',
     'error',
     'hint',
     'autoResize',
@@ -96,12 +98,23 @@ export const Textarea = withDisplayName<WithRef<TextareaProps, HTMLTextAreaEleme
     resize()
   })
 
+  const isInsideLabel = (): boolean => !!local.label && local.labelPosition !== 'outside'
+  const isOutsideLabel = (): boolean => !!local.label && local.labelPosition === 'outside'
+
   const textareaClasses = (): string =>
-    cm.cn(cm.textarea({ error: !!local.error, size: local.size }), local.className)
+    cm.cn(
+      cm.textarea({
+        error: !!local.error,
+        size: local.size ?? 'md',
+        align: local.align,
+        hasLabel: isInsideLabel(),
+      }),
+      local.className,
+    )
 
   return (
     <div class={field.root}>
-      <Show when={local.label}>
+      <Show when={isOutsideLabel()}>
         <label
           for={textareaId()}
           class={cm.cn(cm.label({ required: !!local.required }), cm.labelBlock)}
@@ -109,39 +122,53 @@ export const Textarea = withDisplayName<WithRef<TextareaProps, HTMLTextAreaEleme
           {local.label}
         </label>
       </Show>
-      <textarea
-        ref={(el) => {
-          textareaRef = el
-        }}
-        id={textareaId()}
-        name={local.name}
-        value={local.value ?? local.defaultValue}
-        placeholder={local.placeholder}
-        disabled={local.disabled}
-        required={local.required}
-        rows={local.rows || (local.minRows ?? 3)}
-        aria-invalid={!!local.error || (local['aria-invalid'] ?? false)}
-        aria-describedby={fieldDescription(
-          local['aria-describedby'],
-          local.error ? `${textareaId()}-error` : local.hint ? `${textareaId()}-hint` : undefined,
-        )}
-        class={textareaClasses()}
-        style={toStyleProps(
-          local.autoResize
-            ? {
-                resize: 'none',
-                ...local.style,
-                minHeight: `${Math.min(local.minRows ?? 3, local.maxRows ?? Infinity)}lh`,
-                ...(local.maxRows === undefined ? {} : { maxHeight: `${local.maxRows}lh` }),
-              }
-            : local.style,
-        )}
-        data-testid={local.testId}
-        onInput={handleInput}
-        onFocusIn={local.onFocus}
-        onFocusOut={local.onBlur}
-        {...reactDomProps(rest)}
-      />
+      <div class={field.inner}>
+        <textarea
+          ref={(el) => {
+            textareaRef = el
+          }}
+          id={textareaId()}
+          name={local.name}
+          value={local.value ?? local.defaultValue}
+          placeholder={local.placeholder}
+          disabled={local.disabled}
+          required={local.required}
+          rows={local.rows || (local.minRows ?? 3)}
+          aria-invalid={!!local.error || (local['aria-invalid'] ?? false)}
+          aria-describedby={fieldDescription(
+            local['aria-describedby'],
+            local.error ? `${textareaId()}-error` : local.hint ? `${textareaId()}-hint` : undefined,
+          )}
+          class={textareaClasses()}
+          style={toStyleProps(
+            local.autoResize
+              ? {
+                  resize: 'none',
+                  ...local.style,
+                  minHeight: `${Math.min(local.minRows ?? 3, local.maxRows ?? Infinity)}lh`,
+                  ...(local.maxRows === undefined ? {} : { maxHeight: `${local.maxRows}lh` }),
+                }
+              : local.style,
+          )}
+          data-testid={local.testId}
+          onInput={handleInput}
+          onFocusIn={local.onFocus}
+          onFocusOut={local.onBlur}
+          {...reactDomProps(rest)}
+        />
+        <Show when={isInsideLabel()}>
+          <label
+            for={textareaId()}
+            class={cm.fieldLabelInside({
+              size: local.size ?? 'md',
+              required: !!local.required,
+              error: !!local.error,
+            })}
+          >
+            {local.label}
+          </label>
+        </Show>
+      </div>
       <Show when={local.error}>
         <p id={`${textareaId()}-error`} class={cm.formError}>
           {local.error}

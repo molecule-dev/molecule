@@ -50,7 +50,15 @@ describe('StyleBond swappability', () => {
         { name: 'plain-css-alert', props: { title: 'Notice', children: 'Saved', status: 'info' } },
       ],
       ['Separator', { name: 'plain-css-separator', props: { orientation: 'horizontal' } }],
-      ['Input', { name: 'plain-css-input', props: { placeholder: 'Email' } }],
+      ['Input', { name: 'plain-css-input', props: { label: 'Email', placeholder: 'Email' } }],
+      [
+        'Select',
+        {
+          name: 'plain-css-select',
+          props: { label: 'Plan', options: [{ value: 'pro', label: 'Pro' }] },
+        },
+      ],
+      ['Textarea', { name: 'plain-css-textarea', props: { label: 'Bio' } }],
       [
         'Flex',
         {

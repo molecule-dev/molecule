@@ -14,6 +14,7 @@ vi.mock(import('@molecule/app-ui'), async (importOriginal) => ({
   getClassMap: () => ({
     cn: (): string => '',
     label: (): string => '',
+    fieldLabelInside: (): string => '',
     select: (): string => '',
   }),
 }))

@@ -22,8 +22,10 @@ export function createTextarea(
   const Textarea = forwardRef<ElementHandle, TextareaProps>(
     (
       {
-        size,
+        size = 'md',
+        align,
         label,
+        labelPosition = 'inside',
         error,
         hint,
         autoResize,
@@ -49,20 +51,25 @@ export function createTextarea(
       ref,
     ) => {
       const cm = getClassMap()
-      // A column around the label, the control and the message, so the control's margin moves
-      // the control on every renderer (the same layout in every framework's kit).
+      // A column around the optional outside label, the control row and the message, so the
+      // control's margin moves the control on every renderer (the same layout in every framework's kit).
       const field = fieldLayout(cm)
       // Fall back to a generated id so label htmlFor / aria-describedby never
       // point at `undefined-error` (which also collides across multiple
       // id-less textareas on the same page).
       const generatedId = useId()
       const textareaId = id || name || generatedId
+      const isInsideLabel = !!label && labelPosition !== 'outside'
+      const isOutsideLabel = !!label && labelPosition === 'outside'
 
-      const textareaClasses = cm.cn(cm.textarea({ error: !!error, size }), className)
+      const textareaClasses = cm.cn(
+        cm.textarea({ error: !!error, size, align, hasLabel: isInsideLabel }),
+        className,
+      )
 
       return (
         <Box as="div" className={field.root}>
-          {label && (
+          {isOutsideLabel && (
             <Text
               as="label"
               htmlFor={textareaId}
@@ -71,31 +78,42 @@ export function createTextarea(
               {label}
             </Text>
           )}
-          <TextField
-            as="textarea"
-            ref={ref}
-            id={textareaId}
-            name={name}
-            value={value}
-            defaultValue={defaultValue}
-            placeholder={placeholder}
-            disabled={disabled}
-            required={required}
-            rows={rows || minRows}
-            aria-invalid={!!error}
-            aria-describedby={
-              error ? `${textareaId}-error` : hint ? `${textareaId}-hint` : undefined
-            }
-            className={textareaClasses}
-            webStyle={autoResize ? { resize: 'none', ...style } : style}
-            autoGrow={autoResize ? { minRows, maxRows } : undefined}
-            data-testid={testId}
-            onChange={onChange}
-            onValueChange={onValueChange}
-            onFocus={onFocus}
-            onBlur={onBlur}
-            {...rootProps(rest)}
-          />
+          <Box as="div" className={field.inner}>
+            <TextField
+              as="textarea"
+              ref={ref}
+              id={textareaId}
+              name={name}
+              value={value}
+              defaultValue={defaultValue}
+              placeholder={placeholder}
+              disabled={disabled}
+              required={required}
+              rows={rows || minRows}
+              aria-invalid={!!error}
+              aria-describedby={
+                error ? `${textareaId}-error` : hint ? `${textareaId}-hint` : undefined
+              }
+              className={textareaClasses}
+              webStyle={autoResize ? { resize: 'none', ...style } : style}
+              autoGrow={autoResize ? { minRows, maxRows } : undefined}
+              data-testid={testId}
+              onChange={onChange}
+              onValueChange={onValueChange}
+              onFocus={onFocus}
+              onBlur={onBlur}
+              {...rootProps(rest)}
+            />
+            {isInsideLabel && (
+              <Text
+                as="label"
+                htmlFor={textareaId}
+                className={cm.fieldLabelInside({ size, required: !!required, error: !!error })}
+              >
+                {label}
+              </Text>
+            )}
+          </Box>
           {error && (
             <Text as="p" id={`${textareaId}-error`} className={cm.formError}>
               {error}

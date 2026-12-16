@@ -39,6 +39,7 @@ vi.mock('@molecule/app-ui', async (actual) => {
     'h',
     'input',
     'label',
+    'fieldLabelInside',
     'minH',
     'minW',
     'modal',

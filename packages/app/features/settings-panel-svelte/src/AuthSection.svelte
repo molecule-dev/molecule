@@ -232,13 +232,11 @@
     {/if}
     <form onsubmit={handleChangePassword} class={cm.stack(4)}>
       <div>
-        <label for="current-pw" class={cm.formLabel}>
-          {t('settings.changePasswordModal.currentPassword', undefined, {
-            defaultValue: 'Current Password',
-          })}
-        </label>
         <Input
           id="current-pw"
+          label={t('settings.changePasswordModal.currentPassword', undefined, {
+            defaultValue: 'Current Password',
+          })}
           type="password"
           value={currentPassword}
           onChange={(e) => (currentPassword = (e.target as HTMLInputElement).value)}
@@ -247,13 +245,11 @@
         />
       </div>
       <div>
-        <label for="new-pw" class={cm.formLabel}>
-          {t('settings.changePasswordModal.newPassword', undefined, {
-            defaultValue: 'New Password',
-          })}
-        </label>
         <Input
           id="new-pw"
+          label={t('settings.changePasswordModal.newPassword', undefined, {
+            defaultValue: 'New Password',
+          })}
           type="password"
           value={newPassword}
           onChange={(e) => (newPassword = (e.target as HTMLInputElement).value)}
@@ -341,11 +337,11 @@
         >
           {#if requirePasswordForTwoFactor}
             <div>
-              <label for="tf-password" class={cm.formLabel}>
-                {t('settings.twoFactorPassword', undefined, { defaultValue: 'Current password' })}
-              </label>
               <Input
                 id="tf-password"
+                label={t('settings.twoFactorPassword', undefined, {
+                  defaultValue: 'Current password',
+                })}
                 type="password"
                 value={tfPassword}
                 onValueChange={(value) => (tfPassword = value)}
@@ -356,11 +352,11 @@
             </div>
           {/if}
           <div>
-            <label for="tf-token" class={cm.formLabel}>
-              {t('settings.twoFactorCode', undefined, { defaultValue: 'Authentication code' })}
-            </label>
             <Input
               id="tf-token"
+              label={t('settings.twoFactorCode', undefined, {
+                defaultValue: 'Authentication code',
+              })}
               type="text"
               value={tfToken}
               onChange={(e) => (tfToken = (e.target as HTMLInputElement).value)}

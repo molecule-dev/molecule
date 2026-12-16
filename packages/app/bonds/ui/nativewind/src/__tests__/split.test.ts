@@ -239,7 +239,9 @@ describe('splitForNative', () => {
     expect(splitForNative('leading-6 text-lg').lineHeight?.['']).toBe(24)
     expect(splitForNative('', 'font-document text-base text-foreground').lineHeight?.['']).toBe(24)
     expect(splitForNative('text-[15px] leading-[1.4]').lineHeight?.['']).toBeCloseTo(21)
-    expect(splitForNative(classMap.textarea()).lineHeight?.['']).toBe(21.25)
+    expect(splitForNative(classMap.input()).lineHeight?.['']).toBe(22)
+    expect(splitForNative(classMap.select()).lineHeight?.['']).toBe(22)
+    expect(splitForNative(classMap.textarea()).lineHeight?.['']).toBe(22)
   })
 
   it('resolves line heights at font-size and leading breakpoints in screen order', () => {

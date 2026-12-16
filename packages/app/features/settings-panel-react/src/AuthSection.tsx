@@ -270,13 +270,11 @@ export function AuthSection({
         )}
         <FormArea as="form" onSubmit={handleChangePassword} className={cm.stack(4)}>
           <Box as="div">
-            <Text as="label" htmlFor="current-pw" className={cm.formLabel}>
-              {t('settings.changePasswordModal.currentPassword', undefined, {
-                defaultValue: 'Current Password',
-              })}
-            </Text>
             <Input
               id="current-pw"
+              label={t('settings.changePasswordModal.currentPassword', undefined, {
+                defaultValue: 'Current Password',
+              })}
               type="password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(inputValue(e))}
@@ -285,13 +283,11 @@ export function AuthSection({
             />
           </Box>
           <Box as="div">
-            <Text as="label" htmlFor="new-pw" className={cm.formLabel}>
-              {t('settings.changePasswordModal.newPassword', undefined, {
-                defaultValue: 'New Password',
-              })}
-            </Text>
             <Input
               id="new-pw"
+              label={t('settings.changePasswordModal.newPassword', undefined, {
+                defaultValue: 'New Password',
+              })}
               type="password"
               value={newPassword}
               onChange={(e) => setNewPassword(inputValue(e))}
@@ -393,11 +389,11 @@ export function AuthSection({
               className={cm.stack(4)}
             >
               <Box as="div">
-                <Text as="label" htmlFor="tf-token" className={cm.formLabel}>
-                  {t('settings.twoFactorCode', undefined, { defaultValue: 'Authentication code' })}
-                </Text>
                 <Input
                   id="tf-token"
+                  label={t('settings.twoFactorCode', undefined, {
+                    defaultValue: 'Authentication code',
+                  })}
                   type="text"
                   value={tfToken}
                   onChange={(e) => setTfToken(inputValue(e))}
@@ -407,13 +403,11 @@ export function AuthSection({
               </Box>
               {requirePasswordForTwoFactor && (
                 <Box as="div">
-                  <Text as="label" htmlFor="tf-password" className={cm.formLabel}>
-                    {t('settings.twoFactorPassword', undefined, {
-                      defaultValue: 'Current password',
-                    })}
-                  </Text>
                   <Input
                     id="tf-password"
+                    label={t('settings.twoFactorPassword', undefined, {
+                      defaultValue: 'Current password',
+                    })}
                     type="password"
                     value={tfPassword}
                     onChange={(e) => setTfPassword(inputValue(e))}

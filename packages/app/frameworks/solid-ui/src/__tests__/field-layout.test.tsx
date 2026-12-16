@@ -294,14 +294,39 @@ describe('closed form controls lay their wrappers out with the shared field layo
     expect(classesOf(row)).toEqual(sorted(field.inner))
   })
 
-  it('Textarea: the outer wrapper takes root and there is no control row', () => {
+  it('Textarea: the outer wrapper takes root and the control row takes inner', () => {
     const host = mount(() => <Textarea label="Notes" testId="notes" />)
     const field = fieldLayout(getClassMap())
     const textarea = host.querySelector('[data-testid="notes"]') as HTMLTextAreaElement
-    const root = textarea.parentElement as HTMLElement
+    const row = textarea.parentElement as HTMLElement
+    const root = row.parentElement as HTMLElement
 
     expect(classesOf(root)).toEqual(sorted(field.root))
-    expect(root.children).toHaveLength(2)
+    expect(classesOf(row)).toEqual(sorted(field.inner))
+    expect(row.children).toHaveLength(2)
+    expect(row.lastElementChild?.tagName).toBe('LABEL')
+  })
+
+  it('Input, Select, and Textarea place the label in root when labelPosition is outside', () => {
+    const host = mount(() => (
+      <>
+        <Input label="Email" labelPosition="outside" testId="email-out" />
+        <Select
+          label="Plan"
+          labelPosition="outside"
+          options={[{ value: 'free', label: 'Free' }]}
+          testId="plan-out"
+        />
+        <Textarea label="Notes" labelPosition="outside" testId="notes-out" />
+      </>
+    ))
+    for (const id of ['email-out', 'plan-out', 'notes-out']) {
+      const control = host.querySelector(`[data-testid="${id}"]`) as HTMLElement
+      const row = control.parentElement as HTMLElement
+      const root = row.parentElement as HTMLElement
+      expect(root.firstElementChild?.tagName).toBe('LABEL')
+      expect(row.querySelector('label')).toBeNull()
+    }
   })
 
   it('the class, style and test id of the caller stay on the control, never on a wrapper', () => {

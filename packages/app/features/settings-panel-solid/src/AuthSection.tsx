@@ -261,13 +261,11 @@ export function AuthSection(props: AuthSectionProps = {}): JSX.Element {
         </Show>
         <form class={cm.stack(4)} onSubmit={(e) => void handleChangePassword(e)}>
           <div>
-            <label for="current-pw" class={cm.formLabel}>
-              {t('settings.changePasswordModal.currentPassword', undefined, {
-                defaultValue: 'Current Password',
-              })}
-            </label>
             <Input
               id="current-pw"
+              label={t('settings.changePasswordModal.currentPassword', undefined, {
+                defaultValue: 'Current Password',
+              })}
               type="password"
               value={currentPassword()}
               onChange={(e) => setCurrentPassword((e.target as HTMLInputElement).value)}
@@ -276,13 +274,11 @@ export function AuthSection(props: AuthSectionProps = {}): JSX.Element {
             />
           </div>
           <div>
-            <label for="new-pw" class={cm.formLabel}>
-              {t('settings.changePasswordModal.newPassword', undefined, {
-                defaultValue: 'New Password',
-              })}
-            </label>
             <Input
               id="new-pw"
+              label={t('settings.changePasswordModal.newPassword', undefined, {
+                defaultValue: 'New Password',
+              })}
               type="password"
               value={newPassword()}
               onChange={(e) => setNewPassword((e.target as HTMLInputElement).value)}
@@ -376,11 +372,11 @@ export function AuthSection(props: AuthSectionProps = {}): JSX.Element {
               }}
             >
               <div>
-                <label for="tf-token" class={cm.formLabel}>
-                  {t('settings.twoFactorCode', undefined, { defaultValue: 'Authentication code' })}
-                </label>
                 <Input
                   id="tf-token"
+                  label={t('settings.twoFactorCode', undefined, {
+                    defaultValue: 'Authentication code',
+                  })}
                   type="text"
                   value={tfToken()}
                   onChange={(e) => setTfToken((e.target as HTMLInputElement).value)}
@@ -390,13 +386,11 @@ export function AuthSection(props: AuthSectionProps = {}): JSX.Element {
               </div>
               <Show when={props.requirePasswordForTwoFactor}>
                 <div>
-                  <label for="tf-password" class={cm.formLabel}>
-                    {t('settings.twoFactorPassword', undefined, {
-                      defaultValue: 'Current password',
-                    })}
-                  </label>
                   <Input
                     id="tf-password"
+                    label={t('settings.twoFactorPassword', undefined, {
+                      defaultValue: 'Current password',
+                    })}
                     {...molIdProps('two-factor-password')}
                     type="password"
                     value={tfPassword()}

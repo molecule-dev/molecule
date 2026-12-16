@@ -49,96 +49,138 @@ export const button = cva(
 
 /**
  * Input component classes.
+ *
+ * Shares the exact size, typography, alignment, and underline hover/focus scale
+ * with {@link select} and {@link textarea} so text, date/time, select, and
+ * multiline fields align cleanly in any form layout.
  */
 export const input = cva(
-  'flex w-full border border-transparent border-b-[rgba(170,170,170,0.33)] bg-transparent rounded-[1px] px-[3px] leading-none text-foreground transition-all duration-250 ease-in-out file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:opacity-0 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',
+  'peer block w-full border border-transparent border-b-[rgba(170,170,170,0.33)] bg-transparent rounded-[1px] px-[6px] font-inherit text-foreground transition-all duration-250 ease-in-out file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-foreground-secondary/70 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',
   {
     variants: {
       variant: {
         default:
-          'hover:border-b-[#909CB8] hover:bg-input-background hover:shadow-[0_0_1.5px_1.5px_rgba(0,0,0,0.025)] focus-visible:border-b-primary focus-visible:bg-input-background focus-visible:shadow-[0_0_1.5px_1.5px_rgba(0,0,0,0.025)]',
-        error: 'border-b-error focus-visible:border-b-error',
+          'hover:border-b-[#909CB8] hover:bg-input-background hover:shadow-[0_0_1.5px_1.5px_rgba(0,0,0,0.025)] focus:border-b-primary focus:bg-input-background focus:shadow-[0_0_1.5px_1.5px_rgba(0,0,0,0.025)]',
+        error:
+          'border-b-error hover:bg-input-background focus:border-b-error focus:bg-input-background',
       },
       size: {
-        sm: 'h-[35px] pt-[18px] pb-[3px] text-[15px]',
-        md: 'h-[45px] pt-[22px] pb-[5px] text-[18px]',
-        lg: 'h-[55px] pt-[28px] pb-[5px] text-xl',
+        sm: 'h-[40px] text-[14px] leading-[19px]',
+        md: 'h-[45px] text-[16px] leading-[22px]',
+        lg: 'h-[55px] text-[18px] leading-[26px]',
       },
-      // Centered is this bond's floating-label aesthetic (the default);
-      // `left` opts a field out, e.g. one sitting next to left-aligned textareas.
+      padding: {
+        sm: 'pt-[10px] pb-[9px]',
+        md: 'pt-[11px] pb-[10px]',
+        lg: 'pt-[14px] pb-[13px]',
+        'sm-labeled': 'pt-[16px] pb-[3px]',
+        'md-labeled': 'pt-[18px] pb-[3px]',
+        'lg-labeled': 'pt-[22px] pb-[5px]',
+      },
       align: {
         left: 'text-left',
         center: 'text-center',
+        right: 'text-right',
       },
     },
     defaultVariants: {
       variant: 'default',
       size: 'md',
-      align: 'center',
+      padding: 'md',
+      align: 'left',
     },
   },
 )
 
 /**
  * Textarea component classes.
+ *
+ * Matches {@link input} and {@link select} font sizes, line heights, alignment,
+ * top padding when paired with an inside label, and underline hover/focus treatment.
  */
 export const textarea = cva(
-  // Underline + hover/focus treatment MATCHES the input CVA above exactly
-  // (same resting border-b, hover border-b/background, focus) so a textarea
-  // next to an input reads as the same control family — the old
-  // border-secondary resting border and foreground-secondary hover visibly
-  // mismatched the inputs they sit beside.
-  'flex min-h-[150px] w-full border border-transparent border-b-[rgba(170,170,170,0.33)] bg-transparent rounded-[1px] px-[3px] py-[5px] leading-[1.25] font-inherit text-foreground transition-all duration-250 ease-in-out placeholder:opacity-0 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',
+  'peer block min-h-[150px] w-full border border-transparent border-b-[rgba(170,170,170,0.33)] bg-transparent rounded-[1px] px-[6px] font-inherit text-foreground transition-all duration-250 ease-in-out placeholder:text-foreground-secondary/70 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',
   {
     variants: {
       variant: {
         default:
-          'hover:border-b-[#909CB8] hover:bg-input-background hover:shadow-[0_0_1.5px_1.5px_rgba(0,0,0,0.025)] focus-visible:border-b-primary focus-visible:bg-input-background focus-visible:shadow-[0_0_1.5px_1.5px_rgba(0,0,0,0.025)]',
-        error: 'border-b-error focus-visible:border-b-error',
+          'hover:border-b-[#909CB8] hover:bg-input-background hover:shadow-[0_0_1.5px_1.5px_rgba(0,0,0,0.025)] focus:border-b-primary focus:bg-input-background focus:shadow-[0_0_1.5px_1.5px_rgba(0,0,0,0.025)]',
+        error:
+          'border-b-error hover:bg-input-background focus:border-b-error focus:bg-input-background',
       },
-      // Font sizes match the input CVA's tiers so a same-`size` input +
-      // textarea pair renders identical text. `md` keeps the historic 17px
-      // default (no fleet-wide change without opting in).
       size: {
-        sm: 'text-[15px]',
-        md: 'text-[17px]',
-        lg: 'text-xl',
+        sm: 'text-[14px] leading-[19px]',
+        md: 'text-[16px] leading-[22px]',
+        lg: 'text-[18px] leading-[26px]',
+      },
+      padding: {
+        sm: 'py-[6px]',
+        md: 'py-[6px]',
+        lg: 'py-[8px]',
+        'sm-labeled': 'pt-[16px] pb-[6px]',
+        'md-labeled': 'pt-[18px] pb-[6px]',
+        'lg-labeled': 'pt-[22px] pb-[8px]',
+      },
+      align: {
+        left: 'text-left',
+        center: 'text-center',
+        right: 'text-right',
       },
     },
     defaultVariants: {
       variant: 'default',
       size: 'md',
+      padding: 'md',
+      align: 'left',
     },
   },
 )
 
 /**
  * Select component classes.
+ *
+ * Shares the exact height, padding, font size, line height, alignment, and
+ * hover/focus treatment of {@link input} so neighboring text inputs, selects,
+ * and date inputs sit on the same baseline with zero descender clipping.
  */
 export const select = cva(
-  // Same underline + hover/focus treatment as the input/textarea CVAs above —
-  // selects share forms with them and must read as the same control family.
-  // NO vertical padding: every size fixes the height, and the browser centers
-  // a native select's value vertically on its own — a py here only shrinks the
-  // content box below the text's line box (sm: 35px − 2px border − 16px py =
-  // 17px for 15px text) and clips descenders ("p", "g").
-  'flex w-full border border-transparent border-b-[rgba(170,170,170,0.33)] bg-transparent rounded-[1px] px-[3px] text-foreground transition-all duration-250 ease-in-out focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',
+  'peer block w-full border border-transparent border-b-[rgba(170,170,170,0.33)] bg-transparent rounded-[1px] px-[6px] font-inherit text-foreground transition-all duration-250 ease-in-out focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',
   {
     variants: {
       variant: {
         default:
-          'hover:border-b-[#909CB8] hover:bg-input-background hover:shadow-[0_0_1.5px_1.5px_rgba(0,0,0,0.025)] focus-visible:border-b-primary focus-visible:bg-input-background focus-visible:shadow-[0_0_1.5px_1.5px_rgba(0,0,0,0.025)]',
-        error: 'border-b-error focus-visible:border-b-error',
+          'hover:border-b-[#909CB8] hover:bg-input-background hover:shadow-[0_0_1.5px_1.5px_rgba(0,0,0,0.025)] focus:border-b-primary focus:bg-input-background focus:shadow-[0_0_1.5px_1.5px_rgba(0,0,0,0.025)]',
+        error:
+          'border-b-error hover:bg-input-background focus:border-b-error focus:bg-input-background',
       },
       size: {
-        sm: 'h-[35px] text-[15px]',
-        md: 'h-[45px] text-[18px]',
-        lg: 'h-[55px] text-xl',
+        sm: 'h-[40px] text-[14px] leading-[19px]',
+        md: 'h-[45px] text-[16px] leading-[22px]',
+        lg: 'h-[55px] text-[18px] leading-[26px]',
+        'sm-multiple': 'h-auto text-[14px] leading-[19px]',
+        'md-multiple': 'h-auto text-[16px] leading-[22px]',
+        'lg-multiple': 'h-auto text-[18px] leading-[26px]',
+      },
+      padding: {
+        sm: 'pt-[10px] pb-[9px]',
+        md: 'pt-[11px] pb-[10px]',
+        lg: 'pt-[14px] pb-[13px]',
+        'sm-labeled': 'pt-[16px] pb-[3px]',
+        'md-labeled': 'pt-[18px] pb-[3px]',
+        'lg-labeled': 'pt-[22px] pb-[5px]',
+        multiple: 'py-[6px]',
+      },
+      align: {
+        left: 'text-left',
+        center: 'text-center',
+        right: 'text-right',
       },
     },
     defaultVariants: {
       variant: 'default',
       size: 'md',
+      padding: 'md',
+      align: 'left',
     },
   },
 )
@@ -243,6 +285,38 @@ export const switchThumb = cva(
     },
     defaultVariants: {
       size: 'md',
+    },
+  },
+)
+
+/**
+ * Inside field label classes (anchored at top-left inside an Input, Select, or Textarea).
+ *
+ * `pointer-events-none` keeps the entire control area — including the label strip —
+ * clickable so clicking anywhere focuses an input/textarea or opens a select.
+ */
+export const fieldLabelInside = cva(
+  'absolute top-[1px] left-[1px] right-[1px] font-medium leading-none tracking-[0.04em] uppercase whitespace-nowrap truncate pointer-events-none transition-colors duration-250 ease-in-out peer-hover:bg-input-background peer-focus:bg-input-background peer-disabled:opacity-50',
+  {
+    variants: {
+      size: {
+        sm: 'pt-[3px] px-[6px] pb-[1px] text-[10px]',
+        md: 'pt-[4px] px-[6px] pb-[1px] text-[11px]',
+        lg: 'pt-[5px] px-[6px] pb-[1px] text-[11px]',
+      },
+      variant: {
+        default: 'text-foreground-secondary peer-hover:text-foreground peer-focus:text-primary',
+        error: 'text-error peer-hover:text-error peer-focus:text-error',
+      },
+      required: {
+        true: "after:content-['*'] after:ml-0.5 after:text-error",
+        false: '',
+      },
+    },
+    defaultVariants: {
+      size: 'md',
+      variant: 'default',
+      required: 'false',
     },
   },
 )
@@ -955,10 +1029,10 @@ export const floatingInputWrapper = 'relative inline-block align-middle w-full'
 /**
  * The floating input.
  */
-export const floatingInput = 'peer'
+export const floatingInput = 'peer placeholder:opacity-0'
 /** Floating label classes (absolute positioned, animated on focus). */
 export const floatingLabel =
-  'absolute top-0 left-0 right-0 w-full p-[3px] text-[11px] leading-none whitespace-nowrap text-foreground pointer-events-none transition-all duration-250 peer-hover:bg-input-background peer-focus:text-primary peer-focus:[text-shadow:0_0_var(--color-primary)] peer-focus:bg-input-background'
+  'absolute top-[1px] left-[1px] right-[1px] pt-[4px] px-[6px] pb-[1px] text-[11px] font-medium leading-none tracking-[0.04em] uppercase whitespace-nowrap truncate text-foreground-secondary pointer-events-none transition-colors duration-250 ease-in-out peer-hover:text-foreground peer-hover:bg-input-background peer-focus:text-primary peer-focus:bg-input-background peer-disabled:opacity-50'
 
 /** Input wrapper classes. */
 export const inputWrapper = 'w-full'
@@ -985,6 +1059,11 @@ export const inputPadLeft = 'pl-10'
  * The input pad right.
  */
 export const inputPadRight = 'pr-10'
+/**
+ * Vertical offset applied to input/select adornments when an inside label is rendered,
+ * aligning icons, clear buttons, and chevrons with the value row below the label.
+ */
+export const inputAdornmentLabeled = 'pt-[14px]'
 
 /** Native select appearance reset classes. */
 export const selectNative = 'appearance-none'

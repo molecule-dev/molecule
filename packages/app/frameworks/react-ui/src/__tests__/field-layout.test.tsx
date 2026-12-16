@@ -20,7 +20,7 @@ import { fieldLayout, getClassMap, setClassMap } from '@molecule/app-ui'
 import { FloatingInput, FormField, Input, type InputProps, Select, Textarea } from '../index.js'
 
 /** The ClassMap members the components call; every other member is a plain token. */
-const RESOLVERS = new Set(['input', 'label', 'select', 'sp', 'textarea'])
+const RESOLVERS = new Set(['fieldLabelInside', 'input', 'label', 'select', 'sp', 'textarea'])
 
 /** A ClassMap that answers each token with its own name and joins what it is given. */
 const tokenClassMap = new Proxy(
@@ -179,14 +179,14 @@ describe('closed form controls lay their wrappers out with the shared field layo
     const row = input.parentElement as HTMLElement
     const root = row.parentElement as HTMLElement
 
-    // The outer column holds the label and the control's row; the row holds the adornment
-    // and the control.
+    // The outer column holds the control's row; by default the inside label sits inside the row
+    // after the control so CSS peer states and whole-field click targeting work.
     expect(root.tagName).toBe('DIV')
-    expect(root.children).toHaveLength(2)
-    expect(root.firstElementChild?.tagName).toBe('LABEL')
+    expect(root.children).toHaveLength(1)
     expect(row.tagName).toBe('DIV')
-    expect(row.children).toHaveLength(2)
+    expect(row.children).toHaveLength(3)
     expect(row.firstElementChild?.tagName).toBe('DIV')
+    expect(row.lastElementChild?.tagName).toBe('LABEL')
     expect(classesOf(root)).toEqual(sorted(field.root))
     expect(classesOf(row)).toEqual(sorted(field.inner))
   })
@@ -206,24 +206,51 @@ describe('closed form controls lay their wrappers out with the shared field layo
     const root = row.parentElement as HTMLElement
 
     expect(root.tagName).toBe('DIV')
-    expect(root.firstElementChild?.tagName).toBe('LABEL')
+    expect(root.children).toHaveLength(1)
     expect(row.tagName).toBe('DIV')
-    // The row holds the control and its chevron.
-    expect(row.children).toHaveLength(2)
+    // The row holds the control, its inside label, and its chevron.
+    expect(row.children).toHaveLength(3)
+    expect(row.children[1]?.tagName).toBe('LABEL')
     expect(classesOf(root)).toEqual(sorted(field.root))
     expect(classesOf(row)).toEqual(sorted(field.inner))
   })
 
-  it('Textarea: the outer wrapper takes root and there is no control row', () => {
+  it('Textarea: the outer wrapper takes root and the control row takes inner', () => {
     render(<Textarea label="Notes" className={CALLER_CLASS} testId="notes" />)
     const field = fieldLayout(getClassMap())
     const textarea = screen.getByTestId('notes')
-    const root = textarea.parentElement as HTMLElement
+    const row = textarea.parentElement as HTMLElement
+    const root = row.parentElement as HTMLElement
 
     expect(root.tagName).toBe('DIV')
-    expect(root.children).toHaveLength(2)
-    expect(root.firstElementChild?.tagName).toBe('LABEL')
+    expect(root.children).toHaveLength(1)
+    expect(row.tagName).toBe('DIV')
+    expect(row.children).toHaveLength(2)
+    expect(row.lastElementChild?.tagName).toBe('LABEL')
     expect(classesOf(root)).toEqual(sorted(field.root))
+    expect(classesOf(row)).toEqual(sorted(field.inner))
+  })
+
+  it('Input, Select, and Textarea place the label in root when labelPosition is outside', () => {
+    render(
+      <>
+        <Input label="Email" labelPosition="outside" testId="email-out" />
+        <Select
+          label="Plan"
+          labelPosition="outside"
+          options={[{ value: 'free', label: 'Free' }]}
+          testId="plan-out"
+        />
+        <Textarea label="Notes" labelPosition="outside" testId="notes-out" />
+      </>,
+    )
+    for (const id of ['email-out', 'plan-out', 'notes-out']) {
+      const control = screen.getByTestId(id)
+      const row = control.parentElement as HTMLElement
+      const root = row.parentElement as HTMLElement
+      expect(root.firstElementChild?.tagName).toBe('LABEL')
+      expect(row.querySelector('label')).toBeNull()
+    }
   })
 
   it('the class, style and test id of the caller stay on the control, never on a wrapper', () => {

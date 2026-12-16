@@ -163,11 +163,11 @@ export function LogOutDeleteSection({
         )}
         <FormArea as="form" onSubmit={handleDelete} className={cm.stack(4)}>
           <Box as="div">
-            <Text as="label" htmlFor="delete-pw" className={cm.formLabel}>
-              {t('settings.deleteAccountModal.password', undefined, { defaultValue: 'Password' })}
-            </Text>
             <Input
               id="delete-pw"
+              label={t('settings.deleteAccountModal.password', undefined, {
+                defaultValue: 'Password',
+              })}
               type="password"
               value={password}
               onChange={({ target }) => {
@@ -180,11 +180,11 @@ export function LogOutDeleteSection({
           </Box>
           {requireTwoFactorOnDelete && (
             <Box as="div">
-              <Text as="label" htmlFor="delete-two-factor-code" className={cm.formLabel}>
-                {t('settings.twoFactorCode', undefined, { defaultValue: 'Authentication code' })}
-              </Text>
               <Input
                 id="delete-two-factor-code"
+                label={t('settings.twoFactorCode', undefined, {
+                  defaultValue: 'Authentication code',
+                })}
                 type="text"
                 value={twoFactorCode}
                 onChange={({ target }) => {

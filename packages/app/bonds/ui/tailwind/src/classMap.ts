@@ -20,6 +20,7 @@ import type {
   ClassMapValue,
   ColorVariant,
   ContainerClassOptions,
+  FieldLabelInsideClassOptions,
   FlexClassOptions,
   GridClassOptions,
   InputClassOptions,
@@ -133,6 +134,7 @@ import {
   emptyStateDescription,
   emptyStateIcon,
   emptyStateTitle,
+  fieldLabelInside as fieldLabelInsideCva,
   filterChip,
   filterChipNegated,
   filterChipRemove,
@@ -156,6 +158,7 @@ import {
   iconSm,
   iconXs,
   input,
+  inputAdornmentLabeled,
   inputClearButton,
   inputInner,
   inputLeftElement,
@@ -496,20 +499,27 @@ export const classMap: UIClassMap = {
   input(opts?: InputClassOptions): string {
     const variant = opts?.error ? 'error' : 'default'
     const size = opts?.size ? size3Map[opts.size] : 'md'
-    return input({ variant, size, align: opts?.align ?? 'center' })
+    const padding = opts?.hasLabel ? (`${size}-labeled` as const) : size
+    return input({ variant, size, padding, align: opts?.align ?? 'left' })
   },
 
   textarea(opts?: TextareaClassOptions): string {
-    return textarea({
-      variant: opts?.error ? 'error' : 'default',
-      size: opts?.size ? size3Map[opts.size] : 'md',
-    })
+    const variant = opts?.error ? 'error' : 'default'
+    const size = opts?.size ? size3Map[opts.size] : 'md'
+    const padding = opts?.hasLabel ? (`${size}-labeled` as const) : size
+    return textarea({ variant, size, padding, align: opts?.align ?? 'left' })
   },
 
   select(opts?: SelectClassOptions): string {
     const variant = opts?.error ? 'error' : 'default'
-    const size = opts?.size ? size3Map[opts.size] : 'md'
-    return select({ variant, size })
+    const baseSize = opts?.size ? size3Map[opts.size] : 'md'
+    const size = opts?.multiple ? (`${baseSize}-multiple` as const) : baseSize
+    const padding = opts?.multiple
+      ? ('multiple' as const)
+      : opts?.hasLabel
+        ? (`${baseSize}-labeled` as const)
+        : baseSize
+    return select({ variant, size, padding, align: opts?.align ?? 'left' })
   },
 
   checkbox(opts?: CheckboxClassOptions): string {
@@ -547,6 +557,15 @@ export const classMap: UIClassMap = {
 
   label(opts?: LabelClassOptions): string {
     return labelCva({ required: opts?.required ? 'true' : 'false' })
+  },
+
+  fieldLabelInside(opts?: FieldLabelInsideClassOptions): string {
+    const size = opts?.size ? size3Map[opts.size] : 'md'
+    return fieldLabelInsideCva({
+      size,
+      variant: opts?.error ? 'error' : 'default',
+      required: opts?.required ? 'true' : 'false',
+    })
   },
 
   card(opts?: CardClassOptions): string {
@@ -841,6 +860,7 @@ export const classMap: UIClassMap = {
   inputClearButton,
   inputPadLeft,
   inputPadRight,
+  inputAdornmentLabeled,
   selectNative,
   labelBlock,
   formFieldset,

@@ -82,7 +82,7 @@ vi.mock('@molecule/app-ui-angular', async () => {
       'className',
     ]),
     Flex: stub('div[mol-flex]', ['align', 'justify', 'gap', 'className']),
-    Input: stub('div[mol-input]', ['id', 'type', 'value', 'required', 'autocomplete']),
+    Input: stub('div[mol-input]', ['id', 'label', 'type', 'value', 'required', 'autocomplete']),
     Modal: stub('mol-modal', ['open', 'title', 'size', 'closeLabel', 'showCloseButton'], ['close']),
     Spinner: stub('div[mol-spinner]', []),
   }

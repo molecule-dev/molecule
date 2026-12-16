@@ -151,6 +151,7 @@ const ECHO_CALLABLE_KEYS: Record<RequiredCallableKey, true> = {
   ease: true,
   enter: true,
   exit: true,
+  fieldLabelInside: true,
   fillColor: true,
   flex: true,
   flexBasis: true,

@@ -40,6 +40,10 @@ export const Input = defineComponent({
     },
     align: String as PropType<InputProps['align']>,
     label: String,
+    labelPosition: {
+      type: String as PropType<InputProps['labelPosition']>,
+      default: 'inside',
+    },
     error: String,
     hint: String,
     leftElement: childProp,
@@ -97,8 +101,16 @@ export const Input = defineComponent({
       const rightElementNode = props.rightElement ?? slots.rightElement?.()
       const rightElement = toChildArray(rightElementNode).length > 0 ? rightElementNode : undefined
 
+      const isInsideLabel = !!props.label && props.labelPosition !== 'outside'
+      const isOutsideLabel = !!props.label && props.labelPosition === 'outside'
+
       const inputClasses = cm.cn(
-        cm.input({ error: !!props.error, size: props.size, align: props.align }),
+        cm.input({
+          error: !!props.error,
+          size: props.size,
+          align: props.align,
+          hasLabel: isInsideLabel,
+        }),
         !!leftElement && cm.inputPadLeft,
         !!(rightElement || props.clearable) && cm.inputPadRight,
         ...classOf(props.className, attrs),
@@ -141,14 +153,40 @@ export const Input = defineComponent({
 
       const innerChildren: VNodeChild[] = []
       if (leftElement) {
-        innerChildren.push(h('div', { class: cm.inputLeftElement }, [leftElement]))
+        innerChildren.push(
+          h(
+            'div',
+            { class: cm.cn(cm.inputLeftElement, isInsideLabel && cm.inputAdornmentLabeled) },
+            [leftElement],
+          ),
+        )
       }
       innerChildren.push(h('input', inputAttrs))
+      if (isInsideLabel) {
+        innerChildren.push(
+          h(
+            'label',
+            {
+              for: inputId,
+              class: cm.cn(
+                cm.fieldLabelInside({
+                  size: props.size,
+                  required: !!props.required,
+                  error: !!props.error,
+                }),
+                !!leftElement && cm.inputPadLeft,
+                !!(rightElement || props.clearable) && cm.inputPadRight,
+              ),
+            },
+            props.label,
+          ),
+        )
+      }
       if (rightElement || (props.clearable && props.value)) {
         innerChildren.push(
           h(
             'div',
-            { class: cm.inputRightElement },
+            { class: cm.cn(cm.inputRightElement, isInsideLabel && cm.inputAdornmentLabeled) },
             props.clearable && props.value
               ? h(
                   'button',
@@ -171,7 +209,7 @@ export const Input = defineComponent({
       }
 
       const rootChildren: VNodeChild[] = []
-      if (props.label) {
+      if (isOutsideLabel) {
         rootChildren.push(
           h(
             'label',

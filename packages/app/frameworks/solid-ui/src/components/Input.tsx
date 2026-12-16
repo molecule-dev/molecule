@@ -25,6 +25,7 @@ export const Input = withDisplayName<WithRef<InputProps, HTMLInputElement>>((pro
     'size',
     'align',
     'label',
+    'labelPosition',
     'error',
     'hint',
     'leftElement',
@@ -51,8 +52,8 @@ export const Input = withDisplayName<WithRef<InputProps, HTMLInputElement>>((pro
   ])
 
   const cm = getClassMap()
-  // A column around the label, the control's row and the message, so the control's margin
-  // moves the control on every renderer (the same layout in every framework's kit).
+  // A column around the optional outside label, the control's row and the message, so the
+  // control's margin moves the control on every renderer (the same layout in every framework's kit).
   const field = fieldLayout(cm)
   const { t } = useTranslation()
   // Fall back to a generated id so label htmlFor / aria-describedby never
@@ -71,12 +72,16 @@ export const Input = withDisplayName<WithRef<InputProps, HTMLInputElement>>((pro
     if (local.value !== undefined) event.target.value = String(local.value)
   }
 
+  const isInsideLabel = (): boolean => !!local.label && local.labelPosition !== 'outside'
+  const isOutsideLabel = (): boolean => !!local.label && local.labelPosition === 'outside'
+
   const inputClasses = (hasLeft: boolean, hasRight: boolean): string =>
     cm.cn(
       cm.input({
         error: !!local.error,
         size: local.size ?? 'md',
         align: local.align,
+        hasLabel: isInsideLabel(),
       }),
       hasLeft && cm.inputPadLeft,
       (hasRight || local.clearable) && cm.inputPadRight,
@@ -88,7 +93,7 @@ export const Input = withDisplayName<WithRef<InputProps, HTMLInputElement>>((pro
 
   return (
     <div class={field.root}>
-      <Show when={local.label}>
+      <Show when={isOutsideLabel()}>
         <label
           for={inputId()}
           class={cm.cn(cm.label({ required: !!local.required }), cm.labelBlock)}
@@ -105,7 +110,14 @@ export const Input = withDisplayName<WithRef<InputProps, HTMLInputElement>>((pro
               {(right, hasRight) => (
                 <>
                   <Show when={hasLeft()}>
-                    <div class={cm.inputLeftElement}>{left()}</div>
+                    <div
+                      class={cm.cn(
+                        cm.inputLeftElement,
+                        isInsideLabel() && cm.inputAdornmentLabeled,
+                      )}
+                    >
+                      {left()}
+                    </div>
                   </Show>
                   <input
                     type={local.type ?? 'text'}
@@ -132,8 +144,29 @@ export const Input = withDisplayName<WithRef<InputProps, HTMLInputElement>>((pro
                     onFocusOut={local.onBlur}
                     {...reactDomProps(rest)}
                   />
+                  <Show when={isInsideLabel()}>
+                    <label
+                      for={inputId()}
+                      class={cm.cn(
+                        cm.fieldLabelInside({
+                          size: local.size ?? 'md',
+                          required: !!local.required,
+                          error: !!local.error,
+                        }),
+                        hasLeft() && cm.inputPadLeft,
+                        (hasRight() || local.clearable) && cm.inputPadRight,
+                      )}
+                    >
+                      {local.label}
+                    </label>
+                  </Show>
                   <Show when={hasRight() || clearing()}>
-                    <div class={cm.inputRightElement}>
+                    <div
+                      class={cm.cn(
+                        cm.inputRightElement,
+                        isInsideLabel() && cm.inputAdornmentLabeled,
+                      )}
+                    >
                       <Show
                         when={clearing()}
                         fallback={<span class={cm.textMuted}>{right()}</span>}

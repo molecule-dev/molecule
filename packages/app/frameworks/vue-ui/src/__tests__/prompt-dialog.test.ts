@@ -27,6 +27,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
       'input',
       'button',
       'label',
+      'fieldLabelInside',
     ])
     const handler: ProxyHandler<Record<string, unknown>> = {
       get(_t, prop) {

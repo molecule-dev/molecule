@@ -404,6 +404,21 @@ export type InputType =
   | 'datetime-local'
 
 /**
+ * Horizontal text alignment inside form controls (`Input`, `Select`, `Textarea`).
+ */
+export type FieldAlign = 'left' | 'center' | 'right'
+
+/**
+ * Where a form control (`Input`, `Select`, `Textarea`) renders its `label`.
+ *
+ * - `'inside'` (default): compact label anchored at the top-left inside the field
+ *   (the Molecule v1 style). Any part of the field — including the label area —
+ *   is clickable and focuses/opens the control.
+ * - `'outside'`: block label rendered above the field.
+ */
+export type FieldLabelPosition = 'inside' | 'outside'
+
+/**
  * Props for the Input component (text field, email, password, etc.).
  *
  * Ref element: the native `<input>`.
@@ -423,15 +438,22 @@ export interface InputProps extends InputElementProps, Pick<TextFieldProps, 'onV
   size?: Size
 
   /**
-   * Horizontal text alignment inside the input (see
-   * {@link InputClassOptions.align}). Defaults to the bond's own style.
+   * Horizontal text alignment inside the input (see {@link InputClassOptions.align}).
+   * @default 'left'
    */
-  align?: 'left' | 'center'
+  align?: FieldAlign
 
   /**
-   * Label text.
+   * Label text. Rendered at the top-left inside the field by default; pass
+   * `labelPosition="outside"` to place it above the field.
    */
   label?: string
+
+  /**
+   * Where the `label` is rendered (`'inside'` by default, `'outside'` for a block label above).
+   * @default 'inside'
+   */
+  labelPosition?: FieldLabelPosition
 
   /**
    * Error message.
@@ -486,6 +508,12 @@ export interface FloatingInputProps
    * Input type.
    */
   type?: InputType
+
+  /**
+   * Horizontal text alignment inside the input.
+   * @default 'center'
+   */
+  align?: FieldAlign
 }
 
 // ============================================================================
@@ -500,14 +528,27 @@ export interface FloatingInputProps
 export interface TextareaProps extends TextareaElementProps, Pick<TextFieldProps, 'onValueChange'> {
   /**
    * Text size tier (see {@link TextareaClassOptions.size}) — pass the same
-   * `size` as a neighboring Input for identical font sizes.
+   * `size` as a neighboring Input or Select for identical font sizes and line heights.
    */
   size?: Size
 
   /**
-   * Label text.
+   * Horizontal text alignment inside the textarea.
+   * @default 'left'
+   */
+  align?: FieldAlign
+
+  /**
+   * Label text. Rendered at the top-left inside the field by default; pass
+   * `labelPosition="outside"` to place it above the field.
    */
   label?: string
+
+  /**
+   * Where the `label` is rendered (`'inside'` by default, `'outside'` for a block label above).
+   * @default 'inside'
+   */
+  labelPosition?: FieldLabelPosition
 
   /**
    * Error message.
@@ -591,9 +632,22 @@ export interface SelectProps<T = string> extends SelectElementProps {
   size?: Size
 
   /**
-   * Label text.
+   * Horizontal text alignment inside the select.
+   * @default 'left'
+   */
+  align?: FieldAlign
+
+  /**
+   * Label text. Rendered at the top-left inside the field by default; pass
+   * `labelPosition="outside"` to place it above the field.
    */
   label?: string
+
+  /**
+   * Where the `label` is rendered (`'inside'` by default, `'outside'` for a block label above).
+   * @default 'inside'
+   */
+  labelPosition?: FieldLabelPosition
 
   /**
    * Placeholder text.
@@ -2043,12 +2097,15 @@ export interface InputClassOptions {
   error?: boolean
   size?: Size
   /**
-   * Horizontal text alignment inside the input. Bonds may default to a
-   * centered aesthetic (e.g. the Tailwind bond's floating-label style);
-   * `'left'` opts a specific field out — e.g. a form field sitting next to
-   * left-aligned textareas.
+   * Horizontal text alignment inside the input. Defaults to `'left'` so plain
+   * inputs align consistently with selects, date inputs, and textareas.
    */
-  align?: 'left' | 'center'
+  align?: FieldAlign
+  /**
+   * Whether the field renders an inside top-left label (`labelPosition="inside"`),
+   * reserving top padding inside the box so the value sits cleanly beneath it.
+   */
+  hasLabel?: boolean
 }
 
 /**
@@ -2057,11 +2114,19 @@ export interface InputClassOptions {
 export interface TextareaClassOptions {
   error?: boolean
   /**
-   * Text size tier, matching {@link InputClassOptions.size} — a same-`size`
-   * input + textarea pair renders identical font sizes. Bonds default to
-   * their historic textarea size when omitted.
+   * Text size tier, matching {@link InputClassOptions.size} and {@link SelectClassOptions.size}
+   * so neighboring inputs, selects, and textareas render identical font sizes and line heights.
    */
   size?: Size
+  /**
+   * Horizontal text alignment inside the textarea. Defaults to `'left'`.
+   */
+  align?: FieldAlign
+  /**
+   * Whether the field renders an inside top-left label (`labelPosition="inside"`),
+   * reserving top padding inside the box.
+   */
+  hasLabel?: boolean
 }
 
 /**
@@ -2070,6 +2135,28 @@ export interface TextareaClassOptions {
 export interface SelectClassOptions {
   error?: boolean
   size?: Size
+  /**
+   * Horizontal text alignment inside the select. Defaults to `'left'`.
+   */
+  align?: FieldAlign
+  /**
+   * Whether the field renders an inside top-left label (`labelPosition="inside"`),
+   * reserving top padding inside the box.
+   */
+  hasLabel?: boolean
+  /**
+   * Whether the select renders as a multi-option listbox (`multiple` attribute).
+   */
+  multiple?: boolean
+}
+
+/**
+ * Options for resolving inside field label classes via UIClassMap.
+ */
+export interface FieldLabelInsideClassOptions {
+  size?: Size
+  required?: boolean
+  error?: boolean
 }
 
 /**
@@ -2291,6 +2378,8 @@ export interface UIClassMap extends UIClassMapNativeSplit, UIClassMapPrimitives 
   switchBase(opts?: SwitchClassOptions): string
   switchThumb(opts?: SwitchClassOptions): string
   label(opts?: LabelClassOptions): string
+  /** Inside label anchored at top-left inside an Input, Select, or Textarea. */
+  fieldLabelInside(opts?: FieldLabelInsideClassOptions): string
   card(opts?: CardClassOptions): string
   badge(opts?: BadgeClassOptions): string
   alert(opts?: AlertClassOptions): string
@@ -2511,6 +2600,8 @@ export interface UIClassMap extends UIClassMapNativeSplit, UIClassMapPrimitives 
   inputPadLeft: string
   /** Input right padding when right element is present. */
   inputPadRight: string
+  /** Vertical offset applied to input/select adornments when an inside label is rendered. */
+  inputAdornmentLabeled: string
 
   // ---- Select sub-element tokens ----
 

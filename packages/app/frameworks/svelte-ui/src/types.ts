@@ -658,6 +658,8 @@ export interface FlexProps extends WithElementRef<object, HTMLDivElement> {
 export interface FloatingInputProps extends WithElementRef<object, HTMLInputElement> {
   /** Placeholder; also rendered as the floating label. */
   placeholder?: string
+  /** Horizontal text alignment inside the input (default `'center'`). */
+  align?: 'left' | 'center' | 'right'
   /** Extra class names. */
   className?: string
   /** Controlled value. */
@@ -780,9 +782,11 @@ export interface InputProps
   /** Control size. */
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'
   /** Text alignment. */
-  align?: 'left' | 'center'
+  align?: 'left' | 'center' | 'right'
   /** Visible label. */
   label?: string
+  /** Label placement (`'inside'` by default, `'outside'` for above the field). */
+  labelPosition?: 'inside' | 'outside'
   /** Error message. */
   error?: string
   /** Hint message. */
@@ -1293,8 +1297,14 @@ export interface SelectProps extends WithElementRef<object, HTMLSelectElement> {
   onValueChange?: (value: string) => void
   /** Control size. */
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'
+  /** Text alignment. */
+  align?: 'left' | 'center' | 'right'
   /** Visible label. */
   label?: string
+  /** Label placement (`'inside'` by default, `'outside'` for above the field). */
+  labelPosition?: 'inside' | 'outside'
+  /** Multi-select listbox mode. */
+  multiple?: boolean
   /** Placeholder option. */
   placeholder?: string
   /** Error message. */
@@ -1593,8 +1603,12 @@ export interface TextareaProps
   extends WithElementRef<object, HTMLTextAreaElement>, Pick<KitTextareaProps, 'onValueChange'> {
   /** Control size. */
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'
+  /** Text alignment. */
+  align?: 'left' | 'center' | 'right'
   /** Visible label. */
   label?: string
+  /** Label placement (`'inside'` by default, `'outside'` for above the field). */
+  labelPosition?: 'inside' | 'outside'
   /** Error message. */
   error?: string
   /** Hint message. */

@@ -149,11 +149,11 @@ export function LogOutDeleteSection(props: LogOutDeleteSectionProps = {}): JSX.E
         </Show>
         <form class={cm.stack(4)} onSubmit={(e) => void handleDelete(e)}>
           <div>
-            <label for="delete-pw" class={cm.formLabel}>
-              {t('settings.deleteAccountModal.password', undefined, { defaultValue: 'Password' })}
-            </label>
             <Input
               id="delete-pw"
+              label={t('settings.deleteAccountModal.password', undefined, {
+                defaultValue: 'Password',
+              })}
               type="password"
               value={password()}
               onChange={(e) => setPassword((e.target as HTMLInputElement).value)}
@@ -162,11 +162,11 @@ export function LogOutDeleteSection(props: LogOutDeleteSectionProps = {}): JSX.E
           </div>
           <Show when={props.requireTwoFactorOnDelete}>
             <div>
-              <label for="delete-two-factor-code" class={cm.formLabel}>
-                {t('settings.twoFactorCode', undefined, { defaultValue: 'Authentication code' })}
-              </label>
               <Input
                 id="delete-two-factor-code"
+                label={t('settings.twoFactorCode', undefined, {
+                  defaultValue: 'Authentication code',
+                })}
                 {...molIdProps('delete-two-factor-code')}
                 type="text"
                 value={twoFactorCode()}

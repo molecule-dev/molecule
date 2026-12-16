@@ -20,9 +20,11 @@ export const Input = forwardRef<TextInput, InputProps>(
   (
     {
       label,
+      labelPosition = 'inside',
       error,
       hint,
       size = 'md',
+      align,
       leftElement,
       rightElement,
       clearable,
@@ -56,8 +58,10 @@ export const Input = forwardRef<TextInput, InputProps>(
     const externalHint = useReferencedLabelText(describedBy)
     const externalName = useReferencedLabelText(labelledBy)
     const cm = getClassMap()
+    const isInsideLabel = !!label && labelPosition !== 'outside'
+    const isOutsideLabel = !!label && labelPosition === 'outside'
     const inputClasses = cm.cn(
-      cm.input({ error: !!error, size }),
+      cm.input({ error: !!error, size, align, hasLabel: isInsideLabel }),
       !!leftElement && cm.inputPadLeft,
       !!(rightElement || clearable) && cm.inputPadRight,
       className,
@@ -80,7 +84,7 @@ export const Input = forwardRef<TextInput, InputProps>(
 
     return (
       <View className={cm.inputWrapper}>
-        {!!label && (
+        {isOutsideLabel && (
           <Text
             nativeID={labelId}
             className={cm.cn(cm.labelBlock, cm.label({ required: !!required }))}
@@ -89,7 +93,11 @@ export const Input = forwardRef<TextInput, InputProps>(
           </Text>
         )}
         <View className={cm.inputInner}>
-          {!!leftElement && <View className={cm.inputLeftElement}>{leftElement}</View>}
+          {!!leftElement && (
+            <View className={cm.cn(cm.inputLeftElement, isInsideLabel && cm.inputAdornmentLabeled)}>
+              {leftElement}
+            </View>
+          )}
           <TextInput
             ref={ref}
             className={inputClasses}
@@ -124,6 +132,19 @@ export const Input = forwardRef<TextInput, InputProps>(
                       .join(', ') || undefined,
                 })}
           />
+          {isInsideLabel && (
+            <Text
+              nativeID={labelId}
+              pointerEvents="none"
+              className={cm.cn(
+                cm.fieldLabelInside({ size, required: !!required, error: !!error }),
+                !!leftElement && cm.inputPadLeft,
+                !!(rightElement || clearable) && cm.inputPadRight,
+              )}
+            >
+              {label}
+            </Text>
+          )}
           {clearable && !!value && (
             <Pressable
               className={cm.inputClearButton}
@@ -138,7 +159,11 @@ export const Input = forwardRef<TextInput, InputProps>(
             </Pressable>
           )}
           {!!rightElement && !clearable && (
-            <View className={cm.inputRightElement}>{rightElement}</View>
+            <View
+              className={cm.cn(cm.inputRightElement, isInsideLabel && cm.inputAdornmentLabeled)}
+            >
+              {rightElement}
+            </View>
           )}
         </View>
         {!!message && (

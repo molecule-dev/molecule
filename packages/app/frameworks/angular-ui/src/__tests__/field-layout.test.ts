@@ -198,9 +198,9 @@ describe('closed form controls lay their wrappers out with the shared field layo
     const row = host.querySelector('input')?.parentElement as HTMLElement
 
     expect(host.matches('div[mol-input]')).toBe(true)
-    // The host holds the label, the control's row and the message.
-    expect(host.children).toHaveLength(2)
-    expect(host.firstElementChild?.tagName).toBe('LABEL')
+    // By default the inside label sits inside the control's row after the input.
+    expect(host.children).toHaveLength(1)
+    expect(row.lastElementChild?.tagName).toBe('LABEL')
     expect(classesOf(host)).toEqual(sorted(field.root))
     expect(classesOf(row)).toEqual(sorted(field.inner))
   })
@@ -214,21 +214,42 @@ describe('closed form controls lay their wrappers out with the shared field layo
     const row = host.querySelector('select')?.parentElement as HTMLElement
 
     expect(host.matches('div[mol-select]')).toBe(true)
-    expect(host.firstElementChild?.tagName).toBe('LABEL')
+    expect(host.children).toHaveLength(1)
+    expect(row.children[1]?.tagName).toBe('LABEL')
     expect(classesOf(host)).toEqual(sorted(field.root))
     expect(classesOf(row)).toEqual(sorted(field.inner))
   })
 
-  it('Textarea: the outer wrapper takes root and there is no control row', async () => {
+  it('Textarea: the outer wrapper takes root and the control row takes inner', async () => {
     const root = await mount('<div mol-textarea label="Notes"></div>', [Textarea])
     const field = fieldLayout(getClassMap())
     const host = root.firstElementChild as HTMLElement
+    const row = host.querySelector('textarea')?.parentElement as HTMLElement
 
     expect(host.matches('div[mol-textarea]')).toBe(true)
-    expect(host.children).toHaveLength(2)
-    expect(host.firstElementChild?.tagName).toBe('LABEL')
-    expect(host.children[1]?.tagName).toBe('TEXTAREA')
+    expect(host.children).toHaveLength(1)
+    expect(row.children).toHaveLength(2)
+    expect(row.children[0]?.tagName).toBe('TEXTAREA')
+    expect(row.children[1]?.tagName).toBe('LABEL')
     expect(classesOf(host)).toEqual(sorted(field.root))
+    expect(classesOf(row)).toEqual(sorted(field.inner))
+  })
+
+  it('Input, Select, and Textarea place the label in root when labelPosition is outside', async () => {
+    const root = await mount(
+      `<div mol-input label="Email" labelPosition="outside" testId="email-out"></div>
+       <div mol-select label="Plan" labelPosition="outside" [options]="options" testId="plan-out"></div>
+       <div mol-textarea label="Notes" labelPosition="outside" testId="notes-out"></div>`,
+      [Input, Select, Textarea],
+      { options: [{ value: 'free', label: 'Free' }] },
+    )
+    for (const id of ['email-out', 'plan-out', 'notes-out']) {
+      const control = root.querySelector(`[data-testid="${id}"]`) as HTMLElement
+      const row = control.parentElement as HTMLElement
+      const host = row.parentElement as HTMLElement
+      expect(host.firstElementChild?.tagName).toBe('LABEL')
+      expect(row.querySelector('label')).toBeNull()
+    }
   })
 
   it('the class, style and test id of the caller stay on the control, never on a wrapper', async () => {

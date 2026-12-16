@@ -21,6 +21,7 @@
     size = 'md',
     align,
     label,
+    labelPosition = 'inside',
     error,
     hint,
     'aria-describedby': description,
@@ -79,15 +80,21 @@
   const reportRight = (renders: boolean): void => {
     hasRight = renders
   }
+  const isInsideLabel = $derived(!!label && labelPosition !== 'outside')
+  const isOutsideLabel = $derived(!!label && labelPosition === 'outside')
   const leftPresence = contentPresence(reportLeft, {
     renders: (element) => !!element.querySelector('input')?.previousElementSibling,
   })
   const rightPresence = contentPresence(reportRight, {
-    renders: (element) => !!element.querySelector('input')?.nextElementSibling,
+    renders: (element) => {
+      let sibling = element.querySelector('input')?.nextElementSibling ?? null
+      while (sibling && sibling.tagName === 'LABEL') sibling = sibling.nextElementSibling
+      return !!sibling
+    },
   })
   const inputClasses = $derived(
     cm.cn(
-      cm.input({ error: !!error, size, align }),
+      cm.input({ error: !!error, size, align, hasLabel: isInsideLabel }),
       hasLeft && cm.inputPadLeft,
       (clearable || hasRight) && cm.inputPadRight,
       className,
@@ -113,13 +120,14 @@
 </script>
 
 <div class={field.root}>
-  {#if label}
+  {#if isOutsideLabel}
     <label for={inputId} class={cm.cn(cm.label({ required: !!required }), cm.labelBlock)}
       >{label}</label
     >
   {/if}
   <div class={field.inner} {@attach leftPresence} {@attach rightPresence}>
-    {#if leftElement}<PresentWhileContent class={cm.inputLeftElement}
+    {#if leftElement}<PresentWhileContent
+        class={cm.cn(cm.inputLeftElement, isInsideLabel && cm.inputAdornmentLabeled)}
         >{@render leftElement?.()}</PresentWhileContent
       >{/if}
     <input
@@ -143,8 +151,20 @@
       {...reactAttrs(withoutEvents(rest))}
       use:spreadEvents={rest}
     />
+    {#if isInsideLabel}
+      <label
+        for={inputId}
+        class={cm.cn(
+          cm.fieldLabelInside({ size, required: !!required, error: !!error }),
+          hasLeft && cm.inputPadLeft,
+          (clearable || hasRight) && cm.inputPadRight,
+        )}>{label}</label
+      >
+    {/if}
     {#if rightElement || (clearable && value)}
-      <PresentWhileContent class={cm.inputRightElement}>
+      <PresentWhileContent
+        class={cm.cn(cm.inputRightElement, isInsideLabel && cm.inputAdornmentLabeled)}
+      >
         {#if clearable && value}
           <button
             type="button"

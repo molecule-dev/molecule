@@ -13,8 +13,10 @@
 
   let {
     ref = $bindable(null),
-    size,
+    size = 'md',
+    align,
     label,
+    labelPosition = 'inside',
     error,
     hint,
     'aria-describedby': description,
@@ -59,7 +61,11 @@
       error ? `${textareaId}-error` : hint ? `${textareaId}-hint` : undefined,
     ),
   )
-  const textareaClasses = $derived(cm.cn(cm.textarea({ error: !!error, size }), className))
+  const isInsideLabel = $derived(!!label && labelPosition !== 'outside')
+  const isOutsideLabel = $derived(!!label && labelPosition === 'outside')
+  const textareaClasses = $derived(
+    cm.cn(cm.textarea({ error: !!error, size, align, hasLabel: isInsideLabel }), className),
+  )
 
   const resize = (): void => {
     const element = ref
@@ -102,38 +108,46 @@
 </script>
 
 <div class={field.root}>
-  {#if label}
+  {#if isOutsideLabel}
     <label for={textareaId} class={cm.cn(cm.label({ required: !!required }), cm.labelBlock)}
       >{label}</label
     >
   {/if}
-  <textarea
-    bind:this={ref}
-    use:registerFieldControl={fieldControl}
-    id={textareaId}
-    {name}
-    value={shownValue}
-    {placeholder}
-    {disabled}
-    {required}
-    rows={rows || minRows}
-    aria-invalid={!!error || fieldInvalid || (invalid ?? false)}
-    aria-describedby={describedByIds}
-    class={textareaClasses}
-    use:reactStyle={autoResize
-      ? {
-          resize: 'none',
-          ...style,
-          minHeight: `${Math.min(minRows, maxRows ?? Infinity)}lh`,
-          ...(maxRows === undefined ? {} : { maxHeight: `${maxRows}lh` }),
-        }
-      : style}
-    data-testid={testId}
-    oninput={handleChange}
-    onfocusin={onFocus}
-    onfocusout={onBlur}
-    {...reactAttrs(withoutEvents(rest))}
-    use:spreadEvents={rest}></textarea>
+  <div class={field.inner}>
+    <textarea
+      bind:this={ref}
+      use:registerFieldControl={fieldControl}
+      id={textareaId}
+      {name}
+      value={shownValue}
+      {placeholder}
+      {disabled}
+      {required}
+      rows={rows || minRows}
+      aria-invalid={!!error || fieldInvalid || (invalid ?? false)}
+      aria-describedby={describedByIds}
+      class={textareaClasses}
+      use:reactStyle={autoResize
+        ? {
+            resize: 'none',
+            ...style,
+            minHeight: `${Math.min(minRows, maxRows ?? Infinity)}lh`,
+            ...(maxRows === undefined ? {} : { maxHeight: `${maxRows}lh` }),
+          }
+        : style}
+      data-testid={testId}
+      oninput={handleChange}
+      onfocusin={onFocus}
+      onfocusout={onBlur}
+      {...reactAttrs(withoutEvents(rest))}
+      use:spreadEvents={rest}></textarea>
+    {#if isInsideLabel}
+      <label
+        for={textareaId}
+        class={cm.fieldLabelInside({ size, required: !!required, error: !!error })}>{label}</label
+      >
+    {/if}
+  </div>
   {#if error}
     <p id={`${textareaId}-error`} class={cm.formError}>{error}</p>
   {/if}

@@ -241,6 +241,10 @@ const classMapTokens = {
   label: vi.fn(
     (opts?: Record<string, unknown>) => `label-classes required-${opts?.required || false}`,
   ),
+  fieldLabelInside: vi.fn(
+    (opts?: Record<string, unknown>) =>
+      `field-label-inside-classes cm-size-${opts?.size || 'md'} required-${opts?.required || false} error-${opts?.error || false}`,
+  ),
   formError: 'form-error-classes',
   formHint: 'form-hint-classes',
   card: vi.fn(
@@ -383,6 +387,7 @@ const classMapTokens = {
   inputInner: 'input-inner',
   inputLeftElement: 'input-left-element',
   inputRightElement: 'input-right-element',
+  inputAdornmentLabeled: 'input-adornment-labeled',
   inputClearButton: 'input-clear-button',
   inputPadLeft: 'input-pad-left',
   inputPadRight: 'input-pad-right',

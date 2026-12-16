@@ -33,6 +33,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
       'switchBase',
       'switchThumb',
       'label',
+      'fieldLabelInside',
       'card',
       'badge',
       'alert',

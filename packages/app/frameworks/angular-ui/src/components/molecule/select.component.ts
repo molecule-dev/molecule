@@ -6,7 +6,14 @@
 
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core'
 
-import type { KitFieldChangeEvent, SelectOption, Size, UIClassMap } from '@molecule/app-ui'
+import type {
+  FieldAlign,
+  FieldLabelPosition,
+  KitFieldChangeEvent,
+  SelectOption,
+  Size,
+  UIClassMap,
+} from '@molecule/app-ui'
 import { fieldLayout, getClassMap, isFieldChangeEvent } from '@molecule/app-ui'
 
 import { nextInstanceId } from '../../utilities/ids.js'
@@ -21,7 +28,7 @@ import { nextInstanceId } from '../../utilities/ids.js'
   host: { '[attr.id]': 'null' },
   template: `
     <div [class]="field.root">
-      @if (label) {
+      @if (label && labelPosition === 'outside') {
         <label [attr.for]="selectId" [class]="labelClasses">
           {{ label }}
         </label>
@@ -51,6 +58,11 @@ import { nextInstanceId } from '../../utilities/ids.js'
             </option>
           }
         </select>
+        @if (insideLabel) {
+          <label [attr.for]="selectId" [class]="insideLabelClasses">
+            {{ label }}
+          </label>
+        }
       </div>
       @if (error) {
         <p [id]="selectId + '-error'" [class]="formErrorClass">
@@ -73,7 +85,9 @@ export class MoleculeSelect {
   @Input() options: SelectOption<string>[] = []
   @Input() value?: string
   @Input() size: Size = 'md'
+  @Input() align?: FieldAlign
   @Input() label?: string
+  @Input() labelPosition: FieldLabelPosition = 'inside'
   @Input() placeholder?: string
   @Input() error?: string
   @Input() hint?: string
@@ -141,12 +155,28 @@ export class MoleculeSelect {
     return null
   }
 
+  /** Whether the label renders inside the top-left of the select field. */
+  get insideLabel(): boolean {
+    return !!this.label && this.labelPosition === 'inside'
+  }
+
   /**
-   * Computes the CSS classes for the select label.
+   * Computes the CSS classes for the outside select label.
    * @returns The label class name string.
    */
   get labelClasses(): string {
     return this.cm.cn(this.cm.label({ required: this.required }), this.cm.labelBlock)
+  }
+
+  /**
+   * Computes the CSS classes for the inside select label.
+   * @returns The inside label class name string.
+   */
+  get insideLabelClasses(): string {
+    return this.cm.cn(
+      this.cm.fieldLabelInside({ size: this.size, required: this.required, error: !!this.error }),
+      this.cm.inputPadRight,
+    )
   }
 
   /**
@@ -155,7 +185,12 @@ export class MoleculeSelect {
    */
   get selectClasses(): string {
     return this.cm.cn(
-      this.cm.select({ error: !!this.error, size: this.size }),
+      this.cm.select({
+        error: !!this.error,
+        size: this.size,
+        align: this.align,
+        hasLabel: this.insideLabel,
+      }),
       this.cm.selectNative,
       this.className,
     )

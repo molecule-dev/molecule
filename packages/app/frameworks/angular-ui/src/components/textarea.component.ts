@@ -19,6 +19,8 @@ import {
 import { useTranslation } from '@molecule/app-angular'
 import type {
   AriaBoolean,
+  FieldAlign,
+  FieldLabelPosition,
   FocusEventHandler,
   KeyboardEventHandler,
   KitFieldChangeEvent,
@@ -53,7 +55,9 @@ import { styleText } from '../utilities/style.js'
   standalone: true,
   inputs: [
     'size',
+    'align',
     'label',
+    'labelPosition',
     'error',
     'hint',
     'externalDescription: aria-describedby',
@@ -81,35 +85,40 @@ import { styleText } from '../utilities/style.js'
   host: {
     '[class]': 'field().root',
   },
-  template: `@if (label) {
+  template: `@if (isOutsideLabel()) {
       <label
         [attr.for]="textareaId()"
         [class]="cm().cn(cm().label({ required: !!required }), cm().labelBlock)"
         >{{ label }}</label
       >
     }
-    <textarea
-      [attr.id]="textareaId()"
-      [attr.name]="name"
-      [attr.placeholder]="placeholder"
-      [disabled]="disabled"
-      [attr.required]="required ? '' : null"
-      [attr.rows]="rows || minRows || 3"
-      [attr.aria-invalid]="
-        error || fieldContext()?.invalid ? true : (externalInvalid ?? hostAria.invalid() ?? false)
-      "
-      [attr.aria-describedby]="mergedDescribedBy()"
-      [class]="classes()"
-      [attr.style]="hostStyle()"
-      [attr.data-testid]="testId"
-      [attr.data-mol-id]="molId()"
-      (input)="handleInput($event)"
-      (change)="handleChange($event)"
-      (focusin)="onFocus?.($event)"
-      (focusout)="onBlur?.($event)"
-      (keydown)="onKeyDown?.($event)"
-      #textareaEl
-    ></textarea>
+    <div [class]="field().inner">
+      <textarea
+        [attr.id]="textareaId()"
+        [attr.name]="name"
+        [attr.placeholder]="placeholder"
+        [disabled]="disabled"
+        [attr.required]="required ? '' : null"
+        [attr.rows]="rows || minRows || 3"
+        [attr.aria-invalid]="
+          error || fieldContext()?.invalid ? true : (externalInvalid ?? hostAria.invalid() ?? false)
+        "
+        [attr.aria-describedby]="mergedDescribedBy()"
+        [class]="classes()"
+        [attr.style]="hostStyle()"
+        [attr.data-testid]="testId"
+        [attr.data-mol-id]="molId()"
+        (input)="handleInput($event)"
+        (change)="handleChange($event)"
+        (focusin)="onFocus?.($event)"
+        (focusout)="onBlur?.($event)"
+        (keydown)="onKeyDown?.($event)"
+        #textareaEl
+      ></textarea>
+      @if (isInsideLabel()) {
+        <label [attr.for]="textareaId()" [class]="insideLabelClasses()">{{ label }}</label>
+      }
+    </div>
     @if (error) {
       <p [attr.id]="describedBy()" [class]="cm().formError">{{ error }}</p>
     }
@@ -120,8 +129,12 @@ import { styleText } from '../utilities/style.js'
 export class Textarea implements AfterViewInit, AfterViewChecked, HasElement<HTMLTextAreaElement> {
   /** Textarea size. */
   size?: Size
+  /** Text alignment. */
+  align?: FieldAlign
   /** Field label. */
   label?: string
+  /** Label placement (`'inside'` by default, `'outside'` for above the field). */
+  labelPosition?: FieldLabelPosition
   /** Error message (associates via aria-describedby). */
   error?: string
   /** Hint text (shown without an error). */
@@ -259,15 +272,42 @@ export class Textarea implements AfterViewInit, AfterViewChecked, HasElement<HTM
     )
   }
 
+  /** Whether the label renders inside the field (the default). */
+  isInsideLabel(): boolean {
+    return !!this.label && this.labelPosition !== 'outside'
+  }
+
+  /** Whether the label renders above/outside the field. */
+  isOutsideLabel(): boolean {
+    return !!this.label && this.labelPosition === 'outside'
+  }
+
   /**
    * Computes the textarea class list.
    * @returns The class string.
    */
   classes(): string {
     return this.cm().cn(
-      this.cm().textarea({ error: !!this.error, size: this.size }),
+      this.cm().textarea({
+        error: !!this.error,
+        size: this.size ?? 'md',
+        align: this.align,
+        hasLabel: this.isInsideLabel(),
+      }),
       this.className,
     )
+  }
+
+  /**
+   * Computes the inside label class list.
+   * @returns The class string.
+   */
+  insideLabelClasses(): string {
+    return this.cm().fieldLabelInside({
+      size: this.size ?? 'md',
+      required: !!this.required,
+      error: !!this.error,
+    })
   }
 
   /**

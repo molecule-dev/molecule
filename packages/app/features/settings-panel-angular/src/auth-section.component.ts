@@ -128,14 +128,14 @@ export interface TwoFactorSetup {
       }
       <form [class]="cm.stack(4)" (submit)="submitPassword($event)">
         <div>
-          <label for="current-pw" [class]="cm.formLabel">{{
-            t('settings.changePasswordModal.currentPassword', undefined, {
-              defaultValue: 'Current Password',
-            })
-          }}</label>
           <div
             mol-input
             [id]="'current-pw'"
+            [label]="
+              t('settings.changePasswordModal.currentPassword', undefined, {
+                defaultValue: 'Current Password',
+              })
+            "
             type="password"
             autocomplete="current-password"
             [required]="true"
@@ -144,14 +144,14 @@ export interface TwoFactorSetup {
           ></div>
         </div>
         <div>
-          <label for="new-pw" [class]="cm.formLabel">{{
-            t('settings.changePasswordModal.newPassword', undefined, {
-              defaultValue: 'New Password',
-            })
-          }}</label>
           <div
             mol-input
             [id]="'new-pw'"
+            [label]="
+              t('settings.changePasswordModal.newPassword', undefined, {
+                defaultValue: 'New Password',
+              })
+            "
             type="password"
             autocomplete="new-password"
             [required]="true"
@@ -218,12 +218,10 @@ export interface TwoFactorSetup {
       } @else if (tfModal() === 'disable' || tfSetup()) {
         <form [class]="cm.stack(4)" (submit)="submitTfForm($event)">
           <div>
-            <label for="tf-token" [class]="cm.formLabel">{{
-              t('settings.twoFactorCode', undefined, { defaultValue: 'Authentication code' })
-            }}</label>
             <div
               mol-input
               [id]="'tf-token'"
+              [label]="t('settings.twoFactorCode', undefined, { defaultValue: 'Authentication code' })"
               type="text"
               autocomplete="one-time-code"
               [required]="true"
@@ -233,12 +231,12 @@ export interface TwoFactorSetup {
           </div>
           @if (requirePasswordForTwoFactor) {
             <div>
-              <label for="tf-password" [class]="cm.formLabel">{{
-                t('settings.twoFactorPassword', undefined, { defaultValue: 'Current password' })
-              }}</label>
               <div
                 mol-input
                 [id]="'tf-password'"
+                [label]="
+                  t('settings.twoFactorPassword', undefined, { defaultValue: 'Current password' })
+                "
                 type="password"
                 autocomplete="current-password"
                 [required]="true"

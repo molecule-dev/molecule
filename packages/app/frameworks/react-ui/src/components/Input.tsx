@@ -27,6 +27,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
       size = 'md',
       align,
       label,
+      labelPosition = 'inside',
       error,
       hint,
       leftElement: leftElementProp,
@@ -56,17 +57,19 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     const rightElement = slot(rightElementProp)
     const { t } = useTranslation()
     const cm = getClassMap()
-    // A column around the label, the control's row and the message, so the control's margin
-    // moves the control on every renderer (the same layout in every framework's kit).
+    // A column around the optional outside label, the control's row and the message, so the
+    // control's margin moves the control on every renderer (the same layout in every framework's kit).
     const field = fieldLayout(cm)
     // Fall back to a generated id so label htmlFor / aria-describedby never
     // point at `undefined-error` (which also collides across multiple
     // id-less inputs on the same page).
     const attributes = useFieldAttributes({ ...rest, id, name, label, error, hint })
     const inputId = attributes.id
+    const isInsideLabel = !!label && labelPosition !== 'outside'
+    const isOutsideLabel = !!label && labelPosition === 'outside'
 
     const inputClasses = cm.cn(
-      cm.input({ error: !!error, size, align }),
+      cm.input({ error: !!error, size, align, hasLabel: isInsideLabel }),
       !!leftElement && cm.inputPadLeft,
       !!(rightElement || clearable) && cm.inputPadRight,
       className,
@@ -74,7 +77,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
 
     return (
       <Box as="div" className={field.root}>
-        {label && (
+        {isOutsideLabel && (
           <Text
             as="label"
             htmlFor={inputId}
@@ -85,7 +88,10 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         )}
         <Box as="div" className={field.inner}>
           {!!leftElement && (
-            <Box as="div" className={cm.inputLeftElement}>
+            <Box
+              as="div"
+              className={cm.cn(cm.inputLeftElement, isInsideLabel && cm.inputAdornmentLabeled)}
+            >
               {leftElement}
             </Box>
           )}
@@ -109,8 +115,24 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             {...rootProps(rest)}
             {...attributes}
           />
+          {isInsideLabel && (
+            <Text
+              as="label"
+              htmlFor={inputId}
+              className={cm.cn(
+                cm.fieldLabelInside({ size, required: !!required, error: !!error }),
+                !!leftElement && cm.inputPadLeft,
+                !!(rightElement || clearable) && cm.inputPadRight,
+              )}
+            >
+              {label}
+            </Text>
+          )}
           {(rightElement || (clearable && value)) && (
-            <Box as="div" className={cm.inputRightElement}>
+            <Box
+              as="div"
+              className={cm.cn(cm.inputRightElement, isInsideLabel && cm.inputAdornmentLabeled)}
+            >
               {clearable && value ? (
                 <Pressable
                   as="button"

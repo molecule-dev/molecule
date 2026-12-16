@@ -15,7 +15,14 @@ import {
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser'
 
 import { useTranslation } from '@molecule/app-angular'
-import type { InputType, KitFieldChangeEvent, Size, UIClassMap } from '@molecule/app-ui'
+import type {
+  FieldAlign,
+  FieldLabelPosition,
+  InputType,
+  KitFieldChangeEvent,
+  Size,
+  UIClassMap,
+} from '@molecule/app-ui'
 import { fieldLayout, getClassMap, isFieldChangeEvent } from '@molecule/app-ui'
 
 import { getIconSvg } from '../../utilities/icon-markup.js'
@@ -31,7 +38,7 @@ import { nextInstanceId } from '../../utilities/ids.js'
   host: { '[attr.id]': 'null' },
   template: `
     <div [class]="field.root">
-      @if (label) {
+      @if (label && labelPosition === 'outside') {
         <label [attr.for]="inputId" [class]="labelClasses">
           {{ label }}
         </label>
@@ -60,8 +67,13 @@ import { nextInstanceId } from '../../utilities/ids.js'
           (focus)="handleFocus.emit($event)"
           (blur)="handleBlur.emit($event)"
         />
+        @if (insideLabel) {
+          <label [attr.for]="inputId" [class]="insideLabelClasses">
+            {{ label }}
+          </label>
+        }
         @if (clearable && value) {
-          <div [class]="cm.inputClearButton">
+          <div [class]="clearWrapperClasses">
             <button
               type="button"
               (click)="handleClear.emit()"
@@ -93,7 +105,9 @@ import { nextInstanceId } from '../../utilities/ids.js'
 export class MoleculeInput {
   @Input() type: InputType = 'text'
   @Input() size: Size = 'md'
+  @Input() align?: FieldAlign
   @Input() label?: string
+  @Input() labelPosition: FieldLabelPosition = 'inside'
   @Input() error?: string
   @Input() hint?: string
   @Input() clearable = false
@@ -192,12 +206,36 @@ export class MoleculeInput {
     return null
   }
 
+  /** Whether the label renders inside the top-left of the input field. */
+  get insideLabel(): boolean {
+    return !!this.label && this.labelPosition === 'inside'
+  }
+
   /**
-   * Computes the CSS classes for the input label.
+   * Computes the CSS classes for the outside input label.
    * @returns The label class name string.
    */
   get labelClasses(): string {
     return this.cm.cn(this.cm.label({ required: this.required }), this.cm.labelBlock)
+  }
+
+  /**
+   * Computes the CSS classes for the inside input label.
+   * @returns The inside label class name string.
+   */
+  get insideLabelClasses(): string {
+    return this.cm.cn(
+      this.cm.fieldLabelInside({ size: this.size, required: this.required, error: !!this.error }),
+      this.clearable && this.cm.inputPadRight,
+    )
+  }
+
+  /**
+   * Computes the CSS classes for the clear button wrapper.
+   * @returns The clear button wrapper class name string.
+   */
+  get clearWrapperClasses(): string {
+    return this.cm.cn(this.cm.inputClearButton, this.insideLabel && this.cm.inputAdornmentLabeled)
   }
 
   /**
@@ -206,7 +244,12 @@ export class MoleculeInput {
    */
   get inputClasses(): string {
     return this.cm.cn(
-      this.cm.input({ error: !!this.error, size: this.size }),
+      this.cm.input({
+        error: !!this.error,
+        size: this.size,
+        align: this.align,
+        hasLabel: this.insideLabel,
+      }),
       this.clearable && this.cm.inputPadRight,
       this.className,
     )

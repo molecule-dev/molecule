@@ -48,7 +48,16 @@ export const Select = defineComponent({
       type: String as PropType<Size>,
       default: 'md',
     },
+    align: String as PropType<SelectProps['align']>,
     label: String,
+    labelPosition: {
+      type: String as PropType<SelectProps['labelPosition']>,
+      default: 'inside',
+    },
+    multiple: {
+      type: Boolean,
+      default: false,
+    },
     placeholder: String,
     error: String,
     hint: String,
@@ -124,10 +133,19 @@ export const Select = defineComponent({
         (props.label || props.error || props.hint ? generatedId : props.name || generatedId)
       const errorId = `${selectId}-error`
       const hintId = `${selectId}-hint`
+      const isMultiple = !!props.multiple
+      const isInsideLabel = !!props.label && props.labelPosition !== 'outside' && !isMultiple
+      const isOutsideLabel = !!props.label && !isInsideLabel
       const selectClasses = cm.cn(
-        cm.select({ error: !!props.error, size: props.size }),
+        cm.select({
+          error: !!props.error,
+          size: props.size,
+          align: props.align,
+          hasLabel: isInsideLabel,
+          multiple: isMultiple,
+        }),
         cm.selectNative,
-        cm.inputPadRight,
+        !isMultiple && cm.inputPadRight,
         ...classOf(props.className, attrs),
       )
 
@@ -207,7 +225,7 @@ export const Select = defineComponent({
       selectChildren.push(...renderOptions())
 
       return h('div', { class: field.root }, [
-        props.label &&
+        isOutsideLabel &&
           h(
             'label',
             {
@@ -222,6 +240,7 @@ export const Select = defineComponent({
             {
               id: selectId,
               name: props.name,
+              multiple: isMultiple || undefined,
               disabled: props.disabled,
               required: props.required,
               class: selectClasses,
@@ -238,15 +257,37 @@ export const Select = defineComponent({
             },
             selectChildren,
           ),
+          isInsideLabel &&
+            h(
+              'label',
+              {
+                for: selectId,
+                class: cm.cn(
+                  cm.fieldLabelInside({
+                    size: props.size,
+                    required: !!props.required,
+                    error: !!props.error,
+                  }),
+                  cm.inputPadRight,
+                ),
+              },
+              props.label,
+            ),
           // The chevron is a real inline SVG (see React's Select) so it
           // resolves `currentColor` from `cm.textMuted` and tracks the active
           // theme. `pointerEvents: 'none'` is inline because it fills a gap
           // ClassMap's `inputRightElement` doesn't address — without it this
           // purely decorative, absolutely-positioned overlay would swallow
           // clicks on the select's own chevron-sized hit area.
-          h('div', { class: cm.inputRightElement, style: { pointerEvents: 'none' } }, [
-            renderIcon('chevron-down', cm.cn(cm.iconSm, cm.textMuted)),
-          ]),
+          !isMultiple &&
+            h(
+              'div',
+              {
+                class: cm.cn(cm.inputRightElement, isInsideLabel && cm.inputAdornmentLabeled),
+                style: { pointerEvents: 'none' },
+              },
+              [renderIcon('chevron-down', cm.cn(cm.iconSm, cm.textMuted))],
+            ),
         ]),
         props.error && h('p', { id: errorId, class: cm.formError }, props.error),
         props.hint && !props.error && h('p', { id: hintId, class: cm.formHint }, props.hint),

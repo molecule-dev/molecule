@@ -106,6 +106,132 @@ describe('ClassMap form control paint', () => {
       await page.close()
     }
   })
+
+  it('normalizes text, date, select, and textarea alignment/metrics and focuses controls when clicking the inside label', async () => {
+    const sizes = [
+      { size: 'sm' as const, height: 40, fontSize: '14px', lineHeight: '19px' },
+      { size: 'md' as const, height: 45, fontSize: '16px', lineHeight: '22px' },
+      { size: 'lg' as const, height: 55, fontSize: '18px', lineHeight: '26px' },
+    ]
+    const classes: string[] = [classMap.inputInner, classMap.selectNative]
+    for (const { size } of sizes) {
+      for (const hasLabel of [false, true]) {
+        classes.push(
+          classMap.input({ size, hasLabel }),
+          classMap.select({ size, hasLabel }),
+          classMap.textarea({ size, hasLabel }),
+        )
+      }
+      classes.push(classMap.fieldLabelInside({ size }))
+    }
+    const compiler = await compile(`${css}\n@tailwind utilities;`)
+    const styles = compiler.build(classes.join(' ').split(/\s+/).filter(Boolean))
+    const page = await browser.newPage()
+    try {
+      const markup = sizes
+        .map(({ size }) =>
+          [false, true]
+            .map((hasLabel) => {
+              const suffix = `${size}-${hasLabel ? 'labeled' : 'plain'}`
+              const labelHtml = (id: string, text: string) =>
+                hasLabel
+                  ? `<label for="${id}" class="${classMap.fieldLabelInside({ size })}">${text}</label>`
+                  : ''
+              return `
+                <div class="${classMap.inputInner}">
+                  <input id="text-${suffix}" type="text" value="Task title" class="${classMap.input({ size, hasLabel })}">
+                  ${labelHtml(`text-${suffix}`, 'Title')}
+                </div>
+                <div class="${classMap.inputInner}">
+                  <input id="date-${suffix}" type="date" value="2026-12-16" class="${classMap.input({ size, hasLabel })}">
+                  ${labelHtml(`date-${suffix}`, 'Due date')}
+                </div>
+                <div class="${classMap.inputInner}">
+                  <select id="select-${suffix}" class="${classMap.cn(classMap.select({ size, hasLabel }), classMap.selectNative)}">
+                    <option value="high">High priority</option>
+                  </select>
+                  ${labelHtml(`select-${suffix}`, 'Priority')}
+                </div>
+                <div class="${classMap.inputInner}">
+                  <textarea id="textarea-${suffix}" rows="2" class="${classMap.textarea({ size, hasLabel })}">Notes</textarea>
+                  ${labelHtml(`textarea-${suffix}`, 'Notes')}
+                </div>
+              `
+            })
+            .join(''),
+        )
+        .join('')
+
+      await page.setContent(`
+        <style>
+          *, *::before, *::after { box-sizing: border-box; }
+          ${styles}
+        </style>
+        <div style="width: 320px; display: flex; flex-direction: column; gap: 8px;">${markup}</div>
+      `)
+
+      for (const { size, height, fontSize, lineHeight } of sizes) {
+        for (const hasLabel of [false, true]) {
+          const suffix = `${size}-${hasLabel ? 'labeled' : 'plain'}`
+          const metrics = await page.evaluate((s) => {
+            return ['text', 'date', 'select', 'textarea'].map((kind) => {
+              const el = document.getElementById(`${kind}-${s}`)!
+              const cs = getComputedStyle(el)
+              const rect = el.getBoundingClientRect()
+              return {
+                kind,
+                height: Math.round(rect.height),
+                fontSize: cs.fontSize,
+                lineHeight: cs.lineHeight,
+                textAlign: cs.textAlign,
+                paddingTop: cs.paddingTop,
+                paddingBottom: cs.paddingBottom,
+                paddingLeft: cs.paddingLeft,
+              }
+            })
+          }, suffix)
+
+          const [textM, dateM, selectM, textareaM] = metrics
+          for (const m of [textM, dateM, selectM, textareaM]) {
+            expect(m.fontSize, `${m.kind} ${suffix} fontSize`).toBe(fontSize)
+            expect(m.lineHeight, `${m.kind} ${suffix} lineHeight`).toBe(lineHeight)
+            expect(m.textAlign, `${m.kind} ${suffix} textAlign`).toBe('left')
+            expect(m.paddingLeft, `${m.kind} ${suffix} paddingLeft`).toBe('6px')
+          }
+          for (const m of [textM, dateM, selectM]) {
+            expect(m.height, `${m.kind} ${suffix} height`).toBe(height)
+            expect(m.paddingTop, `${m.kind} ${suffix} paddingTop`).toBe(textM.paddingTop)
+            expect(m.paddingBottom, `${m.kind} ${suffix} paddingBottom`).toBe(textM.paddingBottom)
+          }
+          expect(textareaM.paddingTop, `textarea ${suffix} paddingTop`).toBe(
+            hasLabel ? textM.paddingTop : size === 'lg' ? '8px' : '6px',
+          )
+        }
+      }
+
+      // Clicking directly on the top-left inside label focuses every control (including select/date/textarea).
+      for (const id of [
+        'text-md-labeled',
+        'date-md-labeled',
+        'select-md-labeled',
+        'textarea-md-labeled',
+      ]) {
+        const label = page.locator(`label[for="${id}"]`)
+        await label.scrollIntoViewIfNeeded()
+        const box = await label.boundingBox()
+        const controlBox = await page.locator(`#${id}`).boundingBox()
+        expect(box).not.toBeNull()
+        expect(controlBox).not.toBeNull()
+        expect(box!.y).toBeGreaterThanOrEqual(controlBox!.y)
+        expect(box!.x).toBeGreaterThanOrEqual(controlBox!.x)
+        await page.mouse.click(box!.x + 10, box!.y + 5)
+        const activeId = await page.evaluate(() => document.activeElement?.id ?? '')
+        expect(activeId, `clicking inside label for ${id} should focus it`).toBe(id)
+      }
+    } finally {
+      await page.close()
+    }
+  })
 })
 
 /**

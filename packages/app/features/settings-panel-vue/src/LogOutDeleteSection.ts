@@ -173,15 +173,11 @@ export const LogOutDeleteSection = defineComponent({
                 : null,
               h('form', { onSubmit: handleDelete, class: cm.stack(4) }, [
                 h('div', [
-                  h(
-                    'label',
-                    { for: 'delete-pw', class: cm.formLabel },
-                    t('settings.deleteAccountModal.password', undefined, {
-                      defaultValue: 'Password',
-                    }),
-                  ),
                   h(Input, {
                     id: 'delete-pw',
+                    label: t('settings.deleteAccountModal.password', undefined, {
+                      defaultValue: 'Password',
+                    }),
                     type: 'password',
                     value: password.value,
                     onChange: (e: Event) => (password.value = (e.target as HTMLInputElement).value),
@@ -191,13 +187,11 @@ export const LogOutDeleteSection = defineComponent({
                 ...(props.requireTwoFactorOnDelete
                   ? [
                       h('div', [
-                        h('label', { for: 'delete-two-factor-code', class: cm.formLabel }, [
-                          t('settings.twoFactorCode', undefined, {
-                            defaultValue: 'Authentication code',
-                          }),
-                        ]),
                         h(Input, {
                           id: 'delete-two-factor-code',
+                          label: t('settings.twoFactorCode', undefined, {
+                            defaultValue: 'Authentication code',
+                          }),
                           'data-mol-id': 'delete-two-factor-code',
                           type: 'text',
                           value: twoFactorCode.value,

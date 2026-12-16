@@ -406,6 +406,31 @@
     margin: 0;
   }
 
+  /* Normalize date/time inputs so their text baseline, line-height, and alignment
+     match plain text inputs and selects across Chromium and WebKit. */
+  input[type='date']::-webkit-datetime-edit,
+  input[type='time']::-webkit-datetime-edit,
+  input[type='datetime-local']::-webkit-datetime-edit,
+  input[type='month']::-webkit-datetime-edit,
+  input[type='week']::-webkit-datetime-edit {
+    padding: 0;
+    line-height: inherit;
+  }
+  input[type='date']::-webkit-datetime-edit-fields-wrapper,
+  input[type='time']::-webkit-datetime-edit-fields-wrapper,
+  input[type='datetime-local']::-webkit-datetime-edit-fields-wrapper,
+  input[type='month']::-webkit-datetime-edit-fields-wrapper,
+  input[type='week']::-webkit-datetime-edit-fields-wrapper {
+    padding: 0;
+  }
+  input[type='date']::-webkit-date-and-time-value,
+  input[type='time']::-webkit-date-and-time-value,
+  input[type='datetime-local']::-webkit-date-and-time-value,
+  input[type='month']::-webkit-date-and-time-value,
+  input[type='week']::-webkit-date-and-time-value {
+    text-align: inherit;
+  }
+
   /* Accessible keyboard focus ring across interactive controls. */
   :where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
     outline: 2px solid var(--color-border-focus);

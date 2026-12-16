@@ -94,7 +94,17 @@ vi.mock('@molecule/app-ui-angular', async (importOriginal) => {
       changeDetection: ChangeDetectionStrategy.Eager,
       selector: 'div[mol-input]',
       standalone: true,
-      inputs: ['type', 'size', 'value', 'name', 'id', 'required', 'disabled', 'placeholder'],
+      inputs: [
+        'type',
+        'size',
+        'value',
+        'name',
+        'id',
+        'label',
+        'required',
+        'disabled',
+        'placeholder',
+      ],
       outputs: ['change'],
       template: `<input
         [attr.type]="type"
@@ -103,7 +113,7 @@ vi.mock('@molecule/app-ui-angular', async (importOriginal) => {
         [attr.value]="value"
         (input)="onInput($event)"
         #mockInput
-      />`,
+      />@if (label) {<label [attr.for]="id">{{ label }}</label>}`,
     })(
       class MockInput {
         /** Input type. */
@@ -116,6 +126,8 @@ vi.mock('@molecule/app-ui-angular', async (importOriginal) => {
         name?: string
         /** Explicit id. */
         id?: string
+        /** Field label. */
+        label?: string
         /** Marks the input required. */
         required?: boolean
         /** Disables the input. */

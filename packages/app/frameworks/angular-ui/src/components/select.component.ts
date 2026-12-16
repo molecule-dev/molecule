@@ -19,6 +19,8 @@ import {
 import { useTranslation } from '@molecule/app-angular'
 import type {
   AriaBoolean,
+  FieldAlign,
+  FieldLabelPosition,
   FocusEventHandler,
   KeyboardEventHandler,
   KitFieldChangeEvent,
@@ -69,7 +71,10 @@ export interface SelectPropsOption {
     'value',
     'defaultValue',
     'size',
+    'align',
     'label',
+    'labelPosition',
+    'multiple',
     'placeholder',
     'error',
     'hint',
@@ -92,7 +97,7 @@ export interface SelectPropsOption {
   host: {
     '[class]': 'field().root',
   },
-  template: `@if (label) {
+  template: `@if (isOutsideLabel()) {
       <label
         [attr.for]="selectId()"
         [class]="cm().cn(cm().label({ required: !!required }), cm().labelBlock)"
@@ -103,6 +108,7 @@ export interface SelectPropsOption {
       <select
         [attr.id]="selectId()"
         [attr.name]="name"
+        [attr.multiple]="isMultiple() ? '' : null"
         [disabled]="disabled"
         [attr.required]="required ? '' : null"
         [attr.aria-invalid]="
@@ -143,9 +149,17 @@ export interface SelectPropsOption {
           }
         }
       </select>
-      <div [class]="cm().inputRightElement" [attr.style]="'pointer-events: none'">
-        <svg mol-icon [data]="chevron()" />
-      </div>
+      @if (isInsideLabel()) {
+        <label [attr.for]="selectId()" [class]="insideLabelClasses()">{{ label }}</label>
+      }
+      @if (!isMultiple()) {
+        <div
+          [class]="cm().cn(cm().inputRightElement, isInsideLabel() && cm().inputAdornmentLabeled)"
+          [attr.style]="'pointer-events: none'"
+        >
+          <svg mol-icon [data]="chevron()" />
+        </div>
+      }
     </div>
     @if (error) {
       <p [attr.id]="describedBy()" [class]="cm().formError">{{ error }}</p>
@@ -163,8 +177,14 @@ export class Select implements AfterViewInit, AfterViewChecked, HasElement<HTMLS
   defaultValue?: string
   /** Select size. */
   size?: Size
+  /** Text alignment. */
+  align?: FieldAlign
   /** Field label. */
   label?: string
+  /** Label placement (`'inside'` by default, `'outside'` for above the field). */
+  labelPosition?: FieldLabelPosition
+  /** Multi-select listbox mode. */
+  multiple?: boolean | ''
   /** Placeholder option (disabled, empty value). */
   placeholder?: string
   /** Error message (associates via aria-describedby). */
@@ -293,16 +313,53 @@ export class Select implements AfterViewInit, AfterViewChecked, HasElement<HTMLS
     )
   }
 
+  /** Whether the select renders as a multi-option listbox. */
+  isMultiple(): boolean {
+    return this.multiple === true || this.multiple === ''
+  }
+
+  /** Whether the label renders inside the field (the default for single selects). */
+  isInsideLabel(): boolean {
+    return !!this.label && this.labelPosition !== 'outside' && !this.isMultiple()
+  }
+
+  /** Whether the label renders above/outside the field. */
+  isOutsideLabel(): boolean {
+    return !!this.label && !this.isInsideLabel()
+  }
+
   /**
    * Computes the select class list.
    * @returns The class string.
    */
   classes(): string {
+    const multiple = this.isMultiple()
     return this.cm().cn(
-      this.cm().select({ error: !!this.error, size: this.size ?? 'md' }),
+      this.cm().select({
+        error: !!this.error,
+        size: this.size ?? 'md',
+        align: this.align,
+        hasLabel: this.isInsideLabel(),
+        multiple,
+      }),
       this.cm().selectNative,
-      this.cm().inputPadRight,
+      !multiple && this.cm().inputPadRight,
       this.className,
+    )
+  }
+
+  /**
+   * Computes the inside label class list.
+   * @returns The class string.
+   */
+  insideLabelClasses(): string {
+    return this.cm().cn(
+      this.cm().fieldLabelInside({
+        size: this.size ?? 'md',
+        required: !!this.required,
+        error: !!this.error,
+      }),
+      this.cm().inputPadRight,
     )
   }
 

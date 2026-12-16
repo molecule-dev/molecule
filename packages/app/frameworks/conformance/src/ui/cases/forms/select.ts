@@ -32,10 +32,33 @@ export const selectCases: UIComponentCases = {
       a11y: UNLABELLED,
       props: { size, options: plans, name: 'plan' },
     })),
+    {
+      name: 'align left',
+      a11y: UNLABELLED,
+      props: { align: 'left', options: plans, name: 'plan' },
+    },
+    {
+      name: 'align center',
+      a11y: UNLABELLED,
+      props: { align: 'center', options: plans, name: 'plan' },
+    },
+    {
+      name: 'align right',
+      a11y: UNLABELLED,
+      props: { align: 'right', options: plans, name: 'plan' },
+    },
     { name: 'label', props: { options: plans, label: 'Plan', name: 'plan' } },
+    {
+      name: 'label outside',
+      props: { options: plans, label: 'Plan', labelPosition: 'outside', name: 'plan-outside' },
+    },
     {
       name: 'label required',
       props: { options: plans, label: 'Plan', required: true, name: 'plan' },
+    },
+    {
+      name: 'label with error',
+      props: { options: plans, label: 'Plan', error: 'Pick a plan.', name: 'plan-err' },
     },
     {
       name: 'placeholder',
@@ -137,6 +160,10 @@ export const selectCases: UIComponentCases = {
       name: 'multiple passthrough',
       a11y: UNLABELLED,
       props: { options: plans, multiple: true, name: 'plan' },
+    },
+    {
+      name: 'multiple with label',
+      props: { options: plans, multiple: true, label: 'Plans', name: 'plans-multi' },
     },
     {
       name: 'className, style and testId',

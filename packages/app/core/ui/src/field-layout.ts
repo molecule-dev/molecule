@@ -16,10 +16,10 @@ import type { UIClassMap } from './types.js'
  * inside. A column keeps them inside on every renderer, so a field sits at the same place in a
  * browser and on a device.
  *
- * - `root` goes on the outer wrapper: the field's full-width column, which holds the label, the
- *   control's row and the error or hint line.
- * - `inner` goes on the row that holds the control and its adornments (a leading icon, a clear
- *   button), which the row positions. `Textarea` has no adornments and uses `root` alone.
+ * - `root` goes on the outer wrapper: the field's full-width column, which holds an optional
+ *   outside label, the control's row, and the error or hint line.
+ * - `inner` goes on the relative container that holds the control, its optional inside top-left
+ *   label, and its adornments (a leading icon, a clear button, or a select chevron).
  *
  * A caller's `className`, `style`, ref and test id stay on the control itself. Moving them to a
  * wrapper would move the caller's border, focus ring and typography with them. A wrapper that

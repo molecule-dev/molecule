@@ -148,9 +148,6 @@ export function AccountSection(props: AccountSectionProps = {}): JSX.Element {
         <form class={cm.stack(3)} onSubmit={profile.formProps.onSubmit}>
           <Show when={props.showName !== false}>
             <div>
-              <label for="settings-name" class={cm.formLabelSmall}>
-                {t('settings.name', undefined, { defaultValue: 'Name' })}
-              </label>
               <Input
                 value={nameValue()}
                 name={name.name}
@@ -161,6 +158,7 @@ export function AccountSection(props: AccountSectionProps = {}): JSX.Element {
                 // a spread the way every forwarded attribute does.
                 {...{ ref: bindName }}
                 id="settings-name"
+                label={t('settings.name', undefined, { defaultValue: 'Name' })}
                 type="text"
                 autoComplete="name"
                 size="sm"
@@ -169,9 +167,6 @@ export function AccountSection(props: AccountSectionProps = {}): JSX.Element {
           </Show>
           <Show when={props.showEmail !== false} fallback={saveErrorAlert()}>
             <div>
-              <label for="settings-email" class={cm.formLabelSmall}>
-                {t('settings.email', undefined, { defaultValue: 'Email' })}
-              </label>
               <Input
                 value={emailValue()}
                 name={email().name}
@@ -179,6 +174,7 @@ export function AccountSection(props: AccountSectionProps = {}): JSX.Element {
                 onBlur={saveOnBlur(() => email().onBlur())}
                 {...{ ref: bindEmail }}
                 id="settings-email"
+                label={t('settings.email', undefined, { defaultValue: 'Email' })}
                 type="email"
                 autoComplete="email"
                 size="sm"

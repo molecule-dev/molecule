@@ -69,13 +69,11 @@ export interface AccountValues {
       <form [class]="cm.stack(3)" (submit)="submitForm($event)" (focusout)="saveOnFormBlur($event)">
         @if (showName !== false) {
           <div>
-            <label for="settings-name" [class]="cm.formLabelSmall">{{
-              t('settings.name', undefined, { defaultValue: 'Name' })
-            }}</label>
             <div
               mol-input
               #nameField
               [id]="'settings-name'"
+              [label]="t('settings.name', undefined, { defaultValue: 'Name' })"
               type="text"
               autocomplete="name"
               [size]="'sm'"
@@ -87,13 +85,11 @@ export interface AccountValues {
         }
         @if (showEmail !== false) {
           <div>
-            <label for="settings-email" [class]="cm.formLabelSmall">{{
-              t('settings.email', undefined, { defaultValue: 'Email' })
-            }}</label>
             <div
               mol-input
               #emailField
               [id]="'settings-email'"
+              [label]="t('settings.email', undefined, { defaultValue: 'Email' })"
               type="email"
               autocomplete="email"
               [size]="'sm'"

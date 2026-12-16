@@ -19,6 +19,8 @@ export const floatingInputCases: UIComponentCases = {
   declaredProps: { props: 'element' },
   cases: [
     { name: 'defaults', props: { placeholder: 'Email address' } },
+    { name: 'align left', props: { placeholder: 'Email address', align: 'left' } },
+    { name: 'align right', props: { placeholder: 'Email address', align: 'right' } },
     { name: 'no placeholder', a11y: NO_PLACEHOLDER, props: { name: 'anon' } },
     {
       name: 'defaultValue',

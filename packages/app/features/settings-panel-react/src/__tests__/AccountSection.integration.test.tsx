@@ -44,7 +44,15 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 vi.mock('@molecule/app-ui-react', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   Flex: (props: React.HTMLAttributes<HTMLDivElement>) => <div {...props} />,
-  Input: (props: React.InputHTMLAttributes<HTMLInputElement>) => <input {...props} />,
+  Input: ({
+    label,
+    ...props
+  }: React.InputHTMLAttributes<HTMLInputElement> & { label?: string }) => (
+    <>
+      <input {...props} />
+      {label && <label htmlFor={props.id}>{label}</label>}
+    </>
+  ),
   Spinner: () => <output aria-label="Saving" />,
 }))
 

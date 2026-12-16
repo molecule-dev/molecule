@@ -37,6 +37,7 @@ export const FloatingInput = forwardRef<
   (
     {
       placeholder,
+      align = 'center',
       className,
       style,
       testId,
@@ -70,7 +71,7 @@ export const FloatingInput = forwardRef<
           data-testid={testId}
           {...rootProps(props)}
           placeholder={placeholder}
-          className={cm.cn(cm.input(), cm.floatingInput, className)}
+          className={cm.cn(cm.input({ hasLabel: true, align }), cm.floatingInput, className)}
           webStyle={style}
           value={value}
           onChange={onChange}

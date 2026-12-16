@@ -131,11 +131,6 @@ export const AccountSection = defineComponent({
           ? h('form', { ...profile.formProps, class: cm.stack(3) }, [
               props.showName
                 ? h('div', [
-                    h(
-                      'label',
-                      { for: 'settings-name', class: cm.formLabelSmall },
-                      t('settings.name', undefined, { defaultValue: 'Name' }),
-                    ),
                     h(Input, {
                       ref: nameFieldRef,
                       name: name.name,
@@ -143,6 +138,7 @@ export const AccountSection = defineComponent({
                       onChange: name.onChange,
                       onBlur: saveOnBlur(name.onBlur),
                       id: 'settings-name',
+                      label: t('settings.name', undefined, { defaultValue: 'Name' }),
                       type: 'text',
                       autoComplete: 'name',
                       size: 'sm',
@@ -151,11 +147,6 @@ export const AccountSection = defineComponent({
                 : null,
               props.showEmail
                 ? h('div', [
-                    h(
-                      'label',
-                      { for: 'settings-email', class: cm.formLabelSmall },
-                      t('settings.email', undefined, { defaultValue: 'Email' }),
-                    ),
                     h(Input, {
                       ref: emailFieldRef,
                       name: email.name,
@@ -163,6 +154,7 @@ export const AccountSection = defineComponent({
                       onChange: email.onChange,
                       onBlur: saveOnBlur(email.onBlur),
                       id: 'settings-email',
+                      label: t('settings.email', undefined, { defaultValue: 'Email' }),
                       type: 'email',
                       autoComplete: 'email',
                       size: 'sm',

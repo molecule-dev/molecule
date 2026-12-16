@@ -41,7 +41,7 @@
   },
   "peerDependencies": {
     "@molecule/app-styling": "^1.1.0",
-    "@molecule/app-ui": "^1.19.0"
+    "@molecule/app-ui": "^1.22.0"
   },
   "repository": {
     "type": "git",

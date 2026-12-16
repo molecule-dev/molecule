@@ -78,7 +78,10 @@ export const Select = withDisplayName<WithRef<SolidSelectProps<string>, HTMLSele
       'defaultValue',
       'onValueChange',
       'size',
+      'align',
       'label',
+      'labelPosition',
+      'multiple',
       'placeholder',
       'error',
       'hint',
@@ -142,11 +145,22 @@ export const Select = withDisplayName<WithRef<SolidSelectProps<string>, HTMLSele
       else if (defaultValue !== undefined) applySelectValue(defaultValue, true)
     })
 
+    const isMultiple = (): boolean => !!local.multiple
+    const isInsideLabel = (): boolean =>
+      !!local.label && local.labelPosition !== 'outside' && !isMultiple()
+    const isOutsideLabel = (): boolean => !!local.label && !isInsideLabel()
+
     const selectClasses = (): string =>
       cm.cn(
-        cm.select({ error: !!local.error, size: local.size ?? 'md' }),
+        cm.select({
+          error: !!local.error,
+          size: local.size ?? 'md',
+          align: local.align,
+          hasLabel: isInsideLabel(),
+          multiple: isMultiple(),
+        }),
         cm.selectNative,
-        cm.inputPadRight,
+        !isMultiple() && cm.inputPadRight,
         local.className,
       )
 
@@ -220,7 +234,7 @@ export const Select = withDisplayName<WithRef<SolidSelectProps<string>, HTMLSele
 
     return (
       <div class={field.root}>
-        <Show when={local.label}>
+        <Show when={isOutsideLabel()}>
           <label
             for={selectId()}
             class={cm.cn(cm.label({ required: !!local.required }), cm.labelBlock)}
@@ -235,6 +249,7 @@ export const Select = withDisplayName<WithRef<SolidSelectProps<string>, HTMLSele
             }}
             id={selectId()}
             name={local.name}
+            multiple={local.multiple}
             disabled={local.disabled}
             required={local.required}
             aria-invalid={!!local.error || (local['aria-invalid'] ?? false)}
@@ -258,18 +273,38 @@ export const Select = withDisplayName<WithRef<SolidSelectProps<string>, HTMLSele
             </Show>
             {renderOptions()}
           </select>
-          {/* Chevron rendered as a real inline SVG (not a CSS backgroundImage
-            data URI baked with a literal hex color) so it resolves
-            `currentColor` from `cm.textMuted` and tracks the active theme,
-            matching Input's rightElement icon treatment. `pointerEvents:
-            'none'` is inline because it fills a gap ClassMap's
-            `inputRightElement` doesn't address (that token is also used
-            to host a real clickable clear-button elsewhere) — without it
-            this purely decorative, absolutely-positioned overlay would
-            swallow clicks on the select's own chevron-sized hit area. */}
-          <div class={cm.inputRightElement} style={{ 'pointer-events': 'none' }}>
-            {renderIcon('chevron-down', cm.cn(cm.iconSm, cm.textMuted))}
-          </div>
+          <Show when={isInsideLabel()}>
+            <label
+              for={selectId()}
+              class={cm.cn(
+                cm.fieldLabelInside({
+                  size: local.size ?? 'md',
+                  required: !!local.required,
+                  error: !!local.error,
+                }),
+                cm.inputPadRight,
+              )}
+            >
+              {local.label}
+            </label>
+          </Show>
+          <Show when={!isMultiple()}>
+            {/* Chevron rendered as a real inline SVG (not a CSS backgroundImage
+              data URI baked with a literal hex color) so it resolves
+              `currentColor` from `cm.textMuted` and tracks the active theme,
+              matching Input's rightElement icon treatment. `pointerEvents:
+              'none'` is inline because it fills a gap ClassMap's
+              `inputRightElement` doesn't address (that token is also used
+              to host a real clickable clear-button elsewhere) — without it
+              this purely decorative, absolutely-positioned overlay would
+              swallow clicks on the select's own chevron-sized hit area. */}
+            <div
+              class={cm.cn(cm.inputRightElement, isInsideLabel() && cm.inputAdornmentLabeled)}
+              style={{ 'pointer-events': 'none' }}
+            >
+              {renderIcon('chevron-down', cm.cn(cm.iconSm, cm.textMuted))}
+            </div>
+          </Show>
         </div>
         <Show when={local.error}>
           <p id={`${selectId()}-error`} class={cm.formError}>

@@ -93,12 +93,12 @@ import type { LogOutDeleteSectionProps } from './types.js'
       }
       <form [class]="cm.stack(4)" (submit)="deleteAccount($event)">
         <div>
-          <label for="delete-pw" [class]="cm.formLabel">{{
-            t('settings.deleteAccountModal.password', undefined, { defaultValue: 'Password' })
-          }}</label>
           <div
             mol-input
             [id]="'delete-pw'"
+            [label]="
+              t('settings.deleteAccountModal.password', undefined, { defaultValue: 'Password' })
+            "
             type="password"
             [required]="true"
             [value]="password()"
@@ -107,12 +107,12 @@ import type { LogOutDeleteSectionProps } from './types.js'
         </div>
         @if (requireTwoFactorOnDelete) {
           <div>
-            <label for="delete-two-factor-code" [class]="cm.formLabel">{{
-              t('settings.twoFactorCode', undefined, { defaultValue: 'Authentication code' })
-            }}</label>
             <div
               mol-input
               [id]="'delete-two-factor-code'"
+              [label]="
+                t('settings.twoFactorCode', undefined, { defaultValue: 'Authentication code' })
+              "
               type="text"
               autocomplete="one-time-code"
               [required]="true"

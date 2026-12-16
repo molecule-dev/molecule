@@ -17,7 +17,12 @@ import {
   ViewChild,
 } from '@angular/core'
 
-import type { FocusEventHandler, KeyboardEventHandler, UIClassMap } from '@molecule/app-ui'
+import type {
+  FieldAlign,
+  FocusEventHandler,
+  KeyboardEventHandler,
+  UIClassMap,
+} from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
 import type { HasElement } from '../utilities/element.js'
@@ -41,6 +46,7 @@ import { adoptHostDataMolId, moveRestAttributes } from '../utilities/rest-attrs.
     'disabled',
     'required',
     'placeholder',
+    'align',
     'className',
     'value',
     'defaultValue',
@@ -88,6 +94,8 @@ export class FloatingInput
   required?: boolean | ''
   /** Placeholder text, also rendered as the floating label. */
   placeholder?: string
+  /** Horizontal text alignment inside the input (default `'center'`). */
+  align?: FieldAlign
   /** Extra classes joined onto the input classes. */
   className?: string
   /** Controlled value. */
@@ -174,7 +182,11 @@ export class FloatingInput
    * @returns The class string.
    */
   classes(): string {
-    return this.cm().cn(this.cm().input(), this.cm().floatingInput, this.className)
+    return this.cm().cn(
+      this.cm().input({ hasLabel: true, align: this.align ?? 'center' }),
+      this.cm().floatingInput,
+      this.className,
+    )
   }
 
   /**

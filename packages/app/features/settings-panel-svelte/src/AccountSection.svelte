@@ -86,15 +86,13 @@
     <form onsubmit={profile.formProps.onSubmit} class={cm.stack(3)}>
       {#if showName}
         <div>
-          <label for="settings-name" class={cm.formLabelSmall}>
-            {t('settings.name', undefined, { defaultValue: 'Name' })}
-          </label>
           <Input
             value={$formState.values.name}
             name={nameField.name}
             onChange={nameField.onChange}
             onBlur={saveOnBlur(nameField.onBlur)}
             id="settings-name"
+            label={t('settings.name', undefined, { defaultValue: 'Name' })}
             type="text"
             autoComplete="name"
             size="sm"
@@ -103,15 +101,13 @@
       {/if}
       {#if showEmail}
         <div>
-          <label for="settings-email" class={cm.formLabelSmall}>
-            {t('settings.email', undefined, { defaultValue: 'Email' })}
-          </label>
           <Input
             value={$formState.values.email}
             name={emailField.name}
             onChange={emailField.onChange}
             onBlur={saveOnBlur(emailField.onBlur)}
             id="settings-email"
+            label={t('settings.email', undefined, { defaultValue: 'Email' })}
             type="email"
             autoComplete="email"
             size="sm"

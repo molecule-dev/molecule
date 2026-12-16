@@ -26,6 +26,8 @@ import {
 } from '@molecule/app-angular'
 import type {
   AriaBoolean,
+  FieldAlign,
+  FieldLabelPosition,
   FocusEventHandler,
   KeyboardEventHandler,
   KitFieldChangeEvent,
@@ -69,6 +71,7 @@ import { styleText } from '../utilities/style.js'
     'size',
     'align',
     'label',
+    'labelPosition',
     'error',
     'hint',
     'externalDescription: aria-describedby',
@@ -96,7 +99,7 @@ import { styleText } from '../utilities/style.js'
   host: {
     '[class]': 'field().root',
   },
-  template: `@if (label) {
+  template: `@if (isOutsideLabel()) {
       <label
         [attr.for]="inputId()"
         [class]="cm().cn(cm().label({ required: !!required }), cm().labelBlock)"
@@ -104,7 +107,10 @@ import { styleText } from '../utilities/style.js'
       >
     }
     <div [class]="field().inner">
-      <div [class]="cm().inputLeftElement" #leftSlot>
+      <div
+        [class]="cm().cn(cm().inputLeftElement, isInsideLabel() && cm().inputAdornmentLabeled)"
+        #leftSlot
+      >
         <ng-content select="[slot=leftElement]"></ng-content>
         @if (asTemplate(leftElement); as tpl) {
           <ng-container [ngTemplateOutlet]="tpl" />
@@ -135,7 +141,13 @@ import { styleText } from '../utilities/style.js'
         (keydown)="onKeyDown?.($event)"
         #inputEl
       />
-      <div [class]="cm().inputRightElement" #rightSlot>
+      @if (isInsideLabel()) {
+        <label [attr.for]="inputId()" [class]="insideLabelClasses()">{{ label }}</label>
+      }
+      <div
+        [class]="cm().cn(cm().inputRightElement, isInsideLabel() && cm().inputAdornmentLabeled)"
+        #rightSlot
+      >
         @if (clearable && value) {
           <button
             type="button"
@@ -170,9 +182,11 @@ export class Input implements AfterViewChecked, HasElement<HTMLInputElement> {
   /** Input size. */
   size?: Size
   /** Text alignment. */
-  align?: 'left' | 'center' | 'right'
+  align?: FieldAlign
   /** Field label. */
   label?: string
+  /** Label placement (`'inside'` by default, `'outside'` for above the field). */
+  labelPosition?: FieldLabelPosition
   /** Error message (associates via aria-describedby). */
   error?: string
   /** Hint text (shown without an error). */
@@ -330,6 +344,16 @@ export class Input implements AfterViewChecked, HasElement<HTMLInputElement> {
     )
   }
 
+  /** Whether the label renders inside the field (the default). */
+  isInsideLabel(): boolean {
+    return !!this.label && this.labelPosition !== 'outside'
+  }
+
+  /** Whether the label renders above/outside the field. */
+  isOutsideLabel(): boolean {
+    return !!this.label && this.labelPosition === 'outside'
+  }
+
   /**
    * Computes the input class list.
    * @returns The class string.
@@ -339,11 +363,28 @@ export class Input implements AfterViewChecked, HasElement<HTMLInputElement> {
       this.cm().input({
         error: !!this.error,
         size: this.size ?? 'md',
-        align: this.align === 'right' ? undefined : this.align,
+        align: this.align,
+        hasLabel: this.isInsideLabel(),
       }),
       this.hasLeft() && this.cm().inputPadLeft,
       (this.hasRight() || this.clearable) && this.cm().inputPadRight,
       this.className,
+    )
+  }
+
+  /**
+   * Computes the inside label class list.
+   * @returns The class string.
+   */
+  insideLabelClasses(): string {
+    return this.cm().cn(
+      this.cm().fieldLabelInside({
+        size: this.size ?? 'md',
+        required: !!this.required,
+        error: !!this.error,
+      }),
+      this.hasLeft() && this.cm().inputPadLeft,
+      (this.hasRight() || this.clearable) && this.cm().inputPadRight,
     )
   }
 

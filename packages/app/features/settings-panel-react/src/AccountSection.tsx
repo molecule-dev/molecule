@@ -94,12 +94,10 @@ export function AccountSection({
         <FormArea as="form" {...profile.formProps} className={cm.stack(3)}>
           {showName && (
             <Box as="div">
-              <Text as="label" htmlFor="settings-name" className={cm.formLabelSmall}>
-                {t('settings.name', undefined, { defaultValue: 'Name' })}
-              </Text>
               <Input
                 {...name}
                 id="settings-name"
+                label={t('settings.name', undefined, { defaultValue: 'Name' })}
                 type="text"
                 onBlur={saveOnBlur(name.onBlur)}
                 autoComplete="name"
@@ -109,12 +107,10 @@ export function AccountSection({
           )}
           {showEmail ? (
             <Box as="div">
-              <Text as="label" htmlFor="settings-email" className={cm.formLabelSmall}>
-                {t('settings.email', undefined, { defaultValue: 'Email' })}
-              </Text>
               <Input
                 {...email}
                 id="settings-email"
+                label={t('settings.email', undefined, { defaultValue: 'Email' })}
                 type="email"
                 onBlur={saveOnBlur(email.onBlur)}
                 autoComplete="email"

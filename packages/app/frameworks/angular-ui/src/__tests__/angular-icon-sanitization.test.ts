@@ -30,6 +30,7 @@ const FUNCTION_CLASSMAP_MEMBERS = new Set([
   'button',
   'input',
   'label',
+  'fieldLabelInside',
   'toast',
   'toastContainer',
 ])

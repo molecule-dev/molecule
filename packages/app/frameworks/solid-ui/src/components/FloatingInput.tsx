@@ -29,6 +29,8 @@ export interface FloatingInputProps extends Omit<
   onValueChange?: (value: string) => void
   /** Extra classes appended to the input (React spelling). */
   className?: string
+  /** Horizontal text alignment inside the input (default `'center'`). */
+  align?: 'left' | 'center' | 'right'
   /** Initial value of the uncontrolled input (React spelling). */
   defaultValue?: string | number | readonly string[]
 }
@@ -57,6 +59,7 @@ export interface FloatingInputProps extends Omit<
 export const FloatingInput: Component<WithRef<FloatingInputProps, HTMLInputElement>> = (props) => {
   const [local, rest] = splitProps(props, [
     'placeholder',
+    'align',
     'className',
     'value',
     'onChange',
@@ -106,7 +109,11 @@ export const FloatingInput: Component<WithRef<FloatingInputProps, HTMLInputEleme
         {...reactDomProps(rest)}
         id={inputId()}
         placeholder={local.placeholder}
-        class={cm.cn(cm.input(), cm.floatingInput, local.className)}
+        class={cm.cn(
+          cm.input({ hasLabel: true, align: local.align ?? 'center' }),
+          cm.floatingInput,
+          local.className,
+        )}
         style={toStyleProps(local.style)}
         value={value()}
         onInput={handleInput}

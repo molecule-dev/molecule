@@ -34,6 +34,10 @@ export const FloatingInput = defineComponent({
   inheritAttrs: false,
   props: {
     placeholder: String,
+    align: {
+      type: String as PropType<'left' | 'center' | 'right'>,
+      default: 'center',
+    },
     className: String,
     value: [String, Number] as PropType<string | number>,
     defaultValue: [String, Number] as PropType<string | number>,
@@ -75,7 +79,11 @@ export const FloatingInput = defineComponent({
           id: inputId,
           ...restAttrs(attrs),
           placeholder: props.placeholder,
-          class: cm.cn(cm.input(), cm.floatingInput, ...classOf(props.className, attrs)),
+          class: cm.cn(
+            cm.input({ hasLabel: true, align: props.align }),
+            cm.floatingInput,
+            ...classOf(props.className, attrs),
+          ),
           value,
           onInput: handleChange,
           // React's onFocus/onBlur use the bubbling focus events.

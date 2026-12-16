@@ -46,6 +46,10 @@
  * - **Read a field's text with `onChange={(e) => setVal(e.target.value)}`.** Input, Textarea
  *   and Select expose a string value. Use `onValueChange={setVal}` to receive the value directly.
  *   To annotate a shared handler, import `KitFieldChangeEvent` from `@molecule/app-ui`.
+ * - **Pass `label` directly to `Input`, `Select`, and `Textarea`.** All three controls normalize
+ *   font size, line height, and left alignment (`align="left"` by default), and render `label` at
+ *   the top-left inside the field by default so the entire field is clickable/focusable. Pass
+ *   `labelPosition="outside"` when a block label above the field is desired.
  * - **`Button` defaults to `type="button"`.** A form's primary action needs
  *   `type="submit"`, or Enter does nothing and tests that select `button[type="submit"]`
  *   miss it (X1 RealWorld runs failed 15 browser tests on one Settings button).

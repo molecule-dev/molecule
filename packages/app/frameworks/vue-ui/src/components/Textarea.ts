@@ -32,7 +32,12 @@ export const Textarea = defineComponent({
       type: String as PropType<TextareaProps['size']>,
       default: 'md',
     },
+    align: String as PropType<TextareaProps['align']>,
     label: String,
+    labelPosition: {
+      type: String as PropType<TextareaProps['labelPosition']>,
+      default: 'inside',
+    },
     error: String,
     hint: String,
     autoResize: {
@@ -133,8 +138,16 @@ export const Textarea = defineComponent({
         props.id ||
         (props.label || props.error || props.hint ? generatedId : props.name || generatedId)
 
+      const isInsideLabel = !!props.label && props.labelPosition !== 'outside'
+      const isOutsideLabel = !!props.label && props.labelPosition === 'outside'
+
       const textareaClasses = cm.cn(
-        cm.textarea({ error: !!props.error, size: props.size }),
+        cm.textarea({
+          error: !!props.error,
+          size: props.size,
+          align: props.align,
+          hasLabel: isInsideLabel,
+        }),
         ...classOf(props.className, attrs),
       )
 
@@ -177,8 +190,25 @@ export const Textarea = defineComponent({
         ),
       }
 
-      const children = [h('textarea', textareaAttrs)]
-      if (props.label) {
+      const innerChildren = [h('textarea', textareaAttrs)]
+      if (isInsideLabel) {
+        innerChildren.push(
+          h(
+            'label',
+            {
+              for: textareaId,
+              class: cm.fieldLabelInside({
+                size: props.size,
+                required: !!props.required,
+                error: !!props.error,
+              }),
+            },
+            props.label,
+          ),
+        )
+      }
+      const children = [h('div', { class: field.inner }, innerChildren)]
+      if (isOutsideLabel) {
         children.unshift(
           h(
             'label',

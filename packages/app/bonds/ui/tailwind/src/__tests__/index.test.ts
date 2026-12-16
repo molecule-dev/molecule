@@ -318,11 +318,12 @@ describe('button component', () => {
 describe('input component', () => {
   it('should return base classes with default variants', () => {
     const result = input()
-    expect(result).toContain('flex')
+    expect(result).toContain('block')
     expect(result).toContain('w-full')
     expect(result).toContain('rounded-[1px]')
     expect(result).toContain('border-b-')
     expect(result).toContain('h-[45px]') // md size
+    expect(result).toContain('text-left')
   })
 
   it('should apply error variant', () => {
@@ -330,7 +331,7 @@ describe('input component', () => {
   })
 
   it('should apply size variants', () => {
-    expect(input({ size: 'sm' })).toContain('h-[35px]')
+    expect(input({ size: 'sm' })).toContain('h-[40px]')
     expect(input({ size: 'md' })).toContain('h-[45px]')
     expect(input({ size: 'lg' })).toContain('h-[55px]')
   })
@@ -362,9 +363,10 @@ describe('textarea component', () => {
 describe('select component', () => {
   it('should return base classes with default variants', () => {
     const result = select()
-    expect(result).toContain('flex')
+    expect(result).toContain('block')
     expect(result).toContain('w-full')
     expect(result).toContain('rounded-[1px]')
+    expect(result).toContain('text-left')
   })
 
   it('should apply variants', () => {

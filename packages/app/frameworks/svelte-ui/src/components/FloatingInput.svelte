@@ -16,6 +16,7 @@
   let {
     ref = $bindable(null),
     placeholder,
+    align = 'center',
     className,
     value: valueProp,
     onChange,
@@ -51,7 +52,7 @@
     {...reactAttrs(withoutEvents(props))}
     use:spreadEvents={props}
     {placeholder}
-    class={cm.cn(cm.input(), cm.floatingInput, className)}
+    class={cm.cn(cm.input({ hasLabel: true, align }), cm.floatingInput, className)}
     use:reactInputValue={valueProps}
     oninput={handleChange}
   />
