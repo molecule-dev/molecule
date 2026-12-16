@@ -23,7 +23,7 @@
         "deepseek"
       ],
       "ids": [
-        "claude-fable-5-1",
+        "claude-fable-5-2",
         "claude-opus-5-5",
         "claude-sonnet-5-5",
         "claude-haiku-5-5",
@@ -31,6 +31,7 @@
         "deepseek-v4-flash",
         "deepseek-flash",
         "deepseek-v4-flash-vision-exp",
+        "qwen4-35b-a3b",
         "qwen4-max",
         "qwen3.8-flash",
         "qwen3-coder-plus"
@@ -678,6 +679,75 @@
             "outputPricePerMTok": 1,
             "cacheReadPricePerMTok": 0.05,
             "cacheWritePricePerMTok": 0.25
+          },
+          "multiplier": 1
+        }
+      ]
+    },
+    {
+      "id": "qwen4-35b-a3b",
+      "cases": [
+        {
+          "date": "2026-12-04T23:59:59.999Z",
+          "region": "native",
+          "prompt": 100,
+          "effectiveRegion": "cn",
+          "rates": {
+            "inputPricePerMTok": 0.057,
+            "outputPricePerMTok": 0.339,
+            "cacheReadPricePerMTok": 0.003,
+            "cacheWritePricePerMTok": 0.071
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:00:00Z",
+          "prompt": 101,
+          "effectiveRegion": "cn",
+          "rates": {
+            "inputPricePerMTok": 0.057,
+            "outputPricePerMTok": 0.339,
+            "cacheReadPricePerMTok": 0.003,
+            "cacheWritePricePerMTok": 0.071
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T02:00:00Z",
+          "region": "unsupported",
+          "prompt": 101,
+          "effectiveRegion": "cn",
+          "rates": {
+            "inputPricePerMTok": 0.057,
+            "outputPricePerMTok": 0.339,
+            "cacheReadPricePerMTok": 0.003,
+            "cacheWritePricePerMTok": 0.071
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:30:00Z",
+          "region": "us",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.06,
+            "outputPricePerMTok": 0.36,
+            "cacheReadPricePerMTok": 0.003,
+            "cacheWritePricePerMTok": 0.06
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-12T00:30:00Z",
+          "region": "native",
+          "prompt": 1000,
+          "effectiveRegion": "cn",
+          "rates": {
+            "inputPricePerMTok": 0.057,
+            "outputPricePerMTok": 0.339,
+            "cacheReadPricePerMTok": 0.003,
+            "cacheWritePricePerMTok": 0.071
           },
           "multiplier": 1
         }
