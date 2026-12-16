@@ -38,10 +38,10 @@ Drop polished features and infrastructure into your existing app in minutes, or 
 - TypeScript (Express, Hono on Node.js, Bun, Cloudflare Workers, and Deno, Fastify, and NestJS), Python (FastAPI), Go, Rust (Axum), Ruby on Rails, Java (Spring Boot), Elixir (Phoenix), PHP (Laravel), and C# (ASP.NET Core) backends, Tauri v2 desktop, plus 13 web, SSR, and native frontend stacks on `main`, with agents working around the clock to ensure exact parity and instant swappability across every stack.
 - Export any [molecule.dev](https://www.molecule.dev) project anytime.
 
-**Built to keep improving**
+**Tested before and after you ship**
 
-- Analytics, error tracking, and user feedback are packages too.
-- On molecule.dev, AI reads real usage and helps iterate.
+- Analytics, error tracking, and uptime monitoring are swappable packages too.
+- On molecule.dev, built-in checks and autoruns catch regressions after edits and deploys.
 
 ## Quick Start
 
@@ -86,7 +86,7 @@ A sample of the 1,900+ packages across 150+ categories, growing daily ([browse f
 | Rich features                | Charts, maps, rich text, data tables, calendars, uploaders                                      |
 | Mobile & device              | Native APIs, push notifications, offline storage, media                                         |
 
-Standard stack: TypeScript, Node.js (>= 22), Vite, Vitest, ESLint, Prettier, any CI/CD.
+Default TypeScript stack: TypeScript, Node.js (>= 22), Vite, Vitest, ESLint, Prettier, any CI/CD.
 
 ### Backend runtimes
 
