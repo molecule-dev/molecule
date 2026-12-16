@@ -129,6 +129,40 @@ export const workCardCases: FeatureComponentCases = {
       ],
     },
     {
+      name: 'a split right-aligned strip fuses its disclosure arrow onto the action and toggles its detail',
+      children: [
+        planStrip,
+        {
+          component: 'DockStrip',
+          props: {
+            molId: 'commit-strip',
+            toggleMolId: 'commit-toggle',
+            expanded: false,
+            label: 'Show changed files',
+            hideLabel: true,
+            align: 'end',
+            splitColor: 'success',
+            actions: {
+              $nodes: [
+                {
+                  tag: 'button',
+                  attrs: { type: 'button', 'data-mol-id': 'commit-action' },
+                  children: ['Commit 2 files'],
+                },
+              ],
+            },
+            onToggle: { $callback: 'onToggle' },
+          },
+          children: [{ tag: 'div', attrs: { 'data-mol-id': 'commit-detail-content' } }],
+        },
+      ],
+      interactions: [
+        { type: 'click', selector: '[data-mol-id="commit-action"]' },
+        { type: 'click', selector: '[data-mol-id="commit-toggle"]' },
+        { type: 'click', selector: '[data-mol-id="commit-toggle"]' },
+      ],
+    },
+    {
       name: 'plain children render in the chip row, in their order',
       children: [
         { tag: 'div', attrs: { 'data-mol-id': 'one' }, children: ['first'] },

@@ -279,23 +279,27 @@ export function renderChatTestsStrip(ctx: ChatCtx): VNodeChild {
       // read-only VIEWER: committing/reverting is editor work, so the bar is a
       // dead control for them.
       showFiles && pendingFiles != null
-        ? h(
-            DockStrip,
-            {
-              molId: 'chat-commit-bar',
-              toggleMolId: 'chat-commit-toggle',
-              expanded: commitBarExpanded,
-              onToggle: () => {
-                ctx.git.setCommitBarExpanded((expanded) => !expanded)
-              },
-              hideLabel: true,
-              label: t('ide.chat.showChangedFiles', undefined, {
-                defaultValue: 'Show changed files',
-              }),
-              actions:
-                isAutoCommitEnabled(autoCommit) &&
-                commitState?.status !== 'committing' &&
-                commitState?.status !== 'committed'
+        ? (() => {
+            const showAutoCommitBadge =
+              isAutoCommitEnabled(autoCommit) &&
+              commitState?.status !== 'committing' &&
+              commitState?.status !== 'committed'
+            return h(
+              DockStrip,
+              {
+                molId: 'chat-commit-bar',
+                toggleMolId: 'chat-commit-toggle',
+                expanded: commitBarExpanded,
+                onToggle: () => {
+                  ctx.git.setCommitBarExpanded((expanded) => !expanded)
+                },
+                hideLabel: true,
+                align: 'end',
+                splitColor: showAutoCommitBadge ? 'success' : 'primary',
+                label: t('ide.chat.showChangedFiles', undefined, {
+                  defaultValue: 'Show changed files',
+                }),
+                actions: showAutoCommitBadge
                   ? h(AutoCommitBadge, {
                       state: autoCommit,
                       label: t(
@@ -315,6 +319,7 @@ export function renderChatTestsStrip(ctx: ChatCtx): VNodeChild {
                         void ctx.git.handleCommit()
                       },
                       inline: true,
+                      split: true,
                     })
                   : (() => {
                       const commitBusy =
@@ -336,37 +341,45 @@ export function renderChatTestsStrip(ctx: ChatCtx): VNodeChild {
                             cm.button({ variant: 'solid', color: 'primary', size: 'xs' }),
                             cm.touchTargetCompact,
                           ),
+                          style: {
+                            borderTopRightRadius: '0px',
+                            borderBottomRightRadius: '0px',
+                            borderRightWidth: '0px',
+                          },
                         },
                         [
-                          commitState?.status === 'committing'
-                            ? t('ide.chat.committing', undefined, {
-                                defaultValue: 'Committing...',
-                              })
-                            : commitState?.status === 'committed'
-                              ? t('ide.chat.committed', undefined, { defaultValue: 'Committed' })
-                              : t(
-                                  'ide.chat.commitFileCount',
-                                  { count: pendingFiles.length },
-                                  {
-                                    count: pendingFiles.length,
-                                    defaultValue: 'Commit {{count}} files',
-                                    defaultValue_one: 'Commit {{count}} file',
-                                  },
-                                ),
+                          h('span', { class: cm.textSize('xs'), style: { whiteSpace: 'nowrap' } }, [
+                            commitState?.status === 'committing'
+                              ? t('ide.chat.committing', undefined, {
+                                  defaultValue: 'Committing...',
+                                })
+                              : commitState?.status === 'committed'
+                                ? t('ide.chat.committed', undefined, { defaultValue: 'Committed' })
+                                : t(
+                                    'ide.chat.commitFileCount',
+                                    { count: pendingFiles.length },
+                                    {
+                                      count: pendingFiles.length,
+                                      defaultValue: 'Commit {{count}} files',
+                                      defaultValue_one: 'Commit {{count}} file',
+                                    },
+                                  ),
+                          ]),
                         ],
                       )
                     })(),
-            },
-            {
-              default: () => [
-                h(
-                  'div',
-                  { style: { maxHeight: '200px', overflowY: 'auto' } },
-                  pendingFiles.map((file) => renderPendingFileRow(ctx, file)),
-                ),
-              ],
-            },
-          )
+              },
+              {
+                default: () => [
+                  h(
+                    'div',
+                    { style: { maxHeight: '200px', overflowY: 'auto' } },
+                    pendingFiles.map((file) => renderPendingFileRow(ctx, file)),
+                  ),
+                ],
+              },
+            )
+          })()
         : null,
     ],
   })

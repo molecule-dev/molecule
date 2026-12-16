@@ -202,7 +202,11 @@ describe('WorkCard', () => {
       fireEvent.keyDown(summary, { key: 'Enter' })
       expect(onOpen).toHaveBeenCalledTimes(2)
       if (state === 'running') {
-        fireEvent.click(container.querySelector('[data-mol-id="tests-bar-stop"]')!)
+        const stopBtn = container.querySelector('[data-mol-id="tests-bar-stop"]')!
+        expect(stopBtn.querySelector('span')?.classList.contains(classMap.textSize('xs'))).toBe(
+          true,
+        )
+        fireEvent.click(stopBtn)
         expect(onStop).toHaveBeenCalledTimes(1)
         expect(onOpen).toHaveBeenCalledTimes(2)
       }

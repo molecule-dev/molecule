@@ -77,6 +77,14 @@ const s = {
   added: styleText({ color: '#3fb950' }),
   /** Deleted lines. */
   deleted: styleText({ color: '#f85149' }),
+  /** Split commit button left half: squared seam facing its attached disclosure toggle. */
+  commitSplit: styleText({
+    borderTopRightRadius: 0,
+    borderBottomRightRadius: 0,
+    borderRightWidth: 0,
+  }),
+  /** Single-line label span inside the commit button. */
+  commitLabel: styleText({ whiteSpace: 'nowrap' }),
 } as const
 
 /**
@@ -114,7 +122,7 @@ const s = {
     }
     @if (showFiles()) {
       @if (pendingFiles(); as files) {
-      <div mol-dock-strip [molId]="'chat-commit-bar'" [toggleMolId]="'chat-commit-toggle'" [expanded]="commitBarExpanded()" [onToggle]="toggleCommitBar" [hideLabel]="true" [label]="showChangedFilesLabel()" [actions]="commitActionsTpl">
+      <div mol-dock-strip [molId]="'chat-commit-bar'" [toggleMolId]="'chat-commit-toggle'" [expanded]="commitBarExpanded()" [onToggle]="toggleCommitBar" [hideLabel]="true" [align]="'end'" [splitColor]="autoCommitBadge() ? 'success' : 'primary'" [label]="showChangedFilesLabel()" [actions]="commitActionsTpl">
         <div [attr.style]="s.list">
           @for (file of files; track file.path) {
             <div [class]="cm.textMuted" [attr.style]="s.rowWrap">
@@ -141,7 +149,7 @@ const s = {
     }
   </div>
 }
-<ng-template #commitActionsTpl>@if (autoCommitBadge()) {<div mol-auto-commit-badge [state]="autoCommit()" [label]="commitFileCountLabel()" [disabled]="autoCommitHeld()" [onCommitNow]="commitNow" [inline]="true"></div>} @else {<button type="button" data-mol-id="chat-commit-button" [attr.disabled]="commitBusy() ? '' : null" [class]="commitButtonClass()" (click)="commitClick($event)">{{ commitButtonText() }}</button>}</ng-template>`,
+<ng-template #commitActionsTpl>@if (autoCommitBadge()) {<div mol-auto-commit-badge [state]="autoCommit()" [label]="commitFileCountLabel()" [disabled]="autoCommitHeld()" [onCommitNow]="commitNow" [inline]="true" [split]="true"></div>} @else {<button type="button" data-mol-id="chat-commit-button" [attr.disabled]="commitBusy() ? '' : null" [class]="commitButtonClass()" [attr.style]="s.commitSplit" (click)="commitClick($event)"><span [class]="cm.textSize('xs')" [attr.style]="s.commitLabel">{{ commitButtonText() }}</span></button>}</ng-template>`,
 })
 export class ChatTestsStrip {
   /** The shared state, read for the env, the props and the injected slices. */

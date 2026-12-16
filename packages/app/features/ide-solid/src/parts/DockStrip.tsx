@@ -232,6 +232,13 @@ export interface DockStripProps extends ParentProps {
   actions?: JSX.Element
   /** Secondary actions: at the top of the open detail in the tray, beside `actions` when standalone. */
   detailActions?: JSX.Element
+  /** Placement in the work tray row (`end` pushes the strip to the right edge). */
+  align?: 'start' | 'end'
+  /**
+   * When set inside a work tray, fuses the disclosure arrow onto the right edge
+   * of `actions` as a split button in that semantic color.
+   */
+  splitColor?: 'primary' | 'success'
   /** Extra attributes for the root (e.g. a tone `data-*`). */
   rootProps?: Record<string, string>
 }
@@ -281,6 +288,15 @@ export function DockStrip(props: DockStripProps): JSX.Element {
     const detailTarget = createMemo(() =>
       open() && (rendersNode(detail()) || rendersNode(detailActions())) ? tray.detailEl() : null,
     )
+    const splitOpenBg = (): string =>
+      props.splitColor === 'success'
+        ? 'color-mix(in srgb, var(--mol-color-success, #16a34a) 40%, transparent)'
+        : 'color-mix(in srgb, var(--mol-color-primary, #4070e0) 40%, transparent)'
+    const splitToggleClasses = (): string =>
+      cm.cn(
+        cm.button({ variant: 'solid', color: props.splitColor ?? 'primary', size: 'xs' }),
+        cm.touchTargetCompact,
+      )
     return (
       <>
         <div
@@ -289,87 +305,140 @@ export function DockStrip(props: DockStripProps): JSX.Element {
           style={{
             display: 'inline-flex',
             'align-items': 'center',
-            gap: '6px',
+            ...(props.splitColor ? {} : { gap: '6px' }),
             'max-width': '100%',
+            ...(props.align === 'end' ? { 'margin-left': 'auto' } : {}),
           }}
         >
-          <div
-            role="button"
-            tabindex={0}
-            data-mol-id={props.toggleMolId}
-            aria-expanded={props.onActivate ? undefined : open() ? 'true' : 'false'}
-            aria-label={rowAriaLabel()}
-            title={props.chipTitle ?? rowAriaLabel()}
-            class={rowClasses}
-            data-state={open() ? 'open' : 'closed'}
-            onClick={() => (props.onActivate ? props.onActivate() : tray.toggle(props.molId))}
-            onKeyDown={onKeyDown(() =>
-              props.onActivate ? props.onActivate() : tray.toggle(props.molId),
-            )}
-            /* mol-bespoke-button: a work-tray CHIP — status icon and short label
-                   that opens its section's detail; a disclosure toggle, not a CTA. */
-            style={{
-              display: 'inline-flex',
-              'align-items': 'center',
-              gap: '6px',
-              'min-width': '0px',
-              ...(open()
-                ? {
-                    'box-shadow': 'inset 0 0 0 1px rgba(128,128,128,0.45)',
-                    background: 'rgba(128,128,128,0.12)',
-                  }
-                : {}),
-            }}
+          <Show
+            when={props.splitColor}
+            fallback={
+              <>
+                <div
+                  role="button"
+                  tabindex={0}
+                  data-mol-id={props.toggleMolId}
+                  aria-expanded={props.onActivate ? undefined : open() ? 'true' : 'false'}
+                  aria-label={rowAriaLabel()}
+                  title={props.chipTitle ?? rowAriaLabel()}
+                  class={rowClasses}
+                  data-state={open() ? 'open' : 'closed'}
+                  onClick={() => (props.onActivate ? props.onActivate() : tray.toggle(props.molId))}
+                  onKeyDown={onKeyDown(() =>
+                    props.onActivate ? props.onActivate() : tray.toggle(props.molId),
+                  )}
+                  /* mol-bespoke-button: a work-tray CHIP — status icon and short label
+                         that opens its section's detail; a disclosure toggle, not a CTA. */
+                  style={{
+                    display: 'inline-flex',
+                    'align-items': 'center',
+                    gap: '6px',
+                    'min-width': '0px',
+                    ...(open()
+                      ? {
+                          'box-shadow': 'inset 0 0 0 1px rgba(128,128,128,0.45)',
+                          background: 'rgba(128,128,128,0.12)',
+                        }
+                      : {}),
+                  }}
+                >
+                  {props.icon}
+                  {props.hideLabel ? (
+                    <svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16">
+                      <path
+                        d={open() ? 'M4 10l4-4 4 4' : 'M4 6l4 4 4-4'}
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                      />
+                    </svg>
+                  ) : (
+                    <>
+                      <span
+                        class={labelClasses}
+                        style={{
+                          'white-space': 'nowrap',
+                          overflow: 'hidden',
+                          'text-overflow': 'ellipsis',
+                        }}
+                      >
+                        {rendersNode(chipLabel()) ? chipLabel() : props.label}
+                      </span>
+                      {!props.onActivate && (
+                        <svg
+                          aria-hidden="true"
+                          width="10"
+                          height="10"
+                          viewBox="0 0 12 12"
+                          style={{
+                            'flex-shrink': '0',
+                            opacity: '0.65',
+                            transform: open() ? 'rotate(180deg)' : 'rotate(0deg)',
+                            transition: 'transform 120ms',
+                          }}
+                        >
+                          <path
+                            d="M3 4.5l3 3 3-3"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.5"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                          />
+                        </svg>
+                      )}
+                    </>
+                  )}
+                </div>
+                {props.actions}
+              </>
+            }
           >
-            {props.icon}
-            {props.hideLabel ? (
-              <svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16">
+            {props.actions}
+            <button
+              /* mol-bespoke-button: split disclosure cap — keeps cm.button() chrome, squares the left seam facing its paired action, and sizes to a 26px square around the chevron */
+              type="button"
+              data-mol-id={props.toggleMolId}
+              aria-expanded={props.onActivate ? undefined : open() ? 'true' : 'false'}
+              aria-label={typeof props.label === 'string' ? props.label : undefined}
+              title={props.chipTitle ?? (typeof props.label === 'string' ? props.label : undefined)}
+              class={splitToggleClasses()}
+              data-state={open() ? 'open' : 'closed'}
+              onClick={() => (props.onActivate ? props.onActivate() : tray.toggle(props.molId))}
+              style={{
+                'border-top-left-radius': '0px',
+                'border-bottom-left-radius': '0px',
+                'padding-left': '7px',
+                'padding-right': '7px',
+                ...(open() ? { background: splitOpenBg() } : {}),
+              }}
+            >
+              <Show when={typeof props.label !== 'string'}>
+                <span class={cm.srOnly}>{props.label}</span>
+              </Show>
+              <svg
+                aria-hidden="true"
+                width="10"
+                height="10"
+                viewBox="0 0 12 12"
+                style={{
+                  'flex-shrink': '0',
+                  opacity: '0.85',
+                  transform: open() ? 'rotate(180deg)' : 'rotate(0deg)',
+                  transition: 'transform 120ms',
+                }}
+              >
                 <path
-                  d={open() ? 'M4 10l4-4 4 4' : 'M4 6l4 4 4-4'}
+                  d="M3 4.5l3 3 3-3"
                   fill="none"
                   stroke="currentColor"
                   stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
                 />
               </svg>
-            ) : (
-              <>
-                <span
-                  class={labelClasses}
-                  style={{
-                    'white-space': 'nowrap',
-                    overflow: 'hidden',
-                    'text-overflow': 'ellipsis',
-                  }}
-                >
-                  {rendersNode(chipLabel()) ? chipLabel() : props.label}
-                </span>
-                {!props.onActivate && (
-                  <svg
-                    aria-hidden="true"
-                    width="10"
-                    height="10"
-                    viewBox="0 0 12 12"
-                    style={{
-                      'flex-shrink': '0',
-                      opacity: '0.65',
-                      transform: open() ? 'rotate(180deg)' : 'rotate(0deg)',
-                      transition: 'transform 120ms',
-                    }}
-                  >
-                    <path
-                      d="M3 4.5l3 3 3-3"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.5"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    />
-                  </svg>
-                )}
-              </>
-            )}
-          </div>
-          {props.actions}
+            </button>
+          </Show>
         </div>
         <BodyPortal mount={detailTarget()}>
           <div

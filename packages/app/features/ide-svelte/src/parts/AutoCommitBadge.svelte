@@ -118,18 +118,24 @@
   }
 
   /**
-   * ONLY what the ClassMap cannot express: where the button sits, and the
-   * tabular figures that stop the countdown label jittering as it ticks — the
-   * exact attribute text React's style object serializes to.
+   * ONLY what the ClassMap cannot express: where the button sits, the
+   * split-joint seam when paired with the disclosure arrow, and the tabular
+   * figures that stop the countdown label jittering as it ticks — the exact
+   * attribute text React's style object serializes to.
    *
    * @param inline - Whether the button sits in normal flow (the commit bar's
    *   button slot) instead of floating over the input area.
+   * @param split - Whether the right seam is squared for an attached toggle.
    * @returns The `style` attribute text.
    */
-  function styleText(inline: boolean): string {
-    return inline
-      ? 'position: relative; font-variant-numeric: tabular-nums'
-      : 'position: absolute; top: -10px; right: 8px; z-index: 50; font-variant-numeric: tabular-nums'
+  function styleText(inline: boolean, split: boolean): string {
+    const base = inline
+      ? 'position: relative'
+      : 'position: absolute; top: -10px; right: 8px; z-index: 50'
+    const seam = split
+      ? '; border-top-right-radius: 0px; border-bottom-right-radius: 0px; border-right-width: 0px'
+      : ''
+    return `${base}${seam}; font-variant-numeric: tabular-nums`
   }
 
   /**
@@ -157,6 +163,7 @@
     onCommitNow,
     disabled = false,
     inline = false,
+    split = false,
     label,
   }: AutoCommitBadgeProps = $props()
 
@@ -182,8 +189,10 @@
     onclick={handleClick}
     aria-label={ariaLabel(t, state, disabled, label)}
     title={titleText(t, state, disabled, label) ?? undefined}
-    style={styleText(inline)}
+    style={styleText(inline, split)}
   >
-    {showCountdown(state, disabled) ? countdownLabel(t, state, label) : commitLabel(t, label)}
+    <span class={cm.textSize('xs')} style="white-space: nowrap">
+      {showCountdown(state, disabled) ? countdownLabel(t, state, label) : commitLabel(t, label)}
+    </span>
   </button>
 {/if}

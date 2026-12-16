@@ -63,12 +63,15 @@ export function AutoCommitBadge({
   onCommitNow,
   disabled = false,
   inline = false,
+  split = false,
   label,
 }: {
   state: AutoCommitState
   onCommitNow: () => void
   disabled?: boolean
   inline?: boolean
+  /** Square the right edge when paired with an attached split disclosure toggle. */
+  split?: boolean
   /** Combined action/info label, e.g. "Commit 2 files". */
   label?: string
 }): JSX.Element | null {
@@ -86,6 +89,7 @@ export function AutoCommitBadge({
   )
   return (
     <button
+      /* mol-bespoke-button: split commit button left half — keeps cm.button() chrome and only squares the inner seam when `split` attaches the disclosure toggle */
       type="button"
       data-mol-id="chat-autocommit-badge"
       disabled={disabled}
@@ -115,7 +119,8 @@ export function AutoCommitBadge({
           : commitLabel
       }
       title={showCountdown && !label ? commitLabel : undefined}
-      // ONLY what the ClassMap cannot express: where the button sits, and the
+      // ONLY what the ClassMap cannot express: where the button sits, the
+      // split-joint seam when fused with the files disclosure arrow, and the
       // tabular figures that stop the countdown label jittering as it ticks.
       style={{
         // Inline (commit-bar slot) sits in normal flow; the default floats over
@@ -123,10 +128,15 @@ export function AutoCommitBadge({
         ...(inline
           ? { position: 'relative' }
           : { position: 'absolute', top: -10, right: 8, zIndex: 50 }),
+        ...(split
+          ? { borderTopRightRadius: 0, borderBottomRightRadius: 0, borderRightWidth: 0 }
+          : {}),
         fontVariantNumeric: 'tabular-nums',
       }}
     >
-      {showCountdown ? countdownLabel : commitLabel}
+      <span className={cm.textSize('xs')} style={{ whiteSpace: 'nowrap' }}>
+        {showCountdown ? countdownLabel : commitLabel}
+      </span>
     </button>
   )
 }

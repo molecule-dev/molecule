@@ -155,12 +155,16 @@
       {/if}
     {/if}
     {#if showFiles && pendingFiles != null}
+      {@const showAutoCommitBadge =
+        isAutoCommitEnabled(autoCommit) &&
+        commitState?.status !== 'committing' &&
+        commitState?.status !== 'committed'}
       {@const commitBusy =
         commitState?.status === 'committing' ||
         commitState?.status === 'committed' ||
         autoCommitHeld}
       {#snippet commitActions()}
-        {#if isAutoCommitEnabled(autoCommit) && commitState?.status !== 'committing' && commitState?.status !== 'committed'}
+        {#if showAutoCommitBadge}
           <AutoCommitBadge
             state={autoCommit}
             label={ctx.env.t(
@@ -181,6 +185,7 @@
               void ctx.git.handleCommit()
             }}
             inline
+            split
           />
         {:else}
           <button
@@ -196,22 +201,25 @@
               ctx.env.cm.button({ variant: 'solid', color: 'primary', size: 'xs' }),
               ctx.env.cm.touchTargetCompact,
             )}
+            style="border-top-right-radius: 0px; border-bottom-right-radius: 0px; border-right-width: 0px"
           >
-            {commitState?.status === 'committing'
-              ? ctx.env.t('ide.chat.committing', undefined, {
-                  defaultValue: 'Committing...',
-                })
-              : commitState?.status === 'committed'
-                ? ctx.env.t('ide.chat.committed', undefined, { defaultValue: 'Committed' })
-                : ctx.env.t(
-                    'ide.chat.commitFileCount',
-                    { count: pendingCount },
-                    {
-                      count: pendingCount,
-                      defaultValue: 'Commit {{count}} files',
-                      defaultValue_one: 'Commit {{count}} file',
-                    },
-                  )}
+            <span class={ctx.env.cm.textSize('xs')} style="white-space: nowrap">
+              {commitState?.status === 'committing'
+                ? ctx.env.t('ide.chat.committing', undefined, {
+                    defaultValue: 'Committing...',
+                  })
+                : commitState?.status === 'committed'
+                  ? ctx.env.t('ide.chat.committed', undefined, { defaultValue: 'Committed' })
+                  : ctx.env.t(
+                      'ide.chat.commitFileCount',
+                      { count: pendingCount },
+                      {
+                        count: pendingCount,
+                        defaultValue: 'Commit {{count}} files',
+                        defaultValue_one: 'Commit {{count}} file',
+                      },
+                    )}
+            </span>
           </button>
         {/if}
       {/snippet}
@@ -221,6 +229,8 @@
         expanded={commitBarExpanded}
         onToggle={() => ctx.git.setCommitBarExpanded((expanded) => !expanded)}
         hideLabel
+        align="end"
+        splitColor={showAutoCommitBadge ? 'success' : 'primary'}
         label={ctx.env.t('ide.chat.showChangedFiles', undefined, {
           defaultValue: 'Show changed files',
         })}

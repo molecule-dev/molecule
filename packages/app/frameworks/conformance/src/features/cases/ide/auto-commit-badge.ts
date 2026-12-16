@@ -76,6 +76,11 @@ export const autoCommitBadgeCases: FeatureComponentCases = {
       callbacks: ['onCommitNow'],
     },
     {
+      name: 'split squares the right seam for the attached files disclosure arrow',
+      props: { state: QUIET, inline: true, split: true, label: 'Commit 2 files' },
+      callbacks: ['onCommitNow'],
+    },
+    {
       name: 'held while the agent works: muted, inert, and plain Commit',
       props: { state: COUNTING, disabled: true },
       callbacks: ['onCommitNow'],

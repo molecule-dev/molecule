@@ -139,7 +139,11 @@ export const TestStatusBar = defineComponent({
                     props.onStop?.()
                   },
                 },
-                [t('ide.testsBar.stop', undefined, { defaultValue: 'Stop' })],
+                [
+                  h('span', { class: cm.textSize('xs'), style: { whiteSpace: 'nowrap' } }, [
+                    t('ide.testsBar.stop', undefined, { defaultValue: 'Stop' }),
+                  ]),
+                ],
               )
             : undefined,
         icon: h(StatusMark, { state: TONE_MARK[summary.tone], size: 14 }),

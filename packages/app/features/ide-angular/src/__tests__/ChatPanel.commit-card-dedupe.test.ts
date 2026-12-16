@@ -571,6 +571,62 @@ describe('ChatPanel combined commit action', () => {
       await vi.waitFor(() => expect(commitRequest).toHaveBeenCalledTimes(1))
     },
   )
+
+  it.each([
+    [0, 'chat-commit-button', 'primary'],
+    [30, 'chat-autocommit-badge', 'success'],
+  ] as const)(
+    'right-aligns the commit split button, places the arrow inside it, and sizes label text consistently (cadence=%s)',
+    { timeout: PANEL_TEST_TIMEOUT_MS },
+    async (cadence, actionMolId, color) => {
+      autoCommitSeconds = cadence
+      pendingPaths = ['src/Login.tsx', 'src/Profile.tsx']
+      const container = await panel()
+      const action = await vi.waitFor(() => {
+        const button = container.querySelector<HTMLButtonElement>(`[data-mol-id="${actionMolId}"]`)
+        expect(button?.textContent).toBe('Commit 2 files')
+        return button!
+      })
+      const bar = container.querySelector<HTMLElement>('[data-mol-id="chat-commit-bar"]')!
+      const toggle = bar.querySelector<HTMLButtonElement>('[data-mol-id="chat-commit-toggle"]')!
+
+      expect(bar.style.marginLeft).toBe('auto')
+      expect(bar.style.gap).toBe('')
+      expect(Array.from(bar.children)).toEqual([action, toggle])
+
+      const labelSpan = action.querySelector('span')
+      expect(labelSpan).not.toBeNull()
+      expect(labelSpan!.classList.contains(classMap.textSize('xs'))).toBe(true)
+
+      const expectedTokens = classMap
+        .button({ variant: 'solid', color, size: 'xs' })
+        .split(/\s+/)
+        .filter(Boolean)
+      for (const token of expectedTokens) {
+        expect(action.classList.contains(token)).toBe(true)
+        expect(toggle.classList.contains(token)).toBe(true)
+      }
+      expect(action.style.borderTopRightRadius).toBe('0px')
+      expect(action.style.borderBottomRightRadius).toBe('0px')
+      expect(action.style.borderRightWidth).toBe('0px')
+      expect(toggle.tagName).toBe('BUTTON')
+      expect(toggle.style.borderTopLeftRadius).toBe('0px')
+      expect(toggle.style.borderBottomLeftRadius).toBe('0px')
+      expect(toggle.getAttribute('aria-expanded')).toBe('false')
+
+      toggle.click()
+      mounted?.tick()
+      await vi.waitFor(() => expect(toggle.getAttribute('aria-expanded')).toBe('true'))
+      expect(toggle.querySelector('svg')?.style.transform).toBe('rotate(180deg)')
+      expect(container.querySelector('[data-mol-id="chat-commit-bar-detail"]')).not.toBeNull()
+      expect(commitRequest).not.toHaveBeenCalled()
+
+      toggle.click()
+      mounted?.tick()
+      await vi.waitFor(() => expect(toggle.getAttribute('aria-expanded')).toBe('false'))
+      expect(container.querySelector('[data-mol-id="chat-commit-bar-detail"]')).toBeNull()
+    },
+  )
 })
 
 describe('ChatPanel commit-card dedupe', () => {

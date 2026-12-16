@@ -182,6 +182,13 @@ export interface DockStripProps {
   actions?: ReactNode
   /** Secondary actions: at the top of the open detail in the tray, beside `actions` when standalone. */
   detailActions?: ReactNode
+  /** Placement in the work tray row (`end` pushes the strip to the right edge). */
+  align?: 'start' | 'end'
+  /**
+   * When set inside a work tray, fuses the disclosure arrow onto the right edge
+   * of `actions` as a split button in that semantic color.
+   */
+  splitColor?: 'primary' | 'success'
   /** Extra attributes for the root (e.g. a tone `data-*`). */
   rootProps?: Record<string, string>
   /** The detail shown when expanded. */
@@ -218,6 +225,8 @@ export function DockStrip({
   hint: hintProp,
   actions: actionsProp,
   detailActions: detailActionsProp,
+  align = 'start',
+  splitColor,
   rootProps,
   children: childrenProp,
 }: DockStripProps): JSX.Element | null {
@@ -234,94 +243,156 @@ export function DockStrip({
   const labelId = useId()
   if (tray) {
     const open = !onActivate && tray.openId === molId
+    const splitOpenBg =
+      splitColor === 'success'
+        ? 'color-mix(in srgb, var(--mol-color-success, #16a34a) 40%, transparent)'
+        : 'color-mix(in srgb, var(--mol-color-primary, #4070e0) 40%, transparent)'
     return (
       <>
         <div
           data-mol-id={molId}
           {...rootProps}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, maxWidth: '100%' }}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            ...(splitColor ? {} : { gap: 6 }),
+            maxWidth: '100%',
+            ...(align === 'end' ? { marginLeft: 'auto' } : {}),
+          }}
         >
-          <div
-            role="button"
-            tabIndex={0}
-            data-mol-id={toggleMolId}
-            aria-expanded={onActivate ? undefined : open}
-            aria-label={hideLabel && typeof label === 'string' ? label : undefined}
-            title={chipTitle ?? (hideLabel && typeof label === 'string' ? label : undefined)}
-            className={cm.cn(
-              cm.button({ variant: 'ghost', color: 'secondary', size: 'xs' }),
-              cm.touchTargetCompact,
-            )}
-            data-state={open ? 'open' : 'closed'}
-            onClick={() => (onActivate ? onActivate() : tray.toggle(molId))}
-            onKeyDown={(e) => {
-              if (e.target !== e.currentTarget) return
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                if (onActivate) onActivate()
-                else tray.toggle(molId)
-              }
-            }}
-            /* mol-bespoke-button: a work-tray CHIP — status icon and short label that
-                 opens its section's detail; a disclosure toggle, not a CTA. */
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              minWidth: 0,
-              ...(open
-                ? {
-                    boxShadow: 'inset 0 0 0 1px rgba(128,128,128,0.45)',
-                    background: 'rgba(128,128,128,0.12)',
-                  }
-                : {}),
-            }}
-          >
-            {icon}
-            {hideLabel ? (
-              <svg aria-hidden width="12" height="12" viewBox="0 0 16 16">
-                <path
-                  d={open ? 'M4 10l4-4 4 4' : 'M4 6l4 4 4-4'}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                />
-              </svg>
-            ) : (
-              <>
-                <span
-                  className={cm.cn(cm.textMuted, cm.textSize('xs'))}
-                  style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+          {splitColor ? (
+            <>
+              {actions}
+              <button
+                /* mol-bespoke-button: split disclosure cap — keeps cm.button() chrome, squares the left seam facing its paired action, and sizes to a 26px square around the chevron */
+                type="button"
+                data-mol-id={toggleMolId}
+                aria-expanded={onActivate ? undefined : open}
+                aria-label={typeof label === 'string' ? label : undefined}
+                title={chipTitle ?? (typeof label === 'string' ? label : undefined)}
+                className={cm.cn(
+                  cm.button({ variant: 'solid', color: splitColor, size: 'xs' }),
+                  cm.touchTargetCompact,
+                )}
+                data-state={open ? 'open' : 'closed'}
+                onClick={() => (onActivate ? onActivate() : tray.toggle(molId))}
+                style={{
+                  borderTopLeftRadius: 0,
+                  borderBottomLeftRadius: 0,
+                  paddingLeft: 7,
+                  paddingRight: 7,
+                  ...(open ? { background: splitOpenBg } : {}),
+                }}
+              >
+                {typeof label !== 'string' && <span className={cm.srOnly}>{label}</span>}
+                <svg
+                  aria-hidden
+                  width="10"
+                  height="10"
+                  viewBox="0 0 12 12"
+                  style={{
+                    flexShrink: 0,
+                    opacity: 0.85,
+                    transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
+                    transition: 'transform 120ms',
+                  }}
                 >
-                  {chipLabel ?? label}
-                </span>
-                {!onActivate && (
-                  <svg
-                    aria-hidden
-                    width="10"
-                    height="10"
-                    viewBox="0 0 12 12"
-                    style={{
-                      flexShrink: 0,
-                      opacity: 0.65,
-                      transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
-                      transition: 'transform 120ms',
-                    }}
-                  >
+                  <path
+                    d="M3 4.5l3 3 3-3"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+            </>
+          ) : (
+            <>
+              <div
+                role="button"
+                tabIndex={0}
+                data-mol-id={toggleMolId}
+                aria-expanded={onActivate ? undefined : open}
+                aria-label={hideLabel && typeof label === 'string' ? label : undefined}
+                title={chipTitle ?? (hideLabel && typeof label === 'string' ? label : undefined)}
+                className={cm.cn(
+                  cm.button({ variant: 'ghost', color: 'secondary', size: 'xs' }),
+                  cm.touchTargetCompact,
+                )}
+                data-state={open ? 'open' : 'closed'}
+                onClick={() => (onActivate ? onActivate() : tray.toggle(molId))}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    if (onActivate) onActivate()
+                    else tray.toggle(molId)
+                  }
+                }}
+                /* mol-bespoke-button: a work-tray CHIP — status icon and short label that
+                     opens its section's detail; a disclosure toggle, not a CTA. */
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  minWidth: 0,
+                  ...(open
+                    ? {
+                        boxShadow: 'inset 0 0 0 1px rgba(128,128,128,0.45)',
+                        background: 'rgba(128,128,128,0.12)',
+                      }
+                    : {}),
+                }}
+              >
+                {icon}
+                {hideLabel ? (
+                  <svg aria-hidden width="12" height="12" viewBox="0 0 16 16">
                     <path
-                      d="M3 4.5l3 3 3-3"
+                      d={open ? 'M4 10l4-4 4 4' : 'M4 6l4 4 4-4'}
                       fill="none"
                       stroke="currentColor"
                       strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
                     />
                   </svg>
+                ) : (
+                  <>
+                    <span
+                      className={cm.cn(cm.textMuted, cm.textSize('xs'))}
+                      style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+                    >
+                      {chipLabel ?? label}
+                    </span>
+                    {!onActivate && (
+                      <svg
+                        aria-hidden
+                        width="10"
+                        height="10"
+                        viewBox="0 0 12 12"
+                        style={{
+                          flexShrink: 0,
+                          opacity: 0.65,
+                          transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
+                          transition: 'transform 120ms',
+                        }}
+                      >
+                        <path
+                          d="M3 4.5l3 3 3-3"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    )}
+                  </>
                 )}
-              </>
-            )}
-          </div>
-          {actions}
+              </div>
+              {actions}
+            </>
+          )}
         </div>
         {open && (children !== undefined || detailActions !== undefined) && tray.detailEl
           ? createPortal(

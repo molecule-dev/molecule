@@ -228,6 +228,13 @@ export interface DockStripProps {
   actions?: VNode | VNode[]
   /** Secondary actions: at the top of the open detail in the tray, beside `actions` when standalone. */
   detailActions?: VNode | VNode[]
+  /** Placement in the work tray row (`end` pushes the strip to the right edge). */
+  align?: 'start' | 'end'
+  /**
+   * When set inside a work tray, fuses the disclosure arrow onto the right edge
+   * of `actions` as a split button in that semantic color.
+   */
+  splitColor?: 'primary' | 'success'
   /** Extra attributes for the root (e.g. a tone `data-*`). */
   rootProps?: Record<string, string>
   /** The detail shown when expanded (the default slot). */
@@ -293,6 +300,21 @@ export const DockStrip = defineComponent({
       required: false,
       default: undefined,
     },
+    /** Placement in the work tray row (`end` pushes the strip to the right edge). */
+    align: {
+      type: String as PropType<'start' | 'end'>,
+      required: false,
+      default: 'start',
+    },
+    /**
+     * When set inside a work tray, fuses the disclosure arrow onto the right edge
+     * of `actions` as a split button in that semantic color.
+     */
+    splitColor: {
+      type: String as PropType<'primary' | 'success' | undefined>,
+      required: false,
+      default: undefined,
+    },
     /** Extra attributes for the root (e.g. a tone `data-*`). */
     rootProps: {
       type: Object as PropType<Record<string, string>>,
@@ -341,6 +363,11 @@ export const DockStrip = defineComponent({
           if (props.onActivate) props.onActivate()
           else tray.toggle(props.molId)
         }
+        const splitColor = props.splitColor
+        const splitOpenBg =
+          splitColor === 'success'
+            ? 'color-mix(in srgb, var(--mol-color-success, #16a34a) 40%, transparent)'
+            : 'color-mix(in srgb, var(--mol-color-primary, #4070e0) 40%, transparent)'
         return [
           h(
             'div',
@@ -350,104 +377,165 @@ export const DockStrip = defineComponent({
               style: {
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '6px',
+                ...(splitColor ? {} : { gap: '6px' }),
                 maxWidth: '100%',
+                ...(props.align === 'end' ? { marginLeft: 'auto' } : {}),
               },
             },
-            [
-              h(
-                'div',
-                {
-                  role: 'button',
-                  tabindex: 0,
-                  'data-mol-id': props.toggleMolId,
-                  'aria-expanded': props.onActivate ? undefined : open ? 'true' : 'false',
-                  'aria-label': rowAriaLabel.value,
-                  title: chipTitle,
-                  class: rowClasses.value,
-                  'data-state': open ? 'open' : 'closed',
-                  onClick: () => trayActivate(),
-                  onKeydown: onKeydown(trayActivate),
-                  style: {
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    minWidth: '0',
-                    ...(open
-                      ? {
-                          boxShadow: 'inset 0 0 0 1px rgba(128,128,128,0.45)',
-                          background: 'rgba(128,128,128,0.12)',
-                        }
-                      : {}),
-                  },
-                },
-                [
-                  props.icon ?? null,
-                  ...(props.hideLabel
-                    ? [
-                        h(
-                          'svg',
-                          {
-                            'aria-hidden': 'true',
-                            width: '12',
-                            height: '12',
-                            viewBox: '0 0 16 16',
+            splitColor
+              ? [
+                  props.actions ?? null,
+                  h(
+                    'button',
+                    {
+                      /* mol-bespoke-button: split disclosure cap — keeps cm.button() chrome, squares the left seam facing its paired action, and sizes to a 26px square around the chevron */
+                      type: 'button',
+                      'data-mol-id': props.toggleMolId,
+                      'aria-expanded': props.onActivate ? undefined : open ? 'true' : 'false',
+                      'aria-label': typeof props.label === 'string' ? props.label : undefined,
+                      title:
+                        props.chipTitle ??
+                        (typeof props.label === 'string' ? props.label : undefined),
+                      class: cm.cn(
+                        cm.button({ variant: 'solid', color: splitColor, size: 'xs' }),
+                        cm.touchTargetCompact,
+                      ),
+                      'data-state': open ? 'open' : 'closed',
+                      onClick: () => trayActivate(),
+                      style: {
+                        borderTopLeftRadius: '0px',
+                        borderBottomLeftRadius: '0px',
+                        paddingLeft: '7px',
+                        paddingRight: '7px',
+                        ...(open ? { background: splitOpenBg } : {}),
+                      },
+                    },
+                    [
+                      typeof props.label !== 'string'
+                        ? h('span', { class: cm.srOnly }, [props.label])
+                        : null,
+                      h(
+                        'svg',
+                        {
+                          'aria-hidden': 'true',
+                          width: '10',
+                          height: '10',
+                          viewBox: '0 0 12 12',
+                          style: {
+                            flexShrink: '0',
+                            opacity: '0.85',
+                            transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
+                            transition: 'transform 120ms',
                           },
-                          [
-                            h('path', {
-                              d: open ? 'M4 10l4-4 4 4' : 'M4 6l4 4 4-4',
-                              fill: 'none',
-                              stroke: 'currentColor',
-                              'stroke-width': '1.5',
-                            }),
-                          ],
-                        ),
-                      ]
-                    : [
-                        h(
-                          'span',
-                          {
-                            class: labelClasses.value,
-                            style: {
-                              whiteSpace: 'nowrap',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                            },
-                          },
-                          [renders(props.chipLabel) ? props.chipLabel : props.label],
-                        ),
-                        !props.onActivate
-                          ? h(
+                        },
+                        [
+                          h('path', {
+                            d: 'M3 4.5l3 3 3-3',
+                            fill: 'none',
+                            stroke: 'currentColor',
+                            'stroke-width': '1.5',
+                            'stroke-linecap': 'round',
+                            'stroke-linejoin': 'round',
+                          }),
+                        ],
+                      ),
+                    ],
+                  ),
+                ]
+              : [
+                  h(
+                    'div',
+                    {
+                      role: 'button',
+                      tabindex: 0,
+                      'data-mol-id': props.toggleMolId,
+                      'aria-expanded': props.onActivate ? undefined : open ? 'true' : 'false',
+                      'aria-label': rowAriaLabel.value,
+                      title: chipTitle,
+                      class: rowClasses.value,
+                      'data-state': open ? 'open' : 'closed',
+                      onClick: () => trayActivate(),
+                      onKeydown: onKeydown(trayActivate),
+                      style: {
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        minWidth: '0',
+                        ...(open
+                          ? {
+                              boxShadow: 'inset 0 0 0 1px rgba(128,128,128,0.45)',
+                              background: 'rgba(128,128,128,0.12)',
+                            }
+                          : {}),
+                      },
+                    },
+                    [
+                      props.icon ?? null,
+                      ...(props.hideLabel
+                        ? [
+                            h(
                               'svg',
                               {
                                 'aria-hidden': 'true',
-                                width: '10',
-                                height: '10',
-                                viewBox: '0 0 12 12',
-                                style: {
-                                  flexShrink: '0',
-                                  opacity: '0.65',
-                                  transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
-                                  transition: 'transform 120ms',
-                                },
+                                width: '12',
+                                height: '12',
+                                viewBox: '0 0 16 16',
                               },
                               [
                                 h('path', {
-                                  d: 'M3 4.5l3 3 3-3',
+                                  d: open ? 'M4 10l4-4 4 4' : 'M4 6l4 4 4-4',
                                   fill: 'none',
                                   stroke: 'currentColor',
                                   'stroke-width': '1.5',
-                                  'stroke-linecap': 'round',
-                                  'stroke-linejoin': 'round',
                                 }),
                               ],
-                            )
-                          : null,
-                      ]),
+                            ),
+                          ]
+                        : [
+                            h(
+                              'span',
+                              {
+                                class: labelClasses.value,
+                                style: {
+                                  whiteSpace: 'nowrap',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                },
+                              },
+                              [renders(props.chipLabel) ? props.chipLabel : props.label],
+                            ),
+                            !props.onActivate
+                              ? h(
+                                  'svg',
+                                  {
+                                    'aria-hidden': 'true',
+                                    width: '10',
+                                    height: '10',
+                                    viewBox: '0 0 12 12',
+                                    style: {
+                                      flexShrink: '0',
+                                      opacity: '0.65',
+                                      transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
+                                      transition: 'transform 120ms',
+                                    },
+                                  },
+                                  [
+                                    h('path', {
+                                      d: 'M3 4.5l3 3 3-3',
+                                      fill: 'none',
+                                      stroke: 'currentColor',
+                                      'stroke-width': '1.5',
+                                      'stroke-linecap': 'round',
+                                      'stroke-linejoin': 'round',
+                                    }),
+                                  ],
+                                )
+                              : null,
+                          ]),
+                    ],
+                  ),
+                  props.actions ?? null,
                 ],
-              ),
-              props.actions ?? null,
-            ],
           ),
           open && (renders(detail) || renders(props.detailActions)) && tray.detailEl.value
             ? h(Teleport, { to: tray.detailEl.value }, [

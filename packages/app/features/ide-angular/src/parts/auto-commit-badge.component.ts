@@ -57,6 +57,27 @@ const STYLES = {
   }),
   /** Inline in the commit bar's button slot (normal flow). */
   inline: styleText({ position: 'relative', fontVariantNumeric: 'tabular-nums' }),
+  /** Inline + split seam squared for the attached files disclosure toggle. */
+  inlineSplit: styleText({
+    position: 'relative',
+    borderTopRightRadius: 0,
+    borderBottomRightRadius: 0,
+    borderRightWidth: 0,
+    fontVariantNumeric: 'tabular-nums',
+  }),
+  /** Floating + split seam squared for the attached files disclosure toggle. */
+  floatingSplit: styleText({
+    position: 'absolute',
+    top: -10,
+    right: 8,
+    zIndex: 50,
+    borderTopRightRadius: 0,
+    borderBottomRightRadius: 0,
+    borderRightWidth: 0,
+    fontVariantNumeric: 'tabular-nums',
+  }),
+  /** Label text kept on one line. */
+  label: styleText({ whiteSpace: 'nowrap' }),
 } as const
 
 /**
@@ -73,10 +94,10 @@ const STYLES = {
   // partially-compiled JIT linking does not register `input()` signal inputs
   // (reflectComponentType sees none, so the conformance host cannot bind
   // them) — every component in the package takes the decorator form.
-  inputs: ['state', 'onCommitNow', 'disabled', 'inline', 'label'],
+  inputs: ['state', 'onCommitNow', 'disabled', 'inline', 'split', 'label'],
   hostDirectives: [MolPlacement],
   // prettier-ignore
-  template: `@if (enabled()) {<button #root type="button" data-mol-id="chat-autocommit-badge" [attr.disabled]="disabled ? '' : null" [class]="badgeClass()" (click)="onClick($event)" [attr.aria-label]="ariaLabel()" [attr.title]="titleText()" [attr.style]="styleTextValue()">{{ buttonText() }}</button>}`,
+  template: `@if (enabled()) {<button #root type="button" data-mol-id="chat-autocommit-badge" [attr.disabled]="disabled ? '' : null" [class]="badgeClass()" (click)="onClick($event)" [attr.aria-label]="ariaLabel()" [attr.title]="titleText()" [attr.style]="styleTextValue()"><span [class]="cm.textSize('xs')" [attr.style]="s.label">{{ buttonText() }}</span></button>}`,
 })
 export class AutoCommitBadge {
   /** The button React renders (or nothing when auto-commit is off). */
@@ -115,6 +136,9 @@ export class AutoCommitBadge {
    * a floating button absolutely positioned over the input area.
    */
   inline = false
+
+  /** Square the right edge when paired with an attached split disclosure toggle. */
+  split = false
 
   /** Combined action/info label, e.g. "Commit 2 files". */
   label: string | undefined = undefined
@@ -219,7 +243,8 @@ export class AutoCommitBadge {
    * @returns The `style` attribute text, or null when there is nothing to set.
    */
   protected styleTextValue(): string | null {
-    return this.inline ? STYLES.inline : STYLES.floating
+    if (this.inline) return this.split ? STYLES.inlineSplit : STYLES.inline
+    return this.split ? STYLES.floatingSplit : STYLES.floating
   }
 
   /**

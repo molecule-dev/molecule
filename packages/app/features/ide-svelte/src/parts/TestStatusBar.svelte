@@ -118,7 +118,9 @@
       onStop?.()
     }}
   >
-    {t('ide.testsBar.stop', undefined, { defaultValue: 'Stop' })}
+    <span class={cm.textSize('xs')} style="white-space: nowrap">
+      {t('ide.testsBar.stop', undefined, { defaultValue: 'Stop' })}
+    </span>
   </button>
 {/snippet}
 

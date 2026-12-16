@@ -354,6 +354,8 @@ export interface AutoCommitBadgeProps {
    * of a floating button absolutely positioned over the input area.
    */
   inline?: boolean
+  /** Square the right edge when paired with an attached split disclosure toggle. */
+  split?: boolean
   /** Combined action/info label, e.g. "Commit 2 files". */
   label?: string
 }

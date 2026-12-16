@@ -47,6 +47,8 @@ export interface AutoCommitBadgeProps {
    * a floating button absolutely positioned over the input area.
    */
   inline?: boolean
+  /** Square the right edge when paired with an attached split disclosure toggle. */
+  split?: boolean
   /** Combined action/info label, e.g. "Commit 2 files". */
   label?: string
 }
@@ -85,21 +87,30 @@ export function AutoCommitBadge(props: AutoCommitBadgeProps): JSX.Element {
   // tabular figures that stop the countdown label jittering as it ticks (the
   // px and the unitless z-index are spelled — Solid does not add them for
   // React).
-  const style = (): Record<string, string> =>
-    props.inline
-      ? { position: 'relative', 'font-variant-numeric': 'tabular-nums' }
+  const style = (): Record<string, string> => ({
+    ...(props.inline
+      ? { position: 'relative' }
       : {
           position: 'absolute',
           top: '-10px',
           right: '8px',
           'z-index': '50',
-          'font-variant-numeric': 'tabular-nums',
+        }),
+    ...(props.split
+      ? {
+          'border-top-right-radius': '0px',
+          'border-bottom-right-radius': '0px',
+          'border-right-width': '0px',
         }
+      : {}),
+    'font-variant-numeric': 'tabular-nums',
+  })
 
   return (
     <>
       {isAutoCommitEnabled(props.state) ? (
         <button
+          /* mol-bespoke-button: split commit button left half — keeps cm.button() chrome and only squares the inner seam when `split` attaches the disclosure toggle */
           type="button"
           data-mol-id="chat-autocommit-badge"
           disabled={props.disabled}
@@ -123,7 +134,9 @@ export function AutoCommitBadge(props: AutoCommitBadgeProps): JSX.Element {
           title={showCountdown() && !props.label ? commitLabel() : undefined}
           style={style()}
         >
-          {showCountdown() ? countdownLabel() : commitLabel()}
+          <span class={cm.textSize('xs')} style={{ 'white-space': 'nowrap' }}>
+            {showCountdown() ? countdownLabel() : commitLabel()}
+          </span>
         </button>
       ) : null}
     </>

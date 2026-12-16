@@ -274,6 +274,13 @@ export interface DockStripProps {
   actions?: TemplateRef<unknown> | string
   /** Secondary actions: at the top of the open detail in the tray, beside `actions` when standalone. */
   detailActions?: TemplateRef<unknown> | string
+  /** Placement in the work tray row (`end` pushes the strip to the right edge). */
+  align?: 'start' | 'end'
+  /**
+   * When set inside a work tray, fuses the disclosure arrow onto the right edge
+   * of `actions` as a split button in that semantic color.
+   */
+  splitColor?: 'primary' | 'success'
   /** Extra attributes for the root (e.g. a tone `data-*`). */
   rootProps?: Record<string, string>
   /** The detail shown when expanded (the projected content). */
@@ -329,7 +336,38 @@ const s = {
   /** The transparent overlay disclosure button (the row is its containing block). */
   overlay: styleText({ background: 'transparent', border: 'medium', padding: 0 }),
   /** The tray chip's root row. */
-  chipRoot: styleText({ display: 'inline-flex', alignItems: 'center', gap: 6, maxWidth: '100%' }),
+  chipRoot: (split: boolean, align: 'start' | 'end' | undefined): string | null =>
+    styleText({
+      display: 'inline-flex',
+      alignItems: 'center',
+      ...(split ? {} : { gap: 6 }),
+      maxWidth: '100%',
+      ...(align === 'end' ? { marginLeft: 'auto' } : {}),
+    }),
+  /** The split disclosure toggle cap on the right edge of its paired action. */
+  splitToggle: (open: boolean, color: 'primary' | 'success'): string | null =>
+    styleText({
+      borderTopLeftRadius: 0,
+      borderBottomLeftRadius: 0,
+      paddingLeft: 7,
+      paddingRight: 7,
+      ...(open
+        ? {
+            background:
+              color === 'success'
+                ? 'color-mix(in srgb, var(--mol-color-success, #16a34a) 40%, transparent)'
+                : 'color-mix(in srgb, var(--mol-color-primary, #4070e0) 40%, transparent)',
+          }
+        : {}),
+    }),
+  /** The split disclosure cap's rotating chevron. */
+  splitChevron: (open: boolean): string | null =>
+    styleText({
+      flexShrink: 0,
+      opacity: 0.85,
+      transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
+      transition: 'transform 120ms',
+    }),
   /**
    * The tray chip's button, opening or open.
    *
@@ -426,15 +464,26 @@ function isTpl(value: unknown): value is TemplateRef<unknown> {
     'chipLabel',
     'label',
     'actions',
+    'align',
+    'splitColor',
     'rootProps',
     'onChipActivate',
   ],
   host: {
     '[attr.data-mol-id]': 'molId',
-    '[attr.style]': 's.chipRoot',
+    '[attr.style]': 's.chipRoot(!!splitColor, align)',
   },
   // prettier-ignore
-  template: `<div
+  template: `@if (splitColor; as color) {@if (actions; as actionNode) {@if (isTpl(actionNode)) {<ng-container [ngTemplateOutlet]="actionNode" />} @else {{{ actionNode }}}}<button
+      type="button"
+      [attr.data-mol-id]="toggleMolId ?? null"
+      [attr.aria-expanded]="hasActivate ? null : open ? 'true' : 'false'"
+      [attr.aria-label]="splitAriaLabel() ?? null"
+      [attr.title]="splitTitle() ?? null"
+      [class]="splitToggleClasses(color)"
+      [attr.data-state]="open ? 'open' : 'closed'"
+      (click)="onChipActivate()"
+      [attr.style]="s.splitToggle(open, color)">@if (isTpl(label)) {<span [class]="srOnlyClass()"><ng-container [ngTemplateOutlet]="label" /></span>}<svg aria-hidden="true" width="10" height="10" viewBox="0 0 12 12" [attr.style]="s.splitChevron(open)"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></button>} @else {<div
       role="button"
       tabindex="0"
       [attr.data-mol-id]="toggleMolId ?? null"
@@ -449,7 +498,7 @@ function isTpl(value: unknown): value is TemplateRef<unknown> {
       @if (icon; as iconNode) {@if (isTpl(iconNode)) {<ng-container [ngTemplateOutlet]="iconNode" />} @else {{{ iconNode }}}}
       @if (hideLabel) {<svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16"><path [attr.d]="open ? 'M4 10l4-4 4 4' : 'M4 6l4 4 4-4'" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>} @else {<span [class]="labelClasses()" [attr.style]="s.ellipsis">@if (chipLabel; as chipNode) {@if (isTpl(chipNode)) {<ng-container [ngTemplateOutlet]="chipNode" />} @else {{{ chipNode }}}} @else {@if (isTpl(label)) {<ng-container [ngTemplateOutlet]="label" />} @else {{{ label }}}}</span>@if (!hasActivate) {<svg aria-hidden="true" width="10" height="10" viewBox="0 0 12 12" [attr.style]="s.chipChevron(open)"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>}}
     </div>
-    @if (actions; as actionNode) {@if (isTpl(actionNode)) {<ng-container [ngTemplateOutlet]="actionNode" />} @else {{{ actionNode }}}}`,
+    @if (actions; as actionNode) {@if (isTpl(actionNode)) {<ng-container [ngTemplateOutlet]="actionNode" />} @else {{{ actionNode }}}}}`,
 })
 class DockStripChip implements DoCheck {
   /** `data-mol-id` of the strip. */
@@ -484,6 +533,12 @@ class DockStripChip implements DoCheck {
 
   /** The strip's right-hand actions. */
   actions?: TemplateRef<unknown> | string
+
+  /** Placement in the work tray row (`end` pushes the strip to the right edge). */
+  align?: 'start' | 'end'
+
+  /** Semantic color when fused onto `actions` as a split disclosure button. */
+  splitColor?: 'primary' | 'success'
 
   /** Extra attributes for the chip root (the strip's `rootProps`). */
   rootProps?: Record<string, string>
@@ -526,6 +581,44 @@ class DockStripChip implements DoCheck {
    */
   protected labelClasses(): string {
     return labelClasses()
+  }
+
+  /**
+   * The split disclosure cap's classes, matching its paired action's color.
+   *
+   * @param color - The paired action's semantic color.
+   * @returns The ClassMap classes.
+   */
+  protected splitToggleClasses(color: 'primary' | 'success'): string {
+    const cm = getClassMap()
+    return cm.cn(cm.button({ variant: 'solid', color, size: 'xs' }), cm.touchTargetCompact)
+  }
+
+  /**
+   * The split toggle's accessible name when `label` is plain text.
+   *
+   * @returns The label string, or undefined for a template label.
+   */
+  protected splitAriaLabel(): string | undefined {
+    return typeof this.label === 'string' ? this.label : undefined
+  }
+
+  /**
+   * The split toggle's hover title.
+   *
+   * @returns The title string, or undefined when none.
+   */
+  protected splitTitle(): string | undefined {
+    return this.chipTitle ?? this.splitAriaLabel()
+  }
+
+  /**
+   * Visually-hidden utility class for template-valued labels on the split toggle.
+   *
+   * @returns The ClassMap class.
+   */
+  protected srOnlyClass(): string {
+    return getClassMap().srOnly
   }
 
   /**
@@ -573,6 +666,8 @@ class DockStripChip implements DoCheck {
     'hint',
     'actions',
     'detailActions',
+    'align',
+    'splitColor',
     'rootProps',
   ],
   hostDirectives: [MolPlacement],
@@ -655,6 +750,12 @@ export class DockStrip implements DoCheck, OnDestroy {
    * `actions` when standalone.
    */
   detailActions?: TemplateRef<unknown> | string
+
+  /** Placement in the work tray row (`end` pushes the strip to the right edge). */
+  align?: 'start' | 'end'
+
+  /** Semantic color when fused onto `actions` as a split disclosure button. */
+  splitColor?: 'primary' | 'success'
 
   /** Extra attributes for the root (e.g. a tone `data-*`). */
   rootProps?: Record<string, string>
@@ -845,6 +946,8 @@ export class DockStrip implements DoCheck, OnDestroy {
     this.chipRef.setInput('chipLabel', this.chipLabel)
     this.chipRef.setInput('label', this.label)
     this.chipRef.setInput('actions', this.actions)
+    this.chipRef.setInput('align', this.align)
+    this.chipRef.setInput('splitColor', this.splitColor)
     this.chipRef.setInput('rootProps', this.rootProps)
     this.chipRef.setInput('onChipActivate', () => {
       if (this.onActivate) this.onActivate()

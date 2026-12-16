@@ -71,6 +71,13 @@
     actions?: StripNode
     /** Secondary actions: at the top of the open detail in the tray, beside `actions` when standalone. */
     detailActions?: StripNode
+    /** Placement in the work tray row (`end` pushes the strip to the right edge). */
+    align?: 'start' | 'end'
+    /**
+     * When set inside a work tray, fuses the disclosure arrow onto the right edge
+     * of `actions` as a split button in that semantic color.
+     */
+    splitColor?: 'primary' | 'success'
     /** Extra attributes for the root (e.g. a tone `data-*`). */
     rootProps?: Record<string, string>
     /** The detail shown when expanded (the `children` snippet). */
@@ -131,6 +138,8 @@
     hint,
     actions,
     detailActions,
+    align = 'start',
+    splitColor,
     rootProps,
     children,
   }: DockStripProps = $props()
@@ -160,6 +169,20 @@
         ? String(label)
         : undefined),
   )
+  const splitAriaLabel = $derived(
+    typeof label === 'string' || typeof label === 'number' ? String(label) : undefined,
+  )
+  const splitHoverText = $derived(chipTitle ?? splitAriaLabel)
+  const splitToggleClasses = $derived(
+    splitColor
+      ? cm.cn(cm.button({ variant: 'solid', color: splitColor, size: 'xs' }), cm.touchTargetCompact)
+      : '',
+  )
+  const splitOpenBg = $derived(
+    splitColor === 'success'
+      ? 'color-mix(in srgb, var(--mol-color-success, #16a34a) 40%, transparent)'
+      : 'color-mix(in srgb, var(--mol-color-primary, #4070e0) 40%, transparent)',
+  )
 
   /**
    * Acts on a key press the way React's handler does: only the row's own
@@ -186,64 +209,97 @@
   <div
     data-mol-id={molId}
     {...rootProps}
-    style="display: inline-flex; align-items: center; gap: 6px; max-width: 100%"
+    style={`display: inline-flex; align-items: center;${splitColor ? '' : ' gap: 6px;'} max-width: 100%${align === 'end' ? '; margin-left: auto' : ''}`}
   >
-    <div
-      role="button"
-      tabindex="0"
-      data-mol-id={toggleMolId}
-      aria-expanded={onActivate ? undefined : open ? 'true' : 'false'}
-      aria-label={rowAriaLabel}
-      title={chipHoverText}
-      class={rowClasses}
-      data-state={open ? 'open' : 'closed'}
-      onclick={() => trayActivate()}
-      onkeydown={(event) => onRowKeydown(event, trayActivate)}
-      style={`display: inline-flex; align-items: center; gap: 6px; min-width: 0px${open ? '; box-shadow: inset 0 0 0 1px rgba(128,128,128,0.45); background: rgba(128,128,128,0.12)' : ''}`}
-    >
-      {#if icon != null}{#if isSnippet(icon)}{@render icon?.()}{:else}{textOf(icon)}{/if}{/if}
-      {#if hideLabel}
-        <svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16">
+    {#if splitColor}
+      {#if actions != null}
+        {#if isSnippet(actions)}{@render actions?.()}{:else}{textOf(actions)}{/if}
+      {/if}
+      <button
+        type="button"
+        data-mol-id={toggleMolId}
+        aria-expanded={onActivate ? undefined : open ? 'true' : 'false'}
+        aria-label={splitAriaLabel}
+        title={splitHoverText}
+        class={splitToggleClasses}
+        data-state={open ? 'open' : 'closed'}
+        onclick={() => trayActivate()}
+        style={`border-top-left-radius: 0px; border-bottom-left-radius: 0px; padding-left: 7px; padding-right: 7px${open ? `; background: ${splitOpenBg}` : ''}`}
+      >
+        {#if isSnippet(label)}<span class={cm.srOnly}>{@render label?.()}</span>{/if}
+        <svg
+          aria-hidden="true"
+          width="10"
+          height="10"
+          viewBox="0 0 12 12"
+          style={`flex-shrink: 0; opacity: 0.85; transform: ${open ? 'rotate(180deg)' : 'rotate(0deg)'}; transition: transform 120ms`}
+        >
           <path
-            d={open ? 'M4 10l4-4 4 4' : 'M4 6l4 4 4-4'}
+            d="M3 4.5l3 3 3-3"
             fill="none"
             stroke="currentColor"
             stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
           />
         </svg>
-      {:else}
-        <span
-          class={labelClasses}
-          style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis"
-        >
-          {#if given(chipLabel)}
-            {#if isSnippet(chipLabel)}{@render chipLabel?.()}{:else}{textOf(chipLabel)}{/if}
-          {:else}
-            {#if isSnippet(label)}{@render label?.()}{:else}{textOf(label)}{/if}
-          {/if}
-        </span>
-        {#if !onActivate}
-          <svg
-            aria-hidden="true"
-            width="10"
-            height="10"
-            viewBox="0 0 12 12"
-            style={`flex-shrink: 0; opacity: 0.65; transform: ${open ? 'rotate(180deg)' : 'rotate(0deg)'}; transition: transform 120ms`}
-          >
+      </button>
+    {:else}
+      <div
+        role="button"
+        tabindex="0"
+        data-mol-id={toggleMolId}
+        aria-expanded={onActivate ? undefined : open ? 'true' : 'false'}
+        aria-label={rowAriaLabel}
+        title={chipHoverText}
+        class={rowClasses}
+        data-state={open ? 'open' : 'closed'}
+        onclick={() => trayActivate()}
+        onkeydown={(event) => onRowKeydown(event, trayActivate)}
+        style={`display: inline-flex; align-items: center; gap: 6px; min-width: 0px${open ? '; box-shadow: inset 0 0 0 1px rgba(128,128,128,0.45); background: rgba(128,128,128,0.12)' : ''}`}
+      >
+        {#if icon != null}{#if isSnippet(icon)}{@render icon?.()}{:else}{textOf(icon)}{/if}{/if}
+        {#if hideLabel}
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16">
             <path
-              d="M3 4.5l3 3 3-3"
+              d={open ? 'M4 10l4-4 4 4' : 'M4 6l4 4 4-4'}
               fill="none"
               stroke="currentColor"
               stroke-width="1.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
             />
           </svg>
+        {:else}
+          <span
+            class={labelClasses}
+            style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis"
+          >
+            {#if given(chipLabel)}
+              {#if isSnippet(chipLabel)}{@render chipLabel?.()}{:else}{textOf(chipLabel)}{/if}
+            {:else if isSnippet(label)}{@render label?.()}{:else}{textOf(label)}{/if}
+          </span>
+          {#if !onActivate}
+            <svg
+              aria-hidden="true"
+              width="10"
+              height="10"
+              viewBox="0 0 12 12"
+              style={`flex-shrink: 0; opacity: 0.65; transform: ${open ? 'rotate(180deg)' : 'rotate(0deg)'}; transition: transform 120ms`}
+            >
+              <path
+                d="M3 4.5l3 3 3-3"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          {/if}
         {/if}
+      </div>
+      {#if actions != null}
+        {#if isSnippet(actions)}{@render actions?.()}{:else}{textOf(actions)}{/if}
       {/if}
-    </div>
-    {#if actions != null}
-      {#if isSnippet(actions)}{@render actions?.()}{:else}{textOf(actions)}{/if}
     {/if}
   </div>
   {#if open && (children || given(detailActions)) && tray.detailEl}

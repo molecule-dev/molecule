@@ -77,6 +77,7 @@ export function ChatTestsStrip(props: ChatTestsStripProps): JSX.Element {
   /** The plain blue commit button the action slot shows when auto-commit is off. */
   const renderCommitButton = (files: () => PendingFileEntry[]): JSX.Element => (
     <button
+      /* mol-bespoke-button: split commit button left half — keeps cm.button() chrome and only squares the inner seam facing the attached disclosure toggle */
       type="button"
       data-mol-id="chat-commit-button"
       onClick={(event) => {
@@ -89,12 +90,19 @@ export function ChatTestsStrip(props: ChatTestsStripProps): JSX.Element {
         cm.button({ variant: 'solid', color: 'primary', size: 'xs' }),
         cm.touchTargetCompact,
       )}
+      style={{
+        'border-top-right-radius': '0px',
+        'border-bottom-right-radius': '0px',
+        'border-right-width': '0px',
+      }}
     >
-      {ctx.git.commitState()?.status === 'committing'
-        ? t('ide.chat.committing', undefined, { defaultValue: 'Committing...' })
-        : ctx.git.commitState()?.status === 'committed'
-          ? t('ide.chat.committed', undefined, { defaultValue: 'Committed' })
-          : commitFileLabel(files().length)}
+      <span class={cm.textSize('xs')} style={{ 'white-space': 'nowrap' }}>
+        {ctx.git.commitState()?.status === 'committing'
+          ? t('ide.chat.committing', undefined, { defaultValue: 'Committing...' })
+          : ctx.git.commitState()?.status === 'committed'
+            ? t('ide.chat.committed', undefined, { defaultValue: 'Committed' })
+            : commitFileLabel(files().length)}
+      </span>
     </button>
   )
 
@@ -112,6 +120,7 @@ export function ChatTestsStrip(props: ChatTestsStripProps): JSX.Element {
           void ctx.git.handleCommit()
         }}
         inline
+        split
       />
     ) : (
       renderCommitButton(files)
@@ -329,6 +338,8 @@ export function ChatTestsStrip(props: ChatTestsStripProps): JSX.Element {
               expanded={ctx.git.commitBarExpanded()}
               onToggle={() => ctx.git.setCommitBarExpanded((value) => !value)}
               hideLabel
+              align="end"
+              splitColor={autoCommitBadgeShown() ? 'success' : 'primary'}
               label={t('ide.chat.showChangedFiles', undefined, {
                 defaultValue: 'Show changed files',
               })}

@@ -45,6 +45,8 @@ export interface AutoCommitBadgeProps {
    * a floating button absolutely positioned over the input area.
    */
   inline?: boolean
+  /** Square the right edge when paired with an attached split disclosure toggle. */
+  split?: boolean
   /** Combined action/info label, e.g. "Commit 2 files". */
   label?: string
 }
@@ -75,6 +77,8 @@ export const AutoCommitBadge = defineComponent({
      * the input area.
      */
     inline: { type: Boolean, required: false, default: false },
+    /** Square the right edge when paired with an attached split disclosure toggle. */
+    split: { type: Boolean, required: false, default: false },
     /** Combined action/info label, e.g. "Commit 2 files". */
     label: { type: String as PropType<string | undefined>, required: false, default: undefined },
   },
@@ -128,17 +132,30 @@ export const AutoCommitBadge = defineComponent({
           // ONLY what the ClassMap cannot express: where the button sits, and
           // the tabular figures that stop the countdown label jittering as it
           // ticks (the px is spelled — Vue does not add it for React).
-          style: props.inline
-            ? { position: 'relative', fontVariantNumeric: 'tabular-nums' }
-            : {
-                position: 'absolute',
-                top: '-10px',
-                right: '8px',
-                zIndex: '50',
-                fontVariantNumeric: 'tabular-nums',
-              },
+          style: {
+            ...(props.inline
+              ? { position: 'relative' }
+              : {
+                  position: 'absolute',
+                  top: '-10px',
+                  right: '8px',
+                  zIndex: '50',
+                }),
+            ...(props.split
+              ? {
+                  borderTopRightRadius: '0px',
+                  borderBottomRightRadius: '0px',
+                  borderRightWidth: '0px',
+                }
+              : {}),
+            fontVariantNumeric: 'tabular-nums',
+          },
         },
-        [showCountdown ? countdownLabel : commitLabel],
+        [
+          h('span', { class: cm.textSize('xs'), style: { whiteSpace: 'nowrap' } }, [
+            showCountdown ? countdownLabel : commitLabel,
+          ]),
+        ],
       )
     }
   },
