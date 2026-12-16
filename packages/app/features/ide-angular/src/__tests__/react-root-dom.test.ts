@@ -236,7 +236,7 @@ describe('AutoCommitBadge (React root: one <button>, or nothing)', () => {
       [AutoCommitBadge],
       { state: { intervalSeconds: 30, remaining: null } },
     )
-    expect(shape(m.root)).toBe('<i>a</i><button>Commit</button><i>b</i>')
+    expect(shape(m.root)).toBe('<i>a</i><button><span>Commit</span></button><i>b</i>')
     m.set({ state: { intervalSeconds: 0, remaining: null } })
     expect(shape(m.root)).toBe('<i>a</i><i>b</i>')
   })
