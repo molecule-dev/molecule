@@ -23,6 +23,7 @@
 export * from './components/ActivityCard.jsx'
 export * from './components/ChatPanel.jsx'
 export * from './components/ChatTimestamp.jsx'
+export * from './components/ChatWorkTrayItem.jsx'
 export * from './components/CommandPalette.jsx'
 export * from './components/DeviceFrameSelector.jsx'
 export * from './components/EditorPanel.jsx'

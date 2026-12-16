@@ -18,12 +18,27 @@
  * @module
  */
 
-import type { JSX } from 'solid-js'
-import { createSignal, type ParentProps } from 'solid-js'
+import type { Accessor, JSX } from 'solid-js'
+import { createContext, createSignal, type ParentProps } from 'solid-js'
 
 import { useThemeMode } from '@molecule/app-solid'
 
 import { WorkTrayContext } from './DockStrip.jsx'
+
+/**
+ * Host context provided by `ChatPanel` so child `<ChatWorkTrayItem>` elements
+ * can register themselves (opening the work tray above the composer) and portal
+ * their chips directly into the tray's chip row.
+ */
+export interface ChatWorkTrayHostValue {
+  /** Mount container inside {@link WorkCard}'s chip row while visible, else `null`. */
+  trayEl: Accessor<HTMLElement | null>
+  /** Registers one mounted item; returns the cleanup unregister callback. */
+  registerItem: () => () => void
+}
+
+/** Provided by `ChatPanel`; `null` outside a `ChatPanel`. */
+export const ChatWorkTrayContext = createContext<ChatWorkTrayHostValue | null>(null)
 
 /** Props for {@link WorkCard} — the React prop names, React's own contract. */
 export type WorkCardProps = ParentProps

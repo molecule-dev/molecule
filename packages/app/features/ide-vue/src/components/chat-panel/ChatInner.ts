@@ -272,6 +272,16 @@ export const ChatInner = defineComponent({
       type: Function as PropType<ChatInnerProps['skipToolCall']>,
       default: undefined,
     },
+    /** Whether one or more `<ChatWorkTrayItem>` children are mounted on the parent `ChatPanel`. */
+    hasWorkTrayExtra: {
+      type: Boolean as PropType<boolean | undefined>,
+      default: undefined,
+    },
+    /** Callback ref receiving the inline portal host inside `WorkCard` when `hasWorkTrayExtra` is true. */
+    onWorkTrayEl: {
+      type: Function as PropType<ChatInnerProps['onWorkTrayEl']>,
+      default: undefined,
+    },
   },
   setup(props) {
     // The context every slice and section reads. Built in place in React's

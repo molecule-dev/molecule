@@ -314,6 +314,8 @@ export interface ChatWorkVisibilityInput {
   showTests: boolean
   /** Whether the pending-files strip shows. */
   showFiles: boolean
+  /** Whether host-supplied work-tray items (`ChatWorkTrayItem`) are mounted. */
+  showExtraWork?: boolean
 }
 
 /**
@@ -333,6 +335,7 @@ export function isWorkVisible(input: ChatWorkVisibilityInput): boolean {
     (input.plan.length > 0 ||
       input.backgroundTasks.length > 0 ||
       input.showTests ||
-      input.showFiles)
+      input.showFiles ||
+      Boolean(input.showExtraWork))
   )
 }

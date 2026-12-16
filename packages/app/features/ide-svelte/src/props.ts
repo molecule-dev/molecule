@@ -300,6 +300,14 @@ export interface ChatPanelProps {
   className?: string
 }
 
+/** Props for `ChatWorkTrayItem` — the React prop names, React's own contract. */
+export interface ChatWorkTrayItemProps {
+  /** Chip or status control rendered inside the chat work tray above the composer. */
+  children?: Snippet | string
+  /** Additional classes applied to the item wrapper. */
+  className?: string
+}
+
 /**
  * Props for `PreviewPanel` — the React prop names, React's own contract (see
  * `@molecule/app-ide-react`'s `PreviewPanelProps`). The two indicator props are

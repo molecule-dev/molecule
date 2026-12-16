@@ -26,6 +26,7 @@
 export * from './components/activity-card.component.js'
 export * from './components/chat-panel.component.js'
 export * from './components/chat-timestamp.component.js'
+export * from './components/chat-work-tray-item.component.js'
 export * from './components/command-palette.component.js'
 export * from './components/device-frame-selector.component.js'
 export * from './components/editor-panel.component.js'

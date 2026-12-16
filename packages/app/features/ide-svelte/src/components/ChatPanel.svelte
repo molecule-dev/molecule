@@ -17,6 +17,6 @@
 
 <div class={cm.cn(cm.flex({ direction: 'col' }), cm.h('full'), cm.surface, cm.borderR, className)}>
   {#if projectId != null}
-    <ProjectChatPanel {...props} {projectId} />
-  {/if}{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
+    <ProjectChatPanel {...props} {projectId} {children} />
+  {:else if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </div>

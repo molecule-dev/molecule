@@ -27,6 +27,7 @@ import { useHttpClient, useThemeMode, useTranslation } from '@molecule/app-solid
 import { getClassMap } from '@molecule/app-ui'
 
 import { useCoarsePointer, useNarrowViewport } from '../hooks/useViewport.js'
+import { ChatWorkTrayContext, type ChatWorkTrayHostValue } from '../parts/WorkCard.jsx'
 import {
   ChatConversationHeader,
   type ChatConversationHeaderState,
@@ -91,6 +92,17 @@ function ProjectChatPanel(props: ChatPanelProps): JSX.Element {
   // owns it internally (localStorage-backed). `conversationId !== undefined` is
   // the switch — `null` is a valid controlled "no conversation".
   const isConversationControlled = (): boolean => props.conversationId !== undefined
+
+  const [workTrayEl, setWorkTrayEl] = createSignal<HTMLElement | null>(null)
+  const [workTrayItemCount, setWorkTrayItemCount] = createSignal(0)
+  const registerWorkTrayItem = (): (() => void) => {
+    setWorkTrayItemCount((count) => count + 1)
+    return () => setWorkTrayItemCount((count) => Math.max(0, count - 1))
+  }
+  const workTrayHostValue: ChatWorkTrayHostValue = {
+    trayEl: workTrayEl,
+    registerItem: registerWorkTrayItem,
+  }
 
   const storageKey = (): string => chatConversationStorageKey(props.projectId)
   let initialSavedId: string | null = null
@@ -284,75 +296,79 @@ function ProjectChatPanel(props: ChatPanelProps): JSX.Element {
       <Show when={props.renderConversationHeader !== false && !props.hideConversationMenu}>
         <ChatConversationHeader ctx={ctx} state={headerState} />
       </Show>
-      <Show when={chatKey()} keyed>
-        <ChatInner
-          projectId={props.projectId}
-          endpoint={chatEndpoint()}
-          initialMessage={props.initialMessage}
-          onInitialMessageSent={props.onInitialMessageSent}
-          isPro={props.isPro}
-          isAnonymous={props.isAnonymous}
-          canEdit={props.canEdit ?? true}
-          canSendTeamMessages={props.canSendTeamMessages ?? true}
-          canShare={shareAllowed()}
-          shareLinksAllowed={props.shareLinksAllowed}
-          shareLinksRefreshSignal={props.shareLinksRefreshSignal}
-          shareModalContent={props.shareModalContent}
-          buildUpgradeCta={props.buildUpgradeCta}
-          buildHelpUpgradeSection={props.buildHelpUpgradeSection}
-          activeFile={props.activeFile}
-          openTabs={props.openTabs}
-          onFileOpen={props.onFileOpen}
-          onFileDoubleClick={props.onFileDoubleClick}
-          onFileDiff={props.onFileDiff}
-          onFileRevert={props.onFileRevert}
-          onFileChange={props.onFileChange}
-          onFileDeleted={props.onFileDeleted}
-          onCommit={props.onCommit}
-          onConversationId={reportConversationId}
-          onActivityClick={props.onActivityClick}
-          onRenderError={props.onRenderError}
-          onProfileClick={props.onProfileClick}
-          currentUserId={props.currentUserId}
-          onReadyToBuild={props.onReadyToBuild}
-          awaitingSandboxBoot={props.awaitingSandboxBoot}
-          onClientAction={props.onClientAction}
-          onTurnComplete={props.onTurnComplete}
-          onLoadingChange={props.onLoadingChange}
-          onNavigatePreview={props.onNavigatePreview}
-          onRegisterPushHandler={props.onRegisterPushHandler}
-          onRegisterHistoryReconcile={props.onRegisterHistoryReconcile}
-          autoSubmitSignal={props.autoSubmitSignal}
-          openSettingsSignal={effectiveSettingsSignal()}
-          modelSelectionSignal={props.modelSelectionSignal}
-          onManageCustomModels={props.onManageCustomModels}
-          openReportSignal={effectiveReportSignal()}
-          openShareSignal={effectiveShareSignal()}
-          initialInputValue={props.initialInputValue}
-          pendingMessage={props.pendingMessage}
-          pendingMessageKey={props.pendingMessageKey}
-          pendingMessageSuppressUser={props.pendingMessageSuppressUser}
-          pendingMessageUserInitiated={props.pendingMessageUserInitiated}
-          userEditedFile={props.userEditedFile}
-          userEditedFileKey={props.userEditedFileKey}
-          gitStatusTick={props.gitStatusTick}
-          discovery={props.hideConversationMenu}
-          userAvatar={props.userAvatar}
-          agentName={props.agentName}
-          productName={props.productName}
-          version={props.version}
-          extraCommands={props.extraCommands}
-          feedbackUrl={props.feedbackUrl}
-          listTests={props.listTests}
-          runTests={props.runTests}
-          watchTestRuns={props.watchTestRuns}
-          nativeTests={props.nativeTests}
-          canRunTests={props.canRunTests}
-          testsAvailable={props.testsAvailable}
-          skipToolCall={props.skipToolCall}
-        />
-      </Show>
-      {props.children}
+      <ChatWorkTrayContext.Provider value={workTrayHostValue}>
+        <Show when={chatKey()} keyed>
+          <ChatInner
+            projectId={props.projectId}
+            endpoint={chatEndpoint()}
+            initialMessage={props.initialMessage}
+            onInitialMessageSent={props.onInitialMessageSent}
+            isPro={props.isPro}
+            isAnonymous={props.isAnonymous}
+            canEdit={props.canEdit ?? true}
+            canSendTeamMessages={props.canSendTeamMessages ?? true}
+            canShare={shareAllowed()}
+            shareLinksAllowed={props.shareLinksAllowed}
+            shareLinksRefreshSignal={props.shareLinksRefreshSignal}
+            shareModalContent={props.shareModalContent}
+            buildUpgradeCta={props.buildUpgradeCta}
+            buildHelpUpgradeSection={props.buildHelpUpgradeSection}
+            activeFile={props.activeFile}
+            openTabs={props.openTabs}
+            onFileOpen={props.onFileOpen}
+            onFileDoubleClick={props.onFileDoubleClick}
+            onFileDiff={props.onFileDiff}
+            onFileRevert={props.onFileRevert}
+            onFileChange={props.onFileChange}
+            onFileDeleted={props.onFileDeleted}
+            onCommit={props.onCommit}
+            onConversationId={reportConversationId}
+            onActivityClick={props.onActivityClick}
+            onRenderError={props.onRenderError}
+            onProfileClick={props.onProfileClick}
+            currentUserId={props.currentUserId}
+            onReadyToBuild={props.onReadyToBuild}
+            awaitingSandboxBoot={props.awaitingSandboxBoot}
+            onClientAction={props.onClientAction}
+            onTurnComplete={props.onTurnComplete}
+            onLoadingChange={props.onLoadingChange}
+            onNavigatePreview={props.onNavigatePreview}
+            onRegisterPushHandler={props.onRegisterPushHandler}
+            onRegisterHistoryReconcile={props.onRegisterHistoryReconcile}
+            autoSubmitSignal={props.autoSubmitSignal}
+            openSettingsSignal={effectiveSettingsSignal()}
+            modelSelectionSignal={props.modelSelectionSignal}
+            onManageCustomModels={props.onManageCustomModels}
+            openReportSignal={effectiveReportSignal()}
+            openShareSignal={effectiveShareSignal()}
+            initialInputValue={props.initialInputValue}
+            pendingMessage={props.pendingMessage}
+            pendingMessageKey={props.pendingMessageKey}
+            pendingMessageSuppressUser={props.pendingMessageSuppressUser}
+            pendingMessageUserInitiated={props.pendingMessageUserInitiated}
+            userEditedFile={props.userEditedFile}
+            userEditedFileKey={props.userEditedFileKey}
+            gitStatusTick={props.gitStatusTick}
+            discovery={props.hideConversationMenu}
+            userAvatar={props.userAvatar}
+            agentName={props.agentName}
+            productName={props.productName}
+            version={props.version}
+            extraCommands={props.extraCommands}
+            feedbackUrl={props.feedbackUrl}
+            listTests={props.listTests}
+            runTests={props.runTests}
+            watchTestRuns={props.watchTestRuns}
+            nativeTests={props.nativeTests}
+            canRunTests={props.canRunTests}
+            testsAvailable={props.testsAvailable}
+            skipToolCall={props.skipToolCall}
+            hasWorkTrayExtra={workTrayItemCount() > 0}
+            onWorkTrayEl={setWorkTrayEl}
+          />
+        </Show>
+        {props.children}
+      </ChatWorkTrayContext.Provider>
     </div>
   )
 

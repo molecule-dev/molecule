@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte'
+  import { setContext, untrack } from 'svelte'
   import { fromStore } from 'svelte/store'
 
   import type { ConversationSummary } from '@molecule/app-ide-panel-logic/panels'
@@ -7,6 +7,7 @@
   import { useHttpClient, useThemeMode, useTranslation } from '@molecule/app-svelte'
   import { getClassMap } from '@molecule/app-ui'
 
+  import { ChatWorkTrayContext, type ChatWorkTrayHostValue } from '../../context/chat-work-tray.js'
   import { useCoarsePointer, useNarrowViewport } from '../../hooks/useViewport.js'
   import type { ChatPanelProps as ChatPanelPublicProps } from '../../props.js'
   import ChatHeader from './ChatHeader.svelte'
@@ -23,6 +24,25 @@
   const themeMode = fromStore(useThemeMode())
   const narrow = fromStore(useNarrowViewport())
   const coarse = fromStore(useCoarsePointer())
+
+  let workTrayItemCount = $state(0)
+  const workTrayHost: ChatWorkTrayHostValue = $state({
+    trayEl: null,
+    registerItem: () => {
+      untrack(() => {
+        workTrayItemCount += 1
+      })
+      return () => {
+        untrack(() => {
+          workTrayItemCount = Math.max(0, workTrayItemCount - 1)
+        })
+      }
+    },
+  })
+  const setWorkTrayEl = (el: HTMLElement | null): void => {
+    workTrayHost.trayEl = el
+  }
+  setContext(ChatWorkTrayContext, workTrayHost)
 
   const storageKey = $derived(chatConversationStorageKey(props.projectId))
   // Read once, the way React reads its storage-backed state initializer.
@@ -405,6 +425,12 @@
     get skipToolCall() {
       return props.skipToolCall
     },
+    get hasWorkTrayExtra() {
+      return workTrayItemCount > 0
+    },
+    get onWorkTrayEl() {
+      return setWorkTrayEl
+    },
   }
 
   /** The header section's context. */
@@ -475,4 +501,4 @@
 {/if}
 {#key chatKey}
   <ChatInner {...innerProps} />
-{/key}
+{/key}{#if typeof props.children === 'function'}{@render props.children?.()}{:else if props.children !== undefined && props.children !== null}{props.children}{/if}

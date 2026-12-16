@@ -32,6 +32,7 @@ import {
   ElementRef,
   inject,
   InjectionToken,
+  type Signal,
   signal,
   type WritableSignal,
 } from '@angular/core'
@@ -40,6 +41,26 @@ import { useThemeMode } from '@molecule/app-angular'
 import { styleText } from '@molecule/app-ui-angular'
 
 import { WorkTrayContext, type WorkTrayValue } from './dock-strip.component.js'
+
+/**
+ * Host context provided by `ChatPanel` so child `<span mol-chat-work-tray-item>`
+ * elements can register themselves (opening the work tray above the composer)
+ * and portal their chips directly into the tray's chip row.
+ */
+export interface ChatWorkTrayHostValue {
+  /** Mount container inside {@link WorkCard}'s chip row while visible, else `null`. */
+  trayEl: Signal<HTMLElement | null>
+  /** Whether the enclosing `ChatPanel` is active (has a `projectId`). */
+  active: Signal<boolean>
+  /** Registers one mounted item; returns the cleanup unregister callback. */
+  registerItem: () => () => void
+}
+
+/** Provided by `ChatPanel`; `null` outside a `ChatPanel`. */
+export const ChatWorkTrayContext = new InjectionToken<ChatWorkTrayHostValue | null>(
+  'WorkCard.ChatWorkTrayContext',
+  { factory: () => null },
+)
 
 /** The frame surface React's style attribute carries, per theme mode. */
 const SURFACE = {

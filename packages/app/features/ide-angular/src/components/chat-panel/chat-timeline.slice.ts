@@ -447,6 +447,7 @@ export class ChatTimeline implements ChatTimelineSlice {
       backgroundTasks: this.state.slice(ChatChat).backgroundTasks(),
       showTests: this.showTests(),
       showFiles: this.showFiles(),
+      showExtraWork: this.state.props().hasWorkTrayExtra,
     })
   })
 

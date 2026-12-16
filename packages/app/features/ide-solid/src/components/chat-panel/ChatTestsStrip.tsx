@@ -12,7 +12,7 @@
  */
 
 import type { JSX } from 'solid-js'
-import { createMemo, Show } from 'solid-js'
+import { createMemo, onCleanup, Show } from 'solid-js'
 
 import { isAutoCommitEnabled } from '@molecule/app-ide-panel-logic'
 
@@ -24,6 +24,19 @@ import { TestStatusBar } from '../../parts/TestStatusBar.jsx'
 import { WorkCard } from '../../parts/WorkCard.jsx'
 import type { ChatInnerCtx } from './context.js'
 import type { PendingFileEntry } from './create-chat-git.js'
+
+/**
+ * Inline portal host inside `WorkCard`'s chip row when one or more
+ * `<ChatWorkTrayItem>` children are mounted. Clears the callback ref to `null`
+ * on unmount (matching React's callback-ref cleanup semantics).
+ *
+ * @param props - Callback receiving the span element on mount and `null` on unmount.
+ * @returns The `display: contents` portal host span.
+ */
+function WorkTraySlot(props: { onEl?: (el: HTMLElement | null) => void }): JSX.Element {
+  onCleanup(() => props.onEl?.(null))
+  return <span ref={(el) => props.onEl?.(el)} style={{ display: 'contents' }} />
+}
 
 /** Props for {@link ChatTestsStrip}. */
 export interface ChatTestsStripProps {
@@ -327,6 +340,9 @@ export function ChatTestsStrip(props: ChatTestsStripProps): JSX.Element {
           >
             {(native) => native().renderStatus(() => ctx.renderHandlers.stableOpenTestsBrowser(''))}
           </Show>
+        </Show>
+        <Show when={ctx.props.hasWorkTrayExtra}>
+          <WorkTraySlot onEl={ctx.props.onWorkTrayEl} />
         </Show>
         {/* Commit bar — anchored above the textarea, hidden entirely for a
             read-only viewer (committing is editor work). */}

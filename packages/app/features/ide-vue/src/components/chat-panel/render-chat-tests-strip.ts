@@ -275,6 +275,14 @@ export function renderChatTestsStrip(ctx: ChatCtx): VNodeChild {
               onStop: testsRun.running && !testsRun.external ? ctx.tests.cancelTestsRun : undefined,
             })
         : null,
+      ctx.props.hasWorkTrayExtra
+        ? h('span', {
+            ref: (el: unknown) => {
+              ctx.props.onWorkTrayEl?.(el instanceof HTMLElement ? el : null)
+            },
+            style: { display: 'contents' },
+          })
+        : null,
       // Commit bar — anchored above the textarea. Hidden entirely for a
       // read-only VIEWER: committing/reverting is editor work, so the bar is a
       // dead control for them.

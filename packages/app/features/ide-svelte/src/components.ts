@@ -11,6 +11,7 @@
 export { default as ActivityCard } from './components/ActivityCard.svelte'
 export { default as ChatPanel } from './components/ChatPanel.svelte'
 export { default as ChatTimestamp } from './components/ChatTimestamp.svelte'
+export { default as ChatWorkTrayItem } from './components/ChatWorkTrayItem.svelte'
 export { default as CommandPalette } from './components/CommandPalette.svelte'
 export { default as DeviceFrameSelector } from './components/DeviceFrameSelector.svelte'
 export { default as EditorPanel } from './components/EditorPanel.svelte'

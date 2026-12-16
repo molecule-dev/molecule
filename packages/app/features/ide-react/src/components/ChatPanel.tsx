@@ -259,7 +259,7 @@ import { StreamingIndicator } from './StreamingIndicator.js'
 import { TestsCard } from './TestsCard.js'
 import { TestStatusBar } from './TestStatusBar.js'
 import { TipCard } from './TipCard.js'
-import { WorkCard } from './WorkCard.js'
+import { ChatWorkTrayContext, WorkCard } from './WorkCard.js'
 
 // The row components now live in ./chat-panel/; re-export these two so this
 // module's surface (and every importer of them here) is unchanged.
@@ -414,6 +414,10 @@ export interface ChatInnerProps {
   testsAvailable?: boolean
   /** Skips the executor's running tool call — see {@link ChatPanelProps.skipToolCall}. */
   skipToolCall?: ChatPanelProps['skipToolCall']
+  /** Whether one or more `<ChatWorkTrayItem>` children are mounted on the parent `ChatPanel`. */
+  hasWorkTrayExtra?: boolean
+  /** Callback ref receiving the inline portal host inside `WorkCard` when `hasWorkTrayExtra` is true. */
+  onWorkTrayEl?: (el: HTMLElement | null) => void
 }
 
 /**
@@ -485,6 +489,8 @@ function ChatInner({
   canRunTests,
   testsAvailable,
   skipToolCall,
+  hasWorkTrayExtra,
+  onWorkTrayEl,
   // feedbackUrl: prop kept for back-compat (callers still pass it), but no longer
   // consumed here — its only use was the command-menu footer link removed in P3-21.
 }: ChatInnerProps): JSX.Element {
@@ -5167,6 +5173,7 @@ function ChatInner({
     backgroundTasks,
     showTests,
     showFiles,
+    showExtraWork: hasWorkTrayExtra,
   })
 
   // #endregion chat:timeline
@@ -8161,6 +8168,7 @@ function ChatInner({
                   onStop={testsRun.running && !testsRun.external ? cancelTestsRun : undefined}
                 />
               ))}
+            {hasWorkTrayExtra && <span ref={onWorkTrayEl} style={{ display: 'contents' }} />}
             {/* Commit bar — anchored above the textarea (hidden when a popup menu is open).
             Hidden entirely for a read-only VIEWER: committing/reverting is editor work,
             so the bar is a dead control for them. */}
@@ -9131,6 +9139,17 @@ function ProjectChatPanel({
   // undefined` is the switch — `null` is a valid controlled "no conversation".
   const isConversationControlled = controlledConversationId !== undefined
 
+  const [workTrayEl, setWorkTrayEl] = useState<HTMLElement | null>(null)
+  const [workTrayItemCount, setWorkTrayItemCount] = useState(0)
+  const registerWorkTrayItem = useCallback(() => {
+    setWorkTrayItemCount((count) => count + 1)
+    return () => setWorkTrayItemCount((count) => Math.max(0, count - 1))
+  }, [])
+  const workTrayHostValue = useMemo(
+    () => ({ trayEl: workTrayEl, registerItem: registerWorkTrayItem }),
+    [workTrayEl, registerWorkTrayItem],
+  )
+
   const storageKey = chatConversationStorageKey(projectId)
   const [internalActiveConversationId, setActiveConversationId] = useState<string | null>(() => {
     try {
@@ -9546,74 +9565,78 @@ function ProjectChatPanel({
       )}
 
       {/* ── Chat inner — remounts on conversation switch ── */}
-      <ChatInner
-        key={chatKey}
-        projectId={projectId}
-        endpoint={chatEndpoint}
-        initialMessage={initialMessage}
-        onInitialMessageSent={onInitialMessageSent}
-        isPro={isPro}
-        isAnonymous={isAnonymous}
-        canEdit={canEdit}
-        canSendTeamMessages={canSendTeamMessages}
-        canShare={shareAllowed}
-        shareLinksAllowed={shareLinksAllowed}
-        shareLinksRefreshSignal={shareLinksRefreshSignal}
-        shareModalContent={shareModalContent}
-        buildUpgradeCta={buildUpgradeCta}
-        buildHelpUpgradeSection={buildHelpUpgradeSection}
-        activeFile={activeFile}
-        openTabs={openTabs}
-        onFileOpen={onFileOpen}
-        onFileDoubleClick={onFileDoubleClick}
-        onFileDiff={onFileDiff}
-        onFileRevert={onFileRevert}
-        onFileChange={onFileChange}
-        onFileDeleted={onFileDeleted}
-        onCommit={onCommit}
-        onConversationId={reportConversationId}
-        onActivityClick={onActivityClick}
-        onRenderError={onRenderError}
-        onProfileClick={onProfileClick}
-        currentUserId={currentUserId}
-        onReadyToBuild={onReadyToBuild}
-        awaitingSandboxBoot={awaitingSandboxBoot}
-        onClientAction={onClientAction}
-        onTurnComplete={onTurnComplete}
-        onLoadingChange={onLoadingChange}
-        onNavigatePreview={onNavigatePreview}
-        onRegisterPushHandler={onRegisterPushHandler}
-        onRegisterHistoryReconcile={onRegisterHistoryReconcile}
-        autoSubmitSignal={autoSubmitSignal}
-        openSettingsSignal={effectiveSettingsSignal}
-        modelSelectionSignal={modelSelectionSignal}
-        onManageCustomModels={onManageCustomModels}
-        openReportSignal={effectiveReportSignal}
-        openShareSignal={effectiveShareSignal}
-        initialInputValue={initialInputValue}
-        pendingMessage={pendingMessage}
-        pendingMessageKey={pendingMessageKey}
-        pendingMessageSuppressUser={pendingMessageSuppressUser}
-        pendingMessageUserInitiated={pendingMessageUserInitiated}
-        userEditedFile={userEditedFile}
-        userEditedFileKey={userEditedFileKey}
-        gitStatusTick={gitStatusTick}
-        discovery={hideConversationMenu}
-        userAvatar={userAvatar}
-        agentName={agentName}
-        productName={productName}
-        version={version}
-        extraCommands={extraCommands}
-        feedbackUrl={feedbackUrl}
-        listTests={listTests}
-        runTests={runTests}
-        watchTestRuns={watchTestRuns}
-        nativeTests={nativeTests}
-        canRunTests={canRunTests}
-        testsAvailable={testsAvailable}
-        skipToolCall={skipToolCall}
-      />
-      {children}
+      <ChatWorkTrayContext.Provider value={workTrayHostValue}>
+        <ChatInner
+          key={chatKey}
+          projectId={projectId}
+          endpoint={chatEndpoint}
+          initialMessage={initialMessage}
+          onInitialMessageSent={onInitialMessageSent}
+          isPro={isPro}
+          isAnonymous={isAnonymous}
+          canEdit={canEdit}
+          canSendTeamMessages={canSendTeamMessages}
+          canShare={shareAllowed}
+          shareLinksAllowed={shareLinksAllowed}
+          shareLinksRefreshSignal={shareLinksRefreshSignal}
+          shareModalContent={shareModalContent}
+          buildUpgradeCta={buildUpgradeCta}
+          buildHelpUpgradeSection={buildHelpUpgradeSection}
+          activeFile={activeFile}
+          openTabs={openTabs}
+          onFileOpen={onFileOpen}
+          onFileDoubleClick={onFileDoubleClick}
+          onFileDiff={onFileDiff}
+          onFileRevert={onFileRevert}
+          onFileChange={onFileChange}
+          onFileDeleted={onFileDeleted}
+          onCommit={onCommit}
+          onConversationId={reportConversationId}
+          onActivityClick={onActivityClick}
+          onRenderError={onRenderError}
+          onProfileClick={onProfileClick}
+          currentUserId={currentUserId}
+          onReadyToBuild={onReadyToBuild}
+          awaitingSandboxBoot={awaitingSandboxBoot}
+          onClientAction={onClientAction}
+          onTurnComplete={onTurnComplete}
+          onLoadingChange={onLoadingChange}
+          onNavigatePreview={onNavigatePreview}
+          onRegisterPushHandler={onRegisterPushHandler}
+          onRegisterHistoryReconcile={onRegisterHistoryReconcile}
+          autoSubmitSignal={autoSubmitSignal}
+          openSettingsSignal={effectiveSettingsSignal}
+          modelSelectionSignal={modelSelectionSignal}
+          onManageCustomModels={onManageCustomModels}
+          openReportSignal={effectiveReportSignal}
+          openShareSignal={effectiveShareSignal}
+          initialInputValue={initialInputValue}
+          pendingMessage={pendingMessage}
+          pendingMessageKey={pendingMessageKey}
+          pendingMessageSuppressUser={pendingMessageSuppressUser}
+          pendingMessageUserInitiated={pendingMessageUserInitiated}
+          userEditedFile={userEditedFile}
+          userEditedFileKey={userEditedFileKey}
+          gitStatusTick={gitStatusTick}
+          discovery={hideConversationMenu}
+          userAvatar={userAvatar}
+          agentName={agentName}
+          productName={productName}
+          version={version}
+          extraCommands={extraCommands}
+          feedbackUrl={feedbackUrl}
+          listTests={listTests}
+          runTests={runTests}
+          watchTestRuns={watchTestRuns}
+          nativeTests={nativeTests}
+          canRunTests={canRunTests}
+          testsAvailable={testsAvailable}
+          skipToolCall={skipToolCall}
+          hasWorkTrayExtra={workTrayItemCount > 0}
+          onWorkTrayEl={setWorkTrayEl}
+        />
+        {children}
+      </ChatWorkTrayContext.Provider>
     </div>
   )
 }

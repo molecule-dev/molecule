@@ -31,11 +31,13 @@ import {
   type AfterViewInit,
   Component,
   inject,
+  InjectionToken,
   Injector,
   type OnChanges,
   type OnInit,
   runInInjectionContext,
   signal,
+  type WritableSignal,
 } from '@angular/core'
 
 import { DEFAULT_AGENT_NAME, DEFAULT_PRODUCT_NAME } from '@molecule/app-ai-chat'
@@ -45,9 +47,25 @@ import type { ConversationSummary } from '@molecule/app-ide-panel-logic/panels'
 import { chatConversationStorageKey } from '@molecule/app-ide-panel-logic/panels'
 import { getClassMap } from '@molecule/app-ui'
 
+import { ChatWorkTrayContext, type ChatWorkTrayHostValue } from '../parts/work-card.component.js'
 import { ChatHeader } from './chat-panel/chat-header.component.js'
 import { ChatInner } from './chat-panel/chat-inner.component.js'
 import type { ChatInnerProps, ChatNativeTests } from './chat-panel/chat-inner-state.js'
+
+/** Internal writable host state backing {@link ChatWorkTrayContext}. */
+interface WorkTrayHostState {
+  /** Mount container inside `WorkCard`'s chip row while visible, else `null`. */
+  trayEl: WritableSignal<HTMLElement | null>
+  /** Whether this `ChatPanel` has a `projectId` (project-less panels render children inline). */
+  active: WritableSignal<boolean>
+  /** Count of currently mounted `<span mol-chat-work-tray-item>` descendants. */
+  itemCount: WritableSignal<number>
+  /** Registers one mounted item; returns the cleanup unregister callback. */
+  registerItem: () => () => void
+}
+
+/** Private token holding the writable work-tray host state for one `ChatPanel`. */
+const WorkTrayHostStateToken = new InjectionToken<WorkTrayHostState>('ChatPanel.WorkTrayHostState')
 
 /**
  * React's `ChatPanelProps`: the outer panel's props, in React's names and
@@ -55,7 +73,10 @@ import type { ChatInnerProps, ChatNativeTests } from './chat-panel/chat-inner-st
  * `/projects/:projectId/chat` when it is missing) plus the outer-only
  * conversation-control and modal props.
  */
-export type ChatPanelProps = Omit<ChatInnerProps, 'endpoint' | 'projectId'> & {
+export type ChatPanelProps = Omit<
+  ChatInnerProps,
+  'endpoint' | 'projectId' | 'hasWorkTrayExtra' | 'onWorkTrayEl'
+> & {
   /** Project whose chat is shown alongside the projected content. */
   projectId?: string
   /** Content projected into the component. */
@@ -95,6 +116,32 @@ export type ChatPanelProps = Omit<ChatInnerProps, 'endpoint' | 'projectId'> & {
   selector: 'div[mol-chat-panel]',
   standalone: true,
   imports: [ChatHeader, ChatInner],
+  providers: [
+    {
+      provide: WorkTrayHostStateToken,
+      useFactory: (): WorkTrayHostState => {
+        const itemCount = signal(0)
+        return {
+          trayEl: signal<HTMLElement | null>(null),
+          active: signal(false),
+          itemCount,
+          registerItem: (): (() => void) => {
+            itemCount.update((count) => count + 1)
+            return () => itemCount.update((count) => Math.max(0, count - 1))
+          },
+        }
+      },
+    },
+    {
+      provide: ChatWorkTrayContext,
+      useFactory: (state: WorkTrayHostState): ChatWorkTrayHostValue => ({
+        trayEl: state.trayEl.asReadonly(),
+        active: state.active.asReadonly(),
+        registerItem: state.registerItem,
+      }),
+      deps: [WorkTrayHostStateToken],
+    },
+  ],
   inputs: [
     'projectId',
     'endpoint',
@@ -171,7 +218,7 @@ export type ChatPanelProps = Omit<ChatInnerProps, 'endpoint' | 'projectId'> & {
     '[class]': 'rootClass()',
   },
   // prettier-ignore
-  template: `@if (projectId != null) {@if (renderConversationHeader !== false && !hideConversationMenu) {<div mol-chat-header [conversations]="conversations()" [filteredConversations]="filteredConvs()" [activeConversationId]="activeConversationId()" [showDropdown]="showDropdown()" [convSearch]="convSearch()" [canEdit]="canEditAllowed()" [shareAllowed]="shareAllowed()" [onToggle]="handleToggleDropdown" [onNewChat]="handleNewChat" [onSelect]="handleSelectConversation" [onSearch]="handleConvSearch" [onOpenShare]="bumpShareSignal" [onOpenReport]="bumpReportSignal" [onOpenSettings]="bumpSettingsSignal" [onClose]="closeDropdown"></div>}@for (k of [activeChatKey()]; track k) {<div mol-chat-inner [projectId]="projectId" [endpoint]="chatEndpoint()" [initialMessage]="initialMessage" [onInitialMessageSent]="onInitialMessageSent" [isPro]="isPro" [isAnonymous]="isAnonymous" [canEdit]="canEditAllowed()" [canSendTeamMessages]="canSendTeamMessagesAllowed()" [canShare]="shareAllowed()" [shareLinksAllowed]="shareLinksAllowed" [shareLinksRefreshSignal]="shareLinksRefreshSignal" [shareModalContent]="shareModalContent" [buildUpgradeCta]="buildUpgradeCta" [buildHelpUpgradeSection]="buildHelpUpgradeSection" [activeFile]="activeFile" [openTabs]="openTabs" [onFileOpen]="onFileOpen" [onFileDoubleClick]="onFileDoubleClick" [onFileDiff]="onFileDiff" [onFileRevert]="onFileRevert" [onFileChange]="onFileChange" [onFileDeleted]="onFileDeleted" [onCommit]="onCommit" [onConversationId]="reportConversationId" [onActivityClick]="onActivityClick" [onRenderError]="onRenderError" [onProfileClick]="onProfileClick" [currentUserId]="currentUserId" [onReadyToBuild]="onReadyToBuild" [awaitingSandboxBoot]="awaitingSandboxBoot" [onClientAction]="onClientAction" [onTurnComplete]="onTurnComplete" [onLoadingChange]="onLoadingChange" [onNavigatePreview]="onNavigatePreview" [onRegisterPushHandler]="onRegisterPushHandler" [onRegisterHistoryReconcile]="onRegisterHistoryReconcile" [autoSubmitSignal]="autoSubmitSignal" [openSettingsSignal]="effectiveSettingsSignal()" [onManageCustomModels]="onManageCustomModels" [modelSelectionSignal]="modelSelectionSignal" [openReportSignal]="effectiveReportSignal()" [openShareSignal]="effectiveShareSignal()" [initialInputValue]="initialInputValue" [pendingMessage]="pendingMessage" [pendingMessageKey]="pendingMessageKey" [pendingMessageSuppressUser]="pendingMessageSuppressUser" [pendingMessageUserInitiated]="pendingMessageUserInitiated" [userEditedFile]="userEditedFile" [userEditedFileKey]="userEditedFileKey" [gitStatusTick]="gitStatusTick" [discovery]="hideConversationMenu" [userAvatar]="userAvatar" [agentName]="agentNameResolved()" [productName]="productNameResolved()" [version]="version" [extraCommands]="extraCommands" [feedbackUrl]="feedbackUrl" [listTests]="listTests" [runTests]="runTests" [watchTestRuns]="watchTestRuns" [nativeTests]="nativeTests" [canRunTests]="canRunTests" [testsAvailable]="testsAvailable" [skipToolCall]="skipToolCall"></div>}}<ng-content></ng-content>`,
+  template: `@if (projectId != null) {@if (renderConversationHeader !== false && !hideConversationMenu) {<div mol-chat-header [conversations]="conversations()" [filteredConversations]="filteredConvs()" [activeConversationId]="activeConversationId()" [showDropdown]="showDropdown()" [convSearch]="convSearch()" [canEdit]="canEditAllowed()" [shareAllowed]="shareAllowed()" [onToggle]="handleToggleDropdown" [onNewChat]="handleNewChat" [onSelect]="handleSelectConversation" [onSearch]="handleConvSearch" [onOpenShare]="bumpShareSignal" [onOpenReport]="bumpReportSignal" [onOpenSettings]="bumpSettingsSignal" [onClose]="closeDropdown"></div>}@for (k of [activeChatKey()]; track k) {<div mol-chat-inner [projectId]="projectId" [endpoint]="chatEndpoint()" [initialMessage]="initialMessage" [onInitialMessageSent]="onInitialMessageSent" [isPro]="isPro" [isAnonymous]="isAnonymous" [canEdit]="canEditAllowed()" [canSendTeamMessages]="canSendTeamMessagesAllowed()" [canShare]="shareAllowed()" [shareLinksAllowed]="shareLinksAllowed" [shareLinksRefreshSignal]="shareLinksRefreshSignal" [shareModalContent]="shareModalContent" [buildUpgradeCta]="buildUpgradeCta" [buildHelpUpgradeSection]="buildHelpUpgradeSection" [activeFile]="activeFile" [openTabs]="openTabs" [onFileOpen]="onFileOpen" [onFileDoubleClick]="onFileDoubleClick" [onFileDiff]="onFileDiff" [onFileRevert]="onFileRevert" [onFileChange]="onFileChange" [onFileDeleted]="onFileDeleted" [onCommit]="onCommit" [onConversationId]="reportConversationId" [onActivityClick]="onActivityClick" [onRenderError]="onRenderError" [onProfileClick]="onProfileClick" [currentUserId]="currentUserId" [onReadyToBuild]="onReadyToBuild" [awaitingSandboxBoot]="awaitingSandboxBoot" [onClientAction]="onClientAction" [onTurnComplete]="onTurnComplete" [onLoadingChange]="onLoadingChange" [onNavigatePreview]="onNavigatePreview" [onRegisterPushHandler]="onRegisterPushHandler" [onRegisterHistoryReconcile]="onRegisterHistoryReconcile" [autoSubmitSignal]="autoSubmitSignal" [openSettingsSignal]="effectiveSettingsSignal()" [onManageCustomModels]="onManageCustomModels" [modelSelectionSignal]="modelSelectionSignal" [openReportSignal]="effectiveReportSignal()" [openShareSignal]="effectiveShareSignal()" [initialInputValue]="initialInputValue" [pendingMessage]="pendingMessage" [pendingMessageKey]="pendingMessageKey" [pendingMessageSuppressUser]="pendingMessageSuppressUser" [pendingMessageUserInitiated]="pendingMessageUserInitiated" [userEditedFile]="userEditedFile" [userEditedFileKey]="userEditedFileKey" [gitStatusTick]="gitStatusTick" [discovery]="hideConversationMenu" [userAvatar]="userAvatar" [agentName]="agentNameResolved()" [productName]="productNameResolved()" [version]="version" [extraCommands]="extraCommands" [feedbackUrl]="feedbackUrl" [listTests]="listTests" [runTests]="runTests" [watchTestRuns]="watchTestRuns" [nativeTests]="nativeTests" [canRunTests]="canRunTests" [testsAvailable]="testsAvailable" [skipToolCall]="skipToolCall" [hasWorkTrayExtra]="hasWorkTrayExtra()" [onWorkTrayEl]="setWorkTrayEl"></div>}}<ng-content></ng-content>`,
 })
 export class ChatPanel implements OnInit, OnChanges, AfterViewInit {
   /** The project the conversation belongs to. */
@@ -422,12 +469,26 @@ export class ChatPanel implements OnInit, OnChanges, AfterViewInit {
   /** The header's open-share counter (host-controlled prop wins). */
   private readonly internalOpenShareSignal = signal(0)
 
+  /** The work-tray host state shared with child `<span mol-chat-work-tray-item>` elements. */
+  private readonly workTrayHost = inject(WorkTrayHostStateToken)
+
+  /** Callback passed to `ChatInner` receiving the `WorkCard` portal span (or `null`). */
+  protected readonly setWorkTrayEl = (el: HTMLElement | null): void => {
+    this.workTrayHost.trayEl.set(el)
+  }
+
+  /** Whether one or more `<span mol-chat-work-tray-item>` children are mounted. */
+  protected hasWorkTrayExtra(): boolean {
+    return this.workTrayHost.itemCount() > 0
+  }
+
   /**
    * Seeds the uncontrolled state from `localStorage` (React's `useState`
    * initializers): the saved conversation id, then the remount key derived
    * from the same key.
    */
   ngOnInit(): void {
+    this.workTrayHost.active.set(this.projectId != null)
     this.restoreConversation()
   }
 
@@ -460,6 +521,7 @@ export class ChatPanel implements OnInit, OnChanges, AfterViewInit {
    */
   ngOnChanges(changes: SimpleChanges): void {
     const project = changes['projectId']
+    if (project) this.workTrayHost.active.set(this.projectId != null)
     if (!project || project.firstChange || project.previousValue === project.currentValue) return
     if (project.previousValue == null && this.projectId != null) this.restoreConversation()
     if (this.renderConversationHeader === false) return

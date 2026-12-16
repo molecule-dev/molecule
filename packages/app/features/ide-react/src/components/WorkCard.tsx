@@ -1,9 +1,71 @@
 import type { JSX, ReactNode } from 'react'
-import { useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 import { useThemeMode } from '@molecule/app-react'
+import { getClassMap } from '@molecule/app-ui'
 
 import { WorkTrayContext } from './DockStrip.js'
+
+/**
+ * Host context provided by `ChatPanel` so child `<ChatWorkTrayItem>` elements
+ * can register themselves (opening the work tray above the composer) and portal
+ * their chips directly into the tray's chip row.
+ */
+export interface ChatWorkTrayHostValue {
+  /** Mount container inside {@link WorkCard}'s chip row while visible, else `null`. */
+  trayEl: HTMLElement | null
+  /** Registers one mounted item; returns the cleanup unregister callback. */
+  registerItem: () => () => void
+}
+
+/** Provided by `ChatPanel`; `null` outside a `ChatPanel`. */
+export const ChatWorkTrayContext = createContext<ChatWorkTrayHostValue | null>(null)
+
+/** Props for {@link ChatWorkTrayItem}. */
+export interface ChatWorkTrayItemProps {
+  /** Chip or status control rendered inside the chat work tray above the composer. */
+  children?: ReactNode
+  /** Additional classes applied to the item wrapper. */
+  className?: string
+}
+
+/**
+ * Composable child of `ChatPanel` that places a custom chip or control inside
+ * the composer's work tray (`WorkCard`), beside the plan, background-task,
+ * tests, and commit strips. Automatically opens the tray when mounted and hides
+ * when a composer popup menu is open. Outside a `ChatPanel`, renders inline.
+ *
+ * @param props - Component props.
+ * @returns The portaled work-tray item, or `null` while the tray is hidden.
+ */
+export function ChatWorkTrayItem({
+  children,
+  className,
+}: ChatWorkTrayItemProps = {}): JSX.Element | null {
+  const cm = getClassMap()
+  const host = useContext(ChatWorkTrayContext)
+  const registerItem = host?.registerItem
+
+  useEffect(() => {
+    if (!registerItem) return
+    return registerItem()
+  }, [registerItem])
+
+  const content = (
+    <span
+      data-mol-id="chat-work-tray-item"
+      className={cm.cn(className) || undefined}
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+    >
+      {children}
+    </span>
+  )
+
+  if (!host) return content
+  if (!host.trayEl) return null
+  return createPortal(content, host.trayEl)
+}
 
 /**
  * The work tray: one full-width row of chips — plan, background tasks, tests,

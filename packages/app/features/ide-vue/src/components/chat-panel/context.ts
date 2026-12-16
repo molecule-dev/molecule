@@ -300,6 +300,10 @@ export interface ChatInnerProps {
   testsAvailable?: boolean
   /** Skips the executor's in-flight tool call. */
   skipToolCall?: SkipToolCallHandler
+  /** Whether one or more `<ChatWorkTrayItem>` children are mounted on the parent `ChatPanel`. */
+  hasWorkTrayExtra?: boolean
+  /** Callback ref receiving the inline portal host inside `WorkCard` when `hasWorkTrayExtra` is true. */
+  onWorkTrayEl?: (el: HTMLElement | null) => void
 }
 
 /** The context every inner slice and section reads. */

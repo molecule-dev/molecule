@@ -21,7 +21,15 @@
  */
 
 import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common'
-import { Component, ElementRef, inject, TemplateRef, type Type } from '@angular/core'
+import {
+  Component,
+  ElementRef,
+  inject,
+  type OnDestroy,
+  TemplateRef,
+  type Type,
+  ViewChild,
+} from '@angular/core'
 
 import type { BackgroundTaskState } from '@molecule/app-ai-chat'
 import {
@@ -85,6 +93,8 @@ const s = {
   }),
   /** Single-line label span inside the commit button. */
   commitLabel: styleText({ whiteSpace: 'nowrap' }),
+  /** Inline portal host inside `WorkCard` for `<span mol-chat-work-tray-item>` children. */
+  workTrayHost: styleText({ display: 'contents' }),
 } as const
 
 /**
@@ -120,6 +130,7 @@ const s = {
         <div mol-test-status-bar [run]="testsRun()" [agentName]="agentName()" [tests]="testsList()" [onOpen]="openTestsStable" [onStop]="stopTests()"></div>
       }
     }
+    @if (hasWorkTrayExtra()) {<span #workTrayHost [attr.style]="s.workTrayHost"></span>}
     @if (showFiles()) {
       @if (pendingFiles(); as files) {
       <div mol-dock-strip [molId]="'chat-commit-bar'" [toggleMolId]="'chat-commit-toggle'" [expanded]="commitBarExpanded()" [onToggle]="toggleCommitBar" [hideLabel]="true" [align]="'end'" [splitColor]="autoCommitBadge() ? 'success' : 'primary'" [label]="showChangedFilesLabel()" [actions]="commitActionsTpl">
@@ -151,7 +162,7 @@ const s = {
 }
 <ng-template #commitActionsTpl>@if (autoCommitBadge()) {<div mol-auto-commit-badge [state]="autoCommit()" [label]="commitFileCountLabel()" [disabled]="autoCommitHeld()" [onCommitNow]="commitNow" [inline]="true" [split]="true"></div>} @else {<button type="button" data-mol-id="chat-commit-button" [attr.disabled]="commitBusy() ? '' : null" [class]="commitButtonClass()" [attr.style]="s.commitSplit" (click)="commitClick($event)"><span [class]="cm.textSize('xs')" [attr.style]="s.commitLabel">{{ commitButtonText() }}</span></button>}</ng-template>`,
 })
-export class ChatTestsStrip {
+export class ChatTestsStrip implements OnDestroy {
   /** The shared state, read for the env, the props and the injected slices. */
   private readonly state = inject(ChatInnerState)
 
@@ -186,6 +197,31 @@ export class ChatTestsStrip {
 
   /** The commit bar's constant inline styles. */
   protected readonly s = s
+
+  /** The last portal host element published to `onWorkTrayEl`, if any. */
+  private publishedWorkTrayEl: HTMLElement | null = null
+
+  /** Publishes the `display: contents` portal span to `ChatPanel` on mount and clears on unmount. */
+  @ViewChild('workTrayHost', { read: ElementRef })
+  protected set workTrayHost(ref: ElementRef<HTMLElement> | undefined) {
+    const next = ref?.nativeElement ?? null
+    if (next === this.publishedWorkTrayEl) return
+    this.publishedWorkTrayEl = next
+    this.state.props().onWorkTrayEl?.(next)
+  }
+
+  /** Clears the published portal host if the strip unmounts while mounted. */
+  ngOnDestroy(): void {
+    if (this.publishedWorkTrayEl !== null) {
+      this.publishedWorkTrayEl = null
+      this.state.props().onWorkTrayEl?.(null)
+    }
+  }
+
+  /** Whether one or more `<span mol-chat-work-tray-item>` children are mounted on `ChatPanel`. */
+  protected hasWorkTrayExtra(): boolean {
+    return Boolean(this.state.props().hasWorkTrayExtra)
+  }
 
   /** Whether the work card is shown (popups hide it). */
   protected readonly workVisible = this.timeline.workVisible

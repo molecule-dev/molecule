@@ -18,6 +18,7 @@
   "COMMAND_CATEGORIES",
   "ChatPanel",
   "ChatTimestamp",
+  "ChatWorkTrayItem",
   "CommandPalette",
   "DEFAULT_AUTO_COMMIT_SECONDS",
   "DEFAULT_SEARCH_EXCLUDED_DIRS",

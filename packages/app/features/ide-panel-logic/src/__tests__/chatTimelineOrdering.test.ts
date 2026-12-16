@@ -603,11 +603,16 @@ describe('isWorkVisible', () => {
     expect(isWorkVisible({ ...noWork, showFiles: true })).toBe(true)
   })
 
+  it('is true when extra work-tray items are mounted', () => {
+    expect(isWorkVisible({ ...noWork, showExtraWork: true })).toBe(true)
+  })
+
   it('is hidden while any popup is open, even with work in flight', () => {
     const work = { ...noWork, plan: [{ content: 'step' }] }
     expect(isWorkVisible({ ...work, commandMenu: {} })).toBe(false)
     expect(isWorkVisible({ ...work, modelPicker: {} })).toBe(false)
     expect(isWorkVisible({ ...work, effortPicker: {} })).toBe(false)
     expect(isWorkVisible({ ...work, panelOverlay: 'settings' })).toBe(false)
+    expect(isWorkVisible({ ...noWork, showExtraWork: true, commandMenu: {} })).toBe(false)
   })
 })

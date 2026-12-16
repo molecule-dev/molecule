@@ -223,6 +223,10 @@ export interface ChatInnerProps {
   testsAvailable?: boolean
   /** Skips the executor's running tool call without ending the turn. */
   skipToolCall?: (toolCallId: string) => void | Promise<boolean | void>
+  /** Whether one or more `<span mol-chat-work-tray-item>` children are mounted on the parent `ChatPanel`. */
+  hasWorkTrayExtra?: boolean
+  /** Callback ref receiving the inline portal host inside `WorkCard` when `hasWorkTrayExtra` is true. */
+  onWorkTrayEl?: (el: HTMLElement | null) => void
 }
 
 /**

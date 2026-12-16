@@ -19,6 +19,8 @@
   the same input.
 -->
 <script lang="ts">
+  import { untrack } from 'svelte'
+
   import { isAutoCommitEnabled } from '@molecule/app-ide-panel-logic'
   import { getLogger } from '@molecule/app-logger'
 
@@ -55,6 +57,17 @@
   const testsList = $derived(ctx.tests.testsList)
   const onFileDiff = $derived(ctx.props.onFileDiff)
   const onFileRevert = $derived(ctx.props.onFileRevert)
+
+  let workTraySpan = $state<HTMLSpanElement | null>(null)
+  $effect(() => {
+    const el = workTraySpan
+    const onWorkTrayEl = ctx.props.onWorkTrayEl
+    if (!el || !onWorkTrayEl) return
+    untrack(() => onWorkTrayEl(el))
+    return () => {
+      untrack(() => onWorkTrayEl(null))
+    }
+  })
 
   /** The outer flex container for a changed-file row. */
   const rowContainerStyle =
@@ -153,6 +166,9 @@
           onStop={testsRun.running && !testsRun.external ? ctx.tests.cancelTestsRun : undefined}
         />
       {/if}
+    {/if}
+    {#if ctx.props.hasWorkTrayExtra}
+      <span bind:this={workTraySpan} style="display: contents"></span>
     {/if}
     {#if showFiles && pendingFiles != null}
       {@const showAutoCommitBadge =

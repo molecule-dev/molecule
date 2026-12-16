@@ -393,6 +393,7 @@ export function createChatTimeline(ctx: ChatInnerCtx): ChatTimelineSlice {
       backgroundTasks: ctx.chat.backgroundTasks(),
       showTests: showTests(),
       showFiles: showFiles(),
+      showExtraWork: ctx.props.hasWorkTrayExtra,
     }),
   )
 

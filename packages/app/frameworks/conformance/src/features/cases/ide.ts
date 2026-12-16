@@ -24,6 +24,7 @@ import { backgroundTasksStripCases } from './ide/background-tasks-strip.js'
 import { chatItemBoundaryCases } from './ide/chat-item-boundary.js'
 import { chatPanelCases } from './ide/chat-panel.js'
 import { chatTimestampCases } from './ide/chat-timestamp.js'
+import { chatWorkTrayItemCases } from './ide/chat-work-tray-item.js'
 import { collapsibleUserMessageCases } from './ide/collapsible-user-message.js'
 import { commandPaletteCases } from './ide/command-palette.js'
 import { commitCardItemCases } from './ide/commit-card-item.js'
@@ -106,6 +107,7 @@ export const ideFeature: FeatureCases = {
     chatItemBoundaryCases,
     chatPanelCases,
     chatTimestampCases,
+    chatWorkTrayItemCases,
     collapsibleUserMessageCases,
     commandPaletteCases,
     commitCardItemCases,

@@ -15,12 +15,13 @@
  * @module
  */
 
-import { computed, defineComponent, h, type PropType, type VNodeChild } from 'vue'
+import { computed, defineComponent, h, type PropType, provide, ref, type VNodeChild } from 'vue'
 
 import { getClassMap, type UIClassMap } from '@molecule/app-ui'
 import { useHttpClient, useTranslation } from '@molecule/app-vue'
 
 import { childrenProp, content } from '../composition.js'
+import { ChatWorkTrayContext } from '../context/chat-work-tray.js'
 import { useCoarsePointer, useNarrowViewport } from '../hooks/useViewport.js'
 import { ChatInner } from './chat-panel/ChatInner.js'
 import type { ChatPanelCtx, ChatPanelEnv, ChatPanelProps } from './chat-panel/context.js'
@@ -298,6 +299,22 @@ const ProjectChatPanel = defineComponent({
     const isCoarse = useCoarsePointer()
     const http = useHttpClient()
 
+    const workTrayEl = ref<HTMLElement | null>(null)
+    const workTrayItemCount = ref(0)
+    const registerWorkTrayItem = (): (() => void) => {
+      workTrayItemCount.value += 1
+      return () => {
+        workTrayItemCount.value = Math.max(0, workTrayItemCount.value - 1)
+      }
+    }
+    const setWorkTrayEl = (el: HTMLElement | null): void => {
+      workTrayEl.value = el
+    }
+    provide(ChatWorkTrayContext, {
+      trayEl: workTrayEl,
+      registerItem: registerWorkTrayItem,
+    })
+
     const env: ChatPanelEnv = {
       t,
       cm,
@@ -400,6 +417,8 @@ const ProjectChatPanel = defineComponent({
             canRunTests: props.canRunTests,
             testsAvailable: props.testsAvailable,
             skipToolCall: props.skipToolCall,
+            hasWorkTrayExtra: workTrayItemCount.value > 0,
+            onWorkTrayEl: setWorkTrayEl,
           }),
           ...content(slots.default, props.children),
         ],

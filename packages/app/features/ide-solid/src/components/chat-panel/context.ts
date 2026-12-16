@@ -443,6 +443,10 @@ export interface ChatInnerProps {
   testsAvailable?: boolean
   /** Skips the executor's running tool call. */
   skipToolCall?: ChatPanelProps['skipToolCall']
+  /** Whether one or more `<ChatWorkTrayItem>` children are mounted on the parent `ChatPanel`. */
+  hasWorkTrayExtra?: boolean
+  /** Callback ref receiving the inline portal host inside `WorkCard` when `hasWorkTrayExtra` is true. */
+  onWorkTrayEl?: (el: HTMLElement | null) => void
 }
 
 /**

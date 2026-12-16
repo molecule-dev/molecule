@@ -207,6 +207,8 @@ const ROOT_STYLE = styleText({
     'canRunTests',
     'testsAvailable',
     'skipToolCall',
+    'hasWorkTrayExtra',
+    'onWorkTrayEl',
   ],
   host: {
     '[attr.style]': 'rootStyle',
@@ -410,6 +412,12 @@ export class ChatInner implements OnChanges, AfterViewInit {
 
   /** Skips the executor's running tool call without ending the turn. */
   skipToolCall?: ChatInnerProps['skipToolCall']
+
+  /** Whether one or more `<span mol-chat-work-tray-item>` children are mounted on the parent `ChatPanel`. */
+  hasWorkTrayExtra?: boolean
+
+  /** Callback ref receiving the inline portal host inside `WorkCard` when `hasWorkTrayExtra` is true. */
+  onWorkTrayEl?: (el: HTMLElement | null) => void
 
   /** The root element's inline layout (React's inline style). */
   protected readonly rootStyle = ROOT_STYLE
@@ -673,6 +681,8 @@ export class ChatInner implements OnChanges, AfterViewInit {
       canRunTests: this.canRunTests,
       testsAvailable: this.testsAvailable,
       skipToolCall: this.skipToolCall,
+      hasWorkTrayExtra: this.hasWorkTrayExtra,
+      onWorkTrayEl: this.onWorkTrayEl,
     }
   }
 }

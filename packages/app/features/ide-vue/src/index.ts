@@ -25,6 +25,7 @@
 export * from './components/ActivityCard.js'
 export * from './components/ChatPanel.js'
 export * from './components/ChatTimestamp.js'
+export * from './components/ChatWorkTrayItem.js'
 export * from './components/CommandPalette.js'
 export * from './components/DeviceFrameSelector.js'
 export * from './components/EditorPanel.js'
