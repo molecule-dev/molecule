@@ -2794,13 +2794,14 @@ public sealed class RunPodModelHostingProvider : IModelHostingProvider
     var lastError = "no health response";
     while (clock.GetUtcNow().ToUnixTimeMilliseconds() < deadline)
     {
+      using var probeCts = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+      var rem = deadline - clock.GetUtcNow().ToUnixTimeMilliseconds();
+      var deadlineCapped = rem <= 10_000;
+      probeCts.CancelAfter((int)Math.Max(1, Math.Min(10_000, rem)));
       try
       {
         using var req = new HttpRequestMessage(HttpMethod.Get, $"{url}{spec.HealthPath}");
         req.Headers.TryAddWithoutValidation("authorization", $"Bearer {Key()}");
-        using var probeCts = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-        var rem = deadline - clock.GetUtcNow().ToUnixTimeMilliseconds();
-        probeCts.CancelAfter((int)Math.Max(1, Math.Min(10_000, rem)));
         using var res = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, probeCts.Token);
         if (res.IsSuccessStatusCode)
         {
@@ -2808,6 +2809,10 @@ public sealed class RunPodModelHostingProvider : IModelHostingProvider
           return ToEndpoint(new JsonObject { ["id"] = id, ["name"] = spec.Name }, spec) with { Status = "ready" };
         }
         lastError = $"health {(int)res.StatusCode}";
+      }
+      catch (OperationCanceledException) when (!cancel.IsCancellationRequested && probeCts.IsCancellationRequested && deadlineCapped)
+      {
+        if (lastError == "no health response") lastError = "health request failed";
       }
       catch (Exception) when (!cancel.IsCancellationRequested)
       {

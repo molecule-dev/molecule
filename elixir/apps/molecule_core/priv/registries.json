@@ -113,6 +113,7 @@
       { "name": "fetchTemplate", "arity": 1, "optional": true },
       { "name": "describe", "arity": 1, "optional": true },
       { "name": "find", "arity": 1, "optional": true },
+      { "name": "countActive", "arity": 0, "optional": true },
       { "name": "capacity", "arity": 0, "optional": true },
       { "name": "verifyEgress", "arity": 0, "optional": true }
     ],
