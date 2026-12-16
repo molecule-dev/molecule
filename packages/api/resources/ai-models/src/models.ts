@@ -207,6 +207,17 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   high-or-below effort; Synthase sends neither disabled nor a temperature.
  *   Adaptive thinking only, budget_tokens is the legacy path. Every other
  *   Anthropic price on the pricing page is unchanged.)
+ *   (verified 2026-12-16 — ADDED claude-fable-5-2, released 2026-11-09 and
+ *   listed "Active (latest)" on /docs/en/models/fable-5-2/overview, superseding
+ *   claude-fable-5-1 and repointing claude-fable-5 one hop. Pricing page +
+ *   overview: $8/$40 per MTok (20% below Fable 5.1), 5m cache write $10
+ *   (1.25×), 1h write $16, cache hits $0.20 (0.025× input, same exception as
+ *   fable-5-1), fast mode $16/$80 (cache read $0.40, 5m write $20), web search
+ *   $10/1k. 1M ctx / 128K out, text + image input, reliable knowledge cutoff
+ *   Jun 2026. Adaptive thinking always on, effort low|medium|high|xhigh|max
+ *   default high. Forced tool_choice (any/tool) and sampling params
+ *   (temperature/top_p/top_k) return 400 (rejectsForcedToolChoice +
+ *   rejectsTemperature).)
  * - OpenAI: https://developers.openai.com/api/docs/pricing (GPT-5.6 family GA
  *   2026-07-09; REPRICED 2026-07-30: -luna cut 80% to $0.20/$1.20, -terra cut
  *   20% to $2/$12, -sol unchanged $5/$30; cache read 0.1× input; gpt-5.5/
@@ -482,6 +493,19 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   December 31, 2026. $1.50 starting January 1, 2027." with $0.075 → $0.15
  *   cache reads; 3.1-pro-preview $2/$12, $0.20 up to 200K prompts; search
  *   grounding $14/1k after the shared 5,000/month.)
+ *   (verified 2026-12-16 on https://aistudio.google.com/docs/models/gemini-4-carbon,
+ *   /docs/pricing and /docs/deprecations: ADDED gemini-4-carbon ("Stable",
+ *   released 2026-11-10) and marked gemini-4-argon supersededBy
+ *   gemini-4-carbon (argon shut down 2026-12-15 and routes to carbon). Pricing
+ *   table Standard $4.00/$20.00, implicit cache read $0.20 (explicit caching
+ *   unsupported, no write premium), search grounding $14/1k after the shared
+ *   5,000/month free allowance. Specs: 1,048,576 unified ctx / 65,536 default
+ *   synchronous out (1M via long decode, not requested), text+image+video+audio
+ *   +PDF/document input, function calling + Google Search + code execution +
+ *   URL context, thinking low|medium|high default medium. Knowledge cutoff
+ *   unpublished on Google's page — carried from models.dev 2026-03 lead, same
+ *   policy as argon/neon/hydrogen. Re-checked /docs/deprecations:
+ *   gemini-3.1-pro-preview still reads "No shutdown date announced".)
  * - xAI: https://docs.x.ai/developers/models + /developers/grok-4-7 +
  *   /developers/model-capabilities/text/reasoning (re-read 2026-09-30:
  *   grok-4.7 flagship: $2/$6, cached $0.50, 500K ctx, ≥200K prompts bill 2× —
@@ -683,7 +707,8 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   omits it. DECLINED — see the DO NOT ADD block above the MiniMax entries.
  *   M4, M3.1-Flash and M3 are unchanged on the price page (M3 sits under
  *   "Legacy Models" at $0.30/$1.20/$0.06), and web search is still $0.01 /
- *   request.)
+ *   request. Re-probed MiniMax-M4-Highspeed live 2026-12-16: still 400
+ *   "invalid params, unknown model 'MiniMax-M4-Highspeed' (2013)".)
  * - Alibaba: https://www.alibabacloud.com/help/en/model-studio/deep-thinking
  *   (qwen3.8-max GA'd 2026-08-03 on the pay-as-you-go international API and is
  *   IN the catalog — verified 2026-08-04: flat $2/$6 per MTok on
@@ -861,6 +886,22 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   by 2026-11-27 and nothing since contradicts them. Its read is now $0.071
  *   (was $0.075, the Singapore International hit) and its write $1.767 is the
  *   printed figure, not only 125% of input. models.dev agrees on both.)
+ *   (verified 2026-12-16 on https://www.alibabacloud.com/help/en/model-studio/
+ *   qwen4-35b-a3b, /model-pricing and api.deepinfra.com/models/Qwen/Qwen4-35B-A3B:
+ *   ADDED qwen4-35b-a3b (released 2026-12-04, 35B/3B sparse MoE, 1M ctx, 128K
+ *   non-thinking / 256K thinking out, text+image+video in, hybrid thinking).
+ *   Native card = US (Virginia) Global scope ($0.057/$0.339, cache read $0.003,
+ *   explicit 5m cache write $0.071; models.dev mirrors Singapore International
+ *   $0.06/$0.36/$0.003/$0.075 — recorded as a verified pair in
+ *   KNOWN_DIVERGENCES). US re-host = DeepInfra Qwen/Qwen4-35B-A3B ($0.06/$0.36,
+ *   cache read 5% = $0.003, not deprecated), mapped in ALIBABA_US_MODEL_MAP.
+ *   Also probed third-party Alibaba candidates live on dashscope-us.aliyuncs.com
+ *   (our Global-scope endpoint): kimi-k3.1-pro-prime,
+ *   mindlab/macaron-v1.1-coding-venti, mindlab/macaron-v1.1-venti and
+ *   mindlab/macaron-v1.1-venti-pro all return 404 "Model not exist."
+ *   (model_not_found; MindLab models are Singapore International-only on
+ *   model-pricing and kimi-k3.1-pro-prime is absent). DECLINED — see DO NOT ADD
+ *   note above the Alibaba entries.)
  * - Zhipu: https://docs.z.ai/guides/overview/pricing + docs.z.ai/guides/llm/
  *   glm-5.3 (verified 2026-08-26: glm-5.3 shipped 2026-08-14 and IS in the
  *   catalog — $1.40/$4.40, cached $0.26, i.e. glm-5.2's card unchanged, 1M ctx,
@@ -941,6 +982,50 @@ export const MODELS: readonly ModelDefinition[] = [
   // deprecated on the 4.6 family. Only Haiku 4.5 still uses budget_tokens.
   // ---------------------------------------------------------------------------
   {
+    id: 'claude-fable-5-2',
+    provider: 'anthropic',
+    // temperature / top_p / top_k → 400 (model overview "Good to know",
+    // verified 2026-12-16); callers omit it (request-shape.ts temperatureParam).
+    rejectsTemperature: true,
+    label: 'Claude Fable 5.2',
+    description: 'Most capable Anthropic — frontier reasoning & long-horizon agents',
+    // Fast mode (Claude API): $16/$80 per MTok (2× standard; pricing page
+    // fast-mode table, verified 2026-12-16). Cache multipliers stack on the
+    // fast input rate: read 0.025× ($0.40), 5m write 1.25× ($20).
+    fastPricing: {
+      inputPricePerMTok: 16,
+      outputPricePerMTok: 80,
+      cacheReadPricePerMTok: 0.4,
+      cacheWritePricePerMTok: 20,
+    },
+    contextWindow: 1_000_000,
+    maxOutputTokens: 128_000,
+    supportsThinking: true,
+    thinkingBudgetTokens: 16_000,
+    thinkingConfigurable: true,
+    supportedEffortLevels: ['low', 'medium', 'high', 'xhigh', 'max'],
+    defaultEffortLevel: 'high',
+    // Adaptive thinking is ALWAYS ON; effort controls depth (low through max,
+    // default high). Forced tool_choice (any/tool) returns 400 per overview
+    // "Good to know" (verified 2026-12-16).
+    rejectsForcedToolChoice: true,
+    supportsVision: true,
+    supportsPromptCaching: true,
+    supportsTools: true,
+    webSearchToolType: 'web_search_20260209',
+    webSearchPricePer1k: 10,
+    codeExecutionToolType: 'code_execution_20260521',
+    webFetchToolType: 'web_fetch_20260209',
+    inputPricePerMTok: 8,
+    outputPricePerMTok: 40,
+    // 5m cache write is 1.25× input ($10); cache hits are 0.025× input ($0.20,
+    // verified on pricing + fable-5-2 overview 2026-12-16).
+    cacheReadPricePerMTok: 0.2,
+    cacheWritePricePerMTok: 10,
+    // Reliable knowledge cutoff Jun 2026 (model page "Specifications").
+    knowledgeCutoff: '2026-06-01',
+  },
+  {
     id: 'claude-fable-5-1',
     provider: 'anthropic',
     // temperature → 400 "`temperature` is deprecated for this model" (probed
@@ -982,6 +1067,10 @@ export const MODELS: readonly ModelDefinition[] = [
     cacheWritePricePerMTok: 12.5,
     // Reliable knowledge cutoff Jun 2026 (model page "Specifications").
     knowledgeCutoff: '2026-06-01',
+    // Superseded by claude-fable-5-2 (released 2026-11-09, same tier, 20%
+    // cheaper at $8/$40 plus fast mode). Still served and priceable.
+    deprecatedAt: '2026-11-09',
+    supersededBy: 'claude-fable-5-2',
   },
   {
     id: 'claude-fable-5',
@@ -1019,11 +1108,10 @@ export const MODELS: readonly ModelDefinition[] = [
     cacheReadPricePerMTok: 1,
     cacheWritePricePerMTok: 12.5,
     knowledgeCutoff: '2026-01-01',
-    // Superseded by claude-fable-5-1 (same tier, same $10/$50 input/output,
-    // cheaper cache reads); Anthropic now lists it under "Legacy models (still
-    // available)". Still served and priceable, just not OFFERED.
+    // Superseded by claude-fable-5-1 (2026-09-01), now pointed one hop forward
+    // at claude-fable-5-2 (2026-11-09). Still served and priceable.
     deprecatedAt: '2026-09-01',
-    supersededBy: 'claude-fable-5-1',
+    supersededBy: 'claude-fable-5-2',
   },
   {
     id: 'claude-opus-5-5',
@@ -2236,6 +2324,40 @@ export const MODELS: readonly ModelDefinition[] = [
     knowledgeCutoff: '2026-03-01',
   },
   {
+    id: 'gemini-4-carbon',
+    provider: 'google',
+    label: 'Gemini 4 Carbon',
+    description: 'Google flagship reasoning model — deep math, science & long-horizon agents',
+    // Verified against https://aistudio.google.com/docs/models/gemini-4-carbon
+    // and /docs/pricing (2026-12-16).
+    contextWindow: 1_048_576,
+    // "65,536 (default synchronous) / up to 1,048,576" via long decode (not
+    // requested by Synthase; same synchronous cap as argon/neon/hydrogen).
+    maxOutputTokens: 65_536,
+    supportsThinking: true,
+    thinkingBudgetTokens: 10_000,
+    thinkingConfigurable: true,
+    // thinking_level low|medium|high, default medium per /docs/models/gemini-4-carbon.
+    supportedEffortLevels: ['low', 'medium', 'high'],
+    defaultEffortLevel: 'medium',
+    supportsVision: true,
+    supportsPromptCaching: true,
+    supportsTools: true,
+    webSearchToolType: 'google_search',
+    webSearchPricePer1k: 14,
+    codeExecutionToolType: 'code_execution',
+    webFetchToolType: 'url_context',
+    // Standard pricing effective 2026-12-01: $4/$20, implicit cache read $0.20
+    // (explicit caching unsupported, no write premium).
+    inputPricePerMTok: 4,
+    outputPricePerMTok: 20,
+    cacheReadPricePerMTok: 0.2,
+    cacheWritePricePerMTok: 4,
+    // Unpublished on Google's model page — carried from models.dev 2026-03 lead,
+    // same policy as argon/neon/hydrogen.
+    knowledgeCutoff: '2026-03-01',
+  },
+  {
     id: 'gemini-4-argon',
     provider: 'google',
     label: 'Gemini 4 Argon',
@@ -2297,11 +2419,11 @@ export const MODELS: readonly ModelDefinition[] = [
     // and rate limits" (thinking low|medium|high, default medium, as here), so
     // a turn meters and dispatches the same on either side of the routing;
     // carbon only "can spend more thinking tokens on complex tasks" — more
-    // output tokens at the same output rate. So argon stays SELECTABLE (the
-    // picker tucks it under "Older models") rather than `supersededBy`: that
-    // must name a cataloged successor, and gemini-4-carbon is not in the
-    // catalog — it awaits its own owner ✅.
+    // output tokens at the same output rate. Now superseded by gemini-4-carbon
+    // (added 2026-12-16; Google shut argon down 2026-12-15 and auto-routes to
+    // gemini-4-carbon).
     deprecatedAt: '2026-12-01',
+    supersededBy: 'gemini-4-carbon',
   },
   {
     id: 'gemini-3.8-flash',
@@ -3798,7 +3920,60 @@ export const MODELS: readonly ModelDefinition[] = [
   // qwen3.7-max still does (see its entry — correcting it needs a
   // default-region decision), and models.dev still mirrors it for the three
   // Qwen3 models. Bill at list; the 50% qwen3.7-max promo is not priced.
+  //
+  // Third-party models listed under Alibaba on models.dev that our Global-scope
+  // Alibaba endpoint (dashscope-us.aliyuncs.com) does not serve (all four
+  // probed live 2026-12-16 → HTTP 404 "Model not exist." / model_not_found;
+  // MindLab models are Singapore International-only and our US/Global key
+  // returns 401 on dashscope-intl; kimi-k3.1-pro-prime is absent from Alibaba's
+  // pricing page):
+  // DO NOT ADD kimi-k3.1-pro-prime — 404 model_not_found on dashscope-us (2026-12-16)
+  // DO NOT ADD mindlab/macaron-v1.1-coding-venti — 404 model_not_found on dashscope-us; Singapore International-only (2026-12-16)
+  // DO NOT ADD mindlab/macaron-v1.1-venti — 404 model_not_found on dashscope-us; Singapore International-only (2026-12-16)
+  // DO NOT ADD mindlab/macaron-v1.1-venti-pro — 404 model_not_found on dashscope-us; Singapore International-only (2026-12-16)
   // ---------------------------------------------------------------------------
+  // qwen4-35b-a3b (2026-12-04): open-weight 35B/3B sparse MoE with 1M context,
+  // multimodal input (text+image+video), and hybrid thinking. Served natively
+  // on dashscope-us (Virginia Global $0.057/$0.339) and re-hosted on DeepInfra
+  // US (Qwen/Qwen4-35B-A3B at $0.06/$0.36).
+  {
+    id: 'qwen4-35b-a3b',
+    provider: 'alibaba',
+    label: 'Qwen4 35B-A3B',
+    description: 'Alibaba fast MoE tier — 1M context, multimodal, hybrid thinking',
+    // Model page (verified 2026-12-16): context 1,000,000; max input 991K
+    // (983K thinking); max output 128K non-thinking / 256K thinking. Kept at
+    // 131,072 (non-thinking cap), matching qwen4-max.
+    contextWindow: 1_000_000,
+    maxOutputTokens: 131_072,
+    supportsThinking: true,
+    thinkingBudgetTokens: 8_000,
+    thinkingConfigurable: true,
+    supportedEffortLevels: ['4K', '8K', '16K', '32K'],
+    defaultEffortLevel: '8K',
+    effortBudgetTokens: { '4K': 4000, '8K': 8000, '16K': 16000, '32K': 32000 },
+    supportsVision: true,
+    supportsPromptCaching: true,
+    supportsTools: true,
+    // Native card = US (Virginia) Global scope on alibabacloud.com/help/en/
+    // model-studio/qwen4-35b-a3b (verified 2026-12-16): $0.057/$0.339, cache
+    // hit $0.003, explicit 5m cache creation $0.071.
+    inputPricePerMTok: 0.057,
+    outputPricePerMTok: 0.339,
+    cacheReadPricePerMTok: 0.003,
+    cacheWritePricePerMTok: 0.071,
+    // Native Virginia Global ($0.057/$0.339/$0.003) beats DeepInfra US
+    // ($0.06/$0.36/$0.003) on every rate, so native leads as default region.
+    regions: ['cn', 'us'],
+    // US = DeepInfra (Qwen/Qwen4-35B-A3B), verified 2026-12-16 against
+    // api.deepinfra.com/models/Qwen/Qwen4-35B-A3B: $0.06/$0.36, cache read
+    // 0.05× input = $0.003, no write premium, not deprecated.
+    regionPricing: {
+      us: { inputPricePerMTok: 0.06, outputPricePerMTok: 0.36, cacheReadPricePerMTok: 0.003 },
+    },
+    // Not published by Alibaba — same Qwen4 generation policy as qwen4-max.
+    knowledgeCutoff: '2026-08-01',
+  },
   // qwen4-max (2026-11-16) succeeds qwen3.8-max as the agentic flagship,
   // priced BELOW it: $1.413/$4.24 on the Global card every native region bills
   // under (the US re-host bills the same; the region-pinned card is

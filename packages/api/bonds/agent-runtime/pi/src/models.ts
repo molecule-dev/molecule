@@ -42,6 +42,7 @@ export const PI_PROVIDERS: Readonly<Record<string, PiProviderAccess>> = {
  * and kimi-k3.1-pro — and each of them could not run on Pi.
  */
 export const DEFAULT_MODEL_MAP: Readonly<Record<string, string>> = {
+  'claude-fable-5-2': 'anthropic/claude-fable-5-2',
   'claude-fable-5-1': 'anthropic/claude-fable-5-1',
   'claude-fable-5': 'anthropic/claude-fable-5',
   'claude-opus-5-5': 'anthropic/claude-opus-5-5',
@@ -80,6 +81,7 @@ export const DEFAULT_MODEL_MAP: Readonly<Record<string, string>> = {
   // Released after pi 1.0.0's bundled catalog (see the claude-haiku-5-5 note);
   // a passthrough row — same google provider/host as the rows below.
   'gemini-4-hydrogen': 'google/gemini-4-hydrogen',
+  'gemini-4-carbon': 'google/gemini-4-carbon',
   'gemini-4-argon': 'google/gemini-4-argon',
   'gemini-4-neon': 'google/gemini-4-neon',
   'gemini-3.8-flash': 'google/gemini-3.8-flash',

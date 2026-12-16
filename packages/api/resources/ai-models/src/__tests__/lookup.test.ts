@@ -1121,7 +1121,10 @@ describe('priceMultiplierAt (peak-hour pricing)', () => {
  * matches.
  */
 const parseFamily = (provider: string, id: string): { key: string; version: number[] } | null => {
-  const match = /^(.*?)(\d+(?:[.-]\d+)*)/.exec(id.toLowerCase())
+  // `-<digits>` counts as a minor/date segment only when delimited by `-` or end
+  // of string, so parameter-size tokens like `-35b` in `qwen4-35b-a3b` or `-2.4t`
+  // are never misread as version `.35` / `.2`.
+  const match = /^(.*?)(\d+(?:\.\d+|-\d+(?=$|-))*)/.exec(id.toLowerCase())
   if (!match) return null
   return { key: `${provider}|${match[1]}`, version: match[2].split(/[.-]/).map(Number) }
 }
@@ -1150,10 +1153,10 @@ const INTENTIONAL_FAMILY_OVERLAPS: { older: string; newer: string; why: string }
   },
   {
     older: 'gemini-3.1-pro-preview',
-    newer: 'gemini-4-argon',
+    newer: 'gemini-4-carbon',
     why:
-      "Google's only pro-tier id ($2/$12); argon is the flagship-reasoning tier at " +
-      '$4/$20, not a pro successor — hiding pro would leave no mid-price Google option.',
+      "Google's only pro-tier id ($2/$12); carbon is the flagship-reasoning tier at " +
+      '$4/$20 (superseding argon), not a pro successor — hiding pro would leave no mid-price Google option.',
   },
   {
     older: 'gemini-3.1-pro-preview',
@@ -1179,11 +1182,21 @@ const INTENTIONAL_FAMILY_OVERLAPS: { older: string; newer: string; why: string }
     why: 'Coding specialist with no newer coder id — a distinct tier, not an older max.',
   },
   {
+    older: 'qwen3-coder-plus',
+    newer: 'qwen4-35b-a3b',
+    why: 'Coding specialist with no newer coder id — qwen4-35b-a3b is a general-purpose MoE tier.',
+  },
+  {
     older: 'qwen3.8-flash',
     newer: 'qwen4-max',
     why:
       "Alibaba's cheap general-purpose tier ($0.15/$0.47, cn-only) — qwen4-max is the " +
       'flagship ($1.5/$4.5), not a flash successor; hiding flash would leave no cheap Qwen.',
+  },
+  {
+    older: 'qwen3.8-flash',
+    newer: 'qwen4-35b-a3b',
+    why: 'Proprietary Qwen3.8 Flash tier vs open-weight Qwen4 35B-A3B sparse MoE tier — distinct product lines.',
   },
   {
     older: 'qwen3-coder-plus',
@@ -1336,16 +1349,18 @@ describe('supersededBy', () => {
     }
   })
 
-  it('is a strictly newer generation of the same family', () => {
+  it('is a newer (or same-major retired replacement) generation of the same family', () => {
     for (const model of superseded) {
       const successor = getModel(model.supersededBy as string)!
       const famOld = parseFamily(model.provider, model.id)
       const famNew = parseFamily(successor.provider, successor.id)
       if (!famOld || !famNew || famOld.key !== famNew.key) continue // cross-line successor (e.g. a renamed family)
-      expect(
-        cmpVersion(famNew.version, famOld.version),
-        `${model.id} → ${successor.id}`,
-      ).toBeGreaterThan(0)
+      const diff = cmpVersion(famNew.version, famOld.version)
+      // Same-major replacement (e.g. gemini-4-argon → gemini-4-carbon, where the
+      // vendor deprecated and auto-routed the earlier same-major name) is valid
+      // when deprecatedAt is declared; backwards supersedence is never allowed.
+      if (diff === 0 && model.deprecatedAt) continue
+      expect(diff, `${model.id} → ${successor.id}`).toBeGreaterThan(0)
     }
   })
 
@@ -1362,7 +1377,8 @@ describe('supersededBy', () => {
     // The user-visible contract: these ids no longer appear in the `/model`
     // picker. Listed explicitly so removing one is a deliberate edit.
     const expected: Record<string, string> = {
-      'claude-fable-5': 'claude-fable-5-1',
+      'claude-fable-5-1': 'claude-fable-5-2',
+      'claude-fable-5': 'claude-fable-5-2',
       'claude-opus-5': 'claude-opus-5-5',
       'claude-opus-4-8': 'claude-opus-5-5',
       'claude-opus-4-7': 'claude-opus-5-5',
@@ -1380,6 +1396,7 @@ describe('supersededBy', () => {
       'gpt-5.5': 'gpt-6.2-sol',
       'gpt-5.4': 'gpt-6.2-sol',
       'gpt-5.4-mini': 'gpt-6-luna',
+      'gemini-4-argon': 'gemini-4-carbon',
       'gemini-3.5-flash': 'gemini-4-hydrogen',
       'gemini-3.6-flash': 'gemini-4-hydrogen',
       'gemini-3.7-flash': 'gemini-4-hydrogen',
@@ -1412,6 +1429,8 @@ describe('resolveSelectableModelId', () => {
     expect(resolveSelectableModelId('qwen3.7-max')).toBe('qwen4-max')
     expect(resolveSelectableModelId('qwen3.8-max')).toBe('qwen4-max')
     expect(resolveSelectableModelId('claude-opus-4-6')).toBe('claude-opus-5-5')
+    expect(resolveSelectableModelId('claude-fable-5-1')).toBe('claude-fable-5-2')
+    expect(resolveSelectableModelId('gemini-4-argon')).toBe('gemini-4-carbon')
     expect(resolveSelectableModelId('gpt-6.2-astra')).toBe('gpt-6.3-astra')
     expect(resolveSelectableModelId('gpt-6-astra')).toBe('gpt-6.3-astra')
   })
