@@ -19,9 +19,15 @@ import type { SettingsSectionProps } from './types.js'
 export function SettingsSection(props: SettingsSectionProps = {}): JSX.Element {
   const cm = getClassMap()
   return (
-    <section class={cm.cn(cm.sp('mb', 4), props.className)} data-mol-id={props.dataMolId}>
+    <section
+      class={cm.cn(props.className) || undefined}
+      aria-labelledby={props.title && props.headingId ? props.headingId : undefined}
+      data-mol-id={props.dataMolId}
+    >
       <Show when={props.title}>
-        <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>{props.title}</h3>
+        <h3 id={props.headingId} class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
+          {props.title}
+        </h3>
       </Show>
       <Show when={props.description}>
         <p class={cm.cn(cm.textSize('sm'), cm.textMuted, cm.sp('mb', 3))}>{props.description}</p>

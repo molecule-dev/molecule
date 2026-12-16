@@ -45,6 +45,8 @@ export interface SettingsContainerProps extends SectionContentProps {
 export interface SettingsSectionProps extends SectionContentProps {
   /** Optional heading above the custom content. */
   title?: string
+  /** Optional id for the heading element; also wired as `aria-labelledby` on the section. */
+  headingId?: string
   /** Optional description above the custom content. */
   description?: string
   /** The section root's `data-mol-id` attribute. */

@@ -208,17 +208,18 @@ describe('settings section composition', () => {
 
   it('renders a custom settings section', async () => {
     const { host } = await mount(`
-      <section mol-settings-section [title]="'Preferences'" [description]="'Manage your choices.'"
-        className="custom-section" dataMolId="preferences">
+      <section mol-settings-section [title]="'Preferences'" headingId="preferences-heading"
+        [description]="'Manage your choices.'" className="custom-section" dataMolId="preferences">
         <button type="button">Change preference</button>
       </section>
-      <section mol-settings-section><div>Only projected content</div></section>
+      <section mol-settings-section headingId="ignored-without-title"><div>Only projected content</div></section>
     `)
     const cm = getClassMap()
     const custom = find('section[data-mol-id="preferences"]', host)
-    expect(new Set(custom.classList)).toEqual(
-      new Set(cm.cn(cm.sp('mb', 4), 'custom-section').split(' ')),
-    )
+    expect(new Set(custom.classList)).toEqual(new Set(cm.cn('custom-section').split(' ')))
+    expect(custom.classList.contains(cm.sp('mb', 4))).toBe(false)
+    expect(custom.getAttribute('aria-labelledby')).toBe('preferences-heading')
+    expect(custom.querySelector('h3')?.getAttribute('id')).toBe('preferences-heading')
     expect([...custom.children].map((node) => [node.tagName, node.textContent])).toEqual([
       ['H3', 'Preferences'],
       ['P', 'Manage your choices.'],
@@ -226,6 +227,8 @@ describe('settings section composition', () => {
     ])
     const bare = find('section[mol-settings-section]:last-child', host)
     expect(bare.getAttribute('data-mol-id')).toBeNull()
+    expect(bare.getAttribute('aria-labelledby')).toBeNull()
+    expect(bare.classList.contains(cm.sp('mb', 4))).toBe(false)
     expect([...bare.children].map((node) => node.tagName)).toEqual(['DIV'])
   })
 

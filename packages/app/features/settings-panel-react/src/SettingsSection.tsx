@@ -7,6 +7,8 @@ import { Box, Text } from '@molecule/app-ui-react/elements'
 export interface SettingsSectionProps {
   /** Optional section heading. */
   title?: string
+  /** Optional id for the heading element; also wired as `aria-labelledby` on the section. */
+  headingId?: string
   /** Optional descriptive text below the heading. */
   description?: string
   /** The custom settings controls and content. */
@@ -25,6 +27,7 @@ export interface SettingsSectionProps {
  */
 export function SettingsSection({
   title,
+  headingId,
   description,
   children,
   className,
@@ -32,9 +35,14 @@ export function SettingsSection({
 }: SettingsSectionProps = {}): JSX.Element {
   const cm = getClassMap()
   return (
-    <Box as="section" className={cm.cn(cm.sp('mb', 4), className)} data-mol-id={dataMolId}>
+    <Box
+      as="section"
+      className={cm.cn(className) || undefined}
+      aria-labelledby={title && headingId ? headingId : undefined}
+      data-mol-id={dataMolId}
+    >
       {title ? (
-        <Text as="h3" className={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
+        <Text as="h3" id={headingId} className={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
           {title}
         </Text>
       ) : null}

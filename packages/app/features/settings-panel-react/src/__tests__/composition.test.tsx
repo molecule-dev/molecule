@@ -124,6 +124,7 @@ describe('settings panel composition', () => {
     const { rerender } = render(
       <SettingsSection
         title="Reading"
+        headingId="reading-heading"
         description="Change text size"
         className="reading"
         dataMolId="reading-settings"
@@ -131,10 +132,13 @@ describe('settings panel composition', () => {
         <button type="button">Larger text</button>
       </SettingsSection>,
     )
-    const section = screen.getByRole('heading', { name: 'Reading', level: 3 }).closest('section')
+    const heading = screen.getByRole('heading', { name: 'Reading', level: 3 })
+    const section = heading.closest('section')
+    expect(heading.getAttribute('id')).toBe('reading-heading')
+    expect(section?.getAttribute('aria-labelledby')).toBe('reading-heading')
     expect(section?.getAttribute('data-mol-id')).toBe('reading-settings')
     expect(section?.classList.contains('reading')).toBe(true)
-    expect(section?.classList.contains(classMap.sp('mb', 4))).toBe(true)
+    expect(section?.classList.contains(classMap.sp('mb', 4))).toBe(false)
     expect(section?.textContent).toBe('ReadingChange text sizeLarger text')
     rerender(<SettingsSection>Custom settings</SettingsSection>)
     expect(screen.queryByRole('heading')).toBeNull()

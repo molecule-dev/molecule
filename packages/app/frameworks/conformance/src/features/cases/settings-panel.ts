@@ -191,6 +191,7 @@ const section: FeatureCases['families'][number] = {
       name: 'renders custom settings with a heading and description',
       props: {
         title: 'Reading preferences',
+        headingId: 'reading-heading',
         description: 'Choose how articles are displayed.',
         className: 'reading-preferences',
         dataMolId: 'reading-preferences',

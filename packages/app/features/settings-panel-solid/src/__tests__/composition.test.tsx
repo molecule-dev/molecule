@@ -161,20 +161,24 @@ describe('settings panel composition', () => {
       <>
         <SettingsSection
           title="Reading preferences"
+          headingId="reading-heading"
           description="Choose a text size."
           className="reading-preferences"
           dataMolId="reading"
         >
           <button type="button">Text size</button>
         </SettingsSection>
-        <SettingsSection>
+        <SettingsSection headingId="ignored-without-title">
           <div>Custom content</div>
         </SettingsSection>
       </>
     ))
     const cm = getClassMap()
     const section = find('section[data-mol-id="reading"]')
-    expect(section.className).toBe(cm.cn(cm.sp('mb', 4), 'reading-preferences'))
+    expect(section.className).toBe(cm.cn('reading-preferences'))
+    expect(section.classList.contains(cm.sp('mb', 4))).toBe(false)
+    expect(section.getAttribute('aria-labelledby')).toBe('reading-heading')
+    expect(section.querySelector('h3')?.getAttribute('id')).toBe('reading-heading')
     expect(
       Array.from(section.children, (element) => [element.tagName, element.textContent]),
     ).toEqual([
@@ -183,6 +187,8 @@ describe('settings panel composition', () => {
       ['BUTTON', 'Text size'],
     ])
     expect(host.lastElementChild?.hasAttribute('data-mol-id')).toBe(false)
+    expect(host.lastElementChild?.hasAttribute('aria-labelledby')).toBe(false)
+    expect(host.lastElementChild?.classList.contains(cm.sp('mb', 4))).toBe(false)
     expect(host.lastElementChild?.children).toHaveLength(1)
   })
 

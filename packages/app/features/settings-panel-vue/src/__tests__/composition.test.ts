@@ -158,17 +158,23 @@ describe('settings panel composition', () => {
         SettingsSection,
         {
           title: 'Reading preferences',
+          headingId: 'reading-heading',
           description: 'Choose a text size.',
           className: 'reading-preferences',
           dataMolId: 'reading',
         },
         () => h('button', { type: 'button' }, 'Text size'),
       ),
-      h(SettingsSection, { children: h('div', 'Custom content') }),
+      h(SettingsSection, { headingId: 'orphan-heading', children: h('div', 'Custom content') }),
     ])
     const cm = getClassMap()
     const section = find('section[data-mol-id="reading"]')
-    expect(section.className).toBe(cm.cn(cm.sp('mb', 4), 'reading-preferences'))
+    const heading = section.querySelector('h3')
+    expect(heading?.getAttribute('id')).toBe('reading-heading')
+    expect(section.getAttribute('aria-labelledby')).toBe('reading-heading')
+    expect(section.classList.contains('reading-preferences')).toBe(true)
+    expect(section.classList.contains(cm.sp('mb', 4))).toBe(false)
+    expect(section.className).toBe('reading-preferences')
     expect(
       Array.from(section.children, (element) => [element.tagName, element.textContent]),
     ).toEqual([
@@ -177,6 +183,8 @@ describe('settings panel composition', () => {
       ['BUTTON', 'Text size'],
     ])
     expect(host.lastElementChild?.hasAttribute('data-mol-id')).toBe(false)
+    expect(host.lastElementChild?.hasAttribute('aria-labelledby')).toBe(false)
+    expect(host.lastElementChild?.classList.contains(cm.sp('mb', 4))).toBe(false)
     expect(host.lastElementChild?.children).toHaveLength(1)
   })
 

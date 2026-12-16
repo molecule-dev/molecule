@@ -14,6 +14,7 @@ export const SettingsSection = defineComponent({
   name: 'SettingsSection',
   props: {
     title: String,
+    headingId: String,
     description: String,
     className: String,
     dataMolId: String,
@@ -24,10 +25,20 @@ export const SettingsSection = defineComponent({
     return (): VNodeChild =>
       h(
         'section',
-        { class: cm.cn(cm.sp('mb', 4), props.className), 'data-mol-id': props.dataMolId },
+        {
+          class: cm.cn(props.className) || undefined,
+          'aria-labelledby': props.title && props.headingId ? props.headingId : undefined,
+          'data-mol-id': props.dataMolId,
+        },
         [
           ...(props.title
-            ? [h('h3', { class: cm.cn(cm.sectionHeading, cm.sp('mb', 3)) }, props.title)]
+            ? [
+                h(
+                  'h3',
+                  { id: props.headingId, class: cm.cn(cm.sectionHeading, cm.sp('mb', 3)) },
+                  props.title,
+                ),
+              ]
             : []),
           ...(props.description
             ? [

@@ -14,13 +14,14 @@ import type { SettingsSectionProps } from './types.js'
 @Component({
   selector: 'section[mol-settings-section]',
   standalone: true,
-  inputs: ['title', 'description', 'className', 'dataMolId'],
+  inputs: ['title', 'headingId', 'description', 'className', 'dataMolId'],
   host: {
-    '[class]': "cm.cn(cm.sp('mb', 4), className)",
+    '[class]': 'cm.cn(className)',
+    '[attr.aria-labelledby]': 'title && headingId ? headingId : null',
     '[attr.data-mol-id]': 'dataMolId',
   },
   template: `@if (title) {
-      <h3 [class]="cm.cn(cm.sectionHeading, cm.sp('mb', 3))">{{ title }}</h3>
+      <h3 [attr.id]="headingId ?? null" [class]="headingClass()">{{ title }}</h3>
     }
     @if (description) {
       <p [class]="cm.cn(cm.textSize('sm'), cm.textMuted, cm.sp('mb', 3))">{{ description }}</p>
@@ -30,6 +31,8 @@ import type { SettingsSectionProps } from './types.js'
 export class SettingsSection implements SettingsSectionProps {
   /** Optional heading for the section. */
   title?: string
+  /** Optional id for the heading element; also wired as `aria-labelledby` on the section. */
+  headingId?: string
   /** Optional description above the projected content. */
   description?: string
   /** Additional classes on the section root. */
@@ -39,4 +42,12 @@ export class SettingsSection implements SettingsSectionProps {
 
   /** The bonded ClassMap. */
   protected readonly cm = getClassMap()
+
+  /**
+   * Classes for the section heading.
+   * @returns The heading class string.
+   */
+  protected headingClass(): string {
+    return this.cm.cn(this.cm.sectionHeading, this.cm.sp('mb', 3))
+  }
 }

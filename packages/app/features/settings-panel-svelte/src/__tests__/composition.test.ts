@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import '@molecule/app-framework-conformance/ui/setup'
+import { flushSync, mount, unmount } from 'svelte'
 import { expect, it } from 'vitest'
 
 import { createSvelteAdapter } from '@molecule/app-framework-conformance/adapters/svelte'
@@ -68,6 +69,7 @@ it('renders a custom settings section', async () => {
     name: 'custom heading and description',
     props: {
       title: 'Preferences',
+      headingId: 'preferences-heading',
       description: 'Choose a frequency.',
       className: 'custom-section',
       dataMolId: 'preferences',
@@ -75,18 +77,52 @@ it('renders a custom settings section', async () => {
     children: [{ tag: 'strong', children: ['Weekly'] }],
   })
   const section = parse(readable?.[0]).querySelector('section[data-mol-id="preferences"]')
+  const heading = section?.querySelector('h3')
+  // The conformance serializer normalizes generated/explicit ids to `#idN`; check both the
+  // linked reference here and the literal attribute value on a direct Svelte mount below.
+  expect(heading).not.toBeNull()
+  expect(heading?.getAttribute('id')).toBeTruthy()
+  expect(section?.getAttribute('aria-labelledby')).toBe(heading!.getAttribute('id'))
   expect(section?.classList.contains('custom-section')).toBe(true)
-  expect(section?.classList.contains(getClassMap().sp('mb', 4))).toBe(true)
-  expect(section?.querySelector('h3')?.textContent?.trim()).toBe('Preferences')
+  expect(section?.classList.contains(getClassMap().sp('mb', 4))).toBe(false)
+  expect(heading?.textContent?.trim()).toBe('Preferences')
   expect(section?.querySelector('p')?.textContent?.trim()).toBe('Choose a frequency.')
   expect(section?.lastElementChild?.matches('strong')).toBe(true)
 
+  const target = document.createElement('div')
+  document.body.appendChild(target)
+  const mountedSection = mount(Feature.SettingsSection, {
+    target,
+    props: {
+      title: 'Preferences',
+      headingId: 'preferences-heading',
+      description: 'Choose a frequency.',
+      className: 'custom-section',
+      dataMolId: 'preferences',
+    },
+  })
+  try {
+    flushSync()
+    const liveSection = target.querySelector('section[data-mol-id="preferences"]')
+    const liveHeading = liveSection?.querySelector('h3')
+    expect(liveHeading?.getAttribute('id')).toBe('preferences-heading')
+    expect(liveSection?.getAttribute('aria-labelledby')).toBe('preferences-heading')
+    expect(liveSection?.classList.contains('custom-section')).toBe(true)
+    expect(liveSection?.classList.contains(getClassMap().sp('mb', 4))).toBe(false)
+  } finally {
+    await unmount(mountedSection)
+    target.remove()
+  }
+
   const bare = await run('SettingsSection', {
     name: 'custom content by itself',
+    props: { headingId: 'orphan-heading' },
     children: [{ tag: 'strong', children: ['Weekly'] }],
   })
   const bareSection = parse(bare.readable?.[0]).querySelector('section')
   expect(bareSection?.hasAttribute('data-mol-id')).toBe(false)
+  expect(bareSection?.hasAttribute('aria-labelledby')).toBe(false)
+  expect(bareSection?.classList.contains(getClassMap().sp('mb', 4))).toBe(false)
   expect(bareSection?.children).toHaveLength(1)
   expect(bareSection?.firstElementChild?.matches('strong')).toBe(true)
 })
