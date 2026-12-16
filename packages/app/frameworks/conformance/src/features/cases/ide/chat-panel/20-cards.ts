@@ -192,6 +192,36 @@ export const cardsCases: FeatureCase[] = [
     emit(DONE),
     finish,
   ]),
+  base(
+    'cards: a card omits attribution for the viewer’s own change (byId === currentUserId)',
+    [
+      ...SEND_IT,
+      emit(
+        CARD('card-own', NOW + 2, {
+          kind: 'model',
+          model: 'm-pro',
+          label: 'M Pro',
+          by: 'Luke',
+          byId: 'user-self',
+        }),
+      ),
+      emit(
+        CARD('card-peer', NOW + 3, {
+          kind: 'model',
+          model: 'm-free',
+          label: 'M Free',
+          by: 'Alice',
+          byId: 'user-alice',
+        }),
+      ),
+      emit(REPLY('a1', NOW + 9)),
+      emit(TEXT('Continuing on it.')),
+      adv(50),
+      emit(DONE),
+      finish,
+    ],
+    { props: { currentUserId: 'user-self' } },
+  ),
 
   // ── The phase cards ────────────────────────────────────────────────────────
   base('cards: a plan-mode card event announces planning', [

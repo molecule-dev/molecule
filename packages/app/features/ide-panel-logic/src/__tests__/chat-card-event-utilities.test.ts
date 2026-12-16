@@ -136,21 +136,42 @@ describe('cardEventToSystemCard — model', () => {
     expect(card?.text).toBe('Now using byo')
   })
 
-  it('attributes the change to a member when the server recorded one', () => {
+  it('attributes the change to a teammate when the server recorded one, and omits it for the viewer’s own change', () => {
     const card = cardEventToSystemCard(
-      { kind: 'model', model: 'us-model', by: 'Ada' },
+      { kind: 'model', model: 'us-model', by: 'Ada', byId: 'user-ada' },
       'id',
       1,
-      deps({ models: [US_MODEL], t: keyT }),
+      deps({ models: [US_MODEL], t: keyT, currentUserId: 'user-luke' }),
     )
     expect(card?.text).toBe('@@ide.chat.cardBy@@')
-    const card2 = cardEventToSystemCard(
-      { kind: 'model', model: 'us-model', by: 'Ada' },
+    const teammateCard = cardEventToSystemCard(
+      { kind: 'model', model: 'us-model', by: 'Ada', byId: 'user-ada' },
       'id',
       1,
-      deps({ models: [US_MODEL] }),
+      deps({ models: [US_MODEL], currentUserId: 'user-luke' }),
     )
-    expect(card2?.text).toBe('Now using us-model (US) — Ada')
+    expect(teammateCard?.text).toBe('Now using us-model (US) — Ada')
+    const ownCard = cardEventToSystemCard(
+      { kind: 'model', model: 'us-model', by: 'Ada', byId: 'user-ada' },
+      'id',
+      1,
+      deps({ models: [US_MODEL], currentUserId: 'user-ada' }),
+    )
+    expect(ownCard?.text).toBe('Now using us-model (US)')
+    const ownModeCard = cardEventToSystemCard(
+      { kind: 'mode', mode: 'plan', by: 'Ada', byId: 'user-ada' },
+      'id',
+      1,
+      deps({ models: [US_MODEL], currentUserId: 'user-ada' }),
+    )
+    expect(ownModeCard?.text).toBe('📝 Plan mode')
+    const ownSettingCard = cardEventToSystemCard(
+      { kind: 'setting', setting: 'fastMode', value: true, by: 'Ada', byId: 'user-ada' },
+      'id',
+      1,
+      deps({ models: [US_MODEL], currentUserId: 'user-ada' }),
+    )
+    expect(ownSettingCard?.text).toBe('Fast mode on — faster responses at a higher rate')
   })
 })
 

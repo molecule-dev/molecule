@@ -348,6 +348,9 @@ export class ChatModelPickerRows {
   protected rowWrapperStyle(item: ModelRowItem): string | null {
     return styleText({
       position: 'relative',
+      // Clear `accentCard`'s `pl-[30px]` on the outer wrapper so it doesn't
+      // stack with the full-width inner button & region bar's 30px left padding.
+      paddingLeft: 0,
       '--mol-accent': item.view.accent,
       borderTop: '1px solid rgba(128,128,128,0.12)',
       opacity: item.view.locked ? 0.45 : item.isDeprecatedRow ? 0.72 : 1,

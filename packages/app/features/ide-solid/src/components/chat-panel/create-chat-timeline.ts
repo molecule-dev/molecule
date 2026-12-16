@@ -103,6 +103,7 @@ export function createChatTimeline(ctx: ChatInnerCtx): ChatTimelineSlice {
   // memo), not on an unrelated notification: a custom factory runs (and logs)
   // as many times as React's, not once per state flush.
   const conversionCache = new Map<string, SystemCard | null>()
+  let lastCurrentUserId: string | undefined
   // The visible transcript keeps its array identity while the same message
   // objects stay visible: a store flush that replaces the array without moving
   // a message must not rebuild the timeline — React's memoized view sees the
@@ -144,6 +145,11 @@ export function createChatTimeline(ctx: ChatInnerCtx): ChatTimelineSlice {
     id: string,
     timestamp: number,
   ): SystemCard | null => {
+    const currentUserId = ctx.props.currentUserId
+    if (currentUserId !== lastCurrentUserId) {
+      conversionCache.clear()
+      lastCurrentUserId = currentUserId
+    }
     const cached = conversionCache.get(id)
     if (cached !== undefined) return cached
     const converted = toSystemCard(cardEvent, id, timestamp, {
@@ -152,6 +158,7 @@ export function createChatTimeline(ctx: ChatInnerCtx): ChatTimelineSlice {
       modelRegions: ctx.models.modelRegions(),
       getFactory: getCustomEventCardFactory,
       logger: ctx.env.logger,
+      currentUserId,
     })
     conversionCache.set(id, converted)
     return converted

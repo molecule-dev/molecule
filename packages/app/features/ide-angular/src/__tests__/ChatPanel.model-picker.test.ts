@@ -524,4 +524,61 @@ describe('ChatPanel /model picker — mode dropdown + manage seam', () => {
       }
     },
   )
+
+  it(
+    'does not double-pad model rows when accentCard adds left padding on the outer wrapper',
+    { timeout: PANEL_TEST_TIMEOUT_MS },
+    async () => {
+      const accentPadToken = classMap
+        .accentCard({ tone: 'custom' })
+        .split(/\s+/)
+        .find((token) => token.startsWith('pl-'))
+      expect(accentPadToken).toBeDefined()
+      const styleEl = document.createElement('style')
+      styleEl.textContent = `.${accentPadToken!.replace(/([[\]])/g, '\\$1')} { padding-left: 30px; }`
+      document.head.appendChild(styleEl)
+      try {
+        const modelsWithRegion = [
+          MODELS[0],
+          {
+            ...MODELS[1],
+            id: 'regional-model',
+            provider: 'deepseek',
+            label: 'Regional Model',
+            regions: ['cn', 'us'] as const,
+          },
+        ]
+        const container = await renderChatPanel(
+          [],
+          'proj-picker-padding',
+          undefined,
+          true,
+          () => modelsWithRegion as unknown as typeof MODELS,
+        )
+        await openModelPicker(container)
+
+        const standardButton = modelRow(container, 'Free Model') as HTMLButtonElement
+        const standardWrapper = standardButton.parentElement as HTMLElement
+        expect(standardWrapper.className).toContain(accentPadToken!)
+        const standardWrapperPadLeft = parseFloat(getComputedStyle(standardWrapper).paddingLeft)
+        const standardButtonPadLeft = parseFloat(getComputedStyle(standardButton).paddingLeft)
+        expect(standardWrapperPadLeft).toBe(0)
+        expect(standardButtonPadLeft).toBe(30)
+        expect(standardWrapperPadLeft + standardButtonPadLeft).toBe(30)
+
+        const regionalButton = modelRow(container, 'Regional Model') as HTMLButtonElement
+        const regionalWrapper = regionalButton.parentElement as HTMLElement
+        const regionBar = regionalButton.nextElementSibling as HTMLElement
+        expect(regionBar).not.toBeNull()
+        const regionalWrapperPadLeft = parseFloat(getComputedStyle(regionalWrapper).paddingLeft)
+        const regionalButtonPadLeft = parseFloat(getComputedStyle(regionalButton).paddingLeft)
+        const regionBarPadLeft = parseFloat(getComputedStyle(regionBar).paddingLeft)
+        expect(regionalWrapperPadLeft).toBe(0)
+        expect(regionalWrapperPadLeft + regionalButtonPadLeft).toBe(30)
+        expect(regionalWrapperPadLeft + regionBarPadLeft).toBe(30)
+      } finally {
+        styleEl.remove()
+      }
+    },
+  )
 })

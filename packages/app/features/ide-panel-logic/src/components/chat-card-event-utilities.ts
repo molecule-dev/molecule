@@ -315,6 +315,12 @@ export interface CardEventToSystemCardDeps {
   getFactory: (name: string) => ChatEventCardFactory | undefined
   /** The caller's logger, for a factory that throws. */
   logger: ChatCardEventLogger
+  /**
+   * The signed-in viewer's user id, when known. Setting/model/mode cards
+   * whose `byId` matches this id omit the `— <name>` attribution suffix so a
+   * user never sees their own name appended to their own changes.
+   */
+  currentUserId?: string
 }
 
 /**
@@ -329,7 +335,7 @@ export interface CardEventToSystemCardDeps {
  * @param cardEvent - The raw recorded card payload.
  * @param id - The card-message's id, carried onto the built card.
  * @param timestamp - The card-message's timestamp, carried onto the built card.
- * @param deps - The caller's translate function, model catalog, region choices, custom-card factory resolver and logger.
+ * @param deps - The caller's translate function, model catalog, region choices, custom-card factory resolver, logger and optional viewer id.
  * @returns The system card to render, or null when the event has nothing to show.
  */
 export function cardEventToSystemCard(
@@ -338,15 +344,15 @@ export function cardEventToSystemCard(
   timestamp: number,
   deps: CardEventToSystemCardDeps,
 ): SystemCard | null {
-  const { t, models, modelRegions, getFactory, logger } = deps
-  // Suffix a card's copy with the member who made the change, when the
-  // server attributed one — so a teammate watching knows WHO flipped the
-  // model/effort/mode, live and on reload.
+  const { t, models, modelRegions, getFactory, logger, currentUserId } = deps
+  // Suffix a card's copy with the teammate who made the change, when the
+  // server attributed one on a shared project — never for the viewer's own
+  // changes (`byId === currentUserId`).
   const withBy = (text: string): string => {
-    const by = (cardEvent as { by?: string }).by
-    return by
-      ? t('ide.chat.cardBy', { text, name: by }, { defaultValue: '{{text}} — {{name}}' })
-      : text
+    const { by, byId } = cardEvent as { by?: string; byId?: string }
+    if (!by) return text
+    if (byId && currentUserId && byId === currentUserId) return text
+    return t('ide.chat.cardBy', { text, name: by }, { defaultValue: '{{text}} — {{name}}' })
   }
   switch (cardEvent.kind) {
     case 'model': {

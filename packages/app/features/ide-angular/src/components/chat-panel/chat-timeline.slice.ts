@@ -185,6 +185,7 @@ export class ChatTimeline implements ChatTimelineSlice {
       modelRegions: models.modelRegions(),
       getFactory: getCustomEventCardFactory,
       logger,
+      currentUserId: this.state.props().currentUserId,
     })
   }
 

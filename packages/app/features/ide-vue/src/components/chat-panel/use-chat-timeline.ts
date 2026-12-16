@@ -132,6 +132,7 @@ export function createChatTimeline(ctx: ChatCtx): ChatTimelineSlice {
       modelRegions: ctx.models.modelRegions.value,
       getFactory: getCustomEventCardFactory,
       logger,
+      currentUserId: ctx.props.currentUserId,
     })
 
   const staleAnonymousLimit = computed(() =>

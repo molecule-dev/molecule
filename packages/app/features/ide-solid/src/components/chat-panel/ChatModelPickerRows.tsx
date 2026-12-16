@@ -237,10 +237,13 @@ export function ChatModelPickerRows(props: ChatModelPickerRowsProps): JSX.Elemen
                 }}
                 // The provider color is the row's accent: an inset bar
                 // (DESIGN.md → "Accent bars"); the provider label below
-                // already carries the same color.
+                // already carries the same color. Clear `accentCard`'s
+                // `pl-[30px]` on the outer wrapper so it doesn't stack with the
+                // full-width inner button & region bar's 30px left padding.
                 class={cm.cn(cm.w('full'), cm.accentCard({ tone: 'custom' }))}
                 style={{
                   position: 'relative',
+                  'padding-left': '0px',
                   '--mol-accent': row().accent,
                   'border-top': '1px solid rgba(128,128,128,0.12)',
                   opacity: row().locked

@@ -219,7 +219,7 @@
                 : 'transparent'
           }}
           class={ctx.env.cm.cn(ctx.env.cm.w('full'), ctx.env.cm.accentCard({ tone: 'custom' }))}
-          use:styleText={`position: relative; --mol-accent: ${row.accent}; border-top: 1px solid rgba(128,128,128,0.12); opacity: ${
+          use:styleText={`position: relative; padding-left: 0px; --mol-accent: ${row.accent}; border-top: 1px solid rgba(128,128,128,0.12); opacity: ${
             row.locked ? 0.45 : isDeprecatedRow ? 0.72 : 1
           }; background: ${
             idx === picker.selectedIdx && !row.locked

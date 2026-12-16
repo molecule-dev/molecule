@@ -166,6 +166,7 @@ export function createChatTimeline(ctx: ChatContext): ChatTimelineSlice {
       modelRegions: ctx.models.modelRegions,
       getFactory: getCustomEventCardFactory,
       logger,
+      currentUserId: ctx.props.currentUserId,
     })
 
   /**

@@ -125,16 +125,25 @@ export type MessageBlock =
  * shared packages (the server records the data; the app renders it).
  */
 export type CardEvent =
-  | { kind: 'model'; model: string; label?: string; mode?: 'plan' | 'execute'; by?: string }
-  | { kind: 'mode'; mode: 'plan' | 'execute'; by?: string }
+  | {
+      kind: 'model'
+      model: string
+      label?: string
+      mode?: 'plan' | 'execute'
+      by?: string
+      byId?: string
+    }
+  | { kind: 'mode'; mode: 'plan' | 'execute'; by?: string; byId?: string }
   | { kind: 'skills'; count: number }
   | { kind: 'custom'; name: string; data?: Record<string, unknown> }
   // An agent-altering SETTING changed — effort level, fast/priority mode, max tool
   // loops, processing region, or the auto-fix toggle. Carded so every member sees
-  // the change live and on reload. `by` names the member who changed it (absent
-  // when the agent/system drove it); `mode` scopes a per-mode value (e.g. the
-  // execute-mode effort); `label` carries a display name (e.g. the model a region
-  // change applies to). Values are data, not copy — the app renders the text.
+  // the change live and on reload. `by` names the teammate who changed it on a
+  // shared project (absent on solo projects and when the agent/system drove it),
+  // with `byId` naming their user id so the viewer's own changes never append
+  // their own name; `mode` scopes a per-mode value (e.g. the execute-mode
+  // effort); `label` carries a display name (e.g. the model a region change
+  // applies to). Values are data, not copy — the app renders the text.
   | {
       kind: 'setting'
       setting: 'effort' | 'fastMode' | 'maxToolLoops' | 'region' | 'autoFix' | 'autoApprove'
@@ -142,6 +151,7 @@ export type CardEvent =
       label?: string
       mode?: 'plan' | 'execute'
       by?: string
+      byId?: string
     }
 
 /**
@@ -420,7 +430,7 @@ export type ChatStreamEvent =
   // the SAME `id` + `timestamp` it is persisted with — so the card the client renders live
   // is byte-identical to the one it loads on refresh (no separate card store, no client
   // decision). The app builds the card's copy/actions from `card` at render time.
-  | { type: 'card'; id: string; timestamp: number; card: CardEvent }
+  | { type: 'card'; id: string; timestamp: number; card: CardEvent; fromSetting?: boolean }
   // A COMPLETE, non-streaming chat message appended to the transcript in one piece —
   // e.g. a teammate's human-only team note ({@link ChatMessage.teamOnly}) fanned out
   // live. `message` is the full client-shape {@link ChatMessage} (ms `timestamp`),
