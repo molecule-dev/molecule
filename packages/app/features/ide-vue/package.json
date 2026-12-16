@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-ide-vue",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "Vue IDE components for molecule.dev workspace",
   "homepage": "https://www.molecule.dev/packages/app-ide-vue",
   "type": "module",
@@ -50,7 +50,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@molecule/app-ide-panel-logic": "1.7.0",
+    "@molecule/app-ide-panel-logic": "1.7.1",
     "material-file-icons": "2.4.0"
   },
   "peerDependencies": {
@@ -73,7 +73,7 @@
     "vue": "^3.5.0"
   },
   "devDependencies": {
-    "@molecule/app-ai-chat": "1.9.0",
+    "@molecule/app-ai-chat": "1.9.1",
     "@molecule/app-ai-models": "1.4.5",
     "@molecule/app-ai-voice": "1.0.3",
     "@molecule/app-clipboard": "1.0.5",

@@ -1,5 +1,11 @@
 # @molecule/app-ai-chat
 
+## 1.9.1
+
+### Patch Changes
+
+- Add optional `byId` attribution on setting/model/mode card events and omit the `— <name>` suffix for the viewer's own changes.
+
 ## 1.9.0
 
 ### Minor Changes

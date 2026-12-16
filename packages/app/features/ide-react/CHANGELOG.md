@@ -1,5 +1,14 @@
 # @molecule/app-ide-react
 
+## 4.7.2
+
+### Patch Changes
+
+- Fix doubled left padding on model picker rows in the IDE chat panel so row content aligns cleanly beside the provider accent bar.
+- Add optional `byId` attribution on setting/model/mode card events and omit the `— <name>` suffix for the viewer's own changes.
+- Updated dependencies
+  - @molecule/app-ide-panel-logic@1.7.1
+
 ## 4.7.1
 
 ### Patch Changes

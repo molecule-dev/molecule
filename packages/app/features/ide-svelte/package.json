@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-ide-svelte",
-  "version": "2.3.1",
+  "version": "2.3.2",
   "description": "Svelte IDE components for molecule.dev workspace",
   "homepage": "https://www.molecule.dev/packages/app-ide-svelte",
   "type": "module",
@@ -56,7 +56,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@molecule/app-ide-panel-logic": "1.7.0",
+    "@molecule/app-ide-panel-logic": "1.7.1",
     "material-file-icons": "2.4.0"
   },
   "peerDependencies": {
@@ -79,7 +79,7 @@
     "svelte": "^5.43.15"
   },
   "devDependencies": {
-    "@molecule/app-ai-chat": "1.9.0",
+    "@molecule/app-ai-chat": "1.9.1",
     "@molecule/app-ai-models": "1.4.5",
     "@molecule/app-ai-voice": "1.0.3",
     "@molecule/app-clipboard": "1.0.5",
