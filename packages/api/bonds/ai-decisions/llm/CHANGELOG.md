@@ -1,5 +1,11 @@
 # @molecule/api-ai-decisions-llm
 
+## 1.2.4
+
+### Patch Changes
+
+- Format decision prompt examples with multiline JSON and tolerate a single missing outer closing brace in `extractJsonObject`.
+
 ## 1.2.3
 
 ### Patch Changes

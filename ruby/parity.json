@@ -305,8 +305,8 @@
   "@molecule/api-ai-decisions-llm": {
     "group": "bonds",
     "source": "packages/api/bonds/ai-decisions/llm",
-    "version": "1.2.3",
-    "sha256": "d4437c7ba29c716e7c7a80c11c1b59cbfd99332beec89eacd87bc7edd6ad9a1b",
+    "version": "1.2.4",
+    "sha256": "7de73f85c79585b13c1ee5004b82e133a0f542ae351bc582a515e301944f363a",
     "dependencies": ["@molecule/api-ai", "@molecule/api-ai-decisions"],
     "status": "verified"
   },

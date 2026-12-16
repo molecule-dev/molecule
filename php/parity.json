@@ -784,8 +784,8 @@
     "@molecule/api-ai-decisions-llm": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-decisions/llm",
-      "version": "1.2.3",
-      "digest": "833b4e8b81f53365f98d1b31daa701d48077b02f483c970091a83cd2b24b4daf",
+      "version": "1.2.4",
+      "digest": "670bd7087a0d0eebcfd1c089cc5abc2606760b6054dceafe9056dec92dd29f8f",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-ai-decisions"
