@@ -1080,6 +1080,18 @@ export interface SandboxProvider {
   find?(query?: SandboxQuery): Promise<SandboxDescriptor[]>
 
   /**
+   * Count how many sandboxes currently consume an active (running) slot on the
+   * provider, passively without connecting to or resuming paused sandboxes.
+   *
+   * Used by wake-priority admission gates to hold new sandbox creations while
+   * keeping reserve headroom for existing users' wakes. Must throw on lookup
+   * failure rather than returning `0`, so callers decide explicitly to fail open.
+   *
+   * @returns Number of currently active (running) sandboxes.
+   */
+  countActive?(): Promise<number>
+
+  /**
    * Report what the provider can still fit.
    *
    * Lets a caller refuse a new sandbox while it can still say so cleanly, instead

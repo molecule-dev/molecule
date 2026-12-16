@@ -53,6 +53,7 @@ describe('optional capabilities', () => {
     expect(minimal.describe).toBeUndefined()
     expect(minimal.find).toBeUndefined()
     expect(minimal.listVolumes).toBeUndefined()
+    expect(minimal.countActive).toBeUndefined()
     expect(minimal.capacity).toBeUndefined()
     expect(minimal.hostingCapabilities).toBeUndefined()
   })

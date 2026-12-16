@@ -1729,6 +1729,28 @@ export class E2BSandboxProvider implements SandboxProvider {
   }
 
   /**
+   * Count currently running sandboxes passively without connecting to or
+   * resuming paused sandboxes.
+   *
+   * Filters server-side to `state: ['running']` so accounts with many paused
+   * sandboxes only paginate active ones, and filters out any `'paused'` entries
+   * defensively. Throws on lookup failure so admission callers can fail open
+   * intentionally rather than misreading an outage as zero occupancy.
+   *
+   * @returns The number of running sandboxes consuming an active slot.
+   */
+  async countActive(): Promise<number> {
+    const client = await this.client()
+    const running = await client.list({ query: { state: ['running'] } })
+    const items = Array.isArray(running) ? running : (running.sandboxes ?? [])
+    let count = 0
+    for (const it of items) {
+      if (it.state !== 'paused') count++
+    }
+    return count
+  }
+
+  /**
    * Destroy a sandbox, freeing its resources.
    *
    * @param id - The sandbox id.
