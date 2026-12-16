@@ -3,8 +3,14 @@
     "id": "elixir-pricing-fixture",
     "provider": "anthropic",
     "rejectsTemperature": true,
-    "label": "Claude Fable 5.1",
+    "label": "Claude Fable 5.2",
     "description": "Most capable Anthropic — frontier reasoning & long-horizon agents",
+    "fastPricing": {
+      "inputPricePerMTok": 16,
+      "outputPricePerMTok": 80,
+      "cacheReadPricePerMTok": 0.4,
+      "cacheWritePricePerMTok": 20
+    },
     "contextWindow": 1000000,
     "maxOutputTokens": 128000,
     "supportsThinking": true,
@@ -85,8 +91,14 @@
         "id": "elixir-pricing-fixture",
         "provider": "anthropic",
         "rejectsTemperature": true,
-        "label": "Claude Fable 5.1",
+        "label": "Claude Fable 5.2",
         "description": "Most capable Anthropic — frontier reasoning & long-horizon agents",
+        "fastPricing": {
+          "inputPricePerMTok": 16,
+          "outputPricePerMTok": 80,
+          "cacheReadPricePerMTok": 0.4,
+          "cacheWritePricePerMTok": 20
+        },
         "contextWindow": 1000000,
         "maxOutputTokens": 128000,
         "supportsThinking": true,
@@ -149,8 +161,14 @@
         "id": "elixir-pricing-fixture",
         "provider": "anthropic",
         "rejectsTemperature": true,
-        "label": "Claude Fable 5.1",
+        "label": "Claude Fable 5.2",
         "description": "Most capable Anthropic — frontier reasoning & long-horizon agents",
+        "fastPricing": {
+          "inputPricePerMTok": 16,
+          "outputPricePerMTok": 80,
+          "cacheReadPricePerMTok": 0.4,
+          "cacheWritePricePerMTok": 20
+        },
         "contextWindow": 1000000,
         "maxOutputTokens": 128000,
         "supportsThinking": true,
@@ -213,8 +231,14 @@
         "id": "elixir-pricing-fixture",
         "provider": "anthropic",
         "rejectsTemperature": true,
-        "label": "Claude Fable 5.1",
+        "label": "Claude Fable 5.2",
         "description": "Most capable Anthropic — frontier reasoning & long-horizon agents",
+        "fastPricing": {
+          "inputPricePerMTok": 16,
+          "outputPricePerMTok": 80,
+          "cacheReadPricePerMTok": 0.4,
+          "cacheWritePricePerMTok": 20
+        },
         "contextWindow": 1000000,
         "maxOutputTokens": 128000,
         "supportsThinking": true,
@@ -277,8 +301,14 @@
         "id": "elixir-pricing-fixture",
         "provider": "anthropic",
         "rejectsTemperature": true,
-        "label": "Claude Fable 5.1",
+        "label": "Claude Fable 5.2",
         "description": "Most capable Anthropic — frontier reasoning & long-horizon agents",
+        "fastPricing": {
+          "inputPricePerMTok": 16,
+          "outputPricePerMTok": 80,
+          "cacheReadPricePerMTok": 0.4,
+          "cacheWritePricePerMTok": 20
+        },
         "contextWindow": 1000000,
         "maxOutputTokens": 128000,
         "supportsThinking": true,
@@ -341,8 +371,14 @@
         "id": "elixir-pricing-fixture",
         "provider": "anthropic",
         "rejectsTemperature": true,
-        "label": "Claude Fable 5.1",
+        "label": "Claude Fable 5.2",
         "description": "Most capable Anthropic — frontier reasoning & long-horizon agents",
+        "fastPricing": {
+          "inputPricePerMTok": 16,
+          "outputPricePerMTok": 80,
+          "cacheReadPricePerMTok": 0.4,
+          "cacheWritePricePerMTok": 20
+        },
         "contextWindow": 1000000,
         "maxOutputTokens": 128000,
         "supportsThinking": true,
@@ -405,8 +441,14 @@
         "id": "elixir-pricing-fixture",
         "provider": "anthropic",
         "rejectsTemperature": true,
-        "label": "Claude Fable 5.1",
+        "label": "Claude Fable 5.2",
         "description": "Most capable Anthropic — frontier reasoning & long-horizon agents",
+        "fastPricing": {
+          "inputPricePerMTok": 16,
+          "outputPricePerMTok": 80,
+          "cacheReadPricePerMTok": 0.4,
+          "cacheWritePricePerMTok": 20
+        },
         "contextWindow": 1000000,
         "maxOutputTokens": 128000,
         "supportsThinking": true,
@@ -469,8 +511,14 @@
         "id": "elixir-pricing-fixture",
         "provider": "anthropic",
         "rejectsTemperature": true,
-        "label": "Claude Fable 5.1",
+        "label": "Claude Fable 5.2",
         "description": "Most capable Anthropic — frontier reasoning & long-horizon agents",
+        "fastPricing": {
+          "inputPricePerMTok": 16,
+          "outputPricePerMTok": 80,
+          "cacheReadPricePerMTok": 0.4,
+          "cacheWritePricePerMTok": 20
+        },
         "contextWindow": 1000000,
         "maxOutputTokens": 128000,
         "supportsThinking": true,
@@ -526,8 +574,14 @@
         "id": "elixir-pricing-fixture",
         "provider": "anthropic",
         "rejectsTemperature": true,
-        "label": "Claude Fable 5.1",
+        "label": "Claude Fable 5.2",
         "description": "Most capable Anthropic — frontier reasoning & long-horizon agents",
+        "fastPricing": {
+          "inputPricePerMTok": 16,
+          "outputPricePerMTok": 80,
+          "cacheReadPricePerMTok": 0.4,
+          "cacheWritePricePerMTok": 20
+        },
         "contextWindow": 1000000,
         "maxOutputTokens": 128000,
         "supportsThinking": true,
@@ -583,8 +637,14 @@
         "id": "elixir-pricing-fixture",
         "provider": "anthropic",
         "rejectsTemperature": true,
-        "label": "Claude Fable 5.1",
+        "label": "Claude Fable 5.2",
         "description": "Most capable Anthropic — frontier reasoning & long-horizon agents",
+        "fastPricing": {
+          "inputPricePerMTok": 16,
+          "outputPricePerMTok": 80,
+          "cacheReadPricePerMTok": 0.4,
+          "cacheWritePricePerMTok": 20
+        },
         "contextWindow": 1000000,
         "maxOutputTokens": 128000,
         "supportsThinking": true,
@@ -628,12 +688,16 @@
   ],
   "successors": [
     {
+      "id": "claude-fable-5-2",
+      "replacement": "claude-fable-5-2"
+    },
+    {
       "id": "claude-fable-5-1",
-      "replacement": "claude-fable-5-1"
+      "replacement": "claude-fable-5-2"
     },
     {
       "id": "claude-fable-5",
-      "replacement": "claude-fable-5-1"
+      "replacement": "claude-fable-5-2"
     },
     {
       "id": "claude-opus-5-5",
@@ -744,8 +808,12 @@
       "replacement": "gemini-4-hydrogen"
     },
     {
+      "id": "gemini-4-carbon",
+      "replacement": "gemini-4-carbon"
+    },
+    {
       "id": "gemini-4-argon",
-      "replacement": "gemini-4-argon"
+      "replacement": "gemini-4-carbon"
     },
     {
       "id": "gemini-3.8-flash",
@@ -854,6 +922,10 @@
     {
       "id": "minimax-m2.5",
       "replacement": "minimax-m3.1-flash"
+    },
+    {
+      "id": "qwen4-35b-a3b",
+      "replacement": "qwen4-35b-a3b"
     },
     {
       "id": "qwen4-max",

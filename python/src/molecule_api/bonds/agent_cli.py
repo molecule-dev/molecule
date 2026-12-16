@@ -539,6 +539,7 @@ PI_PROVIDERS: Mapping[str, PiProviderAccess] = {
 
 
 DEFAULT_PI_MODEL_MAP: Mapping[str, str] = {
+    "claude-fable-5-2": "anthropic/claude-fable-5-2",
     "claude-fable-5-1": "anthropic/claude-fable-5-1",
     "claude-fable-5": "anthropic/claude-fable-5",
     "claude-opus-5-5": "anthropic/claude-opus-5-5",
@@ -567,6 +568,7 @@ DEFAULT_PI_MODEL_MAP: Mapping[str, str] = {
     "gpt-5.4": "openai/gpt-5.4",
     "gpt-5.4-mini": "openai/gpt-5.4-mini",
     "gemini-4-hydrogen": "google/gemini-4-hydrogen",
+    "gemini-4-carbon": "google/gemini-4-carbon",
     "gemini-4-argon": "google/gemini-4-argon",
     "gemini-4-neon": "google/gemini-4-neon",
     "gemini-3.8-flash": "google/gemini-3.8-flash",

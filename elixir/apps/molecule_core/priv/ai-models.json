@@ -1,5 +1,38 @@
 [
   {
+    "id": "claude-fable-5-2",
+    "provider": "anthropic",
+    "rejectsTemperature": true,
+    "label": "Claude Fable 5.2",
+    "description": "Most capable Anthropic — frontier reasoning & long-horizon agents",
+    "fastPricing": {
+      "inputPricePerMTok": 16,
+      "outputPricePerMTok": 80,
+      "cacheReadPricePerMTok": 0.4,
+      "cacheWritePricePerMTok": 20
+    },
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "supportsThinking": true,
+    "thinkingBudgetTokens": 16000,
+    "thinkingConfigurable": true,
+    "supportedEffortLevels": ["low", "medium", "high", "xhigh", "max"],
+    "defaultEffortLevel": "high",
+    "rejectsForcedToolChoice": true,
+    "supportsVision": true,
+    "supportsPromptCaching": true,
+    "supportsTools": true,
+    "webSearchToolType": "web_search_20260209",
+    "webSearchPricePer1k": 10,
+    "codeExecutionToolType": "code_execution_20260521",
+    "webFetchToolType": "web_fetch_20260209",
+    "inputPricePerMTok": 8,
+    "outputPricePerMTok": 40,
+    "cacheReadPricePerMTok": 0.2,
+    "cacheWritePricePerMTok": 10,
+    "knowledgeCutoff": "2026-06-01"
+  },
+  {
     "id": "claude-fable-5-1",
     "provider": "anthropic",
     "rejectsTemperature": true,
@@ -24,7 +57,9 @@
     "outputPricePerMTok": 50,
     "cacheReadPricePerMTok": 0.25,
     "cacheWritePricePerMTok": 12.5,
-    "knowledgeCutoff": "2026-06-01"
+    "knowledgeCutoff": "2026-06-01",
+    "deprecatedAt": "2026-11-09",
+    "supersededBy": "claude-fable-5-2"
   },
   {
     "id": "claude-fable-5",
@@ -52,7 +87,7 @@
     "cacheWritePricePerMTok": 12.5,
     "knowledgeCutoff": "2026-01-01",
     "deprecatedAt": "2026-09-01",
-    "supersededBy": "claude-fable-5-1"
+    "supersededBy": "claude-fable-5-2"
   },
   {
     "id": "claude-opus-5-5",
@@ -803,6 +838,31 @@
     "knowledgeCutoff": "2026-03-01"
   },
   {
+    "id": "gemini-4-carbon",
+    "provider": "google",
+    "label": "Gemini 4 Carbon",
+    "description": "Google flagship reasoning model — deep math, science & long-horizon agents",
+    "contextWindow": 1048576,
+    "maxOutputTokens": 65536,
+    "supportsThinking": true,
+    "thinkingBudgetTokens": 10000,
+    "thinkingConfigurable": true,
+    "supportedEffortLevels": ["low", "medium", "high"],
+    "defaultEffortLevel": "medium",
+    "supportsVision": true,
+    "supportsPromptCaching": true,
+    "supportsTools": true,
+    "webSearchToolType": "google_search",
+    "webSearchPricePer1k": 14,
+    "codeExecutionToolType": "code_execution",
+    "webFetchToolType": "url_context",
+    "inputPricePerMTok": 4,
+    "outputPricePerMTok": 20,
+    "cacheReadPricePerMTok": 0.2,
+    "cacheWritePricePerMTok": 4,
+    "knowledgeCutoff": "2026-03-01"
+  },
+  {
     "id": "gemini-4-argon",
     "provider": "google",
     "label": "Gemini 4 Argon",
@@ -826,7 +886,8 @@
     "cacheReadPricePerMTok": 0.2,
     "cacheWritePricePerMTok": 4,
     "knowledgeCutoff": "2026-03-01",
-    "deprecatedAt": "2026-12-01"
+    "deprecatedAt": "2026-12-01",
+    "supersededBy": "gemini-4-carbon"
   },
   {
     "id": "gemini-3.8-flash",
@@ -1773,6 +1834,41 @@
     "disabled": true,
     "deprecatedAt": "2026-03-18",
     "supersededBy": "minimax-m3.1-flash"
+  },
+  {
+    "id": "qwen4-35b-a3b",
+    "provider": "alibaba",
+    "label": "Qwen4 35B-A3B",
+    "description": "Alibaba fast MoE tier — 1M context, multimodal, hybrid thinking",
+    "contextWindow": 1000000,
+    "maxOutputTokens": 131072,
+    "supportsThinking": true,
+    "thinkingBudgetTokens": 8000,
+    "thinkingConfigurable": true,
+    "supportedEffortLevels": ["4K", "8K", "16K", "32K"],
+    "defaultEffortLevel": "8K",
+    "effortBudgetTokens": {
+      "4K": 4000,
+      "8K": 8000,
+      "16K": 16000,
+      "32K": 32000
+    },
+    "supportsVision": true,
+    "supportsPromptCaching": true,
+    "supportsTools": true,
+    "inputPricePerMTok": 0.057,
+    "outputPricePerMTok": 0.339,
+    "cacheReadPricePerMTok": 0.003,
+    "cacheWritePricePerMTok": 0.071,
+    "regions": ["cn", "us"],
+    "regionPricing": {
+      "us": {
+        "inputPricePerMTok": 0.06,
+        "outputPricePerMTok": 0.36,
+        "cacheReadPricePerMTok": 0.003
+      }
+    },
+    "knowledgeCutoff": "2026-08-01"
   },
   {
     "id": "qwen4-max",

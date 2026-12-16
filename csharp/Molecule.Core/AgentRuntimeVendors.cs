@@ -725,6 +725,7 @@ public static class PiModels
 
   public static readonly IReadOnlyDictionary<string, string> DefaultModelMap = new Dictionary<string, string>(StringComparer.Ordinal)
   {
+    ["claude-fable-5-2"] = "anthropic/claude-fable-5-2",
     ["claude-fable-5-1"] = "anthropic/claude-fable-5-1",
     ["claude-fable-5"] = "anthropic/claude-fable-5",
     ["claude-opus-5-5"] = "anthropic/claude-opus-5-5",
@@ -753,6 +754,7 @@ public static class PiModels
     ["gpt-5.4"] = "openai/gpt-5.4",
     ["gpt-5.4-mini"] = "openai/gpt-5.4-mini",
     ["gemini-4-hydrogen"] = "google/gemini-4-hydrogen",
+    ["gemini-4-carbon"] = "google/gemini-4-carbon",
     ["gemini-4-argon"] = "google/gemini-4-argon",
     ["gemini-4-neon"] = "google/gemini-4-neon",
     ["gemini-3.8-flash"] = "google/gemini-3.8-flash",
