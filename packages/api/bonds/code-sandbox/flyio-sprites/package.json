@@ -1,7 +1,7 @@
 {
   "name": "@molecule/api-code-sandbox-flyio-sprites",
   "version": "1.0.12",
-  "description": "Fly Sprites (persistent hardware-isolated microVM) code sandbox provider",
+  "description": "Fly Sprites 2 (persistent hardware-isolated microVM) code sandbox provider",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -54,8 +54,5 @@
   "bugs": "https://github.com/molecule-dev/molecule/issues",
   "publishConfig": {
     "access": "public"
-  },
-  "dependencies": {
-    "@fly/sprites": "0.2.4"
   }
 }

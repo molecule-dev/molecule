@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { ensureService } from '../services.js'
+import { SpritesV2Client } from '../client.js'
+import { ensureService, ensureServiceV2 } from '../services.js'
 import { fakeSprite } from './helpers.js'
 
 const VITE = {
@@ -78,5 +79,86 @@ describe('ensureService', () => {
     }
     await ensureService(sprite, VITE)
     expect(sprite.serviceCreates).toHaveLength(1)
+  })
+})
+
+describe('ensureServiceV2', () => {
+  it('upserts a Sprites 2 service and enables public URL auth for non-http HTTP services', async () => {
+    const calls: Array<{ method: string; path: string; body?: unknown }> = []
+    let stored: Record<string, unknown> | null = null
+    const mockFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(typeof input === 'string' ? input : input.toString())
+      const method = init?.method ?? 'GET'
+      const body =
+        typeof init?.body === 'string'
+          ? (JSON.parse(init.body) as Record<string, unknown>)
+          : undefined
+      calls.push({ method, path: url.pathname, body })
+
+      if (method === 'GET' && url.pathname === '/v1/sprites/s1/services/vite') {
+        if (!stored) return new Response(JSON.stringify({ error: 'not found' }), { status: 404 })
+        return new Response(
+          JSON.stringify({
+            data: { ...stored, public_url: 'https://vite--s1--default--org.sprites.app' },
+          }),
+          { status: 200 },
+        )
+      }
+      if (method === 'PUT' && url.pathname === '/v1/sprites/s1/services/vite') {
+        stored = body ?? null
+        return new Response(JSON.stringify({ type: 'service', name: 's1' }), { status: 200 })
+      }
+      if (method === 'PUT' && url.pathname === '/v1/sprites/s1') {
+        return new Response(JSON.stringify({ name: 's1', status: 'running' }), { status: 200 })
+      }
+      return new Response('unexpected', { status: 500 })
+    })
+
+    const client = new SpritesV2Client({
+      token: 'tok',
+      baseUrl: 'https://api.sprites.test',
+      fetch: mockFetch as typeof globalThis.fetch,
+    })
+
+    const record = await ensureServiceV2(client, 's1', { ...VITE, publicUrl: true })
+    expect(record.public_url).toBe('https://vite--s1--default--org.sprites.app')
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+      'GET /v1/sprites/s1/services/vite',
+      'PUT /v1/sprites/s1/services/vite',
+      'PUT /v1/sprites/s1',
+      'GET /v1/sprites/s1/services/vite',
+    ])
+    expect(calls[2].body).toEqual({ url_settings: { services: { vite: { auth: 'public' } } } })
+
+    // Re-running via dual-target ensureService is a no-op PUT-wise when definition matches.
+    await ensureService({ client, name: 's1' }, VITE)
+    expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(2)
+  })
+
+  it('throws when the verified Sprites 2 service definition still mismatches', async () => {
+    const mockFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(typeof input === 'string' ? input : input.toString())
+      const method = init?.method ?? 'GET'
+      if (method === 'GET' && url.pathname === '/v1/sprites/s1/services/vite') {
+        return new Response(
+          JSON.stringify({
+            data: { process: { argv: ['wrong'], cwd: '/old' }, endpoint: { port: 9999 } },
+          }),
+          { status: 200 },
+        )
+      }
+      if (method === 'PUT') {
+        return new Response(JSON.stringify({ name: 's1' }), { status: 200 })
+      }
+      return new Response('unexpected', { status: 500 })
+    })
+
+    const client = new SpritesV2Client({
+      token: 'tok',
+      baseUrl: 'https://api.sprites.test',
+      fetch: mockFetch as typeof globalThis.fetch,
+    })
+
+    await expect(ensureServiceV2(client, 's1', VITE)).rejects.toThrow(/did not take/)
   })
 })

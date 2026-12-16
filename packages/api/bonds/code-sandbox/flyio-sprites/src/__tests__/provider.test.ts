@@ -51,11 +51,14 @@ describe('mapSpriteStatus', () => {
   it('maps running to running', () => {
     expect(mapSpriteStatus('running')).toBe('running')
   })
-  it('maps warm to sleeping', () => {
+  it('maps warm and suspended states to sleeping', () => {
     expect(mapSpriteStatus('warm')).toBe('sleeping')
+    expect(mapSpriteStatus('suspended')).toBe('sleeping')
+    expect(mapSpriteStatus('warm_stopped')).toBe('sleeping')
   })
-  it('maps cold to stopped', () => {
+  it('maps cold and stopped to stopped', () => {
     expect(mapSpriteStatus('cold')).toBe('stopped')
+    expect(mapSpriteStatus('stopped')).toBe('stopped')
   })
   it('maps unknown/transitional states to creating', () => {
     expect(mapSpriteStatus('provisioning')).toBe('creating')

@@ -1,13 +1,13 @@
 /**
- * Fly Sprites (sprites.dev) code sandbox provider.
+ * Fly Sprites 2 (sprites.dev) code sandbox provider.
  *
- * Sprites are persistent, hardware-isolated Linux environments purpose-built
- * for agent/dev workloads: the filesystem persists for the sprite's lifetime
- * (NVMe while running, object storage while cold), sleeping sprites wake
- * automatically on the next request, every sprite gets its own HTTPS URL, and
- * outbound traffic is governed by a DNS-based network policy. This bond maps
- * that platform onto the `@molecule/api-code-sandbox` contract through the
- * official `@fly/sprites` SDK.
+ * Sprites 2 provides persistent, hardware-isolated Linux microVMs built for
+ * agent and dev workloads: durable or ephemeral root filesystems, automatic
+ * memory suspend/resume, checkpointing and cross-sprite forking, custom OCI
+ * images, per-service public/private HTTPS URLs, and strict DNS/HTTP/address
+ * egress policies. This bond speaks the Sprites 2 HTTP + WebSocket API
+ * (`Sprites-Api-Version: 2026-12-01`) directly with zero third-party SDK
+ * dependencies.
  *
  * @example
  * ```typescript
@@ -15,12 +15,12 @@
  * import { provider } from '@molecule/api-code-sandbox-flyio-sprites'
  *
  * bond('codeSandbox', provider)
- * // Requires SPRITE_TOKEN in the environment (see `sprite org auth`).
+ * // Requires SPRITE_TOKEN (or SPRITES_TOKEN) in the environment.
  * ```
  *
  * @example
  * ```typescript
- * import { createProvider, ensureService } from '@molecule/api-code-sandbox-flyio-sprites'
+ * import { createProvider, ensureServiceV2 } from '@molecule/api-code-sandbox-flyio-sprites'
  *
  * const provider = createProvider({
  *   namePrefix: 'mol-',
@@ -30,56 +30,61 @@
  *     { domain: 'github.com', action: 'allow' },
  *   ],
  * })
- * const sandbox = await provider.create({ projectId, env: { NODE_ENV: 'development' } })
+ * const sandbox = await provider.create({
+ *   projectId,
+ *   resources: { cpu: 2, memoryMB: 2048, diskMB: 10240 },
+ *   env: { NODE_ENV: 'development' },
+ * })
  * ```
  *
  * @remarks
- * Traps a consumer must know, each observed against the real platform:
+ * Observed Sprites 2 platform behavior and design notes:
  *
- * - **`templateId` THROWS.** Sprite checkpoints are per-sprite overlay
- *   snapshots and cannot seed a different sprite, so there is no cross-sprite
- *   template mechanism. Fast cold starts come from a pre-warmed sprite pool
- *   (create + install ahead of demand, adopt on project create), not from
- *   templates.
- * - **`start`/`stop`/`sleep`/`wake` are no-ops.** Sprites sleep and wake
- *   themselves; a `stopped` (cold) sprite still auto-wakes on the next
- *   request — it is not dead, just slower to resume.
- * - **`volumeName`/`volumeMountPath` are ignored.** The sprite filesystem is
- *   already persistent; there is no separate volume to mount.
- * - **The preview URL routes to the service that claims `http_port`** (see
- *   `ensureService`) — `getPreviewUrl(port)` cannot vary by port.
- * - **A `PUT` on a RUNNING service is silently ignored** (`Service already
- *   running with that command`), and the public `/restart` path 404s. Use
- *   `ensureService`, which stops/redefines/verifies, instead of raw service
- *   calls.
- * - **Vite must allow `.sprites.app`.** The provider writes
+ * - **API version header (`Sprites-Api-Version: 2026-12-01`):** sent on every
+ *   request so responses use the Sprites 2 schema (`max_cpus`, `max_ram_gb`,
+ *   `max_disk_gb`, `auto_idle`, `image_url`, `fork`, `suspend`).
+ * - **Templates via checkpoint + fork:** `commitTemplate()` snapshots the
+ *   source sprite, forks it into a cold private template-holder sprite under
+ *   `templatePrefix` (`${namePrefix}tpl-`), checkpoints that holder at `tpl`,
+ *   and deletes the temporary source checkpoint so deleting the source sandbox
+ *   never breaks the template. `create({ templateId })` forks straight from the
+ *   holder sprite; `removeTemplate()` refuses if any live fork still depends on
+ *   it.
+ * - **Real suspend / resume with honest process-preservation reporting:**
+ *   `hibernate()` calls `POST /suspend` and reports `processesPreserved: true`
+ *   only when the API confirms `status: 'suspended'` (not `warm_stopped` or
+ *   `stopped`). `resume()` calls `POST /start` and reports `processesPreserved`
+ *   from the API's `resumed` / `sprite_resumed` signal.
+ * - **File reads/listings/deletes run over base64-encoded `exec`:** Sprites 2
+ *   removed the Sprites 1 `fs/read`, `fs/list`, and `fs/rm` endpoints (`404`/`409`).
+ *   Reading files via `POST /exec` with `output_encoding: 'base64'` and
+ *   `stream: true` preserves exact binary bytes with zero UTF-8 loss and no
+ *   1 MiB truncation; `writeFile` / `writeFileBytes` write small non-system
+ *   files as the default user in one round trip and use `PUT /fs/write` (with
+ *   chunking past 16 MiB and default-user ownership preservation) for larger
+ *   payloads.
+ * - **Resources and idle policy:** `setResources()` updates `max_cpus`,
+ *   `max_ram_gb`, and (monotonically growing) `max_disk_gb` via `PUT /v1/sprites/{name}`
+ *   (takes effect on next cold start; shrinking disk is refused by Sprites 2).
+ *   `setIdleAction()` updates `config.auto_idle` immediately (`'off'` → `false`,
+ *   `'stop'` → `'warm'`, `'suspend'` → `'suspend'`).
+ * - **Passive inspection and capacity:** `get()`, `describe()`, `find()`,
+ *   `list()`, `countActive()`, and `capacity()` never wake sleeping or stopped
+ *   sprites; `countActive()` and `capacity()` read the organization-wide
+ *   `running` and `running_limit` counts from `GET /v1/sprites`.
+ * - **Vite must allow `.sprites.app`:** creation writes
  *   `VITE_ALLOWED_HOSTS=.sprites.app` (plus `extraViteAllowedHosts`) into
- *   `/etc/mol/env`; a scaffold that does not read that env var will 403 every
- *   preview request.
- * - **`urlAuth: 'public'` is the default** so anonymous browsers can load
- *   previews; switch to `'sprite'` only if every preview request can carry a
- *   Bearer token.
- * - **`setResources` only bounds memory**, and the limit was NOT observed to
- *   apply to the live cgroup of a running sprite — treat it as binding on the
- *   next wake. CPU/disk changes throw.
- * - **File ops use the Sprites Filesystem API** (HTTP), so `readDir` on a
- *   missing path throws (ENOENT) per the core contract — `[]` always means
- *   "exists and is empty".
- * - **WORKAROUND (remove when Fly fixes cold-restore):** every sprite gets a
- *   preload at `/etc/mol/sprites-access-shim.cjs`, wired via `NODE_OPTIONS`
- *   in `/etc/mol/env`, that falls back to `stat(2)` for existence checks when
- *   `access(2)` answers EACCES. A Sprites platform bug (see
- *   `docs/sprites-cold-restore-bug-report.md` in the molecule workspace)
- *   makes `access(2)` return EACCES on paths written before a COLD
- *   sleep/restore cycle while stat/read/readdir still work — which breaks
- *   `fs.existsSync` consumers like Vite's boot check. Caller-supplied
- *   `NODE_OPTIONS` are preserved (shim appended).
+ *   `/etc/mol/env`.
+ * - **Interactive PTY streaming:** `spawn()` connects to Sprites 2's WebSocket
+ *   `/v1/sprites/{name}/exec` endpoint with PTY allocation, terminal resize,
+ *   and `POST /exec/{session_id}/kill` teardown.
  *
  * @module
  */
 
 export * from './access-shim.js'
 export * from './browser-guard.js'
+export * from './client.js'
 export * from './names.js'
 export * from './provider.js'
 export * from './services.js'

@@ -2465,12 +2465,16 @@
     "@molecule/api-code-sandbox-flyio-sprites": {
       "path": "packages/api/bonds/code-sandbox/flyio-sprites",
       "runtimes": {
-        "node": "needs-validation",
+        "node": "portable-candidate",
         "bun": "needs-validation",
         "cloudflare-workers": "requires-node-compat",
         "deno": "needs-validation"
       },
       "evidence": {
+        "nodeImports": [
+          "crypto",
+          "path"
+        ],
         "globals": [
           "Buffer",
           "process"
@@ -2478,9 +2482,6 @@
         "moleculeImports": [
           "@molecule/api-bond",
           "@molecule/api-i18n"
-        ],
-        "externalImports": [
-          "@fly/sprites"
         ]
       }
     },
