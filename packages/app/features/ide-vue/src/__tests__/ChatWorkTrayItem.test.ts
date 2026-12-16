@@ -105,7 +105,7 @@ describe('ChatWorkTrayItem', () => {
     expect(item?.textContent).toBe('3 updates')
   })
 
-  it('opens WorkCard inside ChatPanel, portals children into the tray row, and hides while a popup is open', async () => {
+  it('opens WorkCard inside ChatPanel and portals children into the tray row', async () => {
     const showItem = ref(true)
     const container = mountWithProviders(() =>
       h(

@@ -133,7 +133,7 @@ describe('ChatWorkTrayItem', () => {
   )
 
   it(
-    'opens WorkCard inside ChatPanel, hides while a popup is open, and closes on unmount',
+    'opens WorkCard inside ChatPanel and portals children into the tray row',
     async () => {
       const { instance, container } = await mountHost(PanelTrayHost)
 

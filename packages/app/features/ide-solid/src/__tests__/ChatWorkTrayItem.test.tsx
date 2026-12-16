@@ -97,7 +97,7 @@ describe('ChatWorkTrayItem', () => {
     expect(item?.textContent).toBe('3 updates')
   })
 
-  it('opens WorkCard inside ChatPanel, hides while a popup is open, and closes on unmount', async () => {
+  it('opens WorkCard inside ChatPanel and portals children into the tray row', async () => {
     const [showItem, setShowItem] = createSignal(true)
     const container = mount(() => (
       <ThemeContext.Provider value={buildThemeProvider()}>
