@@ -1,5 +1,11 @@
 # @molecule/api-agent-runtime-pi
 
+## 1.0.14
+
+### Patch Changes
+
+- Adds Pi runtime model mappings for claude-fable-5-2 and gemini-4-carbon.
+
 ## 1.0.13
 
 ### Patch Changes

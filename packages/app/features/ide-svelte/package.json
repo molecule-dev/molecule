@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-ide-svelte",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "description": "Svelte IDE components for molecule.dev workspace",
   "homepage": "https://www.molecule.dev/packages/app-ide-svelte",
   "type": "module",

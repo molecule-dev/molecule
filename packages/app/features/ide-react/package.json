@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-ide-react",
-  "version": "4.7.0",
+  "version": "4.7.1",
   "description": "React IDE components — chat, editor, preview, file-explorer panels for an AI-powered workspace",
   "type": "module",
   "main": "dist/index.js",

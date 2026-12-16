@@ -147,8 +147,8 @@
     "@molecule/api-agent-runtime-pi": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-runtime/pi",
-      "version": "1.0.13",
-      "digest": "11b1e6153854790ff213607b0992192b1f1565e0fe6772f2472388b602ec8947",
+      "version": "1.0.14",
+      "digest": "4f1411306cfca48360cdb4672baa5cc5fcc2fd17ca6d4e1be5077b0d24278cb2",
       "dependencies": [
         "@molecule/api-agent-run",
         "@molecule/api-ai-tools",
@@ -9388,8 +9388,8 @@
     "@molecule/api-resource-ai-models": {
       "group": "resources",
       "source": "packages/api/resources/ai-models",
-      "version": "1.27.1",
-      "digest": "e9ec3d3a0f886794b9b1e181a31808009ad73c446e1f7beb314d0fb94f7a5e51",
+      "version": "1.28.0",
+      "digest": "432c0be30129f398e10455f986c0e58fc89ab7414a189ad53e80ed699b83c35e",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n",

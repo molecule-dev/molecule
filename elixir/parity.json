@@ -121,7 +121,7 @@
     "@molecule/api-agent-runtime-pi": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-runtime/pi",
-      "version": "1.0.13",
+      "version": "1.0.14",
       "dependencies": [
         "@molecule/api-agent-run",
         "@molecule/api-ai-tools",
@@ -7688,7 +7688,7 @@
     "@molecule/api-resource-ai-models": {
       "group": "resources",
       "source": "packages/api/resources/ai-models",
-      "version": "1.27.1",
+      "version": "1.28.0",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-resource"],
       "status": "verified",
       "evidence": [

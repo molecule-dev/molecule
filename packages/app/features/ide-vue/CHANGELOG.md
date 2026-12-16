@@ -1,5 +1,11 @@
 # @molecule/app-ide-vue
 
+## 1.4.1
+
+### Patch Changes
+
+- Right-align the chat commit action as a split button with its changed-files disclosure arrow attached inside and align text sizing across all work-bar buttons.
+
 ## 1.4.0
 
 ### Minor Changes

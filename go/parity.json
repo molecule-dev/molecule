@@ -206,7 +206,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-runtime/pi",
       "sourceSha256": "b68355f18913279cb971b7bbfadbec21bae6b2aedc8ff3626fdbb8c7ac573430",
-      "version": "1.0.13",
+      "version": "1.0.14",
       "dependencies": [
         "@molecule/api-agent-run",
         "@molecule/api-ai-tools",
@@ -25529,7 +25529,7 @@
       "group": "resources",
       "source": "packages/api/resources/ai-models",
       "sourceSha256": "048b45f6e6de506852c53963145c11766d5904d114a0d982455e299088ed2ed4",
-      "version": "1.27.1",
+      "version": "1.28.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n",
