@@ -1,5 +1,11 @@
 # @molecule/api-code-sandbox-flyio-sprites
 
+## 1.1.0
+
+### Minor Changes
+
+- Upgrade Fly Sprites sandbox bond to native Sprites 2 (`2026-12-01`) API without `@fly/sprites`, adding full lifecycle suspend/resume, checkpoint template forking, binary file operations, WebSocket PTY spawn, org capacity reporting, and per-service public URLs.
+
 ## 1.0.12
 
 ### Patch Changes

@@ -3161,8 +3161,8 @@
     "@molecule/api-code-sandbox-flyio-sprites": {
       "group": "bonds",
       "source": "packages/api/bonds/code-sandbox/flyio-sprites",
-      "version": "1.0.12",
-      "digest": "3970ee0686d4f8eb8d6b81648a27471477f69c3e0a030f034583a59518a70905",
+      "version": "1.1.0",
+      "digest": "d599a811c05c1fd932b5c413de274028f7de56cb679e0018fd42295a3c94f90e",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-code-sandbox",
