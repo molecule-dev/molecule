@@ -1,5 +1,11 @@
 # @molecule/app-locales-settings-panel
 
+## 1.5.0
+
+### Minor Changes
+
+- Render local SVG QR codes and tappable `otpauth://` links in `AuthSection`, split enable/disable password requirements, add `minPasswordLength`, `autoSubmitTwoFactorCode`, and inline `noValidate` validation, add per-device accessible labels, row IDs, and pluralized counts to `DevicesSection`, add excluded features, card price/status IDs, unavailable current non-auto-renewing states, and transient `doneLabel` feedback to `TiersUpgradeSection`, and support `dataMolId` across all settings sections.
+
 ## 1.4.0
 
 ### Minor Changes

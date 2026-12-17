@@ -18558,7 +18558,7 @@
       "group": "locales",
       "source": "packages/app/locales/settings-panel",
       "sourceSha256": "6283d2dad37dfa0b456f845762d7df1ab801749247866bcd57f10a98f2c3e9a1",
-      "version": "1.4.0",
+      "version": "1.5.0",
       "status": "partial",
       "implementation": [
         "packages/molecule_core/lib/src/i18n.dart"
@@ -26422,7 +26422,7 @@
       "group": "features",
       "source": "packages/app/features/settings-panel-angular",
       "sourceSha256": "b0259ba5da81587ee79c879d60fc116b7ab86b828ddb6ff072a2ff31b2ac9c07",
-      "version": "4.2.0",
+      "version": "4.3.0",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/settings_panel.dart",
@@ -26470,7 +26470,7 @@
       "group": "features",
       "source": "packages/app/features/settings-panel-react",
       "sourceSha256": "a72a228ddd719f017f77f0fa5f2409d4e6d929dbbe5bf42857a61769d4013b06",
-      "version": "6.2.0",
+      "version": "6.3.0",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/settings_panel.dart",
@@ -26518,7 +26518,7 @@
       "group": "features",
       "source": "packages/app/features/settings-panel-solid",
       "sourceSha256": "f3601b5eb717070eba659c743dd736f6835d2246ebac10ff381e0a5cbfe62ed5",
-      "version": "3.2.0",
+      "version": "3.3.0",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/settings_panel.dart",
@@ -26566,7 +26566,7 @@
       "group": "features",
       "source": "packages/app/features/settings-panel-svelte",
       "sourceSha256": "d32cd9a83296237bbea7722426b5875e6ae8edfc8488205086f5bc209e08c077",
-      "version": "3.2.0",
+      "version": "3.3.0",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/settings_panel.dart",
@@ -26614,7 +26614,7 @@
       "group": "features",
       "source": "packages/app/features/settings-panel-vue",
       "sourceSha256": "86d037de94405790c80de002e82e3b826cebb8900108a772c6f2c51267d0523a",
-      "version": "3.2.0",
+      "version": "3.3.0",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/settings_panel.dart",

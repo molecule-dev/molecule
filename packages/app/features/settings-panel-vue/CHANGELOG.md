@@ -1,5 +1,15 @@
 # @molecule/app-settings-panel-vue
 
+## 3.3.0
+
+### Minor Changes
+
+- Render local SVG QR codes and tappable `otpauth://` links in `AuthSection`, split enable/disable password requirements, add `minPasswordLength`, `autoSubmitTwoFactorCode`, and inline `noValidate` validation, add per-device accessible labels, row IDs, and pluralized counts to `DevicesSection`, add excluded features, card price/status IDs, unavailable current non-auto-renewing states, and transient `doneLabel` feedback to `TiersUpgradeSection`, and support `dataMolId` across all settings sections.
+
+### Patch Changes
+
+- Submit 2FA password changes to `PATCH /api/users/:id/password` when `onChangePassword` is omitted.
+
 ## 3.2.0
 
 ### Minor Changes
