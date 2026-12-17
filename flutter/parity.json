@@ -1100,6 +1100,13 @@
         }
       ]
     },
+    "@molecule/app-analytics-ga4": {
+      "group": "bonds",
+      "source": "packages/app/bonds/analytics/ga4",
+      "sourceSha256": "925e43429883a7e3c51ace752beab71184bfc94995093fc124e8708b8bd89657",
+      "version": "1.0.0",
+      "status": "unported"
+    },
     "@molecule/app-analytics-mixpanel": {
       "group": "bonds",
       "source": "packages/app/bonds/analytics/mixpanel",
@@ -1131,6 +1138,13 @@
           "case": "MixpanelAnalyticsClient supports super properties, peopleSet, alias, opt-out toggling, and missing-token graceful noop"
         }
       ]
+    },
+    "@molecule/app-analytics-plausible": {
+      "group": "bonds",
+      "source": "packages/app/bonds/analytics/plausible",
+      "sourceSha256": "3a8cd46ac908fd070b741dfd7d6501ad68284a90a3caad0e56513f19445584be",
+      "version": "1.0.0",
+      "status": "unported"
     },
     "@molecule/app-analytics-posthog": {
       "group": "bonds",
@@ -8227,6 +8241,34 @@
           "case": "empty state and call to action support optional content, action and layout"
         }
       ]
+    },
+    "@molecule/app-error-tracking": {
+      "group": "core",
+      "source": "packages/app/core/error-tracking",
+      "sourceSha256": "1e0210a1c2b0307145287102032844a2386e6b4ed8dabb327349411aebe7c28b",
+      "version": "1.0.0",
+      "status": "unported"
+    },
+    "@molecule/app-error-tracking-console": {
+      "group": "bonds",
+      "source": "packages/app/bonds/error-tracking/console",
+      "sourceSha256": "5384ddcb78563ab2a98a35c7d27023b666a211a081e81c83386550cec11ce84a",
+      "version": "1.0.0",
+      "status": "unported"
+    },
+    "@molecule/app-error-tracking-posthog": {
+      "group": "bonds",
+      "source": "packages/app/bonds/error-tracking/posthog",
+      "sourceSha256": "9f77486499f5b63a0daa618a88477461ce0a781f65101fbc0bc20af9c013fc90",
+      "version": "1.0.0",
+      "status": "unported"
+    },
+    "@molecule/app-error-tracking-sentry": {
+      "group": "bonds",
+      "source": "packages/app/bonds/error-tracking/sentry",
+      "sourceSha256": "0ee62ccd20136ece5e0c25ba4322417866e985aa006c4bad485e38c3532acaee",
+      "version": "1.0.0",
+      "status": "unported"
     },
     "@molecule/app-exif-panel-angular": {
       "group": "features",
@@ -24765,6 +24807,20 @@
           "case": "SocketIoProvider defaults to websocket+polling, redacts join-denied credentials, and enforces outbound buffer caps"
         }
       ]
+    },
+    "@molecule/app-realtime-sse": {
+      "group": "bonds",
+      "source": "packages/app/bonds/realtime/sse",
+      "sourceSha256": "0db46702e45edd5ee19c19dae7e94bc094dbc0ae87efef46153f205830d64d2a",
+      "version": "1.0.0",
+      "status": "unported"
+    },
+    "@molecule/app-realtime-ws": {
+      "group": "bonds",
+      "source": "packages/app/bonds/realtime/ws",
+      "sourceSha256": "bceeb098f98c777f88f8f08268bde5b6769d9e1bcf29f124ddaae0be58bb2647",
+      "version": "1.0.0",
+      "status": "unported"
     },
     "@molecule/app-related-items-card-angular": {
       "group": "features",

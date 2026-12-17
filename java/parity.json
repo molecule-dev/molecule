@@ -1,6 +1,37 @@
 {
   "schemaVersion": 1,
   "packages": {
+    "@molecule/api-accounting": {
+      "group": "core",
+      "source": "packages/api/core/accounting",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond"],
+      "status": "unported"
+    },
+    "@molecule/api-accounting-quickbooks": {
+      "group": "bonds",
+      "source": "packages/api/bonds/accounting/quickbooks",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-accounting",
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-accounting-xero": {
+      "group": "bonds",
+      "source": "packages/api/bonds/accounting/xero",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-accounting",
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-activity": {
       "group": "core",
       "source": "packages/api/core/activity",
@@ -453,6 +484,18 @@
         "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
       ]
     },
+    "@molecule/api-ai-bedrock": {
+      "group": "bonds",
+      "source": "packages/api/bonds/ai/bedrock",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-ai",
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-ai-classification": {
       "group": "core",
       "source": "packages/api/core/ai-classification",
@@ -842,6 +885,18 @@
         "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
       ]
     },
+    "@molecule/api-ai-groq": {
+      "group": "bonds",
+      "source": "packages/api/bonds/ai/groq",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-ai",
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-ai-image-generation": {
       "group": "core",
       "source": "packages/api/core/ai-image-generation",
@@ -856,6 +911,18 @@
         }
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"]
+    },
+    "@molecule/api-ai-image-generation-fal": {
+      "group": "bonds",
+      "source": "packages/api/bonds/ai-image-generation/fal",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-ai-image-generation",
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-ai-image-generation-minimax": {
       "group": "bonds",
@@ -923,6 +990,18 @@
         }
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/ImagePipeline.java"]
+    },
+    "@molecule/api-ai-image-generation-replicate": {
+      "group": "bonds",
+      "source": "packages/api/bonds/ai-image-generation/replicate",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-ai-image-generation",
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-ai-image-generation-stability": {
       "group": "bonds",
@@ -1005,6 +1084,18 @@
         "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
       ]
     },
+    "@molecule/api-ai-mistral": {
+      "group": "bonds",
+      "source": "packages/api/bonds/ai/mistral",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-ai",
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-ai-moderation-pipeline": {
       "group": "ai",
       "source": "packages/api/ai/moderation-pipeline",
@@ -1079,6 +1170,18 @@
         "java/core/src/main/java/dev/molecule/Ai.java",
         "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
       ]
+    },
+    "@molecule/api-ai-openrouter": {
+      "group": "bonds",
+      "source": "packages/api/bonds/ai/openrouter",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-ai",
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-ai-quiz-generation": {
       "group": "ai",
@@ -1192,6 +1295,18 @@
         "java/core/src/main/java/dev/molecule/Speech.java"
       ]
     },
+    "@molecule/api-ai-speech-assemblyai": {
+      "group": "bonds",
+      "source": "packages/api/bonds/ai-speech/assemblyai",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-ai-speech",
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-ai-speech-audio8": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-speech/audio8",
@@ -1225,6 +1340,18 @@
       "implementation": [
         "java/spring-boot/src/main/java/dev/molecule/AiSpeechTranslationOcrBonds.java"
       ]
+    },
+    "@molecule/api-ai-speech-deepgram": {
+      "group": "bonds",
+      "source": "packages/api/bonds/ai-speech/deepgram",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-ai-speech",
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-ai-speech-elevenlabs": {
       "group": "bonds",
@@ -1632,6 +1759,40 @@
         "java/spring-boot/src/main/java/dev/molecule/AiAgentsAndEmbeddingBonds.java"
       ]
     },
+    "@molecule/api-ai-vector-store-qdrant": {
+      "group": "bonds",
+      "source": "packages/api/bonds/ai-vector-store/qdrant",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-ai-vector-store",
+        "@molecule/api-analytics",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-ai-vector-store-upstash": {
+      "group": "bonds",
+      "source": "packages/api/bonds/ai-vector-store/upstash",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-ai-vector-store",
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-ai-vector-store-weaviate": {
+      "group": "bonds",
+      "source": "packages/api/bonds/ai-vector-store/weaviate",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-ai-vector-store",
+        "@molecule/api-analytics",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-ai-video-generation": {
       "group": "core",
       "source": "packages/api/core/ai-video-generation",
@@ -1782,6 +1943,13 @@
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/Analytics.java"]
     },
+    "@molecule/api-analytics-amplitude": {
+      "group": "bonds",
+      "source": "packages/api/bonds/analytics/amplitude",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-analytics", "@molecule/api-bond", "@molecule/api-secrets"],
+      "status": "unported"
+    },
     "@molecule/api-analytics-axiom": {
       "group": "bonds",
       "source": "packages/api/bonds/analytics/axiom",
@@ -1799,6 +1967,13 @@
         "java/core/src/main/java/dev/molecule/AxiomAnalytics.java",
         "java/core/src/main/java/dev/molecule/AxiomIngester.java"
       ]
+    },
+    "@molecule/api-analytics-ga4": {
+      "group": "bonds",
+      "source": "packages/api/bonds/analytics/ga4",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-analytics", "@molecule/api-bond", "@molecule/api-secrets"],
+      "status": "unported"
     },
     "@molecule/api-analytics-http": {
       "group": "bonds",
@@ -1838,6 +2013,13 @@
         "java/spring-boot/src/main/java/dev/molecule/RemoteBonds.java"
       ]
     },
+    "@molecule/api-analytics-plausible": {
+      "group": "bonds",
+      "source": "packages/api/bonds/analytics/plausible",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-analytics", "@molecule/api-bond", "@molecule/api-secrets"],
+      "status": "unported"
+    },
     "@molecule/api-analytics-posthog": {
       "group": "bonds",
       "source": "packages/api/bonds/analytics/posthog",
@@ -1861,6 +2043,13 @@
         "java/spring-boot/src/main/java/dev/molecule/RemoteBonds.java"
       ]
     },
+    "@molecule/api-analytics-segment": {
+      "group": "bonds",
+      "source": "packages/api/bonds/analytics/segment",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-analytics", "@molecule/api-secrets"],
+      "status": "unported"
+    },
     "@molecule/api-animation-renderer": {
       "group": "utilities",
       "source": "packages/api/utilities/animation-renderer",
@@ -1875,6 +2064,20 @@
         }
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/MediaRenderUtilities.java"]
+    },
+    "@molecule/api-archive": {
+      "group": "core",
+      "source": "packages/api/core/archive",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond"],
+      "status": "unported"
+    },
+    "@molecule/api-archive-zip": {
+      "group": "bonds",
+      "source": "packages/api/bonds/archive/zip",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-archive", "@molecule/api-bond"],
+      "status": "unported"
     },
     "@molecule/api-audio-render": {
       "group": "utilities",
@@ -1935,6 +2138,25 @@
         }
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/FileAudit.java"]
+    },
+    "@molecule/api-bank-connections": {
+      "group": "core",
+      "source": "packages/api/core/bank-connections",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond"],
+      "status": "unported"
+    },
+    "@molecule/api-bank-connections-plaid": {
+      "group": "bonds",
+      "source": "packages/api/bonds/bank-connections/plaid",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bank-connections",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-billing-routes": {
       "group": "middleware",
@@ -2389,6 +2611,49 @@
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/DocumentAndPassUtilities.java"]
     },
+    "@molecule/api-captcha": {
+      "group": "core",
+      "source": "packages/api/core/captcha",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond"],
+      "status": "unported"
+    },
+    "@molecule/api-captcha-hcaptcha": {
+      "group": "bonds",
+      "source": "packages/api/bonds/captcha/hcaptcha",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-captcha",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-captcha-recaptcha": {
+      "group": "bonds",
+      "source": "packages/api/bonds/captcha/recaptcha",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-captcha",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-captcha-turnstile": {
+      "group": "bonds",
+      "source": "packages/api/bonds/captcha/turnstile",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-captcha",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-channel": {
       "group": "core",
       "source": "packages/api/core/channel",
@@ -2467,6 +2732,18 @@
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/SlackChannel.java"]
     },
+    "@molecule/api-channel-teams": {
+      "group": "bonds",
+      "source": "packages/api/bonds/channel/teams",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-channel",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-channel-telegram": {
       "group": "bonds",
       "source": "packages/api/bonds/channel/telegram",
@@ -2511,6 +2788,68 @@
         }
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/GithubActions.java"]
+    },
+    "@molecule/api-ci-gitlab": {
+      "group": "ci",
+      "source": "packages/api/ci/gitlab",
+      "version": "1.0.0",
+      "dependencies": [],
+      "status": "unported"
+    },
+    "@molecule/api-cms": {
+      "group": "core",
+      "source": "packages/api/core/cms",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond"],
+      "status": "unported"
+    },
+    "@molecule/api-cms-contentful": {
+      "group": "bonds",
+      "source": "packages/api/bonds/cms/contentful",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-cms",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-cms-ghost": {
+      "group": "bonds",
+      "source": "packages/api/bonds/cms/ghost",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-cms",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-cms-sanity": {
+      "group": "bonds",
+      "source": "packages/api/bonds/cms/sanity",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-cms",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-cms-strapi": {
+      "group": "bonds",
+      "source": "packages/api/bonds/cms/strapi",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-cms",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-code-sandbox": {
       "group": "core",
@@ -2580,7 +2919,7 @@
     "@molecule/api-code-sandbox-flyio-sprites": {
       "group": "bonds",
       "source": "packages/api/bonds/code-sandbox/flyio-sprites",
-      "version": "1.1.2",
+      "version": "1.1.3",
       "dependencies": ["@molecule/api-bond", "@molecule/api-code-sandbox", "@molecule/api-i18n"],
       "status": "verified",
       "evidence": [
@@ -2591,6 +2930,37 @@
         }
       ],
       "implementation": ["java/spring-boot/src/main/java/dev/molecule/SandboxAndHostingBonds.java"]
+    },
+    "@molecule/api-commerce-platform": {
+      "group": "core",
+      "source": "packages/api/core/commerce-platform",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond"],
+      "status": "unported"
+    },
+    "@molecule/api-commerce-platform-shopify": {
+      "group": "bonds",
+      "source": "packages/api/bonds/commerce-platform/shopify",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-commerce-platform",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-commerce-platform-woocommerce": {
+      "group": "bonds",
+      "source": "packages/api/bonds/commerce-platform/woocommerce",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-commerce-platform",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-compliance": {
       "group": "core",
@@ -2726,6 +3096,37 @@
         }
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/ContentClassifier.java"]
+    },
+    "@molecule/api-crm": {
+      "group": "core",
+      "source": "packages/api/core/crm",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond"],
+      "status": "unported"
+    },
+    "@molecule/api-crm-hubspot": {
+      "group": "bonds",
+      "source": "packages/api/bonds/crm/hubspot",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-crm",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-crm-salesforce": {
+      "group": "bonds",
+      "source": "packages/api/bonds/crm/salesforce",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-crm",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-cron": {
       "group": "core",
@@ -3044,6 +3445,17 @@
         "java/spring-boot/src/main/java/dev/molecule/SqlMigrator.java"
       ]
     },
+    "@molecule/api-database-turso": {
+      "group": "bonds",
+      "source": "packages/api/bonds/database/turso",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-database",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-deploy-rollout": {
       "group": "core",
       "source": "packages/api/core/deploy-rollout",
@@ -3134,6 +3546,37 @@
       ],
       "implementation": ["java/spring-boot/src/main/java/dev/molecule/SandboxAndHostingBonds.java"]
     },
+    "@molecule/api-directions": {
+      "group": "core",
+      "source": "packages/api/core/directions",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond"],
+      "status": "unported"
+    },
+    "@molecule/api-directions-mapbox": {
+      "group": "bonds",
+      "source": "packages/api/bonds/directions/mapbox",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-directions",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-directions-osrm": {
+      "group": "bonds",
+      "source": "packages/api/bonds/directions/osrm",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-directions",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-document-text": {
       "group": "core",
       "source": "packages/api/core/document-text",
@@ -3185,6 +3628,37 @@
       ],
       "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpLoggerAndMediaBonds.java"]
     },
+    "@molecule/api-documents": {
+      "group": "core",
+      "source": "packages/api/core/documents",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond"],
+      "status": "unported"
+    },
+    "@molecule/api-documents-confluence": {
+      "group": "bonds",
+      "source": "packages/api/bonds/documents/confluence",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-documents",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-documents-notion": {
+      "group": "bonds",
+      "source": "packages/api/bonds/documents/notion",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-documents",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-drug-database": {
       "group": "core",
       "source": "packages/api/core/drug-database",
@@ -3215,6 +3689,49 @@
       ],
       "implementation": ["java/spring-boot/src/main/java/dev/molecule/SaasAndDomainBonds.java"]
     },
+    "@molecule/api-email-marketing": {
+      "group": "core",
+      "source": "packages/api/core/email-marketing",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond"],
+      "status": "unported"
+    },
+    "@molecule/api-email-marketing-klaviyo": {
+      "group": "bonds",
+      "source": "packages/api/bonds/email-marketing/klaviyo",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-email-marketing",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-email-marketing-loops": {
+      "group": "bonds",
+      "source": "packages/api/bonds/email-marketing/loops",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-email-marketing",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-email-marketing-mailchimp": {
+      "group": "bonds",
+      "source": "packages/api/bonds/email-marketing/mailchimp",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-email-marketing",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-email-templates": {
       "group": "core",
       "source": "packages/api/core/email-templates",
@@ -3229,6 +3746,24 @@
         }
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/EmailTemplates.java"]
+    },
+    "@molecule/api-email-verification": {
+      "group": "core",
+      "source": "packages/api/core/email-verification",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond"],
+      "status": "unported"
+    },
+    "@molecule/api-email-verification-default": {
+      "group": "bonds",
+      "source": "packages/api/bonds/email-verification/default",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-database",
+        "@molecule/api-email-verification"
+      ],
+      "status": "unported"
     },
     "@molecule/api-emails": {
       "group": "core",
@@ -3247,6 +3782,18 @@
         "java/core/src/main/java/dev/molecule/Emails.java",
         "java/core/src/main/java/dev/molecule/RequiredBond.java"
       ]
+    },
+    "@molecule/api-emails-brevo": {
+      "group": "bonds",
+      "source": "packages/api/bonds/emails/brevo",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-emails",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-emails-capture": {
       "group": "bonds",
@@ -3353,6 +3900,18 @@
         "java/spring-boot/src/main/java/dev/molecule/Mailgun.java",
         "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
       ]
+    },
+    "@molecule/api-emails-postmark": {
+      "group": "bonds",
+      "source": "packages/api/bonds/emails/postmark",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-emails",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-emails-resend": {
       "group": "bonds",
@@ -3492,7 +4051,7 @@
     "@molecule/api-encryption-webcrypto": {
       "group": "bonds",
       "source": "packages/api/bonds/encryption/webcrypto",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "dependencies": ["@molecule/api-encryption"],
       "status": "verified",
       "evidence": [
@@ -3657,6 +4216,18 @@
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/Esign.java"]
     },
+    "@molecule/api-esign-docusign": {
+      "group": "bonds",
+      "source": "packages/api/bonds/esign/docusign",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-esign",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-esign-hellosign": {
       "group": "bonds",
       "source": "packages/api/bonds/esign/hellosign",
@@ -3704,6 +4275,42 @@
         "java/core/src/main/java/dev/molecule/ExternalAuth.java",
         "java/core/src/main/java/dev/molecule/RequiredBond.java"
       ]
+    },
+    "@molecule/api-external-auth-auth0": {
+      "group": "bonds",
+      "source": "packages/api/bonds/external-auth/auth0",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-external-auth",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-external-auth-clerk": {
+      "group": "bonds",
+      "source": "packages/api/bonds/external-auth/clerk",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-external-auth",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-external-auth-firebase": {
+      "group": "bonds",
+      "source": "packages/api/bonds/external-auth/firebase",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-external-auth",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-external-auth-supabase": {
       "group": "bonds",
@@ -3759,6 +4366,42 @@
         }
       ],
       "implementation": ["java/spring-boot/src/main/java/dev/molecule/DatabaseFlags.java"]
+    },
+    "@molecule/api-feature-flags-launchdarkly": {
+      "group": "bonds",
+      "source": "packages/api/bonds/feature-flags/launchdarkly",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-feature-flags",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-feature-flags-openfeature": {
+      "group": "bonds",
+      "source": "packages/api/bonds/feature-flags/openfeature",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-feature-flags",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-feature-flags-posthog": {
+      "group": "bonds",
+      "source": "packages/api/bonds/feature-flags/posthog",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-feature-flags",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-feed-podcast": {
       "group": "utilities",
@@ -4236,6 +4879,20 @@
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/SimpleI18n.java"]
     },
+    "@molecule/api-icalendar": {
+      "group": "core",
+      "source": "packages/api/core/icalendar",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond"],
+      "status": "unported"
+    },
+    "@molecule/api-icalendar-default": {
+      "group": "bonds",
+      "source": "packages/api/bonds/icalendar/default",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-icalendar"],
+      "status": "unported"
+    },
     "@molecule/api-image": {
       "group": "core",
       "source": "packages/api/core/image",
@@ -4250,6 +4907,18 @@
         }
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/Images.java"]
+    },
+    "@molecule/api-image-cloudinary": {
+      "group": "bonds",
+      "source": "packages/api/bonds/image/cloudinary",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-image",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-image-compositor": {
       "group": "utilities",
@@ -4334,6 +5003,20 @@
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/FormulaAndDataUtilities.java"]
     },
+    "@molecule/api-impersonation": {
+      "group": "core",
+      "source": "packages/api/core/impersonation",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond"],
+      "status": "unported"
+    },
+    "@molecule/api-impersonation-default": {
+      "group": "bonds",
+      "source": "packages/api/bonds/impersonation/default",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond", "@molecule/api-impersonation"],
+      "status": "unported"
+    },
     "@molecule/api-import-export": {
       "group": "core",
       "source": "packages/api/core/import-export",
@@ -4402,6 +5085,37 @@
       ],
       "implementation": ["java/spring-boot/src/main/java/dev/molecule/PostgresLeadership.java"]
     },
+    "@molecule/api-ip-geolocation": {
+      "group": "core",
+      "source": "packages/api/core/ip-geolocation",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond"],
+      "status": "unported"
+    },
+    "@molecule/api-ip-geolocation-ipinfo": {
+      "group": "bonds",
+      "source": "packages/api/bonds/ip-geolocation/ipinfo",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-ip-geolocation",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-ip-geolocation-maxmind": {
+      "group": "bonds",
+      "source": "packages/api/bonds/ip-geolocation/maxmind",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-ip-geolocation",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-jwt": {
       "group": "core",
       "source": "packages/api/core/jwt",
@@ -4467,6 +5181,30 @@
         }
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/Kyc.java"]
+    },
+    "@molecule/api-kyc-onfido": {
+      "group": "bonds",
+      "source": "packages/api/bonds/kyc/onfido",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-kyc",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-kyc-persona": {
+      "group": "bonds",
+      "source": "packages/api/bonds/kyc/persona",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-kyc",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-kyc-stripe-identity": {
       "group": "bonds",
@@ -5278,6 +6016,70 @@
       ],
       "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpLoggerAndMediaBonds.java"]
     },
+    "@molecule/api-magic-link": {
+      "group": "core",
+      "source": "packages/api/core/magic-link",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond"],
+      "status": "unported"
+    },
+    "@molecule/api-magic-link-default": {
+      "group": "bonds",
+      "source": "packages/api/bonds/magic-link/default",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-database", "@molecule/api-magic-link"],
+      "status": "unported"
+    },
+    "@molecule/api-malware-scan": {
+      "group": "core",
+      "source": "packages/api/core/malware-scan",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
+      "status": "unported"
+    },
+    "@molecule/api-malware-scan-clamav": {
+      "group": "bonds",
+      "source": "packages/api/bonds/malware-scan/clamav",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-malware-scan",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-malware-scan-virustotal": {
+      "group": "bonds",
+      "source": "packages/api/bonds/malware-scan/virustotal",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-malware-scan",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-mcp": {
+      "group": "core",
+      "source": "packages/api/core/mcp",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond"],
+      "status": "unported"
+    },
+    "@molecule/api-mcp-http": {
+      "group": "bonds",
+      "source": "packages/api/bonds/mcp/http",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-mcp",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-media-streaming": {
       "group": "core",
       "source": "packages/api/core/media-streaming",
@@ -5307,6 +6109,45 @@
         }
       ],
       "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpLoggerAndMediaBonds.java"]
+    },
+    "@molecule/api-media-streaming-mux": {
+      "group": "bonds",
+      "source": "packages/api/bonds/media-streaming/mux",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-media-streaming",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-mentions": {
+      "group": "core",
+      "source": "packages/api/core/mentions",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond"],
+      "status": "unported"
+    },
+    "@molecule/api-mentions-default": {
+      "group": "bonds",
+      "source": "packages/api/bonds/mentions/default",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond", "@molecule/api-mentions"],
+      "status": "unported"
+    },
+    "@molecule/api-metrics": {
+      "group": "core",
+      "source": "packages/api/core/metrics",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond"],
+      "status": "unported"
+    },
+    "@molecule/api-metrics-prometheus": {
+      "group": "bonds",
+      "source": "packages/api/bonds/metrics/prometheus",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond", "@molecule/api-metrics"],
+      "status": "unported"
     },
     "@molecule/api-middleware-analytics": {
       "group": "middleware",
@@ -5395,7 +6236,7 @@
     "@molecule/api-middleware-body-parser-hono": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-hono",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "dependencies": ["@molecule/api-i18n", "@molecule/api-middleware-body-parser"],
       "status": "verified",
       "evidence": [
@@ -5765,6 +6606,19 @@
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/Monitoring.java"]
     },
+    "@molecule/api-monitoring-datadog": {
+      "group": "bonds",
+      "source": "packages/api/bonds/monitoring/datadog",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-i18n",
+        "@molecule/api-monitoring",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-monitoring-default": {
       "group": "bonds",
       "source": "packages/api/bonds/monitoring/default",
@@ -5779,6 +6633,19 @@
         }
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/DefaultMonitoring.java"]
+    },
+    "@molecule/api-monitoring-opentelemetry": {
+      "group": "bonds",
+      "source": "packages/api/bonds/monitoring/opentelemetry",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-i18n",
+        "@molecule/api-monitoring",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-multi-tenancy": {
       "group": "core",
@@ -5854,6 +6721,18 @@
         }
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/Notifications.java"]
+    },
+    "@molecule/api-notifications-novu": {
+      "group": "bonds",
+      "source": "packages/api/bonds/notifications/novu",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-notifications",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-notifications-preferences": {
       "group": "resources",
@@ -6479,6 +7358,25 @@
       ],
       "implementation": ["java/spring-boot/src/main/java/dev/molecule/PlatformDataBonds.java"]
     },
+    "@molecule/api-passkeys": {
+      "group": "core",
+      "source": "packages/api/core/passkeys",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond"],
+      "status": "unported"
+    },
+    "@molecule/api-passkeys-webauthn": {
+      "group": "bonds",
+      "source": "packages/api/bonds/passkeys/webauthn",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-passkeys",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-password": {
       "group": "core",
       "source": "packages/api/core/password",
@@ -6629,6 +7527,18 @@
         "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
       ]
     },
+    "@molecule/api-payments-paddle": {
+      "group": "bonds",
+      "source": "packages/api/bonds/payments/paddle",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-payments",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-payments-paypal": {
       "group": "bonds",
       "source": "packages/api/bonds/payments/paypal",
@@ -6658,6 +7568,18 @@
         "java/core/src/main/java/dev/molecule/PaymentEvents.java",
         "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
       ]
+    },
+    "@molecule/api-payments-polar": {
+      "group": "bonds",
+      "source": "packages/api/bonds/payments/polar",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-payments",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-payments-revenuecat": {
       "group": "bonds",
@@ -6858,6 +7780,20 @@
       ],
       "status": "unported"
     },
+    "@molecule/api-pii": {
+      "group": "core",
+      "source": "packages/api/core/pii",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond"],
+      "status": "unported"
+    },
+    "@molecule/api-pii-default": {
+      "group": "bonds",
+      "source": "packages/api/bonds/pii/default",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond", "@molecule/api-pii", "@molecule/api-secrets"],
+      "status": "unported"
+    },
     "@molecule/api-process-lifecycle": {
       "group": "core",
       "source": "packages/api/core/process-lifecycle",
@@ -7030,6 +7966,37 @@
       ],
       "implementation": ["java/spring-boot/src/main/java/dev/molecule/DataAndArchiveBonds.java"]
     },
+    "@molecule/api-project-management": {
+      "group": "core",
+      "source": "packages/api/core/project-management",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond"],
+      "status": "unported"
+    },
+    "@molecule/api-project-management-jira": {
+      "group": "bonds",
+      "source": "packages/api/bonds/project-management/jira",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-project-management",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-project-management-linear": {
+      "group": "bonds",
+      "source": "packages/api/bonds/project-management/linear",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-project-management",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-proxy-agent": {
       "group": "utilities",
       "source": "packages/api/utilities/proxy-agent",
@@ -7075,6 +8042,18 @@
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/PushNotifications.java"]
     },
+    "@molecule/api-push-notifications-apns": {
+      "group": "bonds",
+      "source": "packages/api/bonds/push-notifications/apns",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-push-notifications",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-push-notifications-fcm": {
       "group": "bonds",
       "source": "packages/api/bonds/push-notifications/fcm",
@@ -7112,6 +8091,18 @@
         "java/core/src/main/java/dev/molecule/Broker.java",
         "java/core/src/main/java/dev/molecule/BrokerPush.java"
       ]
+    },
+    "@molecule/api-push-notifications-onesignal": {
+      "group": "bonds",
+      "source": "packages/api/bonds/push-notifications/onesignal",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-push-notifications",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-push-notifications-web-push": {
       "group": "bonds",
@@ -7354,6 +8345,18 @@
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/Realtime.java"]
     },
+    "@molecule/api-realtime-ably": {
+      "group": "bonds",
+      "source": "packages/api/bonds/realtime/ably",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-realtime",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-realtime-bus-postgresql": {
       "group": "bonds",
       "source": "packages/api/bonds/realtime-bus/postgresql",
@@ -7366,6 +8369,18 @@
       "source": "packages/api/bonds/realtime-bus/redis",
       "version": "1.0.0",
       "dependencies": ["@molecule/api-bond", "@molecule/api-realtime"],
+      "status": "unported"
+    },
+    "@molecule/api-realtime-pusher": {
+      "group": "bonds",
+      "source": "packages/api/bonds/realtime/pusher",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-realtime",
+        "@molecule/api-secrets"
+      ],
       "status": "unported"
     },
     "@molecule/api-realtime-rooms": {
@@ -7474,6 +8489,20 @@
         }
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/RecurringSchedule.java"]
+    },
+    "@molecule/api-referral": {
+      "group": "core",
+      "source": "packages/api/core/referral",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond"],
+      "status": "unported"
+    },
+    "@molecule/api-referral-database": {
+      "group": "bonds",
+      "source": "packages/api/bonds/referral/database",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-database", "@molecule/api-referral"],
+      "status": "unported"
     },
     "@molecule/api-reporting": {
       "group": "core",
@@ -8721,6 +9750,37 @@
         "java/spring-boot/src/main/java/dev/molecule/AsyncRealtimeSchedulingBonds.java"
       ]
     },
+    "@molecule/api-scheduling": {
+      "group": "core",
+      "source": "packages/api/core/scheduling",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond"],
+      "status": "unported"
+    },
+    "@molecule/api-scheduling-calcom": {
+      "group": "bonds",
+      "source": "packages/api/bonds/scheduling/calcom",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-scheduling",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-scheduling-calendly": {
+      "group": "bonds",
+      "source": "packages/api/bonds/scheduling/calendly",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-scheduling",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-screenshots": {
       "group": "core",
       "source": "packages/api/core/screenshots",
@@ -8786,6 +9846,18 @@
         }
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/SearchService.java"]
+    },
+    "@molecule/api-search-algolia": {
+      "group": "bonds",
+      "source": "packages/api/bonds/search/algolia",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-search",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-search-elasticsearch": {
       "group": "bonds",
@@ -8895,6 +9967,20 @@
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/Secrets.java"]
     },
+    "@molecule/api-secrets-1password": {
+      "group": "bonds",
+      "source": "packages/api/bonds/secrets/1password",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-analytics", "@molecule/api-bond", "@molecule/api-secrets"],
+      "status": "unported"
+    },
+    "@molecule/api-secrets-aws": {
+      "group": "bonds",
+      "source": "packages/api/bonds/secrets/aws",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-analytics", "@molecule/api-bond", "@molecule/api-secrets"],
+      "status": "unported"
+    },
     "@molecule/api-secrets-doppler": {
       "group": "bonds",
       "source": "packages/api/bonds/secrets/doppler",
@@ -8937,6 +10023,13 @@
         }
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/EnvSecrets.java"]
+    },
+    "@molecule/api-secrets-infisical": {
+      "group": "bonds",
+      "source": "packages/api/bonds/secrets/infisical",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-analytics", "@molecule/api-bond", "@molecule/api-secrets"],
+      "status": "unported"
     },
     "@molecule/api-secrets-molecule": {
       "group": "bonds",
@@ -9025,7 +10118,7 @@
     "@molecule/api-server-default-hono": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/server-default-hono",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "dependencies": [
         "@molecule/api-error-tracking",
         "@molecule/api-logger",
@@ -9115,6 +10208,20 @@
       ],
       "implementation": ["java/spring-boot/src/main/java/dev/molecule/SaasAndDomainBonds.java"]
     },
+    "@molecule/api-short-links": {
+      "group": "core",
+      "source": "packages/api/core/short-links",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond"],
+      "status": "unported"
+    },
+    "@molecule/api-short-links-database": {
+      "group": "bonds",
+      "source": "packages/api/bonds/short-links/database",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-database", "@molecule/api-short-links"],
+      "status": "unported"
+    },
     "@molecule/api-sitemap": {
       "group": "core",
       "source": "packages/api/core/sitemap",
@@ -9190,6 +10297,42 @@
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/Capture.java"]
     },
+    "@molecule/api-sms-plivo": {
+      "group": "bonds",
+      "source": "packages/api/bonds/sms/plivo",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-sms"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-sms-sns": {
+      "group": "bonds",
+      "source": "packages/api/bonds/sms/sns",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-sms"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-sms-telnyx": {
+      "group": "bonds",
+      "source": "packages/api/bonds/sms/telnyx",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-sms"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-sms-twilio": {
       "group": "bonds",
       "source": "packages/api/bonds/sms/twilio",
@@ -9255,6 +10398,56 @@
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/SpacedRepetition.java"]
     },
+    "@molecule/api-spreadsheets": {
+      "group": "core",
+      "source": "packages/api/core/spreadsheets",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond"],
+      "status": "unported"
+    },
+    "@molecule/api-spreadsheets-google-sheets": {
+      "group": "bonds",
+      "source": "packages/api/bonds/spreadsheets/google-sheets",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-spreadsheets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-sso": {
+      "group": "core",
+      "source": "packages/api/core/sso",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond"],
+      "status": "unported"
+    },
+    "@molecule/api-sso-okta": {
+      "group": "bonds",
+      "source": "packages/api/bonds/sso/okta",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-sso"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-sso-workos": {
+      "group": "bonds",
+      "source": "packages/api/bonds/sso/workos",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-sso"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-stack-fingerprint": {
       "group": "utilities",
       "source": "packages/api/utilities/stack-fingerprint",
@@ -9315,6 +10508,20 @@
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/StagingState.java"]
     },
+    "@molecule/api-store-credit": {
+      "group": "core",
+      "source": "packages/api/core/store-credit",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond"],
+      "status": "unported"
+    },
+    "@molecule/api-store-credit-database": {
+      "group": "bonds",
+      "source": "packages/api/bonds/store-credit/database",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-database", "@molecule/api-store-credit"],
+      "status": "unported"
+    },
     "@molecule/api-streak": {
       "group": "resources",
       "source": "packages/api/resources/streak",
@@ -9338,6 +10545,68 @@
         "java/spring-boot/src/main/java/dev/molecule/StreakRoutes.java",
         "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
       ]
+    },
+    "@molecule/api-support": {
+      "group": "core",
+      "source": "packages/api/core/support",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond"],
+      "status": "unported"
+    },
+    "@molecule/api-support-intercom": {
+      "group": "bonds",
+      "source": "packages/api/bonds/support/intercom",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-support"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-support-zendesk": {
+      "group": "bonds",
+      "source": "packages/api/bonds/support/zendesk",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-support"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-tax": {
+      "group": "core",
+      "source": "packages/api/core/tax",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond"],
+      "status": "unported"
+    },
+    "@molecule/api-tax-avalara": {
+      "group": "bonds",
+      "source": "packages/api/bonds/tax/avalara",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-tax"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-tax-taxjar": {
+      "group": "bonds",
+      "source": "packages/api/bonds/tax/taxjar",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-tax"
+      ],
+      "status": "unported"
     },
     "@molecule/api-templating": {
       "group": "core",
@@ -9556,6 +10825,18 @@
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/Uploads.java"]
     },
+    "@molecule/api-uploads-azure-blob": {
+      "group": "bonds",
+      "source": "packages/api/bonds/uploads/azure-blob",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-uploads"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-uploads-encrypted": {
       "group": "bonds",
       "source": "packages/api/bonds/uploads/encrypted",
@@ -9592,6 +10873,18 @@
         "java/core/src/main/java/dev/molecule/FileUploads.java",
         "java/core/src/main/java/dev/molecule/StreamingUploads.java"
       ]
+    },
+    "@molecule/api-uploads-gcs": {
+      "group": "bonds",
+      "source": "packages/api/bonds/uploads/gcs",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-uploads"
+      ],
+      "status": "unported"
     },
     "@molecule/api-uploads-mirror": {
       "group": "bonds",
@@ -9747,6 +11040,18 @@
         }
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/VideoMeetings.java"]
+    },
+    "@molecule/api-video-meetings-google-meet": {
+      "group": "bonds",
+      "source": "packages/api/bonds/video-meetings/google-meet",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-video-meetings"
+      ],
+      "status": "unported"
     },
     "@molecule/api-video-meetings-zoom": {
       "group": "bonds",
@@ -10025,6 +11330,28 @@
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/BraveSearch.java"]
     },
+    "@molecule/api-web-search-exa": {
+      "group": "bonds",
+      "source": "packages/api/bonds/web-search/exa",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-secrets",
+        "@molecule/api-web-search"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-web-search-firecrawl": {
+      "group": "bonds",
+      "source": "packages/api/bonds/web-search/firecrawl",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-secrets",
+        "@molecule/api-web-search"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-web-search-molecule": {
       "group": "bonds",
       "source": "packages/api/bonds/web-search/molecule",
@@ -10042,6 +11369,17 @@
         "java/core/src/main/java/dev/molecule/Broker.java",
         "java/core/src/main/java/dev/molecule/WebSearch.java"
       ]
+    },
+    "@molecule/api-web-search-tavily": {
+      "group": "bonds",
+      "source": "packages/api/bonds/web-search/tavily",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-secrets",
+        "@molecule/api-web-search"
+      ],
+      "status": "unported"
     },
     "@molecule/api-webhook": {
       "group": "core",
@@ -10132,6 +11470,30 @@
         }
       ],
       "implementation": ["java/spring-boot/src/main/java/dev/molecule/PlatformDataBonds.java"]
+    },
+    "@molecule/api-workflow-inngest": {
+      "group": "bonds",
+      "source": "packages/api/bonds/workflow/inngest",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-workflow"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-workflow-trigger-dev": {
+      "group": "bonds",
+      "source": "packages/api/bonds/workflow/trigger-dev",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-workflow"
+      ],
+      "status": "unported"
     }
   }
 }

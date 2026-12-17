@@ -1,0 +1,56 @@
+{
+  "name": "@molecule/api-database-turso",
+  "version": "1.0.0",
+  "description": "Database provider for Turso (libSQL) over the Hrana HTTP pipeline API — SQLite in the cloud with interactive transactions, using global fetch and no vendor SDK.",
+  "homepage": "https://www.molecule.dev/packages/api-database-turso",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "molecule",
+    "database",
+    "turso",
+    "libsql",
+    "sqlite"
+  ],
+  "license": "Apache-2.0",
+  "author": "Molecule Dev, Inc. (https://molecule.dev)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/molecule-dev/molecule.git",
+    "directory": "packages/api/bonds/database/turso"
+  },
+  "bugs": "https://github.com/molecule-dev/molecule/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "devDependencies": {
+    "@molecule/api-database": "1.4.0",
+    "@molecule/api-secrets": "1.0.2",
+    "@types/node": "26.6.5",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
+  },
+  "peerDependencies": {
+    "@molecule/api-database": "^1.4.0",
+    "@molecule/api-secrets": "^1.0.1"
+  },
+  "dependencies": {
+    "@molecule/api-analytics": "1.1.2"
+  }
+}

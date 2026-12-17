@@ -1,0 +1,59 @@
+{
+  "name": "@molecule/api-email-marketing-klaviyo",
+  "version": "1.0.0",
+  "description": "Klaviyo email-marketing provider (profiles, email consent, tags, events)",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "molecule",
+    "email-marketing",
+    "klaviyo",
+    "newsletter",
+    "profiles",
+    "events"
+  ],
+  "license": "Apache-2.0",
+  "author": "Molecule Dev, Inc. (https://molecule.dev)",
+  "dependencies": {
+    "@molecule/api-analytics": "1.1.2"
+  },
+  "peerDependencies": {
+    "@molecule/api-bond": "^1.0.1",
+    "@molecule/api-email-marketing": "^1.0.0",
+    "@molecule/api-secrets": "^1.0.1"
+  },
+  "devDependencies": {
+    "@molecule/api-bond": "1.0.5",
+    "@molecule/api-email-marketing": "1.0.0",
+    "@molecule/api-secrets": "1.0.2",
+    "@types/node": "26.6.5",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/molecule-dev/molecule.git",
+    "directory": "packages/api/bonds/email-marketing/klaviyo"
+  },
+  "homepage": "https://www.molecule.dev/packages/api-email-marketing-klaviyo",
+  "bugs": "https://github.com/molecule-dev/molecule/issues",
+  "publishConfig": {
+    "access": "public"
+  }
+}

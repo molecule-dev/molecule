@@ -6,7 +6,9 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
-    "build": "tsc"
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "exports": {
     ".": {
@@ -32,7 +34,8 @@
     "@types/cors": "2.8.19",
     "@molecule/api-middleware-cors": "1.2.0",
     "@types/node": "26.6.5",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
   },
   "repository": {
     "type": "git",

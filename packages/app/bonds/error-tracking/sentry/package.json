@@ -1,0 +1,53 @@
+{
+  "name": "@molecule/app-error-tracking-sentry",
+  "version": "1.0.0",
+  "description": "Sentry error tracking provider for molecule.dev frontend",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "molecule",
+    "error-tracking",
+    "sentry",
+    "crash-reporting",
+    "monitoring"
+  ],
+  "license": "Apache-2.0",
+  "author": "Molecule Dev, Inc. (https://molecule.dev)",
+  "peerDependencies": {
+    "@molecule/app-error-tracking": "^1.0.0",
+    "@molecule/app-logger": "^1.1.1"
+  },
+  "devDependencies": {
+    "@molecule/app-error-tracking": "1.0.0",
+    "@molecule/app-logger": "1.1.1",
+    "@types/node": "26.6.5",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/molecule-dev/molecule.git",
+    "directory": "packages/app/bonds/error-tracking/sentry"
+  },
+  "homepage": "https://www.molecule.dev/packages/app-error-tracking-sentry",
+  "bugs": "https://github.com/molecule-dev/molecule/issues",
+  "publishConfig": {
+    "access": "public"
+  }
+}

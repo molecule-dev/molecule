@@ -1,0 +1,58 @@
+{
+  "name": "@molecule/api-workflow-inngest",
+  "version": "1.0.0",
+  "description": "Inngest provider for @molecule/api-workflow — keeps workflow state in a durable store and publishes every instance start and transition to Inngest, with run lookup and X-Inngest-Signature verification over REST (zero external dependencies).",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "molecule",
+    "workflow",
+    "state-machine",
+    "inngest",
+    "durable-execution"
+  ],
+  "license": "Apache-2.0",
+  "author": "Molecule Dev, Inc. (https://molecule.dev)",
+  "dependencies": {
+    "@molecule/api-analytics": "1.1.2"
+  },
+  "peerDependencies": {
+    "@molecule/api-bond": "^1.0.1",
+    "@molecule/api-secrets": "^1.0.1",
+    "@molecule/api-workflow": "^1.0.4"
+  },
+  "devDependencies": {
+    "@molecule/api-bond": "1.0.5",
+    "@molecule/api-secrets": "1.0.2",
+    "@molecule/api-workflow": "1.0.4",
+    "@types/node": "26.6.5",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/molecule-dev/molecule.git",
+    "directory": "packages/api/bonds/workflow/inngest"
+  },
+  "homepage": "https://www.molecule.dev/packages/api-workflow-inngest",
+  "bugs": "https://github.com/molecule-dev/molecule/issues",
+  "publishConfig": {
+    "access": "public"
+  }
+}

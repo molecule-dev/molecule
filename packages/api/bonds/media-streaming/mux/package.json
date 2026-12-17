@@ -1,0 +1,58 @@
+{
+  "name": "@molecule/api-media-streaming-mux",
+  "version": "1.0.0",
+  "description": "Mux Video media streaming provider for molecule.dev — hosted ingest, adaptive HLS playback URLs, direct uploads and webhook verification over the Mux REST API",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "molecule",
+    "media",
+    "streaming",
+    "mux",
+    "video",
+    "hls",
+    "m3u8"
+  ],
+  "license": "Apache-2.0",
+  "author": "Molecule Dev, Inc. (https://molecule.dev)",
+  "dependencies": {
+    "@molecule/api-analytics": "1.1.2"
+  },
+  "peerDependencies": {
+    "@molecule/api-media-streaming": "^1.0.5",
+    "@molecule/api-secrets": "^1.0.1"
+  },
+  "devDependencies": {
+    "@molecule/api-media-streaming": "1.0.5",
+    "@molecule/api-secrets": "1.0.2",
+    "@types/node": "26.6.5",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/molecule-dev/molecule.git",
+    "directory": "packages/api/bonds/media-streaming/mux"
+  },
+  "homepage": "https://www.molecule.dev/packages/api-media-streaming-mux",
+  "bugs": "https://github.com/molecule-dev/molecule/issues",
+  "publishConfig": {
+    "access": "public"
+  }
+}

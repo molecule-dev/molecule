@@ -1,12 +1,14 @@
 {
   "name": "@molecule/api-server-default-hono",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Hono Fetch server and adapter for Molecule resource handlers.",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
-    "build": "tsc"
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "exports": {
     ".": {
@@ -46,7 +48,8 @@
     "@molecule/api-middleware-cors": "1.2.0",
     "@molecule/api-resource": "1.7.1",
     "@types/node": "26.6.5",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
   },
   "repository": {
     "type": "git",

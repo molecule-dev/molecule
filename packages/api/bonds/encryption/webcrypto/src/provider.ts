@@ -1,7 +1,8 @@
 import type { EncryptionConfig, EncryptionProvider } from '@molecule/api-encryption'
 
 const text = new TextEncoder()
-const decode = new TextDecoder()
+// `ignoreBOM` keeps a leading U+FEFF in the plaintext; the default decoder drops it.
+const decode = new TextDecoder('utf-8', { ignoreBOM: true })
 const keyPattern = /^[a-f0-9]{64}$/i
 const ciphertextPattern = /^v(\d{1,5}):([a-f0-9]{24}):([a-f0-9]{32}):((?:[a-f0-9]{2})*)$/
 

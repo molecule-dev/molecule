@@ -1,0 +1,61 @@
+{
+  "name": "@molecule/api-analytics-amplitude",
+  "version": "1.0.0",
+  "description": "Amplitude analytics provider for molecule.dev — batches tracked events to Amplitude's HTTP V2 API with insert_id deduplication, and user and group traits to its Identify APIs, over fetch with no SDK.",
+  "homepage": "https://www.molecule.dev/packages/api-analytics-amplitude",
+  "author": "Molecule Dev, Inc. (https://molecule.dev)",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "molecule",
+    "analytics",
+    "amplitude",
+    "product-analytics",
+    "telemetry"
+  ],
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/molecule-dev/molecule.git",
+    "directory": "packages/api/bonds/analytics/amplitude"
+  },
+  "bugs": "https://github.com/molecule-dev/molecule/issues",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@molecule/api-analytics": "1.1.2"
+  },
+  "peerDependencies": {
+    "@molecule/api-analytics": "^1.1.2",
+    "@molecule/api-bond": "^1.0.1",
+    "@molecule/api-secrets": "^1.0.1"
+  },
+  "devDependencies": {
+    "@molecule/api-analytics": "1.1.2",
+    "@molecule/api-bond": "1.0.5",
+    "@molecule/api-secrets": "1.0.2",
+    "@types/node": "26.6.5",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

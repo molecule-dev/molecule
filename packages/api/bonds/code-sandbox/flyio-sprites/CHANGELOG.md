@@ -1,5 +1,11 @@
 # @molecule/api-code-sandbox-flyio-sprites
 
+## 1.1.3
+
+### Patch Changes
+
+- Fix `ensureService` target detection so legacy `@fly/sprites` handles carrying a `.client` property continue using the legacy `SpriteLike` path instead of routing to Sprites 2.
+
 ## 1.1.2
 
 ### Patch Changes

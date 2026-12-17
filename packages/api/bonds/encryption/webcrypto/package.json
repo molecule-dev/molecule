@@ -1,12 +1,14 @@
 {
   "name": "@molecule/api-encryption-webcrypto",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "AES-256-GCM field encryption through Web Crypto.",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
-    "build": "tsc"
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "exports": {
     ".": {
@@ -30,7 +32,8 @@
   "devDependencies": {
     "@molecule/api-encryption": "1.1.4",
     "@types/node": "26.6.5",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
   },
   "repository": {
     "type": "git",

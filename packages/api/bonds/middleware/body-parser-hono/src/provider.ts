@@ -122,20 +122,20 @@ function parser(options: JsonParserOptions, parseForms: boolean): Middleware {
         req.body = raw ? JSON.parse(raw) : {}
       }
     } catch (error) {
-      if (!form) {
-        // Match Express's terminal handling of errors from its JSON parser.
-        // Never forward parser diagnostics, which can include request fragments.
-        next(new Error('Invalid JSON request body.'))
-        return
-      }
       const sizeError = error instanceof PayloadTooLarge
+      const statusCode = sizeError ? 413 : 400
       const errorKey = sizeError
         ? 'middleware.error.payloadTooLarge'
         : 'middleware.error.badRequest'
       const defaultValue = sizeError ? 'The request is too large.' : 'Bad request.'
-      res
-        .status(sizeError ? 413 : 400)
-        .send({ error: t(errorKey, undefined, { defaultValue }), errorKey })
+      const message = t(errorKey, undefined, { defaultValue })
+      if (!form) {
+        // Tag the failure like the Express and Fastify bonds, so the server answers 400 or 413
+        // instead of a 500. Never forward parser diagnostics, which can include request fragments.
+        next(Object.assign(new Error(message), { statusCode, errorKey }))
+        return
+      }
+      res.status(statusCode).send({ error: message, errorKey })
       return
     }
     next()

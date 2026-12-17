@@ -43,3 +43,20 @@ targetRules = ["generic-api-key"]
 paths = ['''(^|/)rust/Cargo\.lock$''']
 regexTarget = "match"
 regexes = ['''\Amolecule-api",\r?\n "molecule-api-s3"\z''']
+
+[[allowlists]]
+description = "Environment variable name identifiers in SecretDefinition key fields (never values)"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = [
+  '''(^|/)packages/.+/src/secrets\.ts$''',
+  '''(^|/)elixir/apps/molecule_core/priv/secret-definitions\.json$''',
+  '''(^|/)csharp/Molecule\.Core/BondSecretDefinitions\.json$''',
+  '''(^|/)java/core/src/main/resources/dev/molecule/secret-definitions\.json$''',
+  '''(^|/)ruby/data/secret_definitions\.json$''',
+]
+regexTarget = "match"
+regexes = [
+  '''\Akey:\s*'[A-Z][A-Z0-9_]*'\z''',
+  '''\A"?key":\s*"[A-Z][A-Z0-9_]*"\z''',
+]

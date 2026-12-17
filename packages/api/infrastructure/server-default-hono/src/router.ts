@@ -67,6 +67,8 @@ function sanitizedError(error: unknown, exchange: Exchange): Response {
   response.headers.delete('set-cookie')
   response.headers.delete('content-length')
   const headers = new Headers(response.headers)
+  // The failed handler's content type must not replace the error's when middleware copies these.
+  response.headers.delete('content-type')
   if (typeof error === 'string' && /^Unauthorized\.?$/.test(error)) {
     headers.set('content-type', 'text/html; charset=utf-8')
     return new Response(error, { status: 401, headers })

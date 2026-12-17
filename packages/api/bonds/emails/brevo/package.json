@@ -1,0 +1,57 @@
+{
+  "name": "@molecule/api-emails-brevo",
+  "version": "1.0.0",
+  "description": "Brevo (formerly Sendinblue) transactional email provider",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "molecule",
+    "email",
+    "brevo",
+    "sendinblue"
+  ],
+  "license": "Apache-2.0",
+  "author": "Molecule Dev, Inc. (https://molecule.dev)",
+  "devDependencies": {
+    "@molecule/api-bond": "1.0.5",
+    "@molecule/api-emails": "1.0.4",
+    "@molecule/api-secrets": "1.0.2",
+    "@types/node": "26.6.5",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
+  },
+  "peerDependencies": {
+    "@molecule/api-bond": "^1.0.1",
+    "@molecule/api-emails": "^1.0.4",
+    "@molecule/api-secrets": "^1.0.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/molecule-dev/molecule.git",
+    "directory": "packages/api/bonds/emails/brevo"
+  },
+  "homepage": "https://www.molecule.dev/packages/api-emails-brevo",
+  "bugs": "https://github.com/molecule-dev/molecule/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@molecule/api-analytics": "1.1.2"
+  }
+}

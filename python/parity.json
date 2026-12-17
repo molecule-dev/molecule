@@ -1,6 +1,39 @@
 {
   "schemaVersion": 1,
   "packages": {
+    "@molecule/api-accounting": {
+      "group": "core",
+      "source": "packages/api/core/accounting",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-accounting-quickbooks": {
+      "group": "bonds",
+      "source": "packages/api/bonds/accounting/quickbooks",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-accounting",
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-accounting-xero": {
+      "group": "bonds",
+      "source": "packages/api/bonds/accounting/xero",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-accounting",
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-activity": {
       "group": "core",
       "source": "packages/api/core/activity",
@@ -564,6 +597,18 @@
         "python/src/molecule_api/bonds/openai_compatible.py"
       ]
     },
+    "@molecule/api-ai-bedrock": {
+      "group": "bonds",
+      "source": "packages/api/bonds/ai/bedrock",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-ai",
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-ai-classification": {
       "group": "core",
       "source": "packages/api/core/ai-classification",
@@ -1108,6 +1153,18 @@
         "python/src/molecule_api/bonds/openai_compatible.py"
       ]
     },
+    "@molecule/api-ai-groq": {
+      "group": "bonds",
+      "source": "packages/api/bonds/ai/groq",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-ai",
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-ai-image-generation": {
       "group": "core",
       "source": "packages/api/core/ai-image-generation",
@@ -1126,6 +1183,18 @@
       "implementation": [
         "python/src/molecule_api/ai_image_generation.py"
       ]
+    },
+    "@molecule/api-ai-image-generation-fal": {
+      "group": "bonds",
+      "source": "packages/api/bonds/ai-image-generation/fal",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-ai-image-generation",
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-ai-image-generation-minimax": {
       "group": "bonds",
@@ -1235,6 +1304,18 @@
       "implementation": [
         "python/src/molecule_api/image_generation_pipeline.py"
       ]
+    },
+    "@molecule/api-ai-image-generation-replicate": {
+      "group": "bonds",
+      "source": "packages/api/bonds/ai-image-generation/replicate",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-ai-image-generation",
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-ai-image-generation-stability": {
       "group": "bonds",
@@ -1346,6 +1427,18 @@
         "python/src/molecule_api/bonds/openai_responses.py"
       ]
     },
+    "@molecule/api-ai-mistral": {
+      "group": "bonds",
+      "source": "packages/api/bonds/ai/mistral",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-ai",
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-ai-moderation-pipeline": {
       "group": "ai",
       "source": "packages/api/ai/moderation-pipeline",
@@ -1432,6 +1525,18 @@
         "python/src/molecule_api/bonds/openai_responses.py",
         "python/src/molecule_api/bonds/openai_compatible.py"
       ]
+    },
+    "@molecule/api-ai-openrouter": {
+      "group": "bonds",
+      "source": "packages/api/bonds/ai/openrouter",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-ai",
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-ai-quiz-generation": {
       "group": "ai",
@@ -1546,6 +1651,18 @@
         "python/src/molecule_api/server.py"
       ]
     },
+    "@molecule/api-ai-speech-assemblyai": {
+      "group": "bonds",
+      "source": "packages/api/bonds/ai-speech/assemblyai",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-ai-speech",
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-ai-speech-audio8": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-speech/audio8",
@@ -1602,6 +1719,18 @@
         "python/src/molecule_api/bonds/speech_pcm.py",
         "python/src/molecule_api/bonds/streaming_speech.py"
       ]
+    },
+    "@molecule/api-ai-speech-deepgram": {
+      "group": "bonds",
+      "source": "packages/api/bonds/ai-speech/deepgram",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-ai-speech",
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-ai-speech-elevenlabs": {
       "group": "bonds",
@@ -2202,6 +2331,40 @@
         "python/src/molecule_api/bonds/vector_wire.py"
       ]
     },
+    "@molecule/api-ai-vector-store-qdrant": {
+      "group": "bonds",
+      "source": "packages/api/bonds/ai-vector-store/qdrant",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-ai-vector-store",
+        "@molecule/api-analytics",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-ai-vector-store-upstash": {
+      "group": "bonds",
+      "source": "packages/api/bonds/ai-vector-store/upstash",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-ai-vector-store",
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-ai-vector-store-weaviate": {
+      "group": "bonds",
+      "source": "packages/api/bonds/ai-vector-store/weaviate",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-ai-vector-store",
+        "@molecule/api-analytics",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-ai-video-generation": {
       "group": "core",
       "source": "packages/api/core/ai-video-generation",
@@ -2413,6 +2576,17 @@
         "python/src/molecule_api/analytics.py"
       ]
     },
+    "@molecule/api-analytics-amplitude": {
+      "group": "bonds",
+      "source": "packages/api/bonds/analytics/amplitude",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-analytics-axiom": {
       "group": "bonds",
       "source": "packages/api/bonds/analytics/axiom",
@@ -2433,6 +2607,17 @@
         "python/src/molecule_api/bonds/axiom_ingest.py",
         "python/src/molecule_api/bonds/private_endpoint.py"
       ]
+    },
+    "@molecule/api-analytics-ga4": {
+      "group": "bonds",
+      "source": "packages/api/bonds/analytics/ga4",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-analytics-http": {
       "group": "bonds",
@@ -2490,6 +2675,17 @@
         "python/src/molecule_api/bonds/private_endpoint.py"
       ]
     },
+    "@molecule/api-analytics-plausible": {
+      "group": "bonds",
+      "source": "packages/api/bonds/analytics/plausible",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-analytics-posthog": {
       "group": "bonds",
       "source": "packages/api/bonds/analytics/posthog",
@@ -2521,6 +2717,16 @@
         "python/src/molecule_api/bonds/private_endpoint.py"
       ]
     },
+    "@molecule/api-analytics-segment": {
+      "group": "bonds",
+      "source": "packages/api/bonds/analytics/segment",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-animation-renderer": {
       "group": "utilities",
       "source": "packages/api/utilities/animation-renderer",
@@ -2543,6 +2749,25 @@
         "python/src/molecule_api/animation_render.py",
         "python/src/molecule_api/canvas_render.py"
       ]
+    },
+    "@molecule/api-archive": {
+      "group": "core",
+      "source": "packages/api/core/archive",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-archive-zip": {
+      "group": "bonds",
+      "source": "packages/api/bonds/archive/zip",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-archive",
+        "@molecule/api-bond"
+      ],
+      "status": "unported"
     },
     "@molecule/api-audio-render": {
       "group": "utilities",
@@ -2635,6 +2860,27 @@
         "python/src/molecule_api/bonds/file_audit.py",
         "python/src/molecule_api/bonds/audit_records.py"
       ]
+    },
+    "@molecule/api-bank-connections": {
+      "group": "core",
+      "source": "packages/api/core/bank-connections",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-bank-connections-plaid": {
+      "group": "bonds",
+      "source": "packages/api/bonds/bank-connections/plaid",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bank-connections",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-billing-routes": {
       "group": "middleware",
@@ -3149,6 +3395,51 @@
         "python/src/molecule_api/canvas_worker.mjs"
       ]
     },
+    "@molecule/api-captcha": {
+      "group": "core",
+      "source": "packages/api/core/captcha",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-captcha-hcaptcha": {
+      "group": "bonds",
+      "source": "packages/api/bonds/captcha/hcaptcha",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-captcha",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-captcha-recaptcha": {
+      "group": "bonds",
+      "source": "packages/api/bonds/captcha/recaptcha",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-captcha",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-captcha-turnstile": {
+      "group": "bonds",
+      "source": "packages/api/bonds/captcha/turnstile",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-captcha",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-channel": {
       "group": "core",
       "source": "packages/api/core/channel",
@@ -3256,6 +3547,18 @@
         "python/src/molecule_api/bonds/private_endpoint.py"
       ]
     },
+    "@molecule/api-channel-teams": {
+      "group": "bonds",
+      "source": "packages/api/bonds/channel/teams",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-channel",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-channel-telegram": {
       "group": "bonds",
       "source": "packages/api/bonds/channel/telegram",
@@ -3317,6 +3620,70 @@
       "implementation": [
         "python/src/molecule_api/github_actions.py"
       ]
+    },
+    "@molecule/api-ci-gitlab": {
+      "group": "ci",
+      "source": "packages/api/ci/gitlab",
+      "version": "1.0.0",
+      "dependencies": [],
+      "status": "unported"
+    },
+    "@molecule/api-cms": {
+      "group": "core",
+      "source": "packages/api/core/cms",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-cms-contentful": {
+      "group": "bonds",
+      "source": "packages/api/bonds/cms/contentful",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-cms",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-cms-ghost": {
+      "group": "bonds",
+      "source": "packages/api/bonds/cms/ghost",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-cms",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-cms-sanity": {
+      "group": "bonds",
+      "source": "packages/api/bonds/cms/sanity",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-cms",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-cms-strapi": {
+      "group": "bonds",
+      "source": "packages/api/bonds/cms/strapi",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-cms",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-code-sandbox": {
       "group": "core",
@@ -3444,7 +3811,7 @@
     "@molecule/api-code-sandbox-flyio-sprites": {
       "group": "bonds",
       "source": "packages/api/bonds/code-sandbox/flyio-sprites",
-      "version": "1.1.2",
+      "version": "1.1.3",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-code-sandbox",
@@ -3468,6 +3835,39 @@
         "python/src/molecule_api/bonds/sprites_access_shim.cjs",
         "python/src/molecule_api/bonds/sandbox_archive.py"
       ]
+    },
+    "@molecule/api-commerce-platform": {
+      "group": "core",
+      "source": "packages/api/core/commerce-platform",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-commerce-platform-shopify": {
+      "group": "bonds",
+      "source": "packages/api/bonds/commerce-platform/shopify",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-commerce-platform",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-commerce-platform-woocommerce": {
+      "group": "bonds",
+      "source": "packages/api/bonds/commerce-platform/woocommerce",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-commerce-platform",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-compliance": {
       "group": "core",
@@ -3653,6 +4053,39 @@
       "implementation": [
         "python/src/molecule_api/bonds/content_classifiers.py"
       ]
+    },
+    "@molecule/api-crm": {
+      "group": "core",
+      "source": "packages/api/core/crm",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-crm-hubspot": {
+      "group": "bonds",
+      "source": "packages/api/bonds/crm/hubspot",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-crm",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-crm-salesforce": {
+      "group": "bonds",
+      "source": "packages/api/bonds/crm/salesforce",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-crm",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-cron": {
       "group": "core",
@@ -4298,6 +4731,17 @@
         "python/src/molecule_api/sql_script.py"
       ]
     },
+    "@molecule/api-database-turso": {
+      "group": "bonds",
+      "source": "packages/api/bonds/database/turso",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-database",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-deploy-rollout": {
       "group": "core",
       "source": "packages/api/core/deploy-rollout",
@@ -4441,6 +4885,39 @@
         "python/src/molecule_api/bonds/s3_uploads.py"
       ]
     },
+    "@molecule/api-directions": {
+      "group": "core",
+      "source": "packages/api/core/directions",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-directions-mapbox": {
+      "group": "bonds",
+      "source": "packages/api/bonds/directions/mapbox",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-directions",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-directions-osrm": {
+      "group": "bonds",
+      "source": "packages/api/bonds/directions/osrm",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-directions",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-document-text": {
       "group": "core",
       "source": "packages/api/core/document-text",
@@ -4506,6 +4983,39 @@
         "python/src/molecule_api/bonds/pdf_document_text.py"
       ]
     },
+    "@molecule/api-documents": {
+      "group": "core",
+      "source": "packages/api/core/documents",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-documents-confluence": {
+      "group": "bonds",
+      "source": "packages/api/bonds/documents/confluence",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-documents",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-documents-notion": {
+      "group": "bonds",
+      "source": "packages/api/bonds/documents/notion",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-documents",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-drug-database": {
       "group": "core",
       "source": "packages/api/core/drug-database",
@@ -4550,6 +5060,51 @@
         "python/src/molecule_api/bonds/drug_database_rxnorm.py"
       ]
     },
+    "@molecule/api-email-marketing": {
+      "group": "core",
+      "source": "packages/api/core/email-marketing",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-email-marketing-klaviyo": {
+      "group": "bonds",
+      "source": "packages/api/bonds/email-marketing/klaviyo",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-email-marketing",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-email-marketing-loops": {
+      "group": "bonds",
+      "source": "packages/api/bonds/email-marketing/loops",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-email-marketing",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-email-marketing-mailchimp": {
+      "group": "bonds",
+      "source": "packages/api/bonds/email-marketing/mailchimp",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-email-marketing",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-email-templates": {
       "group": "core",
       "source": "packages/api/core/email-templates",
@@ -4575,6 +5130,26 @@
         "python/src/molecule_api/email_templates.py",
         "python/src/molecule_api/default_email_templates.json"
       ]
+    },
+    "@molecule/api-email-verification": {
+      "group": "core",
+      "source": "packages/api/core/email-verification",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-email-verification-default": {
+      "group": "bonds",
+      "source": "packages/api/bonds/email-verification/default",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-database",
+        "@molecule/api-email-verification"
+      ],
+      "status": "unported"
     },
     "@molecule/api-emails": {
       "group": "core",
@@ -4606,6 +5181,18 @@
         "python/src/molecule_api/emails.py",
         "python/src/molecule_api/bonds/email_wire.py"
       ]
+    },
+    "@molecule/api-emails-brevo": {
+      "group": "bonds",
+      "source": "packages/api/bonds/emails/brevo",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-emails",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-emails-capture": {
       "group": "bonds",
@@ -4746,6 +5333,18 @@
         "python/src/molecule_api/bonds/email_wire.py"
       ]
     },
+    "@molecule/api-emails-postmark": {
+      "group": "bonds",
+      "source": "packages/api/bonds/emails/postmark",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-emails",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-emails-resend": {
       "group": "bonds",
       "source": "packages/api/bonds/emails/resend",
@@ -4881,7 +5480,7 @@
     "@molecule/api-encryption-webcrypto": {
       "group": "bonds",
       "source": "packages/api/bonds/encryption/webcrypto",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "dependencies": [
         "@molecule/api-encryption"
       ],
@@ -5106,6 +5705,18 @@
         "python/src/molecule_api/esign.py"
       ]
     },
+    "@molecule/api-esign-docusign": {
+      "group": "bonds",
+      "source": "packages/api/bonds/esign/docusign",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-esign",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-esign-hellosign": {
       "group": "bonds",
       "source": "packages/api/bonds/esign/hellosign",
@@ -5168,6 +5779,42 @@
       "implementation": [
         "python/src/molecule_api/external_auth.py"
       ]
+    },
+    "@molecule/api-external-auth-auth0": {
+      "group": "bonds",
+      "source": "packages/api/bonds/external-auth/auth0",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-external-auth",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-external-auth-clerk": {
+      "group": "bonds",
+      "source": "packages/api/bonds/external-auth/clerk",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-external-auth",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-external-auth-firebase": {
+      "group": "bonds",
+      "source": "packages/api/bonds/external-auth/firebase",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-external-auth",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-external-auth-supabase": {
       "group": "bonds",
@@ -5234,6 +5881,42 @@
         "python/src/molecule_api/bonds/database_feature_flags.py",
         "python/src/molecule_api/schemas/molecule_feature_flags.sql"
       ]
+    },
+    "@molecule/api-feature-flags-launchdarkly": {
+      "group": "bonds",
+      "source": "packages/api/bonds/feature-flags/launchdarkly",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-feature-flags",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-feature-flags-openfeature": {
+      "group": "bonds",
+      "source": "packages/api/bonds/feature-flags/openfeature",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-feature-flags",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-feature-flags-posthog": {
+      "group": "bonds",
+      "source": "packages/api/bonds/feature-flags/posthog",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-feature-flags",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-feed-podcast": {
       "group": "utilities",
@@ -5872,6 +6555,24 @@
         "python/src/molecule_api/bonds/simple_i18n.py"
       ]
     },
+    "@molecule/api-icalendar": {
+      "group": "core",
+      "source": "packages/api/core/icalendar",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-icalendar-default": {
+      "group": "bonds",
+      "source": "packages/api/bonds/icalendar/default",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-icalendar"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-image": {
       "group": "core",
       "source": "packages/api/core/image",
@@ -5891,6 +6592,18 @@
       "implementation": [
         "python/src/molecule_api/image.py"
       ]
+    },
+    "@molecule/api-image-cloudinary": {
+      "group": "bonds",
+      "source": "packages/api/bonds/image/cloudinary",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-image",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-image-compositor": {
       "group": "utilities",
@@ -6017,6 +6730,25 @@
         "python/src/molecule_api/imap.py"
       ]
     },
+    "@molecule/api-impersonation": {
+      "group": "core",
+      "source": "packages/api/core/impersonation",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-impersonation-default": {
+      "group": "bonds",
+      "source": "packages/api/bonds/impersonation/default",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-impersonation"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-import-export": {
       "group": "core",
       "source": "packages/api/core/import-export",
@@ -6102,6 +6834,39 @@
       "implementation": [
         "python/src/molecule_api/bonds/postgres_leadership.py"
       ]
+    },
+    "@molecule/api-ip-geolocation": {
+      "group": "core",
+      "source": "packages/api/core/ip-geolocation",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-ip-geolocation-ipinfo": {
+      "group": "bonds",
+      "source": "packages/api/bonds/ip-geolocation/ipinfo",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-ip-geolocation",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-ip-geolocation-maxmind": {
+      "group": "bonds",
+      "source": "packages/api/bonds/ip-geolocation/maxmind",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-ip-geolocation",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-jwt": {
       "group": "core",
@@ -6194,6 +6959,30 @@
       "implementation": [
         "python/src/molecule_api/kyc.py"
       ]
+    },
+    "@molecule/api-kyc-onfido": {
+      "group": "bonds",
+      "source": "packages/api/bonds/kyc/onfido",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-kyc",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-kyc-persona": {
+      "group": "bonds",
+      "source": "packages/api/bonds/kyc/persona",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-kyc",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-kyc-stripe-identity": {
       "group": "bonds",
@@ -7324,6 +8113,80 @@
         "python/src/molecule_api/bonds/structured_logging.py"
       ]
     },
+    "@molecule/api-magic-link": {
+      "group": "core",
+      "source": "packages/api/core/magic-link",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-magic-link-default": {
+      "group": "bonds",
+      "source": "packages/api/bonds/magic-link/default",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-database",
+        "@molecule/api-magic-link"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-malware-scan": {
+      "group": "core",
+      "source": "packages/api/core/malware-scan",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-i18n"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-malware-scan-clamav": {
+      "group": "bonds",
+      "source": "packages/api/bonds/malware-scan/clamav",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-malware-scan",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-malware-scan-virustotal": {
+      "group": "bonds",
+      "source": "packages/api/bonds/malware-scan/virustotal",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-malware-scan",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-mcp": {
+      "group": "core",
+      "source": "packages/api/core/mcp",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-mcp-http": {
+      "group": "bonds",
+      "source": "packages/api/bonds/mcp/http",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-mcp",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-media-streaming": {
       "group": "core",
       "source": "packages/api/core/media-streaming",
@@ -7367,6 +8230,55 @@
       "implementation": [
         "python/src/molecule_api/bonds/hls_streaming.py"
       ]
+    },
+    "@molecule/api-media-streaming-mux": {
+      "group": "bonds",
+      "source": "packages/api/bonds/media-streaming/mux",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-media-streaming",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-mentions": {
+      "group": "core",
+      "source": "packages/api/core/mentions",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-mentions-default": {
+      "group": "bonds",
+      "source": "packages/api/bonds/mentions/default",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-mentions"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-metrics": {
+      "group": "core",
+      "source": "packages/api/core/metrics",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-metrics-prometheus": {
+      "group": "bonds",
+      "source": "packages/api/bonds/metrics/prometheus",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-metrics"
+      ],
+      "status": "unported"
     },
     "@molecule/api-middleware-analytics": {
       "group": "middleware",
@@ -7462,7 +8374,7 @@
     "@molecule/api-middleware-body-parser-hono": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-hono",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "dependencies": [
         "@molecule/api-i18n",
         "@molecule/api-middleware-body-parser"
@@ -7910,6 +8822,19 @@
         "python/src/molecule_api/bonds/private_endpoint.py"
       ]
     },
+    "@molecule/api-monitoring-datadog": {
+      "group": "bonds",
+      "source": "packages/api/bonds/monitoring/datadog",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-i18n",
+        "@molecule/api-monitoring",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-monitoring-default": {
       "group": "bonds",
       "source": "packages/api/bonds/monitoring/default",
@@ -7930,6 +8855,19 @@
       "implementation": [
         "python/src/molecule_api/bonds/default_monitoring.py"
       ]
+    },
+    "@molecule/api-monitoring-opentelemetry": {
+      "group": "bonds",
+      "source": "packages/api/bonds/monitoring/opentelemetry",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-i18n",
+        "@molecule/api-monitoring",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-multi-tenancy": {
       "group": "core",
@@ -8031,6 +8969,18 @@
         "python/src/molecule_api/notifications.py",
         "python/src/molecule_api/project.py"
       ]
+    },
+    "@molecule/api-notifications-novu": {
+      "group": "bonds",
+      "source": "packages/api/bonds/notifications/novu",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-notifications",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-notifications-preferences": {
       "group": "resources",
@@ -8690,6 +9640,27 @@
         "python/src/molecule_api/bonds/paracrine_cli.py"
       ]
     },
+    "@molecule/api-passkeys": {
+      "group": "core",
+      "source": "packages/api/core/passkeys",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-passkeys-webauthn": {
+      "group": "bonds",
+      "source": "packages/api/bonds/passkeys/webauthn",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-passkeys",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-password": {
       "group": "core",
       "source": "packages/api/core/password",
@@ -8871,6 +9842,18 @@
         "python/src/molecule_api/resources/user_payments.py"
       ]
     },
+    "@molecule/api-payments-paddle": {
+      "group": "bonds",
+      "source": "packages/api/bonds/payments/paddle",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-payments",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-payments-paypal": {
       "group": "bonds",
       "source": "packages/api/bonds/payments/paypal",
@@ -8902,6 +9885,18 @@
         "python/src/molecule_api/bonds/paypal_payments.py",
         "python/src/molecule_api/resources/user_payments.py"
       ]
+    },
+    "@molecule/api-payments-polar": {
+      "group": "bonds",
+      "source": "packages/api/bonds/payments/polar",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-payments",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-payments-revenuecat": {
       "group": "bonds",
@@ -9170,6 +10165,26 @@
       ],
       "status": "unported"
     },
+    "@molecule/api-pii": {
+      "group": "core",
+      "source": "packages/api/core/pii",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-pii-default": {
+      "group": "bonds",
+      "source": "packages/api/bonds/pii/default",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-pii",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-process-lifecycle": {
       "group": "core",
       "source": "packages/api/core/process-lifecycle",
@@ -9420,6 +10435,39 @@
         "python/src/molecule_api/bonds/archive_artifact.py"
       ]
     },
+    "@molecule/api-project-management": {
+      "group": "core",
+      "source": "packages/api/core/project-management",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-project-management-jira": {
+      "group": "bonds",
+      "source": "packages/api/bonds/project-management/jira",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-project-management",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-project-management-linear": {
+      "group": "bonds",
+      "source": "packages/api/bonds/project-management/linear",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-project-management",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-proxy-agent": {
       "group": "utilities",
       "source": "packages/api/utilities/proxy-agent",
@@ -9476,6 +10524,18 @@
         "python/src/molecule_api/push_notifications.py"
       ]
     },
+    "@molecule/api-push-notifications-apns": {
+      "group": "bonds",
+      "source": "packages/api/bonds/push-notifications/apns",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-push-notifications",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-push-notifications-fcm": {
       "group": "bonds",
       "source": "packages/api/bonds/push-notifications/fcm",
@@ -9513,6 +10573,18 @@
         "python/src/molecule_api/bonds/molecule_push.py",
         "python/src/molecule_api/bonds/molecule_service.py"
       ]
+    },
+    "@molecule/api-push-notifications-onesignal": {
+      "group": "bonds",
+      "source": "packages/api/bonds/push-notifications/onesignal",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-push-notifications",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-push-notifications-web-push": {
       "group": "bonds",
@@ -9844,6 +10916,18 @@
         "python/src/molecule_api/bonds/realtime_hub.py"
       ]
     },
+    "@molecule/api-realtime-ably": {
+      "group": "bonds",
+      "source": "packages/api/bonds/realtime/ably",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-realtime",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-realtime-bus-postgresql": {
       "group": "bonds",
       "source": "packages/api/bonds/realtime-bus/postgresql",
@@ -9861,6 +10945,18 @@
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-realtime"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-realtime-pusher": {
+      "group": "bonds",
+      "source": "packages/api/bonds/realtime/pusher",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-realtime",
+        "@molecule/api-secrets"
       ],
       "status": "unported"
     },
@@ -9991,6 +11087,25 @@
       "implementation": [
         "python/src/molecule_api/recurring_schedule.py"
       ]
+    },
+    "@molecule/api-referral": {
+      "group": "core",
+      "source": "packages/api/core/referral",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-referral-database": {
+      "group": "bonds",
+      "source": "packages/api/bonds/referral/database",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-database",
+        "@molecule/api-referral"
+      ],
+      "status": "unported"
     },
     "@molecule/api-reporting": {
       "group": "core",
@@ -11774,6 +12889,39 @@
         "python/src/molecule_api/bonds/scheduler_runtime.py"
       ]
     },
+    "@molecule/api-scheduling": {
+      "group": "core",
+      "source": "packages/api/core/scheduling",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-scheduling-calcom": {
+      "group": "bonds",
+      "source": "packages/api/bonds/scheduling/calcom",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-scheduling",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-scheduling-calendly": {
+      "group": "bonds",
+      "source": "packages/api/bonds/scheduling/calendly",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-scheduling",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-screenshots": {
       "group": "core",
       "source": "packages/api/core/screenshots",
@@ -11872,6 +13020,18 @@
       "implementation": [
         "python/src/molecule_api/search.py"
       ]
+    },
+    "@molecule/api-search-algolia": {
+      "group": "bonds",
+      "source": "packages/api/bonds/search/algolia",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-search",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-search-elasticsearch": {
       "group": "bonds",
@@ -12043,6 +13203,28 @@
         "python/src/molecule_api/secrets.py"
       ]
     },
+    "@molecule/api-secrets-1password": {
+      "group": "bonds",
+      "source": "packages/api/bonds/secrets/1password",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-secrets-aws": {
+      "group": "bonds",
+      "source": "packages/api/bonds/secrets/aws",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-secrets-doppler": {
       "group": "bonds",
       "source": "packages/api/bonds/secrets/doppler",
@@ -12093,6 +13275,17 @@
       "implementation": [
         "python/src/molecule_api/bonds/env_secrets.py"
       ]
+    },
+    "@molecule/api-secrets-infisical": {
+      "group": "bonds",
+      "source": "packages/api/bonds/secrets/infisical",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
     },
     "@molecule/api-secrets-molecule": {
       "group": "bonds",
@@ -12628,7 +13821,7 @@
     "@molecule/api-server-default-hono": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/server-default-hono",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "dependencies": [
         "@molecule/api-error-tracking",
         "@molecule/api-logger",
@@ -12742,6 +13935,25 @@
         "python/src/molecule_api/bonds/shipping_http.py"
       ]
     },
+    "@molecule/api-short-links": {
+      "group": "core",
+      "source": "packages/api/core/short-links",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-short-links-database": {
+      "group": "bonds",
+      "source": "packages/api/bonds/short-links/database",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-database",
+        "@molecule/api-short-links"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-sitemap": {
       "group": "core",
       "source": "packages/api/core/sitemap",
@@ -12841,6 +14053,42 @@
         "python/src/molecule_api/bonds/sms_delivery.py"
       ]
     },
+    "@molecule/api-sms-plivo": {
+      "group": "bonds",
+      "source": "packages/api/bonds/sms/plivo",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-sms"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-sms-sns": {
+      "group": "bonds",
+      "source": "packages/api/bonds/sms/sns",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-sms"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-sms-telnyx": {
+      "group": "bonds",
+      "source": "packages/api/bonds/sms/telnyx",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-sms"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-sms-twilio": {
       "group": "bonds",
       "source": "packages/api/bonds/sms/twilio",
@@ -12928,6 +14176,60 @@
       "implementation": [
         "python/src/molecule_api/spaced_repetition.py"
       ]
+    },
+    "@molecule/api-spreadsheets": {
+      "group": "core",
+      "source": "packages/api/core/spreadsheets",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-spreadsheets-google-sheets": {
+      "group": "bonds",
+      "source": "packages/api/bonds/spreadsheets/google-sheets",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-spreadsheets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-sso": {
+      "group": "core",
+      "source": "packages/api/core/sso",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-sso-okta": {
+      "group": "bonds",
+      "source": "packages/api/bonds/sso/okta",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-sso"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-sso-workos": {
+      "group": "bonds",
+      "source": "packages/api/bonds/sso/workos",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-sso"
+      ],
+      "status": "unported"
     },
     "@molecule/api-stack-fingerprint": {
       "group": "utilities",
@@ -13376,6 +14678,25 @@
         "python/src/molecule_api/staging_state.py"
       ]
     },
+    "@molecule/api-store-credit": {
+      "group": "core",
+      "source": "packages/api/core/store-credit",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-store-credit-database": {
+      "group": "bonds",
+      "source": "packages/api/bonds/store-credit/database",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-database",
+        "@molecule/api-store-credit"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-streak": {
       "group": "resources",
       "source": "packages/api/resources/streak",
@@ -13404,6 +14725,72 @@
         "python/src/molecule_api/schemas/streaks.sql",
         "python/src/molecule_api/server.py"
       ]
+    },
+    "@molecule/api-support": {
+      "group": "core",
+      "source": "packages/api/core/support",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-support-intercom": {
+      "group": "bonds",
+      "source": "packages/api/bonds/support/intercom",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-support"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-support-zendesk": {
+      "group": "bonds",
+      "source": "packages/api/bonds/support/zendesk",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-support"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-tax": {
+      "group": "core",
+      "source": "packages/api/core/tax",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-tax-avalara": {
+      "group": "bonds",
+      "source": "packages/api/bonds/tax/avalara",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-tax"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-tax-taxjar": {
+      "group": "bonds",
+      "source": "packages/api/bonds/tax/taxjar",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-tax"
+      ],
+      "status": "unported"
     },
     "@molecule/api-templating": {
       "group": "core",
@@ -13667,6 +15054,18 @@
         "python/src/molecule_api/uploads.py"
       ]
     },
+    "@molecule/api-uploads-azure-blob": {
+      "group": "bonds",
+      "source": "packages/api/bonds/uploads/azure-blob",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-uploads"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-uploads-encrypted": {
       "group": "bonds",
       "source": "packages/api/bonds/uploads/encrypted",
@@ -13726,6 +15125,18 @@
         "python/src/molecule_api/bonds/filesystem_uploads.py",
         "python/src/molecule_api/server.py"
       ]
+    },
+    "@molecule/api-uploads-gcs": {
+      "group": "bonds",
+      "source": "packages/api/bonds/uploads/gcs",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-uploads"
+      ],
+      "status": "unported"
     },
     "@molecule/api-uploads-mirror": {
       "group": "bonds",
@@ -13949,6 +15360,18 @@
       "implementation": [
         "python/src/molecule_api/video_meetings.py"
       ]
+    },
+    "@molecule/api-video-meetings-google-meet": {
+      "group": "bonds",
+      "source": "packages/api/bonds/video-meetings/google-meet",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-video-meetings"
+      ],
+      "status": "unported"
     },
     "@molecule/api-video-meetings-zoom": {
       "group": "bonds",
@@ -14382,6 +15805,28 @@
         "python/src/molecule_api/bonds/json_http.py"
       ]
     },
+    "@molecule/api-web-search-exa": {
+      "group": "bonds",
+      "source": "packages/api/bonds/web-search/exa",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-secrets",
+        "@molecule/api-web-search"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-web-search-firecrawl": {
+      "group": "bonds",
+      "source": "packages/api/bonds/web-search/firecrawl",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-secrets",
+        "@molecule/api-web-search"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-web-search-molecule": {
       "group": "bonds",
       "source": "packages/api/bonds/web-search/molecule",
@@ -14407,6 +15852,17 @@
         "python/src/molecule_api/bonds/molecule_web_search.py",
         "python/src/molecule_api/bonds/molecule_service.py"
       ]
+    },
+    "@molecule/api-web-search-tavily": {
+      "group": "bonds",
+      "source": "packages/api/bonds/web-search/tavily",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-secrets",
+        "@molecule/api-web-search"
+      ],
+      "status": "unported"
     },
     "@molecule/api-webhook": {
       "group": "core",
@@ -14553,6 +16009,30 @@
         "python/src/molecule_api/schemas/workflow.sql",
         "python/src/molecule_api/server.py"
       ]
+    },
+    "@molecule/api-workflow-inngest": {
+      "group": "bonds",
+      "source": "packages/api/bonds/workflow/inngest",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-workflow"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-workflow-trigger-dev": {
+      "group": "bonds",
+      "source": "packages/api/bonds/workflow/trigger-dev",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-secrets",
+        "@molecule/api-workflow"
+      ],
+      "status": "unported"
     }
   }
 }

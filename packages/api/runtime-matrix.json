@@ -7,6 +7,64 @@
     "deno"
   ],
   "packages": {
+    "@molecule/api-accounting": {
+      "path": "packages/api/core/accounting",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-accounting-quickbooks": {
+      "path": "packages/api/bonds/accounting/quickbooks",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-accounting-xero": {
+      "path": "packages/api/bonds/accounting/xero",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-activity": {
       "path": "packages/api/core/activity",
       "runtimes": {
@@ -379,6 +437,28 @@
         ]
       }
     },
+    "@molecule/api-ai-bedrock": {
+      "path": "packages/api/bonds/ai/bedrock",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-ai-classification": {
       "path": "packages/api/core/ai-classification",
       "runtimes": {
@@ -739,6 +819,28 @@
         ]
       }
     },
+    "@molecule/api-ai-groq": {
+      "path": "packages/api/bonds/ai/groq",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-ai-image-generation": {
       "path": "packages/api/core/ai-image-generation",
       "runtimes": {
@@ -750,6 +852,26 @@
       "evidence": {
         "moleculeImports": [
           "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-ai-image-generation-fal": {
+      "path": "packages/api/bonds/ai-image-generation/fal",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-secrets"
         ]
       }
     },
@@ -819,6 +941,26 @@
         "moleculeImports": [
           "@molecule/api-ai",
           "@molecule/api-ai-image-generation"
+        ]
+      }
+    },
+    "@molecule/api-ai-image-generation-replicate": {
+      "path": "packages/api/bonds/ai-image-generation/replicate",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-secrets"
         ]
       }
     },
@@ -901,6 +1043,28 @@
         ]
       }
     },
+    "@molecule/api-ai-mistral": {
+      "path": "packages/api/bonds/ai/mistral",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-ai-moderation-pipeline": {
       "path": "packages/api/ai/moderation-pipeline",
       "runtimes": {
@@ -958,6 +1122,28 @@
           "process"
         ],
         "moleculeImports": [
+          "@molecule/api-bond",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-ai-openrouter": {
+      "path": "packages/api/bonds/ai/openrouter",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
           "@molecule/api-bond",
           "@molecule/api-secrets"
         ]
@@ -1038,6 +1224,24 @@
         ]
       }
     },
+    "@molecule/api-ai-speech-assemblyai": {
+      "path": "packages/api/bonds/ai-speech/assemblyai",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-ai-speech-audio8": {
       "path": "packages/api/bonds/ai-speech/audio8",
       "runtimes": {
@@ -1073,6 +1277,24 @@
           "process"
         ],
         "moleculeImports": [
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-ai-speech-deepgram": {
+      "path": "packages/api/bonds/ai-speech/deepgram",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
           "@molecule/api-secrets"
         ]
       }
@@ -1486,6 +1708,68 @@
         ]
       }
     },
+    "@molecule/api-ai-vector-store-qdrant": {
+      "path": "packages/api/bonds/ai-vector-store/qdrant",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-ai-vector-store-upstash": {
+      "path": "packages/api/bonds/ai-vector-store/upstash",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-ai-vector-store-weaviate": {
+      "path": "packages/api/bonds/ai-vector-store/weaviate",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-ai-video-generation": {
       "path": "packages/api/core/ai-video-generation",
       "runtimes": {
@@ -1627,6 +1911,28 @@
         ]
       }
     },
+    "@molecule/api-analytics-amplitude": {
+      "path": "packages/api/bonds/analytics/amplitude",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-analytics-axiom": {
       "path": "packages/api/bonds/analytics/axiom",
       "runtimes": {
@@ -1639,6 +1945,29 @@
         "globals": [
           "Buffer",
           "process"
+        ]
+      }
+    },
+    "@molecule/api-analytics-ga4": {
+      "path": "packages/api/bonds/analytics/ga4",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-secrets"
         ]
       }
     },
@@ -1676,6 +2005,28 @@
         ]
       }
     },
+    "@molecule/api-analytics-plausible": {
+      "path": "packages/api/bonds/analytics/plausible",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "async_hooks",
+          "net"
+        ],
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-analytics-posthog": {
       "path": "packages/api/bonds/analytics/posthog",
       "runtimes": {
@@ -1696,6 +2047,28 @@
         ]
       }
     },
+    "@molecule/api-analytics-segment": {
+      "path": "packages/api/bonds/analytics/segment",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-animation-renderer": {
       "path": "packages/api/utilities/animation-renderer",
       "runtimes": {
@@ -1707,6 +2080,40 @@
       "evidence": {
         "globals": [
           "Buffer"
+        ]
+      }
+    },
+    "@molecule/api-archive": {
+      "path": "packages/api/core/archive",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-archive-zip": {
+      "path": "packages/api/bonds/archive/zip",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "zlib"
+        ],
+        "globals": [
+          "Buffer"
+        ],
+        "moleculeImports": [
+          "@molecule/api-archive"
         ]
       }
     },
@@ -1786,6 +2193,42 @@
         "globals": [
           "Buffer",
           "process"
+        ]
+      }
+    },
+    "@molecule/api-bank-connections": {
+      "path": "packages/api/core/bank-connections",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-bank-connections-plaid": {
+      "path": "packages/api/bonds/bank-connections/plaid",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
         ]
       }
     },
@@ -2214,6 +2657,80 @@
         ]
       }
     },
+    "@molecule/api-captcha": {
+      "path": "packages/api/core/captcha",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-captcha-hcaptcha": {
+      "path": "packages/api/bonds/captcha/hcaptcha",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "net"
+        ],
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-captcha-recaptcha": {
+      "path": "packages/api/bonds/captcha/recaptcha",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "net"
+        ],
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-captcha-turnstile": {
+      "path": "packages/api/bonds/captcha/turnstile",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-channel": {
       "path": "packages/api/core/channel",
       "runtimes": {
@@ -2312,6 +2829,28 @@
         ]
       }
     },
+    "@molecule/api-channel-teams": {
+      "path": "packages/api/bonds/channel/teams",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-channel-telegram": {
       "path": "packages/api/bonds/channel/telegram",
       "runtimes": {
@@ -2363,6 +2902,102 @@
         "deno": "portable-candidate"
       },
       "evidence": {}
+    },
+    "@molecule/api-ci-gitlab": {
+      "path": "packages/api/ci/gitlab",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "portable-candidate",
+        "deno": "portable-candidate"
+      },
+      "evidence": {}
+    },
+    "@molecule/api-cms": {
+      "path": "packages/api/core/cms",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-cms-contentful": {
+      "path": "packages/api/bonds/cms/contentful",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-cms-ghost": {
+      "path": "packages/api/bonds/cms/ghost",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-cms-sanity": {
+      "path": "packages/api/bonds/cms/sanity",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-cms-strapi": {
+      "path": "packages/api/bonds/cms/strapi",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
     },
     "@molecule/api-code-sandbox": {
       "path": "packages/api/core/code-sandbox",
@@ -2482,6 +3117,64 @@
         "moleculeImports": [
           "@molecule/api-bond",
           "@molecule/api-i18n"
+        ]
+      }
+    },
+    "@molecule/api-commerce-platform": {
+      "path": "packages/api/core/commerce-platform",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-commerce-platform-shopify": {
+      "path": "packages/api/bonds/commerce-platform/shopify",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-commerce-platform-woocommerce": {
+      "path": "packages/api/bonds/commerce-platform/woocommerce",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
         ]
       }
     },
@@ -2621,6 +3314,63 @@
           "process"
         ],
         "moleculeImports": [
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-crm": {
+      "path": "packages/api/core/crm",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-crm-hubspot": {
+      "path": "packages/api/bonds/crm/hubspot",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-crm-salesforce": {
+      "path": "packages/api/bonds/crm/salesforce",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
           "@molecule/api-secrets"
         ]
       }
@@ -2984,6 +3734,30 @@
         ]
       }
     },
+    "@molecule/api-database-turso": {
+      "path": "packages/api/bonds/database/turso",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-database",
+          "@molecule/api-database/query-guards.js",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-deploy-rollout": {
       "path": "packages/api/core/deploy-rollout",
       "runtimes": {
@@ -3070,6 +3844,58 @@
         ]
       }
     },
+    "@molecule/api-directions": {
+      "path": "packages/api/core/directions",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-directions-mapbox": {
+      "path": "packages/api/bonds/directions/mapbox",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-directions",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-directions-osrm": {
+      "path": "packages/api/bonds/directions/osrm",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-directions",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-document-text": {
       "path": "packages/api/core/document-text",
       "runtimes": {
@@ -3120,6 +3946,57 @@
         ]
       }
     },
+    "@molecule/api-documents": {
+      "path": "packages/api/core/documents",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-documents-confluence": {
+      "path": "packages/api/bonds/documents/confluence",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-documents-notion": {
+      "path": "packages/api/bonds/documents/notion",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-drug-database": {
       "path": "packages/api/core/drug-database",
       "runtimes": {
@@ -3149,6 +4026,84 @@
         ]
       }
     },
+    "@molecule/api-email-marketing": {
+      "path": "packages/api/core/email-marketing",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-email-marketing-klaviyo": {
+      "path": "packages/api/bonds/email-marketing/klaviyo",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-email-marketing",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-email-marketing-loops": {
+      "path": "packages/api/bonds/email-marketing/loops",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-email-marketing",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-email-marketing-mailchimp": {
+      "path": "packages/api/bonds/email-marketing/mailchimp",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-email-marketing",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-email-templates": {
       "path": "packages/api/core/email-templates",
       "runtimes": {
@@ -3164,6 +4119,43 @@
         ]
       }
     },
+    "@molecule/api-email-verification": {
+      "path": "packages/api/core/email-verification",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-email-verification-default": {
+      "path": "packages/api/bonds/email-verification/default",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-bond",
+          "@molecule/api-database",
+          "@molecule/api-email-verification"
+        ]
+      }
+    },
     "@molecule/api-emails": {
       "path": "packages/api/core/emails",
       "runtimes": {
@@ -3176,6 +4168,25 @@
         "moleculeImports": [
           "@molecule/api-bond",
           "@molecule/api-i18n"
+        ]
+      }
+    },
+    "@molecule/api-emails-brevo": {
+      "path": "packages/api/bonds/emails/brevo",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
         ]
       }
     },
@@ -3300,6 +4311,25 @@
         "externalImports": [
           "nodemailer",
           "nodemailer-mailgun-transport"
+        ]
+      }
+    },
+    "@molecule/api-emails-postmark": {
+      "path": "packages/api/bonds/emails/postmark",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
         ]
       }
     },
@@ -3594,6 +4624,30 @@
         ]
       }
     },
+    "@molecule/api-esign-docusign": {
+      "path": "packages/api/bonds/esign/docusign",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto",
+          "net"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-esign-hellosign": {
       "path": "packages/api/bonds/esign/hellosign",
       "runtimes": {
@@ -3647,6 +4701,83 @@
         ]
       }
     },
+    "@molecule/api-external-auth-auth0": {
+      "path": "packages/api/bonds/external-auth/auth0",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "nodeTypes": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-external-auth-clerk": {
+      "path": "packages/api/bonds/external-auth/clerk",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "nodeTypes": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-external-auth-firebase": {
+      "path": "packages/api/bonds/external-auth/firebase",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "nodeTypes": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-external-auth-supabase": {
       "path": "packages/api/bonds/external-auth/supabase",
       "runtimes": {
@@ -3690,6 +4821,68 @@
       "evidence": {
         "moleculeImports": [
           "@molecule/api-database"
+        ]
+      }
+    },
+    "@molecule/api-feature-flags-launchdarkly": {
+      "path": "packages/api/bonds/feature-flags/launchdarkly",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-feature-flags-openfeature": {
+      "path": "packages/api/bonds/feature-flags/openfeature",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-feature-flags-posthog": {
+      "path": "packages/api/bonds/feature-flags/posthog",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-secrets"
         ]
       }
     },
@@ -4115,6 +5308,34 @@
         ]
       }
     },
+    "@molecule/api-icalendar": {
+      "path": "packages/api/core/icalendar",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-icalendar-default": {
+      "path": "packages/api/bonds/icalendar/default",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ]
+      }
+    },
     "@molecule/api-image": {
       "path": "packages/api/core/image",
       "runtimes": {
@@ -4127,6 +5348,29 @@
         "moleculeImports": [
           "@molecule/api-bond",
           "@molecule/api-i18n"
+        ]
+      }
+    },
+    "@molecule/api-image-cloudinary": {
+      "path": "packages/api/bonds/image/cloudinary",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-secrets"
         ]
       }
     },
@@ -4211,6 +5455,41 @@
         ]
       }
     },
+    "@molecule/api-impersonation": {
+      "path": "packages/api/core/impersonation",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-impersonation-default": {
+      "path": "packages/api/bonds/impersonation/default",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer"
+        ],
+        "moleculeImports": [
+          "@molecule/api-bond",
+          "@molecule/api-impersonation"
+        ]
+      }
+    },
     "@molecule/api-import-export": {
       "path": "packages/api/core/import-export",
       "runtimes": {
@@ -4277,6 +5556,68 @@
         ],
         "externalImports": [
           "pg"
+        ]
+      }
+    },
+    "@molecule/api-ip-geolocation": {
+      "path": "packages/api/core/ip-geolocation",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "net"
+        ],
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-ip-geolocation-ipinfo": {
+      "path": "packages/api/bonds/ip-geolocation/ipinfo",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "net"
+        ],
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-ip-geolocation",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-ip-geolocation-maxmind": {
+      "path": "packages/api/bonds/ip-geolocation/maxmind",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "net"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-ip-geolocation",
+          "@molecule/api-secrets"
         ]
       }
     },
@@ -4347,6 +5688,50 @@
         "moleculeImports": [
           "@molecule/api-bond",
           "@molecule/api-i18n"
+        ]
+      }
+    },
+    "@molecule/api-kyc-onfido": {
+      "path": "packages/api/bonds/kyc/onfido",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-kyc-persona": {
+      "path": "packages/api/bonds/kyc/persona",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
         ]
       }
     },
@@ -4872,6 +6257,137 @@
         ]
       }
     },
+    "@molecule/api-magic-link": {
+      "path": "packages/api/core/magic-link",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-magic-link-default": {
+      "path": "packages/api/bonds/magic-link/default",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer"
+        ],
+        "moleculeImports": [
+          "@molecule/api-database",
+          "@molecule/api-magic-link"
+        ]
+      }
+    },
+    "@molecule/api-malware-scan": {
+      "path": "packages/api/core/malware-scan",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond",
+          "@molecule/api-i18n"
+        ]
+      }
+    },
+    "@molecule/api-malware-scan-clamav": {
+      "path": "packages/api/bonds/malware-scan/clamav",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "net"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-malware-scan-virustotal": {
+      "path": "packages/api/bonds/malware-scan/virustotal",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-mcp": {
+      "path": "packages/api/core/mcp",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-mcp-http": {
+      "path": "packages/api/bonds/mcp/http",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-media-streaming": {
       "path": "packages/api/core/media-streaming",
       "runtimes": {
@@ -4902,6 +6418,88 @@
           "os",
           "path",
           "util"
+        ]
+      }
+    },
+    "@molecule/api-media-streaming-mux": {
+      "path": "packages/api/bonds/media-streaming/mux",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto",
+          "fs/promises",
+          "path",
+          "timers/promises"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-mentions": {
+      "path": "packages/api/core/mentions",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-mentions-default": {
+      "path": "packages/api/bonds/mentions/default",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-mentions"
+        ]
+      }
+    },
+    "@molecule/api-metrics": {
+      "path": "packages/api/core/metrics",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-metrics-prometheus": {
+      "path": "packages/api/bonds/metrics/prometheus",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond",
+          "@molecule/api-metrics"
         ]
       }
     },
@@ -5411,6 +7009,26 @@
         ]
       }
     },
+    "@molecule/api-monitoring-datadog": {
+      "path": "packages/api/bonds/monitoring/datadog",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-i18n",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-monitoring-default": {
       "path": "packages/api/bonds/monitoring/default",
       "runtimes": {
@@ -5423,6 +7041,30 @@
         "moleculeImports": [
           "@molecule/api-bond",
           "@molecule/api-i18n"
+        ]
+      }
+    },
+    "@molecule/api-monitoring-opentelemetry": {
+      "path": "packages/api/bonds/monitoring/opentelemetry",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-i18n",
+          "@molecule/api-secrets"
         ]
       }
     },
@@ -5499,6 +7141,24 @@
         "moleculeImports": [
           "@molecule/api-bond",
           "@molecule/api-i18n"
+        ]
+      }
+    },
+    "@molecule/api-notifications-novu": {
+      "path": "packages/api/bonds/notifications/novu",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
         ]
       }
     },
@@ -6042,6 +7702,42 @@
         ]
       }
     },
+    "@molecule/api-passkeys": {
+      "path": "packages/api/core/passkeys",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-passkeys-webauthn": {
+      "path": "packages/api/bonds/passkeys/webauthn",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-password": {
       "path": "packages/api/core/password",
       "runtimes": {
@@ -6190,6 +7886,30 @@
         ]
       }
     },
+    "@molecule/api-payments-paddle": {
+      "path": "packages/api/bonds/payments/paddle",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-payments",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-payments-paypal": {
       "path": "packages/api/bonds/payments/paypal",
       "runtimes": {
@@ -6207,6 +7927,30 @@
           "process"
         ],
         "moleculeImports": [
+          "@molecule/api-bond",
+          "@molecule/api-payments",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-payments-polar": {
+      "path": "packages/api/bonds/payments/polar",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
           "@molecule/api-bond",
           "@molecule/api-payments",
           "@molecule/api-secrets"
@@ -6431,6 +8175,41 @@
         ]
       }
     },
+    "@molecule/api-pii": {
+      "path": "packages/api/core/pii",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-pii-default": {
+      "path": "packages/api/bonds/pii/default",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-pii",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-process-lifecycle": {
       "path": "packages/api/core/process-lifecycle",
       "runtimes": {
@@ -6645,6 +8424,64 @@
         ]
       }
     },
+    "@molecule/api-project-management": {
+      "path": "packages/api/core/project-management",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-project-management-jira": {
+      "path": "packages/api/bonds/project-management/jira",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-project-management-linear": {
+      "path": "packages/api/bonds/project-management/linear",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-proxy-agent": {
       "path": "packages/api/utilities/proxy-agent",
       "runtimes": {
@@ -6696,6 +8533,30 @@
         ]
       }
     },
+    "@molecule/api-push-notifications-apns": {
+      "path": "packages/api/bonds/push-notifications/apns",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto",
+          "http2"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-push-notifications-fcm": {
       "path": "packages/api/bonds/push-notifications/fcm",
       "runtimes": {
@@ -6732,6 +8593,24 @@
           "process"
         ],
         "moleculeImports": [
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-push-notifications-onesignal": {
+      "path": "packages/api/bonds/push-notifications/onesignal",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
           "@molecule/api-secrets"
         ]
       }
@@ -6979,6 +8858,29 @@
         ]
       }
     },
+    "@molecule/api-realtime-ably": {
+      "path": "packages/api/bonds/realtime/ably",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-realtime-bus-postgresql": {
       "path": "packages/api/bonds/realtime-bus/postgresql",
       "runtimes": {
@@ -7020,6 +8922,33 @@
         ],
         "externalImports": [
           "ioredis"
+        ]
+      }
+    },
+    "@molecule/api-realtime-pusher": {
+      "path": "packages/api/bonds/realtime/pusher",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "nodeTypes": [
+          "http",
+          "https"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-secrets"
         ]
       }
     },
@@ -7145,6 +9074,38 @@
         "deno": "portable-candidate"
       },
       "evidence": {}
+    },
+    "@molecule/api-referral": {
+      "path": "packages/api/core/referral",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-referral-database": {
+      "path": "packages/api/bonds/referral/database",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "moleculeImports": [
+          "@molecule/api-database",
+          "@molecule/api-referral"
+        ]
+      }
     },
     "@molecule/api-reporting": {
       "path": "packages/api/core/reporting",
@@ -8298,6 +10259,64 @@
         ]
       }
     },
+    "@molecule/api-scheduling": {
+      "path": "packages/api/core/scheduling",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-scheduling-calcom": {
+      "path": "packages/api/bonds/scheduling/calcom",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-scheduling-calendly": {
+      "path": "packages/api/bonds/scheduling/calendly",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-screenshots": {
       "path": "packages/api/core/screenshots",
       "runtimes": {
@@ -8363,6 +10382,27 @@
         "moleculeImports": [
           "@molecule/api-bond",
           "@molecule/api-i18n"
+        ]
+      }
+    },
+    "@molecule/api-search-algolia": {
+      "path": "packages/api/bonds/search/algolia",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
         ]
       }
     },
@@ -8478,6 +10518,47 @@
         ]
       }
     },
+    "@molecule/api-secrets-1password": {
+      "path": "packages/api/bonds/secrets/1password",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-secrets-aws": {
+      "path": "packages/api/bonds/secrets/aws",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-secrets-doppler": {
       "path": "packages/api/bonds/secrets/doppler",
       "runtimes": {
@@ -8513,6 +10594,28 @@
         ],
         "globals": [
           "process"
+        ]
+      }
+    },
+    "@molecule/api-secrets-infisical": {
+      "path": "packages/api/bonds/secrets/infisical",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-secrets"
         ]
       }
     },
@@ -8751,6 +10854,38 @@
         ]
       }
     },
+    "@molecule/api-short-links": {
+      "path": "packages/api/core/short-links",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-short-links-database": {
+      "path": "packages/api/bonds/short-links/database",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "moleculeImports": [
+          "@molecule/api-database",
+          "@molecule/api-short-links"
+        ]
+      }
+    },
     "@molecule/api-sitemap": {
       "path": "packages/api/core/sitemap",
       "runtimes": {
@@ -8816,6 +10951,74 @@
       "evidence": {
         "moleculeImports": [
           "@molecule/api-activity"
+        ]
+      }
+    },
+    "@molecule/api-sms-plivo": {
+      "path": "packages/api/bonds/sms/plivo",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-sms-sns": {
+      "path": "packages/api/bonds/sms/sns",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-sms-telnyx": {
+      "path": "packages/api/bonds/sms/telnyx",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-secrets"
         ]
       }
     },
@@ -8887,6 +11090,101 @@
       },
       "evidence": {}
     },
+    "@molecule/api-spreadsheets": {
+      "path": "packages/api/core/spreadsheets",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-spreadsheets-google-sheets": {
+      "path": "packages/api/bonds/spreadsheets/google-sheets",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-sso": {
+      "path": "packages/api/core/sso",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-sso-okta": {
+      "path": "packages/api/bonds/sso/okta",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-sso-workos": {
+      "path": "packages/api/bonds/sso/workos",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "buffer",
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-stack-fingerprint": {
       "path": "packages/api/utilities/stack-fingerprint",
       "runtimes": {
@@ -8947,6 +11245,38 @@
         ]
       }
     },
+    "@molecule/api-store-credit": {
+      "path": "packages/api/core/store-credit",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-store-credit-database": {
+      "path": "packages/api/bonds/store-credit/database",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "moleculeImports": [
+          "@molecule/api-database",
+          "@molecule/api-store-credit"
+        ]
+      }
+    },
     "@molecule/api-streak": {
       "path": "packages/api/resources/streak",
       "runtimes": {
@@ -8960,6 +11290,117 @@
           "@molecule/api-database",
           "@molecule/api-i18n",
           "@molecule/api-logger"
+        ]
+      }
+    },
+    "@molecule/api-support": {
+      "path": "packages/api/core/support",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-support-intercom": {
+      "path": "packages/api/bonds/support/intercom",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-support-zendesk": {
+      "path": "packages/api/bonds/support/zendesk",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-tax": {
+      "path": "packages/api/core/tax",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-tax-avalara": {
+      "path": "packages/api/bonds/tax/avalara",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets",
+          "@molecule/api-tax"
+        ]
+      }
+    },
+    "@molecule/api-tax-taxjar": {
+      "path": "packages/api/bonds/tax/taxjar",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets",
+          "@molecule/api-tax"
         ]
       }
     },
@@ -9165,6 +11606,34 @@
         ]
       }
     },
+    "@molecule/api-uploads-azure-blob": {
+      "path": "packages/api/bonds/uploads/azure-blob",
+      "runtimes": {
+        "node": "needs-validation",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto",
+          "stream"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-secrets",
+          "@molecule/api-uploads"
+        ],
+        "dynamicImports": [
+          "packages/api/bonds/uploads/azure-blob/src/lifecycle.ts"
+        ]
+      }
+    },
     "@molecule/api-uploads-encrypted": {
       "path": "packages/api/bonds/uploads/encrypted",
       "runtimes": {
@@ -9211,6 +11680,37 @@
         ],
         "dynamicImports": [
           "packages/api/bonds/uploads/filesystem/src/lifecycle.ts"
+        ]
+      }
+    },
+    "@molecule/api-uploads-gcs": {
+      "path": "packages/api/bonds/uploads/gcs",
+      "runtimes": {
+        "node": "needs-validation",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto",
+          "stream"
+        ],
+        "nodeTypes": [
+          "stream/web"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-secrets",
+          "@molecule/api-uploads"
+        ],
+        "dynamicImports": [
+          "packages/api/bonds/uploads/gcs/src/lifecycle.ts"
         ]
       }
     },
@@ -9384,6 +11884,28 @@
         "moleculeImports": [
           "@molecule/api-bond",
           "@molecule/api-i18n"
+        ]
+      }
+    },
+    "@molecule/api-video-meetings-google-meet": {
+      "path": "packages/api/bonds/video-meetings/google-meet",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
         ]
       }
     },
@@ -9706,6 +12228,42 @@
         ]
       }
     },
+    "@molecule/api-web-search-exa": {
+      "path": "packages/api/bonds/web-search/exa",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-web-search-firecrawl": {
+      "path": "packages/api/bonds/web-search/firecrawl",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-web-search-molecule": {
       "path": "packages/api/bonds/web-search/molecule",
       "runtimes": {
@@ -9719,6 +12277,24 @@
           "process"
         ],
         "moleculeImports": [
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-web-search-tavily": {
+      "path": "packages/api/bonds/web-search/tavily",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
           "@molecule/api-secrets"
         ]
       }
@@ -9820,6 +12396,51 @@
         "moleculeImports": [
           "@molecule/api-database",
           "@molecule/api-i18n"
+        ]
+      }
+    },
+    "@molecule/api-workflow-inngest": {
+      "path": "packages/api/bonds/workflow/inngest",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-workflow-trigger-dev": {
+      "path": "packages/api/bonds/workflow/trigger-dev",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-secrets"
         ]
       }
     }
