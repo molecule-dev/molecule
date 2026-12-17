@@ -281,6 +281,10 @@ function createMockSpritesV2Server(opts?: {
 
     if (method === 'POST' && rest === '/exec') {
       const argv = (jsonBody?.argv as string[] | undefined) ?? []
+      // Enforce real Fly Sprites 2 per-argument 8,192-byte ceiling (invalid_argv).
+      if (argv.some((arg) => Buffer.byteLength(arg, 'utf8') > 8_192)) {
+        return json({ error: { code: 'invalid_argv', message: 'Invalid argv.' } }, 400)
+      }
       const encoding = (jsonBody?.output_encoding as string | undefined) ?? 'text'
       const asOut = (bytes: Uint8Array, stderr = '', exitCode = 0) => {
         const events: unknown[] = []
@@ -417,6 +421,19 @@ function createMockSpritesV2Server(opts?: {
           ? (opts?.egressBlocksCanary ?? state.networkPolicy.length > 0)
           : Boolean(opts?.egressBlocksAllowed)
         return asOut(new TextEncoder().encode(blocked ? 'BLOCKED\n' : 'OK\n'))
+      }
+
+      // Staged script execution: /bin/sh /tmp/.mol-*.sh
+      if (argv[0] === '/bin/sh' && argv.length === 2 && argv[1].startsWith('/tmp/.mol-')) {
+        const staged = state.files.get(argv[1])
+        if (!staged) {
+          return asOut(new Uint8Array(), `sh: 0: cannot open ${argv[1]}: No such file\n`, 127)
+        }
+        const scriptText = new TextDecoder().decode(staged.data)
+        if (scriptText.includes('FAIL_EXIT_42')) {
+          return asOut(new Uint8Array(), 'script failed\n', 42)
+        }
+        return asOut(new TextEncoder().encode(`staged:${staged.data.byteLength}`))
       }
 
       // Generic command
@@ -769,5 +786,123 @@ describe('SpritesSandboxProvider (Sprites 2 native)', () => {
     })
     expect((await p3.verifyEgress()).state).toBe('inconclusive')
     expect(deadServer.sprites.size).toBe(0)
+  })
+
+  it('stages >8 KiB exec commands via /fs/write so Sprites 2 invalid_argv is never hit and cleans up temp scripts', async () => {
+    const server = createMockSpritesV2Server()
+    const provider = createProvider({
+      token: 'fm2_tok',
+      baseUrl: 'https://api.sprites.test',
+      fetch: server.fetch,
+    })
+
+    const sandbox = await provider.create({ projectId: 'long-exec' })
+    const largeCmd = `echo ${'x'.repeat(20_000)}`
+    const ok = await sandbox.exec(largeCmd, {
+      cwd: '/workspace',
+      env: { FOO: 'bar' },
+      timeout: 15_000,
+    })
+    expect(ok.exitCode).toBe(0)
+    expect(ok.stdout).toBe(`staged:${Buffer.byteLength(largeCmd, 'utf8')}`)
+
+    // Temp script must be cleaned up after execution (including on non-zero exit).
+    const spriteState = server.sprites.get(sandbox.id)!
+    const leakedAfterOk = [...spriteState.files.keys()].filter((p) =>
+      p.startsWith('/tmp/.mol-exec-'),
+    )
+    expect(leakedAfterOk).toEqual([])
+
+    const failingLargeCmd = `FAIL_EXIT_42 # ${'y'.repeat(12_000)}`
+    const fail = await sandbox.exec(failingLargeCmd)
+    expect(fail.exitCode).toBe(42)
+    expect(fail.stderr).toContain('script failed')
+    const leakedAfterFail = [...spriteState.files.keys()].filter((p) =>
+      p.startsWith('/tmp/.mol-exec-'),
+    )
+    expect(leakedAfterFail).toEqual([])
+  })
+
+  it('falls back to /fs/write for /etc/mol/env when creation env exceeds Sprites 2 8 KiB argv ceiling', async () => {
+    const server = createMockSpritesV2Server()
+    const provider = createProvider({
+      token: 'fm2_tok',
+      baseUrl: 'https://api.sprites.test',
+      fetch: server.fetch,
+    })
+
+    const bigSecret = 'A'.repeat(10_000)
+    const sandbox = await provider.create({
+      projectId: 'big-env',
+      env: { HUGE_CERT: bigSecret },
+    })
+    const spriteState = server.sprites.get(sandbox.id)!
+    const envFile = spriteState.files.get('/etc/mol/env')
+    expect(envFile).toBeDefined()
+    expect(new TextDecoder().decode(envFile!.data)).toContain(`HUGE_CERT='${bigSecret}'`)
+    expect(spriteState.files.get(SPRITES_ACCESS_SHIM_PATH)).toBeDefined()
+  })
+
+  it('stages >8 KiB spawn commands via /fs/write and removes the temp script on close', async () => {
+    const server = createMockSpritesV2Server()
+    const seenUrls: string[] = []
+    const sockets: FakeWs[] = []
+    class FakeWs {
+      binaryType = 'arraybuffer'
+      constructor(public url: string) {
+        seenUrls.push(url)
+        sockets.push(this)
+        queueMicrotask(() => this.emit('open', {}))
+      }
+      private listeners = new Map<string, Array<(ev: unknown) => void>>()
+      addEventListener(type: string, cb: (ev: unknown) => void) {
+        const list = this.listeners.get(type) ?? []
+        list.push(cb)
+        this.listeners.set(type, list)
+      }
+      removeEventListener(type: string, cb: (ev: unknown) => void) {
+        const list = this.listeners.get(type) ?? []
+        this.listeners.set(
+          type,
+          list.filter((fn) => fn !== cb),
+        )
+      }
+      emit(type: string, ev: unknown) {
+        for (const fn of [...(this.listeners.get(type) ?? [])]) fn(ev)
+      }
+      send() {}
+      close() {
+        this.emit('close', {})
+      }
+    }
+
+    const provider = createProvider({
+      token: 'fm2_tok',
+      baseUrl: 'https://api.sprites.test',
+      fetch: server.fetch,
+      WebSocket: FakeWs as unknown as typeof globalThis.WebSocket,
+    })
+
+    const sandbox = await provider.create({ projectId: 'long-spawn' })
+    const largeSpawn = `echo ${'z'.repeat(15_000)}`
+    const handle = await sandbox.spawn!(largeSpawn)
+    expect(seenUrls).toHaveLength(1)
+    expect(seenUrls[0]).toContain('%2Ftmp%2F.mol-spawn-')
+    expect(seenUrls[0].length).toBeLessThan(2_000)
+
+    const spriteState = server.sprites.get(sandbox.id)!
+    const stagedBeforeClose = [...spriteState.files.keys()].filter((p) =>
+      p.startsWith('/tmp/.mol-spawn-'),
+    )
+    expect(stagedBeforeClose).toHaveLength(1)
+
+    // Emit server exit message → handle closes and deletes temp script.
+    sockets[0].emit('message', { data: JSON.stringify({ type: 'exit', exit_code: 0 }) })
+    await new Promise((resolve) => setTimeout(resolve, 25))
+    const leakedAfterClose = [...spriteState.files.keys()].filter((p) =>
+      p.startsWith('/tmp/.mol-spawn-'),
+    )
+    expect(leakedAfterClose).toEqual([])
+    void handle
   })
 })

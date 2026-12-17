@@ -94,6 +94,14 @@ const IMPORT_EXTRACT_TIMEOUT_MS = 120_000
 /** Threshold below which `writeFile` writes in one default-user exec round trip (keeps user ownership). */
 const INLINE_EXEC_WRITE_MAX_BYTES = 4_096
 
+/**
+ * Fly Sprites 2 enforces an 8,192-byte per-element ceiling on `POST /exec`'s
+ * `argv` array (`invalid_argv`). Commands or inline setup scripts above this
+ * threshold are staged via `PUT /fs/write` (up to 16 MiB) and executed from a
+ * temporary script so callers never hit the platform's per-argument byte limit.
+ */
+const SPRITES_EXEC_MAX_ARG_BYTES = 8_000
+
 /** Chunk size when uploading files/archives larger than `PUT /fs/write`'s 16 MiB cap. */
 const FS_WRITE_CHUNK_BYTES = 15 * 1024 * 1024
 
@@ -638,6 +646,29 @@ function buildV2Sandbox(
     })
   }
 
+  const stageTempScript = async (prefix: string, script: string): Promise<string> => {
+    const tmpPath = `/tmp/.mol-${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}.sh`
+    const bytes = new TextEncoder().encode(script)
+    if (bytes.byteLength <= SPRITES_FS_WRITE_MAX_BYTES) {
+      await client.writeFile(name, tmpPath, bytes, { mkdirParents: true, mode: '0644' })
+    } else {
+      await writeBytesImpl(tmpPath, bytes)
+    }
+    return tmpPath
+  }
+
+  const cleanupTempScript = async (tmpPath: string): Promise<void> => {
+    await client
+      .exec(name, {
+        argv: ['rm', '-f', '--', tmpPath],
+        user: 'root',
+        timeout_ms: 10_000,
+      })
+      .catch((_error) => {
+        // Best-effort cleanup of temp script in /tmp.
+      })
+  }
+
   const sandbox: Sandbox = {
     id: name,
     status: mapSpriteStatus(record.status),
@@ -698,13 +729,29 @@ function buildV2Sandbox(
     },
 
     exec: async (command: string, opts?: ExecOptions): Promise<ExecResult> => {
-      const result = await client.exec(name, {
-        argv: ['/bin/sh', '-c', command],
+      const execOpts = {
         ...(opts?.cwd ? { dir: opts.cwd } : {}),
         ...(opts?.env ? { env: opts.env } : {}),
         ...(opts?.timeout !== undefined ? { timeout_ms: opts.timeout } : {}),
         stream: true,
-      })
+      }
+      let result
+      if (Buffer.byteLength(command, 'utf8') <= SPRITES_EXEC_MAX_ARG_BYTES) {
+        result = await client.exec(name, {
+          argv: ['/bin/sh', '-c', command],
+          ...execOpts,
+        })
+      } else {
+        const tmpScript = await stageTempScript('exec', command)
+        try {
+          result = await client.exec(name, {
+            argv: ['/bin/sh', tmpScript],
+            ...execOpts,
+          })
+        } finally {
+          await cleanupTempScript(tmpScript)
+        }
+      }
       sandbox.status = 'running'
       return {
         stdout: result.stdout,
@@ -714,9 +761,23 @@ function buildV2Sandbox(
     },
 
     spawn: async (command: string, opts?: SpawnOptions): Promise<SpawnHandle> => {
-      const handle = await client.spawn(name, command, opts)
-      sandbox.status = 'running'
-      return handle
+      if (Buffer.byteLength(command, 'utf8') <= SPRITES_EXEC_MAX_ARG_BYTES) {
+        const handle = await client.spawn(name, command, opts)
+        sandbox.status = 'running'
+        return handle
+      }
+      const tmpScript = await stageTempScript('spawn', command)
+      try {
+        const handle = await client.spawn(name, `exec /bin/sh ${shellQuote(tmpScript)}`, opts)
+        handle.onClose(() => {
+          void cleanupTempScript(tmpScript)
+        })
+        sandbox.status = 'running'
+        return handle
+      } catch (error) {
+        await cleanupTempScript(tmpScript)
+        throw error
+      }
     },
 
     readFile: async (path: string): Promise<string> => {
@@ -802,10 +863,23 @@ function buildV2Sandbox(
             ? `mkdir -p -- ${quotedPath} && tar -xf ${quotedParts} -C ${quotedPath} --no-same-owner --no-same-permissions`
             : `mkdir -p -- ${quotedPath} && cat -- ${quotedParts} | tar -xf - -C ${quotedPath} --no-same-owner --no-same-permissions`
 
-        const result = await client.exec(name, {
-          argv: ['/bin/sh', '-c', extractCmd],
-          timeout_ms: IMPORT_EXTRACT_TIMEOUT_MS,
-        })
+        let result
+        if (Buffer.byteLength(extractCmd, 'utf8') <= SPRITES_EXEC_MAX_ARG_BYTES) {
+          result = await client.exec(name, {
+            argv: ['/bin/sh', '-c', extractCmd],
+            timeout_ms: IMPORT_EXTRACT_TIMEOUT_MS,
+          })
+        } else {
+          const tmpScript = await stageTempScript('import', extractCmd)
+          try {
+            result = await client.exec(name, {
+              argv: ['/bin/sh', tmpScript],
+              timeout_ms: IMPORT_EXTRACT_TIMEOUT_MS,
+            })
+          } finally {
+            await cleanupTempScript(tmpScript)
+          }
+        }
         if (result.exitCode !== 0) {
           throw new Error(
             t(
@@ -1308,21 +1382,34 @@ export class SpritesSandboxProvider implements SandboxProvider {
         ` && printf %s '${b64}' | base64 -d > /etc/mol/env`
       : `mkdir -p /etc/mol && printf %s '${b64}' | base64 -d > /etc/mol/env`
 
-    const result = await client.exec(name, {
-      argv: ['/bin/sh', '-c', writeScript],
-      user: 'root',
-      timeout_ms: 30_000,
-    })
-    if (result.exitCode !== 0) {
-      throw new Error(
-        t(
-          'codeSandbox.sprites.error.envWrite',
-          { error: result.stderr },
-          {
-            defaultValue: 'Writing the /etc/mol platform files failed: {{error}}',
-          },
-        ),
-      )
+    if (Buffer.byteLength(writeScript, 'utf8') <= SPRITES_EXEC_MAX_ARG_BYTES) {
+      const result = await client.exec(name, {
+        argv: ['/bin/sh', '-c', writeScript],
+        user: 'root',
+        timeout_ms: 30_000,
+      })
+      if (result.exitCode !== 0) {
+        throw new Error(
+          t(
+            'codeSandbox.sprites.error.envWrite',
+            { error: result.stderr },
+            {
+              defaultValue: 'Writing the /etc/mol platform files failed: {{error}}',
+            },
+          ),
+        )
+      }
+    } else {
+      if (installShim) {
+        await client.writeFile(name, SPRITES_ACCESS_SHIM_PATH, SPRITES_ACCESS_SHIM_SOURCE, {
+          mkdirParents: true,
+          mode: '0644',
+        })
+      }
+      await client.writeFile(name, '/etc/mol/env', content, {
+        mkdirParents: true,
+        mode: '0644',
+      })
     }
 
     if (this.config.defaultNetworkRules?.length) {
