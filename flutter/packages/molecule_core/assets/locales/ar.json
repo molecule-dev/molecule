@@ -2469,6 +2469,39 @@
     "passwordStrengthMeter.rule.symbol": "يحتوي على رمز",
     "passwordStrengthMeter.rule.noCommon": "ليست كلمة مرور شائعة"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "التحقق من رقم الهاتف",
+    "phoneVerification.label": "رقم التليفون",
+    "phoneVerification.notSet": "غير محدد",
+    "phoneVerification.verified": "تم التحقق",
+    "phoneVerification.unverified": "غير موثق",
+    "phoneVerification.verify": "تحقق من رقم الهاتف",
+    "phoneVerification.change": "تغيير الهاتف",
+    "phoneVerification.modalTitle": "تحقق من رقم الهاتف",
+    "phoneVerification.changeModalTitle": "تغيير رقم الهاتف",
+    "phoneVerification.phoneLabel": "رقم التليفون",
+    "phoneVerification.phonePlaceholder": "+1 415 555 2671",
+    "phoneVerification.phoneHelp": "أضف رمز بلدك (على سبيل المثال +1).",
+    "phoneVerification.currentPasswordLabel": "كلمة المرور الحالية",
+    "phoneVerification.twoFactorCodeLabel": "رمز التحقق الثنائي",
+    "phoneVerification.sendCode": "إرسال الرمز",
+    "phoneVerification.sending": "إرسال...",
+    "phoneVerification.codeSentTo": "أدخل رمز التحقق المرسل إلى {{phone}}.",
+    "phoneVerification.codeLabel": "رمز التحقق",
+    "phoneVerification.codePlaceholder": "123456",
+    "phoneVerification.confirmCode": "تحقق من الرمز",
+    "phoneVerification.verifying": "تحقق...",
+    "phoneVerification.resendCode": "أعد إرسال الرمز",
+    "phoneVerification.resendIn": "أعد الإرسال خلال {{seconds}} ثانية",
+    "phoneVerification.back": "خلف",
+    "phoneVerification.cancel": "يلغي",
+    "phoneVerification.phoneRequired": "أدخل رقم هاتفك.",
+    "phoneVerification.passwordRequired": "أدخل كلمة المرور الحالية الخاصة بك.",
+    "phoneVerification.twoFactorRequired": "أدخل رمز التحقق الثنائي الخاص بك.",
+    "phoneVerification.codeRequired": "أدخل رمز التحقق.",
+    "phoneVerification.requestFailed": "تعذر إرسال رمز التحقق.",
+    "phoneVerification.confirmFailed": "تعذر التحقق من صحة الكود."
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "إغلاق",
     "lightbox.previous": "السابق",
@@ -2741,7 +2774,10 @@
     "settings.renameDeviceNamed": "أعد تسمية {{name}}",
     "settings.revokeDeviceNamed": "إلغاء {{name}}",
     "settings.twoFactorCodeRequired": "أدخل رمز المصادقة الخاص بك.",
-    "settings.twoFactorOpenAuthenticator": "افتح في تطبيق المصادقة"
+    "settings.twoFactorOpenAuthenticator": "افتح في تطبيق المصادقة",
+    "settings.billing.changePlan": "خطة التغيير",
+    "settings.twoFactorRegenerate": "إعادة التوليد",
+    "settings.twoFactorRegenerateTitle": "إعادة التوليد: رموز الاسترداد"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: لم يتم تعيين موفر. استدعِ `setProvider()` مع تطبيق `ShareProvider` — لا يوفر Molecule موفرًا له؛ قم بتنفيذ الواجهة على وقت التشغيل الأصلي الخاص بك وقم بربطها."

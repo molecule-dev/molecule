@@ -2457,6 +2457,39 @@
     "passwordStrengthMeter.rule.symbol": "चिन्ह आहे",
     "passwordStrengthMeter.rule.noCommon": "सामान्य पासवर्ड नाही"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "फोन पडताळणी",
+    "phoneVerification.label": "फोन नंबर",
+    "phoneVerification.notSet": "सेट केलेले नाही",
+    "phoneVerification.verified": "सत्यापित",
+    "phoneVerification.unverified": "पडताळणी झालेली नाही",
+    "phoneVerification.verify": "फोनची पडताळणी करा",
+    "phoneVerification.change": "फोन बदला",
+    "phoneVerification.modalTitle": "फोन नंबर सत्यापित करा",
+    "phoneVerification.changeModalTitle": "फोन नंबर बदला",
+    "phoneVerification.phoneLabel": "फोन नंबर",
+    "phoneVerification.phonePlaceholder": "+१ ४१५ ५५५ २६७१",
+    "phoneVerification.phoneHelp": "तुमचा देश कोड समाविष्ट करा (उदाहरणार्थ +1).",
+    "phoneVerification.currentPasswordLabel": "सध्याचा पासवर्ड",
+    "phoneVerification.twoFactorCodeLabel": "दोन-घटक कोड",
+    "phoneVerification.sendCode": "कोड पाठवा",
+    "phoneVerification.sending": "पाठवत आहे...",
+    "phoneVerification.codeSentTo": "{{phone}} वर पाठवलेला पडताळणी कोड प्रविष्ट करा.",
+    "phoneVerification.codeLabel": "पडताळणी कोड",
+    "phoneVerification.codePlaceholder": "१२३४५६",
+    "phoneVerification.confirmCode": "कोड सत्यापित करा",
+    "phoneVerification.verifying": "पडताळणी करत आहे...",
+    "phoneVerification.resendCode": "कोड पुन्हा पाठवा",
+    "phoneVerification.resendIn": "{{seconds}} मध्ये पुन्हा पाठवा",
+    "phoneVerification.back": "मागे",
+    "phoneVerification.cancel": "रद्द करा",
+    "phoneVerification.phoneRequired": "तुमचा फोन नंबर प्रविष्ट करा.",
+    "phoneVerification.passwordRequired": "तुमचा सध्याचा पासवर्ड टाका.",
+    "phoneVerification.twoFactorRequired": "तुमचा टू-फॅक्टर कोड प्रविष्ट करा.",
+    "phoneVerification.codeRequired": "पडताळणी कोड प्रविष्ट करा.",
+    "phoneVerification.requestFailed": "पडताळणी कोड पाठवता आला नाही.",
+    "phoneVerification.confirmFailed": "कोडची पडताळणी होऊ शकली नाही."
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "बंद करा",
     "lightbox.previous": "मागील",
@@ -2729,7 +2762,10 @@
     "settings.renameDeviceNamed": "{{name}} चे नाव बदला",
     "settings.revokeDeviceNamed": "{{name}} रद्द करा",
     "settings.twoFactorCodeRequired": "तुमचा प्रमाणीकरण कोड प्रविष्ट करा.",
-    "settings.twoFactorOpenAuthenticator": "ऑथेंटिकेटर ॲपमध्ये उघडा"
+    "settings.twoFactorOpenAuthenticator": "ऑथेंटिकेटर ॲपमध्ये उघडा",
+    "settings.billing.changePlan": "योजना बदला",
+    "settings.twoFactorRegenerate": "पुन्हा तयार करा",
+    "settings.twoFactorRegenerateTitle": "पुन्हा तयार करा: रिकव्हरी कोड"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: कोणताही प्रोव्हायडर सेट केलेला नाही. `ShareProvider` इम्प्लिमेंटेशनसह `setProvider()` कॉल करा — मॉलिक्यूलमध्ये यासाठी कोणताही प्रोव्हायडर दिलेला नाही; तुमच्या नेटिव्ह रनटाइमवर इंटरफेस इम्प्लिमेंट करा आणि त्याला बाँड करा."

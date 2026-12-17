@@ -6839,6 +6839,25 @@
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/CustomPermissions.java"]
     },
+    "@molecule/api-phone-verification": {
+      "group": "core",
+      "source": "packages/api/core/phone-verification",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-bond"],
+      "status": "unported"
+    },
+    "@molecule/api-phone-verification-sms": {
+      "group": "bonds",
+      "source": "packages/api/bonds/phone-verification/sms",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-database",
+        "@molecule/api-phone-verification",
+        "@molecule/api-sms"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-process-lifecycle": {
       "group": "core",
       "source": "packages/api/core/process-lifecycle",

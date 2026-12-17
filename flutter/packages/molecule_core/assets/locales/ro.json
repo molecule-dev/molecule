@@ -2460,6 +2460,39 @@
     "passwordStrengthMeter.rule.symbol": "Conține un simbol",
     "passwordStrengthMeter.rule.noCommon": "Nu este o parolă comună"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "Verificare telefonică",
+    "phoneVerification.label": "Număr de telefon",
+    "phoneVerification.notSet": "Nesetat",
+    "phoneVerification.verified": "Verificat",
+    "phoneVerification.unverified": "Neverificat",
+    "phoneVerification.verify": "Verificați telefonul",
+    "phoneVerification.change": "Schimbați telefonul",
+    "phoneVerification.modalTitle": "Verificați numărul de telefon",
+    "phoneVerification.changeModalTitle": "Schimbați numărul de telefon",
+    "phoneVerification.phoneLabel": "Număr de telefon",
+    "phoneVerification.phonePlaceholder": "+1 415 555 2671",
+    "phoneVerification.phoneHelp": "Includeți prefixul țării dvs. (de exemplu +1).",
+    "phoneVerification.currentPasswordLabel": "Parola actuală",
+    "phoneVerification.twoFactorCodeLabel": "Cod cu doi factori",
+    "phoneVerification.sendCode": "Trimiteți codul",
+    "phoneVerification.sending": "Se trimite...",
+    "phoneVerification.codeSentTo": "Introduceți codul de verificare trimis la {{phone}}.",
+    "phoneVerification.codeLabel": "Cod de verificare",
+    "phoneVerification.codePlaceholder": "123456",
+    "phoneVerification.confirmCode": "Verificați codul",
+    "phoneVerification.verifying": "Se verifică...",
+    "phoneVerification.resendCode": "Retrimiteți codul",
+    "phoneVerification.resendIn": "Retrimiteți în {{seconds}} s",
+    "phoneVerification.back": "Spate",
+    "phoneVerification.cancel": "Anula",
+    "phoneVerification.phoneRequired": "Introduceți numărul dvs. de telefon.",
+    "phoneVerification.passwordRequired": "Introduceți parola curentă.",
+    "phoneVerification.twoFactorRequired": "Introduceți codul cu doi factori.",
+    "phoneVerification.codeRequired": "Introduceți codul de verificare.",
+    "phoneVerification.requestFailed": "Nu s-a putut trimite codul de verificare.",
+    "phoneVerification.confirmFailed": "Nu s-a putut verifica codul."
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "Închideți",
     "lightbox.previous": "Anteriorul",
@@ -2732,7 +2765,10 @@
     "settings.renameDeviceNamed": "Redenumiți {{name}}",
     "settings.revokeDeviceNamed": "Revocați {{name}}",
     "settings.twoFactorCodeRequired": "Introduceți codul dumneavoastră de autentificare.",
-    "settings.twoFactorOpenAuthenticator": "Deschideți în aplicația de autentificare"
+    "settings.twoFactorOpenAuthenticator": "Deschideți în aplicația de autentificare",
+    "settings.billing.changePlan": "Schimbați planul",
+    "settings.twoFactorRegenerate": "Regenerați",
+    "settings.twoFactorRegenerateTitle": "Regenerați: Coduri de recuperare"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Niciun furnizor setat. Apelați `setProvider()` cu o implementare `ShareProvider` — Molecule nu oferă niciun furnizor pentru aceasta; implementați interfața pe runtime-ul nativ și conectați-o la un link."

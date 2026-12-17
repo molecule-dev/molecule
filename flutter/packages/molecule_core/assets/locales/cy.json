@@ -2469,6 +2469,39 @@
     "passwordStrengthMeter.rule.symbol": "Yn cynnwys symbol",
     "passwordStrengthMeter.rule.noCommon": "Nid yw n gyfrinair cyffredin"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "Dilysu ffôn",
+    "phoneVerification.label": "Rhif ffôn",
+    "phoneVerification.notSet": "Heb ei osod",
+    "phoneVerification.verified": "Wedi'i ddilysu",
+    "phoneVerification.unverified": "Heb ei wirio",
+    "phoneVerification.verify": "Dilysu ffôn",
+    "phoneVerification.change": "Newid ffôn",
+    "phoneVerification.modalTitle": "Gwirio rhif ffôn",
+    "phoneVerification.changeModalTitle": "Newid rhif ffôn",
+    "phoneVerification.phoneLabel": "Rhif ffôn",
+    "phoneVerification.phonePlaceholder": "+1 415 555 2671",
+    "phoneVerification.phoneHelp": "Cynhwyswch eich cod gwlad (er enghraifft +1).",
+    "phoneVerification.currentPasswordLabel": "Cyfrinair cyfredol",
+    "phoneVerification.twoFactorCodeLabel": "Cod dau ffactor",
+    "phoneVerification.sendCode": "Anfon cod",
+    "phoneVerification.sending": "Yn anfon...",
+    "phoneVerification.codeSentTo": "Rhowch y cod dilysu a anfonwyd at {{phone}}.",
+    "phoneVerification.codeLabel": "Cod dilysu",
+    "phoneVerification.codePlaceholder": "123456",
+    "phoneVerification.confirmCode": "Gwirio cod",
+    "phoneVerification.verifying": "Yn gwirio...",
+    "phoneVerification.resendCode": "Ail-anfon y cod",
+    "phoneVerification.resendIn": "Ail-anfon mewn {{seconds}} eiliad",
+    "phoneVerification.back": "Yn ôl",
+    "phoneVerification.cancel": "Canslo",
+    "phoneVerification.phoneRequired": "Rhowch eich rhif ffôn.",
+    "phoneVerification.passwordRequired": "Rhowch eich cyfrinair cyfredol.",
+    "phoneVerification.twoFactorRequired": "Rhowch eich cod dau ffactor.",
+    "phoneVerification.codeRequired": "Rhowch y cod dilysu.",
+    "phoneVerification.requestFailed": "Methwyd anfon cod dilysu.",
+    "phoneVerification.confirmFailed": "Methwyd gwirio'r cod."
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "Cau",
     "lightbox.previous": "Blaenorol",
@@ -2741,7 +2774,10 @@
     "settings.renameDeviceNamed": "Ail-enwi {{name}}",
     "settings.revokeDeviceNamed": "Diddymu {{name}}",
     "settings.twoFactorCodeRequired": "Rhowch eich cod dilysu.",
-    "settings.twoFactorOpenAuthenticator": "Agor yn yr ap dilysu"
+    "settings.twoFactorOpenAuthenticator": "Agor yn yr ap dilysu",
+    "settings.billing.changePlan": "Newid cynllun",
+    "settings.twoFactorRegenerate": "Ailgynhyrchu",
+    "settings.twoFactorRegenerateTitle": "Ailgynhyrchu: Codau adfer"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Dim darparwr wedi'i osod. Ffoniwch `setProvider()` gyda gweithrediad `ShareProvider` — Nid yw Molecule yn cludo darparwr ar ei gyfer; gweithredwch y rhyngwyneb ar eich amser rhedeg brodorol a'i fondio."

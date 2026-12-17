@@ -2457,6 +2457,39 @@
     "passwordStrengthMeter.rule.symbol": "इसमें एक प्रतीक शामिल है",
     "passwordStrengthMeter.rule.noCommon": "यह कोई सामान्य पासवर्ड नहीं है"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "फ़ोन सत्यापन",
+    "phoneVerification.label": "फ़ोन नंबर",
+    "phoneVerification.notSet": "सेट नहीं",
+    "phoneVerification.verified": "सत्यापित",
+    "phoneVerification.unverified": "सत्यापित नहीं है",
+    "phoneVerification.verify": "फ़ोन सत्यापित करें",
+    "phoneVerification.change": "फ़ोन बदलें",
+    "phoneVerification.modalTitle": "फ़ोन नंबर सत्यापित करें",
+    "phoneVerification.changeModalTitle": "फ़ोन नंबर बदलें",
+    "phoneVerification.phoneLabel": "फ़ोन नंबर",
+    "phoneVerification.phonePlaceholder": "+1 415 555 2671",
+    "phoneVerification.phoneHelp": "अपने देश का कोड शामिल करें (उदाहरण के लिए +1)।",
+    "phoneVerification.currentPasswordLabel": "वर्तमान पासवर्ड",
+    "phoneVerification.twoFactorCodeLabel": "दो-कारक कोड",
+    "phoneVerification.sendCode": "कोड भेजें",
+    "phoneVerification.sending": "भेजा जा रहा है...",
+    "phoneVerification.codeSentTo": "{{phone}} पर भेजा गया सत्यापन कोड दर्ज करें।",
+    "phoneVerification.codeLabel": "सत्यापन कोड",
+    "phoneVerification.codePlaceholder": "123456",
+    "phoneVerification.confirmCode": "कोड सत्यापित करें",
+    "phoneVerification.verifying": "सत्यापन हो रहा है...",
+    "phoneVerification.resendCode": "पुन: कोड भेजे",
+    "phoneVerification.resendIn": "{{seconds}} में पुनः भेजें",
+    "phoneVerification.back": "पीछे",
+    "phoneVerification.cancel": "रद्द करना",
+    "phoneVerification.phoneRequired": "अपना फोन नंबर डालें।",
+    "phoneVerification.passwordRequired": "अपने वर्तमान पासवर्ड को दर्ज करें।",
+    "phoneVerification.twoFactorRequired": "अपना टू-फैक्टर कोड दर्ज करें।",
+    "phoneVerification.codeRequired": "सत्यापन कोड दर्ज करें।",
+    "phoneVerification.requestFailed": "सत्यापन कोड नहीं भेजा जा सका।",
+    "phoneVerification.confirmFailed": "कोड सत्यापित नहीं हो सका।"
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "बंद करें",
     "lightbox.previous": "पिछला",
@@ -2729,7 +2762,10 @@
     "settings.renameDeviceNamed": "{{name}} नाम बदलें",
     "settings.revokeDeviceNamed": "{{name}} रद्द करें",
     "settings.twoFactorCodeRequired": "अपना प्रमाणीकरण कोड दर्ज करें।",
-    "settings.twoFactorOpenAuthenticator": "ऑथेंटिकेटर ऐप में खोलें"
+    "settings.twoFactorOpenAuthenticator": "ऑथेंटिकेटर ऐप में खोलें",
+    "settings.billing.changePlan": "योजना बदलें",
+    "settings.twoFactorRegenerate": "पुनः उत्पन्न करें",
+    "settings.twoFactorRegenerateTitle": "पुनः उत्पन्न करें: रिकवरी कोड"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: कोई प्रदाता सेट नहीं है। `ShareProvider` कार्यान्वयन के साथ `setProvider()` कॉल करें — Molecule इसके लिए कोई प्रदाता प्रदान नहीं करता है; अपने नेटिव रनटाइम पर इंटरफ़ेस को लागू करें और इसे बॉन्ड करें।"

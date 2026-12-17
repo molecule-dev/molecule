@@ -2457,6 +2457,39 @@
     "passwordStrengthMeter.rule.symbol": "చిహ్నం ఉంది",
     "passwordStrengthMeter.rule.noCommon": "సాధారణ పాస్‌వర్డ్ కాదు"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "ఫోన్ ధృవీకరణ",
+    "phoneVerification.label": "ఫోన్ నంబర్",
+    "phoneVerification.notSet": "సెట్ చేయబడలేదు",
+    "phoneVerification.verified": "ధృవీకరించబడింది",
+    "phoneVerification.unverified": "ధృవీకరించబడలేదు",
+    "phoneVerification.verify": "ఫోన్‌ను ధృవీకరించండి",
+    "phoneVerification.change": "ఫోన్‌ను మార్చండి",
+    "phoneVerification.modalTitle": "ఫోన్ నంబర్‌ను ధృవీకరించండి",
+    "phoneVerification.changeModalTitle": "ఫోన్ నంబర్‌ను మార్చండి",
+    "phoneVerification.phoneLabel": "ఫోన్ నంబర్",
+    "phoneVerification.phonePlaceholder": "+1 415 555 2671",
+    "phoneVerification.phoneHelp": "మీ దేశ కోడ్‌ను చేర్చండి (ఉదాహరణకు +1).",
+    "phoneVerification.currentPasswordLabel": "ప్రస్తుత పాస్‌వర్డ్",
+    "phoneVerification.twoFactorCodeLabel": "రెండు-కారకాల కోడ్",
+    "phoneVerification.sendCode": "కోడ్ పంపండి",
+    "phoneVerification.sending": "పంపుతోంది...",
+    "phoneVerification.codeSentTo": "{{phone}} కు పంపిన ధృవీకరణ కోడ్‌ను నమోదు చేయండి.",
+    "phoneVerification.codeLabel": "ధృవీకరణ కోడ్",
+    "phoneVerification.codePlaceholder": "123456",
+    "phoneVerification.confirmCode": "కోడ్‌ను ధృవీకరించండి",
+    "phoneVerification.verifying": "ధృవీకరిస్తోంది...",
+    "phoneVerification.resendCode": "కోడ్‌ను మళ్లీ పంపండి",
+    "phoneVerification.resendIn": "{{seconds}} సెకన్లలో తిరిగి పంపండి",
+    "phoneVerification.back": "వెనుక",
+    "phoneVerification.cancel": "రద్దు చేయండి",
+    "phoneVerification.phoneRequired": "మీ ఫోన్ నంబర్‌ను నమోదు చేయండి.",
+    "phoneVerification.passwordRequired": "మీ ప్రస్తుత పాస్‌వర్డ్‌ను నమోదు చేయండి.",
+    "phoneVerification.twoFactorRequired": "మీ టూ-ఫ్యాక్టర్ కోడ్‌ను నమోదు చేయండి.",
+    "phoneVerification.codeRequired": "ధృవీకరణ కోడ్‌ను నమోదు చేయండి.",
+    "phoneVerification.requestFailed": "ధృవీకరణ కోడ్‌ను పంపలేకపోయాము.",
+    "phoneVerification.confirmFailed": "కోడ్‌ను ధృవీకరించలేకపోయాము."
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "మూసివేయండి",
     "lightbox.previous": "మునుపటి",
@@ -2729,7 +2762,10 @@
     "settings.renameDeviceNamed": "{{name}} పేరు మార్చండి",
     "settings.revokeDeviceNamed": "రద్దు చేయండి {{name}}",
     "settings.twoFactorCodeRequired": "మీ ప్రమాణీకరణ కోడ్‌ను నమోదు చేయండి.",
-    "settings.twoFactorOpenAuthenticator": "అథెంటికేటర్ యాప్‌లో తెరవండి"
+    "settings.twoFactorOpenAuthenticator": "అథెంటికేటర్ యాప్‌లో తెరవండి",
+    "settings.billing.changePlan": "ప్రణాళికను మార్చండి",
+    "settings.twoFactorRegenerate": "మళ్లీ సృష్టించండి",
+    "settings.twoFactorRegenerateTitle": "మళ్లీ సృష్టించండి: రికవరీ కోడ్‌లు"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: ప్రొవైడర్ ఏదీ సెట్ చేయబడలేదు. `ShareProvider` ఇంప్లిమెంటేషన్‌తో `setProvider()` కాల్ చేయండి — మాలిక్యూల్ దీని కోసం ఏ ప్రొవైడర్‌ను అందించదు; మీ నేటివ్ రన్‌టైమ్‌లో ఇంటర్‌ఫేస్‌ను ఇంప్లిమెంట్ చేసి, దానిని బాండ్ చేయండి."

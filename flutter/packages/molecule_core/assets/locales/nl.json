@@ -2457,6 +2457,39 @@
     "passwordStrengthMeter.rule.symbol": "Bevat een symbool",
     "passwordStrengthMeter.rule.noCommon": "Geen veelvoorkomend wachtwoord"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "Telefoonverificatie",
+    "phoneVerification.label": "Telefoonnummer",
+    "phoneVerification.notSet": "Niet ingesteld",
+    "phoneVerification.verified": "Geverifieerd",
+    "phoneVerification.unverified": "Niet geverifieerd",
+    "phoneVerification.verify": "Telefoonnummer verifiëren",
+    "phoneVerification.change": "Telefoonnummer wijzigen",
+    "phoneVerification.modalTitle": "Controleer het telefoonnummer",
+    "phoneVerification.changeModalTitle": "Telefoonnummer wijzigen",
+    "phoneVerification.phoneLabel": "Telefoonnummer",
+    "phoneVerification.phonePlaceholder": "+1 415 555 2671",
+    "phoneVerification.phoneHelp": "Voeg uw landcode toe (bijvoorbeeld +1).",
+    "phoneVerification.currentPasswordLabel": "Huidig wachtwoord",
+    "phoneVerification.twoFactorCodeLabel": "Tweefactorcode",
+    "phoneVerification.sendCode": "Code verzenden",
+    "phoneVerification.sending": "Verzenden...",
+    "phoneVerification.codeSentTo": "Voer de verificatiecode in die naar {{phone}} is verzonden.",
+    "phoneVerification.codeLabel": "Verificatiecode",
+    "phoneVerification.codePlaceholder": "123456",
+    "phoneVerification.confirmCode": "Verifieer de code",
+    "phoneVerification.verifying": "Bezig met controleren...",
+    "phoneVerification.resendCode": "Code opnieuw verzenden",
+    "phoneVerification.resendIn": "Opnieuw verzenden over {{seconds}} s",
+    "phoneVerification.back": "Rug",
+    "phoneVerification.cancel": "Annuleren",
+    "phoneVerification.phoneRequired": "Voer uw telefoonnummer in.",
+    "phoneVerification.passwordRequired": "Voer uw huidige wachtwoord in.",
+    "phoneVerification.twoFactorRequired": "Voer uw tweefactorcode in.",
+    "phoneVerification.codeRequired": "Voer de verificatiecode in.",
+    "phoneVerification.requestFailed": "De verificatiecode kon niet worden verzonden.",
+    "phoneVerification.confirmFailed": "Code kon niet worden geverifieerd."
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "Sluiten",
     "lightbox.previous": "Vorige",
@@ -2729,7 +2762,10 @@
     "settings.renameDeviceNamed": "Hernoem {{name}}",
     "settings.revokeDeviceNamed": "Herroep {{name}}",
     "settings.twoFactorCodeRequired": "Voer uw authenticatiecode in.",
-    "settings.twoFactorOpenAuthenticator": "Openen in de authenticatie-app"
+    "settings.twoFactorOpenAuthenticator": "Openen in de authenticatie-app",
+    "settings.billing.changePlan": "Wijzigingsplan",
+    "settings.twoFactorRegenerate": "Opnieuw genereren",
+    "settings.twoFactorRegenerateTitle": "Opnieuw genereren: Herstelcodes"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Geen provider ingesteld. Roep `setProvider()` aan met een `ShareProvider` implementatie — Molecule levert geen provider hiervoor; implementeer de interface in uw eigen runtime en koppel deze."

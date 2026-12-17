@@ -2457,6 +2457,39 @@
     "passwordStrengthMeter.rule.symbol": "પ્રતીક છે",
     "passwordStrengthMeter.rule.noCommon": "સામાન્ય પાસવર્ડ નથી"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "ફોન ચકાસણી",
+    "phoneVerification.label": "ફોન નંબર",
+    "phoneVerification.notSet": "સેટ નથી",
+    "phoneVerification.verified": "ચકાસાયેલ",
+    "phoneVerification.unverified": "ચકાસાયેલ નથી",
+    "phoneVerification.verify": "ફોન ચકાસો",
+    "phoneVerification.change": "ફોન બદલો",
+    "phoneVerification.modalTitle": "ફોન નંબર ચકાસો",
+    "phoneVerification.changeModalTitle": "ફોન નંબર બદલો",
+    "phoneVerification.phoneLabel": "ફોન નંબર",
+    "phoneVerification.phonePlaceholder": "+૧ ૪૧૫ ૫૫૫ ૨૬૭૧",
+    "phoneVerification.phoneHelp": "તમારા દેશનો કોડ શામેલ કરો (ઉદાહરણ તરીકે +1).",
+    "phoneVerification.currentPasswordLabel": "હાલનો પાસવર્ડ",
+    "phoneVerification.twoFactorCodeLabel": "બે-પરિબળ કોડ",
+    "phoneVerification.sendCode": "કોડ મોકલો",
+    "phoneVerification.sending": "મોકલી રહ્યું છે...",
+    "phoneVerification.codeSentTo": "{{phone}} પર મોકલેલ ચકાસણી કોડ દાખલ કરો.",
+    "phoneVerification.codeLabel": "ચકાસણી કોડ",
+    "phoneVerification.codePlaceholder": "૧૨૩૪૫૬",
+    "phoneVerification.confirmCode": "કોડ ચકાસો",
+    "phoneVerification.verifying": "ચકાસી રહ્યું છે...",
+    "phoneVerification.resendCode": "કોડ ફરીથી મોકલો",
+    "phoneVerification.resendIn": "{{seconds}} સેકન્ડમાં ફરીથી મોકલો",
+    "phoneVerification.back": "પાછળ",
+    "phoneVerification.cancel": "રદ કરો",
+    "phoneVerification.phoneRequired": "તમારો ફોન નંબર દાખલ કરો.",
+    "phoneVerification.passwordRequired": "તમારો હાલનો પાસવર્ડ દાખલ કરો.",
+    "phoneVerification.twoFactorRequired": "તમારો ટુ-ફેક્ટર કોડ દાખલ કરો.",
+    "phoneVerification.codeRequired": "ચકાસણી કોડ દાખલ કરો.",
+    "phoneVerification.requestFailed": "ચકાસણી કોડ મોકલી શકાયો નથી.",
+    "phoneVerification.confirmFailed": "કોડ ચકાસી શકાયો નથી."
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "બંધ કરો",
     "lightbox.previous": "પાછલું",
@@ -2729,7 +2762,10 @@
     "settings.renameDeviceNamed": "{{name}} નામ બદલો",
     "settings.revokeDeviceNamed": "{{name}} રદ કરો",
     "settings.twoFactorCodeRequired": "તમારો પ્રમાણીકરણ કોડ દાખલ કરો.",
-    "settings.twoFactorOpenAuthenticator": "પ્રમાણકર્તા ઍપમાં ખોલો"
+    "settings.twoFactorOpenAuthenticator": "પ્રમાણકર્તા ઍપમાં ખોલો",
+    "settings.billing.changePlan": "યોજના બદલો",
+    "settings.twoFactorRegenerate": "ફરી બનાવો",
+    "settings.twoFactorRegenerateTitle": "ફરી બનાવો: પુનઃપ્રાપ્તિ કોડ્સ"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: કોઈ પ્રદાતા સેટ નથી. `ShareProvider` અમલીકરણ સાથે `setProvider()` કૉલ કરો — Molecule તેના માટે કોઈ પ્રદાતા મોકલતું નથી; તમારા મૂળ રનટાઇમ પર ઇન્ટરફેસ લાગુ કરો અને તેને બોન્ડ કરો."

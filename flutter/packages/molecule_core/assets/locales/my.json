@@ -2457,6 +2457,39 @@
     "passwordStrengthMeter.rule.symbol": "သင်္ကေတ ပါဝင်",
     "passwordStrengthMeter.rule.noCommon": "အသုံးများသော စကားဝှက် မဟုတ်ပါ"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "ဖုန်းအတည်ပြုခြင်း",
+    "phoneVerification.label": "ဖုန်းနံပါတ်",
+    "phoneVerification.notSet": "မသတ်မှတ်ရသေးပါ",
+    "phoneVerification.verified": "အတည်ပြုပြီး",
+    "phoneVerification.unverified": "အတည်မပြုရသေးပါ",
+    "phoneVerification.verify": "ဖုန်းကို အတည်ပြုပါ",
+    "phoneVerification.change": "ဖုန်းပြောင်းပါ",
+    "phoneVerification.modalTitle": "ဖုန်းနံပါတ်ကို အတည်ပြုပါ",
+    "phoneVerification.changeModalTitle": "ဖုန်းနံပါတ်ပြောင်းပါ",
+    "phoneVerification.phoneLabel": "ဖုန်းနံပါတ်",
+    "phoneVerification.phonePlaceholder": "+၁ ၄၁၅ ၅၅၅ ၂၆၇၁",
+    "phoneVerification.phoneHelp": "သင့်နိုင်ငံကုဒ်ကို ထည့်သွင်းပါ (ဥပမာ +1)။",
+    "phoneVerification.currentPasswordLabel": "လက်ရှိစကားဝှက်",
+    "phoneVerification.twoFactorCodeLabel": "နှစ်အချက်ကုဒ်",
+    "phoneVerification.sendCode": "ကုဒ်ပို့ပါ",
+    "phoneVerification.sending": "ပို့နေသည်...",
+    "phoneVerification.codeSentTo": "{{phone}} သို့ ပို့လိုက်သော အတည်ပြုကုဒ်ကို ရိုက်ထည့်ပါ။",
+    "phoneVerification.codeLabel": "အတည်ပြုရန်ကုတ်",
+    "phoneVerification.codePlaceholder": "၁၂၃၄၅၆",
+    "phoneVerification.confirmCode": "ကုဒ်ကို အတည်ပြုပါ",
+    "phoneVerification.verifying": "အတည်ပြုနေသည်...",
+    "phoneVerification.resendCode": "ကုဒ်ပြန်ပို့ပါ",
+    "phoneVerification.resendIn": "{{seconds}} စက္ကန့်အတွင်း ပြန်ပို့ပါ",
+    "phoneVerification.back": "နောက်သို့",
+    "phoneVerification.cancel": "ပယ်ဖျက်ရန်",
+    "phoneVerification.phoneRequired": "သင့်ဖုန်းနံပါတ်ကို ရိုက်ထည့်ပါ။",
+    "phoneVerification.passwordRequired": "သင့်လက်ရှိ စကားဝှက်ကို ရိုက်ထည့်ပါ။",
+    "phoneVerification.twoFactorRequired": "သင့်ရဲ့ two-factor code ကို ရိုက်ထည့်ပါ။",
+    "phoneVerification.codeRequired": "အတည်ပြုကုဒ်ကို ရိုက်ထည့်ပါ။",
+    "phoneVerification.requestFailed": "အတည်ပြုကုဒ် ပို့၍မရပါ။",
+    "phoneVerification.confirmFailed": "ကုဒ်ကို အတည်ပြု၍မရပါ။"
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "ပိတ်ရန်",
     "lightbox.previous": "ယခင်",
@@ -2729,7 +2762,10 @@
     "settings.renameDeviceNamed": "{{name}} ဟု အမည်ပြောင်းပါ",
     "settings.revokeDeviceNamed": "{{name}} ကို ရုပ်သိမ်းပါ",
     "settings.twoFactorCodeRequired": "သင့်ရဲ့ အထောက်အထားစိစစ်ရေးကုဒ်ကို ရိုက်ထည့်ပါ။",
-    "settings.twoFactorOpenAuthenticator": "အထောက်အထားစိစစ်ရေးအက်ပ်တွင် ဖွင့်ပါ"
+    "settings.twoFactorOpenAuthenticator": "အထောက်အထားစိစစ်ရေးအက်ပ်တွင် ဖွင့်ပါ",
+    "settings.billing.changePlan": "အစီအစဉ်ပြောင်းပါ",
+    "settings.twoFactorRegenerate": "ထပ်မံဖန်တီးပါ",
+    "settings.twoFactorRegenerateTitle": "ထပ်မံဖန်တီးပါ: ပြန်လည်ရယူရေးကုဒ်များ"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: provider သတ်မှတ်မထားပါ။ `ShareProvider` အကောင်အထည်ဖော်မှုဖြင့် `setProvider()` ကိုခေါ်ဆိုပါ — Molecule သည် ၎င်းအတွက် provider မပို့ပါ။ သင်၏ native runtime တွင် interface ကို အကောင်အထည်ဖော်ပြီး ၎င်းကို ချိတ်ဆက်ပါ။"

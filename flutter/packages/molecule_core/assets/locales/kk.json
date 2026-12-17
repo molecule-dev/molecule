@@ -2457,6 +2457,39 @@
     "passwordStrengthMeter.rule.symbol": "Таңба бар",
     "passwordStrengthMeter.rule.noCommon": "Кең таралған құпия сөз емес"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "Телефон арқылы растау",
+    "phoneVerification.label": "Телефон нөмірі",
+    "phoneVerification.notSet": "Орнатылмаған",
+    "phoneVerification.verified": "Расталған",
+    "phoneVerification.unverified": "Расталмаған",
+    "phoneVerification.verify": "Телефонды растау",
+    "phoneVerification.change": "Телефонды ауыстыру",
+    "phoneVerification.modalTitle": "Телефон нөмірін растау",
+    "phoneVerification.changeModalTitle": "Телефон нөмірін өзгерту",
+    "phoneVerification.phoneLabel": "Телефон нөмірі",
+    "phoneVerification.phonePlaceholder": "+1 415 555 2671",
+    "phoneVerification.phoneHelp": "Ел кодын қосыңыз (мысалы, +1).",
+    "phoneVerification.currentPasswordLabel": "Ағымдағы құпия сөз",
+    "phoneVerification.twoFactorCodeLabel": "Екі факторлы код",
+    "phoneVerification.sendCode": "Кодты жіберу",
+    "phoneVerification.sending": "Жіберілуде...",
+    "phoneVerification.codeSentTo": "{{phone}} нөміріне жіберілген растау кодын енгізіңіз.",
+    "phoneVerification.codeLabel": "Тексеру коды",
+    "phoneVerification.codePlaceholder": "123456",
+    "phoneVerification.confirmCode": "Кодты растау",
+    "phoneVerification.verifying": "Тексеруде...",
+    "phoneVerification.resendCode": "Кодты қайта жіберу",
+    "phoneVerification.resendIn": "{{seconds}} секундтан кейін қайта жіберу",
+    "phoneVerification.back": "Артқа",
+    "phoneVerification.cancel": "Бас тарту",
+    "phoneVerification.phoneRequired": "Телефон нөміріңізді енгізіңіз.",
+    "phoneVerification.passwordRequired": "Ағымдағы құпия сөзіңізді енгізіңіз.",
+    "phoneVerification.twoFactorRequired": "Екі факторлы кодыңызды енгізіңіз.",
+    "phoneVerification.codeRequired": "Растау кодын енгізіңіз.",
+    "phoneVerification.requestFailed": "Растау кодын жіберу мүмкін болмады.",
+    "phoneVerification.confirmFailed": "Кодты тексеру мүмкін болмады."
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "Жабу",
     "lightbox.previous": "Алдыңғы",
@@ -2729,7 +2762,10 @@
     "settings.renameDeviceNamed": "{{name}} атауын өзгерту",
     "settings.revokeDeviceNamed": "{{name}} күшін жою",
     "settings.twoFactorCodeRequired": "Аутентификация кодын енгізіңіз.",
-    "settings.twoFactorOpenAuthenticator": "Аутентификатор қолданбасында ашу"
+    "settings.twoFactorOpenAuthenticator": "Аутентификатор қолданбасында ашу",
+    "settings.billing.changePlan": "Жоспарды өзгерту",
+    "settings.twoFactorRegenerate": "Қайта жасау",
+    "settings.twoFactorRegenerateTitle": "Қайта жасау: Қалпына келтіру кодтары"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Провайдер орнатылмаған. `setProvider()` функциясын `ShareProvider` іске асыруымен шақырыңыз — Molecule оған ешқандай провайдер жібермейді; интерфейсті өзіңіздің жергілікті жұмыс уақытыңызда іске қосып, оны байланыстырыңыз."

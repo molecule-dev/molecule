@@ -2404,7 +2404,7 @@
     "@molecule/app-auth": {
       "group": "core",
       "source": "packages/app/core/auth",
-      "sourceSha256": "7d9c8c95b2797f2dda655dd19275a73f93dc3bf0a2ac9f3e35e1acbab749340f",
+      "sourceSha256": "da96aa39edc215459dbbe7a49ac44613e57fd17e150264890af428fdd1c01867",
       "version": "3.6.3",
       "status": "partial",
       "browserEvidence": [
@@ -11311,7 +11311,7 @@
     "@molecule/app-footer-angular": {
       "group": "features",
       "source": "packages/app/features/footer-angular",
-      "sourceSha256": "7067f1493549967d12a3b2472359ba771941b9bdf3986981ad81ab947d4cffff",
+      "sourceSha256": "5ad905051d51053e4acdd756b7888542f2b9ea8015b9c72811375906c36cf617",
       "version": "1.2.0",
       "status": "partial",
       "implementation": [
@@ -11331,7 +11331,7 @@
     "@molecule/app-footer-react": {
       "group": "features",
       "source": "packages/app/features/footer-react",
-      "sourceSha256": "e9c022fb7e7c05bdbec9017d6f552dbe0f1f0f1b7c9f8e24a4ed1d0828c4a2a0",
+      "sourceSha256": "6c611cecac8f5c0abfcdd60679b2451dea7dd0ae1f4ca085add582c05396de79",
       "version": "4.4.0",
       "status": "partial",
       "implementation": [
@@ -11351,7 +11351,7 @@
     "@molecule/app-footer-solid": {
       "group": "features",
       "source": "packages/app/features/footer-solid",
-      "sourceSha256": "52e71d1dc8af910bd1f041bdbc68b46a152663003cd39f8dc682ea1353140597",
+      "sourceSha256": "f282356b37290f7b3d469582c7569797ca9e8dfe447630e9168c88824099473a",
       "version": "1.3.0",
       "status": "partial",
       "implementation": [
@@ -11371,7 +11371,7 @@
     "@molecule/app-footer-svelte": {
       "group": "features",
       "source": "packages/app/features/footer-svelte",
-      "sourceSha256": "d4f6258bc68877d8ba865015dd9f0e721f812476dca7daaa8e4e858ce03b604d",
+      "sourceSha256": "9919202817b76177db7a32fc3dee66225cdccfe0b3a18b1a0948d11c60b4fcf2",
       "version": "1.3.0",
       "status": "partial",
       "implementation": [
@@ -11391,7 +11391,7 @@
     "@molecule/app-footer-vue": {
       "group": "features",
       "source": "packages/app/features/footer-vue",
-      "sourceSha256": "01e66a213e83bda780c08c8ba00431d922fdb8e1e0e0ff5d25f2ed117999bb38",
+      "sourceSha256": "b5fd37e97d54defa28ee4e46596a90d43862b1de4039e5eb78c0918e8530d61c",
       "version": "1.3.0",
       "status": "partial",
       "implementation": [
@@ -11531,7 +11531,7 @@
     "@molecule/app-framework-conformance": {
       "group": "frameworks",
       "source": "packages/app/frameworks/conformance",
-      "sourceSha256": "4fb9a622fe6654df2ac7e46a4475eb7b3b7a69ef3c8841ea6c7609a10d5dd00c",
+      "sourceSha256": "1c181b693e4c96f1ba9de4ab0d181a5a676f13e969b73d099cb99763241d9b83",
       "version": "0.0.0",
       "status": "partial",
       "implementation": [
@@ -18147,6 +18147,13 @@
         }
       ]
     },
+    "@molecule/app-locales-phone-verification": {
+      "group": "locales",
+      "source": "packages/app/locales/phone-verification",
+      "sourceSha256": "274e0904ff187eb3b622774f6758319aa8b6716a74e3f521c534da685f548302",
+      "version": "1.0.0",
+      "status": "unported"
+    },
     "@molecule/app-locales-photo-lightbox": {
       "group": "locales",
       "source": "packages/app/locales/photo-lightbox",
@@ -18557,7 +18564,7 @@
     "@molecule/app-locales-settings-panel": {
       "group": "locales",
       "source": "packages/app/locales/settings-panel",
-      "sourceSha256": "6283d2dad37dfa0b456f845762d7df1ab801749247866bcd57f10a98f2c3e9a1",
+      "sourceSha256": "7d155908f06a015f68b558b50729a7afc935296932198638646930873b2f24fe",
       "version": "1.5.0",
       "status": "partial",
       "implementation": [
@@ -22233,6 +22240,41 @@
         }
       ]
     },
+    "@molecule/app-phone-verification-angular": {
+      "group": "features",
+      "source": "packages/app/features/phone-verification-angular",
+      "sourceSha256": "aa67251b366b024a1f8073f3804bfe16880280edd64a3131fa167e99d39c85ff",
+      "version": "1.0.0",
+      "status": "unported"
+    },
+    "@molecule/app-phone-verification-react": {
+      "group": "features",
+      "source": "packages/app/features/phone-verification-react",
+      "sourceSha256": "84e08293f260c7518574cb54d3b10ade40b5347a05fba19249951f2d8f67c256",
+      "version": "1.0.0",
+      "status": "unported"
+    },
+    "@molecule/app-phone-verification-solid": {
+      "group": "features",
+      "source": "packages/app/features/phone-verification-solid",
+      "sourceSha256": "d58c92bdef676884149046c249d3516733dfecc9d4c9b2aaa30de419e4292da6",
+      "version": "1.0.0",
+      "status": "unported"
+    },
+    "@molecule/app-phone-verification-svelte": {
+      "group": "features",
+      "source": "packages/app/features/phone-verification-svelte",
+      "sourceSha256": "85079c6ab9278aad7234ebd78ac837caa9fb1db658415a47b024b6036e788527",
+      "version": "1.0.0",
+      "status": "unported"
+    },
+    "@molecule/app-phone-verification-vue": {
+      "group": "features",
+      "source": "packages/app/features/phone-verification-vue",
+      "sourceSha256": "8e686095792eab709015aa22b45b36b10b803296c6a19fa53dbd689c4cf1dd50",
+      "version": "1.0.0",
+      "status": "unported"
+    },
     "@molecule/app-photo-lightbox-angular": {
       "group": "features",
       "source": "packages/app/features/photo-lightbox-angular",
@@ -23186,7 +23228,7 @@
     "@molecule/app-pwa-default": {
       "group": "features",
       "source": "packages/app/features/pwa-default",
-      "sourceSha256": "4401215a552ec895a36126ed83c7bd472db7f5c5f17488f765626707ccbc3e54",
+      "sourceSha256": "77f5f97f957f1511523079817176965e9d6632483e1269428243aadc9d02689b",
       "version": "1.2.0",
       "status": "partial",
       "browserEvidence": [
@@ -26421,7 +26463,7 @@
     "@molecule/app-settings-panel-angular": {
       "group": "features",
       "source": "packages/app/features/settings-panel-angular",
-      "sourceSha256": "b0259ba5da81587ee79c879d60fc116b7ab86b828ddb6ff072a2ff31b2ac9c07",
+      "sourceSha256": "b0c65997acff8c109f3a4683c94aa9f2e3b9ed8532053fc28608146903cd8c90",
       "version": "4.3.0",
       "status": "partial",
       "implementation": [
@@ -26469,7 +26511,7 @@
     "@molecule/app-settings-panel-react": {
       "group": "features",
       "source": "packages/app/features/settings-panel-react",
-      "sourceSha256": "a72a228ddd719f017f77f0fa5f2409d4e6d929dbbe5bf42857a61769d4013b06",
+      "sourceSha256": "db2a9cc4ce9683f686c1116d0283d3a70fae47a18132a6303b89990a1ea33f55",
       "version": "6.3.0",
       "status": "partial",
       "implementation": [
@@ -26517,7 +26559,7 @@
     "@molecule/app-settings-panel-solid": {
       "group": "features",
       "source": "packages/app/features/settings-panel-solid",
-      "sourceSha256": "f3601b5eb717070eba659c743dd736f6835d2246ebac10ff381e0a5cbfe62ed5",
+      "sourceSha256": "73b90c2bb4dfa4226003cef319428fa7ecb0fe10b2ce37e86b38f63a7e3f8c57",
       "version": "3.3.0",
       "status": "partial",
       "implementation": [
@@ -26565,7 +26607,7 @@
     "@molecule/app-settings-panel-svelte": {
       "group": "features",
       "source": "packages/app/features/settings-panel-svelte",
-      "sourceSha256": "d32cd9a83296237bbea7722426b5875e6ae8edfc8488205086f5bc209e08c077",
+      "sourceSha256": "10351e8b8fffd52da3fdd05bc56bdefc054763a30c98f9b62ea053ef13ee1a6a",
       "version": "3.3.0",
       "status": "partial",
       "implementation": [
@@ -26613,7 +26655,7 @@
     "@molecule/app-settings-panel-vue": {
       "group": "features",
       "source": "packages/app/features/settings-panel-vue",
-      "sourceSha256": "86d037de94405790c80de002e82e3b826cebb8900108a772c6f2c51267d0523a",
+      "sourceSha256": "1b2b4c7c6c26d84c03468c69338350d17ccf4f0dc78fbfad86c5470ed1ad8421",
       "version": "3.3.0",
       "status": "partial",
       "implementation": [
@@ -32131,7 +32173,7 @@
     "@molecule/app-version": {
       "group": "core",
       "source": "packages/app/core/version",
-      "sourceSha256": "981599eb1670d7203ea50889b0d257a194eb71fca2e7c7358aca50996597e988",
+      "sourceSha256": "c215a40d914544e8f6b882a4ccef60848a843722e00c3d5365e088fe95ed5e96",
       "version": "1.1.4",
       "status": "verified",
       "browserEvidence": [
@@ -32543,7 +32585,7 @@
     "@molecule/app-vite-config-default": {
       "group": "features",
       "source": "packages/app/features/vite-config-default",
-      "sourceSha256": "0bf32514e1aed1714f84bf69bdee203aece7cea7aedf7e70feea98b75330b1bf",
+      "sourceSha256": "c687f85225a0621f72920a83cf2ef1225aeac6df64039c0cd43b4d256b303395",
       "version": "1.13.2",
       "status": "partial",
       "implementation": [

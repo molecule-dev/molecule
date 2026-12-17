@@ -2457,6 +2457,39 @@
     "passwordStrengthMeter.rule.symbol": "ምልክት ይዟል",
     "passwordStrengthMeter.rule.noCommon": "የተለመደ የይለፍ ቃል አይደለም"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "የስልክ ማረጋገጫ",
+    "phoneVerification.label": "የስልክ ቁጥር",
+    "phoneVerification.notSet": "አልተዘጋጀም",
+    "phoneVerification.verified": "የተረጋገጠ",
+    "phoneVerification.unverified": "አልተረጋገጠም",
+    "phoneVerification.verify": "ስልክ አረጋግጥ",
+    "phoneVerification.change": "ስልክ ቀይር",
+    "phoneVerification.modalTitle": "የስልክ ቁጥር ያረጋግጡ",
+    "phoneVerification.changeModalTitle": "የስልክ ቁጥር ቀይር",
+    "phoneVerification.phoneLabel": "የስልክ ቁጥር",
+    "phoneVerification.phonePlaceholder": "+1 415 555 2671",
+    "phoneVerification.phoneHelp": "የአገርዎን ኮድ ያካትቱ (ለምሳሌ +1)።",
+    "phoneVerification.currentPasswordLabel": "የአሁኑ ሚስጥራዊ ማለፊያ ቁልፍ",
+    "phoneVerification.twoFactorCodeLabel": "ባለሁለት-ደረጃ ኮድ",
+    "phoneVerification.sendCode": "ኮድ ላክ",
+    "phoneVerification.sending": "በመላክ ላይ...",
+    "phoneVerification.codeSentTo": "ወደ {{phone}} የተላከውን የማረጋገጫ ኮድ ያስገቡ።",
+    "phoneVerification.codeLabel": "የማረጋገጫ ኮድ",
+    "phoneVerification.codePlaceholder": "123456",
+    "phoneVerification.confirmCode": "ኮድ አረጋግጥ",
+    "phoneVerification.verifying": "በማረጋገጥ ላይ...",
+    "phoneVerification.resendCode": "ኮድ እንደገና ላክ",
+    "phoneVerification.resendIn": "በ {{seconds}} ሰከንድ ውስጥ እንደገና ላክ",
+    "phoneVerification.back": "ተመለስ",
+    "phoneVerification.cancel": "ሰርዝ",
+    "phoneVerification.phoneRequired": "የስልክ ቁጥርዎን ያስገቡ።",
+    "phoneVerification.passwordRequired": "የአሁኑን የይለፍ ቃልዎን ያስገቡ።",
+    "phoneVerification.twoFactorRequired": "የሁለት-ደረጃ ኮድዎን ያስገቡ።",
+    "phoneVerification.codeRequired": "የማረጋገጫ ኮዱን ያስገቡ።",
+    "phoneVerification.requestFailed": "የማረጋገጫ ኮድ መላክ አልተቻለም።",
+    "phoneVerification.confirmFailed": "ኮዱን ማረጋገጥ አልተቻለም።"
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "ገጠመ",
     "lightbox.previous": "ቀዳሚ",
@@ -2729,7 +2762,10 @@
     "settings.renameDeviceNamed": "{{name}} ን እንደገና ይሰይሙ",
     "settings.revokeDeviceNamed": "ሻር {{name}}",
     "settings.twoFactorCodeRequired": "የማረጋገጫ ኮድዎን ያስገቡ።",
-    "settings.twoFactorOpenAuthenticator": "በአረጋጋጭ መተግበሪያ ውስጥ ክፈት"
+    "settings.twoFactorOpenAuthenticator": "በአረጋጋጭ መተግበሪያ ውስጥ ክፈት",
+    "settings.billing.changePlan": "ዕቅድ ለውጥ",
+    "settings.twoFactorRegenerate": "እንደገና ይፍጠር",
+    "settings.twoFactorRegenerateTitle": "እንደገና ይፍጠር: የመልሶ ማግኛ ኮዶች"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: ምንም አቅራቢ አልተዘጋጀም። `setProvider()`ን በ`ShareProvider` ትግበራ ይጥሩ — Molecule ለዚህ አቅራቢ አያቀርብም፤ በመሣሪያዎ የአሂድ አካባቢ ላይ በይነገጹን ተግብረው ያገናኙት።"

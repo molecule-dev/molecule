@@ -2457,6 +2457,39 @@
     "passwordStrengthMeter.rule.symbol": "包含一个符号",
     "passwordStrengthMeter.rule.noCommon": "不常见的密码"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "电话验证",
+    "phoneVerification.label": "电话号码",
+    "phoneVerification.notSet": "未设置",
+    "phoneVerification.verified": "已验证",
+    "phoneVerification.unverified": "未经核实",
+    "phoneVerification.verify": "验证电话",
+    "phoneVerification.change": "更换手机",
+    "phoneVerification.modalTitle": "验证电话号码",
+    "phoneVerification.changeModalTitle": "更改电话号码",
+    "phoneVerification.phoneLabel": "电话号码",
+    "phoneVerification.phonePlaceholder": "+1 415 555 2671",
+    "phoneVerification.phoneHelp": "请添加您的国家代码（例如 +1）。",
+    "phoneVerification.currentPasswordLabel": "当前密码",
+    "phoneVerification.twoFactorCodeLabel": "双因素认证",
+    "phoneVerification.sendCode": "发送代码",
+    "phoneVerification.sending": "正在发送...",
+    "phoneVerification.codeSentTo": "请输入发送至{{phone}}的验证码。",
+    "phoneVerification.codeLabel": "验证码",
+    "phoneVerification.codePlaceholder": "123456",
+    "phoneVerification.confirmCode": "验证码",
+    "phoneVerification.verifying": "正在核实……",
+    "phoneVerification.resendCode": "重新发送代码",
+    "phoneVerification.resendIn": "将在{{seconds}}秒后重新发送",
+    "phoneVerification.back": "后退",
+    "phoneVerification.cancel": "取消",
+    "phoneVerification.phoneRequired": "请输入您的电话号码。",
+    "phoneVerification.passwordRequired": "请输入您当前的密码。",
+    "phoneVerification.twoFactorRequired": "请输入您的双重验证码。",
+    "phoneVerification.codeRequired": "请输入验证码。",
+    "phoneVerification.requestFailed": "无法发送验证码。",
+    "phoneVerification.confirmFailed": "无法验证代码。"
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "关闭",
     "lightbox.previous": "上一个",
@@ -2729,7 +2762,10 @@
     "settings.renameDeviceNamed": "重命名{{name}}",
     "settings.revokeDeviceNamed": "撤销{{name}}",
     "settings.twoFactorCodeRequired": "请输入您的验证码。",
-    "settings.twoFactorOpenAuthenticator": "在身份验证器应用中打开"
+    "settings.twoFactorOpenAuthenticator": "在身份验证器应用中打开",
+    "settings.billing.changePlan": "变更计划",
+    "settings.twoFactorRegenerate": "重新生成",
+    "settings.twoFactorRegenerateTitle": "重新生成: 恢复代码"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`：未设置提供程序。请使用 `ShareProvider` 实现调用 `setProvider()` — Molecule 未附带此提供程序；请在原生运行时中实现该接口并进行绑定。"

@@ -2457,6 +2457,39 @@
     "passwordStrengthMeter.rule.symbol": "შეიცავს სიმბოლოს",
     "passwordStrengthMeter.rule.noCommon": "არ არის გავრცელებული პაროლი"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "ტელეფონის დადასტურება",
+    "phoneVerification.label": "ტელეფონის ნომერი",
+    "phoneVerification.notSet": "არ არის დაყენებული",
+    "phoneVerification.verified": "დადასტურებულია",
+    "phoneVerification.unverified": "არ არის დადასტურებული",
+    "phoneVerification.verify": "ტელეფონის დადასტურება",
+    "phoneVerification.change": "ტელეფონის შეცვლა",
+    "phoneVerification.modalTitle": "ტელეფონის ნომრის დადასტურება",
+    "phoneVerification.changeModalTitle": "ტელეფონის ნომრის შეცვლა",
+    "phoneVerification.phoneLabel": "ტელეფონის ნომერი",
+    "phoneVerification.phonePlaceholder": "+1 415 555 2671",
+    "phoneVerification.phoneHelp": "მიუთითეთ თქვენი ქვეყნის კოდი (მაგალითად +1).",
+    "phoneVerification.currentPasswordLabel": "მიმდინარე პაროლი",
+    "phoneVerification.twoFactorCodeLabel": "ორფაქტორიანი კოდი",
+    "phoneVerification.sendCode": "კოდის გაგზავნა",
+    "phoneVerification.sending": "იგზავნება...",
+    "phoneVerification.codeSentTo": "შეიყვანეთ {{phone}} გამოგზავნილი დამადასტურებელი კოდი.",
+    "phoneVerification.codeLabel": "დამადასტურებელი კოდი",
+    "phoneVerification.codePlaceholder": "123456",
+    "phoneVerification.confirmCode": "კოდის დადასტურება",
+    "phoneVerification.verifying": "მიმდინარეობს დადასტურება...",
+    "phoneVerification.resendCode": "კოდის ხელახლა გაგზავნა",
+    "phoneVerification.resendIn": "ხელახლა გაგზავნა {{seconds}} წამში",
+    "phoneVerification.back": "უკან",
+    "phoneVerification.cancel": "გაუქმება",
+    "phoneVerification.phoneRequired": "შეიყვანეთ თქვენი ტელეფონის ნომერი.",
+    "phoneVerification.passwordRequired": "შეიყვანეთ თქვენი მიმდინარე პაროლი.",
+    "phoneVerification.twoFactorRequired": "შეიყვანეთ თქვენი ორფაქტორიანი კოდი.",
+    "phoneVerification.codeRequired": "შეიყვანეთ დამადასტურებელი კოდი.",
+    "phoneVerification.requestFailed": "ვერიფიკაციის კოდის გაგზავნა ვერ მოხერხდა.",
+    "phoneVerification.confirmFailed": "კოდის დადასტურება ვერ მოხერხდა."
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "დახურვა",
     "lightbox.previous": "წინა",
@@ -2729,7 +2762,10 @@
     "settings.renameDeviceNamed": "სახელის გადარქმევა {{name}}",
     "settings.revokeDeviceNamed": "{{name}}-ის გაუქმება",
     "settings.twoFactorCodeRequired": "შეიყვანეთ თქვენი ავტორიზაციის კოდი.",
-    "settings.twoFactorOpenAuthenticator": "გახსენით ავთენტიფიკატორის აპლიკაციაში"
+    "settings.twoFactorOpenAuthenticator": "გახსენით ავთენტიფიკატორის აპლიკაციაში",
+    "settings.billing.changePlan": "გეგმის შეცვლა",
+    "settings.twoFactorRegenerate": "ხელახლა გენერირება",
+    "settings.twoFactorRegenerateTitle": "ხელახლა გენერირება: აღდგენის კოდები"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: პროვაიდერი არ არის დაყენებული. გამოიძახეთ `setProvider()` `ShareProvider` იმპლემენტაციით — Molecule მისთვის პროვაიდერს არ აწვდის; დანერგეთ ინტერფეისი თქვენს მშობლიურ გაშვების დროს და დააკავშირეთ იგი."

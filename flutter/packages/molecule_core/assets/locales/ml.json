@@ -2457,6 +2457,39 @@
     "passwordStrengthMeter.rule.symbol": "ചിഹ്നം ഉണ്ട്",
     "passwordStrengthMeter.rule.noCommon": "സാധാരണ പാസ്‌വേഡ് അല്ല"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "ഫോൺ പരിശോധന",
+    "phoneVerification.label": "ഫോൺ നമ്പർ",
+    "phoneVerification.notSet": "സജ്ജീകരിച്ചിട്ടില്ല",
+    "phoneVerification.verified": "പരിശോധിച്ചുറപ്പിച്ചു",
+    "phoneVerification.unverified": "പരിശോധിച്ചിട്ടില്ല",
+    "phoneVerification.verify": "ഫോൺ നമ്പർ പരിശോധിക്കുക",
+    "phoneVerification.change": "ഫോൺ മാറ്റുക",
+    "phoneVerification.modalTitle": "ഫോൺ നമ്പർ പരിശോധിച്ചുറപ്പിക്കുക",
+    "phoneVerification.changeModalTitle": "ഫോൺ നമ്പർ മാറ്റുക",
+    "phoneVerification.phoneLabel": "ഫോൺ നമ്പർ",
+    "phoneVerification.phonePlaceholder": "+1 415 555 2671",
+    "phoneVerification.phoneHelp": "നിങ്ങളുടെ രാജ്യത്തിന്റെ കോഡ് ഉൾപ്പെടുത്തുക (ഉദാഹരണത്തിന് +1).",
+    "phoneVerification.currentPasswordLabel": "നിലവിലെ പാസ്വേഡ്",
+    "phoneVerification.twoFactorCodeLabel": "ടു-ഫാക്ടർ കോഡ്",
+    "phoneVerification.sendCode": "കോഡ് അയയ്ക്കുക",
+    "phoneVerification.sending": "അയയ്ക്കുന്നു...",
+    "phoneVerification.codeSentTo": "{{phone}} എന്ന നമ്പറിലേക്ക് അയച്ച സ്ഥിരീകരണ കോഡ് നൽകുക.",
+    "phoneVerification.codeLabel": "പരിശോധിച്ചുറപ്പിക്കൽ കോഡ്",
+    "phoneVerification.codePlaceholder": "123456, предельный заклад",
+    "phoneVerification.confirmCode": "കോഡ് പരിശോധിക്കുക",
+    "phoneVerification.verifying": "പരിശോധിച്ചുറപ്പിക്കുന്നു...",
+    "phoneVerification.resendCode": "കോഡ് വീണ്ടും അയയ്ക്കുക",
+    "phoneVerification.resendIn": "{{seconds}} സെക്കൻഡിനുള്ളിൽ വീണ്ടും അയയ്ക്കുക",
+    "phoneVerification.back": "തിരികെ",
+    "phoneVerification.cancel": "റദ്ദാക്കുക",
+    "phoneVerification.phoneRequired": "നിങ്ങളുടെ ഫോൺ നമ്പർ നൽകുക.",
+    "phoneVerification.passwordRequired": "നിങ്ങളുടെ നിലവിലെ പാസ്‌വേഡ് നൽകുക.",
+    "phoneVerification.twoFactorRequired": "നിങ്ങളുടെ ടു-ഫാക്ടർ കോഡ് നൽകുക.",
+    "phoneVerification.codeRequired": "സ്ഥിരീകരണ കോഡ് നൽകുക.",
+    "phoneVerification.requestFailed": "സ്ഥിരീകരണ കോഡ് അയയ്ക്കാൻ കഴിഞ്ഞില്ല.",
+    "phoneVerification.confirmFailed": "കോഡ് പരിശോധിക്കാൻ കഴിഞ്ഞില്ല."
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "അടയ്ക്കുക",
     "lightbox.previous": "മുമ്പത്തേത്",
@@ -2729,7 +2762,10 @@
     "settings.renameDeviceNamed": "{{name}} എന്ന പേര് മാറ്റുക",
     "settings.revokeDeviceNamed": "{{name}} പിൻവലിക്കുക",
     "settings.twoFactorCodeRequired": "നിങ്ങളുടെ പ്രാമാണീകരണ കോഡ് നൽകുക.",
-    "settings.twoFactorOpenAuthenticator": "ഓതന്റിക്കേറ്റർ ആപ്പിൽ തുറക്കുക"
+    "settings.twoFactorOpenAuthenticator": "ഓതന്റിക്കേറ്റർ ആപ്പിൽ തുറക്കുക",
+    "settings.billing.changePlan": "പ്ലാൻ മാറ്റുക",
+    "settings.twoFactorRegenerate": "വീണ്ടും സൃഷ്ടിക്കുക",
+    "settings.twoFactorRegenerateTitle": "വീണ്ടും സൃഷ്ടിക്കുക: വീണ്ടെടുക്കൽ കോഡുകൾ"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: ദാതാവിനെ സജ്ജമാക്കിയിട്ടില്ല. `ShareProvider` നടപ്പിലാക്കലിനൊപ്പം `setProvider()` വിളിക്കുക — മോളിക്യൂൾ അതിനായി ഒരു ദാതാവിനെയും അയയ്ക്കുന്നില്ല; നിങ്ങളുടെ നേറ്റീവ് റൺടൈമിൽ ഇന്റർഫേസ് നടപ്പിലാക്കി അത് ബോണ്ട് ചെയ്യുക."

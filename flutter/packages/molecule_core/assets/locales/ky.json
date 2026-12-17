@@ -2453,6 +2453,39 @@
     "passwordStrengthMeter.rule.symbol": "Белги бар",
     "passwordStrengthMeter.rule.noCommon": "Кеңири таралган сырсөз эмес"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "Телефон аркылуу текшерүү",
+    "phoneVerification.label": "Телефон номери",
+    "phoneVerification.notSet": "Орнотулган эмес",
+    "phoneVerification.verified": "Текшерилген",
+    "phoneVerification.unverified": "Текшерилген эмес",
+    "phoneVerification.verify": "Телефонду текшерүү",
+    "phoneVerification.change": "Телефонду алмаштыруу",
+    "phoneVerification.modalTitle": "Телефон номерин текшерүү",
+    "phoneVerification.changeModalTitle": "Телефон номерин өзгөртүү",
+    "phoneVerification.phoneLabel": "Телефон номери",
+    "phoneVerification.phonePlaceholder": "+1 415 555 2671",
+    "phoneVerification.phoneHelp": "Өлкө кодуңузду кошуңуз (мисалы, +1).",
+    "phoneVerification.currentPasswordLabel": "Учурдагы сырсөз",
+    "phoneVerification.twoFactorCodeLabel": "Эки факторлуу код",
+    "phoneVerification.sendCode": "Кодду жөнөтүү",
+    "phoneVerification.sending": "Жөнөтүлүүдө...",
+    "phoneVerification.codeSentTo": "{{phone}} номерине жөнөтүлгөн текшерүү кодун киргизиңиз.",
+    "phoneVerification.codeLabel": "Текшерүү коду",
+    "phoneVerification.codePlaceholder": "123456",
+    "phoneVerification.confirmCode": "Кодду текшерүү",
+    "phoneVerification.verifying": "Текшерилүүдө...",
+    "phoneVerification.resendCode": "Кодду кайра жөнөтүү",
+    "phoneVerification.resendIn": "{{seconds}} секунддан кийин кайра жөнөтүү",
+    "phoneVerification.back": "Артка",
+    "phoneVerification.cancel": "Жокко чыгаруу",
+    "phoneVerification.phoneRequired": "Телефон номериңизди киргизиңиз.",
+    "phoneVerification.passwordRequired": "Учурдагы сырсөзүңүздү киргизиңиз.",
+    "phoneVerification.twoFactorRequired": "Эки факторлуу кодуңузду киргизиңиз.",
+    "phoneVerification.codeRequired": "Текшерүү кодун киргизиңиз.",
+    "phoneVerification.requestFailed": "Текшерүү кодун жөнөтө алган жок.",
+    "phoneVerification.confirmFailed": "Кодду текшере алган жок."
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "Жабуу",
     "lightbox.previous": "Мурунку",
@@ -2725,7 +2758,10 @@
     "settings.renameDeviceNamed": "{{name}} атын өзгөртүү",
     "settings.revokeDeviceNamed": "{{name}} жокко чыгаруу",
     "settings.twoFactorCodeRequired": "Аутентификация кодуңузду киргизиңиз.",
-    "settings.twoFactorOpenAuthenticator": "Аутентификатор колдонмосунда ачуу"
+    "settings.twoFactorOpenAuthenticator": "Аутентификатор колдонмосунда ачуу",
+    "settings.billing.changePlan": "Планды өзгөртүү",
+    "settings.twoFactorRegenerate": "Кайра түзүү",
+    "settings.twoFactorRegenerateTitle": "Кайра түзүү: Калыбына келтирүү коддору"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Провайдер коюлган эмес. `setProvider()` функциясын `ShareProvider` реализациясы менен чакырыңыз — Molecule ага эч кандай провайдер жөнөтпөйт; интерфейсти өзүңүздүн жергиликтүү иштөө убактыңызга ишке ашырып, аны байланыштырыңыз."

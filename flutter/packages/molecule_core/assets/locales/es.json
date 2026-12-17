@@ -2460,6 +2460,39 @@
     "passwordStrengthMeter.rule.symbol": "Contiene un símbolo",
     "passwordStrengthMeter.rule.noCommon": "No es una contraseña común"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "Verificación telefónica",
+    "phoneVerification.label": "Número de teléfono",
+    "phoneVerification.notSet": "No está configurado",
+    "phoneVerification.verified": "Verificado",
+    "phoneVerification.unverified": "No verificado",
+    "phoneVerification.verify": "Verificar teléfono",
+    "phoneVerification.change": "Cambiar de teléfono",
+    "phoneVerification.modalTitle": "Verificar número de teléfono",
+    "phoneVerification.changeModalTitle": "Cambiar número de teléfono",
+    "phoneVerification.phoneLabel": "Número de teléfono",
+    "phoneVerification.phonePlaceholder": "+1 415 555 2671",
+    "phoneVerification.phoneHelp": "Incluya el código de su país (por ejemplo, +1).",
+    "phoneVerification.currentPasswordLabel": "Contraseña actual",
+    "phoneVerification.twoFactorCodeLabel": "Código de dos factores",
+    "phoneVerification.sendCode": "Enviar código",
+    "phoneVerification.sending": "Envío...",
+    "phoneVerification.codeSentTo": "Introduce el código de verificación enviado a {{phone}}.",
+    "phoneVerification.codeLabel": "Código de verificación",
+    "phoneVerification.codePlaceholder": "123456",
+    "phoneVerification.confirmCode": "Código de verificación",
+    "phoneVerification.verifying": "Verificando...",
+    "phoneVerification.resendCode": "Reenviar código",
+    "phoneVerification.resendIn": "Reenviar en {{seconds}} s",
+    "phoneVerification.back": "Atrás",
+    "phoneVerification.cancel": "Cancelar",
+    "phoneVerification.phoneRequired": "Introduce tu número de teléfono.",
+    "phoneVerification.passwordRequired": "Introduce tu contraseña actual.",
+    "phoneVerification.twoFactorRequired": "Introduce tu código de autenticación de dos factores.",
+    "phoneVerification.codeRequired": "Introduce el código de verificación.",
+    "phoneVerification.requestFailed": "No se pudo enviar el código de verificación.",
+    "phoneVerification.confirmFailed": "No se pudo verificar el código."
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "Cerrar",
     "lightbox.previous": "Anterior",
@@ -2732,7 +2765,10 @@
     "settings.renameDeviceNamed": "Cambiar el nombre {{name}}",
     "settings.revokeDeviceNamed": "Revocar {{name}}",
     "settings.twoFactorCodeRequired": "Introduce tu código de autenticación.",
-    "settings.twoFactorOpenAuthenticator": "Abrir en la aplicación de autenticación"
+    "settings.twoFactorOpenAuthenticator": "Abrir en la aplicación de autenticación",
+    "settings.billing.changePlan": "Plan de cambio",
+    "settings.twoFactorRegenerate": "Regenerar",
+    "settings.twoFactorRegenerateTitle": "Regenerar: Códigos de recuperación"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: No se ha configurado ningún proveedor. Llame `setProvider()` con una implementación de `ShareProvider` ; Molecule no incluye ningún proveedor para ello; implemente la interfaz en su entorno de ejecución nativo y vincúlela."

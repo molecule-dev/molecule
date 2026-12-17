@@ -2457,6 +2457,39 @@
     "passwordStrengthMeter.rule.symbol": "Съдържа символ",
     "passwordStrengthMeter.rule.noCommon": "Не е често срещана парола"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "Проверка по телефона",
+    "phoneVerification.label": "Телефонен номер",
+    "phoneVerification.notSet": "Не е зададено",
+    "phoneVerification.verified": "Потвърдено",
+    "phoneVerification.unverified": "Не е проверено",
+    "phoneVerification.verify": "Потвърдете телефона",
+    "phoneVerification.change": "Смяна на телефона",
+    "phoneVerification.modalTitle": "Потвърдете телефонния номер",
+    "phoneVerification.changeModalTitle": "Промяна на телефонен номер",
+    "phoneVerification.phoneLabel": "Телефонен номер",
+    "phoneVerification.phonePlaceholder": "+1 415 555 2671",
+    "phoneVerification.phoneHelp": "Включете кода на вашата държава (например +1).",
+    "phoneVerification.currentPasswordLabel": "Текуща парола",
+    "phoneVerification.twoFactorCodeLabel": "Двуфакторен код",
+    "phoneVerification.sendCode": "Изпрати код",
+    "phoneVerification.sending": "Изпраща се...",
+    "phoneVerification.codeSentTo": "Въведете кода за потвърждение, изпратен на {{phone}}.",
+    "phoneVerification.codeLabel": "Код за потвърждение",
+    "phoneVerification.codePlaceholder": "123456",
+    "phoneVerification.confirmCode": "Проверете кода",
+    "phoneVerification.verifying": "Проверка...",
+    "phoneVerification.resendCode": "Изпрати кода отново",
+    "phoneVerification.resendIn": "Изпрати отново след {{seconds}} сек.",
+    "phoneVerification.back": "Обратно",
+    "phoneVerification.cancel": "Отказ",
+    "phoneVerification.phoneRequired": "Въведете телефонния си номер.",
+    "phoneVerification.passwordRequired": "Въведете текущата си парола.",
+    "phoneVerification.twoFactorRequired": "Въведете вашия двуфакторен код.",
+    "phoneVerification.codeRequired": "Въведете кода за потвърждение.",
+    "phoneVerification.requestFailed": "Кодът за потвърждение не можа да бъде изпратен.",
+    "phoneVerification.confirmFailed": "Кодът не можа да бъде потвърден."
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "Затвори",
     "lightbox.previous": "Предишен",
@@ -2729,7 +2762,10 @@
     "settings.renameDeviceNamed": "Преименувай {{name}}",
     "settings.revokeDeviceNamed": "Отмяна на {{name}}",
     "settings.twoFactorCodeRequired": "Въведете кода си за удостоверяване.",
-    "settings.twoFactorOpenAuthenticator": "Отваряне в приложението за удостоверяване"
+    "settings.twoFactorOpenAuthenticator": "Отваряне в приложението за удостоверяване",
+    "settings.billing.changePlan": "Промяна на плана",
+    "settings.twoFactorRegenerate": "Генериране отново",
+    "settings.twoFactorRegenerateTitle": "Генериране отново: Кодове за възстановяване"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Няма зададен доставчик. Извикайте `setProvider()` с имплементация на `ShareProvider` — Molecule не предоставя доставчик за него; имплементирайте интерфейса в собствената си среда за изпълнение и го свържете."

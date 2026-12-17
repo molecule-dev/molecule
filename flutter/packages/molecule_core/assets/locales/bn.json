@@ -2457,6 +2457,39 @@
     "passwordStrengthMeter.rule.symbol": "একটি প্রতীক আছে",
     "passwordStrengthMeter.rule.noCommon": "একটি সাধারণ পাসওয়ার্ড নয়"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "ফোন যাচাইকরণ",
+    "phoneVerification.label": "ফোন নম্বর",
+    "phoneVerification.notSet": "সেট করা হয়নি",
+    "phoneVerification.verified": "যাচাইকৃত",
+    "phoneVerification.unverified": "যাচাই করা হয়নি",
+    "phoneVerification.verify": "ফোন যাচাই করুন",
+    "phoneVerification.change": "ফোন পরিবর্তন করুন",
+    "phoneVerification.modalTitle": "ফোন নম্বর যাচাই করুন",
+    "phoneVerification.changeModalTitle": "ফোন নম্বর পরিবর্তন করুন",
+    "phoneVerification.phoneLabel": "ফোন নম্বর",
+    "phoneVerification.phonePlaceholder": "+১ ৪১৫ ৫৫৫ ২৬৭১",
+    "phoneVerification.phoneHelp": "আপনার দেশের কোড অন্তর্ভুক্ত করুন (উদাহরণস্বরূপ +1)।",
+    "phoneVerification.currentPasswordLabel": "বর্তমান পাসওয়ার্ড",
+    "phoneVerification.twoFactorCodeLabel": "দ্বি-স্তরীয় কোড",
+    "phoneVerification.sendCode": "কোড পাঠান",
+    "phoneVerification.sending": "পাঠানো হচ্ছে...",
+    "phoneVerification.codeSentTo": "{{phone}} নম্বরে পাঠানো যাচাইকরণ কোডটি প্রবেশ করান।",
+    "phoneVerification.codeLabel": "যাচাইকরণ কোড",
+    "phoneVerification.codePlaceholder": "১২৩৪৫৬",
+    "phoneVerification.confirmCode": "কোড যাচাই করুন",
+    "phoneVerification.verifying": "যাচাই করা হচ্ছে...",
+    "phoneVerification.resendCode": "কোড পুনরায় পাঠান",
+    "phoneVerification.resendIn": "{{seconds}} পর পুনরায় পাঠান",
+    "phoneVerification.back": "ফিরে যান",
+    "phoneVerification.cancel": "বাতিল করুন",
+    "phoneVerification.phoneRequired": "আপনার ফোন নম্বরটি প্রবেশ করান।",
+    "phoneVerification.passwordRequired": "আপনার বর্তমান পাসওয়ার্ডটি লিখুন।",
+    "phoneVerification.twoFactorRequired": "আপনার টু-ফ্যাক্টর কোডটি প্রবেশ করান।",
+    "phoneVerification.codeRequired": "যাচাইকরণ কোডটি প্রবেশ করান।",
+    "phoneVerification.requestFailed": "যাচাইকরণ কোড পাঠানো যায়নি।",
+    "phoneVerification.confirmFailed": "কোডটি যাচাই করা যায়নি।"
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "বন্ধ করুন",
     "lightbox.previous": "পূর্ববর্তী",
@@ -2729,7 +2762,10 @@
     "settings.renameDeviceNamed": "{{name}} এর নাম পরিবর্তন করুন",
     "settings.revokeDeviceNamed": "{{name}} বাতিল করুন",
     "settings.twoFactorCodeRequired": "আপনার প্রমাণীকরণ কোডটি প্রবেশ করান।",
-    "settings.twoFactorOpenAuthenticator": "প্রমাণীকরণ অ্যাপে খুলুন"
+    "settings.twoFactorOpenAuthenticator": "প্রমাণীকরণ অ্যাপে খুলুন",
+    "settings.billing.changePlan": "পরিকল্পনা পরিবর্তন করুন",
+    "settings.twoFactorRegenerate": "আবার তৈরি করুন",
+    "settings.twoFactorRegenerateTitle": "আবার তৈরি করুন: পুনরুদ্ধার কোড"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: কোনো প্রোভাইডার সেট করা নেই। `setProvider()` ফাংশনটিকে একটি `ShareProvider` ইমপ্লিমেন্টেশন দিয়ে কল করুন — Molecule এর জন্য কোনো প্রোভাইডার সরবরাহ করে না; আপনার নেটিভ রানটাইমে ইন্টারফেসটি ইমপ্লিমেন্ট করুন এবং এটিকে বন্ড করুন।"

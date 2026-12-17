@@ -2457,6 +2457,39 @@
     "passwordStrengthMeter.rule.symbol": "Mengandungi simbol",
     "passwordStrengthMeter.rule.noCommon": "Bukan kata laluan biasa"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "Pengesahan telefon",
+    "phoneVerification.label": "Nombor telefon",
+    "phoneVerification.notSet": "Tidak ditetapkan",
+    "phoneVerification.verified": "Disahkan",
+    "phoneVerification.unverified": "Tidak disahkan",
+    "phoneVerification.verify": "Sahkan telefon",
+    "phoneVerification.change": "Tukar telefon",
+    "phoneVerification.modalTitle": "Sahkan nombor telefon",
+    "phoneVerification.changeModalTitle": "Tukar nombor telefon",
+    "phoneVerification.phoneLabel": "Nombor telefon",
+    "phoneVerification.phonePlaceholder": "+1 415 555 2671",
+    "phoneVerification.phoneHelp": "Sertakan kod negara anda (contohnya +1).",
+    "phoneVerification.currentPasswordLabel": "Kata laluan semasa",
+    "phoneVerification.twoFactorCodeLabel": "Kod dua faktor",
+    "phoneVerification.sendCode": "Hantar kod",
+    "phoneVerification.sending": "Menghantar...",
+    "phoneVerification.codeSentTo": "Masukkan kod pengesahan yang dihantar ke {{phone}}.",
+    "phoneVerification.codeLabel": "Kod pengesahan",
+    "phoneVerification.codePlaceholder": "123456",
+    "phoneVerification.confirmCode": "Sahkan kod",
+    "phoneVerification.verifying": "Mengesahkan...",
+    "phoneVerification.resendCode": "Hantar semula kod",
+    "phoneVerification.resendIn": "Hantar semula dalam {{seconds}} saat",
+    "phoneVerification.back": "Kembali",
+    "phoneVerification.cancel": "Batal",
+    "phoneVerification.phoneRequired": "Masukkan nombor telefon anda.",
+    "phoneVerification.passwordRequired": "Masukkan kata laluan semasa anda.",
+    "phoneVerification.twoFactorRequired": "Masukkan kod dua faktor anda.",
+    "phoneVerification.codeRequired": "Masukkan kod pengesahan.",
+    "phoneVerification.requestFailed": "Tidak dapat menghantar kod pengesahan.",
+    "phoneVerification.confirmFailed": "Tidak dapat mengesahkan kod."
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "Tutup",
     "lightbox.previous": "Sebelumnya",
@@ -2729,7 +2762,10 @@
     "settings.renameDeviceNamed": "Namakan semula {{name}}",
     "settings.revokeDeviceNamed": "Batalkan {{name}}",
     "settings.twoFactorCodeRequired": "Masukkan kod pengesahan anda.",
-    "settings.twoFactorOpenAuthenticator": "Buka dalam aplikasi pengesah"
+    "settings.twoFactorOpenAuthenticator": "Buka dalam aplikasi pengesah",
+    "settings.billing.changePlan": "Tukar pelan",
+    "settings.twoFactorRegenerate": "Jana Semula",
+    "settings.twoFactorRegenerateTitle": "Jana Semula: Kod pemulihan"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Tiada pembekal ditetapkan. Panggil `setProvider()` dengan pelaksanaan `ShareProvider` — Molecule tidak menghantar sebarang pembekal untuknya; laksanakan antara muka pada runtime natif anda dan ikatkannya."

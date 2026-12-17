@@ -2460,6 +2460,39 @@
     "passwordStrengthMeter.rule.symbol": "Satur simbolu",
     "passwordStrengthMeter.rule.noCommon": "Nav izplatīta parole"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "Tālruņa verifikācija",
+    "phoneVerification.label": "Tālruņa numurs",
+    "phoneVerification.notSet": "Nav iestatīts",
+    "phoneVerification.verified": "Verificēts",
+    "phoneVerification.unverified": "Nav verificēts",
+    "phoneVerification.verify": "Verificēt tālruni",
+    "phoneVerification.change": "Mainīt tālruni",
+    "phoneVerification.modalTitle": "Verificēt tālruņa numuru",
+    "phoneVerification.changeModalTitle": "Mainīt tālruņa numuru",
+    "phoneVerification.phoneLabel": "Tālruņa numurs",
+    "phoneVerification.phonePlaceholder": "+1 415 555 2671",
+    "phoneVerification.phoneHelp": "Iekļaujiet savas valsts kodu (piemēram, +1).",
+    "phoneVerification.currentPasswordLabel": "Pašreizējā parole",
+    "phoneVerification.twoFactorCodeLabel": "Divfaktoru kods",
+    "phoneVerification.sendCode": "Sūtīt kodu",
+    "phoneVerification.sending": "Sūtīšana...",
+    "phoneVerification.codeSentTo": "Ievadiet verifikācijas kodu, kas nosūtīts uz {{phone}}.",
+    "phoneVerification.codeLabel": "Verifikācijas kods",
+    "phoneVerification.codePlaceholder": "123456",
+    "phoneVerification.confirmCode": "Verificēt kodu",
+    "phoneVerification.verifying": "Pārbaude...",
+    "phoneVerification.resendCode": "Nosūtīt kodu atkārtoti",
+    "phoneVerification.resendIn": "Nosūtīt atkārtoti pēc {{seconds}} s",
+    "phoneVerification.back": "Atpakaļ",
+    "phoneVerification.cancel": "Atcelt",
+    "phoneVerification.phoneRequired": "Ievadiet savu tālruņa numuru.",
+    "phoneVerification.passwordRequired": "Ievadiet savu pašreizējo paroli.",
+    "phoneVerification.twoFactorRequired": "Ievadiet savu divfaktoru kodu.",
+    "phoneVerification.codeRequired": "Ievadiet verifikācijas kodu.",
+    "phoneVerification.requestFailed": "Nevarēja nosūtīt verifikācijas kodu.",
+    "phoneVerification.confirmFailed": "Nevarēja pārbaudīt kodu."
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "Aizvērt",
     "lightbox.previous": "Iepriekšējais",
@@ -2732,7 +2765,10 @@
     "settings.renameDeviceNamed": "Pārdēvēt {{name}}",
     "settings.revokeDeviceNamed": "Atsaukt {{name}}",
     "settings.twoFactorCodeRequired": "Ievadiet savu autentifikācijas kodu.",
-    "settings.twoFactorOpenAuthenticator": "Atvērt autentifikatora lietotnē"
+    "settings.twoFactorOpenAuthenticator": "Atvērt autentifikatora lietotnē",
+    "settings.billing.changePlan": "Mainīt plānu",
+    "settings.twoFactorRegenerate": "Ģenerēt atkārtoti",
+    "settings.twoFactorRegenerateTitle": "Ģenerēt atkārtoti: Atkopšanas kodi"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Nav iestatīts nodrošinātājs. Izsauciet `setProvider()` ar `ShareProvider` ieviešanu — Molecule nenodrošina tam nodrošinātāju; ieviesiet saskarni savā vietējā izpildlaikā un sasaistiet to."

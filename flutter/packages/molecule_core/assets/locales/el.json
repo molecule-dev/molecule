@@ -2457,6 +2457,39 @@
     "passwordStrengthMeter.rule.symbol": "Περιέχει ένα σύμβολο",
     "passwordStrengthMeter.rule.noCommon": "Δεν είναι ένας συνηθισμένος κωδικός πρόσβασης"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "Επαλήθευση τηλεφώνου",
+    "phoneVerification.label": "Αριθμός τηλεφώνου",
+    "phoneVerification.notSet": "Δεν έχει οριστεί",
+    "phoneVerification.verified": "Επαληθεύτηκε",
+    "phoneVerification.unverified": "Δεν έχει επαληθευτεί",
+    "phoneVerification.verify": "Επαλήθευση τηλεφώνου",
+    "phoneVerification.change": "Αλλαγή τηλεφώνου",
+    "phoneVerification.modalTitle": "Επαλήθευση αριθμού τηλεφώνου",
+    "phoneVerification.changeModalTitle": "Αλλαγή αριθμού τηλεφώνου",
+    "phoneVerification.phoneLabel": "Αριθμός τηλεφώνου",
+    "phoneVerification.phonePlaceholder": "+1 415 555 2671",
+    "phoneVerification.phoneHelp": "Συμπεριλάβετε τον κωδικό χώρας σας (για παράδειγμα +1).",
+    "phoneVerification.currentPasswordLabel": "Τρέχων κωδικός πρόσβασης",
+    "phoneVerification.twoFactorCodeLabel": "Κώδικας δύο παραγόντων",
+    "phoneVerification.sendCode": "Αποστολή κωδικού",
+    "phoneVerification.sending": "Αποστολή...",
+    "phoneVerification.codeSentTo": "Εισαγάγετε τον κωδικό επαλήθευσης που στάλθηκε στο {{phone}}.",
+    "phoneVerification.codeLabel": "Κωδικός επαλήθευσης",
+    "phoneVerification.codePlaceholder": "123456",
+    "phoneVerification.confirmCode": "Επαλήθευση κωδικού",
+    "phoneVerification.verifying": "Επαλήθευση...",
+    "phoneVerification.resendCode": "Επανάληψη αποστολής κωδικού",
+    "phoneVerification.resendIn": "Επανάληψη αποστολής σε {{seconds}} δευτ.",
+    "phoneVerification.back": "Πίσω",
+    "phoneVerification.cancel": "Ματαίωση",
+    "phoneVerification.phoneRequired": "Εισαγάγετε τον αριθμό τηλεφώνου σας.",
+    "phoneVerification.passwordRequired": "Εισαγάγετε τον τρέχοντα κωδικό πρόσβασής σας.",
+    "phoneVerification.twoFactorRequired": "Εισαγάγετε τον κωδικό δύο παραγόντων σας.",
+    "phoneVerification.codeRequired": "Εισαγάγετε τον κωδικό επαλήθευσης.",
+    "phoneVerification.requestFailed": "Δεν ήταν δυνατή η αποστολή του κωδικού επαλήθευσης.",
+    "phoneVerification.confirmFailed": "Δεν ήταν δυνατή η επαλήθευση του κωδικού."
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "Κλείσιμο",
     "lightbox.previous": "Προηγούμενο",
@@ -2729,7 +2762,10 @@
     "settings.renameDeviceNamed": "Μετονομασία {{name}}",
     "settings.revokeDeviceNamed": "Ανάκληση {{name}}",
     "settings.twoFactorCodeRequired": "Εισαγάγετε τον κωδικό επαλήθευσης.",
-    "settings.twoFactorOpenAuthenticator": "Άνοιγμα στην εφαρμογή ελέγχου ταυτότητας"
+    "settings.twoFactorOpenAuthenticator": "Άνοιγμα στην εφαρμογή ελέγχου ταυτότητας",
+    "settings.billing.changePlan": "Αλλαγή σχεδίου",
+    "settings.twoFactorRegenerate": "Επαναδημιουργία",
+    "settings.twoFactorRegenerateTitle": "Επαναδημιουργία: Κωδικοί ανάκτησης"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Δεν έχει οριστεί πάροχος. Καλέστε `setProvider()` με μια υλοποίηση `ShareProvider` — Η Molecule δεν παρέχει κανέναν πάροχο για αυτήν. Υλοποιήστε τη διεπαφή στον εγγενή χρόνο εκτέλεσης και συνδέστε την."

@@ -2460,6 +2460,39 @@
     "passwordStrengthMeter.rule.symbol": "Yra simbolis",
     "passwordStrengthMeter.rule.noCommon": "Ne dažnas slaptažodis"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "Telefono patvirtinimas",
+    "phoneVerification.label": "Telefono numeris",
+    "phoneVerification.notSet": "Nenustatyta",
+    "phoneVerification.verified": "Patvirtinta",
+    "phoneVerification.unverified": "Nepatvirtinta",
+    "phoneVerification.verify": "Patvirtinti telefoną",
+    "phoneVerification.change": "Keisti telefoną",
+    "phoneVerification.modalTitle": "Patvirtinkite telefono numerį",
+    "phoneVerification.changeModalTitle": "Keisti telefono numerį",
+    "phoneVerification.phoneLabel": "Telefono numeris",
+    "phoneVerification.phonePlaceholder": "+1 415 555 2671",
+    "phoneVerification.phoneHelp": "Įtraukite savo šalies kodą (pvz., +1).",
+    "phoneVerification.currentPasswordLabel": "Dabartinis slaptažodis",
+    "phoneVerification.twoFactorCodeLabel": "Dviejų veiksnių kodas",
+    "phoneVerification.sendCode": "Siųsti kodą",
+    "phoneVerification.sending": "Siunčiama...",
+    "phoneVerification.codeSentTo": "Įveskite patvirtinimo kodą, išsiųstą numeriu {{phone}}.",
+    "phoneVerification.codeLabel": "Patvirtinimo kodas",
+    "phoneVerification.codePlaceholder": "123456",
+    "phoneVerification.confirmCode": "Patvirtinkite kodą",
+    "phoneVerification.verifying": "Tikrinama...",
+    "phoneVerification.resendCode": "Išsiųsti kodą dar kartą",
+    "phoneVerification.resendIn": "Išsiųsti dar kartą po {{seconds}} s",
+    "phoneVerification.back": "Atgal",
+    "phoneVerification.cancel": "Atšaukti",
+    "phoneVerification.phoneRequired": "Įveskite savo telefono numerį.",
+    "phoneVerification.passwordRequired": "Įveskite dabartinį slaptažodį.",
+    "phoneVerification.twoFactorRequired": "Įveskite savo dviejų veiksnių kodą.",
+    "phoneVerification.codeRequired": "Įveskite patvirtinimo kodą.",
+    "phoneVerification.requestFailed": "Nepavyko išsiųsti patvirtinimo kodo.",
+    "phoneVerification.confirmFailed": "Nepavyko patvirtinti kodo."
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "Uždaryti",
     "lightbox.previous": "Ankstesnis",
@@ -2732,7 +2765,10 @@
     "settings.renameDeviceNamed": "Pervadinti {{name}}",
     "settings.revokeDeviceNamed": "Atšaukti {{name}}",
     "settings.twoFactorCodeRequired": "Įveskite savo autentifikavimo kodą.",
-    "settings.twoFactorOpenAuthenticator": "Atidaryti autentifikavimo programoje"
+    "settings.twoFactorOpenAuthenticator": "Atidaryti autentifikavimo programoje",
+    "settings.billing.changePlan": "Keisti planą",
+    "settings.twoFactorRegenerate": "Sugeneruoti iš naujo",
+    "settings.twoFactorRegenerateTitle": "Sugeneruoti iš naujo: Atkūrimo kodai"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Nenustatytas tiekėjas. Iškvieskite `setProvider()` su `ShareProvider` įdiegimu — „Molecule“ neteikia jokio tiekėjo; įdiekite sąsają savo gimtojoje vykdymo aplinkoje ir ją sujunkite."

@@ -2460,6 +2460,39 @@
     "passwordStrengthMeter.rule.symbol": "Obsahuje symbol",
     "passwordStrengthMeter.rule.noCommon": "Nie je bežné heslo"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "Overenie telefónu",
+    "phoneVerification.label": "Telefónne číslo",
+    "phoneVerification.notSet": "Nie je nastavené",
+    "phoneVerification.verified": "Overené",
+    "phoneVerification.unverified": "Neoverené",
+    "phoneVerification.verify": "Overiť telefón",
+    "phoneVerification.change": "Zmeniť telefón",
+    "phoneVerification.modalTitle": "Overiť telefónne číslo",
+    "phoneVerification.changeModalTitle": "Zmeniť telefónne číslo",
+    "phoneVerification.phoneLabel": "Telefónne číslo",
+    "phoneVerification.phonePlaceholder": "+1 415 555 2671",
+    "phoneVerification.phoneHelp": "Uveďte predvoľbu krajiny (napríklad +1).",
+    "phoneVerification.currentPasswordLabel": "Aktuálne heslo",
+    "phoneVerification.twoFactorCodeLabel": "Dvojfaktorový kód",
+    "phoneVerification.sendCode": "Odoslať kód",
+    "phoneVerification.sending": "Odosielanie...",
+    "phoneVerification.codeSentTo": "Zadajte overovací kód odoslaný na {{phone}}.",
+    "phoneVerification.codeLabel": "Overovací kód",
+    "phoneVerification.codePlaceholder": "123456",
+    "phoneVerification.confirmCode": "Overiť kód",
+    "phoneVerification.verifying": "Overovanie...",
+    "phoneVerification.resendCode": "Znovu odoslať kód",
+    "phoneVerification.resendIn": "Znovu odoslať o {{seconds}} s",
+    "phoneVerification.back": "Späť",
+    "phoneVerification.cancel": "Zrušiť",
+    "phoneVerification.phoneRequired": "Zadajte svoje telefónne číslo.",
+    "phoneVerification.passwordRequired": "Zadajte svoje aktuálne heslo.",
+    "phoneVerification.twoFactorRequired": "Zadajte svoj dvojfaktorový kód.",
+    "phoneVerification.codeRequired": "Zadajte overovací kód.",
+    "phoneVerification.requestFailed": "Nepodarilo sa odoslať overovací kód.",
+    "phoneVerification.confirmFailed": "Kód sa nepodarilo overiť."
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "Zatvoriť",
     "lightbox.previous": "Predchádzajúce",
@@ -2732,7 +2765,10 @@
     "settings.renameDeviceNamed": "Premenovať {{name}}",
     "settings.revokeDeviceNamed": "Zrušiť {{name}}",
     "settings.twoFactorCodeRequired": "Zadajte svoj overovací kód.",
-    "settings.twoFactorOpenAuthenticator": "Otvoriť v aplikácii overovania"
+    "settings.twoFactorOpenAuthenticator": "Otvoriť v aplikácii overovania",
+    "settings.billing.changePlan": "Zmeniť plán",
+    "settings.twoFactorRegenerate": "Znova vygenerovať",
+    "settings.twoFactorRegenerateTitle": "Znova vygenerovať: Kódy na obnovenie"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Nie je nastavený poskytovateľ. Zavolajte `setProvider()` s implementáciou `ShareProvider` — Molecule preň neposkytuje žiadneho poskytovateľa; implementujte rozhranie vo vašom natívnom runtime prostredí a prepojte ho."

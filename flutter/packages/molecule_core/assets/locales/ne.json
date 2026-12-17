@@ -2457,6 +2457,39 @@
     "passwordStrengthMeter.rule.symbol": "प्रतीक छ",
     "passwordStrengthMeter.rule.noCommon": "सामान्य पासवर्ड होइन"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "फोन प्रमाणीकरण",
+    "phoneVerification.label": "फोन नम्बर",
+    "phoneVerification.notSet": "सेट गरिएको छैन",
+    "phoneVerification.verified": "प्रमाणित",
+    "phoneVerification.unverified": "प्रमाणित गरिएको छैन",
+    "phoneVerification.verify": "फोन नम्बर प्रमाणित गर्नुहोस्",
+    "phoneVerification.change": "फोन परिवर्तन गर्नुहोस्",
+    "phoneVerification.modalTitle": "फोन नम्बर प्रमाणित गर्नुहोस्",
+    "phoneVerification.changeModalTitle": "फोन नम्बर परिवर्तन गर्नुहोस्",
+    "phoneVerification.phoneLabel": "फोन नम्बर",
+    "phoneVerification.phonePlaceholder": "+१ ४१५ ५५५ २६७१",
+    "phoneVerification.phoneHelp": "आफ्नो देशको कोड समावेश गर्नुहोस् (उदाहरणका लागि +१)।",
+    "phoneVerification.currentPasswordLabel": "हालको पासवर्ड",
+    "phoneVerification.twoFactorCodeLabel": "दुई-कारक कोड",
+    "phoneVerification.sendCode": "कोड पठाउनुहोस्",
+    "phoneVerification.sending": "पठाउँदै...",
+    "phoneVerification.codeSentTo": "{{phone}} मा पठाइएको प्रमाणिकरण कोड प्रविष्ट गर्नुहोस्।",
+    "phoneVerification.codeLabel": "प्रमाणीकरण कोड",
+    "phoneVerification.codePlaceholder": "१२३४५६",
+    "phoneVerification.confirmCode": "कोड प्रमाणित गर्नुहोस्",
+    "phoneVerification.verifying": "प्रमाणित गर्दै...",
+    "phoneVerification.resendCode": "कोड पुन: पठाउनुहोस्",
+    "phoneVerification.resendIn": "{{seconds}} सेकेन्डमा पुन: पठाउनुहोस्",
+    "phoneVerification.back": "पछाडि",
+    "phoneVerification.cancel": "रद्द गर्नुहोस्",
+    "phoneVerification.phoneRequired": "आफ्नो फोन नम्बर प्रविष्ट गर्नुहोस्।",
+    "phoneVerification.passwordRequired": "आफ्नो हालको पासवर्ड प्रविष्ट गर्नुहोस्।",
+    "phoneVerification.twoFactorRequired": "आफ्नो दुई-कारक कोड प्रविष्ट गर्नुहोस्।",
+    "phoneVerification.codeRequired": "प्रमाणिकरण कोड प्रविष्ट गर्नुहोस्।",
+    "phoneVerification.requestFailed": "प्रमाणीकरण कोड पठाउन सकिएन।",
+    "phoneVerification.confirmFailed": "कोड प्रमाणित गर्न सकिएन।"
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "बन्द गर्नुहोस्",
     "lightbox.previous": "अघिल्लो",
@@ -2729,7 +2762,10 @@
     "settings.renameDeviceNamed": "{{name}} पुन: नामाकरण गर्नुहोस्",
     "settings.revokeDeviceNamed": "{{name}} रद्द गर्नुहोस्",
     "settings.twoFactorCodeRequired": "आफ्नो प्रमाणीकरण कोड प्रविष्ट गर्नुहोस्।",
-    "settings.twoFactorOpenAuthenticator": "प्रमाणक एपमा खोल्नुहोस्"
+    "settings.twoFactorOpenAuthenticator": "प्रमाणक एपमा खोल्नुहोस्",
+    "settings.billing.changePlan": "योजना परिवर्तन गर्नुहोस्",
+    "settings.twoFactorRegenerate": "पुनः सिर्जना गर्नुहोस्",
+    "settings.twoFactorRegenerateTitle": "पुनः सिर्जना गर्नुहोस्: रिकभरी कोडहरू"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: कुनै प्रदायक सेट गरिएको छैन। `ShareProvider` कार्यान्वयनको साथ `setProvider()` कल गर्नुहोस् — Molecule ले यसको लागि कुनै प्रदायक पठाउँदैन; तपाईंको नेटिभ रनटाइममा इन्टरफेस लागू गर्नुहोस् र यसलाई बन्ड गर्नुहोस्।"

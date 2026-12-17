@@ -2457,6 +2457,39 @@
     "passwordStrengthMeter.rule.symbol": "Ina alama",
     "passwordStrengthMeter.rule.noCommon": "Si nenosiri la kawaida"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "Uthibitishaji wa simu",
+    "phoneVerification.label": "Nambari ya simu",
+    "phoneVerification.notSet": "Haijawekwa",
+    "phoneVerification.verified": "Imethibitishwa",
+    "phoneVerification.unverified": "Haijathibitishwa",
+    "phoneVerification.verify": "Thibitisha simu",
+    "phoneVerification.change": "Badilisha simu",
+    "phoneVerification.modalTitle": "Thibitisha nambari ya simu",
+    "phoneVerification.changeModalTitle": "Badilisha nambari ya simu",
+    "phoneVerification.phoneLabel": "Nambari ya simu",
+    "phoneVerification.phonePlaceholder": "+1 415 555 2671",
+    "phoneVerification.phoneHelp": "Jumuisha msimbo wako wa nchi (kwa mfano +1).",
+    "phoneVerification.currentPasswordLabel": "Nenosiri la sasa",
+    "phoneVerification.twoFactorCodeLabel": "Msimbo wa vipengele viwili",
+    "phoneVerification.sendCode": "Tuma msimbo",
+    "phoneVerification.sending": "Inatuma...",
+    "phoneVerification.codeSentTo": "Ingiza msimbo wa uthibitishaji uliotumwa kwa {{phone}}.",
+    "phoneVerification.codeLabel": "Nambari ya uthibitisho",
+    "phoneVerification.codePlaceholder": "123456",
+    "phoneVerification.confirmCode": "Thibitisha msimbo",
+    "phoneVerification.verifying": "Inathibitisha...",
+    "phoneVerification.resendCode": "Tuma tena msimbo",
+    "phoneVerification.resendIn": "Tuma tena baada ya {{seconds}}",
+    "phoneVerification.back": "Rudi",
+    "phoneVerification.cancel": "Ghairi",
+    "phoneVerification.phoneRequired": "Ingiza nambari yako ya simu.",
+    "phoneVerification.passwordRequired": "Ingiza nenosiri lako la sasa.",
+    "phoneVerification.twoFactorRequired": "Ingiza msimbo wako wa vipengele viwili.",
+    "phoneVerification.codeRequired": "Ingiza msimbo wa uthibitishaji.",
+    "phoneVerification.requestFailed": "Haikuweza kutuma msimbo wa uthibitishaji.",
+    "phoneVerification.confirmFailed": "Haikuweza kuthibitisha msimbo."
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "Funga",
     "lightbox.previous": "Iliyotangulia",
@@ -2729,7 +2762,10 @@
     "settings.renameDeviceNamed": "Badilisha jina {{name}}",
     "settings.revokeDeviceNamed": "Batilisha {{name}}",
     "settings.twoFactorCodeRequired": "Ingiza msimbo wako wa uthibitishaji.",
-    "settings.twoFactorOpenAuthenticator": "Fungua katika programu ya kithibitishaji"
+    "settings.twoFactorOpenAuthenticator": "Fungua katika programu ya kithibitishaji",
+    "settings.billing.changePlan": "Mpango wa mabadiliko",
+    "settings.twoFactorRegenerate": "Unda upya",
+    "settings.twoFactorRegenerateTitle": "Unda upya: Misimbo ya kurejesha"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Hakuna mtoa huduma aliyewekwa. Ita `setProvider()` ukitumia utekelezaji wa `ShareProvider` — Molekuli haitoi mtoa huduma kwa ajili yake; tekeleza kiolesura kwenye muda wako asilia wa utekelezaji na ukiunganishe."

@@ -2457,6 +2457,39 @@
     "passwordStrengthMeter.rule.symbol": "شامل نماد",
     "passwordStrengthMeter.rule.noCommon": "یک گذرواژه رایج نیست"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "تأیید تلفن",
+    "phoneVerification.label": "شماره تلفن",
+    "phoneVerification.notSet": "تنظیم نشده",
+    "phoneVerification.verified": "تأیید شده",
+    "phoneVerification.unverified": "تأیید نشده",
+    "phoneVerification.verify": "تأیید تلفن",
+    "phoneVerification.change": "تغییر تلفن",
+    "phoneVerification.modalTitle": "شماره تلفن را تأیید کنید",
+    "phoneVerification.changeModalTitle": "تغییر شماره تلفن",
+    "phoneVerification.phoneLabel": "شماره تلفن",
+    "phoneVerification.phonePlaceholder": "‎+1 415 555 2671‎",
+    "phoneVerification.phoneHelp": "کد کشور خود را وارد کنید (برای مثال +1).",
+    "phoneVerification.currentPasswordLabel": "رمز عبور فعلی",
+    "phoneVerification.twoFactorCodeLabel": "کد دو مرحله‌ای",
+    "phoneVerification.sendCode": "ارسال کد",
+    "phoneVerification.sending": "در حال ارسال...",
+    "phoneVerification.codeSentTo": "کد تایید ارسال شده به {{phone}} را وارد کنید.",
+    "phoneVerification.codeLabel": "کد تأیید",
+    "phoneVerification.codePlaceholder": "۱۲۳۴۵۶",
+    "phoneVerification.confirmCode": "کد را تأیید کنید",
+    "phoneVerification.verifying": "در حال تأیید...",
+    "phoneVerification.resendCode": "ارسال مجدد کد",
+    "phoneVerification.resendIn": "ارسال مجدد ظرف {{seconds}} ثانیه",
+    "phoneVerification.back": "برگشت",
+    "phoneVerification.cancel": "لغو",
+    "phoneVerification.phoneRequired": "شماره تلفن خود را وارد کنید.",
+    "phoneVerification.passwordRequired": "رمز عبور فعلی خود را وارد کنید.",
+    "phoneVerification.twoFactorRequired": "کد دو مرحله‌ای خود را وارد کنید.",
+    "phoneVerification.codeRequired": "کد تایید را وارد کنید.",
+    "phoneVerification.requestFailed": "کد تایید ارسال نشد.",
+    "phoneVerification.confirmFailed": "کد تایید نشد."
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "بستن",
     "lightbox.previous": "قبلی",
@@ -2729,7 +2762,10 @@
     "settings.renameDeviceNamed": "تغییر نام {{name}}",
     "settings.revokeDeviceNamed": "لغو {{name}}",
     "settings.twoFactorCodeRequired": "کد احراز هویت خود را وارد کنید.",
-    "settings.twoFactorOpenAuthenticator": "در برنامه تأییدکننده باز کنید"
+    "settings.twoFactorOpenAuthenticator": "در برنامه تأییدکننده باز کنید",
+    "settings.billing.changePlan": "طرح تغییر",
+    "settings.twoFactorRegenerate": "تولید مجدد",
+    "settings.twoFactorRegenerateTitle": "تولید مجدد: کدهای بازیابی"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: هیچ ارائه‌دهنده‌ای تنظیم نشده است. `setProvider()` را با پیاده‌سازی `ShareProvider` فراخوانی کنید — Molecule هیچ ارائه‌دهنده‌ای برای آن ارائه نمی‌دهد؛ رابط را در زمان اجرای بومی خود پیاده‌سازی کرده و آن را پیوند دهید."

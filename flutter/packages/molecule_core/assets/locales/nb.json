@@ -2457,6 +2457,39 @@
     "passwordStrengthMeter.rule.symbol": "Inneholder et symbol",
     "passwordStrengthMeter.rule.noCommon": "Ikke et vanlig passord"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "Telefonverifisering",
+    "phoneVerification.label": "Telefonnummer",
+    "phoneVerification.notSet": "Ikke angitt",
+    "phoneVerification.verified": "Verifisert",
+    "phoneVerification.unverified": "Ikke bekreftet",
+    "phoneVerification.verify": "Bekreft telefon",
+    "phoneVerification.change": "Bytt telefon",
+    "phoneVerification.modalTitle": "Bekreft telefonnummeret",
+    "phoneVerification.changeModalTitle": "Endre telefonnummer",
+    "phoneVerification.phoneLabel": "Telefonnummer",
+    "phoneVerification.phonePlaceholder": "+1 415 555 2671",
+    "phoneVerification.phoneHelp": "Ta med landskoden din (for eksempel +1).",
+    "phoneVerification.currentPasswordLabel": "Nåværende passord",
+    "phoneVerification.twoFactorCodeLabel": "Tofaktorkode",
+    "phoneVerification.sendCode": "Send kode",
+    "phoneVerification.sending": "Sender...",
+    "phoneVerification.codeSentTo": "Skriv inn bekreftelseskoden som ble sendt til {{phone}}.",
+    "phoneVerification.codeLabel": "Verifiseringskode",
+    "phoneVerification.codePlaceholder": "123456",
+    "phoneVerification.confirmCode": "Bekreft kode",
+    "phoneVerification.verifying": "Verifiserer...",
+    "phoneVerification.resendCode": "Send koden på nytt",
+    "phoneVerification.resendIn": "Send på nytt om {{seconds}} s",
+    "phoneVerification.back": "Tilbake",
+    "phoneVerification.cancel": "Kansellere",
+    "phoneVerification.phoneRequired": "Skriv inn telefonnummeret ditt.",
+    "phoneVerification.passwordRequired": "Skriv inn ditt nåværende passord.",
+    "phoneVerification.twoFactorRequired": "Skriv inn tofaktorkoden din.",
+    "phoneVerification.codeRequired": "Skriv inn bekreftelseskoden.",
+    "phoneVerification.requestFailed": "Kunne ikke sende bekreftelseskoden.",
+    "phoneVerification.confirmFailed": "Kunne ikke bekrefte koden."
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "Lukk",
     "lightbox.previous": "Forrige",
@@ -2729,7 +2762,10 @@
     "settings.renameDeviceNamed": "Gi nytt navn til {{name}}",
     "settings.revokeDeviceNamed": "Tilbakekalling av {{name}}",
     "settings.twoFactorCodeRequired": "Skriv inn autentiseringskoden din.",
-    "settings.twoFactorOpenAuthenticator": "Åpne i autentiseringsappen"
+    "settings.twoFactorOpenAuthenticator": "Åpne i autentiseringsappen",
+    "settings.billing.changePlan": "Endre plan",
+    "settings.twoFactorRegenerate": "Generer på nytt",
+    "settings.twoFactorRegenerateTitle": "Generer på nytt: Gjenopprettingskoder"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Ingen leverandør angitt. Kall `setProvider()` med en `ShareProvider`-implementering — Molecule sender ingen leverandør for den; implementer grensesnittet på din native runtime og bind den."

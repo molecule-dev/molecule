@@ -2457,6 +2457,39 @@
     "passwordStrengthMeter.rule.symbol": "Inniheldur tákn",
     "passwordStrengthMeter.rule.noCommon": "Ekki algengt lykilorð"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "Símastaðfesting",
+    "phoneVerification.label": "Símanúmer",
+    "phoneVerification.notSet": "Ekki stillt",
+    "phoneVerification.verified": "Staðfest",
+    "phoneVerification.unverified": "Ekki staðfest",
+    "phoneVerification.verify": "Staðfesta síma",
+    "phoneVerification.change": "Skipta um síma",
+    "phoneVerification.modalTitle": "Staðfesta símanúmer",
+    "phoneVerification.changeModalTitle": "Breyta símanúmeri",
+    "phoneVerification.phoneLabel": "Símanúmer",
+    "phoneVerification.phonePlaceholder": "+1 415 555 2671",
+    "phoneVerification.phoneHelp": "Settu inn landsnúmerið þitt (til dæmis +1).",
+    "phoneVerification.currentPasswordLabel": "Núverandi lykilorð",
+    "phoneVerification.twoFactorCodeLabel": "Tvíþátta kóði",
+    "phoneVerification.sendCode": "Senda kóða",
+    "phoneVerification.sending": "Sendi...",
+    "phoneVerification.codeSentTo": "Sláðu inn staðfestingarkóðann sem sendur var á {{phone}}.",
+    "phoneVerification.codeLabel": "Staðfestingarkóði",
+    "phoneVerification.codePlaceholder": "123456",
+    "phoneVerification.confirmCode": "Staðfesta kóða",
+    "phoneVerification.verifying": "Staðfestir...",
+    "phoneVerification.resendCode": "Endursenda kóða",
+    "phoneVerification.resendIn": "Senda aftur eftir {{seconds}} sekúndur",
+    "phoneVerification.back": "Til baka",
+    "phoneVerification.cancel": "Hætta við",
+    "phoneVerification.phoneRequired": "Sláðu inn símanúmerið þitt.",
+    "phoneVerification.passwordRequired": "Sláðu inn núverandi lykilorð þitt.",
+    "phoneVerification.twoFactorRequired": "Sláðu inn tveggja þátta kóðann þinn.",
+    "phoneVerification.codeRequired": "Sláðu inn staðfestingarkóðann.",
+    "phoneVerification.requestFailed": "Gat ekki sent staðfestingarkóða.",
+    "phoneVerification.confirmFailed": "Gat ekki staðfest kóðann."
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "Loka",
     "lightbox.previous": "Fyrri",
@@ -2729,7 +2762,10 @@
     "settings.renameDeviceNamed": "Endurnefna {{name}}",
     "settings.revokeDeviceNamed": "Afturkalla {{name}}",
     "settings.twoFactorCodeRequired": "Sláðu inn auðkenningarkóðann þinn.",
-    "settings.twoFactorOpenAuthenticator": "Opna í auðkenningarforriti"
+    "settings.twoFactorOpenAuthenticator": "Opna í auðkenningarforriti",
+    "settings.billing.changePlan": "Breyta áætlun",
+    "settings.twoFactorRegenerate": "Útbúa aftur",
+    "settings.twoFactorRegenerateTitle": "Útbúa aftur: Endurheimtarkóðar"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Enginn veitandi stilltur. Kallaðu á `setProvider()` með `ShareProvider` útfærslu — Molecule sendir engan veitanda fyrir það; útfærðu viðmótið á innfædda keyrslutímanum þínum og tengdu það."

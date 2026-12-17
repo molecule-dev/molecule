@@ -2457,6 +2457,39 @@
     "passwordStrengthMeter.rule.symbol": "Sisältää symbolin",
     "passwordStrengthMeter.rule.noCommon": "Ei yleinen salasana"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "Puhelinvahvistus",
+    "phoneVerification.label": "Puhelinnumero",
+    "phoneVerification.notSet": "Ei asetettu",
+    "phoneVerification.verified": "Vahvistettu",
+    "phoneVerification.unverified": "Ei vahvistettu",
+    "phoneVerification.verify": "Vahvista puhelinnumero",
+    "phoneVerification.change": "Vaihda puhelinta",
+    "phoneVerification.modalTitle": "Vahvista puhelinnumero",
+    "phoneVerification.changeModalTitle": "Vaihda puhelinnumeroa",
+    "phoneVerification.phoneLabel": "Puhelinnumero",
+    "phoneVerification.phonePlaceholder": "+1 415 555 2671",
+    "phoneVerification.phoneHelp": "Sisällytä maakoodisi (esimerkiksi +1).",
+    "phoneVerification.currentPasswordLabel": "Nykyinen salasana",
+    "phoneVerification.twoFactorCodeLabel": "Kaksivaiheinen koodi",
+    "phoneVerification.sendCode": "Lähetä koodi",
+    "phoneVerification.sending": "Lähetetään...",
+    "phoneVerification.codeSentTo": "Syötä numeroon {{phone}} lähetetty vahvistuskoodi.",
+    "phoneVerification.codeLabel": "Vahvistuskoodi",
+    "phoneVerification.codePlaceholder": "123456",
+    "phoneVerification.confirmCode": "Vahvista koodi",
+    "phoneVerification.verifying": "Vahvistetaan...",
+    "phoneVerification.resendCode": "Lähetä koodi uudelleen",
+    "phoneVerification.resendIn": "Lähetä uudelleen {{seconds}} sekunnin kuluttua",
+    "phoneVerification.back": "Takaisin",
+    "phoneVerification.cancel": "Peruuttaa",
+    "phoneVerification.phoneRequired": "Syötä puhelinnumerosi.",
+    "phoneVerification.passwordRequired": "Anna nykyinen salasanasi.",
+    "phoneVerification.twoFactorRequired": "Syötä kaksivaiheinen koodisi.",
+    "phoneVerification.codeRequired": "Syötä vahvistuskoodi.",
+    "phoneVerification.requestFailed": "Vahvistuskoodin lähettäminen epäonnistui.",
+    "phoneVerification.confirmFailed": "Koodia ei voitu vahvistaa."
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "Sulje",
     "lightbox.previous": "Edellinen",
@@ -2729,7 +2762,10 @@
     "settings.renameDeviceNamed": "Nimeä {{name}} uudelleen",
     "settings.revokeDeviceNamed": "Peruuta {{name}}",
     "settings.twoFactorCodeRequired": "Syötä todennuskoodisi.",
-    "settings.twoFactorOpenAuthenticator": "Avaa todennussovelluksessa"
+    "settings.twoFactorOpenAuthenticator": "Avaa todennussovelluksessa",
+    "settings.billing.changePlan": "Vaihda suunnitelmaa",
+    "settings.twoFactorRegenerate": "Luo uudelleen",
+    "settings.twoFactorRegenerateTitle": "Luo uudelleen: Palautuskoodit"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Ei toimittajaa asetettu. Kutsu `setProvider()` -funktiota `ShareProvider` -toteutuksella — Molecule ei toimita sille toimittajaa; toteuta rajapinta natiivissa suoritusympäristössäsi ja yhdistä se."

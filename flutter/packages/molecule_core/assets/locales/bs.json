@@ -2460,6 +2460,39 @@
     "passwordStrengthMeter.rule.symbol": "Sadrži simbol",
     "passwordStrengthMeter.rule.noCommon": "Nije uobičajena lozinka"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "Verifikacija telefona",
+    "phoneVerification.label": "Broj telefona",
+    "phoneVerification.notSet": "Nije postavljeno",
+    "phoneVerification.verified": "Potvrđeno",
+    "phoneVerification.unverified": "Nije potvrđeno",
+    "phoneVerification.verify": "Potvrdite telefon",
+    "phoneVerification.change": "Promijeni telefon",
+    "phoneVerification.modalTitle": "Potvrdite broj telefona",
+    "phoneVerification.changeModalTitle": "Promjena broja telefona",
+    "phoneVerification.phoneLabel": "Broj telefona",
+    "phoneVerification.phonePlaceholder": "+1 415 555 2671",
+    "phoneVerification.phoneHelp": "Uključite pozivni broj vaše države (na primjer +1).",
+    "phoneVerification.currentPasswordLabel": "Trenutna lozinka",
+    "phoneVerification.twoFactorCodeLabel": "Dvofaktorski kod",
+    "phoneVerification.sendCode": "Pošalji kod",
+    "phoneVerification.sending": "Slanje...",
+    "phoneVerification.codeSentTo": "Unesite verifikacijski kod poslan na {{phone}}.",
+    "phoneVerification.codeLabel": "Verifikacijski kod",
+    "phoneVerification.codePlaceholder": "123456",
+    "phoneVerification.confirmCode": "Potvrdi kod",
+    "phoneVerification.verifying": "Potvrđivanje...",
+    "phoneVerification.resendCode": "Ponovo pošalji kod",
+    "phoneVerification.resendIn": "Ponovo pošalji za {{seconds}} s",
+    "phoneVerification.back": "Nazad",
+    "phoneVerification.cancel": "Otkaži",
+    "phoneVerification.phoneRequired": "Unesite svoj broj telefona.",
+    "phoneVerification.passwordRequired": "Unesite svoju trenutnu lozinku.",
+    "phoneVerification.twoFactorRequired": "Unesite svoj dvofaktorski kod.",
+    "phoneVerification.codeRequired": "Unesite verifikacijski kod.",
+    "phoneVerification.requestFailed": "Nije moguće poslati verifikacijski kod.",
+    "phoneVerification.confirmFailed": "Nije moguće potvrditi kod."
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "Zatvori",
     "lightbox.previous": "Prethodno",
@@ -2732,7 +2765,10 @@
     "settings.renameDeviceNamed": "Preimenuj {{name}}",
     "settings.revokeDeviceNamed": "Poništi {{name}}",
     "settings.twoFactorCodeRequired": "Unesite svoj autentifikacijski kod.",
-    "settings.twoFactorOpenAuthenticator": "Otvori u aplikaciji za autentifikaciju"
+    "settings.twoFactorOpenAuthenticator": "Otvori u aplikaciji za autentifikaciju",
+    "settings.billing.changePlan": "Promijeni plan",
+    "settings.twoFactorRegenerate": "Generiši ponovo",
+    "settings.twoFactorRegenerateTitle": "Generiši ponovo: Kodovi za oporavak"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Nije postavljen provajder. Pozovite `setProvider()` s implementacijom `ShareProvider` — Molecule ne isporučuje provajdera za to; implementirajte interfejs na vašem izvornom okruženju za izvršavanje i povežite ga."

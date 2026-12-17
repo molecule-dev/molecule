@@ -2460,6 +2460,39 @@
     "passwordStrengthMeter.rule.symbol": "Садржи симбол",
     "passwordStrengthMeter.rule.noCommon": "Није уобичајена лозинка"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "Верификација телефона",
+    "phoneVerification.label": "Број телефона",
+    "phoneVerification.notSet": "Није подешено",
+    "phoneVerification.verified": "Верификовано",
+    "phoneVerification.unverified": "Није верификовано",
+    "phoneVerification.verify": "Верификујте телефон",
+    "phoneVerification.change": "Промени телефон",
+    "phoneVerification.modalTitle": "Верификујте број телефона",
+    "phoneVerification.changeModalTitle": "Промена броја телефона",
+    "phoneVerification.phoneLabel": "Број телефона",
+    "phoneVerification.phonePlaceholder": "+1 415 555 2671",
+    "phoneVerification.phoneHelp": "Унесите позивни број ваше земље (на пример +1).",
+    "phoneVerification.currentPasswordLabel": "Тренутна лозинка",
+    "phoneVerification.twoFactorCodeLabel": "Двофакторски код",
+    "phoneVerification.sendCode": "Пошаљи код",
+    "phoneVerification.sending": "Слање...",
+    "phoneVerification.codeSentTo": "Унесите верификациони код послат на {{phone}}.",
+    "phoneVerification.codeLabel": "Верификациони код",
+    "phoneVerification.codePlaceholder": "123456",
+    "phoneVerification.confirmCode": "Верификујте код",
+    "phoneVerification.verifying": "Верификује се...",
+    "phoneVerification.resendCode": "Поново пошаљи код",
+    "phoneVerification.resendIn": "Поново пошаљи за {{seconds}} s",
+    "phoneVerification.back": "Назад",
+    "phoneVerification.cancel": "Откажи",
+    "phoneVerification.phoneRequired": "Унесите свој број телефона.",
+    "phoneVerification.passwordRequired": "Унесите своју тренутну лозинку.",
+    "phoneVerification.twoFactorRequired": "Унесите свој двофакторски код.",
+    "phoneVerification.codeRequired": "Унесите верификациони код.",
+    "phoneVerification.requestFailed": "Није могуће послати верификациони код.",
+    "phoneVerification.confirmFailed": "Није могуће верификовати код."
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "Затвори",
     "lightbox.previous": "Претходно",
@@ -2732,7 +2765,10 @@
     "settings.renameDeviceNamed": "Преименуј {{name}}",
     "settings.revokeDeviceNamed": "Поништи {{name}}",
     "settings.twoFactorCodeRequired": "Унесите свој код за аутентификацију.",
-    "settings.twoFactorOpenAuthenticator": "Отвори у апликацији за аутентификовање"
+    "settings.twoFactorOpenAuthenticator": "Отвори у апликацији за аутентификовање",
+    "settings.billing.changePlan": "Промени план",
+    "settings.twoFactorRegenerate": "Генериши поново",
+    "settings.twoFactorRegenerateTitle": "Генериши поново: Кодови за опоравак"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Није подешен провајдер. Позовите `setProvider()` са имплементацијом `ShareProvider` — Molecule не испоручује провајдера за то; имплементирајте интерфејс на вашем изворном окружењу за извршавање и повежите га."

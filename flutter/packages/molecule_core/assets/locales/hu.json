@@ -2457,6 +2457,39 @@
     "passwordStrengthMeter.rule.symbol": "Tartalmaz egy szimbólumot",
     "passwordStrengthMeter.rule.noCommon": "Nem gyakori jelszó"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "Telefonszám ellenőrzése",
+    "phoneVerification.label": "Telefonszám",
+    "phoneVerification.notSet": "Nincs beállítva",
+    "phoneVerification.verified": "Ellenőrzött",
+    "phoneVerification.unverified": "Nincs ellenőrizve",
+    "phoneVerification.verify": "Telefonszám ellenőrzése",
+    "phoneVerification.change": "Telefonszám módosítása",
+    "phoneVerification.modalTitle": "Telefonszám ellenőrzése",
+    "phoneVerification.changeModalTitle": "Telefonszám módosítása",
+    "phoneVerification.phoneLabel": "Telefonszám",
+    "phoneVerification.phonePlaceholder": "+1 415 555 2671",
+    "phoneVerification.phoneHelp": "Add meg az országkódot is (például +1).",
+    "phoneVerification.currentPasswordLabel": "Jelenlegi jelszó",
+    "phoneVerification.twoFactorCodeLabel": "Kétfaktoros kód",
+    "phoneVerification.sendCode": "Kód küldése",
+    "phoneVerification.sending": "Küldés...",
+    "phoneVerification.codeSentTo": "Add meg a {{phone}} számra küldött ellenőrző kódot.",
+    "phoneVerification.codeLabel": "Ellenőrző kód",
+    "phoneVerification.codePlaceholder": "123456",
+    "phoneVerification.confirmCode": "Kód ellenőrzése",
+    "phoneVerification.verifying": "Ellenőrzés...",
+    "phoneVerification.resendCode": "Kód újraküldése",
+    "phoneVerification.resendIn": "Újraküldés {{seconds}} másodperc múlva",
+    "phoneVerification.back": "Vissza",
+    "phoneVerification.cancel": "Mégsem",
+    "phoneVerification.phoneRequired": "Add meg a telefonszámod.",
+    "phoneVerification.passwordRequired": "Add meg a jelenlegi jelszavadat.",
+    "phoneVerification.twoFactorRequired": "Add meg a kétfaktoros kódodat.",
+    "phoneVerification.codeRequired": "Írja be az ellenőrző kódot.",
+    "phoneVerification.requestFailed": "Nem sikerült elküldeni az ellenőrző kódot.",
+    "phoneVerification.confirmFailed": "Nem sikerült ellenőrizni a kódot."
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "Bezárás",
     "lightbox.previous": "Előző",
@@ -2729,7 +2762,10 @@
     "settings.renameDeviceNamed": "Nevezd át a {{name}}",
     "settings.revokeDeviceNamed": "{{name}} visszavonása",
     "settings.twoFactorCodeRequired": "Add meg a hitelesítési kódodat.",
-    "settings.twoFactorOpenAuthenticator": "Megnyitás hitelesítő alkalmazásban"
+    "settings.twoFactorOpenAuthenticator": "Megnyitás hitelesítő alkalmazásban",
+    "settings.billing.changePlan": "Terv módosítása",
+    "settings.twoFactorRegenerate": "Újragenerálás",
+    "settings.twoFactorRegenerateTitle": "Újragenerálás: Helyreállítási kódok"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Nincs beállítva szolgáltató. Hívd meg `setProvider()` függvényt `ShareProvider` implementációval — A Molecule nem szállít hozzá szolgáltatót; implementáld a felületet a natív futási környezetedben, és bondold azt."

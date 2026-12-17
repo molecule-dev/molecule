@@ -2457,6 +2457,39 @@
     "passwordStrengthMeter.rule.symbol": "มีสัญลักษณ์",
     "passwordStrengthMeter.rule.noCommon": "ไม่ใช่รหัสผ่านทั่วไป"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "การยืนยันหมายเลขโทรศัพท์",
+    "phoneVerification.label": "หมายเลขโทรศัพท์",
+    "phoneVerification.notSet": "ไม่ได้ตั้งค่า",
+    "phoneVerification.verified": "ตรวจสอบแล้ว",
+    "phoneVerification.unverified": "ยังไม่ได้รับการตรวจสอบ",
+    "phoneVerification.verify": "ยืนยันหมายเลขโทรศัพท์",
+    "phoneVerification.change": "เปลี่ยนโทรศัพท์",
+    "phoneVerification.modalTitle": "ยืนยันหมายเลขโทรศัพท์",
+    "phoneVerification.changeModalTitle": "เปลี่ยนหมายเลขโทรศัพท์",
+    "phoneVerification.phoneLabel": "หมายเลขโทรศัพท์",
+    "phoneVerification.phonePlaceholder": "+1 415 555 2671",
+    "phoneVerification.phoneHelp": "โปรดระบุรหัสประเทศของคุณ (ตัวอย่างเช่น +1)",
+    "phoneVerification.currentPasswordLabel": "รหัสผ่านปัจจุบัน",
+    "phoneVerification.twoFactorCodeLabel": "รหัสยืนยันสองขั้นตอน",
+    "phoneVerification.sendCode": "ส่งรหัส",
+    "phoneVerification.sending": "กำลังส่ง...",
+    "phoneVerification.codeSentTo": "ป้อนรหัสยืนยันที่ส่งไปยังหมายเลข {{phone}}",
+    "phoneVerification.codeLabel": "รหัสยืนยัน",
+    "phoneVerification.codePlaceholder": "123456",
+    "phoneVerification.confirmCode": "ยืนยันรหัส",
+    "phoneVerification.verifying": "กำลังตรวจสอบ...",
+    "phoneVerification.resendCode": "ส่งรหัสอีกครั้ง",
+    "phoneVerification.resendIn": "ส่งซ้ำใน {{seconds}} วินาที",
+    "phoneVerification.back": "กลับ",
+    "phoneVerification.cancel": "ยกเลิก",
+    "phoneVerification.phoneRequired": "กรุณาป้อนหมายเลขโทรศัพท์ของคุณ",
+    "phoneVerification.passwordRequired": "ป้อนรหัสผ่านปัจจุบันของคุณ",
+    "phoneVerification.twoFactorRequired": "ป้อนรหัสยืนยันตัวตนสองขั้นตอนของคุณ",
+    "phoneVerification.codeRequired": "ป้อนรหัสยืนยัน",
+    "phoneVerification.requestFailed": "ไม่สามารถส่งรหัสยืนยันได้",
+    "phoneVerification.confirmFailed": "ไม่สามารถตรวจสอบรหัสได้"
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "ปิด",
     "lightbox.previous": "ก่อนหน้า",
@@ -2729,7 +2762,10 @@
     "settings.renameDeviceNamed": "เปลี่ยนชื่อ {{name}}",
     "settings.revokeDeviceNamed": "เพิกถอน {{name}}",
     "settings.twoFactorCodeRequired": "ป้อนรหัสยืนยันตัวตนของคุณ",
-    "settings.twoFactorOpenAuthenticator": "เปิดในแอปยืนยันตัวตน"
+    "settings.twoFactorOpenAuthenticator": "เปิดในแอปยืนยันตัวตน",
+    "settings.billing.changePlan": "แผนการเปลี่ยนแปลง",
+    "settings.twoFactorRegenerate": "สร้างใหม่",
+    "settings.twoFactorRegenerateTitle": "สร้างใหม่: รหัสกู้คืน"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: ไม่ได้ตั้งค่าผู้ให้บริการ เรียกใช้ `setProvider()` ด้วยการใช้งาน `ShareProvider` — Molecule ไม่ได้จัดส่งผู้ให้บริการสำหรับอินเทอร์เฟซนี้ โปรดใช้งานอินเทอร์เฟซบนรันไทม์เนทีฟของคุณและเชื่อมโยงเข้าด้วยกัน"

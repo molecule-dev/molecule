@@ -2457,6 +2457,39 @@
     "passwordStrengthMeter.rule.symbol": "Simvol var",
     "passwordStrengthMeter.rule.noCommon": "Geniş yayılmış parol deyil"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "Telefon təsdiqi",
+    "phoneVerification.label": "Telefon nömrəsi",
+    "phoneVerification.notSet": "Təyin edilməyib",
+    "phoneVerification.verified": "Təsdiqlənib",
+    "phoneVerification.unverified": "Təsdiqlənməyib",
+    "phoneVerification.verify": "Telefonu təsdiqləyin",
+    "phoneVerification.change": "Telefonu dəyişdirin",
+    "phoneVerification.modalTitle": "Telefon nömrəsini təsdiqləyin",
+    "phoneVerification.changeModalTitle": "Telefon nömrəsini dəyişdirin",
+    "phoneVerification.phoneLabel": "Telefon nömrəsi",
+    "phoneVerification.phonePlaceholder": "+1 415 555 2671",
+    "phoneVerification.phoneHelp": "Ölkə kodunuzu daxil edin (məsələn, +1).",
+    "phoneVerification.currentPasswordLabel": "Cari parol",
+    "phoneVerification.twoFactorCodeLabel": "İki faktorlu kod",
+    "phoneVerification.sendCode": "Kod göndərin",
+    "phoneVerification.sending": "Göndərilir...",
+    "phoneVerification.codeSentTo": "{{phone}} nömrəsinə göndərilən təsdiq kodunu daxil edin.",
+    "phoneVerification.codeLabel": "Təsdiq kodu",
+    "phoneVerification.codePlaceholder": "123456",
+    "phoneVerification.confirmCode": "Kodu təsdiqləyin",
+    "phoneVerification.verifying": "Doğrulanır...",
+    "phoneVerification.resendCode": "Kodu yenidən göndərin",
+    "phoneVerification.resendIn": "{{seconds}} saniyə sonra yenidən göndərin",
+    "phoneVerification.back": "Geri",
+    "phoneVerification.cancel": "Ləğv et",
+    "phoneVerification.phoneRequired": "Telefon nömrənizi daxil edin.",
+    "phoneVerification.passwordRequired": "Cari parolunuzu daxil edin.",
+    "phoneVerification.twoFactorRequired": "İki faktorlu kodunuzu daxil edin.",
+    "phoneVerification.codeRequired": "Təsdiq kodunu daxil edin.",
+    "phoneVerification.requestFailed": "Təsdiq kodu göndərilə bilmədi.",
+    "phoneVerification.confirmFailed": "Kodu təsdiqləmək mümkün olmadı."
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "Bağla",
     "lightbox.previous": "Əvvəlki",
@@ -2729,7 +2762,10 @@
     "settings.renameDeviceNamed": "Adını {{name}} olaraq dəyişin",
     "settings.revokeDeviceNamed": "{{name}}-i ləğv edin",
     "settings.twoFactorCodeRequired": "Doğrulama kodunuzu daxil edin.",
-    "settings.twoFactorOpenAuthenticator": "Doğrulama tətbiqində açın"
+    "settings.twoFactorOpenAuthenticator": "Doğrulama tətbiqində açın",
+    "settings.billing.changePlan": "Planı dəyişdirin",
+    "settings.twoFactorRegenerate": "Yenidən yaradın",
+    "settings.twoFactorRegenerateTitle": "Yenidən yaradın: Bərpa kodları"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Provayder təyin edilməyib. `ShareProvider` implementasiyası ilə `setProvider()` çağırın — Molecule bunun üçün heç bir provayder göndərmir; interfeysi yerli işləmə müddətinizdə tətbiq edin və onu bağlayın."

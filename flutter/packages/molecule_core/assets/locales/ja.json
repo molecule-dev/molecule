@@ -2457,6 +2457,39 @@
     "passwordStrengthMeter.rule.symbol": "シンボルが含まれています",
     "passwordStrengthMeter.rule.noCommon": "一般的なパスワードではありません"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "電話認証",
+    "phoneVerification.label": "電話番号",
+    "phoneVerification.notSet": "設定されていません",
+    "phoneVerification.verified": "検証済み",
+    "phoneVerification.unverified": "未確認",
+    "phoneVerification.verify": "電話番号を確認する",
+    "phoneVerification.change": "電話を変更する",
+    "phoneVerification.modalTitle": "電話番号を確認する",
+    "phoneVerification.changeModalTitle": "電話番号を変更する",
+    "phoneVerification.phoneLabel": "電話番号",
+    "phoneVerification.phonePlaceholder": "+1 415 555 2671",
+    "phoneVerification.phoneHelp": "国番号（例：+1）を含めてください。",
+    "phoneVerification.currentPasswordLabel": "現在のパスワード",
+    "phoneVerification.twoFactorCodeLabel": "二段階認証コード",
+    "phoneVerification.sendCode": "コードを送信",
+    "phoneVerification.sending": "送信中...",
+    "phoneVerification.codeSentTo": "{{phone}}に送信された確認コードを入力してください。",
+    "phoneVerification.codeLabel": "検証コード",
+    "phoneVerification.codePlaceholder": "123456",
+    "phoneVerification.confirmCode": "確認コード",
+    "phoneVerification.verifying": "確認中...",
+    "phoneVerification.resendCode": "再送信コード",
+    "phoneVerification.resendIn": "{{seconds}}秒後に再送信",
+    "phoneVerification.back": "戻る",
+    "phoneVerification.cancel": "キャンセル",
+    "phoneVerification.phoneRequired": "電話番号を入力してください。",
+    "phoneVerification.passwordRequired": "現在のパスワードを入力してください。",
+    "phoneVerification.twoFactorRequired": "二段階認証コードを入力してください。",
+    "phoneVerification.codeRequired": "確認コードを入力してください。",
+    "phoneVerification.requestFailed": "認証コードを送信できませんでした。",
+    "phoneVerification.confirmFailed": "コードを検証できませんでした。"
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "閉じる",
     "lightbox.previous": "前へ",
@@ -2729,7 +2762,10 @@
     "settings.renameDeviceNamed": "名前変更{{name}}",
     "settings.revokeDeviceNamed": "取り消す{{name}}",
     "settings.twoFactorCodeRequired": "認証コードを入力してください。",
-    "settings.twoFactorOpenAuthenticator": "認証アプリで開く"
+    "settings.twoFactorOpenAuthenticator": "認証アプリで開く",
+    "settings.billing.changePlan": "変更計画",
+    "settings.twoFactorRegenerate": "再生成",
+    "settings.twoFactorRegenerateTitle": "再生成: 復旧コード"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: プロバイダーが設定されていません。`ShareProvider` の実装を `setProvider()` で設定してください — Molecule にはこのプロバイダーが含まれていないため、ネイティブランタイム上でインターフェースを実装してボンドしてください。"

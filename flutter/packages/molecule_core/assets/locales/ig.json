@@ -2453,6 +2453,39 @@
     "passwordStrengthMeter.rule.symbol": "Nwere akara",
     "passwordStrengthMeter.rule.noCommon": "Ọ bụghị okwuntughe a na-ahụkarị"
   },
+  "@molecule/app-locales-phone-verification": {
+    "phoneVerification.title": "Nkwenye ekwentị",
+    "phoneVerification.label": "Nọmba ekwentị",
+    "phoneVerification.notSet": "Atọbeghị",
+    "phoneVerification.verified": "Enyochala",
+    "phoneVerification.unverified": "Ekwenyeghi na ekwenyeghi",
+    "phoneVerification.verify": "Nyochaa ekwentị",
+    "phoneVerification.change": "Gbanwee ekwentị",
+    "phoneVerification.modalTitle": "Nyochaa nọmba ekwentị",
+    "phoneVerification.changeModalTitle": "Gbanwee nọmba ekwentị",
+    "phoneVerification.phoneLabel": "Nọmba ekwentị",
+    "phoneVerification.phonePlaceholder": "+1 415 555 2671",
+    "phoneVerification.phoneHelp": "Tinye koodu obodo gị (dịka ọmụmaatụ +1).",
+    "phoneVerification.currentPasswordLabel": "Okwuntughe Ugbu a",
+    "phoneVerification.twoFactorCodeLabel": "Koodu ihe abụọ",
+    "phoneVerification.sendCode": "Zipu koodu",
+    "phoneVerification.sending": "Na-eziga...",
+    "phoneVerification.codeSentTo": "Tinye koodu nkwenye e zigara {{phone}}.",
+    "phoneVerification.codeLabel": "Koodu nyocha",
+    "phoneVerification.codePlaceholder": "123456",
+    "phoneVerification.confirmCode": "Nyochaa koodu",
+    "phoneVerification.verifying": "Na-enyocha...",
+    "phoneVerification.resendCode": "Zipụghachi koodu ahụ",
+    "phoneVerification.resendIn": "Ziga ọzọ n'ime {{seconds}} sekọnd",
+    "phoneVerification.back": "Azụ",
+    "phoneVerification.cancel": "Kagbuo",
+    "phoneVerification.phoneRequired": "Tinye nọmba ekwentị gị.",
+    "phoneVerification.passwordRequired": "Tinye paswọọdụ gị ugbu a.",
+    "phoneVerification.twoFactorRequired": "Tinye koodu ihe abụọ gị.",
+    "phoneVerification.codeRequired": "Tinye koodu nkwenye.",
+    "phoneVerification.requestFailed": "Enweghị ike izipu koodu nkwenye.",
+    "phoneVerification.confirmFailed": "Enweghị ike ịchọpụta koodu ahụ."
+  },
   "@molecule/app-locales-photo-lightbox": {
     "lightbox.close": "Mechie",
     "lightbox.previous": "Nke gara aga",
@@ -2725,7 +2758,10 @@
     "settings.renameDeviceNamed": "Gbanwee aha {{name}}",
     "settings.revokeDeviceNamed": "Kagbuo {{name}}",
     "settings.twoFactorCodeRequired": "Tinye koodu nkwenye gị.",
-    "settings.twoFactorOpenAuthenticator": "Mepee na ngwa ihe nyocha"
+    "settings.twoFactorOpenAuthenticator": "Mepee na ngwa ihe nyocha",
+    "settings.billing.changePlan": "Gbanwee atụmatụ",
+    "settings.twoFactorRegenerate": "Mepụta ọzọ",
+    "settings.twoFactorRegenerateTitle": "Mepụta ọzọ: Koodu mgbake"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Enweghị ntọala onye na-enye ọrụ. Kpọọ `setProvider()` site na iji `ShareProvider` — Molecule anaghị ebufe onye na-enye ọrụ maka ya; tinye interface ahụ na oge ọrụ gị wee jikọta ya."
