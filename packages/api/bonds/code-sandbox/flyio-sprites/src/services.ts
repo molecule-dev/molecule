@@ -60,7 +60,13 @@ export type ServiceTarget = SpriteLike | { client: SpritesV2Client; name: string
 
 /** Checks whether a target is a Sprites 2 `{ client, name }` descriptor. */
 function isV2Target(target: ServiceTarget): target is { client: SpritesV2Client; name: string } {
-  return 'client' in target && typeof (target as { client?: unknown }).client === 'object'
+  const candidate = (target as { client?: unknown }).client
+  return (
+    candidate !== null &&
+    typeof candidate === 'object' &&
+    typeof (candidate as { putService?: unknown }).putService === 'function' &&
+    typeof (candidate as { getService?: unknown }).getService === 'function'
+  )
 }
 
 /** Checks whether a caught error indicates a missing service (404 / not found). */

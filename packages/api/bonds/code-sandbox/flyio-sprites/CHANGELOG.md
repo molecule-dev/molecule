@@ -5,6 +5,7 @@
 ### Patch Changes
 
 - Attach `code: 'ENOENT'` and `statusCode: 404` to missing-file errors from `readFile`, `readFileBytes`, and `exportFiles`.
+- Fix `ensureService` target detection so legacy `@fly/sprites` handles carrying a `.client` property continue using the legacy `SpriteLike` path instead of routing to Sprites 2.
 
 ## 1.1.1
 

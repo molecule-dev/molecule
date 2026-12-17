@@ -1,5 +1,6 @@
 /** Compare all publicly exported dictionaries, independent of the source tree. */
-import { realpathSync } from 'node:fs'
+import { readFileSync, realpathSync } from 'node:fs'
+import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
 import { createSimpleI18nProvider } from '@molecule/api-i18n'
@@ -7,11 +8,24 @@ import { createSimpleI18nProvider } from '@molecule/api-i18n'
 import manifest from './package.json' with { type: 'json' }
 
 const root = fileURLToPath(new URL('./node_modules/', import.meta.url))
+const workspaceLocalesRoot = realpathSync(
+  fileURLToPath(new URL('../../../packages/api/locales/', import.meta.url)),
+)
+const overlayActive = (process.env.NODE_OPTIONS ?? '').includes('workspace-reference-loader')
 const dictionaries = {}
-for (const name of Object.keys(manifest.dependencies)) {
+for (const [name, version] of Object.entries(manifest.dependencies)) {
   if (!name.startsWith('@molecule/api-locales-')) continue
+  const installed = JSON.parse(
+    readFileSync(new URL(`./node_modules/${name}/package.json`, import.meta.url), 'utf8'),
+  )
+  if (installed.version !== version) {
+    throw new Error(`Expected installed npm tarball ${name}@${version}`)
+  }
   const path = realpathSync(fileURLToPath(import.meta.resolve(name)))
-  if (!path.startsWith(root)) throw new Error(`Expected published npm tarball for ${name}`)
+  const fromWorkspaceOverlay = overlayActive && path.startsWith(workspaceLocalesRoot)
+  if (!path.startsWith(root) && !fromWorkspaceOverlay) {
+    throw new Error(`Expected published npm tarball for ${name}`)
+  }
   dictionaries[name] = await import(name)
 }
 

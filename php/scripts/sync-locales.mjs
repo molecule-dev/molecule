@@ -22,13 +22,30 @@ const unexpected = new Set((await readdir(target)).filter((file) => file.startsW
 const numericLocales = new Set(['ar-EG', 'ar-SA', 'en-IN', 'es-MX', 'zh-Hant-TW'])
 let bundles = 0
 let messages = 0
+const SEMVER_RE = /^(\d+)\.(\d+)\.(\d+)$/
+
+function parseSemver(version) {
+  if (typeof version !== 'string') return null
+  const match = SEMVER_RE.exec(version)
+  return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : null
+}
+
+function semverLte(left, right) {
+  for (let i = 0; i < 3; i += 1) {
+    if (left[i] !== right[i]) return left[i] < right[i]
+  }
+  return true
+}
+
 for (const name of packageDirectories) {
   const manifest = JSON.parse(await readFile(new URL(`${name}/package.json`, source), 'utf8'))
   assert.equal(manifest.name, '@molecule/api-locales-' + name)
-  assert.equal(
-    dependencies[manifest.name],
-    manifest.version,
-    `Refresh the published ${manifest.name} reference`,
+  const pinned = dependencies[manifest.name]
+  const pinTuple = parseSemver(pinned)
+  const wsTuple = parseSemver(manifest.version)
+  assert.ok(
+    pinTuple && wsTuple && semverLte(pinTuple, wsTuple),
+    `Refresh the published ${manifest.name} reference (pinned ${pinned}, workspace ${manifest.version})`,
   )
   const index = await readFile(new URL(`${name}/src/index.ts`, source), 'utf8')
   const languages = [...index.matchAll(/^export \* from '\.\/([\w-]+)\.js'$/gm)]

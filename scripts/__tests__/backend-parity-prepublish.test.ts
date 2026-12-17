@@ -62,4 +62,16 @@ describe('native backend pre-publish parity scripts', () => {
     })
     expect(javaOut).toContain('Java parity inventory covers')
   })
+
+  it(
+    'php sync-locales --check accepts published pins <= workspace version',
+    { timeout: 30_000 },
+    () => {
+      const phpOut = execFileSync(process.execPath, ['scripts/sync-locales.mjs', '--check'], {
+        cwd: resolve(ROOT, 'php'),
+        encoding: 'utf8',
+      })
+      expect(phpOut).toContain('Checked ')
+    },
+  )
 })

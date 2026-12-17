@@ -80,6 +80,20 @@ describe('ensureService', () => {
     await ensureService(sprite, VITE)
     expect(sprite.serviceCreates).toHaveLength(1)
   })
+
+  it('uses the legacy SpriteLike path even when the handle carries a non-V2 .client property', async () => {
+    const sprite = Object.assign(
+      fakeSprite({
+        services: { vite: { ...VITE, httpPort: 5174 } },
+      }),
+      { client: { baseURL: 'http://127.0.0.1:8080' } },
+    )
+    await ensureService(sprite, VITE)
+    expect(sprite.serviceStops).toEqual(['vite'])
+    expect(sprite.serviceDeletes).toEqual(['vite'])
+    expect(sprite.serviceCreates).toHaveLength(1)
+    expect(await sprite.getService('vite')).toMatchObject({ httpPort: 5173 })
+  })
 })
 
 describe('ensureServiceV2', () => {

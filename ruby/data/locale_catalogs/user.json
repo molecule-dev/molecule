@@ -74,7 +74,9 @@
       "user.error.completeNotOwned": "Die completeId-rekening teken aan deur OAuth; die geloofsbriewe daarvan word nie hier verskaf nie.",
       "user.error.identityRequired": "Voorsiening benodig 'n gebruikersnaam of 'n e-posadres om die rekening te identifiseer.",
       "user.error.usernameEmailConflict": "Die gebruikersnaam en die e-posadres behoort aan twee verskillende bestaande rekeninge.",
-      "user.error.oauthEmailCollision": "'n Rekening bestaan reeds vir hierdie e-posadres. Meld asseblief aan met jou oorspronklike metode en koppel dan hierdie verskaffer vanaf jou rekeninginstellings."
+      "user.error.oauthEmailCollision": "'n Rekening bestaan reeds vir hierdie e-posadres. Meld asseblief aan met jou oorspronklike metode en koppel dan hierdie verskaffer vanaf jou rekeninginstellings.",
+      "user.error.passwordPolicy": "Wagwoord voldoen nie aan sekuriteitsvereistes nie.",
+      "user.error.tooManyAttempts": "Te veel mislukte pogings. Probeer later weer."
     }
   },
   "am": {
@@ -152,7 +154,9 @@
       "user.error.completeNotOwned": "ሙሉው መለያ በOAuth በኩል ይገባል፤ የማረጋገጫ ሰነዶቹ እዚህ አልተሰጡም።",
       "user.error.identityRequired": "አቅርቦት መለያውን ለመለየት የተጠቃሚ ስም ወይም ኢሜይል ያስፈልገዋል።",
       "user.error.usernameEmailConflict": "የተጠቃሚ ስሙ እና ኢሜይሉ የሁለት የተለያዩ ነባር መለያዎች ናቸው።",
-      "user.error.oauthEmailCollision": "ለዚህ ኢሜይል መለያ አስቀድሞ አለ። እባክዎ በመጀመሪያው ዘዴዎ ይግቡ፣ ከዚያም ይህንን አቅራቢ ከመለያ ቅንብሮችዎ ጋር ያገናኙት።"
+      "user.error.oauthEmailCollision": "ለዚህ ኢሜይል መለያ አስቀድሞ አለ። እባክዎ በመጀመሪያው ዘዴዎ ይግቡ፣ ከዚያም ይህንን አቅራቢ ከመለያ ቅንብሮችዎ ጋር ያገናኙት።",
+      "user.error.passwordPolicy": "የይለፍ ቃል የደህንነት መስፈርቶችን አያሟላም።",
+      "user.error.tooManyAttempts": "በጣም ብዙ ያልተሳኩ ሙከራዎች። ቆይተው እንደገና ይሞክሩ።"
     }
   },
   "ar": {
@@ -230,7 +234,9 @@
       "user.error.completeNotOwned": "يقوم حساب completeId بتسجيل الدخول من خلال OAuth؛ ولا يتم توفير بيانات اعتماده هنا.",
       "user.error.identityRequired": "يتطلب التزويد اسم مستخدم أو بريد إلكتروني لتحديد الحساب.",
       "user.error.usernameEmailConflict": "اسم المستخدم والبريد الإلكتروني ينتميان إلى حسابين موجودين مختلفين.",
-      "user.error.oauthEmailCollision": "يوجد حساب بالفعل لهذا البريد الإلكتروني. يرجى تسجيل الدخول باستخدام طريقتك الأصلية، ثم ربط هذا المزوّد من إعدادات حسابك."
+      "user.error.oauthEmailCollision": "يوجد حساب بالفعل لهذا البريد الإلكتروني. يرجى تسجيل الدخول باستخدام طريقتك الأصلية، ثم ربط هذا المزوّد من إعدادات حسابك.",
+      "user.error.passwordPolicy": "كلمة المرور لا تستوفي متطلبات الأمان.",
+      "user.error.tooManyAttempts": "محاولات فاشلة كثيرة. حاول مرة أخرى لاحقاً."
     }
   },
   "az": {
@@ -308,7 +314,9 @@
       "user.error.completeNotOwned": "completeId hesabı OAuth vasitəsilə daxil olur; onun etimadnaməsi burada təmin edilmir.",
       "user.error.identityRequired": "Hesabı müəyyən etmək üçün təminat istifadəçi adı və ya e-poçt tələb edir.",
       "user.error.usernameEmailConflict": "İstifadəçi adı və e-poçt iki fərqli mövcud hesaba məxsusdur.",
-      "user.error.oauthEmailCollision": "Bu e-poçt üçün artıq hesab mövcuddur. Zəhmət olmasa, orijinal metodunuzla daxil olun, sonra bu provayderi hesab parametrlərinizdən əlaqələndirin."
+      "user.error.oauthEmailCollision": "Bu e-poçt üçün artıq hesab mövcuddur. Zəhmət olmasa, orijinal metodunuzla daxil olun, sonra bu provayderi hesab parametrlərinizdən əlaqələndirin.",
+      "user.error.passwordPolicy": "Şifrə təhlükəsizlik tələblərinə cavab vermir.",
+      "user.error.tooManyAttempts": "Həddindən artıq uğursuz cəhd. Daha sonra yenidən cəhd edin."
     }
   },
   "be": {
@@ -386,7 +394,9 @@
       "user.error.completeNotOwned": "Уліковы запіс completeId уваходзіць праз OAuth; яго ўліковыя дадзеныя тут не прадастаўляюцца.",
       "user.error.identityRequired": "Для ідэнтыфікацыі ўліковага запісу патрабуецца імя карыстальніка або адрас электроннай пошты.",
       "user.error.usernameEmailConflict": "Імя карыстальніка і адрас электроннай пошты належаць двум розным існуючым акаўнтам.",
-      "user.error.oauthEmailCollision": "Для гэтага адраса электроннай пошты ўжо існуе ўліковы запіс. Калі ласка, увайдзіце, выкарыстоўваючы свой зыходны метад, а затым прывяжыце гэтага пастаўшчыка ў наладах уліковага запісу."
+      "user.error.oauthEmailCollision": "Для гэтага адраса электроннай пошты ўжо існуе ўліковы запіс. Калі ласка, увайдзіце, выкарыстоўваючы свой зыходны метад, а затым прывяжыце гэтага пастаўшчыка ў наладах уліковага запісу.",
+      "user.error.passwordPolicy": "Пароль не адпавядае патрабаванням бяспекі.",
+      "user.error.tooManyAttempts": "Занадта шмат няўдалых спроб. Паўтарыце спробу пазней."
     }
   },
   "bg": {
@@ -464,7 +474,9 @@
       "user.error.completeNotOwned": "Акаунтът completeId влиза чрез OAuth; неговите идентификационни данни не са предоставени тук.",
       "user.error.identityRequired": "Осигуряването изисква потребителско име или имейл, за да идентифицира акаунта.",
       "user.error.usernameEmailConflict": "Потребителското име и имейлът принадлежат на два различни съществуващи акаунта.",
-      "user.error.oauthEmailCollision": "Вече съществува акаунт за този имейл адрес. Моля, влезте с оригиналния си метод, след което свържете този доставчик от настройките на акаунта си."
+      "user.error.oauthEmailCollision": "Вече съществува акаунт за този имейл адрес. Моля, влезте с оригиналния си метод, след което свържете този доставчик от настройките на акаунта си.",
+      "user.error.passwordPolicy": "Паролата не отговаря на изискванията за сигурност.",
+      "user.error.tooManyAttempts": "Твърде много неуспешни опити. Опитайте отново по-късно."
     }
   },
   "bn": {
@@ -542,7 +554,9 @@
       "user.error.completeNotOwned": "completeId অ্যাকাউন্টটি OAuth-এর মাধ্যমে সাইন ইন করে; এর ক্রেডেনশিয়াল এখানে সরবরাহ করা হয় না।",
       "user.error.identityRequired": "অ্যাকাউন্ট শনাক্ত করার জন্য প্রোভিশনিং-এর ক্ষেত্রে একটি ইউজারনেম বা ইমেইল প্রয়োজন হয়।",
       "user.error.usernameEmailConflict": "ইউজারনেম এবং ইমেইলটি দুটি ভিন্ন বিদ্যমান অ্যাকাউন্টের।",
-      "user.error.oauthEmailCollision": "এই ইমেইলের জন্য ইতিমধ্যেই একটি অ্যাকাউন্ট রয়েছে। অনুগ্রহ করে আপনার আগের পদ্ধতিতে সাইন ইন করুন, তারপর আপনার অ্যাকাউন্ট সেটিংস থেকে এই প্রোভাইডারটিকে লিঙ্ক করুন।"
+      "user.error.oauthEmailCollision": "এই ইমেইলের জন্য ইতিমধ্যেই একটি অ্যাকাউন্ট রয়েছে। অনুগ্রহ করে আপনার আগের পদ্ধতিতে সাইন ইন করুন, তারপর আপনার অ্যাকাউন্ট সেটিংস থেকে এই প্রোভাইডারটিকে লিঙ্ক করুন।",
+      "user.error.passwordPolicy": "পাসওয়ার্ডটি নিরাপত্তা মানদণ্ড পূরণ করে না।",
+      "user.error.tooManyAttempts": "অনেকবার ব্যর্থ চেষ্টা। পরে আবার চেষ্টা করুন।"
     }
   },
   "bs": {
@@ -620,7 +634,9 @@
       "user.error.completeNotOwned": "Račun completeId se prijavljuje putem OAuth-a; njegovi akreditivi nisu ovdje dodijeljeni.",
       "user.error.identityRequired": "Za dodjelu je potrebno korisničko ime ili e-mail za identifikaciju računa.",
       "user.error.usernameEmailConflict": "Korisničko ime i e-mail pripadaju dvama različitim postojećim računima.",
-      "user.error.oauthEmailCollision": "Već postoji račun za ovu e-mail adresu. Molimo vas da se prijavite koristeći originalnu metodu, a zatim povežete ovog provajdera iz postavki računa."
+      "user.error.oauthEmailCollision": "Već postoji račun za ovu e-mail adresu. Molimo vas da se prijavite koristeći originalnu metodu, a zatim povežete ovog provajdera iz postavki računa.",
+      "user.error.passwordPolicy": "Lozinka ne ispunjava sigurnosne zahtjeve.",
+      "user.error.tooManyAttempts": "Previše neuspjelih pokušaja. Pokušajte ponovo kasnije."
     }
   },
   "ca": {
@@ -698,7 +714,9 @@
       "user.error.completeNotOwned": "El compte completeId inicia la sessió a través d'OAuth; les seves credencials no es proporcionen aquí.",
       "user.error.identityRequired": "El provisionament necessita un nom d'usuari o un correu electrònic per identificar el compte.",
       "user.error.usernameEmailConflict": "El nom d'usuari i el correu electrònic pertanyen a dos comptes existents diferents.",
-      "user.error.oauthEmailCollision": "Ja existeix un compte per a aquest correu electrònic. Si us plau, inicia la sessió amb el teu mètode original i, a continuació, enllaça aquest proveïdor des de la configuració del teu compte."
+      "user.error.oauthEmailCollision": "Ja existeix un compte per a aquest correu electrònic. Si us plau, inicia la sessió amb el teu mètode original i, a continuació, enllaça aquest proveïdor des de la configuració del teu compte.",
+      "user.error.passwordPolicy": "La contrasenya no compleix els requisits de seguretat.",
+      "user.error.tooManyAttempts": "Massa intents fallits. Torna-ho a provar més tard."
     }
   },
   "cs": {
@@ -776,7 +794,9 @@
       "user.error.completeNotOwned": "Účet completeId se přihlašuje přes OAuth; jeho přihlašovací údaje zde nejsou zřízeny.",
       "user.error.identityRequired": "Zřizování vyžaduje uživatelské jméno nebo e-mail k identifikaci účtu.",
       "user.error.usernameEmailConflict": "Uživatelské jméno a e-mail patří ke dvěma různým existujícím účtům.",
-      "user.error.oauthEmailCollision": "Pro tento e-mail již existuje účet. Přihlaste se prosím původním způsobem a poté propojte tohoto poskytovatele v nastavení účtu."
+      "user.error.oauthEmailCollision": "Pro tento e-mail již existuje účet. Přihlaste se prosím původním způsobem a poté propojte tohoto poskytovatele v nastavení účtu.",
+      "user.error.passwordPolicy": "Heslo nesplňuje bezpečnostní požadavky.",
+      "user.error.tooManyAttempts": "Příliš mnoho neúspěšných pokusů. Zkuste to znovu později."
     }
   },
   "cy": {
@@ -854,7 +874,9 @@
       "user.error.completeNotOwned": "Mae'r cyfrif completeId yn mewngofnodi drwy OAuth; nid yw ei fanylion mewngofnodi wedi'u darparu yma.",
       "user.error.identityRequired": "Mae angen enw defnyddiwr neu gyfeiriad e-bost ar gyfer darparu i adnabod y cyfrif.",
       "user.error.usernameEmailConflict": "Mae'r enw defnyddiwr a'r e-bost yn perthyn i ddau gyfrif gwahanol sy'n bodoli eisoes.",
-      "user.error.oauthEmailCollision": "Mae cyfrif eisoes yn bodoli ar gyfer yr e-bost hwn. Mewngofnodwch gyda'ch dull gwreiddiol, yna cysylltwch y darparwr hwn o osodiadau eich cyfrif."
+      "user.error.oauthEmailCollision": "Mae cyfrif eisoes yn bodoli ar gyfer yr e-bost hwn. Mewngofnodwch gyda'ch dull gwreiddiol, yna cysylltwch y darparwr hwn o osodiadau eich cyfrif.",
+      "user.error.passwordPolicy": "Nid yw'r cyfrinair yn bodloni'r gofynion diogelwch.",
+      "user.error.tooManyAttempts": "Gormod o ymdrechion aflwyddiannus. Rhowch gynnig arall arni yn nes ymlaen."
     }
   },
   "da": {
@@ -932,7 +954,9 @@
       "user.error.completeNotOwned": "completeId-kontoen logger ind via OAuth; dens legitimationsoplysninger er ikke angivet her.",
       "user.error.identityRequired": "Provisionering kræver et brugernavn eller en e-mailadresse for at identificere kontoen.",
       "user.error.usernameEmailConflict": "Brugernavnet og e-mailadressen tilhører to forskellige eksisterende konti.",
-      "user.error.oauthEmailCollision": "Der findes allerede en konto til denne e-mail. Log venligst ind med din oprindelige metode, og link derefter denne udbyder fra dine kontoindstillinger."
+      "user.error.oauthEmailCollision": "Der findes allerede en konto til denne e-mail. Log venligst ind med din oprindelige metode, og link derefter denne udbyder fra dine kontoindstillinger.",
+      "user.error.passwordPolicy": "Adgangskoden opfylder ikke sikkerhedskravene.",
+      "user.error.tooManyAttempts": "For mange mislykkede forsøg. Prøv igen senere."
     }
   },
   "de": {
@@ -1010,7 +1034,9 @@
       "user.error.completeNotOwned": "Das completeId-Konto meldet sich über OAuth an; seine Anmeldeinformationen werden nicht hier bereitgestellt.",
       "user.error.identityRequired": "Für die Bereitstellung wird ein Benutzername oder eine E-Mail-Adresse zur Identifizierung des Kontos benötigt.",
       "user.error.usernameEmailConflict": "Der Benutzername und die E-Mail-Adresse gehören zu zwei verschiedenen bestehenden Konten.",
-      "user.error.oauthEmailCollision": "Für diese E-Mail-Adresse existiert bereits ein Konto. Bitte melden Sie sich mit Ihrer gewohnten Methode an und verknüpfen Sie diesen Anbieter anschließend in Ihren Kontoeinstellungen."
+      "user.error.oauthEmailCollision": "Für diese E-Mail-Adresse existiert bereits ein Konto. Bitte melden Sie sich mit Ihrer gewohnten Methode an und verknüpfen Sie diesen Anbieter anschließend in Ihren Kontoeinstellungen.",
+      "user.error.passwordPolicy": "Das Passwort erfüllt nicht die Sicherheitsanforderungen.",
+      "user.error.tooManyAttempts": "Zu viele Fehlversuche. Bitte versuchen Sie es später erneut."
     }
   },
   "el": {
@@ -1088,7 +1114,9 @@
       "user.error.completeNotOwned": "Ο λογαριασμός completeId συνδέεται μέσω OAuth. Τα διαπιστευτήριά του δεν παρέχονται εδώ.",
       "user.error.identityRequired": "Η παροχή απαιτεί ένα όνομα χρήστη ή μια διεύθυνση ηλεκτρονικού ταχυδρομείου για την αναγνώριση του λογαριασμού.",
       "user.error.usernameEmailConflict": "Το όνομα χρήστη και το email ανήκουν σε δύο διαφορετικούς υπάρχοντες λογαριασμούς.",
-      "user.error.oauthEmailCollision": "Υπάρχει ήδη λογαριασμός για αυτό το μήνυμα ηλεκτρονικού ταχυδρομείου. Συνδεθείτε με την αρχική σας μέθοδο και, στη συνέχεια, συνδέστε αυτόν τον πάροχο από τις ρυθμίσεις του λογαριασμού σας."
+      "user.error.oauthEmailCollision": "Υπάρχει ήδη λογαριασμός για αυτό το μήνυμα ηλεκτρονικού ταχυδρομείου. Συνδεθείτε με την αρχική σας μέθοδο και, στη συνέχεια, συνδέστε αυτόν τον πάροχο από τις ρυθμίσεις του λογαριασμού σας.",
+      "user.error.passwordPolicy": "Ο κωδικός πρόσβασης δεν πληροί τις απαιτήσεις ασφαλείας.",
+      "user.error.tooManyAttempts": "Πάρα πολλές αποτυχημένες προσπάθειες. Δοκιμάστε ξανά αργότερα."
     }
   },
   "en": {
@@ -1153,6 +1181,8 @@
       "user.error.unauthorized": "Unauthorized",
       "user.error.passwordTooLong": "Password must be at most {{max}} characters",
       "user.error.passwordTooShort": "Password must be at least {{min}} characters",
+      "user.error.passwordPolicy": "Password does not meet security requirements.",
+      "user.error.tooManyAttempts": "Too many failed attempts. Try again later.",
       "user.error.tooManyRequests": "Too many attempts. Please wait and try again.",
       "user.error.webhookUnauthorized": "Unauthorized payment notification",
       "user.error.credentialsNested": "This login endpoint reads credentials at the top level, but this body nests them under {{envelope}}. Set loginEndpoint to the route that unwraps this envelope, or use createRequestHandler with mapRequest to unwrap req.body[{{envelope}}] before handlers.logIn.",
@@ -1244,7 +1274,9 @@
       "user.error.completeNotOwned": "La cuenta completeId inicia sesión a través de OAuth; sus credenciales no se proporcionan aquí.",
       "user.error.identityRequired": "Para el aprovisionamiento se necesita un nombre de usuario o un correo electrónico para identificar la cuenta.",
       "user.error.usernameEmailConflict": "El nombre de usuario y el correo electrónico pertenecen a dos cuentas existentes diferentes.",
-      "user.error.oauthEmailCollision": "Ya existe una cuenta asociada a este correo electrónico. Inicie sesión con su método de inicio de sesión original y, a continuación, vincule este proveedor desde la configuración de su cuenta."
+      "user.error.oauthEmailCollision": "Ya existe una cuenta asociada a este correo electrónico. Inicie sesión con su método de inicio de sesión original y, a continuación, vincule este proveedor desde la configuración de su cuenta.",
+      "user.error.passwordPolicy": "La contraseña no cumple con los requisitos de seguridad.",
+      "user.error.tooManyAttempts": "Demasiados intentos fallidos. Inténtalo de nuevo más tarde."
     }
   },
   "et": {
@@ -1322,7 +1354,9 @@
       "user.error.completeNotOwned": "completeId konto logib sisse OAuthi kaudu; selle volitusi siin ei eraldata.",
       "user.error.identityRequired": "Konto tuvastamiseks on vaja kasutajanime või e-posti aadressi.",
       "user.error.usernameEmailConflict": "Kasutajanimi ja e-posti aadress kuuluvad kahele erinevale olemasolevale kontole.",
-      "user.error.oauthEmailCollision": "Selle e-posti aadressi jaoks on juba konto olemas. Palun logige sisse oma algse meetodiga ja seejärel linkige see pakkuja oma konto seadetes."
+      "user.error.oauthEmailCollision": "Selle e-posti aadressi jaoks on juba konto olemas. Palun logige sisse oma algse meetodiga ja seejärel linkige see pakkuja oma konto seadetes.",
+      "user.error.passwordPolicy": "Parool ei vasta turvanõuetele.",
+      "user.error.tooManyAttempts": "Liiga palju ebaõnnestunud katseid. Proovi hiljem uuesti."
     }
   },
   "eu": {
@@ -1400,7 +1434,9 @@
       "user.error.completeNotOwned": "completeId kontuak OAuth bidez hasten du saioa; bere kredentzialak ez dira hemen ematen.",
       "user.error.identityRequired": "Hornidurak erabiltzaile-izen edo helbide elektroniko bat behar du kontua identifikatzeko.",
       "user.error.usernameEmailConflict": "Erabiltzaile-izena eta helbide elektronikoa bi kontu desberdinei dagozkie.",
-      "user.error.oauthEmailCollision": "Badago kontu bat posta elektroniko honetarako. Hasi saioa zure jatorrizko metodoarekin eta lotu hornitzaile hau zure kontuaren ezarpenetatik."
+      "user.error.oauthEmailCollision": "Badago kontu bat posta elektroniko honetarako. Hasi saioa zure jatorrizko metodoarekin eta lotu hornitzaile hau zure kontuaren ezarpenetatik.",
+      "user.error.passwordPolicy": "Pasahitzak ez ditu segurtasun-eskakizunak betetzen.",
+      "user.error.tooManyAttempts": "Saiakera huts gehiegi egin dira. Saiatu berriro geroago."
     }
   },
   "fa": {
@@ -1478,7 +1514,9 @@
       "user.error.completeNotOwned": "حساب completeId از طریق OAuth وارد سیستم می‌شود؛ اعتبارنامه‌های آن در اینجا ارائه نشده است.",
       "user.error.identityRequired": "تأمین منابع برای شناسایی حساب به یک نام کاربری یا ایمیل نیاز دارد.",
       "user.error.usernameEmailConflict": "نام کاربری و ایمیل متعلق به دو حساب کاربری مختلف هستند.",
-      "user.error.oauthEmailCollision": "یک حساب کاربری از قبل برای این ایمیل وجود دارد. لطفاً با روش اصلی خود وارد شوید، سپس این ارائه دهنده را از تنظیمات حساب خود پیوند دهید."
+      "user.error.oauthEmailCollision": "یک حساب کاربری از قبل برای این ایمیل وجود دارد. لطفاً با روش اصلی خود وارد شوید، سپس این ارائه دهنده را از تنظیمات حساب خود پیوند دهید.",
+      "user.error.passwordPolicy": "رمز عبور الزامات امنیتی را برآورده نمی‌کند.",
+      "user.error.tooManyAttempts": "تلاش‌های ناموفق زیادی انجام شده. بعداً دوباره امتحان کنید."
     }
   },
   "fi": {
@@ -1556,7 +1594,9 @@
       "user.error.completeNotOwned": "CompleteId-tili kirjautuu sisään OAuthin kautta; sen tunnistetietoja ei valmistella tässä.",
       "user.error.identityRequired": "Käyttöönotto vaatii käyttäjätunnuksen tai sähköpostiosoitteen tilin tunnistamiseksi.",
       "user.error.usernameEmailConflict": "Käyttäjätunnus ja sähköpostiosoite kuuluvat kahdelle eri olemassa olevalle tilille.",
-      "user.error.oauthEmailCollision": "Tälle sähköpostiosoitteelle on jo tili. Kirjaudu sisään alkuperäisellä menetelmälläsi ja linkitä sitten tämä palveluntarjoaja tilisi asetuksista."
+      "user.error.oauthEmailCollision": "Tälle sähköpostiosoitteelle on jo tili. Kirjaudu sisään alkuperäisellä menetelmälläsi ja linkitä sitten tämä palveluntarjoaja tilisi asetuksista.",
+      "user.error.passwordPolicy": "Salasana ei täytä turvallisuusvaatimuksia.",
+      "user.error.tooManyAttempts": "Liian monta epäonnistunutta yritystä. Yritä myöhemmin uudelleen."
     }
   },
   "fil": {
@@ -1634,7 +1674,9 @@
       "user.error.completeNotOwned": "Nagsa-sign in ang completeId account sa pamamagitan ng OAuth; hindi naka-provision dito ang mga credential nito.",
       "user.error.identityRequired": "Kailangan ng provisioning ng username o email para matukoy ang account.",
       "user.error.usernameEmailConflict": "Ang username at ang email ay pagmamay-ari ng dalawang magkaibang umiiral na account.",
-      "user.error.oauthEmailCollision": "Mayroon nang account para sa email na ito. Mangyaring mag-sign in gamit ang iyong orihinal na paraan, pagkatapos ay i-link ang provider na ito mula sa mga setting ng iyong account."
+      "user.error.oauthEmailCollision": "Mayroon nang account para sa email na ito. Mangyaring mag-sign in gamit ang iyong orihinal na paraan, pagkatapos ay i-link ang provider na ito mula sa mga setting ng iyong account.",
+      "user.error.passwordPolicy": "Hindi natutugunan ng password ang mga kinakailangan sa seguridad.",
+      "user.error.tooManyAttempts": "Napakaraming nabigong pagtatangka. Subukan muli mamaya."
     }
   },
   "fr": {
@@ -1712,7 +1754,9 @@
       "user.error.completeNotOwned": "Le compte completeId se connecte via OAuth ; ses identifiants ne sont pas fournis ici.",
       "user.error.identityRequired": "Le provisionnement nécessite un nom d'utilisateur ou une adresse e-mail pour identifier le compte.",
       "user.error.usernameEmailConflict": "Le nom d'utilisateur et l'adresse e-mail appartiennent à deux comptes existants différents.",
-      "user.error.oauthEmailCollision": "Un compte existe déjà pour cette adresse e-mail. Veuillez vous connecter avec votre méthode habituelle, puis associer ce fournisseur dans les paramètres de votre compte."
+      "user.error.oauthEmailCollision": "Un compte existe déjà pour cette adresse e-mail. Veuillez vous connecter avec votre méthode habituelle, puis associer ce fournisseur dans les paramètres de votre compte.",
+      "user.error.passwordPolicy": "Le mot de passe ne répond pas aux exigences de sécurité.",
+      "user.error.tooManyAttempts": "Trop de tentatives infructueuses. Veuillez réessayer plus tard."
     }
   },
   "ga": {
@@ -1790,7 +1834,9 @@
       "user.error.completeNotOwned": "Síníonn an cuntas completeId isteach trí OAuth; níl a chuid dintiúir curtha ar fáil anseo.",
       "user.error.identityRequired": "Teastaíonn ainm úsáideora nó ríomhphost chun an cuntas a aithint le haghaidh soláthair.",
       "user.error.usernameEmailConflict": "Baineann an t-ainm úsáideora agus an ríomhphost le dhá chuntas éagsúla atá ann cheana féin.",
-      "user.error.oauthEmailCollision": "Tá cuntas ann cheana féin don ríomhphost seo. Sínigh isteach le do mhodh bunaidh, agus ansin nasc an soláthraí seo ó shocruithe do chuntais."
+      "user.error.oauthEmailCollision": "Tá cuntas ann cheana féin don ríomhphost seo. Sínigh isteach le do mhodh bunaidh, agus ansin nasc an soláthraí seo ó shocruithe do chuntais.",
+      "user.error.passwordPolicy": "Ní chomhlíonann an focal faire na ceanglais slándála.",
+      "user.error.tooManyAttempts": "An iomarca iarrachtaí teipthe. Déan iarracht eile ar ball."
     }
   },
   "gl": {
@@ -1868,7 +1914,9 @@
       "user.error.completeNotOwned": "A conta completeId inicia sesión a través de OAuth; as súas credenciais non se fornecen aquí.",
       "user.error.identityRequired": "O aprovisionamento require un nome de usuario ou un correo electrónico para identificar a conta.",
       "user.error.usernameEmailConflict": "O nome de usuario e o correo electrónico pertencen a dúas contas existentes diferentes.",
-      "user.error.oauthEmailCollision": "Xa existe unha conta para este correo electrónico. Inicia sesión co teu método orixinal e, a seguir, vincula este provedor desde a configuración da túa conta."
+      "user.error.oauthEmailCollision": "Xa existe unha conta para este correo electrónico. Inicia sesión co teu método orixinal e, a seguir, vincula este provedor desde a configuración da túa conta.",
+      "user.error.passwordPolicy": "O contrasinal non cumpre os requisitos de seguranza.",
+      "user.error.tooManyAttempts": "Demasiados intentos fallidos. Téntao de novo máis tarde."
     }
   },
   "gu": {
@@ -1946,7 +1994,9 @@
       "user.error.completeNotOwned": "completeId એકાઉન્ટ OAuth દ્વારા સાઇન ઇન કરે છે; તેના ઓળખપત્રો અહીં પૂરા પાડવામાં આવ્યા નથી.",
       "user.error.identityRequired": "એકાઉન્ટ ઓળખવા માટે પ્રોવિઝનિંગને વપરાશકર્તાનામ અથવા ઇમેઇલની જરૂર છે.",
       "user.error.usernameEmailConflict": "વપરાશકર્તા નામ અને ઇમેઇલ બે અલગ અલગ હાલના એકાઉન્ટ્સના છે.",
-      "user.error.oauthEmailCollision": "આ ઇમેઇલ માટે પહેલેથી જ એક એકાઉન્ટ અસ્તિત્વમાં છે. કૃપા કરીને તમારી મૂળ પદ્ધતિથી સાઇન ઇન કરો, પછી તમારા એકાઉન્ટ સેટિંગ્સમાંથી આ પ્રદાતાને લિંક કરો."
+      "user.error.oauthEmailCollision": "આ ઇમેઇલ માટે પહેલેથી જ એક એકાઉન્ટ અસ્તિત્વમાં છે. કૃપા કરીને તમારી મૂળ પદ્ધતિથી સાઇન ઇન કરો, પછી તમારા એકાઉન્ટ સેટિંગ્સમાંથી આ પ્રદાતાને લિંક કરો.",
+      "user.error.passwordPolicy": "પાસવર્ડ સુરક્ષા આવશ્યકતાઓને પૂર્ણ કરતો નથી.",
+      "user.error.tooManyAttempts": "ઘણા બધા નિષ્ફળ પ્રયાસો. પછીથી ફરી પ્રયાસ કરો."
     }
   },
   "ha": {
@@ -2024,7 +2074,9 @@
       "user.error.completeNotOwned": "Asusun cikakken Id yana shiga ta hanyar OAuth; ba a bayar da takardun shaidarsa a nan ba.",
       "user.error.identityRequired": "Samar da kayayyaki yana buƙatar sunan mai amfani ko imel don gano asusun.",
       "user.error.usernameEmailConflict": "Sunan mai amfani da imel ɗin suna cikin asusun guda biyu daban-daban da ke akwai.",
-      "user.error.oauthEmailCollision": "Akwai asusu na wannan imel ɗin. Da fatan za a shiga da hanyarka ta asali, sannan a haɗa wannan mai bada sabis ɗin daga saitunan asusunka."
+      "user.error.oauthEmailCollision": "Akwai asusu na wannan imel ɗin. Da fatan za a shiga da hanyarka ta asali, sannan a haɗa wannan mai bada sabis ɗin daga saitunan asusunka.",
+      "user.error.passwordPolicy": "Kalmar sirri ba ta cika buƙatun tsaro ba.",
+      "user.error.tooManyAttempts": "Gwaje-gwaje da yawa sun gaza. Gwada kuma daga baya."
     }
   },
   "he": {
@@ -2102,7 +2154,9 @@
       "user.error.completeNotOwned": "חשבון completeId מתחבר דרך OAuth; פרטי הכניסה שלו אינם מוגדרים כאן.",
       "user.error.identityRequired": "ניהול חשבונות דורש שם משתמש או כתובת דוא\"ל כדי לזהות את החשבון.",
       "user.error.usernameEmailConflict": "שם המשתמש והאימייל שייכים לשני חשבונות קיימים שונים.",
-      "user.error.oauthEmailCollision": "כבר קיים חשבון עבור כתובת דוא\"ל זו. אנא התחבר באמצעות השיטה המקורית שלך, ולאחר מכן קשר ספק זה מהגדרות החשבון שלך."
+      "user.error.oauthEmailCollision": "כבר קיים חשבון עבור כתובת דוא\"ל זו. אנא התחבר באמצעות השיטה המקורית שלך, ולאחר מכן קשר ספק זה מהגדרות החשבון שלך.",
+      "user.error.passwordPolicy": "הסיסמה אינה עומדת בדרישות האבטחה.",
+      "user.error.tooManyAttempts": "יותר מדי ניסיונות כושלים. נסה שוב מאוחר יותר."
     }
   },
   "hi": {
@@ -2180,7 +2234,9 @@
       "user.error.completeNotOwned": "completeId खाता OAuth के माध्यम से साइन इन करता है; इसके क्रेडेंशियल यहां प्रदान नहीं किए जाते हैं।",
       "user.error.identityRequired": "खाता खोलने के लिए उपयोगकर्ता नाम या ईमेल की आवश्यकता होती है ताकि खाते की पहचान की जा सके।",
       "user.error.usernameEmailConflict": "यह यूजरनेम और ईमेल दो अलग-अलग मौजूदा खातों से संबंधित हैं।",
-      "user.error.oauthEmailCollision": "इस ईमेल पते से पहले से ही एक खाता मौजूद है। कृपया अपने पुराने ईमेल पते से लॉग इन करें, फिर अपने खाता सेटिंग से इस सेवा प्रदाता को लिंक करें।"
+      "user.error.oauthEmailCollision": "इस ईमेल पते से पहले से ही एक खाता मौजूद है। कृपया अपने पुराने ईमेल पते से लॉग इन करें, फिर अपने खाता सेटिंग से इस सेवा प्रदाता को लिंक करें।",
+      "user.error.passwordPolicy": "पासवर्ड सुरक्षा आवश्यकताओं को पूरा नहीं करता है।",
+      "user.error.tooManyAttempts": "बहुत बार असफल प्रयास किए। कृपया बाद में पुनः प्रयास करें।"
     }
   },
   "hr": {
@@ -2258,7 +2314,9 @@
       "user.error.completeNotOwned": "Račun completeId prijavljuje se putem OAuth-a; njegovi vjerodajnici nisu ovdje dodijeljeni.",
       "user.error.identityRequired": "Za dodjelu je potrebno korisničko ime ili e-pošta za identifikaciju računa.",
       "user.error.usernameEmailConflict": "Korisničko ime i e-pošta pripadaju dvama različitim postojećim računima.",
-      "user.error.oauthEmailCollision": "Već postoji račun za ovu e-adresu. Prijavite se izvornom metodom, a zatim povežite ovog pružatelja usluga iz postavki računa."
+      "user.error.oauthEmailCollision": "Već postoji račun za ovu e-adresu. Prijavite se izvornom metodom, a zatim povežite ovog pružatelja usluga iz postavki računa.",
+      "user.error.passwordPolicy": "Lozinka ne zadovoljava sigurnosne zahtjeve.",
+      "user.error.tooManyAttempts": "Previše neuspjelih pokušaja. Pokušajte ponovno kasnije."
     }
   },
   "hu": {
@@ -2336,7 +2394,9 @@
       "user.error.completeNotOwned": "A completeId fiók OAuth-on keresztül jelentkezik be; a hitelesítő adatai itt nincsenek kiépítve.",
       "user.error.identityRequired": "A fiók azonosításához felhasználónévre vagy e-mail címre van szükség.",
       "user.error.usernameEmailConflict": "A felhasználónév és az e-mail cím két különböző, meglévő fiókhoz tartozik.",
-      "user.error.oauthEmailCollision": "Már létezik egy fiók ehhez az e-mail címhez. Kérjük, jelentkezzen be az eredeti módszerével, majd kapcsolja össze ezt a szolgáltatót a fiókbeállításaiban."
+      "user.error.oauthEmailCollision": "Már létezik egy fiók ehhez az e-mail címhez. Kérjük, jelentkezzen be az eredeti módszerével, majd kapcsolja össze ezt a szolgáltatót a fiókbeállításaiban.",
+      "user.error.passwordPolicy": "A jelszó nem felel meg a biztonsági követelményeknek.",
+      "user.error.tooManyAttempts": "Túl sok sikertelen kísérlet. Próbáld újra később."
     }
   },
   "hy": {
@@ -2414,7 +2474,9 @@
       "user.error.completeNotOwned": "CompleteId հաշիվը մուտք է գործում OAuth-ի միջոցով. նրա մուտքային տվյալները այստեղ չեն տրամադրվում։",
       "user.error.identityRequired": "Հաշիվը նույնականացնելու համար մատակարարմանը անհրաժեշտ է օգտատիրոջ անուն կամ էլ․ հասցե։",
       "user.error.usernameEmailConflict": "Օգտատիրոջ անունը և էլ․ հասցեն պատկանում են երկու տարբեր առկա հաշիվների։",
-      "user.error.oauthEmailCollision": "Այս էլ. փոստի համար հաշիվ արդեն գոյություն ունի: Մուտք գործեք ձեր սկզբնական եղանակով, այնուհետև կապեք այս մատակարարին ձեր հաշվի կարգավորումներից:"
+      "user.error.oauthEmailCollision": "Այս էլ. փոստի համար հաշիվ արդեն գոյություն ունի: Մուտք գործեք ձեր սկզբնական եղանակով, այնուհետև կապեք այս մատակարարին ձեր հաշվի կարգավորումներից:",
+      "user.error.passwordPolicy": "Գաղտնաբառը չի համապատասխանում անվտանգության պահանջներին։",
+      "user.error.tooManyAttempts": "Չափազանց շատ անհաջող փորձեր։ Փորձեք կրկին ավելի ուշ։"
     }
   },
   "id": {
@@ -2492,7 +2554,9 @@
       "user.error.completeNotOwned": "Akun completeId masuk melalui OAuth; kredensialnya tidak disediakan di sini.",
       "user.error.identityRequired": "Proses penyediaan akun memerlukan nama pengguna atau alamat email untuk mengidentifikasi akun tersebut.",
       "user.error.usernameEmailConflict": "Nama pengguna dan email tersebut milik dua akun yang berbeda dan sudah ada.",
-      "user.error.oauthEmailCollision": "Akun untuk email ini sudah ada. Silakan masuk menggunakan metode pembayaran awal Anda, lalu tautkan penyedia ini dari pengaturan akun Anda."
+      "user.error.oauthEmailCollision": "Akun untuk email ini sudah ada. Silakan masuk menggunakan metode pembayaran awal Anda, lalu tautkan penyedia ini dari pengaturan akun Anda.",
+      "user.error.passwordPolicy": "Kata sandi tidak memenuhi persyaratan keamanan.",
+      "user.error.tooManyAttempts": "Terlalu banyak percobaan gagal. Coba lagi nanti."
     }
   },
   "ig": {
@@ -2570,7 +2634,9 @@
       "user.error.completeNotOwned": "Akaụntụ Id zuru oke na-abanye site na OAuth; e tinyeghị asambodo ya ebe a.",
       "user.error.identityRequired": "Inye ihe chọrọ aha njirimara ma ọ bụ email iji chọpụta akaụntụ ahụ.",
       "user.error.usernameEmailConflict": "Aha njirimara na ozi-e ahụ dị n'akaụntụ abụọ dị adị.",
-      "user.error.oauthEmailCollision": "Akaụntụ dịlarị maka ozi-e a. Biko banye na ụzọ mbụ gị, wee jikọọ onye na-enye ọrụ a na ntọala akaụntụ gị."
+      "user.error.oauthEmailCollision": "Akaụntụ dịlarị maka ozi-e a. Biko banye na ụzọ mbụ gị, wee jikọọ onye na-enye ọrụ a na ntọala akaụntụ gị.",
+      "user.error.passwordPolicy": "Paswọọdụ anaghị emezu ihe achọrọ maka nchekwa.",
+      "user.error.tooManyAttempts": "Mgbalị ndị dara ada nke ukwuu. Nwaa ọzọ ma emechaa."
     }
   },
   "is": {
@@ -2648,7 +2714,9 @@
       "user.error.completeNotOwned": "completeId reikningurinn skráir sig inn í gegnum OAuth; innskráningarupplýsingar hans eru ekki gefnar hér.",
       "user.error.identityRequired": "Til að úthluta þarf notandanafn eða netfang til að bera kennsl á reikninginn.",
       "user.error.usernameEmailConflict": "Notandanafnið og netfangið tilheyra tveimur mismunandi núverandi reikningum.",
-      "user.error.oauthEmailCollision": "Aðgangur er þegar til staðar fyrir þetta netfang. Vinsamlegast skráðu þig inn með upprunalegu aðferðinni þinni og tengdu síðan þennan þjónustuaðila úr stillingum reikningsins."
+      "user.error.oauthEmailCollision": "Aðgangur er þegar til staðar fyrir þetta netfang. Vinsamlegast skráðu þig inn með upprunalegu aðferðinni þinni og tengdu síðan þennan þjónustuaðila úr stillingum reikningsins.",
+      "user.error.passwordPolicy": "Lykilorðið uppfyllir ekki öryggiskröfur.",
+      "user.error.tooManyAttempts": "Of margar misheppnaðar tilraunir. Reyndu aftur síðar."
     }
   },
   "it": {
@@ -2726,7 +2794,9 @@
       "user.error.completeNotOwned": "L'account completeId effettua l'accesso tramite OAuth; le sue credenziali non vengono fornite qui.",
       "user.error.identityRequired": "Per effettuare il provisioning è necessario un nome utente o un indirizzo email per identificare l'account.",
       "user.error.usernameEmailConflict": "Il nome utente e l'indirizzo email appartengono a due account diversi già esistenti.",
-      "user.error.oauthEmailCollision": "Esiste già un account per questo indirizzo email. Accedi con il tuo metodo di accesso abituale, quindi collega questo provider dalle impostazioni del tuo account."
+      "user.error.oauthEmailCollision": "Esiste già un account per questo indirizzo email. Accedi con il tuo metodo di accesso abituale, quindi collega questo provider dalle impostazioni del tuo account.",
+      "user.error.passwordPolicy": "La password non soddisfa i requisiti di sicurezza.",
+      "user.error.tooManyAttempts": "Troppi tentativi falliti. Riprova più tardi."
     }
   },
   "ja": {
@@ -2804,7 +2874,9 @@
       "user.error.completeNotOwned": "completeIdアカウントはOAuth経由でサインインします。その認証情報はここでは提供されません。",
       "user.error.identityRequired": "プロビジョニングには、アカウントを識別するためのユーザー名またはメールアドレスが必要です。",
       "user.error.usernameEmailConflict": "ユーザー名とメールアドレスは、それぞれ別の既存のアカウントに属しています。",
-      "user.error.oauthEmailCollision": "このメールアドレスには既にアカウントが存在します。元のログイン方法でログイン後、アカウント設定からこのプロバイダをリンクしてください。"
+      "user.error.oauthEmailCollision": "このメールアドレスには既にアカウントが存在します。元のログイン方法でログイン後、アカウント設定からこのプロバイダをリンクしてください。",
+      "user.error.passwordPolicy": "パスワードがセキュリティ要件を満たしていません。",
+      "user.error.tooManyAttempts": "試行回数が多すぎます。後でもう一度お試しください。"
     }
   },
   "ka": {
@@ -2882,7 +2954,9 @@
       "user.error.completeNotOwned": "completeId ანგარიში OAuth-ის მეშვეობით შედის სისტემაში; მისი ავტორიზაციის მონაცემები აქ არ არის მოცემული.",
       "user.error.identityRequired": "ანგარიშის იდენტიფიცირებისთვის, პროგრამირებისთვის საჭიროა მომხმარებლის სახელი ან ელ. ფოსტა.",
       "user.error.usernameEmailConflict": "მომხმარებლის სახელი და ელ. ფოსტა ორ სხვადასხვა არსებულ ანგარიშს ეკუთვნის.",
-      "user.error.oauthEmailCollision": "ამ ელფოსტისთვის ანგარიში უკვე არსებობს. გთხოვთ, შეხვიდეთ სისტემაში თქვენი საწყისი მეთოდით, შემდეგ კი დააკავშიროთ ეს პროვაიდერი თქვენი ანგარიშის პარამეტრებიდან."
+      "user.error.oauthEmailCollision": "ამ ელფოსტისთვის ანგარიში უკვე არსებობს. გთხოვთ, შეხვიდეთ სისტემაში თქვენი საწყისი მეთოდით, შემდეგ კი დააკავშიროთ ეს პროვაიდერი თქვენი ანგარიშის პარამეტრებიდან.",
+      "user.error.passwordPolicy": "პაროლი არ აკმაყოფილებს უსაფრთხოების მოთხოვნებს.",
+      "user.error.tooManyAttempts": "ძალიან ბევრი წარუმატებელი მცდელობა იყო. სცადეთ მოგვიანებით."
     }
   },
   "kk": {
@@ -2960,7 +3034,9 @@
       "user.error.completeNotOwned": "completeId тіркелгісі OAuth арқылы кіреді; оның тіркелгі деректері мұнда берілмеген.",
       "user.error.identityRequired": "Тіркелгіні анықтау үшін пайдаланушы аты немесе электрондық пошта қажет.",
       "user.error.usernameEmailConflict": "Пайдаланушы аты мен электрондық пошта екі түрлі қолданыстағы тіркелгіге тиесілі.",
-      "user.error.oauthEmailCollision": "Бұл электрондық пошта үшін тіркелгі бұрыннан бар. Бастапқы әдісіңізбен кіріңіз, содан кейін тіркелгі параметрлерінен осы провайдерді байланыстырыңыз."
+      "user.error.oauthEmailCollision": "Бұл электрондық пошта үшін тіркелгі бұрыннан бар. Бастапқы әдісіңізбен кіріңіз, содан кейін тіркелгі параметрлерінен осы провайдерді байланыстырыңыз.",
+      "user.error.passwordPolicy": "Құпия сөз қауіпсіздік талаптарына сай келмейді.",
+      "user.error.tooManyAttempts": "Тым көп сәтсіз әрекеттер жасалды. Кейінірек қайталап көріңіз."
     }
   },
   "km": {
@@ -3038,7 +3114,9 @@
       "user.error.completeNotOwned": "គណនី completeId ចូលតាមរយៈ OAuth; ព័ត៌មានសម្គាល់របស់វាមិនត្រូវបានផ្តល់ជូននៅទីនេះទេ។",
       "user.error.identityRequired": "ការផ្តល់ត្រូវការឈ្មោះអ្នកប្រើប្រាស់ ឬអ៊ីមែល ដើម្បីកំណត់អត្តសញ្ញាណគណនី។",
       "user.error.usernameEmailConflict": "ឈ្មោះ​អ្នកប្រើប្រាស់ និង​អ៊ីមែល​នេះ​ជា​របស់​គណនី​ពីរ​ផ្សេង​គ្នា​ដែល​មាន​ស្រាប់។",
-      "user.error.oauthEmailCollision": "មានគណនីមួយរួចហើយសម្រាប់អ៊ីមែលនេះ។ សូមចូលដោយប្រើវិធីសាស្ត្រដើមរបស់អ្នក បន្ទាប់មកភ្ជាប់អ្នកផ្តល់សេវានេះពីការកំណត់គណនីរបស់អ្នក។"
+      "user.error.oauthEmailCollision": "មានគណនីមួយរួចហើយសម្រាប់អ៊ីមែលនេះ។ សូមចូលដោយប្រើវិធីសាស្ត្រដើមរបស់អ្នក បន្ទាប់មកភ្ជាប់អ្នកផ្តល់សេវានេះពីការកំណត់គណនីរបស់អ្នក។",
+      "user.error.passwordPolicy": "ពាក្យសម្ងាត់មិនបំពេញតាមតម្រូវការសុវត្ថិភាពទេ។",
+      "user.error.tooManyAttempts": "ការប៉ុនប៉ងបរាជ័យច្រើនពេក។ សូមព្យាយាមម្តងទៀតនៅពេលក្រោយ។"
     }
   },
   "kn": {
@@ -3116,7 +3194,9 @@
       "user.error.completeNotOwned": "ಕಂಪ್ಲೀಟ್ ಐಡಿ ಖಾತೆಯು OAuth ಮೂಲಕ ಸೈನ್ ಇನ್ ಆಗುತ್ತದೆ; ಅದರ ರುಜುವಾತುಗಳನ್ನು ಇಲ್ಲಿ ಒದಗಿಸಲಾಗಿಲ್ಲ.",
       "user.error.identityRequired": "ಖಾತೆಯನ್ನು ಗುರುತಿಸಲು ಪೂರೈಕೆಗೆ ಬಳಕೆದಾರಹೆಸರು ಅಥವಾ ಇಮೇಲ್ ಅಗತ್ಯವಿದೆ.",
       "user.error.usernameEmailConflict": "ಬಳಕೆದಾರಹೆಸರು ಮತ್ತು ಇಮೇಲ್ ಎರಡು ವಿಭಿನ್ನ ಅಸ್ತಿತ್ವದಲ್ಲಿರುವ ಖಾತೆಗಳಿಗೆ ಸೇರಿವೆ.",
-      "user.error.oauthEmailCollision": "ಈ ಇಮೇಲ್‌ಗಾಗಿ ಈಗಾಗಲೇ ಒಂದು ಖಾತೆ ಅಸ್ತಿತ್ವದಲ್ಲಿದೆ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ಮೂಲ ವಿಧಾನದೊಂದಿಗೆ ಸೈನ್ ಇನ್ ಮಾಡಿ, ನಂತರ ನಿಮ್ಮ ಖಾತೆ ಸೆಟ್ಟಿಂಗ್‌ಗಳಿಂದ ಈ ಪೂರೈಕೆದಾರರನ್ನು ಲಿಂಕ್ ಮಾಡಿ."
+      "user.error.oauthEmailCollision": "ಈ ಇಮೇಲ್‌ಗಾಗಿ ಈಗಾಗಲೇ ಒಂದು ಖಾತೆ ಅಸ್ತಿತ್ವದಲ್ಲಿದೆ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ಮೂಲ ವಿಧಾನದೊಂದಿಗೆ ಸೈನ್ ಇನ್ ಮಾಡಿ, ನಂತರ ನಿಮ್ಮ ಖಾತೆ ಸೆಟ್ಟಿಂಗ್‌ಗಳಿಂದ ಈ ಪೂರೈಕೆದಾರರನ್ನು ಲಿಂಕ್ ಮಾಡಿ.",
+      "user.error.passwordPolicy": "ಪಾಸ್‌ವರ್ಡ್ ಭದ್ರತಾ ಅವಶ್ಯಕತೆಗಳನ್ನು ಪೂರೈಸುವುದಿಲ್ಲ.",
+      "user.error.tooManyAttempts": "ಹಲವಾರು ವಿಫಲ ಪ್ರಯತ್ನಗಳು. ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
     }
   },
   "ko": {
@@ -3194,7 +3274,9 @@
       "user.error.completeNotOwned": "completeId 계정은 OAuth를 통해 로그인하며, 해당 계정의 자격 증명은 여기에 제공되지 않습니다.",
       "user.error.identityRequired": "계정을 생성하려면 계정을 식별하기 위한 사용자 이름 또는 이메일 주소가 필요합니다.",
       "user.error.usernameEmailConflict": "해당 사용자 이름과 이메일 주소는 서로 다른 기존 계정에 속합니다.",
-      "user.error.oauthEmailCollision": "이미 해당 이메일 주소로 계정이 존재합니다. 기존에 사용하시던 방법으로 로그인하신 후, 계정 설정에서 해당 제공업체를 연결해 주세요."
+      "user.error.oauthEmailCollision": "이미 해당 이메일 주소로 계정이 존재합니다. 기존에 사용하시던 방법으로 로그인하신 후, 계정 설정에서 해당 제공업체를 연결해 주세요.",
+      "user.error.passwordPolicy": "비밀번호가 보안 요구 사항을 충족하지 않습니다.",
+      "user.error.tooManyAttempts": "너무 많은 시도 실패가 있었습니다. 나중에 다시 시도해 주세요."
     }
   },
   "ky": {
@@ -3272,7 +3354,9 @@
       "user.error.completeNotOwned": "completeId аккаунту OAuth аркылуу кирет; анын грамоталары бул жерде берилген эмес.",
       "user.error.identityRequired": "Аккаунтту аныктоо үчүн камсыздоого колдонуучунун аты же электрондук почта дареги керек.",
       "user.error.usernameEmailConflict": "Колдонуучу аты жана электрондук почта эки башка учурдагы аккаунтка таандык.",
-      "user.error.oauthEmailCollision": "Бул электрондук почта үчүн аккаунт мурунтан эле бар. Баштапкы ыкмаңыз менен кирип, андан кийин аккаунтуңуздун жөндөөлөрүнөн бул провайдерди байланыштырыңыз."
+      "user.error.oauthEmailCollision": "Бул электрондук почта үчүн аккаунт мурунтан эле бар. Баштапкы ыкмаңыз менен кирип, андан кийин аккаунтуңуздун жөндөөлөрүнөн бул провайдерди байланыштырыңыз.",
+      "user.error.passwordPolicy": "Сырсөз коопсуздук талаптарына жооп бербейт.",
+      "user.error.tooManyAttempts": "Өтө көп ийгиликсиз аракеттер болду. Кийинчерээк кайра аракет кылыңыз."
     }
   },
   "lo": {
@@ -3350,7 +3434,9 @@
       "user.error.completeNotOwned": "ບັນຊີ completeId ເຂົ້າສູ່ລະບົບຜ່ານ OAuth; ຂໍ້ມູນປະຈຳຕົວຂອງມັນບໍ່ໄດ້ຖືກຈັດສັນຢູ່ທີ່ນີ້.",
       "user.error.identityRequired": "ການຈັດສັນຕ້ອງການຊື່ຜູ້ໃຊ້ ຫຼື ອີເມວເພື່ອລະບຸບັນຊີ.",
       "user.error.usernameEmailConflict": "ຊື່ຜູ້ໃຊ້ ແລະ ອີເມວເປັນຂອງສອງບັນຊີທີ່ມີຢູ່ແລ້ວທີ່ແຕກຕ່າງກັນ.",
-      "user.error.oauthEmailCollision": "ມີບັນຊີສຳລັບອີເມວນີ້ຢູ່ແລ້ວ. ກະລຸນາເຂົ້າສູ່ລະບົບດ້ວຍວິທີການເດີມຂອງທ່ານ, ຈາກນັ້ນເຊື່ອມຕໍ່ຜູ້ໃຫ້ບໍລິການນີ້ຈາກການຕັ້ງຄ່າບັນຊີຂອງທ່ານ."
+      "user.error.oauthEmailCollision": "ມີບັນຊີສຳລັບອີເມວນີ້ຢູ່ແລ້ວ. ກະລຸນາເຂົ້າສູ່ລະບົບດ້ວຍວິທີການເດີມຂອງທ່ານ, ຈາກນັ້ນເຊື່ອມຕໍ່ຜູ້ໃຫ້ບໍລິການນີ້ຈາກການຕັ້ງຄ່າບັນຊີຂອງທ່ານ.",
+      "user.error.passwordPolicy": "ລະຫັດຜ່ານບໍ່ຕອບສະໜອງຄວາມຕ້ອງການດ້ານຄວາມປອດໄພ.",
+      "user.error.tooManyAttempts": "ພະຍາຍາມບໍ່ສຳເລັດຫຼາຍຄັ້ງເກີນໄປ. ລອງໃໝ່ໃນພາຍຫຼັງ."
     }
   },
   "lt": {
@@ -3428,7 +3514,9 @@
       "user.error.completeNotOwned": "„completeId“ paskyra prisijungia per „OAuth“; jos prisijungimo duomenys čia nepateikiami.",
       "user.error.identityRequired": "Paskyros identifikavimui reikalingas vartotojo vardas arba el. pašto adresas.",
       "user.error.usernameEmailConflict": "Vartotojo vardas ir el. pašto adresas priklauso dviem skirtingoms esamoms paskyroms.",
-      "user.error.oauthEmailCollision": "Šiam el. pašto adresui jau yra sukurta paskyra. Prisijunkite naudodami pradinį metodą, tada paskyros nustatymuose susiekite šį teikėją."
+      "user.error.oauthEmailCollision": "Šiam el. pašto adresui jau yra sukurta paskyra. Prisijunkite naudodami pradinį metodą, tada paskyros nustatymuose susiekite šį teikėją.",
+      "user.error.passwordPolicy": "Slaptažodis neatitinka saugumo reikalavimų.",
+      "user.error.tooManyAttempts": "Per daug nesėkmingų bandymų. Bandykite dar kartą vėliau."
     }
   },
   "lv": {
@@ -3506,7 +3594,9 @@
       "user.error.completeNotOwned": "“completeId” konts piesakās, izmantojot OAuth; tā akreditācijas dati šeit netiek nodrošināti.",
       "user.error.identityRequired": "Nodrošināšanai ir nepieciešams lietotājvārds vai e-pasts, lai identificētu kontu.",
       "user.error.usernameEmailConflict": "Lietotājvārds un e-pasts pieder diviem dažādiem esošiem kontiem.",
-      "user.error.oauthEmailCollision": "Šim e-pastam jau pastāv konts. Lūdzu, piesakieties, izmantojot sākotnējo metodi, un pēc tam konta iestatījumos saistiet šo pakalpojumu sniedzēju."
+      "user.error.oauthEmailCollision": "Šim e-pastam jau pastāv konts. Lūdzu, piesakieties, izmantojot sākotnējo metodi, un pēc tam konta iestatījumos saistiet šo pakalpojumu sniedzēju.",
+      "user.error.passwordPolicy": "Parole neatbilst drošības prasībām.",
+      "user.error.tooManyAttempts": "Pārāk daudz neveiksmīgu mēģinājumu. Mēģiniet vēlreiz vēlāk."
     }
   },
   "mk": {
@@ -3584,7 +3674,9 @@
       "user.error.completeNotOwned": "Сметката completeId се најавува преку OAuth; нејзините акредитиви не се наведени тука.",
       "user.error.identityRequired": "За обезбедување е потребно корисничко име или е-пошта за да се идентификува сметката.",
       "user.error.usernameEmailConflict": "Корисничкото име и е-поштата припаѓаат на две различни постоечки сметки.",
-      "user.error.oauthEmailCollision": "Веќе постои сметка за оваа е-пошта. Најавете се со вашиот оригинален метод, а потоа поврзете го овој провајдер од поставките на вашата сметка."
+      "user.error.oauthEmailCollision": "Веќе постои сметка за оваа е-пошта. Најавете се со вашиот оригинален метод, а потоа поврзете го овој провајдер од поставките на вашата сметка.",
+      "user.error.passwordPolicy": "Лозинката не ги исполнува безбедносните барања.",
+      "user.error.tooManyAttempts": "Премногу неуспешни обиди. Обидете се повторно подоцна."
     }
   },
   "ml": {
@@ -3662,7 +3754,9 @@
       "user.error.completeNotOwned": "completeId അക്കൗണ്ട് OAuth വഴിയാണ് സൈൻ ഇൻ ചെയ്യുന്നത്; അതിന്റെ ക്രെഡൻഷ്യലുകൾ ഇവിടെ പ്രൊവിഷൻ ചെയ്തിട്ടില്ല.",
       "user.error.identityRequired": "അക്കൗണ്ട് തിരിച്ചറിയാൻ പ്രൊവിഷനിംഗിന് ഒരു ഉപയോക്തൃനാമമോ ഇമെയിലോ ആവശ്യമാണ്.",
       "user.error.usernameEmailConflict": "ഉപയോക്തൃനാമവും ഇമെയിലും നിലവിലുള്ള രണ്ട് വ്യത്യസ്ത അക്കൗണ്ടുകളുടേതാണ്.",
-      "user.error.oauthEmailCollision": "ഈ ഇമെയിലിനായി ഇതിനകം ഒരു അക്കൗണ്ട് നിലവിലുണ്ട്. നിങ്ങളുടെ യഥാർത്ഥ രീതി ഉപയോഗിച്ച് സൈൻ ഇൻ ചെയ്യുക, തുടർന്ന് നിങ്ങളുടെ അക്കൗണ്ട് ക്രമീകരണങ്ങളിൽ നിന്ന് ഈ ദാതാവിനെ ലിങ്ക് ചെയ്യുക."
+      "user.error.oauthEmailCollision": "ഈ ഇമെയിലിനായി ഇതിനകം ഒരു അക്കൗണ്ട് നിലവിലുണ്ട്. നിങ്ങളുടെ യഥാർത്ഥ രീതി ഉപയോഗിച്ച് സൈൻ ഇൻ ചെയ്യുക, തുടർന്ന് നിങ്ങളുടെ അക്കൗണ്ട് ക്രമീകരണങ്ങളിൽ നിന്ന് ഈ ദാതാവിനെ ലിങ്ക് ചെയ്യുക.",
+      "user.error.passwordPolicy": "പാസ്‌വേഡ് സുരക്ഷാ ആവശ്യകതകൾ പാലിക്കുന്നില്ല.",
+      "user.error.tooManyAttempts": "വളരെയധികം പരാജയപ്പെട്ട ശ്രമങ്ങൾ. പിന്നീട് വീണ്ടും ശ്രമിക്കുക."
     }
   },
   "mn": {
@@ -3740,7 +3834,9 @@
       "user.error.completeNotOwned": "completeId бүртгэл нь OAuth-ээр нэвтэрдэг; түүний итгэмжлэлийг энд оруулаагүй болно.",
       "user.error.identityRequired": "Хангамжид бүртгэлийг тодорхойлохын тулд хэрэглэгчийн нэр эсвэл имэйл шаардлагатай.",
       "user.error.usernameEmailConflict": "Хэрэглэгчийн нэр болон имэйл нь хоёр өөр одоо байгаа бүртгэлд хамаарна.",
-      "user.error.oauthEmailCollision": "Энэ имэйлд бүртгэл аль хэдийн байна. Анхны аргаар нэвтэрч ороод, дараа нь бүртгэлийн тохиргооноосоо энэ үйлчилгээ үзүүлэгчийг холбоно уу."
+      "user.error.oauthEmailCollision": "Энэ имэйлд бүртгэл аль хэдийн байна. Анхны аргаар нэвтэрч ороод, дараа нь бүртгэлийн тохиргооноосоо энэ үйлчилгээ үзүүлэгчийг холбоно уу.",
+      "user.error.passwordPolicy": "Нууц үг аюулгүй байдлын шаардлагыг хангахгүй байна.",
+      "user.error.tooManyAttempts": "Хэт олон оролдлого амжилтгүй боллоо. Дараа дахин оролдоно уу."
     }
   },
   "mr": {
@@ -3818,7 +3914,9 @@
       "user.error.completeNotOwned": "completeId खाते OAuth द्वारे साइन इन करते; त्याची क्रेडेन्शियल्स येथे प्रदान केली जात नाहीत.",
       "user.error.identityRequired": "खाते ओळखण्यासाठी प्रोव्हिजनिंगला वापरकर्तानाव किंवा ईमेलची आवश्यकता असते.",
       "user.error.usernameEmailConflict": "वापरकर्त्याचे नाव आणि ईमेल हे दोन वेगवेगळ्या, आधीपासून अस्तित्वात असलेल्या खात्यांचे आहेत.",
-      "user.error.oauthEmailCollision": "या ईमेलसाठी आधीच एक खाते अस्तित्वात आहे. कृपया तुमच्या मूळ पद्धतीद्वारे साइन इन करा, त्यानंतर तुमच्या खाते सेटिंग्जमधून हा प्रदाता लिंक करा."
+      "user.error.oauthEmailCollision": "या ईमेलसाठी आधीच एक खाते अस्तित्वात आहे. कृपया तुमच्या मूळ पद्धतीद्वारे साइन इन करा, त्यानंतर तुमच्या खाते सेटिंग्जमधून हा प्रदाता लिंक करा.",
+      "user.error.passwordPolicy": "पासवर्ड सुरक्षा निकष पूर्ण करत नाही.",
+      "user.error.tooManyAttempts": "खूप जास्त प्रयत्न अयशस्वी झाले आहेत. कृपया नंतर पुन्हा प्रयत्न करा."
     }
   },
   "ms": {
@@ -3896,7 +3994,9 @@
       "user.error.completeNotOwned": "Akaun completeId log masuk melalui OAuth; kelayakannya tidak diperuntukkan di sini.",
       "user.error.identityRequired": "Peruntukan memerlukan nama pengguna atau e-mel untuk mengenal pasti akaun tersebut.",
       "user.error.usernameEmailConflict": "Nama pengguna dan e-mel tersebut dimiliki oleh dua akaun sedia ada yang berbeza.",
-      "user.error.oauthEmailCollision": "Akaun telah wujud untuk e-mel ini. Sila log masuk dengan kaedah asal anda, kemudian pautkan pembekal ini daripada tetapan akaun anda."
+      "user.error.oauthEmailCollision": "Akaun telah wujud untuk e-mel ini. Sila log masuk dengan kaedah asal anda, kemudian pautkan pembekal ini daripada tetapan akaun anda.",
+      "user.error.passwordPolicy": "Kata laluan tidak memenuhi keperluan keselamatan.",
+      "user.error.tooManyAttempts": "Terlalu banyak percubaan yang gagal. Cuba lagi nanti."
     }
   },
   "mt": {
@@ -3974,7 +4074,9 @@
       "user.error.completeNotOwned": "Il-kont completeId jilloggja permezz ta' OAuth; il-kredenzjali tiegħu mhumiex ipprovduti hawn.",
       "user.error.identityRequired": "Il-provvediment jeħtieġ isem tal-utent jew indirizz elettroniku biex jiġi identifikat il-kont.",
       "user.error.usernameEmailConflict": "L-isem tal-utent u l-email jappartjenu għal żewġ kontijiet eżistenti differenti.",
-      "user.error.oauthEmailCollision": "Diġà jeżisti kont għal din l-email. Jekk jogħġbok idħol bil-metodu oriġinali tiegħek, imbagħad waħħal dan il-fornitur mis-settings tal-kont tiegħek."
+      "user.error.oauthEmailCollision": "Diġà jeżisti kont għal din l-email. Jekk jogħġbok idħol bil-metodu oriġinali tiegħek, imbagħad waħħal dan il-fornitur mis-settings tal-kont tiegħek.",
+      "user.error.passwordPolicy": "Il-password ma tissodisfax ir-rekwiżiti tas-sigurtà.",
+      "user.error.tooManyAttempts": "Wisq tentattivi falluti. Erġa' pprova aktar tard."
     }
   },
   "my": {
@@ -4052,7 +4154,9 @@
       "user.error.completeNotOwned": "completeId အကောင့်သည် OAuth မှတစ်ဆင့် လက်မှတ်ထိုးဝင်သည်။ ၎င်း၏ အထောက်အထားများကို ဤနေရာတွင် ပံ့ပိုးပေးမထားပါ။",
       "user.error.identityRequired": "အကောင့်ကို ခွဲခြားသတ်မှတ်ရန်အတွက် ပံ့ပိုးပေးခြင်းသည် အသုံးပြုသူအမည် သို့မဟုတ် အီးမေးလ်တစ်ခု လိုအပ်သည်။",
       "user.error.usernameEmailConflict": "အသုံးပြုသူအမည်နှင့် အီးမေးလ်သည် ရှိပြီးသားအကောင့်နှစ်ခုနှင့် သက်ဆိုင်ပါသည်။",
-      "user.error.oauthEmailCollision": "ဤအီးမေးလ်အတွက် အကောင့်တစ်ခု ရှိပြီးသားဖြစ်သည်။ သင်၏ မူရင်းနည်းလမ်းဖြင့် အကောင့်ဝင်ပါ၊ ထို့နောက် သင်၏အကောင့်ဆက်တင်များမှ ဤဝန်ဆောင်မှုပေးသူကို လင့်ခ်ချိတ်ပါ။"
+      "user.error.oauthEmailCollision": "ဤအီးမေးလ်အတွက် အကောင့်တစ်ခု ရှိပြီးသားဖြစ်သည်။ သင်၏ မူရင်းနည်းလမ်းဖြင့် အကောင့်ဝင်ပါ၊ ထို့နောက် သင်၏အကောင့်ဆက်တင်များမှ ဤဝန်ဆောင်မှုပေးသူကို လင့်ခ်ချိတ်ပါ။",
+      "user.error.passwordPolicy": "စကားဝှက်သည် လုံခြုံရေးလိုအပ်ချက်များနှင့် မကိုက်ညီပါ။",
+      "user.error.tooManyAttempts": "မအောင်မြင်သော ကြိုးပမ်းမှုများစွာ လွန်ကဲနေပါသည်။ နောက်မှ ထပ်မံကြိုးစားပါ။"
     }
   },
   "nb": {
@@ -4130,7 +4234,9 @@
       "user.error.completeNotOwned": "completeId-kontoen logger seg på via OAuth; legitimasjonene er ikke oppgitt her.",
       "user.error.identityRequired": "Provisionering krever et brukernavn eller en e-postadresse for å identifisere kontoen.",
       "user.error.usernameEmailConflict": "Brukernavnet og e-postadressen tilhører to forskjellige eksisterende kontoer.",
-      "user.error.oauthEmailCollision": "Det finnes allerede en konto for denne e-postadressen. Logg inn med den opprinnelige metoden din, og koble deretter til denne leverandøren fra kontoinnstillingene dine."
+      "user.error.oauthEmailCollision": "Det finnes allerede en konto for denne e-postadressen. Logg inn med den opprinnelige metoden din, og koble deretter til denne leverandøren fra kontoinnstillingene dine.",
+      "user.error.passwordPolicy": "Passordet oppfyller ikke sikkerhetskravene.",
+      "user.error.tooManyAttempts": "For mange mislykkede forsøk. Prøv igjen senere."
     }
   },
   "ne": {
@@ -4208,7 +4314,9 @@
       "user.error.completeNotOwned": "completeId खाताले OAuth मार्फत साइन इन गर्छ; यसको प्रमाणहरू यहाँ प्रावधान गरिएको छैन।",
       "user.error.identityRequired": "खाता पहिचान गर्न प्रोभिजनिङलाई प्रयोगकर्ता नाम वा इमेल चाहिन्छ।",
       "user.error.usernameEmailConflict": "प्रयोगकर्ता नाम र इमेल दुई फरक अवस्थित खाताहरूसँग सम्बन्धित छन्।",
-      "user.error.oauthEmailCollision": "यो इमेलको लागि पहिले नै एउटा खाता अवस्थित छ। कृपया आफ्नो मूल विधि प्रयोग गरी साइन इन गर्नुहोस्, त्यसपछि आफ्नो खाता सेटिङहरूबाट यो प्रदायकलाई लिङ्क गर्नुहोस्।"
+      "user.error.oauthEmailCollision": "यो इमेलको लागि पहिले नै एउटा खाता अवस्थित छ। कृपया आफ्नो मूल विधि प्रयोग गरी साइन इन गर्नुहोस्, त्यसपछि आफ्नो खाता सेटिङहरूबाट यो प्रदायकलाई लिङ्क गर्नुहोस्।",
+      "user.error.passwordPolicy": "पासवर्डले सुरक्षा आवश्यकताहरू पूरा गर्दैन।",
+      "user.error.tooManyAttempts": "धेरै असफल प्रयासहरू। पछि फेरि प्रयास गर्नुहोस्।"
     }
   },
   "nl": {
@@ -4286,7 +4394,9 @@
       "user.error.completeNotOwned": "Het completeId-account meldt zich aan via OAuth; de inloggegevens worden hier niet verstrekt.",
       "user.error.identityRequired": "Voor het aanmaken van een account is een gebruikersnaam of e-mailadres nodig ter identificatie.",
       "user.error.usernameEmailConflict": "De gebruikersnaam en het e-mailadres behoren tot twee verschillende bestaande accounts.",
-      "user.error.oauthEmailCollision": "Er bestaat al een account voor dit e-mailadres. Meld u eerst aan met uw oorspronkelijke methode en koppel vervolgens deze provider in uw accountinstellingen."
+      "user.error.oauthEmailCollision": "Er bestaat al een account voor dit e-mailadres. Meld u eerst aan met uw oorspronkelijke methode en koppel vervolgens deze provider in uw accountinstellingen.",
+      "user.error.passwordPolicy": "Het wachtwoord voldoet niet aan de beveiligingsvereisten.",
+      "user.error.tooManyAttempts": "Te veel mislukte pogingen. Probeer het later opnieuw."
     }
   },
   "pa": {
@@ -4364,7 +4474,9 @@
       "user.error.completeNotOwned": "completeId ਖਾਤਾ OAuth ਰਾਹੀਂ ਸਾਈਨ ਇਨ ਕਰਦਾ ਹੈ; ਇਸਦੇ ਪ੍ਰਮਾਣ ਪੱਤਰ ਇੱਥੇ ਪ੍ਰਦਾਨ ਨਹੀਂ ਕੀਤੇ ਗਏ ਹਨ।",
       "user.error.identityRequired": "ਪ੍ਰੋਵਿਜ਼ਨਿੰਗ ਨੂੰ ਖਾਤੇ ਦੀ ਪਛਾਣ ਕਰਨ ਲਈ ਇੱਕ ਉਪਭੋਗਤਾ ਨਾਮ ਜਾਂ ਈਮੇਲ ਦੀ ਲੋੜ ਹੁੰਦੀ ਹੈ।",
       "user.error.usernameEmailConflict": "ਯੂਜ਼ਰਨੇਮ ਅਤੇ ਈਮੇਲ ਦੋ ਵੱਖ-ਵੱਖ ਮੌਜੂਦਾ ਖਾਤਿਆਂ ਨਾਲ ਸਬੰਧਤ ਹਨ।",
-      "user.error.oauthEmailCollision": "ਇਸ ਈਮੇਲ ਲਈ ਪਹਿਲਾਂ ਹੀ ਇੱਕ ਖਾਤਾ ਮੌਜੂਦ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਆਪਣੇ ਮੂਲ ਢੰਗ ਨਾਲ ਸਾਈਨ ਇਨ ਕਰੋ, ਫਿਰ ਆਪਣੀਆਂ ਖਾਤਾ ਸੈਟਿੰਗਾਂ ਤੋਂ ਇਸ ਪ੍ਰਦਾਤਾ ਨੂੰ ਲਿੰਕ ਕਰੋ।"
+      "user.error.oauthEmailCollision": "ਇਸ ਈਮੇਲ ਲਈ ਪਹਿਲਾਂ ਹੀ ਇੱਕ ਖਾਤਾ ਮੌਜੂਦ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਆਪਣੇ ਮੂਲ ਢੰਗ ਨਾਲ ਸਾਈਨ ਇਨ ਕਰੋ, ਫਿਰ ਆਪਣੀਆਂ ਖਾਤਾ ਸੈਟਿੰਗਾਂ ਤੋਂ ਇਸ ਪ੍ਰਦਾਤਾ ਨੂੰ ਲਿੰਕ ਕਰੋ।",
+      "user.error.passwordPolicy": "ਪਾਸਵਰਡ ਸੁਰੱਖਿਆ ਜ਼ਰੂਰਤਾਂ ਨੂੰ ਪੂਰਾ ਨਹੀਂ ਕਰਦਾ।",
+      "user.error.tooManyAttempts": "ਬਹੁਤ ਸਾਰੀਆਂ ਅਸਫਲ ਕੋਸ਼ਿਸ਼ਾਂ। ਬਾਅਦ ਵਿੱਚ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।"
     }
   },
   "pl": {
@@ -4442,7 +4554,9 @@
       "user.error.completeNotOwned": "Konto completeId loguje się za pomocą protokołu OAuth. Jego dane uwierzytelniające nie są tutaj udostępniane.",
       "user.error.identityRequired": "Do utworzenia konta potrzebna jest nazwa użytkownika lub adres e-mail w celu jego identyfikacji.",
       "user.error.usernameEmailConflict": "Nazwa użytkownika i adres e-mail należą do dwóch różnych kont.",
-      "user.error.oauthEmailCollision": "Konto dla tego adresu e-mail już istnieje. Zaloguj się przy użyciu pierwotnej metody, a następnie połącz tego dostawcę w ustawieniach konta."
+      "user.error.oauthEmailCollision": "Konto dla tego adresu e-mail już istnieje. Zaloguj się przy użyciu pierwotnej metody, a następnie połącz tego dostawcę w ustawieniach konta.",
+      "user.error.passwordPolicy": "Hasło nie spełnia wymogów bezpieczeństwa.",
+      "user.error.tooManyAttempts": "Zbyt wiele nieudanych prób. Spróbuj ponownie później."
     }
   },
   "pt": {
@@ -4520,7 +4634,9 @@
       "user.error.completeNotOwned": "A conta completeId faz login por meio do OAuth; suas credenciais não são fornecidas aqui.",
       "user.error.identityRequired": "O provisionamento requer um nome de usuário ou um endereço de e-mail para identificar a conta.",
       "user.error.usernameEmailConflict": "O nome de usuário e o e-mail pertencem a duas contas diferentes já existentes.",
-      "user.error.oauthEmailCollision": "Já existe uma conta associada a este e-mail. Faça login com seu método de pagamento original e, em seguida, vincule este provedor nas configurações da sua conta."
+      "user.error.oauthEmailCollision": "Já existe uma conta associada a este e-mail. Faça login com seu método de pagamento original e, em seguida, vincule este provedor nas configurações da sua conta.",
+      "user.error.passwordPolicy": "A senha não atende aos requisitos de segurança.",
+      "user.error.tooManyAttempts": "Muitas tentativas falharam. Tente novamente mais tarde."
     }
   },
   "ro": {
@@ -4598,7 +4714,9 @@
       "user.error.completeNotOwned": "Contul completeId se conectează prin OAuth; acreditările sale nu sunt furnizate aici.",
       "user.error.identityRequired": "Provisionarea necesită un nume de utilizator sau o adresă de e-mail pentru a identifica contul.",
       "user.error.usernameEmailConflict": "Numele de utilizator și adresa de e-mail aparțin a două conturi existente diferite.",
-      "user.error.oauthEmailCollision": "Există deja un cont pentru această adresă de e-mail. Vă rugăm să vă conectați cu metoda originală, apoi să conectați acest furnizor din setările contului."
+      "user.error.oauthEmailCollision": "Există deja un cont pentru această adresă de e-mail. Vă rugăm să vă conectați cu metoda originală, apoi să conectați acest furnizor din setările contului.",
+      "user.error.passwordPolicy": "Parola nu îndeplinește cerințele de securitate.",
+      "user.error.tooManyAttempts": "Prea multe încercări eșuate. Încercați din nou mai târziu."
     }
   },
   "ru": {
@@ -4676,7 +4794,9 @@
       "user.error.completeNotOwned": "Учетная запись completeId входит в систему через OAuth; ее учетные данные здесь не предоставляются.",
       "user.error.identityRequired": "Для идентификации учетной записи при создании учетной записи требуется имя пользователя или адрес электронной почты.",
       "user.error.usernameEmailConflict": "Имя пользователя и адрес электронной почты принадлежат двум разным существующим учетным записям.",
-      "user.error.oauthEmailCollision": "Для этого адреса электронной почты уже существует учетная запись. Пожалуйста, войдите в систему, используя первоначальный способ, а затем свяжите этот почтовый сервис в настройках своей учетной записи."
+      "user.error.oauthEmailCollision": "Для этого адреса электронной почты уже существует учетная запись. Пожалуйста, войдите в систему, используя первоначальный способ, а затем свяжите этот почтовый сервис в настройках своей учетной записи.",
+      "user.error.passwordPolicy": "Пароль не соответствует требованиям безопасности.",
+      "user.error.tooManyAttempts": "Слишком много неудачных попыток. Попробуйте позже."
     }
   },
   "si": {
@@ -4754,7 +4874,9 @@
       "user.error.completeNotOwned": "completeId ගිණුම OAuth හරහා පුරනය වේ; එහි අක්තපත්‍ර මෙහි සපයා නොමැත.",
       "user.error.identityRequired": "ගිණුම හඳුනා ගැනීමට ප්‍රතිපාදනයට පරිශීලක නාමයක් හෝ විද්‍යුත් තැපෑලක් අවශ්‍ය වේ.",
       "user.error.usernameEmailConflict": "පරිශීලක නාමය සහ විද්‍යුත් තැපෑල පවතින වෙනස් ගිණුම් දෙකකට අයත් වේ.",
-      "user.error.oauthEmailCollision": "මෙම විද්‍යුත් තැපෑල සඳහා දැනටමත් ගිණුමක් පවතී. කරුණාකර ඔබගේ මුල් ක්‍රමය සමඟ පුරනය වී, පසුව ඔබගේ ගිණුම් සැකසුම් වලින් මෙම සැපයුම්කරු සම්බන්ධ කරන්න."
+      "user.error.oauthEmailCollision": "මෙම විද්‍යුත් තැපෑල සඳහා දැනටමත් ගිණුමක් පවතී. කරුණාකර ඔබගේ මුල් ක්‍රමය සමඟ පුරනය වී, පසුව ඔබගේ ගිණුම් සැකසුම් වලින් මෙම සැපයුම්කරු සම්බන්ධ කරන්න.",
+      "user.error.passwordPolicy": "මුරපදය ආරක්ෂක අවශ්‍යතා සපුරාලන්නේ නැත.",
+      "user.error.tooManyAttempts": "අසාර්ථක උත්සාහයන් බොහෝය. පසුව නැවත උත්සාහ කරන්න."
     }
   },
   "sk": {
@@ -4832,7 +4954,9 @@
       "user.error.completeNotOwned": "Účet completeId sa prihlasuje cez OAuth; jeho poverenia tu nie sú poskytované.",
       "user.error.identityRequired": "Na identifikáciu účtu je potrebné používateľské meno alebo e-mail.",
       "user.error.usernameEmailConflict": "Používateľské meno a e-mail patria k dvom rôznym existujúcim účtom.",
-      "user.error.oauthEmailCollision": "Pre tento e-mail už existuje účet. Prihláste sa pôvodným spôsobom a potom prepojte tohto poskytovateľa v nastaveniach účtu."
+      "user.error.oauthEmailCollision": "Pre tento e-mail už existuje účet. Prihláste sa pôvodným spôsobom a potom prepojte tohto poskytovateľa v nastaveniach účtu.",
+      "user.error.passwordPolicy": "Heslo nespĺňa bezpečnostné požiadavky.",
+      "user.error.tooManyAttempts": "Príliš veľa neúspešných pokusov. Skúste to znova neskôr."
     }
   },
   "sl": {
@@ -4910,7 +5034,9 @@
       "user.error.completeNotOwned": "Račun completeId se prijavi prek OAuth; njegove poverilnice tukaj niso omogočene.",
       "user.error.identityRequired": "Za omogočanje uporabe je potrebno uporabniško ime ali e-poštni naslov za identifikacijo računa.",
       "user.error.usernameEmailConflict": "Uporabniško ime in e-poštni naslov pripadata dvema različnima obstoječima računoma.",
-      "user.error.oauthEmailCollision": "Za ta e-poštni naslov že obstaja račun. Prijavite se s prvotno metodo in nato v nastavitvah računa povežite tega ponudnika."
+      "user.error.oauthEmailCollision": "Za ta e-poštni naslov že obstaja račun. Prijavite se s prvotno metodo in nato v nastavitvah računa povežite tega ponudnika.",
+      "user.error.passwordPolicy": "Geslo ne izpolnjuje varnostnih zahtev.",
+      "user.error.tooManyAttempts": "Preveč neuspelih poskusov. Poskusite znova pozneje."
     }
   },
   "sq": {
@@ -4988,7 +5114,9 @@
       "user.error.completeNotOwned": "Llogaria completeId identifikohet përmes OAuth; kredencialet e saj nuk jepen këtu.",
       "user.error.identityRequired": "Përgatitja kërkon një emër përdoruesi ose një email për të identifikuar llogarinë.",
       "user.error.usernameEmailConflict": "Emri i përdoruesit dhe emaili i përkasin dy llogarive të ndryshme ekzistuese.",
-      "user.error.oauthEmailCollision": "Një llogari ekziston tashmë për këtë email. Ju lutemi identifikoheni me metodën tuaj origjinale dhe më pas lidhni këtë ofrues nga cilësimet e llogarisë suaj."
+      "user.error.oauthEmailCollision": "Një llogari ekziston tashmë për këtë email. Ju lutemi identifikoheni me metodën tuaj origjinale dhe më pas lidhni këtë ofrues nga cilësimet e llogarisë suaj.",
+      "user.error.passwordPolicy": "Fjalëkalimi nuk i plotëson kërkesat e sigurisë.",
+      "user.error.tooManyAttempts": "Shumë përpjekje të dështuara. Provo përsëri më vonë."
     }
   },
   "sr": {
@@ -5066,7 +5194,9 @@
       "user.error.completeNotOwned": "Налог completeId се пријављује путем OAuth-а; његови акредитиви нису овде обезбеђени.",
       "user.error.identityRequired": "За обезбеђивање је потребно корисничко име или имејл адреса да би се идентификовао налог.",
       "user.error.usernameEmailConflict": "Корисничко име и имејл припадају два различита постојећа налога.",
-      "user.error.oauthEmailCollision": "Већ постоји налог за ову имејл адресу. Пријавите се оригиналним методом, а затим повежите овог добављача из подешавања налога."
+      "user.error.oauthEmailCollision": "Већ постоји налог за ову имејл адресу. Пријавите се оригиналним методом, а затим повежите овог добављача из подешавања налога.",
+      "user.error.passwordPolicy": "Лозинка не испуњава безбедносне захтеве.",
+      "user.error.tooManyAttempts": "Превише неуспелих покушаја. Покушајте поново касније."
     }
   },
   "sv": {
@@ -5144,7 +5274,9 @@
       "user.error.completeNotOwned": "completeId-kontot loggar in via OAuth; dess inloggningsuppgifter tillhandahålls inte här.",
       "user.error.identityRequired": "Provisionering kräver ett användarnamn eller en e-postadress för att identifiera kontot.",
       "user.error.usernameEmailConflict": "Användarnamnet och e-postadressen tillhör två olika befintliga konton.",
-      "user.error.oauthEmailCollision": "Det finns redan ett konto för den här e-postadressen. Logga in med din ursprungliga metod och länka sedan den här leverantören från dina kontoinställningar."
+      "user.error.oauthEmailCollision": "Det finns redan ett konto för den här e-postadressen. Logga in med din ursprungliga metod och länka sedan den här leverantören från dina kontoinställningar.",
+      "user.error.passwordPolicy": "Lösenordet uppfyller inte säkerhetskraven.",
+      "user.error.tooManyAttempts": "För många misslyckade försök. Försök igen senare."
     }
   },
   "sw": {
@@ -5222,7 +5354,9 @@
       "user.error.completeNotOwned": "Akaunti kamili ya Id huingia kupitia OAuth; sifa zake hazijatolewa hapa.",
       "user.error.identityRequired": "Utoaji unahitaji jina la mtumiaji au barua pepe ili kutambua akaunti.",
       "user.error.usernameEmailConflict": "Jina la mtumiaji na barua pepe ni mali ya akaunti mbili tofauti zilizopo.",
-      "user.error.oauthEmailCollision": "Akaunti tayari ipo kwa barua pepe hii. Tafadhali ingia kwa kutumia njia yako ya asili, kisha unganisha mtoa huduma huyu kutoka kwa mipangilio ya akaunti yako."
+      "user.error.oauthEmailCollision": "Akaunti tayari ipo kwa barua pepe hii. Tafadhali ingia kwa kutumia njia yako ya asili, kisha unganisha mtoa huduma huyu kutoka kwa mipangilio ya akaunti yako.",
+      "user.error.passwordPolicy": "Nenosiri halitimizi mahitaji ya usalama.",
+      "user.error.tooManyAttempts": "Majaribio mengi sana yaliyoshindwa. Jaribu tena baadaye."
     }
   },
   "ta": {
@@ -5300,7 +5434,9 @@
       "user.error.completeNotOwned": "completeId கணக்கு OAuth வழியாக உள்நுழைகிறது; அதன் நற்சான்றுகள் இங்கு வழங்கப்படவில்லை.",
       "user.error.identityRequired": "கணக்கை அடையாளம் காண, வழங்குவதற்கு ஒரு பயனர்பெயர் அல்லது மின்னஞ்சல் தேவைப்படுகிறது.",
       "user.error.usernameEmailConflict": "பயனர்பெயரும் மின்னஞ்சலும் ஏற்கனவே உள்ள இரண்டு வெவ்வேறு கணக்குகளுக்கு உரியவை.",
-      "user.error.oauthEmailCollision": "இந்த மின்னஞ்சலுக்கு ஏற்கனவே ஒரு கணக்கு உள்ளது. தயவுசெய்து உங்கள் அசல் முறையைப் பயன்படுத்தி உள்நுழைந்து, பின்னர் உங்கள் கணக்கு அமைப்புகளிலிருந்து இந்த வழங்குநரை இணைக்கவும்."
+      "user.error.oauthEmailCollision": "இந்த மின்னஞ்சலுக்கு ஏற்கனவே ஒரு கணக்கு உள்ளது. தயவுசெய்து உங்கள் அசல் முறையைப் பயன்படுத்தி உள்நுழைந்து, பின்னர் உங்கள் கணக்கு அமைப்புகளிலிருந்து இந்த வழங்குநரை இணைக்கவும்.",
+      "user.error.passwordPolicy": "கடவுச்சொல் பாதுகாப்புத் தேவைகளைப் பூர்த்தி செய்யவில்லை.",
+      "user.error.tooManyAttempts": "பல முயற்சிகள் தோல்வியடைந்தன. பின்னர் மீண்டும் முயற்சிக்கவும்."
     }
   },
   "te": {
@@ -5378,7 +5514,9 @@
       "user.error.completeNotOwned": "completeId ఖాతా OAuth ద్వారా సైన్ ఇన్ చేస్తుంది; దాని ఆధారాలు ఇక్కడ అందించబడవు.",
       "user.error.identityRequired": "ఖాతాను గుర్తించడానికి ప్రొవిజనింగ్‌కు యూజర్‌నేమ్ లేదా ఇమెయిల్ అవసరం.",
       "user.error.usernameEmailConflict": "యూజర్‌నేమ్ మరియు ఇమెయిల్ రెండు వేర్వేరు ప్రస్తుత ఖాతాలకు చెందినవి.",
-      "user.error.oauthEmailCollision": "ఈ ఇమెయిల్ కోసం ఇప్పటికే ఒక ఖాతా ఉంది. దయచేసి మీ అసలు పద్ధతితో సైన్ ఇన్ చేసి, ఆపై మీ ఖాతా సెట్టింగ్‌ల నుండి ఈ ప్రొవైడర్‌ను లింక్ చేయండి."
+      "user.error.oauthEmailCollision": "ఈ ఇమెయిల్ కోసం ఇప్పటికే ఒక ఖాతా ఉంది. దయచేసి మీ అసలు పద్ధతితో సైన్ ఇన్ చేసి, ఆపై మీ ఖాతా సెట్టింగ్‌ల నుండి ఈ ప్రొవైడర్‌ను లింక్ చేయండి.",
+      "user.error.passwordPolicy": "పాస్‌వర్డ్ భద్రతా అవసరాలకు అనుగుణంగా లేదు.",
+      "user.error.tooManyAttempts": "చాలా ప్రయత్నాలు విఫలమయ్యాయి. తర్వాత మళ్ళీ ప్రయత్నించండి."
     }
   },
   "th": {
@@ -5456,7 +5594,9 @@
       "user.error.completeNotOwned": "บัญชี completeId เข้าสู่ระบบผ่าน OAuth; ข้อมูลประจำตัวของบัญชีนี้ไม่ได้ถูกกำหนดไว้ในที่นี้",
       "user.error.identityRequired": "การสร้างบัญชีจำเป็นต้องใช้ชื่อผู้ใช้หรืออีเมลเพื่อระบุบัญชี",
       "user.error.usernameEmailConflict": "ชื่อผู้ใช้และอีเมลเป็นของบัญชีที่มีอยู่สองบัญชีที่แตกต่างกัน",
-      "user.error.oauthEmailCollision": "มีบัญชีสำหรับอีเมลนี้อยู่แล้ว โปรดเข้าสู่ระบบด้วยวิธีการเดิมของคุณ จากนั้นเชื่อมโยงผู้ให้บริการนี้จากหน้าการตั้งค่าบัญชีของคุณ"
+      "user.error.oauthEmailCollision": "มีบัญชีสำหรับอีเมลนี้อยู่แล้ว โปรดเข้าสู่ระบบด้วยวิธีการเดิมของคุณ จากนั้นเชื่อมโยงผู้ให้บริการนี้จากหน้าการตั้งค่าบัญชีของคุณ",
+      "user.error.passwordPolicy": "รหัสผ่านไม่ตรงตามข้อกำหนดด้านความปลอดภัย",
+      "user.error.tooManyAttempts": "พยายามหลายครั้งเกินไปแล้ว โปรดลองใหม่อีกครั้งในภายหลัง"
     }
   },
   "tr": {
@@ -5534,7 +5674,9 @@
       "user.error.completeNotOwned": "completeId hesabı OAuth üzerinden oturum açar; kimlik bilgileri burada sağlanmaz.",
       "user.error.identityRequired": "Hesabın tanımlanması için kullanıcı adı veya e-posta adresi gereklidir.",
       "user.error.usernameEmailConflict": "Kullanıcı adı ve e-posta adresi, mevcut iki farklı hesaba aittir.",
-      "user.error.oauthEmailCollision": "Bu e-posta adresi için zaten bir hesap mevcut. Lütfen orijinal giriş yönteminizle oturum açın, ardından hesap ayarlarınızdan bu sağlayıcıyı bağlayın."
+      "user.error.oauthEmailCollision": "Bu e-posta adresi için zaten bir hesap mevcut. Lütfen orijinal giriş yönteminizle oturum açın, ardından hesap ayarlarınızdan bu sağlayıcıyı bağlayın.",
+      "user.error.passwordPolicy": "Parola güvenlik gereksinimlerini karşılamıyor.",
+      "user.error.tooManyAttempts": "Çok fazla başarısız deneme oldu. Daha sonra tekrar deneyin."
     }
   },
   "uk": {
@@ -5612,7 +5754,9 @@
       "user.error.completeNotOwned": "Обліковий запис completeId входить через OAuth; його облікові дані тут не надаються.",
       "user.error.identityRequired": "Для налаштування потрібне ім'я користувача або електронна адреса для ідентифікації облікового запису.",
       "user.error.usernameEmailConflict": "Ім'я користувача та електронна адреса належать до двох різних існуючих облікових записів.",
-      "user.error.oauthEmailCollision": "Для цієї електронної адреси вже існує обліковий запис. Будь ласка, увійдіть, використовуючи свій оригінальний метод, а потім підключіть цього постачальника послуг у налаштуваннях облікового запису."
+      "user.error.oauthEmailCollision": "Для цієї електронної адреси вже існує обліковий запис. Будь ласка, увійдіть, використовуючи свій оригінальний метод, а потім підключіть цього постачальника послуг у налаштуваннях облікового запису.",
+      "user.error.passwordPolicy": "Пароль не відповідає вимогам безпеки.",
+      "user.error.tooManyAttempts": "Забагато невдалих спроб. Спробуйте пізніше."
     }
   },
   "ur": {
@@ -5690,7 +5834,9 @@
       "user.error.completeNotOwned": "مکمل آئی ڈی اکاؤنٹ OAuth کے ذریعے سائن ان ہوتا ہے۔ اس کی اسناد یہاں فراہم نہیں کی گئی ہیں۔",
       "user.error.identityRequired": "فراہمی کو اکاؤنٹ کی شناخت کے لیے صارف نام یا ای میل کی ضرورت ہوتی ہے۔",
       "user.error.usernameEmailConflict": "صارف نام اور ای میل کا تعلق دو مختلف موجودہ اکاؤنٹس سے ہے۔",
-      "user.error.oauthEmailCollision": "اس ای میل کے لیے ایک اکاؤنٹ پہلے سے موجود ہے۔ براہ کرم اپنے اصل طریقہ سے سائن ان کریں، پھر اس فراہم کنندہ کو اپنے اکاؤنٹ کی ترتیبات سے لنک کریں۔"
+      "user.error.oauthEmailCollision": "اس ای میل کے لیے ایک اکاؤنٹ پہلے سے موجود ہے۔ براہ کرم اپنے اصل طریقہ سے سائن ان کریں، پھر اس فراہم کنندہ کو اپنے اکاؤنٹ کی ترتیبات سے لنک کریں۔",
+      "user.error.passwordPolicy": "پاس ورڈ سیکیورٹی کی ضروریات کو پورا نہیں کرتا ہے۔",
+      "user.error.tooManyAttempts": "بہت ساری ناکام کوششیں۔ بعد میں دوبارہ کوشش کریں۔"
     }
   },
   "uz": {
@@ -5768,7 +5914,9 @@
       "user.error.completeNotOwned": "completeId hisobi OAuth orqali tizimga kiradi; uning hisob ma'lumotlari bu yerda taqdim etilmaydi.",
       "user.error.identityRequired": "Hisobni aniqlash uchun foydalanuvchi nomi yoki elektron pochta manzili kerak.",
       "user.error.usernameEmailConflict": "Foydalanuvchi nomi va elektron pochta manzili ikkita mavjud hisobga tegishli.",
-      "user.error.oauthEmailCollision": "Ushbu elektron pochta uchun hisob allaqachon mavjud. Iltimos, asl usulingiz bilan tizimga kiring, so'ngra hisob sozlamalaringizdan ushbu provayderni ulang."
+      "user.error.oauthEmailCollision": "Ushbu elektron pochta uchun hisob allaqachon mavjud. Iltimos, asl usulingiz bilan tizimga kiring, so'ngra hisob sozlamalaringizdan ushbu provayderni ulang.",
+      "user.error.passwordPolicy": "Parol xavfsizlik talablariga javob bermaydi.",
+      "user.error.tooManyAttempts": "Juda ko'p muvaffaqiyatsiz urinishlar. Keyinroq qayta urinib ko'ring."
     }
   },
   "vi": {
@@ -5846,7 +5994,9 @@
       "user.error.completeNotOwned": "Tài khoản completeId đăng nhập thông qua OAuth; thông tin đăng nhập của tài khoản này không được cung cấp ở đây.",
       "user.error.identityRequired": "Quá trình cấp phép yêu cầu tên người dùng hoặc email để xác định tài khoản.",
       "user.error.usernameEmailConflict": "Tên người dùng và địa chỉ email thuộc về hai tài khoản khác nhau hiện có.",
-      "user.error.oauthEmailCollision": "Tài khoản cho địa chỉ email này đã tồn tại. Vui lòng đăng nhập bằng phương thức đăng nhập ban đầu của bạn, sau đó liên kết nhà cung cấp này từ cài đặt tài khoản."
+      "user.error.oauthEmailCollision": "Tài khoản cho địa chỉ email này đã tồn tại. Vui lòng đăng nhập bằng phương thức đăng nhập ban đầu của bạn, sau đó liên kết nhà cung cấp này từ cài đặt tài khoản.",
+      "user.error.passwordPolicy": "Mật khẩu không đáp ứng các yêu cầu bảo mật.",
+      "user.error.tooManyAttempts": "Đã có quá nhiều lần thử không thành công. Hãy thử lại sau."
     }
   },
   "yo": {
@@ -5924,7 +6074,9 @@
       "user.error.completeNotOwned": "Àkọọ́lẹ̀ Id pípé náà wọlé nípasẹ̀ OAuth; a kò pèsè àwọn ìwé ẹ̀rí rẹ̀ níbí.",
       "user.error.identityRequired": "Ìpèsè nílò orúkọ olùlò tàbí ìmeeli láti fi dá àkọọ́lẹ̀ náà mọ̀.",
       "user.error.usernameEmailConflict": "Orúkọ àti ìmeeli náà jẹ́ ti àwọn àkọọ́lẹ̀ méjì tó yàtọ̀ síra.",
-      "user.error.oauthEmailCollision": "Àkọọ́lẹ̀ kan ti wà fún ìmeeli yìí tẹ́lẹ̀. Jọ̀wọ́ wọlé pẹ̀lú ọ̀nà ìpilẹ̀ṣẹ̀ rẹ, lẹ́yìn náà so olùpèsè yìí pọ̀ láti inú àwọn ètò àkọọ́lẹ̀ rẹ."
+      "user.error.oauthEmailCollision": "Àkọọ́lẹ̀ kan ti wà fún ìmeeli yìí tẹ́lẹ̀. Jọ̀wọ́ wọlé pẹ̀lú ọ̀nà ìpilẹ̀ṣẹ̀ rẹ, lẹ́yìn náà so olùpèsè yìí pọ̀ láti inú àwọn ètò àkọọ́lẹ̀ rẹ.",
+      "user.error.passwordPolicy": "Ọ̀rọ̀ìpamọ́ kò bá àwọn ìlànà ààbò mu.",
+      "user.error.tooManyAttempts": "Àwọn ìgbìyànjú tó kùnà jù. Gbìyànjú lẹ́ẹ̀kan síi nígbà tó bá yá."
     }
   },
   "zh": {
@@ -6002,7 +6154,9 @@
       "user.error.completeNotOwned": "completeId 帐户通过 OAuth 登录；其凭据未在此处提供。",
       "user.error.identityRequired": "配置过程需要用户名或电子邮件地址来识别帐户。",
       "user.error.usernameEmailConflict": "用户名和邮箱地址属于两个不同的现有账户。",
-      "user.error.oauthEmailCollision": "此邮箱已关联一个账户。请使用您原有的登录方式登录，然后在账户设置中关联此服务商。"
+      "user.error.oauthEmailCollision": "此邮箱已关联一个账户。请使用您原有的登录方式登录，然后在账户设置中关联此服务商。",
+      "user.error.passwordPolicy": "密码不符合安全要求。",
+      "user.error.tooManyAttempts": "尝试次数过多，请稍后再试。"
     }
   },
   "zh-TW": {
@@ -6080,7 +6234,9 @@
       "user.error.completeNotOwned": "completeId 帳戶透過 OAuth 登入；其憑證未在此提供。",
       "user.error.identityRequired": "配置過程需要使用者名稱或電子郵件地址來識別帳戶。",
       "user.error.usernameEmailConflict": "使用者名稱和郵箱地址屬於兩個不同的現有帳戶。",
-      "user.error.oauthEmailCollision": "此郵箱已關聯一個帳戶。請使用您原有的登入方式登錄，然後在帳戶設定中關聯此服務提供者。"
+      "user.error.oauthEmailCollision": "此郵箱已關聯一個帳戶。請使用您原有的登入方式登錄，然後在帳戶設定中關聯此服務提供者。",
+      "user.error.passwordPolicy": "密碼不符合安全要求。",
+      "user.error.tooManyAttempts": "嘗試次數過多，請稍後再試。"
     }
   },
   "zu": {
@@ -6158,7 +6314,9 @@
       "user.error.completeNotOwned": "I-akhawunti ephelele ye-Id ingena nge-OAuth; iziqinisekiso zayo azinikezwa lapha.",
       "user.error.identityRequired": "Ukunikeza kudinga igama lomsebenzisi noma i-imeyili ukuze kuhlonzwe i-akhawunti.",
       "user.error.usernameEmailConflict": "Igama lomsebenzisi kanye ne-imeyili kungokwama-akhawunti amabili ahlukene akhona.",
-      "user.error.oauthEmailCollision": "I-akhawunti isivele ikhona yale imeyili. Sicela ungene ngemvume ngendlela yakho yokuqala, bese uxhumanisa lo mhlinzeki kusuka kuzilungiselelo ze-akhawunti yakho."
+      "user.error.oauthEmailCollision": "I-akhawunti isivele ikhona yale imeyili. Sicela ungene ngemvume ngendlela yakho yokuqala, bese uxhumanisa lo mhlinzeki kusuka kuzilungiselelo ze-akhawunti yakho.",
+      "user.error.passwordPolicy": "Iphasiwedi ayihlangabezani nezimfuneko zokuphepha.",
+      "user.error.tooManyAttempts": "Imizamo eminingi kakhulu ehlulekile. Zama futhi kamuva."
     }
   }
 }

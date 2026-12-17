@@ -3162,7 +3162,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/code-sandbox/flyio-sprites",
       "version": "1.1.2",
-      "digest": "1ae084583df858fccc54b80b67f7f0aa0230324a48dc57ee1acafc220abb6d2b",
+      "digest": "633d5c0180237e3914860c8aa0a68f1938027353b80fb738b1d747fb18d5c316",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-code-sandbox",

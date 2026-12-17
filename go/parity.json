@@ -8234,7 +8234,7 @@
     "@molecule/api-code-sandbox-flyio-sprites": {
       "group": "bonds",
       "source": "packages/api/bonds/code-sandbox/flyio-sprites",
-      "sourceSha256": "1974d858114d90209edff992d66ef36c6ca4ee60cb590f26df86503bfc04df78",
+      "sourceSha256": "0f990c41b0c7b83891915b51bdcf38074654027ed3eebf2608919335a6f1b0e5",
       "version": "1.1.2",
       "dependencies": [
         "@molecule/api-bond",
