@@ -17381,6 +17381,15 @@
         "rust/crates/project-archive-sqlite/src/dump.rs"
       ]
     },
+    "@molecule/api-project-archive-external-state-turso": {
+      "group": "bonds",
+      "source": "packages/api/bonds/project-archive-external-state/turso",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-project-archive"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-project-archive-object-storage": {
       "group": "bonds",
       "source": "packages/api/bonds/project-archive/object-storage",

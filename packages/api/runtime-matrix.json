@@ -8399,6 +8399,26 @@
         ]
       }
     },
+    "@molecule/api-project-archive-external-state-turso": {
+      "path": "packages/api/bonds/project-archive-external-state/turso",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "unsupported",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "child_process",
+          "fs",
+          "fs/promises",
+          "path"
+        ],
+        "globals": [
+          "process"
+        ]
+      }
+    },
     "@molecule/api-project-archive-object-storage": {
       "path": "packages/api/bonds/project-archive/object-storage",
       "runtimes": {

@@ -23552,6 +23552,18 @@
         "go/bonds/projectarchive/sqlite/browser_js.go"
       ]
     },
+    "@molecule/api-project-archive-external-state-turso": {
+      "group": "bonds",
+      "source": "packages/api/bonds/project-archive-external-state/turso",
+      "sourceSha256": "bea01aa3f44d1b429d9a56193663689940a432da7a98cc2041cfc2696639b2c7",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-project-archive"
+      ],
+      "status": "unported",
+      "evidence": [],
+      "implementation": []
+    },
     "@molecule/api-project-archive-object-storage": {
       "group": "bonds",
       "source": "packages/api/bonds/project-archive/object-storage",
