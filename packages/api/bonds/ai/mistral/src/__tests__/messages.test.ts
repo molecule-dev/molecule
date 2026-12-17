@@ -285,6 +285,49 @@ describe('formatMessages', () => {
       },
     ])
   })
+
+  it('replays assistant reasoning as a leading Mistral thinking chunk for plain and tool turns', () => {
+    const out = formatMessages(
+      [
+        { role: 'user', content: 'Compute 17 * 23' },
+        { role: 'assistant', content: '391', reasoning: '17 * 20 = 340, 17 * 3 = 51.' },
+        { role: 'user', content: 'Check weather' },
+        {
+          role: 'assistant',
+          reasoning: 'Call get_weather for Paris.',
+          content: [
+            { type: 'tool_use', id: 'aB3dE6gH9', name: 'get_weather', input: { city: 'Paris' } },
+          ],
+        },
+      ],
+      undefined,
+    )
+
+    expect(out).toEqual([
+      { role: 'user', content: 'Compute 17 * 23' },
+      {
+        role: 'assistant',
+        content: [
+          { type: 'thinking', thinking: [{ type: 'text', text: '17 * 20 = 340, 17 * 3 = 51.' }] },
+          { type: 'text', text: '391' },
+        ],
+      },
+      { role: 'user', content: 'Check weather' },
+      {
+        role: 'assistant',
+        content: [
+          { type: 'thinking', thinking: [{ type: 'text', text: 'Call get_weather for Paris.' }] },
+        ],
+        tool_calls: [
+          {
+            id: 'aB3dE6gH9',
+            type: 'function',
+            function: { name: 'get_weather', arguments: '{"city":"Paris"}' },
+          },
+        ],
+      },
+    ])
+  })
 })
 
 describe('buildChatBody', () => {

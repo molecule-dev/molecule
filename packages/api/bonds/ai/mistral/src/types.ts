@@ -26,6 +26,11 @@ export interface MistralConfig {
    * to `process.env.MISTRAL_BASE_URL`, then `MISTRAL_DEFAULT_BASE_URL`).
    */
   baseUrl?: string
+  /**
+   * Optional canonical-id → upstream-id map (e.g. mapping a catalog id onto a
+   * Mistral partner model id on regional endpoints). Unmapped ids pass through.
+   */
+  modelMap?: Record<string, string>
   /** Called on each rate-limited/overloaded upstream response, before any retry sleep. */
   onRateLimit?: AiRateLimitCallback
 }
@@ -34,7 +39,7 @@ export interface MistralConfig {
 export interface ProcessEnv {
   /** Mistral API key (required unless `config.apiKey` is passed). */
   MISTRAL_API_KEY: string
-  /** Default model id. Defaults to `mistral-medium-latest`. */
+  /** Default model id. Defaults to `mistral-large-4`. */
   MISTRAL_MODEL?: string
   /** Base URL override (for a proxy or gateway). Defaults to `https://api.mistral.ai/v1`. */
   MISTRAL_BASE_URL?: string

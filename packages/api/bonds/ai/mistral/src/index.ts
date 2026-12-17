@@ -50,16 +50,21 @@
  *
  * @remarks
  * Config: `MISTRAL_API_KEY` (SERVER-side only), plus optional `MISTRAL_MODEL` (default
- * `mistral-medium-latest`) and `MISTRAL_BASE_URL` (default `https://api.mistral.ai/v1` — keep
- * the `/v1` segment in an override). All three are read on every call, never at import time,
- * so bonding `provider` before secrets are resolved is safe. `createProvider({ apiKey, … })`
+ * `mistral-large-4`) and `MISTRAL_BASE_URL` (default `https://api.mistral.ai/v1` — keep
+ * the `/v1` segment in an override, e.g. `https://api.eu.mistral.ai/v1` for EU regional
+ * inference). All three are read on every call, never at import time, so bonding `provider`
+ * before secrets are resolved is safe. `createProvider({ apiKey, baseUrl, modelMap, … })`
  * overrides them per instance.
  *
  * **Mistral rejects request fields it does not define (HTTP 422).** `extraBody` is merged into
  * the request body, so its keys must be Mistral's own parameters (`response_format`, `top_p`,
- * `random_seed`, `safe_prompt`, `prompt_mode`, …). OpenAI-only names such as `stream_options`,
- * `user` or `max_completion_tokens` fail the request. For the same reason `endUserId`,
- * `serverTools` and `cacheControl` are not sent: Mistral's chat API has no field for them.
+ * `random_seed`, `safe_prompt`, `prompt_mode`, `prompt_cache_key`, …). OpenAI-only names such
+ * as `stream_options`, `user` or `max_completion_tokens` fail the request. For the same reason
+ * `endUserId` and `serverTools` are not sent: Mistral's chat API has no field for them.
+ *
+ * **Prompt caching**: setting `cacheControl` sends an opaque, stable `prompt_cache_key`
+ * derived from the conversation prefix (overridable via `extraBody.prompt_cache_key`), and
+ * cached prompt tokens are reported in `usage.cacheReadInputTokens`.
  *
  * **JSON output**: `extraBody: jsonResponseFormat()` asks for any valid JSON — the prompt must
  * also tell the model to produce JSON; `jsonResponseFormat({ name, schema })` makes the reply
@@ -70,7 +75,9 @@
  * from another provider's history (`call_…`, `toolu_…`) are rewritten to the nine letters and
  * digits Mistral requires, the same way for a call and its result; `speed: 'fast'` requests
  * Mistral's priority capacity (HTTP 403 when the account has none) and the tier that served
- * the request is reported in `usage.speed`; `thinking.effort` is sent as `reasoning_effort`.
+ * the request is reported in `usage.speed`; `thinking.effort` is sent as `reasoning_effort`,
+ * `ChatMessage.reasoning` on assistant history is replayed as a leading `thinking` chunk, and
+ * `completion_tokens_details.reasoning_tokens` is reported in `usage.reasoningOutputTokens`.
  *
  * **Attachments**: images go to vision models, PDFs (`application/pdf` documents) are read by
  * Mistral's document understanding, and audio goes to audio-capable models; a model without

@@ -970,6 +970,18 @@
     {
       "id": "glm-5",
       "replacement": "glm-5.4"
+    },
+    {
+      "id": "mistral-large-4",
+      "replacement": "mistral-large-4"
+    },
+    {
+      "id": "mistral-5-flash",
+      "replacement": "mistral-5-flash"
+    },
+    {
+      "id": "mistral-5-nano",
+      "replacement": "mistral-5-nano"
     }
   ]
 }

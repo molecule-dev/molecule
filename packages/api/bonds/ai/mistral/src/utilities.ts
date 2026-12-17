@@ -54,10 +54,13 @@ export function apiErrorEvent(): ChatEvent {
  * @returns The `error` ChatEvent to yield.
  */
 export function streamErrorEvent(detail: string): ChatEvent {
-  const message = /overload|capacity|unavailable|503|529/i.test(detail)
-    ? 'AI service is temporarily overloaded. Please try again in a moment.'
-    : /rate.?limit|429|quota/i.test(detail)
-      ? 'AI rate limit exceeded. Please try again shortly.'
-      : 'AI service error. Please try again.'
+  const message =
+    /insufficient.?balance|credit.?balance|billing|\b402\b|\b230[08]\b|\b2314\b/i.test(detail)
+      ? 'AI service is unavailable — provider credit balance too low.'
+      : /overload|capacity|unavailable|503|529/i.test(detail)
+        ? 'AI service is temporarily overloaded. Please try again in a moment.'
+        : /rate.?limit|429|quota/i.test(detail)
+          ? 'AI rate limit exceeded. Please try again shortly.'
+          : 'AI service error. Please try again.'
   return { type: 'error', message, errorKey: 'ai.error.apiError' }
 }

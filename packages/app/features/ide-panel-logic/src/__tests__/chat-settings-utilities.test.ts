@@ -290,9 +290,9 @@ describe('parseChatProjectSettings', () => {
     // MODEL_REGION_FLAGS is the closed set of regions the picker knows.
     expect(
       parseChatProjectSettings({
-        modelRegions: { a: 'us', b: 'cn', c: 'eu', d: 7 },
+        modelRegions: { a: 'us', b: 'cn', c: 'eu', d: 'xx', e: 7 },
       }),
-    ).toEqual({ modelRegions: { a: 'us', b: 'cn' } })
+    ).toEqual({ modelRegions: { a: 'us', b: 'cn', c: 'eu' } })
     expect(parseChatProjectSettings({ modelRegions: {} })).toEqual({ modelRegions: {} })
     expect(parseChatProjectSettings({ modelRegions: ['us'] })).toEqual({})
   })

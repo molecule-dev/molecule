@@ -54,13 +54,18 @@ const count = (value: unknown): number =>
 function toTokenUsage(usage: unknown): TokenUsage {
   const reported = isRecord(usage) ? usage : {}
   const details = isRecord(reported.prompt_tokens_details) ? reported.prompt_tokens_details : {}
+  const completionDetails = isRecord(reported.completion_tokens_details)
+    ? reported.completion_tokens_details
+    : {}
   const cached = count(details.cached_tokens)
+  const reasoning = count(completionDetails.reasoning_tokens)
   const tier = reported.service_tier
   return {
     // Uncached and cached input are reported separately, so the consumer's
     // context and cost math does not count the cached subset twice.
     inputTokens: Math.max(0, count(reported.prompt_tokens) - cached),
     outputTokens: count(reported.completion_tokens),
+    ...(reasoning > 0 ? { reasoningOutputTokens: reasoning } : {}),
     cacheReadInputTokens: cached,
     // The tier Mistral says served the request: priority capacity is its fast tier.
     ...(tier === 'priority' ? { speed: 'fast' as const } : {}),

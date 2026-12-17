@@ -2590,5 +2590,115 @@
     "knowledgeCutoff": "2025-01-01",
     "deprecatedAt": "2026-07-28",
     "supersededBy": "glm-5.4"
+  },
+  {
+    "id": "mistral-large-4",
+    "provider": "mistral",
+    "label": "Mistral Large 4",
+    "description": "Mistral flagship — 1T MoE, 1M context, multimodal, EU-hosted",
+    "contextWindow": 1048576,
+    "maxOutputTokens": 262144,
+    "supportsThinking": true,
+    "thinkingBudgetTokens": 16000,
+    "thinkingConfigurable": true,
+    "supportedEffortLevels": [
+      "low",
+      "medium",
+      "high"
+    ],
+    "defaultEffortLevel": "high",
+    "supportsVision": true,
+    "supportsPromptCaching": true,
+    "supportsTools": true,
+    "inputPricePerMTok": 0.7,
+    "outputPricePerMTok": 2.1,
+    "cacheReadPricePerMTok": 0.07,
+    "cacheWritePricePerMTok": 0.7,
+    "regions": [
+      "eu"
+    ],
+    "regionPricing": {
+      "eu": {
+        "inputPricePerMTok": 0.77,
+        "outputPricePerMTok": 2.31,
+        "cacheReadPricePerMTok": 0.077,
+        "cacheWritePricePerMTok": 0.77
+      }
+    },
+    "knowledgeCutoff": "2026-06-01"
+  },
+  {
+    "id": "mistral-5-flash",
+    "provider": "mistral",
+    "label": "Mistral 5 Flash",
+    "description": "Fast agentic & coding MoE — 422B (24B active), 1M context, EU-hosted",
+    "contextWindow": 1048576,
+    "maxOutputTokens": 262144,
+    "supportsThinking": true,
+    "thinkingBudgetTokens": 16000,
+    "thinkingConfigurable": true,
+    "supportedEffortLevels": [
+      "low",
+      "high",
+      "max"
+    ],
+    "defaultEffortLevel": "high",
+    "supportsVision": true,
+    "supportsPromptCaching": true,
+    "supportsTools": true,
+    "rejectsTemperature": true,
+    "inputPricePerMTok": 0.21,
+    "outputPricePerMTok": 0.6,
+    "cacheReadPricePerMTok": 0.025,
+    "cacheWritePricePerMTok": 0.21,
+    "regions": [
+      "eu"
+    ],
+    "regionPricing": {
+      "eu": {
+        "inputPricePerMTok": 0.231,
+        "outputPricePerMTok": 0.66,
+        "cacheReadPricePerMTok": 0.0275,
+        "cacheWritePricePerMTok": 0.231
+      }
+    },
+    "knowledgeCutoff": "2026-08-01"
+  },
+  {
+    "id": "mistral-5-nano",
+    "provider": "mistral",
+    "label": "Mistral 5 Nano",
+    "description": "Ultra-cheap high-volume MoE — 95B (6.7B active), 1M context, EU-hosted",
+    "contextWindow": 1048576,
+    "maxOutputTokens": 262144,
+    "supportsThinking": true,
+    "thinkingBudgetTokens": 16000,
+    "thinkingConfigurable": true,
+    "supportedEffortLevels": [
+      "low",
+      "high",
+      "max"
+    ],
+    "defaultEffortLevel": "high",
+    "supportsVision": true,
+    "supportsPromptCaching": true,
+    "supportsTools": true,
+    "rejectsTemperature": true,
+    "inputPricePerMTok": 0.105,
+    "outputPricePerMTok": 0.3,
+    "cacheReadPricePerMTok": 0.0125,
+    "cacheWritePricePerMTok": 0.105,
+    "regions": [
+      "eu"
+    ],
+    "regionPricing": {
+      "eu": {
+        "inputPricePerMTok": 0.1155,
+        "outputPricePerMTok": 0.33,
+        "cacheReadPricePerMTok": 0.01375,
+        "cacheWritePricePerMTok": 0.1155
+      }
+    },
+    "knowledgeCutoff": "2026-08-01"
   }
 ]

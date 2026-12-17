@@ -59,6 +59,30 @@ afterEach(() => {
 })
 
 describe('chat() — rejected requests', () => {
+  it('reports HTTP 402 as an exhausted provider balance without retrying', async () => {
+    mockFetch.mockResolvedValue(
+      jsonResponse(402, {
+        object: 'error',
+        message: 'You need a subscription to access this API.',
+        type: 'billing_no_api_budget_configured',
+        code: '2314',
+      }),
+    )
+
+    const events = await collect(createProvider().chat(ASK))
+
+    expect(events).toEqual([
+      errorEvent('AI service is unavailable — provider credit balance too low.'),
+    ])
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    expect(trackBondFailure).toHaveBeenCalledExactlyOnceWith({
+      bond: 'ai-mistral',
+      operation: 'chat',
+      error: { name: 'MistralHttp402' },
+      detail: '2314',
+    })
+  })
+
   it('reports a 401 as a configuration error event, with class-only telemetry', async () => {
     mockFetch.mockResolvedValue(
       jsonResponse(401, { message: 'Unauthorized', request_id: 'abc123' }),
@@ -392,7 +416,7 @@ describe('chat() — 429/503 retries', () => {
     expect(events.map((event) => event.type)).toEqual(['text', 'done'])
     const expected: AiRateLimitEvent = {
       provider: 'mistral',
-      model: 'mistral-medium-latest',
+      model: 'mistral-large-4',
       status: 429,
       attempt: 1,
       willRetry: true,

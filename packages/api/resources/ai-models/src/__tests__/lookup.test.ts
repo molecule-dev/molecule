@@ -1812,3 +1812,41 @@ describe('long-context pricing (models priced by prompt length)', () => {
     }
   })
 })
+
+describe('Mistral EU regional models', () => {
+  it('registers mistral-large-4, mistral-5-flash, and mistral-5-nano pinned to eu with 1.1x EU pricing', () => {
+    const mistral = getModelsByProvider('mistral').filter(isSelectableModel)
+    expect(mistral.map((m) => m.id)).toEqual([
+      'mistral-large-4',
+      'mistral-5-flash',
+      'mistral-5-nano',
+    ])
+    for (const m of mistral) {
+      expect(m.regions, m.id).toEqual(['eu'])
+      expect(effectiveModelRegion(m), m.id).toBe('eu')
+      expect(effectiveModelRegion(m, 'us'), m.id).toBe('eu')
+      expect(m.webSearchToolType, m.id).toBeUndefined()
+      const euRates = modelRegionRates(m, 'eu')
+      expect(euRates.inputPricePerMTok, m.id).toBeCloseTo(m.inputPricePerMTok * 1.1, 6)
+      expect(euRates.outputPricePerMTok, m.id).toBeCloseTo(m.outputPricePerMTok * 1.1, 6)
+      expect(euRates.cacheReadPricePerMTok, m.id).toBeCloseTo(m.cacheReadPricePerMTok * 1.1, 6)
+      expect(euRates.cacheWritePricePerMTok, m.id).toBeCloseTo(m.cacheWritePricePerMTok * 1.1, 6)
+    }
+  })
+
+  it('pins rejectsTemperature on mistral-5-flash and mistral-5-nano and matches each model effort ladder', () => {
+    const large4 = getModel('mistral-large-4')!
+    const flash5 = getModel('mistral-5-flash')!
+    const nano5 = getModel('mistral-5-nano')!
+
+    expect(large4.supportedEffortLevels).toEqual(['low', 'medium', 'high'])
+    expect(large4.defaultEffortLevel).toBe('high')
+    expect(large4.rejectsTemperature).toBeUndefined()
+
+    for (const m of [flash5, nano5]) {
+      expect(m.supportedEffortLevels, m.id).toEqual(['low', 'high', 'max'])
+      expect(m.defaultEffortLevel, m.id).toBe('high')
+      expect(m.rejectsTemperature, m.id).toBe(true)
+    }
+  })
+})

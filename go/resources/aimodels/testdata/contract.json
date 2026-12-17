@@ -1237,6 +1237,213 @@
       ]
     },
     {
+      "id": "mistral-large-4",
+      "cases": [
+        {
+          "date": "2026-12-04T23:59:59.999Z",
+          "region": "native",
+          "prompt": 100,
+          "effectiveRegion": "eu",
+          "rates": {
+            "inputPricePerMTok": 0.77,
+            "outputPricePerMTok": 2.31,
+            "cacheReadPricePerMTok": 0.077,
+            "cacheWritePricePerMTok": 0.77
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:00:00Z",
+          "prompt": 101,
+          "effectiveRegion": "eu",
+          "rates": {
+            "inputPricePerMTok": 0.77,
+            "outputPricePerMTok": 2.31,
+            "cacheReadPricePerMTok": 0.077,
+            "cacheWritePricePerMTok": 0.77
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T02:00:00Z",
+          "region": "unsupported",
+          "prompt": 101,
+          "effectiveRegion": "eu",
+          "rates": {
+            "inputPricePerMTok": 0.77,
+            "outputPricePerMTok": 2.31,
+            "cacheReadPricePerMTok": 0.077,
+            "cacheWritePricePerMTok": 0.77
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:30:00Z",
+          "region": "us",
+          "prompt": 1000,
+          "effectiveRegion": "eu",
+          "rates": {
+            "inputPricePerMTok": 0.77,
+            "outputPricePerMTok": 2.31,
+            "cacheReadPricePerMTok": 0.077,
+            "cacheWritePricePerMTok": 0.77
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-12T00:30:00Z",
+          "region": "native",
+          "prompt": 1000,
+          "effectiveRegion": "eu",
+          "rates": {
+            "inputPricePerMTok": 0.77,
+            "outputPricePerMTok": 2.31,
+            "cacheReadPricePerMTok": 0.077,
+            "cacheWritePricePerMTok": 0.77
+          },
+          "multiplier": 1
+        }
+      ]
+    },
+    {
+      "id": "mistral-5-flash",
+      "cases": [
+        {
+          "date": "2026-12-04T23:59:59.999Z",
+          "region": "native",
+          "prompt": 100,
+          "effectiveRegion": "eu",
+          "rates": {
+            "inputPricePerMTok": 0.231,
+            "outputPricePerMTok": 0.66,
+            "cacheReadPricePerMTok": 0.0275,
+            "cacheWritePricePerMTok": 0.231
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:00:00Z",
+          "prompt": 101,
+          "effectiveRegion": "eu",
+          "rates": {
+            "inputPricePerMTok": 0.231,
+            "outputPricePerMTok": 0.66,
+            "cacheReadPricePerMTok": 0.0275,
+            "cacheWritePricePerMTok": 0.231
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T02:00:00Z",
+          "region": "unsupported",
+          "prompt": 101,
+          "effectiveRegion": "eu",
+          "rates": {
+            "inputPricePerMTok": 0.231,
+            "outputPricePerMTok": 0.66,
+            "cacheReadPricePerMTok": 0.0275,
+            "cacheWritePricePerMTok": 0.231
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:30:00Z",
+          "region": "us",
+          "prompt": 1000,
+          "effectiveRegion": "eu",
+          "rates": {
+            "inputPricePerMTok": 0.231,
+            "outputPricePerMTok": 0.66,
+            "cacheReadPricePerMTok": 0.0275,
+            "cacheWritePricePerMTok": 0.231
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-12T00:30:00Z",
+          "region": "native",
+          "prompt": 1000,
+          "effectiveRegion": "eu",
+          "rates": {
+            "inputPricePerMTok": 0.231,
+            "outputPricePerMTok": 0.66,
+            "cacheReadPricePerMTok": 0.0275,
+            "cacheWritePricePerMTok": 0.231
+          },
+          "multiplier": 1
+        }
+      ]
+    },
+    {
+      "id": "mistral-5-nano",
+      "cases": [
+        {
+          "date": "2026-12-04T23:59:59.999Z",
+          "region": "native",
+          "prompt": 100,
+          "effectiveRegion": "eu",
+          "rates": {
+            "inputPricePerMTok": 0.1155,
+            "outputPricePerMTok": 0.33,
+            "cacheReadPricePerMTok": 0.01375,
+            "cacheWritePricePerMTok": 0.1155
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:00:00Z",
+          "prompt": 101,
+          "effectiveRegion": "eu",
+          "rates": {
+            "inputPricePerMTok": 0.1155,
+            "outputPricePerMTok": 0.33,
+            "cacheReadPricePerMTok": 0.01375,
+            "cacheWritePricePerMTok": 0.1155
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T02:00:00Z",
+          "region": "unsupported",
+          "prompt": 101,
+          "effectiveRegion": "eu",
+          "rates": {
+            "inputPricePerMTok": 0.1155,
+            "outputPricePerMTok": 0.33,
+            "cacheReadPricePerMTok": 0.01375,
+            "cacheWritePricePerMTok": 0.1155
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:30:00Z",
+          "region": "us",
+          "prompt": 1000,
+          "effectiveRegion": "eu",
+          "rates": {
+            "inputPricePerMTok": 0.1155,
+            "outputPricePerMTok": 0.33,
+            "cacheReadPricePerMTok": 0.01375,
+            "cacheWritePricePerMTok": 0.1155
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-12T00:30:00Z",
+          "region": "native",
+          "prompt": 1000,
+          "effectiveRegion": "eu",
+          "rates": {
+            "inputPricePerMTok": 0.1155,
+            "outputPricePerMTok": 0.33,
+            "cacheReadPricePerMTok": 0.01375,
+            "cacheWritePricePerMTok": 0.1155
+          },
+          "multiplier": 1
+        }
+      ]
+    },
+    {
       "id": "go-fixture-model",
       "cases": [
         {

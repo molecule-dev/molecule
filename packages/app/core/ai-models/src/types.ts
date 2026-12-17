@@ -25,6 +25,7 @@ export type AIProviderID =
   | 'minimax'
   | 'alibaba'
   | 'zhipu'
+  | 'mistral'
   /**
    * A model served by a USER-configured endpoint + key (bring-your-own AI).
    * Appears only in project-scoped listings (`GET /ai/models?projectId=…`);

@@ -545,4 +545,45 @@ describe('chat() — streams that do not finish', () => {
     expect(cancelled).toBe(true)
     expect(trackBondFailure).not.toHaveBeenCalled()
   })
+
+  it('reports reasoningOutputTokens when completion_tokens_details.reasoning_tokens is present', async () => {
+    const events = await eventsFor([
+      chunkLine({ content: [{ type: 'thinking', thinking: [{ type: 'text', text: 'hmm' }] }] }),
+      chunkLine({ content: [{ type: 'text', text: 'ok' }] }),
+      `data: ${JSON.stringify({
+        id: 'cmpl-reason-1',
+        model: 'mistral-5-flash',
+        choices: [{ index: 0, delta: {}, finish_reason: 'stop' }],
+        usage: {
+          prompt_tokens: 100,
+          completion_tokens: 60,
+          prompt_tokens_details: { cached_tokens: 64 },
+          completion_tokens_details: { reasoning_tokens: 45 },
+          service_tier: 'standard',
+        },
+      })}`,
+      DONE,
+    ])
+
+    expect(events.filter((event) => event.type !== 'keep_alive')).toEqual([
+      { type: 'thinking', content: 'hmm' },
+      { type: 'text', content: 'ok' },
+      {
+        type: 'done',
+        usage: {
+          inputTokens: 36,
+          outputTokens: 60,
+          reasoningOutputTokens: 45,
+          cacheReadInputTokens: 64,
+          speed: 'standard',
+        },
+        provider: {
+          requestId: 'req-1',
+          endpoint: 'https://api.mistral.ai/v1/chat/completions',
+          responseId: 'cmpl-reason-1',
+          model: 'mistral-5-flash',
+        },
+      },
+    ])
+  })
 })

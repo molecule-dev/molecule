@@ -13,6 +13,7 @@ const ALL_PROVIDERS: readonly AIProviderID[] = [
   'minimax',
   'alibaba',
   'zhipu',
+  'mistral',
 ]
 
 describe('PROVIDER_BRAND_COLORS', () => {

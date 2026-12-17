@@ -14,4 +14,4 @@ export const MISTRAL_DEFAULT_BASE_URL = 'https://api.mistral.ai/v1'
  * The model a chat call uses when the call, the provider config and the
  * `MISTRAL_MODEL` environment variable all name none.
  */
-export const MISTRAL_DEFAULT_MODEL = 'mistral-medium-latest'
+export const MISTRAL_DEFAULT_MODEL = 'mistral-large-4'

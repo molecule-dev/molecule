@@ -165,11 +165,11 @@ describe('configuration', () => {
   })
 
   it('picks the model: call, then config, then MISTRAL_MODEL, then the default', async () => {
-    expect(MISTRAL_DEFAULT_MODEL).toBe('mistral-medium-latest')
+    expect(MISTRAL_DEFAULT_MODEL).toBe('mistral-large-4')
     mockFetch.mockImplementation(async () => jsonResponse(200, completion({ content: 'ok' })))
 
     await collect(createProvider().chat(ASK))
-    expect(requestOf(mockFetch, 0).body.model).toBe('mistral-medium-latest')
+    expect(requestOf(mockFetch, 0).body.model).toBe('mistral-large-4')
 
     process.env.MISTRAL_MODEL = 'mistral-small-latest'
     await collect(createProvider().chat(ASK))
@@ -220,7 +220,7 @@ describe('chat() — request', () => {
       'x-mol-request-id': 'req-123',
     })
     expect(sent.body).toEqual({
-      model: 'mistral-medium-latest',
+      model: 'mistral-large-4',
       messages: [{ role: 'user', content: 'Hello' }],
       max_tokens: 4096,
       stream: false,
@@ -237,7 +237,7 @@ describe('chat() — request', () => {
     const sent = requestOf(mockFetch)
     expect(sent.headers.get('accept')).toBe('text/event-stream')
     expect(sent.body).toEqual({
-      model: 'mistral-medium-latest',
+      model: 'mistral-large-4',
       messages: [{ role: 'user', content: 'Hello' }],
       max_tokens: 4096,
       stream: true,
@@ -350,18 +350,53 @@ describe('chat() — request', () => {
       top_p: 0.9,
       random_seed: 7,
       response_format: { type: 'json_object' },
-      model: 'mistral-medium-latest',
+      model: 'mistral-large-4',
       messages: [{ role: 'user', content: 'Hello' }],
       max_tokens: 4096,
       stream: false,
     })
   })
 
+  it('maps model ids through config.modelMap when configured', async () => {
+    mockFetch.mockResolvedValue(jsonResponse(200, completion({ content: 'ok' })))
+    await collect(
+      createProvider({ modelMap: { 'glm-5.4': 'zai-glm-5-4' } }).chat({
+        ...ASK,
+        model: 'glm-5.4',
+      }),
+    )
+    expect(requestOf(mockFetch).body.model).toBe('zai-glm-5-4')
+  })
+
+  it('derives a stable opaque prompt_cache_key when cacheControl is set, and honors extraBody override', async () => {
+    const turn1 = await bodyFor({
+      system: 'Be helpful.',
+      messages: [{ role: 'user', content: 'First prompt' }],
+      cacheControl: { type: 'ephemeral' },
+    })
+    const turn2 = await bodyFor({
+      system: 'Be helpful.',
+      messages: [
+        { role: 'user', content: 'First prompt' },
+        { role: 'assistant', content: 'Reply' },
+        { role: 'user', content: 'Follow-up' },
+      ],
+      cacheControl: { type: 'ephemeral' },
+    })
+    expect(turn1.prompt_cache_key).toMatch(/^mol-[0-9a-f]{32}$/)
+    expect(turn2.prompt_cache_key).toBe(turn1.prompt_cache_key)
+
+    const overridden = await bodyFor({
+      cacheControl: { type: 'ephemeral' },
+      extraBody: { prompt_cache_key: 'custom-session-1' },
+    })
+    expect(overridden.prompt_cache_key).toBe('custom-session-1')
+  })
+
   it('does not send the fields Mistral has no parameter for', async () => {
     const body = await bodyFor({
       endUserId: 'user-hash-1',
       serverTools: [{ type: 'web_search', name: 'web_search' }],
-      cacheControl: { type: 'ephemeral' },
     })
     expect(Object.keys(body).sort()).toEqual(['max_tokens', 'messages', 'model', 'stream'])
   })

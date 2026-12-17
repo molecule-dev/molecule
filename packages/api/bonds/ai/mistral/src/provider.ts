@@ -111,6 +111,7 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
  */
 function clientMessageFor(status: number, detail: string): string {
   if (status === 429) return 'AI rate limit exceeded. Please try again shortly.'
+  if (status === 402) return 'AI service is unavailable — provider credit balance too low.'
   if (status === 401) return 'AI service configuration error (HTTP 401) — the API key was rejected.'
   if (status === 403) {
     return 'AI service configuration error (HTTP 403) — the API key is not allowed to make this request.'
@@ -152,7 +153,8 @@ export class MistralAIProvider implements AIProvider {
   async *chat(params: ChatParams): AsyncIterable<ChatEvent> {
     const apiKey = resolveApiKey(this.config, 'chat', 'Mistral AI chat')
     const url = `${resolveBaseUrl(this.config)}/chat/completions`
-    const model = params.model ?? resolveModel(this.config)
+    const requestedModel = params.model ?? resolveModel(this.config)
+    const model = this.config.modelMap?.[requestedModel] ?? requestedModel
     const maxTokens = params.maxTokens ?? this.config.maxTokens ?? DEFAULT_MAX_TOKENS
     const useStream = params.stream !== false
 

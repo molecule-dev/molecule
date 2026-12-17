@@ -401,6 +401,7 @@ export function modelRegionLabel(t: TranslateFunction, region: ModelProcessingRe
 export const MODEL_REGION_FLAGS: Record<string, string> = {
   us: 'US',
   cn: 'CN',
+  eu: 'EU',
 }
 
 /**

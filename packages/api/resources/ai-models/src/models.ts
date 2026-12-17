@@ -967,6 +967,31 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   glm-5.4; glm-5.3-flash and glm-5.3-flashx remain selectable as Zhipu's
  *   cheaper tiers. Not on DeepInfra (checked api.deepinfra.com/models/list
  *   2026-12-02), so cn-region-only.)
+ * - Mistral: https://docs.mistral.ai/inference/pricing/ +
+ *   /models/mistral-large-4-0 + /models/mistral-5-flash + /models/mistral-5-nano +
+ *   /inference/regional-inference + /inference/conversations/reasoning
+ *   (verified 2026-12-17: ADDED mistral-large-4 (GA, Oct 2026), mistral-5-flash
+ *   (Public Preview, 2026-12-17), and mistral-5-nano (Public Preview, 2026-12-17).
+ *   Standard global list rates on docs.mistral.ai/inference/pricing/:
+ *   mistral-large-4 $0.70/$2.10 (cached $0.07), mistral-5-flash $0.21/$0.60
+ *   (cached $0.025), mistral-5-nano $0.105/$0.30 (cached $0.0125); no cache-write
+ *   premium. Regional inference (api.eu.mistral.ai / api.us.mistral.ai) bills
+ *   1.1× standard pricing (+10% on input, output, cached reads, and cache writes).
+ *   Live-probed 2026-12-17 across api.mistral.ai, api.eu.mistral.ai, and
+ *   api.us.mistral.ai: all three models are served on Global and EU (1,048,576
+ *   ctx, 262,144 max out, vision + native PDF document_url, function calling +
+ *   forced tool_choice 'any'/named, multi-turn thinking replay, prompt_cache_key
+ *   hits verified) and return 400 invalid_model on US (only mistral-small-2603
+ *   is on US), so all three are pinned to `regions: ['eu']` via api.eu.mistral.ai
+ *   at the 1.1× regional card. Reasoning effort (live-verified): mistral-large-4
+ *   accepts low|medium|high (default high) and accepts temperature 0; mistral-5-flash
+ *   and mistral-5-nano accept low|high|max (default high) and return 400 on
+ *   temperature=0 ("temperature is controlled by reasoning_effort for this model;
+ *   omit it or use 1.0") → rejectsTemperature: true. No webSearchToolType
+ *   (Mistral regional endpoints support function calling only).
+ *   DO NOT ADD zai-glm-5-4, zai-glm-5-3-flash, zai-glm-5-3, deepseek-v4-1-flash-1017
+ *   under provider mistral — those are third-party partner re-hosts of models
+ *   already cataloged under their native providers (zhipu / deepseek).)
  *
  * Knowledge-cutoff dates on non-Anthropic entries are best-effort estimates
  * where the provider doesn't publish one; the provider sources above verify
@@ -4567,5 +4592,128 @@ export const MODELS: readonly ModelDefinition[] = [
     // in one hop.
     deprecatedAt: '2026-07-28',
     supersededBy: 'glm-5.4',
+  },
+
+  // ---------------------------------------------------------------------------
+  // Mistral (api.eu.mistral.ai — EU regional inference)
+  // Verified 2026-12-17: https://docs.mistral.ai/inference/pricing/
+  //                      https://docs.mistral.ai/inference/regional-inference
+  //                      https://docs.mistral.ai/inference/conversations/reasoning
+  // Base rates carry Mistral's global list prices (what models.dev verifies);
+  // `regionPricing.eu` carries the documented 1.1× (+10%) EU regional rates.
+  // ---------------------------------------------------------------------------
+  {
+    id: 'mistral-large-4',
+    provider: 'mistral',
+    label: 'Mistral Large 4',
+    description: 'Mistral flagship — 1T MoE, 1M context, multimodal, EU-hosted',
+    contextWindow: 1_048_576,
+    maxOutputTokens: 262_144,
+    // Always reasons — live 2026-12-17 on api.eu.mistral.ai: reasoning_effort
+    // accepts low|medium|high (default high) and rejects none/max with 400.
+    supportsThinking: true,
+    thinkingBudgetTokens: 16_000,
+    thinkingConfigurable: true,
+    supportedEffortLevels: ['low', 'medium', 'high'],
+    defaultEffortLevel: 'high',
+    supportsVision: true,
+    supportsPromptCaching: true,
+    supportsTools: true,
+    // Global list rates ($0.70/$2.10, cached $0.07, no write premium).
+    inputPricePerMTok: 0.7,
+    outputPricePerMTok: 2.1,
+    cacheReadPricePerMTok: 0.07,
+    cacheWritePricePerMTok: 0.7,
+    // Pinned to EU (api.eu.mistral.ai): live 2026-12-17 api.us.mistral.ai 400s
+    // invalid_model; EU regional inference bills 1.1× standard list rates.
+    regions: ['eu'],
+    regionPricing: {
+      eu: {
+        inputPricePerMTok: 0.77,
+        outputPricePerMTok: 2.31,
+        cacheReadPricePerMTok: 0.077,
+        cacheWritePricePerMTok: 0.77,
+      },
+    },
+    // Not published by Mistral — best-effort estimate for the Oct 2026 release.
+    knowledgeCutoff: '2026-06-01',
+  },
+  {
+    id: 'mistral-5-flash',
+    provider: 'mistral',
+    label: 'Mistral 5 Flash',
+    description: 'Fast agentic & coding MoE — 422B (24B active), 1M context, EU-hosted',
+    contextWindow: 1_048_576,
+    maxOutputTokens: 262_144,
+    // Always reasons — live 2026-12-17 on api.eu.mistral.ai: reasoning_effort
+    // accepts low|high|max (default high) and rejects none/medium with 400.
+    supportsThinking: true,
+    thinkingBudgetTokens: 16_000,
+    thinkingConfigurable: true,
+    supportedEffortLevels: ['low', 'high', 'max'],
+    defaultEffortLevel: 'high',
+    supportsVision: true,
+    supportsPromptCaching: true,
+    supportsTools: true,
+    // Live 2026-12-17 on api.eu.mistral.ai: temperature=0 returns 400
+    // "temperature is controlled by reasoning_effort for this model; omit it or use 1.0."
+    rejectsTemperature: true,
+    // Global list rates ($0.21/$0.60, cached $0.025, no write premium).
+    inputPricePerMTok: 0.21,
+    outputPricePerMTok: 0.6,
+    cacheReadPricePerMTok: 0.025,
+    cacheWritePricePerMTok: 0.21,
+    // Pinned to EU (api.eu.mistral.ai): live 2026-12-17 api.us.mistral.ai 400s
+    // invalid_model; EU regional inference bills 1.1× standard list rates.
+    regions: ['eu'],
+    regionPricing: {
+      eu: {
+        inputPricePerMTok: 0.231,
+        outputPricePerMTok: 0.66,
+        cacheReadPricePerMTok: 0.0275,
+        cacheWritePricePerMTok: 0.231,
+      },
+    },
+    // Not published by Mistral — best-effort estimate for the Dec 2026 release.
+    knowledgeCutoff: '2026-08-01',
+  },
+  {
+    id: 'mistral-5-nano',
+    provider: 'mistral',
+    label: 'Mistral 5 Nano',
+    description: 'Ultra-cheap high-volume MoE — 95B (6.7B active), 1M context, EU-hosted',
+    contextWindow: 1_048_576,
+    maxOutputTokens: 262_144,
+    // Always reasons — live 2026-12-17 on api.eu.mistral.ai: reasoning_effort
+    // accepts low|high|max (default high) and rejects none/medium with 400.
+    supportsThinking: true,
+    thinkingBudgetTokens: 16_000,
+    thinkingConfigurable: true,
+    supportedEffortLevels: ['low', 'high', 'max'],
+    defaultEffortLevel: 'high',
+    supportsVision: true,
+    supportsPromptCaching: true,
+    supportsTools: true,
+    // Live 2026-12-17 on api.eu.mistral.ai: temperature=0 returns 400
+    // "temperature is controlled by reasoning_effort for this model; omit it or use 1.0."
+    rejectsTemperature: true,
+    // Global list rates ($0.105/$0.30, cached $0.0125, no write premium).
+    inputPricePerMTok: 0.105,
+    outputPricePerMTok: 0.3,
+    cacheReadPricePerMTok: 0.0125,
+    cacheWritePricePerMTok: 0.105,
+    // Pinned to EU (api.eu.mistral.ai): live 2026-12-17 api.us.mistral.ai 400s
+    // invalid_model; EU regional inference bills 1.1× standard list rates.
+    regions: ['eu'],
+    regionPricing: {
+      eu: {
+        inputPricePerMTok: 0.1155,
+        outputPricePerMTok: 0.33,
+        cacheReadPricePerMTok: 0.01375,
+        cacheWritePricePerMTok: 0.1155,
+      },
+    },
+    // Not published by Mistral — best-effort estimate for the Dec 2026 release.
+    knowledgeCutoff: '2026-08-01',
   },
 ] as const

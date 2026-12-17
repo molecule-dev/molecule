@@ -438,7 +438,7 @@ const enT: TranslateFunction = (_key, values, opts) =>
 
 describe('MODEL_REGION_FLAGS', () => {
   it('maps the known region codes to their flag country codes', () => {
-    expect(MODEL_REGION_FLAGS).toEqual({ us: 'US', cn: 'CN' })
+    expect(MODEL_REGION_FLAGS).toEqual({ us: 'US', cn: 'CN', eu: 'EU' })
   })
 })
 

@@ -117,10 +117,49 @@ function textOf(parts: WireObject[]): string {
 }
 
 /**
+ * Build a Mistral `thinking` content chunk for replaying an assistant
+ * message's reasoning trace back into multi-turn history.
+ *
+ * @param reasoning - The assistant message's reasoning text.
+ * @returns A Mistral thinking content chunk.
+ */
+function thinkingChunk(reasoning: string): WireObject {
+  return { type: 'thinking', thinking: [{ type: 'text', text: reasoning }] }
+}
+
+/**
+ * Derive an opaque, stable `prompt_cache_key` for Mistral prefix caching from
+ * the conversation prefix (model, opaque user id, system prompt, and opening
+ * non-system message). Contains no secrets or raw prompt text.
+ *
+ * @param params - The caller's chat parameters.
+ * @param model - The resolved model id.
+ * @returns An opaque cache routing key.
+ */
+function promptCacheKeyFor(params: ChatParams, model: string): string {
+  const first = params.messages.find((message) => message.role !== 'system')
+  let opening = ''
+  if (first) {
+    if (typeof first.content === 'string') {
+      opening = first.content
+    } else {
+      opening = first.content
+        .map((block) => (block.type === 'text' ? block.text : `[${block.type}]`))
+        .join('\n')
+    }
+  }
+  const digest = createHash('sha256')
+    .update(JSON.stringify([model, params.endUserId ?? '', params.system ?? '', opening]))
+    .digest('hex')
+    .slice(0, 32)
+  return `mol-${digest}`
+}
+
+/**
  * Convert `ChatMessage` objects to Mistral's message list. The system prompt
  * becomes a leading `system` message; a `tool_use` block becomes an assistant
  * message carrying `tool_calls`; a `tool_result` block becomes its own `tool`
- * message.
+ * message; `assistant` `reasoning` is replayed as a leading `thinking` chunk.
  *
  * @param messages - The conversation.
  * @param system - The system prompt, when there is one.
@@ -133,8 +172,18 @@ export function formatMessages(messages: ChatMessage[], system: string | undefin
   if (system) out.push({ role: 'system', content: system })
 
   for (const message of messages) {
+    const reasoning =
+      message.role === 'assistant' && typeof message.reasoning === 'string' && message.reasoning
+        ? message.reasoning
+        : undefined
     if (typeof message.content === 'string') {
-      out.push({ role: message.role, content: message.content })
+      if (reasoning) {
+        const chunks: WireObject[] = [thinkingChunk(reasoning)]
+        if (message.content) chunks.push({ type: 'text', text: message.content })
+        out.push({ role: 'assistant', content: chunks })
+      } else {
+        out.push({ role: message.role, content: message.content })
+      }
       continue
     }
 
@@ -177,7 +226,13 @@ export function formatMessages(messages: ChatMessage[], system: string | undefin
       }
       out.push(...toolResults)
     } else if (toolCalls.length > 0) {
-      out.push({ role: 'assistant', content: textOf(parts) || null, tool_calls: toolCalls })
+      out.push({
+        role: 'assistant',
+        content: reasoning ? [thinkingChunk(reasoning), ...parts] : textOf(parts) || null,
+        tool_calls: toolCalls,
+      })
+    } else if (reasoning) {
+      out.push({ role: 'assistant', content: [thinkingChunk(reasoning), ...parts] })
     } else if (parts.length === 1 && parts[0].type === 'text') {
       out.push({ role: message.role, content: parts[0].text })
     } else {
@@ -231,6 +286,10 @@ export function buildChatBody(
   }
   // The caller resolves the model's native effort value from the model catalog.
   if (params.thinking?.effort) body.reasoning_effort = params.thinking.effort
+  // Mistral uses an opaque `prompt_cache_key` to route shared prefixes to the same cache replica.
+  if (params.cacheControl && body.prompt_cache_key === undefined) {
+    body.prompt_cache_key = promptCacheKeyFor(params, model)
+  }
   // Mistral's priority capacity is its fast tier. Standard is what an omitted field selects.
   if (params.speed === 'fast') body.service_tier = 'priority'
 

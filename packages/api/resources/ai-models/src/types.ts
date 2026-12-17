@@ -27,6 +27,7 @@ export type AIProviderID =
   | 'minimax'
   | 'alibaba'
   | 'zhipu'
+  | 'mistral'
   /**
    * A model served by a USER-configured endpoint + key (bring-your-own AI)
    * rather than a platform bond. Never appears in the static catalog — hosts
