@@ -2963,13 +2963,11 @@ export const MODELS: readonly ModelDefinition[] = [
     cacheReadPricePerMTok: 0.022,
     // DeepSeek charges no cache-write premium — write bills at input.
     cacheWritePricePerMTok: 0.66,
-    // Native-China DEFAULT (owner decision 2026-08-01, re-derived 2026-08-14):
-    // the US re-host (DeepInfra) bills ~3× list and ~28× cache reads, and
-    // agentic input is ~94% cache hits, so US processing ran ~5.7× native on
-    // real traffic. The 2026-08-16 rise narrows that to ~2.3× — still decisive,
-    // so Pro stays CN while Flash flipped to US (see its note). Users opt into
-    // US per model via the picker's region control.
-    regions: ['cn', 'us'],
+    // US default (owner policy 2026-12-17: every model offering a US
+    // zero-data-retention host defaults to 'us' so prompts and code never go
+    // to China by default; native CN stays selectable for users who opt into
+    // the cheaper off-peak rate).
+    regions: ['us', 'cn'],
     // No freeTierRegions: the free tier stopped planning with this model on
     // 2026-08-14 (minimax-m3 took over — cheaper, and it beat this model on the
     // selection self-test). The carve-out only ever existed to keep the free
@@ -3165,32 +3163,21 @@ export const MODELS: readonly ModelDefinition[] = [
     cacheReadPricePerMTok: 0.003,
     // DeepSeek charges no cache-write premium — write bills at input.
     cacheWritePricePerMTok: 0.15,
-    // Native first (the default region); the DeepInfra US re-host
+    // US default since 2026-12-17 (owner policy: every model offering a US
+    // zero-data-retention host defaults to 'us' so free/default prompts and
+    // code never route to China by default). DeepInfra's US re-host
     // (`deepseek-ai/DeepSeek-V4.1-Flash-1214` since 2026-12-15; was the dated
     // `-1017` from 2026-11-12 and the undated `deepseek-ai/DeepSeek-V4.1-Flash`
-    // before that; molecule-dev region-model-maps.ts)
-    // is offered as a SECOND region since 2026-09-14, when the native endpoint
-    // queued every completion for hours (SSE keep-alives, no token, three
-    // Synthase turns lost) while DeepInfra answered at once. Its card, read
-    // live from api.deepinfra.com/models on 2026-09-14: $0.20/$0.60, cache
-    // read 3% of input = $0.006 — roughly 2× this native off-peak card on
-    // cache reads, so native stays the default and `us` is the fallback a
-    // project picks when native is unavailable.
-    // Re-verified 2026-10-19 against the mapped id: UNCHANGED. DeepInfra now
-    // also serves the dated `DeepSeek-V4.1-Flash-1017` snapshot (the host does
-    // not upgrade weights in place) at IDENTICAL rates — 0.00002/0.00006
-    // cents, cache 3% — so bumping the us modelMap to it moves no price here;
-    // a weights decision, not a pricing one (same as V4-Pro's `-0813`).
-    // Re-verified 2026-11-12 on both ids: still identical ($0.20/$0.60, cache
-    // 3%); the map moved to -1017, the weights DeepSeek's card says native
-    // `deepseek-flash` serves.
-    // Re-verified 2026-12-15 on -1017 and its new `DeepSeek-V4.1-Flash-1214`
-    // successor: still identical ($0.20/$0.60, cache 3%, no cache-write
-    // premium; -1214 public and not deprecated). The map moved to -1214 — the
-    // same staleness as above, one snapshot later: DeepSeek's own pricing card
-    // now lists `deepseek-flash`'s MODEL VERSION as DeepSeek-V4.1-Flash-1214,
-    // so -1017 had left `us` on older weights than native.
-    regions: ['cn', 'us'],
+    // before that; molecule-dev region-model-maps.ts) has been offered since
+    // 2026-09-14. Native CN stays selectable as the second region.
+    // Re-verified live 2026-12-17 on api.deepinfra.com/models and a real
+    // completion call: undiscounted list card is unchanged ($0.20/$0.60, cache
+    // read 3% = $0.006, no cache-write premium), automatic prefix caching hits
+    // cleanly, and DeepInfra currently applies an open-ended 51% discount
+    // (`discount: 0.51`, `discount_ends_at: null` → $0.098/$0.294/$0.00294).
+    // Metering keeps the undiscounted list card below (never-under-charge
+    // promo policy, matching OpenAI/Google promos).
+    regions: ['us', 'cn'],
     regionPricing: {
       us: { inputPricePerMTok: 0.2, outputPricePerMTok: 0.6, cacheReadPricePerMTok: 0.006 },
     },
@@ -3962,9 +3949,12 @@ export const MODELS: readonly ModelDefinition[] = [
     outputPricePerMTok: 0.339,
     cacheReadPricePerMTok: 0.003,
     cacheWritePricePerMTok: 0.071,
-    // Native Virginia Global ($0.057/$0.339/$0.003) beats DeepInfra US
-    // ($0.06/$0.36/$0.003) on every rate, so native leads as default region.
-    regions: ['cn', 'us'],
+    // US default since 2026-12-17 (owner policy: every model offering a US
+    // zero-data-retention host defaults to 'us' over Chinese-parented native
+    // endpoints). DeepInfra US ($0.06/$0.36/$0.003, no cache-write premium) is
+    // ~4.4% above Alibaba DashScope Virginia Global ($0.057/$0.339/$0.003,
+    // write $0.071); native stays selectable as 'cn'.
+    regions: ['us', 'cn'],
     // US = DeepInfra (Qwen/Qwen4-35B-A3B), verified 2026-12-16 against
     // api.deepinfra.com/models/Qwen/Qwen4-35B-A3B: $0.06/$0.36, cache read
     // 0.05× input = $0.003, no write premium, not deprecated.
@@ -4480,20 +4470,13 @@ export const MODELS: readonly ModelDefinition[] = [
     // GLM context cache: read 0.2× input, no write premium.
     cacheReadPricePerMTok: 0.03,
     cacheWritePricePerMTok: 0.15,
-    // CN default since 2026-10-13: DeepInfra's zai-org/GLM-5.3-Flash deployment
-    // is intermittently out of capacity — 429 "Model busy, retry later" (code
-    // engine_overloaded) in the 2026-10-10 22:35 → 2026-10-13 cron sweeps, while
-    // two other DeepInfra models 200 on the same key at the same moment and
-    // native z.ai serves all three Synthase shapes. 'us' stays selectable as the
-    // fallback leg — DeepInfra still bills exactly the list card ($0.15/$0.50,
-    // cache read 0.2× = $0.03, re-verified live 2026-10-13, not deprecated) —
-    // the same shape as deepseek-flash's cn-first default.
-    regions: ['cn', 'us'],
-    // NB: DeepInfra returns NO cached-token usage (verified live 2026-08-28:
-    // an identical ~2.6k-token prefix twice reported full input both passes,
-    // no prompt_tokens_details) — the us cacheRead rate below is informational
-    // only; metering always bills full input there. Native z.ai reports and
-    // discounts cached tokens correctly.
+    // US default since 2026-12-17 (owner policy: every model offering a US
+    // zero-data-retention host defaults to 'us'). Live-verified 2026-12-17 on
+    // DeepInfra's zai-org/GLM-5.3-Flash: 200 OK, identical rate card
+    // ($0.15/$0.50, cache read 0.2× = $0.03), and prompt caching hits and bills
+    // cached tokens cleanly (resolving the 2026-08-28 no-cache and 2026-10-13
+    // intermittent-429 observations). Native z.ai stays selectable as 'cn'.
+    regions: ['us', 'cn'],
     regionPricing: {
       us: { inputPricePerMTok: 0.15, outputPricePerMTok: 0.5, cacheReadPricePerMTok: 0.03 },
     },

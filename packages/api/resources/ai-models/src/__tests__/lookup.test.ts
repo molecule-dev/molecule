@@ -1527,20 +1527,26 @@ describe('default processing region', () => {
     expect(multiRegion.length).toBeGreaterThan(0)
   })
 
-  it('makes regions[0] the cheapest region on the workload we actually run', () => {
-    // This asserted "cheapest on CACHE READS" until 2026-08-14. That was only
-    // ever a proxy for the real rule — cheapest on our traffic — and it held
-    // while cache reads were the whole gap between hosts (measured traffic is
-    // ~94% cache hits, deepseek 2026-08-01). DeepSeek's 2026-08-16 rise broke
-    // the proxy: CN keeps the cheaper reads yet loses on the blend, because
-    // fresh input and output went up 1.6-3.1× against a flat re-host. Assert
-    // the blend directly, so the invariant tracks the decision it stands for
-    // instead of one input to it.
+  it('defaults every multi-region model offering US processing to us (privacy-first policy)', () => {
+    // Owner policy (2026-12-17): every model that offers a US zero-data-retention
+    // host defaults to 'us' so prompts and code never route to China by default.
+    // Users can still opt into 'cn' explicitly via the model picker.
+    const withUs = multiRegion.filter((m) => (m.regions as string[]).includes('us'))
+    expect(withUs.length).toBeGreaterThan(0)
+    for (const model of withUs) {
+      expect(
+        model.regions?.[0],
+        `${model.id}: offers 'us' so its default region (regions[0]) must be 'us', got '${model.regions?.[0]}'`,
+      ).toBe('us')
+      expect(effectiveModelRegion(model), model.id).toBe('us')
+    }
+  })
+
+  it('leads with the cheaper host on any multi-region model without a US option', () => {
+    // Models without a US host fall back to the blended agentic workload check
+    // (~94% cache hits) so regions[0] stays the cheapest available host.
+    const withoutUs = multiRegion.filter((m) => !(m.regions as string[]).includes('us'))
     const MIX = { cacheRead: 47_000, input: 3_000, output: 800 } // ~94% cache hits
-    // Evaluated once every staged price change has landed: a default region is
-    // chosen for the steady state the catalog is heading to, not for a window
-    // of days before an announced switch. Collapses to "now" once staged
-    // entries are folded into the base rates.
     const at = new Date(
       Math.max(
         Date.now(),
@@ -1557,7 +1563,7 @@ describe('default processing region', () => {
         MIX.output * r.outputPricePerMTok
       )
     }
-    for (const model of multiRegion) {
+    for (const model of withoutUs) {
       const regions = model.regions as string[]
       const def = blended(model, regions[0])
       for (const other of regions.slice(1)) {
@@ -1570,11 +1576,92 @@ describe('default processing region', () => {
     }
   })
 
-  it('never leaves a region that beats the default on both other axes', () => {
-    // Cheapest-on-cache-reads can still tie, and a tie must not hide a region
-    // that is strictly cheaper on BOTH input and output — that region should
-    // have been the default instead.
-    for (const model of multiRegion) {
+  it('defaults deepseek-flash, deepseek-v4-pro, qwen4-35b-a3b and glm-5.3-flash to us while keeping cn selectable', () => {
+    // Regression guard for the 2026-12-17 US-default flip: default dispatch uses
+    // the US re-host rate card (flat, no CN peak surcharge), while explicit 'cn'
+    // still resolves to native rates and (for DeepSeek) native 2x peak windows.
+    const peakAt = new Date('2026-09-24T02:00:00Z') // Thu 02:00 UTC — CN peak, non-holiday
+    for (const [id, usRates, cnRates, hasCnPeak] of [
+      [
+        'deepseek-flash',
+        {
+          inputPricePerMTok: 0.2,
+          outputPricePerMTok: 0.6,
+          cacheReadPricePerMTok: 0.006,
+          cacheWritePricePerMTok: 0.2,
+        },
+        {
+          inputPricePerMTok: 0.15,
+          outputPricePerMTok: 0.6,
+          cacheReadPricePerMTok: 0.003,
+          cacheWritePricePerMTok: 0.15,
+        },
+        true,
+      ],
+      [
+        'deepseek-v4-pro',
+        {
+          inputPricePerMTok: 1.3,
+          outputPricePerMTok: 2.6,
+          cacheReadPricePerMTok: 0.1,
+          cacheWritePricePerMTok: 1.3,
+        },
+        {
+          inputPricePerMTok: 0.66,
+          outputPricePerMTok: 1.98,
+          cacheReadPricePerMTok: 0.022,
+          cacheWritePricePerMTok: 0.66,
+        },
+        true,
+      ],
+      [
+        'qwen4-35b-a3b',
+        {
+          inputPricePerMTok: 0.06,
+          outputPricePerMTok: 0.36,
+          cacheReadPricePerMTok: 0.003,
+          cacheWritePricePerMTok: 0.06,
+        },
+        {
+          inputPricePerMTok: 0.057,
+          outputPricePerMTok: 0.339,
+          cacheReadPricePerMTok: 0.003,
+          cacheWritePricePerMTok: 0.071,
+        },
+        false,
+      ],
+      [
+        'glm-5.3-flash',
+        {
+          inputPricePerMTok: 0.15,
+          outputPricePerMTok: 0.5,
+          cacheReadPricePerMTok: 0.03,
+          cacheWritePricePerMTok: 0.15,
+        },
+        {
+          inputPricePerMTok: 0.15,
+          outputPricePerMTok: 0.5,
+          cacheReadPricePerMTok: 0.03,
+          cacheWritePricePerMTok: 0.15,
+        },
+        false,
+      ],
+    ] as const) {
+      const model = MODELS.find((m) => m.id === id)!
+      expect(model.regions, id).toEqual(['us', 'cn'])
+      expect(effectiveModelRegion(model), id).toBe('us')
+      expect(modelRegionRates(model), id).toEqual(usRates)
+      expect(modelRegionRates(model, 'cn'), id).toEqual(cnRates)
+      expect(priceMultiplierAt(model, peakAt), `${id} default us`).toBe(1)
+      expect(priceMultiplierAt(model, peakAt, 'cn'), `${id} explicit cn`).toBe(hasCnPeak ? 2 : 1)
+    }
+  })
+
+  it('never leaves a region that beats the default on all axes when no US privacy override applies', () => {
+    // For multi-region models without a US option, a non-default region must not
+    // strictly beat the default on input and output while being no worse on cache.
+    const withoutUs = multiRegion.filter((m) => !(m.regions as string[]).includes('us'))
+    for (const model of withoutUs) {
       const regions = model.regions as string[]
       const def = ratesFor(model, regions[0])
       for (const other of regions.slice(1)) {

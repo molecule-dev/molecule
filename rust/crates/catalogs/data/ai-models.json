@@ -1409,8 +1409,8 @@
     "cacheReadPricePerMTok": 0.022,
     "cacheWritePricePerMTok": 0.66,
     "regions": [
-      "cn",
-      "us"
+      "us",
+      "cn"
     ],
     "regionPricing": {
       "us": {
@@ -1668,8 +1668,8 @@
     "cacheReadPricePerMTok": 0.003,
     "cacheWritePricePerMTok": 0.15,
     "regions": [
-      "cn",
-      "us"
+      "us",
+      "cn"
     ],
     "regionPricing": {
       "us": {
@@ -2189,8 +2189,8 @@
     "cacheReadPricePerMTok": 0.003,
     "cacheWritePricePerMTok": 0.071,
     "regions": [
-      "cn",
-      "us"
+      "us",
+      "cn"
     ],
     "regionPricing": {
       "us": {
@@ -2509,8 +2509,8 @@
     "cacheReadPricePerMTok": 0.03,
     "cacheWritePricePerMTok": 0.15,
     "regions": [
-      "cn",
-      "us"
+      "us",
+      "cn"
     ],
     "regionPricing": {
       "us": {
