@@ -263,4 +263,17 @@ describe('createFrameworkViteConfig', () => {
       else process.env.VITE_SOURCEMAP = prev
     }
   })
+
+  it('injects __MOLECULE_APP_VERSION__ from the app package.json version', () => {
+    const app = join(root, 'versioned-app')
+    mkdirSync(app, { recursive: true })
+    writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'app', version: '2.0.0' }))
+    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(app)
+    try {
+      const config = createFrameworkViteConfig(branding, { plugins: [] })
+      expect(config.define?.['globalThis.__MOLECULE_APP_VERSION__']).toBe('"2.0.0"')
+    } finally {
+      cwd.mockRestore()
+    }
+  })
 })

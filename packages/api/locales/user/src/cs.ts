@@ -88,4 +88,6 @@ export const cs: UserTranslations = {
     'Uživatelské jméno a e-mail patří ke dvěma různým existujícím účtům.',
   'user.error.oauthEmailCollision':
     'Pro tento e-mail již existuje účet. Přihlaste se prosím původním způsobem a poté propojte tohoto poskytovatele v nastavení účtu.',
+  'user.error.passwordPolicy': 'Heslo nesplňuje bezpečnostní požadavky.',
+  'user.error.tooManyAttempts': 'Příliš mnoho neúspěšných pokusů. Zkuste to znovu později.',
 }

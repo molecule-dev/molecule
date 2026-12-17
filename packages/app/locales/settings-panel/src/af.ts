@@ -79,4 +79,7 @@ export const af: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Herroep {{name}}',
   'settings.twoFactorCodeRequired': 'Voer jou verifikasiekode in.',
   'settings.twoFactorOpenAuthenticator': 'Maak oop in verifikasie-app',
+  'settings.billing.changePlan': 'Verander plan',
+  'settings.twoFactorRegenerate': 'Genereer weer',
+  'settings.twoFactorRegenerateTitle': 'Genereer weer: Herstelkodes',
 }

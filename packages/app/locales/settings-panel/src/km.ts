@@ -78,4 +78,7 @@ export const km: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'លុបចោល {{name}}',
   'settings.twoFactorCodeRequired': 'បញ្ចូលលេខកូដផ្ទៀងផ្ទាត់របស់អ្នក។',
   'settings.twoFactorOpenAuthenticator': 'បើកនៅក្នុងកម្មវិធីផ្ទៀងផ្ទាត់',
+  'settings.billing.changePlan': 'ផ្លាស់ប្តូរផែនការ',
+  'settings.twoFactorRegenerate': 'បង្កើតឡើងវិញ',
+  'settings.twoFactorRegenerateTitle': 'បង្កើតឡើងវិញ: លេខកូដសង្គ្រោះ',
 }

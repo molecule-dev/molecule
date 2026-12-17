@@ -240,7 +240,11 @@ describe('settings section composition', () => {
       .mockResolvedValueOnce({ data: result })
     const { flush } = await mount(
       `
-      <mol-auth-section [requirePasswordForTwoFactor]="true" [onTwoFactorEnabled]="props['onEnabled']"></mol-auth-section>
+      <mol-auth-section
+        [requirePasswordForTwoFactorSetup]="false"
+        [requirePasswordForTwoFactor]="true"
+        [onTwoFactorEnabled]="props['onEnabled']"
+      ></mol-auth-section>
     `,
       { onEnabled },
     )

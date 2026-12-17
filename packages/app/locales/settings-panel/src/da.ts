@@ -78,4 +78,7 @@ export const da: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Tilbagekald {{name}}',
   'settings.twoFactorCodeRequired': 'Indtast din godkendelseskode.',
   'settings.twoFactorOpenAuthenticator': 'Åbn i godkendelsesappen',
+  'settings.billing.changePlan': 'Ændring af plan',
+  'settings.twoFactorRegenerate': 'Generér igen',
+  'settings.twoFactorRegenerateTitle': 'Generér igen: Gendannelseskoder',
 }

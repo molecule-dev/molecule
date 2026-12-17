@@ -77,4 +77,7 @@ export const lo: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'ຍົກເລີກ {{name}}',
   'settings.twoFactorCodeRequired': 'ໃສ່ລະຫັດການພິສູດຢືນຢັນຂອງທ່ານ.',
   'settings.twoFactorOpenAuthenticator': 'ເປີດໃນແອັບຕົວພິສູດຢືນຢັນຕົວຕົນ',
+  'settings.billing.changePlan': 'ປ່ຽນແຜນການ',
+  'settings.twoFactorRegenerate': 'ສ້າງໃໝ່',
+  'settings.twoFactorRegenerateTitle': 'ສ້າງໃໝ່: ລະຫັດກູ້ຄືນ',
 }

@@ -89,4 +89,6 @@ export const ga: UserTranslations = {
     'Baineann an t-ainm úsáideora agus an ríomhphost le dhá chuntas éagsúla atá ann cheana féin.',
   'user.error.oauthEmailCollision':
     'Tá cuntas ann cheana féin don ríomhphost seo. Sínigh isteach le do mhodh bunaidh, agus ansin nasc an soláthraí seo ó shocruithe do chuntais.',
+  'user.error.passwordPolicy': 'Ní chomhlíonann an focal faire na ceanglais slándála.',
+  'user.error.tooManyAttempts': 'An iomarca iarrachtaí teipthe. Déan iarracht eile ar ball.',
 }

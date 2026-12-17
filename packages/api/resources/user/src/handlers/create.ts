@@ -9,9 +9,11 @@ import { create as resourceCreate } from '@molecule/api-resource'
 import type { DeviceService } from '@molecule/api-resource-device'
 
 import * as authorization from '../authorization.js'
+import { resolveUserResourceHooks } from '../hooks.js'
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, propsSchema } from '../schema.js'
 import type * as types from '../types.js'
 import { isValidEmail, normalizeEmail } from '../utilities/normalizeEmail.js'
+import { runPasswordPolicyHook } from '../utilities/sessionRevocation.js'
 import { stripSensitiveUserColumns } from '../utilities/stripSensitiveUserColumns.js'
 import { isNestedBody, USERNAME_RE } from '../utilities/username.js'
 
@@ -50,7 +52,12 @@ export interface CreateRequest extends MoleculeRequest {
  * @param resource.schema - Optional Zod schema for the created user props. Defaults to `propsSchema`.
  * @returns A request handler that responds with `{ statusCode: 201, body: { props, accessToken, user } }` on success.
  */
-export const create = ({ name, tableName, schema = propsSchema }: types.HandlerResource) => {
+export const create = ({
+  name,
+  tableName,
+  schema = propsSchema,
+  hooks: resourceHooks,
+}: types.HandlerResource) => {
   const createResource = resourceCreate({
     name,
     tableName,
@@ -178,6 +185,26 @@ export const create = ({ name, tableName, schema = propsSchema }: types.HandlerR
       return {
         statusCode: 400,
         body: { error: t('user.error.badRequest'), errorKey: 'user.error.badRequest' },
+      }
+    }
+
+    const hooks = resolveUserResourceHooks(resourceHooks)
+    try {
+      const policyRejection = await runPasswordPolicyHook(hooks, body.password!, {
+        action: 'create',
+        user: props,
+      })
+      if (policyRejection) {
+        return policyRejection
+      }
+    } catch (error) {
+      logger.error(error)
+      return {
+        statusCode: 500,
+        body: {
+          error: t('user.error.failedToCreateUser'),
+          errorKey: 'user.error.failedToCreateUser',
+        },
       }
     }
 

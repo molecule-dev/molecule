@@ -77,4 +77,7 @@ export const bn: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': '{{name}} বাতিল করুন',
   'settings.twoFactorCodeRequired': 'আপনার প্রমাণীকরণ কোডটি প্রবেশ করান।',
   'settings.twoFactorOpenAuthenticator': 'প্রমাণীকরণ অ্যাপে খুলুন',
+  'settings.billing.changePlan': 'পরিকল্পনা পরিবর্তন করুন',
+  'settings.twoFactorRegenerate': 'আবার তৈরি করুন',
+  'settings.twoFactorRegenerateTitle': 'আবার তৈরি করুন: পুনরুদ্ধার কোড',
 }

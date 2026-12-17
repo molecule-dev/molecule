@@ -6,7 +6,7 @@ import { Link, useTranslation, useVersion } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 import { Icon, Modal } from '@molecule/app-ui-solid'
 
-import type { AppFooterProps } from './types.js'
+import type { AppFooterProps, AppFooterVariant } from './types.js'
 import { escapeHtml, isExternalHref } from './utilities.js'
 
 /**
@@ -36,12 +36,40 @@ export const AppFooter: Component<AppFooterProps> = (props) => {
   const [termsOpen, setTermsOpen] = createSignal(false)
   const [languageOpen, setLanguageOpen] = createSignal(false)
 
-  const version = (): string =>
-    t(
-      'footer.version',
-      { version: versionState().version || '1.0.0' },
-      { defaultValue: 'v{{version}}' },
-    )
+  const variant = (): AppFooterVariant => props.variant ?? 'bar'
+  const legalMode = (): 'modal' | 'route' | 'none' => props.legalMode ?? 'modal'
+  const privacyTo = (): string => props.privacyTo ?? '/privacy'
+  const termsTo = (): string => props.termsTo ?? '/terms'
+  const showLanguage = (): boolean | 'auto' => props.showLanguage ?? 'auto'
+
+  const resolvedVersion = (): string | null =>
+    props.version === false
+      ? null
+      : t(
+          'footer.version',
+          {
+            version:
+              typeof props.version === 'string' ? props.version : versionState().version || '1.0.0',
+          },
+          { defaultValue: 'v{{version}}' },
+        )
+
+  const languageVisible = (): boolean => {
+    const mode = showLanguage()
+    return mode === true || (mode === 'auto' && locales().length > 1)
+  }
+
+  const footerClasses = (): string =>
+    variant() === 'inline'
+      ? cm.cn(
+          cm.w('full'),
+          cm.flex({ wrap: 'wrap', align: 'center', justify: 'around', gap: 'xs' }),
+          cm.sp('p', 1),
+          cm.textSize('xs'),
+          cm.textMuted,
+          props.className,
+        )
+      : cm.cn(cm.footerBar, props.className)
 
   const aboutLabel = (): string =>
     t('footer.about', { appName: props.appName }, { defaultValue: 'About {{appName}}' })
@@ -54,10 +82,6 @@ export const AppFooter: Component<AppFooterProps> = (props) => {
         defaultValue: 'This content has not been configured yet. The app owner must provide it.',
       },
     )
-
-  const legalMode = (): 'modal' | 'route' => props.legalMode ?? 'modal'
-  const privacyTo = (): string => props.privacyTo ?? '/privacy'
-  const termsTo = (): string => props.termsTo ?? '/terms'
 
   /** The current locale's display name (the language button's label). */
   const currentLocaleName = (): string | undefined =>
@@ -128,16 +152,23 @@ export const AppFooter: Component<AppFooterProps> = (props) => {
       {/* `<footer>` (contentinfo landmark), not a bare <section> — axe's
           `region` rule requires all page content inside landmarks, and
           screen-reader users jump to the footer by landmark. */}
-      <footer class={cm.cn(cm.footerBar, props.className)} data-mol-id={props.dataMolId}>
-        {isExternalHref(props.aboutHref) ? (
-          <a href={props.aboutHref} target="_blank" rel="noopener noreferrer" class={cm.footerLink}>
-            {aboutLabel()}
-          </a>
-        ) : (
-          <Link to={props.aboutHref} class={cm.footerLink}>
-            {aboutLabel()}
-          </Link>
-        )}
+      <footer class={footerClasses()} data-mol-id={props.dataMolId}>
+        {props.aboutHref ? (
+          isExternalHref(props.aboutHref) ? (
+            <a
+              href={props.aboutHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              class={cm.footerLink}
+            >
+              {aboutLabel()}
+            </a>
+          ) : (
+            <Link to={props.aboutHref} class={cm.footerLink}>
+              {aboutLabel()}
+            </Link>
+          )
+        ) : null}
         {legalMode() === 'modal' ? (
           <>
             <button type="button" onClick={openPrivacy} class={cm.footerButton}>
@@ -147,25 +178,44 @@ export const AppFooter: Component<AppFooterProps> = (props) => {
               {t('footer.termsOfService', {}, { defaultValue: 'Terms of Service' })}
             </button>
           </>
-        ) : (
+        ) : legalMode() === 'route' ? (
           <>
-            <Link to={privacyTo()} class={cm.footerButton}>
-              {t('footer.privacyPolicy', {}, { defaultValue: 'Privacy Policy' })}
-            </Link>
-            <Link to={termsTo()} class={cm.footerButton}>
-              {t('footer.termsOfService', {}, { defaultValue: 'Terms of Service' })}
-            </Link>
+            {isExternalHref(privacyTo()) ? (
+              <a
+                href={privacyTo()}
+                target="_blank"
+                rel="noopener noreferrer"
+                class={cm.footerButton}
+              >
+                {t('footer.privacyPolicy', {}, { defaultValue: 'Privacy Policy' })}
+              </a>
+            ) : (
+              <Link to={privacyTo()} class={cm.footerButton}>
+                {t('footer.privacyPolicy', {}, { defaultValue: 'Privacy Policy' })}
+              </Link>
+            )}
+            {isExternalHref(termsTo()) ? (
+              <a href={termsTo()} target="_blank" rel="noopener noreferrer" class={cm.footerButton}>
+                {t('footer.termsOfService', {}, { defaultValue: 'Terms of Service' })}
+              </a>
+            ) : (
+              <Link to={termsTo()} class={cm.footerButton}>
+                {t('footer.termsOfService', {}, { defaultValue: 'Terms of Service' })}
+              </Link>
+            )}
           </>
-        )}
-        <button
-          type="button"
-          onClick={() => setLanguageOpen(true)}
-          class={cm.footerButton}
-          aria-label={t('footer.language', {}, { defaultValue: 'Language' })}
-        >
-          <Icon name="globe" size={14} /> {currentLocaleName()}
-        </button>
-        <span class={cm.footerLink}>{version()}</span>
+        ) : null}
+        {languageVisible() ? (
+          <button
+            type="button"
+            onClick={() => setLanguageOpen(true)}
+            class={cm.footerButton}
+            aria-label={t('footer.language', {}, { defaultValue: 'Language' })}
+          >
+            <Icon name="globe" size={14} /> {currentLocaleName()}
+          </button>
+        ) : null}
+        {resolvedVersion() !== null ? <span class={cm.footerLink}>{resolvedVersion()}</span> : null}
         {props.children}
       </footer>
       {legalMode() === 'modal' && (
@@ -188,26 +238,28 @@ export const AppFooter: Component<AppFooterProps> = (props) => {
           </Modal>
         </>
       )}
-      <Modal
-        open={languageOpen()}
-        onClose={() => setLanguageOpen(false)}
-        title={t('footer.language', {}, { defaultValue: 'Language' })}
-        size="lg"
-      >
-        <div class={cm.languageGrid}>
-          <For each={sortedLocales()}>
-            {(l) => (
-              <button
-                type="button"
-                onClick={() => pickLocale(l.code)}
-                class={l.code === locale() ? cm.languageActive : cm.languageOption}
-              >
-                {l.name}
-              </button>
-            )}
-          </For>
-        </div>
-      </Modal>
+      {languageVisible() && (
+        <Modal
+          open={languageOpen()}
+          onClose={() => setLanguageOpen(false)}
+          title={t('footer.language', {}, { defaultValue: 'Language' })}
+          size="lg"
+        >
+          <div class={cm.languageGrid}>
+            <For each={sortedLocales()}>
+              {(l) => (
+                <button
+                  type="button"
+                  onClick={() => pickLocale(l.code)}
+                  class={l.code === locale() ? cm.languageActive : cm.languageOption}
+                >
+                  {l.name}
+                </button>
+              )}
+            </For>
+          </div>
+        </Modal>
+      )}
     </>
   )
 }

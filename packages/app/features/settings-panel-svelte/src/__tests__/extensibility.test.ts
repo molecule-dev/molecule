@@ -15,6 +15,7 @@ import AccountChildrenHost from './AccountChildrenHost.svelte'
 import AccountLogoutHost from './AccountLogoutHost.svelte'
 import CustomTiersCardList from './CustomTiersCardList.svelte'
 import CustomTiersHost from './CustomTiersHost.svelte'
+import CustomTiersModalOpenerHost from './CustomTiersModalOpenerHost.svelte'
 import LogOutDeleteHost from './LogOutDeleteHost.svelte'
 import { createPropBag } from './prop-bag.svelte.js'
 
@@ -375,6 +376,8 @@ describe('settings panel extensibility', () => {
 
     const { bag } = render(AuthSection, {
       twoFactorEnabled: false,
+      requirePasswordForTwoFactorSetup: false,
+      requirePasswordForTwoFactorDisable: false,
       onTwoFactorSetup,
       onTwoFactorEnable,
       onTwoFactorDisable,
@@ -847,6 +850,203 @@ describe('settings panel extensibility', () => {
     clickEl(getButton(document, 'Downgrade'))
     await waitFor(() => expect(onCancel).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(getButton(document, 'Downgraded!')).toBeTruthy())
+  })
+
+  it('TiersUpgradeSection summary and custom layouts render plan modal with renew, switch, features, statusNote, actionLabel, and unavailable states', async () => {
+    const onSelectTier = vi.fn().mockResolvedValue(undefined)
+    const tiers = [
+      {
+        planKey: 'monthly',
+        name: 'Monthly',
+        prices: [{ stripePriceId: 'price_mo', interval: 'month', priceLabel: '$5/mo' }],
+        features: ['10 GB storage', { label: 'Priority support', included: false }],
+        statusNote: 'Expires Jan 1',
+      },
+      {
+        planKey: 'yearly',
+        name: 'Yearly',
+        description: 'Save 20% billed annually',
+        prices: [{ stripePriceId: 'price_yr', interval: 'year', priceLabel: '$50/yr' }],
+        features: ['10 GB storage', { label: 'Priority support', included: true }],
+        actionLabel: 'Switch to Yearly',
+      },
+    ]
+
+    const first = render(TiersUpgradeSection, {
+      layout: 'summary',
+      tiers,
+      currentPlanKey: 'monthly',
+      currentPlanName: 'Monthly',
+      isFree: false,
+      autoRenews: false,
+      onSelectTier,
+    })
+
+    // Summary row shows current tier statusNote AND Change plan, hiding Cancel because autoRenews is false.
+    expect(document.querySelector('[data-mol-id="tier-status-monthly"]')?.textContent?.trim()).toBe(
+      'Expires Jan 1',
+    )
+    expect(queryButtons(document, 'Cancel')).toHaveLength(0)
+    clickEl(getButton(document, 'Change plan'))
+
+    const dialog = getDialog()
+    expect(dialog.textContent).toContain('Save 20% billed annually')
+    expect(dialog.querySelector('[aria-label="Not included: Priority support"]')).toBeTruthy()
+    expect(getButton(dialog, 'Renew')).toBeTruthy()
+    expect(getButton(dialog, 'Switch to Yearly')).toBeTruthy()
+
+    clickEl(getButton(dialog, 'Switch to Yearly'))
+    await waitFor(() =>
+      expect(onSelectTier).toHaveBeenCalledWith(
+        expect.objectContaining({ planKey: 'yearly' }),
+        expect.objectContaining({ stripePriceId: 'price_yr' }),
+      ),
+    )
+
+    await first.dispose()
+
+    // Custom layout can open the modal via useTiersUpgrade().openUpgradeModal().
+    const second = render(CustomTiersModalOpenerHost, {
+      layout: 'custom',
+      tiers,
+      currentPlanKey: 'free',
+      currentPlanName: 'Free',
+      isFree: true,
+      onSelectTier,
+    })
+    clickEl(getButton(document, 'Open plans'))
+    const customDialog = getDialog()
+    expect(customDialog).toBeTruthy()
+    expect(getButton(customDialog, 'Switch to Yearly')).toBeTruthy()
+
+    await second.dispose()
+
+    // Dev setup with only unavailable paid tiers shows disabled Unavailable button in summary.
+    const third = render(TiersUpgradeSection, {
+      layout: 'summary',
+      tiers: [
+        {
+          planKey: 'pro',
+          name: 'Pro',
+          prices: [{ interval: 'month', priceLabel: '$9' }],
+          unavailable: true,
+        },
+      ],
+      currentPlanKey: 'free',
+      currentPlanName: 'Free',
+      isFree: true,
+    })
+    const unavail = document.querySelector<HTMLButtonElement>('[data-mol-id="billing-unavailable"]')
+    expect(unavail?.disabled).toBe(true)
+
+    await third.dispose()
+
+    // Non-auto-renewing paid summary with only unavailable current tier shows disabled Unavailable button and no Cancel.
+    const fourth = render(TiersUpgradeSection, {
+      layout: 'summary',
+      tiers: [
+        {
+          planKey: 'pro',
+          name: 'Pro',
+          prices: [{ interval: 'month', priceLabel: '$9' }],
+          unavailable: true,
+        },
+      ],
+      currentPlanKey: 'pro',
+      currentPlanName: 'Pro',
+      isFree: false,
+      autoRenews: false,
+    })
+    const paidUnavail = document.querySelector<HTMLButtonElement>(
+      '[data-mol-id="billing-unavailable"]',
+    )
+    expect(paidUnavail?.disabled).toBe(true)
+    expect(queryButtons(document, 'Cancel')).toHaveLength(0)
+
+    await fourth.dispose()
+
+    // Auto-renewing paid summary shows BOTH Change plan and Cancel.
+    render(TiersUpgradeSection, {
+      layout: 'summary',
+      tiers,
+      currentPlanKey: 'monthly',
+      currentPlanName: 'Monthly',
+      isFree: false,
+      autoRenews: true,
+      onSelectTier,
+    })
+    expect(getButton(document, 'Change plan')).toBeTruthy()
+    expect(getButton(document, 'Cancel')).toBeTruthy()
+  })
+
+  it('AuthSection defaults password re-auth on setup/disable, always shows recovery Copy/Download, and supports regenerate', async () => {
+    const onTwoFactorRegenerated = vi.fn()
+    http.post
+      .mockResolvedValueOnce({ data: { secret: 'DEF-SEC' } })
+      .mockResolvedValueOnce({ data: { twoFactorEnabled: true, recoveryCodes: ['AA11-BB22'] } })
+      .mockResolvedValueOnce({ data: { recoveryCodes: ['CC33-DD44', 'EE55-FF66'] } })
+
+    const first = render(AuthSection, {
+      allowRegenerateRecoveryCodes: true,
+      onTwoFactorRegenerated,
+    })
+
+    // Default Enable prompts for current password before setup, then code (no second password).
+    clickEl(getButton(document, 'Enable'))
+    const setupPw = document.querySelector<HTMLInputElement>('#tf-setup-password')!
+    expect(setupPw).toBeTruthy()
+    typeValue(setupPw, 'my-pass')
+    submitForm(setupPw.closest('form')!)
+
+    await waitFor(() => expect(queryByLabel(document, 'Authentication code')).toBeTruthy())
+    expect(document.querySelector('#tf-password')).toBeNull()
+    const tokenInput = getByLabel(document, 'Authentication code')
+    typeValue(tokenInput, '123456')
+    submitForm(tokenInput.closest('form')!)
+
+    // Recovery codes modal always renders Copy & Download even without requireRecoveryAck.
+    await waitFor(() => expect(document.body.textContent).toContain('AA11-BB22'))
+    expect(document.querySelector('[data-mol-id="two-factor-recovery-copy"]')).toBeTruthy()
+    expect(document.querySelector('[data-mol-id="two-factor-recovery-download"]')).toBeTruthy()
+    clickEl(getButton(document, 'Done'))
+
+    // Regenerate recovery codes requires code + current password by default and shows fresh codes.
+    clickEl(document.querySelector<HTMLElement>('[data-mol-id="two-factor-regenerate"]')!)
+    typeValue(getByLabel(document, 'Authentication code'), '654321')
+    const regenPw = document.querySelector<HTMLInputElement>('#tf-password')!
+    expect(regenPw).toBeTruthy()
+    typeValue(regenPw, 'my-pass')
+    submitForm(regenPw.closest('form')!)
+
+    await waitFor(() => expect(document.body.textContent).toContain('CC33-DD44'))
+    expect(http.post).toHaveBeenNthCalledWith(3, '/api/users/user-1/verify-two-factor', {
+      action: 'regenerate',
+      token: '654321',
+      password: 'my-pass',
+    })
+    expect(onTwoFactorRegenerated).toHaveBeenCalledWith({
+      recoveryCodes: ['CC33-DD44', 'EE55-FF66'],
+    })
+    clickEl(getButton(document, 'Done'))
+    // 2FA stays enabled after regenerating recovery codes.
+    expect(document.querySelector('[data-mol-id="two-factor-disable"]')).toBeTruthy()
+
+    await first.dispose()
+
+    // Providing onTwoFactorRegenerate automatically shows Regenerate, and autoSubmitTwoFactorCode works on regenerate.
+    const onTwoFactorRegenerate = vi.fn().mockResolvedValue({ recoveryCodes: ['GG77-HH88'] })
+    render(AuthSection, {
+      twoFactorEnabled: true,
+      autoSubmitTwoFactorCode: true,
+      requirePasswordForTwoFactorRegenerate: false,
+      onTwoFactorRegenerate,
+    })
+    clickEl(document.querySelector<HTMLElement>('[data-mol-id="two-factor-regenerate"]')!)
+    typeValue(getByLabel(document, 'Authentication code'), '778899')
+    await waitFor(() =>
+      expect(onTwoFactorRegenerate).toHaveBeenCalledExactlyOnceWith({ token: '778899' }),
+    )
+    await waitFor(() => expect(document.body.textContent).toContain('GG77-HH88'))
   })
 
   it('AccountSection and LogOutDeleteSection show inline validation errors via noValidate and forward dataMolId', async () => {

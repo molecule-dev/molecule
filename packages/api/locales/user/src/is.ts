@@ -89,4 +89,6 @@ export const is: UserTranslations = {
     'Notandanafnið og netfangið tilheyra tveimur mismunandi núverandi reikningum.',
   'user.error.oauthEmailCollision':
     'Aðgangur er þegar til staðar fyrir þetta netfang. Vinsamlegast skráðu þig inn með upprunalegu aðferðinni þinni og tengdu síðan þennan þjónustuaðila úr stillingum reikningsins.',
+  'user.error.passwordPolicy': 'Lykilorðið uppfyllir ekki öryggiskröfur.',
+  'user.error.tooManyAttempts': 'Of margar misheppnaðar tilraunir. Reyndu aftur síðar.',
 }

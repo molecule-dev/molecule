@@ -1220,6 +1220,48 @@ describe('JWT Auth Client', () => {
         }),
       )
     })
+
+    it('should forward twoFactorToken when provided', async () => {
+      mockFetch.mockImplementation(() => createMockResponse({}))
+
+      const client = createJWTAuthClient({ baseURL: 'https://api.example.com' })
+      await client.confirmPasswordReset({
+        token: 'reset-token-123',
+        password: 'newPassword123',
+        twoFactorToken: '123456',
+      })
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        'https://api.example.com/auth/password/reset/confirm',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({
+            token: 'reset-token-123',
+            password: 'newPassword123',
+            twoFactorToken: '123456',
+          }),
+        }),
+      )
+    })
+
+    it('should omit twoFactorToken when explicitly undefined', async () => {
+      mockFetch.mockImplementation(() => createMockResponse({}))
+
+      const client = createJWTAuthClient({ baseURL: 'https://api.example.com' })
+      await client.confirmPasswordReset({
+        token: 'reset-token-123',
+        password: 'newPassword123',
+        twoFactorToken: undefined,
+      })
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        'https://api.example.com/auth/password/reset/confirm',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ token: 'reset-token-123', password: 'newPassword123' }),
+        }),
+      )
+    })
   })
 
   describe('updateProfile', () => {

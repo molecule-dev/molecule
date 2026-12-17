@@ -77,4 +77,7 @@ export const th: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'เพิกถอน {{name}}',
   'settings.twoFactorCodeRequired': 'ป้อนรหัสยืนยันตัวตนของคุณ',
   'settings.twoFactorOpenAuthenticator': 'เปิดในแอปยืนยันตัวตน',
+  'settings.billing.changePlan': 'แผนการเปลี่ยนแปลง',
+  'settings.twoFactorRegenerate': 'สร้างใหม่',
+  'settings.twoFactorRegenerateTitle': 'สร้างใหม่: รหัสกู้คืน',
 }

@@ -75,4 +75,7 @@ export const am: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'ሻር {{name}}',
   'settings.twoFactorCodeRequired': 'የማረጋገጫ ኮድዎን ያስገቡ።',
   'settings.twoFactorOpenAuthenticator': 'በአረጋጋጭ መተግበሪያ ውስጥ ክፈት',
+  'settings.billing.changePlan': 'ዕቅድ ለውጥ',
+  'settings.twoFactorRegenerate': 'እንደገና ይፍጠር',
+  'settings.twoFactorRegenerateTitle': 'እንደገና ይፍጠር: የመልሶ ማግኛ ኮዶች',
 }

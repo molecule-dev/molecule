@@ -97,6 +97,13 @@ vi.mock('@molecule/app-ui-angular', async (importOriginal) => {
   }
 })
 
+const { activeLocales } = vi.hoisted(() => ({
+  activeLocales: [
+    { code: 'en', name: 'English' },
+    { code: 'es', name: 'Español' },
+  ],
+}))
+
 // Real hooks mocked at the binding boundary, the same observable contracts the
 // React suite's `@molecule/app-react` mock has (fixed locale list, version
 // 2.0.0; `t()` resolves the inline defaultValue).
@@ -122,10 +129,7 @@ vi.mock('@molecule/app-angular', async (importOriginal) => {
       setLocale: async (): Promise<void> => {
         locale.set('es')
       },
-      locales: signal([
-        { code: 'en', name: 'English' },
-        { code: 'es', name: 'Español' },
-      ]),
+      locales: signal([...activeLocales]),
     }),
     useVersion: () => ({ state: signal({ version: '2.0.0' }) }),
   }
@@ -138,10 +142,13 @@ const { provideRouter } = await import('@molecule/app-angular')
 const footerTemplate = `<mol-app-footer
   [appName]="p['appName']"
   [aboutHref]="p['aboutHref']"
+  [variant]="p['variant']"
   [legalMode]="p['legalMode']"
   [loadContent]="p['loadContent']"
   [privacyTo]="p['privacyTo']"
   [termsTo]="p['termsTo']"
+  [showLanguage]="p['showLanguage']"
+  [version]="p['version']"
   [className]="p['className']"
   [dataMolId]="p['dataMolId']"
 ></mol-app-footer>`
@@ -236,7 +243,7 @@ afterEach(async () => {
  * @returns The mounted host and a setter that re-renders with new props.
  */
 async function renderInList(
-  legalMode: 'modal' | 'route',
+  legalMode: 'modal' | 'route' | 'none',
 ): Promise<Mounted & { set(next: Record<string, unknown>): void }> {
   const Host = Component({
     selector: 'mol-spec-list-host',
@@ -391,5 +398,66 @@ describe('AppFooter', () => {
     expect(children()).toEqual(['i', 'footer', 'mol-modal', 'mol-modal', 'mol-modal', 'i'])
     m.set({ legalMode: 'route' })
     expect(children()).toEqual(['i', 'footer', 'mol-modal', 'i'])
+    m.set({ legalMode: 'none' })
+    expect(children()).toEqual(['i', 'footer', 'mol-modal', 'i'])
+  })
+
+  it('supports inline variant without footerBar background', async () => {
+    const m = await renderFooter({ appName: 'Acme', aboutHref: '/about', variant: 'inline' })
+    const footer = m.host.querySelector('footer')
+    if (!footer) throw new Error('no <footer> rendered')
+    const markup = footer.outerHTML
+    expect(markup).not.toContain('footerBar')
+    expect(markup).toContain('flex')
+    expect(markup).toContain('textMuted')
+  })
+
+  it('supports external legal links, legalMode=none, omitted aboutHref, custom version, and version=false', async () => {
+    const ext = await renderFooter({
+      appName: 'Acme',
+      legalMode: 'route',
+      privacyTo: 'https://acme.com/privacy',
+      termsTo: 'https://acme.com/terms',
+      version: '3.1.4',
+    })
+    expect(ext.host.textContent).not.toContain('About Acme')
+    const privacy = ext.host.querySelector<HTMLAnchorElement>('a[href="https://acme.com/privacy"]')
+    const terms = ext.host.querySelector<HTMLAnchorElement>('a[href="https://acme.com/terms"]')
+    if (!privacy || !terms) throw new Error('external legal anchors did not render')
+    expect(privacy.getAttribute('target')).toBe('_blank')
+    expect(privacy.getAttribute('rel')).toBe('noopener noreferrer')
+    expect(terms.getAttribute('target')).toBe('_blank')
+    expect(terms.getAttribute('rel')).toBe('noopener noreferrer')
+    expect(ext.host.textContent).toContain('v3.1.4')
+
+    const minimal = await renderFooter({
+      appName: 'Acme',
+      legalMode: 'none',
+      showLanguage: false,
+      version: false,
+    })
+    expect(minimal.host.textContent).not.toContain('Privacy Policy')
+    expect(minimal.host.textContent).not.toContain('Terms of Service')
+    expect(minimal.host.querySelector('[data-icon="globe"]')).toBeNull()
+    expect(minimal.host.textContent).not.toContain('v2.0.0')
+    expect(minimal.host.querySelectorAll('mol-modal').length).toBe(0)
+  })
+
+  it('auto-hides the language button when only one locale is registered unless showLanguage=true', async () => {
+    const removed = activeLocales.splice(1)
+    try {
+      const hidden = await renderFooter({ appName: 'Acme', aboutHref: '/about' })
+      expect(hidden.host.querySelector('[data-icon="globe"]')).toBeNull()
+      expect(hidden.host.querySelectorAll('mol-modal').length).toBe(2)
+      const forced = await renderFooter({
+        appName: 'Acme',
+        aboutHref: '/about',
+        showLanguage: true,
+      })
+      expect(forced.host.querySelector('[data-icon="globe"]')).not.toBeNull()
+      expect(forced.host.querySelectorAll('mol-modal').length).toBe(3)
+    } finally {
+      activeLocales.push(...removed)
+    }
   })
 })

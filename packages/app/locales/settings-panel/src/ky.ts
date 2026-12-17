@@ -79,4 +79,7 @@ export const ky: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': '{{name}} жокко чыгаруу',
   'settings.twoFactorCodeRequired': 'Аутентификация кодуңузду киргизиңиз.',
   'settings.twoFactorOpenAuthenticator': 'Аутентификатор колдонмосунда ачуу',
+  'settings.billing.changePlan': 'Планды өзгөртүү',
+  'settings.twoFactorRegenerate': 'Кайра түзүү',
+  'settings.twoFactorRegenerateTitle': 'Кайра түзүү: Калыбына келтирүү коддору',
 }

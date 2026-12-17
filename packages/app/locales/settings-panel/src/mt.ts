@@ -79,4 +79,7 @@ export const mt: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Irrevoka {{name}}',
   'settings.twoFactorCodeRequired': 'Daħħal il-kodiċi tal-awtentikazzjoni tiegħek.',
   'settings.twoFactorOpenAuthenticator': 'Iftaħ fl-app tal-awtentikatur',
+  'settings.billing.changePlan': 'Biddel il-pjan',
+  'settings.twoFactorRegenerate': 'Iġġenera mill-ġdid',
+  'settings.twoFactorRegenerateTitle': "Iġġenera mill-ġdid: Kodiċijiet ta' rkupru",
 }

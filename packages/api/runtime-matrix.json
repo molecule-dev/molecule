@@ -6393,6 +6393,44 @@
       },
       "evidence": {}
     },
+    "@molecule/api-phone-verification": {
+      "path": "packages/api/core/phone-verification",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond"
+        ]
+      }
+    },
+    "@molecule/api-phone-verification-sms": {
+      "path": "packages/api/bonds/phone-verification/sms",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-database",
+          "@molecule/api-phone-verification",
+          "@molecule/api-sms"
+        ]
+      }
+    },
     "@molecule/api-process-lifecycle": {
       "path": "packages/api/core/process-lifecycle",
       "runtimes": {
@@ -8083,6 +8121,7 @@
       },
       "evidence": {
         "nodeImports": [
+          "async_hooks",
           "crypto",
           "https",
           "net"

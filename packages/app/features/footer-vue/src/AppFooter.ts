@@ -11,6 +11,8 @@ import { getClassMap } from '@molecule/app-ui'
 import { Icon, Modal } from '@molecule/app-ui-vue'
 import { Link, useTranslation, useVersion } from '@molecule/app-vue'
 
+import type { AppFooterLoadContent, AppFooterVariant } from './types.js'
+
 /**
  * HTML-escapes an interpolation value before it enters a translation whose
  * result is rendered as HTML (`innerHTML`). Vue escapes text children
@@ -63,14 +65,18 @@ export const AppFooter = defineComponent({
     },
     aboutHref: {
       type: String,
-      required: true,
+      default: undefined,
+    },
+    variant: {
+      type: String as PropType<AppFooterVariant>,
+      default: 'bar',
     },
     legalMode: {
-      type: String as PropType<'modal' | 'route'>,
+      type: String as PropType<'modal' | 'route' | 'none'>,
       default: 'modal',
     },
     loadContent: {
-      type: Function as PropType<(key: 'privacyPolicy' | 'termsOfService') => Promise<void> | void>,
+      type: Function as PropType<AppFooterLoadContent>,
       default: undefined,
     },
     privacyTo: {
@@ -80,6 +86,14 @@ export const AppFooter = defineComponent({
     termsTo: {
       type: String,
       default: '/terms',
+    },
+    showLanguage: {
+      type: [Boolean, String] as PropType<boolean | 'auto'>,
+      default: 'auto',
+    },
+    version: {
+      type: [String, Boolean] as PropType<string | false>,
+      default: undefined,
     },
     className: String,
     dataMolId: String,
@@ -122,11 +136,34 @@ export const AppFooter = defineComponent({
     }
 
     return (): VNodeChild => {
-      const version = t(
-        'footer.version',
-        { version: versionState.value.version || '1.0.0' },
-        { defaultValue: 'v{{version}}' },
-      )
+      const resolvedVersion =
+        props.version === false
+          ? null
+          : t(
+              'footer.version',
+              {
+                version:
+                  typeof props.version === 'string'
+                    ? props.version
+                    : versionState.value.version || '1.0.0',
+              },
+              { defaultValue: 'v{{version}}' },
+            )
+
+      const languageVisible =
+        props.showLanguage === true || (props.showLanguage === 'auto' && locales.value.length > 1)
+
+      const footerClasses =
+        props.variant === 'inline'
+          ? cm.cn(
+              cm.w('full'),
+              cm.flex({ wrap: 'wrap', align: 'center', justify: 'around', gap: 'xs' }),
+              cm.sp('p', 1),
+              cm.textSize('xs'),
+              cm.textMuted,
+              props.className,
+            )
+          : cm.cn(cm.footerBar, props.className)
 
       const aboutLabel = t(
         'footer.about',
@@ -163,7 +200,46 @@ export const AppFooter = defineComponent({
           ? h('div', { class: cm.prose, innerHTML: html })
           : h('p', { class: cm.prose }, legalNotConfigured)
 
-      const legalLinks =
+      /**
+       * Renders a legal link in route mode: external `http(s)` URLs as a plain
+       * `target="_blank"` anchor, in-app paths as a router `Link`.
+       *
+       * @param target - Route path or external URL.
+       * @param label - Localized link text.
+       * @returns The link node.
+       */
+      const renderLegalRouteLink = (target: string, label: string): VNodeChild =>
+        isExternalHref(target)
+          ? h(
+              'a',
+              {
+                href: target,
+                target: '_blank',
+                rel: 'noopener noreferrer',
+                class: cm.footerButton,
+              },
+              label,
+            )
+          : h(Link, { to: target, class: cm.footerButton }, () => label)
+
+      const aboutLink: VNodeChild[] = props.aboutHref
+        ? [
+            isExternalHref(props.aboutHref)
+              ? h(
+                  'a',
+                  {
+                    href: props.aboutHref,
+                    target: '_blank',
+                    rel: 'noopener noreferrer',
+                    class: cm.footerLink,
+                  },
+                  aboutLabel,
+                )
+              : h(Link, { to: props.aboutHref, class: cm.footerLink }, () => aboutLabel),
+          ]
+        : []
+
+      const legalLinks: VNodeChild[] =
         props.legalMode === 'modal'
           ? [
               h('button', { type: 'button', onClick: openPrivacy, class: cm.footerButton }, [
@@ -173,10 +249,12 @@ export const AppFooter = defineComponent({
                 termsLabel,
               ]),
             ]
-          : [
-              h(Link, { to: props.privacyTo, class: cm.footerButton }, () => privacyLabel),
-              h(Link, { to: props.termsTo, class: cm.footerButton }, () => termsLabel),
-            ]
+          : props.legalMode === 'route'
+            ? [
+                renderLegalRouteLink(props.privacyTo, privacyLabel),
+                renderLegalRouteLink(props.termsTo, termsLabel),
+              ]
+            : []
 
       const defaultChildren: VNodeChild[] = slots.default
         ? slots.default()
@@ -190,43 +268,34 @@ export const AppFooter = defineComponent({
         // `<footer>` (contentinfo landmark), not a bare <section> — axe's
         // `region` rule requires all page content inside landmarks, and
         // screen-reader users jump to the footer by landmark.
-        h(
-          'footer',
-          { class: cm.cn(cm.footerBar, props.className), 'data-mol-id': props.dataMolId },
-          [
-            isExternalHref(props.aboutHref)
-              ? h(
-                  'a',
+        h('footer', { class: footerClasses, 'data-mol-id': props.dataMolId }, [
+          ...aboutLink,
+          ...legalLinks,
+          ...(languageVisible
+            ? [
+                h(
+                  'button',
                   {
-                    href: props.aboutHref,
-                    target: '_blank',
-                    rel: 'noopener noreferrer',
-                    class: cm.footerLink,
+                    type: 'button',
+                    onClick: () => {
+                      languageOpen.value = true
+                    },
+                    class: cm.footerButton,
+                    'aria-label': languageLabel,
                   },
-                  aboutLabel,
-                )
-              : h(Link, { to: props.aboutHref, class: cm.footerLink }, () => aboutLabel),
-            ...legalLinks,
-            h(
-              'button',
-              {
-                type: 'button',
-                onClick: () => {
-                  languageOpen.value = true
-                },
-                class: cm.footerButton,
-                'aria-label': languageLabel,
-              },
-              [
-                h(Icon, { name: 'globe', size: 14 }),
-                ' ',
-                locales.value.find((l) => l.code === locale.value)?.name,
-              ],
-            ),
-            h('span', { class: cm.footerLink }, version),
-            ...defaultChildren,
-          ],
-        ),
+                  [
+                    h(Icon, { name: 'globe', size: 14 }),
+                    ' ',
+                    locales.value.find((l) => l.code === locale.value)?.name,
+                  ],
+                ),
+              ]
+            : []),
+          ...(resolvedVersion !== null
+            ? [h('span', { class: cm.footerLink }, resolvedVersion)]
+            : []),
+          ...defaultChildren,
+        ]),
         ...(props.legalMode === 'modal'
           ? [
               h(
@@ -279,39 +348,44 @@ export const AppFooter = defineComponent({
               ),
             ]
           : []),
-        h(
-          Modal,
-          {
-            open: languageOpen.value,
-            onClose: () => {
-              languageOpen.value = false
-            },
-            title: languageLabel,
-            size: 'lg',
-          },
-          {
-            default: () => [
+        ...(languageVisible
+          ? [
               h(
-                'div',
-                { class: cm.languageGrid },
-                [...locales.value]
-                  .sort((a, b) => a.name.localeCompare(b.name))
-                  .map((l) =>
+                Modal,
+                {
+                  open: languageOpen.value,
+                  onClose: () => {
+                    languageOpen.value = false
+                  },
+                  title: languageLabel,
+                  size: 'lg',
+                },
+                {
+                  default: () => [
                     h(
-                      'button',
-                      {
-                        key: l.code,
-                        type: 'button',
-                        onClick: () => selectLocale(l.code),
-                        class: l.code === locale.value ? cm.languageActive : cm.languageOption,
-                      },
-                      l.name,
+                      'div',
+                      { class: cm.languageGrid },
+                      [...locales.value]
+                        .sort((a, b) => a.name.localeCompare(b.name))
+                        .map((l) =>
+                          h(
+                            'button',
+                            {
+                              key: l.code,
+                              type: 'button',
+                              onClick: () => selectLocale(l.code),
+                              class:
+                                l.code === locale.value ? cm.languageActive : cm.languageOption,
+                            },
+                            l.name,
+                          ),
+                        ),
                     ),
-                  ),
+                  ],
+                },
               ),
-            ],
-          },
-        ),
+            ]
+          : []),
       ]
     }
   },

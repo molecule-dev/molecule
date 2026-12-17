@@ -77,4 +77,7 @@ export const cy: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Diddymu {{name}}',
   'settings.twoFactorCodeRequired': 'Rhowch eich cod dilysu.',
   'settings.twoFactorOpenAuthenticator': 'Agor yn yr ap dilysu',
+  'settings.billing.changePlan': 'Newid cynllun',
+  'settings.twoFactorRegenerate': 'Ailgynhyrchu',
+  'settings.twoFactorRegenerateTitle': 'Ailgynhyrchu: Codau adfer',
 }

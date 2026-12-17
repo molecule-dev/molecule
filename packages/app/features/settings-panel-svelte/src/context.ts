@@ -67,9 +67,9 @@ export interface TiersUpgradeContextValue {
   startCheckout: (stripePriceId: string, tier?: Tier, price?: TierPrice) => Promise<void>
   /** Cancel or downgrade the current subscription. */
   cancelSubscription: () => Promise<void>
-  /** Open the upgrade modal (used in `'summary'` layout). */
+  /** Open the upgrade modal (used in `'summary'` and `'custom'` layouts). */
   openUpgradeModal: () => void
-  /** Close the upgrade modal (used in `'summary'` layout). */
+  /** Close the upgrade modal (used in `'summary'` and `'custom'` layouts). */
   closeUpgradeModal: () => void
 }
 

@@ -77,4 +77,7 @@ export const ar: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'إلغاء {{name}}',
   'settings.twoFactorCodeRequired': 'أدخل رمز المصادقة الخاص بك.',
   'settings.twoFactorOpenAuthenticator': 'افتح في تطبيق المصادقة',
+  'settings.billing.changePlan': 'خطة التغيير',
+  'settings.twoFactorRegenerate': 'إعادة التوليد',
+  'settings.twoFactorRegenerateTitle': 'إعادة التوليد: رموز الاسترداد',
 }

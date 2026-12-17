@@ -740,10 +740,15 @@ export function createFrameworkViteConfig(
   const isLocaleBondPackage = (name: string): boolean => name.startsWith('@molecule/app-locales-')
   let localePackages: string[] = []
   let declaredMoleculePackages: string[] = []
+  let appPackageVersion: string | undefined
   try {
     const appPkg = JSON.parse(readFileSync(resolve(appRoot, 'package.json'), 'utf8')) as {
+      version?: string
       dependencies?: Record<string, string>
       devDependencies?: Record<string, string>
+    }
+    if (typeof appPkg.version === 'string' && appPkg.version.trim()) {
+      appPackageVersion = appPkg.version.trim()
     }
     localePackages = Object.keys(appPkg.dependencies ?? {}).filter(isLocaleBondPackage)
     declaredMoleculePackages = [
@@ -1088,6 +1093,9 @@ export function createFrameworkViteConfig(
   const isolation = { 'Origin-Agent-Cluster': '?1' }
 
   return {
+    ...(appPackageVersion
+      ? { define: { 'globalThis.__MOLECULE_APP_VERSION__': JSON.stringify(appPackageVersion) } }
+      : {}),
     plugins: [
       // Before the framework's `tailwindcss()`: the stylesheet it compiles gets the classes of the app's class-map calls.
       classMapCandidatesPlugin({ moleculeDir, packages: declaredMoleculePackages }),

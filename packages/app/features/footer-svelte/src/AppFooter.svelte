@@ -18,10 +18,13 @@
   let {
     appName,
     aboutHref,
+    variant = 'bar',
     legalMode = 'modal',
     loadContent,
     privacyTo = '/privacy',
     termsTo = '/terms',
+    showLanguage = 'auto',
+    version: versionProp,
     className,
     dataMolId,
     children,
@@ -38,14 +41,34 @@
   // Every `t(…)` runs inside a `$derived`: it reads the i18n version under the
   // hood, so these re-run on a locale switch the way React's render-time `t`
   // calls re-run on a re-render.
-  const version = $derived(
-    t(
-      'footer.version',
-      { version: $versionState.version || '1.0.0' },
-      {
-        defaultValue: 'v{{version}}',
-      },
-    ),
+  const resolvedVersion = $derived(
+    versionProp === false
+      ? null
+      : t(
+          'footer.version',
+          {
+            version:
+              typeof versionProp === 'string' ? versionProp : $versionState.version || '1.0.0',
+          },
+          {
+            defaultValue: 'v{{version}}',
+          },
+        ),
+  )
+  const languageVisible = $derived(
+    showLanguage === true || (showLanguage === 'auto' && $locales.length > 1),
+  )
+  const footerClasses = $derived(
+    variant === 'inline'
+      ? cm.cn(
+          cm.w('full'),
+          cm.flex({ wrap: 'wrap', align: 'center', justify: 'around', gap: 'xs' }),
+          cm.sp('p', 1),
+          cm.textSize('xs'),
+          cm.textMuted,
+          className,
+        )
+      : cm.cn(cm.footerBar, className),
   )
   const aboutLabel = $derived(t('footer.about', { appName }, { defaultValue: 'About {{appName}}' }))
   const privacyTitle = $derived(t('footer.privacyPolicy', {}, { defaultValue: 'Privacy Policy' }))
@@ -66,8 +89,7 @@
   const termsHtml = $derived(
     t('content.termsOfService', { appName: escapeHtml(appName) }, { defaultValue: '' }),
   )
-  // React sorts the locale list in place when the picker renders; a copy
-  // sorts the same list without mutating the provider's array. Same DOM.
+  // Sort a copy of the locale list without mutating the provider's array.
   const sortedLocales = $derived([...$locales].sort((a, b) => a.name.localeCompare(b.name)))
 
   /**
@@ -92,31 +114,49 @@
 <!-- `<footer>` (contentinfo landmark), not a bare <section> — axe's `region`
      rule requires all page content inside landmarks, and screen-reader users
      jump to the footer by landmark. -->
-<footer class={cm.cn(cm.footerBar, className)} data-mol-id={dataMolId}>
-  {#if isExternalHref(aboutHref)}
-    <a href={aboutHref} target="_blank" rel="noopener noreferrer" class={cm.footerLink}
-      >{aboutLabel}</a
-    >
-  {:else}
-    <Link to={aboutHref} class={cm.footerLink}>{aboutLabel}</Link>
+<footer class={footerClasses} data-mol-id={dataMolId}>
+  {#if aboutHref}
+    {#if isExternalHref(aboutHref)}
+      <a href={aboutHref} target="_blank" rel="noopener noreferrer" class={cm.footerLink}
+        >{aboutLabel}</a
+      >
+    {:else}
+      <Link to={aboutHref} class={cm.footerLink}>{aboutLabel}</Link>
+    {/if}
   {/if}
   {#if legalMode === 'modal'}
     <button type="button" onclick={openPrivacy} class={cm.footerButton}>{privacyTitle}</button>
     <button type="button" onclick={openTerms} class={cm.footerButton}>{termsTitle}</button>
-  {:else}
-    <Link to={privacyTo} class={cm.footerButton}>{privacyTitle}</Link>
-    <Link to={termsTo} class={cm.footerButton}>{termsTitle}</Link>
+  {:else if legalMode === 'route'}
+    {#if isExternalHref(privacyTo)}
+      <a href={privacyTo} target="_blank" rel="noopener noreferrer" class={cm.footerButton}
+        >{privacyTitle}</a
+      >
+    {:else}
+      <Link to={privacyTo} class={cm.footerButton}>{privacyTitle}</Link>
+    {/if}
+    {#if isExternalHref(termsTo)}
+      <a href={termsTo} target="_blank" rel="noopener noreferrer" class={cm.footerButton}
+        >{termsTitle}</a
+      >
+    {:else}
+      <Link to={termsTo} class={cm.footerButton}>{termsTitle}</Link>
+    {/if}
   {/if}
-  <button
-    type="button"
-    onclick={() => (languageOpen = true)}
-    class={cm.footerButton}
-    aria-label={languageLabel}
-  >
-    <Icon name="globe" size={14} />
-    {$locales.find((entry) => entry.code === $locale)?.name}
-  </button>
-  <span class={cm.footerLink}>{version}</span>
+  {#if languageVisible}
+    <button
+      type="button"
+      onclick={() => (languageOpen = true)}
+      class={cm.footerButton}
+      aria-label={languageLabel}
+    >
+      <Icon name="globe" size={14} />
+      {$locales.find((entry) => entry.code === $locale)?.name}
+    </button>
+  {/if}
+  {#if resolvedVersion !== null}
+    <span class={cm.footerLink}>{resolvedVersion}</span>
+  {/if}
   {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 </footer>
 
@@ -141,19 +181,21 @@
     {/if}
   </Modal>
 {/if}
-<Modal open={languageOpen} onClose={() => (languageOpen = false)} title={languageLabel} size="lg">
-  <div class={cm.languageGrid}>
-    {#each sortedLocales as entry (entry.code)}
-      <button
-        type="button"
-        onclick={async () => {
-          await setLocale(entry.code)
-          languageOpen = false
-        }}
-        class={entry.code === $locale ? cm.languageActive : cm.languageOption}
-      >
-        {entry.name}
-      </button>
-    {/each}
-  </div>
-</Modal>
+{#if languageVisible}
+  <Modal open={languageOpen} onClose={() => (languageOpen = false)} title={languageLabel} size="lg">
+    <div class={cm.languageGrid}>
+      {#each sortedLocales as entry (entry.code)}
+        <button
+          type="button"
+          onclick={async () => {
+            await setLocale(entry.code)
+            languageOpen = false
+          }}
+          class={entry.code === $locale ? cm.languageActive : cm.languageOption}
+        >
+          {entry.name}
+        </button>
+      {/each}
+    </div>
+  </Modal>
+{/if}

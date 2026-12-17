@@ -8,11 +8,20 @@ import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 import type { DeviceService } from '@molecule/api-resource-device'
 
 import * as authorization from '../authorization.js'
+import { DEFAULT_TWO_FACTOR_GUESS_LIMIT, resolveUserResourceHooks } from '../hooks.js'
 import type * as types from '../types.js'
 import { hashResetToken } from '../utilities/hashResetToken.js'
 import { normalizeEmail } from '../utilities/normalizeEmail.js'
 import { notify } from '../utilities/notify.js'
+import { matchAndRemoveRecoveryCode, parseStoredRecoveryCodes } from '../utilities/recoveryCodes.js'
+import { decryptTwoFactorSecret } from '../utilities/secretCrypto.js'
+import {
+  consumeSecurityLimit,
+  refundSecurityLimit,
+  resetSecurityLimit,
+} from '../utilities/securityLimits.js'
 import { stripSensitiveUserColumns } from '../utilities/stripSensitiveUserColumns.js'
+import { withUserTransactionLock } from '../utilities/userLock.js'
 import { RESET_TOKEN_TTL_MS } from './resetPassword.js'
 
 const analytics = getAnalytics()
@@ -99,34 +108,37 @@ export interface LogInRequest extends MoleculeRequest {
     password?: string
     passwordResetToken?: string
     twoFactorToken?: string
+    twoFactorCode?: string
     deviceName?: string
   }
 }
 
 /**
  * Logs in a user by username or email. Supports password authentication, password reset token
- * authentication (1-hour expiry), and optional two-factor verification via `@molecule/api-two-factor`.
- * On success, creates/updates a device via the bonded DeviceService, sets JWT authorization,
- * and notifies other devices about the new login.
+ * authentication (1-hour expiry), and optional two-factor verification via `@molecule/api-two-factor`
+ * (TOTP or single-use recovery code). On success, creates/updates a device via the bonded
+ * DeviceService, sets JWT authorization, and notifies other devices about the new login.
  *
  * `schema` is optional and NOT used here: login reads stored rows and compares credentials, so
  * there are no props to validate. Statuses: 200 `{ props, accessToken, user }`; 206
  * `{ twoFactorRequired: true }` when the account has 2FA enabled and no `twoFactorToken` was
  * sent; 403 `user.error.invalidCredentials` (wrong password / unknown account / spent reset
- * token) or `user.error.invalidTwoFactorToken`; 500 `user.error.failedToCreateSession` /
+ * token) or `user.error.invalidTwoFactorToken`; 429 `user.error.tooManyAttempts` when the
+ * per-user 2FA guess limit is exceeded; 500 `user.error.failedToCreateSession` /
  * `user.error.twoFactorVerificationUnavailable` / `user.error.loginFailed`.
  * A credential envelope sent without a request adapter is a 400
  * `user.error.credentialsNested`, before any account lookup. This handler reads
  * flat fields; point the client's `loginEndpoint` at the adapted route, or unwrap
  * the body with `createRequestHandler`'s `mapRequest` before calling it.
- * @param resource - The user resource configuration: `{ name, tableName, schema? }`.
+ * @param resource - The user resource configuration: `{ name, tableName, schema?, hooks? }`.
  * @param resource.name - The resource name (unused by this handler).
  * @param resource.tableName - The database table name for users.
  * @param resource.schema - Optional. Ignored — login validates credentials, not props.
+ * @param resource.hooks - Optional per-resource hooks and limit overrides.
  * @returns A request handler that responds with `{ statusCode: 200, body: { props, accessToken, user } }`
  *   on success, or `{ statusCode: 206, body: { twoFactorRequired: true } }` when 2FA is needed.
  */
-export const logIn = ({ tableName }: types.HandlerResource) => {
+export const logIn = ({ tableName, hooks: resourceHooks }: types.HandlerResource) => {
   return async (req: LogInRequest, res: MoleculeResponse) => {
     const rawBody =
       req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {}
@@ -135,7 +147,13 @@ export const logIn = ({ tableName }: types.HandlerResource) => {
     const password = typeof rawBody.password === 'string' ? rawBody.password : ''
     const passwordResetToken =
       typeof rawBody.passwordResetToken === 'string' ? rawBody.passwordResetToken : ''
-    const rawTwoFactorToken = (rawBody as { twoFactorToken?: unknown }).twoFactorToken
+    const bodyWith2FA = rawBody as { twoFactorToken?: unknown; twoFactorCode?: unknown }
+    const rawTwoFactorToken =
+      bodyWith2FA.twoFactorToken !== undefined &&
+      bodyWith2FA.twoFactorToken !== null &&
+      bodyWith2FA.twoFactorToken !== ''
+        ? bodyWith2FA.twoFactorToken
+        : bodyWith2FA.twoFactorCode
     const deviceName =
       typeof rawBody.deviceName === 'string' && rawBody.deviceName ? rawBody.deviceName : 'Unknown'
 
@@ -158,11 +176,12 @@ export const logIn = ({ tableName }: types.HandlerResource) => {
         }
       }
 
-      // Get the user by username or email.
-      let user: types.Props | undefined
+      // Discover the user id by username or email so we can serialize the critical
+      // section on that user's lock with resetPassword / updatePassword / verifyTwoFactor.
+      let initialUser: types.Props | undefined
 
       if (username) {
-        user =
+        initialUser =
           (await findOne<types.Props>(tableName, [
             { field: 'username', operator: '=', value: username },
           ])) ?? undefined
@@ -172,14 +191,14 @@ export const logIn = ({ tableName }: types.HandlerResource) => {
         // lowercase form and the user is locked out of their own account.
         const normalizedEmail = normalizeEmail(email)
         if (normalizedEmail) {
-          user =
+          initialUser =
             (await findOne<types.Props>(tableName, [
               { field: 'email', operator: '=', value: normalizedEmail },
             ])) ?? undefined
         }
       }
 
-      if (!user) {
+      if (!initialUser) {
         // Perform a dummy password compare to prevent timing-based user enumeration.
         // Without this, the ~100-300ms difference between "user not found" (instant)
         // and "wrong password" (bcrypt cost) reveals whether an account exists.
@@ -200,164 +219,184 @@ export const logIn = ({ tableName }: types.HandlerResource) => {
         }
       }
 
-      // Get the user's secrets.
-      const secrets = await findById<types.SecretProps>(`${tableName}Secrets`, user.id)
+      const hooks = resolveUserResourceHooks(resourceHooks)
 
-      if (!secrets) {
-        // A user row whose secrets row is missing (logInOAuth logs-and-continues
-        // when the secrets insert fails) reached this refusal WITHOUT running any
-        // KDF, while "no such user" and "wrong password" each ran one — response
-        // timing on a known email then separated "this account exists" from both,
-        // the same oracle the other invalid-credentials paths fill (see
-        // {@link compareDummyHash}). The failure is tracked like them too: a
-        // probe against this account was refused either way.
-        if (password) await compareDummyHash(password)
-        analytics
-          .track({ name: 'user.login_failed', properties: { reason: 'invalid_credentials' } })
-          .catch((error) => {
-            logger.debug('user.login_failed analytics track failed', { error })
-          })
-        return {
-          statusCode: 403,
-          body: {
-            error: t('user.error.invalidCredentials'),
-            errorKey: 'user.error.invalidCredentials',
-          },
+      const txOutcome = await withUserTransactionLock(initialUser.id, async () => {
+        // Re-read the user and secrets rows inside the per-user lock + transaction so any
+        // concurrent resetPassword, updatePassword, verifyTwoFactor(enable/disable), or
+        // account deletion is strictly serialized across replicas.
+        const user =
+          (await findOne<types.Props>(tableName, [
+            { field: 'id', operator: '=', value: initialUser!.id },
+          ])) ?? undefined
+
+        if (!user) {
+          if (password) await compareDummyHash(password)
+          analytics
+            .track({ name: 'user.login_failed', properties: { reason: 'invalid_credentials' } })
+            .catch((error) => {
+              logger.debug('user.login_failed analytics track failed', { error })
+            })
+          return {
+            ok: false as const,
+            response: {
+              statusCode: 403,
+              body: {
+                error: t('user.error.invalidCredentials'),
+                errorKey: 'user.error.invalidCredentials',
+              },
+            },
+          }
         }
-      }
 
-      let authenticated = false
-      // Whether a REAL bcrypt compare already ran for this request (a stored
-      // password hash existed and was compared against): the dummy compare in
-      // the refusal path below must fill only the paths where no KDF ran, not
-      // stack a second one on top of a real compare.
-      let ranPasswordCompare = false
-      // Whether authentication came from the one-time reset token (as opposed
-      // to a reusable password): its consumption is DEFERRED until every
-      // challenge that can still bounce the request (the 2FA challenge below)
-      // has passed, and then happens atomically before any session is minted.
-      // Consuming it up front burned the link on the 206 two-factor challenge,
-      // so the documented retry (same body plus `twoFactorToken`) always found
-      // a NULL token and could never complete the login — every attempt spent
-      // a fresh reset link for nothing.
-      let authenticatedByResetToken = false
+        // Get the user's secrets.
+        const secrets = await findById<types.SecretProps>(`${tableName}Secrets`, user.id)
 
-      // Try password authentication.
-      if (password && secrets.passwordHash) {
-        ranPasswordCompare = true
-        authenticated = await compare(password, secrets.passwordHash)
-      }
+        if (!secrets) {
+          // A user row whose secrets row is missing (logInOAuth logs-and-continues
+          // when the secrets insert fails) reached this refusal WITHOUT running any
+          // KDF, while "no such user" and "wrong password" each ran one — response
+          // timing on a known email then separated "this account exists" from both,
+          // the same oracle the other invalid-credentials paths fill (see
+          // {@link compareDummyHash}). The failure is tracked like them too: a
+          // probe against this account was refused either way.
+          if (password) await compareDummyHash(password)
+          analytics
+            .track({ name: 'user.login_failed', properties: { reason: 'invalid_credentials' } })
+            .catch((error) => {
+              logger.debug('user.login_failed analytics track failed', { error })
+            })
+          return {
+            ok: false as const,
+            response: {
+              statusCode: 403,
+              body: {
+                error: t('user.error.invalidCredentials'),
+                errorKey: 'user.error.invalidCredentials',
+              },
+            },
+          }
+        }
 
-      // Try password reset token (constant-time comparison to prevent timing
-      // attacks). The stored value is sha256(token) — hash the incoming one.
-      // Read-only here: the TTL is checked, but the token is NOT consumed yet.
-      if (!authenticated && passwordResetToken && secrets.passwordResetToken) {
-        const a = Buffer.from(hashResetToken(passwordResetToken), 'utf-8')
-        const b = Buffer.from(secrets.passwordResetToken, 'utf-8')
-        if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
-          // Check if the token is still valid (within 1 hour). The SAME gate
-          // as resetPassword — the same constant and the same boundary
-          // (`tokenAge` equal to the TTL is still valid, exactly as the reset
-          // confirmation treats it): an unparseable or future-dated timestamp
-          // is refused here too — this path mints an authenticated session,
-          // so it must not be looser than the reset path for the same
-          // one-hour credential.
-          if (secrets.passwordResetTokenAt) {
-            const tokenAge = Date.now() - new Date(secrets.passwordResetTokenAt).getTime()
-            if (Number.isFinite(tokenAge) && tokenAge >= 0 && tokenAge <= RESET_TOKEN_TTL_MS) {
-              authenticated = true
-              authenticatedByResetToken = true
+        let authenticated = false
+        // Whether a REAL bcrypt compare already ran for this request (a stored
+        // password hash existed and was compared against): the dummy compare in
+        // the refusal path below must fill only the paths where no KDF ran, not
+        // stack a second one on top of a real compare.
+        let ranPasswordCompare = false
+        // Whether authentication came from the one-time reset token (as opposed
+        // to a reusable password): its consumption is DEFERRED until every
+        // challenge that can still bounce the request (the 2FA challenge below)
+        // has passed, and then happens atomically before any session is minted.
+        let authenticatedByResetToken = false
+
+        // Try password authentication.
+        if (password && secrets.passwordHash) {
+          ranPasswordCompare = true
+          authenticated = await compare(password, secrets.passwordHash)
+        }
+
+        // Try password reset token (constant-time comparison to prevent timing
+        // attacks). The stored value is sha256(token) — hash the incoming one.
+        // Read-only here: the TTL is checked, but the token is NOT consumed yet.
+        if (!authenticated && passwordResetToken && secrets.passwordResetToken) {
+          const a = Buffer.from(hashResetToken(passwordResetToken), 'utf-8')
+          const b = Buffer.from(secrets.passwordResetToken, 'utf-8')
+          if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+            if (secrets.passwordResetTokenAt) {
+              const tokenAge = Date.now() - new Date(secrets.passwordResetTokenAt).getTime()
+              if (Number.isFinite(tokenAge) && tokenAge >= 0 && tokenAge <= RESET_TOKEN_TTL_MS) {
+                authenticated = true
+                authenticatedByResetToken = true
+              }
             }
           }
         }
-      }
 
-      if (!authenticated) {
-        // An account that exists but carries no password hash (an OAuth-only
-        // account) reached this refusal WITHOUT running any KDF, while "wrong
-        // password" and "no such user" each ran one — so response timing on a
-        // known email disclosed exactly which accounts are passwordless. Fill
-        // every no-KDF invalid-credentials path with the dummy compare (see
-        // {@link compareDummyHash}); never stack it on a real compare.
-        if (password && !ranPasswordCompare) await compareDummyHash(password)
-        analytics
-          .track({ name: 'user.login_failed', properties: { reason: 'invalid_credentials' } })
-          .catch((error) => {
-            logger.debug('user.login_failed analytics track failed', { error })
-          })
-        return {
-          statusCode: 403,
-          body: {
-            error: t('user.error.invalidCredentials'),
-            errorKey: 'user.error.invalidCredentials',
-          },
-        }
-      }
-
-      // Check for two-factor authentication.
-      //
-      // Gated on `twoFactorEnabled` ALONE, then refused when the secret is
-      // missing — never `&& secrets.twoFactorSecret`. That `&&` made the state
-      // "2FA enabled, no secret stored" (a disable whose secret clear landed
-      // before its `twoFactorEnabled: false` write, a half-applied enable, or a
-      // repaired row) log the caller in on the password alone, silently
-      // dropping the very challenge the account turned on. `logInOAuth` refuses
-      // the same state outright ("an OAuth login must NOT issue a session on
-      // its own"), so this path must not be the looser way in for it.
-      if (user.twoFactorEnabled) {
-        if (!secrets.twoFactorSecret) {
-          logger.error(
-            '2FA is enabled for this account but no secret is stored; refusing the login rather than dropping the challenge',
-            { userId: user.id },
-          )
-          return {
-            statusCode: 500,
-            body: {
-              error: t('user.error.twoFactorVerificationUnavailable'),
-              errorKey: 'user.error.twoFactorVerificationUnavailable',
-            },
-          }
-        }
-        if (
-          rawTwoFactorToken === undefined ||
-          rawTwoFactorToken === null ||
-          rawTwoFactorToken === ''
-        ) {
-          analytics.track({ name: 'user.two_factor_required', userId: user.id }).catch((error) => {
-            logger.debug('user.two_factor_required analytics track failed', {
-              error,
-              userId: user.id,
+        if (!authenticated) {
+          if (password && !ranPasswordCompare) await compareDummyHash(password)
+          analytics
+            .track({ name: 'user.login_failed', properties: { reason: 'invalid_credentials' } })
+            .catch((error) => {
+              logger.debug('user.login_failed analytics track failed', { error })
             })
-          })
-          return { statusCode: 206, body: { twoFactorRequired: true } }
-        }
-
-        if (typeof rawTwoFactorToken !== 'string') {
-          analytics.track({ name: 'user.two_factor_failed', userId: user.id }).catch((error) => {
-            logger.debug('user.two_factor_failed analytics track failed', {
-              error,
-              userId: user.id,
-            })
-          })
           return {
-            statusCode: 403,
-            body: {
-              error: t('user.error.invalidTwoFactorToken'),
-              errorKey: 'user.error.invalidTwoFactorToken',
+            ok: false as const,
+            response: {
+              statusCode: 403,
+              body: {
+                error: t('user.error.invalidCredentials'),
+                errorKey: 'user.error.invalidCredentials',
+              },
             },
           }
         }
 
-        try {
-          const twoFactor = await import('@molecule/api-two-factor')
-          const verifyResult = await twoFactor.verify({
-            secret: secrets.twoFactorSecret,
-            token: rawTwoFactorToken,
-            // Reject a code whose time step was already consumed (replay protection).
-            afterTimeStep: secrets.lastTwoFactorTimeStep,
-          })
+        // Check for two-factor authentication.
+        // Gated on `twoFactorEnabled` ALONE, then refused when the secret is missing.
+        if (user.twoFactorEnabled) {
+          if (!secrets.twoFactorSecret) {
+            logger.error(
+              '2FA is enabled for this account but no secret is stored; refusing the login rather than dropping the challenge',
+              { userId: user.id },
+            )
+            return {
+              ok: false as const,
+              response: {
+                statusCode: 500,
+                body: {
+                  error: t('user.error.twoFactorVerificationUnavailable'),
+                  errorKey: 'user.error.twoFactorVerificationUnavailable',
+                },
+              },
+            }
+          }
+          if (
+            rawTwoFactorToken === undefined ||
+            rawTwoFactorToken === null ||
+            rawTwoFactorToken === ''
+          ) {
+            analytics
+              .track({ name: 'user.two_factor_required', userId: user.id })
+              .catch((error) => {
+                logger.debug('user.two_factor_required analytics track failed', {
+                  error,
+                  userId: user.id,
+                })
+              })
+            return {
+              ok: false as const,
+              response: { statusCode: 206, body: { twoFactorRequired: true } },
+            }
+          }
 
-          if (!verifyResult.valid) {
+          const guessLimit =
+            hooks.twoFactorGuessLimit === undefined
+              ? DEFAULT_TWO_FACTOR_GUESS_LIMIT
+              : hooks.twoFactorGuessLimit
+          const guessKey = `sec:2fa:guess:${user.id}`
+          let consumedGuessSlot = false
+
+          if (guessLimit !== false) {
+            const limitResult = await consumeSecurityLimit(guessKey, guessLimit)
+            if (!limitResult.allowed) {
+              return {
+                ok: false as const,
+                response: {
+                  statusCode: 429,
+                  body: {
+                    error: t('user.error.tooManyAttempts', undefined, {
+                      defaultValue: 'Too many failed attempts. Try again later.',
+                    }),
+                    errorKey: 'user.error.tooManyAttempts',
+                  },
+                },
+              }
+            }
+            consumedGuessSlot = true
+          }
+
+          if (typeof rawTwoFactorToken !== 'string') {
             analytics.track({ name: 'user.two_factor_failed', userId: user.id }).catch((error) => {
               logger.debug('user.two_factor_failed analytics track failed', {
                 error,
@@ -365,127 +404,218 @@ export const logIn = ({ tableName }: types.HandlerResource) => {
               })
             })
             return {
-              statusCode: 403,
-              body: {
-                error: t('user.error.invalidTwoFactorToken'),
-                errorKey: 'user.error.invalidTwoFactorToken',
-              },
-            }
-          }
-
-          // Persist the consumed time step ATOMICALLY so the same code cannot
-          // be replayed on another session/endpoint within its validity window.
-          // The UPDATE only matches while the stored step is still OLDER than
-          // the one being consumed (or NULL — the first 2FA login), so of two
-          // concurrent logins replaying the same code — both read the same
-          // stale step, both pass verify() — exactly one wins the row; the
-          // loser's guarded write matches nothing and is refused as a replay.
-          if (verifyResult.timeStep !== undefined) {
-            // `?? null` also maps a runtime NULL (the column is NULL until the
-            // first 2FA login; logInOAuth writes it as null on creation) to the
-            // is_null branch — SQL `NULL < step` matches no row, so a plain `<`
-            // comparison would refuse every FIRST 2FA login.
-            const previousStep = secrets.lastTwoFactorTimeStep ?? null
-            const stepWhere: WhereCondition[] = [{ field: 'id', operator: '=', value: user.id }]
-            if (previousStep === null) {
-              stepWhere.push({ field: 'lastTwoFactorTimeStep', operator: 'is_null' })
-            } else {
-              stepWhere.push({
-                field: 'lastTwoFactorTimeStep',
-                operator: '<',
-                value: verifyResult.timeStep,
-              })
-            }
-            const consumed = await updateMany(`${tableName}Secrets`, stepWhere, {
-              lastTwoFactorTimeStep: verifyResult.timeStep,
-            })
-            if (consumed.affected !== 1) {
-              analytics
-                .track({ name: 'user.two_factor_failed', userId: user.id })
-                .catch((error) => {
-                  logger.debug('user.two_factor_failed analytics track failed', {
-                    error,
-                    userId: user.id,
-                  })
-                })
-              return {
+              ok: false as const,
+              response: {
                 statusCode: 403,
                 body: {
                   error: t('user.error.invalidTwoFactorToken'),
                   errorKey: 'user.error.invalidTwoFactorToken',
                 },
-              }
+              },
             }
           }
-        } catch (error) {
-          logger.error('2FA verification failed:', error)
-          return {
-            statusCode: 500,
-            body: {
-              error: t('user.error.twoFactorVerificationUnavailable'),
-              errorKey: 'user.error.twoFactorVerificationUnavailable',
-            },
-          }
-        }
-      }
 
-      // Consume the one-time reset token ATOMICALLY, now that every challenge
-      // that can still refuse the request has passed: the clear is
-      // WHERE-guarded on the very token value that was verified above, so of
-      // two concurrent requests holding the same token only the one that
-      // flips it to NULL matches a row — the other sees affected 0 and is
-      // refused instead of minting a session. (A plain updateById cleared
-      // "whatever is there", so both requests passed and both minted
-      // sessions.) This must stay AFTER the 2FA gate — a 206 challenge must
-      // not burn the link, the retry needs it — and BEFORE any session is
-      // minted below.
-      if (authenticatedByResetToken) {
-        const consumed = await updateMany(
-          `${tableName}Secrets`,
-          [
-            { field: 'id', operator: '=', value: user.id },
-            { field: 'passwordResetToken', operator: '=', value: secrets.passwordResetToken },
-          ],
-          { passwordResetToken: null, passwordResetTokenAt: null },
-        )
-        if (consumed.affected !== 1) {
-          analytics
-            .track({ name: 'user.login_failed', properties: { reason: 'invalid_credentials' } })
-            .catch((error) => {
-              logger.debug('user.login_failed analytics track failed', { error })
+          try {
+            const decryptedSecret = await decryptTwoFactorSecret(secrets.twoFactorSecret, user.id)
+            const twoFactor = await import('@molecule/api-two-factor')
+            const verifyResult = await twoFactor.verify({
+              secret: decryptedSecret,
+              token: rawTwoFactorToken,
+              // Reject a code whose time step was already consumed (replay protection).
+              afterTimeStep: secrets.lastTwoFactorTimeStep,
             })
+
+            if (verifyResult.valid) {
+              // Persist the consumed time step ATOMICALLY so the same code cannot
+              // be replayed on another session/endpoint within its validity window.
+              if (verifyResult.timeStep !== undefined) {
+                const previousStep = secrets.lastTwoFactorTimeStep ?? null
+                const stepWhere: WhereCondition[] = [{ field: 'id', operator: '=', value: user.id }]
+                if (previousStep === null) {
+                  stepWhere.push({ field: 'lastTwoFactorTimeStep', operator: 'is_null' })
+                } else {
+                  stepWhere.push({
+                    field: 'lastTwoFactorTimeStep',
+                    operator: '<',
+                    value: verifyResult.timeStep,
+                  })
+                }
+                const consumed = await updateMany(`${tableName}Secrets`, stepWhere, {
+                  lastTwoFactorTimeStep: verifyResult.timeStep,
+                })
+                if (consumed.affected !== 1) {
+                  analytics
+                    .track({ name: 'user.two_factor_failed', userId: user.id })
+                    .catch((error) => {
+                      logger.debug('user.two_factor_failed analytics track failed', {
+                        error,
+                        userId: user.id,
+                      })
+                    })
+                  return {
+                    ok: false as const,
+                    response: {
+                      statusCode: 403,
+                      body: {
+                        error: t('user.error.invalidTwoFactorToken'),
+                        errorKey: 'user.error.invalidTwoFactorToken',
+                      },
+                    },
+                  }
+                }
+              }
+
+              if (consumedGuessSlot) {
+                await resetSecurityLimit(guessKey)
+              }
+            } else {
+              // Fall back to single-use recovery codes when TOTP verification did not match.
+              const storedHashes = parseStoredRecoveryCodes(secrets.twoFactorRecoveryCodes)
+              const recoveryMatch = matchAndRemoveRecoveryCode(rawTwoFactorToken, storedHashes)
+
+              if (!recoveryMatch.matched) {
+                analytics
+                  .track({ name: 'user.two_factor_failed', userId: user.id })
+                  .catch((error) => {
+                    logger.debug('user.two_factor_failed analytics track failed', {
+                      error,
+                      userId: user.id,
+                    })
+                  })
+                return {
+                  ok: false as const,
+                  response: {
+                    statusCode: 403,
+                    body: {
+                      error: t('user.error.invalidTwoFactorToken'),
+                      errorKey: 'user.error.invalidTwoFactorToken',
+                    },
+                  },
+                }
+              }
+
+              // Atomically consume the matched recovery code (WHERE-guarded on the exact
+              // stored value so concurrent replays of the same code cannot both succeed).
+              const consumed = await updateMany(
+                `${tableName}Secrets`,
+                [
+                  { field: 'id', operator: '=', value: user.id },
+                  {
+                    field: 'twoFactorRecoveryCodes',
+                    operator: '=',
+                    value: secrets.twoFactorRecoveryCodes,
+                  },
+                ],
+                { twoFactorRecoveryCodes: JSON.stringify(recoveryMatch.remaining) },
+              )
+              if (consumed.affected !== 1) {
+                analytics
+                  .track({ name: 'user.two_factor_failed', userId: user.id })
+                  .catch((error) => {
+                    logger.debug('user.two_factor_failed analytics track failed', {
+                      error,
+                      userId: user.id,
+                    })
+                  })
+                return {
+                  ok: false as const,
+                  response: {
+                    statusCode: 403,
+                    body: {
+                      error: t('user.error.invalidTwoFactorToken'),
+                      errorKey: 'user.error.invalidTwoFactorToken',
+                    },
+                  },
+                }
+              }
+
+              if (consumedGuessSlot) {
+                await resetSecurityLimit(guessKey)
+              }
+            }
+          } catch (error) {
+            if (consumedGuessSlot) {
+              await refundSecurityLimit(guessKey, 1)
+            }
+            logger.error('2FA verification failed:', error)
+            return {
+              ok: false as const,
+              response: {
+                statusCode: 500,
+                body: {
+                  error: t('user.error.twoFactorVerificationUnavailable'),
+                  errorKey: 'user.error.twoFactorVerificationUnavailable',
+                },
+              },
+            }
+          }
+        }
+
+        // Consume the one-time reset token ATOMICALLY, now that every challenge
+        // that can still refuse the request has passed.
+        if (authenticatedByResetToken) {
+          const consumed = await updateMany(
+            `${tableName}Secrets`,
+            [
+              { field: 'id', operator: '=', value: user.id },
+              { field: 'passwordResetToken', operator: '=', value: secrets.passwordResetToken },
+            ],
+            { passwordResetToken: null, passwordResetTokenAt: null },
+          )
+          if (consumed.affected !== 1) {
+            analytics
+              .track({ name: 'user.login_failed', properties: { reason: 'invalid_credentials' } })
+              .catch((error) => {
+                logger.debug('user.login_failed analytics track failed', { error })
+              })
+            return {
+              ok: false as const,
+              response: {
+                statusCode: 403,
+                body: {
+                  error: t('user.error.invalidCredentials'),
+                  errorKey: 'user.error.invalidCredentials',
+                },
+              },
+            }
+          }
+        }
+
+        // Mint a fresh session device row (preferring `createSession` so two logins
+        // sharing a common `deviceName` like "Chrome on macOS" never alias to the
+        // same `deviceId` and defeat password-change revocation).
+        const device = get<DeviceService>('device')
+        const deviceId = await (device?.createSession
+          ? device.createSession(user.id, deviceName)
+          : device?.createOrUpdate(user.id, deviceName))
+
+        if (!deviceId) {
           return {
-            statusCode: 403,
-            body: {
-              error: t('user.error.invalidCredentials'),
-              errorKey: 'user.error.invalidCredentials',
+            ok: false as const,
+            response: {
+              statusCode: 500,
+              body: {
+                error: t('user.error.failedToCreateSession'),
+                errorKey: 'user.error.failedToCreateSession',
+              },
             },
           }
         }
+
+        return { ok: true as const, user, deviceId, authenticatedByResetToken }
+      })
+
+      if (!txOutcome.ok) {
+        return txOutcome.response
       }
 
-      // Mint a fresh session device row (preferring `createSession` so two logins
-      // sharing a common `deviceName` like "Chrome on macOS" never alias to the
-      // same `deviceId` and defeat password-change revocation).
-      const device = get<DeviceService>('device')
-      const deviceId = await (device?.createSession
-        ? device.createSession(user.id, deviceName)
-        : device?.createOrUpdate(user.id, deviceName))
+      const { user, deviceId, authenticatedByResetToken } = txOutcome
 
-      if (!deviceId) {
-        return {
-          statusCode: 500,
-          body: {
-            error: t('user.error.failedToCreateSession'),
-            errorKey: 'user.error.failedToCreateSession',
-          },
-        }
-      }
-
-      // Set authorization.
+      // Set authorization strictly AFTER the transaction commits so cookies/headers
+      // are never emitted if the transaction rolls back.
       const accessToken = await authorization.setAsync(req, res, { userId: user.id, deviceId })
 
-      // Notify other devices about the login.
+      // Notify other devices about the login (post-commit).
       notify({
         userId: user.id,
         deviceId,
@@ -508,10 +638,6 @@ export const logIn = ({ tableName }: types.HandlerResource) => {
         .track({
           name: 'user.login',
           userId: user.id,
-          // What ACTUALLY authenticated the request: a body carrying both a
-          // valid password and a reset token authenticated by the password and
-          // did NOT spend the link — calling that a reset_token login makes
-          // the event lie about which credential is still live.
           properties: { method: authenticatedByResetToken ? 'reset_token' : 'password' },
         })
         .catch((error) => {

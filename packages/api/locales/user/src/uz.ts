@@ -87,4 +87,7 @@ export const uz: UserTranslations = {
     'Foydalanuvchi nomi va elektron pochta manzili ikkita mavjud hisobga tegishli.',
   'user.error.oauthEmailCollision':
     "Ushbu elektron pochta uchun hisob allaqachon mavjud. Iltimos, asl usulingiz bilan tizimga kiring, so'ngra hisob sozlamalaringizdan ushbu provayderni ulang.",
+  'user.error.passwordPolicy': 'Parol xavfsizlik talablariga javob bermaydi.',
+  'user.error.tooManyAttempts':
+    "Juda ko'p muvaffaqiyatsiz urinishlar. Keyinroq qayta urinib ko'ring.",
 }

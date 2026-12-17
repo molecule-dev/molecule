@@ -1,0 +1,76 @@
+{
+  "name": "@molecule/app-phone-verification-angular",
+  "version": "1.0.0",
+  "description": "Composable phone number verification row and two-step SMS OTP modal for Angular apps on molecule.dev.",
+  "homepage": "https://www.molecule.dev/packages/app-phone-verification-angular",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "ngc",
+    "dev": "ngc --watch",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "keywords": [
+    "molecule",
+    "phone-verification",
+    "sms",
+    "otp",
+    "verification",
+    "angular"
+  ],
+  "author": "Molecule Dev, Inc. (https://molecule.dev)",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/molecule-dev/molecule.git",
+    "directory": "packages/app/features/phone-verification-angular"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "bugs": "https://github.com/molecule-dev/molecule/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "peerDependencies": {
+    "@angular/common": "^22.0.0",
+    "@angular/core": "^22.0.0",
+    "@angular/platform-browser": "^22.0.0",
+    "@molecule/app-angular": "^3.13.0 || ^4.0.0",
+    "@molecule/app-http": "^1.8.0",
+    "@molecule/app-ui": "^1.19.0",
+    "@molecule/app-ui-angular": "^1.13.5"
+  },
+  "devDependencies": {
+    "@angular/common": "22.2.3",
+    "@angular/compiler": "22.2.3",
+    "@angular/compiler-cli": "22.2.3",
+    "@angular/core": "22.2.3",
+    "@angular/platform-browser": "22.2.3",
+    "@molecule/app-angular": "4.0.3",
+    "@molecule/app-framework-conformance": "0.0.0",
+    "@molecule/app-http": "1.11.0",
+    "@molecule/app-i18n": "1.4.1",
+    "@molecule/app-icons": "1.0.5",
+    "@molecule/app-ui": "1.22.0",
+    "@molecule/app-ui-angular": "1.15.0",
+    "@types/node": "26.6.5",
+    "jsdom": "31.0.1",
+    "rxjs": "7.8.2",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12",
+    "zone.js": "0.16.3"
+  }
+}

@@ -79,4 +79,7 @@ export const et: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Tühista {{name}}',
   'settings.twoFactorCodeRequired': 'Sisestage oma autentimiskood.',
   'settings.twoFactorOpenAuthenticator': 'Ava autentimisrakenduses',
+  'settings.billing.changePlan': 'Muuda plaani',
+  'settings.twoFactorRegenerate': 'Loo uuesti',
+  'settings.twoFactorRegenerateTitle': 'Loo uuesti: Taastamiskoodid',
 }

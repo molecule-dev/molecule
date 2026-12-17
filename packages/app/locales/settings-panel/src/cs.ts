@@ -77,4 +77,7 @@ export const cs: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Zrušit {{name}}',
   'settings.twoFactorCodeRequired': 'Zadejte svůj ověřovací kód.',
   'settings.twoFactorOpenAuthenticator': 'Otevřít v ověřovací aplikaci',
+  'settings.billing.changePlan': 'Změnit plán',
+  'settings.twoFactorRegenerate': 'Znovu vygenerovat',
+  'settings.twoFactorRegenerateTitle': 'Znovu vygenerovat: Kódy pro obnovení',
 }

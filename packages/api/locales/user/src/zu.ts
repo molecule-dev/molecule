@@ -93,4 +93,6 @@ export const zu: UserTranslations = {
     'Igama lomsebenzisi kanye ne-imeyili kungokwama-akhawunti amabili ahlukene akhona.',
   'user.error.oauthEmailCollision':
     'I-akhawunti isivele ikhona yale imeyili. Sicela ungene ngemvume ngendlela yakho yokuqala, bese uxhumanisa lo mhlinzeki kusuka kuzilungiselelo ze-akhawunti yakho.',
+  'user.error.passwordPolicy': 'Iphasiwedi ayihlangabezani nezimfuneko zokuphepha.',
+  'user.error.tooManyAttempts': 'Imizamo eminingi kakhulu ehlulekile. Zama futhi kamuva.',
 }

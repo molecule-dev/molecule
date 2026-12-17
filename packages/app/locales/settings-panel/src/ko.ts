@@ -75,4 +75,7 @@ export const ko: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': '{{name}} 취소하세요',
   'settings.twoFactorCodeRequired': '인증 코드를 입력하세요.',
   'settings.twoFactorOpenAuthenticator': '인증 앱에서 열기',
+  'settings.billing.changePlan': '변경 계획',
+  'settings.twoFactorRegenerate': '다시 생성',
+  'settings.twoFactorRegenerateTitle': '다시 생성: 복구 코드',
 }

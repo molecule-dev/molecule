@@ -680,6 +680,172 @@ describe('settings panel extensibility', () => {
     expect(await screen.findByRole('button', { name: 'Downgraded!' })).toBeTruthy()
   })
 
+  it('TiersUpgradeSection summary and custom layouts render plan modal with renew, switch, features, statusNote, actionLabel, and unavailable states', async () => {
+    const onSelectTier = vi.fn().mockResolvedValue(undefined)
+    const tiers = [
+      {
+        planKey: 'monthly',
+        name: 'Monthly',
+        prices: [{ stripePriceId: 'price_mo', interval: 'month', priceLabel: '$5/mo' }],
+        features: ['10 GB storage', { label: 'Priority support', included: false }],
+        statusNote: 'Expires Jan 1',
+      },
+      {
+        planKey: 'yearly',
+        name: 'Yearly',
+        description: 'Save 20% billed annually',
+        prices: [{ stripePriceId: 'price_yr', interval: 'year', priceLabel: '$50/yr' }],
+        features: ['10 GB storage', { label: 'Priority support', included: true }],
+        actionLabel: 'Switch to Yearly',
+      },
+    ]
+
+    const { rerender } = render(
+      <TiersUpgradeSection
+        layout="summary"
+        tiers={tiers}
+        currentPlanKey="monthly"
+        currentPlanName="Monthly"
+        isFree={false}
+        autoRenews={false}
+        onSelectTier={onSelectTier}
+      />,
+    )
+
+    // Summary row shows current tier statusNote AND Change plan, hiding Cancel because autoRenews is false.
+    expect(document.querySelector('[data-mol-id="tier-status-monthly"]')?.textContent).toBe(
+      'Expires Jan 1',
+    )
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Change plan' }))
+
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText('Save 20% billed annually')).toBeTruthy()
+    expect(within(dialog).getByLabelText('Not included: Priority support')).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: 'Renew' })).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: 'Switch to Yearly' })).toBeTruthy()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Switch to Yearly' }))
+    await waitFor(() =>
+      expect(onSelectTier).toHaveBeenCalledWith(
+        expect.objectContaining({ planKey: 'yearly' }),
+        expect.objectContaining({ stripePriceId: 'price_yr' }),
+      ),
+    )
+
+    // Custom layout can open the modal via useTiersUpgrade().openUpgradeModal().
+    function CustomOpener() {
+      const { openUpgradeModal } = useTiersUpgrade()
+      return (
+        <button type="button" onClick={openUpgradeModal}>
+          Open plans
+        </button>
+      )
+    }
+    rerender(
+      <TiersUpgradeSection
+        layout="custom"
+        tiers={tiers}
+        currentPlanKey="free"
+        currentPlanName="Free"
+        isFree
+        onSelectTier={onSelectTier}
+      >
+        <CustomOpener />
+      </TiersUpgradeSection>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Open plans' }))
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Switch to Yearly' }),
+    ).toBeTruthy()
+
+    // Dev setup with only unavailable paid tiers shows disabled Unavailable button in summary.
+    rerender(
+      <TiersUpgradeSection
+        layout="summary"
+        tiers={[
+          {
+            planKey: 'pro',
+            name: 'Pro',
+            prices: [{ interval: 'month', priceLabel: '$9' }],
+            unavailable: true,
+          },
+        ]}
+        currentPlanKey="free"
+        currentPlanName="Free"
+        isFree
+      />,
+    )
+    const unavail = document.querySelector(
+      '[data-mol-id="billing-unavailable"]',
+    ) as HTMLButtonElement | null
+    expect(unavail?.disabled).toBe(true)
+
+    // Auto-renewing paid summary shows BOTH Change plan and Cancel.
+    rerender(
+      <TiersUpgradeSection
+        layout="summary"
+        tiers={tiers}
+        currentPlanKey="monthly"
+        currentPlanName="Monthly"
+        isFree={false}
+        autoRenews
+        onSelectTier={onSelectTier}
+      />,
+    )
+    expect(screen.getByRole('button', { name: 'Change plan' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy()
+  })
+
+  it('AuthSection defaults password re-auth on setup/disable, always shows recovery Copy/Download, and supports regenerate', async () => {
+    const onTwoFactorRegenerated = vi.fn()
+    http.post
+      .mockResolvedValueOnce({ data: { secret: 'DEF-SEC' } })
+      .mockResolvedValueOnce({ data: { twoFactorEnabled: true, recoveryCodes: ['AA11-BB22'] } })
+      .mockResolvedValueOnce({ data: { recoveryCodes: ['CC33-DD44', 'EE55-FF66'] } })
+
+    render(
+      <AuthSection allowRegenerateRecoveryCodes onTwoFactorRegenerated={onTwoFactorRegenerated} />,
+    )
+
+    // Default Enable prompts for current password before setup, then code (no second password).
+    fireEvent.click(screen.getByRole('button', { name: 'Enable' }))
+    const setupPw = document.querySelector('#tf-setup-password') as HTMLInputElement
+    expect(setupPw).toBeTruthy()
+    fireEvent.change(setupPw, { target: { value: 'my-pass' } })
+    fireEvent.submit(setupPw.closest('form')!)
+
+    const tokenInput = await screen.findByLabelText('Authentication code')
+    expect(document.querySelector('#tf-password')).toBeNull()
+    fireEvent.change(tokenInput, { target: { value: '123456' } })
+    fireEvent.submit(tokenInput.closest('form')!)
+
+    // Recovery codes modal always renders Copy & Download even without requireRecoveryAck.
+    expect(await screen.findByText('AA11-BB22')).toBeTruthy()
+    expect(document.querySelector('[data-mol-id="two-factor-recovery-copy"]')).toBeTruthy()
+    expect(document.querySelector('[data-mol-id="two-factor-recovery-download"]')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+
+    // Regenerate recovery codes requires code + current password by default and shows fresh codes.
+    fireEvent.click(document.querySelector('[data-mol-id="two-factor-regenerate"]')!)
+    fireEvent.change(screen.getByLabelText('Authentication code'), { target: { value: '654321' } })
+    const regenPw = document.querySelector('#tf-password') as HTMLInputElement
+    expect(regenPw).toBeTruthy()
+    fireEvent.change(regenPw, { target: { value: 'my-pass' } })
+    fireEvent.submit(regenPw.closest('form')!)
+
+    expect(await screen.findByText('CC33-DD44')).toBeTruthy()
+    expect(http.post).toHaveBeenNthCalledWith(3, '/api/users/user-1/verify-two-factor', {
+      action: 'regenerate',
+      token: '654321',
+      password: 'my-pass',
+    })
+    expect(onTwoFactorRegenerated).toHaveBeenCalledWith({
+      recoveryCodes: ['CC33-DD44', 'EE55-FF66'],
+    })
+  })
+
   it('AccountSection and LogOutDeleteSection show inline validation errors via noValidate and forward dataMolId', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined)
     const onDelete = vi.fn().mockResolvedValue(undefined)

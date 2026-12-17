@@ -88,4 +88,6 @@ export const sv: UserTranslations = {
     'Användarnamnet och e-postadressen tillhör två olika befintliga konton.',
   'user.error.oauthEmailCollision':
     'Det finns redan ett konto för den här e-postadressen. Logga in med din ursprungliga metod och länka sedan den här leverantören från dina kontoinställningar.',
+  'user.error.passwordPolicy': 'Lösenordet uppfyller inte säkerhetskraven.',
+  'user.error.tooManyAttempts': 'För många misslyckade försök. Försök igen senare.',
 }

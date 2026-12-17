@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS "usersSecrets" (
   "passwordResetTokenAt" timestamptz,
   "pendingTwoFactorSecret" text,
   "twoFactorSecret" text,
-  "lastTwoFactorTimeStep" integer
+  "lastTwoFactorTimeStep" integer,
+  "twoFactorRecoveryCodes" text
 );
 CREATE UNIQUE INDEX IF NOT EXISTS "usersSecrets_password_reset_token_unique" ON "usersSecrets" ("passwordResetToken");

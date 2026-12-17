@@ -145,8 +145,10 @@ import { readSelf } from '../handlers/readSelf.js'
 import { update } from '../handlers/update.js'
 import { updatePassword } from '../handlers/updatePassword.js'
 import { updatePlan } from '../handlers/updatePlan.js'
+import { resetUserResourceHooks } from '../hooks.js'
 import { MAX_AVATAR_LENGTH, MAX_BIO_LENGTH, propsSchema } from '../schema.js'
 import { hashResetToken } from '../utilities/hashResetToken.js'
+import { resetSecurityLimitsForTests } from '../utilities/securityLimits.js'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -190,6 +192,8 @@ const makeRes = (): Res => ({
 
 beforeEach(() => {
   vi.clearAllMocks()
+  resetSecurityLimitsForTests()
+  resetUserResourceHooks()
 })
 
 afterEach(() => {
@@ -797,7 +801,7 @@ describe('logIn handler — 2FA replay guard is atomic', () => {
     expect(result?.statusCode).toBe(403)
     expect(result?.body?.errorKey).toBe('user.error.invalidTwoFactorToken')
     // No session minted for the replay.
-    expect(mockGet).not.toHaveBeenCalled()
+    expect(mockGet).not.toHaveBeenCalledWith('device')
   })
 
   it('a first 2FA login (NULL stored step) consumes via is_null, not a < comparison', async () => {

@@ -1,0 +1,37 @@
+import type { PhoneVerificationTranslations } from './types.js'
+
+/** Phone verification translations for ta. */
+export const ta: Partial<PhoneVerificationTranslations> = {
+  'phoneVerification.title': 'தொலைபேசி சரிபார்ப்பு',
+  'phoneVerification.label': 'தொலைபேசி எண்',
+  'phoneVerification.notSet': 'அமைக்கப்படவில்லை',
+  'phoneVerification.verified': 'சரிபார்க்கப்பட்டது',
+  'phoneVerification.unverified': 'விண்ணப்பதாரர் அல்ல',
+  'phoneVerification.verify': 'தொலைபேசியைச் சரிபார்க்கவும்',
+  'phoneVerification.change': 'தொலைபேசியை மாற்றவும்',
+  'phoneVerification.modalTitle': 'தொலைபேசி எண்ணைச் சரிபார்க்கவும்',
+  'phoneVerification.changeModalTitle': 'தொலைபேசி எண்ணை மாற்றவும்',
+  'phoneVerification.phoneLabel': 'தொலைபேசி எண்',
+  'phoneVerification.phonePlaceholder': '+1 415 555 2671',
+  'phoneVerification.phoneHelp': 'உங்கள் நாட்டுக் குறியீட்டைச் சேர்க்கவும் (உதாரணமாக +1).',
+  'phoneVerification.currentPasswordLabel': 'தற்போதைய கடவுச்சொல்',
+  'phoneVerification.twoFactorCodeLabel': 'இரு காரணி குறியீடு',
+  'phoneVerification.sendCode': 'குறியீட்டை அனுப்பவும்',
+  'phoneVerification.sending': 'அனுப்புகிறது...',
+  'phoneVerification.codeSentTo':
+    '{{phone}} எண்ணுக்கு அனுப்பப்பட்ட சரிபார்ப்புக் குறியீட்டை உள்ளிடவும்.',
+  'phoneVerification.codeLabel': 'சரிபார்ப்புக் குறியீடு',
+  'phoneVerification.codePlaceholder': '123456',
+  'phoneVerification.confirmCode': 'குறியீட்டைச் சரிபார்க்கவும்',
+  'phoneVerification.verifying': 'சரிபார்க்கப்படுகிறது...',
+  'phoneVerification.resendCode': 'மீண்டும் அனுப்பும் குறியீடு',
+  'phoneVerification.resendIn': '{{seconds}} மீண்டும் அனுப்பவும்',
+  'phoneVerification.back': 'திரும்பி',
+  'phoneVerification.cancel': 'ரத்துசெய்',
+  'phoneVerification.phoneRequired': 'உங்கள் தொலைபேசி எண்ணை உள்ளிடவும்.',
+  'phoneVerification.passwordRequired': 'உங்கள் தற்போதைய கடவுச்சொல்லை உள்ளிடவும்.',
+  'phoneVerification.twoFactorRequired': 'உங்கள் இரு காரணி குறியீட்டை உள்ளிடவும்.',
+  'phoneVerification.codeRequired': 'சரிபார்ப்புக் குறியீட்டை உள்ளிடவும்.',
+  'phoneVerification.requestFailed': 'சரிபார்ப்புக் குறியீட்டை அனுப்ப முடியவில்லை.',
+  'phoneVerification.confirmFailed': 'குறியீட்டைச் சரிபார்க்க முடியவில்லை.',
+}

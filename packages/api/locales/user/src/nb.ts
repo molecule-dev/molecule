@@ -89,4 +89,6 @@ export const nb: UserTranslations = {
     'Brukernavnet og e-postadressen tilhører to forskjellige eksisterende kontoer.',
   'user.error.oauthEmailCollision':
     'Det finnes allerede en konto for denne e-postadressen. Logg inn med den opprinnelige metoden din, og koble deretter til denne leverandøren fra kontoinnstillingene dine.',
+  'user.error.passwordPolicy': 'Passordet oppfyller ikke sikkerhetskravene.',
+  'user.error.tooManyAttempts': 'For mange mislykkede forsøk. Prøv igjen senere.',
 }

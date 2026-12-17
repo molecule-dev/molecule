@@ -69,26 +69,38 @@ export interface AuthSectionProps {
   twoFactorEnabled?: boolean
   /**
    * Require the current password alongside the authenticator code on enable or
-   * disable. The app's verify-two-factor endpoint must validate the password.
-   * Defaults to false. Can be overridden per action with
-   * `requirePasswordForTwoFactorEnable` / `requirePasswordForTwoFactorDisable`.
+   * disable. Defaults to false (so enable does not ask for the password twice
+   * when setup already verified it). Override per action with
+   * `requirePasswordForTwoFactorEnable` / `requirePasswordForTwoFactorDisable` /
+   * `requirePasswordForTwoFactorRegenerate`.
    */
   requirePasswordForTwoFactor?: boolean
   /**
    * Require the current password alongside the authenticator code when enabling
-   * two-factor authentication. Defaults to `requirePasswordForTwoFactor`.
+   * two-factor authentication. Defaults to `requirePasswordForTwoFactor` (`false`).
    */
   requirePasswordForTwoFactorEnable?: boolean
   /**
    * Require the current password alongside the authenticator code when disabling
-   * two-factor authentication. Defaults to `requirePasswordForTwoFactor`.
+   * two-factor authentication. Defaults to `true` (matching `@molecule/api-resource-user`).
    */
   requirePasswordForTwoFactorDisable?: boolean
   /**
+   * Require the current password alongside the authenticator code when regenerating
+   * recovery codes. Defaults to `requirePasswordForTwoFactorDisable` (`true`).
+   */
+  requirePasswordForTwoFactorRegenerate?: boolean
+  /**
    * Require the current password before initiating two-factor setup
-   * (`{ action: 'setup', password }`). Defaults to false.
+   * (`{ action: 'setup', password }`). Defaults to `true` (matching `@molecule/api-resource-user`).
    */
   requirePasswordForTwoFactorSetup?: boolean
+  /**
+   * Show a button to regenerate single-use recovery codes when two-factor
+   * authentication is enabled (`{ action: 'regenerate', token, password? }`).
+   * Defaults to `true` when `onTwoFactorRegenerate` is provided, otherwise `false`.
+   */
+  allowRegenerateRecoveryCodes?: boolean
   /**
    * Automatically submit the two-factor enable or disable form as soon as a
    * 6-digit numeric code is entered (and the password is filled when required).
@@ -127,8 +139,15 @@ export interface AuthSectionProps {
   }) => Promise<TwoFactorResult | void>
   /** Custom two-factor disable handler replacing `POST /api/users/:id/verify-two-factor { action: 'disable' }`. */
   onTwoFactorDisable?: (input: { token: string; password?: string }) => Promise<void>
+  /** Custom recovery-code regeneration handler replacing `POST /api/users/:id/verify-two-factor { action: 'regenerate' }`. */
+  onTwoFactorRegenerate?: (input: {
+    token: string
+    password?: string
+  }) => Promise<TwoFactorResult | void>
   /** Receives the server's response body after successful enrollment. */
   onTwoFactorEnabled?: (result: unknown) => void
+  /** Receives the server's response body after successful recovery-code regeneration. */
+  onTwoFactorRegenerated?: (result: unknown) => void
   /** Optional `data-mol-id` attribute applied to the root section element. */
   dataMolId?: string
   /** Additional content displayed after the authentication controls. */
@@ -164,7 +183,9 @@ export function AuthSection({
   requirePasswordForTwoFactor = false,
   requirePasswordForTwoFactorEnable,
   requirePasswordForTwoFactorDisable,
-  requirePasswordForTwoFactorSetup = false,
+  requirePasswordForTwoFactorRegenerate,
+  requirePasswordForTwoFactorSetup = true,
+  allowRegenerateRecoveryCodes,
   autoSubmitTwoFactorCode = false,
   minPasswordLength,
   requireRecoveryAck = false,
@@ -174,7 +195,9 @@ export function AuthSection({
   onTwoFactorSetup,
   onTwoFactorEnable,
   onTwoFactorDisable,
+  onTwoFactorRegenerate,
   onTwoFactorEnabled,
+  onTwoFactorRegenerated,
   dataMolId,
   children,
   className,
@@ -197,7 +220,9 @@ export function AuthSection({
   const [fetchedTwoFactorEnabled, setFetchedTwoFactorEnabled] = useState(false)
   const twoFactorEnabled =
     controlledTwoFactorEnabled !== undefined ? controlledTwoFactorEnabled : fetchedTwoFactorEnabled
-  const [tfModal, setTfModal] = useState<null | 'enable' | 'disable' | 'recovery'>(null)
+  const [tfModal, setTfModal] = useState<null | 'enable' | 'disable' | 'regenerate' | 'recovery'>(
+    null,
+  )
   const [tfSetup, setTfSetup] = useState<TwoFactorSetup | null>(null)
   const [tfToken, setTfToken] = useState('')
   const [tfPassword, setTfPassword] = useState('')
@@ -238,9 +263,15 @@ export function AuthSection({
     requireTwoFactorOnPasswordChange === true ||
     (requireTwoFactorOnPasswordChange === 'when-enabled' && twoFactorEnabled)
   const needPasswordOnEnable = requirePasswordForTwoFactorEnable ?? requirePasswordForTwoFactor
-  const needPasswordOnDisable = requirePasswordForTwoFactorDisable ?? requirePasswordForTwoFactor
+  const needPasswordOnDisable = requirePasswordForTwoFactorDisable ?? true
+  const needPasswordOnRegenerate = requirePasswordForTwoFactorRegenerate ?? needPasswordOnDisable
+  const showRegenerateRecoveryCodes = allowRegenerateRecoveryCodes ?? Boolean(onTwoFactorRegenerate)
   const needPasswordForActiveModal =
-    tfModal === 'disable' ? needPasswordOnDisable : needPasswordOnEnable
+    tfModal === 'disable'
+      ? needPasswordOnDisable
+      : tfModal === 'regenerate'
+        ? needPasswordOnRegenerate
+        : needPasswordOnEnable
   const qrSrc = tfSetup?.QRImageUrl || (tfSetup?.keyUrl ? buildQrSvgDataUrl(tfSetup.keyUrl) : '')
   const otpAuthHref = isOtpAuthUrl(tfSetup?.keyUrl) ? tfSetup.keyUrl.trim() : undefined
 
@@ -305,8 +336,16 @@ export function AuthSection({
     await requestSetup()
   }
 
-  const submitTf = async (action: 'enable' | 'disable', tokenOverride?: string): Promise<void> => {
-    const needPassword = action === 'disable' ? needPasswordOnDisable : needPasswordOnEnable
+  const submitTf = async (
+    action: 'enable' | 'disable' | 'regenerate',
+    tokenOverride?: string,
+  ): Promise<void> => {
+    const needPassword =
+      action === 'disable'
+        ? needPasswordOnDisable
+        : action === 'regenerate'
+          ? needPasswordOnRegenerate
+          : needPasswordOnEnable
     const token = (tokenOverride ?? tfToken).trim()
     if (!userId || tfLoading) return
     if (!token) {
@@ -340,6 +379,12 @@ export function AuthSection({
           token,
           ...(needPassword ? { password: tfPassword } : {}),
         })
+      } else if (action === 'regenerate' && onTwoFactorRegenerate) {
+        result =
+          (await onTwoFactorRegenerate({
+            token,
+            ...(needPassword ? { password: tfPassword } : {}),
+          })) ?? undefined
       } else {
         const response = await http.post<TwoFactorResult>(
           `/api/users/${userId}/verify-two-factor`,
@@ -351,9 +396,14 @@ export function AuthSection({
         )
         result = response && 'data' in response ? response.data : response
       }
-      setFetchedTwoFactorEnabled(action === 'enable')
+      if (action === 'enable' || action === 'disable') {
+        setFetchedTwoFactorEnabled(action === 'enable')
+      }
       resetTfState()
-      if (action === 'enable' && Array.isArray(result?.recoveryCodes)) {
+      if (
+        (action === 'enable' || action === 'regenerate') &&
+        Array.isArray(result?.recoveryCodes)
+      ) {
         const codes = [...new Set(result.recoveryCodes.filter((code) => typeof code === 'string'))]
         if (codes.length) {
           setRecoveryCodes(codes)
@@ -370,6 +420,7 @@ export function AuthSection({
       setTfLoading(false)
     }
     if (action === 'enable') onTwoFactorEnabled?.(result)
+    if (action === 'regenerate') onTwoFactorRegenerated?.(result)
   }
 
   const handleChangePassword = async (e: KitEvent): Promise<void> => {
@@ -492,20 +543,55 @@ export function AuthSection({
                 ) : null}
               </Text>
               {twoFactorEnabled ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setTfError('')
-                    setTfToken('')
-                    setTfPassword('')
-                    lastAutoSubmittedToken.current = ''
-                    setTfModal('disable')
-                  }}
-                  data-mol-id="two-factor-disable"
-                >
-                  {t('settings.twoFactorDisable', undefined, { defaultValue: 'Disable' })}
-                </Button>
+                showRegenerateRecoveryCodes ? (
+                  <Flex align="center" gap="xs">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setTfError('')
+                        setTfToken('')
+                        setTfPassword('')
+                        lastAutoSubmittedToken.current = ''
+                        setTfModal('regenerate')
+                      }}
+                      data-mol-id="two-factor-regenerate"
+                    >
+                      {t('settings.twoFactorRegenerate', undefined, {
+                        defaultValue: 'Regenerate',
+                      })}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setTfError('')
+                        setTfToken('')
+                        setTfPassword('')
+                        lastAutoSubmittedToken.current = ''
+                        setTfModal('disable')
+                      }}
+                      data-mol-id="two-factor-disable"
+                    >
+                      {t('settings.twoFactorDisable', undefined, { defaultValue: 'Disable' })}
+                    </Button>
+                  </Flex>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setTfError('')
+                      setTfToken('')
+                      setTfPassword('')
+                      lastAutoSubmittedToken.current = ''
+                      setTfModal('disable')
+                    }}
+                    data-mol-id="two-factor-disable"
+                  >
+                    {t('settings.twoFactorDisable', undefined, { defaultValue: 'Disable' })}
+                  </Button>
+                )
               ) : (
                 <Button
                   variant="outline"
@@ -601,13 +687,17 @@ export function AuthSection({
               ? t('settings.twoFactorRecoveryCodesTitle', undefined, {
                   defaultValue: 'Recovery codes',
                 })
-              : tfModal === 'disable'
-                ? t('settings.twoFactorDisableTitle', undefined, {
-                    defaultValue: 'Disable two-factor authentication',
+              : tfModal === 'regenerate'
+                ? t('settings.twoFactorRegenerateTitle', undefined, {
+                    defaultValue: 'Regenerate recovery codes',
                   })
-                : t('settings.twoFactorEnableTitle', undefined, {
-                    defaultValue: 'Enable two-factor authentication',
-                  })
+                : tfModal === 'disable'
+                  ? t('settings.twoFactorDisableTitle', undefined, {
+                      defaultValue: 'Disable two-factor authentication',
+                    })
+                  : t('settings.twoFactorEnableTitle', undefined, {
+                      defaultValue: 'Enable two-factor authentication',
+                    })
           }
         >
           {tfError && (
@@ -719,38 +809,38 @@ export function AuthSection({
                   </Box>
                 ))}
               </Box>
+              <Flex align="center" gap="sm" wrap="wrap">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  data-mol-id="two-factor-recovery-copy"
+                  onClick={() => {
+                    const text = recoveryCodes.join('\n')
+                    void navigator.clipboard
+                      ?.writeText(text)
+                      .then(() => setRecoveryCopied(true))
+                      .catch((_err) => {
+                        // Clipboard unavailable in restricted context.
+                      })
+                  }}
+                >
+                  {recoveryCopied
+                    ? t('settings.copied', undefined, { defaultValue: 'Copied' })
+                    : t('settings.copyCodes', undefined, { defaultValue: 'Copy codes' })}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  data-mol-id="two-factor-recovery-download"
+                  onClick={() =>
+                    triggerTextDownload(recoveryCodesFilename, `${recoveryCodes.join('\n')}\n`)
+                  }
+                >
+                  {t('settings.downloadCodes', undefined, { defaultValue: 'Download' })}
+                </Button>
+              </Flex>
               {requireRecoveryAck && (
                 <>
-                  <Flex align="center" gap="sm" wrap="wrap">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      data-mol-id="two-factor-recovery-copy"
-                      onClick={() => {
-                        const text = recoveryCodes.join('\n')
-                        void navigator.clipboard
-                          ?.writeText(text)
-                          .then(() => setRecoveryCopied(true))
-                          .catch((_err) => {
-                            // Clipboard unavailable in restricted context.
-                          })
-                      }}
-                    >
-                      {recoveryCopied
-                        ? t('settings.copied', undefined, { defaultValue: 'Copied' })
-                        : t('settings.copyCodes', undefined, { defaultValue: 'Copy codes' })}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      data-mol-id="two-factor-recovery-download"
-                      onClick={() =>
-                        triggerTextDownload(recoveryCodesFilename, `${recoveryCodes.join('\n')}\n`)
-                      }
-                    >
-                      {t('settings.downloadCodes', undefined, { defaultValue: 'Download' })}
-                    </Button>
-                  </Flex>
                   <Checkbox
                     id="two-factor-recovery-ack"
                     checked={recoveryAcked}
@@ -783,13 +873,21 @@ export function AuthSection({
               </Button>
             </Box>
           )}
-          {(tfModal === 'disable' || (tfModal === 'enable' && tfSetup)) && (
+          {(tfModal === 'disable' ||
+            tfModal === 'regenerate' ||
+            (tfModal === 'enable' && tfSetup)) && (
             <FormArea
               as="form"
               noValidate
               onSubmit={(e) => {
                 e.preventDefault()
-                void submitTf(tfModal === 'disable' ? 'disable' : 'enable')
+                void submitTf(
+                  tfModal === 'disable'
+                    ? 'disable'
+                    : tfModal === 'regenerate'
+                      ? 'regenerate'
+                      : 'enable',
+                )
               }}
               className={cm.stack(4)}
             >
@@ -816,7 +914,14 @@ export function AuthSection({
                       lastAutoSubmittedToken.current !== trimmed
                     ) {
                       lastAutoSubmittedToken.current = trimmed
-                      void submitTf(tfModal === 'disable' ? 'disable' : 'enable', trimmed)
+                      void submitTf(
+                        tfModal === 'disable'
+                          ? 'disable'
+                          : tfModal === 'regenerate'
+                            ? 'regenerate'
+                            : 'enable',
+                        trimmed,
+                      )
                     }
                   }}
                   autoComplete="one-time-code"
@@ -847,7 +952,9 @@ export function AuthSection({
               >
                 {tfModal === 'disable'
                   ? t('settings.twoFactorDisable', undefined, { defaultValue: 'Disable' })
-                  : t('settings.twoFactorVerify', undefined, { defaultValue: 'Verify & enable' })}
+                  : tfModal === 'regenerate'
+                    ? t('settings.twoFactorRegenerate', undefined, { defaultValue: 'Regenerate' })
+                    : t('settings.twoFactorVerify', undefined, { defaultValue: 'Verify & enable' })}
               </Button>
             </FormArea>
           )}

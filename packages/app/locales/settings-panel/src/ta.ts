@@ -80,4 +80,7 @@ export const ta: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': '{{name}} ஐ ரத்து செய்',
   'settings.twoFactorCodeRequired': 'உங்கள் அங்கீகாரக் குறியீட்டை உள்ளிடவும்.',
   'settings.twoFactorOpenAuthenticator': 'அங்கீகரிப்பான் செயலியில் திறக்கவும்',
+  'settings.billing.changePlan': 'திட்டத்தை மாற்றவும்',
+  'settings.twoFactorRegenerate': 'மீண்டும் உருவாக்கவும்',
+  'settings.twoFactorRegenerateTitle': 'மீண்டும் உருவாக்கவும்: மீட்பு குறியீடுகள்',
 }

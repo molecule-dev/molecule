@@ -14,6 +14,7 @@ export const en: SettingsPanelTranslations = {
   'settings.plan': 'Plan: ',
   'settings.upgrade': 'Upgrade',
   'settings.billing.cancel': 'Cancel',
+  'settings.billing.changePlan': 'Change plan',
   'settings.billing.upgradeTitle': 'Upgrade your plan',
   'settings.billing.noTiers': 'No paid plans configured.',
   'settings.billing.subscribe': 'Subscribe',
@@ -77,4 +78,6 @@ export const en: SettingsPanelTranslations = {
   'settings.twoFactorRecoveryAck': 'I have saved these recovery codes in a safe place',
   'settings.twoFactorRecoveryAckRequired':
     'Please confirm that you have saved your recovery codes before closing.',
+  'settings.twoFactorRegenerate': 'Regenerate',
+  'settings.twoFactorRegenerateTitle': 'Regenerate recovery codes',
 }

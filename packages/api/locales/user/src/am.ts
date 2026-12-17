@@ -81,4 +81,6 @@ export const am: UserTranslations = {
   'user.error.usernameEmailConflict': 'የተጠቃሚ ስሙ እና ኢሜይሉ የሁለት የተለያዩ ነባር መለያዎች ናቸው።',
   'user.error.oauthEmailCollision':
     'ለዚህ ኢሜይል መለያ አስቀድሞ አለ። እባክዎ በመጀመሪያው ዘዴዎ ይግቡ፣ ከዚያም ይህንን አቅራቢ ከመለያ ቅንብሮችዎ ጋር ያገናኙት።',
+  'user.error.passwordPolicy': 'የይለፍ ቃል የደህንነት መስፈርቶችን አያሟላም።',
+  'user.error.tooManyAttempts': 'በጣም ብዙ ያልተሳኩ ሙከራዎች። ቆይተው እንደገና ይሞክሩ።',
 }

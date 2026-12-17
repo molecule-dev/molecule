@@ -77,4 +77,7 @@ export const uk: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Скасувати {{name}}',
   'settings.twoFactorCodeRequired': 'Введіть свій код автентифікації.',
   'settings.twoFactorOpenAuthenticator': 'Відкрити в програмі автентифікатора',
+  'settings.billing.changePlan': 'Змінити план',
+  'settings.twoFactorRegenerate': 'Згенерувати знову',
+  'settings.twoFactorRegenerateTitle': 'Згенерувати знову: Коди відновлення',
 }

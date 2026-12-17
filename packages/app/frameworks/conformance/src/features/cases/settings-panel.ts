@@ -392,6 +392,8 @@ const auth: FeatureCases['families'][number] = {
       },
       interactions: [
         { type: 'click', selector: '[data-mol-id="two-factor-enable"]' },
+        { type: 'input', selector: '#tf-setup-password', value: 'correct-horse' },
+        { type: 'submit', selector: '[role="dialog"] form' },
         { type: 'input', selector: '#tf-token', value: '123456' },
         { type: 'submit', selector: '[role="dialog"] form' },
       ],
@@ -405,7 +407,11 @@ const auth: FeatureCases['families'][number] = {
           { method: 'POST', url: '/api/users/u1/verify-two-factor', status: 500, data: {} },
         ],
       },
-      interactions: [{ type: 'click', selector: '[data-mol-id="two-factor-enable"]' }],
+      interactions: [
+        { type: 'click', selector: '[data-mol-id="two-factor-enable"]' },
+        { type: 'input', selector: '#tf-setup-password', value: 'correct-horse' },
+        { type: 'submit', selector: '[role="dialog"] form' },
+      ],
     },
     {
       name: 'disable confirms the current code and turns it off',
@@ -419,6 +425,7 @@ const auth: FeatureCases['families'][number] = {
       interactions: [
         { type: 'click', selector: '[data-mol-id="two-factor-disable"]' },
         { type: 'input', selector: '#tf-token', value: '654321' },
+        { type: 'input', selector: '#tf-password', value: 'correct-horse' },
         { type: 'submit', selector: '[role="dialog"] form' },
       ],
     },
@@ -439,6 +446,7 @@ const auth: FeatureCases['families'][number] = {
       interactions: [
         { type: 'click', selector: '[data-mol-id="two-factor-disable"]' },
         { type: 'input', selector: '#tf-token', value: '000000' },
+        { type: 'input', selector: '#tf-password', value: 'correct-horse' },
         { type: 'submit', selector: '[role="dialog"] form' },
       ],
     },
@@ -454,6 +462,28 @@ const auth: FeatureCases['families'][number] = {
       interactions: [
         { type: 'click', selector: '[data-mol-id="two-factor-disable"]' },
         { type: 'input', selector: '#tf-token', value: '000000' },
+        { type: 'input', selector: '#tf-password', value: 'correct-horse' },
+        { type: 'submit', selector: '[role="dialog"] form' },
+      ],
+    },
+    {
+      name: 'regenerate recovery codes submits token and password and displays new codes',
+      props: { allowRegenerateRecoveryCodes: true },
+      context: {
+        ...authed,
+        http: [
+          ...twoFactorStatus(true),
+          {
+            method: 'POST',
+            url: '/api/users/u1/verify-two-factor',
+            data: { recoveryCodes: ['ABCD-EFGH', 'JKMN-PQRS'] },
+          },
+        ],
+      },
+      interactions: [
+        { type: 'click', selector: '[data-mol-id="two-factor-regenerate"]' },
+        { type: 'input', selector: '#tf-token', value: '654321' },
+        { type: 'input', selector: '#tf-password', value: 'correct-horse' },
         { type: 'submit', selector: '[role="dialog"] form' },
       ],
     },
@@ -912,6 +942,26 @@ const tiersUpgrade: FeatureCases['families'][number] = {
         { type: 'click', selector: '[data-mol-id="billing-cancel-subscription"]' },
         { type: 'click', selector: '[data-mol-id="billing-cancel-subscription"]' },
       ],
+    },
+    {
+      name: 'paid non-auto-renewing summary hides cancel and offers renew',
+      props: {
+        currentPlanKey: 'pro',
+        currentPlanName: 'Pro',
+        isFree: false,
+        autoRenews: false,
+        tiers: [
+          { planKey: 'free', name: 'Free', prices: [] },
+          {
+            planKey: 'pro',
+            name: 'Pro',
+            prices: [{ stripePriceId: 'price_pro_m', interval: 'month', priceLabel: '$9' }],
+            features: ['Unlimited sends'],
+            statusNote: 'Expires Dec 31',
+          },
+        ],
+      },
+      context: authed,
     },
     {
       name: 'cards layout renders inline tier cards with current badge and features',

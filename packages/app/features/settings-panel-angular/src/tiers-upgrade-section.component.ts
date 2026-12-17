@@ -34,6 +34,7 @@ import { openUrl } from '@molecule/app-utilities'
 import { provideTiersUpgradeContext, tiersUpgradeDomContext } from './tiers-upgrade-context.js'
 import type {
   Tier,
+  TierFeature,
   TierPrice,
   TiersUpgradeContextValue,
   TiersUpgradeLayout,
@@ -122,6 +123,31 @@ interface NormalizedTierFeature {
   included: boolean
 }
 
+interface ModalOfferViewModel {
+  key: string
+  tier: Tier
+  price: TierPrice
+  priceId: string
+  isCurrent: boolean
+  canCheckout: boolean
+  features: NormalizedTierFeature[]
+}
+
+/**
+ * Normalizes a tier's feature entries into `{ label, included }` descriptors.
+ * @param features - Raw tier features from a {@link Tier}.
+ * @returns Normalized feature list.
+ */
+function normalizeTierFeatures(
+  features?: readonly (string | TierFeature)[],
+): NormalizedTierFeature[] {
+  return (features ?? []).map((feature) =>
+    typeof feature === 'string'
+      ? { label: feature, included: true }
+      : { label: feature.label, included: feature.included !== false },
+  )
+}
+
 interface TierCardViewModel {
   tier: Tier
   isCurrent: boolean
@@ -182,44 +208,101 @@ interface TierCardViewModel {
         {{ t('settings.billing', undefined, { defaultValue: 'Billing' }) }}
       </h3>
       @if (effectiveLayout() === 'summary') {
-        <div mol-flex [align]="'center'" [justify]="'between'">
-          <!-- The plan line waits for the server: there is no plan name to guess. -->
-          @if (effectivePlan(); as planName) {
-            <span [class]="cm.textSize('sm')"
-              >{{ t('settings.plan', undefined, { defaultValue: 'Plan: ' })
-              }}<strong>{{ planName }}</strong></span
-            >
-          } @else {
-            <span></span>
-          }
-          @if (effectiveIsFree()) {
-            @if (forSale().length > 0) {
-              <button
-                mol-button
-                [variant]="'outline'"
-                [size]="'sm'"
-                (click)="showUpgrade.set(true)"
+        <div [class]="cm.stack(1)">
+          <div mol-flex [align]="'center'" [justify]="'between'" [gap]="'sm'">
+            <!-- The plan line waits for the server: there is no plan name to guess. -->
+            @if (effectivePlan(); as planName) {
+              <span [class]="cm.textSize('sm')"
+                >{{ t('settings.plan', undefined, { defaultValue: 'Plan: ' })
+                }}<strong>{{ planName }}</strong></span
               >
-                {{ t('settings.upgrade', undefined, { defaultValue: 'Upgrade' }) }}
-              </button>
+            } @else {
+              <span></span>
             }
-          } @else {
-            <button
-              mol-confirm-button
-              [variant]="'outline'"
-              [size]="'sm'"
-              [onConfirm]="confirmCancel"
-              data-mol-id="billing-cancel-subscription"
-            >
-              <ng-container ngProjectAs="[slot=label]">{{
-                t('settings.billing.cancel', undefined, { defaultValue: 'Cancel' })
-              }}</ng-container
-              ><ng-container ngProjectAs="[slot=confirmLabel]">{{
-                t('settings.billing.cancelConfirm', undefined, {
-                  defaultValue: 'Cancel your subscription?',
-                })
-              }}</ng-container>
-            </button>
+            @if (effectiveIsFree()) {
+              @if (hasBuyableOffers()) {
+                <button
+                  mol-button
+                  [variant]="'outline'"
+                  [size]="'sm'"
+                  (click)="showUpgrade.set(true)"
+                >
+                  {{ t('settings.upgrade', undefined, { defaultValue: 'Upgrade' }) }}
+                </button>
+              } @else if (hasUnavailablePaidTiers()) {
+                <button
+                  mol-button
+                  [variant]="'outline'"
+                  [size]="'sm'"
+                  [disabled]="true"
+                  data-mol-id="billing-unavailable"
+                >
+                  {{
+                    t('settings.billing.unavailable', undefined, { defaultValue: 'Unavailable' })
+                  }}
+                </button>
+              }
+            } @else {
+              <div mol-flex [align]="'center'" [gap]="'xs'">
+                @if (hasBuyableOffers()) {
+                  <button
+                    mol-button
+                    [variant]="'outline'"
+                    [size]="'sm'"
+                    (click)="showUpgrade.set(true)"
+                    data-mol-id="billing-change-plan"
+                  >
+                    {{
+                      hasOtherBuyableOffers()
+                        ? t('settings.billing.changePlan', undefined, {
+                            defaultValue: 'Change plan',
+                          })
+                        : t('settings.billing.renew', undefined, { defaultValue: 'Renew' })
+                    }}
+                  </button>
+                } @else if (!effectiveAutoRenews() && hasUnavailablePaidTiers()) {
+                  <button
+                    mol-button
+                    [variant]="'outline'"
+                    [size]="'sm'"
+                    [disabled]="true"
+                    data-mol-id="billing-unavailable"
+                  >
+                    {{
+                      t('settings.billing.unavailable', undefined, { defaultValue: 'Unavailable' })
+                    }}
+                  </button>
+                }
+                @if (effectiveAutoRenews()) {
+                  <button
+                    mol-confirm-button
+                    [variant]="'outline'"
+                    [size]="'sm'"
+                    [onConfirm]="confirmCancel"
+                    data-mol-id="billing-cancel-subscription"
+                  >
+                    <ng-container ngProjectAs="[slot=label]">{{
+                      t('settings.billing.cancel', undefined, { defaultValue: 'Cancel' })
+                    }}</ng-container
+                    ><ng-container ngProjectAs="[slot=confirmLabel]">{{
+                      t('settings.billing.cancelConfirm', undefined, {
+                        defaultValue: 'Cancel your subscription?',
+                      })
+                    }}</ng-container>
+                  </button>
+                }
+              </div>
+            }
+          </div>
+          @if (currentTier(); as activeTier) {
+            @if (activeTier.statusNote) {
+              <p
+                [attr.data-mol-id]="'tier-status-' + activeTier.planKey"
+                [class]="cm.cn(cm.textSize('xs'), cm.textMuted)"
+              >
+                {{ activeTier.statusNote }}
+              </p>
+            }
           }
         </div>
       }
@@ -389,7 +472,7 @@ interface TierCardViewModel {
       }
       <ng-content></ng-content>
     </section>
-    @if (effectiveLayout() === 'summary') {
+    @if (effectiveLayout() === 'summary' || effectiveLayout() === 'custom') {
       <mol-modal
         [open]="showUpgrade()"
         (close)="showUpgrade.set(false)"
@@ -401,26 +484,102 @@ interface TierCardViewModel {
           <div mol-alert [status]="'error'" [className]="cm.sp('mb', 4)">{{ checkoutError }}</div>
         }
         <ul [class]="cm.stack(3)">
-          @for (entry of forSale(); track entry.key) {
-            <li [class]="cm.sp('p', 4)">
-              <div mol-flex [align]="'center'" [justify]="'between'">
+          @for (offer of modalOffers(); track offer.key) {
+            <li
+              [class]="cm.cn(cm.sp('p', 4), cm.stack(2))"
+              [attr.data-mol-id]="'tier-modal-option-' + offer.tier.planKey"
+            >
+              <div mol-flex [align]="'center'" [justify]="'between'" [gap]="'sm'">
                 <div>
-                  <p [class]="cm.fontWeight('semibold')">
-                    {{ entry.tier.name }} ({{ entry.price.interval }})
-                  </p>
-                  <p [class]="cm.cn(cm.textSize('xs'), cm.textMuted)">
-                    {{ entry.price.priceLabel }}
+                  <div mol-flex [align]="'center'" [gap]="'xs'">
+                    <p [class]="cm.fontWeight('semibold')">
+                      {{ offer.tier.name }} ({{ offer.price.interval }})
+                    </p>
+                    @if (offer.isCurrent) {
+                      <span mol-badge [color]="'primary'" [size]="'sm'" data-mol-id="tier-current">
+                        {{ t('settings.billing.current', undefined, { defaultValue: 'Current' }) }}
+                      </span>
+                    }
+                  </div>
+                  <p
+                    [attr.data-mol-id]="'tier-price-' + offer.tier.planKey"
+                    [class]="cm.cn(cm.textSize('xs'), cm.textMuted)"
+                  >
+                    {{ offer.price.priceLabel }}
                   </p>
                 </div>
-                <button
-                  mol-button
-                  [size]="'sm'"
-                  [loading]="upgradeLoading() === entry.priceId"
-                  (click)="startCheckout(entry.priceId, entry.tier, entry.price)"
-                >
-                  {{ t('settings.billing.subscribe', undefined, { defaultValue: 'Subscribe' }) }}
-                </button>
+                @if (offer.canCheckout) {
+                  <button
+                    mol-button
+                    [size]="'sm'"
+                    [loading]="upgradeLoading() === offer.priceId"
+                    (click)="
+                      startCheckout(offer.price.stripePriceId ?? '', offer.tier, offer.price)
+                    "
+                    [data-mol-id]="'tier-modal-action-' + offer.tier.planKey"
+                  >
+                    {{
+                      offer.tier.actionLabel ??
+                        (offer.isCurrent
+                          ? t('settings.billing.renew', undefined, { defaultValue: 'Renew' })
+                          : t('settings.billing.subscribe', undefined, {
+                              defaultValue: 'Subscribe',
+                            }))
+                    }}
+                  </button>
+                } @else {
+                  <button
+                    mol-button
+                    [variant]="'outline'"
+                    [size]="'sm'"
+                    [disabled]="true"
+                    [data-mol-id]="'tier-modal-action-' + offer.tier.planKey"
+                  >
+                    {{
+                      offer.tier.actionLabel ??
+                        t('settings.billing.unavailable', undefined, {
+                          defaultValue: 'Unavailable',
+                        })
+                    }}
+                  </button>
+                }
               </div>
+              @if (offer.tier.description) {
+                <p [class]="cm.cn(cm.textSize('xs'), cm.textMuted)">
+                  {{ offer.tier.description }}
+                </p>
+              }
+              @if (offer.features.length > 0) {
+                <ul [class]="cm.stack(1)">
+                  @for (feature of offer.features; track feature.label) {
+                    <li [attr.data-included]="feature.included ? 'true' : 'false'">
+                      <span
+                        [attr.aria-label]="
+                          feature.included
+                            ? null
+                            : t(
+                                'settings.billing.featureNotIncluded',
+                                { feature: feature.label },
+                                { defaultValue: 'Not included: {{feature}}' }
+                              )
+                        "
+                        [class]="
+                          cm.cn(cm.textSize('xs'), feature.included ? cm.textMuted : cm.textSubtle)
+                        "
+                        >{{ formatFeatureLabel(feature) }}</span
+                      >
+                    </li>
+                  }
+                </ul>
+              }
+              @if (offer.tier.statusNote) {
+                <p
+                  [attr.data-mol-id]="'tier-status-' + offer.tier.planKey"
+                  [class]="cm.cn(cm.textSize('xs'), cm.textMuted)"
+                >
+                  {{ offer.tier.statusNote }}
+                </p>
+              }
             </li>
           }
         </ul>
@@ -599,26 +758,82 @@ export class TiersUpgradeSection implements OnInit, OnDestroy, TiersUpgradeSecti
   }
 
   /**
-   * What can be bought: a price the server lists with a price id, on a tier
-   * the user is not on (React's `forSale`).
-   * @returns The entries.
+   * The active tier matching `effectivePlanKey()`, if present in `effectiveTiers()`.
+   * @returns The current tier, or undefined.
    */
-  protected forSale(): { key: string; tier: Tier; price: TierPrice; priceId: string }[] {
-    const entries: { key: string; tier: Tier; price: TierPrice; priceId: string }[] = []
-    const currentKey = this.effectivePlanKey()
+  protected currentTier(): Tier | undefined {
+    const planKey = this.effectivePlanKey()
+    return planKey !== null
+      ? this.effectiveTiers().find((tier) => tier.planKey === planKey)
+      : undefined
+  }
+
+  /**
+   * Offers shown in the upgrade / change-plan modal:
+   * - Any non-free tier the user is not currently on, AND
+   * - The current paid tier when `autoRenews` is false (manual renewal).
+   * @returns The modal offer entries.
+   */
+  protected modalOffers(): ModalOfferViewModel[] {
+    const planKey = this.effectivePlanKey()
+    const isFree = this.effectiveIsFree()
+    const autoRenews = this.effectiveAutoRenews()
+    const entries: ModalOfferViewModel[] = []
     for (const tier of this.effectiveTiers()) {
-      if (tier.planKey === currentKey) continue
+      const isCurrent = planKey !== null && tier.planKey === planKey
+      const isFreeTier = tier.planKey === 'free' || (tier.prices.length === 0 && !tier.unavailable)
+      if (isFreeTier) continue
+      if (isCurrent && (isFree || autoRenews)) continue
+      const features = normalizeTierFeatures(tier.features)
       for (const price of tier.prices) {
-        if (!price.stripePriceId) continue
+        const canCheckout = Boolean(!tier.unavailable && (price.stripePriceId || this.onSelectTier))
+        if (!canCheckout && !tier.unavailable) continue
+        const priceId = price.stripePriceId ?? `${tier.planKey}-${price.interval}`
         entries.push({
-          key: `${tier.planKey}-${price.stripePriceId}`,
+          key: `${tier.planKey}-${priceId}`,
           tier,
           price,
-          priceId: price.stripePriceId,
+          priceId,
+          isCurrent,
+          canCheckout,
+          features,
         })
       }
     }
     return entries
+  }
+
+  /**
+   * Whether at least one offer in the modal can be checked out.
+   * @returns True when a buyable offer exists.
+   */
+  protected hasBuyableOffers(): boolean {
+    return this.modalOffers().some((offer) => offer.canCheckout)
+  }
+
+  /**
+   * Whether at least one non-current offer in the modal can be checked out.
+   * @returns True when switching to another plan is available.
+   */
+  protected hasOtherBuyableOffers(): boolean {
+    return this.modalOffers().some((offer) => !offer.isCurrent && offer.canCheckout)
+  }
+
+  /**
+   * Whether no offers are buyable, yet at least one applicable paid tier is marked unavailable.
+   * @returns True when a disabled Unavailable summary button should render.
+   */
+  protected hasUnavailablePaidTiers(): boolean {
+    if (this.hasBuyableOffers()) return false
+    const planKey = this.effectivePlanKey()
+    const isFree = this.effectiveIsFree()
+    const autoRenews = this.effectiveAutoRenews()
+    return this.effectiveTiers().some(
+      (tier) =>
+        tier.unavailable &&
+        tier.planKey !== 'free' &&
+        (tier.planKey !== planKey || (!isFree && !autoRenews)),
+    )
   }
 
   /**
@@ -654,11 +869,7 @@ export class TiersUpgradeSection implements OnInit, OnDestroy, TiersUpgradeSecti
         (isCurrent && !isFreeTier && !autoRenews && !canRenew)
       const loadingKey = primaryPrice?.stripePriceId || tier.planKey
       const doneLabel = done?.planKey === tier.planKey ? done.label : null
-      const features: NormalizedTierFeature[] = (tier.features ?? []).map((feature) =>
-        typeof feature === 'string'
-          ? { label: feature, included: true }
-          : { label: feature.label, included: feature.included !== false },
-      )
+      const features = normalizeTierFeatures(tier.features)
       return {
         tier,
         isCurrent,

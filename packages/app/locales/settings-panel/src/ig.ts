@@ -77,4 +77,7 @@ export const ig: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Kagbuo {{name}}',
   'settings.twoFactorCodeRequired': 'Tinye koodu nkwenye gị.',
   'settings.twoFactorOpenAuthenticator': 'Mepee na ngwa ihe nyocha',
+  'settings.billing.changePlan': 'Gbanwee atụmatụ',
+  'settings.twoFactorRegenerate': 'Mepụta ọzọ',
+  'settings.twoFactorRegenerateTitle': 'Mepụta ọzọ: Koodu mgbake',
 }

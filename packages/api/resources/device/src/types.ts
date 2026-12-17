@@ -55,8 +55,40 @@ export interface DeviceServiceOptions {
   /**
    * Optional callback invoked after oldest device rows are evicted to enforce
    * `maxDevicesPerUser` (e.g. to broadcast `device.revoked` realtime events).
+   * Always runs after the enclosing transaction commits (never on rollback).
    */
   onDevicesEvicted?: (userId: string, deviceIds: string[]) => void | Promise<void>
+
+  /**
+   * When `true`, {@link DeviceService.createOrUpdate} always inserts a fresh
+   * session device row via the same path as {@link DeviceService.createSession}
+   * instead of reusing an existing row with the same `deviceName`.
+   *
+   * @defaultValue `false`
+   */
+  alwaysCreate?: boolean
+
+  /**
+   * When `true` and the bonded `@molecule/api-database` pool supports
+   * interactive transactions (`hasPool() && typeof getPool().transaction === 'function'`),
+   * wraps `beforeCreateSession`, overflow count/eviction, and the new device
+   * insert inside `withTransaction(...)` and acquires a per-user lock before
+   * reading or writing.
+   *
+   * @defaultValue `true`
+   */
+  transaction?: boolean
+
+  /**
+   * When `true` and running inside a database transaction on PostgreSQL,
+   * best-effort acquires `pg_advisory_xact_lock(hashtext('molecule:device:' || userId))`
+   * to serialize concurrent session creation across processes. Falls back
+   * silently on engines without `pg_advisory_xact_lock` (SQLite, MySQL); an
+   * in-process per-user async mutex always serializes same-process callers too.
+   *
+   * @defaultValue `true`
+   */
+  advisoryLock?: boolean
 }
 
 /**
@@ -95,6 +127,26 @@ export interface DeviceService {
    */
   deleteOthersByUserId?(userId: string, keepDeviceId: string): Promise<void>
   /**
+   * Delete every device row owned by `userId` and return the deleted device ids.
+   * Useful when the caller needs the exact revoked ids (for example, to
+   * broadcast per-device revocation events or terminate realtime sockets).
+   * Optional for compatibility with custom device services predating this method.
+   *
+   * @param userId - The user whose devices should be removed.
+   * @returns The deleted device ids (empty array if none matched or on error).
+   */
+  deleteByUserIdReturningIds?(userId: string): Promise<string[]>
+  /**
+   * Delete every device row owned by `userId` EXCEPT `keepDeviceId` and return
+   * the deleted device ids. Optional for compatibility with custom device
+   * services predating this method.
+   *
+   * @param userId - The user whose other devices should be removed.
+   * @param keepDeviceId - The device id to keep (the caller's own session).
+   * @returns The deleted device ids (empty array if none matched or on error).
+   */
+  deleteOthersByUserIdReturningIds?(userId: string, keepDeviceId: string): Promise<string[]>
+  /**
    * Whether a device row still exists. Used by the user resource's session
    * authorization to enforce server-side revocation: a deleted device (logout,
    * remote device removal, password-reset invalidation) makes this return
@@ -125,3 +177,20 @@ export interface DeviceService {
     userId: string,
   ): Promise<Array<{ id: string; pushPlatform: string; pushSubscription: unknown }>>
 }
+
+/**
+ * Concrete {@link DeviceService} shape returned by {@link createDeviceService}
+ * and exposed by the default {@link deviceService} singleton, where all
+ * built-in optional methods are guaranteed to be present.
+ */
+export type BuiltDeviceService = DeviceService &
+  Required<
+    Pick<
+      DeviceService,
+      | 'createSession'
+      | 'deleteOthersByUserId'
+      | 'onRevoked'
+      | 'deleteByUserIdReturningIds'
+      | 'deleteOthersByUserIdReturningIds'
+    >
+  >

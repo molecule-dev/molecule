@@ -75,4 +75,7 @@ export const he: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'בטל את {{name}}',
   'settings.twoFactorCodeRequired': 'הזן את קוד האימות שלך.',
   'settings.twoFactorOpenAuthenticator': 'פתח באפליקציית האימות',
+  'settings.billing.changePlan': 'שינוי תוכנית',
+  'settings.twoFactorRegenerate': 'הגרל מחדש',
+  'settings.twoFactorRegenerateTitle': 'הגרל מחדש: קודי שחזור',
 }

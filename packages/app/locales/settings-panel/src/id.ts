@@ -77,4 +77,7 @@ export const id: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Cabut {{name}}',
   'settings.twoFactorCodeRequired': 'Masukkan kode autentikasi Anda.',
   'settings.twoFactorOpenAuthenticator': 'Buka di aplikasi otentikasi',
+  'settings.billing.changePlan': 'Ubah rencana',
+  'settings.twoFactorRegenerate': 'Buat ulang',
+  'settings.twoFactorRegenerateTitle': 'Buat ulang: Kode pemulihan',
 }

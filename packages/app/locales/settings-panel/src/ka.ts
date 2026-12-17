@@ -77,4 +77,7 @@ export const ka: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': '{{name}}-ის გაუქმება',
   'settings.twoFactorCodeRequired': 'შეიყვანეთ თქვენი ავტორიზაციის კოდი.',
   'settings.twoFactorOpenAuthenticator': 'გახსენით ავთენტიფიკატორის აპლიკაციაში',
+  'settings.billing.changePlan': 'გეგმის შეცვლა',
+  'settings.twoFactorRegenerate': 'ხელახლა გენერირება',
+  'settings.twoFactorRegenerateTitle': 'ხელახლა გენერირება: აღდგენის კოდები',
 }

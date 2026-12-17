@@ -24,11 +24,10 @@ export const escapeHtml = (value: string): string =>
     .replaceAll("'", '&#39;')
 
 /**
- * Whether an About href points off-app (a `http`/`https` URL) and must
- * therefore render as a plain `target="_blank"` anchor instead of an in-app
- * router link.
+ * Whether an href points off-app (a `http`/`https` URL) and must therefore
+ * render as a plain `target="_blank"` anchor instead of an in-app router link.
  *
- * @param href - The About href.
+ * @param href - The URL or in-app path.
  * @returns True for `http`/`https` URLs (case-insensitive).
  */
 export const isExternalHref = (href: string): boolean => /^https?:\/\//i.test(href)

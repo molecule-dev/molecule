@@ -25,6 +25,18 @@ import type {
 import { DEFAULT_CHECK_INTERVAL } from './utilities.js'
 
 /**
+ * Reads the build-time app version injected by `@molecule/app-vite-config-default`
+ * (`globalThis.__MOLECULE_APP_VERSION__`) when present, so apps display their real `package.json`
+ * version before (or without) calling `setCurrentVersion()`.
+ *
+ * @returns The injected version string, or `''` when absent.
+ */
+function readInjectedAppVersion(): string {
+  const fromGlobal = (globalThis as { __MOLECULE_APP_VERSION__?: unknown }).__MOLECULE_APP_VERSION__
+  return typeof fromGlobal === 'string' ? fromGlobal : ''
+}
+
+/**
  * Creates a browser-based version provider that checks for updates
  * by polling a `/version.json` endpoint, manages a service worker
  * for cache invalidation, and emits events when updates are available.
@@ -34,7 +46,7 @@ import { DEFAULT_CHECK_INTERVAL } from './utilities.js'
 export const createWebVersionProvider = (): VersionProvider => {
   let state: VersionState = {
     buildId: '',
-    version: '',
+    version: readInjectedAppVersion(),
     isUpdateAvailable: false,
     isServiceWorkerWaiting: false,
     isChecking: false,

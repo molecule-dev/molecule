@@ -90,7 +90,9 @@ import type { AnalyticsEvent } from '@molecule/api-analytics'
 import type { MoleculeRequest } from '@molecule/api-resource'
 
 import { verifyTwoFactor } from '../handlers/verifyTwoFactor.js'
+import { resetUserResourceHooks } from '../hooks.js'
 import { propsSchema } from '../schema.js'
+import { resetSecurityLimitsForTests } from '../utilities/securityLimits.js'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -116,6 +118,8 @@ const CONSUMED_STEP = 4242
 
 beforeEach(() => {
   vi.clearAllMocks()
+  resetSecurityLimitsForTests()
+  resetUserResourceHooks()
 })
 
 afterEach(() => {
@@ -158,9 +162,11 @@ describe('verifyTwoFactor (enable) — replay guard is atomic', () => {
         twoFactorSecret: 'PENDING-SECRET',
         pendingTwoFactorSecret: null,
         lastTwoFactorTimeStep: CONSUMED_STEP,
+        twoFactorRecoveryCodes: expect.any(String),
       },
     )
     expect(result?.statusCode).toBe(200)
+    expect((result?.body as { recoveryCodes?: string[] }).recoveryCodes).toHaveLength(10)
     expect(mockUpdateById).toHaveBeenCalledWith('users', USER_ID, {
       twoFactorEnabled: true,
       updatedAt: expect.any(String),
@@ -208,6 +214,7 @@ describe('verifyTwoFactor (enable) — replay guard is atomic', () => {
         twoFactorSecret: 'PENDING-SECRET',
         pendingTwoFactorSecret: null,
         lastTwoFactorTimeStep: CONSUMED_STEP,
+        twoFactorRecoveryCodes: expect.any(String),
       },
     )
     expect(result?.statusCode).toBe(200)
@@ -249,6 +256,7 @@ describe('verifyTwoFactor (disable) — replay guard is atomic', () => {
         twoFactorSecret: null,
         pendingTwoFactorSecret: null,
         lastTwoFactorTimeStep: CONSUMED_STEP,
+        twoFactorRecoveryCodes: null,
       },
     )
     expect(result?.statusCode).toBe(200)
@@ -289,6 +297,7 @@ describe('verifyTwoFactor (disable) — replay guard is atomic', () => {
         twoFactorSecret: null,
         pendingTwoFactorSecret: null,
         lastTwoFactorTimeStep: CONSUMED_STEP,
+        twoFactorRecoveryCodes: null,
       },
     )
     expect(result?.statusCode).toBe(200)
@@ -311,6 +320,7 @@ describe('verifyTwoFactor — bond reports no time step', () => {
     expect(mockUpdateById).toHaveBeenCalledWith('usersSecrets', USER_ID, {
       twoFactorSecret: 'PENDING-SECRET',
       pendingTwoFactorSecret: null,
+      twoFactorRecoveryCodes: expect.any(String),
     })
     expect(result?.statusCode).toBe(200)
   })
@@ -326,6 +336,7 @@ describe('verifyTwoFactor — bond reports no time step', () => {
     expect(mockUpdateById).toHaveBeenCalledWith('usersSecrets', USER_ID, {
       twoFactorSecret: null,
       pendingTwoFactorSecret: null,
+      twoFactorRecoveryCodes: null,
     })
     expect(result?.statusCode).toBe(200)
   })

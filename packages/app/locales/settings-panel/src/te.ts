@@ -78,4 +78,7 @@ export const te: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'రద్దు చేయండి {{name}}',
   'settings.twoFactorCodeRequired': 'మీ ప్రమాణీకరణ కోడ్‌ను నమోదు చేయండి.',
   'settings.twoFactorOpenAuthenticator': 'అథెంటికేటర్ యాప్‌లో తెరవండి',
+  'settings.billing.changePlan': 'ప్రణాళికను మార్చండి',
+  'settings.twoFactorRegenerate': 'మళ్లీ సృష్టించండి',
+  'settings.twoFactorRegenerateTitle': 'మళ్లీ సృష్టించండి: రికవరీ కోడ్‌లు',
 }

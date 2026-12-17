@@ -89,4 +89,6 @@ export const ro: UserTranslations = {
     'Numele de utilizator și adresa de e-mail aparțin a două conturi existente diferite.',
   'user.error.oauthEmailCollision':
     'Există deja un cont pentru această adresă de e-mail. Vă rugăm să vă conectați cu metoda originală, apoi să conectați acest furnizor din setările contului.',
+  'user.error.passwordPolicy': 'Parola nu îndeplinește cerințele de securitate.',
+  'user.error.tooManyAttempts': 'Prea multe încercări eșuate. Încercați din nou mai târziu.',
 }

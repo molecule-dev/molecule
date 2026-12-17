@@ -78,4 +78,7 @@ export const my: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': '{{name}} ကို ရုပ်သိမ်းပါ',
   'settings.twoFactorCodeRequired': 'သင့်ရဲ့ အထောက်အထားစိစစ်ရေးကုဒ်ကို ရိုက်ထည့်ပါ။',
   'settings.twoFactorOpenAuthenticator': 'အထောက်အထားစိစစ်ရေးအက်ပ်တွင် ဖွင့်ပါ',
+  'settings.billing.changePlan': 'အစီအစဉ်ပြောင်းပါ',
+  'settings.twoFactorRegenerate': 'ထပ်မံဖန်တီးပါ',
+  'settings.twoFactorRegenerateTitle': 'ထပ်မံဖန်တီးပါ: ပြန်လည်ရယူရေးကုဒ်များ',
 }

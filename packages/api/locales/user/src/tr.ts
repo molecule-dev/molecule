@@ -88,4 +88,6 @@ export const tr: UserTranslations = {
     'Kullanıcı adı ve e-posta adresi, mevcut iki farklı hesaba aittir.',
   'user.error.oauthEmailCollision':
     'Bu e-posta adresi için zaten bir hesap mevcut. Lütfen orijinal giriş yönteminizle oturum açın, ardından hesap ayarlarınızdan bu sağlayıcıyı bağlayın.',
+  'user.error.passwordPolicy': 'Parola güvenlik gereksinimlerini karşılamıyor.',
+  'user.error.tooManyAttempts': 'Çok fazla başarısız deneme oldu. Daha sonra tekrar deneyin.',
 }

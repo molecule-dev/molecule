@@ -48,9 +48,22 @@ vi.mock('@molecule/api-bond', async (importOriginal) => ({
   getAnalytics: mockGetAnalytics,
 }))
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { unbond } from '@molecule/api-bond'
+import {
+  type DatabasePool,
+  type DatabaseTransaction,
+  getActiveTransaction,
+  setPool,
+} from '@molecule/api-database'
 
 import { configureDeviceService, createDeviceService, deviceService } from '../service.js'
+import type { BuiltDeviceService } from '../types.js'
+
+afterEach(() => {
+  unbond('database')
+})
 
 beforeEach(() => {
   // clearAllMocks (not reset) — preserves the getLogger/getAnalytics
@@ -324,5 +337,521 @@ describe('getWithPushSubscription', () => {
     const out = await deviceService.getWithPushSubscription('user-1')
     expect(out).toEqual([])
     expect(mockLoggerError).toHaveBeenCalled()
+  })
+})
+
+/**
+ * Builds a mock transactional {@link DatabasePool} that records SQL and
+ * commit/rollback events in order and optionally rejects PostgreSQL's
+ * `pg_advisory_xact_lock` (simulating SQLite/MySQL).
+ *
+ * @param options - Pool behavior options.
+ * @param options.events - Shared log array capturing ordered lifecycle events.
+ * @param options.rejectAdvisoryLock - When `true`, `pg_advisory_xact_lock` rejects like SQLite.
+ * @returns The mock pool and spy counters for commits, rollbacks, and advisory lock attempts.
+ */
+function createMockTransactionalPool(options: { events: string[]; rejectAdvisoryLock?: boolean }): {
+  pool: DatabasePool
+  commitSpy: ReturnType<typeof vi.fn>
+  rollbackSpy: ReturnType<typeof vi.fn>
+  querySpy: ReturnType<typeof vi.fn>
+  transactionSpy: ReturnType<typeof vi.fn>
+} {
+  const { events, rejectAdvisoryLock = false } = options
+  const commitSpy = vi.fn(async () => {
+    events.push('tx:commit')
+  })
+  const rollbackSpy = vi.fn(async () => {
+    events.push('tx:rollback')
+  })
+  const querySpy = vi.fn(async (sql: string, values?: unknown[]) => {
+    const label = values?.length ? `${sql}:${values.join(',')}` : sql
+    events.push(`tx:query:${label}`)
+    if (rejectAdvisoryLock && sql.includes('pg_advisory_xact_lock')) {
+      throw new Error('SQLITE_ERROR: no such function: hashtext')
+    }
+    return { rows: [], rowCount: 0 }
+  })
+
+  const transactionSpy = vi.fn(async (): Promise<DatabaseTransaction> => {
+    events.push('tx:begin')
+    return {
+      query: querySpy as DatabaseTransaction['query'],
+      commit: commitSpy as unknown as () => Promise<void>,
+      rollback: rollbackSpy as unknown as () => Promise<void>,
+      release: vi.fn(),
+    }
+  })
+
+  const pool: DatabasePool = {
+    query: (async (sql: string, values?: unknown[]) => {
+      const active = getActiveTransaction()
+      if (active) return active.query(sql, values)
+      return querySpy(sql, values)
+    }) as DatabasePool['query'],
+    connect: vi.fn(),
+    transaction: transactionSpy as unknown as () => Promise<DatabaseTransaction>,
+    end: vi.fn(),
+  }
+
+  return { pool, commitSpy, rollbackSpy, querySpy, transactionSpy }
+}
+
+describe('alwaysCreate option', () => {
+  it('makes createOrUpdate insert a distinct row even for identical deviceName', async () => {
+    mockCreate.mockResolvedValue({ data: {} })
+    const svc = createDeviceService({ alwaysCreate: true })
+
+    const first = await svc.createOrUpdate('user-1', 'Chrome on macOS')
+    const second = await svc.createOrUpdate('user-1', 'Chrome on macOS')
+
+    expect(first).toMatch(/^[a-f0-9-]{36}$/)
+    expect(second).toMatch(/^[a-f0-9-]{36}$/)
+    expect(first).not.toBe(second)
+    expect(mockFindOne).not.toHaveBeenCalled()
+    expect(mockUpdateById).not.toHaveBeenCalled()
+    expect(mockCreate).toHaveBeenCalledTimes(2)
+  })
+
+  it('runs beforeCreateSession and maxDevicesPerUser eviction through createOrUpdate when alwaysCreate is true', async () => {
+    mockFindMany.mockResolvedValue([{ id: 'old-1' }])
+    mockDeleteById.mockResolvedValue({ affected: 1 })
+    mockCreate.mockResolvedValue({ data: {} })
+    const beforeHook = vi.fn()
+    const evictedHook = vi.fn()
+    const svc = createDeviceService({
+      alwaysCreate: true,
+      maxDevicesPerUser: 1,
+      beforeCreateSession: beforeHook,
+      onDevicesEvicted: evictedHook,
+    })
+
+    const id = await svc.createOrUpdate('user-1', 'Safari')
+    expect(id).toMatch(/^[a-f0-9-]{36}$/)
+    expect(beforeHook).toHaveBeenCalledWith('user-1', 'Safari')
+    expect(mockDeleteById).toHaveBeenCalledWith('devices', 'old-1')
+    expect(evictedHook).toHaveBeenCalledWith('user-1', ['old-1'])
+  })
+})
+
+describe('transactional session creation and advisory locking', () => {
+  it('runs advisory lock, beforeCreateSession, eviction, and insert inside withTransaction and fires callbacks only after commit', async () => {
+    const events: string[] = []
+    const { pool, commitSpy, rollbackSpy } = createMockTransactionalPool({ events })
+    setPool(pool)
+
+    mockFindMany.mockImplementation(async () => {
+      expect(getActiveTransaction()).toBeDefined()
+      events.push('db:findMany')
+      return [{ id: 'oldest-1' }, { id: 'newer-2' }]
+    })
+    mockDeleteById.mockImplementation(async (_table: string, id: string) => {
+      expect(getActiveTransaction()).toBeDefined()
+      events.push(`db:deleteById:${id}`)
+      return { affected: 1 }
+    })
+    mockCreate.mockImplementation(async () => {
+      expect(getActiveTransaction()).toBeDefined()
+      events.push('db:create')
+      return { data: {} }
+    })
+    mockTrack.mockImplementation(async () => {
+      expect(getActiveTransaction()).toBeUndefined()
+      events.push('analytics:track')
+    })
+
+    const svc = createDeviceService({
+      maxDevicesPerUser: 2,
+      beforeCreateSession: async () => {
+        expect(getActiveTransaction()).toBeDefined()
+        events.push('hook:beforeCreateSession')
+      },
+      onDevicesEvicted: async (_userId, ids) => {
+        expect(getActiveTransaction()).toBeUndefined()
+        events.push(`hook:onDevicesEvicted:${ids.join(',')}`)
+      },
+    })
+    const off = svc.onRevoked((id) => {
+      expect(getActiveTransaction()).toBeUndefined()
+      events.push(`revoked:${String(id)}`)
+    })
+
+    try {
+      const id = await svc.createSession('user-1', 'Chrome')
+      expect(id).toMatch(/^[a-f0-9-]{36}$/)
+      expect(commitSpy).toHaveBeenCalledTimes(1)
+      expect(rollbackSpy).not.toHaveBeenCalled()
+      expect(events).toEqual([
+        'tx:begin',
+        'tx:query:SAVEPOINT mol_dev_lock',
+        'tx:query:SELECT pg_advisory_xact_lock(hashtext($1)):molecule:device:user-1',
+        'tx:query:RELEASE SAVEPOINT mol_dev_lock',
+        'hook:beforeCreateSession',
+        'db:findMany',
+        'db:deleteById:oldest-1',
+        'db:create',
+        'tx:commit',
+        'revoked:oldest-1',
+        'hook:onDevicesEvicted:oldest-1',
+        'analytics:track',
+      ])
+    } finally {
+      off()
+    }
+  })
+
+  it('rolls back and never fires onDevicesEvicted, deviceRevoked, or analytics when create fails', async () => {
+    const events: string[] = []
+    const { pool, commitSpy, rollbackSpy } = createMockTransactionalPool({ events })
+    setPool(pool)
+
+    mockFindMany.mockResolvedValue([{ id: 'oldest-1' }])
+    mockDeleteById.mockResolvedValue({ affected: 1 })
+    mockCreate.mockRejectedValue(new Error('insert failed'))
+
+    const evictedHook = vi.fn()
+    const revokedEvents: Array<string | null> = []
+    const svc = createDeviceService({
+      maxDevicesPerUser: 1,
+      onDevicesEvicted: evictedHook,
+    })
+    const off = svc.onRevoked((id) => revokedEvents.push(id))
+
+    try {
+      const out = await svc.createSession('user-1', 'Chrome')
+      expect(out).toBeNull()
+      expect(rollbackSpy).toHaveBeenCalledTimes(1)
+      expect(commitSpy).not.toHaveBeenCalled()
+      expect(evictedHook).not.toHaveBeenCalled()
+      expect(revokedEvents).toEqual([])
+      expect(mockTrack).not.toHaveBeenCalled()
+      expect(mockLoggerError).toHaveBeenCalled()
+    } finally {
+      off()
+    }
+  })
+
+  it('rolls back and rethrows when beforeCreateSession throws inside a transaction', async () => {
+    const events: string[] = []
+    const { pool, commitSpy, rollbackSpy } = createMockTransactionalPool({ events })
+    setPool(pool)
+
+    const boom = new Error('credentials changed concurrently')
+    const evictedHook = vi.fn()
+    const revokedEvents: Array<string | null> = []
+    const svc = createDeviceService({
+      maxDevicesPerUser: 1,
+      beforeCreateSession: () => {
+        throw boom
+      },
+      onDevicesEvicted: evictedHook,
+    })
+    const off = svc.onRevoked((id) => revokedEvents.push(id))
+
+    try {
+      await expect(svc.createSession('user-1', 'Chrome')).rejects.toThrow(boom)
+      expect(rollbackSpy).toHaveBeenCalledTimes(1)
+      expect(commitSpy).not.toHaveBeenCalled()
+      expect(mockCreate).not.toHaveBeenCalled()
+      expect(evictedHook).not.toHaveBeenCalled()
+      expect(revokedEvents).toEqual([])
+    } finally {
+      off()
+    }
+  })
+
+  it('falls back cleanly via SAVEPOINT on non-Postgres engines and caches unsupported pools', async () => {
+    const events: string[] = []
+    const { pool, commitSpy, querySpy } = createMockTransactionalPool({
+      events,
+      rejectAdvisoryLock: true,
+    })
+    setPool(pool)
+    mockCreate.mockResolvedValue({ data: {} })
+
+    const svc = createDeviceService()
+    const first = await svc.createSession('user-1', 'Laptop')
+    expect(first).toMatch(/^[a-f0-9-]{36}$/)
+    expect(events).toEqual([
+      'tx:begin',
+      'tx:query:SAVEPOINT mol_dev_lock',
+      'tx:query:SELECT pg_advisory_xact_lock(hashtext($1)):molecule:device:user-1',
+      'tx:query:ROLLBACK TO SAVEPOINT mol_dev_lock',
+      'tx:query:RELEASE SAVEPOINT mol_dev_lock',
+      'tx:commit',
+    ])
+
+    // Second call on the same pool skips the advisory lock probe completely.
+    querySpy.mockClear()
+    const second = await svc.createSession('user-1', 'Desktop')
+    expect(second).toMatch(/^[a-f0-9-]{36}$/)
+    expect(querySpy).not.toHaveBeenCalled()
+    expect(commitSpy).toHaveBeenCalledTimes(2)
+  })
+
+  it('respects transaction: false and advisoryLock: false options', async () => {
+    const events: string[] = []
+    const { pool, transactionSpy, querySpy, commitSpy } = createMockTransactionalPool({ events })
+    setPool(pool)
+    mockCreate.mockResolvedValue({ data: {} })
+
+    const noTxSvc = createDeviceService({ transaction: false })
+    const id1 = await noTxSvc.createSession('user-1', 'Phone')
+    expect(id1).toMatch(/^[a-f0-9-]{36}$/)
+    expect(transactionSpy).not.toHaveBeenCalled()
+    expect(querySpy).not.toHaveBeenCalled()
+
+    const noLockSvc = createDeviceService({ advisoryLock: false })
+    const id2 = await noLockSvc.createSession('user-1', 'Tablet')
+    expect(id2).toMatch(/^[a-f0-9-]{36}$/)
+    expect(transactionSpy).toHaveBeenCalledTimes(1)
+    expect(commitSpy).toHaveBeenCalledTimes(1)
+    expect(querySpy).not.toHaveBeenCalled()
+  })
+
+  it('rolls back createOrUpdate without firing callbacks when creating a new row fails', async () => {
+    const events: string[] = []
+    const { pool, commitSpy, rollbackSpy } = createMockTransactionalPool({ events })
+    setPool(pool)
+
+    mockFindOne.mockResolvedValue(null)
+    mockFindMany.mockResolvedValue([{ id: 'oldest-1' }])
+    mockDeleteById.mockResolvedValue({ affected: 1 })
+    mockCreate.mockRejectedValue(new Error('insert failed'))
+
+    const evictedHook = vi.fn()
+    const revokedEvents: Array<string | null> = []
+    const svc = createDeviceService({
+      maxDevicesPerUser: 1,
+      onDevicesEvicted: evictedHook,
+    })
+    const off = svc.onRevoked((id) => revokedEvents.push(id))
+
+    try {
+      const out = await svc.createOrUpdate('user-1', 'Chrome')
+      expect(out).toBeNull()
+      expect(rollbackSpy).toHaveBeenCalledTimes(1)
+      expect(commitSpy).not.toHaveBeenCalled()
+      expect(evictedHook).not.toHaveBeenCalled()
+      expect(revokedEvents).toEqual([])
+      expect(mockTrack).not.toHaveBeenCalled()
+    } finally {
+      off()
+    }
+  })
+})
+
+describe('per-user concurrency lock', () => {
+  it('serializes concurrent createSession calls for the same userId so maxDevicesPerUser is never exceeded', async () => {
+    const rows: Array<{
+      id: string
+      userId: string
+      name: string
+      createdAt: string
+      updatedAt: string
+    }> = []
+    let maxObservedRows = 0
+    let seq = 0
+    const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+
+    mockFindMany.mockImplementation(
+      async (_table: string, opts: { where?: Array<{ field: string; value: string }> }) => {
+        const uid = opts.where?.find((w) => w.field === 'userId')?.value
+        await delay(5)
+        return rows.filter((r) => r.userId === uid).map((r) => ({ id: r.id }))
+      },
+    )
+    mockDeleteById.mockImplementation(async (_table: string, id: string) => {
+      await delay(2)
+      const idx = rows.findIndex((r) => r.id === id)
+      if (idx >= 0) rows.splice(idx, 1)
+      return { affected: idx >= 0 ? 1 : 0 }
+    })
+    mockCreate.mockImplementation(
+      async (_table: string, data: { id: string; userId: string; name: string }) => {
+        await delay(5)
+        const stamp = new Date(1_700_000_000_000 + ++seq * 1000).toISOString()
+        rows.push({
+          id: data.id,
+          userId: data.userId,
+          name: data.name,
+          createdAt: stamp,
+          updatedAt: stamp,
+        })
+        maxObservedRows = Math.max(maxObservedRows, rows.length)
+        return { data }
+      },
+    )
+
+    const allEvicted: string[] = []
+    const svc = createDeviceService({
+      maxDevicesPerUser: 2,
+      onDevicesEvicted: (_userId, ids) => {
+        allEvicted.push(...ids)
+      },
+    })
+
+    const ids = await Promise.all(
+      Array.from({ length: 6 }, (_, i) => svc.createSession('user-race', `Browser ${i}`)),
+    )
+
+    expect(ids.every((id) => typeof id === 'string')).toBe(true)
+    expect(new Set(ids).size).toBe(6)
+    expect(rows).toHaveLength(2)
+    expect(maxObservedRows).toBeLessThanOrEqual(2)
+    expect(allEvicted).toHaveLength(4)
+    const survivingIds = new Set(rows.map((r) => r.id))
+    for (const evictedId of allEvicted) {
+      expect(survivingIds.has(evictedId)).toBe(false)
+    }
+  })
+
+  it('does not block different users behind each other', async () => {
+    mockCreate.mockResolvedValue({ data: {} })
+    let releaseUser1!: () => void
+    let user1Entered!: () => void
+    const user1Gate = new Promise<void>((resolve) => {
+      releaseUser1 = resolve
+    })
+    const user1Started = new Promise<void>((resolve) => {
+      user1Entered = resolve
+    })
+
+    const svc = createDeviceService({
+      beforeCreateSession: async (userId) => {
+        if (userId === 'user-1') {
+          user1Entered()
+          await user1Gate
+        }
+      },
+    })
+
+    const p1 = svc.createSession('user-1', 'Chrome')
+    await user1Started
+
+    // user-2 must complete while user-1 is still paused inside its lock.
+    const id2 = await svc.createSession('user-2', 'Firefox')
+    expect(id2).toMatch(/^[a-f0-9-]{36}$/)
+
+    releaseUser1()
+    const id1 = await p1
+    expect(id1).toMatch(/^[a-f0-9-]{36}$/)
+  })
+})
+
+describe('deleteByUserIdReturningIds and deleteOthersByUserIdReturningIds', () => {
+  it('deleteByUserIdReturningIds returns deleted device ids and announces revocation', async () => {
+    mockFindMany.mockResolvedValue([{ id: 'd-1' }, { id: 'd-2' }])
+    mockDeleteMany.mockResolvedValue({ affected: 2 })
+    const revoked: Array<string | null> = []
+    const off = deviceService.onRevoked((id) => revoked.push(id))
+
+    try {
+      const ids = await deviceService.deleteByUserIdReturningIds('user-1')
+      expect(ids).toEqual(['d-1', 'd-2'])
+      expect(mockFindMany).toHaveBeenCalledWith('devices', {
+        where: [{ field: 'userId', operator: '=', value: 'user-1' }],
+      })
+      expect(mockDeleteMany).toHaveBeenCalledWith('devices', [
+        { field: 'userId', operator: '=', value: 'user-1' },
+      ])
+      expect(revoked).toEqual([null])
+    } finally {
+      off()
+    }
+  })
+
+  it('deleteOthersByUserIdReturningIds returns deleted sibling device ids and announces revocation', async () => {
+    mockFindMany.mockResolvedValue([{ id: 'd-2' }, { id: 'd-3' }])
+    mockDeleteMany.mockResolvedValue({ affected: 2 })
+    const revoked: Array<string | null> = []
+    const off = deviceService.onRevoked((id) => revoked.push(id))
+
+    try {
+      const ids = await deviceService.deleteOthersByUserIdReturningIds('user-1', 'd-keep')
+      expect(ids).toEqual(['d-2', 'd-3'])
+      expect(mockFindMany).toHaveBeenCalledWith('devices', {
+        where: [
+          { field: 'userId', operator: '=', value: 'user-1' },
+          { field: 'id', operator: '!=', value: 'd-keep' },
+        ],
+      })
+      expect(mockDeleteMany).toHaveBeenCalledWith('devices', [
+        { field: 'userId', operator: '=', value: 'user-1' },
+        { field: 'id', operator: '!=', value: 'd-keep' },
+      ])
+      expect(revoked).toEqual([null])
+    } finally {
+      off()
+    }
+  })
+
+  it('fires deviceRevoked only after transaction commit and returns [] on DB error', async () => {
+    const events: string[] = []
+    const { pool, commitSpy, rollbackSpy } = createMockTransactionalPool({ events })
+    setPool(pool)
+
+    mockFindMany.mockImplementation(async () => {
+      events.push('db:findMany')
+      return [{ id: 'd-1' }]
+    })
+    mockDeleteMany.mockImplementation(async () => {
+      events.push('db:deleteMany')
+      return { affected: 1 }
+    })
+
+    const off = deviceService.onRevoked((id) => {
+      expect(getActiveTransaction()).toBeUndefined()
+      events.push(`revoked:${String(id)}`)
+    })
+
+    try {
+      const ids = await deviceService.deleteByUserIdReturningIds('user-1')
+      expect(ids).toEqual(['d-1'])
+      expect(commitSpy).toHaveBeenCalledTimes(1)
+      expect(events.indexOf('tx:commit')).toBeLessThan(events.indexOf('revoked:null'))
+
+      // Failure rolls back, logs, returns [], and does not announce revocation.
+      events.length = 0
+      mockDeleteMany.mockRejectedValueOnce(new Error('delete failed'))
+      const failedIds = await deviceService.deleteOthersByUserIdReturningIds('user-1', 'd-keep')
+      expect(failedIds).toEqual([])
+      expect(rollbackSpy).toHaveBeenCalledTimes(1)
+      expect(events).not.toContain('revoked:null')
+      expect(mockLoggerError).toHaveBeenCalled()
+    } finally {
+      off()
+    }
+  })
+})
+
+describe('BuiltDeviceService typing', () => {
+  it('exposes non-optional createSession and bulk returning methods on createDeviceService() and deviceService', async () => {
+    mockCreate.mockResolvedValue({ data: {} })
+    mockFindMany.mockResolvedValue([{ id: 'd-1' }])
+    mockDeleteMany.mockResolvedValue({ affected: 1 })
+
+    const built: BuiltDeviceService = createDeviceService()
+    const singleton: BuiltDeviceService = deviceService
+
+    // Direct calls without optional chaining or non-null assertions verify the TypeScript contract.
+    const createSessionFn: (userId: string, deviceName: string) => Promise<string | null> =
+      built.createSession
+    const deleteOthersFn: (userId: string, keepDeviceId: string) => Promise<void> =
+      built.deleteOthersByUserId
+    const deleteReturningFn: (userId: string) => Promise<string[]> =
+      built.deleteByUserIdReturningIds
+    const deleteOthersReturningFn: (userId: string, keepDeviceId: string) => Promise<string[]> =
+      built.deleteOthersByUserIdReturningIds
+    const onRevokedFn: (listener: (deviceId: string | null) => void) => () => void =
+      singleton.onRevoked
+
+    const id = await createSessionFn('user-1', 'Chrome')
+    expect(id).toMatch(/^[a-f0-9-]{36}$/)
+    expect(await deleteReturningFn('user-1')).toEqual(['d-1'])
+    expect(await deleteOthersReturningFn('user-1', 'd-keep')).toEqual(['d-1'])
+    await deleteOthersFn('user-1', 'd-keep')
+    const off = onRevokedFn(() => undefined)
+    off()
   })
 })

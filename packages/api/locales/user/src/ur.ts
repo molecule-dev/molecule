@@ -86,4 +86,6 @@ export const ur: UserTranslations = {
   'user.error.usernameEmailConflict': 'صارف نام اور ای میل کا تعلق دو مختلف موجودہ اکاؤنٹس سے ہے۔',
   'user.error.oauthEmailCollision':
     'اس ای میل کے لیے ایک اکاؤنٹ پہلے سے موجود ہے۔ براہ کرم اپنے اصل طریقہ سے سائن ان کریں، پھر اس فراہم کنندہ کو اپنے اکاؤنٹ کی ترتیبات سے لنک کریں۔',
+  'user.error.passwordPolicy': 'پاس ورڈ سیکیورٹی کی ضروریات کو پورا نہیں کرتا ہے۔',
+  'user.error.tooManyAttempts': 'بہت ساری ناکام کوششیں۔ بعد میں دوبارہ کوشش کریں۔',
 }

@@ -87,4 +87,6 @@ export const lt: UserTranslations = {
     'Vartotojo vardas ir el. pašto adresas priklauso dviem skirtingoms esamoms paskyroms.',
   'user.error.oauthEmailCollision':
     'Šiam el. pašto adresui jau yra sukurta paskyra. Prisijunkite naudodami pradinį metodą, tada paskyros nustatymuose susiekite šį teikėją.',
+  'user.error.passwordPolicy': 'Slaptažodis neatitinka saugumo reikalavimų.',
+  'user.error.tooManyAttempts': 'Per daug nesėkmingų bandymų. Bandykite dar kartą vėliau.',
 }

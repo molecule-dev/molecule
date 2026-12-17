@@ -79,4 +79,7 @@ export const tr: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': '{{name}} i iptal et',
   'settings.twoFactorCodeRequired': 'Kimlik doğrulama kodunuzu girin.',
   'settings.twoFactorOpenAuthenticator': 'Kimlik doğrulama uygulamasında açın',
+  'settings.billing.changePlan': 'Değişiklik planı',
+  'settings.twoFactorRegenerate': 'Yeniden oluştur',
+  'settings.twoFactorRegenerateTitle': 'Yeniden oluştur: Kurtarma kodları',
 }

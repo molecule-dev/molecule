@@ -90,4 +90,6 @@ export const pt: UserTranslations = {
     'O nome de usuário e o e-mail pertencem a duas contas diferentes já existentes.',
   'user.error.oauthEmailCollision':
     'Já existe uma conta associada a este e-mail. Faça login com seu método de pagamento original e, em seguida, vincule este provedor nas configurações da sua conta.',
+  'user.error.passwordPolicy': 'A senha não atende aos requisitos de segurança.',
+  'user.error.tooManyAttempts': 'Muitas tentativas falharam. Tente novamente mais tarde.',
 }

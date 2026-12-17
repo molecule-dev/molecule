@@ -78,4 +78,7 @@ export const bg: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Отмяна на {{name}}',
   'settings.twoFactorCodeRequired': 'Въведете кода си за удостоверяване.',
   'settings.twoFactorOpenAuthenticator': 'Отваряне в приложението за удостоверяване',
+  'settings.billing.changePlan': 'Промяна на плана',
+  'settings.twoFactorRegenerate': 'Генериране отново',
+  'settings.twoFactorRegenerateTitle': 'Генериране отново: Кодове за възстановяване',
 }

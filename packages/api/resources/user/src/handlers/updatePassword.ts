@@ -1,22 +1,42 @@
-import { get, getAnalytics, getLogger } from '@molecule/api-bond'
-import { findById, updateById } from '@molecule/api-database'
+import { getAnalytics, getLogger } from '@molecule/api-bond'
+import { findById, updateById, updateMany, type WhereCondition } from '@molecule/api-database'
 import { t } from '@molecule/api-i18n'
 import { compare, hash } from '@molecule/api-password'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
-import type { DeviceService } from '@molecule/api-resource-device'
 
 import { invalidateAllDeviceExistsCache } from '../authorization.js'
+import { DEFAULT_TWO_FACTOR_GUESS_LIMIT, resolveUserResourceHooks } from '../hooks.js'
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from '../schema.js'
 import type * as types from '../types.js'
+import {
+  matchAndRemoveRecoveryCode,
+  parseStoredRecoveryCodes,
+  writeSecretsWithRecoveryFallback,
+} from '../utilities/recoveryCodes.js'
+import { decryptTwoFactorSecret } from '../utilities/secretCrypto.js'
+import {
+  consumeSecurityLimit,
+  refundSecurityLimit,
+  resetSecurityLimit,
+} from '../utilities/securityLimits.js'
+import {
+  notifySessionsRevoked,
+  revokeUserDevices,
+  runPasswordPolicyHook,
+} from '../utilities/sessionRevocation.js'
+import { withUserTransactionLock } from '../utilities/userLock.js'
 
 const analytics = getAnalytics()
 const logger = getLogger()
 
-/** Request body for password update, with current password verification and new password. */
+/** Request body for password update, with current password verification, optional 2FA code, and new password. */
 export interface UpdatePasswordRequest extends MoleculeRequest {
   body: {
     currentPassword?: string
     newPassword?: string
+    twoFactorCode?: string
+    twoFactorToken?: string
+    recoveryCode?: string
   }
 }
 
@@ -43,16 +63,18 @@ export interface UpdatePasswordRequest extends MoleculeRequest {
  * `PUT /user` with 401. Do not fold a per-user secret into the
  * JWT: the device row is the revocation lever. A caller with no session (a handler invoked
  * outside a request) falls back to revoking every device.
- * @param resource - The user resource configuration (name, tableName, schema).
+ * @param resource - The user resource configuration (name, tableName, schema, hooks).
  * @param resource.name - The resource name.
  * @param resource.tableName - The database table name for users.
  * @param resource.schema - Optional. Ignored — this handler writes the password hash directly.
+ * @param resource.hooks - Optional per-resource hooks and limit overrides.
  * @returns A request handler that responds with `{ statusCode: 200, body: { success: true } }` on success.
  */
 export const updatePassword = ({
   name: _name,
   tableName,
   schema: _schema,
+  hooks: resourceHooks,
 }: types.HandlerResource) => {
   return async (req: UpdatePasswordRequest, res?: MoleculeResponse) => {
     try {
@@ -103,81 +125,326 @@ export const updatePassword = ({
         }
       }
 
-      // Get current password hash.
-      const secrets = await findById<types.SecretProps>(`${tableName}Secrets`, id)
-
-      // If user has a password, verify the current one.
-      if (secrets?.passwordHash) {
-        if (typeof currentPassword !== 'string' || !currentPassword) {
-          return {
-            statusCode: 400,
-            body: {
-              error: t('user.error.currentPasswordRequired'),
-              errorKey: 'user.error.currentPasswordRequired',
-            },
-          }
-        }
-
-        const isValid = await compare(currentPassword, secrets.passwordHash)
-        if (!isValid) {
-          return {
-            statusCode: 403,
-            body: {
-              error: t('user.error.currentPasswordIncorrect'),
-              errorKey: 'user.error.currentPasswordIncorrect',
-            },
-          }
-        }
+      const hooks = resolveUserResourceHooks(resourceHooks)
+      const policyRejection = await runPasswordPolicyHook(hooks, newPassword, {
+        action: 'update',
+        user: id ? { id } : undefined,
+      })
+      if (policyRejection) {
+        return policyRejection
       }
 
-      // Hash and store the new password, and clear any outstanding reset token.
-      let passwordHash: string
-      try {
-        passwordHash = await hash(newPassword)
-      } catch (error) {
-        if (error instanceof RangeError) {
-          return {
-            statusCode: 400,
-            body: {
-              error: t(
-                'user.error.passwordTooLong',
-                { max: 72 },
-                {
-                  defaultValue: 'Password must be at most {{max}} characters',
+      const currentDeviceId = (res?.locals?.session as { deviceId?: string } | undefined)?.deviceId
+
+      const outcome = await withUserTransactionLock(id, async () => {
+        // Get current password hash.
+        const secrets = await findById<types.SecretProps>(`${tableName}Secrets`, id)
+
+        // If user has a password, verify the current one.
+        if (secrets?.passwordHash) {
+          if (typeof currentPassword !== 'string' || !currentPassword) {
+            return {
+              ok: false as const,
+              response: {
+                statusCode: 400,
+                body: {
+                  error: t('user.error.currentPasswordRequired'),
+                  errorKey: 'user.error.currentPasswordRequired',
                 },
-              ),
-              errorKey: 'user.error.passwordTooLong',
-            },
+              },
+            }
+          }
+
+          const isValid = await compare(currentPassword, secrets.passwordHash)
+          if (!isValid) {
+            return {
+              ok: false as const,
+              response: {
+                statusCode: 403,
+                body: {
+                  error: t('user.error.currentPasswordIncorrect'),
+                  errorKey: 'user.error.currentPasswordIncorrect',
+                },
+              },
+            }
           }
         }
-        throw error
-      }
-      await updateById(`${tableName}Secrets`, id, {
-        passwordHash,
-        passwordResetToken: null,
-        passwordResetTokenAt: null,
+
+        const guessLimit =
+          hooks.twoFactorGuessLimit === undefined
+            ? DEFAULT_TWO_FACTOR_GUESS_LIMIT
+            : hooks.twoFactorGuessLimit
+        const guessKey = `sec:2fa:guess:${id}`
+
+        let matchedTotpTimeStep: number | undefined
+        let matchedRecoveryRemaining: string[] | undefined
+        let previousRecoveryRaw: string | null | undefined
+        let consumedGuessSlot = false
+
+        if (hooks.requireTwoFactorOnPasswordChange) {
+          const user = await findById<types.Props>(tableName, id)
+          if (user?.twoFactorEnabled) {
+            if (!secrets?.twoFactorSecret) {
+              logger.error(
+                '2FA is enabled for this account but no secret is stored; refusing password change rather than dropping the challenge',
+                { userId: id },
+              )
+              return {
+                ok: false as const,
+                response: {
+                  statusCode: 500,
+                  body: {
+                    error: t('user.error.twoFactorVerificationUnavailable'),
+                    errorKey: 'user.error.twoFactorVerificationUnavailable',
+                  },
+                },
+              }
+            }
+
+            const bodyWith2FA = rawBody as {
+              twoFactorCode?: unknown
+              twoFactorToken?: unknown
+              recoveryCode?: unknown
+            }
+            const rawCandidate =
+              bodyWith2FA.twoFactorCode !== undefined &&
+              bodyWith2FA.twoFactorCode !== null &&
+              bodyWith2FA.twoFactorCode !== ''
+                ? bodyWith2FA.twoFactorCode
+                : bodyWith2FA.twoFactorToken !== undefined &&
+                    bodyWith2FA.twoFactorToken !== null &&
+                    bodyWith2FA.twoFactorToken !== ''
+                  ? bodyWith2FA.twoFactorToken
+                  : bodyWith2FA.recoveryCode
+
+            if (rawCandidate === undefined || rawCandidate === null || rawCandidate === '') {
+              return {
+                ok: false as const,
+                response: {
+                  statusCode: 403,
+                  body: {
+                    error: t('user.error.twoFactorRequired', undefined, {
+                      defaultValue: 'A two-factor code is required.',
+                    }),
+                    errorKey: 'user.error.twoFactorRequired',
+                    twoFactorRequired: true,
+                  },
+                },
+              }
+            }
+
+            if (guessLimit !== false) {
+              const limitResult = await consumeSecurityLimit(guessKey, guessLimit)
+              if (!limitResult.allowed) {
+                return {
+                  ok: false as const,
+                  response: {
+                    statusCode: 429,
+                    body: {
+                      error: t('user.error.tooManyAttempts', undefined, {
+                        defaultValue: 'Too many failed attempts. Try again later.',
+                      }),
+                      errorKey: 'user.error.tooManyAttempts',
+                    },
+                  },
+                }
+              }
+              consumedGuessSlot = true
+            }
+
+            if (typeof rawCandidate !== 'string') {
+              analytics.track({ name: 'user.two_factor_failed', userId: id }).catch((error) => {
+                logger.debug('user.two_factor_failed analytics track failed', { error, userId: id })
+              })
+              return {
+                ok: false as const,
+                response: {
+                  statusCode: 403,
+                  body: {
+                    error: t('user.error.invalidTwoFactorToken'),
+                    errorKey: 'user.error.invalidTwoFactorToken',
+                  },
+                },
+              }
+            }
+
+            let twoFactorVerified = false
+            try {
+              const decryptedSecret = await decryptTwoFactorSecret(secrets.twoFactorSecret, id)
+              const twoFactor = await import('@molecule/api-two-factor')
+              const verifyResult = await twoFactor.verify({
+                secret: decryptedSecret,
+                token: rawCandidate,
+                afterTimeStep: secrets.lastTwoFactorTimeStep,
+              })
+
+              if (verifyResult.valid) {
+                matchedTotpTimeStep = verifyResult.timeStep
+                twoFactorVerified = true
+              } else {
+                const storedHashes = parseStoredRecoveryCodes(secrets.twoFactorRecoveryCodes)
+                const recoveryMatch = matchAndRemoveRecoveryCode(rawCandidate, storedHashes)
+                if (recoveryMatch.matched) {
+                  matchedRecoveryRemaining = recoveryMatch.remaining
+                  previousRecoveryRaw = secrets.twoFactorRecoveryCodes
+                  twoFactorVerified = true
+                }
+              }
+            } catch (error) {
+              if (consumedGuessSlot) {
+                await refundSecurityLimit(guessKey, 1)
+              }
+              logger.error('2FA verification during password change failed:', error)
+              return {
+                ok: false as const,
+                response: {
+                  statusCode: 500,
+                  body: {
+                    error: t('user.error.twoFactorVerificationUnavailable'),
+                    errorKey: 'user.error.twoFactorVerificationUnavailable',
+                  },
+                },
+              }
+            }
+
+            if (!twoFactorVerified) {
+              analytics.track({ name: 'user.two_factor_failed', userId: id }).catch((error) => {
+                logger.debug('user.two_factor_failed analytics track failed', { error, userId: id })
+              })
+              return {
+                ok: false as const,
+                response: {
+                  statusCode: 403,
+                  body: {
+                    error: t('user.error.invalidTwoFactorToken'),
+                    errorKey: 'user.error.invalidTwoFactorToken',
+                  },
+                },
+              }
+            }
+          }
+        }
+
+        // Hash and store the new password, clearing any outstanding reset token and pending 2FA setup.
+        let passwordHash: string
+        try {
+          passwordHash = await hash(newPassword)
+        } catch (error) {
+          if (consumedGuessSlot) {
+            await refundSecurityLimit(guessKey, 1)
+          }
+          if (error instanceof RangeError) {
+            return {
+              ok: false as const,
+              response: {
+                statusCode: 400,
+                body: {
+                  error: t(
+                    'user.error.passwordTooLong',
+                    { max: 72 },
+                    {
+                      defaultValue: 'Password must be at most {{max}} characters',
+                    },
+                  ),
+                  errorKey: 'user.error.passwordTooLong',
+                },
+              },
+            }
+          }
+          throw error
+        }
+
+        if (matchedTotpTimeStep !== undefined || matchedRecoveryRemaining !== undefined) {
+          const where: WhereCondition[] = [{ field: 'id', operator: '=', value: id }]
+          const patch: Record<string, unknown> = {
+            passwordHash,
+            passwordResetToken: null,
+            passwordResetTokenAt: null,
+            pendingTwoFactorSecret: null,
+          }
+
+          if (matchedTotpTimeStep !== undefined) {
+            const previousStep = secrets?.lastTwoFactorTimeStep ?? null
+            if (previousStep === null) {
+              where.push({ field: 'lastTwoFactorTimeStep', operator: 'is_null' })
+            } else {
+              where.push({
+                field: 'lastTwoFactorTimeStep',
+                operator: '<',
+                value: matchedTotpTimeStep,
+              })
+            }
+            patch.lastTwoFactorTimeStep = matchedTotpTimeStep
+          } else if (matchedRecoveryRemaining !== undefined) {
+            where.push({
+              field: 'twoFactorRecoveryCodes',
+              operator: '=',
+              value: previousRecoveryRaw,
+            })
+            patch.twoFactorRecoveryCodes = JSON.stringify(matchedRecoveryRemaining)
+          }
+
+          const { result: consumed } = await writeSecretsWithRecoveryFallback(patch, (data) =>
+            updateMany(`${tableName}Secrets`, where, data),
+          )
+
+          if (consumed.affected !== 1) {
+            analytics.track({ name: 'user.two_factor_failed', userId: id }).catch((error) => {
+              logger.debug('user.two_factor_failed analytics track failed', { error, userId: id })
+            })
+            return {
+              ok: false as const,
+              response: {
+                statusCode: 403,
+                body: {
+                  error: t('user.error.invalidTwoFactorToken'),
+                  errorKey: 'user.error.invalidTwoFactorToken',
+                },
+              },
+            }
+          }
+        } else {
+          await updateById(`${tableName}Secrets`, id, {
+            passwordHash,
+            passwordResetToken: null,
+            passwordResetTokenAt: null,
+            pendingTwoFactorSecret: null,
+          })
+        }
+
+        if (consumedGuessSlot) {
+          await resetSecurityLimit(guessKey)
+        }
+
+        // Revoke the user's sessions — every device EXCEPT the one this request
+        // arrived on. That kills a compromised session elsewhere while the token the
+        // caller is holding stays valid, which is what lets a client change its own
+        // password and keep making authenticated requests. With no session (a handler
+        // invoked outside a request) there is no device to spare, so revoke all.
+        let revokedDeviceIds: string[] | null = null
+        try {
+          revokedDeviceIds = await revokeUserDevices(id, currentDeviceId)
+        } catch (error) {
+          // Non-critical — password was already changed successfully
+          logger.warn('Failed to invalidate sessions after password change', { error, userId: id })
+        }
+
+        return { ok: true as const, revokedDeviceIds }
       })
 
-      // Revoke the user's sessions — every device EXCEPT the one this request
-      // arrived on. That kills a compromised session elsewhere while the token the
-      // caller is holding stays valid, which is what lets a client change its own
-      // password and keep making authenticated requests. With no session (a handler
-      // invoked outside a request) there is no device to spare, so revoke all.
-      const currentDeviceId = (res?.locals?.session as { deviceId?: string } | undefined)?.deviceId
-      const deviceService = get<DeviceService>('device')
-      try {
-        if (currentDeviceId && typeof deviceService?.deleteOthersByUserId === 'function') {
-          await deviceService.deleteOthersByUserId(id, currentDeviceId)
-        } else {
-          await deviceService?.deleteByUserId(id)
-        }
-        // Evict this process's positive device-exists cache so no just-deleted
-        // device keeps authenticating for the cache TTL — immediate revocation.
-        invalidateAllDeviceExistsCache()
-      } catch (error) {
-        // Non-critical — password was already changed successfully
-        logger.warn('Failed to invalidate sessions after password change', { error, userId: id })
+      if (!outcome.ok) {
+        return outcome.response
       }
+
+      // Evict this process's positive device-exists cache so no just-deleted
+      // device keeps authenticating for the cache TTL — immediate revocation.
+      invalidateAllDeviceExistsCache()
+
+      await notifySessionsRevoked(hooks, {
+        userId: id,
+        deviceIds: outcome.revokedDeviceIds,
+        reason: 'password_change',
+      })
 
       analytics.track({ name: 'user.password_changed', userId: id }).catch((error) => {
         logger.debug('user.password_changed analytics track failed', { error, userId: id })

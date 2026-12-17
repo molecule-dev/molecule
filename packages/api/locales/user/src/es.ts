@@ -90,4 +90,6 @@ export const es: UserTranslations = {
     'El nombre de usuario y el correo electrónico pertenecen a dos cuentas existentes diferentes.',
   'user.error.oauthEmailCollision':
     'Ya existe una cuenta asociada a este correo electrónico. Inicie sesión con su método de inicio de sesión original y, a continuación, vincule este proveedor desde la configuración de su cuenta.',
+  'user.error.passwordPolicy': 'La contraseña no cumple con los requisitos de seguridad.',
+  'user.error.tooManyAttempts': 'Demasiados intentos fallidos. Inténtalo de nuevo más tarde.',
 }

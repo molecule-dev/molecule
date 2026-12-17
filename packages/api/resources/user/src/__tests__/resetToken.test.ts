@@ -108,8 +108,10 @@ import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 import * as authorization from '../authorization.js'
 import { logIn } from '../handlers/logIn.js'
 import { RESET_TOKEN_TTL_MS, resetPassword } from '../handlers/resetPassword.js'
+import { resetUserResourceHooks } from '../hooks.js'
 import { propsSchema } from '../schema.js'
 import { hashResetToken } from '../utilities/hashResetToken.js'
+import { resetSecurityLimitsForTests } from '../utilities/securityLimits.js'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -206,6 +208,8 @@ function inMemorySecretsRow(initial: Record<string, unknown>): {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  resetSecurityLimitsForTests()
+  resetUserResourceHooks()
 })
 
 afterEach(() => {
@@ -244,7 +248,12 @@ describe('resetPassword — the reset link is consumed atomically', () => {
         { field: 'id', operator: '=', value: USER_ID },
         { field: 'passwordResetToken', operator: '=', value: STORED_TOKEN },
       ],
-      { passwordHash: 'new-hash', passwordResetToken: null, passwordResetTokenAt: null },
+      {
+        passwordHash: 'new-hash',
+        passwordResetToken: null,
+        passwordResetTokenAt: null,
+        pendingTwoFactorSecret: null,
+      },
     )
     // The old unconditional updateById write path is gone.
     expect(mockUpdateById).not.toHaveBeenCalled()
@@ -798,7 +807,7 @@ describe('logIn — the 2FA time-step guard refuses a replayed code', () => {
     )
     // No session was minted, and the consumed step is untouched — the loser's
     // guarded write matched no row.
-    expect(mockGet).not.toHaveBeenCalled()
+    expect(mockGet).not.toHaveBeenCalledWith('device')
     expect(row.lastTwoFactorTimeStep).toBe(4242)
   })
 

@@ -79,4 +79,7 @@ export const fi: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Peruuta {{name}}',
   'settings.twoFactorCodeRequired': 'Syötä todennuskoodisi.',
   'settings.twoFactorOpenAuthenticator': 'Avaa todennussovelluksessa',
+  'settings.billing.changePlan': 'Vaihda suunnitelmaa',
+  'settings.twoFactorRegenerate': 'Luo uudelleen',
+  'settings.twoFactorRegenerateTitle': 'Luo uudelleen: Palautuskoodit',
 }

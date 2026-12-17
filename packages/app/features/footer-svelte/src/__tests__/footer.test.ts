@@ -17,8 +17,9 @@ import {
 } from 'svelte'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createSimpleI18nProvider } from '@molecule/app-i18n'
+import { createSimpleI18nProvider, type I18nProvider } from '@molecule/app-i18n'
 import { createMemoryRouter, type Router } from '@molecule/app-routing'
+import { getClassMap } from '@molecule/app-ui'
 import { createWebVersionProvider, setProvider as setVersionProvider } from '@molecule/app-version'
 
 import type AppFooter from '../AppFooter.svelte'
@@ -43,12 +44,25 @@ versionProvider.setCurrentVersion({ buildId: '', version: '2.0.0' })
 setVersionProvider(versionProvider)
 
 /**
+ * Unmounts the current instance and clears `document.body`.
+ */
+async function cleanupMount(): Promise<void> {
+  if (instance) await unmount(instance)
+  instance = null
+  document.body.innerHTML = ''
+}
+
+/**
  * Mounts `AppFooter` in a router + i18n context, the way an app wires it.
  *
  * @param props - The footer props.
+ * @param i18nProvider - Optional i18n provider override (defaults to the multi-locale provider).
  * @returns The rendered `<footer>` and the router backing the mount.
  */
-function render(props: ComponentProps<typeof AppFooter>): {
+function render(
+  props: ComponentProps<typeof AppFooter>,
+  i18nProvider: I18nProvider = i18n,
+): {
   footer: HTMLElement | null
   router: Router
 } {
@@ -56,7 +70,7 @@ function render(props: ComponentProps<typeof AppFooter>): {
   instance = mount(AppFooterHost, {
     target: document.body,
     props: {
-      config: { router, i18n },
+      config: { router, i18n: i18nProvider },
       props,
     },
   })
@@ -65,9 +79,7 @@ function render(props: ComponentProps<typeof AppFooter>): {
 }
 
 afterEach(async () => {
-  if (instance) await unmount(instance)
-  instance = null
-  document.body.innerHTML = ''
+  await cleanupMount()
 })
 
 describe('AppFooter', () => {
@@ -150,5 +162,77 @@ describe('AppFooter', () => {
     }))
     const { footer } = render({ appName: 'Acme', aboutHref: '/about', children: child })
     expect(footer?.querySelector('[data-testid="footer-child"]')?.textContent).toBe('Custom link')
+  })
+
+  it('supports inline variant without footerBar background', async () => {
+    const cm = getClassMap()
+    const { footer } = render({ appName: 'Acme', aboutHref: '/about', variant: 'inline' })
+    expect(footer).not.toBeNull()
+    const className = footer!.getAttribute('class') ?? ''
+    const inlineFlex = cm.flex({ wrap: 'wrap', align: 'center', justify: 'around', gap: 'xs' })
+    expect(className).toBe(
+      cm.cn(cm.w('full'), inlineFlex, cm.sp('p', 1), cm.textSize('xs'), cm.textMuted),
+    )
+    expect(className).not.toBe(cm.footerBar)
+    expect(className).toContain(inlineFlex)
+  })
+
+  it('supports external legal links, legalMode=none, omitted aboutHref, custom version, and version=false', async () => {
+    const { footer: extFooter } = render({
+      appName: 'Acme',
+      legalMode: 'route',
+      privacyTo: 'https://acme.com/privacy',
+      termsTo: 'https://acme.com/terms',
+      version: '3.1.4',
+    })
+    expect(extFooter).not.toBeNull()
+    expect(extFooter!.textContent).not.toContain('About Acme')
+    const privacyAnchor = extFooter!.querySelector('a[href="https://acme.com/privacy"]')
+    expect(privacyAnchor).not.toBeNull()
+    expect(privacyAnchor!.getAttribute('target')).toBe('_blank')
+    expect(privacyAnchor!.getAttribute('rel')).toBe('noopener noreferrer')
+    const termsAnchor = extFooter!.querySelector('a[href="https://acme.com/terms"]')
+    expect(termsAnchor).not.toBeNull()
+    expect(termsAnchor!.getAttribute('target')).toBe('_blank')
+    expect(termsAnchor!.getAttribute('rel')).toBe('noopener noreferrer')
+    expect(extFooter!.textContent).toContain('v3.1.4')
+
+    await cleanupMount()
+
+    const { footer: minimalFooter } = render({
+      appName: 'Acme',
+      legalMode: 'none',
+      showLanguage: false,
+      version: false,
+    })
+    expect(minimalFooter).not.toBeNull()
+    expect(minimalFooter!.textContent).not.toContain('Privacy Policy')
+    expect(minimalFooter!.textContent).not.toContain('Terms of Service')
+    expect(minimalFooter!.querySelector('button[aria-label="Language"]')).toBeNull()
+    expect(minimalFooter!.textContent).not.toContain('v2.0.0')
+    expect(minimalFooter!.querySelectorAll('a, button, span').length).toBe(0)
+  })
+
+  it('auto-hides the language button when only one locale is registered unless showLanguage=true', async () => {
+    const singleLocaleI18n = createSimpleI18nProvider('en', [
+      { code: 'en', name: 'English', direction: 'ltr', translations: {} },
+    ])
+    const { footer: hiddenFooter } = render(
+      { appName: 'Acme', aboutHref: '/about' },
+      singleLocaleI18n,
+    )
+    expect(hiddenFooter).not.toBeNull()
+    expect(hiddenFooter!.querySelector('button[aria-label="Language"]')).toBeNull()
+
+    await cleanupMount()
+
+    const { footer: forcedFooter } = render(
+      { appName: 'Acme', aboutHref: '/about', showLanguage: true },
+      singleLocaleI18n,
+    )
+    expect(forcedFooter).not.toBeNull()
+    const languageButton = forcedFooter!.querySelector('button[aria-label="Language"]')
+    expect(languageButton).not.toBeNull()
+    expect(languageButton!.querySelector('svg')).not.toBeNull()
   })
 })

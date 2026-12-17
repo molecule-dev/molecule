@@ -92,4 +92,6 @@ export const fr: UserTranslations = {
     "Le nom d'utilisateur et l'adresse e-mail appartiennent à deux comptes existants différents.",
   'user.error.oauthEmailCollision':
     'Un compte existe déjà pour cette adresse e-mail. Veuillez vous connecter avec votre méthode habituelle, puis associer ce fournisseur dans les paramètres de votre compte.',
+  'user.error.passwordPolicy': 'Le mot de passe ne répond pas aux exigences de sécurité.',
+  'user.error.tooManyAttempts': 'Trop de tentatives infructueuses. Veuillez réessayer plus tard.',
 }

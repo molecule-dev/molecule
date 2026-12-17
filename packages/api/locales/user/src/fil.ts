@@ -92,4 +92,6 @@ export const fil: UserTranslations = {
     'Ang username at ang email ay pagmamay-ari ng dalawang magkaibang umiiral na account.',
   'user.error.oauthEmailCollision':
     'Mayroon nang account para sa email na ito. Mangyaring mag-sign in gamit ang iyong orihinal na paraan, pagkatapos ay i-link ang provider na ito mula sa mga setting ng iyong account.',
+  'user.error.passwordPolicy': 'Hindi natutugunan ng password ang mga kinakailangan sa seguridad.',
+  'user.error.tooManyAttempts': 'Napakaraming nabigong pagtatangka. Subukan muli mamaya.',
 }

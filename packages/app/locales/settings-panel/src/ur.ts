@@ -77,4 +77,7 @@ export const ur: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'منسوخ کریں {{name}}',
   'settings.twoFactorCodeRequired': 'اپنا تصدیقی کوڈ درج کریں۔',
   'settings.twoFactorOpenAuthenticator': 'تصدیق کنندہ ایپ میں کھولیں۔',
+  'settings.billing.changePlan': 'منصوبہ تبدیل کریں۔',
+  'settings.twoFactorRegenerate': 'دوبارہ تیار کریں',
+  'settings.twoFactorRegenerateTitle': 'دوبارہ تیار کریں: ریکوری کوڈز',
 }

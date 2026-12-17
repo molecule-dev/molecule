@@ -68,15 +68,19 @@ import { logInOAuth } from '../handlers/logInOAuth.js'
 import { resetPassword } from '../handlers/resetPassword.js'
 import { updatePassword } from '../handlers/updatePassword.js'
 import { verifyTwoFactor } from '../handlers/verifyTwoFactor.js'
+import { resetUserResourceHooks } from '../hooks.js'
 import { provisionUser } from '../provisioning.js'
 import { propsSchema } from '../schema.js'
 import { hashResetToken } from '../utilities/hashResetToken.js'
+import { resetSecurityLimitsForTests } from '../utilities/securityLimits.js'
 
 const handlerResource = { name: 'User', tableName: 'users', schema: propsSchema }
 
 describe('user auth non-string input and password-length RangeError guards', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    resetSecurityLimitsForTests()
+    resetUserResourceHooks()
     mockFindOne.mockResolvedValue(null)
     mockFindById.mockResolvedValue(null)
     mockCompare.mockResolvedValue(false)
@@ -97,7 +101,7 @@ describe('user auth non-string input and password-length RangeError guards', () 
     expect(mockFindOne).not.toHaveBeenCalled()
 
     // Non-string twoFactorToken returns 403 invalidTwoFactorToken instead of crashing
-    mockFindOne.mockResolvedValueOnce({
+    mockFindOne.mockResolvedValue({
       id: 'user-1',
       username: 'alice',
       twoFactorEnabled: true,
@@ -202,7 +206,7 @@ describe('user auth non-string input and password-length RangeError guards', () 
     expect(nonStringReset.body).toMatchObject({ errorKey: 'user.error.tokenRequired' })
 
     const rawToken = 'reset-token-abc'
-    mockFindOne.mockResolvedValueOnce({
+    mockFindOne.mockResolvedValue({
       id: 'user-1',
       passwordResetToken: hashResetToken(rawToken),
       passwordResetTokenAt: new Date().toISOString(),

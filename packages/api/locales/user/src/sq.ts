@@ -89,4 +89,6 @@ export const sq: UserTranslations = {
     'Emri i përdoruesit dhe emaili i përkasin dy llogarive të ndryshme ekzistuese.',
   'user.error.oauthEmailCollision':
     'Një llogari ekziston tashmë për këtë email. Ju lutemi identifikoheni me metodën tuaj origjinale dhe më pas lidhni këtë ofrues nga cilësimet e llogarisë suaj.',
+  'user.error.passwordPolicy': 'Fjalëkalimi nuk i plotëson kërkesat e sigurisë.',
+  'user.error.tooManyAttempts': 'Shumë përpjekje të dështuara. Provo përsëri më vonë.',
 }

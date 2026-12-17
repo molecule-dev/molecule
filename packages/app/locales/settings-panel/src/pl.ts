@@ -79,4 +79,7 @@ export const pl: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Odwołaj {{name}}',
   'settings.twoFactorCodeRequired': 'Wprowadź swój kod uwierzytelniający.',
   'settings.twoFactorOpenAuthenticator': 'Otwórz w aplikacji uwierzytelniającej',
+  'settings.billing.changePlan': 'Zmień plan',
+  'settings.twoFactorRegenerate': 'Wygeneruj ponownie',
+  'settings.twoFactorRegenerateTitle': 'Wygeneruj ponownie: Kody odzyskiwania',
 }

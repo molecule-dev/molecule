@@ -77,4 +77,7 @@ export const yo: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Fagilé {{name}}',
   'settings.twoFactorCodeRequired': 'Tẹ koodu ìfàṣẹsí rẹ sii.',
   'settings.twoFactorOpenAuthenticator': 'Ṣí nínú àpù olùjẹ́rìísí',
+  'settings.billing.changePlan': 'Ètò ìyípadà',
+  'settings.twoFactorRegenerate': 'Ṣẹ̀dá lẹ́ẹ̀kan si',
+  'settings.twoFactorRegenerateTitle': 'Ṣẹ̀dá lẹ́ẹ̀kan si: Àwọn kódù ìgbàpadà',
 }

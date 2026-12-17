@@ -59,6 +59,8 @@ export type UserTranslationKey =
   | 'user.error.unauthorized'
   | 'user.error.passwordTooLong'
   | 'user.error.passwordTooShort'
+  | 'user.error.passwordPolicy'
+  | 'user.error.tooManyAttempts'
   | 'user.error.tooManyRequests'
   | 'user.error.webhookUnauthorized'
   | 'user.error.credentialsNested'

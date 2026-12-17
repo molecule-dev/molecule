@@ -79,4 +79,7 @@ export const gl: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Revogar {{name}}',
   'settings.twoFactorCodeRequired': 'Introduza o seu código de autenticación.',
   'settings.twoFactorOpenAuthenticator': 'Abrir na aplicación de autenticación',
+  'settings.billing.changePlan': 'Cambiar de plan',
+  'settings.twoFactorRegenerate': 'Rexenerar',
+  'settings.twoFactorRegenerateTitle': 'Rexenerar: Códigos de recuperación',
 }

@@ -86,4 +86,6 @@ export const hi: UserTranslations = {
   'user.error.usernameEmailConflict': 'यह यूजरनेम और ईमेल दो अलग-अलग मौजूदा खातों से संबंधित हैं।',
   'user.error.oauthEmailCollision':
     'इस ईमेल पते से पहले से ही एक खाता मौजूद है। कृपया अपने पुराने ईमेल पते से लॉग इन करें, फिर अपने खाता सेटिंग से इस सेवा प्रदाता को लिंक करें।',
+  'user.error.passwordPolicy': 'पासवर्ड सुरक्षा आवश्यकताओं को पूरा नहीं करता है।',
+  'user.error.tooManyAttempts': 'बहुत बार असफल प्रयास किए। कृपया बाद में पुनः प्रयास करें।',
 }

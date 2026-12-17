@@ -87,4 +87,6 @@ export const ko: UserTranslations = {
     '해당 사용자 이름과 이메일 주소는 서로 다른 기존 계정에 속합니다.',
   'user.error.oauthEmailCollision':
     '이미 해당 이메일 주소로 계정이 존재합니다. 기존에 사용하시던 방법으로 로그인하신 후, 계정 설정에서 해당 제공업체를 연결해 주세요.',
+  'user.error.passwordPolicy': '비밀번호가 보안 요구 사항을 충족하지 않습니다.',
+  'user.error.tooManyAttempts': '너무 많은 시도 실패가 있었습니다. 나중에 다시 시도해 주세요.',
 }

@@ -87,4 +87,6 @@ export const fi: UserTranslations = {
     'Käyttäjätunnus ja sähköpostiosoite kuuluvat kahdelle eri olemassa olevalle tilille.',
   'user.error.oauthEmailCollision':
     'Tälle sähköpostiosoitteelle on jo tili. Kirjaudu sisään alkuperäisellä menetelmälläsi ja linkitä sitten tämä palveluntarjoaja tilisi asetuksista.',
+  'user.error.passwordPolicy': 'Salasana ei täytä turvallisuusvaatimuksia.',
+  'user.error.tooManyAttempts': 'Liian monta epäonnistunutta yritystä. Yritä myöhemmin uudelleen.',
 }

@@ -15,6 +15,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./install-prompt": {
+      "types": "./dist/installPrompt.d.ts",
+      "import": "./dist/installPrompt.js"
     }
   },
   "files": [

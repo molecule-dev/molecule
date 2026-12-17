@@ -83,4 +83,6 @@ export const he: UserTranslations = {
   'user.error.usernameEmailConflict': 'שם המשתמש והאימייל שייכים לשני חשבונות קיימים שונים.',
   'user.error.oauthEmailCollision':
     'כבר קיים חשבון עבור כתובת דוא"ל זו. אנא התחבר באמצעות השיטה המקורית שלך, ולאחר מכן קשר ספק זה מהגדרות החשבון שלך.',
+  'user.error.passwordPolicy': 'הסיסמה אינה עומדת בדרישות האבטחה.',
+  'user.error.tooManyAttempts': 'יותר מדי ניסיונות כושלים. נסה שוב מאוחר יותר.',
 }

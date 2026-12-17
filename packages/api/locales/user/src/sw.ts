@@ -90,4 +90,6 @@ export const sw: UserTranslations = {
     'Jina la mtumiaji na barua pepe ni mali ya akaunti mbili tofauti zilizopo.',
   'user.error.oauthEmailCollision':
     'Akaunti tayari ipo kwa barua pepe hii. Tafadhali ingia kwa kutumia njia yako ya asili, kisha unganisha mtoa huduma huyu kutoka kwa mipangilio ya akaunti yako.',
+  'user.error.passwordPolicy': 'Nenosiri halitimizi mahitaji ya usalama.',
+  'user.error.tooManyAttempts': 'Majaribio mengi sana yaliyoshindwa. Jaribu tena baadaye.',
 }

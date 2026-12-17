@@ -80,4 +80,6 @@ export const zh: UserTranslations = {
   'user.error.usernameEmailConflict': '用户名和邮箱地址属于两个不同的现有账户。',
   'user.error.oauthEmailCollision':
     '此邮箱已关联一个账户。请使用您原有的登录方式登录，然后在账户设置中关联此服务商。',
+  'user.error.passwordPolicy': '密码不符合安全要求。',
+  'user.error.tooManyAttempts': '尝试次数过多，请稍后再试。',
 }

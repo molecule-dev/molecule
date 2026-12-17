@@ -49,11 +49,15 @@
  *   `authUser` enforces that the session user OWNS the device row; removing
  *   either from the map ships the routes ungated (IDOR on other users' devices).
  * - **Customizing session creation and per-user device caps:** Use
- *   `createDeviceService({ maxDevicesPerUser, beforeCreateSession, onDevicesEvicted })`
+ *   `createDeviceService({ maxDevicesPerUser, alwaysCreate, transaction, advisoryLock, beforeCreateSession, onDevicesEvicted })`
  *   (or `configureDeviceService(...)`) rather than spreading `deviceService` and
  *   overriding only `createOrUpdate`. Auth sign-in calls `createSession` when
  *   present, so a partial spread override of `createOrUpdate` alone is bypassed
- *   on login.
+ *   on login. Session creation runs inside a per-user lock and interactive
+ *   transaction (when the bonded pool supports transactions), deferring
+ *   `onRevoked` / `onDevicesEvicted` notifications until after commit. Use
+ *   `deleteByUserIdReturningIds` / `deleteOthersByUserIdReturningIds` when you
+ *   need the revoked device ids for realtime fan-out.
  * - **Device rows are created by the auth flow, not by these routes** — there is
  *   no `POST /devices`; signup/login registers the caller's device. Clients then
  *   save their push subscription via

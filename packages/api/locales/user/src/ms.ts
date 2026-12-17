@@ -90,4 +90,6 @@ export const ms: UserTranslations = {
     'Nama pengguna dan e-mel tersebut dimiliki oleh dua akaun sedia ada yang berbeza.',
   'user.error.oauthEmailCollision':
     'Akaun telah wujud untuk e-mel ini. Sila log masuk dengan kaedah asal anda, kemudian pautkan pembekal ini daripada tetapan akaun anda.',
+  'user.error.passwordPolicy': 'Kata laluan tidak memenuhi keperluan keselamatan.',
+  'user.error.tooManyAttempts': 'Terlalu banyak percubaan yang gagal. Cuba lagi nanti.',
 }

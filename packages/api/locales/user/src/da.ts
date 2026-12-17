@@ -87,4 +87,6 @@ export const da: UserTranslations = {
     'Brugernavnet og e-mailadressen tilhører to forskellige eksisterende konti.',
   'user.error.oauthEmailCollision':
     'Der findes allerede en konto til denne e-mail. Log venligst ind med din oprindelige metode, og link derefter denne udbyder fra dine kontoindstillinger.',
+  'user.error.passwordPolicy': 'Adgangskoden opfylder ikke sikkerhedskravene.',
+  'user.error.tooManyAttempts': 'For mange mislykkede forsøg. Prøv igen senere.',
 }

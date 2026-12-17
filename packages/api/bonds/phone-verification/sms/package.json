@@ -1,0 +1,64 @@
+{
+  "name": "@molecule/api-phone-verification-sms",
+  "version": "1.0.0",
+  "description": "SMS-backed phone number verification provider for molecule.dev",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "molecule",
+    "phone-verification",
+    "sms",
+    "otp",
+    "verification",
+    "provider"
+  ],
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@molecule/api-analytics": "1.1.2"
+  },
+  "peerDependencies": {
+    "@molecule/api-database": "^1.0.1",
+    "@molecule/api-phone-verification": "^1.0.0",
+    "@molecule/api-sms": "^1.0.1"
+  },
+  "peerDependenciesMeta": {
+    "@molecule/api-database": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@molecule/api-bond": "1.0.5",
+    "@molecule/api-database": "1.4.0",
+    "@molecule/api-phone-verification": "1.0.0",
+    "@molecule/api-sms": "1.0.4",
+    "@types/node": "26.6.5",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/molecule-dev/molecule.git",
+    "directory": "packages/api/bonds/phone-verification/sms"
+  },
+  "homepage": "https://www.molecule.dev/packages/api-phone-verification-sms",
+  "bugs": "https://github.com/molecule-dev/molecule/issues",
+  "publishConfig": {
+    "access": "public"
+  }
+}

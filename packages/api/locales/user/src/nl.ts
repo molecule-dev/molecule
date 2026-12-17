@@ -89,4 +89,6 @@ export const nl: UserTranslations = {
     'De gebruikersnaam en het e-mailadres behoren tot twee verschillende bestaande accounts.',
   'user.error.oauthEmailCollision':
     'Er bestaat al een account voor dit e-mailadres. Meld u eerst aan met uw oorspronkelijke methode en koppel vervolgens deze provider in uw accountinstellingen.',
+  'user.error.passwordPolicy': 'Het wachtwoord voldoet niet aan de beveiligingsvereisten.',
+  'user.error.tooManyAttempts': 'Te veel mislukte pogingen. Probeer het later opnieuw.',
 }

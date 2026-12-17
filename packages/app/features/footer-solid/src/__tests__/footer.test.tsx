@@ -33,6 +33,13 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
+const { activeLocales } = vi.hoisted(() => ({
+  activeLocales: [
+    { code: 'en', name: 'English' },
+    { code: 'es', name: 'Español' },
+  ],
+}))
+
 // The internal links are the binding's real `Link`, over the real router context.
 vi.mock('@molecule/app-solid', async (importOriginal) => {
   const actual = await importOriginal<typeof SolidBinding>()
@@ -51,10 +58,7 @@ vi.mock('@molecule/app-solid', async (importOriginal) => {
       },
       locale: () => 'en',
       setLocale: () => Promise.resolve(),
-      locales: () => [
-        { code: 'en', name: 'English' },
-        { code: 'es', name: 'Español' },
-      ],
+      locales: () => activeLocales,
     }),
     useVersion: () => ({ state: () => ({ version: '2.0.0' }) }),
   }
@@ -178,5 +182,61 @@ describe('AppFooter', () => {
     expect(container.querySelector('footer [data-testid="footer-child"]')?.textContent).toBe(
       'Custom link',
     )
+  })
+
+  it('supports inline variant without footerBar background', () => {
+    const html = footerHtml({ appName: 'Acme', aboutHref: '/about', variant: 'inline' })
+    expect(html).not.toContain('footerBar')
+    expect(html).toContain('flex')
+  })
+
+  it('supports external legal links, legalMode=none, omitted aboutHref, custom version, and version=false', () => {
+    const extContainer = mount(() => (
+      <AppFooter
+        appName="Acme"
+        legalMode="route"
+        privacyTo="https://acme.com/privacy"
+        termsTo="https://acme.com/terms"
+        version="3.1.4"
+      />
+    ))
+    const extHtml = extContainer.innerHTML
+    expect(extHtml).not.toContain('About Acme')
+    expect(extHtml).toContain('href="https://acme.com/privacy"')
+    expect(extHtml).toContain('href="https://acme.com/terms"')
+    expect(extHtml).toContain('target="_blank"')
+    expect(extHtml).toContain('rel="noopener noreferrer"')
+    expect(extHtml).toContain('v3.1.4')
+    const extLinks = Array.from(extContainer.querySelectorAll('footer a'))
+    expect(extLinks).toHaveLength(2)
+    for (const anchor of extLinks) {
+      expect(anchor.getAttribute('target')).toBe('_blank')
+      expect(anchor.getAttribute('rel')).toBe('noopener noreferrer')
+    }
+
+    const minimalContainer = mount(() => (
+      <AppFooter appName="Acme" legalMode="none" showLanguage={false} version={false} />
+    ))
+    const minimalHtml = minimalContainer.innerHTML
+    expect(minimalHtml).not.toContain('About Acme')
+    expect(minimalHtml).not.toContain('Privacy Policy')
+    expect(minimalHtml).not.toContain('Terms of Service')
+    expect(minimalHtml).not.toContain('data-icon="globe"')
+    expect(minimalHtml).not.toContain('v2.0.0')
+    expect(minimalContainer.querySelector('footer span')).toBeNull()
+    expect(minimalContainer.querySelectorAll('footer a')).toHaveLength(0)
+    expect(minimalContainer.querySelectorAll('footer button')).toHaveLength(0)
+  })
+
+  it('auto-hides the language button when only one locale is registered unless showLanguage=true', () => {
+    const removed = activeLocales.splice(1)
+    try {
+      const hidden = footerHtml({ appName: 'Acme', aboutHref: '/about' })
+      expect(hidden).not.toContain('data-icon="globe"')
+      const forced = footerHtml({ appName: 'Acme', aboutHref: '/about', showLanguage: true })
+      expect(forced).toContain('data-icon="globe"')
+    } finally {
+      activeLocales.push(...removed)
+    }
   })
 })

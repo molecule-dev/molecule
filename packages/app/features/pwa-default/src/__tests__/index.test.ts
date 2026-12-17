@@ -15,7 +15,15 @@ vi.mock('virtual:pwa-register', () => ({
   },
 }))
 
-import { registerPWA } from '../index.js'
+import {
+  createInstallPrompt,
+  getInstallPrompt,
+  getInstallPromptState,
+  promptInstall,
+  registerPWA,
+  resetInstallPromptForTests,
+  subscribeInstallPrompt,
+} from '../index.js'
 
 describe('@molecule/app-pwa-default', () => {
   beforeEach(() => {
@@ -30,6 +38,15 @@ describe('@molecule/app-pwa-default', () => {
   it('exports a registerPWA function', () => {
     expect(typeof registerPWA).toBe('function')
     expect(registerPWA.name).toBe('registerPWA')
+  })
+
+  it('re-exports the install-prompt controller and singleton helpers', () => {
+    expect(typeof createInstallPrompt).toBe('function')
+    expect(typeof getInstallPrompt).toBe('function')
+    expect(typeof getInstallPromptState).toBe('function')
+    expect(typeof promptInstall).toBe('function')
+    expect(typeof subscribeInstallPrompt).toBe('function')
+    expect(typeof resetInstallPromptForTests).toBe('function')
   })
 
   it('is a noop in non-browser environments (no window)', () => {

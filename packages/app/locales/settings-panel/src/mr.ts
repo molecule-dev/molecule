@@ -77,4 +77,7 @@ export const mr: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': '{{name}} रद्द करा',
   'settings.twoFactorCodeRequired': 'तुमचा प्रमाणीकरण कोड प्रविष्ट करा.',
   'settings.twoFactorOpenAuthenticator': 'ऑथेंटिकेटर ॲपमध्ये उघडा',
+  'settings.billing.changePlan': 'योजना बदला',
+  'settings.twoFactorRegenerate': 'पुन्हा तयार करा',
+  'settings.twoFactorRegenerateTitle': 'पुन्हा तयार करा: रिकव्हरी कोड',
 }

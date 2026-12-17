@@ -153,7 +153,13 @@ describe('settings panel composition', () => {
       .mockResolvedValueOnce({ data: result })
       .mockResolvedValueOnce({ data: { twoFactorEnabled: false } })
     const onTwoFactorEnabled = vi.fn()
-    render(<AuthSection requirePasswordForTwoFactor onTwoFactorEnabled={onTwoFactorEnabled} />)
+    render(
+      <AuthSection
+        requirePasswordForTwoFactorSetup={false}
+        requirePasswordForTwoFactor
+        onTwoFactorEnabled={onTwoFactorEnabled}
+      />,
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Enable' }))
     const token = await screen.findByLabelText('Authentication code')
     const password = screen.getByLabelText('Current password')

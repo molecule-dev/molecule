@@ -77,4 +77,7 @@ export const hy: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Չեղարկել {{name}}',
   'settings.twoFactorCodeRequired': 'Մուտքագրեք ձեր նույնականացման կոդը։',
   'settings.twoFactorOpenAuthenticator': 'Բացել նույնականացման հավելվածում',
+  'settings.billing.changePlan': 'Փոխել պլանը',
+  'settings.twoFactorRegenerate': 'Վերաստեղծել',
+  'settings.twoFactorRegenerateTitle': 'Վերաստեղծել: Վերականգնման կոդեր',
 }

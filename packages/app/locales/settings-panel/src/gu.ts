@@ -77,4 +77,7 @@ export const gu: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': '{{name}} રદ કરો',
   'settings.twoFactorCodeRequired': 'તમારો પ્રમાણીકરણ કોડ દાખલ કરો.',
   'settings.twoFactorOpenAuthenticator': 'પ્રમાણકર્તા ઍપમાં ખોલો',
+  'settings.billing.changePlan': 'યોજના બદલો',
+  'settings.twoFactorRegenerate': 'ફરી બનાવો',
+  'settings.twoFactorRegenerateTitle': 'ફરી બનાવો: પુનઃપ્રાપ્તિ કોડ્સ',
 }

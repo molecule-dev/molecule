@@ -79,4 +79,7 @@ export const sq: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Anulo {{name}}',
   'settings.twoFactorCodeRequired': 'Fut kodin tënd të vërtetimit.',
   'settings.twoFactorOpenAuthenticator': 'Hape në aplikacionin e autentifikuesit',
+  'settings.billing.changePlan': 'Ndrysho planin',
+  'settings.twoFactorRegenerate': 'Gjenero përsëri',
+  'settings.twoFactorRegenerateTitle': 'Gjenero përsëri: Kodet e rikuperimit',
 }

@@ -90,4 +90,6 @@ export const vi: UserTranslations = {
     'Tên người dùng và địa chỉ email thuộc về hai tài khoản khác nhau hiện có.',
   'user.error.oauthEmailCollision':
     'Tài khoản cho địa chỉ email này đã tồn tại. Vui lòng đăng nhập bằng phương thức đăng nhập ban đầu của bạn, sau đó liên kết nhà cung cấp này từ cài đặt tài khoản.',
+  'user.error.passwordPolicy': 'Mật khẩu không đáp ứng các yêu cầu bảo mật.',
+  'user.error.tooManyAttempts': 'Đã có quá nhiều lần thử không thành công. Hãy thử lại sau.',
 }

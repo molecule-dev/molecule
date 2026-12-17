@@ -89,4 +89,6 @@ export const pl: UserTranslations = {
     'Nazwa użytkownika i adres e-mail należą do dwóch różnych kont.',
   'user.error.oauthEmailCollision':
     'Konto dla tego adresu e-mail już istnieje. Zaloguj się przy użyciu pierwotnej metody, a następnie połącz tego dostawcę w ustawieniach konta.',
+  'user.error.passwordPolicy': 'Hasło nie spełnia wymogów bezpieczeństwa.',
+  'user.error.tooManyAttempts': 'Zbyt wiele nieudanych prób. Spróbuj ponownie później.',
 }

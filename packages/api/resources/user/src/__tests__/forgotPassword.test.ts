@@ -40,6 +40,8 @@ vi.mock('@molecule/api-i18n', async (importOriginal) => ({
 }))
 
 import { forgotPassword } from '../handlers/forgotPassword.js'
+import { resetUserResourceHooks } from '../hooks.js'
+import { resetSecurityLimitsForTests } from '../utilities/securityLimits.js'
 
 const handler = forgotPassword({ name: 'user', tableName: 'users', schema: {} } as never)
 
@@ -49,6 +51,8 @@ function config(values: Record<string, string>): void {
 
 describe('forgotPassword email link', () => {
   beforeEach(() => {
+    resetSecurityLimitsForTests()
+    resetUserResourceHooks()
     mockGet.mockReset().mockReturnValue({ sendMail: mockSendMail })
     mockSendMail.mockReset().mockResolvedValue(undefined)
     mockFindOne.mockReset().mockResolvedValue({ id: 'u1', email: 'ada+test@example.com' })
@@ -81,6 +85,28 @@ describe('forgotPassword email link', () => {
     const mail = mockSendMail.mock.calls[0][0] as { text: string }
     expect(mail.text).toContain('user.email.passwordResetText')
     expect(mail.text).not.toContain('reset-password?token=')
+  })
+
+  it('resolves 200 before a slow/pending sendMail promise resolves (no SMTP timing oracle)', async () => {
+    config({ APP_ORIGIN: 'https://www.molecule.dev' })
+    let resolved = false
+    let release!: () => void
+    mockSendMail.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          release = () => {
+            resolved = true
+            resolve()
+          }
+        }),
+    )
+
+    const result = await handler({ body: { email: 'ada@example.com' } } as never)
+    expect(result).toEqual({ statusCode: 200, body: { success: true } })
+    expect(mockSendMail).toHaveBeenCalledTimes(1)
+    expect(resolved).toBe(false)
+
+    release()
   })
 })
 

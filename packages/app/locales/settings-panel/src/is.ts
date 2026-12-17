@@ -78,4 +78,7 @@ export const is: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Afturkalla {{name}}',
   'settings.twoFactorCodeRequired': 'Sláðu inn auðkenningarkóðann þinn.',
   'settings.twoFactorOpenAuthenticator': 'Opna í auðkenningarforriti',
+  'settings.billing.changePlan': 'Breyta áætlun',
+  'settings.twoFactorRegenerate': 'Útbúa aftur',
+  'settings.twoFactorRegenerateTitle': 'Útbúa aftur: Endurheimtarkóðar',
 }

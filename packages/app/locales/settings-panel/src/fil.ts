@@ -80,4 +80,7 @@ export const fil: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Bawiin si {{name}}',
   'settings.twoFactorCodeRequired': 'Ilagay ang iyong authentication code.',
   'settings.twoFactorOpenAuthenticator': 'Buksan sa authenticator app',
+  'settings.billing.changePlan': 'Baguhin ang plano',
+  'settings.twoFactorRegenerate': 'I-regenerate',
+  'settings.twoFactorRegenerateTitle': 'I-regenerate: Mga recovery code',
 }

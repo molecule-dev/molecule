@@ -88,4 +88,6 @@ export const mt: UserTranslations = {
     'L-isem tal-utent u l-email jappartjenu għal żewġ kontijiet eżistenti differenti.',
   'user.error.oauthEmailCollision':
     'Diġà jeżisti kont għal din l-email. Jekk jogħġbok idħol bil-metodu oriġinali tiegħek, imbagħad waħħal dan il-fornitur mis-settings tal-kont tiegħek.',
+  'user.error.passwordPolicy': 'Il-password ma tissodisfax ir-rekwiżiti tas-sigurtà.',
+  'user.error.tooManyAttempts': "Wisq tentattivi falluti. Erġa' pprova aktar tard.",
 }

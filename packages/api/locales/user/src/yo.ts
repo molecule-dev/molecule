@@ -85,4 +85,6 @@ export const yo: UserTranslations = {
   'user.error.usernameEmailConflict': 'Orúkọ àti ìmeeli náà jẹ́ ti àwọn àkọọ́lẹ̀ méjì tó yàtọ̀ síra.',
   'user.error.oauthEmailCollision':
     'Àkọọ́lẹ̀ kan ti wà fún ìmeeli yìí tẹ́lẹ̀. Jọ̀wọ́ wọlé pẹ̀lú ọ̀nà ìpilẹ̀ṣẹ̀ rẹ, lẹ́yìn náà so olùpèsè yìí pọ̀ láti inú àwọn ètò àkọọ́lẹ̀ rẹ.',
+  'user.error.passwordPolicy': 'Ọ̀rọ̀ìpamọ́ kò bá àwọn ìlànà ààbò mu.',
+  'user.error.tooManyAttempts': 'Àwọn ìgbìyànjú tó kùnà jù. Gbìyànjú lẹ́ẹ̀kan síi nígbà tó bá yá.',
 }

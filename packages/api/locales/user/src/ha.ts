@@ -91,4 +91,6 @@ export const ha: UserTranslations = {
     'Sunan mai amfani da imel ɗin suna cikin asusun guda biyu daban-daban da ke akwai.',
   'user.error.oauthEmailCollision':
     'Akwai asusu na wannan imel ɗin. Da fatan za a shiga da hanyarka ta asali, sannan a haɗa wannan mai bada sabis ɗin daga saitunan asusunka.',
+  'user.error.passwordPolicy': 'Kalmar sirri ba ta cika buƙatun tsaro ba.',
+  'user.error.tooManyAttempts': 'Gwaje-gwaje da yawa sun gaza. Gwada kuma daga baya.',
 }

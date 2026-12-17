@@ -24,6 +24,13 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
+const { activeLocales } = vi.hoisted(() => ({
+  activeLocales: [
+    { code: 'en', name: 'English' },
+    { code: 'es', name: 'Español' },
+  ],
+}))
+
 vi.mock('@molecule/app-react', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useTranslation: () => ({
@@ -39,10 +46,7 @@ vi.mock('@molecule/app-react', async (importOriginal) => ({
     },
     locale: 'en',
     setLocale: () => {},
-    locales: [
-      { code: 'en', name: 'English' },
-      { code: 'es', name: 'Español' },
-    ],
+    locales: activeLocales,
   }),
   useVersion: () => ({ state: { version: '2.0.0' } }),
 }))
@@ -134,5 +138,57 @@ describe('AppFooter', () => {
     )
     expect(markup).toContain('data-testid="footer-child"')
     expect(markup).toContain('Custom link')
+  })
+
+  it('supports inline variant without footerBar background', () => {
+    const markup = html(
+      createElement(AppFooter, { appName: 'Acme', aboutHref: '/about', variant: 'inline' }),
+    )
+    expect(markup).not.toContain('footerBar')
+    expect(markup).toContain('flex')
+  })
+
+  it('supports external legal links, legalMode=none, omitted aboutHref, custom version, and version=false', () => {
+    const extMarkup = html(
+      createElement(AppFooter, {
+        appName: 'Acme',
+        legalMode: 'route',
+        privacyTo: 'https://acme.com/privacy',
+        termsTo: 'https://acme.com/terms',
+        version: '3.1.4',
+      }),
+    )
+    expect(extMarkup).not.toContain('About Acme')
+    expect(extMarkup).toContain('href="https://acme.com/privacy"')
+    expect(extMarkup).toContain('href="https://acme.com/terms"')
+    expect(extMarkup).toContain('target="_blank"')
+    expect(extMarkup).toContain('v3.1.4')
+
+    const minimalMarkup = html(
+      createElement(AppFooter, {
+        appName: 'Acme',
+        legalMode: 'none',
+        showLanguage: false,
+        version: false,
+      }),
+    )
+    expect(minimalMarkup).not.toContain('Privacy Policy')
+    expect(minimalMarkup).not.toContain('Terms of Service')
+    expect(minimalMarkup).not.toContain('data-icon="globe"')
+    expect(minimalMarkup).not.toContain('v2.0.0')
+  })
+
+  it('auto-hides the language button when only one locale is registered unless showLanguage=true', () => {
+    const removed = activeLocales.splice(1)
+    try {
+      const hidden = html(createElement(AppFooter, { appName: 'Acme', aboutHref: '/about' }))
+      expect(hidden).not.toContain('data-icon="globe"')
+      const forced = html(
+        createElement(AppFooter, { appName: 'Acme', aboutHref: '/about', showLanguage: true }),
+      )
+      expect(forced).toContain('data-icon="globe"')
+    } finally {
+      activeLocales.push(...removed)
+    }
   })
 })

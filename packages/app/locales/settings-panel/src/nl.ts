@@ -78,4 +78,7 @@ export const nl: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Herroep {{name}}',
   'settings.twoFactorCodeRequired': 'Voer uw authenticatiecode in.',
   'settings.twoFactorOpenAuthenticator': 'Openen in de authenticatie-app',
+  'settings.billing.changePlan': 'Wijzigingsplan',
+  'settings.twoFactorRegenerate': 'Opnieuw genereren',
+  'settings.twoFactorRegenerateTitle': 'Opnieuw genereren: Herstelcodes',
 }

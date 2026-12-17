@@ -78,4 +78,7 @@ export const az: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': '{{name}}-i ləğv edin',
   'settings.twoFactorCodeRequired': 'Doğrulama kodunuzu daxil edin.',
   'settings.twoFactorOpenAuthenticator': 'Doğrulama tətbiqində açın',
+  'settings.billing.changePlan': 'Planı dəyişdirin',
+  'settings.twoFactorRegenerate': 'Yenidən yaradın',
+  'settings.twoFactorRegenerateTitle': 'Yenidən yaradın: Bərpa kodları',
 }

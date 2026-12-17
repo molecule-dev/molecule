@@ -78,4 +78,7 @@ export const ml: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': '{{name}} പിൻവലിക്കുക',
   'settings.twoFactorCodeRequired': 'നിങ്ങളുടെ പ്രാമാണീകരണ കോഡ് നൽകുക.',
   'settings.twoFactorOpenAuthenticator': 'ഓതന്റിക്കേറ്റർ ആപ്പിൽ തുറക്കുക',
+  'settings.billing.changePlan': 'പ്ലാൻ മാറ്റുക',
+  'settings.twoFactorRegenerate': 'വീണ്ടും സൃഷ്ടിക്കുക',
+  'settings.twoFactorRegenerateTitle': 'വീണ്ടും സൃഷ്ടിക്കുക: വീണ്ടെടുക്കൽ കോഡുകൾ',
 }

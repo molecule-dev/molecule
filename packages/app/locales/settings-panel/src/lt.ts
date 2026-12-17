@@ -77,4 +77,7 @@ export const lt: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Atšaukti {{name}}',
   'settings.twoFactorCodeRequired': 'Įveskite savo autentifikavimo kodą.',
   'settings.twoFactorOpenAuthenticator': 'Atidaryti autentifikavimo programoje',
+  'settings.billing.changePlan': 'Keisti planą',
+  'settings.twoFactorRegenerate': 'Sugeneruoti iš naujo',
+  'settings.twoFactorRegenerateTitle': 'Sugeneruoti iš naujo: Atkūrimo kodai',
 }

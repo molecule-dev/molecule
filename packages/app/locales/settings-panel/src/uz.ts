@@ -78,4 +78,7 @@ export const uz: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': '{{name}} ni bekor qilish',
   'settings.twoFactorCodeRequired': 'Tasdiqlash kodingizni kiriting.',
   'settings.twoFactorOpenAuthenticator': 'Autentifikator ilovasida ochish',
+  'settings.billing.changePlan': "Rejani o'zgartirish",
+  'settings.twoFactorRegenerate': 'Qayta yaratish',
+  'settings.twoFactorRegenerateTitle': 'Qayta yaratish: Qayta tiklash kodlari',
 }

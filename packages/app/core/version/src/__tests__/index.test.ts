@@ -1104,5 +1104,13 @@ describe('@molecule/app-version', () => {
       // Get registration
       expect(sw.getRegistration()).toBeDefined()
     })
+
+    it('initializes version from build-injected __MOLECULE_APP_VERSION__ when present', () => {
+      vi.stubGlobal('__MOLECULE_APP_VERSION__', '2.0.0')
+      const provider = createWebVersionProvider()
+      expect(provider.getState().version).toBe('2.0.0')
+      provider.setCurrentVersion({ buildId: 'b2', version: '2.1.0' })
+      expect(provider.getState().version).toBe('2.1.0')
+    })
   })
 })

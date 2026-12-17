@@ -78,4 +78,7 @@ export const nb: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Tilbakekalling av {{name}}',
   'settings.twoFactorCodeRequired': 'Skriv inn autentiseringskoden din.',
   'settings.twoFactorOpenAuthenticator': 'Åpne i autentiseringsappen',
+  'settings.billing.changePlan': 'Endre plan',
+  'settings.twoFactorRegenerate': 'Generer på nytt',
+  'settings.twoFactorRegenerateTitle': 'Generer på nytt: Gjenopprettingskoder',
 }

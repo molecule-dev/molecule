@@ -77,4 +77,7 @@ export const ha: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Soke {{name}}',
   'settings.twoFactorCodeRequired': 'Shigar da lambar tantancewa.',
   'settings.twoFactorOpenAuthenticator': 'Buɗe a cikin manhajar tantancewa',
+  'settings.billing.changePlan': 'Canza tsarin',
+  'settings.twoFactorRegenerate': 'Sake ƙirƙira',
+  'settings.twoFactorRegenerateTitle': 'Sake ƙirƙira: Lambobin dawo da su',
 }

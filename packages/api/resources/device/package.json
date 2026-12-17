@@ -37,6 +37,7 @@
   },
   "devDependencies": {
     "@molecule/api-bond": "1.0.5",
+    "@molecule/api-database": "1.4.0",
     "@molecule/api-locales-device": "1.0.3",
     "@types/node": "26.6.5",
     "typescript": "6.0.3",
@@ -47,7 +48,7 @@
     "@molecule/api-i18n": "^1.0.1",
     "@molecule/api-locales-device": "^1.0.1",
     "@molecule/api-resource": "^1.6.0",
-    "@molecule/api-database": "^1.0.1"
+    "@molecule/api-database": "^1.1.0"
   },
   "peerDependenciesMeta": {
     "@molecule/api-locales-device": {

@@ -78,4 +78,7 @@ export const ja: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': '取り消す{{name}}',
   'settings.twoFactorCodeRequired': '認証コードを入力してください。',
   'settings.twoFactorOpenAuthenticator': '認証アプリで開く',
+  'settings.billing.changePlan': '変更計画',
+  'settings.twoFactorRegenerate': '再生成',
+  'settings.twoFactorRegenerateTitle': '再生成: 復旧コード',
 }

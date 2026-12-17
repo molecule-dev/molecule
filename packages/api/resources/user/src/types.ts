@@ -8,6 +8,8 @@
 
 import type * as resourceTypes from '@molecule/api-resource/types'
 
+import type { UserResourceHooks } from './hooks.js'
+
 // Re-export all types from schema
 export type {
   CreateOAuthProps,
@@ -65,4 +67,9 @@ export interface HandlerResource {
    * `TypeError: schema.safeParse is not a function`.
    */
   schema?: unknown
+  /**
+   * Optional per-resource hooks and security policy overrides (merged over global hooks
+   * registered via `configureUserResource`).
+   */
+  hooks?: UserResourceHooks
 }

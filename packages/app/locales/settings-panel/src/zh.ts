@@ -74,4 +74,7 @@ export const zh: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': '撤销{{name}}',
   'settings.twoFactorCodeRequired': '请输入您的验证码。',
   'settings.twoFactorOpenAuthenticator': '在身份验证器应用中打开',
+  'settings.billing.changePlan': '变更计划',
+  'settings.twoFactorRegenerate': '重新生成',
+  'settings.twoFactorRegenerateTitle': '重新生成: 恢复代码',
 }

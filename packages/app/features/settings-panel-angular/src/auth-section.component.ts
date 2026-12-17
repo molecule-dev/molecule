@@ -107,7 +107,9 @@ function triggerTextDownload(filename: string, content: string): void {
     'requirePasswordForTwoFactor',
     'requirePasswordForTwoFactorEnable',
     'requirePasswordForTwoFactorDisable',
+    'requirePasswordForTwoFactorRegenerate',
     'requirePasswordForTwoFactorSetup',
+    'allowRegenerateRecoveryCodes',
     'autoSubmitTwoFactorCode',
     'minPasswordLength',
     'requireRecoveryAck',
@@ -117,7 +119,9 @@ function triggerTextDownload(filename: string, content: string): void {
     'onTwoFactorSetup',
     'onTwoFactorEnable',
     'onTwoFactorDisable',
+    'onTwoFactorRegenerate',
     'onTwoFactorEnabled',
+    'onTwoFactorRegenerated',
   ],
   // prettier-ignore
   template: `@if (showSection()) {<section [class]="cm.cn(className)" [attr.data-mol-id]="dataMolId ?? null">
@@ -137,15 +141,38 @@ function triggerTextDownload(filename: string, content: string): void {
         <div mol-flex [align]="'center'" [justify]="'between'">
           <span [class]="cm.textSize('sm')">{{ t('settings.twoFactor', undefined, { defaultValue: 'Two-factor authentication' }) }}@if (isTwoFactorEnabled()) {<span [class]="cm.cn(cm.textSize('xs'), cm.textSubtle, cm.sp('ml', 2))">{{ t('settings.twoFactorOn', undefined, { defaultValue: 'On' }) }}</span>}</span>
           @if (isTwoFactorEnabled()) {
-            <button
-              mol-button
-              [variant]="'outline'"
-              [size]="'sm'"
-              (click)="openDisableTf()"
-              data-mol-id="two-factor-disable"
-            >
-              {{ t('settings.twoFactorDisable', undefined, { defaultValue: 'Disable' }) }}
-            </button>
+            @if (showRegenerateRecoveryCodes()) {
+              <div mol-flex [align]="'center'" [gap]="'xs'">
+                <button
+                  mol-button
+                  [variant]="'outline'"
+                  [size]="'sm'"
+                  (click)="openRegenerateTf()"
+                  data-mol-id="two-factor-regenerate"
+                >
+                  {{ t('settings.twoFactorRegenerate', undefined, { defaultValue: 'Regenerate' }) }}
+                </button>
+                <button
+                  mol-button
+                  [variant]="'outline'"
+                  [size]="'sm'"
+                  (click)="openDisableTf()"
+                  data-mol-id="two-factor-disable"
+                >
+                  {{ t('settings.twoFactorDisable', undefined, { defaultValue: 'Disable' }) }}
+                </button>
+              </div>
+            } @else {
+              <button
+                mol-button
+                [variant]="'outline'"
+                [size]="'sm'"
+                (click)="openDisableTf()"
+                data-mol-id="two-factor-disable"
+              >
+                {{ t('settings.twoFactorDisable', undefined, { defaultValue: 'Disable' }) }}
+              </button>
+            }
           } @else {
             <button
               mol-button
@@ -236,7 +263,7 @@ function triggerTextDownload(filename: string, content: string): void {
       @if (tfError(); as tfFailure) {
         <div mol-alert [status]="'error'" [className]="cm.sp('mb', 4)">{{ tfFailure }}</div>
       }
-      @if (tfModal() === 'enable' && requirePasswordForTwoFactorSetup && !tfSetup()) {
+      @if (tfModal() === 'enable' && needPasswordOnSetup() && !tfSetup()) {
         <form novalidate [class]="cm.stack(4)" (submit)="submitSetupPassword($event)">
           <div>
             <div
@@ -314,33 +341,33 @@ function triggerTextDownload(filename: string, content: string): void {
               <li><code [class]="cm.textSize('sm')">{{ code }}</code></li>
             }
           </ul>
+          <div mol-flex [align]="'center'" [gap]="'sm'" [wrap]="'wrap'">
+            <button
+              mol-button
+              type="button"
+              [variant]="'outline'"
+              [size]="'sm'"
+              data-mol-id="two-factor-recovery-copy"
+              (click)="copyRecoveryCodes()"
+            >
+              @if (recoveryCopied()) {
+                {{ t('settings.copied', undefined, { defaultValue: 'Copied' }) }}
+              } @else {
+                {{ t('settings.copyCodes', undefined, { defaultValue: 'Copy codes' }) }}
+              }
+            </button>
+            <button
+              mol-button
+              type="button"
+              [variant]="'outline'"
+              [size]="'sm'"
+              data-mol-id="two-factor-recovery-download"
+              (click)="downloadRecoveryCodes()"
+            >
+              {{ t('settings.downloadCodes', undefined, { defaultValue: 'Download' }) }}
+            </button>
+          </div>
           @if (requireRecoveryAck) {
-            <div mol-flex [align]="'center'" [gap]="'sm'" [wrap]="'wrap'">
-              <button
-                mol-button
-                type="button"
-                [variant]="'outline'"
-                [size]="'sm'"
-                data-mol-id="two-factor-recovery-copy"
-                (click)="copyRecoveryCodes()"
-              >
-                @if (recoveryCopied()) {
-                  {{ t('settings.copied', undefined, { defaultValue: 'Copied' }) }}
-                } @else {
-                  {{ t('settings.copyCodes', undefined, { defaultValue: 'Copy codes' }) }}
-                }
-              </button>
-              <button
-                mol-button
-                type="button"
-                [variant]="'outline'"
-                [size]="'sm'"
-                data-mol-id="two-factor-recovery-download"
-                (click)="downloadRecoveryCodes()"
-              >
-                {{ t('settings.downloadCodes', undefined, { defaultValue: 'Download' }) }}
-              </button>
-            </div>
             <div
               mol-checkbox
               [id]="'two-factor-recovery-ack'"
@@ -368,7 +395,7 @@ function triggerTextDownload(filename: string, content: string): void {
             {{ t('settings.done', undefined, { defaultValue: 'Done' }) }}
           </button>
         </div>
-      } @else if (tfModal() === 'disable' || (tfModal() === 'enable' && tfSetup())) {
+      } @else if (tfModal() === 'disable' || tfModal() === 'regenerate' || (tfModal() === 'enable' && tfSetup())) {
         <form novalidate [class]="cm.stack(4)" (submit)="submitTfForm($event)">
           <div>
             <div
@@ -408,6 +435,8 @@ function triggerTextDownload(filename: string, content: string): void {
           >
             @if (tfModal() === 'disable') {
               {{ t('settings.twoFactorDisable', undefined, { defaultValue: 'Disable' }) }}
+            } @else if (tfModal() === 'regenerate') {
+              {{ t('settings.twoFactorRegenerate', undefined, { defaultValue: 'Regenerate' }) }}
             } @else {
               {{ t('settings.twoFactorVerify', undefined, { defaultValue: 'Verify & enable' }) }}
             }
@@ -422,22 +451,39 @@ export class AuthSection implements OnInit, AuthSectionProps {
   /** Optional `data-mol-id` attribute applied to the root section element. */
   dataMolId?: string
   /**
-   * Require the current password for enable and disable requests. Defaults to false.
-   * The application's two-factor endpoint must enforce the password requirement.
+   * Require the current password alongside the authenticator code on enable or
+   * disable. Defaults to false (so enable does not ask for the password twice
+   * when setup already verified it). Override per action with
+   * `requirePasswordForTwoFactorEnable` / `requirePasswordForTwoFactorDisable` /
+   * `requirePasswordForTwoFactorRegenerate`.
    */
   requirePasswordForTwoFactor?: boolean = false
   /**
    * Require the current password alongside the authenticator code when enabling
-   * two-factor authentication. Defaults to `requirePasswordForTwoFactor`.
+   * two-factor authentication. Defaults to `requirePasswordForTwoFactor` (`false`).
    */
   requirePasswordForTwoFactorEnable?: boolean
   /**
    * Require the current password alongside the authenticator code when disabling
-   * two-factor authentication. Defaults to `requirePasswordForTwoFactor`.
+   * two-factor authentication. Defaults to `true` (matching `@molecule/api-resource-user`).
    */
   requirePasswordForTwoFactorDisable?: boolean
-  /** Require the current password before initiating two-factor setup. Defaults to false. */
-  requirePasswordForTwoFactorSetup?: boolean = false
+  /**
+   * Require the current password alongside the authenticator code when regenerating
+   * recovery codes. Defaults to `requirePasswordForTwoFactorDisable` (`true`).
+   */
+  requirePasswordForTwoFactorRegenerate?: boolean
+  /**
+   * Require the current password before initiating two-factor setup.
+   * Defaults to `true` (matching `@molecule/api-resource-user`).
+   */
+  requirePasswordForTwoFactorSetup?: boolean = true
+  /**
+   * Show a button to regenerate single-use recovery codes when two-factor
+   * authentication is enabled (`{ action: 'regenerate', token, password? }`).
+   * Defaults to `true` when `onTwoFactorRegenerate` is provided, otherwise `false`.
+   */
+  allowRegenerateRecoveryCodes?: boolean
   /**
    * Automatically submit the two-factor enable or disable form as soon as a
    * 6-digit numeric code is entered (and the password is filled when required).
@@ -466,8 +512,15 @@ export class AuthSection implements OnInit, AuthSectionProps {
   }) => Promise<TwoFactorResult | void>
   /** Custom two-factor disable handler replacing `POST /api/users/:id/verify-two-factor { action: 'disable' }`. */
   onTwoFactorDisable?: (input: { token: string; password?: string }) => Promise<void>
+  /** Custom recovery-code regeneration handler replacing `POST /api/users/:id/verify-two-factor { action: 'regenerate' }`. */
+  onTwoFactorRegenerate?: (input: {
+    token: string
+    password?: string
+  }) => Promise<TwoFactorResult | void>
   /** Called with the response body after two-factor authentication is enabled. */
   onTwoFactorEnabled?: (result: unknown) => void
+  /** Receives the server's response body after successful recovery-code regeneration. */
+  onTwoFactorRegenerated?: (result: unknown) => void
 
   private readonly controlledTwoFactorEnabled = signal<boolean | undefined>(undefined)
 
@@ -530,7 +583,7 @@ export class AuthSection implements OnInit, AuthSectionProps {
     return controlled !== undefined ? controlled : this.fetchedTwoFactorEnabled()
   })
   /** The open two-factor modal and its current step. */
-  protected readonly tfModal = signal<null | 'enable' | 'disable' | 'recovery'>(null)
+  protected readonly tfModal = signal<null | 'enable' | 'disable' | 'regenerate' | 'recovery'>(null)
   /** The enrollment setup data (QR image + secret). */
   protected readonly tfSetup = signal<TwoFactorSetup | null>(null)
   /** The two-factor code field's value. */
@@ -611,6 +664,14 @@ export class AuthSection implements OnInit, AuthSectionProps {
   })
 
   /**
+   * Whether initiating two-factor setup requires the current password.
+   * @returns True when password is required on setup (default true).
+   */
+  protected needPasswordOnSetup(): boolean {
+    return this.requirePasswordForTwoFactorSetup ?? true
+  }
+
+  /**
    * Whether enabling two-factor requires the current password.
    * @returns True when password is required on enable.
    */
@@ -620,18 +681,39 @@ export class AuthSection implements OnInit, AuthSectionProps {
 
   /**
    * Whether disabling two-factor requires the current password.
-   * @returns True when password is required on disable.
+   * @returns True when password is required on disable (default true).
    */
   protected needPasswordOnDisable(): boolean {
-    return this.requirePasswordForTwoFactorDisable ?? Boolean(this.requirePasswordForTwoFactor)
+    return this.requirePasswordForTwoFactorDisable ?? true
+  }
+
+  /**
+   * Whether regenerating recovery codes requires the current password.
+   * @returns True when password is required on regenerate.
+   */
+  protected needPasswordOnRegenerate(): boolean {
+    return this.requirePasswordForTwoFactorRegenerate ?? this.needPasswordOnDisable()
+  }
+
+  /**
+   * Whether the recovery-code Regenerate button should render alongside Disable.
+   * @returns True when `allowRegenerateRecoveryCodes` is true or `onTwoFactorRegenerate` is provided.
+   */
+  protected showRegenerateRecoveryCodes(): boolean {
+    return this.allowRegenerateRecoveryCodes ?? Boolean(this.onTwoFactorRegenerate)
   }
 
   /**
    * Whether the currently open two-factor modal requires the current password.
-   * @returns True when the active enable/disable modal requires password.
+   * @returns True when the active enable/disable/regenerate modal requires password.
    */
   protected needPasswordForActiveModal(): boolean {
-    return this.tfModal() === 'disable' ? this.needPasswordOnDisable() : this.needPasswordOnEnable()
+    const modal = this.tfModal()
+    return modal === 'disable'
+      ? this.needPasswordOnDisable()
+      : modal === 'regenerate'
+        ? this.needPasswordOnRegenerate()
+        : this.needPasswordOnEnable()
   }
 
   /**
@@ -659,12 +741,18 @@ export class AuthSection implements OnInit, AuthSectionProps {
    * @returns The title text.
    */
   protected tfTitle(): string {
-    if (this.tfModal() === 'recovery') {
+    const modal = this.tfModal()
+    if (modal === 'recovery') {
       return this.t('settings.twoFactorRecoveryCodesTitle', undefined, {
         defaultValue: 'Recovery codes',
       })
     }
-    return this.tfModal() === 'disable'
+    if (modal === 'regenerate') {
+      return this.t('settings.twoFactorRegenerateTitle', undefined, {
+        defaultValue: 'Regenerate recovery codes',
+      })
+    }
+    return modal === 'disable'
       ? this.t('settings.twoFactorDisableTitle', undefined, {
           defaultValue: 'Disable two-factor authentication',
         })
@@ -733,6 +821,18 @@ export class AuthSection implements OnInit, AuthSectionProps {
   }
 
   /**
+   * Opens the regenerate-recovery-codes modal (React's regenerate button handler).
+   */
+  protected openRegenerateTf(): void {
+    if (this.tfLoading()) return
+    this.tfError.set('')
+    this.tfToken.set('')
+    this.tfPassword.set('')
+    this.lastAutoSubmittedToken = ''
+    this.tfModal.set('regenerate')
+  }
+
+  /**
    * Opens the disable-two-factor modal (React's disable button handler).
    */
   protected openDisableTf(): void {
@@ -791,7 +891,7 @@ export class AuthSection implements OnInit, AuthSectionProps {
     this.tfPassword.set('')
     this.lastAutoSubmittedToken = ''
     this.tfModal.set('enable')
-    if (this.requirePasswordForTwoFactorSetup) return
+    if (this.needPasswordOnSetup()) return
     await this.requestSetup()
   }
 
@@ -832,7 +932,7 @@ export class AuthSection implements OnInit, AuthSectionProps {
       !this.tfLoading() &&
       (!this.needPasswordForActiveModal() || this.tfPassword().length > 0) &&
       this.lastAutoSubmittedToken !== trimmed &&
-      (modal === 'enable' || modal === 'disable')
+      (modal === 'enable' || modal === 'disable' || modal === 'regenerate')
     ) {
       this.lastAutoSubmittedToken = trimmed
       void this.submitTf(modal, trimmed)
@@ -841,13 +941,20 @@ export class AuthSection implements OnInit, AuthSectionProps {
 
   /**
    * Submits the two-factor code (React's `submitTf`).
-   * @param action - Whether the code enables or disables two-factor.
+   * @param action - Whether the code enables, disables, or regenerates recovery codes.
    * @param tokenOverride - Optional token value (used by auto-submit before state settles).
    */
-  private async submitTf(action: 'enable' | 'disable', tokenOverride?: string): Promise<void> {
+  private async submitTf(
+    action: 'enable' | 'disable' | 'regenerate',
+    tokenOverride?: string,
+  ): Promise<void> {
     const userId = this.auth.user()?.id
     const needPassword =
-      action === 'disable' ? this.needPasswordOnDisable() : this.needPasswordOnEnable()
+      action === 'disable'
+        ? this.needPasswordOnDisable()
+        : action === 'regenerate'
+          ? this.needPasswordOnRegenerate()
+          : this.needPasswordOnEnable()
     const token = (tokenOverride ?? this.tfToken()).trim()
     const password = this.tfPassword()
     if (!userId || this.tfLoading()) return
@@ -882,6 +989,12 @@ export class AuthSection implements OnInit, AuthSectionProps {
           token,
           ...(needPassword ? { password } : {}),
         })
+      } else if (action === 'regenerate' && this.onTwoFactorRegenerate) {
+        result =
+          (await this.onTwoFactorRegenerate({
+            token,
+            ...(needPassword ? { password } : {}),
+          })) ?? undefined
       } else {
         const response = await this.http.post<TwoFactorResult>(
           `/api/users/${userId}/verify-two-factor`,
@@ -893,9 +1006,14 @@ export class AuthSection implements OnInit, AuthSectionProps {
         )
         result = response && 'data' in response ? response.data : response
       }
-      this.fetchedTwoFactorEnabled.set(action === 'enable')
+      if (action === 'enable' || action === 'disable') {
+        this.fetchedTwoFactorEnabled.set(action === 'enable')
+      }
       this.resetTfState()
-      if (action === 'enable' && Array.isArray(result?.recoveryCodes)) {
+      if (
+        (action === 'enable' || action === 'regenerate') &&
+        Array.isArray(result?.recoveryCodes)
+      ) {
         const codes = [
           ...new Set(
             result.recoveryCodes.filter((code): code is string => typeof code === 'string'),
@@ -916,6 +1034,7 @@ export class AuthSection implements OnInit, AuthSectionProps {
       this.tfLoading.set(false)
     }
     if (action === 'enable') this.onTwoFactorEnabled?.(result)
+    if (action === 'regenerate') this.onTwoFactorRegenerated?.(result)
   }
 
   /**
@@ -925,7 +1044,9 @@ export class AuthSection implements OnInit, AuthSectionProps {
   protected submitTfForm(event: Event): void {
     event.preventDefault()
     const action = this.tfModal()
-    if (action === 'enable' || action === 'disable') void this.submitTf(action)
+    if (action === 'enable' || action === 'disable' || action === 'regenerate') {
+      void this.submitTf(action)
+    }
   }
 
   /** Clears all two-factor modal state unconditionally. */

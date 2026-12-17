@@ -77,4 +77,7 @@ export const ms: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Batalkan {{name}}',
   'settings.twoFactorCodeRequired': 'Masukkan kod pengesahan anda.',
   'settings.twoFactorOpenAuthenticator': 'Buka dalam aplikasi pengesah',
+  'settings.billing.changePlan': 'Tukar pelan',
+  'settings.twoFactorRegenerate': 'Jana Semula',
+  'settings.twoFactorRegenerateTitle': 'Jana Semula: Kod pemulihan',
 }

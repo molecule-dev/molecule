@@ -79,4 +79,7 @@ export const ro: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Revocați {{name}}',
   'settings.twoFactorCodeRequired': 'Introduceți codul dumneavoastră de autentificare.',
   'settings.twoFactorOpenAuthenticator': 'Deschideți în aplicația de autentificare',
+  'settings.billing.changePlan': 'Schimbați planul',
+  'settings.twoFactorRegenerate': 'Regenerați',
+  'settings.twoFactorRegenerateTitle': 'Regenerați: Coduri de recuperare',
 }

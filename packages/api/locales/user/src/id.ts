@@ -89,4 +89,6 @@ export const id: UserTranslations = {
     'Nama pengguna dan email tersebut milik dua akun yang berbeda dan sudah ada.',
   'user.error.oauthEmailCollision':
     'Akun untuk email ini sudah ada. Silakan masuk menggunakan metode pembayaran awal Anda, lalu tautkan penyedia ini dari pengaturan akun Anda.',
+  'user.error.passwordPolicy': 'Kata sandi tidak memenuhi persyaratan keamanan.',
+  'user.error.tooManyAttempts': 'Terlalu banyak percobaan gagal. Coba lagi nanti.',
 }

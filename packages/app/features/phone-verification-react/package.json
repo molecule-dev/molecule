@@ -1,0 +1,64 @@
+{
+  "name": "@molecule/app-phone-verification-react",
+  "version": "1.0.0",
+  "description": "Composable phone number verification row and two-step SMS OTP modal for React apps on molecule.dev.",
+  "homepage": "https://www.molecule.dev/packages/app-phone-verification-react",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "molecule",
+    "phone-verification",
+    "sms",
+    "otp",
+    "verification",
+    "react"
+  ],
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/molecule-dev/molecule.git",
+    "directory": "packages/app/features/phone-verification-react"
+  },
+  "bugs": "https://github.com/molecule-dev/molecule/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "peerDependencies": {
+    "@molecule/app-http": "^1.8.0",
+    "@molecule/app-react": "^4.18.0 || ^5.0.0",
+    "@molecule/app-ui": "^1.19.0",
+    "@molecule/app-ui-react": "^4.15.6",
+    "react": "^18.0.0 || ^19.0.0"
+  },
+  "devDependencies": {
+    "@molecule/app-http": "1.11.0",
+    "@molecule/app-i18n": "1.4.1",
+    "@molecule/app-react": "5.0.4",
+    "@molecule/app-ui": "1.22.0",
+    "@molecule/app-ui-react": "4.17.0",
+    "@testing-library/react": "16.3.2",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "jsdom": "31.0.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
+  }
+}

@@ -78,4 +78,7 @@ export const hr: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Poništi {{name}}',
   'settings.twoFactorCodeRequired': 'Unesite svoj autentifikacijski kod.',
   'settings.twoFactorOpenAuthenticator': 'Otvori u aplikaciji za autentifikaciju',
+  'settings.billing.changePlan': 'Promjena plana',
+  'settings.twoFactorRegenerate': 'Ponovno generiraj',
+  'settings.twoFactorRegenerateTitle': 'Ponovno generiraj: Kodovi za oporavak',
 }

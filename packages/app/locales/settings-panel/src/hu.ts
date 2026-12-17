@@ -80,4 +80,7 @@ export const hu: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': '{{name}} visszavonása',
   'settings.twoFactorCodeRequired': 'Add meg a hitelesítési kódodat.',
   'settings.twoFactorOpenAuthenticator': 'Megnyitás hitelesítő alkalmazásban',
+  'settings.billing.changePlan': 'Terv módosítása',
+  'settings.twoFactorRegenerate': 'Újragenerálás',
+  'settings.twoFactorRegenerateTitle': 'Újragenerálás: Helyreállítási kódok',
 }

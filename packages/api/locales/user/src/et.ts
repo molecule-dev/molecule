@@ -86,4 +86,6 @@ export const et: UserTranslations = {
     'Kasutajanimi ja e-posti aadress kuuluvad kahele erinevale olemasolevale kontole.',
   'user.error.oauthEmailCollision':
     'Selle e-posti aadressi jaoks on juba konto olemas. Palun logige sisse oma algse meetodiga ja seejärel linkige see pakkuja oma konto seadetes.',
+  'user.error.passwordPolicy': 'Parool ei vasta turvanõuetele.',
+  'user.error.tooManyAttempts': 'Liiga palju ebaõnnestunud katseid. Proovi hiljem uuesti.',
 }

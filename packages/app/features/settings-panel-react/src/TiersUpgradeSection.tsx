@@ -34,17 +34,17 @@ export interface Tier {
   planKey: string
   name: string
   prices: TierPrice[]
-  /** Optional short tier description shown in `'cards'` layout. */
+  /** Optional short tier description shown in `'cards'` layout and the upgrade modal. */
   description?: string
-  /** Optional feature bullet list shown in `'cards'` layout (strings or `{ label, included? }` entries). */
+  /** Optional feature bullet list shown in `'cards'` layout and the upgrade modal (strings or `{ label, included? }` entries). */
   features?: readonly (string | TierFeature)[]
-  /** Optional status line (for example renewal or expiration date) shown on the card. */
+  /** Optional status line (for example renewal or expiration date) shown on the card, summary row, and modal. */
   statusNote?: string
-  /** Optional custom action button label for this tier in `'cards'` layout. */
+  /** Optional custom action button label for this tier in `'cards'` layout and the upgrade modal. */
   actionLabel?: string
   /** Optional transient button label shown briefly after this tier's action succeeds (for example `'Purchased!'`). */
   doneLabel?: string
-  /** Mark a non-free tier as unavailable for checkout in `'cards'` layout. */
+  /** Mark a non-free tier as unavailable for checkout in `'cards'` layout and the upgrade modal. */
   unavailable?: boolean
 }
 
@@ -153,7 +153,7 @@ export function TiersUpgradeSection({
   currentPlanKey,
   currentPlanName,
   isFree: controlledIsFree,
-  autoRenews: controlledAutoRenews = true,
+  autoRenews: controlledAutoRenews,
   headingId,
   dataMolId,
   onSelectTier,
@@ -267,13 +267,39 @@ export function TiersUpgradeSection({
   const autoRenews = controlledAutoRenews !== undefined ? controlledAutoRenews : fetchedAutoRenews
   const tiers: readonly Tier[] = controlledTiers !== undefined ? controlledTiers : fetchedTiers
 
-  // What can be bought: a price the server lists with a price id, on a tier the user is not on.
-  const forSale = tiers
-    .filter((tier) => tier.planKey !== planKey)
-    .flatMap((tier) =>
-      tier.prices.flatMap((price) =>
-        price.stripePriceId ? [{ tier, price, priceId: price.stripePriceId }] : [],
-      ),
+  const currentTier = planKey !== null ? tiers.find((tier) => tier.planKey === planKey) : undefined
+
+  // Offers shown in the upgrade / change-plan modal:
+  // - Any non-free tier the user is not currently on, AND
+  // - The current paid tier when `autoRenews` is false (manual renewal).
+  const modalOffers = tiers.flatMap((tier) => {
+    const isCurrent = planKey !== null && tier.planKey === planKey
+    const isFreeTier = tier.planKey === 'free' || (tier.prices.length === 0 && !tier.unavailable)
+    if (isFreeTier) return []
+    if (isCurrent && (isFree || autoRenews)) return []
+    return tier.prices.flatMap((price) => {
+      const canCheckout = Boolean(!tier.unavailable && (price.stripePriceId || onSelectTier))
+      if (!canCheckout && !tier.unavailable) return []
+      return [
+        {
+          tier,
+          price,
+          priceId: price.stripePriceId ?? `${tier.planKey}-${price.interval}`,
+          isCurrent,
+          canCheckout,
+        },
+      ]
+    })
+  })
+  const hasBuyableOffers = modalOffers.some((offer) => offer.canCheckout)
+  const hasOtherBuyableOffers = modalOffers.some((offer) => !offer.isCurrent && offer.canCheckout)
+  const hasUnavailablePaidTiers =
+    !hasBuyableOffers &&
+    tiers.some(
+      (tier) =>
+        tier.unavailable &&
+        tier.planKey !== 'free' &&
+        (tier.planKey !== planKey || (!isFree && !autoRenews)),
     )
 
   const handleStartCheckout = async (
@@ -375,35 +401,74 @@ export function TiersUpgradeSection({
         </Text>
 
         {layout === 'summary' && (
-          <Flex align="center" justify="between">
-            {/* The plan line waits for the server: there is no plan name to guess. */}
-            {plan ? (
-              <Text as="span" className={cm.textSize('sm')}>
-                {t('settings.plan', undefined, { defaultValue: 'Plan: ' })}
-                <Text as="strong">{plan}</Text>
+          <Box as="div" className={cm.stack(1)}>
+            <Flex align="center" justify="between" gap="sm">
+              {/* The plan line waits for the server: there is no plan name to guess. */}
+              {plan ? (
+                <Text as="span" className={cm.textSize('sm')}>
+                  {t('settings.plan', undefined, { defaultValue: 'Plan: ' })}
+                  <Text as="strong">{plan}</Text>
+                </Text>
+              ) : (
+                <Text as="span" />
+              )}
+              {isFree ? (
+                hasBuyableOffers ? (
+                  <Button variant="outline" size="sm" onClick={() => setShowUpgrade(true)}>
+                    {t('settings.upgrade', undefined, { defaultValue: 'Upgrade' })}
+                  </Button>
+                ) : hasUnavailablePaidTiers ? (
+                  <Button variant="outline" size="sm" disabled data-mol-id="billing-unavailable">
+                    {t('settings.billing.unavailable', undefined, { defaultValue: 'Unavailable' })}
+                  </Button>
+                ) : null
+              ) : (
+                <Flex align="center" gap="xs">
+                  {hasBuyableOffers ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setShowUpgrade(true)}
+                      data-mol-id="billing-change-plan"
+                    >
+                      {hasOtherBuyableOffers
+                        ? t('settings.billing.changePlan', undefined, {
+                            defaultValue: 'Change plan',
+                          })
+                        : t('settings.billing.renew', undefined, { defaultValue: 'Renew' })}
+                    </Button>
+                  ) : !autoRenews && hasUnavailablePaidTiers ? (
+                    <Button variant="outline" size="sm" disabled data-mol-id="billing-unavailable">
+                      {t('settings.billing.unavailable', undefined, {
+                        defaultValue: 'Unavailable',
+                      })}
+                    </Button>
+                  ) : null}
+                  {autoRenews ? (
+                    <ConfirmButton
+                      variant="outline"
+                      size="sm"
+                      label={t('settings.billing.cancel', undefined, { defaultValue: 'Cancel' })}
+                      confirmLabel={t('settings.billing.cancelConfirm', undefined, {
+                        defaultValue: 'Cancel your subscription?',
+                      })}
+                      onConfirm={handleCancelSubscription}
+                      data-mol-id="billing-cancel-subscription"
+                    />
+                  ) : null}
+                </Flex>
+              )}
+            </Flex>
+            {currentTier?.statusNote ? (
+              <Text
+                as="p"
+                data-mol-id={`tier-status-${currentTier.planKey}`}
+                className={cm.cn(cm.textSize('xs'), cm.textMuted)}
+              >
+                {currentTier.statusNote}
               </Text>
-            ) : (
-              <Text as="span" />
-            )}
-            {isFree ? (
-              forSale.length > 0 ? (
-                <Button variant="outline" size="sm" onClick={() => setShowUpgrade(true)}>
-                  {t('settings.upgrade', undefined, { defaultValue: 'Upgrade' })}
-                </Button>
-              ) : null
-            ) : (
-              <ConfirmButton
-                variant="outline"
-                size="sm"
-                label={t('settings.billing.cancel', undefined, { defaultValue: 'Cancel' })}
-                confirmLabel={t('settings.billing.cancelConfirm', undefined, {
-                  defaultValue: 'Cancel your subscription?',
-                })}
-                onConfirm={handleCancelSubscription}
-                data-mol-id="billing-cancel-subscription"
-              />
-            )}
-          </Flex>
+            ) : null}
+          </Box>
         )}
 
         {layout === 'cards' && (
@@ -594,7 +659,7 @@ export function TiersUpgradeSection({
         {children}
       </Box>
 
-      {layout === 'summary' && (
+      {(layout === 'summary' || layout === 'custom') && (
         <Modal
           open={showUpgrade}
           onClose={() => setShowUpgrade(false)}
@@ -608,27 +673,108 @@ export function TiersUpgradeSection({
             </Alert>
           ) : null}
           <Box as="ul" className={cm.stack(3)}>
-            {forSale.map(({ tier, price, priceId }) => (
-              <Box as="li" key={`${tier.planKey}-${priceId}`} className={cm.sp('p', 4)}>
-                <Flex align="center" justify="between">
+            {modalOffers.map(({ tier, price, priceId, isCurrent, canCheckout }) => (
+              <Box
+                as="li"
+                key={`${tier.planKey}-${priceId}`}
+                className={cm.cn(cm.sp('p', 4), cm.stack(2))}
+                data-mol-id={`tier-modal-option-${tier.planKey}`}
+              >
+                <Flex align="center" justify="between" gap="sm">
                   <Box as="div">
-                    <Text as="p" className={cm.fontWeight('semibold')}>
-                      {tier.name} ({price.interval})
-                    </Text>
-                    <Text as="p" className={cm.cn(cm.textSize('xs'), cm.textMuted)}>
+                    <Flex align="center" gap="xs">
+                      <Text as="p" className={cm.fontWeight('semibold')}>
+                        {tier.name} ({price.interval})
+                      </Text>
+                      {isCurrent ? (
+                        <Badge color="primary" size="sm" data-mol-id="tier-current">
+                          {t('settings.billing.current', undefined, { defaultValue: 'Current' })}
+                        </Badge>
+                      ) : null}
+                    </Flex>
+                    <Text
+                      as="p"
+                      data-mol-id={`tier-price-${tier.planKey}`}
+                      className={cm.cn(cm.textSize('xs'), cm.textMuted)}
+                    >
                       {price.priceLabel}
                     </Text>
                   </Box>
-                  <Button
-                    size="sm"
-                    loading={upgradeLoading === priceId}
-                    onClick={() => void handleStartCheckout(priceId, tier, price)}
-                  >
-                    {t('settings.billing.subscribe', undefined, {
-                      defaultValue: 'Subscribe',
-                    })}
-                  </Button>
+                  {canCheckout ? (
+                    <Button
+                      size="sm"
+                      loading={upgradeLoading === priceId}
+                      onClick={() =>
+                        void handleStartCheckout(price.stripePriceId ?? '', tier, price)
+                      }
+                      data-mol-id={`tier-modal-action-${tier.planKey}`}
+                    >
+                      {tier.actionLabel ??
+                        (isCurrent
+                          ? t('settings.billing.renew', undefined, { defaultValue: 'Renew' })
+                          : t('settings.billing.subscribe', undefined, {
+                              defaultValue: 'Subscribe',
+                            }))}
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled
+                      data-mol-id={`tier-modal-action-${tier.planKey}`}
+                    >
+                      {tier.actionLabel ??
+                        t('settings.billing.unavailable', undefined, {
+                          defaultValue: 'Unavailable',
+                        })}
+                    </Button>
+                  )}
                 </Flex>
+                {tier.description ? (
+                  <Text as="p" className={cm.cn(cm.textSize('xs'), cm.textMuted)}>
+                    {tier.description}
+                  </Text>
+                ) : null}
+                {tier.features && tier.features.length > 0 ? (
+                  <Box as="ul" className={cm.stack(1)}>
+                    {tier.features.map((feature) => {
+                      const label = typeof feature === 'string' ? feature : feature.label
+                      const included =
+                        typeof feature === 'string' ? true : feature.included !== false
+                      return (
+                        <Box as="li" key={label} data-included={included ? 'true' : 'false'}>
+                          <Text
+                            as="span"
+                            aria-label={
+                              included
+                                ? undefined
+                                : t(
+                                    'settings.billing.featureNotIncluded',
+                                    { feature: label },
+                                    { defaultValue: 'Not included: {{feature}}' },
+                                  )
+                            }
+                            className={cm.cn(
+                              cm.textSize('xs'),
+                              included ? cm.textMuted : cm.textSubtle,
+                            )}
+                          >
+                            {included ? label : `− ${label}`}
+                          </Text>
+                        </Box>
+                      )
+                    })}
+                  </Box>
+                ) : null}
+                {tier.statusNote ? (
+                  <Text
+                    as="p"
+                    data-mol-id={`tier-status-${tier.planKey}`}
+                    className={cm.cn(cm.textSize('xs'), cm.textMuted)}
+                  >
+                    {tier.statusNote}
+                  </Text>
+                ) : null}
               </Box>
             ))}
           </Box>

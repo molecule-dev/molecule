@@ -79,4 +79,7 @@ export const kn: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': '{{name}} ಅನ್ನು ಹಿಂತೆಗೆದುಕೊಳ್ಳಿ',
   'settings.twoFactorCodeRequired': 'ನಿಮ್ಮ ದೃಢೀಕರಣ ಕೋಡ್ ಅನ್ನು ನಮೂದಿಸಿ.',
   'settings.twoFactorOpenAuthenticator': 'ಅಥೆಂಟಿಕೇಟರ್ ಅಪ್ಲಿಕೇಶನ್‌ನಲ್ಲಿ ತೆರೆಯಿರಿ',
+  'settings.billing.changePlan': 'ಯೋಜನೆಯನ್ನು ಬದಲಾಯಿಸಿ',
+  'settings.twoFactorRegenerate': 'ಮರುರಚಿಸಿ',
+  'settings.twoFactorRegenerateTitle': 'ಮರುರಚಿಸಿ: ಮರುಪಡೆಯುವಿಕೆ ಕೋಡ್‌ಗಳು',
 }

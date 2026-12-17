@@ -22,7 +22,7 @@ import { getClassMap } from '@molecule/app-ui'
 import { Icon, Modal } from '@molecule/app-ui-angular'
 
 import { escapeHtml } from './escape-html.js'
-import type { AppFooterLoadContent } from './types.js'
+import type { AppFooterLoadContent, AppFooterVariant } from './types.js'
 
 /** Most cached trusted-HTML values kept at once (two modals need two; the cap bounds misuse). */
 const TRUSTED_CACHE_LIMIT = 8
@@ -64,22 +64,27 @@ const isExternalHref = (href: string): boolean => /^https?:\/\//i.test(href)
   inputs: [
     'appName',
     'aboutHref',
+    'variant',
     'legalMode',
     'loadContent',
     'privacyTo',
     'termsTo',
+    'showLanguage',
+    'version',
     'className',
     'dataMolId',
   ],
   template: `<footer [class]="footerClasses()" [attr.data-mol-id]="dataMolId ?? null">
-      @if (isExternalAbout()) {
-        <a [href]="aboutHref" target="_blank" rel="noopener noreferrer" [class]="linkClasses()">
-          {{ aboutLabel() }}
-        </a>
-      } @else {
-        <a [molLink]="aboutHref" [class]="linkClasses()">
-          {{ aboutLabel() }}
-        </a>
+      @if (aboutHref) {
+        @if (isExternalAbout()) {
+          <a [href]="aboutHref" target="_blank" rel="noopener noreferrer" [class]="linkClasses()">
+            {{ aboutLabel() }}
+          </a>
+        } @else {
+          <a [molLink]="aboutHref" [class]="linkClasses()">
+            {{ aboutLabel() }}
+          </a>
+        }
       }
       @if (isModalMode()) {
         <button type="button" (click)="openPrivacy()" [class]="buttonClasses()">
@@ -88,24 +93,50 @@ const isExternalHref = (href: string): boolean => /^https?:\/\//i.test(href)
         <button type="button" (click)="openTerms()" [class]="buttonClasses()">
           {{ termsLabel() }}
         </button>
-      } @else {
-        <a [molLink]="privacyToValue()" [class]="buttonClasses()">
-          {{ privacyLabel() }}
-        </a>
-        <a [molLink]="termsToValue()" [class]="buttonClasses()">
-          {{ termsLabel() }}
-        </a>
+      } @else if (isRouteMode()) {
+        @if (isExternalPrivacy()) {
+          <a
+            [href]="privacyToValue()"
+            target="_blank"
+            rel="noopener noreferrer"
+            [class]="buttonClasses()"
+          >
+            {{ privacyLabel() }}
+          </a>
+        } @else {
+          <a [molLink]="privacyToValue()" [class]="buttonClasses()">
+            {{ privacyLabel() }}
+          </a>
+        }
+        @if (isExternalTerms()) {
+          <a
+            [href]="termsToValue()"
+            target="_blank"
+            rel="noopener noreferrer"
+            [class]="buttonClasses()"
+          >
+            {{ termsLabel() }}
+          </a>
+        } @else {
+          <a [molLink]="termsToValue()" [class]="buttonClasses()">
+            {{ termsLabel() }}
+          </a>
+        }
       }
-      <button
-        type="button"
-        (click)="openLanguage()"
-        [class]="buttonClasses()"
-        [attr.aria-label]="languageLabel()"
-      >
-        <svg mol-icon-root [name]="globeIcon" [size]="14"></svg>
-        {{ activeLocaleName() }}
-      </button>
-      <span [class]="linkClasses()">{{ versionText() }}</span>
+      @if (showLanguageButton()) {
+        <button
+          type="button"
+          (click)="openLanguage()"
+          [class]="buttonClasses()"
+          [attr.aria-label]="languageLabel()"
+        >
+          <svg mol-icon-root [name]="globeIcon" [size]="14"></svg>
+          {{ activeLocaleName() }}
+        </button>
+      }
+      @if (showVersion()) {
+        <span [class]="linkClasses()">{{ versionText() }}</span>
+      }
       <ng-content></ng-content>
     </footer>
     @if (isModalMode()) {
@@ -129,42 +160,50 @@ const isExternalHref = (href: string): boolean => /^https?:\/\//i.test(href)
         }
       </mol-modal>
     }
-    <mol-modal
-      [open]="languageOpen()"
-      [title]="languageLabel()"
-      [size]="'lg'"
-      (close)="closeLanguage()"
-    >
-      <div [class]="gridClasses()">
-        @for (locale of sortedLocales(); track locale.code) {
-          <button
-            type="button"
-            (click)="pickLocale(locale.code)"
-            [class]="localeOptionClasses(locale.code)"
-          >
-            {{ locale.name }}
-          </button>
-        }
-      </div>
-    </mol-modal>`,
+    @if (showLanguageButton()) {
+      <mol-modal
+        [open]="languageOpen()"
+        [title]="languageLabel()"
+        [size]="'lg'"
+        (close)="closeLanguage()"
+      >
+        <div [class]="gridClasses()">
+          @for (locale of sortedLocales(); track locale.code) {
+            <button
+              type="button"
+              (click)="pickLocale(locale.code)"
+              [class]="localeOptionClasses(locale.code)"
+            >
+              {{ locale.name }}
+            </button>
+          }
+        </div>
+      </mol-modal>
+    }`,
 })
 export class AppFooter {
   /** Display name interpolated into the "About {{appName}}" link. */
   appName = ''
-  /** URL or path for the About link (external `http(s)://` opens a new tab). */
-  aboutHref = ''
+  /** Optional URL or path for the About link (external `http(s)://` opens a new tab). */
+  aboutHref?: string = undefined
+  /** Surface/layout variant (`'bar'` by default; `'inline'` omits `cm.footerBar`). */
+  variant?: AppFooterVariant = 'bar'
   /** How privacy/terms surfaces are presented (`'modal'` by default). */
-  legalMode: 'modal' | 'route' = 'modal'
+  legalMode?: 'modal' | 'route' | 'none' = 'modal'
   /**
    * Optional preloader called immediately before the privacy/terms modals
    * open (an input carrying the function, as React's `loadContent` prop).
    */
   loadContent?: AppFooterLoadContent
-  /** Path for the Privacy Policy route (defaults to `/privacy` at read time). */
+  /** Path or external `http(s)` URL for Privacy Policy (defaults to `/privacy` at read time). */
   privacyTo?: string
-  /** Path for the Terms of Service route (defaults to `/terms` at read time). */
+  /** Path or external `http(s)` URL for Terms of Service (defaults to `/terms` at read time). */
   termsTo?: string
-  /** Extra className on the outer `<footer>` (composed with `cm.footerBar`). */
+  /** Whether to show the language picker button (`'auto'` by default). */
+  showLanguage?: boolean | 'auto' = 'auto'
+  /** Optional version string overriding `useVersion().state().version`, or `false` to hide it. */
+  version?: string | false
+  /** Extra className on the outer `<footer>` (composed with the variant classes). */
   className?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
@@ -189,7 +228,7 @@ export class AppFooter {
   readonly i18n = useTranslation()
 
   /** Version state (the version core's web provider, like React's `useVersion`). */
-  readonly version = useVersion()
+  readonly versionState = useVersion().state
 
   private readonly sanitizer = inject(DomSanitizer)
 
@@ -217,11 +256,23 @@ export class AppFooter {
   }
 
   /**
-   * The footer's class list (`cm.footerBar` + `className`).
+   * The footer's class list (`cm.footerBar` for `'bar'`, transparent inline layout
+   * classes for `'inline'`, composed with `className`).
    * @returns The class string.
    */
   footerClasses(): string {
-    return this.cm().cn(this.cm().footerBar, this.className)
+    const cm = this.cm()
+    if (this.variant === 'inline') {
+      return cm.cn(
+        cm.w('full'),
+        cm.flex({ wrap: 'wrap', align: 'center', justify: 'around', gap: 'xs' }),
+        cm.sp('p', 1),
+        cm.textSize('xs'),
+        cm.textMuted,
+        this.className,
+      )
+    }
+    return cm.cn(cm.footerBar, this.className)
   }
 
   /**
@@ -273,10 +324,18 @@ export class AppFooter {
 
   /**
    * Whether privacy/terms render as in-place modals (React's `legalMode` default).
-   * @returns False only when the input was bound to `'route'`.
+   * @returns True when `legalMode` is `'modal'` or omitted.
    */
   isModalMode(): boolean {
-    return this.legalMode !== 'route'
+    return (this.legalMode ?? 'modal') === 'modal'
+  }
+
+  /**
+   * Whether privacy/terms render as links (`legalMode === 'route'`).
+   * @returns True only when `legalMode` is `'route'`.
+   */
+  isRouteMode(): boolean {
+    return this.legalMode === 'route'
   }
 
   /**
@@ -284,7 +343,41 @@ export class AppFooter {
    * @returns True when the href is external.
    */
   isExternalAbout(): boolean {
-    return isExternalHref(this.aboutHref)
+    return Boolean(this.aboutHref && isExternalHref(this.aboutHref))
+  }
+
+  /**
+   * Whether the Privacy Policy link points to an external `http(s)://` URL.
+   * @returns True when `privacyTo` is external.
+   */
+  isExternalPrivacy(): boolean {
+    return isExternalHref(this.privacyToValue())
+  }
+
+  /**
+   * Whether the Terms of Service link points to an external `http(s)://` URL.
+   * @returns True when `termsTo` is external.
+   */
+  isExternalTerms(): boolean {
+    return isExternalHref(this.termsToValue())
+  }
+
+  /**
+   * Whether to show the language picker button and modal (`'auto'` shows them
+   * only when more than one locale is registered, matching React).
+   * @returns True when the language picker should render.
+   */
+  showLanguageButton(): boolean {
+    const mode = this.showLanguage ?? 'auto'
+    return mode === true || (mode === 'auto' && this.i18n.locales().length > 1)
+  }
+
+  /**
+   * Whether to render the version label (`false` only when `version === false`).
+   * @returns True when the version label should render.
+   */
+  showVersion(): boolean {
+    return this.version !== false
   }
 
   /**
@@ -340,14 +433,17 @@ export class AppFooter {
   }
 
   /**
-   * The version span's text (`footer.version` with the version state, or
-   * `'1.0.0'` before the app set one).
+   * The version span's text (`footer.version` with the explicit `version` input,
+   * the version state, or `'1.0.0'` before the app set one).
    * @returns The version text.
    */
   versionText(): string {
     return this.i18n.t(
       'footer.version',
-      { version: this.version.state().version || '1.0.0' },
+      {
+        version:
+          typeof this.version === 'string' ? this.version : this.versionState().version || '1.0.0',
+      },
       { defaultValue: 'v{{version}}' },
     )
   }

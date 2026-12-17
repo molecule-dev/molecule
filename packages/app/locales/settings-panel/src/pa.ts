@@ -79,4 +79,7 @@ export const pa: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': '{{name}} ਰੱਦ ਕਰੋ',
   'settings.twoFactorCodeRequired': 'ਆਪਣਾ ਪ੍ਰਮਾਣੀਕਰਨ ਕੋਡ ਦਰਜ ਕਰੋ।',
   'settings.twoFactorOpenAuthenticator': 'ਪ੍ਰਮਾਣਕ ਐਪ ਵਿੱਚ ਖੋਲ੍ਹੋ',
+  'settings.billing.changePlan': 'ਯੋਜਨਾ ਬਦਲੋ',
+  'settings.twoFactorRegenerate': 'ਦੁਬਾਰਾ ਬਣਾਓ',
+  'settings.twoFactorRegenerateTitle': 'ਦੁਬਾਰਾ ਬਣਾਓ: ਰਿਕਵਰੀ ਕੋਡ',
 }

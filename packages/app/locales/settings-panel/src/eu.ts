@@ -79,4 +79,7 @@ export const eu: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Ezeztatu {{name}}',
   'settings.twoFactorCodeRequired': 'Sartu zure autentifikazio kodea.',
   'settings.twoFactorOpenAuthenticator': 'Ireki autentifikazio aplikazioan',
+  'settings.billing.changePlan': 'Aldatu plana',
+  'settings.twoFactorRegenerate': 'Birsortu',
+  'settings.twoFactorRegenerateTitle': 'Birsortu: Berreskuratze kodeak',
 }

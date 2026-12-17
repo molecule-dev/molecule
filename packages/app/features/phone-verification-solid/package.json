@@ -1,0 +1,69 @@
+{
+  "name": "@molecule/app-phone-verification-solid",
+  "version": "1.0.0",
+  "description": "Composable phone number verification row and two-step SMS OTP modal for Solid apps on molecule.dev.",
+  "homepage": "https://www.molecule.dev/packages/app-phone-verification-solid",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "keywords": [
+    "molecule",
+    "phone-verification",
+    "sms",
+    "otp",
+    "verification",
+    "solid"
+  ],
+  "author": "Molecule Dev, Inc. (https://molecule.dev)",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/molecule-dev/molecule.git",
+    "directory": "packages/app/features/phone-verification-solid"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "bugs": "https://github.com/molecule-dev/molecule/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "peerDependencies": {
+    "@molecule/app-http": "^1.8.0",
+    "@molecule/app-solid": "^3.6.0 || ^4.0.0",
+    "@molecule/app-ui": "^1.0.1",
+    "@molecule/app-ui-solid": "^1.14.0",
+    "solid-js": "^1.8.0"
+  },
+  "devDependencies": {
+    "@molecule/app-framework-conformance": "0.0.0",
+    "@molecule/app-http": "1.11.0",
+    "@molecule/app-i18n": "1.4.1",
+    "@molecule/app-icons": "1.0.5",
+    "@molecule/app-solid": "4.0.4",
+    "@molecule/app-ui": "1.22.0",
+    "@molecule/app-ui-solid": "1.14.0",
+    "@types/node": "26.6.5",
+    "jsdom": "31.0.1",
+    "solid-js": "1.9.17",
+    "typescript": "6.0.3",
+    "vite-plugin-solid": "2.11.15",
+    "vitest": "4.1.12"
+  }
+}

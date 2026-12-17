@@ -167,6 +167,10 @@ export const secretPropsSchema = z.object({
    * validity window — single-use / replay protection.
    */
   lastTwoFactorTimeStep: z.number().int().optional(),
+  /**
+   * JSON-encoded array of salted SHA-256 hashes of single-use 2FA recovery codes.
+   */
+  twoFactorRecoveryCodes: z.string().nullable().optional(),
 })
 
 /**

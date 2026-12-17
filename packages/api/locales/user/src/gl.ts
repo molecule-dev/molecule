@@ -90,4 +90,6 @@ export const gl: UserTranslations = {
     'O nome de usuario e o correo electrónico pertencen a dúas contas existentes diferentes.',
   'user.error.oauthEmailCollision':
     'Xa existe unha conta para este correo electrónico. Inicia sesión co teu método orixinal e, a seguir, vincula este provedor desde a configuración da túa conta.',
+  'user.error.passwordPolicy': 'O contrasinal non cumpre os requisitos de seguranza.',
+  'user.error.tooManyAttempts': 'Demasiados intentos fallidos. Téntao de novo máis tarde.',
 }

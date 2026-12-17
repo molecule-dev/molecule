@@ -79,4 +79,7 @@ export const sv: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Återkalla {{name}}',
   'settings.twoFactorCodeRequired': 'Ange din autentiseringskod.',
   'settings.twoFactorOpenAuthenticator': 'Öppna i autentiseringsappen',
+  'settings.billing.changePlan': 'Ändra plan',
+  'settings.twoFactorRegenerate': 'Generera om',
+  'settings.twoFactorRegenerateTitle': 'Generera om: Återställningskoder',
 }

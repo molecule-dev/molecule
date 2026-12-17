@@ -80,4 +80,6 @@ export const zhTW: UserTranslations = {
   'user.error.usernameEmailConflict': '使用者名稱和郵箱地址屬於兩個不同的現有帳戶。',
   'user.error.oauthEmailCollision':
     '此郵箱已關聯一個帳戶。請使用您原有的登入方式登錄，然後在帳戶設定中關聯此服務提供者。',
+  'user.error.passwordPolicy': '密碼不符合安全要求。',
+  'user.error.tooManyAttempts': '嘗試次數過多，請稍後再試。',
 }

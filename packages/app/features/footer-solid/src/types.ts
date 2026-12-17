@@ -7,25 +7,36 @@ import type { JSX } from 'solid-js'
  */
 export type AppFooterLoadContent = (key: 'privacyPolicy' | 'termsOfService') => Promise<void> | void
 
+/** Visual presentation variant for {@link AppFooter}. */
+export type AppFooterVariant = 'bar' | 'inline'
+
 /** Props for the {@link AppFooter} component. */
 export interface AppFooterProps {
   /** Display name interpolated into the "About {{appName}}" link. */
   appName: string
   /**
-   * URL or path for the About link. URLs starting with `http`/`https` are
-   * rendered as `<a target="_blank">`; other values are rendered as an
-   * in-app router link.
+   * Optional URL or path for the About link. URLs starting with `http`/`https`
+   * are rendered as `<a target="_blank">`; other values are rendered as an
+   * in-app router link. Omit to hide the About link.
    */
-  aboutHref: string
+  aboutHref?: string
+  /**
+   * Surface/layout variant:
+   * - `'bar'` (default) — full-width footer bar styled with `cm.footerBar`.
+   * - `'inline'` — transparent embedded footer that inherits its parent
+   *   container's background (ideal inside settings drawers, panels, and cards).
+   */
+  variant?: AppFooterVariant
   /**
    * How privacy/terms surfaces are presented:
    * - `'modal'` (default) — buttons that open in-place modals with HTML pulled
    *   from the bonded i18n catalog (`content.privacyPolicy` / `content.termsOfService`).
    *   Pass `loadContent` to lazy-load the catalog body before opening.
-   * - `'route'` — in-app links to `/privacy` / `/terms` for apps that render
-   *   the legal pages on their own routes.
+   * - `'route'` — links to `privacyTo` / `termsTo` (router `<Link>` for in-app
+   *   paths, `<a target="_blank">` for `http`/`https` external URLs).
+   * - `'none'` — omit Privacy Policy and Terms of Service links and modals.
    */
-  legalMode?: 'modal' | 'route'
+  legalMode?: 'modal' | 'route' | 'none'
   /**
    * Optional preloader called immediately before the privacy/terms modals
    * open. Only used when `legalMode === 'modal'`. Apps that lazy-load their
@@ -33,11 +44,23 @@ export interface AppFooterProps {
    * content statically can omit this.
    */
   loadContent?: AppFooterLoadContent
-  /** Path for the Privacy Policy route. Only used when `legalMode === 'route'`. Default: `/privacy`. */
+  /** Path or external `http(s)` URL for Privacy Policy (`legalMode === 'route'`). Default: `/privacy`. */
   privacyTo?: string
-  /** Path for the Terms of Service route. Only used when `legalMode === 'route'`. Default: `/terms`. */
+  /** Path or external `http(s)` URL for Terms of Service (`legalMode === 'route'`). Default: `/terms`. */
   termsTo?: string
-  /** Extra className on the outer `<footer>` (composed with `cm.footerBar`). */
+  /**
+   * Whether to show the language picker button:
+   * - `'auto'` (default) — shown only when more than one locale is registered.
+   * - `true` — always show the language picker button.
+   * - `false` — never show the language picker button.
+   */
+  showLanguage?: boolean | 'auto'
+  /**
+   * Optional version string overriding `useVersion().state().version`.
+   * Pass `false` to hide the version label.
+   */
+  version?: string | false
+  /** Extra className on the outer `<footer>` (composed with the variant classes). */
   className?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string

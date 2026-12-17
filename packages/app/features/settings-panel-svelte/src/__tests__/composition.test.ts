@@ -166,7 +166,7 @@ it('requires a password for two-factor changes and shows recovery codes', async 
   const password = '[data-mol-id="two-factor-password"]'
   const { readable, calls } = await run('AuthSection', {
     name: 'protected enrollment, recovery and disable',
-    props: { requirePasswordForTwoFactor: true },
+    props: { requirePasswordForTwoFactorSetup: false, requirePasswordForTwoFactor: true },
     callbacks: ['onTwoFactorEnabled'],
     context: {
       ...context,

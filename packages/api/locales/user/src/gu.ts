@@ -86,4 +86,6 @@ export const gu: UserTranslations = {
   'user.error.usernameEmailConflict': 'વપરાશકર્તા નામ અને ઇમેઇલ બે અલગ અલગ હાલના એકાઉન્ટ્સના છે.',
   'user.error.oauthEmailCollision':
     'આ ઇમેઇલ માટે પહેલેથી જ એક એકાઉન્ટ અસ્તિત્વમાં છે. કૃપા કરીને તમારી મૂળ પદ્ધતિથી સાઇન ઇન કરો, પછી તમારા એકાઉન્ટ સેટિંગ્સમાંથી આ પ્રદાતાને લિંક કરો.',
+  'user.error.passwordPolicy': 'પાસવર્ડ સુરક્ષા આવશ્યકતાઓને પૂર્ણ કરતો નથી.',
+  'user.error.tooManyAttempts': 'ઘણા બધા નિષ્ફળ પ્રયાસો. પછીથી ફરી પ્રયાસ કરો.',
 }

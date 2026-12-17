@@ -78,4 +78,7 @@ export const ru: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Отменить {{name}}',
   'settings.twoFactorCodeRequired': 'Введите свой код аутентификации.',
   'settings.twoFactorOpenAuthenticator': 'Открыть в приложении-аутентификаторе',
+  'settings.billing.changePlan': 'Изменить план',
+  'settings.twoFactorRegenerate': 'Сгенерировать заново',
+  'settings.twoFactorRegenerateTitle': 'Сгенерировать заново: коды восстановления',
 }

@@ -78,4 +78,7 @@ export const zu: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Buyisa {{name}}',
   'settings.twoFactorCodeRequired': 'Faka ikhodi yakho yokuqinisekisa.',
   'settings.twoFactorOpenAuthenticator': 'Vula kuhlelo lokusebenza lokufakazela ubuqiniso',
+  'settings.billing.changePlan': 'Uhlelo lokushintsha',
+  'settings.twoFactorRegenerate': 'Khiqiza kabusha',
+  'settings.twoFactorRegenerateTitle': 'Khiqiza kabusha: Amakhodi okutakula',
 }

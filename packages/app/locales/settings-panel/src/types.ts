@@ -12,6 +12,7 @@ export type SettingsPanelTranslationKey =
   | 'settings.plan'
   | 'settings.upgrade'
   | 'settings.billing.cancel'
+  | 'settings.billing.changePlan'
   | 'settings.billing.upgradeTitle'
   | 'settings.billing.noTiers'
   | 'settings.billing.subscribe'
@@ -72,6 +73,8 @@ export type SettingsPanelTranslationKey =
   | 'settings.twoFactorOpenAuthenticator'
   | 'settings.twoFactorRecoveryAck'
   | 'settings.twoFactorRecoveryAckRequired'
+  | 'settings.twoFactorRegenerate'
+  | 'settings.twoFactorRegenerateTitle'
 
 /** Translation record mapping settings-panel-react keys to translated strings. */
 export type SettingsPanelTranslations = Record<SettingsPanelTranslationKey, string>

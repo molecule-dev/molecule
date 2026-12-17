@@ -77,4 +77,7 @@ export const be: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Адклікаць {{name}}',
   'settings.twoFactorCodeRequired': 'Увядзіце свой код аўтэнтыфікацыі.',
   'settings.twoFactorOpenAuthenticator': 'Адкрыць у праграме аўтэнтыфікацыі',
+  'settings.billing.changePlan': 'Змяніць план',
+  'settings.twoFactorRegenerate': 'Згенераваць нанова',
+  'settings.twoFactorRegenerateTitle': 'Згенераваць нанова: Коды аднаўлення',
 }

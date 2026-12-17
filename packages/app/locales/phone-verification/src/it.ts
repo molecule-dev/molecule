@@ -1,0 +1,37 @@
+import type { PhoneVerificationTranslations } from './types.js'
+
+/** Phone verification translations for it. */
+export const it: Partial<PhoneVerificationTranslations> = {
+  'phoneVerification.title': 'Verifica telefonica',
+  'phoneVerification.label': 'Numero di telefono',
+  'phoneVerification.notSet': 'Non impostato',
+  'phoneVerification.verified': 'Verificato',
+  'phoneVerification.unverified': 'Non verificato',
+  'phoneVerification.verify': 'Verifica il telefono',
+  'phoneVerification.change': 'Cambia telefono',
+  'phoneVerification.modalTitle': 'Verifica il numero di telefono',
+  'phoneVerification.changeModalTitle': 'Cambia numero di telefono',
+  'phoneVerification.phoneLabel': 'Numero di telefono',
+  'phoneVerification.phonePlaceholder': '+1 415 555 2671',
+  'phoneVerification.phoneHelp':
+    'Inserisci il prefisso internazionale del tuo paese (ad esempio +1).',
+  'phoneVerification.currentPasswordLabel': 'Password attuale',
+  'phoneVerification.twoFactorCodeLabel': 'Codice a due fattori',
+  'phoneVerification.sendCode': 'Invia il codice',
+  'phoneVerification.sending': 'Invio in corso...',
+  'phoneVerification.codeSentTo': 'Inserisci il codice di verifica inviato a {{phone}}.',
+  'phoneVerification.codeLabel': 'codice di verifica',
+  'phoneVerification.codePlaceholder': '123456',
+  'phoneVerification.confirmCode': 'Verifica il codice',
+  'phoneVerification.verifying': 'Verifica in corso...',
+  'phoneVerification.resendCode': 'Reinvia il codice',
+  'phoneVerification.resendIn': 'Reinvia tra {{seconds}} s',
+  'phoneVerification.back': 'Indietro',
+  'phoneVerification.cancel': 'Cancellare',
+  'phoneVerification.phoneRequired': 'Inserisci il tuo numero di telefono.',
+  'phoneVerification.passwordRequired': 'Inserisci la tua password attuale.',
+  'phoneVerification.twoFactorRequired': 'Inserisci il tuo codice di autenticazione a due fattori.',
+  'phoneVerification.codeRequired': 'Inserisci il codice di verifica.',
+  'phoneVerification.requestFailed': 'Impossibile inviare il codice di verifica.',
+  'phoneVerification.confirmFailed': 'Impossibile verificare il codice.',
+}

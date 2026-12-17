@@ -3,21 +3,44 @@ import { randomUUID } from 'node:crypto'
 import { getAnalytics, getLogger } from '@molecule/api-bond'
 import {
   create,
+  type DatabasePool,
   deleteById,
   deleteMany,
   findById,
   findMany,
   findOne,
+  getActiveTransaction,
+  getPool,
+  hasPool,
+  query,
   updateById,
+  type WhereCondition,
+  withTransaction,
 } from '@molecule/api-database'
-const logger = getLogger()
-const analytics = getAnalytics()
+
 import { resource } from './resource.js'
 import { addDeviceRevokedListener, deviceRevoked } from './revocation.js'
-import type { DeviceService, DeviceServiceOptions } from './types.js'
+import type { BuiltDeviceService, DeviceServiceOptions } from './types.js'
+
+const logger = getLogger()
+const analytics = getAnalytics()
 
 const { tableName } = resource
 const DEFAULT_MAX_DEVICE_NAME_LENGTH = 255
+const ADVISORY_LOCK_SAVEPOINT = 'mol_dev_lock'
+
+/**
+ * In-process per-user promise chain serializing device creation, eviction, and
+ * bulk revocation for the same `userId`. Idle entries are removed once drained.
+ */
+const userDeviceLocks = new Map<string, Promise<void>>()
+
+/**
+ * Pools already probed and confirmed not to support PostgreSQL's
+ * `pg_advisory_xact_lock`, so non-Postgres engines (SQLite, MySQL, mocks)
+ * only pay the savepoint probe once per pool instance.
+ */
+const poolsWithoutAdvisoryLock = new WeakSet<DatabasePool>()
 
 /**
  * Shared options applied to the default {@link deviceService} singleton via
@@ -26,16 +49,96 @@ const DEFAULT_MAX_DEVICE_NAME_LENGTH = 255
 let defaultServiceOptions: DeviceServiceOptions = {}
 
 /**
- * Configures options (such as `maxDevicesPerUser`, `beforeCreateSession`, or
- * `onDevicesEvicted`) for the default {@link deviceService} singleton.
+ * Serializes async work for a single `userId` within the current process so
+ * concurrent sign-ins cannot race past `maxDevicesPerUser` even on stores
+ * without cross-process advisory locks (SQLite, mock stores).
  *
- * Prefer this or {@link createDeviceService} over spreading `deviceService` and
- * overriding only `createOrUpdate`: auth sign-in uses `createSession`, so a
- * partial spread override of `createOrUpdate` alone will not run on login.
- *
- * @param options - Options to merge into the default device service.
+ * @param userId - Owning user id to serialize on.
+ * @param fn - Critical section to run exclusively for `userId`.
+ * @returns The resolved value of `fn`.
  */
-export function configureDeviceService(options: DeviceServiceOptions): void {
+async function withUserDeviceLock<T>(userId: string, fn: () => Promise<T>): Promise<T> {
+  const previous = userDeviceLocks.get(userId) ?? Promise.resolve()
+  let release!: () => void
+  const current = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const tail = previous.then(() => current)
+  userDeviceLocks.set(userId, tail)
+
+  await previous
+  try {
+    return await fn()
+  } finally {
+    release()
+    if (userDeviceLocks.get(userId) === tail) {
+      userDeviceLocks.delete(userId)
+    }
+  }
+}
+
+/**
+ * Determines whether the operation should run inside an interactive database
+ * transaction via `withTransaction`.
+ *
+ * @param opts - Active device service options.
+ * @returns `true` when transactions are enabled and supported by the bonded pool
+ *   (or a transaction is already active).
+ */
+function canUseTransaction(opts: DeviceServiceOptions): boolean {
+  if (opts.transaction === false) return false
+  if (getActiveTransaction()) return true
+  return hasPool() && typeof getPool().transaction === 'function'
+}
+
+/**
+ * Best-effort acquires a PostgreSQL transaction-scoped advisory lock keyed on
+ * `molecule:device:<userId>`. Wrapped in a SQL `SAVEPOINT` so engines without
+ * `pg_advisory_xact_lock` (SQLite, MySQL) roll back only the probe without
+ * aborting the enclosing transaction, and are cached in a `WeakSet` so the
+ * probe runs at most once per pool.
+ *
+ * @param userId - Owning user id whose device mutations should be serialized.
+ */
+async function tryAcquireAdvisoryLock(userId: string): Promise<void> {
+  if (!hasPool()) return
+  const pool = getPool()
+  if (poolsWithoutAdvisoryLock.has(pool)) return
+  if (typeof pool.query !== 'function') {
+    poolsWithoutAdvisoryLock.add(pool)
+    return
+  }
+
+  let savepointCreated = false
+  try {
+    await query(`SAVEPOINT ${ADVISORY_LOCK_SAVEPOINT}`)
+    savepointCreated = true
+    await query('SELECT pg_advisory_xact_lock(hashtext($1))', [`molecule:device:${userId}`])
+    await query(`RELEASE SAVEPOINT ${ADVISORY_LOCK_SAVEPOINT}`)
+  } catch (error) {
+    if (savepointCreated) {
+      try {
+        await query(`ROLLBACK TO SAVEPOINT ${ADVISORY_LOCK_SAVEPOINT}`)
+        await query(`RELEASE SAVEPOINT ${ADVISORY_LOCK_SAVEPOINT}`)
+      } catch (_error) {
+        // Best-effort savepoint cleanup when the connection or engine cannot roll back the probe.
+      }
+    }
+    const message = error instanceof Error ? error.message : String(error)
+    const isTransient = /timeout|deadlock|connection|terminated|closed|reset|ECONN/i.test(message)
+    if (!isTransient) {
+      poolsWithoutAdvisoryLock.add(pool)
+    }
+  }
+}
+
+/**
+ * Validates numeric bounds on {@link DeviceServiceOptions}.
+ *
+ * @param options - Options to validate.
+ * @throws {RangeError} When `maxDevicesPerUser` or `maxDeviceNameLength` is not a positive safe integer.
+ */
+function validateDeviceServiceOptions(options: DeviceServiceOptions): void {
   if (
     options.maxDevicesPerUser !== undefined &&
     (!Number.isSafeInteger(options.maxDevicesPerUser) || options.maxDevicesPerUser < 1)
@@ -48,22 +151,41 @@ export function configureDeviceService(options: DeviceServiceOptions): void {
   ) {
     throw new RangeError('maxDeviceNameLength must be a positive safe integer')
   }
+}
+
+/**
+ * Configures options (such as `maxDevicesPerUser`, `alwaysCreate`, `transaction`,
+ * `advisoryLock`, `beforeCreateSession`, or `onDevicesEvicted`) for the default
+ * {@link deviceService} singleton.
+ *
+ * Prefer this or {@link createDeviceService} over spreading `deviceService` and
+ * overriding only `createOrUpdate`: auth sign-in uses `createSession`, so a
+ * partial spread override of `createOrUpdate` alone will not run on login.
+ *
+ * @param options - Options to merge into the default device service.
+ */
+export function configureDeviceService(options: DeviceServiceOptions): void {
+  validateDeviceServiceOptions(options)
   defaultServiceOptions = { ...defaultServiceOptions, ...options }
 }
 
 /**
- * Builds a {@link DeviceService} backed by `@molecule/api-database`, optionally
- * enforcing per-user device caps and session creation / eviction hooks.
+ * Builds a {@link BuiltDeviceService} backed by `@molecule/api-database`,
+ * optionally enforcing per-user device caps, transactional locking, and session
+ * creation / eviction hooks.
  *
  * @param optionsOrGetter - Static options or a getter returning live options.
- * @returns A {@link DeviceService} implementation.
+ * @returns A {@link BuiltDeviceService} implementation.
  */
 function buildDeviceService(
   optionsOrGetter: DeviceServiceOptions | (() => DeviceServiceOptions),
-): DeviceService {
+): BuiltDeviceService {
   const getOptions = typeof optionsOrGetter === 'function' ? optionsOrGetter : () => optionsOrGetter
 
-  const evictOverflow = async (userId: string, maxDevicesPerUser: number): Promise<void> => {
+  const evictOverflowRows = async (
+    userId: string,
+    maxDevicesPerUser: number,
+  ): Promise<string[]> => {
     const existing = await findMany<{ id: string }>(tableName, {
       where: [{ field: 'userId', operator: '=', value: userId }],
       orderBy: [
@@ -73,30 +195,24 @@ function buildDeviceService(
       ],
     })
     const overflow = existing.length - (maxDevicesPerUser - 1)
-    if (overflow <= 0) return
+    if (overflow <= 0) return []
     const evictedIds: string[] = []
     for (const row of existing.slice(0, overflow)) {
       await deleteById(tableName, row.id)
-      deviceRevoked(row.id)
       evictedIds.push(row.id)
     }
-    const { onDevicesEvicted } = getOptions()
-    if (onDevicesEvicted && evictedIds.length > 0) {
-      try {
-        await onDevicesEvicted(userId, evictedIds)
-      } catch (error) {
-        logger.error(error)
-      }
-    }
+    return evictedIds
   }
 
-  const insertDeviceRow = async (userId: string, rawDeviceName: string): Promise<string> => {
-    const opts = getOptions()
-    const maxLen = opts.maxDeviceNameLength ?? DEFAULT_MAX_DEVICE_NAME_LENGTH
-    const deviceName = rawDeviceName.slice(0, maxLen)
-    if (opts.maxDevicesPerUser !== undefined) {
-      await evictOverflow(userId, opts.maxDevicesPerUser)
-    }
+  const insertDeviceRowInTx = async (
+    userId: string,
+    deviceName: string,
+    opts: DeviceServiceOptions,
+  ): Promise<{ deviceId: string; evictedIds: string[] }> => {
+    const evictedIds =
+      opts.maxDevicesPerUser !== undefined
+        ? await evictOverflowRows(userId, opts.maxDevicesPerUser)
+        : []
     const deviceId = randomUUID()
     const now = new Date().toISOString()
 
@@ -108,64 +224,154 @@ function buildDeviceService(
       name: deviceName,
     })
 
+    return { deviceId, evictedIds }
+  }
+
+  const notifySessionCreated = async (
+    userId: string,
+    deviceId: string,
+    evictedIds: string[],
+  ): Promise<void> => {
+    for (const id of evictedIds) {
+      deviceRevoked(id)
+    }
+    const { onDevicesEvicted } = getOptions()
+    if (onDevicesEvicted && evictedIds.length > 0) {
+      try {
+        await onDevicesEvicted(userId, evictedIds)
+      } catch (error) {
+        logger.error(error)
+      }
+    }
     analytics
       .track({ name: 'device.registered', userId, properties: { deviceId } })
       .catch((error) => {
         logger.debug('device.registered analytics track failed', { error, userId, deviceId })
       })
-    return deviceId
   }
 
-  return {
+  const runCreateSession = async (userId: string, deviceName: string): Promise<string | null> => {
+    const opts = getOptions()
+    const maxLen = opts.maxDeviceNameLength ?? DEFAULT_MAX_DEVICE_NAME_LENGTH
+    const safeName = deviceName.slice(0, maxLen)
+    let beforeHookError: { error: unknown } | undefined
+    try {
+      const outcome = await withUserDeviceLock(userId, async () => {
+        const useTx = canUseTransaction(opts)
+        const run = async (): Promise<{ deviceId: string; evictedIds: string[] }> => {
+          if (useTx && opts.advisoryLock !== false) {
+            await tryAcquireAdvisoryLock(userId)
+          }
+          if (opts.beforeCreateSession) {
+            try {
+              await opts.beforeCreateSession(userId, safeName)
+            } catch (error) {
+              beforeHookError = { error }
+              throw error
+            }
+          }
+          return insertDeviceRowInTx(userId, safeName, opts)
+        }
+        return useTx ? withTransaction(run) : run()
+      })
+
+      await notifySessionCreated(userId, outcome.deviceId, outcome.evictedIds)
+      return outcome.deviceId
+    } catch (error) {
+      if (beforeHookError) {
+        throw error
+      }
+      logger.error(error)
+      return null
+    }
+  }
+
+  const deleteMatchingReturningIds = async (
+    userId: string,
+    where: WhereCondition[],
+  ): Promise<string[]> => {
+    const opts = getOptions()
+    try {
+      const deletedIds = await withUserDeviceLock(userId, async () => {
+        const useTx = canUseTransaction(opts)
+        const run = async (): Promise<string[]> => {
+          if (useTx && opts.advisoryLock !== false) {
+            await tryAcquireAdvisoryLock(userId)
+          }
+          const rows = await findMany<{ id: string }>(tableName, { where })
+          const ids = Array.isArray(rows) ? rows.map((row) => row.id) : []
+          await deleteMany(tableName, where)
+          return ids
+        }
+        return useTx ? withTransaction(run) : run()
+      })
+      deviceRevoked(null)
+      return deletedIds
+    } catch (error) {
+      logger.error(error)
+      return []
+    }
+  }
+
+  const service: BuiltDeviceService = {
     async createOrUpdate(userId: string, deviceName: string): Promise<string | null> {
       const opts = getOptions()
+      if (opts.alwaysCreate) {
+        return runCreateSession(userId, deviceName)
+      }
       const maxLen = opts.maxDeviceNameLength ?? DEFAULT_MAX_DEVICE_NAME_LENGTH
       const safeName = deviceName.slice(0, maxLen)
-      let existingDevice: { id: string } | null
+      let beforeHookError: { error: unknown } | undefined
       try {
-        existingDevice = await findOne<{ id: string }>(tableName, [
-          { field: 'userId', operator: '=', value: userId },
-          { field: 'name', operator: '=', value: safeName },
-        ])
-      } catch (error) {
-        logger.error(error)
-        return null
-      }
+        const outcome = await withUserDeviceLock(userId, async () => {
+          const useTx = canUseTransaction(opts)
+          const run = async (): Promise<{
+            deviceId: string
+            created: boolean
+            evictedIds: string[]
+          }> => {
+            if (useTx && opts.advisoryLock !== false) {
+              await tryAcquireAdvisoryLock(userId)
+            }
+            const existingDevice = await findOne<{ id: string }>(tableName, [
+              { field: 'userId', operator: '=', value: userId },
+              { field: 'name', operator: '=', value: safeName },
+            ])
+            if (existingDevice) {
+              await updateById(tableName, existingDevice.id, {
+                updatedAt: new Date().toISOString(),
+              })
+              return { deviceId: existingDevice.id, created: false, evictedIds: [] }
+            }
+            if (opts.beforeCreateSession) {
+              try {
+                await opts.beforeCreateSession(userId, safeName)
+              } catch (error) {
+                beforeHookError = { error }
+                throw error
+              }
+            }
+            const { deviceId, evictedIds } = await insertDeviceRowInTx(userId, safeName, opts)
+            return { deviceId, created: true, evictedIds }
+          }
+          return useTx ? withTransaction(run) : run()
+        })
 
-      if (existingDevice) {
-        try {
-          await updateById(tableName, existingDevice.id, { updatedAt: new Date().toISOString() })
-          return existingDevice.id
-        } catch (error) {
-          logger.error(error)
-          return null
+        if (outcome.created) {
+          await notifySessionCreated(userId, outcome.deviceId, outcome.evictedIds)
         }
-      }
-
-      if (opts.beforeCreateSession) {
-        await opts.beforeCreateSession(userId, safeName)
-      }
-      try {
-        return await insertDeviceRow(userId, safeName)
+        return outcome.deviceId
       } catch (error) {
+        if (beforeHookError) {
+          throw error
+        }
         logger.error(error)
         return null
       }
     },
 
     async createSession(userId: string, deviceName: string): Promise<string | null> {
-      const opts = getOptions()
-      const maxLen = opts.maxDeviceNameLength ?? DEFAULT_MAX_DEVICE_NAME_LENGTH
-      const safeName = deviceName.slice(0, maxLen)
-      if (opts.beforeCreateSession) {
-        await opts.beforeCreateSession(userId, safeName)
-      }
-      try {
-        return await insertDeviceRow(userId, safeName)
-      } catch (error) {
-        logger.error(error)
-        return null
-      }
+      return runCreateSession(userId, deviceName)
     },
 
     async updateLastSeen(deviceId: string): Promise<void> {
@@ -194,24 +400,25 @@ function buildDeviceService(
     },
 
     async deleteByUserId(userId: string): Promise<void> {
-      try {
-        await deleteMany(tableName, [{ field: 'userId', operator: '=', value: userId }])
-        deviceRevoked(null)
-      } catch (error) {
-        logger.error(error)
-      }
+      await service.deleteByUserIdReturningIds(userId)
     },
 
     async deleteOthersByUserId(userId: string, keepDeviceId: string): Promise<void> {
-      try {
-        await deleteMany(tableName, [
-          { field: 'userId', operator: '=', value: userId },
-          { field: 'id', operator: '!=', value: keepDeviceId },
-        ])
-        deviceRevoked(null)
-      } catch (error) {
-        logger.error(error)
-      }
+      await service.deleteOthersByUserIdReturningIds(userId, keepDeviceId)
+    },
+
+    async deleteByUserIdReturningIds(userId: string): Promise<string[]> {
+      return deleteMatchingReturningIds(userId, [{ field: 'userId', operator: '=', value: userId }])
+    },
+
+    async deleteOthersByUserIdReturningIds(
+      userId: string,
+      keepDeviceId: string,
+    ): Promise<string[]> {
+      return deleteMatchingReturningIds(userId, [
+        { field: 'userId', operator: '=', value: userId },
+        { field: 'id', operator: '!=', value: keepDeviceId },
+      ])
     },
 
     onRevoked(listener: (deviceId: string | null) => void): () => void {
@@ -237,35 +444,27 @@ function buildDeviceService(
       }
     },
   }
+
+  return service
 }
 
 /**
- * Creates a standalone {@link DeviceService} configured with the given options
- * (for example, `maxDevicesPerUser`, `beforeCreateSession`, or `onDevicesEvicted`).
+ * Creates a standalone {@link BuiltDeviceService} configured with the given
+ * options (for example, `maxDevicesPerUser`, `alwaysCreate`, `transaction`,
+ * `advisoryLock`, `beforeCreateSession`, or `onDevicesEvicted`).
  *
  * @param options - Per-instance device service configuration.
- * @returns A configured {@link DeviceService}.
+ * @returns A configured {@link BuiltDeviceService}.
  */
-export function createDeviceService(options: DeviceServiceOptions = {}): DeviceService {
-  if (
-    options.maxDevicesPerUser !== undefined &&
-    (!Number.isSafeInteger(options.maxDevicesPerUser) || options.maxDevicesPerUser < 1)
-  ) {
-    throw new RangeError('maxDevicesPerUser must be a positive safe integer')
-  }
-  if (
-    options.maxDeviceNameLength !== undefined &&
-    (!Number.isSafeInteger(options.maxDeviceNameLength) || options.maxDeviceNameLength < 1)
-  ) {
-    throw new RangeError('maxDeviceNameLength must be a positive safe integer')
-  }
+export function createDeviceService(options: DeviceServiceOptions = {}): BuiltDeviceService {
+  validateDeviceServiceOptions(options)
   return buildDeviceService(options)
 }
 
 /**
- * DeviceService implementation for the bond system.
+ * Default {@link BuiltDeviceService} implementation for the bond system.
  *
  * Provides device CRUD operations that other resources
  * can use through `get('device')` / `require('device')`.
  */
-export const deviceService: DeviceService = buildDeviceService(() => defaultServiceOptions)
+export const deviceService: BuiltDeviceService = buildDeviceService(() => defaultServiceOptions)

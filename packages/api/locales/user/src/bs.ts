@@ -87,4 +87,6 @@ export const bs: UserTranslations = {
     'Korisničko ime i e-mail pripadaju dvama različitim postojećim računima.',
   'user.error.oauthEmailCollision':
     'Već postoji račun za ovu e-mail adresu. Molimo vas da se prijavite koristeći originalnu metodu, a zatim povežete ovog provajdera iz postavki računa.',
+  'user.error.passwordPolicy': 'Lozinka ne ispunjava sigurnosne zahtjeve.',
+  'user.error.tooManyAttempts': 'Previše neuspjelih pokušaja. Pokušajte ponovo kasnije.',
 }

@@ -152,14 +152,45 @@
     controlledTiers !== undefined ? controlledTiers : fetchedTiers,
   )
 
-  // What can be bought: a price the server lists with a price id, on a tier the user is not on.
-  const forSale = $derived(
-    tiers
-      .filter((tier) => tier.planKey !== planKey)
-      .flatMap((tier): Array<{ tier: Tier; price: TierPrice; priceId: string }> =>
-        tier.prices.flatMap((price) =>
-          price.stripePriceId ? [{ tier, price, priceId: price.stripePriceId }] : [],
-        ),
+  const currentTier = $derived(
+    planKey !== null ? tiers.find((tier) => tier.planKey === planKey) : undefined,
+  )
+
+  // Offers shown in the upgrade / change-plan modal:
+  // - Any non-free tier the user is not currently on, AND
+  // - The current paid tier when `autoRenews` is false (manual renewal).
+  const modalOffers = $derived(
+    tiers.flatMap((tier) => {
+      const isCurrent = planKey !== null && tier.planKey === planKey
+      const isFreeTier = tier.planKey === 'free' || (tier.prices.length === 0 && !tier.unavailable)
+      if (isFreeTier) return []
+      if (isCurrent && (isFree || autoRenews)) return []
+      return tier.prices.flatMap((price) => {
+        const canCheckout = Boolean(!tier.unavailable && (price.stripePriceId || onSelectTier))
+        if (!canCheckout && !tier.unavailable) return []
+        return [
+          {
+            tier,
+            price,
+            priceId: price.stripePriceId ?? `${tier.planKey}-${price.interval}`,
+            isCurrent,
+            canCheckout,
+          },
+        ]
+      })
+    }),
+  )
+  const hasBuyableOffers = $derived(modalOffers.some((offer) => offer.canCheckout))
+  const hasOtherBuyableOffers = $derived(
+    modalOffers.some((offer) => !offer.isCurrent && offer.canCheckout),
+  )
+  const hasUnavailablePaidTiers = $derived(
+    !hasBuyableOffers &&
+      tiers.some(
+        (tier) =>
+          tier.unavailable &&
+          tier.planKey !== 'free' &&
+          (tier.planKey !== planKey || (!isFree && !autoRenews)),
       ),
   )
 
@@ -274,34 +305,71 @@
   </h3>
 
   {#if layout === 'summary'}
-    <Flex align="center" justify="between">
-      <!-- The plan line waits for the server: there is no plan name to guess. -->
-      {#if plan}
-        <span class={cm.textSize('sm')}
-          >{t('settings.plan', undefined, { defaultValue: 'Plan: ' })}<strong>{plan}</strong></span
-        >
-      {:else}
-        <span></span>
-      {/if}
-      {#if isFree}
-        {#if forSale.length > 0}
-          <Button variant="outline" size="sm" onClick={() => (showUpgrade = true)}>
-            {t('settings.upgrade', undefined, { defaultValue: 'Upgrade' })}
-          </Button>
+    <div class={cm.stack(1)}>
+      <Flex align="center" justify="between" gap="sm">
+        <!-- The plan line waits for the server: there is no plan name to guess. -->
+        {#if plan}
+          <span class={cm.textSize('sm')}
+            >{t('settings.plan', undefined, { defaultValue: 'Plan: ' })}<strong>{plan}</strong
+            ></span
+          >
+        {:else}
+          <span></span>
         {/if}
-      {:else}
-        <ConfirmButton
-          variant="outline"
-          size="sm"
-          label={t('settings.billing.cancel', undefined, { defaultValue: 'Cancel' })}
-          confirmLabel={t('settings.billing.cancelConfirm', undefined, {
-            defaultValue: 'Cancel your subscription?',
-          })}
-          onConfirm={handleCancelSubscription}
-          data-mol-id="billing-cancel-subscription"
-        />
+        {#if isFree}
+          {#if hasBuyableOffers}
+            <Button variant="outline" size="sm" onClick={() => (showUpgrade = true)}>
+              {t('settings.upgrade', undefined, { defaultValue: 'Upgrade' })}
+            </Button>
+          {:else if hasUnavailablePaidTiers}
+            <Button variant="outline" size="sm" disabled data-mol-id="billing-unavailable">
+              {t('settings.billing.unavailable', undefined, { defaultValue: 'Unavailable' })}
+            </Button>
+          {/if}
+        {:else}
+          <Flex align="center" gap="xs">
+            {#if hasBuyableOffers}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => (showUpgrade = true)}
+                data-mol-id="billing-change-plan"
+              >
+                {hasOtherBuyableOffers
+                  ? t('settings.billing.changePlan', undefined, {
+                      defaultValue: 'Change plan',
+                    })
+                  : t('settings.billing.renew', undefined, { defaultValue: 'Renew' })}
+              </Button>
+            {:else if !autoRenews && hasUnavailablePaidTiers}
+              <Button variant="outline" size="sm" disabled data-mol-id="billing-unavailable">
+                {t('settings.billing.unavailable', undefined, { defaultValue: 'Unavailable' })}
+              </Button>
+            {/if}
+            {#if autoRenews}
+              <ConfirmButton
+                variant="outline"
+                size="sm"
+                label={t('settings.billing.cancel', undefined, { defaultValue: 'Cancel' })}
+                confirmLabel={t('settings.billing.cancelConfirm', undefined, {
+                  defaultValue: 'Cancel your subscription?',
+                })}
+                onConfirm={handleCancelSubscription}
+                data-mol-id="billing-cancel-subscription"
+              />
+            {/if}
+          </Flex>
+        {/if}
+      </Flex>
+      {#if currentTier?.statusNote}
+        <p
+          data-mol-id={`tier-status-${currentTier.planKey}`}
+          class={cm.cn(cm.textSize('xs'), cm.textMuted)}
+        >
+          {currentTier.statusNote}
+        </p>
       {/if}
-    </Flex>
+    </div>
   {/if}
 
   {#if layout === 'cards'}
@@ -462,7 +530,7 @@
   {/if}
 </section>
 
-{#if layout === 'summary'}
+{#if layout === 'summary' || layout === 'custom'}
   <Modal
     open={showUpgrade}
     onClose={() => (showUpgrade = false)}
@@ -476,25 +544,93 @@
       </Alert>
     {/if}
     <ul class={cm.stack(3)}>
-      {#each forSale as entry (entry.tier.planKey + '-' + entry.priceId)}
-        <li class={cm.sp('p', 4)}>
-          <Flex align="center" justify="between">
+      {#each modalOffers as { tier, price, priceId, isCurrent, canCheckout } (`${tier.planKey}-${priceId}`)}
+        <li
+          class={cm.cn(cm.sp('p', 4), cm.stack(2))}
+          data-mol-id={`tier-modal-option-${tier.planKey}`}
+        >
+          <Flex align="center" justify="between" gap="sm">
             <div>
-              <p class={cm.fontWeight('semibold')}>
-                {entry.tier.name} ({entry.price.interval})
+              <Flex align="center" gap="xs">
+                <p class={cm.fontWeight('semibold')}>
+                  {tier.name} ({price.interval})
+                </p>
+                {#if isCurrent}
+                  <Badge color="primary" size="sm" data-mol-id="tier-current">
+                    {t('settings.billing.current', undefined, { defaultValue: 'Current' })}
+                  </Badge>
+                {/if}
+              </Flex>
+              <p
+                data-mol-id={`tier-price-${tier.planKey}`}
+                class={cm.cn(cm.textSize('xs'), cm.textMuted)}
+              >
+                {price.priceLabel}
               </p>
-              <p class={cm.cn(cm.textSize('xs'), cm.textMuted)}>{entry.price.priceLabel}</p>
             </div>
-            <Button
-              size="sm"
-              loading={upgradeLoading === entry.priceId}
-              onClick={() => void handleStartCheckout(entry.priceId, entry.tier, entry.price)}
-            >
-              {t('settings.billing.subscribe', undefined, {
-                defaultValue: 'Subscribe',
-              })}
-            </Button>
+            {#if canCheckout}
+              <Button
+                size="sm"
+                loading={upgradeLoading === priceId}
+                onClick={() => void handleStartCheckout(price.stripePriceId ?? '', tier, price)}
+                data-mol-id={`tier-modal-action-${tier.planKey}`}
+              >
+                {tier.actionLabel ??
+                  (isCurrent
+                    ? t('settings.billing.renew', undefined, { defaultValue: 'Renew' })
+                    : t('settings.billing.subscribe', undefined, {
+                        defaultValue: 'Subscribe',
+                      }))}
+              </Button>
+            {:else}
+              <Button
+                variant="outline"
+                size="sm"
+                disabled
+                data-mol-id={`tier-modal-action-${tier.planKey}`}
+              >
+                {tier.actionLabel ??
+                  t('settings.billing.unavailable', undefined, {
+                    defaultValue: 'Unavailable',
+                  })}
+              </Button>
+            {/if}
           </Flex>
+          {#if tier.description}
+            <p class={cm.cn(cm.textSize('xs'), cm.textMuted)}>
+              {tier.description}
+            </p>
+          {/if}
+          {#if tier.features && tier.features.length > 0}
+            <ul class={cm.stack(1)}>
+              {#each tier.features as feature (typeof feature === 'string' ? feature : feature.label)}
+                {@const label = typeof feature === 'string' ? feature : feature.label}
+                {@const included = typeof feature === 'string' ? true : feature.included !== false}
+                <li data-included={included ? 'true' : 'false'}>
+                  <span
+                    aria-label={included
+                      ? undefined
+                      : t(
+                          'settings.billing.featureNotIncluded',
+                          { feature: label },
+                          { defaultValue: 'Not included: {{feature}}' },
+                        )}
+                    class={cm.cn(cm.textSize('xs'), included ? cm.textMuted : cm.textSubtle)}
+                  >
+                    {included ? label : `− ${label}`}
+                  </span>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+          {#if tier.statusNote}
+            <p
+              data-mol-id={`tier-status-${tier.planKey}`}
+              class={cm.cn(cm.textSize('xs'), cm.textMuted)}
+            >
+              {tier.statusNote}
+            </p>
+          {/if}
         </li>
       {/each}
     </ul>

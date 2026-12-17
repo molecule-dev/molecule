@@ -80,4 +80,7 @@ export const de: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Widerruf {{name}}',
   'settings.twoFactorCodeRequired': 'Geben Sie Ihren Authentifizierungscode ein.',
   'settings.twoFactorOpenAuthenticator': 'In der Authentifizierungs-App öffnen',
+  'settings.billing.changePlan': 'Planänderung',
+  'settings.twoFactorRegenerate': 'Neu generieren',
+  'settings.twoFactorRegenerateTitle': 'Neu generieren: Wiederherstellungscodes',
 }

@@ -88,4 +88,6 @@ export const az: UserTranslations = {
     'İstifadəçi adı və e-poçt iki fərqli mövcud hesaba məxsusdur.',
   'user.error.oauthEmailCollision':
     'Bu e-poçt üçün artıq hesab mövcuddur. Zəhmət olmasa, orijinal metodunuzla daxil olun, sonra bu provayderi hesab parametrlərinizdən əlaqələndirin.',
+  'user.error.passwordPolicy': 'Şifrə təhlükəsizlik tələblərinə cavab vermir.',
+  'user.error.tooManyAttempts': 'Həddindən artıq uğursuz cəhd. Daha sonra yenidən cəhd edin.',
 }

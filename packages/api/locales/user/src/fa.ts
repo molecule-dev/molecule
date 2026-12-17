@@ -87,4 +87,6 @@ export const fa: UserTranslations = {
   'user.error.usernameEmailConflict': 'نام کاربری و ایمیل متعلق به دو حساب کاربری مختلف هستند.',
   'user.error.oauthEmailCollision':
     'یک حساب کاربری از قبل برای این ایمیل وجود دارد. لطفاً با روش اصلی خود وارد شوید، سپس این ارائه دهنده را از تنظیمات حساب خود پیوند دهید.',
+  'user.error.passwordPolicy': 'رمز عبور الزامات امنیتی را برآورده نمی‌کند.',
+  'user.error.tooManyAttempts': 'تلاش‌های ناموفق زیادی انجام شده. بعداً دوباره امتحان کنید.',
 }

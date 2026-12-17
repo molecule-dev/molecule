@@ -90,4 +90,6 @@ export const af: UserTranslations = {
     'Die gebruikersnaam en die e-posadres behoort aan twee verskillende bestaande rekeninge.',
   'user.error.oauthEmailCollision':
     "'n Rekening bestaan reeds vir hierdie e-posadres. Meld asseblief aan met jou oorspronklike metode en koppel dan hierdie verskaffer vanaf jou rekeninginstellings.",
+  'user.error.passwordPolicy': 'Wagwoord voldoen nie aan sekuriteitsvereistes nie.',
+  'user.error.tooManyAttempts': 'Te veel mislukte pogings. Probeer later weer.',
 }

@@ -9,7 +9,9 @@ import {
   getAuthCookieOptions,
   invalidateAllDeviceExistsCache,
 } from '../authorization.js'
+import { resolveUserResourceHooks } from '../hooks.js'
 import type * as types from '../types.js'
+import { notifySessionsRevoked, revokeUserDevices } from '../utilities/sessionRevocation.js'
 
 const analytics = getAnalytics()
 const logger = getLogger()
@@ -35,7 +37,12 @@ const logger = getLogger()
  * @param resource.schema - Optional. Ignored — deletion does not validate props.
  * @returns A request handler that responds with `{ statusCode: 200, body: { props: { id } } }` on success.
  */
-export const del = ({ name: _name, tableName, schema: _schema }: types.HandlerResource) => {
+export const del = ({
+  name: _name,
+  tableName,
+  schema: _schema,
+  hooks: resourceHooks,
+}: types.HandlerResource) => {
   return async (req: MoleculeRequest, res?: MoleculeResponse) => {
     try {
       const id = req.params.id as string
@@ -59,12 +66,20 @@ export const del = ({ name: _name, tableName, schema: _schema }: types.HandlerRe
       // device-exists cache so any in-flight token for a just-deleted device is
       // rejected on its very next request (immediate in-process revocation).
       // Evicted even if the bond call fails: the user row is already gone.
+      let revokedDeviceIds: string[] | null = null
       try {
-        await get<{ deleteByUserId(userId: string): Promise<void> }>('device')?.deleteByUserId(id)
+        revokedDeviceIds = await revokeUserDevices(id)
       } catch (err) {
         logger.warn('Failed to delete user devices', { userId: id, error: err })
       }
       invalidateAllDeviceExistsCache()
+
+      const hooks = resolveUserResourceHooks(resourceHooks)
+      await notifySessionsRevoked(hooks, {
+        userId: id,
+        deviceIds: revokedDeviceIds,
+        reason: 'account_deleted',
+      })
 
       // Delete payments via bond.
       await Promise.resolve(get<PaymentRecordService>('paymentRecords')?.deleteByUserId(id)).catch(

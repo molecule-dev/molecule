@@ -348,6 +348,13 @@ export interface PasswordResetConfirm {
    * New password.
    */
   password: string
+
+  /**
+   * Time-based one-time password (TOTP) or recovery code.
+   * Accounts with two-factor authentication enabled require a valid TOTP
+   * or recovery code when confirming a password reset.
+   */
+  twoFactorToken?: string
 }
 
 /**

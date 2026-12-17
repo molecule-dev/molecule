@@ -774,6 +774,277 @@ describe('settings panel extensibility', () => {
     await vi.waitFor(() => expect(buttonByName('Downgraded!')).toBeTruthy())
   })
 
+  it('TiersUpgradeSection summary and custom layouts render plan modal with renew, switch, features, statusNote, actionLabel, and unavailable states', async () => {
+    const onSelectTier = vi.fn().mockResolvedValue(undefined)
+    const tiers = [
+      {
+        planKey: 'monthly',
+        name: 'Monthly',
+        prices: [{ stripePriceId: 'price_mo', interval: 'month', priceLabel: '$5/mo' }],
+        features: ['10 GB storage', { label: 'Priority support', included: false }],
+        statusNote: 'Expires Jan 1',
+      },
+      {
+        planKey: 'yearly',
+        name: 'Yearly',
+        description: 'Save 20% billed annually',
+        prices: [{ stripePriceId: 'price_yr', interval: 'year', priceLabel: '$50/yr' }],
+        features: ['10 GB storage', { label: 'Priority support', included: true }],
+        actionLabel: 'Switch to Yearly',
+      },
+    ]
+
+    const CustomOpener = defineComponent({
+      name: 'CustomOpener',
+      setup() {
+        const { openUpgradeModal } = useTiersUpgrade()
+        return () => h('button', { type: 'button', onClick: openUpgradeModal }, 'Open plans')
+      },
+    })
+
+    const mode = ref<'summary' | 'custom' | 'unavailable' | 'unavailable-paid' | 'auto-renew'>(
+      'summary',
+    )
+
+    await mount(() => {
+      if (mode.value === 'summary') {
+        return h(TiersUpgradeSection, {
+          layout: 'summary',
+          tiers,
+          currentPlanKey: 'monthly',
+          currentPlanName: 'Monthly',
+          isFree: false,
+          autoRenews: false,
+          onSelectTier,
+        })
+      }
+      if (mode.value === 'auto-renew') {
+        return h(TiersUpgradeSection, {
+          layout: 'summary',
+          tiers,
+          currentPlanKey: 'monthly',
+          currentPlanName: 'Monthly',
+          isFree: false,
+          autoRenews: true,
+          onSelectTier,
+        })
+      }
+      if (mode.value === 'unavailable-paid') {
+        return h(TiersUpgradeSection, {
+          layout: 'summary',
+          tiers: [
+            {
+              planKey: 'monthly',
+              name: 'Monthly',
+              prices: [{ interval: 'month', priceLabel: '$5/mo' }],
+              unavailable: true,
+            },
+          ],
+          currentPlanKey: 'monthly',
+          currentPlanName: 'Monthly',
+          isFree: false,
+          autoRenews: false,
+        })
+      }
+      if (mode.value === 'custom') {
+        return h(
+          TiersUpgradeSection,
+          {
+            layout: 'custom',
+            tiers,
+            currentPlanKey: 'free',
+            currentPlanName: 'Free',
+            isFree: true,
+            onSelectTier,
+          },
+          () => h(CustomOpener),
+        )
+      }
+      return h(TiersUpgradeSection, {
+        layout: 'summary',
+        tiers: [
+          {
+            planKey: 'pro',
+            name: 'Pro',
+            prices: [{ interval: 'month', priceLabel: '$9' }],
+            unavailable: true,
+          },
+        ],
+        currentPlanKey: 'free',
+        currentPlanName: 'Free',
+        isFree: true,
+      })
+    })
+
+    // Summary row shows current tier statusNote AND Change plan, hiding Cancel because autoRenews is false.
+    expect(document.querySelector('[data-mol-id="tier-status-monthly"]')?.textContent).toBe(
+      'Expires Jan 1',
+    )
+    expect(document.querySelector('[data-mol-id="billing-cancel-subscription"]')).toBeNull()
+    buttonByName('Change plan').click()
+    await nextTick()
+
+    const dialog = find<HTMLElement>('[role="dialog"]')
+    expect(dialog.textContent).toContain('Save 20% billed annually')
+    expect(dialog.querySelector('[aria-label="Not included: Priority support"]')).toBeTruthy()
+    expect(buttonByName('Renew', dialog)).toBeTruthy()
+    expect(buttonByName('Switch to Yearly', dialog)).toBeTruthy()
+
+    buttonByName('Switch to Yearly', dialog).click()
+    await vi.waitFor(() =>
+      expect(onSelectTier).toHaveBeenCalledWith(
+        expect.objectContaining({ planKey: 'yearly' }),
+        expect.objectContaining({ stripePriceId: 'price_yr' }),
+      ),
+    )
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
+
+    // Custom layout can open the modal via useTiersUpgrade().openUpgradeModal().
+    mode.value = 'custom'
+    await nextTick()
+    buttonByName('Open plans').click()
+    await nextTick()
+    const customDialog = find<HTMLElement>('[role="dialog"]')
+    expect(customDialog).toBeTruthy()
+    expect(buttonByName('Switch to Yearly', customDialog)).toBeTruthy()
+
+    // Dev setup with only unavailable paid tiers shows disabled Unavailable button in summary.
+    buttonByName('Close', customDialog).click()
+    await nextTick()
+    mode.value = 'unavailable'
+    await nextTick()
+    const unavail = document.querySelector<HTMLButtonElement>('[data-mol-id="billing-unavailable"]')
+    expect(unavail?.disabled).toBe(true)
+
+    // Non-auto-renewing paid summary with only unavailable paid tiers shows disabled Unavailable button and no Cancel.
+    mode.value = 'unavailable-paid'
+    await nextTick()
+    const paidUnavail = document.querySelector<HTMLButtonElement>(
+      '[data-mol-id="billing-unavailable"]',
+    )
+    expect(paidUnavail?.disabled).toBe(true)
+    expect(document.querySelector('[data-mol-id="billing-cancel-subscription"]')).toBeNull()
+
+    // Auto-renewing paid summary shows BOTH Change plan and Cancel.
+    mode.value = 'auto-renew'
+    await nextTick()
+    expect(buttonByName('Change plan')).toBeTruthy()
+    expect(buttonByName('Cancel')).toBeTruthy()
+  })
+
+  it('TiersUpgradeSection respects uncontrolled GET /api/billing/status autoRenews: false in summary layout', async () => {
+    http.get.mockImplementation(async (url: string) => {
+      if (url === '/api/billing/status') {
+        return { data: { planKey: 'pro', name: 'Pro', isFree: false, autoRenews: false } }
+      }
+      if (url === '/api/billing/tiers') {
+        return {
+          data: {
+            data: [
+              {
+                key: 'pro',
+                name: 'Pro',
+                prices: [{ stripePriceId: 'price_pro', period: 'month', price: '$9/mo' }],
+              },
+            ],
+          },
+        }
+      }
+      return { data: {} }
+    })
+
+    await mount(() => h(TiersUpgradeSection))
+
+    await vi.waitFor(() => expect(buttonByName('Renew')).toBeTruthy())
+    expect(document.querySelector('[data-mol-id="billing-cancel-subscription"]')).toBeNull()
+  })
+
+  it('AuthSection defaults password re-auth on setup/disable, always shows recovery Copy/Download, and supports regenerate', async () => {
+    const onTwoFactorRegenerated = vi.fn()
+    http.post
+      .mockResolvedValueOnce({ data: { secret: 'DEF-SEC' } })
+      .mockResolvedValueOnce({ data: { twoFactorEnabled: true, recoveryCodes: ['AA11-BB22'] } })
+      .mockResolvedValueOnce({ data: { recoveryCodes: ['CC33-DD44', 'EE55-FF66'] } })
+
+    await mount(() =>
+      h(AuthSection, {
+        allowRegenerateRecoveryCodes: true,
+        onTwoFactorRegenerated,
+      }),
+    )
+
+    // Default Enable prompts for current password before setup, then code (no second password).
+    buttonByName('Enable').click()
+    await nextTick()
+    const dialog = find<HTMLElement>('[role="dialog"]')
+    const setupPw = find<HTMLInputElement>('#tf-setup-password', dialog)
+    await enter(setupPw, 'my-pass')
+    await submit(setupPw.closest('form')!)
+
+    await vi.waitFor(() => expect(dialog.querySelector('#tf-token')).toBeTruthy())
+    expect(dialog.querySelector('#tf-password')).toBeNull()
+    const tokenInput = inputByLabel('Authentication code', dialog)
+    await enter(tokenInput, '123456')
+    await submit(tokenInput.closest('form')!)
+
+    // Recovery codes modal always renders Copy & Download even without requireRecoveryAck.
+    await vi.waitFor(() => expect(dialog.textContent).toContain('AA11-BB22'))
+    expect(dialog.querySelector('[data-mol-id="two-factor-recovery-copy"]')).toBeTruthy()
+    expect(dialog.querySelector('[data-mol-id="two-factor-recovery-download"]')).toBeTruthy()
+    buttonByName('Done', dialog).click()
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
+
+    // Regenerate recovery codes requires code + current password by default and shows fresh codes.
+    find<HTMLButtonElement>('[data-mol-id="two-factor-regenerate"]').click()
+    await nextTick()
+    const regenDialog = find<HTMLElement>('[role="dialog"]')
+    await enter(inputByLabel('Authentication code', regenDialog), '654321')
+    const regenPw = find<HTMLInputElement>('#tf-password', regenDialog)
+    await enter(regenPw, 'my-pass')
+    await submit(regenPw.closest('form')!)
+
+    await vi.waitFor(() => expect(regenDialog.textContent).toContain('CC33-DD44'))
+    expect(http.post).toHaveBeenNthCalledWith(3, '/api/users/user-1/verify-two-factor', {
+      action: 'regenerate',
+      token: '654321',
+      password: 'my-pass',
+    })
+    expect(onTwoFactorRegenerated).toHaveBeenCalledWith({
+      recoveryCodes: ['CC33-DD44', 'EE55-FF66'],
+    })
+    buttonByName('Done', regenDialog).click()
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
+    expect(document.querySelector('[data-mol-id="two-factor-regenerate"]')).toBeTruthy()
+    expect(document.querySelector('[data-mol-id="two-factor-disable"]')).toBeTruthy()
+  })
+
+  it('AuthSection supports custom onTwoFactorRegenerate handler with autoSubmitTwoFactorCode', async () => {
+    const onTwoFactorRegenerate = vi.fn().mockResolvedValue({ recoveryCodes: ['GG77-HH88'] })
+    const onTwoFactorRegenerated = vi.fn()
+
+    await mount(() =>
+      h(AuthSection, {
+        twoFactorEnabled: true,
+        requirePasswordForTwoFactorRegenerate: false,
+        autoSubmitTwoFactorCode: true,
+        onTwoFactorRegenerate,
+        onTwoFactorRegenerated,
+      }),
+    )
+
+    find<HTMLButtonElement>('[data-mol-id="two-factor-regenerate"]').click()
+    await nextTick()
+    const dialog = find<HTMLElement>('[role="dialog"]')
+    expect(dialog.querySelector('#tf-password')).toBeNull()
+    await enter(inputByLabel('Authentication code', dialog), '777888')
+
+    await vi.waitFor(() =>
+      expect(onTwoFactorRegenerate).toHaveBeenCalledExactlyOnceWith({ token: '777888' }),
+    )
+    await vi.waitFor(() => expect(dialog.textContent).toContain('GG77-HH88'))
+    expect(onTwoFactorRegenerated).toHaveBeenCalledWith({ recoveryCodes: ['GG77-HH88'] })
+  })
+
   it('AccountSection and LogOutDeleteSection show inline validation errors via noValidate and forward dataMolId', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined)
     const onDelete = vi.fn().mockResolvedValue(undefined)

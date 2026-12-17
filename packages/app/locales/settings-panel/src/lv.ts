@@ -77,4 +77,7 @@ export const lv: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Atsaukt {{name}}',
   'settings.twoFactorCodeRequired': 'Ievadiet savu autentifikācijas kodu.',
   'settings.twoFactorOpenAuthenticator': 'Atvērt autentifikatora lietotnē',
+  'settings.billing.changePlan': 'Mainīt plānu',
+  'settings.twoFactorRegenerate': 'Ģenerēt atkārtoti',
+  'settings.twoFactorRegenerateTitle': 'Ģenerēt atkārtoti: Atkopšanas kodi',
 }

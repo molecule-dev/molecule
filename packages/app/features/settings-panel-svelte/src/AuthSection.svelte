@@ -52,7 +52,9 @@
     requirePasswordForTwoFactor = false,
     requirePasswordForTwoFactorEnable,
     requirePasswordForTwoFactorDisable,
-    requirePasswordForTwoFactorSetup = false,
+    requirePasswordForTwoFactorRegenerate,
+    requirePasswordForTwoFactorSetup = true,
+    allowRegenerateRecoveryCodes,
     autoSubmitTwoFactorCode = false,
     minPasswordLength,
     requireRecoveryAck = false,
@@ -62,7 +64,9 @@
     onTwoFactorSetup,
     onTwoFactorEnable,
     onTwoFactorDisable,
+    onTwoFactorRegenerate,
     onTwoFactorEnabled,
+    onTwoFactorRegenerated,
     dataMolId,
     children,
     className,
@@ -87,7 +91,7 @@
   const twoFactorEnabled = $derived(
     controlledTwoFactorEnabled !== undefined ? controlledTwoFactorEnabled : fetchedTwoFactorEnabled,
   )
-  let tfModal = $state<null | 'enable' | 'disable' | 'recovery'>(null)
+  let tfModal = $state<null | 'enable' | 'disable' | 'regenerate' | 'recovery'>(null)
   let tfSetup = $state<TwoFactorSetup | null>(null)
   let tfToken = $state('')
   let tfPassword = $state('')
@@ -128,11 +132,19 @@
   const needPasswordOnEnable = $derived(
     requirePasswordForTwoFactorEnable ?? requirePasswordForTwoFactor,
   )
-  const needPasswordOnDisable = $derived(
-    requirePasswordForTwoFactorDisable ?? requirePasswordForTwoFactor,
+  const needPasswordOnDisable = $derived(requirePasswordForTwoFactorDisable ?? true)
+  const needPasswordOnRegenerate = $derived(
+    requirePasswordForTwoFactorRegenerate ?? needPasswordOnDisable,
+  )
+  const showRegenerateRecoveryCodes = $derived(
+    allowRegenerateRecoveryCodes ?? Boolean(onTwoFactorRegenerate),
   )
   const needPasswordForActiveModal = $derived(
-    tfModal === 'disable' ? needPasswordOnDisable : needPasswordOnEnable,
+    tfModal === 'disable'
+      ? needPasswordOnDisable
+      : tfModal === 'regenerate'
+        ? needPasswordOnRegenerate
+        : needPasswordOnEnable,
   )
   const qrSrc = $derived(
     tfSetup?.QRImageUrl || (tfSetup?.keyUrl ? buildQrSvgDataUrl(tfSetup.keyUrl) : ''),
@@ -210,8 +222,16 @@
     await requestSetup()
   }
 
-  const submitTf = async (action: 'enable' | 'disable', tokenOverride?: string): Promise<void> => {
-    const needPassword = action === 'disable' ? needPasswordOnDisable : needPasswordOnEnable
+  const submitTf = async (
+    action: 'enable' | 'disable' | 'regenerate',
+    tokenOverride?: string,
+  ): Promise<void> => {
+    const needPassword =
+      action === 'disable'
+        ? needPasswordOnDisable
+        : action === 'regenerate'
+          ? needPasswordOnRegenerate
+          : needPasswordOnEnable
     const token = (tokenOverride ?? tfToken).trim()
     if (!userId || tfLoading) return
     if (!token) {
@@ -241,6 +261,12 @@
           token,
           ...(needPassword ? { password: tfPassword } : {}),
         })
+      } else if (action === 'regenerate' && onTwoFactorRegenerate) {
+        result =
+          (await onTwoFactorRegenerate({
+            token,
+            ...(needPassword ? { password: tfPassword } : {}),
+          })) ?? undefined
       } else {
         const response = await http.post<TwoFactorResult>(
           `/api/users/${userId}/verify-two-factor`,
@@ -252,9 +278,14 @@
         )
         result = response && 'data' in response ? response.data : response
       }
-      fetchedTwoFactorEnabled = action === 'enable'
+      if (action === 'enable' || action === 'disable') {
+        fetchedTwoFactorEnabled = action === 'enable'
+      }
       resetTfState()
-      if (action === 'enable' && Array.isArray(result?.recoveryCodes)) {
+      if (
+        (action === 'enable' || action === 'regenerate') &&
+        Array.isArray(result?.recoveryCodes)
+      ) {
         const codes = [...new Set(result.recoveryCodes.filter((code) => typeof code === 'string'))]
         if (codes.length) {
           recoveryCodes = codes
@@ -270,6 +301,7 @@
       tfLoading = false
     }
     if (action === 'enable') onTwoFactorEnabled?.(result)
+    if (action === 'regenerate') onTwoFactorRegenerated?.(result)
   }
 
   const handleChangePassword = async (e: { preventDefault: () => void }): Promise<void> => {
@@ -371,20 +403,55 @@
               </span>{/if}</span
           >
           {#if twoFactorEnabled}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                tfError = ''
-                tfToken = ''
-                tfPassword = ''
-                lastAutoSubmittedToken = ''
-                tfModal = 'disable'
-              }}
-              data-mol-id="two-factor-disable"
-            >
-              {t('settings.twoFactorDisable', undefined, { defaultValue: 'Disable' })}
-            </Button>
+            {#if showRegenerateRecoveryCodes}
+              <Flex align="center" gap="xs">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    tfError = ''
+                    tfToken = ''
+                    tfPassword = ''
+                    lastAutoSubmittedToken = ''
+                    tfModal = 'regenerate'
+                  }}
+                  data-mol-id="two-factor-regenerate"
+                >
+                  {t('settings.twoFactorRegenerate', undefined, {
+                    defaultValue: 'Regenerate',
+                  })}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    tfError = ''
+                    tfToken = ''
+                    tfPassword = ''
+                    lastAutoSubmittedToken = ''
+                    tfModal = 'disable'
+                  }}
+                  data-mol-id="two-factor-disable"
+                >
+                  {t('settings.twoFactorDisable', undefined, { defaultValue: 'Disable' })}
+                </Button>
+              </Flex>
+            {:else}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  tfError = ''
+                  tfToken = ''
+                  tfPassword = ''
+                  lastAutoSubmittedToken = ''
+                  tfModal = 'disable'
+                }}
+                data-mol-id="two-factor-disable"
+              >
+                {t('settings.twoFactorDisable', undefined, { defaultValue: 'Disable' })}
+              </Button>
+            {/if}
           {:else}
             <Button
               variant="outline"
@@ -483,13 +550,17 @@
         ? t('settings.twoFactorRecoveryCodesTitle', undefined, {
             defaultValue: 'Recovery codes',
           })
-        : tfModal === 'disable'
-          ? t('settings.twoFactorDisableTitle', undefined, {
-              defaultValue: 'Disable two-factor authentication',
+        : tfModal === 'regenerate'
+          ? t('settings.twoFactorRegenerateTitle', undefined, {
+              defaultValue: 'Regenerate recovery codes',
             })
-          : t('settings.twoFactorEnableTitle', undefined, {
-              defaultValue: 'Enable two-factor authentication',
-            })}
+          : tfModal === 'disable'
+            ? t('settings.twoFactorDisableTitle', undefined, {
+                defaultValue: 'Disable two-factor authentication',
+              })
+            : t('settings.twoFactorEnableTitle', undefined, {
+                defaultValue: 'Enable two-factor authentication',
+              })}
     >
       {#if tfError}
         <Alert status="error" className={cm.sp('mb', 4)}>
@@ -585,38 +656,38 @@
               <li><code class={cm.textSize('sm')}>{code}</code></li>
             {/each}
           </ul>
+          <Flex align="center" gap="sm" wrap="wrap">
+            <Button
+              variant="outline"
+              size="sm"
+              data-mol-id="two-factor-recovery-copy"
+              onClick={() => {
+                const text = recoveryCodes.join('\n')
+                void navigator.clipboard
+                  ?.writeText(text)
+                  .then(() => {
+                    recoveryCopied = true
+                  })
+                  .catch((_err) => {
+                    // Clipboard unavailable in restricted context.
+                  })
+              }}
+            >
+              {recoveryCopied
+                ? t('settings.copied', undefined, { defaultValue: 'Copied' })
+                : t('settings.copyCodes', undefined, { defaultValue: 'Copy codes' })}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              data-mol-id="two-factor-recovery-download"
+              onClick={() =>
+                triggerTextDownload(recoveryCodesFilename, `${recoveryCodes.join('\n')}\n`)}
+            >
+              {t('settings.downloadCodes', undefined, { defaultValue: 'Download' })}
+            </Button>
+          </Flex>
           {#if requireRecoveryAck}
-            <Flex align="center" gap="sm" wrap="wrap">
-              <Button
-                variant="outline"
-                size="sm"
-                data-mol-id="two-factor-recovery-copy"
-                onClick={() => {
-                  const text = recoveryCodes.join('\n')
-                  void navigator.clipboard
-                    ?.writeText(text)
-                    .then(() => {
-                      recoveryCopied = true
-                    })
-                    .catch((_err) => {
-                      // Clipboard unavailable in restricted context.
-                    })
-                }}
-              >
-                {recoveryCopied
-                  ? t('settings.copied', undefined, { defaultValue: 'Copied' })
-                  : t('settings.copyCodes', undefined, { defaultValue: 'Copy codes' })}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                data-mol-id="two-factor-recovery-download"
-                onClick={() =>
-                  triggerTextDownload(recoveryCodesFilename, `${recoveryCodes.join('\n')}\n`)}
-              >
-                {t('settings.downloadCodes', undefined, { defaultValue: 'Download' })}
-              </Button>
-            </Flex>
             <Checkbox
               id="two-factor-recovery-ack"
               checked={recoveryAcked}
@@ -647,12 +718,18 @@
           </Button>
         </div>
       {/if}
-      {#if tfModal === 'disable' || (tfModal === 'enable' && tfSetup)}
+      {#if tfModal === 'disable' || tfModal === 'regenerate' || (tfModal === 'enable' && tfSetup)}
         <form
           novalidate
           onsubmit={(e) => {
             e.preventDefault()
-            void submitTf(tfModal === 'disable' ? 'disable' : 'enable')
+            void submitTf(
+              tfModal === 'disable'
+                ? 'disable'
+                : tfModal === 'regenerate'
+                  ? 'regenerate'
+                  : 'enable',
+            )
           }}
           class={cm.stack(4)}
         >
@@ -679,7 +756,14 @@
                   lastAutoSubmittedToken !== trimmed
                 ) {
                   lastAutoSubmittedToken = trimmed
-                  void submitTf(tfModal === 'disable' ? 'disable' : 'enable', trimmed)
+                  void submitTf(
+                    tfModal === 'disable'
+                      ? 'disable'
+                      : tfModal === 'regenerate'
+                        ? 'regenerate'
+                        : 'enable',
+                    trimmed,
+                  )
                 }
               }}
               autoComplete="one-time-code"
@@ -710,7 +794,9 @@
           >
             {tfModal === 'disable'
               ? t('settings.twoFactorDisable', undefined, { defaultValue: 'Disable' })
-              : t('settings.twoFactorVerify', undefined, { defaultValue: 'Verify & enable' })}
+              : tfModal === 'regenerate'
+                ? t('settings.twoFactorRegenerate', undefined, { defaultValue: 'Regenerate' })
+                : t('settings.twoFactorVerify', undefined, { defaultValue: 'Verify & enable' })}
           </Button>
         </form>
       {/if}

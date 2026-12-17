@@ -152,13 +152,14 @@ const i18n: I18nProvider = createSimpleI18nProvider('en', [
  * `<body>` stay out of it and are asserted separately.
  *
  * @param props - The footer's props.
+ * @param provider - Optional i18n provider override (defaults to the multi-locale test provider).
  * @returns The markup.
  */
-const render = (props: AppFooterProps): string => {
+const render = (props: AppFooterProps, provider: I18nProvider = i18n): string => {
   const host = document.createElement('div')
   document.body.appendChild(host)
   const app = createApp(defineComponent({ render: () => h(AppFooter, props) }))
-  app.use(createI18nPlugin(i18n))
+  app.use(createI18nPlugin(provider))
   app.use(createRouterPlugin(createMemoryRouter({ initialEntries: ['/'] })))
   app.mount(host)
   const markup = host.querySelector('footer')?.outerHTML ?? ''
@@ -269,5 +270,55 @@ describe('AppFooter', () => {
     })
     expect(markup).toContain('data-testid="footer-child"')
     expect(markup).toContain('Custom link')
+  })
+
+  it('supports inline variant without footerBar background', () => {
+    const markup = render({ appName: 'Acme', aboutHref: '/about', variant: 'inline' })
+    expect(markup).not.toContain('footerBar')
+    expect(markup).toContain('flex')
+    expect(markup).toContain('textMuted')
+  })
+
+  it('supports external legal links, legalMode=none, omitted aboutHref, custom version, and version=false', () => {
+    const extMarkup = render({
+      appName: 'Acme',
+      legalMode: 'route',
+      privacyTo: 'https://acme.com/privacy',
+      termsTo: 'https://acme.com/terms',
+      version: '3.1.4',
+    })
+    expect(extMarkup).not.toContain('About Acme')
+    expect(extMarkup).toContain('href="https://acme.com/privacy"')
+    expect(extMarkup).toContain('href="https://acme.com/terms"')
+    expect(extMarkup).toContain('target="_blank"')
+    expect(extMarkup).toContain('rel="noopener noreferrer"')
+    expect(extMarkup).toContain('v3.1.4')
+
+    const minimalMarkup = render({
+      appName: 'Acme',
+      legalMode: 'none',
+      showLanguage: false,
+      version: false,
+    })
+    expect(minimalMarkup).not.toContain('Privacy Policy')
+    expect(minimalMarkup).not.toContain('Terms of Service')
+    expect(minimalMarkup).not.toContain('aria-label="Language"')
+    expect(minimalMarkup).not.toContain('M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0Z')
+    expect(minimalMarkup).not.toContain('v2.0.0')
+  })
+
+  it('auto-hides the language button when only one locale is registered unless showLanguage=true', () => {
+    const singleLocaleI18n = createSimpleI18nProvider('en', [
+      { code: 'en', name: 'English', direction: 'ltr', translations: {} },
+    ])
+    const hidden = render({ appName: 'Acme', aboutHref: '/about' }, singleLocaleI18n)
+    expect(hidden).not.toContain('aria-label="Language"')
+    expect(hidden).not.toContain('M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0Z')
+    const forced = render(
+      { appName: 'Acme', aboutHref: '/about', showLanguage: true },
+      singleLocaleI18n,
+    )
+    expect(forced).toContain('aria-label="Language"')
+    expect(forced).toContain('M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0Z')
   })
 })

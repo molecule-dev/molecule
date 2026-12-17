@@ -77,4 +77,7 @@ export const si: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': '{{name}} අවලංගු කරන්න',
   'settings.twoFactorCodeRequired': 'ඔබගේ සත්‍යාපන කේතය ඇතුළත් කරන්න.',
   'settings.twoFactorOpenAuthenticator': 'සත්‍යාපක යෙදුම තුළ විවෘත කරන්න',
+  'settings.billing.changePlan': 'සැලැස්ම වෙනස් කරන්න',
+  'settings.twoFactorRegenerate': 'නැවත සාදන්න',
+  'settings.twoFactorRegenerateTitle': 'නැවත සාදන්න: ප්‍රතිසාධන කේත',
 }

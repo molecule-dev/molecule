@@ -91,4 +91,6 @@ export const ja: UserTranslations = {
     'ユーザー名とメールアドレスは、それぞれ別の既存のアカウントに属しています。',
   'user.error.oauthEmailCollision':
     'このメールアドレスには既にアカウントが存在します。元のログイン方法でログイン後、アカウント設定からこのプロバイダをリンクしてください。',
+  'user.error.passwordPolicy': 'パスワードがセキュリティ要件を満たしていません。',
+  'user.error.tooManyAttempts': '試行回数が多すぎます。後でもう一度お試しください。',
 }

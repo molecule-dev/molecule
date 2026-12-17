@@ -77,4 +77,7 @@ export const sl: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Prekliči {{name}}',
   'settings.twoFactorCodeRequired': 'Vnesite svojo kodo za preverjanje pristnosti.',
   'settings.twoFactorOpenAuthenticator': 'Odpri v aplikaciji za preverjanje pristnosti',
+  'settings.billing.changePlan': 'Spremeni načrt',
+  'settings.twoFactorRegenerate': 'Ponovno ustvari',
+  'settings.twoFactorRegenerateTitle': 'Ponovno ustvari: Kode za obnovitev',
 }

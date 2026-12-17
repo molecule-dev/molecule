@@ -77,4 +77,7 @@ export const fa: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'لغو {{name}}',
   'settings.twoFactorCodeRequired': 'کد احراز هویت خود را وارد کنید.',
   'settings.twoFactorOpenAuthenticator': 'در برنامه تأییدکننده باز کنید',
+  'settings.billing.changePlan': 'طرح تغییر',
+  'settings.twoFactorRegenerate': 'تولید مجدد',
+  'settings.twoFactorRegenerateTitle': 'تولید مجدد: کدهای بازیابی',
 }

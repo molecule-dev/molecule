@@ -78,4 +78,7 @@ export const mn: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': '{{name}}-г хүчингүй болгох',
   'settings.twoFactorCodeRequired': 'Баталгаажуулах кодоо оруулна уу.',
   'settings.twoFactorOpenAuthenticator': 'Баталгаажуулагч аппликейшнд нээх',
+  'settings.billing.changePlan': 'Төлөвлөгөө өөрчлөх',
+  'settings.twoFactorRegenerate': 'Дахин үүсгэх',
+  'settings.twoFactorRegenerateTitle': 'Дахин үүсгэх: Сэргээх кодууд',
 }

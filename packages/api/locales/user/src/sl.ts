@@ -90,4 +90,6 @@ export const sl: UserTranslations = {
     'Uporabniško ime in e-poštni naslov pripadata dvema različnima obstoječima računoma.',
   'user.error.oauthEmailCollision':
     'Za ta e-poštni naslov že obstaja račun. Prijavite se s prvotno metodo in nato v nastavitvah računa povežite tega ponudnika.',
+  'user.error.passwordPolicy': 'Geslo ne izpolnjuje varnostnih zahtev.',
+  'user.error.tooManyAttempts': 'Preveč neuspelih poskusov. Poskusite znova pozneje.',
 }

@@ -195,7 +195,13 @@ describe('settings panel composition', () => {
       .mockResolvedValueOnce({ data: { QRImageUrl: '/qr.png' } })
       .mockResolvedValueOnce({ data: result })
       .mockResolvedValueOnce({ data: {} })
-    await mount(() => h(AuthSection, { requirePasswordForTwoFactor: true, onTwoFactorEnabled }))
+    await mount(() =>
+      h(AuthSection, {
+        requirePasswordForTwoFactorSetup: false,
+        requirePasswordForTwoFactor: true,
+        onTwoFactorEnabled,
+      }),
+    )
     click('two-factor-enable')
     await vi.waitFor(() => expect(find<HTMLInputElement>('#tf-password').required).toBe(true))
     expect(find<HTMLInputElement>('#tf-password').autocomplete).toBe('current-password')

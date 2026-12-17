@@ -89,4 +89,6 @@ export const eu: UserTranslations = {
     'Erabiltzaile-izena eta helbide elektronikoa bi kontu desberdinei dagozkie.',
   'user.error.oauthEmailCollision':
     'Badago kontu bat posta elektroniko honetarako. Hasi saioa zure jatorrizko metodoarekin eta lotu hornitzaile hau zure kontuaren ezarpenetatik.',
+  'user.error.passwordPolicy': 'Pasahitzak ez ditu segurtasun-eskakizunak betetzen.',
+  'user.error.tooManyAttempts': 'Saiakera huts gehiegi egin dira. Saiatu berriro geroago.',
 }

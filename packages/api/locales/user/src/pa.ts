@@ -87,4 +87,6 @@ export const pa: UserTranslations = {
   'user.error.usernameEmailConflict': 'ਯੂਜ਼ਰਨੇਮ ਅਤੇ ਈਮੇਲ ਦੋ ਵੱਖ-ਵੱਖ ਮੌਜੂਦਾ ਖਾਤਿਆਂ ਨਾਲ ਸਬੰਧਤ ਹਨ।',
   'user.error.oauthEmailCollision':
     'ਇਸ ਈਮੇਲ ਲਈ ਪਹਿਲਾਂ ਹੀ ਇੱਕ ਖਾਤਾ ਮੌਜੂਦ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਆਪਣੇ ਮੂਲ ਢੰਗ ਨਾਲ ਸਾਈਨ ਇਨ ਕਰੋ, ਫਿਰ ਆਪਣੀਆਂ ਖਾਤਾ ਸੈਟਿੰਗਾਂ ਤੋਂ ਇਸ ਪ੍ਰਦਾਤਾ ਨੂੰ ਲਿੰਕ ਕਰੋ।',
+  'user.error.passwordPolicy': 'ਪਾਸਵਰਡ ਸੁਰੱਖਿਆ ਜ਼ਰੂਰਤਾਂ ਨੂੰ ਪੂਰਾ ਨਹੀਂ ਕਰਦਾ।',
+  'user.error.tooManyAttempts': 'ਬਹੁਤ ਸਾਰੀਆਂ ਅਸਫਲ ਕੋਸ਼ਿਸ਼ਾਂ। ਬਾਅਦ ਵਿੱਚ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।',
 }

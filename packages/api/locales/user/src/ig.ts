@@ -86,4 +86,6 @@ export const ig: UserTranslations = {
   'user.error.usernameEmailConflict': "Aha njirimara na ozi-e ahụ dị n'akaụntụ abụọ dị adị.",
   'user.error.oauthEmailCollision':
     'Akaụntụ dịlarị maka ozi-e a. Biko banye na ụzọ mbụ gị, wee jikọọ onye na-enye ọrụ a na ntọala akaụntụ gị.',
+  'user.error.passwordPolicy': 'Paswọọdụ anaghị emezu ihe achọrọ maka nchekwa.',
+  'user.error.tooManyAttempts': 'Mgbalị ndị dara ada nke ukwuu. Nwaa ọzọ ma emechaa.',
 }

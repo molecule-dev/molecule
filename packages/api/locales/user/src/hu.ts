@@ -89,4 +89,6 @@ export const hu: UserTranslations = {
     'A felhasználónév és az e-mail cím két különböző, meglévő fiókhoz tartozik.',
   'user.error.oauthEmailCollision':
     'Már létezik egy fiók ehhez az e-mail címhez. Kérjük, jelentkezzen be az eredeti módszerével, majd kapcsolja össze ezt a szolgáltatót a fiókbeállításaiban.',
+  'user.error.passwordPolicy': 'A jelszó nem felel meg a biztonsági követelményeknek.',
+  'user.error.tooManyAttempts': 'Túl sok sikertelen kísérlet. Próbáld újra később.',
 }

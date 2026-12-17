@@ -77,4 +77,7 @@ export const mk: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Отповикај {{name}}',
   'settings.twoFactorCodeRequired': 'Внесете го вашиот код за автентикација.',
   'settings.twoFactorOpenAuthenticator': 'Отвори во апликацијата за автентикација',
+  'settings.billing.changePlan': 'Промени план',
+  'settings.twoFactorRegenerate': 'Генерирај повторно',
+  'settings.twoFactorRegenerateTitle': 'Генерирај повторно: Кодови за обновување',
 }

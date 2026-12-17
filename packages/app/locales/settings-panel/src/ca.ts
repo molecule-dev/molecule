@@ -79,4 +79,7 @@ export const ca: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Revocar {{name}}',
   'settings.twoFactorCodeRequired': "Introduïu el vostre codi d'autenticació.",
   'settings.twoFactorOpenAuthenticator': "Obre a l'aplicació d'autenticació",
+  'settings.billing.changePlan': 'Canviar de pla',
+  'settings.twoFactorRegenerate': 'Regenera',
+  'settings.twoFactorRegenerateTitle': 'Regenera: Codis de recuperació',
 }

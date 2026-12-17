@@ -78,4 +78,7 @@ export const ga: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Cúlghairm {{name}}',
   'settings.twoFactorCodeRequired': 'Cuir isteach do chód fíordheimhnithe.',
   'settings.twoFactorOpenAuthenticator': 'Oscail san aip fíordheimhnitheora',
+  'settings.billing.changePlan': 'Athraigh an plean',
+  'settings.twoFactorRegenerate': 'Gin arís',
+  'settings.twoFactorRegenerateTitle': 'Gin arís: Cóid aisghabhála',
 }

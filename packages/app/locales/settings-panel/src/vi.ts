@@ -78,4 +78,7 @@ export const vi: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Thu hồi {{name}}',
   'settings.twoFactorCodeRequired': 'Nhập mã xác thực của bạn.',
   'settings.twoFactorOpenAuthenticator': 'Mở bằng ứng dụng xác thực',
+  'settings.billing.changePlan': 'Thay đổi kế hoạch',
+  'settings.twoFactorRegenerate': 'Tạo lại',
+  'settings.twoFactorRegenerateTitle': 'Tạo lại: Mã khôi phục',
 }

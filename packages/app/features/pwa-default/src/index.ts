@@ -1,23 +1,38 @@
 /**
  * `@molecule/app-pwa-default` — drop-in PWA service worker registration
- * with update banner, multi-tab coordination, and i18n-localized labels.
+ * with update banner, multi-tab coordination, i18n-localized labels, and a
+ * framework-agnostic install-prompt controller (`beforeinstallprompt` / `appinstalled`).
  *
- * Apps' `src/pwa.ts` shrinks from 147 lines to a 1-line re-export.
+ * Apps' `src/pwa.ts` shrinks from 147 lines to a 1-line re-export, and any UI
+ * framework (React, Vue, Svelte, Solid, Angular, or vanilla JS) can wire an
+ * install button with `subscribeInstallPrompt`, `getInstallPromptState`, and
+ * `promptInstall` without hand-writing `beforeinstallprompt` plumbing.
  *
  * @example
  * ```ts
  * // If your Vite config does not inject registration, call it at app startup.
- * import { registerPWA } from '@molecule/app-pwa-default'
+ * import {
+ *   getInstallPromptState,
+ *   promptInstall,
+ *   registerPWA,
+ *   subscribeInstallPrompt,
+ * } from '@molecule/app-pwa-default'
  *
  * registerPWA()
+ * subscribeInstallPrompt((state) => {
+ *   if (state.canInstall) void promptInstall()
+ * })
  * ```
  *
  * @remarks
- * Vite-only: imports the `virtual:pwa-register` module that vite-plugin-pwa
- * generates, so the `VitePWA()` plugin MUST be configured in vite.config.ts
- * (molecule scaffolds do this) — without it the import does not resolve and
- * the build fails. Not usable under other bundlers. Framework-agnostic at
- * runtime: the update banner is plain DOM (no React), themed via the app's
+ * `registerPWA` is Vite-only: it imports the `virtual:pwa-register` module that
+ * vite-plugin-pwa generates, so the `VitePWA()` plugin MUST be configured in
+ * vite.config.ts (molecule scaffolds do this) — without it importing the root
+ * entry does not resolve and the build fails. The install-prompt controller has
+ * zero Vite virtual imports and is also available from the
+ * `@molecule/app-pwa-default/install-prompt` subpath for tests and non-Vite
+ * environments. Framework-agnostic at runtime: the update banner is plain DOM
+ * (no React), themed via the app's
  * `--color-surface/--color-border/--color-foreground/--color-success` CSS
  * variables. Banner labels use the `pwa.update`, `pwa.updateAvailable`, and
  * `pwa.updating` keys from `@molecule/app-locales-common` — load that bond's
@@ -35,4 +50,5 @@
  * @module
  */
 
+export * from './installPrompt.js'
 export * from './registerPWA.js'

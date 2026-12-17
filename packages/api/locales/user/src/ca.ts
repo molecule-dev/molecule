@@ -91,4 +91,6 @@ export const ca: UserTranslations = {
     "El nom d'usuari i el correu electrònic pertanyen a dos comptes existents diferents.",
   'user.error.oauthEmailCollision':
     'Ja existeix un compte per a aquest correu electrònic. Si us plau, inicia la sessió amb el teu mètode original i, a continuació, enllaça aquest proveïdor des de la configuració del teu compte.',
+  'user.error.passwordPolicy': 'La contrasenya no compleix els requisits de seguretat.',
+  'user.error.tooManyAttempts': 'Massa intents fallits. Torna-ho a provar més tard.',
 }

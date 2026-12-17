@@ -79,4 +79,7 @@ export const sw: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Batilisha {{name}}',
   'settings.twoFactorCodeRequired': 'Ingiza msimbo wako wa uthibitishaji.',
   'settings.twoFactorOpenAuthenticator': 'Fungua katika programu ya kithibitishaji',
+  'settings.billing.changePlan': 'Mpango wa mabadiliko',
+  'settings.twoFactorRegenerate': 'Unda upya',
+  'settings.twoFactorRegenerateTitle': 'Unda upya: Misimbo ya kurejesha',
 }

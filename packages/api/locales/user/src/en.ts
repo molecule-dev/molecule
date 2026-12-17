@@ -70,6 +70,8 @@ export const en: UserTranslations = {
   'user.error.unauthorized': 'Unauthorized',
   'user.error.passwordTooLong': 'Password must be at most {{max}} characters',
   'user.error.passwordTooShort': 'Password must be at least {{min}} characters',
+  'user.error.passwordPolicy': 'Password does not meet security requirements.',
+  'user.error.tooManyAttempts': 'Too many failed attempts. Try again later.',
   'user.error.tooManyRequests': 'Too many attempts. Please wait and try again.',
   'user.error.webhookUnauthorized': 'Unauthorized payment notification',
   'user.error.credentialsNested':

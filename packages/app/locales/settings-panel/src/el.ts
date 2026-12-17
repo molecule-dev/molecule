@@ -81,4 +81,7 @@ export const el: Partial<SettingsPanelTranslations> = {
   'settings.revokeDeviceNamed': 'Ανάκληση {{name}}',
   'settings.twoFactorCodeRequired': 'Εισαγάγετε τον κωδικό επαλήθευσης.',
   'settings.twoFactorOpenAuthenticator': 'Άνοιγμα στην εφαρμογή ελέγχου ταυτότητας',
+  'settings.billing.changePlan': 'Αλλαγή σχεδίου',
+  'settings.twoFactorRegenerate': 'Επαναδημιουργία',
+  'settings.twoFactorRegenerateTitle': 'Επαναδημιουργία: Κωδικοί ανάκτησης',
 }

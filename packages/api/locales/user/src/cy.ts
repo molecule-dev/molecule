@@ -90,4 +90,7 @@ export const cy: UserTranslations = {
     "Mae'r enw defnyddiwr a'r e-bost yn perthyn i ddau gyfrif gwahanol sy'n bodoli eisoes.",
   'user.error.oauthEmailCollision':
     "Mae cyfrif eisoes yn bodoli ar gyfer yr e-bost hwn. Mewngofnodwch gyda'ch dull gwreiddiol, yna cysylltwch y darparwr hwn o osodiadau eich cyfrif.",
+  'user.error.passwordPolicy': "Nid yw'r cyfrinair yn bodloni'r gofynion diogelwch.",
+  'user.error.tooManyAttempts':
+    'Gormod o ymdrechion aflwyddiannus. Rhowch gynnig arall arni yn nes ymlaen.',
 }

@@ -98,26 +98,38 @@ export interface AuthSectionProps extends SectionContentProps {
   twoFactorEnabled?: boolean
   /**
    * Require the current password alongside the authenticator code on enable or
-   * disable. The app's verify-two-factor endpoint must validate the password.
-   * Defaults to false. Can be overridden per action with
-   * `requirePasswordForTwoFactorEnable` / `requirePasswordForTwoFactorDisable`.
+   * disable. Defaults to false (so enable does not ask for the password twice
+   * when setup already verified it). Override per action with
+   * `requirePasswordForTwoFactorEnable` / `requirePasswordForTwoFactorDisable` /
+   * `requirePasswordForTwoFactorRegenerate`.
    */
   requirePasswordForTwoFactor?: boolean
   /**
    * Require the current password alongside the authenticator code when enabling
-   * two-factor authentication. Defaults to `requirePasswordForTwoFactor`.
+   * two-factor authentication. Defaults to `requirePasswordForTwoFactor` (`false`).
    */
   requirePasswordForTwoFactorEnable?: boolean
   /**
    * Require the current password alongside the authenticator code when disabling
-   * two-factor authentication. Defaults to `requirePasswordForTwoFactor`.
+   * two-factor authentication. Defaults to `true` (matching `@molecule/api-resource-user`).
    */
   requirePasswordForTwoFactorDisable?: boolean
   /**
+   * Require the current password alongside the authenticator code when regenerating
+   * recovery codes. Defaults to `requirePasswordForTwoFactorDisable` (`true`).
+   */
+  requirePasswordForTwoFactorRegenerate?: boolean
+  /**
    * Require the current password before initiating two-factor setup
-   * (`{ action: 'setup', password }`). Defaults to false.
+   * (`{ action: 'setup', password }`). Defaults to `true` (matching `@molecule/api-resource-user`).
    */
   requirePasswordForTwoFactorSetup?: boolean
+  /**
+   * Show a button to regenerate single-use recovery codes when two-factor
+   * authentication is enabled (`{ action: 'regenerate', token, password? }`).
+   * Defaults to `true` when `onTwoFactorRegenerate` is provided, otherwise `false`.
+   */
+  allowRegenerateRecoveryCodes?: boolean
   /**
    * Automatically submit the two-factor enable or disable form as soon as a
    * 6-digit numeric code is entered (and the password is filled when required).
@@ -156,8 +168,15 @@ export interface AuthSectionProps extends SectionContentProps {
   }) => Promise<TwoFactorResult | void>
   /** Custom two-factor disable handler replacing `POST /api/users/:id/verify-two-factor { action: 'disable' }`. */
   onTwoFactorDisable?: (input: { token: string; password?: string }) => Promise<void>
-  /** Receives the server's response body after enabling two-factor authentication. */
+  /** Custom recovery-code regeneration handler replacing `POST /api/users/:id/verify-two-factor { action: 'regenerate' }`. */
+  onTwoFactorRegenerate?: (input: {
+    token: string
+    password?: string
+  }) => Promise<TwoFactorResult | void>
+  /** Receives the server's response body after successful enrollment. */
   onTwoFactorEnabled?: (result: unknown) => void
+  /** Receives the server's response body after successful recovery-code regeneration. */
+  onTwoFactorRegenerated?: (result: unknown) => void
 }
 
 /** Props for the billing summary section. */

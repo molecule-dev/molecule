@@ -88,4 +88,6 @@ export const lv: UserTranslations = {
     'Lietotājvārds un e-pasts pieder diviem dažādiem esošiem kontiem.',
   'user.error.oauthEmailCollision':
     'Šim e-pastam jau pastāv konts. Lūdzu, piesakieties, izmantojot sākotnējo metodi, un pēc tam konta iestatījumos saistiet šo pakalpojumu sniedzēju.',
+  'user.error.passwordPolicy': 'Parole neatbilst drošības prasībām.',
+  'user.error.tooManyAttempts': 'Pārāk daudz neveiksmīgu mēģinājumu. Mēģiniet vēlreiz vēlāk.',
 }
