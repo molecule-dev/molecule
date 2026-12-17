@@ -738,7 +738,7 @@
       "Sources/MoleculeFeatures/AssistantServices.swift",
       "Sources/MoleculeFeatures/AssistantContracts.swift"
     ],
-    "sourceSha256": "2a1111d8bbfcee5ffaf8f4eadb4ea594dbcf1c0fbe1f9c9264fba4c47ad4b649",
+    "sourceSha256": "a27326d161615e6a8edfd95c4ad04461cbbd4ab8216047a1f4e4e56e786ef835",
     "status": "verified"
   },
   "@molecule/app-ai-voice": {
@@ -10116,7 +10116,7 @@
       "Sources/MoleculeFeatures/IDEComposer.swift",
       "Sources/MoleculeFeatures/IDEGuidance.swift"
     ],
-    "sourceSha256": "6eec259babfb6dc5fc6a0b9309c2251a5ad5156f956b5d6b12b4b17d2c580792",
+    "sourceSha256": "13220a8132660013236ceadd833e010b5f20bdcebffcc280f356cf335e620779",
     "status": "verified"
   },
   "@molecule/app-ide-react": {

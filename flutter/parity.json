@@ -801,7 +801,7 @@
     "@molecule/app-ai-models": {
       "group": "core",
       "source": "packages/app/core/ai-models",
-      "sourceSha256": "d5fdb32cfb28e1bde7f1d7bfdb65e51dc104254e9bd3417930a5074879bd227d",
+      "sourceSha256": "6332573519cc2e471d64abac3d8f14cf9967510cf046768d474d1ab9bb7d1fb0",
       "version": "1.4.5",
       "status": "verified",
       "implementation": [
@@ -13539,7 +13539,7 @@
     "@molecule/app-ide-panel-logic": {
       "group": "features",
       "source": "packages/app/features/ide-panel-logic",
-      "sourceSha256": "d537be0f7b26d76af18f6cf4be706eff7894b76c8617e5b8f3c83251737ad60d",
+      "sourceSha256": "bbed276428989f0c3e71792c5e1e64778cd8ef3a362b065522c01f56402aeb40",
       "version": "1.8.0",
       "status": "partial",
       "implementation": [

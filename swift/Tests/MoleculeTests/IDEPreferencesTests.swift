@@ -31,12 +31,13 @@ final class IDEPreferencesTests: XCTestCase {
       "effortByMode": .object([
         "plan": .text("high"), "execute": .text(""), "commit": .text("high"),
       ]),
-      "modelRegions": .object(["planner": .text("cn"), "legacy": .text("bad"), "other": .number(1)]
-      ),
+      "modelRegions": .object([
+        "planner": .text("cn"), "mistral": .text("eu"), "legacy": .text("bad"), "other": .number(1),
+      ]),
       "autoFix": .flag(true), "autoApproveCommands": .text("true"), "maxToolLoops": .number(5),
     ])
     XCTAssertEqual(settings.models, [.plan: "planner"])
-    XCTAssertEqual(settings.modelRegions, ["planner": "cn"])
+    XCTAssertEqual(settings.modelRegions, ["planner": "cn", "mistral": "eu"])
     XCTAssertEqual(settings.effortByMode, [.plan: "high"])
     XCTAssertEqual(settings.maxToolLoops, 5)
     XCTAssertEqual(settings.autoFix, true)

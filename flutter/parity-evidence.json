@@ -683,7 +683,7 @@
         "case": "catalog maps legacy effort levels, nearest ranks, off policy and empty options"
       }
     ],
-    "sourceSha256": "d5fdb32cfb28e1bde7f1d7bfdb65e51dc104254e9bd3417930a5074879bd227d"
+    "sourceSha256": "6332573519cc2e471d64abac3d8f14cf9967510cf046768d474d1ab9bb7d1fb0"
   },
   "@molecule/app-ai-voice": {
     "status": "verified",
@@ -11823,7 +11823,7 @@
         "case": "IDE controllers: dictation, tests runner, preview recovery session, timestamps, tests bar, viewport, shortcuts, autocommit and overlays"
       }
     ],
-    "sourceSha256": "d537be0f7b26d76af18f6cf4be706eff7894b76c8617e5b8f3c83251737ad60d"
+    "sourceSha256": "bbed276428989f0c3e71792c5e1e64778cd8ef3a362b065522c01f56402aeb40"
   },
   "@molecule/app-ide-react": {
     "status": "partial",

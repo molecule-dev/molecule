@@ -31,7 +31,7 @@ public struct IDEProjectPreferences: Sendable, Equatable {
     }
     if case .object(let regions) = fields["modelRegions"] {
       modelRegions = regions.compactMapValues { value in
-        guard let region = value.string, ["us", "cn"].contains(region) else { return nil }
+        guard let region = value.string, ["us", "cn", "eu"].contains(region) else { return nil }
         return region
       }
     } else {
