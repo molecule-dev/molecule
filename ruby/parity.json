@@ -835,8 +835,8 @@
   "@molecule/api-ai-mistral": {
     "group": "bonds",
     "source": "packages/api/bonds/ai/mistral",
-    "version": "1.0.0",
-    "sha256": "611be44fa3c59f4eff10409fd185c342131ac982a66865d7c62567820e536e2c",
+    "version": "1.1.0",
+    "sha256": "b68ad94ba575fa1c5773e4f0b27cc4f93d8bbd596fb089d6e096cd062582daa6",
     "dependencies": [
       "@molecule/api-ai",
       "@molecule/api-analytics",
@@ -2295,7 +2295,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/mentions/default",
     "version": "1.0.0",
-    "sha256": "efb4ad7d7af443c557297afa5f4b66ec568e9a1a8619eb47e2e197ce24a8e3f9",
+    "sha256": "5b3b091e0ce266d8d67459b7114c3c3762ad25fe1f91e2e21f4de861afe3af02",
     "dependencies": ["@molecule/api-bond", "@molecule/api-mentions"],
     "status": "unported"
   },
@@ -3041,6 +3041,14 @@
     "sha256": "e840031debe2a89330f9b464f10a4bffc1b3f30d955f58c821db345add53963e",
     "dependencies": ["@molecule/api-project-archive"],
     "status": "verified"
+  },
+  "@molecule/api-project-archive-external-state-turso": {
+    "group": "bonds",
+    "source": "packages/api/bonds/project-archive-external-state/turso",
+    "version": "1.0.0",
+    "sha256": "5ec4c8014c7ce80922b303be1c16329a2f6a320fe1209da7ac68e810c63334d9",
+    "dependencies": ["@molecule/api-project-archive"],
+    "status": "unported"
   },
   "@molecule/api-project-archive-object-storage": {
     "group": "bonds",
@@ -4158,7 +4166,7 @@
     "group": "core",
     "source": "packages/api/core/ai",
     "version": "1.6.3",
-    "sha256": "932e33ecf914fc1f072889ced30c22e4eeed2ed1404a7986b3a05ab5be910949",
+    "sha256": "f94ff9022973acc29c5ee8d2e75689be9874c6fb9d99f3c5cb2adad2ba37f9e9",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
     "status": "verified"
   },
@@ -5787,8 +5795,8 @@
   "@molecule/api-resource-ai-models": {
     "group": "resources",
     "source": "packages/api/resources/ai-models",
-    "version": "1.28.1",
-    "sha256": "0c29794be7b45d38ce2c98871fc3483c54aa347ddceae6f187f6b071e21ceb63",
+    "version": "1.29.0",
+    "sha256": "26b5bf3f591eba6e3fb0af49efd1e234c191c467b32530f039cb72215c56ede9",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-resource"],
     "status": "verified"
   },

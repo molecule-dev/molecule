@@ -1119,7 +1119,7 @@
     "@molecule/api-ai-mistral": {
       "group": "bonds",
       "source": "packages/api/bonds/ai/mistral",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "sourceSha256": "8043f5836d718bb2799c7fac47940db55fcba61665a77b1b6c5a9754a8d5a0a4",
       "dependencies": [
         "@molecule/api-ai",
@@ -9062,7 +9062,7 @@
     "@molecule/api-resource-ai-models": {
       "group": "resources",
       "source": "packages/api/resources/ai-models",
-      "version": "1.28.1",
+      "version": "1.29.0",
       "sourceSha256": "98a4722f0178f228341a693d78f8da1f0a3432747395817ba893aca03765ca05",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-resource"],
       "status": "verified",

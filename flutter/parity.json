@@ -802,7 +802,7 @@
       "group": "core",
       "source": "packages/app/core/ai-models",
       "sourceSha256": "6332573519cc2e471d64abac3d8f14cf9967510cf046768d474d1ab9bb7d1fb0",
-      "version": "1.4.5",
+      "version": "1.5.0",
       "status": "verified",
       "implementation": [
         "packages/molecule_providers/lib/src/models.dart",
@@ -13424,7 +13424,7 @@
       "group": "features",
       "source": "packages/app/features/ide-angular",
       "sourceSha256": "0aa0b28e5e0b65ebd0f399f09bf43811b3d7e08758639da629882dd87b68c9f7",
-      "version": "1.5.0",
+      "version": "1.5.1",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/ide_picker.dart",
@@ -13540,7 +13540,7 @@
       "group": "features",
       "source": "packages/app/features/ide-panel-logic",
       "sourceSha256": "bbed276428989f0c3e71792c5e1e64778cd8ef3a362b065522c01f56402aeb40",
-      "version": "1.8.0",
+      "version": "1.9.0",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/chat_history.dart",
@@ -13619,7 +13619,7 @@
       "group": "features",
       "source": "packages/app/features/ide-react",
       "sourceSha256": "e3204091d9d42eae6f153e79439c45e1dc548dc8529e7ea6120c61629f21a6b0",
-      "version": "4.8.0",
+      "version": "4.8.1",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/ide_picker.dart",
@@ -13714,7 +13714,7 @@
       "group": "features",
       "source": "packages/app/features/ide-solid",
       "sourceSha256": "ad6aad859493c09d78def022578dc2aaffe2497188396fc3f618f2b9e47c447e",
-      "version": "1.5.0",
+      "version": "1.5.1",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/ide_picker.dart",
@@ -13809,7 +13809,7 @@
       "group": "features",
       "source": "packages/app/features/ide-svelte",
       "sourceSha256": "9e7ebbdf0e565e8703bc4e731bcc7b71e03b9eaca1d36075fb6f0105540fa893",
-      "version": "2.4.0",
+      "version": "2.4.1",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/ide_picker.dart",
@@ -13904,7 +13904,7 @@
       "group": "features",
       "source": "packages/app/features/ide-vue",
       "sourceSha256": "f12cdb52e11fba59214ba993472e4ec320c839107925fcd940c17e3a2d4eb05a",
-      "version": "1.5.0",
+      "version": "1.5.1",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/ide_picker.dart",

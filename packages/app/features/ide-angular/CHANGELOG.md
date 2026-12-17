@@ -1,5 +1,12 @@
 # @molecule/app-ide-angular
 
+## 1.5.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @molecule/app-ide-panel-logic@1.9.0
+
 ## 1.5.0
 
 ### Minor Changes

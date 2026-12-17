@@ -1,5 +1,12 @@
 # @molecule/app-ide-react
 
+## 4.8.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @molecule/app-ide-panel-logic@1.9.0
+
 ## 4.8.0
 
 ### Minor Changes

@@ -495,7 +495,7 @@
       "group": "core",
       "source": "packages/api/core/ai",
       "version": "1.6.3",
-      "digest": "6bf8e97ded0de26c60cdcf5cc825210b2aaff90d7548917bcfe1001ebc51c0b8",
+      "digest": "e3f1baec94264d58e8f80d225bf52a9cc6267051cc4ad8a39dee9a6355447b59",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n"
@@ -1354,8 +1354,8 @@
     "@molecule/api-ai-mistral": {
       "group": "bonds",
       "source": "packages/api/bonds/ai/mistral",
-      "version": "1.0.0",
-      "digest": "06fc6183ac519257115f73178efff2274ba2be4f804de0c8394bc0ea00a7a085",
+      "version": "1.1.0",
+      "digest": "b3b4b4138b0d7c7e7667c2d334b51e5c844def24d74cd68d0afb0c56bf8a4ab7",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-analytics",
@@ -7608,7 +7608,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/mentions/default",
       "version": "1.0.0",
-      "digest": "dee88a6f7c0554293ee73819b5424c3838f7c55a50a1a697201837849e3db672",
+      "digest": "ca1b2eb049767e69aa7cd06af56447723d04d95c8e4adabe9b16ca8855abf1a3",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-mentions"
@@ -9744,6 +9744,16 @@
       ],
       "composer": "molecule/api-project-archive-external-state-sqlite"
     },
+    "@molecule/api-project-archive-external-state-turso": {
+      "group": "bonds",
+      "source": "packages/api/bonds/project-archive-external-state/turso",
+      "version": "1.0.0",
+      "digest": "20e065d211583606a9c7f60484ec3d40483bcfed1f5fc861d0977cfdc1d0c116",
+      "dependencies": [
+        "@molecule/api-project-archive"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-project-archive-object-storage": {
       "group": "bonds",
       "source": "packages/api/bonds/project-archive/object-storage",
@@ -10627,8 +10637,8 @@
     "@molecule/api-resource-ai-models": {
       "group": "resources",
       "source": "packages/api/resources/ai-models",
-      "version": "1.28.1",
-      "digest": "f28e469260c6e34659bfd91d11834b427549e000d3a9c656759483d73357907d",
+      "version": "1.29.0",
+      "digest": "32b25f88cc092ca6132c53f0e3ed1c39e1aa7cc77ef137c30d3f824a3a3a88e0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n",

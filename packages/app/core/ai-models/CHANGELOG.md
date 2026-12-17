@@ -1,5 +1,11 @@
 # @molecule/app-ai-models
 
+## 1.5.0
+
+### Minor Changes
+
+- Adds Mistral EU model support (`mistral-large-4`, `mistral-5-flash`, `mistral-5-nano`), EU region flag handling, and Mistral bond improvements (multi-turn thinking replay, prompt caching keys, reasoning token reporting, HTTP 402 balance errors, `modelMap`, and `mistral-large-4` default).
+
 ## 1.4.5
 
 ### Patch Changes

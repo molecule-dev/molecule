@@ -1108,7 +1108,7 @@
     "@molecule/api-ai-mistral": {
       "group": "bonds",
       "source": "packages/api/bonds/ai/mistral",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-analytics",
@@ -7987,6 +7987,13 @@
       ],
       "implementation": ["elixir/apps/molecule_core/lib/project_archive_bonds.ex"]
     },
+    "@molecule/api-project-archive-external-state-turso": {
+      "group": "bonds",
+      "source": "packages/api/bonds/project-archive-external-state/turso",
+      "version": "1.0.0",
+      "dependencies": ["@molecule/api-project-archive"],
+      "status": "unported"
+    },
     "@molecule/api-project-archive-object-storage": {
       "group": "bonds",
       "source": "packages/api/bonds/project-archive/object-storage",
@@ -8736,7 +8743,7 @@
     "@molecule/api-resource-ai-models": {
       "group": "resources",
       "source": "packages/api/resources/ai-models",
-      "version": "1.28.1",
+      "version": "1.29.0",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-resource"],
       "status": "verified",
       "evidence": [
