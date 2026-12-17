@@ -459,12 +459,14 @@ export const createJWTAuthClient = <
   let cookieSessionCandidate = false
   // The first half of the field-setter pair an app's own sign-in exchange writes:
   // `setAccessToken(token)` then `setUser(user)`, or the other way round, on a client
-  // whose restore has settled signed out. The second half adopts the session exactly as
-  // `setSession` does while no session event (sign-in, sign-out) has happened in between —
-  // the revision says so. Each pair otherwise left the client signed out for every
-  // shared hook after a successful registration (xr-molecule-flash-m178, l2064). Before
-  // the restore settles the pair needs no help: the restore reads both from storage. A
-  // token restored from storage or a profile saved on a signed-in client never arms it.
+  // whose restore has started or settled signed out. The second half adopts the session
+  // exactly as `setSession` does while no session event (sign-in, sign-out) has happened
+  // in between — the revision says so. Each pair otherwise left the client signed out for
+  // every shared hook after a successful registration (xr-molecule-flash-m178, l2064) or
+  // an OAuth callback racing an in-flight boot `/me` restore. Before `initialize()` starts
+  // (`restoreInFlight === null && !state.initialized`) the pair still seeds storage for
+  // `initialize()` to read and verify. A token restored from storage or a profile saved
+  // on a signed-in client never arms it.
   let fieldSeed: { revision: number; token: string } | { revision: number; user: T } | null = null
 
   /**
@@ -1204,17 +1206,19 @@ export const createJWTAuthClient = <
    * @param session - The issued token, the profile in this client's shape, and the refresh
    *   token when the exchange issued one.
    */
-  const pairMayAdopt = (): boolean => state.initialized && !state.authenticated
+  const pairMayAdopt = (): boolean =>
+    (state.initialized || restoreInFlight !== null) && !state.authenticated
 
   const adoptSession = (session: AuthSessionSeed<T>): void => {
     fieldSeed = null
+    restoreInFlight = null
     sessionRevision++
     clearSignOutMarker()
-    cookieSessionCandidate = false
+    cookieSessionCandidate = !session.accessToken
     // NOT passed through `mapAuthResponse`: a seed is not an API answer, it is
     // the profile the caller already built in this client's shape. Mapping it
     // would adapt an adapted profile a second time.
-    tokenStorage.setAccessToken(session.accessToken)
+    tokenStorage.setAccessToken(session.accessToken || null)
     if (session.refreshToken !== undefined) {
       tokenStorage.setRefreshToken(session.refreshToken)
     }

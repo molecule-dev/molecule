@@ -73,16 +73,47 @@ export const logInOAuth = ({ name, tableName, schema = propsSchema }: types.Hand
     const body =
       req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {}
 
-    if (
-      typeof body.server !== 'string' ||
-      !body.server ||
-      typeof body.code !== 'string' ||
-      !body.code
-    ) {
+    const flowCookies = req.cookies
+    const isProd = getConfig<string>('NODE_ENV') === 'production'
+    const rawCookieProvider = isProd
+      ? flowCookies?.[authorization.getAuthCookieName('oauth_provider')]
+      : (flowCookies?.[authorization.getAuthCookieName('oauth_provider')] ??
+        flowCookies?.oauth_provider)
+    const cookieProvider =
+      typeof rawCookieProvider === 'string' && rawCookieProvider ? rawCookieProvider : undefined
+    const bodyServer = typeof body.server === 'string' && body.server ? body.server : undefined
+    const server = bodyServer ?? cookieProvider
+
+    const clearProviderCookies = (): void => {
+      if (typeof res.clearCookie === 'function') {
+        const cookieOptions = authorization.getAuthCookieOptions()
+        res.clearCookie(authorization.getAuthCookieName('oauth_provider'), {
+          ...cookieOptions,
+        })
+        res.clearCookie('oauth_provider', { path: '/' })
+        res.clearCookie('mol_oauth_provider', {
+          ...cookieOptions,
+        })
+        res.clearCookie('mol_oauth_provider', { path: '/' })
+      }
+    }
+
+    if (!server || typeof body.code !== 'string' || !body.code) {
       return {
         statusCode: 400,
         body: { error: t('user.error.badRequest'), errorKey: 'user.error.badRequest' },
       }
+    }
+
+    const trackStateMismatch = (): void => {
+      analytics
+        .track({
+          name: 'user.login_failed',
+          properties: { reason: 'oauth_state_mismatch', provider: server },
+        })
+        .catch((error) => {
+          logger.debug('user.login_failed analytics track failed', { error })
+        })
     }
 
     // Validate the OAuth CSRF state parameter. This is MANDATORY, not gated on
@@ -102,14 +133,12 @@ export const logInOAuth = ({ name, tableName, schema = propsSchema }: types.Hand
       // plain `oauth_state` cookie, and a plain-name fallback would let that tossed
       // value satisfy the CSRF check (login-CSRF / session fixation). `__Host-`
       // cookies cannot carry a Domain, so they can't be tossed. oauth_state has a
-      // 5-min TTL, so there is no legacy plain cookie to support — drop the fallback
+      // 10-min TTL, so there is no legacy plain cookie to support — drop the fallback
       // in production. In dev (no `__Host-`) the plain name is the real cookie.
-      const stateCookies = req.cookies
-      const cookieState =
-        getConfig<string>('NODE_ENV') === 'production'
-          ? stateCookies?.[authorization.getAuthCookieName('oauth_state')]
-          : (stateCookies?.[authorization.getAuthCookieName('oauth_state')] ??
-            stateCookies?.oauth_state)
+      const cookieState = isProd
+        ? flowCookies?.[authorization.getAuthCookieName('oauth_state')]
+        : (flowCookies?.[authorization.getAuthCookieName('oauth_state')] ??
+          flowCookies?.oauth_state)
 
       // The state cookie is one-time use — always clear it, match or not. Clear
       // BOTH names so a leftover plain/prefixed copy can't linger. The CLEAR must
@@ -125,7 +154,12 @@ export const logInOAuth = ({ name, tableName, schema = propsSchema }: types.Hand
           res.clearCookie('oauth_state', { path: '/' })
         }
       }
+      const providerMismatch =
+        bodyServer !== undefined &&
+        cookieProvider !== undefined &&
+        !timingSafeEqualString(cookieProvider, bodyServer)
       if (
+        providerMismatch ||
         typeof body.state !== 'string' ||
         !body.state ||
         typeof cookieState !== 'string' ||
@@ -133,6 +167,8 @@ export const logInOAuth = ({ name, tableName, schema = propsSchema }: types.Hand
         !timingSafeEqualString(cookieState, body.state)
       ) {
         clearStateCookie()
+        clearProviderCookies()
+        trackStateMismatch()
         return {
           statusCode: 403,
           body: {
@@ -144,7 +180,24 @@ export const logInOAuth = ({ name, tableName, schema = propsSchema }: types.Hand
         }
       }
       clearStateCookie()
+    } else if (
+      bodyServer !== undefined &&
+      cookieProvider !== undefined &&
+      !timingSafeEqualString(cookieProvider, bodyServer)
+    ) {
+      clearProviderCookies()
+      trackStateMismatch()
+      return {
+        statusCode: 403,
+        body: {
+          error: t('user.error.oauthStateMismatch', undefined, {
+            defaultValue: 'OAuth state mismatch — possible CSRF attack',
+          }),
+          errorKey: 'user.error.oauthStateMismatch',
+        },
+      }
     }
+    clearProviderCookies()
 
     // [M1-1] Read the PKCE code_verifier from the httpOnly cookie set by the OAuth
     // initiation endpoint — SERVER-SIDE, never trusting a client-supplied body value.
@@ -195,12 +248,12 @@ export const logInOAuth = ({ name, tableName, schema = propsSchema }: types.Hand
         oauthId: string
         oauthData: unknown
       } | null>
-    }>('oauth', body.server)
+    }>('oauth', server)
     if (!oauthProvider) {
       return {
         statusCode: 400,
         body: {
-          error: t('user.error.oauthServerNotConfigured', { server: body.server! }),
+          error: t('user.error.oauthServerNotConfigured', { server }),
           errorKey: 'user.error.oauthServerNotConfigured',
         },
       }
@@ -247,7 +300,7 @@ export const logInOAuth = ({ name, tableName, schema = propsSchema }: types.Hand
         analytics
           .track({
             name: 'user.login_failed',
-            properties: { reason: 'oauth_verification_failed', provider: body.server },
+            properties: { reason: 'oauth_verification_failed', provider: server },
           })
           .catch((error) => {
             logger.debug('user.login_failed analytics track failed', { error })

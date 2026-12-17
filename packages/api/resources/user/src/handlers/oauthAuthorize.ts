@@ -7,8 +7,8 @@ import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
 import * as authorization from '../authorization.js'
 
-/** TTL for the OAuth `state` + PKCE `verifier` cookies (one flow's lifetime). */
-const OAUTH_COOKIE_MAX_AGE_MS = 5 * 60 * 1000
+/** TTL for the OAuth `state`, PKCE `verifier`, `redirect`, and `provider` cookies (one flow's lifetime). */
+const OAUTH_COOKIE_MAX_AGE_MS = 10 * 60 * 1000
 
 /**
  * Validate a client-supplied return path so the post-login redirect can only
@@ -101,40 +101,12 @@ export const oauthAuthorize = () => {
     const codeVerifier = crypto.randomBytes(32).toString('base64url')
     const codeChallenge = crypto.createHash('sha256').update(codeVerifier).digest('base64url')
 
-    // SET with the exact same name + attribute source `logInOAuth` CLEARS with
-    // (one source of truth — a mismatched attribute leaves an undeletable
-    // cookie): `__Host-` names in production, `SameSite=None; Partitioned` in
-    // the cross-site live preview, plain Lax cookies in top-level dev.
-    const cookieOptions = authorization.getAuthCookieOptions()
-    res.cookie(authorization.getAuthCookieName('oauth_state'), state, {
-      ...cookieOptions,
-      httpOnly: true,
-      maxAge: OAUTH_COOKIE_MAX_AGE_MS,
-    })
-    res.cookie(authorization.getAuthCookieName('oauth_verifier'), codeVerifier, {
-      ...cookieOptions,
-      httpOnly: true,
-      maxAge: OAUTH_COOKIE_MAX_AGE_MS,
-    })
-
     // redirect_uri = the app origin + a validated same-origin path. When
     // APP_ORIGIN is unset, omit redirect_uri entirely so the provider falls
     // back to its registered callback URL (standard OAuth behavior).
     const appOrigin = getConfig<string>('APP_ORIGIN', '')
     const redirectTo = sanitizeRedirectPath(req.query?.redirect_to)
     const redirectUri = appOrigin ? `${appOrigin}${redirectTo}` : undefined
-
-    // Persist the sanitized return path so `logInOAuth` can reconstruct the
-    // IDENTICAL redirect_uri at token exchange — RFC 6749 §4.1.3 requires the
-    // exchange redirect_uri to equal the authorization one byte-for-byte, and
-    // GitHub/Google enforce it (mismatch → `redirect_uri_mismatch`, which used
-    // to sink every flow started from a non-root page like /login). httpOnly +
-    // one-time-use, same cookie contract as oauth_state/oauth_verifier.
-    res.cookie(authorization.getAuthCookieName('oauth_redirect'), redirectTo, {
-      ...cookieOptions,
-      httpOnly: true,
-      maxAge: OAUTH_COOKIE_MAX_AGE_MS,
-    })
 
     const authorizeUrl = oauthProvider.getAuthorizeUrl({
       redirectUri,
@@ -154,6 +126,52 @@ export const oauthAuthorize = () => {
         },
       }
     }
+
+    // SET with the exact same name + attribute source `logInOAuth` CLEARS with
+    // (one source of truth — a mismatched attribute leaves an undeletable
+    // cookie): `__Host-` names in production, `SameSite=None; Partitioned` in
+    // the cross-site live preview, plain Lax cookies in top-level dev.
+    const cookieOptions = authorization.getAuthCookieOptions()
+    res.cookie(authorization.getAuthCookieName('oauth_state'), state, {
+      ...cookieOptions,
+      httpOnly: true,
+      maxAge: OAUTH_COOKIE_MAX_AGE_MS,
+    })
+    res.cookie(authorization.getAuthCookieName('oauth_verifier'), codeVerifier, {
+      ...cookieOptions,
+      httpOnly: true,
+      maxAge: OAUTH_COOKIE_MAX_AGE_MS,
+    })
+
+    // Persist the sanitized return path so `logInOAuth` can reconstruct the
+    // IDENTICAL redirect_uri at token exchange — RFC 6749 §4.1.3 requires the
+    // exchange redirect_uri to equal the authorization one byte-for-byte, and
+    // GitHub/Google enforce it (mismatch → `redirect_uri_mismatch`, which used
+    // to sink every flow started from a non-root page like /login). httpOnly +
+    // one-time-use, same cookie contract as oauth_state/oauth_verifier.
+    res.cookie(authorization.getAuthCookieName('oauth_redirect'), redirectTo, {
+      ...cookieOptions,
+      httpOnly: true,
+      maxAge: OAUTH_COOKIE_MAX_AGE_MS,
+    })
+
+    // Persist the initiating provider server-side (httpOnly, authoritative) AND
+    // as a non-httpOnly hint (`mol_oauth_provider`, mirrors `mol_auth`). On iOS
+    // WebKit (Safari / Brave iOS), cross-site redirects and `window.open()` new
+    // tabs frequently lose `sessionStorage` while first-party cookies survive;
+    // without this hint the callback drops `?code&state` silently. A forged
+    // `mol_oauth_provider` cannot switch providers because `logInOAuth` checks
+    // against the httpOnly `oauth_provider` and `oauth_state` cookies.
+    res.cookie(authorization.getAuthCookieName('oauth_provider'), provider, {
+      ...cookieOptions,
+      httpOnly: true,
+      maxAge: OAUTH_COOKIE_MAX_AGE_MS,
+    })
+    res.cookie('mol_oauth_provider', provider, {
+      ...cookieOptions,
+      httpOnly: false,
+      maxAge: OAUTH_COOKIE_MAX_AGE_MS,
+    })
 
     return {
       statusCode: 302,

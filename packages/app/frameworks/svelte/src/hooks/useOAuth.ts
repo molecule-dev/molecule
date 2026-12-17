@@ -54,6 +54,67 @@ const OAUTH_RESULT_MESSAGE_TYPE = 'molecule:oauth-result'
 /** Hard cap on how long the opener waits for the popup before giving up. */
 const OAUTH_POPUP_TIMEOUT_MS = 5 * 60 * 1000
 
+/** Delay before a popup whose `window.close()` was ignored falls back to inline completion. */
+const OAUTH_POPUP_CLOSE_FALLBACK_MS = 500
+
+/** Non-httpOnly provider hint cookie set by `GET /users/oauth/:provider`. */
+const OAUTH_PROVIDER_COOKIE = 'mol_oauth_provider'
+
+/** Read the non-httpOnly provider hint cookie when `sessionStorage` was lost across redirect/tab swap. */
+const readOAuthProviderCookie = (): string | null => {
+  if (typeof document === 'undefined' || typeof document.cookie !== 'string') return null
+  const match = document.cookie.match(/(?:^|;\s*)mol_oauth_provider=([^;]+)/)
+  if (!match?.[1]) return null
+  try {
+    const decoded = decodeURIComponent(match[1]).trim()
+    return /^[a-z0-9][a-z0-9_-]*$/i.test(decoded) ? decoded : null
+  } catch (_error) {
+    return null
+  }
+}
+
+/** Expire the readable provider hint cookie client-side (the server also clears it). */
+const clearOAuthProviderCookie = (): void => {
+  if (typeof document === 'undefined') return
+  try {
+    const secure =
+      typeof window !== 'undefined' && window.location?.protocol === 'https:' ? '; Secure' : ''
+    if (secure) {
+      document.cookie = `${OAUTH_PROVIDER_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax${secure}`
+    }
+    document.cookie = `${OAUTH_PROVIDER_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`
+  } catch (_error) {
+    /* cookie writes unavailable in sandboxed environments */
+  }
+}
+
+/** Whether the readable session-presence hint cookie (`mol_auth=1`) is set. */
+const hasAuthSessionHintCookie = (): boolean =>
+  typeof document !== 'undefined' &&
+  typeof document.cookie === 'string' &&
+  /(?:^|;\s*)mol_auth=1(?:;|$)/.test(document.cookie)
+
+/** Notify any waiting same-origin opener tab that a cookie session was established (no tokens). */
+const broadcastOAuthSessionEstablished = (): void => {
+  if (typeof BroadcastChannel !== 'function') return
+  try {
+    const channel = new BroadcastChannel(OAUTH_RESULT_MESSAGE_TYPE)
+    channel.postMessage({ type: OAUTH_RESULT_MESSAGE_TYPE, ok: true })
+    channel.close()
+  } catch (_error) {
+    /* best-effort — BroadcastChannel unavailable */
+  }
+}
+
+/** Strip a Bearer/Token scheme prefix case-insensitively from an auth header. */
+const extractAuthToken = (response: Response): string | null => {
+  const authHeader =
+    response.headers.get('authorization') || response.headers.get('set-authorization')
+  if (!authHeader) return null
+  const token = authHeader.replace(/^(?:Bearer|Token)\s+/i, '').trim()
+  return token || null
+}
+
 /** Shape of the result the popup relays to the opener. */
 interface OAuthRelayMessage {
   /** Private discriminator — the opener ignores any message without this exact type. */
@@ -157,8 +218,22 @@ export function useOAuth(config?: MaybeReadable<UseOAuthConfig | undefined>): Us
 
   // Whether the component is mounted, read when a flow settles.
   let mounted = true
+  let activeChannel: BroadcastChannel | null = null
+  let relayFallbackTimer: ReturnType<typeof setTimeout> | null = null
   onDestroy(() => {
     mounted = false
+    if (relayFallbackTimer !== null) {
+      clearTimeout(relayFallbackTimer)
+      relayFallbackTimer = null
+    }
+    if (activeChannel) {
+      try {
+        activeChannel.close()
+      } catch (_error) {
+        /* best-effort */
+      }
+      activeChannel = null
+    }
   })
 
   // `providers` is read live, like React's re-rendered array: a read inside markup or an
@@ -225,6 +300,14 @@ export function useOAuth(config?: MaybeReadable<UseOAuthConfig | undefined>): Us
     if (user && typeof user === 'object') {
       authClient.setUser(user)
       await authClient.initialize()
+      if (
+        !token &&
+        typeof authClient.setSession === 'function' &&
+        typeof authClient.isAuthenticated === 'function' &&
+        !authClient.isAuthenticated()
+      ) {
+        authClient.setSession({ accessToken: '', user })
+      }
       return true
     }
     return false
@@ -274,16 +357,47 @@ export function useOAuth(config?: MaybeReadable<UseOAuthConfig | undefined>): Us
     activePopup = popup
 
     let settled = false
+    const hadAuthCookie = hasAuthSessionHintCookie()
     const timers: {
       closed?: ReturnType<typeof setInterval>
       timeout?: ReturnType<typeof setTimeout>
     } = {}
+    let channel: BroadcastChannel | null = null
 
     const cleanup = (): void => {
       window.removeEventListener('message', onMessage)
+      if (channel) {
+        try {
+          channel.close()
+        } catch (_error) {
+          /* best-effort */
+        }
+        if (activeChannel === channel) activeChannel = null
+        channel = null
+      }
       if (timers.closed) clearInterval(timers.closed)
       if (timers.timeout) clearTimeout(timers.timeout)
       if (activePopup === popup) activePopup = null
+    }
+
+    const recoverFromCookieSession = (): void => {
+      const restore =
+        typeof authClient.refresh === 'function'
+          ? authClient.refresh().catch((_error) => {
+              // Fall back to initialize() if refresh fails (e.g. no refresh endpoint).
+              return authClient.initialize()
+            })
+          : authClient.initialize()
+      void restore
+        .then(() => {
+          if (!mounted) return
+          if (typeof authClient.isAuthenticated !== 'function' || authClient.isAuthenticated()) {
+            current()?.onSuccess?.()
+          }
+        })
+        .catch((_error) => {
+          // Best-effort — opener stays on current view if cookie restore failed.
+        })
     }
 
     const onMessage = (event: MessageEvent): void => {
@@ -316,12 +430,39 @@ export function useOAuth(config?: MaybeReadable<UseOAuthConfig | undefined>): Us
 
     window.addEventListener('message', onMessage)
 
+    if (typeof BroadcastChannel === 'function') {
+      try {
+        channel = new BroadcastChannel(OAUTH_RESULT_MESSAGE_TYPE)
+        activeChannel = channel
+        channel.onmessage = (event: MessageEvent): void => {
+          const data = event.data as { type?: unknown; ok?: unknown } | null
+          if (!data || data.type !== OAUTH_RESULT_MESSAGE_TYPE || data.ok !== true) return
+          if (settled || !mounted) return
+          settled = true
+          cleanup()
+          try {
+            popup.close()
+          } catch (_error) {
+            /* best-effort */
+          }
+          recoverFromCookieSession()
+        }
+      } catch (_error) {
+        channel = null
+      }
+    }
+
     // The user closed the popup without completing — silently stop waiting (no
-    // error toast for a deliberate cancel) and release the listener.
+    // error toast for a deliberate cancel) and release the listener. If the
+    // popup minted a fresh cookie session before closing (severed opener),
+    // adopt it instead of leaving the opener signed out.
     timers.closed = setInterval(() => {
       if (popup.closed && !settled) {
         settled = true
         cleanup()
+        if (!hadAuthCookie && hasAuthSessionHintCookie()) {
+          recoverFromCookieSession()
+        }
       }
     }, 500)
 
@@ -348,12 +489,17 @@ export function useOAuth(config?: MaybeReadable<UseOAuthConfig | undefined>): Us
     const state = params.get('state')
 
     if (code) {
-      // Retrieve the provider that initiated the flow
+      // Retrieve the provider that initiated the flow: prefer sessionStorage,
+      // falling back to the readable `mol_oauth_provider` cookie set by the API's
+      // initiation endpoint (survives iOS WebKit cross-site swaps and new tabs).
       let provider: string | null = null
       try {
         provider = sessionStorage.getItem('oauth_provider')
       } catch (_error) {
         /* SSR-safe — sessionStorage is unavailable in SSR/sandboxed environments */
+      }
+      if (!provider) {
+        provider = readOAuthProviderCookie()
       }
       if (provider) {
         // Are we the OAuth popup we opened? Relay the result to the opener instead of
@@ -364,7 +510,7 @@ export function useOAuth(config?: MaybeReadable<UseOAuthConfig | undefined>): Us
           !!window.opener &&
           window.name === OAUTH_POPUP_WINDOW_NAME
 
-        // Clean up URL (remove code/state params) and sessionStorage
+        // Clean up URL (remove code/state params), sessionStorage, and provider hint cookie
         const cleanUrl = new URL(window.location.href)
         cleanUrl.searchParams.delete('code')
         cleanUrl.searchParams.delete('state')
@@ -374,6 +520,11 @@ export function useOAuth(config?: MaybeReadable<UseOAuthConfig | undefined>): Us
         } catch (_error) {
           /* SSR-safe — sessionStorage is unavailable in SSR/sandboxed environments */
         }
+        clearOAuthProviderCookie()
+
+        // Exchange code for session, with the config the hook was called with
+        // (React's mount effect reads its config once).
+        const configNow = current()
 
         /** Relay a result to the opener (popup path) — origin-pinned, never `'*'`. */
         const relayToOpener = (message: OAuthRelayMessage): void => {
@@ -389,11 +540,24 @@ export function useOAuth(config?: MaybeReadable<UseOAuthConfig | undefined>): Us
           } catch (_error) {
             /* best-effort */
           }
+          if (relayFallbackTimer !== null) clearTimeout(relayFallbackTimer)
+          relayFallbackTimer = setTimeout(() => {
+            relayFallbackTimer = null
+            if (window.closed || !mounted) return
+            if (message.ok) {
+              void establishSession(message.token, message.user).then((ok) => {
+                if (!mounted) return
+                if (ok) configNow?.onSuccess?.()
+                else configNow?.onError?.(oauthFailed())
+              })
+            } else {
+              configNow?.onError?.(
+                typeof message.error === 'string' ? message.error : oauthFailed(),
+              )
+            }
+          }, OAUTH_POPUP_CLOSE_FALLBACK_MS)
         }
 
-        // Exchange code for session, with the config the hook was called with
-        // (React's mount effect reads its config once).
-        const configNow = current()
         const baseURL = configNow?.baseURL ?? ''
         const loginEndpoint = configNow?.loginEndpoint ?? '/users/log-in/oauth'
         const exchangeCode = async (): Promise<void> => {
@@ -427,9 +591,7 @@ export function useOAuth(config?: MaybeReadable<UseOAuthConfig | undefined>): Us
             // A body that is not JSON carries no user; the token comes from the header.
             const data: unknown = await response.json().catch((_error: unknown) => null)
             // Store the token from the response
-            const authHeader =
-              response.headers.get('authorization') || response.headers.get('set-authorization')
-            const token = authHeader ? authHeader.replace('Bearer ', '') : null
+            const token = extractAuthToken(response)
 
             // The authenticated user is `props` (molecule resource convention) or `user`
             // (generic AuthResult).
@@ -447,8 +609,10 @@ export function useOAuth(config?: MaybeReadable<UseOAuthConfig | undefined>): Us
               return
             }
 
-            // Full-page callback: establish the session here, then fire onSuccess.
+            // Full-page callback: establish the session here, notify any opener tab
+            // whose `window.opener` was severed across cross-site navigation, then fire onSuccess.
             const ok = await establishSession(token, user)
+            if (ok) broadcastOAuthSessionEstablished()
             if (!mounted) return
             if (ok) configNow?.onSuccess?.()
             else configNow?.onError?.(oauthFailed())

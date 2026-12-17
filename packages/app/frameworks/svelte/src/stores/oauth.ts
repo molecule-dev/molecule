@@ -143,16 +143,28 @@ export function createOAuthHelpers(options?: OAuthOptions): OAuthHelpers {
 
     if (!code) return
 
-    // Retrieve the provider that initiated the flow
+    // Retrieve the provider that initiated the flow: prefer sessionStorage,
+    // falling back to the readable `mol_oauth_provider` cookie set by the API.
     let provider: string | null = null
     try {
       provider = sessionStorage.getItem('oauth_provider')
     } catch (_error) {
       /* SSR-safe — sessionStorage is unavailable in SSR/sandboxed environments */
     }
+    if (!provider && typeof document !== 'undefined' && typeof document.cookie === 'string') {
+      const match = document.cookie.match(/(?:^|;\s*)mol_oauth_provider=([^;]+)/)
+      if (match?.[1]) {
+        try {
+          const decoded = decodeURIComponent(match[1]).trim()
+          if (/^[a-z0-9][a-z0-9_-]*$/i.test(decoded)) provider = decoded
+        } catch (_error) {
+          /* ignore malformed cookie */
+        }
+      }
+    }
     if (!provider) return
 
-    // Clean up URL (remove code/state params) and sessionStorage
+    // Clean up URL (remove code/state params), sessionStorage, and provider hint cookie
     const cleanUrl = new URL(window.location.href)
     cleanUrl.searchParams.delete('code')
     cleanUrl.searchParams.delete('state')
@@ -161,6 +173,16 @@ export function createOAuthHelpers(options?: OAuthOptions): OAuthHelpers {
       sessionStorage.removeItem('oauth_provider')
     } catch (_error) {
       /* SSR-safe — sessionStorage is unavailable in SSR/sandboxed environments */
+    }
+    if (typeof document !== 'undefined') {
+      try {
+        if (window.location?.protocol === 'https:') {
+          document.cookie = 'mol_oauth_provider=; Path=/; Max-Age=0; SameSite=Lax; Secure'
+        }
+        document.cookie = 'mol_oauth_provider=; Path=/; Max-Age=0; SameSite=Lax'
+      } catch (_error) {
+        /* ignore cookie write failures */
+      }
     }
 
     // Exchange code for session
@@ -191,7 +213,9 @@ export function createOAuthHelpers(options?: OAuthOptions): OAuthHelpers {
       // Store the token from the response
       const authHeader =
         response.headers.get('authorization') || response.headers.get('set-authorization')
-      const token = authHeader ? authHeader.replace('Bearer ', '') : null
+      const token = authHeader
+        ? authHeader.replace(/^(?:Bearer|Token)\s+/i, '').trim() || null
+        : null
 
       // The authenticated user is `props` (molecule resource convention) or `user`
       // (generic AuthResult).
@@ -210,6 +234,14 @@ export function createOAuthHelpers(options?: OAuthOptions): OAuthHelpers {
         if (user && typeof user === 'object') {
           authClient.setUser(user)
           await authClient.initialize()
+          if (
+            !token &&
+            typeof authClient.setSession === 'function' &&
+            typeof authClient.isAuthenticated === 'function' &&
+            !authClient.isAuthenticated()
+          ) {
+            authClient.setSession({ accessToken: '', user })
+          }
           options?.onSuccess?.()
         } else {
           options?.onError?.('OAuth login failed')

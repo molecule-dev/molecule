@@ -200,4 +200,79 @@ describe('AuthClient.setSession', () => {
     expect(client.getAccessToken()).toBeNull()
     expect(client.getState().status).toBe('unauthenticated')
   })
+
+  it.each([
+    ['setAccessToken, then setUser', ['token', 'user']],
+    ['setUser, then setAccessToken', ['user', 'token']],
+  ] as const)(
+    'adopts the sign-in pair (%s) immediately while boot initialize() is still in flight',
+    async (_order, steps) => {
+      // Reproduces the OAuth callback race: boot `initialize()` saw `mol_auth=1`
+      // and is awaiting `/me` while `useOAuth` finishes the code exchange and
+      // calls `setAccessToken` + `setUser` + `await initialize()`.
+      let resolveBootMe!: (value: unknown) => void
+      mockFetch.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveBootMe = resolve
+          }),
+      )
+      const prevDocument = (globalThis as { document?: unknown }).document
+      ;(globalThis as { document?: { cookie: string } }).document = { cookie: 'mol_auth=1' }
+      try {
+        const storage = createMockStorage()
+        const token = createMockJWT()
+        const client = createJWTAuthClient({ storage, autoRefresh: false })
+
+        const bootRestore = client.initialize()
+        expect(client.getState().initialized).toBe(false)
+        expect(client.getState().status).toBe('loading')
+
+        for (const step of steps) {
+          if (step === 'token') client.setAccessToken(token)
+          else client.setUser(user)
+        }
+
+        // Adopted synchronously without waiting on the in-flight boot `/me`.
+        expect(client.isAuthenticated()).toBe(true)
+        expect(client.getState().initialized).toBe(true)
+        expect(client.getState().status).toBe('authenticated')
+        expect(client.getUser()).toBe(user)
+        expect(client.getAccessToken()).toBe(token)
+
+        // A subsequent `await client.initialize()` (like `useOAuth` calls) resolves
+        // immediately rather than stalling on the stale boot `/me` promise.
+        await client.initialize()
+
+        // When the stale boot `/me` finally fails with 401, it must NOT wipe the new session.
+        resolveBootMe(createMockResponse({ error: 'expired' }, 401))
+        await bootRestore
+
+        expect(client.isAuthenticated()).toBe(true)
+        expect(client.getState().status).toBe('authenticated')
+        expect(client.getUser()).toBe(user)
+        expect(client.getAccessToken()).toBe(token)
+        client.destroy()
+      } finally {
+        if (prevDocument === undefined) delete (globalThis as { document?: unknown }).document
+        else (globalThis as { document?: unknown }).document = prevDocument
+      }
+    },
+  )
+
+  it('setSession with an empty accessToken adopts a cookie-only session and clears signOutMarker', async () => {
+    const storage = createMockStorage()
+    const client = createJWTAuthClient({ storage, autoRefresh: false })
+    await client.logout()
+    expect(client.isAuthenticated()).toBe(false)
+
+    client.setSession({ accessToken: '', user })
+
+    expect(client.isAuthenticated()).toBe(true)
+    expect(client.getState().status).toBe('authenticated')
+    expect(client.getState().initialized).toBe(true)
+    expect(client.getUser()).toBe(user)
+    expect(client.getAccessToken()).toBeNull()
+    client.destroy()
+  })
 })

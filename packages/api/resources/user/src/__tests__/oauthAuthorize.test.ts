@@ -122,11 +122,12 @@ describe('oauthAuthorize — bond gating', () => {
     expect(result?.statusCode).toBe(404)
   })
 
-  it('responds 503 when the bond is wired but unconfigured (builder returns null)', async () => {
+  it('responds 503 when the bond is wired but unconfigured (builder returns null) without setting cookies', async () => {
     mockGet.mockReturnValue({ getAuthorizeUrl: vi.fn(() => null) })
     const handler = oauthAuthorize()
+    const res = makeRes()
 
-    const result = await handler(makeReq({ params: { provider: 'github' } }), makeRes())
+    const result = await handler(makeReq({ params: { provider: 'github' } }), res)
 
     expect(result).toEqual(
       expect.objectContaining({
@@ -134,6 +135,7 @@ describe('oauthAuthorize — bond gating', () => {
         body: expect.objectContaining({ errorKey: 'user.error.oauthServerNotConfigured' }),
       }),
     )
+    expect(res.cookie).not.toHaveBeenCalled()
   })
 
   it('responds 400 when :provider is missing', async () => {
@@ -157,18 +159,31 @@ describe('oauthAuthorize — happy path', () => {
 
     const result = await handler(makeReq({ params: { provider: 'github' } }), res)
 
-    // Both one-time cookies set: httpOnly, 5-minute TTL, the SAME base names
-    // logInOAuth reads (plain names outside production).
+    // One-time cookies set: httpOnly, 10-minute TTL, the SAME base names
+    // logInOAuth reads (plain names outside production), plus readable
+    // `mol_oauth_provider` hint so callbacks survive iOS WebKit sessionStorage loss.
     const cookieCalls = (res.cookie as ReturnType<typeof vi.fn>).mock.calls
     const stateCall = cookieCalls.find((c) => c[0] === 'oauth_state')
     const verifierCall = cookieCalls.find((c) => c[0] === 'oauth_verifier')
+    const providerCall = cookieCalls.find((c) => c[0] === 'oauth_provider')
+    const readableProviderCall = cookieCalls.find((c) => c[0] === 'mol_oauth_provider')
     expect(stateCall).toBeDefined()
     expect(verifierCall).toBeDefined()
+    expect(providerCall).toBeDefined()
+    expect(readableProviderCall).toBeDefined()
     expect(stateCall![2]).toEqual(
-      expect.objectContaining({ httpOnly: true, maxAge: 5 * 60 * 1000, path: '/' }),
+      expect.objectContaining({ httpOnly: true, maxAge: 10 * 60 * 1000, path: '/' }),
     )
     expect(verifierCall![2]).toEqual(
-      expect.objectContaining({ httpOnly: true, maxAge: 5 * 60 * 1000, path: '/' }),
+      expect.objectContaining({ httpOnly: true, maxAge: 10 * 60 * 1000, path: '/' }),
+    )
+    expect(providerCall![1]).toBe('github')
+    expect(providerCall![2]).toEqual(
+      expect.objectContaining({ httpOnly: true, maxAge: 10 * 60 * 1000, path: '/' }),
+    )
+    expect(readableProviderCall![1]).toBe('github')
+    expect(readableProviderCall![2]).toEqual(
+      expect.objectContaining({ httpOnly: false, maxAge: 10 * 60 * 1000, path: '/' }),
     )
 
     // The state handed to the bond is EXACTLY the state cookie value, and the
@@ -262,5 +277,42 @@ describe('oauthAuthorize — happy path', () => {
     expect(states[0]).toMatch(/^[0-9a-f]{64}$/)
     expect(states[1]).toMatch(/^[0-9a-f]{64}$/)
     expect(states[0]).not.toBe(states[1])
+  })
+
+  it('uses __Host- prefixed httpOnly cookies and Secure readable hint in production', async () => {
+    configureEnv({ NODE_ENV: 'production', APP_ORIGIN: 'https://www.molecule.dev' })
+    const getAuthorizeUrl = vi.fn(() => 'https://appleid.apple.com/auth/authorize')
+    mockGet.mockReturnValue({ getAuthorizeUrl })
+    const handler = oauthAuthorize()
+    const res = makeRes()
+
+    const result = await handler(makeReq({ params: { provider: 'apple' } }), res)
+
+    expect(result?.statusCode).toBe(302)
+    const cookieCalls = (res.cookie as ReturnType<typeof vi.fn>).mock.calls
+    const httpOnlyProvider = cookieCalls.find((c) => c[0] === '__Host-oauth_provider')
+    const readableProvider = cookieCalls.find((c) => c[0] === 'mol_oauth_provider')
+    expect(httpOnlyProvider).toBeDefined()
+    expect(httpOnlyProvider![1]).toBe('apple')
+    expect(httpOnlyProvider![2]).toEqual(
+      expect.objectContaining({
+        httpOnly: true,
+        secure: true,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 10 * 60 * 1000,
+      }),
+    )
+    expect(readableProvider).toBeDefined()
+    expect(readableProvider![1]).toBe('apple')
+    expect(readableProvider![2]).toEqual(
+      expect.objectContaining({
+        httpOnly: false,
+        secure: true,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 10 * 60 * 1000,
+      }),
+    )
   })
 })

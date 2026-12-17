@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
   mockGet,
+  mockAnalyticsTrack,
   mockGetAnalytics,
   mockGetLogger,
   mockFindById,
@@ -31,36 +32,41 @@ const {
   mockSign,
   mockGetConfig,
   mockTwoFactorVerify,
-} = vi.hoisted(() => ({
-  mockGet: vi.fn(),
-  mockGetAnalytics: vi.fn(() => ({
-    track: vi.fn(() => ({ catch: vi.fn() })),
-    identify: vi.fn(() => ({ catch: vi.fn() })),
-  })),
-  mockGetLogger: vi.fn(() => ({
-    error: vi.fn(),
-    warn: vi.fn(),
-    info: vi.fn(),
-  })),
-  mockFindById: vi.fn(),
-  mockFindOne: vi.fn(),
-  mockUpdateById: vi.fn(),
-  mockUpdateMany: vi.fn(),
-  mockStoreCreate: vi.fn(),
-  mockT: vi.fn((key: string) => key),
-  mockCompare: vi.fn(),
-  mockHash: vi.fn(),
-  mockResourceCreate: vi.fn(),
-  mockResourceUpdate: vi.fn(),
-  mockSign: vi.fn(() => 'mock-jwt-token'),
-  // Config lookups answer a string (or the caller's fallback); the return type is widened
-  // here so each test can mock whatever values its scenario reads.
-  mockGetConfig: vi.fn((key: string): string | undefined => {
-    if (key === 'NODE_ENV') return 'production'
-    return undefined
-  }),
-  mockTwoFactorVerify: vi.fn(),
-}))
+} = vi.hoisted(() => {
+  const mockAnalyticsTrack = vi.fn(() => ({ catch: vi.fn() }))
+  return {
+    mockGet: vi.fn(),
+    mockAnalyticsTrack,
+    mockGetAnalytics: vi.fn(() => ({
+      track: mockAnalyticsTrack,
+      identify: vi.fn(() => ({ catch: vi.fn() })),
+    })),
+    mockGetLogger: vi.fn(() => ({
+      error: vi.fn(),
+      warn: vi.fn(),
+      info: vi.fn(),
+      debug: vi.fn(),
+    })),
+    mockFindById: vi.fn(),
+    mockFindOne: vi.fn(),
+    mockUpdateById: vi.fn(),
+    mockUpdateMany: vi.fn(),
+    mockStoreCreate: vi.fn(),
+    mockT: vi.fn((key: string) => key),
+    mockCompare: vi.fn(),
+    mockHash: vi.fn(),
+    mockResourceCreate: vi.fn(),
+    mockResourceUpdate: vi.fn(),
+    mockSign: vi.fn(() => 'mock-jwt-token'),
+    // Config lookups answer a string (or the caller's fallback); the return type is widened
+    // here so each test can mock whatever values its scenario reads.
+    mockGetConfig: vi.fn((key: string): string | undefined => {
+      if (key === 'NODE_ENV') return 'production'
+      return undefined
+    }),
+    mockTwoFactorVerify: vi.fn(),
+  }
+})
 
 vi.mock('@molecule/api-bond', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -909,6 +915,90 @@ describe('logInOAuth handler — CSRF state validation', () => {
       '__Host-oauth_state',
       expect.objectContaining({ secure: true, sameSite: 'lax', path: '/' }),
     )
+    expect(res.clearCookie).toHaveBeenCalledWith(
+      '__Host-oauth_provider',
+      expect.objectContaining({ secure: true, sameSite: 'lax', path: '/' }),
+    )
+    expect(res.clearCookie).toHaveBeenCalledWith(
+      'mol_oauth_provider',
+      expect.objectContaining({ secure: true, sameSite: 'lax', path: '/' }),
+    )
+  })
+
+  it('tracks user.login_failed with reason oauth_state_mismatch on state failure', async () => {
+    const req = makeReq({
+      body: { server: 'apple', code: 'auth-code', state: 'bad-state' },
+      cookies: { '__Host-oauth_state': 'expected-state', '__Host-oauth_provider': 'apple' },
+    })
+    const res = makeRes()
+
+    const result = await handler(req as MoleculeRequest, res as MoleculeResponse)
+
+    expect(result?.statusCode).toBe(403)
+    expect(result?.body?.errorKey).toBe('user.error.oauthStateMismatch')
+    expect(mockAnalyticsTrack).toHaveBeenCalledWith({
+      name: 'user.login_failed',
+      properties: { reason: 'oauth_state_mismatch', provider: 'apple' },
+    })
+    expect(res.clearCookie).toHaveBeenCalledWith(
+      '__Host-oauth_provider',
+      expect.objectContaining({ secure: true, sameSite: 'lax', path: '/' }),
+    )
+    expect(res.clearCookie).toHaveBeenCalledWith(
+      'mol_oauth_provider',
+      expect.objectContaining({ secure: true, sameSite: 'lax', path: '/' }),
+    )
+  })
+
+  it('falls back to the httpOnly oauth_provider cookie when body.server is omitted and rejects mismatches', async () => {
+    const stateValue = 'matching-state-apple'
+    const mockOAuthProvider = {
+      verify: vi.fn().mockResolvedValue({
+        oauthServer: 'apple',
+        oauthId: 'apple-user-123',
+        username: 'appleuser',
+        email: 'apple@example.com',
+        oauthData: {},
+      }),
+    }
+    mockGet.mockImplementation((category: string, name?: string) => {
+      if (category === 'oauth' && name === 'apple') return mockOAuthProvider
+      if (category === 'device') return { createOrUpdate: vi.fn().mockResolvedValue('device-id') }
+      return null
+    })
+    mockFindOne.mockResolvedValue({
+      id: 'existing-apple-user',
+      username: 'appleuser',
+      oauthServer: 'apple',
+      oauthId: 'apple-user-123',
+    })
+    mockUpdateById.mockResolvedValue({ affected: 1 })
+    vi.spyOn(authorization, 'setAsync').mockImplementation(async () => 'mock-jwt-token')
+
+    // Missing body.server: resolves from httpOnly __Host-oauth_provider cookie.
+    const okRes = makeRes()
+    const okResult = await handler(
+      makeReq({
+        body: { code: 'auth-code', state: stateValue },
+        cookies: { '__Host-oauth_state': stateValue, '__Host-oauth_provider': 'apple' },
+      }) as MoleculeRequest,
+      okRes as MoleculeResponse,
+    )
+    expect(okResult?.statusCode).toBe(200)
+    expect(mockOAuthProvider.verify).toHaveBeenCalledTimes(1)
+
+    // Mismatched body.server vs httpOnly __Host-oauth_provider: rejected 403.
+    const badRes = makeRes()
+    const badResult = await handler(
+      makeReq({
+        body: { server: 'google', code: 'auth-code', state: stateValue },
+        cookies: { '__Host-oauth_state': stateValue, '__Host-oauth_provider': 'apple' },
+      }) as MoleculeRequest,
+      badRes as MoleculeResponse,
+    )
+    expect(badResult?.statusCode).toBe(403)
+    expect(badResult?.body?.errorKey).toBe('user.error.oauthStateMismatch')
+    expect(mockOAuthProvider.verify).toHaveBeenCalledTimes(1)
   })
 
   it('uses the PKCE verifier from the httpOnly cookie, NEVER the request body, and clears it [M1-1]', async () => {
