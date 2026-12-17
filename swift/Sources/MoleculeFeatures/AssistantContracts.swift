@@ -9,7 +9,7 @@ extension ModelCatalog {
   public static let providerBrandColors = [
     "anthropic": "#d97706", "openai": "#10b981", "google": "#3b82f6", "xai": "#ef4444",
     "deepseek": "#4d6bfe", "meta": "#6366f1", "moonshot": "#8b5cf6", "minimax": "#ec4899",
-    "alibaba": "#f97316", "zhipu": "#14b8a6", "custom": "#64748b",
+    "alibaba": "#f97316", "zhipu": "#14b8a6", "mistral": "#fa520f", "custom": "#64748b",
   ]
   public static func fetch(
     from baseURL: URL, projectID: String? = nil, headers: [String: String] = [:],

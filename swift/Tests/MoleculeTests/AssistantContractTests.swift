@@ -77,7 +77,8 @@ final class AssistantContractTests: XCTestCase {
     XCTAssertTrue(model.isDeprecated(on: Date(timeIntervalSince1970: 86400)))
     XCTAssertEqual(catalog.partition(on: "1970-01-02").deprecated.map(\.id), ["fast"])
     XCTAssertEqual(ModelCatalog.providerBrandColors[model.provider], "#64748b")
-    XCTAssertEqual(ModelCatalog.providerBrandColors.count, 11)
+    XCTAssertEqual(ModelCatalog.providerBrandColors["mistral"], "#fa520f")
+    XCTAssertEqual(ModelCatalog.providerBrandColors.count, 12)
   }
 
   func testChatConvergence() throws {

@@ -32,6 +32,7 @@ enum class AIProviderId(
   MiniMax("minimax", "#ec4899"),
   Alibaba("alibaba", "#f97316"),
   Zhipu("zhipu", "#14b8a6"),
+  Mistral("mistral", "#fa520f"),
   Custom("custom", "#64748b"),
   ;
 

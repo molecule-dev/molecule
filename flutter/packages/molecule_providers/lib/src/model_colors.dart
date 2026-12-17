@@ -10,5 +10,6 @@ const modelColors = <String, int>{
   'minimax': 0xffec4899,
   'alibaba': 0xfff97316,
   'zhipu': 0xff14b8a6,
+  'mistral': 0xfffa520f,
   'custom': 0xff64748b,
 };
