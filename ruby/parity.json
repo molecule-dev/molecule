@@ -3590,7 +3590,7 @@
     "group": "infrastructure",
     "source": "packages/api/infrastructure/bonds-default-express",
     "version": "1.3.2",
-    "sha256": "d3ed8f6c194c4659995737aaf88f89bc454e7750581f104090eb6108c2c0a589",
+    "sha256": "a5e1798a27dc87844f2b7352972805bad4be5ad6e0394f06227a48f304923701",
     "dependencies": [
       "@molecule/api-ai",
       "@molecule/api-ai-anthropic",
@@ -3697,7 +3697,7 @@
     "group": "infrastructure",
     "source": "packages/api/infrastructure/bonds-default-fastify",
     "version": "1.1.0",
-    "sha256": "a9cebff857ca72850de2a10d5cedb04602c7b5b6d47d1472b0885f6cb7a3cdb4",
+    "sha256": "c36fa92fe1c23177ef3e2565bd38b31e439516fb4627fc0784008382b5bddedc",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-config",
@@ -3729,7 +3729,7 @@
     "group": "infrastructure",
     "source": "packages/api/infrastructure/bonds-default-hono",
     "version": "1.0.0",
-    "sha256": "bf74f1b1395d2391697ad7138e1a29fc79e2ad08224741c755f836306e7dea5f",
+    "sha256": "4d1f62d51636e569d97b978e9e4ed4928519e7ba044ab872386f91e4a1c52fcc",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-config",
@@ -3761,7 +3761,7 @@
     "group": "infrastructure",
     "source": "packages/api/infrastructure/bonds-default-nestjs",
     "version": "1.1.0",
-    "sha256": "0ef345c6b345befaa09baaf281831c4601f75b12d682c7254c9dd3b802de378f",
+    "sha256": "81050b60ef53fcd01d2e8f6650e4b2c8a6b8ee9d6af2801acb48228523319d64",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-config",
@@ -4352,7 +4352,7 @@
     "group": "resources",
     "source": "packages/api/resources/comment",
     "version": "1.7.2",
-    "sha256": "31ccf7413fc80383f24304b872e0ccb16021261cbc3f6968afc6f880cf54f74c",
+    "sha256": "efbc3b4f33d70d9338ef5b30e8f2d1f078c82975b01fd04263b0b4944d0b53b3",
     "dependencies": [
       "@molecule/api-database",
       "@molecule/api-i18n",
@@ -4866,8 +4866,8 @@
   "@molecule/api-resource-user": {
     "group": "resources",
     "source": "packages/api/resources/user",
-    "version": "1.13.1",
-    "sha256": "0369138972332e39c5d1a70f511cbaddabcb6432c75c53bfdf64207166e3c593",
+    "version": "1.13.2",
+    "sha256": "7fef8ff987a5eda5a01a6cf53762b4cc6c7a31b35b3741bd5c58553eff323d0a",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-config",

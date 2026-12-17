@@ -90,7 +90,7 @@
     "@molecule/app-ui": "1.22.0",
     "@molecule/app-ui-tailwind": "1.8.0",
     "@molecule/app-ui-vue": "1.13.0",
-    "@molecule/app-vue": "4.0.3",
+    "@molecule/app-vue": "4.0.4",
     "@testing-library/dom": "10.4.2",
     "@types/node": "26.6.5",
     "jsdom": "31.0.1",

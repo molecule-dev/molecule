@@ -8806,8 +8806,8 @@
     "@molecule/api-resource-user": {
       "group": "resources",
       "source": "packages/api/resources/user",
-      "version": "1.13.1",
-      "sourceSha256": "64b305e1aabeda80b6d54967e7601ba9f664d4f71f7dfe95a83dd0f099cf912a",
+      "version": "1.13.2",
+      "sourceSha256": "becc574b2ee4673488e268e2d3362887e327d69a48b564805e497033ff198154",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",

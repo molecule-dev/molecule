@@ -1,5 +1,11 @@
 # @molecule/app-locales-settings-panel
 
+## 1.4.0
+
+### Minor Changes
+
+- Add extensible hooks, confirmation/re-auth flows, device rename, push toggle overrides, and composable inline/custom tier cards across all settings-panel web framework packages.
+
 ## 1.3.0
 
 ### Minor Changes

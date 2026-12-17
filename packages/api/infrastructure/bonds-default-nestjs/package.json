@@ -78,7 +78,7 @@
     "@molecule/api-rate-limit-memory": "1.2.0",
     "@molecule/api-resource": "1.7.1",
     "@molecule/api-resource-device": "1.5.0",
-    "@molecule/api-resource-user": "1.13.1",
+    "@molecule/api-resource-user": "1.13.2",
     "@molecule/api-server-default-nestjs": "1.1.0",
     "@types/node": "26.6.5",
     "typescript": "6.0.3",

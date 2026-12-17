@@ -1,5 +1,11 @@
 # @molecule/app-auth
 
+## 3.6.3
+
+### Patch Changes
+
+- Persist the initiating OAuth provider in a first-party cookie alongside sessionStorage, adopt sessions during in-flight auth initialization, and improve mobile popup fallback recovery.
+
 ## 3.6.2
 
 ### Patch Changes

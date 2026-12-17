@@ -1,5 +1,11 @@
 # @molecule/app-vue
 
+## 4.0.4
+
+### Patch Changes
+
+- Persist the initiating OAuth provider in a first-party cookie alongside sessionStorage, adopt sessions during in-flight auth initialization, and improve mobile popup fallback recovery.
+
 ## 4.0.3
 
 ### Patch Changes

@@ -8559,7 +8559,7 @@
     "@molecule/api-resource-user": {
       "group": "resources",
       "source": "packages/api/resources/user",
-      "version": "1.13.1",
+      "version": "1.13.2",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",

@@ -1,5 +1,11 @@
 # @molecule/app-settings-panel-solid
 
+## 3.2.0
+
+### Minor Changes
+
+- Add extensible hooks, confirmation/re-auth flows, device rename, push toggle overrides, and composable inline/custom tier cards across all settings-panel web framework packages.
+
 ## 3.1.2
 
 ### Patch Changes

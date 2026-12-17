@@ -127,7 +127,7 @@
     "@molecule/api-resource": "1.7.1",
     "@molecule/api-resource-device": "1.5.0",
     "@molecule/api-resource-payment": "1.0.11",
-    "@molecule/api-resource-user": "1.13.1",
+    "@molecule/api-resource-user": "1.13.2",
     "@molecule/api-search": "1.0.5",
     "@molecule/api-search-meilisearch": "1.0.5",
     "@molecule/api-search-postgres": "1.0.5",

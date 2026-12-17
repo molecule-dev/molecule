@@ -2457,7 +2457,7 @@
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-express",
       "version": "1.3.2",
-      "digest": "7042ab9684646a2d5f69724219c37a130771c44c33954126c90b104988c99920",
+      "digest": "ed819553cdd83b43bc1804887ad845317eed1df79f565180f7bf14044627ecde",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-ai-anthropic",
@@ -2577,7 +2577,7 @@
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-fastify",
       "version": "1.1.0",
-      "digest": "468479e06938b83784a66da2c5c911024804b4933165d9a9e57f7dd12c5b3683",
+      "digest": "c3763141b8899411a95906a49a4a5bd717488737947dae78089711848508578d",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -2610,7 +2610,7 @@
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-hono",
       "version": "1.0.0",
-      "digest": "ef743991f0ec7eb2c980657205fd5604123ec5e55d7a942be60fc3dcadf5dd4b",
+      "digest": "a0208c22684e481213b67eb268cca65832270327e19049064e15cf2f8dae62e0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -2653,7 +2653,7 @@
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-nestjs",
       "version": "1.1.0",
-      "digest": "779e4035c803c8fc56cb952644bf5a7d621ae21c1ca8756a089517b4d9edcc84",
+      "digest": "0a16659272bda116dd33b930f66937c0b5a5953d47a8e3b61c5729ecbaecdf37",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -9548,7 +9548,7 @@
       "group": "resources",
       "source": "packages/api/resources/comment",
       "version": "1.7.2",
-      "digest": "be6b59e0fe467bf8cb6ed6cc05f3f6b47cb165064b5a1104ab148fbd57846394",
+      "digest": "187412fab1a5a750c0e23cba39575512c50d18a2f1b0d9fe3054ad6f1bf9a14b",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -10403,8 +10403,8 @@
     "@molecule/api-resource-user": {
       "group": "resources",
       "source": "packages/api/resources/user",
-      "version": "1.13.1",
-      "digest": "4e67cc638e61d16cf4e3eac5ec5410fdc96f6646b0f0f7a5d0e58ba079d0d998",
+      "version": "1.13.2",
+      "digest": "add49689cc77c47166ee42bbfba361acd5802c309ef1b8342efd2dd18efffd57",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",

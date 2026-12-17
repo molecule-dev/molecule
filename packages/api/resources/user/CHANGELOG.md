@@ -1,5 +1,11 @@
 # @molecule/api-resource-user
 
+## 1.13.2
+
+### Patch Changes
+
+- Persist the initiating OAuth provider in a first-party cookie alongside sessionStorage, adopt sessions during in-flight auth initialization, and improve mobile popup fallback recovery.
+
 ## 1.13.1
 
 ### Patch Changes
