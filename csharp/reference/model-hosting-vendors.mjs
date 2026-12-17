@@ -325,7 +325,7 @@ if (input.vendor === 'cloud-run') {
   const deployTimeout = await capture(() =>
     provider.deploy(
       { ...gpuSpec, name: 'unhealthy-slow', healthPath: '/never-healthy' },
-      { timeoutMs: 25 },
+      { timeoutMs: 200 },
     ),
   )
   const getRunning = await capture(() => provider.get('molecule-model-laya'))
@@ -683,7 +683,7 @@ if (input.vendor === 'cloud-run') {
   const deployTimeout = await capture(() =>
     provider.deploy(
       { ...pubSpec, name: 'slow-ep', healthPath: '/never-healthy' },
-      { timeoutMs: 25 },
+      { timeoutMs: 200 },
     ),
   )
 
@@ -836,7 +836,7 @@ if (input.vendor === 'cloud-run') {
     provider.deploy({ ...spec, region: 'eu' }, { log: (l) => updateLogs.push(l) }),
   )
   const deployTimeout = await capture(() =>
-    provider.deploy({ ...spec, name: 'slow-ep', healthPath: '/never-healthy' }, { timeoutMs: 25 }),
+    provider.deploy({ ...spec, name: 'slow-ep', healthPath: '/never-healthy' }, { timeoutMs: 200 }),
   )
   const getReady = await capture(() => provider.get('ep1'))
   const getZero = await capture(() => provider.get('ep-zero'))

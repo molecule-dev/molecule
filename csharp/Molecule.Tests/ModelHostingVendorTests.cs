@@ -906,7 +906,7 @@ public class ModelHostingVendorTests
     var deployPullSingleErr = await CaptureAsync(async () => ModelHostingJson.ToJson(await provider.DeployAsync(gpuSpec with { Name = "pull-single", Image = "ghcr.io/acme/bad-single:1" })));
     var deployVanished = await CaptureAsync(async () => ModelHostingJson.ToJson(await provider.DeployAsync(gpuSpec with { Name = "vanished" })));
     var deployFailedState = await CaptureAsync(async () => ModelHostingJson.ToJson(await provider.DeployAsync(gpuSpec with { Name = "oom-crashed" })));
-    var deployTimeout = await CaptureAsync(async () => ModelHostingJson.ToJson(await provider.DeployAsync(gpuSpec with { Name = "unhealthy-slow", HealthPath = "/never-healthy" }, new ModelDeployOptions(TimeoutMs: 25))));
+    var deployTimeout = await CaptureAsync(async () => ModelHostingJson.ToJson(await provider.DeployAsync(gpuSpec with { Name = "unhealthy-slow", HealthPath = "/never-healthy" }, new ModelDeployOptions(TimeoutMs: 200))));
     var getRunning = await CaptureAsync(async () => (await provider.GetAsync("molecule-model-laya")) is { } ep ? ModelHostingJson.ToJson(ep) : null);
     var getExited = await CaptureAsync(async () => (await provider.GetAsync("molecule-model-exited")) is { } ep ? ModelHostingJson.ToJson(ep) : null);
     var getCreated = await CaptureAsync(async () => (await provider.GetAsync("molecule-model-created")) is { } ep ? ModelHostingJson.ToJson(ep) : null);
@@ -1484,7 +1484,7 @@ public class ModelHostingVendorTests
     var deployCliErr = await CaptureAsync(async () => ModelHostingJson.ToJson(await provider.DeployAsync(spec)));
     deployFail = false;
 
-    var deployTimeout = await CaptureAsync(async () => ModelHostingJson.ToJson(await provider.DeployAsync(pubSpec with { Name = "slow-ep", HealthPath = "/never-healthy" }, new ModelDeployOptions(TimeoutMs: 25))));
+    var deployTimeout = await CaptureAsync(async () => ModelHostingJson.ToJson(await provider.DeployAsync(pubSpec with { Name = "slow-ep", HealthPath = "/never-healthy" }, new ModelDeployOptions(TimeoutMs: 200))));
 
     appListPayload = "{not-json";
     var badList = await CaptureAsync(async () => new JsonArray((await provider.ListAsync()).Select(e => (JsonNode?)ModelHostingJson.ToJson(e)).ToArray()));
@@ -1826,7 +1826,7 @@ public class ModelHostingVendorTests
     var updateLogs = new List<string>();
     var deployCreate = await CaptureAsync(async () => ModelHostingJson.ToJson(await provider.DeployAsync(spec, new ModelDeployOptions(l => createLogs.Add(l)))));
     var deployUpdate = await CaptureAsync(async () => ModelHostingJson.ToJson(await provider.DeployAsync(spec with { Region = "eu" }, new ModelDeployOptions(l => updateLogs.Add(l)))));
-    var deployTimeout = await CaptureAsync(async () => ModelHostingJson.ToJson(await provider.DeployAsync(spec with { Name = "slow-ep", HealthPath = "/never-healthy" }, new ModelDeployOptions(TimeoutMs: 25))));
+    var deployTimeout = await CaptureAsync(async () => ModelHostingJson.ToJson(await provider.DeployAsync(spec with { Name = "slow-ep", HealthPath = "/never-healthy" }, new ModelDeployOptions(TimeoutMs: 200))));
     var getReady = await CaptureAsync(async () => (await provider.GetAsync("ep1")) is { } ep ? ModelHostingJson.ToJson(ep) : null);
     var getZero = await CaptureAsync(async () => (await provider.GetAsync("ep-zero")) is { } ep ? ModelHostingJson.ToJson(ep) : null);
     var getMissing = await CaptureAsync(async () => (await provider.GetAsync("missing")) is { } ep ? ModelHostingJson.ToJson(ep) : null);

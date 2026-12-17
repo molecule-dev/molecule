@@ -41,10 +41,9 @@ class WebCryptoAes(AesEncryption):
     async def decrypt(self, ciphertext: str, context: str | None = None) -> str:
         if ciphertext != ciphertext.lower():
             raise ValueError("Invalid AES ciphertext format.")
-        plaintext = await super().decrypt(
+        return await super().decrypt(
             ciphertext, web_utf8(context).decode() if context else None
         )
-        return plaintext.removeprefix("\ufeff")
 
     async def hash(self, data: str) -> str:
         return sha256(web_utf8(data)).hexdigest()

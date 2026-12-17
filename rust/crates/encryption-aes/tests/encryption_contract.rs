@@ -257,7 +257,7 @@ async fn webcrypto_and_rust_exchange_context_bound_fields_and_rotated_keys() {
     let reserved = fixture_key(3);
     let provider = Aes::webcrypto(old.clone(), None, vec![(3, reserved.clone())]).unwrap();
     let text = "\u{feff}rust-Web Crypto 🧩";
-    let expected = "rust-Web Crypto 🧩";
+    let expected = text;
     let context = "rust-field-owner 雪";
     let ciphertext = provider.encrypt(text, Some(context)).await.unwrap();
     assert!(ciphertext.starts_with("v1:"));

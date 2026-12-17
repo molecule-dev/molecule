@@ -223,11 +223,6 @@ impl EncryptionProvider for Aes {
             )
             .map_err(|_| EncryptionError::Authentication)?;
         let plaintext = String::from_utf8_lossy(plaintext);
-        if self.field_only {
-            if let Some(text) = plaintext.strip_prefix('\u{feff}') {
-                return Ok(text.to_owned());
-            }
-        }
         Ok(plaintext.into_owned())
     }
 

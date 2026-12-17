@@ -69,7 +69,7 @@ async def test_webcrypto_aes_round_trips_across_versions_and_source_runtime():
         "Current payload",
     )
     assert await current.decrypt(result["fromJs"], context) == "Browser string 💧"
-    assert await current.decrypt(await current.encrypt("\ufeffFixture")) == "Fixture"
+    assert await current.decrypt(await current.encrypt("\ufeffFixture")) == "\ufeffFixture"
     assert await current.verify("fixture café", result["digest"])
     assert not await current.verify("fixture café", result["digest"].upper())
     with pytest.raises(ValueError, match="authentication"):

@@ -37,18 +37,33 @@ const KEEP_ALIVE = /type:\s*['"]keep_alive['"]/
 const providers = existsSync(bondsDir)
   ? readdirSync(bondsDir, { withFileTypes: true })
       .filter((d) => d.isDirectory())
-      .map((d) => ({ name: d.name, file: join(bondsDir, d.name, 'src', 'provider.ts') }))
-      .filter((p) => existsSync(p.file))
+      .map((d) => ({ name: d.name, srcDir: join(bondsDir, d.name, 'src') }))
+      .filter((p) => existsSync(join(p.srcDir, 'provider.ts')))
   : []
+
+/** Collect all non-test `.ts` source files under a provider's `src/` directory. */
+function readProviderSource(dir: string): string {
+  const chunks: string[] = []
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === '__tests__') continue
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) {
+      chunks.push(readProviderSource(full))
+    } else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts')) {
+      chunks.push(readFileSync(full, 'utf8'))
+    }
+  }
+  return chunks.join('\n')
+}
 
 describe('AI provider keep_alive conformance', () => {
   it('discovers the provider bonds', () => {
     expect(providers.length).toBeGreaterThan(0)
   })
 
-  for (const { name, file } of providers) {
+  for (const { name, srcDir } of providers) {
     it(`${name}: emits keep_alive on silent chunks if it streams`, () => {
-      const src = readFileSync(file, 'utf8')
+      const src = readProviderSource(srcDir)
       // Non-streaming stubs (no upstream read loop) are exempt.
       if (!STREAMING_SIGNALS.test(src)) return
       expect(
