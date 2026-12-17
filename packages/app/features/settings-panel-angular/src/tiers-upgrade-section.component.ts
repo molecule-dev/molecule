@@ -4,7 +4,17 @@
  * @module
  */
 
-import { Component, DestroyRef, ElementRef, inject, signal } from '@angular/core'
+import {
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  type OnInit,
+  signal,
+  untracked,
+} from '@angular/core'
 
 import {
   MolPlacement,
@@ -17,23 +27,96 @@ import {
 import { serverErrorMessage } from '@molecule/app-http'
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
-import { Alert, Button, ConfirmButton, Flex, Modal } from '@molecule/app-ui-angular'
+import { Alert, Badge, Button, ConfirmButton, Flex, Modal } from '@molecule/app-ui-angular'
 import { openUrl } from '@molecule/app-utilities'
 
-import type { TiersUpgradeSectionProps } from './types.js'
+import { provideTiersUpgradeContext, tiersUpgradeDomContext } from './tiers-upgrade-context.js'
+import type {
+  Tier,
+  TierPrice,
+  TiersUpgradeContextValue,
+  TiersUpgradeLayout,
+  TiersUpgradeSectionProps,
+} from './types.js'
 
-/** One tier price as the section renders it (React's local `TierPrice`). */
-export interface TierPrice {
-  stripePriceId?: string
-  interval: string
-  priceLabel: string
+export type { Tier, TierPrice, TiersUpgradeContextValue, TiersUpgradeLayout } from './types.js'
+
+/**
+ * Names the billing context `TiersUpgradeSection` publishes and projected
+ * children consume via {@link useTiersUpgrade}. Angular's counterpart is the
+ * DOM-scoped registration on the section's host element; this constant
+ * documents and keys that contract.
+ */
+export const TiersUpgradeContext = 'molecule-tiers-upgrade-context'
+
+/**
+ * Read the enclosing `<TiersUpgradeSection>` state and actions from custom
+ * child components (for example custom plan cards projected inside
+ * `<mol-tiers-upgrade-section layout="custom">…</mol-tiers-upgrade-section>`).
+ *
+ * The lookup is deferred to property reads so projected children resolve the
+ * enclosing section reliably and remain reactive to live signal updates.
+ *
+ * @returns The section's live billing state and checkout/cancel actions.
+ */
+export function useTiersUpgrade(): TiersUpgradeContextValue {
+  const host = inject(ElementRef).nativeElement as HTMLElement
+  const resolve = (): TiersUpgradeContextValue => {
+    const value = tiersUpgradeDomContext.find(host)
+    if (!value) {
+      throw new Error('useTiersUpgrade must be used inside <TiersUpgradeSection>')
+    }
+    return value
+  }
+  return {
+    get plan(): string | null {
+      return resolve().plan
+    },
+    get planKey(): string | null {
+      return resolve().planKey
+    },
+    get isFree(): boolean {
+      return resolve().isFree
+    },
+    get autoRenews(): boolean {
+      return resolve().autoRenews
+    },
+    get tiers(): readonly Tier[] {
+      return resolve().tiers
+    },
+    get upgradeLoading(): string | null {
+      return resolve().upgradeLoading
+    },
+    get upgradeError(): string {
+      return resolve().upgradeError
+    },
+    get cancelError(): string {
+      return resolve().cancelError
+    },
+    get startCheckout(): TiersUpgradeContextValue['startCheckout'] {
+      return resolve().startCheckout
+    },
+    get cancelSubscription(): TiersUpgradeContextValue['cancelSubscription'] {
+      return resolve().cancelSubscription
+    },
+    get openUpgradeModal(): () => void {
+      return resolve().openUpgradeModal
+    },
+    get closeUpgradeModal(): () => void {
+      return resolve().closeUpgradeModal
+    },
+  }
 }
 
-/** One upgrade tier with its subscribe-able prices (React's local `Tier`). */
-export interface Tier {
-  planKey: string
-  name: string
-  prices: TierPrice[]
+interface TierCardViewModel {
+  tier: Tier
+  isCurrent: boolean
+  primaryPrice?: TierPrice
+  canRenew: boolean
+  canDowngrade: boolean
+  canPurchase: boolean
+  showUnavailable: boolean
+  loadingKey: string
 }
 
 /**
@@ -46,99 +129,252 @@ export interface Tier {
  * Replaces the simpler `BillingSection` for apps backed by
  * `@molecule/api-payments-stripe` + `@molecule/api-resource-payment` — loads
  * the user's current plan from `/api/billing/status`, loads available tiers
- * from `/api/billing/tiers`, and renders an Upgrade modal with a Subscribe
- * button per price that is for sale (one the server lists with a price id).
- * Upgrade appears only for a free user and only when something is for sale.
- * Subscribe POSTs to `/api/billing/checkout` and redirects to the checkout
- * URL; a paid user (`isFree: false` in the status) sees a Cancel button that
- * POSTs to `/api/billing/cancel`. A refused request shows the server's
- * message.
+ * from `/api/billing/tiers`, and renders either:
+ * - `'summary'` (default): a current-plan row plus an Upgrade modal / Cancel button.
+ * - `'cards'`: inline plan cards with features, current-plan badge, and
+ *   Purchase / Renew / Downgrade actions.
+ * - `'custom'`: projected children reading state and actions from
+ *   {@link useTiersUpgrade}.
  */
 @Component({
   selector: 'mol-tiers-upgrade-section',
   standalone: true,
   hostDirectives: [MolPlacement],
-  imports: [Alert, Button, ConfirmButton, Flex, Modal],
-  inputs: ['redirectToCheckout', 'className'],
-  template: `<section [class]="cm.cn(className)">
-      <h3 [class]="cm.cn(cm.sectionHeading, cm.sp('mb', 3))">
+  imports: [Alert, Badge, Button, ConfirmButton, Flex, Modal],
+  inputs: [
+    'redirectToCheckout',
+    'className',
+    'headingId',
+    'layout',
+    'tiers',
+    'currentPlanKey',
+    'currentPlanName',
+    'isFree',
+    'autoRenews',
+    'onSelectTier',
+    'onCancel',
+  ],
+  template: `<section [class]="cm.cn(className)" [attr.aria-labelledby]="headingId ?? null">
+      <h3 [attr.id]="headingId ?? null" [class]="cm.cn(cm.sectionHeading, cm.sp('mb', 3))">
         {{ t('settings.billing', undefined, { defaultValue: 'Billing' }) }}
       </h3>
-      <div mol-flex [align]="'center'" [justify]="'between'">
-        <!-- The plan line waits for the server: there is no plan name to guess. -->
-        @if (plan(); as planName) {
-          <span [class]="cm.textSize('sm')"
-            >{{ t('settings.plan', undefined, { defaultValue: 'Plan: ' })
-            }}<strong>{{ planName }}</strong></span
-          >
-        } @else {
-          <span></span>
-        }
-        @if (isFree()) {
-          @if (forSale().length > 0) {
-            <button mol-button [variant]="'outline'" [size]="'sm'" (click)="showUpgrade.set(true)">
-              {{ t('settings.upgrade', undefined, { defaultValue: 'Upgrade' }) }}
+      @if (effectiveLayout() === 'summary') {
+        <div mol-flex [align]="'center'" [justify]="'between'">
+          <!-- The plan line waits for the server: there is no plan name to guess. -->
+          @if (effectivePlan(); as planName) {
+            <span [class]="cm.textSize('sm')"
+              >{{ t('settings.plan', undefined, { defaultValue: 'Plan: ' })
+              }}<strong>{{ planName }}</strong></span
+            >
+          } @else {
+            <span></span>
+          }
+          @if (effectiveIsFree()) {
+            @if (forSale().length > 0) {
+              <button
+                mol-button
+                [variant]="'outline'"
+                [size]="'sm'"
+                (click)="showUpgrade.set(true)"
+              >
+                {{ t('settings.upgrade', undefined, { defaultValue: 'Upgrade' }) }}
+              </button>
+            }
+          } @else {
+            <button
+              mol-confirm-button
+              [variant]="'outline'"
+              [size]="'sm'"
+              [onConfirm]="cancelSubscription"
+              data-mol-id="billing-cancel-subscription"
+            >
+              <ng-container ngProjectAs="[slot=label]">{{
+                t('settings.billing.cancel', undefined, { defaultValue: 'Cancel' })
+              }}</ng-container
+              ><ng-container ngProjectAs="[slot=confirmLabel]">{{
+                t('settings.billing.cancelConfirm', undefined, {
+                  defaultValue: 'Cancel your subscription?',
+                })
+              }}</ng-container>
             </button>
           }
-        } @else {
-          <button
-            mol-confirm-button
-            [variant]="'outline'"
-            [size]="'sm'"
-            [onConfirm]="cancelSubscription"
-            data-mol-id="billing-cancel-subscription"
-          >
-            <ng-container ngProjectAs="[slot=label]">{{
-              t('settings.billing.cancel', undefined, { defaultValue: 'Cancel' })
-            }}</ng-container
-            ><ng-container ngProjectAs="[slot=confirmLabel]">{{
-              t('settings.billing.cancelConfirm', undefined, {
-                defaultValue: 'Cancel your subscription?',
-              })
-            }}</ng-container>
-          </button>
-        }
-      </div>
+        </div>
+      }
+      @if (effectiveLayout() === 'cards') {
+        <div [class]="cm.stack(3)" data-mol-id="tier-cards">
+          @for (card of tierCardEntries(); track card.tier.planKey) {
+            <article
+              [attr.aria-current]="card.isCurrent ? 'true' : null"
+              [attr.data-mol-id]="'tier-card-' + card.tier.planKey"
+              [attr.data-current]="card.isCurrent ? 'true' : null"
+              [class]="
+                cm.cn(
+                  cm.borderAll,
+                  cm.cornerRadius('md'),
+                  cm.sp('p', 3),
+                  cm.stack(2),
+                  card.isCurrent ? cm.borderColor('primary') : undefined
+                )
+              "
+            >
+              <div mol-flex [align]="'center'" [justify]="'between'" [gap]="'sm'">
+                <div mol-flex [align]="'center'" [gap]="'xs'">
+                  <h4 [class]="cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'))">
+                    {{ card.tier.name }}
+                  </h4>
+                  @if (card.isCurrent) {
+                    <span mol-badge [color]="'primary'" [size]="'sm'" data-mol-id="tier-current">
+                      {{ t('settings.billing.current', undefined, { defaultValue: 'Current' }) }}
+                    </span>
+                  }
+                </div>
+                @if (card.primaryPrice?.priceLabel; as priceLabel) {
+                  <span [class]="cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'))">
+                    {{ priceLabel }}
+                  </span>
+                }
+              </div>
+              @if (card.tier.description) {
+                <p [class]="cm.cn(cm.textSize('xs'), cm.textMuted)">
+                  {{ card.tier.description }}
+                </p>
+              }
+              @if (card.tier.features && card.tier.features.length > 0) {
+                <ul [class]="cm.stack(1)">
+                  @for (feature of card.tier.features; track feature) {
+                    <li>
+                      <span [class]="cm.cn(cm.textSize('xs'), cm.textMuted)">{{ feature }}</span>
+                    </li>
+                  }
+                </ul>
+              }
+              @if (card.tier.statusNote) {
+                <p [class]="cm.cn(cm.textSize('xs'), cm.textMuted)">
+                  {{ card.tier.statusNote }}
+                </p>
+              }
+              @if (card.canDowngrade) {
+                <button
+                  mol-button
+                  [variant]="'outline'"
+                  [size]="'sm'"
+                  [fullWidth]="true"
+                  (click)="cancelSubscription()"
+                  [data-mol-id]="'tier-action-' + card.tier.planKey"
+                >
+                  {{
+                    card.tier.actionLabel ??
+                      t('settings.billing.downgrade', undefined, { defaultValue: 'Downgrade' })
+                  }}
+                </button>
+              } @else if (card.canRenew && card.primaryPrice) {
+                <button
+                  mol-button
+                  [size]="'sm'"
+                  [fullWidth]="true"
+                  [loading]="upgradeLoading() === card.loadingKey"
+                  (click)="
+                    startCheckout(
+                      card.primaryPrice.stripePriceId ?? '',
+                      card.tier,
+                      card.primaryPrice
+                    )
+                  "
+                  [data-mol-id]="'tier-action-' + card.tier.planKey"
+                >
+                  {{
+                    card.tier.actionLabel ??
+                      t('settings.billing.renew', undefined, { defaultValue: 'Renew' })
+                  }}
+                </button>
+              } @else if (card.canPurchase && card.primaryPrice) {
+                <button
+                  mol-button
+                  [size]="'sm'"
+                  [fullWidth]="true"
+                  [loading]="upgradeLoading() === card.loadingKey"
+                  (click)="
+                    startCheckout(
+                      card.primaryPrice.stripePriceId ?? '',
+                      card.tier,
+                      card.primaryPrice
+                    )
+                  "
+                  [data-mol-id]="'tier-action-' + card.tier.planKey"
+                >
+                  {{
+                    card.tier.actionLabel ??
+                      t('settings.billing.subscribe', undefined, { defaultValue: 'Subscribe' })
+                  }}
+                </button>
+              } @else if (card.showUnavailable) {
+                <button
+                  mol-button
+                  [variant]="'outline'"
+                  [size]="'sm'"
+                  [fullWidth]="true"
+                  [disabled]="true"
+                  [data-mol-id]="'tier-action-' + card.tier.planKey"
+                >
+                  {{
+                    card.tier.actionLabel ??
+                      t('settings.billing.unavailable', undefined, { defaultValue: 'Unavailable' })
+                  }}
+                </button>
+              }
+            </article>
+          }
+        </div>
+      }
+      @if (effectiveLayout() !== 'summary' && upgradeError(); as inlineUpgradeError) {
+        <div mol-alert [status]="'error'" [className]="cm.sp('mt', 3)">
+          {{ inlineUpgradeError }}
+        </div>
+      }
       @if (cancelError(); as cancelMessage) {
         <div mol-alert [status]="'error'" [className]="cm.sp('mt', 3)">{{ cancelMessage }}</div>
       }
       <ng-content></ng-content>
     </section>
-    <mol-modal
-      [open]="showUpgrade()"
-      (close)="showUpgrade.set(false)"
-      [title]="t('settings.billing.upgradeTitle', undefined, { defaultValue: 'Upgrade your plan' })"
-    >
-      @if (upgradeError(); as checkoutError) {
-        <div mol-alert [status]="'error'" [className]="cm.sp('mb', 4)">{{ checkoutError }}</div>
-      }
-      <ul [class]="cm.stack(3)">
-        @for (entry of forSale(); track entry.key) {
-          <li [class]="cm.sp('p', 4)">
-            <div mol-flex [align]="'center'" [justify]="'between'">
-              <div>
-                <p [class]="cm.fontWeight('semibold')">
-                  {{ entry.tier.name }} ({{ entry.price.interval }})
-                </p>
-                <p [class]="cm.cn(cm.textSize('xs'), cm.textMuted)">
-                  {{ entry.price.priceLabel }}
-                </p>
-              </div>
-              <button
-                mol-button
-                [size]="'sm'"
-                [loading]="upgradeLoading() === entry.priceId"
-                (click)="startCheckout(entry.priceId)"
-              >
-                {{ t('settings.billing.subscribe', undefined, { defaultValue: 'Subscribe' }) }}
-              </button>
-            </div>
-          </li>
+    @if (effectiveLayout() === 'summary') {
+      <mol-modal
+        [open]="showUpgrade()"
+        (close)="showUpgrade.set(false)"
+        [title]="
+          t('settings.billing.upgradeTitle', undefined, { defaultValue: 'Upgrade your plan' })
+        "
+      >
+        @if (upgradeError(); as checkoutError) {
+          <div mol-alert [status]="'error'" [className]="cm.sp('mb', 4)">{{ checkoutError }}</div>
         }
-      </ul>
-    </mol-modal>`,
+        <ul [class]="cm.stack(3)">
+          @for (entry of forSale(); track entry.key) {
+            <li [class]="cm.sp('p', 4)">
+              <div mol-flex [align]="'center'" [justify]="'between'">
+                <div>
+                  <p [class]="cm.fontWeight('semibold')">
+                    {{ entry.tier.name }} ({{ entry.price.interval }})
+                  </p>
+                  <p [class]="cm.cn(cm.textSize('xs'), cm.textMuted)">
+                    {{ entry.price.priceLabel }}
+                  </p>
+                </div>
+                <button
+                  mol-button
+                  [size]="'sm'"
+                  [loading]="upgradeLoading() === entry.priceId"
+                  (click)="startCheckout(entry.priceId, entry.tier, entry.price)"
+                >
+                  {{ t('settings.billing.subscribe', undefined, { defaultValue: 'Subscribe' }) }}
+                </button>
+              </div>
+            </li>
+          }
+        </ul>
+      </mol-modal>
+    }`,
 })
-export class TiersUpgradeSection implements TiersUpgradeSectionProps {
+export class TiersUpgradeSection implements OnInit, TiersUpgradeSectionProps {
   /**
    * How the page leaves for the checkout URL the server returns. Defaults to
    * a full-page navigation (`openUrl`); an app passes its own opener (React's
@@ -147,6 +383,85 @@ export class TiersUpgradeSection implements TiersUpgradeSectionProps {
   redirectToCheckout: (checkoutUrl: string) => void = openUrl
   /** Additional classes on the section root. */
   className?: string
+  /** Optional `id` on the section heading, linked to `<section aria-labelledby>`. */
+  headingId?: string
+  /** Presentation layout (`'summary'`, `'cards'`, or `'custom'`). Defaults to `'summary'`. */
+  layout?: TiersUpgradeLayout = 'summary'
+  /** Custom handler invoked when selecting a tier/price (replaces `POST /api/billing/checkout`). */
+  onSelectTier?: (tier: Tier, price: TierPrice) => void | Promise<void>
+  /** Custom handler invoked when cancelling/downgrading (replaces `POST /api/billing/cancel`). */
+  onCancel?: () => void | Promise<void>
+
+  private readonly controlledTiers = signal<readonly Tier[] | undefined>(undefined)
+  private readonly controlledPlanKey = signal<string | null | undefined>(undefined)
+  private readonly controlledPlanName = signal<string | null | undefined>(undefined)
+  private readonly controlledIsFree = signal<boolean | undefined>(undefined)
+  private readonly controlledAutoRenews = signal<boolean | undefined>(undefined)
+
+  /** Optional caller-supplied tier list (skips fetching `/api/billing/tiers`). */
+  get tiers(): readonly Tier[] | undefined {
+    return this.controlledTiers()
+  }
+
+  /**
+   * Sets the controlled tier list.
+   * @param value - Tier list, or undefined to fetch from `/api/billing/tiers`.
+   */
+  set tiers(value: readonly Tier[] | undefined) {
+    this.controlledTiers.set(value)
+  }
+
+  /** Optional caller-supplied current plan key (skips relying on `/api/billing/status`). */
+  get currentPlanKey(): string | null | undefined {
+    return this.controlledPlanKey()
+  }
+
+  /**
+   * Sets the controlled current plan key.
+   * @param value - Current plan key, null, or undefined to fetch from `/api/billing/status`.
+   */
+  set currentPlanKey(value: string | null | undefined) {
+    this.controlledPlanKey.set(value)
+  }
+
+  /** Optional caller-supplied current plan display name. */
+  get currentPlanName(): string | null | undefined {
+    return this.controlledPlanName()
+  }
+
+  /**
+   * Sets the controlled current plan display name.
+   * @param value - Plan display name, null, or undefined.
+   */
+  set currentPlanName(value: string | null | undefined) {
+    this.controlledPlanName.set(value)
+  }
+
+  /** Optional override indicating whether the current plan is free. */
+  get isFree(): boolean | undefined {
+    return this.controlledIsFree()
+  }
+
+  /**
+   * Sets whether the current plan is free.
+   * @param value - Free flag, or undefined to fetch from `/api/billing/status`.
+   */
+  set isFree(value: boolean | undefined) {
+    this.controlledIsFree.set(value)
+  }
+
+  /** Optional override indicating whether the current paid plan auto-renews. */
+  get autoRenews(): boolean | undefined {
+    return this.controlledAutoRenews()
+  }
+
+  /**
+   * Sets whether the current paid plan auto-renews.
+   * @param value - Auto-renew flag, or undefined to read from status (defaults to true).
+   */
+  set autoRenews(value: boolean | undefined) {
+    this.controlledAutoRenews.set(value)
+  }
 
   /** Reactive translation, read in the injection context. */
   protected readonly i18n = useTranslation()
@@ -156,21 +471,50 @@ export class TiersUpgradeSection implements TiersUpgradeSectionProps {
 
   private readonly http = useHttpClient()
 
-  /** The user's current plan name, once the server has reported it. */
-  protected readonly plan = signal<string | null>(null)
-  /** The user's current plan key, once the server has reported it. */
-  protected readonly planKey = signal<string | null>(null)
-  /** Whether the user is on a free plan (the status's `isFree`). */
-  protected readonly isFree = signal(true)
-  /** The tiers loaded from `/api/billing/tiers`. */
-  protected readonly tiers = signal<Tier[]>([])
+  /** Fetched plan name from `/api/billing/status`. */
+  private readonly fetchedPlan = signal<string | null>(null)
+  /** Fetched plan key from `/api/billing/status`. */
+  private readonly fetchedPlanKey = signal<string | null>(null)
+  /** Fetched free-plan flag from `/api/billing/status`. */
+  private readonly fetchedIsFree = signal(true)
+  /** Fetched auto-renew flag from `/api/billing/status`. */
+  private readonly fetchedAutoRenews = signal(true)
+  /** Fetched tiers from `/api/billing/tiers`. */
+  private readonly fetchedTiers = signal<Tier[]>([])
+
+  /** Effective current plan display name. */
+  protected readonly effectivePlan = computed(() => {
+    const controlled = this.controlledPlanName()
+    return controlled !== undefined ? controlled : this.fetchedPlan()
+  })
+  /** Effective current plan key. */
+  protected readonly effectivePlanKey = computed(() => {
+    const controlled = this.controlledPlanKey()
+    return controlled !== undefined ? controlled : this.fetchedPlanKey()
+  })
+  /** Effective free-plan flag. */
+  protected readonly effectiveIsFree = computed(() => {
+    const controlled = this.controlledIsFree()
+    return controlled !== undefined ? controlled : this.fetchedIsFree()
+  })
+  /** Effective auto-renews flag. */
+  protected readonly effectiveAutoRenews = computed(() => {
+    const controlled = this.controlledAutoRenews()
+    return controlled !== undefined ? controlled : this.fetchedAutoRenews()
+  })
+  /** Effective tier list. */
+  protected readonly effectiveTiers = computed<readonly Tier[]>(() => {
+    const controlled = this.controlledTiers()
+    return controlled !== undefined ? controlled : this.fetchedTiers()
+  })
+
   /** Whether the upgrade modal is open. */
   protected readonly showUpgrade = signal(false)
-  /** The price id whose checkout request is running, or null. */
+  /** The price id (or tier key) whose checkout request is running, or null. */
   protected readonly upgradeLoading = signal<string | null>(null)
-  /** The upgrade modal's error message. */
+  /** The upgrade error message. */
   protected readonly upgradeError = signal('')
-  /** Why the last cancel failed, shown in the section (the modal is closed then). */
+  /** Why the last cancel failed, shown in the section. */
   protected readonly cancelError = signal('')
 
   /** The bonded ClassMap (styling tokens resolve at render time). */
@@ -182,14 +526,23 @@ export class TiersUpgradeSection implements TiersUpgradeSectionProps {
   private destroyed = false
 
   /**
+   * Returns the effective layout mode (defaulting to `'summary'`).
+   * @returns The active layout mode.
+   */
+  protected effectiveLayout(): TiersUpgradeLayout {
+    return this.layout ?? 'summary'
+  }
+
+  /**
    * What can be bought: a price the server lists with a price id, on a tier
    * the user is not on (React's `forSale`).
    * @returns The entries.
    */
   protected forSale(): { key: string; tier: Tier; price: TierPrice; priceId: string }[] {
     const entries: { key: string; tier: Tier; price: TierPrice; priceId: string }[] = []
-    for (const tier of this.tiers()) {
-      if (tier.planKey === this.planKey()) continue
+    const currentKey = this.effectivePlanKey()
+    for (const tier of this.effectiveTiers()) {
+      if (tier.planKey === currentKey) continue
       for (const price of tier.prices) {
         if (!price.stripePriceId) continue
         entries.push({
@@ -203,8 +556,82 @@ export class TiersUpgradeSection implements TiersUpgradeSectionProps {
     return entries
   }
 
-  /** Loads the current plan and the available tiers on mount. */
+  /**
+   * Builds the per-card action/state view models for `'cards'` layout.
+   * @returns Card view models matching React's `layout="cards"` rules.
+   */
+  protected tierCardEntries(): TierCardViewModel[] {
+    const planKey = this.effectivePlanKey()
+    const isFree = this.effectiveIsFree()
+    const autoRenews = this.effectiveAutoRenews()
+    return this.effectiveTiers().map((tier) => {
+      const isCurrent = planKey !== null && tier.planKey === planKey
+      const primaryPrice = tier.prices[0]
+      const isFreeTier = tier.planKey === 'free' || (tier.prices.length === 0 && !tier.unavailable)
+      const canRenew = isCurrent && !isFreeTier && !autoRenews && Boolean(primaryPrice)
+      const canDowngrade = !isCurrent && isFreeTier && !isFree
+      const canPurchase =
+        !isCurrent &&
+        !isFreeTier &&
+        !tier.unavailable &&
+        Boolean(primaryPrice?.stripePriceId || (primaryPrice && this.onSelectTier))
+      const showUnavailable = !isCurrent && !isFreeTier && !canPurchase
+      const loadingKey = primaryPrice?.stripePriceId || tier.planKey
+      return {
+        tier,
+        isCurrent,
+        primaryPrice,
+        canRenew,
+        canDowngrade,
+        canPurchase,
+        showUnavailable,
+        loadingKey,
+      }
+    })
+  }
+
+  /** Registers DOM-ancestor context, places fragment content, and wires teardown. */
   constructor() {
+    const getPlan = (): string | null => this.effectivePlan()
+    const getPlanKey = (): string | null => this.effectivePlanKey()
+    const getIsFree = (): boolean => this.effectiveIsFree()
+    const getAutoRenews = (): boolean => this.effectiveAutoRenews()
+    const getTiers = (): readonly Tier[] => this.effectiveTiers()
+    const getUpgradeLoading = (): string | null => this.upgradeLoading()
+    const getUpgradeError = (): string => this.upgradeError()
+    const getCancelError = (): string => this.cancelError()
+    const contextValue: TiersUpgradeContextValue = {
+      get plan() {
+        return getPlan()
+      },
+      get planKey() {
+        return getPlanKey()
+      },
+      get isFree() {
+        return getIsFree()
+      },
+      get autoRenews() {
+        return getAutoRenews()
+      },
+      get tiers() {
+        return getTiers()
+      },
+      get upgradeLoading() {
+        return getUpgradeLoading()
+      },
+      get upgradeError() {
+        return getUpgradeError()
+      },
+      get cancelError() {
+        return getCancelError()
+      },
+      startCheckout: (stripePriceId, tier, price) => this.startCheckout(stripePriceId, tier, price),
+      cancelSubscription: () => this.cancelSubscription(),
+      openUpgradeModal: () => this.showUpgrade.set(true),
+      closeUpgradeModal: () => this.showUpgrade.set(false),
+    }
+    const removeContext = provideTiersUpgradeContext(this.host.nativeElement, contextValue)
+
     usePlacement(() => {
       // React's fragment (the section plus the upgrade modal) renders in the
       // host's place; the host itself leaves the page.
@@ -213,8 +640,45 @@ export class TiersUpgradeSection implements TiersUpgradeSectionProps {
     })
     inject(DestroyRef).onDestroy(() => {
       this.destroyed = true
+      removeContext()
     })
+    let firstEffectRun = true
+    effect(() => {
+      const needStatus = this.needsStatusFetch()
+      const needTiers = this.needsTiersFetch()
+      if (firstEffectRun) {
+        firstEffectRun = false
+        return
+      }
+      if (needStatus || needTiers) {
+        untracked(() => this.load())
+      }
+    })
+  }
+
+  /** Loads uncontrolled status/tiers once inputs are bound (React's mount effect). */
+  ngOnInit(): void {
     this.load()
+  }
+
+  /**
+   * Whether the section should fetch `/api/billing/status` (no controlled plan inputs supplied).
+   * @returns True when billing status is uncontrolled.
+   */
+  private needsStatusFetch(): boolean {
+    return (
+      this.controlledPlanKey() === undefined &&
+      this.controlledPlanName() === undefined &&
+      this.controlledIsFree() === undefined
+    )
+  }
+
+  /**
+   * Whether the section should fetch `/api/billing/tiers` (no controlled `tiers` input supplied).
+   * @returns True when tiers are uncontrolled.
+   */
+  private needsTiersFetch(): boolean {
+    return this.controlledTiers() === undefined
   }
 
   /**
@@ -224,35 +688,52 @@ export class TiersUpgradeSection implements TiersUpgradeSectionProps {
    * newer load started, is dropped like React's cancelled one.
    */
   private load(): void {
+    const needStatus = this.needsStatusFetch()
+    const needTiers = this.needsTiersFetch()
+    if (!needStatus && !needTiers) return
     const seq = ++this.loads
     void Promise.all([
-      // Each fetch resolves null on failure; the .then handler then keeps the
-      // defaults (no plan label, nothing for sale) instead of throwing.
-      this.http
-        .get<{ planKey?: string; name?: string; isFree?: boolean }>('/api/billing/status')
-        .catch((_error) => null),
-      this.http
-        .get<{
-          data?: Array<{
-            key: string
-            name: string
-            prices: Array<{ stripePriceId: string | null; period: string; price: string }>
-          }>
-        }>('/api/billing/tiers')
-        .catch((_error) => null),
+      needStatus
+        ? this.http
+            .get<{
+              planKey?: string
+              name?: string
+              isFree?: boolean
+              autoRenews?: boolean
+            }>('/api/billing/status')
+            .catch((_error) => null)
+        : Promise.resolve(null),
+      needTiers
+        ? this.http
+            .get<{
+              data?: Array<{
+                key: string
+                name: string
+                description?: string
+                features?: string[]
+                prices: Array<{ stripePriceId: string | null; period: string; price: string }>
+              }>
+            }>('/api/billing/tiers')
+            .catch((_error) => null)
+        : Promise.resolve(null),
     ])
       .then(([statusRes, tiersRes]) => {
         if (this.destroyed || seq !== this.loads) return
         const status = statusRes?.data ?? null
-        if (status?.name) this.plan.set(status.name)
-        if (status?.planKey) this.planKey.set(status.planKey)
-        if (typeof status?.isFree === 'boolean') this.isFree.set(status.isFree)
+        if (status?.name) this.fetchedPlan.set(status.name)
+        if (status?.planKey) this.fetchedPlanKey.set(status.planKey)
+        if (typeof status?.isFree === 'boolean') this.fetchedIsFree.set(status.isFree)
+        if (typeof status?.autoRenews === 'boolean') {
+          this.fetchedAutoRenews.set(status.autoRenews)
+        }
         const list = tiersRes?.data?.data
         if (Array.isArray(list)) {
-          this.tiers.set(
+          this.fetchedTiers.set(
             list.map((tier) => ({
               planKey: tier.key,
               name: tier.name,
+              ...(tier.description ? { description: tier.description } : {}),
+              ...(Array.isArray(tier.features) ? { features: tier.features } : {}),
               prices: (tier.prices || []).map((p) => ({
                 stripePriceId: p.stripePriceId ?? undefined,
                 interval: p.period,
@@ -271,11 +752,23 @@ export class TiersUpgradeSection implements TiersUpgradeSectionProps {
   /**
    * Starts the checkout for one price (React's `handleStartCheckout`).
    * @param stripePriceId - The price to subscribe to.
+   * @param tier - Optional tier metadata for `onSelectTier`.
+   * @param price - Optional price metadata for `onSelectTier`.
    */
-  protected async startCheckout(stripePriceId: string): Promise<void> {
+  protected async startCheckout(
+    stripePriceId: string,
+    tier?: Tier,
+    price?: TierPrice,
+  ): Promise<void> {
     this.upgradeError.set('')
-    this.upgradeLoading.set(stripePriceId)
+    this.upgradeLoading.set(stripePriceId || tier?.planKey || 'pending')
     try {
+      if (this.onSelectTier && tier && price) {
+        await this.onSelectTier(tier, price)
+        this.showUpgrade.set(false)
+        this.load()
+        return
+      }
       const res = await this.http.post<{ checkoutUrl?: string; updated?: boolean }>(
         '/api/billing/checkout',
         { priceId: stripePriceId },
@@ -287,6 +780,7 @@ export class TiersUpgradeSection implements TiersUpgradeSectionProps {
       }
       if (data?.updated) {
         this.showUpgrade.set(false)
+        this.load()
         return
       }
       this.upgradeError.set(
@@ -313,7 +807,11 @@ export class TiersUpgradeSection implements TiersUpgradeSectionProps {
   protected cancelSubscription = async (): Promise<void> => {
     this.cancelError.set('')
     try {
-      await this.http.post('/api/billing/cancel', {})
+      if (this.onCancel) {
+        await this.onCancel()
+      } else {
+        await this.http.post('/api/billing/cancel', {})
+      }
       // The server decides what the plan is now (a provider may cancel at period end).
       this.load()
     } catch (err) {

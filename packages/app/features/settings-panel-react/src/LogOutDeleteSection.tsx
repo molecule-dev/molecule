@@ -9,6 +9,14 @@ import { Box, FormArea, Text } from '@molecule/app-ui-react/elements'
 
 import { useSettingsPanelContext } from './context.js'
 
+/** Input handed to a custom {@link LogOutDeleteSectionProps.onDelete} handler. */
+export interface DeleteAccountInput {
+  userId: string
+  password: string
+  twoFactorCode?: string
+  confirmation?: string
+}
+
 /** Props for {@link LogOutDeleteSection}. */
 export interface LogOutDeleteSectionProps {
   /** Additional content displayed after the account actions. */
@@ -17,10 +25,34 @@ export interface LogOutDeleteSectionProps {
   className?: string
   /** Awaited before an explicit sign-out. Reject to cancel it. */
   onBeforeLogout?: () => void | Promise<void>
-  /** Called after an explicit sign-out succeeds, before closing the panel. */
-  onAfterLogout?: () => void
+  /**
+   * Replaces the default `auth.logout()` call (for example, when another tab
+   * already replaced the session and the caller wants to clear local state
+   * without revoking the other tab's session).
+   */
+  onLogout?: () => void | Promise<void>
+  /** Awaited after an explicit sign-out succeeds, before closing the panel and navigating. */
+  onAfterLogout?: () => void | Promise<void>
+  /** Route navigated to after signing out or deleting the account. Defaults to `'/login'`. */
+  redirectTo?: string
+  /** Show the delete-account trigger and modal. Defaults to `true`. */
+  showDelete?: boolean
   /** Awaited before requesting account deletion. Reject or dismiss the dialog to cancel it. */
   onBeforeDelete?: () => void | Promise<void>
+  /** Replaces the default `DELETE /api/users/:id` request. */
+  onDelete?: (input: DeleteAccountInput) => void | Promise<void>
+  /** Awaited after account deletion and session cleanup succeed, before closing the panel and navigating. */
+  onAfterDelete?: () => void | Promise<void>
+  /** Field name sent for the password in the default delete payload. Defaults to `'password'`. */
+  deletePasswordField?: string
+  /** Require the user to type this exact string (for example, their username) before deleting. */
+  confirmText?: string
+  /** Label for the typed-confirmation input when `confirmText` is set. */
+  confirmLabel?: string
+  /** Error shown when the typed confirmation does not match `confirmText`. */
+  confirmMismatchMessage?: string
+  /** Normalizer applied to both the typed input and `confirmText` before comparing. Defaults to `.trim()`. */
+  confirmNormalizer?: (value: string) => string
   /** Require a code verified by the app's account deletion endpoint. */
   requireTwoFactorOnDelete?: boolean
 }
@@ -31,14 +63,24 @@ export interface LogOutDeleteSectionProps {
  * Owns the delete-account modal internally (the trigger lives in the
  * same section so the modal lives here too). Reads `onClose` from
  * the `<SettingsContainer>` context to dismiss the panel after either
- * action and navigates to `/login`.
+ * action and navigates to `redirectTo` (default `'/login'`).
  */
 export function LogOutDeleteSection({
   children,
   className,
   onBeforeLogout,
+  onLogout,
   onAfterLogout,
+  redirectTo = '/login',
+  showDelete = true,
   onBeforeDelete,
+  onDelete,
+  onAfterDelete,
+  deletePasswordField = 'password',
+  confirmText,
+  confirmLabel,
+  confirmMismatchMessage,
+  confirmNormalizer,
   requireTwoFactorOnDelete = false,
 }: LogOutDeleteSectionProps = {}): JSX.Element | null {
   const cm = getClassMap()
@@ -50,6 +92,7 @@ export function LogOutDeleteSection({
   const userId = user?.id
 
   const [showModal, setShowModal] = useState(false)
+  const [confirmValue, setConfirmValue] = useState('')
   const [password, setPassword] = useState('')
   const [twoFactorCode, setTwoFactorCode] = useState('')
   const [loading, setLoading] = useState(false)
@@ -66,28 +109,33 @@ export function LogOutDeleteSection({
 
   const finish = (): void => {
     onClose()
-    navigate('/login')
+    navigate(redirectTo)
   }
 
   const handleLogout = async (): Promise<void> => {
     if (signingOut) return
     setSigningOut(true)
     setLogoutError('')
+    let signedOut = false
     try {
       if (onBeforeLogout) await onBeforeLogout()
-      await logout()
+      if (onLogout) await onLogout()
+      else await logout()
+      signedOut = true
     } catch (err) {
       setLogoutError(
         serverErrorMessage(err) ??
           t('settings.failedToLogout', undefined, { defaultValue: 'Failed to sign out.' }),
       )
-      return
-    } finally {
+    }
+    if (!signedOut) {
       setSigningOut(false)
+      return
     }
     try {
-      onAfterLogout?.()
+      if (onAfterLogout) await onAfterLogout()
     } finally {
+      setSigningOut(false)
       finish()
     }
   }
@@ -96,17 +144,45 @@ export function LogOutDeleteSection({
     e.preventDefault()
     const code = twoFactorCode.trim()
     if (!userId || loading || (requireTwoFactorOnDelete && !code)) return
+    if (confirmText) {
+      const normalize = confirmNormalizer ?? ((value: string) => value.trim())
+      if (normalize(confirmValue) !== normalize(confirmText)) {
+        setError(
+          confirmMismatchMessage ??
+            t(
+              'settings.deleteAccountModal.confirmMismatch',
+              { value: confirmText },
+              { defaultValue: 'Confirmation text does not match.' },
+            ),
+        )
+        return
+      }
+    }
     const dialog = deleteDialog.current
     setLoading(true)
     setError('')
+    let deleted = false
     try {
       if (onBeforeDelete) await onBeforeDelete()
       if (dialog !== deleteDialog.current) return
-      await http.delete(`/api/users/${userId}`, {
-        data: { password, ...(requireTwoFactorOnDelete ? { twoFactorCode: code } : {}) },
-      })
-      await logout()
-      finish()
+      if (onDelete) {
+        await onDelete({
+          userId,
+          password,
+          ...(requireTwoFactorOnDelete ? { twoFactorCode: code } : {}),
+          ...(confirmText ? { confirmation: confirmValue } : {}),
+        })
+      } else {
+        await http.delete(`/api/users/${userId}`, {
+          data: {
+            [deletePasswordField]: password,
+            ...(requireTwoFactorOnDelete ? { twoFactorCode: code } : {}),
+          },
+        })
+      }
+      if (onLogout) await onLogout()
+      else await logout()
+      deleted = true
     } catch (err) {
       if (dialog !== deleteDialog.current) return
       setError(
@@ -118,6 +194,16 @@ export function LogOutDeleteSection({
     } finally {
       setLoading(false)
     }
+    if (!deleted) return
+    setShowModal(false)
+    setConfirmValue('')
+    setPassword('')
+    setTwoFactorCode('')
+    try {
+      if (onAfterDelete) await onAfterDelete()
+    } finally {
+      finish()
+    }
   }
 
   if (!user) return null
@@ -128,85 +214,116 @@ export function LogOutDeleteSection({
         <Button color="error" fullWidth onClick={handleLogout} data-mol-id="user-menu-logout">
           {t('settings.logOut', undefined, { defaultValue: 'Sign out' })}
         </Button>
-        <Button
-          variant="ghost"
-          fullWidth
-          onClick={() => setShowModal(true)}
-          data-mol-id="user-menu-delete-account"
-        >
-          {t('settings.deleteAccount', undefined, { defaultValue: 'Delete account' })}
-        </Button>
+        {showDelete && (
+          <Button
+            variant="ghost"
+            fullWidth
+            onClick={() => setShowModal(true)}
+            data-mol-id="user-menu-delete-account"
+          >
+            {t('settings.deleteAccount', undefined, { defaultValue: 'Delete account' })}
+          </Button>
+        )}
         {logoutError ? <Alert status="error">{logoutError}</Alert> : null}
         {children}
       </Box>
 
-      <Modal
-        open={showModal}
-        onClose={() => {
-          deleteDialog.current += 1
-          setShowModal(false)
-          setTwoFactorCode('')
-        }}
-        title={t('settings.deleteAccountModal.title', undefined, {
-          defaultValue: 'Delete Account',
-        })}
-      >
-        <Text as="p" className={cm.cn(cm.textSize('sm'), cm.textMuted, cm.sp('mb', 4))}>
-          {t('settings.deleteAccountModal.warning', undefined, {
-            defaultValue: 'This action cannot be undone. Please enter your password to confirm.',
+      {showDelete && (
+        <Modal
+          open={showModal}
+          onClose={() => {
+            deleteDialog.current += 1
+            setShowModal(false)
+            setConfirmValue('')
+            setTwoFactorCode('')
+            setError('')
+          }}
+          title={t('settings.deleteAccountModal.title', undefined, {
+            defaultValue: 'Delete Account',
           })}
-        </Text>
-        {error && (
-          <Alert status="error" className={cm.sp('mb', 4)}>
-            {error}
-          </Alert>
-        )}
-        <FormArea as="form" onSubmit={handleDelete} className={cm.stack(4)}>
-          <Box as="div">
-            <Input
-              id="delete-pw"
-              label={t('settings.deleteAccountModal.password', undefined, {
-                defaultValue: 'Password',
-              })}
-              type="password"
-              value={password}
-              onChange={({ target }) => {
-                if (target && 'value' in target && typeof target.value === 'string') {
-                  setPassword(target.value)
-                }
-              }}
-              required
-            />
-          </Box>
-          {requireTwoFactorOnDelete && (
+        >
+          <Text as="p" className={cm.cn(cm.textSize('sm'), cm.textMuted, cm.sp('mb', 4))}>
+            {t('settings.deleteAccountModal.warning', undefined, {
+              defaultValue: 'This action cannot be undone. Please enter your password to confirm.',
+            })}
+          </Text>
+          {error && (
+            <Alert status="error" className={cm.sp('mb', 4)}>
+              {error}
+            </Alert>
+          )}
+          <FormArea as="form" onSubmit={handleDelete} className={cm.stack(4)}>
+            {confirmText ? (
+              <Box as="div">
+                <Input
+                  id="delete-confirm"
+                  label={
+                    confirmLabel ??
+                    t(
+                      'settings.deleteAccountModal.confirmLabel',
+                      { value: confirmText },
+                      { defaultValue: 'Type {{value}} to confirm' },
+                    )
+                  }
+                  type="text"
+                  value={confirmValue}
+                  onChange={({ target }) => {
+                    if (target && 'value' in target && typeof target.value === 'string') {
+                      setConfirmValue(target.value)
+                    }
+                  }}
+                  autoComplete="off"
+                  required
+                  data-mol-id="delete-confirm"
+                />
+              </Box>
+            ) : null}
             <Box as="div">
               <Input
-                id="delete-two-factor-code"
-                label={t('settings.twoFactorCode', undefined, {
-                  defaultValue: 'Authentication code',
+                id="delete-pw"
+                label={t('settings.deleteAccountModal.password', undefined, {
+                  defaultValue: 'Password',
                 })}
-                type="text"
-                value={twoFactorCode}
+                type="password"
+                value={password}
                 onChange={({ target }) => {
                   if (target && 'value' in target && typeof target.value === 'string') {
-                    setTwoFactorCode(target.value)
+                    setPassword(target.value)
                   }
                 }}
-                autoComplete="one-time-code"
                 required
-                data-mol-id="delete-two-factor-code"
               />
             </Box>
-          )}
-          <Button type="submit" color="error" fullWidth loading={loading}>
-            {loading
-              ? t('settings.deleteAccountModal.deleting', undefined, {
-                  defaultValue: 'Deleting...',
-                })
-              : t('settings.deleteAccount', undefined, { defaultValue: 'Delete account' })}
-          </Button>
-        </FormArea>
-      </Modal>
+            {requireTwoFactorOnDelete && (
+              <Box as="div">
+                <Input
+                  id="delete-two-factor-code"
+                  label={t('settings.twoFactorCode', undefined, {
+                    defaultValue: 'Authentication code',
+                  })}
+                  type="text"
+                  value={twoFactorCode}
+                  onChange={({ target }) => {
+                    if (target && 'value' in target && typeof target.value === 'string') {
+                      setTwoFactorCode(target.value)
+                    }
+                  }}
+                  autoComplete="one-time-code"
+                  required
+                  data-mol-id="delete-two-factor-code"
+                />
+              </Box>
+            )}
+            <Button type="submit" color="error" fullWidth loading={loading}>
+              {loading
+                ? t('settings.deleteAccountModal.deleting', undefined, {
+                    defaultValue: 'Deleting...',
+                  })
+                : t('settings.deleteAccount', undefined, { defaultValue: 'Delete account' })}
+            </Button>
+          </FormArea>
+        </Modal>
+      )}
     </>
   )
 }

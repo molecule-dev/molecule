@@ -1,6 +1,7 @@
 import type { JSX, ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 
+import { serverErrorMessage } from '@molecule/app-http'
 import type { PushToggleResult } from '@molecule/app-push'
 import {
   disablePushOnCurrentDevice,
@@ -13,14 +14,42 @@ import { getClassMap } from '@molecule/app-ui'
 import { Flex, Switch } from '@molecule/app-ui-react'
 import { Box, Text } from '@molecule/app-ui-react/elements'
 
+/** Return type accepted by custom {@link NotificationsSectionProps.onEnable} / `onDisable` handlers. */
+export type PushToggleOutcome = boolean | PushToggleResult | void
+
 /** Props for {@link NotificationsSection}. */
 export interface NotificationsSectionProps {
   /** Additional content displayed after the push controls. */
   children?: ReactNode
   /** Classes applied to the section. */
   className?: string
+  /** Optional controlled enabled state; skips the initial device status fetch when set. */
+  enabled?: boolean
+  /** Custom initial status loader replacing `readCurrentDevicePushEnabled(http)`. */
+  loadEnabled?: () => Promise<boolean>
+  /** Custom enable handler replacing `enablePushOnCurrentDevice(...)` (for example, account-ownership reconciliation). */
+  onEnable?: () => Promise<PushToggleOutcome>
+  /** Custom disable handler replacing `disablePushOnCurrentDevice(...)`. */
+  onDisable?: () => Promise<PushToggleOutcome>
+  /** Hide the section when the browser lacks Push/Notification APIs. Defaults to `false`. */
+  hideWhenUnsupported?: boolean
   /** Called after a user-initiated change succeeds. */
   onToggle?: (enabled: boolean) => void
+}
+
+/** Type guard for a structured {@link PushToggleResult} returned by custom toggle handlers. */
+function isPushResult(value: unknown): value is PushToggleResult {
+  return typeof value === 'object' && value !== null && 'ok' in value
+}
+
+/** Checks whether the current runtime exposes browser Push/Notification APIs. */
+function browserSupportsPush(): boolean {
+  return (
+    'Notification' in globalThis &&
+    'PushManager' in globalThis &&
+    typeof navigator !== 'undefined' &&
+    'serviceWorker' in navigator
+  )
 }
 
 /**
@@ -34,32 +63,55 @@ export interface NotificationsSectionProps {
  * Initial state reflects SERVER truth (the current device row's
  * `hasPushSubscription`), and every failure surfaces as an honest inline
  * message — a dev build without a service worker fails fast instead of
- * hanging the switch.
+ * hanging the switch. Pass `onEnable` / `onDisable` to wrap custom browser-
+ * subscription ownership reconciliation behind the stock switch.
  */
 export function NotificationsSection({
   children,
   className,
+  enabled: controlledEnabled,
+  loadEnabled,
+  onEnable,
+  onDisable,
+  hideWhenUnsupported = false,
   onToggle,
-}: NotificationsSectionProps = {}): JSX.Element {
+}: NotificationsSectionProps = {}): JSX.Element | null {
   const cm = getClassMap()
   const { t } = useTranslation()
   const http = useHttpClient()
   const { requestPermission, register, unregister } = usePush()
-  const [enabled, setEnabled] = useState(false)
+  const [internalEnabled, setInternalEnabled] = useState(Boolean(controlledEnabled))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const enabled = controlledEnabled !== undefined ? controlledEnabled : internalEnabled
 
   useEffect(() => {
+    if (controlledEnabled !== undefined) {
+      setInternalEnabled(controlledEnabled)
+      return
+    }
     let cancelled = false
+    const loader = loadEnabled ?? (() => readCurrentDevicePushEnabled(http))
     // Server truth for THIS device; resolves false (never throws) when the
     // devices endpoint is unavailable.
-    readCurrentDevicePushEnabled(http).then((serverEnabled) => {
-      if (!cancelled && serverEnabled) setEnabled(true)
-    })
+    loader()
+      .then((serverEnabled) => {
+        if (!cancelled) setInternalEnabled(Boolean(serverEnabled))
+      })
+      .catch((_error) => {
+        // Status probe is best-effort; switch stays off until user interacts.
+      })
     return () => {
       cancelled = true
     }
-  }, [http])
+  }, [http, controlledEnabled, loadEnabled])
+
+  if (hideWhenUnsupported && !browserSupportsPush()) return null
+
+  const genericFailure = (): string =>
+    t('settings.pushUpdateFailed', undefined, {
+      defaultValue: 'Could not update push notification settings.',
+    })
 
   const failureMessage = (result: Extract<PushToggleResult, { ok: false }>): string => {
     switch (result.reason) {
@@ -74,18 +126,11 @@ export function NotificationsSection({
       case 'register-failed':
         // The push provider throws already-localized messages (not supported /
         // no service worker in a dev build / push-service rejection).
-        return (
-          result.message ||
-          t('settings.pushUpdateFailed', undefined, {
-            defaultValue: 'Could not update push notification settings.',
-          })
-        )
+        return result.message || genericFailure()
       case 'persist-failed':
         // `result.message` here is the HTTP client's error (a status line or a
         // network error), not text written for the user, so it is not shown.
-        return t('settings.pushUpdateFailed', undefined, {
-          defaultValue: 'Could not update push notification settings.',
-        })
+        return genericFailure()
     }
   }
 
@@ -95,24 +140,48 @@ export function NotificationsSection({
     setError(null)
     try {
       if (next) {
-        const result = await enablePushOnCurrentDevice({ http, requestPermission, register })
-        if (result.ok) {
-          setEnabled(true)
-          onToggle?.(true)
+        if (onEnable) {
+          const outcome = await onEnable()
+          if (outcome === false) {
+            setError(genericFailure())
+          } else if (isPushResult(outcome) && !outcome.ok) {
+            setError(failureMessage(outcome))
+          } else {
+            setInternalEnabled(true)
+            onToggle?.(true)
+          }
         } else {
-          setError(failureMessage(result))
+          const result = await enablePushOnCurrentDevice({ http, requestPermission, register })
+          if (result.ok) {
+            setInternalEnabled(true)
+            onToggle?.(true)
+          } else {
+            setError(failureMessage(result))
+          }
+        }
+      } else if (onDisable) {
+        const outcome = await onDisable()
+        setInternalEnabled(false)
+        if (outcome === false) {
+          setError(genericFailure())
+        } else if (isPushResult(outcome) && !outcome.ok) {
+          setError(failureMessage(outcome))
+        } else {
+          onToggle?.(false)
         }
       } else {
         const result = await disablePushOnCurrentDevice({ http, unregister })
         // The switch goes off locally either way; a failed server clear is
         // still reported so the user knows sends may continue.
-        setEnabled(false)
+        setInternalEnabled(false)
         if (result.ok) {
           onToggle?.(false)
         } else {
           setError(failureMessage(result))
         }
       }
+    } catch (err) {
+      setError(serverErrorMessage(err) ?? (err instanceof Error ? err.message : genericFailure()))
     } finally {
       setBusy(false)
     }

@@ -6,6 +6,12 @@
 
 import type { VNodeChild } from 'vue'
 
+import type { AccountField } from './AccountSection.js'
+import type { ChangePasswordInput, TwoFactorResult, TwoFactorSetup } from './AuthSection.js'
+import type { DeleteAccountInput } from './LogOutDeleteSection.js'
+import type { PushToggleOutcome } from './NotificationsSection.js'
+import type { Tier, TierPrice, TiersUpgradeLayout } from './TiersUpgradeSection.js'
+
 interface SectionContentProps {
   /** Content to render inside the section after its built-in content. */
   children?: VNodeChild
@@ -27,10 +33,38 @@ export interface SettingsSectionProps extends SectionContentProps {
 
 /** Props for the account fields. */
 export interface AccountSectionProps extends SectionContentProps {
-  /** Show the name field (default true). */
+  /** Show the built-in name field (ignored when `fields` is supplied). Defaults to true. */
   showName?: boolean
-  /** Show the email field (default true). */
+  /** Show the built-in email field (ignored when `fields` is supplied). Defaults to true. */
   showEmail?: boolean
+  /**
+   * Custom profile fields replacing the built-in name/email inputs while
+   * participating in validation, save state, and sensitive-field re-authentication.
+   */
+  fields?: readonly AccountField[]
+  /** Initial values for `fields` (falls back to matching string fields on `useAuth().user`). */
+  initialValues?: Record<string, string>
+  /**
+   * When `fields` is provided, controls whether changes save on form submit
+   * (`'submit'`, default) or on field blur (`'blur'`).
+   */
+  saveMode?: 'blur' | 'submit'
+  /**
+   * Custom save handler receiving the submitted field values (plus any
+   * re-authentication credentials returned by `onReauth` or the built-in modal).
+   */
+  onSave?: (patch: Record<string, unknown>) => void | Promise<void>
+  /**
+   * Custom re-authentication hook invoked when any `sensitive: true` field
+   * changes. Return `null` to cancel the save, or an object of credentials to
+   * merge into the save payload.
+   */
+  onReauth?: (
+    changedSensitiveFields: string[],
+    patch: Record<string, string>,
+  ) => Promise<Record<string, unknown> | null>
+  /** Include a two-factor code field in the built-in re-authentication modal. Defaults to false. */
+  reauthTwoFactor?: boolean
 }
 
 /** Props for the appearance section. */
@@ -58,8 +92,46 @@ export interface AuthSectionProps extends SectionContentProps {
    * `:two-factor="false"`.
    */
   twoFactor?: boolean
-  /** Require and send the current password when the two-factor endpoint verifies it. */
+  /** Optional controlled two-factor status; when omitted, reads `GET /api/users/me`. */
+  twoFactorEnabled?: boolean
+  /**
+   * Require the current password alongside the authenticator code on enable or
+   * disable. The app's verify-two-factor endpoint must validate the password.
+   * Defaults to false.
+   */
   requirePasswordForTwoFactor?: boolean
+  /**
+   * Require the current password before initiating two-factor setup
+   * (`{ action: 'setup', password }`). Defaults to false.
+   */
+  requirePasswordForTwoFactorSetup?: boolean
+  /**
+   * Require the user to check an acknowledgment checkbox before the
+   * recovery-codes modal can be closed. Defaults to false.
+   */
+  requireRecoveryAck?: boolean
+  /** Filename used when downloading recovery codes. Defaults to `'recovery-codes.txt'`. */
+  recoveryCodesFilename?: string
+  /**
+   * Require a two-factor code when changing password. Pass `true` to always
+   * require it, or `'when-enabled'` to require it whenever two-factor
+   * authentication is enabled. Defaults to false.
+   */
+  requireTwoFactorOnPasswordChange?: boolean | 'when-enabled'
+  /**
+   * Custom password-change handler replacing `useChangePassword().changePassword`.
+   * Receives `{ currentPassword, newPassword, twoFactorCode? }`.
+   */
+  onChangePassword?: (input: ChangePasswordInput) => void | Promise<void>
+  /** Custom two-factor setup handler replacing `POST /api/users/:id/verify-two-factor { action: 'setup' }`. */
+  onTwoFactorSetup?: (input: { password?: string }) => Promise<TwoFactorSetup>
+  /** Custom two-factor enable handler replacing `POST /api/users/:id/verify-two-factor { action: 'enable' }`. */
+  onTwoFactorEnable?: (input: {
+    token: string
+    password?: string
+  }) => Promise<TwoFactorResult | void>
+  /** Custom two-factor disable handler replacing `POST /api/users/:id/verify-two-factor { action: 'disable' }`. */
+  onTwoFactorDisable?: (input: { token: string; password?: string }) => Promise<void>
   /** Receives the server's response body after enabling two-factor authentication. */
   onTwoFactorEnabled?: (result: unknown) => void
 }
@@ -74,18 +146,52 @@ export interface BillingSectionProps extends SectionContentProps {
 
 /** Props for the sign-out and account deletion section. */
 export interface LogOutDeleteSectionProps extends SectionContentProps {
-  /** Runs before explicit sign-out. Reject to cancel sign-out. */
+  /** Awaited before an explicit sign-out. Reject to cancel it. */
   onBeforeLogout?: () => Promise<void> | void
-  /** Runs after a successful explicit sign-out, before closing and navigating. */
-  onAfterLogout?: () => void
-  /** Runs before account deletion. Reject to cancel deletion. */
+  /**
+   * Replaces the default `auth.logout()` call (for example, when another tab
+   * already replaced the session and the caller wants to clear local state
+   * without revoking the other tab's session).
+   */
+  onLogout?: () => Promise<void> | void
+  /** Awaited after an explicit sign-out succeeds, before closing the panel and navigating. */
+  onAfterLogout?: () => Promise<void> | void
+  /** Route navigated to after signing out or deleting the account. Defaults to `'/login'`. */
+  redirectTo?: string
+  /** Show the delete-account trigger and modal. Defaults to `true`. */
+  showDelete?: boolean
+  /** Awaited before requesting account deletion. Reject or dismiss the dialog to cancel it. */
   onBeforeDelete?: () => Promise<void> | void
+  /** Replaces the default `DELETE /api/users/:id` request. */
+  onDelete?: (input: DeleteAccountInput) => Promise<void> | void
+  /** Awaited after account deletion and session cleanup succeed, before closing the panel and navigating. */
+  onAfterDelete?: () => Promise<void> | void
+  /** Field name sent for the password in the default delete payload. Defaults to `'password'`. */
+  deletePasswordField?: string
+  /** Require the user to type this exact string (for example, their username) before deleting. */
+  confirmText?: string
+  /** Label for the typed-confirmation input when `confirmText` is set. */
+  confirmLabel?: string
+  /** Error shown when the typed confirmation does not match `confirmText`. */
+  confirmMismatchMessage?: string
+  /** Normalizer applied to both the typed input and `confirmText` before comparing. Defaults to `.trim()`. */
+  confirmNormalizer?: (value: string) => string
   /** Require and send a two-factor code when the account deletion endpoint verifies it. */
   requireTwoFactorOnDelete?: boolean
 }
 
 /** Props for the push notifications section. */
 export interface NotificationsSectionProps extends SectionContentProps {
+  /** Optional controlled enabled state; skips the initial device status fetch when set. */
+  enabled?: boolean
+  /** Custom initial status loader replacing `readCurrentDevicePushEnabled(http)`. */
+  loadEnabled?: () => Promise<boolean>
+  /** Custom enable handler replacing `enablePushOnCurrentDevice(...)` (for example, account-ownership reconciliation). */
+  onEnable?: () => Promise<PushToggleOutcome>
+  /** Custom disable handler replacing `disablePushOnCurrentDevice(...)`. */
+  onDisable?: () => Promise<PushToggleOutcome>
+  /** Hide the section when the browser lacks Push/Notification APIs. Defaults to `false`. */
+  hideWhenUnsupported?: boolean
   /** Receives the new enabled state after a successful push toggle. */
   onToggle?: (enabled: boolean) => void
 }
@@ -95,6 +201,29 @@ export type ThisDeviceSectionProps = SectionContentProps
 
 /** Props for the {@link TiersUpgradeSection} component. */
 export interface TiersUpgradeSectionProps extends SectionContentProps {
+  /** Optional `id` on the section heading, linked to `<section aria-labelledby>`. */
+  headingId?: string
+  /**
+   * Presentation layout:
+   * - `'summary'` (default): single current-plan row + Upgrade modal / Cancel button.
+   * - `'cards'`: inline plan cards with current-plan badge, features, and per-card action buttons.
+   * - `'custom'`: renders only the section heading, error alerts, and `children` (which can read `useTiersUpgrade()`).
+   */
+  layout?: TiersUpgradeLayout
+  /** Optional caller-supplied tier list (skips fetching `/api/billing/tiers`). */
+  tiers?: readonly Tier[]
+  /** Optional caller-supplied current plan key (skips relying on `/api/billing/status`). */
+  currentPlanKey?: string | null
+  /** Optional caller-supplied current plan display name. */
+  currentPlanName?: string | null
+  /** Optional override indicating whether the current plan is free. */
+  isFree?: boolean
+  /** Optional override indicating whether the current paid plan auto-renews (when `false`, `'cards'` layout offers Renew). */
+  autoRenews?: boolean
+  /** Custom handler invoked when selecting a tier/price (replaces `POST /api/billing/checkout`). */
+  onSelectTier?: (tier: Tier, price: TierPrice) => void | Promise<void>
+  /** Custom handler invoked when cancelling/downgrading (replaces `POST /api/billing/cancel`). */
+  onCancel?: () => void | Promise<void>
   /**
    * How the page leaves for the checkout URL the server returns. Defaults to a
    * full-page navigation (`openUrl` from `@molecule/app-utilities`).

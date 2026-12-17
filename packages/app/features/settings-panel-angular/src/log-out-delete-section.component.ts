@@ -4,7 +4,7 @@
  * @module
  */
 
-import { Component, DestroyRef, ElementRef, inject, signal } from '@angular/core'
+import { Component, DestroyRef, effect, ElementRef, inject, signal } from '@angular/core'
 
 import {
   MolPlacement,
@@ -23,7 +23,9 @@ import { getClassMap } from '@molecule/app-ui'
 import { Alert, Button, Input, Modal } from '@molecule/app-ui-angular'
 
 import { useSettingsPanelContext } from './context.js'
-import type { LogOutDeleteSectionProps } from './types.js'
+import type { DeleteAccountInput, LogOutDeleteSectionProps } from './types.js'
+
+export type { DeleteAccountInput } from './types.js'
 
 /**
  * LogOutDeleteSection component.
@@ -35,7 +37,7 @@ import type { LogOutDeleteSectionProps } from './types.js'
  * Owns the delete-account modal internally (the trigger lives in the
  * same section so the modal lives here too). Reads `onClose` from
  * the `<SettingsContainer>` context to dismiss the panel after either
- * action and navigates to `/login`.
+ * action and navigates to `redirectTo` (default `'/login'`).
  */
 @Component({
   selector: 'mol-log-out-delete-section',
@@ -45,8 +47,18 @@ import type { LogOutDeleteSectionProps } from './types.js'
   inputs: [
     'className',
     'onBeforeLogout',
+    'onLogout',
     'onAfterLogout',
+    'redirectTo',
+    'showDelete',
     'onBeforeDelete',
+    'onDelete',
+    'onAfterDelete',
+    'deletePasswordField',
+    'confirmText',
+    'confirmLabel',
+    'confirmMismatchMessage',
+    'confirmNormalizer',
     'requireTwoFactorOnDelete',
   ],
   template: `@if (hasUser()) {
@@ -60,79 +72,106 @@ import type { LogOutDeleteSectionProps } from './types.js'
       >
         {{ t('settings.logOut', undefined, { defaultValue: 'Sign out' }) }}
       </button>
-      <button
-        mol-button
-        [variant]="'ghost'"
-        [fullWidth]="true"
-        (click)="showModal.set(true)"
-        data-mol-id="user-menu-delete-account"
-      >
-        {{ t('settings.deleteAccount', undefined, { defaultValue: 'Delete account' }) }}
-      </button>
+      @if (showDelete !== false) {
+        <button
+          mol-button
+          [variant]="'ghost'"
+          [fullWidth]="true"
+          (click)="showModal.set(true)"
+          data-mol-id="user-menu-delete-account"
+        >
+          {{ t('settings.deleteAccount', undefined, { defaultValue: 'Delete account' }) }}
+        </button>
+      }
       @if (logoutError(); as signOutError) {
         <div mol-alert [status]="'error'">{{ signOutError }}</div>
       }
       <ng-content></ng-content>
     </section>
-    <mol-modal
-      [open]="showModal()"
-      (close)="closeDeleteModal()"
-      [title]="
-        t('settings.deleteAccountModal.title', undefined, { defaultValue: 'Delete Account' })
-      "
-    >
-      <p [class]="cm.cn(cm.textSize('sm'), cm.textMuted, cm.sp('mb', 4))">
-        {{
-          t('settings.deleteAccountModal.warning', undefined, {
-            defaultValue: 'This action cannot be undone. Please enter your password to confirm.',
-          })
-        }}
-      </p>
-      @if (deleteError(); as submitError) {
-        <div mol-alert [status]="'error'" [className]="cm.sp('mb', 4)">{{ submitError }}</div>
-      }
-      <form [class]="cm.stack(4)" (submit)="deleteAccount($event)">
-        <div>
-          <div
-            mol-input
-            [id]="'delete-pw'"
-            [label]="
-              t('settings.deleteAccountModal.password', undefined, { defaultValue: 'Password' })
-            "
-            type="password"
-            [required]="true"
-            [value]="password()"
-            (change)="password.set($any($event.target).value)"
-          ></div>
-        </div>
-        @if (requireTwoFactorOnDelete) {
+    @if (showDelete !== false) {
+      <mol-modal
+        [open]="showModal()"
+        (close)="closeDeleteModal()"
+        [title]="
+          t('settings.deleteAccountModal.title', undefined, { defaultValue: 'Delete Account' })
+        "
+      >
+        <p [class]="cm.cn(cm.textSize('sm'), cm.textMuted, cm.sp('mb', 4))">
+          {{
+            t('settings.deleteAccountModal.warning', undefined, {
+              defaultValue: 'This action cannot be undone. Please enter your password to confirm.',
+            })
+          }}
+        </p>
+        @if (deleteError(); as submitError) {
+          <div mol-alert [status]="'error'" [className]="cm.sp('mb', 4)">{{ submitError }}</div>
+        }
+        <form [class]="cm.stack(4)" (submit)="deleteAccount($event)">
+          @if (confirmText) {
+            <div>
+              <div
+                mol-input
+                [id]="'delete-confirm'"
+                [label]="deleteConfirmLabel()"
+                type="text"
+                autocomplete="off"
+                [required]="true"
+                [value]="confirmValue()"
+                (change)="confirmValue.set($any($event.target).value)"
+                data-mol-id="delete-confirm"
+              ></div>
+            </div>
+          }
           <div>
             <div
               mol-input
-              [id]="'delete-two-factor-code'"
+              [id]="'delete-pw'"
               [label]="
-                t('settings.twoFactorCode', undefined, { defaultValue: 'Authentication code' })
+                t('settings.deleteAccountModal.password', undefined, { defaultValue: 'Password' })
               "
-              type="text"
-              autocomplete="one-time-code"
+              type="password"
               [required]="true"
-              [value]="twoFactorCode()"
-              (change)="twoFactorCode.set($any($event.target).value)"
-              data-mol-id="delete-two-factor-code"
+              [value]="password()"
+              (change)="password.set($any($event.target).value)"
             ></div>
           </div>
-        }
-        <button mol-button type="submit" [color]="'error'" [fullWidth]="true" [loading]="loading()">
-          @if (loading()) {
-            {{
-              t('settings.deleteAccountModal.deleting', undefined, { defaultValue: 'Deleting...' })
-            }}
-          } @else {
-            {{ t('settings.deleteAccount', undefined, { defaultValue: 'Delete account' }) }}
+          @if (requireTwoFactorOnDelete) {
+            <div>
+              <div
+                mol-input
+                [id]="'delete-two-factor-code'"
+                [label]="
+                  t('settings.twoFactorCode', undefined, { defaultValue: 'Authentication code' })
+                "
+                type="text"
+                autocomplete="one-time-code"
+                [required]="true"
+                [value]="twoFactorCode()"
+                (change)="twoFactorCode.set($any($event.target).value)"
+                data-mol-id="delete-two-factor-code"
+              ></div>
+            </div>
           }
-        </button>
-      </form>
-    </mol-modal>
+          <button
+            mol-button
+            type="submit"
+            [color]="'error'"
+            [fullWidth]="true"
+            [loading]="loading()"
+          >
+            @if (loading()) {
+              {{
+                t('settings.deleteAccountModal.deleting', undefined, {
+                  defaultValue: 'Deleting...',
+                })
+              }}
+            } @else {
+              {{ t('settings.deleteAccount', undefined, { defaultValue: 'Delete account' }) }}
+            }
+          </button>
+        </form>
+      </mol-modal>
+    }
   }`,
 })
 export class LogOutDeleteSection implements LogOutDeleteSectionProps {
@@ -140,10 +179,30 @@ export class LogOutDeleteSection implements LogOutDeleteSectionProps {
   className?: string
   /** Runs before explicit sign-out. Reject to cancel sign-out. */
   onBeforeLogout?: () => void | Promise<void>
-  /** Runs after successful explicit sign-out, before the panel closes. */
-  onAfterLogout?: () => void
+  /** Replaces the default `auth.logout()` call. */
+  onLogout?: () => void | Promise<void>
+  /** Awaited after an explicit sign-out succeeds, before closing the panel and navigating. */
+  onAfterLogout?: () => void | Promise<void>
+  /** Route navigated to after signing out or deleting the account. Defaults to `'/login'`. */
+  redirectTo?: string = '/login'
+  /** Show the delete-account trigger and modal. Defaults to `true`. */
+  showDelete?: boolean = true
   /** Runs before account deletion. Reject to cancel deletion. */
   onBeforeDelete?: () => void | Promise<void>
+  /** Replaces the default `DELETE /api/users/:id` request. */
+  onDelete?: (input: DeleteAccountInput) => void | Promise<void>
+  /** Awaited after account deletion and session cleanup succeed, before closing the panel and navigating. */
+  onAfterDelete?: () => void | Promise<void>
+  /** Field name sent for the password in the default delete payload. Defaults to `'password'`. */
+  deletePasswordField?: string = 'password'
+  /** Require the user to type this exact string (for example, their username) before deleting. */
+  confirmText?: string
+  /** Label for the typed-confirmation input when `confirmText` is set. */
+  confirmLabel?: string
+  /** Error shown when the typed confirmation does not match `confirmText`. */
+  confirmMismatchMessage?: string
+  /** Normalizer applied to both the typed input and `confirmText` before comparing. Defaults to `.trim()`. */
+  confirmNormalizer?: (value: string) => string
   /**
    * Require an authentication code to delete the account. Defaults to false.
    * The application's account-deletion endpoint must enforce the code requirement.
@@ -169,6 +228,8 @@ export class LogOutDeleteSection implements LogOutDeleteSectionProps {
 
   /** Whether the delete-account modal is open. */
   protected readonly showModal = signal(false)
+  /** The typed-confirmation field's value. */
+  protected readonly confirmValue = signal('')
   /** The delete-account password field's value. */
   protected readonly password = signal('')
   /** The optional account-deletion authentication code. */
@@ -182,12 +243,22 @@ export class LogOutDeleteSection implements LogOutDeleteSectionProps {
 
   private logoutPending = false
   private deleteGeneration = 0
+  private lastUserId: string | undefined
 
   /** The bonded ClassMap (styling tokens resolve at render time). */
   protected readonly cm: UIClassMap = getClassMap()
 
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef)
+
   constructor() {
+    this.lastUserId = this.auth.user()?.id
+    effect(() => {
+      const nextId = this.auth.user()?.id
+      if (nextId !== this.lastUserId) {
+        this.lastUserId = nextId
+        this.deleteGeneration++
+      }
+    })
     inject(DestroyRef).onDestroy(() => {
       this.deleteGeneration++
     })
@@ -204,73 +275,125 @@ export class LogOutDeleteSection implements LogOutDeleteSectionProps {
     return Boolean(this.auth.user())
   }
 
-  /** Closes the settings panel (the container context's callback). */
-  private closePanel(): void {
-    this.panel.onClose()
+  /**
+   * Computes the label for the typed-confirmation input.
+   * @returns The label string.
+   */
+  protected deleteConfirmLabel(): string {
+    const value = this.confirmText ?? ''
+    return (
+      this.confirmLabel ??
+      this.t(
+        'settings.deleteAccountModal.confirmLabel',
+        { value },
+        { defaultValue: 'Type {{value}} to confirm' },
+      )
+    )
   }
 
-  /** Signs out, closes the panel and returns to `/login` (React's `handleLogout`). */
+  /** Closes the settings panel and navigates to `redirectTo`. */
+  private finish(): void {
+    this.panel.onClose()
+    this.router.navigate(this.redirectTo ?? '/login')
+  }
+
+  /** Signs out, awaits `onAfterLogout`, closes the panel and navigates (React's `handleLogout`). */
   protected async logout(): Promise<void> {
     if (this.logoutPending) return
     this.logoutPending = true
     this.logoutError.set('')
+    let signedOut = false
     try {
       if (this.onBeforeLogout) await this.onBeforeLogout()
-      await this.auth.logout()
+      if (this.onLogout) await this.onLogout()
+      else await this.auth.logout()
+      signedOut = true
     } catch (error) {
       this.logoutError.set(
         serverErrorMessage(error) ??
           this.t('settings.failedToLogout', undefined, { defaultValue: 'Failed to sign out.' }),
       )
-      return
-    } finally {
+    }
+    if (!signedOut) {
       this.logoutPending = false
+      return
     }
     try {
-      this.onAfterLogout?.()
+      if (this.onAfterLogout) await this.onAfterLogout()
     } finally {
-      this.closePanel()
-      this.router.navigate('/login')
+      this.logoutPending = false
+      this.finish()
     }
   }
 
-  /** Dismisses the deletion modal and clears its one-time code. */
+  /** Dismisses the deletion modal and clears confirmation, code, and error state. */
   protected closeDeleteModal(): void {
     this.deleteGeneration++
     this.showModal.set(false)
+    this.confirmValue.set('')
     this.twoFactorCode.set('')
+    this.deleteError.set('')
   }
 
   /**
-   * Deletes the account (React's `handleDelete`): submits the password,
-   * signs out, closes the panel and returns to `/login`; a failure shows the
-   * server's message and keeps the modal.
+   * Deletes the account (React's `handleDelete`): validates optional typed
+   * confirmation, submits the password (via `onDelete` or `DELETE /api/users/:id`),
+   * signs out, awaits `onAfterDelete`, closes the panel and navigates.
    * @param event - The native submit event.
    */
   protected async deleteAccount(event: Event): Promise<void> {
     event.preventDefault()
     const userId = this.auth.user()?.id
-    const requireCode = this.requireTwoFactorOnDelete
+    const requireCode = Boolean(this.requireTwoFactorOnDelete)
     const twoFactorCode = this.twoFactorCode().trim()
     if (!userId || this.loading() || (requireCode && !twoFactorCode)) return
+    if (this.confirmText) {
+      const normalize = this.confirmNormalizer ?? ((value: string) => value.trim())
+      if (normalize(this.confirmValue()) !== normalize(this.confirmText)) {
+        this.deleteError.set(
+          this.confirmMismatchMessage ??
+            this.t(
+              'settings.deleteAccountModal.confirmMismatch',
+              { value: this.confirmText },
+              { defaultValue: 'Confirmation text does not match.' },
+            ),
+        )
+        return
+      }
+    }
     const password = this.password()
+    const confirmation = this.confirmValue()
     const generation = this.deleteGeneration
     const beforeDelete = this.onBeforeDelete
+    const passwordField = this.deletePasswordField ?? 'password'
     this.loading.set(true)
     this.deleteError.set('')
+    let deleted = false
     try {
       if (beforeDelete) {
         await beforeDelete()
         if (generation !== this.deleteGeneration || this.auth.user()?.id !== userId) return
       }
-      await this.http.delete(`/api/users/${userId}`, {
-        data: { password, ...(requireCode ? { twoFactorCode } : {}) },
-      })
-      await this.auth.logout()
-      this.closePanel()
-      this.router.navigate('/login')
+      if (this.onDelete) {
+        await this.onDelete({
+          userId,
+          password,
+          ...(requireCode ? { twoFactorCode } : {}),
+          ...(this.confirmText ? { confirmation } : {}),
+        })
+      } else {
+        await this.http.delete(`/api/users/${userId}`, {
+          data: {
+            [passwordField]: password,
+            ...(requireCode ? { twoFactorCode } : {}),
+          },
+        })
+      }
+      if (this.onLogout) await this.onLogout()
+      else await this.auth.logout()
+      deleted = true
     } catch (err) {
-      if (beforeDelete && generation !== this.deleteGeneration) return
+      if (generation !== this.deleteGeneration) return
       this.deleteError.set(
         serverErrorMessage(err) ??
           this.t('settings.failedToDeleteAccount', undefined, {
@@ -279,6 +402,16 @@ export class LogOutDeleteSection implements LogOutDeleteSectionProps {
       )
     } finally {
       this.loading.set(false)
+    }
+    if (!deleted) return
+    this.showModal.set(false)
+    this.confirmValue.set('')
+    this.password.set('')
+    this.twoFactorCode.set('')
+    try {
+      if (this.onAfterDelete) await this.onAfterDelete()
+    } finally {
+      this.finish()
     }
   }
 }

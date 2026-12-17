@@ -4,19 +4,68 @@
  * @module
  */
 
-import { createSignal, For, type JSX, onCleanup, Show } from 'solid-js'
+import {
+  batch,
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  type JSX,
+  onCleanup,
+  Show,
+} from 'solid-js'
 
 import type { UserProfile } from '@molecule/app-auth'
 import { serverErrorMessage } from '@molecule/app-http'
 import { useAuth, useChangePassword, useHttpClient, useTranslation } from '@molecule/app-solid'
 import { getClassMap, molIdProps } from '@molecule/app-ui'
-import { Alert, Button, Flex, Input, Modal } from '@molecule/app-ui-solid'
+import { Alert, Button, Checkbox, Flex, Input, Modal } from '@molecule/app-ui-solid'
 
 /** The two-factor enrollment payload `POST /users/:id/verify-two-factor` answers with. */
 export interface TwoFactorSetup {
   QRImageUrl?: string
   keyUrl?: string
   secret?: string
+}
+
+/** Response body returned by two-factor enrollment. */
+export interface TwoFactorResult {
+  recoveryCodes?: string[]
+  [key: string]: unknown
+}
+
+/** Input handed to a custom {@link AuthSectionProps.onChangePassword} handler. */
+export interface ChangePasswordInput {
+  currentPassword: string
+  newPassword: string
+  twoFactorCode?: string
+}
+
+/**
+ * Downloads plain text to the user's device when running in a browser DOM.
+ *
+ * @param filename - Suggested file name for the downloaded file.
+ * @param content - UTF-8 text payload to save.
+ */
+function triggerTextDownload(filename: string, content: string): void {
+  const dom = (
+    globalThis as {
+      document?: {
+        createElement: (tag: string) => { href: string; download: string; click: () => void }
+      }
+    }
+  ).document
+  if (!dom || typeof URL === 'undefined' || !URL.createObjectURL) return
+  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  try {
+    const a = dom.createElement('a')
+    a.href = url
+    a.download = filename
+    a.click()
+  } finally {
+    URL.revokeObjectURL(url)
+  }
 }
 
 /** Options for {@link AuthSection}. */
@@ -30,8 +79,46 @@ export interface AuthSectionProps {
    * (no `POST /users/:id/verify-two-factor` route). Default true.
    */
   twoFactor?: boolean
-  /** Require and send the current password when the two-factor endpoint verifies it. */
+  /** Optional controlled two-factor status; when omitted, reads `GET /api/users/me`. */
+  twoFactorEnabled?: boolean
+  /**
+   * Require the current password alongside the authenticator code on enable or
+   * disable. The app's verify-two-factor endpoint must validate the password.
+   * Defaults to false.
+   */
   requirePasswordForTwoFactor?: boolean
+  /**
+   * Require the current password before initiating two-factor setup
+   * (`{ action: 'setup', password }`). Defaults to false.
+   */
+  requirePasswordForTwoFactorSetup?: boolean
+  /**
+   * Require the user to check an acknowledgment checkbox before the
+   * recovery-codes modal can be closed. Defaults to false.
+   */
+  requireRecoveryAck?: boolean
+  /** Filename used when downloading recovery codes. Defaults to `'recovery-codes.txt'`. */
+  recoveryCodesFilename?: string
+  /**
+   * Require a two-factor code when changing password. Pass `true` to always
+   * require it, or `'when-enabled'` to require it whenever two-factor
+   * authentication is enabled. Defaults to false.
+   */
+  requireTwoFactorOnPasswordChange?: boolean | 'when-enabled'
+  /**
+   * Custom password-change handler replacing `useChangePassword().changePassword`.
+   * Receives `{ currentPassword, newPassword, twoFactorCode? }`.
+   */
+  onChangePassword?: (input: ChangePasswordInput) => void | Promise<void>
+  /** Custom two-factor setup handler replacing `POST /api/users/:id/verify-two-factor { action: 'setup' }`. */
+  onTwoFactorSetup?: (input: { password?: string }) => Promise<TwoFactorSetup>
+  /** Custom two-factor enable handler replacing `POST /api/users/:id/verify-two-factor { action: 'enable' }`. */
+  onTwoFactorEnable?: (input: {
+    token: string
+    password?: string
+  }) => Promise<TwoFactorResult | void>
+  /** Custom two-factor disable handler replacing `POST /api/users/:id/verify-two-factor { action: 'disable' }`. */
+  onTwoFactorDisable?: (input: { token: string; password?: string }) => Promise<void>
   /** Receives the server's response body after enabling two-factor authentication. */
   onTwoFactorEnabled?: (result: unknown) => void
 }
@@ -68,23 +155,38 @@ export function AuthSection(props: AuthSectionProps = {}): JSX.Element {
   const [showModal, setShowModal] = createSignal(false)
   const [currentPassword, setCurrentPassword] = createSignal('')
   const [newPassword, setNewPassword] = createSignal('')
+  const [pwTwoFactorCode, setPwTwoFactorCode] = createSignal('')
+  const [pwPending, setPwPending] = createSignal(false)
+  const [pwError, setPwError] = createSignal('')
 
-  const userId = (): string | undefined => user()?.id
-  const [twoFactorEnabled, setTwoFactorEnabled] = createSignal(false)
+  const userId = createMemo(() => user()?.id)
+  const isOauthOnly = createMemo(() => Boolean(user()?.oauthServer))
+  const [fetchedTwoFactorEnabled, setFetchedTwoFactorEnabled] = createSignal(false)
+  const twoFactorEnabled = (): boolean =>
+    props.twoFactorEnabled !== undefined ? props.twoFactorEnabled : fetchedTwoFactorEnabled()
   const [tfModal, setTfModal] = createSignal<null | 'enable' | 'disable' | 'recovery'>(null)
   const [tfSetup, setTfSetup] = createSignal<TwoFactorSetup | null>(null)
   const [tfToken, setTfToken] = createSignal('')
   const [tfPassword, setTfPassword] = createSignal('')
   const [recoveryCodes, setRecoveryCodes] = createSignal<string[]>([])
+  const [recoveryAcked, setRecoveryAcked] = createSignal(false)
+  const [recoveryAckError, setRecoveryAckError] = createSignal(false)
+  const [recoveryCopied, setRecoveryCopied] = createSignal(false)
   const [tfLoading, setTfLoading] = createSignal(false)
   const [tfError, setTfError] = createSignal('')
 
-  // Read the persisted 2FA status from /users/me on mount (authenticated non-OAuth users only).
-  let cancelled = false
+  let unmounted = false
   onCleanup(() => {
-    cancelled = true
+    unmounted = true
   })
-  if (twoFactor() && userId() && !user()?.oauthServer) {
+
+  // Read the persisted 2FA status from /users/me on mount (authenticated non-OAuth users only).
+  createEffect(() => {
+    if (!twoFactor() || props.twoFactorEnabled !== undefined || !userId() || isOauthOnly()) return
+    let cancelled = false
+    onCleanup(() => {
+      cancelled = true
+    })
     void http
       .get<{ props?: { twoFactorEnabled?: boolean }; twoFactorEnabled?: boolean }>('/api/users/me')
       .then((res) => {
@@ -93,63 +195,107 @@ export function AuthSection(props: AuthSectionProps = {}): JSX.Element {
         const u = ((body as { props?: Record<string, unknown> }).props ?? body) as {
           twoFactorEnabled?: boolean
         }
-        setTwoFactorEnabled(Boolean(u?.twoFactorEnabled))
+        setFetchedTwoFactorEnabled(Boolean(u?.twoFactorEnabled))
       })
       .catch((_error) => {
         /* status read is best-effort; defaults to disabled */
       })
-  }
+  })
 
-  const closeTf = (): void => {
+  const needsTwoFactorOnPasswordChange = (): boolean =>
+    props.requireTwoFactorOnPasswordChange === true ||
+    (props.requireTwoFactorOnPasswordChange === 'when-enabled' && twoFactorEnabled())
+
+  const resetTfState = (): void => {
     setTfModal(null)
     setTfSetup(null)
     setTfToken('')
     setTfPassword('')
     setRecoveryCodes([])
+    setRecoveryAcked(false)
+    setRecoveryAckError(false)
+    setRecoveryCopied(false)
     setTfError('')
   }
 
-  const startEnable = async (): Promise<void> => {
+  const closeTf = (): void => {
+    if (tfModal() === 'recovery' && props.requireRecoveryAck && !recoveryAcked()) {
+      setRecoveryAckError(true)
+      return
+    }
+    resetTfState()
+  }
+
+  const requestSetup = async (password?: string): Promise<void> => {
     const id = userId()
     if (!id) return
     setTfError('')
     setTfLoading(true)
-    setTfModal('enable')
     try {
-      const res = await http.post<TwoFactorSetup>(`/api/users/${id}/verify-two-factor`, {
-        action: 'setup',
-      })
-      const data = ((res as { data?: TwoFactorSetup }).data ?? res) as TwoFactorSetup
-      setTfSetup(data)
+      let data: TwoFactorSetup
+      if (props.onTwoFactorSetup) {
+        data = await props.onTwoFactorSetup(password ? { password } : {})
+      } else {
+        const res = await http.post<TwoFactorSetup>(`/api/users/${id}/verify-two-factor`, {
+          action: 'setup',
+          ...(password ? { password } : {}),
+        })
+        data = ((res as { data?: TwoFactorSetup }).data ?? res) as TwoFactorSetup
+      }
+      if (!unmounted && userId() === id) setTfSetup(data)
     } catch (err) {
-      setTfError(
-        serverErrorMessage(err) ??
-          t('settings.twoFactorUnavailable', undefined, {
-            defaultValue: 'Two-factor authentication is not available for this app.',
-          }),
-      )
+      if (!unmounted) {
+        setTfError(
+          serverErrorMessage(err) ??
+            t('settings.twoFactorUnavailable', undefined, {
+              defaultValue: 'Two-factor authentication is not available for this app.',
+            }),
+        )
+      }
     } finally {
       setTfLoading(false)
     }
   }
 
+  const startEnable = async (): Promise<void> => {
+    if (!userId()) return
+    setTfError('')
+    setTfSetup(null)
+    setTfToken('')
+    setTfPassword('')
+    setTfModal('enable')
+    if (props.requirePasswordForTwoFactorSetup) return
+    await requestSetup()
+  }
+
   const submitTf = async (action: 'enable' | 'disable'): Promise<void> => {
     const id = userId()
-    if (!id || tfLoading() || !tfToken() || (props.requirePasswordForTwoFactor && !tfPassword()))
+    if (!id || tfLoading() || !tfToken() || (props.requirePasswordForTwoFactor && !tfPassword())) {
       return
+    }
     setTfError('')
     setTfLoading(true)
-    let result: { recoveryCodes?: string[] } | undefined
+    let result: TwoFactorResult | undefined
     try {
-      const response = await http.post<{ recoveryCodes?: string[] }>(
-        `/api/users/${id}/verify-two-factor`,
-        {
+      if (action === 'enable' && props.onTwoFactorEnable) {
+        result =
+          (await props.onTwoFactorEnable({
+            token: tfToken(),
+            ...(props.requirePasswordForTwoFactor ? { password: tfPassword() } : {}),
+          })) ?? undefined
+      } else if (action === 'disable' && props.onTwoFactorDisable) {
+        await props.onTwoFactorDisable({
+          token: tfToken(),
+          ...(props.requirePasswordForTwoFactor ? { password: tfPassword() } : {}),
+        })
+      } else {
+        const response = await http.post<TwoFactorResult>(`/api/users/${id}/verify-two-factor`, {
           action,
           token: tfToken(),
           ...(props.requirePasswordForTwoFactor ? { password: tfPassword() } : {}),
-        },
-      )
-      result = response && 'data' in response ? response.data : response
+        })
+        result = response && 'data' in response ? response.data : response
+      }
     } catch (err) {
       setTfError(
         serverErrorMessage(err) ??
@@ -159,41 +305,89 @@ export function AuthSection(props: AuthSectionProps = {}): JSX.Element {
     } finally {
       setTfLoading(false)
     }
-    if (cancelled || userId() !== id) return
+    if (unmounted || userId() !== id) return
 
-    setTwoFactorEnabled(action === 'enable')
     const codes = result?.recoveryCodes
     const validCodes =
       action === 'enable' && Array.isArray(codes)
         ? [...new Set(codes.filter((code) => typeof code === 'string'))]
         : []
-    if (validCodes.length > 0) {
-      setTfModal('recovery')
-      setRecoveryCodes(validCodes)
-      setTfSetup(null)
-      setTfToken('')
-      setTfPassword('')
-    } else {
-      closeTf()
-    }
+    batch(() => {
+      setFetchedTwoFactorEnabled(action === 'enable')
+      if (validCodes.length > 0) {
+        setTfSetup(null)
+        setTfToken('')
+        setTfPassword('')
+        setRecoveryCodes(validCodes)
+        setRecoveryAcked(false)
+        setRecoveryAckError(false)
+        setRecoveryCopied(false)
+        setTfError('')
+        setTfModal('recovery')
+      } else {
+        resetTfState()
+      }
+    })
     if (action === 'enable') props.onTwoFactorEnabled?.(result)
   }
 
   const handleChangePassword = async (e: Event): Promise<void> => {
     e.preventDefault()
+    const code = pwTwoFactorCode().trim()
+    if (needsTwoFactorOnPasswordChange() && !code) return
+    if (props.onChangePassword || needsTwoFactorOnPasswordChange()) {
+      if (pwPending()) return
+      setPwError('')
+      setPwPending(true)
+      try {
+        if (props.onChangePassword) {
+          await props.onChangePassword({
+            currentPassword: currentPassword(),
+            newPassword: newPassword(),
+            ...(needsTwoFactorOnPasswordChange() ? { twoFactorCode: code } : {}),
+          })
+        } else {
+          await http.post('/api/auth/password/change', {
+            currentPassword: currentPassword(),
+            newPassword: newPassword(),
+            twoFactorCode: code,
+          })
+        }
+        setShowModal(false)
+        setCurrentPassword('')
+        setNewPassword('')
+        setPwTwoFactorCode('')
+        setPwError('')
+        reset?.()
+      } catch (err) {
+        setPwError(
+          serverErrorMessage(err) ??
+            t('settings.changePasswordModal.error', undefined, {
+              defaultValue: 'Failed to change password.',
+            }),
+        )
+      } finally {
+        setPwPending(false)
+      }
+      return
+    }
     try {
       await changePassword(currentPassword(), newPassword())
       setShowModal(false)
       setCurrentPassword('')
       setNewPassword('')
+      setPwTwoFactorCode('')
       reset()
     } catch (_error) {
       // Error tracked in hook state — useChangePassword surfaces it via `error`.
     }
   }
 
+  const passwordErrorMessage = (): string => pwError() || (error() ? errorMessage(error(), t) : '')
+  const passwordBusy = (): boolean => pwPending() || status() === 'pending'
+
   return (
-    <Show when={Boolean(user()) && !user()?.oauthServer}>
+    <Show when={Boolean(user()) && !isOauthOnly()}>
       <section class={props.className ? cm.cn(props.className) : undefined}>
         <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
           {t('settings.authentication', undefined, { defaultValue: 'Authentication' })}
@@ -231,6 +425,7 @@ export function AuthSection(props: AuthSectionProps = {}): JSX.Element {
                   onClick={() => {
                     setTfError('')
                     setTfToken('')
+                    setTfPassword('')
                     setTfModal('disable')
                   }}
                   {...molIdProps('two-factor-disable')}
@@ -248,15 +443,17 @@ export function AuthSection(props: AuthSectionProps = {}): JSX.Element {
         open={showModal()}
         onClose={() => {
           setShowModal(false)
-          reset()
+          setPwTwoFactorCode('')
+          setPwError('')
+          reset?.()
         }}
         title={t('settings.changePasswordModal.title', undefined, {
           defaultValue: 'Change Password',
         })}
       >
-        <Show when={error()}>
+        <Show when={passwordErrorMessage()}>
           <Alert status="error" className={cm.sp('mb', 4)}>
-            {errorMessage(error(), t)}
+            {passwordErrorMessage()}
           </Alert>
         </Show>
         <form class={cm.stack(4)} onSubmit={(e) => void handleChangePassword(e)}>
@@ -286,8 +483,24 @@ export function AuthSection(props: AuthSectionProps = {}): JSX.Element {
               required
             />
           </div>
-          <Button type="submit" fullWidth loading={status() === 'pending'}>
-            {status() === 'pending'
+          <Show when={needsTwoFactorOnPasswordChange()}>
+            <div>
+              <Input
+                id="password-two-factor-code"
+                label={t('settings.twoFactorCode', undefined, {
+                  defaultValue: 'Authentication code',
+                })}
+                type="text"
+                value={pwTwoFactorCode()}
+                onChange={(e) => setPwTwoFactorCode((e.target as HTMLInputElement).value)}
+                autoComplete="one-time-code"
+                required
+                {...molIdProps('password-two-factor-code')}
+              />
+            </div>
+          </Show>
+          <Button type="submit" fullWidth loading={passwordBusy()}>
+            {passwordBusy()
               ? t('settings.changePasswordModal.changing', undefined, {
                   defaultValue: 'Changing...',
                 })
@@ -314,32 +527,40 @@ export function AuthSection(props: AuthSectionProps = {}): JSX.Element {
                   })
           }
         >
-          <Show when={tfModal() === 'recovery'}>
-            <div class={cm.stack(4)}>
-              <p class={cm.cn(cm.textSize('sm'), cm.textMuted)}>
-                {t('settings.twoFactorRecoveryCodes', undefined, {
-                  defaultValue:
-                    'Save these recovery codes somewhere safe. Each code can be used once.',
-                })}
-              </p>
-              <ul role="list" class={cm.stack(1)}>
-                <For each={recoveryCodes()}>
-                  {(code) => (
-                    <li>
-                      <code class={cm.textSize('sm')}>{code}</code>
-                    </li>
-                  )}
-                </For>
-              </ul>
-              <Button fullWidth onClick={closeTf} {...molIdProps('two-factor-recovery-done')}>
-                {t('settings.done', undefined, { defaultValue: 'Done' })}
-              </Button>
-            </div>
-          </Show>
           <Show when={tfError()}>
             <Alert status="error" className={cm.sp('mb', 4)}>
               {tfError()}
             </Alert>
+          </Show>
+          <Show
+            when={tfModal() === 'enable' && props.requirePasswordForTwoFactorSetup && !tfSetup()}
+          >
+            <form
+              class={cm.stack(4)}
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (!tfPassword() || tfLoading()) return
+                void requestSetup(tfPassword())
+              }}
+            >
+              <div>
+                <Input
+                  id="tf-setup-password"
+                  label={t('settings.twoFactorPassword', undefined, {
+                    defaultValue: 'Current password',
+                  })}
+                  type="password"
+                  value={tfPassword()}
+                  onChange={(e) => setTfPassword((e.target as HTMLInputElement).value)}
+                  autoComplete="current-password"
+                  required
+                  {...molIdProps('two-factor-setup-password')}
+                />
+              </div>
+              <Button type="submit" fullWidth loading={tfLoading()}>
+                {t('settings.continue', undefined, { defaultValue: 'Continue' })}
+              </Button>
+            </form>
           </Show>
           <Show when={tfModal() === 'enable' && tfSetup()?.QRImageUrl}>
             <div class={cm.cn(cm.stack(3), cm.sp('mb', 4))}>
@@ -361,6 +582,87 @@ export function AuthSection(props: AuthSectionProps = {}): JSX.Element {
                   {tfSetup()?.secret}
                 </p>
               </Show>
+            </div>
+          </Show>
+          <Show when={tfModal() === 'recovery'}>
+            <div class={cm.stack(4)}>
+              <p class={cm.cn(cm.textSize('sm'), cm.textMuted)}>
+                {t('settings.twoFactorRecoveryCodes', undefined, {
+                  defaultValue:
+                    'Save these recovery codes somewhere safe. Each code can be used once.',
+                })}
+              </p>
+              <ul role="list" class={cm.stack(1)}>
+                <For each={recoveryCodes()}>
+                  {(code) => (
+                    <li>
+                      <code class={cm.textSize('sm')}>{code}</code>
+                    </li>
+                  )}
+                </For>
+              </ul>
+              <Show when={props.requireRecoveryAck}>
+                <Flex align="center" gap="sm" wrap="wrap">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    {...molIdProps('two-factor-recovery-copy')}
+                    onClick={() => {
+                      const text = recoveryCodes().join('\n')
+                      void navigator.clipboard
+                        ?.writeText(text)
+                        .then(() => setRecoveryCopied(true))
+                        .catch((_err) => {
+                          // Clipboard unavailable in restricted context.
+                        })
+                    }}
+                  >
+                    {recoveryCopied()
+                      ? t('settings.copied', undefined, { defaultValue: 'Copied' })
+                      : t('settings.copyCodes', undefined, { defaultValue: 'Copy codes' })}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    {...molIdProps('two-factor-recovery-download')}
+                    onClick={() =>
+                      triggerTextDownload(
+                        props.recoveryCodesFilename ?? 'recovery-codes.txt',
+                        `${recoveryCodes().join('\n')}\n`,
+                      )
+                    }
+                  >
+                    {t('settings.downloadCodes', undefined, { defaultValue: 'Download' })}
+                  </Button>
+                </Flex>
+                <Checkbox
+                  id="two-factor-recovery-ack"
+                  checked={recoveryAcked()}
+                  onCheckedChange={(checked) => {
+                    setRecoveryAcked(checked)
+                    if (checked) setRecoveryAckError(false)
+                  }}
+                  label={t('settings.twoFactorRecoveryAck', undefined, {
+                    defaultValue: 'I have saved these recovery codes in a safe place',
+                  })}
+                  {...molIdProps('two-factor-recovery-ack')}
+                />
+                <Show when={recoveryAckError()}>
+                  <p
+                    role="alert"
+                    class={cm.cn(cm.textSize('xs'), cm.textError)}
+                    {...molIdProps('two-factor-recovery-ack-error')}
+                  >
+                    {t('settings.twoFactorRecoveryAckRequired', undefined, {
+                      defaultValue:
+                        'Please confirm that you have saved your recovery codes before closing.',
+                    })}
+                  </p>
+                </Show>
+              </Show>
+              <Button fullWidth onClick={closeTf} {...molIdProps('two-factor-recovery-done')}>
+                {t('settings.done', undefined, { defaultValue: 'Done' })}
+              </Button>
             </div>
           </Show>
           <Show when={tfModal() === 'disable' || (tfModal() === 'enable' && tfSetup())}>

@@ -4,71 +4,105 @@
   Replaces the simpler `BillingSection` for apps backed by
   `@molecule/api-payments-stripe` + `@molecule/api-resource-payment` — loads
   the user's current plan from `/api/billing/status`, loads available tiers
-  from `/api/billing/tiers`, and renders an Upgrade modal with a Subscribe
-  button per price that is for sale (one the server lists with a price id).
-  Upgrade appears only for a free user and only when something is for sale.
-  Subscribe POSTs to `/api/billing/checkout` and redirects to the checkout
-  URL; a paid user (`isFree: false` in the status) sees a Cancel button that
-  POSTs to `/api/billing/cancel`. A refused request shows the server's
-  message.
+  from `/api/billing/tiers`, and renders either:
+  - `'summary'` (default): a current-plan row plus an Upgrade modal / Cancel button.
+  - `'cards'`: inline plan cards with features, current-plan badge, and
+    Purchase / Renew / Downgrade actions.
+  - `'custom'`: custom children reading live state and actions from
+    `useTiersUpgrade()` via Svelte context.
 -->
 <script lang="ts">
+  import { setContext } from 'svelte'
+
   import { serverErrorMessage } from '@molecule/app-http'
   import { useHttpClient, useTranslation } from '@molecule/app-svelte'
   import { getClassMap } from '@molecule/app-ui'
-  import { Alert, Button, ConfirmButton, Flex, Modal } from '@molecule/app-ui-svelte'
+  import { Alert, Badge, Button, ConfirmButton, Flex, Modal } from '@molecule/app-ui-svelte'
   import { openUrl } from '@molecule/app-utilities'
 
+  import { TiersUpgradeContext } from './context.js'
   import type { Tier, TierPrice, TiersUpgradeSectionProps } from './types.js'
 
-  const { redirectToCheckout = openUrl, children, className }: TiersUpgradeSectionProps = $props()
+  const {
+    redirectToCheckout = openUrl,
+    layout = 'summary',
+    tiers: controlledTiers,
+    currentPlanKey,
+    currentPlanName,
+    isFree: controlledIsFree,
+    autoRenews: controlledAutoRenews,
+    headingId,
+    onSelectTier,
+    onCancel,
+    children,
+    className,
+  }: TiersUpgradeSectionProps = $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
   const http = useHttpClient()
 
-  let plan = $state<string | null>(null)
-  let planKey = $state<string | null>(null)
-  let isFree = $state(true)
-  let tiers = $state<Tier[]>([])
-  // Bumped after a cancel so the effect reloads the plan the server now reports.
+  let fetchedPlan = $state<string | null>(null)
+  let fetchedPlanKey = $state<string | null>(null)
+  let fetchedIsFree = $state(true)
+  let fetchedAutoRenews = $state(true)
+  let fetchedTiers = $state<Tier[]>([])
+  // Bumped after a cancel or update so the effect reloads the plan the server now reports.
   let statusVersion = $state(0)
   let showUpgrade = $state(false)
   let upgradeLoading = $state<string | null>(null)
   let upgradeError = $state('')
   let cancelError = $state('')
 
+  const needsStatusFetch = $derived(
+    currentPlanKey === undefined && currentPlanName === undefined && controlledIsFree === undefined,
+  )
+  const needsTiersFetch = $derived(controlledTiers === undefined)
+
   $effect(() => {
     // Read so a bump re-runs the load (the cleanup drops the earlier one).
     void statusVersion
+    if (!needsStatusFetch && !needsTiersFetch) return
     let cancelled = false
     void Promise.all([
-      // Each fetch resolves null on failure; the .then handler then keeps the
-      // defaults (no plan label, nothing for sale) instead of throwing.
-      http
-        .get<{ planKey?: string; name?: string; isFree?: boolean }>('/api/billing/status')
-        .catch((_error) => null),
-      http
-        .get<{
-          data?: Array<{
-            key: string
-            name: string
-            prices: Array<{ stripePriceId: string | null; period: string; price: string }>
-          }>
-        }>('/api/billing/tiers')
-        .catch((_error) => null),
+      needsStatusFetch
+        ? http
+            .get<{
+              planKey?: string
+              name?: string
+              isFree?: boolean
+              autoRenews?: boolean
+            }>('/api/billing/status')
+            .catch((_error) => null)
+        : Promise.resolve(null),
+      needsTiersFetch
+        ? http
+            .get<{
+              data?: Array<{
+                key: string
+                name: string
+                description?: string
+                features?: string[]
+                prices: Array<{ stripePriceId: string | null; period: string; price: string }>
+              }>
+            }>('/api/billing/tiers')
+            .catch((_error) => null)
+        : Promise.resolve(null),
     ])
       .then(([statusRes, tiersRes]) => {
         if (cancelled) return
         const status = statusRes?.data ?? null
-        if (status?.name) plan = status.name
-        if (status?.planKey) planKey = status.planKey
-        if (typeof status?.isFree === 'boolean') isFree = status.isFree
+        if (status?.name) fetchedPlan = status.name
+        if (status?.planKey) fetchedPlanKey = status.planKey
+        if (typeof status?.isFree === 'boolean') fetchedIsFree = status.isFree
+        if (typeof status?.autoRenews === 'boolean') fetchedAutoRenews = status.autoRenews
         const list = tiersRes?.data?.data
         if (Array.isArray(list)) {
-          tiers = list.map((tier) => ({
+          fetchedTiers = list.map((tier) => ({
             planKey: tier.key,
             name: tier.name,
+            ...(tier.description ? { description: tier.description } : {}),
+            ...(Array.isArray(tier.features) ? { features: tier.features } : {}),
             prices: (tier.prices || []).map((p) => ({
               stripePriceId: p.stripePriceId ?? undefined,
               interval: p.period,
@@ -86,6 +120,16 @@
     }
   })
 
+  const plan = $derived(currentPlanName !== undefined ? currentPlanName : fetchedPlan)
+  const planKey = $derived(currentPlanKey !== undefined ? currentPlanKey : fetchedPlanKey)
+  const isFree = $derived(controlledIsFree !== undefined ? controlledIsFree : fetchedIsFree)
+  const autoRenews = $derived(
+    controlledAutoRenews !== undefined ? controlledAutoRenews : fetchedAutoRenews,
+  )
+  const tiers = $derived<readonly Tier[]>(
+    controlledTiers !== undefined ? controlledTiers : fetchedTiers,
+  )
+
   // What can be bought: a price the server lists with a price id, on a tier the user is not on.
   const forSale = $derived(
     tiers
@@ -97,10 +141,20 @@
       ),
   )
 
-  const handleStartCheckout = async (stripePriceId: string): Promise<void> => {
+  const handleStartCheckout = async (
+    stripePriceId: string,
+    tier?: Tier,
+    price?: TierPrice,
+  ): Promise<void> => {
     upgradeError = ''
-    upgradeLoading = stripePriceId
+    upgradeLoading = stripePriceId || tier?.planKey || 'pending'
     try {
+      if (onSelectTier && tier && price) {
+        await onSelectTier(tier, price)
+        showUpgrade = false
+        statusVersion += 1
+        return
+      }
       const res = await http.post<{ checkoutUrl?: string; updated?: boolean }>(
         '/api/billing/checkout',
         { priceId: stripePriceId },
@@ -112,6 +166,7 @@
       }
       if (data?.updated) {
         showUpgrade = false
+        statusVersion += 1
         return
       }
       upgradeError = t('settings.billing.checkoutFailed', undefined, {
@@ -131,7 +186,11 @@
   const handleCancelSubscription = async (): Promise<void> => {
     cancelError = ''
     try {
-      await http.post('/api/billing/cancel', {})
+      if (onCancel) {
+        await onCancel()
+      } else {
+        await http.post('/api/billing/cancel', {})
+      }
       // The server decides what the plan is now (a provider may cancel at period end).
       statusVersion += 1
     } catch (err) {
@@ -142,40 +201,200 @@
         })
     }
   }
+
+  // Publish live getter-backed state + actions via Svelte context so custom
+  // children reading `useTiersUpgrade()` track reactive updates automatically.
+  setContext(TiersUpgradeContext, {
+    get plan() {
+      return plan
+    },
+    get planKey() {
+      return planKey
+    },
+    get isFree() {
+      return isFree
+    },
+    get autoRenews() {
+      return autoRenews
+    },
+    get tiers() {
+      return tiers
+    },
+    get upgradeLoading() {
+      return upgradeLoading
+    },
+    get upgradeError() {
+      return upgradeError
+    },
+    get cancelError() {
+      return cancelError
+    },
+    startCheckout: handleStartCheckout,
+    cancelSubscription: handleCancelSubscription,
+    openUpgradeModal: () => {
+      showUpgrade = true
+    },
+    closeUpgradeModal: () => {
+      showUpgrade = false
+    },
+  })
 </script>
 
-<section class={cm.cn(className) || undefined}>
-  <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
+<section class={cm.cn(className) || undefined} aria-labelledby={headingId}>
+  <h3 id={headingId} class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
     {t('settings.billing', undefined, { defaultValue: 'Billing' })}
   </h3>
-  <Flex align="center" justify="between">
-    <!-- The plan line waits for the server: there is no plan name to guess. -->
-    {#if plan}
-      <span class={cm.textSize('sm')}
-        >{t('settings.plan', undefined, { defaultValue: 'Plan: ' })}<strong>{plan}</strong></span
-      >
-    {:else}
-      <span></span>
-    {/if}
-    {#if isFree}
-      {#if forSale.length > 0}
-        <Button variant="outline" size="sm" onClick={() => (showUpgrade = true)}>
-          {t('settings.upgrade', undefined, { defaultValue: 'Upgrade' })}
-        </Button>
+
+  {#if layout === 'summary'}
+    <Flex align="center" justify="between">
+      <!-- The plan line waits for the server: there is no plan name to guess. -->
+      {#if plan}
+        <span class={cm.textSize('sm')}
+          >{t('settings.plan', undefined, { defaultValue: 'Plan: ' })}<strong>{plan}</strong></span
+        >
+      {:else}
+        <span></span>
       {/if}
-    {:else}
-      <ConfirmButton
-        variant="outline"
-        size="sm"
-        label={t('settings.billing.cancel', undefined, { defaultValue: 'Cancel' })}
-        confirmLabel={t('settings.billing.cancelConfirm', undefined, {
-          defaultValue: 'Cancel your subscription?',
-        })}
-        onConfirm={handleCancelSubscription}
-        data-mol-id="billing-cancel-subscription"
-      />
-    {/if}
-  </Flex>
+      {#if isFree}
+        {#if forSale.length > 0}
+          <Button variant="outline" size="sm" onClick={() => (showUpgrade = true)}>
+            {t('settings.upgrade', undefined, { defaultValue: 'Upgrade' })}
+          </Button>
+        {/if}
+      {:else}
+        <ConfirmButton
+          variant="outline"
+          size="sm"
+          label={t('settings.billing.cancel', undefined, { defaultValue: 'Cancel' })}
+          confirmLabel={t('settings.billing.cancelConfirm', undefined, {
+            defaultValue: 'Cancel your subscription?',
+          })}
+          onConfirm={handleCancelSubscription}
+          data-mol-id="billing-cancel-subscription"
+        />
+      {/if}
+    </Flex>
+  {/if}
+
+  {#if layout === 'cards'}
+    <div class={cm.stack(3)} data-mol-id="tier-cards">
+      {#each tiers as tier (tier.planKey)}
+        {@const isCurrent = planKey !== null && tier.planKey === planKey}
+        {@const primaryPrice = tier.prices[0]}
+        {@const isFreeTier =
+          tier.planKey === 'free' || (tier.prices.length === 0 && !tier.unavailable)}
+        {@const canRenew = isCurrent && !isFreeTier && !autoRenews && Boolean(primaryPrice)}
+        {@const canDowngrade = !isCurrent && isFreeTier && !isFree}
+        {@const canPurchase =
+          !isCurrent &&
+          !isFreeTier &&
+          !tier.unavailable &&
+          Boolean(primaryPrice?.stripePriceId || (primaryPrice && onSelectTier))}
+        {@const showUnavailable = !isCurrent && !isFreeTier && !canPurchase}
+        {@const loadingKey = primaryPrice?.stripePriceId || tier.planKey}
+        <article
+          aria-current={isCurrent ? 'true' : undefined}
+          data-mol-id={`tier-card-${tier.planKey}`}
+          data-current={isCurrent ? 'true' : undefined}
+          class={cm.cn(
+            cm.borderAll,
+            cm.cornerRadius('md'),
+            cm.sp('p', 3),
+            cm.stack(2),
+            isCurrent ? cm.borderColor('primary') : undefined,
+          )}
+        >
+          <Flex align="center" justify="between" gap="sm">
+            <Flex align="center" gap="xs">
+              <h4 class={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'))}>
+                {tier.name}
+              </h4>
+              {#if isCurrent}
+                <Badge color="primary" size="sm" data-mol-id="tier-current">
+                  {t('settings.billing.current', undefined, { defaultValue: 'Current' })}
+                </Badge>
+              {/if}
+            </Flex>
+            {#if primaryPrice?.priceLabel}
+              <span class={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'))}>
+                {primaryPrice.priceLabel}
+              </span>
+            {/if}
+          </Flex>
+          {#if tier.description}
+            <p class={cm.cn(cm.textSize('xs'), cm.textMuted)}>{tier.description}</p>
+          {/if}
+          {#if tier.features && tier.features.length > 0}
+            <ul class={cm.stack(1)}>
+              {#each tier.features as feature (feature)}
+                <li>
+                  <span class={cm.cn(cm.textSize('xs'), cm.textMuted)}>{feature}</span>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+          {#if tier.statusNote}
+            <p class={cm.cn(cm.textSize('xs'), cm.textMuted)}>{tier.statusNote}</p>
+          {/if}
+          {#if canDowngrade}
+            <Button
+              variant="outline"
+              size="sm"
+              fullWidth
+              onClick={() => void handleCancelSubscription()}
+              data-mol-id={`tier-action-${tier.planKey}`}
+            >
+              {tier.actionLabel ??
+                t('settings.billing.downgrade', undefined, { defaultValue: 'Downgrade' })}
+            </Button>
+          {:else if canRenew && primaryPrice}
+            <Button
+              size="sm"
+              fullWidth
+              loading={upgradeLoading === loadingKey}
+              onClick={() =>
+                void handleStartCheckout(primaryPrice.stripePriceId ?? '', tier, primaryPrice)}
+              data-mol-id={`tier-action-${tier.planKey}`}
+            >
+              {tier.actionLabel ??
+                t('settings.billing.renew', undefined, { defaultValue: 'Renew' })}
+            </Button>
+          {:else if canPurchase && primaryPrice}
+            <Button
+              size="sm"
+              fullWidth
+              loading={upgradeLoading === loadingKey}
+              onClick={() =>
+                void handleStartCheckout(primaryPrice.stripePriceId ?? '', tier, primaryPrice)}
+              data-mol-id={`tier-action-${tier.planKey}`}
+            >
+              {tier.actionLabel ??
+                t('settings.billing.subscribe', undefined, { defaultValue: 'Subscribe' })}
+            </Button>
+          {:else if showUnavailable}
+            <Button
+              variant="outline"
+              size="sm"
+              fullWidth
+              disabled
+              data-mol-id={`tier-action-${tier.planKey}`}
+            >
+              {tier.actionLabel ??
+                t('settings.billing.unavailable', undefined, {
+                  defaultValue: 'Unavailable',
+                })}
+            </Button>
+          {/if}
+        </article>
+      {/each}
+    </div>
+  {/if}
+
+  {#if layout !== 'summary' && upgradeError}
+    <Alert status="error" className={cm.sp('mt', 3)}>
+      {upgradeError}
+    </Alert>
+  {/if}
   {#if cancelError}
     <Alert status="error" className={cm.sp('mt', 3)}>
       {cancelError}
@@ -188,39 +407,41 @@
   {/if}
 </section>
 
-<Modal
-  open={showUpgrade}
-  onClose={() => (showUpgrade = false)}
-  title={t('settings.billing.upgradeTitle', undefined, {
-    defaultValue: 'Upgrade your plan',
-  })}
->
-  {#if upgradeError}
-    <Alert status="error" className={cm.sp('mb', 4)}>
-      {upgradeError}
-    </Alert>
-  {/if}
-  <ul class={cm.stack(3)}>
-    {#each forSale as entry (entry.tier.planKey + '-' + entry.priceId)}
-      <li class={cm.sp('p', 4)}>
-        <Flex align="center" justify="between">
-          <div>
-            <p class={cm.fontWeight('semibold')}>
-              {entry.tier.name} ({entry.price.interval})
-            </p>
-            <p class={cm.cn(cm.textSize('xs'), cm.textMuted)}>{entry.price.priceLabel}</p>
-          </div>
-          <Button
-            size="sm"
-            loading={upgradeLoading === entry.priceId}
-            onClick={() => handleStartCheckout(entry.priceId)}
-          >
-            {t('settings.billing.subscribe', undefined, {
-              defaultValue: 'Subscribe',
-            })}
-          </Button>
-        </Flex>
-      </li>
-    {/each}
-  </ul>
-</Modal>
+{#if layout === 'summary'}
+  <Modal
+    open={showUpgrade}
+    onClose={() => (showUpgrade = false)}
+    title={t('settings.billing.upgradeTitle', undefined, {
+      defaultValue: 'Upgrade your plan',
+    })}
+  >
+    {#if upgradeError}
+      <Alert status="error" className={cm.sp('mb', 4)}>
+        {upgradeError}
+      </Alert>
+    {/if}
+    <ul class={cm.stack(3)}>
+      {#each forSale as entry (entry.tier.planKey + '-' + entry.priceId)}
+        <li class={cm.sp('p', 4)}>
+          <Flex align="center" justify="between">
+            <div>
+              <p class={cm.fontWeight('semibold')}>
+                {entry.tier.name} ({entry.price.interval})
+              </p>
+              <p class={cm.cn(cm.textSize('xs'), cm.textMuted)}>{entry.price.priceLabel}</p>
+            </div>
+            <Button
+              size="sm"
+              loading={upgradeLoading === entry.priceId}
+              onClick={() => void handleStartCheckout(entry.priceId, entry.tier, entry.price)}
+            >
+              {t('settings.billing.subscribe', undefined, {
+                defaultValue: 'Subscribe',
+              })}
+            </Button>
+          </Flex>
+        </li>
+      {/each}
+    </ul>
+  </Modal>
+{/if}

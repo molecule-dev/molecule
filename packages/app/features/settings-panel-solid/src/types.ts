@@ -25,12 +25,63 @@ export interface SettingsSectionProps extends SectionContentProps {
   dataMolId?: string
 }
 
+/** One configurable field rendered by {@link AccountSection} when `fields` is provided. */
+export interface AccountField {
+  /** Property key in the user profile and save payload (for example `'firstName'` or `'backupEmail'`). */
+  name: string
+  /** Visible input label. */
+  label: string
+  /** HTML input type. Defaults to `'text'`. */
+  type?: 'text' | 'email' | 'tel' | 'url'
+  /** HTML `autocomplete` hint. */
+  autoComplete?: string
+  /** Optional `maxLength` constraint. */
+  maxLength?: number
+  /** Whether a non-empty value is required before saving. */
+  required?: boolean
+  /**
+   * Mark this field as sensitive: changing it triggers `onReauth` (or the
+   * built-in Confirm Identity modal) before submitting the save payload.
+   */
+  sensitive?: boolean
+  /** Optional field validator returning an error message string, or null/undefined when valid. */
+  validate?: (value: string, values: Record<string, string>) => string | null | undefined
+}
+
 /** Props for the account fields. */
 export interface AccountSectionProps extends SectionContentProps {
-  /** Show the name field (default true). */
+  /** Show the built-in name field (ignored when `fields` is supplied). Defaults to true. */
   showName?: boolean
-  /** Show the email field (default true). */
+  /** Show the built-in email field (ignored when `fields` is supplied). Defaults to true. */
   showEmail?: boolean
+  /**
+   * Custom profile fields replacing the built-in name/email inputs while
+   * participating in validation, save state, and sensitive-field re-authentication.
+   */
+  fields?: readonly AccountField[]
+  /** Initial values for `fields` (falls back to matching string fields on `useAuth().user`). */
+  initialValues?: Record<string, string>
+  /**
+   * When `fields` is provided, controls whether changes save on form submit
+   * (`'submit'`, default) or on field blur (`'blur'`).
+   */
+  saveMode?: 'blur' | 'submit'
+  /**
+   * Custom save handler receiving the submitted field values (plus any
+   * re-authentication credentials returned by `onReauth` or the built-in modal).
+   */
+  onSave?: (patch: Record<string, unknown>) => void | Promise<void>
+  /**
+   * Custom re-authentication hook invoked when any `sensitive: true` field
+   * changes. Return `null` to cancel the save, or an object of credentials to
+   * merge into the save payload.
+   */
+  onReauth?: (
+    changedSensitiveFields: string[],
+    patch: Record<string, string>,
+  ) => Promise<Record<string, unknown> | null>
+  /** Include a two-factor code field in the built-in re-authentication modal. Defaults to false. */
+  reauthTwoFactor?: boolean
 }
 
 /** Props for the appearance section. */
@@ -44,22 +95,48 @@ export interface BillingSectionProps extends SectionContentProps {
   upgradeTo: string
 }
 
-/** Props for the sign-out and account deletion section. */
-export interface LogOutDeleteSectionProps extends SectionContentProps {
-  /** Runs before explicit sign-out. Reject to cancel sign-out. */
-  onBeforeLogout?: () => Promise<void> | void
-  /** Runs after a successful explicit sign-out, before closing and navigating. */
-  onAfterLogout?: () => void
-  /** Runs before account deletion. Reject to cancel deletion. */
-  onBeforeDelete?: () => Promise<void> | void
-  /** Require and send a two-factor code when the account deletion endpoint verifies it. */
-  requireTwoFactorOnDelete?: boolean
+/** Input handed to a custom {@link LogOutDeleteSectionProps.onDelete} handler. */
+export interface DeleteAccountInput {
+  userId: string
+  password: string
+  twoFactorCode?: string
+  confirmation?: string
 }
 
-/** Props for the push notifications section. */
-export interface NotificationsSectionProps extends SectionContentProps {
-  /** Receives the new enabled state after a successful push toggle. */
-  onToggle?: (enabled: boolean) => void
+/** Props for the sign-out and account deletion section. */
+export interface LogOutDeleteSectionProps extends SectionContentProps {
+  /** Awaited before an explicit sign-out. Reject to cancel it. */
+  onBeforeLogout?: () => void | Promise<void>
+  /**
+   * Replaces the default `auth.logout()` call (for example, when another tab
+   * already replaced the session and the caller wants to clear local state
+   * without revoking the other tab's session).
+   */
+  onLogout?: () => void | Promise<void>
+  /** Awaited after an explicit sign-out succeeds, before closing the panel and navigating. */
+  onAfterLogout?: () => void | Promise<void>
+  /** Route navigated to after signing out or deleting the account. Defaults to `'/login'`. */
+  redirectTo?: string
+  /** Show the delete-account trigger and modal. Defaults to `true`. */
+  showDelete?: boolean
+  /** Awaited before requesting account deletion. Reject or dismiss the dialog to cancel it. */
+  onBeforeDelete?: () => void | Promise<void>
+  /** Replaces the default `DELETE /api/users/:id` request. */
+  onDelete?: (input: DeleteAccountInput) => void | Promise<void>
+  /** Awaited after account deletion and session cleanup succeed, before closing the panel and navigating. */
+  onAfterDelete?: () => void | Promise<void>
+  /** Field name sent for the password in the default delete payload. Defaults to `'password'`. */
+  deletePasswordField?: string
+  /** Require the user to type this exact string (for example, their username) before deleting. */
+  confirmText?: string
+  /** Label for the typed-confirmation input when `confirmText` is set. */
+  confirmLabel?: string
+  /** Error shown when the typed confirmation does not match `confirmText`. */
+  confirmMismatchMessage?: string
+  /** Normalizer applied to both the typed input and `confirmText` before comparing. Defaults to `.trim()`. */
+  confirmNormalizer?: (value: string) => string
+  /** Require a code verified by the app's account deletion endpoint. */
+  requireTwoFactorOnDelete?: boolean
 }
 
 /** Props for the current-device section. */
@@ -89,13 +166,4 @@ export interface Device {
   lastSeen?: string
   /** `true` for the device making the current request (the API marks it). */
   isCurrent?: boolean
-}
-
-/** Props for {@link TiersUpgradeSection}. */
-export interface TiersUpgradeSectionProps extends SectionContentProps {
-  /**
-   * How the page leaves for the checkout URL the server returns. Defaults to a
-   * full-page navigation (`openUrl` from `@molecule/app-utilities`).
-   */
-  redirectToCheckout?: (checkoutUrl: string) => void
 }

@@ -913,6 +913,55 @@ const tiersUpgrade: FeatureCases['families'][number] = {
         { type: 'click', selector: '[data-mol-id="billing-cancel-subscription"]' },
       ],
     },
+    {
+      name: 'cards layout renders inline tier cards with current badge and features',
+      props: {
+        layout: 'cards',
+        currentPlanKey: 'pro',
+        currentPlanName: 'Pro',
+        isFree: false,
+        autoRenews: false,
+        tiers: [
+          { planKey: 'free', name: 'Free', prices: [], features: ['10 sends/day'] },
+          {
+            planKey: 'pro',
+            name: 'Pro',
+            prices: [{ stripePriceId: 'price_pro_m', interval: 'month', priceLabel: '$9' }],
+            features: ['Unlimited sends'],
+            statusNote: 'Expires Dec 31',
+          },
+        ],
+      },
+      context: authed,
+    },
+    {
+      name: 'custom layout exposes cancelSubscription through useTiersUpgrade',
+      props: { layout: 'custom' },
+      children: [
+        {
+          probe: 'useTiersUpgrade',
+          method: 'cancelSubscription',
+          label: 'cancel via tiers context',
+        },
+      ],
+      context: {
+        ...authed,
+        http: [
+          {
+            method: 'GET',
+            url: '/api/billing/status',
+            data: { name: 'Pro', planKey: 'pro', isFree: false },
+          },
+          { method: 'POST', url: '/api/billing/cancel', data: {} },
+          {
+            method: 'GET',
+            url: '/api/billing/status',
+            data: { name: 'Free', planKey: 'free', isFree: true },
+          },
+        ],
+      },
+      interactions: [{ type: 'click', selector: '[data-parity-probe="cancel via tiers context"]' }],
+    },
   ],
 }
 
@@ -1176,5 +1225,7 @@ export const settingsPanelFeature: FeatureCases = {
   frameworkShaped: {
     SettingsPanelContext:
       'a React context object: each framework publishes the container context its own way; useSettingsPanelContext is the contract',
+    TiersUpgradeContext:
+      'a React context object: each framework publishes the tiers context its own way; useTiersUpgrade is the contract',
   },
 }

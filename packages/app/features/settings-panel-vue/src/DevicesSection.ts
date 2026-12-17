@@ -7,10 +7,22 @@
  * @module
  */
 
-import { defineComponent, h, onMounted, type PropType, type Ref, ref, type VNodeChild } from 'vue'
+import {
+  computed,
+  defineComponent,
+  h,
+  onMounted,
+  onUnmounted,
+  type PropType,
+  type Ref,
+  ref,
+  type VNodeChild,
+  watch,
+} from 'vue'
 
+import { serverErrorMessage } from '@molecule/app-http'
 import { getClassMap } from '@molecule/app-ui'
-import { Button, Flex, Icon, Spinner } from '@molecule/app-ui-vue'
+import { Alert, Button, Flex, Icon, Input, Modal, Spinner } from '@molecule/app-ui-vue'
 import { toChildArray, useHttpClient, useTranslation } from '@molecule/app-vue'
 
 import type { Device } from './types.js'
@@ -21,6 +33,22 @@ export interface DevicesSectionProps {
   children?: VNodeChild
   /** Additional classes on the section root. */
   className?: string
+  /** Optional `id` on the section heading, linked to `<section aria-labelledby>`. */
+  headingId?: string
+  /** Optional caller-supplied device list (skips the built-in `GET /api/devices` fetch). */
+  devices?: readonly Device[]
+  /** Show a Rename action and built-in rename modal for each device. Defaults to `false` (auto-enabled when `onRename` is provided). */
+  allowRename?: boolean
+  /** Custom device rename handler replacing `PATCH /api/devices/:id`. */
+  onRename?: (device: Device, name: string) => void | Promise<void>
+  /** Custom device revoke handler replacing `DELETE /api/devices/:id`. */
+  onRevoke?: (device: Device) => void | Promise<void>
+  /** Keep devices revoked during this panel session visible in the list marked "Revoked". Defaults to `false`. */
+  keepRevokedVisible?: boolean
+  /** Show the device count next to the heading. Defaults to `false`. */
+  showCount?: boolean
+  /** Show `device.lastSeen` under each device name when present. Defaults to `false`. */
+  showLastSeen?: boolean
   /**
    * Custom trailing element per device row, replacing the built-in revoke
    * control. Render nothing to suppress the control entirely.
@@ -29,8 +57,20 @@ export interface DevicesSectionProps {
 }
 
 /**
- * Devices section — lists the user's registered devices and lets them
- * revoke (sign out) any device other than the one they're currently using.
+ * Reads the string value from an input change event.
+ *
+ * @param event - The DOM change/input event.
+ * @returns The target's string value, or an empty string.
+ */
+function readInputValue(event: Event): string {
+  const target = event.target
+  return target && 'value' in target && typeof target.value === 'string' ? target.value : ''
+}
+
+/**
+ * Devices section — lists the user's registered devices, lets them rename
+ * devices (when `allowRename` / `onRename` is set), and lets them revoke
+ * (sign out) any device other than the one they're currently using.
  *
  * Revoking deletes the device row (`DELETE /api/devices/:id`). The API's
  * authorization layer enforces server-side revocation: it rejects that
@@ -51,6 +91,14 @@ export const DevicesSection = defineComponent({
   props: {
     children: null,
     className: String,
+    headingId: String,
+    devices: Array as PropType<readonly Device[]>,
+    allowRename: Boolean,
+    onRename: Function as PropType<DevicesSectionProps['onRename']>,
+    onRevoke: Function as PropType<DevicesSectionProps['onRevoke']>,
+    keepRevokedVisible: Boolean,
+    showCount: Boolean,
+    showLastSeen: Boolean,
     /**
      * Replaces each row's built-in trailing control with the node it returns
      * for that device (`() => null` suppresses the control entirely).
@@ -65,61 +113,175 @@ export const DevicesSection = defineComponent({
     const cm = getClassMap()
     const { t } = useTranslation()
     const http = useHttpClient()
-    const devices: Ref<Device[]> = ref([])
-    const loading: Ref<boolean> = ref(true)
+    const fetchedDevices: Ref<Device[]> = ref([])
+    const loading: Ref<boolean> = ref(props.devices === undefined)
     const confirmingId: Ref<string | null> = ref(null)
     const revokingId: Ref<string | null> = ref(null)
+    const revokeErrors: Ref<Record<string, string>> = ref({})
+    const revokedDevices: Ref<Record<string, Device>> = ref({})
+    const renamingDevice: Ref<Device | null> = ref(null)
+    const renameValue: Ref<string> = ref('')
+    const renaming: Ref<boolean> = ref(false)
+    const renameError: Ref<string> = ref('')
+
+    const renameEnabled = computed(() => Boolean(props.allowRename || props.onRename))
+
+    let unmounted = false
+    onUnmounted(() => {
+      unmounted = true
+    })
 
     /** Loads the device list; the section renders empty when unavailable. */
     const load = async (): Promise<void> => {
+      if (props.devices !== undefined) {
+        loading.value = false
+        return
+      }
       try {
         // GET /api/devices responds with the ARRAY itself (see the device
         // resource's query handler) — response.data IS the rows. This used to
         // read `response.data.data`, which is always undefined for that shape,
         // so the section rendered "No devices" for everyone.
         const response = await http.get<Device[]>('/api/devices')
-        devices.value = Array.isArray(response.data) ? response.data : []
+        if (unmounted) return
+        fetchedDevices.value = Array.isArray(response.data) ? response.data : []
       } catch (_error) {
         // Devices endpoint is optional; the section renders empty when unavailable.
       } finally {
-        loading.value = false
+        if (!unmounted) loading.value = false
       }
     }
 
     onMounted(() => {
       void load()
     })
+    watch(
+      () => props.devices,
+      () => {
+        if (props.devices !== undefined) {
+          loading.value = false
+        } else {
+          void load()
+        }
+      },
+    )
+
+    const listedDevices = computed(() => {
+      const base = props.devices !== undefined ? [...props.devices] : fetchedDevices.value
+      return props.keepRevokedVisible
+        ? [
+            ...base.filter((d) => !revokedDevices.value[d.id]),
+            ...Object.values(revokedDevices.value),
+          ]
+        : base
+    })
 
     /**
      * Revokes (signs out) a device and reloads the list; a failure keeps the
-     * row so the user can retry.
+     * row and surfaces an inline error so the user can retry.
      *
-     * @param id - The device row's id.
+     * @param device - The device row to revoke.
      */
-    const revoke = async (id: string): Promise<void> => {
-      revokingId.value = id
+    const revoke = async (device: Device): Promise<void> => {
+      revokingId.value = device.id
+      if (revokeErrors.value[device.id]) {
+        const next = { ...revokeErrors.value }
+        delete next[device.id]
+        revokeErrors.value = next
+      }
       try {
-        await http.delete(`/api/devices/${id}`)
+        if (props.onRevoke) {
+          await props.onRevoke(device)
+        } else {
+          await http.delete(`/api/devices/${device.id}`)
+        }
         confirmingId.value = null
+        if (props.keepRevokedVisible) {
+          revokedDevices.value = { ...revokedDevices.value, [device.id]: device }
+        }
         await load()
-      } catch (_error) {
-        // Best-effort — keep the row so the user can retry the revoke.
+      } catch (err) {
+        const message =
+          serverErrorMessage(err) ??
+          t('settings.revokeDeviceFailed', undefined, {
+            defaultValue: 'Could not revoke device.',
+          })
+        revokeErrors.value = { ...revokeErrors.value, [device.id]: message }
       } finally {
         revokingId.value = null
       }
     }
 
     /**
-     * Builds a row's trailing element: the caller's renderer, the
-     * current-device chevron, the confirm/cancel pair, or the revoke trigger.
+     * Opens the rename modal seeded with the device's current label.
+     *
+     * @param device - The device to rename.
+     */
+    const openRename = (device: Device): void => {
+      renamingDevice.value = device
+      renameValue.value = device.name || device.platform
+      renameError.value = ''
+    }
+
+    /**
+     * Persists a device rename via `onRename` or `PATCH /api/devices/:id`.
+     *
+     * @param event - Native form submit event.
+     */
+    const submitRename = async (event: Event): Promise<void> => {
+      event.preventDefault()
+      const target = renamingDevice.value
+      if (!target || renaming.value) return
+      const nextName = renameValue.value.trim()
+      if (!nextName) return
+      if (nextName === target.name) {
+        renamingDevice.value = null
+        return
+      }
+      renaming.value = true
+      renameError.value = ''
+      try {
+        if (props.onRename) {
+          await props.onRename(target, nextName)
+        } else {
+          await http.patch(`/api/devices/${target.id}`, { name: nextName })
+        }
+        if (props.devices === undefined) {
+          fetchedDevices.value = fetchedDevices.value.map((d) =>
+            d.id === target.id ? { ...d, name: nextName } : d,
+          )
+        }
+        renamingDevice.value = null
+      } catch (err) {
+        renameError.value =
+          serverErrorMessage(err) ??
+          t('settings.renameDeviceFailed', undefined, {
+            defaultValue: 'Could not rename device.',
+          })
+      } finally {
+        renaming.value = false
+      }
+    }
+
+    /**
+     * Builds a row's trailing element: the caller's renderer, the revoked label,
+     * the confirm/cancel pair, rename + revoke controls, the current-device chevron,
+     * or the revoke trigger.
      *
      * @param device - The row's device.
      * @returns The trailing node, or null when suppressed.
      */
     const trailing = (device: Device): VNodeChild => {
       if (props.renderRowIcon) return props.renderRowIcon(device)
-      if (device.isCurrent) {
-        return h(Icon, { name: 'chevron-right', size: 16, className: cm.textSubtle })
+      if (revokedDevices.value[device.id]) {
+        return h(
+          'span',
+          {
+            class: cm.cn(cm.textSize('xs'), cm.textError),
+            'data-mol-id': 'device-revoked',
+          },
+          [t('settings.deviceRevoked', undefined, { defaultValue: 'Device Revoked' })],
+        )
       }
       if (confirmingId.value === device.id) {
         return h(Flex, { align: 'center', gap: 'sm' }, () => [
@@ -139,12 +301,41 @@ export const DevicesSection = defineComponent({
               color: 'error',
               size: 'sm',
               loading: revokingId.value === device.id,
-              onClick: () => void revoke(device.id),
+              onClick: () => void revoke(device),
               'data-mol-id': 'device-revoke-confirm',
             },
             () => [t('settings.signOutDevice', undefined, { defaultValue: 'Sign out' })],
           ),
         ])
+      }
+      if (renameEnabled.value) {
+        return h(Flex, { align: 'center', gap: 'sm' }, () => [
+          h(
+            Button,
+            {
+              variant: 'ghost',
+              size: 'sm',
+              onClick: () => openRename(device),
+              'data-mol-id': 'device-rename',
+            },
+            () => [t('settings.renameDevice', undefined, { defaultValue: 'Rename' })],
+          ),
+          !device.isCurrent
+            ? h(
+                Button,
+                {
+                  variant: 'ghost',
+                  size: 'sm',
+                  onClick: () => (confirmingId.value = device.id),
+                  'data-mol-id': 'device-revoke',
+                },
+                () => [t('settings.signOutDevice', undefined, { defaultValue: 'Sign out' })],
+              )
+            : null,
+        ])
+      }
+      if (device.isCurrent) {
+        return h(Icon, { name: 'chevron-right', size: 16, className: cm.textSubtle })
       }
       return h(
         Button,
@@ -158,62 +349,157 @@ export const DevicesSection = defineComponent({
       )
     }
 
-    return (): VNodeChild =>
-      h('section', { class: props.className ? cm.cn(props.className) : undefined }, [
-        h(Flex, { align: 'center', gap: 'sm', className: cm.sp('mb', 3) }, () => [
-          h('h3', { class: cm.sectionHeading }, [
-            t('settings.devices', undefined, { defaultValue: 'Devices' }),
+    return (): VNodeChild => {
+      const section = h(
+        'section',
+        {
+          class: props.className ? cm.cn(props.className) : undefined,
+          'aria-labelledby': props.headingId,
+        },
+        [
+          h(Flex, { align: 'center', gap: 'sm', className: cm.sp('mb', 3) }, () => [
+            h('h3', { id: props.headingId, class: cm.sectionHeading }, [
+              t('settings.devices', undefined, { defaultValue: 'Devices' }),
+            ]),
+            props.showCount && !loading.value
+              ? h(
+                  'span',
+                  {
+                    class: cm.cn(cm.textSize('xs'), cm.textSubtle),
+                    'data-mol-id': 'device-count',
+                  },
+                  [String(listedDevices.value.length)],
+                )
+              : null,
+            loading.value ? h(Spinner, { size: 'xs' }) : null,
           ]),
-          loading.value ? h(Spinner, { size: 'xs' }) : null,
-        ]),
-        devices.value.length > 0
-          ? h(
-              'ul',
-              { class: cm.stack(2) },
-              devices.value.map((device) =>
-                h('li', { key: device.id }, [
-                  h(
-                    Flex,
-                    {
-                      align: 'center',
-                      justify: 'between',
-                      className: cm.cn(cm.textSize('sm'), cm.sp('py', 1)),
-                    },
-                    () => [
-                      h('span', [
-                        device.name || device.platform,
-                        device.isCurrent
-                          ? h(
-                              'span',
-                              { class: cm.cn(cm.textSize('xs'), cm.textSubtle, cm.sp('ml', 2)) },
-                              [
-                                t('settings.thisDevice', undefined, {
-                                  defaultValue: 'This Device',
-                                }),
-                              ],
-                            )
-                          : null,
-                      ]),
-                      trailing(device),
-                    ],
-                  ),
-                  confirmingId.value === device.id
-                    ? h('p', { class: cm.cn(cm.textSize('xs'), cm.textMuted, cm.sp('mt', 1)) }, [
-                        t('settings.revokeDeviceWarning', undefined, {
-                          defaultValue:
-                            "This device's access will be revoked shortly. Sign it out?",
-                        }),
-                      ])
-                    : null,
+          listedDevices.value.length > 0
+            ? h(
+                'ul',
+                { class: cm.stack(2) },
+                listedDevices.value.map((device) =>
+                  h('li', { key: device.id }, [
+                    h(
+                      Flex,
+                      {
+                        align: 'center',
+                        justify: 'between',
+                        className: cm.cn(cm.textSize('sm'), cm.sp('py', 1)),
+                      },
+                      () => [
+                        h('span', [
+                          device.name || device.platform,
+                          device.isCurrent
+                            ? h(
+                                'span',
+                                { class: cm.cn(cm.textSize('xs'), cm.textSubtle, cm.sp('ml', 2)) },
+                                [
+                                  t('settings.thisDevice', undefined, {
+                                    defaultValue: 'This Device',
+                                  }),
+                                ],
+                              )
+                            : null,
+                          props.showLastSeen && device.lastSeen
+                            ? h(
+                                'span',
+                                {
+                                  class: cm.cn(
+                                    cm.display('block'),
+                                    cm.textSize('xs'),
+                                    cm.textMuted,
+                                  ),
+                                },
+                                [device.lastSeen],
+                              )
+                            : null,
+                        ]),
+                        trailing(device),
+                      ],
+                    ),
+                    confirmingId.value === device.id
+                      ? h('p', { class: cm.cn(cm.textSize('xs'), cm.textMuted, cm.sp('mt', 1)) }, [
+                          t('settings.revokeDeviceWarning', undefined, {
+                            defaultValue:
+                              "This device's access will be revoked shortly. Sign it out?",
+                          }),
+                        ])
+                      : null,
+                    revokeErrors.value[device.id]
+                      ? h(
+                          'p',
+                          {
+                            role: 'alert',
+                            class: cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1)),
+                          },
+                          [revokeErrors.value[device.id]],
+                        )
+                      : null,
+                  ]),
+                ),
+              )
+            : !loading.value
+              ? h('p', { class: cm.cn(cm.textSize('sm'), cm.textMuted) }, [
+                  t('settings.noDevices', undefined, { defaultValue: 'No devices found' }),
+                ])
+              : null,
+          ...toChildArray(slots.default ? slots.default() : props.children),
+        ],
+      )
+
+      if (!renameEnabled.value) return section
+
+      return [
+        section,
+        h(
+          Modal,
+          {
+            open: renamingDevice.value !== null,
+            onClose: () => {
+              renamingDevice.value = null
+              renameError.value = ''
+            },
+            title: t('settings.renameDeviceTitle', undefined, { defaultValue: 'Rename device' }),
+          },
+          {
+            default: () => [
+              renameError.value
+                ? h(Alert, { status: 'error', className: cm.sp('mb', 4) }, () => [
+                    renameError.value,
+                  ])
+                : null,
+              h('form', { onSubmit: submitRename, class: cm.stack(4) }, [
+                h('div', [
+                  h(Input, {
+                    id: 'rename-device-name',
+                    label: t('settings.deviceName', undefined, { defaultValue: 'Device name' }),
+                    type: 'text',
+                    value: renameValue.value,
+                    onChange: (event: Event) => (renameValue.value = readInputValue(event)),
+                    maxLength: 100,
+                    required: true,
+                    'data-mol-id': 'device-rename-input',
+                  }),
                 ]),
-              ),
-            )
-          : !loading.value
-            ? h('p', { class: cm.cn(cm.textSize('sm'), cm.textMuted) }, [
-                t('settings.noDevices', undefined, { defaultValue: 'No devices found' }),
-              ])
-            : null,
-        ...toChildArray(slots.default ? slots.default() : props.children),
-      ])
+                h(
+                  Button,
+                  {
+                    type: 'submit',
+                    fullWidth: true,
+                    loading: renaming.value,
+                    'data-mol-id': 'device-rename-save',
+                  },
+                  () => [
+                    renaming.value
+                      ? t('settings.saving', undefined, { defaultValue: 'Saving...' })
+                      : t('settings.save', undefined, { defaultValue: 'Save' }),
+                  ],
+                ),
+              ]),
+            ],
+          },
+        ),
+      ]
+    }
   },
 })

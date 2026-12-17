@@ -9,9 +9,11 @@
   Initial state reflects SERVER truth (the current device row's
   `hasPushSubscription`), and every failure surfaces as an honest inline
   message — a dev build without a service worker fails fast instead of
-  hanging the switch.
+  hanging the switch. Pass `onEnable` / `onDisable` to wrap custom browser-
+  subscription ownership reconciliation behind the stock switch.
 -->
 <script lang="ts">
+  import { serverErrorMessage } from '@molecule/app-http'
   import type { PushToggleResult } from '@molecule/app-push'
   import {
     disablePushOnCurrentDevice,
@@ -23,29 +25,70 @@
   import { getClassMap } from '@molecule/app-ui'
   import { Flex, Switch } from '@molecule/app-ui-svelte'
 
-  import type { NotificationsSectionProps } from './types.js'
+  import type { NotificationsSectionProps } from './notifications-types.js'
 
-  const { onToggle, children, className }: NotificationsSectionProps = $props()
+  /** Type guard for a structured {@link PushToggleResult} returned by custom toggle handlers. */
+  function isPushResult(value: unknown): value is PushToggleResult {
+    return typeof value === 'object' && value !== null && 'ok' in value
+  }
+
+  /** Checks whether the current runtime exposes browser Push/Notification APIs. */
+  function browserSupportsPush(): boolean {
+    return (
+      'Notification' in globalThis &&
+      'PushManager' in globalThis &&
+      typeof navigator !== 'undefined' &&
+      'serviceWorker' in navigator
+    )
+  }
+
+  const {
+    enabled: controlledEnabled,
+    loadEnabled,
+    onEnable,
+    onDisable,
+    hideWhenUnsupported = false,
+    onToggle,
+    children,
+    className,
+  }: NotificationsSectionProps = $props()
+
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
   const http = useHttpClient()
   const { requestPermission, register, unregister } = usePush()
 
-  let enabled = $state(false)
+  let internalEnabled = $state(false)
   let busy = $state(false)
   let error = $state<string | null>(null)
+  const enabled = $derived(controlledEnabled !== undefined ? controlledEnabled : internalEnabled)
+  const visible = $derived(!hideWhenUnsupported || browserSupportsPush())
 
   $effect(() => {
+    if (controlledEnabled !== undefined) {
+      internalEnabled = controlledEnabled
+      return
+    }
     let cancelled = false
+    const loader = loadEnabled ?? (() => readCurrentDevicePushEnabled(http))
     // Server truth for THIS device; resolves false (never throws) when the
     // devices endpoint is unavailable.
-    void readCurrentDevicePushEnabled(http).then((serverEnabled) => {
-      if (!cancelled && serverEnabled) enabled = true
-    })
+    loader()
+      .then((serverEnabled) => {
+        if (!cancelled) internalEnabled = Boolean(serverEnabled)
+      })
+      .catch((_error) => {
+        // Status probe is best-effort; switch stays off until user interacts.
+      })
     return () => {
       cancelled = true
     }
   })
+
+  const genericFailure = (): string =>
+    t('settings.pushUpdateFailed', undefined, {
+      defaultValue: 'Could not update push notification settings.',
+    })
 
   const failureMessage = (result: Extract<PushToggleResult, { ok: false }>): string => {
     switch (result.reason) {
@@ -60,18 +103,11 @@
       case 'register-failed':
         // The push provider throws already-localized messages (not supported /
         // no service worker in a dev build / push-service rejection).
-        return (
-          result.message ||
-          t('settings.pushUpdateFailed', undefined, {
-            defaultValue: 'Could not update push notification settings.',
-          })
-        )
+        return result.message || genericFailure()
       case 'persist-failed':
         // `result.message` here is the HTTP client's error (a status line or a
         // network error), not text written for the user, so it is not shown.
-        return t('settings.pushUpdateFailed', undefined, {
-          defaultValue: 'Could not update push notification settings.',
-        })
+        return genericFailure()
     }
   }
 
@@ -81,61 +117,87 @@
     error = null
     try {
       if (next) {
-        const result = await enablePushOnCurrentDevice({ http, requestPermission, register })
-        if (result.ok) {
-          enabled = true
-          onToggle?.(true)
+        if (onEnable) {
+          const outcome = await onEnable()
+          if (outcome === false) {
+            error = genericFailure()
+          } else if (isPushResult(outcome) && !outcome.ok) {
+            error = failureMessage(outcome)
+          } else {
+            internalEnabled = true
+            onToggle?.(true)
+          }
         } else {
-          error = failureMessage(result)
+          const result = await enablePushOnCurrentDevice({ http, requestPermission, register })
+          if (result.ok) {
+            internalEnabled = true
+            onToggle?.(true)
+          } else {
+            error = failureMessage(result)
+          }
+        }
+      } else if (onDisable) {
+        const outcome = await onDisable()
+        internalEnabled = false
+        if (outcome === false) {
+          error = genericFailure()
+        } else if (isPushResult(outcome) && !outcome.ok) {
+          error = failureMessage(outcome)
+        } else {
+          onToggle?.(false)
         }
       } else {
         const result = await disablePushOnCurrentDevice({ http, unregister })
         // The switch goes off locally either way; a failed server clear is
         // still reported so the user knows sends may continue.
-        enabled = false
+        internalEnabled = false
         if (result.ok) {
           onToggle?.(false)
         } else {
           error = failureMessage(result)
         }
       }
+    } catch (err) {
+      error = serverErrorMessage(err) ?? (err instanceof Error ? err.message : genericFailure())
     } finally {
       busy = false
     }
   }
 </script>
 
-<section class={cm.cn(className) || undefined}>
-  <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
-    {t('settings.notifications', undefined, { defaultValue: 'Notifications' })}
-  </h3>
-  <Flex align="center" justify="between">
-    <span class={cm.textSize('sm')}>
-      {t('settings.pushNotifications', undefined, { defaultValue: 'Push notifications' })}
-    </span>
-    <Switch
-      checked={enabled}
-      disabled={busy}
-      aria-label={t('settings.pushNotifications', undefined, {
-        defaultValue: 'Push notifications',
-      })}
-      onChange={(e) => handleToggle((e.target as HTMLInputElement).checked)}
-      size="sm"
-      data-mol-id="settings-push-toggle"
-    />
-  </Flex>
-  {#if error}
-    <p
-      class={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))}
-      role="alert"
-      data-mol-id="settings-push-error"
-    >
-      {error}
-    </p>
-  {/if}
-  {#if typeof children === 'function'}
-    {@render children?.()}
-  {:else if children !== undefined && children !== null}
-    {children}
-  {/if}
-</section>
+{#if visible}
+  <section class={cm.cn(className) || undefined}>
+    <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
+      {t('settings.notifications', undefined, { defaultValue: 'Notifications' })}
+    </h3>
+    <Flex align="center" justify="between">
+      <span class={cm.textSize('sm')}>
+        {t('settings.pushNotifications', undefined, { defaultValue: 'Push notifications' })}
+      </span>
+      <Switch
+        checked={enabled}
+        disabled={busy}
+        aria-label={t('settings.pushNotifications', undefined, {
+          defaultValue: 'Push notifications',
+        })}
+        onChange={() => handleToggle(!enabled)}
+        size="sm"
+        data-mol-id="settings-push-toggle"
+      />
+    </Flex>
+    {#if error}
+      <p
+        class={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))}
+        role="alert"
+        data-mol-id="settings-push-error"
+      >
+        {error}
+      </p>
+    {/if}
+    {#if typeof children === 'function'}
+      {@render children?.()}
+    {:else if children !== undefined && children !== null}
+      {children}
+    {/if}
+  </section>
+{/if}

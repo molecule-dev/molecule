@@ -8,23 +8,34 @@
  * via the settings-panel context; each section component is standalone and
  * loads its own data through the binding's hooks:
  * - `SettingsSection` (as `<section mol-settings-section>`) — a custom section
- *   with an optional title and description.
+ *   with an optional title, `headingId`, and description.
  * - `AccountSection` (as `<section mol-settings-account>`) — name/email edit
- *   (`PATCH /api/users/:id` over the auth client's profile transport).
+ *   (`PATCH /api/users/:id` over the auth client's profile transport), or
+ *   configurable `fields` with built-in or custom (`onReauth`) sensitive-field
+ *   re-authentication.
  * - `AppearanceSection` — dark-mode toggle (`useTheme()`).
- * - `AuthSection` — password change + TOTP two-factor
- *   (`POST /api/users/:id/verify-two-factor`).
+ * - `AuthSection` — password change (with optional 2FA code via
+ *   `requireTwoFactorOnPasswordChange` / `onChangePassword`) + TOTP two-factor
+ *   (`POST /api/users/:id/verify-two-factor`, with optional password-gated
+ *   setup and mandatory recovery-code acknowledgment via `requireRecoveryAck`).
  * - `NotificationsSection` — opt-in web-push toggle, exported from
  *   `@molecule/app-settings-panel-angular/notifications` (alongside the
- *   `enablePushOnCurrentDevice` / `disablePushOnCurrentDevice` helpers) so
- *   apps without web push do not install `@molecule/app-push`.
+ *   `enablePushOnCurrentDevice` / `disablePushOnCurrentDevice` helpers and
+ *   `onEnable` / `onDisable` overrides) so apps without web push do not
+ *   install `@molecule/app-push`.
  * - `BillingSection` — read-only plan display (`GET /api/billing/status`),
  *   or `TiersUpgradeSection` — full Stripe upgrade/cancel flow
- *   (`/api/billing/tiers|checkout|cancel`). Use one or the other, not both.
+ *   (`/api/billing/tiers|checkout|cancel`) supporting `'summary'`, `'cards'`,
+ *   or composable `'custom'` projected children via `useTiersUpgrade()`. Use
+ *   one or the other, not both.
  * - `DevicesSection` / `ThisDeviceSection` — device list + current device
- *   (`GET/DELETE /api/devices`).
+ *   (`GET/PATCH/DELETE /api/devices`), with inline revoke confirmation,
+ *   optional built-in rename (`allowRename` / `onRename`), and revoked-row
+ *   retention (`keepRevokedVisible`).
  * - `LogOutDeleteSection` — sign out + delete account
- *   (`DELETE /api/users/:id`).
+ *   (`DELETE /api/users/:id`), with awaited `onAfterLogout`, `onLogout` /
+ *   `onDelete` overrides, `deletePasswordField`, typed `confirmText`, and
+ *   configurable `redirectTo`.
  *
  * @example
  * ```ts

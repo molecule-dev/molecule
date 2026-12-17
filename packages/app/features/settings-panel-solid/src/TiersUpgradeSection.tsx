@@ -4,15 +4,24 @@
  * @module
  */
 
-import { createSignal, For, type JSX, onCleanup, Show } from 'solid-js'
+import {
+  createContext,
+  createEffect,
+  createSignal,
+  For,
+  type JSX,
+  Match,
+  onCleanup,
+  Show,
+  Switch,
+  useContext,
+} from 'solid-js'
 
 import { serverErrorMessage } from '@molecule/app-http'
 import { useHttpClient, useTranslation } from '@molecule/app-solid'
 import { getClassMap, molIdProps } from '@molecule/app-ui'
-import { Alert, Button, ConfirmButton, Flex, Modal } from '@molecule/app-ui-solid'
+import { Alert, Badge, Button, ConfirmButton, Flex, Modal } from '@molecule/app-ui-solid'
 import { openUrl } from '@molecule/app-utilities'
-
-import type { TiersUpgradeSectionProps } from './types.js'
 
 /** One price of a billing tier, mapped from `/api/billing/tiers`. */
 export interface TierPrice {
@@ -21,11 +30,94 @@ export interface TierPrice {
   priceLabel: string
 }
 
-/** One paid tier, mapped from `/api/billing/tiers`. */
+/** One billing tier, mapped from `/api/billing/tiers` or passed directly via `tiers`. */
 export interface Tier {
   planKey: string
   name: string
   prices: TierPrice[]
+  /** Optional short tier description shown in `'cards'` layout. */
+  description?: string
+  /** Optional feature bullet list shown in `'cards'` layout. */
+  features?: readonly string[]
+  /** Optional status line (for example renewal or expiration date) shown on the card. */
+  statusNote?: string
+  /** Optional custom action button label for this tier in `'cards'` layout. */
+  actionLabel?: string
+  /** Mark a non-free tier as unavailable for checkout in `'cards'` layout. */
+  unavailable?: boolean
+}
+
+/** Layout modes supported by {@link TiersUpgradeSection}. */
+export type TiersUpgradeLayout = 'summary' | 'cards' | 'custom'
+
+/** Context value published by {@link TiersUpgradeSection} for composable child views. */
+export interface TiersUpgradeContextValue {
+  plan: string | null
+  planKey: string | null
+  isFree: boolean
+  autoRenews: boolean
+  tiers: readonly Tier[]
+  upgradeLoading: string | null
+  upgradeError: string
+  cancelError: string
+  startCheckout: (stripePriceId: string, tier?: Tier, price?: TierPrice) => Promise<void>
+  cancelSubscription: () => Promise<void>
+  openUpgradeModal: () => void
+  closeUpgradeModal: () => void
+}
+
+/** Solid context published by {@link TiersUpgradeSection}; consume via {@link useTiersUpgrade}. */
+export const TiersUpgradeContext = createContext<TiersUpgradeContextValue | null>(null)
+
+/**
+ * Read the enclosing `<TiersUpgradeSection>` state and actions from custom
+ * child components (for example custom plan cards rendered inside
+ * `<TiersUpgradeSection layout="custom">…</TiersUpgradeSection>`).
+ *
+ * @returns The section's live billing state and checkout/cancel actions.
+ */
+export function useTiersUpgrade(): TiersUpgradeContextValue {
+  const ctx = useContext(TiersUpgradeContext)
+  if (!ctx) {
+    throw new Error('useTiersUpgrade must be used inside <TiersUpgradeSection>')
+  }
+  return ctx
+}
+
+/** Props for {@link TiersUpgradeSection}. */
+export interface TiersUpgradeSectionProps {
+  /** Additional content (or full custom tier UI when `layout="custom"`). */
+  children?: JSX.Element
+  /** Additional classes on the section root. */
+  className?: string
+  /** Optional `id` on the section heading, linked to `<section aria-labelledby>`. */
+  headingId?: string
+  /**
+   * Presentation layout:
+   * - `'summary'` (default): single current-plan row + Upgrade modal / Cancel button.
+   * - `'cards'`: inline plan cards with current-plan badge, features, and per-card action buttons.
+   * - `'custom'`: renders only the section heading, error alerts, and `children` (which can read `useTiersUpgrade()`).
+   */
+  layout?: TiersUpgradeLayout
+  /** Optional caller-supplied tier list (skips fetching `/api/billing/tiers`). */
+  tiers?: readonly Tier[]
+  /** Optional caller-supplied current plan key (skips relying on `/api/billing/status`). */
+  currentPlanKey?: string | null
+  /** Optional caller-supplied current plan display name. */
+  currentPlanName?: string | null
+  /** Optional override indicating whether the current plan is free. */
+  isFree?: boolean
+  /** Optional override indicating whether the current paid plan auto-renews (when `false`, `'cards'` layout offers Renew). */
+  autoRenews?: boolean
+  /** Custom handler invoked when selecting a tier/price (replaces `POST /api/billing/checkout`). */
+  onSelectTier?: (tier: Tier, price: TierPrice) => void | Promise<void>
+  /** Custom handler invoked when cancelling/downgrading (replaces `POST /api/billing/cancel`). */
+  onCancel?: () => void | Promise<void>
+  /**
+   * How the page leaves for the checkout URL the server returns. Defaults to a
+   * full-page navigation (`openUrl` from `@molecule/app-utilities`).
+   */
+  redirectToCheckout?: (checkoutUrl: string) => void
 }
 
 /**
@@ -34,68 +126,89 @@ export interface Tier {
  * Replaces the simpler `<BillingSection>` for apps backed by
  * `@molecule/api-payments-stripe` + `@molecule/api-resource-payment`
  * — loads the user's current plan from `/api/billing/status`,
- * loads available tiers from `/api/billing/tiers`, and renders an
- * Upgrade modal with a Subscribe button per price that is for sale (one
- * the server lists with a price id). Upgrade appears only for a free user
- * and only when something is for sale. Subscribe POSTs to
- * `/api/billing/checkout` and redirects to the checkout URL; a paid user
- * (`isFree: false` in the status) sees a Cancel button that POSTs to
- * `/api/billing/cancel`. A refused request shows the server's message.
+ * loads available tiers from `/api/billing/tiers`, and renders either:
+ * - `'summary'` (default): a current-plan row plus an Upgrade modal / Cancel button.
+ * - `'cards'`: inline plan cards with features, current-plan badge, and
+ *   Purchase / Renew / Downgrade actions.
+ * - `'custom'`: custom JSX `children` reading state and actions from
+ *   {@link useTiersUpgrade}.
  *
  * @param props - Component props.
  * @returns The billing section.
  */
-export function TiersUpgradeSection(props: TiersUpgradeSectionProps): JSX.Element {
+export function TiersUpgradeSection(props: TiersUpgradeSectionProps = {}): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
   const http = useHttpClient()
 
-  const [plan, setPlan] = createSignal<string | null>(null)
-  const [planKey, setPlanKey] = createSignal<string | null>(null)
-  const [isFree, setIsFree] = createSignal(true)
-  const [tiers, setTiers] = createSignal<Tier[]>([])
+  const layout = (): TiersUpgradeLayout => props.layout ?? 'summary'
+
+  const [fetchedPlan, setFetchedPlan] = createSignal<string | null>(null)
+  const [fetchedPlanKey, setFetchedPlanKey] = createSignal<string | null>(null)
+  const [fetchedIsFree, setFetchedIsFree] = createSignal(true)
+  const [fetchedAutoRenews, setFetchedAutoRenews] = createSignal(true)
+  const [fetchedTiers, setFetchedTiers] = createSignal<Tier[]>([])
+  const [statusVersion, setStatusVersion] = createSignal(0)
   const [showUpgrade, setShowUpgrade] = createSignal(false)
   const [upgradeLoading, setUpgradeLoading] = createSignal<string | null>(null)
   const [upgradeError, setUpgradeError] = createSignal('')
   const [cancelError, setCancelError] = createSignal('')
 
-  let cancelled = false
-  onCleanup(() => {
-    cancelled = true
-  })
-  // Only the latest load applies: a reload after cancel supersedes the one before it.
-  let loads = 0
-  /** Loads the plan and the tiers; failures keep what the section shows. */
-  const load = (): void => {
-    const seq = ++loads
+  const needsStatusFetch = (): boolean =>
+    props.currentPlanKey === undefined &&
+    props.currentPlanName === undefined &&
+    props.isFree === undefined
+  const needsTiersFetch = (): boolean => props.tiers === undefined
+
+  createEffect(() => {
+    const fetchStatus = needsStatusFetch()
+    const fetchTiers = needsTiersFetch()
+    statusVersion()
+    if (!fetchStatus && !fetchTiers) return
+    let cancelled = false
+    onCleanup(() => {
+      cancelled = true
+    })
     void Promise.all([
-      // Each fetch resolves null on failure; the .then handler then keeps the
-      // defaults (no plan label, nothing for sale) instead of throwing.
-      http
-        .get<{ planKey?: string; name?: string; isFree?: boolean }>('/api/billing/status')
-        .catch((_error) => null),
-      http
-        .get<{
-          data?: Array<{
-            key: string
-            name: string
-            prices: Array<{ stripePriceId: string | null; period: string; price: string }>
-          }>
-        }>('/api/billing/tiers')
-        .catch((_error) => null),
+      fetchStatus
+        ? http
+            .get<{
+              planKey?: string
+              name?: string
+              isFree?: boolean
+              autoRenews?: boolean
+            }>('/api/billing/status')
+            .catch((_error) => null)
+        : Promise.resolve(null),
+      fetchTiers
+        ? http
+            .get<{
+              data?: Array<{
+                key: string
+                name: string
+                description?: string
+                features?: string[]
+                prices: Array<{ stripePriceId: string | null; period: string; price: string }>
+              }>
+            }>('/api/billing/tiers')
+            .catch((_error) => null)
+        : Promise.resolve(null),
     ])
       .then(([statusRes, tiersRes]) => {
-        if (cancelled || seq !== loads) return
+        if (cancelled) return
         const status = statusRes?.data ?? null
-        if (status?.name) setPlan(status.name)
-        if (status?.planKey) setPlanKey(status.planKey)
-        if (typeof status?.isFree === 'boolean') setIsFree(status.isFree)
+        if (status?.name) setFetchedPlan(status.name)
+        if (status?.planKey) setFetchedPlanKey(status.planKey)
+        if (typeof status?.isFree === 'boolean') setFetchedIsFree(status.isFree)
+        if (typeof status?.autoRenews === 'boolean') setFetchedAutoRenews(status.autoRenews)
         const list = tiersRes?.data?.data
         if (Array.isArray(list)) {
-          setTiers(
+          setFetchedTiers(
             list.map((tier) => ({
               planKey: tier.key,
               name: tier.name,
+              ...(tier.description ? { description: tier.description } : {}),
+              ...(Array.isArray(tier.features) ? { features: tier.features } : {}),
               prices: (tier.prices || []).map((p) => ({
                 stripePriceId: p.stripePriceId ?? undefined,
                 interval: p.period,
@@ -109,8 +222,16 @@ export function TiersUpgradeSection(props: TiersUpgradeSectionProps): JSX.Elemen
         // Fetch failures already resolve to null above; this only guards the
         // mapping, keeping the section on its defaults rather than throwing.
       })
-  }
-  load()
+  })
+
+  const plan = (): string | null =>
+    props.currentPlanName !== undefined ? props.currentPlanName : fetchedPlan()
+  const planKey = (): string | null =>
+    props.currentPlanKey !== undefined ? props.currentPlanKey : fetchedPlanKey()
+  const isFree = (): boolean => (props.isFree !== undefined ? props.isFree : fetchedIsFree())
+  const autoRenews = (): boolean =>
+    props.autoRenews !== undefined ? props.autoRenews : fetchedAutoRenews()
+  const tiers = (): readonly Tier[] => (props.tiers !== undefined ? props.tiers : fetchedTiers())
 
   // What can be bought: a price the server lists with a price id, on a tier the user is not on.
   const forSale = (): Array<{ tier: Tier; price: TierPrice; priceId: string }> =>
@@ -122,10 +243,20 @@ export function TiersUpgradeSection(props: TiersUpgradeSectionProps): JSX.Elemen
         ),
       )
 
-  const handleStartCheckout = async (stripePriceId: string): Promise<void> => {
+  const handleStartCheckout = async (
+    stripePriceId: string,
+    tier?: Tier,
+    price?: TierPrice,
+  ): Promise<void> => {
     setUpgradeError('')
-    setUpgradeLoading(stripePriceId)
+    setUpgradeLoading(stripePriceId || tier?.planKey || 'pending')
     try {
+      if (props.onSelectTier && tier && price) {
+        await props.onSelectTier(tier, price)
+        setShowUpgrade(false)
+        setStatusVersion((version) => version + 1)
+        return
+      }
       const res = await http.post<{ checkoutUrl?: string; updated?: boolean }>(
         '/api/billing/checkout',
         { priceId: stripePriceId },
@@ -138,6 +269,7 @@ export function TiersUpgradeSection(props: TiersUpgradeSectionProps): JSX.Elemen
       }
       if (data?.updated) {
         setShowUpgrade(false)
+        setStatusVersion((version) => version + 1)
         return
       }
       setUpgradeError(
@@ -160,9 +292,13 @@ export function TiersUpgradeSection(props: TiersUpgradeSectionProps): JSX.Elemen
   const handleCancelSubscription = async (): Promise<void> => {
     setCancelError('')
     try {
-      await http.post('/api/billing/cancel', {})
+      if (props.onCancel) {
+        await props.onCancel()
+      } else {
+        await http.post('/api/billing/cancel', {})
+      }
       // The server decides what the plan is now (a provider may cancel at period end).
-      load()
+      setStatusVersion((version) => version + 1)
     } catch (err) {
       setCancelError(
         serverErrorMessage(err) ??
@@ -173,44 +309,223 @@ export function TiersUpgradeSection(props: TiersUpgradeSectionProps): JSX.Elemen
     }
   }
 
+  const contextValue: TiersUpgradeContextValue = {
+    get plan() {
+      return plan()
+    },
+    get planKey() {
+      return planKey()
+    },
+    get isFree() {
+      return isFree()
+    },
+    get autoRenews() {
+      return autoRenews()
+    },
+    get tiers() {
+      return tiers()
+    },
+    get upgradeLoading() {
+      return upgradeLoading()
+    },
+    get upgradeError() {
+      return upgradeError()
+    },
+    get cancelError() {
+      return cancelError()
+    },
+    startCheckout: handleStartCheckout,
+    cancelSubscription: handleCancelSubscription,
+    openUpgradeModal: () => setShowUpgrade(true),
+    closeUpgradeModal: () => setShowUpgrade(false),
+  }
+
   return (
-    <>
-      <section class={props.className ? cm.cn(props.className) : undefined}>
-        <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
+    <TiersUpgradeContext.Provider value={contextValue}>
+      <section
+        class={props.className ? cm.cn(props.className) : undefined}
+        aria-labelledby={props.headingId}
+      >
+        <h3 id={props.headingId} class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
           {t('settings.billing', undefined, { defaultValue: 'Billing' })}
         </h3>
-        <Flex align="center" justify="between">
-          {/* The plan line waits for the server: there is no plan name to guess. */}
-          <Show when={plan()} fallback={<span />}>
-            {(name) => (
-              <span class={cm.textSize('sm')}>
-                {t('settings.plan', undefined, { defaultValue: 'Plan: ' })}
-                <strong>{name()}</strong>
-              </span>
-            )}
-          </Show>
-          <Show
-            when={isFree()}
-            fallback={
-              <ConfirmButton
-                variant="outline"
-                size="sm"
-                label={t('settings.billing.cancel', undefined, { defaultValue: 'Cancel' })}
-                confirmLabel={t('settings.billing.cancelConfirm', undefined, {
-                  defaultValue: 'Cancel your subscription?',
-                })}
-                onConfirm={() => handleCancelSubscription()}
-                {...molIdProps('billing-cancel-subscription')}
-              />
-            }
-          >
-            <Show when={forSale().length > 0}>
-              <Button variant="outline" size="sm" onClick={() => setShowUpgrade(true)}>
-                {t('settings.upgrade', undefined, { defaultValue: 'Upgrade' })}
-              </Button>
+
+        <Show when={layout() === 'summary'}>
+          <Flex align="center" justify="between">
+            {/* The plan line waits for the server: there is no plan name to guess. */}
+            <Show when={plan()} fallback={<span />}>
+              {(name) => (
+                <span class={cm.textSize('sm')}>
+                  {t('settings.plan', undefined, { defaultValue: 'Plan: ' })}
+                  <strong>{name()}</strong>
+                </span>
+              )}
             </Show>
-          </Show>
-        </Flex>
+            <Show
+              when={isFree()}
+              fallback={
+                <ConfirmButton
+                  variant="outline"
+                  size="sm"
+                  label={t('settings.billing.cancel', undefined, { defaultValue: 'Cancel' })}
+                  confirmLabel={t('settings.billing.cancelConfirm', undefined, {
+                    defaultValue: 'Cancel your subscription?',
+                  })}
+                  onConfirm={() => handleCancelSubscription()}
+                  {...molIdProps('billing-cancel-subscription')}
+                />
+              }
+            >
+              <Show when={forSale().length > 0}>
+                <Button variant="outline" size="sm" onClick={() => setShowUpgrade(true)}>
+                  {t('settings.upgrade', undefined, { defaultValue: 'Upgrade' })}
+                </Button>
+              </Show>
+            </Show>
+          </Flex>
+        </Show>
+
+        <Show when={layout() === 'cards'}>
+          <div class={cm.stack(3)} {...molIdProps('tier-cards')}>
+            <For each={tiers()}>
+              {(tier) => {
+                const isCurrent = (): boolean => planKey() !== null && tier.planKey === planKey()
+                const primaryPrice = (): TierPrice | undefined => tier.prices[0]
+                const isFreeTier = (): boolean =>
+                  tier.planKey === 'free' || (tier.prices.length === 0 && !tier.unavailable)
+                const canRenew = (): boolean =>
+                  isCurrent() && !isFreeTier() && !autoRenews() && Boolean(primaryPrice())
+                const canDowngrade = (): boolean => !isCurrent() && isFreeTier() && !isFree()
+                const canPurchase = (): boolean =>
+                  !isCurrent() &&
+                  !isFreeTier() &&
+                  !tier.unavailable &&
+                  Boolean(primaryPrice()?.stripePriceId || (primaryPrice() && props.onSelectTier))
+                const showUnavailable = (): boolean =>
+                  !isCurrent() && !isFreeTier() && !canPurchase()
+                const loadingKey = (): string => primaryPrice()?.stripePriceId || tier.planKey
+
+                return (
+                  <article
+                    aria-current={isCurrent() ? 'true' : undefined}
+                    {...molIdProps(`tier-card-${tier.planKey}`)}
+                    data-current={isCurrent() ? 'true' : undefined}
+                    class={cm.cn(
+                      cm.borderAll,
+                      cm.cornerRadius('md'),
+                      cm.sp('p', 3),
+                      cm.stack(2),
+                      isCurrent() ? cm.borderColor('primary') : undefined,
+                    )}
+                  >
+                    <Flex align="center" justify="between" gap="sm">
+                      <Flex align="center" gap="xs">
+                        <h4 class={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'))}>
+                          {tier.name}
+                        </h4>
+                        <Show when={isCurrent()}>
+                          <Badge color="primary" size="sm" {...molIdProps('tier-current')}>
+                            {t('settings.billing.current', undefined, { defaultValue: 'Current' })}
+                          </Badge>
+                        </Show>
+                      </Flex>
+                      <Show when={primaryPrice()?.priceLabel}>
+                        <span class={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'))}>
+                          {primaryPrice()?.priceLabel}
+                        </span>
+                      </Show>
+                    </Flex>
+                    <Show when={tier.description}>
+                      <p class={cm.cn(cm.textSize('xs'), cm.textMuted)}>{tier.description}</p>
+                    </Show>
+                    <Show when={tier.features && tier.features.length > 0}>
+                      <ul class={cm.stack(1)}>
+                        <For each={tier.features}>
+                          {(feature) => (
+                            <li>
+                              <span class={cm.cn(cm.textSize('xs'), cm.textMuted)}>{feature}</span>
+                            </li>
+                          )}
+                        </For>
+                      </ul>
+                    </Show>
+                    <Show when={tier.statusNote}>
+                      <p class={cm.cn(cm.textSize('xs'), cm.textMuted)}>{tier.statusNote}</p>
+                    </Show>
+                    <Switch>
+                      <Match when={canDowngrade()}>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          fullWidth
+                          onClick={() => void handleCancelSubscription()}
+                          {...molIdProps(`tier-action-${tier.planKey}`)}
+                        >
+                          {tier.actionLabel ??
+                            t('settings.billing.downgrade', undefined, {
+                              defaultValue: 'Downgrade',
+                            })}
+                        </Button>
+                      </Match>
+                      <Match when={canRenew() && primaryPrice()}>
+                        <Button
+                          size="sm"
+                          fullWidth
+                          loading={upgradeLoading() === loadingKey()}
+                          onClick={() => {
+                            const p = primaryPrice()
+                            if (p) void handleStartCheckout(p.stripePriceId ?? '', tier, p)
+                          }}
+                          {...molIdProps(`tier-action-${tier.planKey}`)}
+                        >
+                          {tier.actionLabel ??
+                            t('settings.billing.renew', undefined, { defaultValue: 'Renew' })}
+                        </Button>
+                      </Match>
+                      <Match when={canPurchase() && primaryPrice()}>
+                        <Button
+                          size="sm"
+                          fullWidth
+                          loading={upgradeLoading() === loadingKey()}
+                          onClick={() => {
+                            const p = primaryPrice()
+                            if (p) void handleStartCheckout(p.stripePriceId ?? '', tier, p)
+                          }}
+                          {...molIdProps(`tier-action-${tier.planKey}`)}
+                        >
+                          {tier.actionLabel ??
+                            t('settings.billing.subscribe', undefined, {
+                              defaultValue: 'Subscribe',
+                            })}
+                        </Button>
+                      </Match>
+                      <Match when={showUnavailable()}>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          fullWidth
+                          disabled
+                          {...molIdProps(`tier-action-${tier.planKey}`)}
+                        >
+                          {tier.actionLabel ??
+                            t('settings.billing.unavailable', undefined, {
+                              defaultValue: 'Unavailable',
+                            })}
+                        </Button>
+                      </Match>
+                    </Switch>
+                  </article>
+                )
+              }}
+            </For>
+          </div>
+        </Show>
+
+        <Show when={layout() !== 'summary' && upgradeError()}>
+          <Alert status="error" className={cm.sp('mt', 3)}>
+            {upgradeError()}
+          </Alert>
+        </Show>
         <Show when={cancelError()}>
           <Alert status="error" className={cm.sp('mt', 3)}>
             {cancelError()}
@@ -219,44 +534,46 @@ export function TiersUpgradeSection(props: TiersUpgradeSectionProps): JSX.Elemen
         {props.children}
       </section>
 
-      <Modal
-        open={showUpgrade()}
-        onClose={() => setShowUpgrade(false)}
-        title={t('settings.billing.upgradeTitle', undefined, {
-          defaultValue: 'Upgrade your plan',
-        })}
-      >
-        <Show when={upgradeError()}>
-          <Alert status="error" className={cm.sp('mb', 4)}>
-            {upgradeError()}
-          </Alert>
-        </Show>
-        <ul class={cm.stack(3)}>
-          <For each={forSale()}>
-            {({ tier, price, priceId }) => (
-              <li class={cm.sp('p', 4)}>
-                <Flex align="center" justify="between">
-                  <div>
-                    <p class={cm.fontWeight('semibold')}>
-                      {tier.name} ({price.interval})
-                    </p>
-                    <p class={cm.cn(cm.textSize('xs'), cm.textMuted)}>{price.priceLabel}</p>
-                  </div>
-                  <Button
-                    size="sm"
-                    loading={upgradeLoading() === priceId}
-                    onClick={() => void handleStartCheckout(priceId)}
-                  >
-                    {t('settings.billing.subscribe', undefined, {
-                      defaultValue: 'Subscribe',
-                    })}
-                  </Button>
-                </Flex>
-              </li>
-            )}
-          </For>
-        </ul>
-      </Modal>
-    </>
+      <Show when={layout() === 'summary'}>
+        <Modal
+          open={showUpgrade()}
+          onClose={() => setShowUpgrade(false)}
+          title={t('settings.billing.upgradeTitle', undefined, {
+            defaultValue: 'Upgrade your plan',
+          })}
+        >
+          <Show when={upgradeError()}>
+            <Alert status="error" className={cm.sp('mb', 4)}>
+              {upgradeError()}
+            </Alert>
+          </Show>
+          <ul class={cm.stack(3)}>
+            <For each={forSale()}>
+              {({ tier, price, priceId }) => (
+                <li class={cm.sp('p', 4)}>
+                  <Flex align="center" justify="between">
+                    <div>
+                      <p class={cm.fontWeight('semibold')}>
+                        {tier.name} ({price.interval})
+                      </p>
+                      <p class={cm.cn(cm.textSize('xs'), cm.textMuted)}>{price.priceLabel}</p>
+                    </div>
+                    <Button
+                      size="sm"
+                      loading={upgradeLoading() === priceId}
+                      onClick={() => void handleStartCheckout(priceId, tier, price)}
+                    >
+                      {t('settings.billing.subscribe', undefined, {
+                        defaultValue: 'Subscribe',
+                      })}
+                    </Button>
+                  </Flex>
+                </li>
+              )}
+            </For>
+          </ul>
+        </Modal>
+      </Show>
+    </TiersUpgradeContext.Provider>
   )
 }

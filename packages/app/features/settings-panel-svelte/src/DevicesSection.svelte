@@ -1,5 +1,6 @@
 <!--
-  DevicesSection: lists the user's registered devices and lets them revoke
+  DevicesSection: lists the user's registered devices, lets them rename
+  devices (when `allowRename` / `onRename` is set), and lets them revoke
   (sign out) any device other than the one they're currently using.
 
   Revoking deletes the device row (`DELETE /api/devices/:id`). The API's
@@ -15,66 +16,181 @@
   render nothing in it to suppress it entirely.
 -->
 <script lang="ts">
+  import { type HttpClient, serverErrorMessage } from '@molecule/app-http'
   import { useHttpClient, useTranslation } from '@molecule/app-svelte'
   import { getClassMap } from '@molecule/app-ui'
-  import { Button, Flex, Icon, Spinner } from '@molecule/app-ui-svelte'
+  import { Alert, Button, Flex, Icon, Input, Modal, Spinner } from '@molecule/app-ui-svelte'
 
   import type { Device, DevicesSectionProps } from './types.js'
 
-  const { renderRowIcon, children, className }: DevicesSectionProps = $props()
+  /**
+   * Reads the current device list, or `null` when the endpoint is unavailable.
+   *
+   * GET /api/devices responds with the ARRAY itself (see the device resource's
+   * query handler) — `response.data` IS the rows.
+   */
+  async function fetchDevices(client: HttpClient): Promise<Device[] | null> {
+    try {
+      const response = await client.get<Device[]>('/api/devices')
+      return Array.isArray(response.data) ? response.data : []
+    } catch (_error) {
+      // Devices endpoint is optional; the section renders empty when unavailable.
+      return null
+    }
+  }
+
+  const {
+    renderRowIcon,
+    devices: controlledDevices,
+    allowRename,
+    onRename,
+    onRevoke,
+    keepRevokedVisible = false,
+    showCount = false,
+    showLastSeen = false,
+    headingId,
+    children,
+    className,
+  }: DevicesSectionProps = $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
   const http = useHttpClient()
 
-  let devices = $state<Device[]>([])
-  let loading = $state(true)
+  let fetchedDevices = $state<Device[]>([])
+  let fetching = $state(true)
+  const loading = $derived(controlledDevices === undefined && fetching)
   let confirmingId = $state<string | null>(null)
   let revokingId = $state<string | null>(null)
+  let revokeErrors = $state<Record<string, string>>({})
+  let revokedDevices = $state<Record<string, Device>>({})
+  let renamingDevice = $state<Device | null>(null)
+  let renameValue = $state('')
+  let renaming = $state(false)
+  let renameError = $state('')
+
+  const renameEnabled = $derived(Boolean(allowRename || onRename))
 
   const load = async (): Promise<void> => {
-    try {
-      // GET /api/devices responds with the ARRAY itself (see the device
-      // resource's query handler) — response.data IS the rows. This used to
-      // read `response.data.data`, which is always undefined for that shape,
-      // so the section rendered "No devices" for everyone.
-      const response = await http.get<Device[]>('/api/devices')
-      devices = Array.isArray(response.data) ? response.data : []
-    } catch (_error) {
-      // Devices endpoint is optional; the section renders empty when unavailable.
-    } finally {
-      loading = false
-    }
+    if (controlledDevices !== undefined) return
+    const rows = await fetchDevices(http)
+    if (rows) fetchedDevices = rows
+    fetching = false
   }
 
   $effect(() => {
-    void load()
+    if (controlledDevices !== undefined) {
+      fetching = false
+      return
+    }
+    let ignore = false
+    fetching = true
+    void fetchDevices(http).then((rows) => {
+      if (ignore) return
+      if (rows) fetchedDevices = rows
+      fetching = false
+    })
+    return () => {
+      ignore = true
+    }
   })
 
-  const revoke = async (id: string): Promise<void> => {
-    revokingId = id
+  const baseDevices = $derived(
+    controlledDevices !== undefined ? [...controlledDevices] : fetchedDevices,
+  )
+  const listedDevices = $derived(
+    keepRevokedVisible
+      ? [...baseDevices.filter((d) => !revokedDevices[d.id]), ...Object.values(revokedDevices)]
+      : baseDevices,
+  )
+
+  const revoke = async (device: Device): Promise<void> => {
+    revokingId = device.id
+    if (revokeErrors[device.id]) {
+      const next = { ...revokeErrors }
+      delete next[device.id]
+      revokeErrors = next
+    }
     try {
-      await http.delete(`/api/devices/${id}`)
+      if (onRevoke) {
+        await onRevoke(device)
+      } else {
+        await http.delete(`/api/devices/${device.id}`)
+      }
       confirmingId = null
+      if (keepRevokedVisible) {
+        revokedDevices = { ...revokedDevices, [device.id]: device }
+      }
       await load()
-    } catch (_error) {
-      // Best-effort — keep the row so the user can retry the revoke.
+    } catch (err) {
+      const message =
+        serverErrorMessage(err) ??
+        t('settings.revokeDeviceFailed', undefined, {
+          defaultValue: 'Could not revoke device.',
+        })
+      revokeErrors = { ...revokeErrors, [device.id]: message }
     } finally {
       revokingId = null
     }
   }
+
+  const openRename = (device: Device): void => {
+    renamingDevice = device
+    renameValue = device.name || device.platform
+    renameError = ''
+  }
+
+  const submitRename = async (e: { preventDefault: () => void }): Promise<void> => {
+    e.preventDefault()
+    if (!renamingDevice || renaming) return
+    const target = renamingDevice
+    const nextName = renameValue.trim()
+    if (!nextName) return
+    if (nextName === target.name) {
+      renamingDevice = null
+      return
+    }
+    renaming = true
+    renameError = ''
+    try {
+      if (onRename) {
+        await onRename(target, nextName)
+      } else {
+        await http.patch(`/api/devices/${target.id}`, { name: nextName })
+      }
+      if (controlledDevices === undefined) {
+        fetchedDevices = fetchedDevices.map((d) =>
+          d.id === target.id ? { ...d, name: nextName } : d,
+        )
+      }
+      renamingDevice = null
+    } catch (err) {
+      renameError =
+        serverErrorMessage(err) ??
+        t('settings.renameDeviceFailed', undefined, {
+          defaultValue: 'Could not rename device.',
+        })
+    } finally {
+      renaming = false
+    }
+  }
 </script>
 
-<section class={cm.cn(className) || undefined}>
+<section class={cm.cn(className) || undefined} aria-labelledby={headingId}>
   <Flex align="center" gap="sm" className={cm.sp('mb', 3)}>
-    <h3 class={cm.sectionHeading}>
+    <h3 id={headingId} class={cm.sectionHeading}>
       {t('settings.devices', undefined, { defaultValue: 'Devices' })}
     </h3>
+    {#if showCount && !loading}
+      <span class={cm.cn(cm.textSize('xs'), cm.textSubtle)} data-mol-id="device-count">
+        {listedDevices.length}
+      </span>
+    {/if}
     {#if loading}<Spinner size="xs" />{/if}
   </Flex>
-  {#if devices.length > 0}
+  {#if listedDevices.length > 0}
     <ul class={cm.stack(2)}>
-      {#each devices as device (device.id)}
+      {#each listedDevices as device (device.id)}
         <li>
           <Flex
             align="center"
@@ -86,12 +202,18 @@
                   class={cm.cn(cm.textSize('xs'), cm.textSubtle, cm.sp('ml', 2))}
                 >
                   {t('settings.thisDevice', undefined, { defaultValue: 'This Device' })}
+                </span>{/if}{#if showLastSeen && device.lastSeen}<span
+                  class={cm.cn(cm.display('block'), cm.textSize('xs'), cm.textMuted)}
+                >
+                  {device.lastSeen}
                 </span>{/if}</span
             >
             {#if renderRowIcon}
               {@render renderRowIcon?.(device)}
-            {:else if device.isCurrent}
-              <Icon name="chevron-right" size={16} className={cm.textSubtle} />
+            {:else if revokedDevices[device.id]}
+              <span class={cm.cn(cm.textSize('xs'), cm.textError)} data-mol-id="device-revoked">
+                {t('settings.deviceRevoked', undefined, { defaultValue: 'Device Revoked' })}
+              </span>
             {:else if confirmingId === device.id}
               <Flex align="center" gap="sm">
                 <Button
@@ -106,12 +228,35 @@
                   color="error"
                   size="sm"
                   loading={revokingId === device.id}
-                  onClick={() => revoke(device.id)}
+                  onClick={() => void revoke(device)}
                   data-mol-id="device-revoke-confirm"
                 >
                   {t('settings.signOutDevice', undefined, { defaultValue: 'Sign out' })}
                 </Button>
               </Flex>
+            {:else if renameEnabled}
+              <Flex align="center" gap="sm">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => openRename(device)}
+                  data-mol-id="device-rename"
+                >
+                  {t('settings.renameDevice', undefined, { defaultValue: 'Rename' })}
+                </Button>
+                {#if !device.isCurrent}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => (confirmingId = device.id)}
+                    data-mol-id="device-revoke"
+                  >
+                    {t('settings.signOutDevice', undefined, { defaultValue: 'Sign out' })}
+                  </Button>
+                {/if}
+              </Flex>
+            {:else if device.isCurrent}
+              <Icon name="chevron-right" size={16} className={cm.textSubtle} />
             {:else}
               <Button
                 variant="ghost"
@@ -130,6 +275,11 @@
               })}
             </p>
           {/if}
+          {#if revokeErrors[device.id]}
+            <p role="alert" class={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))}>
+              {revokeErrors[device.id]}
+            </p>
+          {/if}
         </li>
       {/each}
     </ul>
@@ -144,3 +294,39 @@
     {children}
   {/if}
 </section>
+
+{#if renameEnabled}
+  <Modal
+    open={renamingDevice !== null}
+    onClose={() => {
+      renamingDevice = null
+      renameError = ''
+    }}
+    title={t('settings.renameDeviceTitle', undefined, { defaultValue: 'Rename device' })}
+  >
+    {#if renameError}
+      <Alert status="error" className={cm.sp('mb', 4)}>
+        {renameError}
+      </Alert>
+    {/if}
+    <form onsubmit={submitRename} class={cm.stack(4)}>
+      <div>
+        <Input
+          id="rename-device-name"
+          label={t('settings.deviceName', undefined, { defaultValue: 'Device name' })}
+          type="text"
+          value={renameValue}
+          onValueChange={(value) => (renameValue = value)}
+          maxLength={100}
+          required
+          data-mol-id="device-rename-input"
+        />
+      </div>
+      <Button type="submit" fullWidth loading={renaming} data-mol-id="device-rename-save">
+        {renaming
+          ? t('settings.saving', undefined, { defaultValue: 'Saving...' })
+          : t('settings.save', undefined, { defaultValue: 'Save' })}
+      </Button>
+    </form>
+  </Modal>
+{/if}

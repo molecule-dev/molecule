@@ -7,17 +7,26 @@
 import {
   type AfterViewInit,
   Component,
+  computed,
   DestroyRef,
   effect,
   ElementRef,
   inject,
+  type OnInit,
   signal,
   untracked,
   ViewChild,
 } from '@angular/core'
 
-import { useHttpClient, useTranslation } from '@molecule/app-angular'
+import {
+  MolPlacement,
+  setElementPresent,
+  useHttpClient,
+  usePlacement,
+  useTranslation,
+} from '@molecule/app-angular'
 import { usePush } from '@molecule/app-angular/push'
+import { serverErrorMessage } from '@molecule/app-http'
 import type { PushToggleResult } from '@molecule/app-push'
 import {
   disablePushOnCurrentDevice,
@@ -30,14 +39,49 @@ import { Flex, Switch } from '@molecule/app-ui-angular'
 
 import { ControlledSwitchSync } from './controlled-switch.js'
 
+/** Return type accepted by custom {@link NotificationsSectionProps.onEnable} / `onDisable` handlers. */
+export type PushToggleOutcome = boolean | PushToggleResult | void
+
 /** Props for `NotificationsSection`. */
 export interface NotificationsSectionProps {
   /** Additional content projected into the section from the host template. */
   children?: unknown
   /** Additional classes on the section root. */
   className?: string
+  /** Optional controlled enabled state; skips the initial device status fetch when set. */
+  enabled?: boolean
+  /** Custom initial status loader replacing `readCurrentDevicePushEnabled(http)`. */
+  loadEnabled?: () => Promise<boolean>
+  /** Custom enable handler replacing `enablePushOnCurrentDevice(...)` (for example, account-ownership reconciliation). */
+  onEnable?: () => Promise<PushToggleOutcome>
+  /** Custom disable handler replacing `disablePushOnCurrentDevice(...)`. */
+  onDisable?: () => Promise<PushToggleOutcome>
+  /** Hide the section when the browser lacks Push/Notification APIs. Defaults to `false`. */
+  hideWhenUnsupported?: boolean
   /** Called after successfully enabling or disabling push on the current device. */
   onToggle?: (enabled: boolean) => void
+}
+
+/**
+ * Type guard for a structured {@link PushToggleResult} returned by custom toggle handlers.
+ * @param value - Value returned by `onEnable` or `onDisable`.
+ * @returns True when `value` is a structured `PushToggleResult`.
+ */
+function isPushResult(value: unknown): value is PushToggleResult {
+  return typeof value === 'object' && value !== null && 'ok' in value
+}
+
+/**
+ * Checks whether the current runtime exposes browser Push/Notification APIs.
+ * @returns True when Notification, PushManager, and navigator.serviceWorker are present.
+ */
+function browserSupportsPush(): boolean {
+  return (
+    'Notification' in globalThis &&
+    'PushManager' in globalThis &&
+    typeof navigator !== 'undefined' &&
+    'serviceWorker' in navigator
+  )
 }
 
 /**
@@ -54,15 +98,26 @@ export interface NotificationsSectionProps {
  * Initial state reflects SERVER truth (the current device row's
  * `hasPushSubscription`), and every failure surfaces as an honest inline
  * message — a dev build without a service worker fails fast instead of
- * hanging the switch.
+ * hanging the switch. Pass `onEnable` / `onDisable` to wrap custom browser-
+ * subscription ownership reconciliation behind the stock switch.
  */
 @Component({
   selector: 'section[mol-settings-notifications]',
   standalone: true,
+  hostDirectives: [MolPlacement],
   imports: [Flex, Switch],
-  inputs: ['className', 'onToggle'],
+  inputs: [
+    'className',
+    'enabled',
+    'loadEnabled',
+    'onEnable',
+    'onDisable',
+    'hideWhenUnsupported',
+    'onToggle',
+  ],
   host: { '[class]': 'cm.cn(className)' },
-  template: `<h3 [class]="cm.cn(cm.sectionHeading, cm.sp('mb', 3))">
+  template: `@if (!isHidden()) {
+    <h3 [class]="cm.cn(cm.sectionHeading, cm.sp('mb', 3))">
       {{ t('settings.notifications', undefined, { defaultValue: 'Notifications' }) }}
     </h3>
     <div mol-flex [align]="'center'" [justify]="'between'">
@@ -71,7 +126,7 @@ export interface NotificationsSectionProps {
       }}</span>
       <mol-switch
         #pushSwitch
-        [checked]="enabled()"
+        [checked]="isEnabled()"
         [disabled]="busy()"
         [attr.aria-label]="
           t('settings.pushNotifications', undefined, { defaultValue: 'Push notifications' })
@@ -90,13 +145,61 @@ export interface NotificationsSectionProps {
         {{ pushError }}
       </p>
     }
-    <ng-content></ng-content>`,
+    <ng-content></ng-content>
+  }`,
 })
-export class NotificationsSection implements AfterViewInit, NotificationsSectionProps {
+export class NotificationsSection implements OnInit, AfterViewInit, NotificationsSectionProps {
   /** Additional classes on the section root. */
   className?: string
+  /** Custom enable handler replacing `enablePushOnCurrentDevice(...)`. */
+  onEnable?: () => Promise<PushToggleOutcome>
+  /** Custom disable handler replacing `disablePushOnCurrentDevice(...)`. */
+  onDisable?: () => Promise<PushToggleOutcome>
   /** Called after successfully enabling or disabling push on the current device. */
   onToggle?: (enabled: boolean) => void
+
+  private readonly controlledEnabled = signal<boolean | undefined>(undefined)
+  private readonly loadEnabledSignal = signal<(() => Promise<boolean>) | undefined>(undefined)
+  private readonly hideWhenUnsupportedSignal = signal(false)
+
+  /** Optional controlled enabled state; skips the initial device status fetch when set. */
+  get enabled(): boolean | undefined {
+    return this.controlledEnabled()
+  }
+
+  /**
+   * Sets the controlled enabled state.
+   * @param value - Controlled state, or undefined to read from the server/loader.
+   */
+  set enabled(value: boolean | undefined) {
+    this.controlledEnabled.set(value)
+  }
+
+  /** Custom initial status loader replacing `readCurrentDevicePushEnabled(http)`. */
+  get loadEnabled(): (() => Promise<boolean>) | undefined {
+    return this.loadEnabledSignal()
+  }
+
+  /**
+   * Sets the custom initial status loader.
+   * @param value - Loader returning the current push enabled boolean.
+   */
+  set loadEnabled(value: (() => Promise<boolean>) | undefined) {
+    this.loadEnabledSignal.set(value)
+  }
+
+  /** Hide the section when the browser lacks Push/Notification APIs. Defaults to `false`. */
+  get hideWhenUnsupported(): boolean {
+    return this.hideWhenUnsupportedSignal()
+  }
+
+  /**
+   * Sets whether to hide the section in browsers without Push/Notification APIs.
+   * @param value - True to hide when unsupported.
+   */
+  set hideWhenUnsupported(value: boolean | undefined) {
+    this.hideWhenUnsupportedSignal.set(Boolean(value))
+  }
 
   /** Reactive translation, read in the injection context. */
   protected readonly i18n = useTranslation()
@@ -109,8 +212,15 @@ export class NotificationsSection implements AfterViewInit, NotificationsSection
   /** The push provider's permission/registration actions. */
   private readonly push = usePush()
 
-  /** Whether the current device's push subscription is on. */
-  protected readonly enabled = signal(false)
+  /** Internal push enabled state (used when `enabled` input is uncontrolled). */
+  private readonly internalEnabled = signal(false)
+
+  /** Effective push enabled state (controlled input wins over internal state). */
+  protected readonly isEnabled = computed(() => {
+    const controlled = this.controlledEnabled()
+    return controlled !== undefined ? controlled : this.internalEnabled()
+  })
+
   /** Whether an enable/disable chain is running (the switch is disabled). */
   protected readonly busy = signal(false)
   /** The inline failure message, or null. */
@@ -125,32 +235,79 @@ export class NotificationsSection implements AfterViewInit, NotificationsSection
   /** The bonded ClassMap (styling tokens resolve at render time). */
   protected readonly cm: UIClassMap = getClassMap()
 
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef)
+  private destroyed = false
+  private loadGeneration = 0
+
   /**
-   * Reads the server's push state for THIS device (React's mount effect).
-   * Resolves false (never throws) when the devices endpoint is unavailable;
-   * a result that lands after unmount is dropped like React's cancelled one.
+   * Wires host visibility for `hideWhenUnsupported`, controlled switch syncing,
+   * and reactive status loading.
    */
   constructor() {
-    let cancelled = false
     inject(DestroyRef).onDestroy(() => {
-      cancelled = true
+      this.destroyed = true
     })
-    // Server truth for THIS device; resolves false (never throws) when the
-    // devices endpoint is unavailable.
-    void readCurrentDevicePushEnabled(this.http).then((serverEnabled) => {
-      if (!cancelled && serverEnabled) this.enabled.set(true)
+    usePlacement(() => {
+      setElementPresent(this.host.nativeElement, !this.isHidden())
+    })
+    let firstEffectRun = true
+    effect(() => {
+      void this.controlledEnabled()
+      void this.loadEnabledSignal()
+      if (firstEffectRun) {
+        firstEffectRun = false
+        return
+      }
+      untracked(() => this.refreshEnabledState())
     })
     // React's controlled `checked` re-render, as an effect (view hooks are
     // skipped by signal-driven refreshes).
     effect(() => {
-      const checked = this.enabled()
+      const checked = this.isEnabled()
       untracked(() => this.runSync(checked))
     })
   }
 
+  /**
+   * Whether the section is hidden because push is unsupported and `hideWhenUnsupported` is set.
+   * @returns True when the section should render nothing.
+   */
+  protected isHidden(): boolean {
+    return this.hideWhenUnsupportedSignal() && !browserSupportsPush()
+  }
+
+  /**
+   * Reads the initial push status once inputs are bound (React's mount effect).
+   */
+  ngOnInit(): void {
+    this.refreshEnabledState()
+  }
+
   /** Captures the mount-time attribute state (hooks run on the mount passes). */
   ngAfterViewInit(): void {
-    this.runSync(this.enabled())
+    this.runSync(this.isEnabled())
+  }
+
+  /** Refreshes `internalEnabled` from `controlledEnabled`, `loadEnabled`, or server truth. */
+  private refreshEnabledState(): void {
+    const generation = ++this.loadGeneration
+    const controlled = this.controlledEnabled()
+    if (controlled !== undefined) {
+      this.internalEnabled.set(controlled)
+      return
+    }
+    const loader = this.loadEnabledSignal() ?? (() => readCurrentDevicePushEnabled(this.http))
+    // Server truth for THIS device; resolves false (never throws) when the
+    // devices endpoint is unavailable.
+    void loader()
+      .then((serverEnabled) => {
+        if (!this.destroyed && generation === this.loadGeneration) {
+          this.internalEnabled.set(Boolean(serverEnabled))
+        }
+      })
+      .catch((_error) => {
+        // Status probe is best-effort; switch stays off until user interacts.
+      })
   }
 
   /**
@@ -175,6 +332,16 @@ export class NotificationsSection implements AfterViewInit, NotificationsSection
   }
 
   /**
+   * Generic fallback failure copy.
+   * @returns Localized fallback error string.
+   */
+  private genericFailure(): string {
+    return this.t('settings.pushUpdateFailed', undefined, {
+      defaultValue: 'Could not update push notification settings.',
+    })
+  }
+
+  /**
    * The localized message for one toggle failure (React's `failureMessage`).
    * @param result - The failed toggle result.
    * @returns The message text.
@@ -192,18 +359,11 @@ export class NotificationsSection implements AfterViewInit, NotificationsSection
       case 'register-failed':
         // The push provider throws already-localized messages (not supported /
         // no service worker in a dev build / push-service rejection).
-        return (
-          result.message ||
-          this.t('settings.pushUpdateFailed', undefined, {
-            defaultValue: 'Could not update push notification settings.',
-          })
-        )
+        return result.message || this.genericFailure()
       case 'persist-failed':
         // `result.message` here is the HTTP client's error (a status line or a
         // network error), not text written for the user, so it is not shown.
-        return this.t('settings.pushUpdateFailed', undefined, {
-          defaultValue: 'Could not update push notification settings.',
-        })
+        return this.genericFailure()
     }
   }
 
@@ -217,16 +377,38 @@ export class NotificationsSection implements AfterViewInit, NotificationsSection
     this.error.set(null)
     try {
       if (next) {
-        const result = await enablePushOnCurrentDevice({
-          http: this.http,
-          requestPermission: this.push.requestPermission,
-          register: this.push.register,
-        })
-        if (result.ok) {
-          this.enabled.set(true)
-          this.onToggle?.(true)
+        if (this.onEnable) {
+          const outcome = await this.onEnable()
+          if (outcome === false) {
+            this.error.set(this.genericFailure())
+          } else if (isPushResult(outcome) && !outcome.ok) {
+            this.error.set(this.failureMessage(outcome))
+          } else {
+            this.internalEnabled.set(true)
+            this.onToggle?.(true)
+          }
         } else {
-          this.error.set(this.failureMessage(result))
+          const result = await enablePushOnCurrentDevice({
+            http: this.http,
+            requestPermission: this.push.requestPermission,
+            register: this.push.register,
+          })
+          if (result.ok) {
+            this.internalEnabled.set(true)
+            this.onToggle?.(true)
+          } else {
+            this.error.set(this.failureMessage(result))
+          }
+        }
+      } else if (this.onDisable) {
+        const outcome = await this.onDisable()
+        this.internalEnabled.set(false)
+        if (outcome === false) {
+          this.error.set(this.genericFailure())
+        } else if (isPushResult(outcome) && !outcome.ok) {
+          this.error.set(this.failureMessage(outcome))
+        } else {
+          this.onToggle?.(false)
         }
       } else {
         const result = await disablePushOnCurrentDevice({
@@ -235,13 +417,17 @@ export class NotificationsSection implements AfterViewInit, NotificationsSection
         })
         // The switch goes off locally either way; a failed server clear is
         // still reported so the user knows sends may continue.
-        this.enabled.set(false)
+        this.internalEnabled.set(false)
         if (result.ok) {
           this.onToggle?.(false)
         } else {
           this.error.set(this.failureMessage(result))
         }
       }
+    } catch (err) {
+      this.error.set(
+        serverErrorMessage(err) ?? (err instanceof Error ? err.message : this.genericFailure()),
+      )
     } finally {
       this.busy.set(false)
     }

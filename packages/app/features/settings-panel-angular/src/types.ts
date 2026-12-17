@@ -35,6 +35,100 @@ export interface Device {
   isCurrent?: boolean
 }
 
+/** One configurable field rendered by {@link AccountSection} when `fields` is provided. */
+export interface AccountField {
+  /** Property key in the user profile and save payload (for example `'firstName'` or `'backupEmail'`). */
+  name: string
+  /** Visible input label. */
+  label: string
+  /** HTML input type. Defaults to `'text'`. */
+  type?: 'text' | 'email' | 'tel' | 'url'
+  /** HTML `autocomplete` hint. */
+  autoComplete?: string
+  /** Optional `maxLength` constraint. */
+  maxLength?: number
+  /** Whether a non-empty value is required before saving. */
+  required?: boolean
+  /**
+   * Mark this field as sensitive: changing it triggers `onReauth` (or the
+   * built-in Confirm Identity modal) before submitting the save payload.
+   */
+  sensitive?: boolean
+  /** Optional field validator returning an error message string, or null/undefined when valid. */
+  validate?: (value: string, values: Record<string, string>) => string | null | undefined
+}
+
+/** The two-factor enrollment data `POST /users/:id/verify-two-factor` returns. */
+export interface TwoFactorSetup {
+  QRImageUrl?: string
+  keyUrl?: string
+  secret?: string
+}
+
+/** Response body returned by two-factor enrollment. */
+export interface TwoFactorResult {
+  recoveryCodes?: string[]
+  [key: string]: unknown
+}
+
+/** Input handed to a custom {@link AuthSectionProps.onChangePassword} handler. */
+export interface ChangePasswordInput {
+  currentPassword: string
+  newPassword: string
+  twoFactorCode?: string
+}
+
+/** Input handed to a custom {@link LogOutDeleteSectionProps.onDelete} handler. */
+export interface DeleteAccountInput {
+  userId: string
+  password: string
+  twoFactorCode?: string
+  confirmation?: string
+}
+
+/** One price of a billing tier, mapped from `/api/billing/tiers`. */
+export interface TierPrice {
+  stripePriceId?: string
+  interval: string
+  priceLabel: string
+}
+
+/** One billing tier, mapped from `/api/billing/tiers` or passed directly via `tiers`. */
+export interface Tier {
+  planKey: string
+  name: string
+  prices: TierPrice[]
+  /** Optional short tier description shown in `'cards'` layout. */
+  description?: string
+  /** Optional feature bullet list shown in `'cards'` layout. */
+  features?: readonly string[]
+  /** Optional status line (for example renewal or expiration date) shown on the card. */
+  statusNote?: string
+  /** Optional custom action button label for this tier in `'cards'` layout. */
+  actionLabel?: string
+  /** Mark a non-free tier as unavailable for checkout in `'cards'` layout. */
+  unavailable?: boolean
+}
+
+/** Layout modes supported by `TiersUpgradeSection`. */
+export type TiersUpgradeLayout = 'summary' | 'cards' | 'custom'
+
+/** Context value published by `TiersUpgradeSection` for composable child views. */
+export interface TiersUpgradeContextValue {
+  plan: string | null
+  planKey: string | null
+  isFree: boolean
+  autoRenews: boolean
+  tiers: readonly Tier[]
+  upgradeLoading: string | null
+  upgradeError: string
+  cancelError: string
+  startCheckout: (stripePriceId: string, tier?: Tier, price?: TierPrice) => Promise<void>
+  cancelSubscription: () => Promise<void>
+  openUpgradeModal: () => void
+  closeUpgradeModal: () => void
+}
+
 interface SectionContentProps {
   /** Additional content projected into the section from the host template. */
   children?: unknown
@@ -56,10 +150,38 @@ export interface SettingsSectionProps extends SectionContentProps {
 
 /** Props for `AccountSection`. */
 export interface AccountSectionProps extends SectionContentProps {
-  /** Show the built-in name field. Defaults to true. */
+  /** Show the built-in name field (ignored when `fields` is supplied). Defaults to true. */
   showName?: boolean
-  /** Show the built-in email field. Defaults to true. */
+  /** Show the built-in email field (ignored when `fields` is supplied). Defaults to true. */
   showEmail?: boolean
+  /**
+   * Custom profile fields replacing the built-in name/email inputs while
+   * participating in validation, save state, and sensitive-field re-authentication.
+   */
+  fields?: readonly AccountField[]
+  /** Initial values for `fields` (falls back to matching string fields on `useAuth().user()`). */
+  initialValues?: Record<string, string>
+  /**
+   * When `fields` is provided, controls whether changes save on form submit
+   * (`'submit'`, default) or on field blur (`'blur'`).
+   */
+  saveMode?: 'blur' | 'submit'
+  /**
+   * Custom save handler receiving the submitted field values (plus any
+   * re-authentication credentials returned by `onReauth` or the built-in modal).
+   */
+  onSave?: (patch: Record<string, unknown>) => void | Promise<void>
+  /**
+   * Custom re-authentication hook invoked when any `sensitive: true` field
+   * changes. Return `null` to cancel the save, or an object of credentials to
+   * merge into the save payload.
+   */
+  onReauth?: (
+    changedSensitiveFields: string[],
+    patch: Record<string, string>,
+  ) => Promise<Record<string, unknown> | null>
+  /** Include a two-factor code field in the built-in re-authentication modal. Defaults to false. */
+  reauthTwoFactor?: boolean
 }
 
 /** Props for `AppearanceSection`. */
@@ -73,8 +195,42 @@ export interface AuthSectionProps extends SectionContentProps {
    * `[twoFactor]="false"`.
    */
   twoFactor?: boolean
+  /** Optional controlled two-factor status; when omitted, reads `GET /api/users/me`. */
+  twoFactorEnabled?: boolean
   /** Require the current password when enabling or disabling two-factor authentication. */
   requirePasswordForTwoFactor?: boolean
+  /**
+   * Require the current password before initiating two-factor setup
+   * (`{ action: 'setup', password }`). Defaults to false.
+   */
+  requirePasswordForTwoFactorSetup?: boolean
+  /**
+   * Require the user to check an acknowledgment checkbox before the
+   * recovery-codes modal can be closed. Defaults to false.
+   */
+  requireRecoveryAck?: boolean
+  /** Filename used when downloading recovery codes. Defaults to `'recovery-codes.txt'`. */
+  recoveryCodesFilename?: string
+  /**
+   * Require a two-factor code when changing password. Pass `true` to always
+   * require it, or `'when-enabled'` to require it whenever two-factor
+   * authentication is enabled. Defaults to false.
+   */
+  requireTwoFactorOnPasswordChange?: boolean | 'when-enabled'
+  /**
+   * Custom password-change handler replacing `useChangePassword().changePassword`.
+   * Receives `{ currentPassword, newPassword, twoFactorCode? }`.
+   */
+  onChangePassword?: (input: ChangePasswordInput) => void | Promise<void>
+  /** Custom two-factor setup handler replacing `POST /api/users/:id/verify-two-factor { action: 'setup' }`. */
+  onTwoFactorSetup?: (input: { password?: string }) => Promise<TwoFactorSetup>
+  /** Custom two-factor enable handler replacing `POST /api/users/:id/verify-two-factor { action: 'enable' }`. */
+  onTwoFactorEnable?: (input: {
+    token: string
+    password?: string
+  }) => Promise<TwoFactorResult | void>
+  /** Custom two-factor disable handler replacing `POST /api/users/:id/verify-two-factor { action: 'disable' }`. */
+  onTwoFactorDisable?: (input: { token: string; password?: string }) => Promise<void>
   /** Called with the response body after two-factor authentication is enabled. */
   onTwoFactorEnabled?: (result: unknown) => void
 }
@@ -91,10 +247,34 @@ export interface BillingSectionProps extends SectionContentProps {
 export interface LogOutDeleteSectionProps extends SectionContentProps {
   /** Runs before explicit sign-out. Reject to cancel sign-out. */
   onBeforeLogout?: () => void | Promise<void>
-  /** Runs after successful explicit sign-out, before the panel closes. */
-  onAfterLogout?: () => void
+  /**
+   * Replaces the default `auth.logout()` call (for example, when another tab
+   * already replaced the session and the caller wants to clear local state
+   * without revoking the other tab's session).
+   */
+  onLogout?: () => void | Promise<void>
+  /** Awaited after an explicit sign-out succeeds, before closing the panel and navigating. */
+  onAfterLogout?: () => void | Promise<void>
+  /** Route navigated to after signing out or deleting the account. Defaults to `'/login'`. */
+  redirectTo?: string
+  /** Show the delete-account trigger and modal. Defaults to `true`. */
+  showDelete?: boolean
   /** Runs before account deletion. Reject to cancel deletion. */
   onBeforeDelete?: () => void | Promise<void>
+  /** Replaces the default `DELETE /api/users/:id` request. */
+  onDelete?: (input: DeleteAccountInput) => void | Promise<void>
+  /** Awaited after account deletion and session cleanup succeed, before closing the panel and navigating. */
+  onAfterDelete?: () => void | Promise<void>
+  /** Field name sent for the password in the default delete payload. Defaults to `'password'`. */
+  deletePasswordField?: string
+  /** Require the user to type this exact string (for example, their username) before deleting. */
+  confirmText?: string
+  /** Label for the typed-confirmation input when `confirmText` is set. */
+  confirmLabel?: string
+  /** Error shown when the typed confirmation does not match `confirmText`. */
+  confirmMismatchMessage?: string
+  /** Normalizer applied to both the typed input and `confirmText` before comparing. Defaults to `.trim()`. */
+  confirmNormalizer?: (value: string) => string
   /** Require an authentication code to delete the account. Defaults to false. */
   requireTwoFactorOnDelete?: boolean
 }
@@ -107,6 +287,29 @@ export type ThisDeviceSectionProps = SectionContentProps
  * `@molecule/app-settings-panel-react` accepts.
  */
 export interface TiersUpgradeSectionProps extends SectionContentProps {
+  /** Optional `id` on the section heading, linked to `<section aria-labelledby>`. */
+  headingId?: string
+  /**
+   * Presentation layout:
+   * - `'summary'` (default): single current-plan row + Upgrade modal / Cancel button.
+   * - `'cards'`: inline plan cards with current-plan badge, features, and per-card action buttons.
+   * - `'custom'`: renders only the section heading, error alerts, and projected children (which can read `useTiersUpgrade()`).
+   */
+  layout?: TiersUpgradeLayout
+  /** Optional caller-supplied tier list (skips fetching `/api/billing/tiers`). */
+  tiers?: readonly Tier[]
+  /** Optional caller-supplied current plan key (skips relying on `/api/billing/status`). */
+  currentPlanKey?: string | null
+  /** Optional caller-supplied current plan display name. */
+  currentPlanName?: string | null
+  /** Optional override indicating whether the current plan is free. */
+  isFree?: boolean
+  /** Optional override indicating whether the current paid plan auto-renews (when `false`, `'cards'` layout offers Renew). */
+  autoRenews?: boolean
+  /** Custom handler invoked when selecting a tier/price (replaces `POST /api/billing/checkout`). */
+  onSelectTier?: (tier: Tier, price: TierPrice) => void | Promise<void>
+  /** Custom handler invoked when cancelling/downgrading (replaces `POST /api/billing/cancel`). */
+  onCancel?: () => void | Promise<void>
   /**
    * How the page leaves for the checkout URL the server returns. Defaults to a
    * full-page navigation (`openUrl` from `@molecule/app-utilities`).

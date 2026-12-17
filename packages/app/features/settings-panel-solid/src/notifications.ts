@@ -9,4 +9,3 @@
 
 export * from './NotificationsSection.jsx'
 export * from './pushToggle.js'
-export type { NotificationsSectionProps } from './types.js'

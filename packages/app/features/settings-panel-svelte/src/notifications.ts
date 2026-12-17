@@ -7,6 +7,6 @@
  * @module
  */
 
+export type { NotificationsSectionProps, PushToggleOutcome } from './notifications-types.js'
 export { default as NotificationsSection } from './NotificationsSection.svelte'
 export * from './pushToggle.js'
-export type { NotificationsSectionProps } from './types.js'

@@ -8,19 +8,24 @@
  */
 
 import {
+  computed,
   defineComponent,
   h,
+  inject,
+  type InjectionKey,
   onMounted,
   onUnmounted,
   type PropType,
+  provide,
   type Ref,
   ref,
   type VNodeChild,
+  watch,
 } from 'vue'
 
 import { serverErrorMessage } from '@molecule/app-http'
 import { getClassMap } from '@molecule/app-ui'
-import { Alert, Button, ConfirmButton, Flex, Modal } from '@molecule/app-ui-vue'
+import { Alert, Badge, Button, ConfirmButton, Flex, Modal } from '@molecule/app-ui-vue'
 import { openUrl } from '@molecule/app-utilities'
 import { toChildArray, useHttpClient, useTranslation } from '@molecule/app-vue'
 
@@ -33,11 +38,59 @@ export interface TierPrice {
   priceLabel: string
 }
 
-/** One upgrade tier with its prices. */
+/** One billing tier, mapped from `/api/billing/tiers` or passed directly via `tiers`. */
 export interface Tier {
   planKey: string
   name: string
   prices: TierPrice[]
+  /** Optional short tier description shown in `'cards'` layout. */
+  description?: string
+  /** Optional feature bullet list shown in `'cards'` layout. */
+  features?: readonly string[]
+  /** Optional status line (for example renewal or expiration date) shown on the card. */
+  statusNote?: string
+  /** Optional custom action button label for this tier in `'cards'` layout. */
+  actionLabel?: string
+  /** Mark a non-free tier as unavailable for checkout in `'cards'` layout. */
+  unavailable?: boolean
+}
+
+/** Layout modes supported by {@link TiersUpgradeSection}. */
+export type TiersUpgradeLayout = 'summary' | 'cards' | 'custom'
+
+/** Context value published by {@link TiersUpgradeSection} for composable child views. */
+export interface TiersUpgradeContextValue {
+  plan: string | null
+  planKey: string | null
+  isFree: boolean
+  autoRenews: boolean
+  tiers: readonly Tier[]
+  upgradeLoading: string | null
+  upgradeError: string
+  cancelError: string
+  startCheckout: (stripePriceId: string, tier?: Tier, price?: TierPrice) => Promise<void>
+  cancelSubscription: () => Promise<void>
+  openUpgradeModal: () => void
+  closeUpgradeModal: () => void
+}
+
+/** Vue injection key published by {@link TiersUpgradeSection}; consume via {@link useTiersUpgrade}. */
+export const TiersUpgradeContext: InjectionKey<TiersUpgradeContextValue> =
+  Symbol('molecule-tiers-upgrade')
+
+/**
+ * Read the enclosing `<TiersUpgradeSection>` state and actions from custom
+ * child components (for example custom plan cards rendered inside
+ * `<TiersUpgradeSection layout="custom">…</TiersUpgradeSection>`).
+ *
+ * @returns The section's live billing state and checkout/cancel actions.
+ */
+export function useTiersUpgrade(): TiersUpgradeContextValue {
+  const ctx = inject(TiersUpgradeContext, null)
+  if (!ctx) {
+    throw new Error('useTiersUpgrade must be used inside <TiersUpgradeSection>')
+  }
+  return ctx
 }
 
 /**
@@ -46,13 +99,12 @@ export interface Tier {
  * Replaces the simpler `<BillingSection>` for apps backed by
  * `@molecule/api-payments-stripe` + `@molecule/api-resource-payment`
  * — loads the user's current plan from `/api/billing/status`,
- * loads available tiers from `/api/billing/tiers`, and renders an
- * Upgrade modal with a Subscribe button per price that is for sale (one
- * the server lists with a price id). Upgrade appears only for a free user
- * and only when something is for sale. Subscribe POSTs to
- * `/api/billing/checkout` and redirects to the checkout URL; a paid user
- * (`isFree: false` in the status) sees a Cancel button that POSTs to
- * `/api/billing/cancel`. A refused request shows the server's message.
+ * loads available tiers from `/api/billing/tiers`, and renders either:
+ * - `'summary'` (default): a current-plan row plus an Upgrade modal / Cancel button.
+ * - `'cards'`: inline plan cards with features, current-plan badge, and
+ *   Purchase / Renew / Downgrade actions.
+ * - `'custom'`: custom slot/children reading state and actions from
+ *   {@link useTiersUpgrade}.
  *
  * @returns The multi-tier billing section component.
  */
@@ -61,6 +113,30 @@ export const TiersUpgradeSection = defineComponent({
   props: {
     children: null,
     className: String,
+    headingId: String,
+    layout: {
+      type: String as PropType<TiersUpgradeLayout>,
+      default: 'summary',
+    },
+    tiers: Array as PropType<readonly Tier[]>,
+    currentPlanKey: {
+      type: String as PropType<string | null>,
+      default: undefined,
+    },
+    currentPlanName: {
+      type: String as PropType<string | null>,
+      default: undefined,
+    },
+    isFree: {
+      type: Boolean,
+      default: undefined,
+    },
+    autoRenews: {
+      type: Boolean,
+      default: undefined,
+    },
+    onSelectTier: Function as PropType<TiersUpgradeSectionProps['onSelectTier']>,
+    onCancel: Function as PropType<TiersUpgradeSectionProps['onCancel']>,
     /**
      * How the page leaves for the checkout URL the server returns. Defaults
      * to a full-page navigation (`openUrl`, which refuses anything but
@@ -77,48 +153,72 @@ export const TiersUpgradeSection = defineComponent({
     const { t } = useTranslation()
     const http = useHttpClient()
 
-    const plan: Ref<string | null> = ref(null)
-    const planKey: Ref<string | null> = ref(null)
-    const isFree: Ref<boolean> = ref(true)
-    const tiers: Ref<Tier[]> = ref([])
+    const fetchedPlan: Ref<string | null> = ref(null)
+    const fetchedPlanKey: Ref<string | null> = ref(null)
+    const fetchedIsFree: Ref<boolean> = ref(true)
+    const fetchedAutoRenews: Ref<boolean> = ref(true)
+    const fetchedTiers: Ref<Tier[]> = ref([])
     const showUpgrade: Ref<boolean> = ref(false)
     const upgradeLoading: Ref<string | null> = ref(null)
     const upgradeError: Ref<string> = ref('')
     const cancelError: Ref<string> = ref('')
+
+    const needsStatusFetch = computed(
+      () =>
+        props.currentPlanKey === undefined &&
+        props.currentPlanName === undefined &&
+        props.isFree === undefined,
+    )
+    const needsTiersFetch = computed(() => props.tiers === undefined)
 
     let cancelled = false
     // Only the latest load applies: a reload after cancel supersedes the one before it.
     let loads = 0
     /** Loads the plan and the tiers; failures keep what the section shows. */
     const load = (): void => {
+      if (!needsStatusFetch.value && !needsTiersFetch.value) return
       const seq = ++loads
       void Promise.all([
         // Each fetch resolves null on failure; the .then handler then keeps the
         // defaults (no plan label, nothing for sale) instead of throwing.
-        http
-          .get<{ planKey?: string; name?: string; isFree?: boolean }>('/api/billing/status')
-          .catch((_error) => null),
-        http
-          .get<{
-            data?: Array<{
-              key: string
-              name: string
-              prices: Array<{ stripePriceId: string | null; period: string; price: string }>
-            }>
-          }>('/api/billing/tiers')
-          .catch((_error) => null),
+        needsStatusFetch.value
+          ? http
+              .get<{
+                planKey?: string
+                name?: string
+                isFree?: boolean
+                autoRenews?: boolean
+              }>('/api/billing/status')
+              .catch((_error) => null)
+          : Promise.resolve(null),
+        needsTiersFetch.value
+          ? http
+              .get<{
+                data?: Array<{
+                  key: string
+                  name: string
+                  description?: string
+                  features?: string[]
+                  prices: Array<{ stripePriceId: string | null; period: string; price: string }>
+                }>
+              }>('/api/billing/tiers')
+              .catch((_error) => null)
+          : Promise.resolve(null),
       ])
         .then(([statusRes, tiersRes]) => {
           if (cancelled || seq !== loads) return
           const status = statusRes?.data ?? null
-          if (status?.name) plan.value = status.name
-          if (status?.planKey) planKey.value = status.planKey
-          if (typeof status?.isFree === 'boolean') isFree.value = status.isFree
+          if (status?.name) fetchedPlan.value = status.name
+          if (status?.planKey) fetchedPlanKey.value = status.planKey
+          if (typeof status?.isFree === 'boolean') fetchedIsFree.value = status.isFree
+          if (typeof status?.autoRenews === 'boolean') fetchedAutoRenews.value = status.autoRenews
           const list = tiersRes?.data?.data
           if (Array.isArray(list)) {
-            tiers.value = list.map((tier) => ({
+            fetchedTiers.value = list.map((tier) => ({
               planKey: tier.key,
               name: tier.name,
+              ...(tier.description ? { description: tier.description } : {}),
+              ...(Array.isArray(tier.features) ? { features: tier.features } : {}),
               prices: (tier.prices || []).map((p) => ({
                 stripePriceId: p.stripePriceId ?? undefined,
                 interval: p.period,
@@ -133,9 +233,24 @@ export const TiersUpgradeSection = defineComponent({
         })
     }
     onMounted(load)
+    watch([needsStatusFetch, needsTiersFetch], load)
     onUnmounted(() => {
       cancelled = true
     })
+
+    const plan = computed(() =>
+      props.currentPlanName !== undefined ? props.currentPlanName : fetchedPlan.value,
+    )
+    const planKey = computed(() =>
+      props.currentPlanKey !== undefined ? props.currentPlanKey : fetchedPlanKey.value,
+    )
+    const isFree = computed(() => (props.isFree !== undefined ? props.isFree : fetchedIsFree.value))
+    const autoRenews = computed(() =>
+      props.autoRenews !== undefined ? props.autoRenews : fetchedAutoRenews.value,
+    )
+    const tiers = computed<readonly Tier[]>(() =>
+      props.tiers !== undefined ? props.tiers : fetchedTiers.value,
+    )
 
     /**
      * What can be bought: a price the server lists with a price id, on a tier the user is not on.
@@ -156,11 +271,23 @@ export const TiersUpgradeSection = defineComponent({
      * a refusal shows the server's message.
      *
      * @param stripePriceId - The Stripe price to subscribe to.
+     * @param tier - Optional tier metadata forwarded to `onSelectTier`.
+     * @param price - Optional price metadata forwarded to `onSelectTier`.
      */
-    const handleStartCheckout = async (stripePriceId: string): Promise<void> => {
+    const handleStartCheckout = async (
+      stripePriceId: string,
+      tier?: Tier,
+      price?: TierPrice,
+    ): Promise<void> => {
       upgradeError.value = ''
-      upgradeLoading.value = stripePriceId
+      upgradeLoading.value = stripePriceId || tier?.planKey || 'pending'
       try {
+        if (props.onSelectTier && tier && price) {
+          await props.onSelectTier(tier, price)
+          showUpgrade.value = false
+          load()
+          return
+        }
         const res = await http.post<{ checkoutUrl?: string; updated?: boolean }>(
           '/api/billing/checkout',
           { priceId: stripePriceId },
@@ -172,6 +299,7 @@ export const TiersUpgradeSection = defineComponent({
         }
         if (data?.updated) {
           showUpgrade.value = false
+          load()
           return
         }
         upgradeError.value = t('settings.billing.checkoutFailed', undefined, {
@@ -192,7 +320,11 @@ export const TiersUpgradeSection = defineComponent({
     const handleCancelSubscription = async (): Promise<void> => {
       cancelError.value = ''
       try {
-        await http.post('/api/billing/cancel', {})
+        if (props.onCancel) {
+          await props.onCancel()
+        } else {
+          await http.post('/api/billing/cancel', {})
+        }
         // The server decides what the plan is now (a provider may cancel at period end).
         load()
       } catch (err) {
@@ -204,89 +336,318 @@ export const TiersUpgradeSection = defineComponent({
       }
     }
 
-    return (): VNodeChild => [
-      h('section', { class: props.className ? cm.cn(props.className) : undefined }, [
-        h('h3', { class: cm.cn(cm.sectionHeading, cm.sp('mb', 3)) }, [
-          t('settings.billing', undefined, { defaultValue: 'Billing' }),
-        ]),
-        h(Flex, { align: 'center', justify: 'between' }, () => [
-          // The plan line waits for the server: there is no plan name to guess.
-          plan.value
-            ? h('span', { class: cm.textSize('sm') }, [
-                t('settings.plan', undefined, { defaultValue: 'Plan: ' }),
-                h('strong', [plan.value]),
+    // Reactive getters keep injected consumers in sync without requiring `.value` reads.
+    const contextValue: TiersUpgradeContextValue = {
+      get plan() {
+        return plan.value
+      },
+      get planKey() {
+        return planKey.value
+      },
+      get isFree() {
+        return isFree.value
+      },
+      get autoRenews() {
+        return autoRenews.value
+      },
+      get tiers() {
+        return tiers.value
+      },
+      get upgradeLoading() {
+        return upgradeLoading.value
+      },
+      get upgradeError() {
+        return upgradeError.value
+      },
+      get cancelError() {
+        return cancelError.value
+      },
+      startCheckout: handleStartCheckout,
+      cancelSubscription: handleCancelSubscription,
+      openUpgradeModal: () => {
+        showUpgrade.value = true
+      },
+      closeUpgradeModal: () => {
+        showUpgrade.value = false
+      },
+    }
+    provide(TiersUpgradeContext, contextValue)
+
+    return (): VNodeChild => {
+      const section = h(
+        'section',
+        {
+          class: props.className ? cm.cn(props.className) : undefined,
+          'aria-labelledby': props.headingId,
+        },
+        [
+          h('h3', { id: props.headingId, class: cm.cn(cm.sectionHeading, cm.sp('mb', 3)) }, [
+            t('settings.billing', undefined, { defaultValue: 'Billing' }),
+          ]),
+          props.layout === 'summary'
+            ? h(Flex, { align: 'center', justify: 'between' }, () => [
+                // The plan line waits for the server: there is no plan name to guess.
+                plan.value
+                  ? h('span', { class: cm.textSize('sm') }, [
+                      t('settings.plan', undefined, { defaultValue: 'Plan: ' }),
+                      h('strong', [plan.value]),
+                    ])
+                  : h('span'),
+                isFree.value
+                  ? forSale().length > 0
+                    ? h(
+                        Button,
+                        {
+                          variant: 'outline',
+                          size: 'sm',
+                          onClick: () => (showUpgrade.value = true),
+                        },
+                        () => [t('settings.upgrade', undefined, { defaultValue: 'Upgrade' })],
+                      )
+                    : null
+                  : h(ConfirmButton, {
+                      variant: 'outline',
+                      size: 'sm',
+                      label: t('settings.billing.cancel', undefined, { defaultValue: 'Cancel' }),
+                      confirmLabel: t('settings.billing.cancelConfirm', undefined, {
+                        defaultValue: 'Cancel your subscription?',
+                      }),
+                      onConfirm: handleCancelSubscription,
+                      'data-mol-id': 'billing-cancel-subscription',
+                    }),
               ])
-            : h('span'),
-          isFree.value
-            ? forSale().length > 0
-              ? h(
-                  Button,
-                  { variant: 'outline', size: 'sm', onClick: () => (showUpgrade.value = true) },
-                  () => [t('settings.upgrade', undefined, { defaultValue: 'Upgrade' })],
-                )
-              : null
-            : h(ConfirmButton, {
-                variant: 'outline',
-                size: 'sm',
-                label: t('settings.billing.cancel', undefined, { defaultValue: 'Cancel' }),
-                confirmLabel: t('settings.billing.cancelConfirm', undefined, {
-                  defaultValue: 'Cancel your subscription?',
-                }),
-                onConfirm: handleCancelSubscription,
-                'data-mol-id': 'billing-cancel-subscription',
-              }),
-        ]),
-        cancelError.value
-          ? h(Alert, { status: 'error', className: cm.sp('mt', 3) }, () => [cancelError.value])
-          : null,
-        ...toChildArray(slots.default ? slots.default() : props.children),
-      ]),
-      h(
-        Modal,
-        {
-          open: showUpgrade.value,
-          onClose: () => (showUpgrade.value = false),
-          title: t('settings.billing.upgradeTitle', undefined, {
-            defaultValue: 'Upgrade your plan',
-          }),
-        },
-        {
-          default: () => [
-            upgradeError.value
-              ? h(Alert, { status: 'error', className: cm.sp('mb', 4) }, () => [upgradeError.value])
-              : null,
-            h(
-              'ul',
-              { class: cm.stack(3) },
-              forSale().map(({ tier, price, priceId }) =>
-                h('li', { key: `${tier.planKey}-${priceId}`, class: cm.sp('p', 4) }, [
-                  h(Flex, { align: 'center', justify: 'between' }, () => [
-                    h('div', [
-                      h('p', { class: cm.fontWeight('semibold') }, [
-                        `${tier.name} (${price.interval})`,
+            : null,
+          props.layout === 'cards'
+            ? h(
+                'div',
+                { class: cm.stack(3), 'data-mol-id': 'tier-cards' },
+                tiers.value.map((tier) => {
+                  const isCurrent = planKey.value !== null && tier.planKey === planKey.value
+                  const primaryPrice = tier.prices[0]
+                  const isFreeTier =
+                    tier.planKey === 'free' || (tier.prices.length === 0 && !tier.unavailable)
+                  const canRenew =
+                    isCurrent && !isFreeTier && !autoRenews.value && Boolean(primaryPrice)
+                  const canDowngrade = !isCurrent && isFreeTier && !isFree.value
+                  const canPurchase =
+                    !isCurrent &&
+                    !isFreeTier &&
+                    !tier.unavailable &&
+                    Boolean(primaryPrice?.stripePriceId || (primaryPrice && props.onSelectTier))
+                  const showUnavailable = !isCurrent && !isFreeTier && !canPurchase
+                  const loadingKey = primaryPrice?.stripePriceId || tier.planKey
+
+                  return h(
+                    'article',
+                    {
+                      key: tier.planKey,
+                      'aria-current': isCurrent ? 'true' : undefined,
+                      'data-mol-id': `tier-card-${tier.planKey}`,
+                      'data-current': isCurrent ? 'true' : undefined,
+                      class: cm.cn(
+                        cm.borderAll,
+                        cm.cornerRadius('md'),
+                        cm.sp('p', 3),
+                        cm.stack(2),
+                        isCurrent ? cm.borderColor('primary') : undefined,
+                      ),
+                    },
+                    [
+                      h(Flex, { align: 'center', justify: 'between', gap: 'sm' }, () => [
+                        h(Flex, { align: 'center', gap: 'xs' }, () => [
+                          h('h4', { class: cm.cn(cm.textSize('sm'), cm.fontWeight('semibold')) }, [
+                            tier.name,
+                          ]),
+                          isCurrent
+                            ? h(
+                                Badge,
+                                { color: 'primary', size: 'sm', 'data-mol-id': 'tier-current' },
+                                () => [
+                                  t('settings.billing.current', undefined, {
+                                    defaultValue: 'Current',
+                                  }),
+                                ],
+                              )
+                            : null,
+                        ]),
+                        primaryPrice?.priceLabel
+                          ? h(
+                              'span',
+                              { class: cm.cn(cm.textSize('sm'), cm.fontWeight('semibold')) },
+                              [primaryPrice.priceLabel],
+                            )
+                          : null,
                       ]),
-                      h('p', { class: cm.cn(cm.textSize('xs'), cm.textMuted) }, [price.priceLabel]),
+                      tier.description
+                        ? h('p', { class: cm.cn(cm.textSize('xs'), cm.textMuted) }, [
+                            tier.description,
+                          ])
+                        : null,
+                      tier.features && tier.features.length > 0
+                        ? h(
+                            'ul',
+                            { class: cm.stack(1) },
+                            tier.features.map((feature) =>
+                              h('li', { key: feature }, [
+                                h('span', { class: cm.cn(cm.textSize('xs'), cm.textMuted) }, [
+                                  feature,
+                                ]),
+                              ]),
+                            ),
+                          )
+                        : null,
+                      tier.statusNote
+                        ? h('p', { class: cm.cn(cm.textSize('xs'), cm.textMuted) }, [
+                            tier.statusNote,
+                          ])
+                        : null,
+                      canDowngrade
+                        ? h(
+                            Button,
+                            {
+                              variant: 'outline',
+                              size: 'sm',
+                              fullWidth: true,
+                              onClick: () => void handleCancelSubscription(),
+                              'data-mol-id': `tier-action-${tier.planKey}`,
+                            },
+                            () => [
+                              tier.actionLabel ??
+                                t('settings.billing.downgrade', undefined, {
+                                  defaultValue: 'Downgrade',
+                                }),
+                            ],
+                          )
+                        : canRenew && primaryPrice
+                          ? h(
+                              Button,
+                              {
+                                size: 'sm',
+                                fullWidth: true,
+                                loading: upgradeLoading.value === loadingKey,
+                                onClick: () =>
+                                  void handleStartCheckout(
+                                    primaryPrice.stripePriceId ?? '',
+                                    tier,
+                                    primaryPrice,
+                                  ),
+                                'data-mol-id': `tier-action-${tier.planKey}`,
+                              },
+                              () => [
+                                tier.actionLabel ??
+                                  t('settings.billing.renew', undefined, { defaultValue: 'Renew' }),
+                              ],
+                            )
+                          : canPurchase && primaryPrice
+                            ? h(
+                                Button,
+                                {
+                                  size: 'sm',
+                                  fullWidth: true,
+                                  loading: upgradeLoading.value === loadingKey,
+                                  onClick: () =>
+                                    void handleStartCheckout(
+                                      primaryPrice.stripePriceId ?? '',
+                                      tier,
+                                      primaryPrice,
+                                    ),
+                                  'data-mol-id': `tier-action-${tier.planKey}`,
+                                },
+                                () => [
+                                  tier.actionLabel ??
+                                    t('settings.billing.subscribe', undefined, {
+                                      defaultValue: 'Subscribe',
+                                    }),
+                                ],
+                              )
+                            : showUnavailable
+                              ? h(
+                                  Button,
+                                  {
+                                    variant: 'outline',
+                                    size: 'sm',
+                                    fullWidth: true,
+                                    disabled: true,
+                                    'data-mol-id': `tier-action-${tier.planKey}`,
+                                  },
+                                  () => [
+                                    tier.actionLabel ??
+                                      t('settings.billing.unavailable', undefined, {
+                                        defaultValue: 'Unavailable',
+                                      }),
+                                  ],
+                                )
+                              : null,
+                    ],
+                  )
+                }),
+              )
+            : null,
+          props.layout !== 'summary' && upgradeError.value
+            ? h(Alert, { status: 'error', className: cm.sp('mt', 3) }, () => [upgradeError.value])
+            : null,
+          cancelError.value
+            ? h(Alert, { status: 'error', className: cm.sp('mt', 3) }, () => [cancelError.value])
+            : null,
+          ...toChildArray(slots.default ? slots.default() : props.children),
+        ],
+      )
+
+      if (props.layout !== 'summary') return [section]
+
+      return [
+        section,
+        h(
+          Modal,
+          {
+            open: showUpgrade.value,
+            onClose: () => (showUpgrade.value = false),
+            title: t('settings.billing.upgradeTitle', undefined, {
+              defaultValue: 'Upgrade your plan',
+            }),
+          },
+          {
+            default: () => [
+              upgradeError.value
+                ? h(Alert, { status: 'error', className: cm.sp('mb', 4) }, () => [
+                    upgradeError.value,
+                  ])
+                : null,
+              h(
+                'ul',
+                { class: cm.stack(3) },
+                forSale().map(({ tier, price, priceId }) =>
+                  h('li', { key: `${tier.planKey}-${priceId}`, class: cm.sp('p', 4) }, [
+                    h(Flex, { align: 'center', justify: 'between' }, () => [
+                      h('div', [
+                        h('p', { class: cm.fontWeight('semibold') }, [
+                          `${tier.name} (${price.interval})`,
+                        ]),
+                        h('p', { class: cm.cn(cm.textSize('xs'), cm.textMuted) }, [
+                          price.priceLabel,
+                        ]),
+                      ]),
+                      h(
+                        Button,
+                        {
+                          size: 'sm',
+                          loading: upgradeLoading.value === priceId,
+                          onClick: () => void handleStartCheckout(priceId, tier, price),
+                        },
+                        () => [
+                          t('settings.billing.subscribe', undefined, {
+                            defaultValue: 'Subscribe',
+                          }),
+                        ],
+                      ),
                     ]),
-                    h(
-                      Button,
-                      {
-                        size: 'sm',
-                        loading: upgradeLoading.value === priceId,
-                        onClick: () => void handleStartCheckout(priceId),
-                      },
-                      () => [
-                        t('settings.billing.subscribe', undefined, {
-                          defaultValue: 'Subscribe',
-                        }),
-                      ],
-                    ),
                   ]),
-                ]),
+                ),
               ),
-            ),
-          ],
-        },
-      ),
-    ]
+            ],
+          },
+        ),
+      ]
+    }
   },
 })

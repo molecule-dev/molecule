@@ -30,15 +30,41 @@ import type { UserProfile } from '@molecule/app-auth'
 import { serverErrorMessage } from '@molecule/app-http'
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
-import { Alert, Button, Flex, Input, Modal } from '@molecule/app-ui-angular'
+import { Alert, Button, Checkbox, Flex, Input, Modal } from '@molecule/app-ui-angular'
 
-import type { AuthSectionProps } from './types.js'
+import type {
+  AuthSectionProps,
+  ChangePasswordInput,
+  TwoFactorResult,
+  TwoFactorSetup,
+} from './types.js'
 
-/** The two-factor enrollment data `POST /users/:id/verify-two-factor` returns. */
-export interface TwoFactorSetup {
-  QRImageUrl?: string
-  keyUrl?: string
-  secret?: string
+export type { ChangePasswordInput, TwoFactorResult, TwoFactorSetup } from './types.js'
+
+/**
+ * Downloads plain text to the user's device when running in a browser DOM.
+ * @param filename - Suggested filename for the downloaded text file.
+ * @param content - UTF-8 text content to download.
+ */
+function triggerTextDownload(filename: string, content: string): void {
+  const dom = (
+    globalThis as {
+      document?: {
+        createElement: (tag: string) => { href: string; download: string; click: () => void }
+      }
+    }
+  ).document
+  if (!dom || typeof URL === 'undefined' || !URL.createObjectURL) return
+  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  try {
+    const a = dom.createElement('a')
+    a.href = url
+    a.download = filename
+    a.click()
+  } finally {
+    URL.revokeObjectURL(url)
+  }
 }
 
 /**
@@ -71,8 +97,21 @@ export interface TwoFactorSetup {
   selector: 'mol-auth-section',
   standalone: true,
   hostDirectives: [MolPlacement],
-  imports: [Alert, Button, Flex, Input, Modal],
-  inputs: ['className', 'requirePasswordForTwoFactor', 'onTwoFactorEnabled'],
+  imports: [Alert, Button, Checkbox, Flex, Input, Modal],
+  inputs: [
+    'className',
+    'twoFactorEnabled',
+    'requirePasswordForTwoFactor',
+    'requirePasswordForTwoFactorSetup',
+    'requireRecoveryAck',
+    'recoveryCodesFilename',
+    'requireTwoFactorOnPasswordChange',
+    'onChangePassword',
+    'onTwoFactorSetup',
+    'onTwoFactorEnable',
+    'onTwoFactorDisable',
+    'onTwoFactorEnabled',
+  ],
   // prettier-ignore
   template: `@if (showSection()) {<section [class]="cm.cn(className)">
       <h3 [class]="cm.cn(cm.sectionHeading, cm.sp('mb', 3))">
@@ -89,8 +128,8 @@ export interface TwoFactorSetup {
         </button>
         @if (showTwoFactor()) {
         <div mol-flex [align]="'center'" [justify]="'between'">
-          <span [class]="cm.textSize('sm')">{{ t('settings.twoFactor', undefined, { defaultValue: 'Two-factor authentication' }) }}@if (twoFactorEnabled()) {<span [class]="cm.cn(cm.textSize('xs'), cm.textSubtle, cm.sp('ml', 2))">{{ t('settings.twoFactorOn', undefined, { defaultValue: 'On' }) }}</span>}</span>
-          @if (twoFactorEnabled()) {
+          <span [class]="cm.textSize('sm')">{{ t('settings.twoFactor', undefined, { defaultValue: 'Two-factor authentication' }) }}@if (isTwoFactorEnabled()) {<span [class]="cm.cn(cm.textSize('xs'), cm.textSubtle, cm.sp('ml', 2))">{{ t('settings.twoFactorOn', undefined, { defaultValue: 'On' }) }}</span>}</span>
+          @if (isTwoFactorEnabled()) {
             <button
               mol-button
               [variant]="'outline'"
@@ -123,7 +162,7 @@ export interface TwoFactorSetup {
         t('settings.changePasswordModal.title', undefined, { defaultValue: 'Change Password' })
       "
     >
-      @if (pwError(); as changeError) {
+      @if (passwordErrorMessage(); as changeError) {
         <div mol-alert [status]="'error'" [className]="cm.sp('mb', 4)">{{ changeError }}</div>
       }
       <form [class]="cm.stack(4)" (submit)="submitPassword($event)">
@@ -159,8 +198,23 @@ export interface TwoFactorSetup {
             (change)="newPassword.set($any($event.target).value)"
           ></div>
         </div>
-        <button mol-button type="submit" [fullWidth]="true" [loading]="pwStatus() === 'pending'">
-          @if (pwStatus() === 'pending') {
+        @if (needsTwoFactorOnPasswordChange()) {
+          <div>
+            <div
+              mol-input
+              [id]="'password-two-factor-code'"
+              [label]="t('settings.twoFactorCode', undefined, { defaultValue: 'Authentication code' })"
+              type="text"
+              autocomplete="one-time-code"
+              [required]="true"
+              [value]="pwTwoFactorCode()"
+              (change)="pwTwoFactorCode.set($any($event.target).value)"
+              data-mol-id="password-two-factor-code"
+            ></div>
+          </div>
+        }
+        <button mol-button type="submit" [fullWidth]="true" [loading]="passwordBusy()">
+          @if (passwordBusy()) {
             {{
               t('settings.changePasswordModal.changing', undefined, { defaultValue: 'Changing...' })
             }}
@@ -174,6 +228,26 @@ export interface TwoFactorSetup {
     <mol-modal [open]="tfModal() !== null" (close)="closeTf()" [title]="tfTitle()">
       @if (tfError(); as tfFailure) {
         <div mol-alert [status]="'error'" [className]="cm.sp('mb', 4)">{{ tfFailure }}</div>
+      }
+      @if (tfModal() === 'enable' && requirePasswordForTwoFactorSetup && !tfSetup()) {
+        <form [class]="cm.stack(4)" (submit)="submitSetupPassword($event)">
+          <div>
+            <div
+              mol-input
+              [id]="'tf-setup-password'"
+              [label]="t('settings.twoFactorPassword', undefined, { defaultValue: 'Current password' })"
+              type="password"
+              autocomplete="current-password"
+              [required]="true"
+              [value]="tfPassword()"
+              (change)="tfPassword.set($any($event.target).value)"
+              data-mol-id="two-factor-setup-password"
+            ></div>
+          </div>
+          <button mol-button type="submit" [fullWidth]="true" [loading]="tfLoading()">
+            {{ t('settings.continue', undefined, { defaultValue: 'Continue' }) }}
+          </button>
+        </form>
       }
       @if (tfModal() === 'enable' && tfSetup()?.QRImageUrl) {
         <div [class]="cm.cn(cm.stack(3), cm.sp('mb', 4))">
@@ -211,11 +285,61 @@ export interface TwoFactorSetup {
               <li><code [class]="cm.textSize('sm')">{{ code }}</code></li>
             }
           </ul>
+          @if (requireRecoveryAck) {
+            <div mol-flex [align]="'center'" [gap]="'sm'" [wrap]="'wrap'">
+              <button
+                mol-button
+                type="button"
+                [variant]="'outline'"
+                [size]="'sm'"
+                data-mol-id="two-factor-recovery-copy"
+                (click)="copyRecoveryCodes()"
+              >
+                @if (recoveryCopied()) {
+                  {{ t('settings.copied', undefined, { defaultValue: 'Copied' }) }}
+                } @else {
+                  {{ t('settings.copyCodes', undefined, { defaultValue: 'Copy codes' }) }}
+                }
+              </button>
+              <button
+                mol-button
+                type="button"
+                [variant]="'outline'"
+                [size]="'sm'"
+                data-mol-id="two-factor-recovery-download"
+                (click)="downloadRecoveryCodes()"
+              >
+                {{ t('settings.downloadCodes', undefined, { defaultValue: 'Download' }) }}
+              </button>
+            </div>
+            <div
+              mol-checkbox
+              [id]="'two-factor-recovery-ack'"
+              [checked]="recoveryAcked()"
+              (checkedChange)="onRecoveryAckChange($event)"
+              [label]="t('settings.twoFactorRecoveryAck', undefined, { defaultValue: 'I have saved these recovery codes in a safe place' })"
+              data-mol-id="two-factor-recovery-ack"
+            ></div>
+            @if (recoveryAckError()) {
+              <p
+                role="alert"
+                [class]="cm.cn(cm.textSize('xs'), cm.textError)"
+                data-mol-id="two-factor-recovery-ack-error"
+              >
+                {{
+                  t('settings.twoFactorRecoveryAckRequired', undefined, {
+                    defaultValue:
+                      'Please confirm that you have saved your recovery codes before closing.',
+                  })
+                }}
+              </p>
+            }
+          }
           <button mol-button type="button" [fullWidth]="true" (click)="closeTf()" data-mol-id="two-factor-recovery-done">
             {{ t('settings.done', undefined, { defaultValue: 'Done' }) }}
           </button>
         </div>
-      } @else if (tfModal() === 'disable' || tfSetup()) {
+      } @else if (tfModal() === 'disable' || (tfModal() === 'enable' && tfSetup())) {
         <form [class]="cm.stack(4)" (submit)="submitTfForm($event)">
           <div>
             <div
@@ -271,8 +395,42 @@ export class AuthSection implements OnInit, AuthSectionProps {
    * The application's two-factor endpoint must enforce the password requirement.
    */
   requirePasswordForTwoFactor?: boolean = false
+  /** Require the current password before initiating two-factor setup. Defaults to false. */
+  requirePasswordForTwoFactorSetup?: boolean = false
+  /** Require checking an acknowledgment checkbox before closing the recovery-codes modal. */
+  requireRecoveryAck?: boolean = false
+  /** Filename used when downloading recovery codes. Defaults to `'recovery-codes.txt'`. */
+  recoveryCodesFilename?: string = 'recovery-codes.txt'
+  /** Require a two-factor code when changing password. Defaults to false. */
+  requireTwoFactorOnPasswordChange?: boolean | 'when-enabled' = false
+  /** Custom password-change handler replacing `useChangePassword().changePassword`. */
+  onChangePassword?: (input: ChangePasswordInput) => void | Promise<void>
+  /** Custom two-factor setup handler replacing `POST /api/users/:id/verify-two-factor { action: 'setup' }`. */
+  onTwoFactorSetup?: (input: { password?: string }) => Promise<TwoFactorSetup>
+  /** Custom two-factor enable handler replacing `POST /api/users/:id/verify-two-factor { action: 'enable' }`. */
+  onTwoFactorEnable?: (input: {
+    token: string
+    password?: string
+  }) => Promise<TwoFactorResult | void>
+  /** Custom two-factor disable handler replacing `POST /api/users/:id/verify-two-factor { action: 'disable' }`. */
+  onTwoFactorDisable?: (input: { token: string; password?: string }) => Promise<void>
   /** Called with the response body after two-factor authentication is enabled. */
   onTwoFactorEnabled?: (result: unknown) => void
+
+  private readonly controlledTwoFactorEnabled = signal<boolean | undefined>(undefined)
+
+  /** Optional controlled two-factor status; when omitted, reads `GET /api/users/me`. */
+  get twoFactorEnabled(): boolean | undefined {
+    return this.controlledTwoFactorEnabled()
+  }
+
+  /**
+   * Sets the controlled two-factor status.
+   * @param value - Controlled status, or undefined to read from `/api/users/me`.
+   */
+  set twoFactorEnabled(value: boolean | undefined) {
+    this.controlledTwoFactorEnabled.set(value)
+  }
 
   /**
    * Show the two-factor row. Set false when the API has no two-factor provider
@@ -305,9 +463,20 @@ export class AuthSection implements OnInit, AuthSectionProps {
   protected readonly currentPassword = signal('')
   /** The new-password field's value. */
   protected readonly newPassword = signal('')
+  /** The optional two-factor code for changing password. */
+  protected readonly pwTwoFactorCode = signal('')
+  /** Whether a custom/2FA password change request is running. */
+  protected readonly pwPending = signal(false)
+  /** Error surfaced by a custom/2FA password change request. */
+  protected readonly pwCustomError = signal('')
 
   /** Whether two-factor is enabled (read from `/users/me`). */
-  protected readonly twoFactorEnabled = signal(false)
+  private readonly fetchedTwoFactorEnabled = signal(false)
+  /** Effective two-factor status (controlled prop wins over fetched status). */
+  protected readonly isTwoFactorEnabled = computed(() => {
+    const controlled = this.controlledTwoFactorEnabled()
+    return controlled !== undefined ? controlled : this.fetchedTwoFactorEnabled()
+  })
   /** The open two-factor modal and its current step. */
   protected readonly tfModal = signal<null | 'enable' | 'disable' | 'recovery'>(null)
   /** The enrollment setup data (QR image + secret). */
@@ -318,6 +487,12 @@ export class AuthSection implements OnInit, AuthSectionProps {
   protected readonly tfPassword = signal('')
   /** The one-time recovery codes returned after enabling two-factor. */
   protected readonly tfRecoveryCodes = signal<string[]>([])
+  /** Whether the user acknowledged saving recovery codes. */
+  protected readonly recoveryAcked = signal(false)
+  /** Whether a blocked close attempt showed the acknowledgment error. */
+  protected readonly recoveryAckError = signal(false)
+  /** Whether recovery codes were copied to clipboard. */
+  protected readonly recoveryCopied = signal(false)
   /** Whether a two-factor request is running. */
   protected readonly tfLoading = signal(false)
   /** The two-factor modal's error message. */
@@ -345,11 +520,20 @@ export class AuthSection implements OnInit, AuthSectionProps {
     )
   })
 
+  /** Combined error text for the change-password modal. */
+  protected readonly passwordErrorMessage = computed((): string | null => {
+    const custom = this.pwCustomError()
+    return custom || this.pwError()
+  })
+
+  /** Combined loading state for the change-password modal. */
+  protected readonly passwordBusy = computed(
+    () => this.pwPending() || this.pwStatus() === 'pending',
+  )
+
   private readonly twoFactorRead = { cancelled: false }
 
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef)
-
-  /** The section (React's `<section>` root). */
 
   /** The bonded ClassMap (styling tokens resolve at render time). */
   protected readonly cm: UIClassMap = getClassMap()
@@ -361,6 +545,17 @@ export class AuthSection implements OnInit, AuthSectionProps {
   protected showSection(): boolean {
     const u = this.auth.user()
     return Boolean(u) && !u?.oauthServer
+  }
+
+  /**
+   * Whether the change-password modal requires a two-factor code.
+   * @returns True when a two-factor code input must be shown and submitted.
+   */
+  protected needsTwoFactorOnPasswordChange(): boolean {
+    return (
+      this.requireTwoFactorOnPasswordChange === true ||
+      (this.requireTwoFactorOnPasswordChange === 'when-enabled' && this.isTwoFactorEnabled())
+    )
   }
 
   /**
@@ -400,11 +595,19 @@ export class AuthSection implements OnInit, AuthSectionProps {
    * Reads the persisted 2FA status from `/users/me` on mount (React's mount
    * effect), once the inputs are set; status read is best-effort and defaults
    * to disabled. A result that lands after unmount is dropped like React's
-   * cancelled one. Without the two-factor row there is nothing to read.
+   * cancelled one. Without the two-factor row (or with a controlled
+   * `twoFactorEnabled` input) there is nothing to read.
    */
   ngOnInit(): void {
     const user = this.auth.user()
-    if (!this.showTwoFactor() || !user?.id || user.oauthServer) return
+    if (
+      !this.showTwoFactor() ||
+      this.controlledTwoFactorEnabled() !== undefined ||
+      !user?.id ||
+      user.oauthServer
+    ) {
+      return
+    }
     const read = this.twoFactorRead
     void this.http
       .get<{ props?: { twoFactorEnabled?: boolean }; twoFactorEnabled?: boolean }>('/api/users/me')
@@ -414,7 +617,7 @@ export class AuthSection implements OnInit, AuthSectionProps {
         const u = ((body as { props?: Record<string, unknown> }).props ?? body) as {
           twoFactorEnabled?: boolean
         }
-        this.twoFactorEnabled.set(Boolean(u?.twoFactorEnabled))
+        this.fetchedTwoFactorEnabled.set(Boolean(u?.twoFactorEnabled))
       })
       .catch((_error) => {
         /* status read is best-effort; defaults to disabled */
@@ -427,7 +630,9 @@ export class AuthSection implements OnInit, AuthSectionProps {
    */
   protected closePasswordModal(): void {
     this.showPasswordModal.set(false)
-    this.pw.reset()
+    this.pwTwoFactorCode.set('')
+    this.pwCustomError.set('')
+    this.pw.reset?.()
     this.pwVersion.update((version) => version + 1)
   }
 
@@ -443,20 +648,25 @@ export class AuthSection implements OnInit, AuthSectionProps {
   }
 
   /**
-   * Starts the two-factor enrollment (React's `startEnable`): fetches the QR
-   * setup and opens the enable modal.
+   * Requests two-factor setup data via `onTwoFactorSetup` or the default endpoint.
+   * @param password - Optional current password when setup is password-gated.
    */
-  protected async startEnable(): Promise<void> {
+  private async requestSetup(password?: string): Promise<void> {
     const userId = this.auth.user()?.id
-    if (!userId || this.tfLoading()) return
+    if (!userId) return
     this.tfError.set('')
     this.tfLoading.set(true)
-    this.tfModal.set('enable')
     try {
-      const res = await this.http.post<TwoFactorSetup>(`/api/users/${userId}/verify-two-factor`, {
-        action: 'setup',
-      })
-      const data = ((res as { data?: TwoFactorSetup }).data ?? res) as TwoFactorSetup
+      let data: TwoFactorSetup
+      if (this.onTwoFactorSetup) {
+        data = await this.onTwoFactorSetup(password ? { password } : {})
+      } else {
+        const res = await this.http.post<TwoFactorSetup>(`/api/users/${userId}/verify-two-factor`, {
+          action: 'setup',
+          ...(password ? { password } : {}),
+        })
+        data = ((res as { data?: TwoFactorSetup }).data ?? res) as TwoFactorSetup
+      }
       this.tfSetup.set(data)
     } catch (err) {
       this.tfError.set(
@@ -471,6 +681,33 @@ export class AuthSection implements OnInit, AuthSectionProps {
   }
 
   /**
+   * Starts the two-factor enrollment (React's `startEnable`): opens the enable
+   * modal and fetches the QR setup (or waits for the setup password when
+   * `requirePasswordForTwoFactorSetup` is enabled).
+   */
+  protected async startEnable(): Promise<void> {
+    const userId = this.auth.user()?.id
+    if (!userId || this.tfLoading()) return
+    this.tfError.set('')
+    this.tfSetup.set(null)
+    this.tfToken.set('')
+    this.tfPassword.set('')
+    this.tfModal.set('enable')
+    if (this.requirePasswordForTwoFactorSetup) return
+    await this.requestSetup()
+  }
+
+  /**
+   * Submits the password-gated two-factor setup form.
+   * @param event - The native submit event.
+   */
+  protected submitSetupPassword(event: Event): void {
+    event.preventDefault()
+    if (!this.tfPassword() || this.tfLoading()) return
+    void this.requestSetup(this.tfPassword())
+  }
+
+  /**
    * Submits the two-factor code (React's `submitTf`).
    * @param action - Whether the code enables or disables two-factor.
    */
@@ -478,18 +715,48 @@ export class AuthSection implements OnInit, AuthSectionProps {
     const userId = this.auth.user()?.id
     const token = this.tfToken()
     const password = this.tfPassword()
-    if (!userId || this.tfLoading() || !token || (this.requirePasswordForTwoFactor && !password))
+    if (!userId || this.tfLoading() || !token || (this.requirePasswordForTwoFactor && !password)) {
       return
+    }
     this.tfError.set('')
     this.tfLoading.set(true)
-    let result: unknown
+    let result: TwoFactorResult | undefined
     try {
-      const response = await this.http.post<unknown>(`/api/users/${userId}/verify-two-factor`, {
-        action,
-        token,
-        ...(this.requirePasswordForTwoFactor ? { password } : {}),
-      })
-      result = response.data
+      if (action === 'enable' && this.onTwoFactorEnable) {
+        result =
+          (await this.onTwoFactorEnable({
+            token,
+            ...(this.requirePasswordForTwoFactor ? { password } : {}),
+          })) ?? undefined
+      } else if (action === 'disable' && this.onTwoFactorDisable) {
+        await this.onTwoFactorDisable({
+          token,
+          ...(this.requirePasswordForTwoFactor ? { password } : {}),
+        })
+      } else {
+        const response = await this.http.post<TwoFactorResult>(
+          `/api/users/${userId}/verify-two-factor`,
+          {
+            action,
+            token,
+            ...(this.requirePasswordForTwoFactor ? { password } : {}),
+          },
+        )
+        result = response && 'data' in response ? response.data : response
+      }
+      this.fetchedTwoFactorEnabled.set(action === 'enable')
+      this.resetTfState()
+      if (action === 'enable' && Array.isArray(result?.recoveryCodes)) {
+        const codes = [
+          ...new Set(
+            result.recoveryCodes.filter((code): code is string => typeof code === 'string'),
+          ),
+        ]
+        if (codes.length) {
+          this.tfRecoveryCodes.set(codes)
+          this.tfModal.set('recovery')
+        }
+      }
     } catch (err) {
       this.tfError.set(
         serverErrorMessage(err) ??
@@ -499,25 +766,7 @@ export class AuthSection implements OnInit, AuthSectionProps {
     } finally {
       this.tfLoading.set(false)
     }
-    this.twoFactorEnabled.set(action === 'enable')
-    this.closeTf()
-    if (action === 'enable') {
-      if (
-        result &&
-        typeof result === 'object' &&
-        'recoveryCodes' in result &&
-        Array.isArray(result.recoveryCodes)
-      ) {
-        const codes = result.recoveryCodes.filter(
-          (code): code is string => typeof code === 'string',
-        )
-        if (codes.length) {
-          this.tfRecoveryCodes.set(codes)
-          this.tfModal.set('recovery')
-        }
-      }
-      this.onTwoFactorEnabled?.(result)
-    }
+    if (action === 'enable') this.onTwoFactorEnabled?.(result)
   }
 
   /**
@@ -530,16 +779,57 @@ export class AuthSection implements OnInit, AuthSectionProps {
     if (action === 'enable' || action === 'disable') void this.submitTf(action)
   }
 
-  /**
-   * Closes the two-factor modal (React's `closeTf`).
-   */
-  protected closeTf(): void {
+  /** Clears all two-factor modal state unconditionally. */
+  private resetTfState(): void {
     this.tfModal.set(null)
     this.tfSetup.set(null)
     this.tfToken.set('')
     this.tfPassword.set('')
     this.tfRecoveryCodes.set([])
+    this.recoveryAcked.set(false)
+    this.recoveryAckError.set(false)
+    this.recoveryCopied.set(false)
     this.tfError.set('')
+  }
+
+  /**
+   * Closes the two-factor modal (React's `closeTf`). Blocks closing the
+   * recovery-codes step when `requireRecoveryAck` is set and unchecked.
+   */
+  protected closeTf(): void {
+    if (this.tfModal() === 'recovery' && this.requireRecoveryAck && !this.recoveryAcked()) {
+      this.recoveryAckError.set(true)
+      return
+    }
+    this.resetTfState()
+  }
+
+  /** Copies recovery codes to the clipboard when available. */
+  protected copyRecoveryCodes(): void {
+    const text = this.tfRecoveryCodes().join('\n')
+    void navigator.clipboard
+      ?.writeText(text)
+      .then(() => this.recoveryCopied.set(true))
+      .catch((_err) => {
+        // Clipboard unavailable in restricted context.
+      })
+  }
+
+  /** Triggers a plain-text download of the recovery codes. */
+  protected downloadRecoveryCodes(): void {
+    triggerTextDownload(
+      this.recoveryCodesFilename ?? 'recovery-codes.txt',
+      `${this.tfRecoveryCodes().join('\n')}\n`,
+    )
+  }
+
+  /**
+   * Updates the recovery-code acknowledgment checkbox state.
+   * @param checked - Whether the checkbox is checked.
+   */
+  protected onRecoveryAckChange(checked: boolean): void {
+    this.recoveryAcked.set(checked)
+    if (checked) this.recoveryAckError.set(false)
   }
 
   /**
@@ -548,13 +838,54 @@ export class AuthSection implements OnInit, AuthSectionProps {
    */
   protected async submitPassword(event: Event): Promise<void> {
     event.preventDefault()
+    const code = this.pwTwoFactorCode().trim()
+    const needsCode = this.needsTwoFactorOnPasswordChange()
+    if (needsCode && !code) return
+    if (this.onChangePassword || needsCode) {
+      if (this.pwPending()) return
+      this.pwCustomError.set('')
+      this.pwPending.set(true)
+      try {
+        if (this.onChangePassword) {
+          await this.onChangePassword({
+            currentPassword: this.currentPassword(),
+            newPassword: this.newPassword(),
+            ...(needsCode ? { twoFactorCode: code } : {}),
+          })
+        } else {
+          await this.http.post('/api/auth/password/change', {
+            currentPassword: this.currentPassword(),
+            newPassword: this.newPassword(),
+            twoFactorCode: code,
+          })
+        }
+        this.showPasswordModal.set(false)
+        this.currentPassword.set('')
+        this.newPassword.set('')
+        this.pwTwoFactorCode.set('')
+        this.pwCustomError.set('')
+        this.pw.reset?.()
+        this.pwVersion.update((version) => version + 1)
+      } catch (err) {
+        this.pwCustomError.set(
+          serverErrorMessage(err) ??
+            this.t('settings.changePasswordModal.error', undefined, {
+              defaultValue: 'Failed to change password.',
+            }),
+        )
+      } finally {
+        this.pwPending.set(false)
+      }
+      return
+    }
     this.pwVersion.update((version) => version + 1)
     try {
       await this.pw.changePassword(this.currentPassword(), this.newPassword())
       this.showPasswordModal.set(false)
       this.currentPassword.set('')
       this.newPassword.set('')
-      this.pw.reset()
+      this.pwTwoFactorCode.set('')
+      this.pw.reset?.()
     } catch (_error) {
       // Error tracked in hook state — useChangePassword surfaces it via `error`.
     } finally {

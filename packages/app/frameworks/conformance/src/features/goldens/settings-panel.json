@@ -11,13 +11,15 @@
   "SettingsPanelContext",
   "SettingsSection",
   "ThisDeviceSection",
+  "TiersUpgradeContext",
   "TiersUpgradeSection",
   "disablePushOnCurrentDevice",
   "enablePushOnCurrentDevice",
   "findCurrentDevice",
   "readCurrentDevicePushEnabled",
   "subscriptionFromToken",
-  "useSettingsPanelContext"
+  "useSettingsPanelContext",
+  "useTiersUpgrade"
  ],
  "values": {},
  "cases": {
@@ -1116,7 +1118,7 @@
     "snapshots": [
      "<section>\n<div class=\"c1e8176ab c42740ba6 c8c7220fe c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c445db9b9 c7f74399a ce823b5bf\">\nDevices\n</h3>\n</div>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li>\n<div class=\"c1e8176ab c42740ba6 c445db9b9 c937ba156 ca76eb0c4 ccae02ff2 cd9b20003\">\n<span>\nLaptop\n</span>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"device-revoke\" type=\"button\">\nSign out\n</button>\n</div>\n</li>\n<li>\n<div class=\"c1e8176ab c42740ba6 c445db9b9 c937ba156 ca76eb0c4 ccae02ff2 cd9b20003\">\n<span>\nPhone\n<span class=\"c3e193c79 c4647f690 c700a7fa3\">\nThis Device\n</span>\n</span>\n<svg aria-hidden=\"true\" class=\"c3e193c79\" fill=\"currentColor\" focusable=\"false\" height=\"16\" viewbox=\"0 0 16 16\" width=\"16\">\n<path d=\"M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z\">\n</path>\n</svg>\n</div>\n</li>\n</ul>\n</section>\n@route /",
      "<section>\n<div class=\"c1e8176ab c42740ba6 c8c7220fe c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c445db9b9 c7f74399a ce823b5bf\">\nDevices\n</h3>\n</div>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li>\n<div class=\"c1e8176ab c42740ba6 c445db9b9 c937ba156 ca76eb0c4 ccae02ff2 cd9b20003\">\n<span>\nLaptop\n</span>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" type=\"button\">\nCancel\n</button>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1e8176ab c1f523237 c2f011182 c42b7ac33 c45cfc6cf c47632ef5 c4b0fcccf c553b152a c7fa4cf55 c85d185d6 c8afefbb7 c8b197f7c c9773cd2b c9866e6d5 cc06b624c ccbae0bb0 cd6fe318b cee061da5 cf0915c40 cf204def4 cf9a2eaba\" data-mol-id=\"device-revoke-confirm\" type=\"button\">\nSign out\n</button>\n</div>\n</div>\n<p class=\"c4647f690 c99fc28ae ce823b5bf\">\nThis device's access will be revoked shortly. Sign it out?\n</p>\n</li>\n<li>\n<div class=\"c1e8176ab c42740ba6 c445db9b9 c937ba156 ca76eb0c4 ccae02ff2 cd9b20003\">\n<span>\nPhone\n<span class=\"c3e193c79 c4647f690 c700a7fa3\">\nThis Device\n</span>\n</span>\n<svg aria-hidden=\"true\" class=\"c3e193c79\" fill=\"currentColor\" focusable=\"false\" height=\"16\" viewbox=\"0 0 16 16\" width=\"16\">\n<path d=\"M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z\">\n</path>\n</svg>\n</div>\n</li>\n</ul>\n</section>\n@route /",
-     "<section>\n<div class=\"c1e8176ab c42740ba6 c8c7220fe c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c445db9b9 c7f74399a ce823b5bf\">\nDevices\n</h3>\n</div>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li>\n<div class=\"c1e8176ab c42740ba6 c445db9b9 c937ba156 ca76eb0c4 ccae02ff2 cd9b20003\">\n<span>\nLaptop\n</span>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" type=\"button\">\nCancel\n</button>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1e8176ab c1f523237 c2f011182 c42b7ac33 c45cfc6cf c47632ef5 c4b0fcccf c553b152a c7fa4cf55 c85d185d6 c8afefbb7 c8b197f7c c9773cd2b c9866e6d5 cc06b624c ccbae0bb0 cd6fe318b cee061da5 cf0915c40 cf204def4 cf9a2eaba\" data-mol-id=\"device-revoke-confirm\" type=\"button\">\nSign out\n</button>\n</div>\n</div>\n<p class=\"c4647f690 c99fc28ae ce823b5bf\">\nThis device's access will be revoked shortly. Sign it out?\n</p>\n</li>\n<li>\n<div class=\"c1e8176ab c42740ba6 c445db9b9 c937ba156 ca76eb0c4 ccae02ff2 cd9b20003\">\n<span>\nPhone\n<span class=\"c3e193c79 c4647f690 c700a7fa3\">\nThis Device\n</span>\n</span>\n<svg aria-hidden=\"true\" class=\"c3e193c79\" fill=\"currentColor\" focusable=\"false\" height=\"16\" viewbox=\"0 0 16 16\" width=\"16\">\n<path d=\"M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z\">\n</path>\n</svg>\n</div>\n</li>\n</ul>\n</section>\n@route /"
+     "<section>\n<div class=\"c1e8176ab c42740ba6 c8c7220fe c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<h3 class=\"c445db9b9 c7f74399a ce823b5bf\">\nDevices\n</h3>\n</div>\n<ul class=\"c2cbb8333 c9566e21c cbaac6b89 ccae02ff2\">\n<li>\n<div class=\"c1e8176ab c42740ba6 c445db9b9 c937ba156 ca76eb0c4 ccae02ff2 cd9b20003\">\n<span>\nLaptop\n</span>\n<div class=\"c1e8176ab c42740ba6 c9566e21c cc2d72006 ccae02ff2 cd9b20003\">\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" type=\"button\">\nCancel\n</button>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1e8176ab c1f523237 c2f011182 c42b7ac33 c45cfc6cf c47632ef5 c4b0fcccf c553b152a c7fa4cf55 c85d185d6 c8afefbb7 c8b197f7c c9773cd2b c9866e6d5 cc06b624c ccbae0bb0 cd6fe318b cee061da5 cf0915c40 cf204def4 cf9a2eaba\" data-mol-id=\"device-revoke-confirm\" type=\"button\">\nSign out\n</button>\n</div>\n</div>\n<p class=\"c4647f690 c99fc28ae ce823b5bf\">\nThis device's access will be revoked shortly. Sign it out?\n</p>\n<p class=\"c4647f690 c99fc28ae cab1062ad\" role=\"alert\">\nCould not revoke device.\n</p>\n</li>\n<li>\n<div class=\"c1e8176ab c42740ba6 c445db9b9 c937ba156 ca76eb0c4 ccae02ff2 cd9b20003\">\n<span>\nPhone\n<span class=\"c3e193c79 c4647f690 c700a7fa3\">\nThis Device\n</span>\n</span>\n<svg aria-hidden=\"true\" class=\"c3e193c79\" fill=\"currentColor\" focusable=\"false\" height=\"16\" viewbox=\"0 0 16 16\" width=\"16\">\n<path d=\"M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z\">\n</path>\n</svg>\n</div>\n</li>\n</ul>\n</section>\n@route /"
     ],
     "calls": [
      {
@@ -2333,6 +2335,22 @@
         "url": "/api/billing/checkout"
        }
       ]
+     },
+     {
+      "name": "http.get",
+      "args": [
+       {
+        "url": "/api/billing/status"
+       }
+      ]
+     },
+     {
+      "name": "http.get",
+      "args": [
+       {
+        "url": "/api/billing/tiers"
+       }
+      ]
      }
     ]
    },
@@ -2651,6 +2669,78 @@
      }
     ]
    },
+   "cards layout renders inline tier cards with current badge and features": {
+    "snapshots": [
+     "<section>\n<h3 class=\"c445db9b9 c7f74399a c8c7220fe ce823b5bf\">\nBilling\n</h3>\n<div class=\"c2cbb8333 c9666e3af cbaac6b89 ccae02ff2\" data-mol-id=\"tier-cards\">\n<article class=\"c0e0dac04 c1af9479c c1f523237 c2cbb8333 c9566e21c c9cd623cf cbaac6b89 ccae02ff2\" data-mol-id=\"tier-card-free\">\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<h4 class=\"c445db9b9 c7f74399a\">\nFree\n</h4>\n</div>\n</div>\n<ul class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2\">\n<li>\n<span class=\"c4647f690 ce823b5bf\">\n10 sends/day\n</span>\n</li>\n</ul>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cbf033fe8 cc06b624c cca4f1386 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"tier-action-free\" type=\"button\">\nDowngrade\n</button>\n</article>\n<article aria-current=\"true\" class=\"c0e0dac04 c1af9479c c1f523237 c2cbb8333 c9566e21c c9cd623cf cb33f6c80 cbaac6b89 ccae02ff2\" data-current=\"true\" data-mol-id=\"tier-card-pro\">\n<div class=\"c1e8176ab c42740ba6 c937ba156 c9566e21c ccae02ff2 cd9b20003\">\n<div class=\"c1e8176ab c42740ba6 c9866e6d5 cc2d72006 ccae02ff2 cd9b20003\">\n<h4 class=\"c445db9b9 c7f74399a\">\nPro\n</h4>\n<span class=\"c046696ca c1e8176ab c1f523237 c40e4ac98 c45cfc6cf c4647f690 c7552104c c7d370ab9 c7f6faa75 c7f74399a c9052b18c c92985a9a cc06b624c cd037ccc6 cdccefb20\" data-mol-id=\"tier-current\">\nCurrent\n</span>\n</div>\n<span class=\"c445db9b9 c7f74399a\">\n$9\n</span>\n</div>\n<ul class=\"c2cbb8333 c9866e6d5 cbaac6b89 ccae02ff2\">\n<li>\n<span class=\"c4647f690 ce823b5bf\">\nUnlimited sends\n</span>\n</li>\n</ul>\n<p class=\"c4647f690 ce823b5bf\">\nExpires Dec 31\n</p>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cbf033fe8 cc06b624c cca4f1386 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" data-mol-id=\"tier-action-pro\" type=\"button\">\nRenew\n</button>\n</article>\n</div>\n</section>\n@route /"
+    ],
+    "calls": [
+     {
+      "name": "logger.debug",
+      "args": [
+       "i18n",
+       "Locale changed",
+       "en"
+      ]
+     }
+    ]
+   },
+   "custom layout exposes cancelSubscription through useTiersUpgrade": {
+    "snapshots": [
+     "<section>\n<h3 class=\"c445db9b9 c7f74399a c8c7220fe ce823b5bf\">\nBilling\n</h3>\n<button data-parity-probe=\"cancel via tiers context\" type=\"button\">\ncancel via tiers context\n</button>\n</section>\n@route /",
+     "<section>\n<h3 class=\"c445db9b9 c7f74399a c8c7220fe ce823b5bf\">\nBilling\n</h3>\n<button data-parity-probe=\"cancel via tiers context\" type=\"button\">\ncancel via tiers context\n</button>\n</section>\n@route /"
+    ],
+    "calls": [
+     {
+      "name": "logger.debug",
+      "args": [
+       "i18n",
+       "Locale changed",
+       "en"
+      ]
+     },
+     {
+      "name": "http.get",
+      "args": [
+       {
+        "url": "/api/billing/status"
+       }
+      ]
+     },
+     {
+      "name": "http.get",
+      "args": [
+       {
+        "url": "/api/billing/tiers"
+       }
+      ]
+     },
+     {
+      "name": "http.post",
+      "args": [
+       {
+        "data": {},
+        "url": "/api/billing/cancel"
+       }
+      ]
+     },
+     {
+      "name": "http.get",
+      "args": [
+       {
+        "url": "/api/billing/status"
+       }
+      ]
+     },
+     {
+      "name": "http.get",
+      "args": [
+       {
+        "url": "/api/billing/tiers"
+       }
+      ]
+     }
+    ]
+   },
    "free plan loads tiers and opens the upgrade modal, then a locale switch": {
     "snapshots": [
      "<section>\n<h3 class=\"c445db9b9 c7f74399a c8c7220fe ce823b5bf\">\nBilling\n</h3>\n<div class=\"c1e8176ab c42740ba6 c937ba156 ccae02ff2 cd9b20003\">\n<span class=\"c445db9b9\">\nPlan: \n<strong>\nFree\n</strong>\n</span>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c47632ef5 c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40 cf9a2eaba\" type=\"button\">\nUpgrade\n</button>\n</div>\n</section>\n@route /",
@@ -2688,6 +2778,66 @@
        "i18n",
        "Locale changed",
        "en-XA"
+      ]
+     }
+    ]
+   },
+   "custom layout exposes cancelSubscription through useTiersUpgrade, then children emptied and refilled": {
+    "snapshots": [
+     "<section>\n<h3 class=\"c445db9b9 c7f74399a c8c7220fe ce823b5bf\">\nBilling\n</h3>\n<button data-parity-probe=\"cancel via tiers context\" type=\"button\">\ncancel via tiers context\n</button>\n</section>\n@route /",
+     "<section>\n<h3 class=\"c445db9b9 c7f74399a c8c7220fe ce823b5bf\">\nBilling\n</h3>\n<button data-parity-probe=\"cancel via tiers context\" type=\"button\">\ncancel via tiers context\n</button>\n</section>\n@route /",
+     "<section>\n<h3 class=\"c445db9b9 c7f74399a c8c7220fe ce823b5bf\">\nBilling\n</h3>\n</section>\n@route /",
+     "<section>\n<h3 class=\"c445db9b9 c7f74399a c8c7220fe ce823b5bf\">\nBilling\n</h3>\n</section>\n@route /",
+     "<section>\n<h3 class=\"c445db9b9 c7f74399a c8c7220fe ce823b5bf\">\nBilling\n</h3>\n<button data-parity-probe=\"cancel via tiers context\" type=\"button\">\ncancel via tiers context\n</button>\n</section>\n@route /"
+    ],
+    "calls": [
+     {
+      "name": "logger.debug",
+      "args": [
+       "i18n",
+       "Locale changed",
+       "en"
+      ]
+     },
+     {
+      "name": "http.get",
+      "args": [
+       {
+        "url": "/api/billing/status"
+       }
+      ]
+     },
+     {
+      "name": "http.get",
+      "args": [
+       {
+        "url": "/api/billing/tiers"
+       }
+      ]
+     },
+     {
+      "name": "http.post",
+      "args": [
+       {
+        "data": {},
+        "url": "/api/billing/cancel"
+       }
+      ]
+     },
+     {
+      "name": "http.get",
+      "args": [
+       {
+        "url": "/api/billing/status"
+       }
+      ]
+     },
+     {
+      "name": "http.get",
+      "args": [
+       {
+        "url": "/api/billing/tiers"
+       }
       ]
      }
     ]
