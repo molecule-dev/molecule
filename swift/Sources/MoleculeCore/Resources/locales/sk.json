@@ -2503,6 +2503,11 @@
     "progressRings.summary": "Prstence postupu ({{count}} prstencov)",
     "progressRings.ring": "Prstenec {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Osviežujúce…",
+    "pullToRefresh.release": "Uvoľnite pre obnovenie",
+    "pullToRefresh.pull": "Potiahnutím obnovíte"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push oznámenia nie sú podporované",
     "push.error.permissionNotGranted": "Oprávnenie pre oznámenia nebolo udelené",
@@ -2686,7 +2691,37 @@
     "settings.twoFactorUnavailable": "Dvojfaktorové overenie nie je pre túto aplikáciu k dispozícii.",
     "settings.twoFactorVerify": "Overiť a povoliť",
     "settings.revokeDeviceWarning": "Prístup tohto zariadenia bude čoskoro zrušený. Odhlásiť ho?",
-    "settings.signOutDevice": "Odhlásiť sa"
+    "settings.signOutDevice": "Odhlásiť sa",
+    "settings.done": "Hotovo",
+    "settings.failedToLogout": "Odhlásenie zlyhalo.",
+    "settings.twoFactorPassword": "Aktuálne heslo",
+    "settings.twoFactorRecoveryCodes": "Tieto kódy na obnovenie si uložte na bezpečné miesto. Každý kód je možné použiť raz.",
+    "settings.twoFactorRecoveryCodesTitle": "Kódy na obnovenie",
+    "settings.billing.current": "Aktuálny",
+    "settings.billing.downgrade": "Znížiť verziu",
+    "settings.billing.renew": "Obnoviť",
+    "settings.billing.unavailable": "Nedostupné",
+    "settings.confirm": "Potvrdiť",
+    "settings.continue": "Pokračovať",
+    "settings.copied": "Skopírované",
+    "settings.copyCodes": "Kopírovať kódy",
+    "settings.deleteAccountModal.confirmLabel": "Pre potvrdenie zadajte {{value}}",
+    "settings.deleteAccountModal.confirmMismatch": "Potvrdzovací text sa nezhoduje.",
+    "settings.deviceName": "Názov zariadenia",
+    "settings.deviceRevoked": "Zariadenie bolo zrušené",
+    "settings.downloadCodes": "Stiahnuť",
+    "settings.fieldRequired": "{{field}} je povinné.",
+    "settings.invalidEmail": "Zadajte platnú e-mailovú adresu.",
+    "settings.reauthTitle": "Potvrďte svoju totožnosť",
+    "settings.renameDevice": "Premenovať",
+    "settings.renameDeviceFailed": "Zariadenie sa nepodarilo premenovať.",
+    "settings.renameDeviceTitle": "Premenovať zariadenie",
+    "settings.revokeDeviceFailed": "Zariadenie sa nepodarilo zrušiť.",
+    "settings.save": "Uložiť",
+    "settings.saved": "Uložené",
+    "settings.saving": "Ukladá sa...",
+    "settings.twoFactorRecoveryAck": "Tieto kódy na obnovenie som si uložil na bezpečnom mieste.",
+    "settings.twoFactorRecoveryAckRequired": "Pred zatvorením potvrďte, že ste si uložili kódy na obnovenie."
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Nie je nastavený poskytovateľ. Zavolajte `setProvider()` s implementáciou `ShareProvider` — Molecule preň neposkytuje žiadneho poskytovateľa; implementujte rozhranie vo vašom natívnom runtime prostredí a prepojte ho."

@@ -2509,6 +2509,11 @@
     "progressRings.summary": "Fáinní dul chun cinn ({{count}} fáinne)",
     "progressRings.ring": "Fáinne {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Ag athnuachan…",
+    "pullToRefresh.release": "Scaoil le hathnuachan",
+    "pullToRefresh.pull": "Tarraing chun athnuachan"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Níl fógraí brúigh tacaithe",
     "push.error.permissionNotGranted": "Níor deonaíodh cead fógra",
@@ -2692,7 +2697,37 @@
     "settings.twoFactorUnavailable": "Níl fíordheimhniú dhá fhachtóir ar fáil don aip seo.",
     "settings.twoFactorVerify": "Fíoraigh & cumasaigh",
     "settings.revokeDeviceWarning": "Cuirfear deireadh le rochtain an fheiste seo go luath. Ar mhaith leat é a shíniú amach?",
-    "settings.signOutDevice": "Sínigh amach"
+    "settings.signOutDevice": "Sínigh amach",
+    "settings.done": "Déanta",
+    "settings.failedToLogout": "Theip ar shíniú amach.",
+    "settings.twoFactorPassword": "Focal faire reatha",
+    "settings.twoFactorRecoveryCodes": "Sábháil na cóid aisghabhála seo in áit shábháilte. Is féidir gach cód a úsáid uair amháin.",
+    "settings.twoFactorRecoveryCodesTitle": "Cóid aisghabhála",
+    "settings.billing.current": "Reatha",
+    "settings.billing.downgrade": "Íosghrádú",
+    "settings.billing.renew": "Athnuachan",
+    "settings.billing.unavailable": "Gan a bheith ar fáil",
+    "settings.confirm": "Deimhnigh",
+    "settings.continue": "Lean ar aghaidh",
+    "settings.copied": "Cóipeáilte",
+    "settings.copyCodes": "Cóipeáil cóid",
+    "settings.deleteAccountModal.confirmLabel": "Clóscríobh {{value}} le deimhniú",
+    "settings.deleteAccountModal.confirmMismatch": "Ní hionann an téacs dearbhaithe.",
+    "settings.deviceName": "Ainm an ghléis",
+    "settings.deviceRevoked": "Gléas Cúlghairthe",
+    "settings.downloadCodes": "Íoslódáil",
+    "settings.fieldRequired": "Tá {{field}} riachtanach.",
+    "settings.invalidEmail": "Cuir isteach seoladh ríomhphoist bailí.",
+    "settings.reauthTitle": "Deimhnigh do chéannacht",
+    "settings.renameDevice": "Athainmnigh",
+    "settings.renameDeviceFailed": "Níorbh fhéidir an gléas a athainmniú.",
+    "settings.renameDeviceTitle": "Athainmnigh an gléas",
+    "settings.revokeDeviceFailed": "Níorbh fhéidir an gléas a chúlghairm.",
+    "settings.save": "Sábháil",
+    "settings.saved": "Sábháilte",
+    "settings.saving": "Ag sábháil...",
+    "settings.twoFactorRecoveryAck": "Tá na cóid aisghabhála seo sábháilte agam in áit shábháilte",
+    "settings.twoFactorRecoveryAckRequired": "Deimhnigh le do thoil go bhfuil do chóid aisghabhála sábháilte agat sula ndúnann tú."
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Níl aon soláthraí socraithe. Glaoigh ar `setProvider()` le cur i bhfeidhm `ShareProvider` — Ní sheolann Molecule aon soláthraí dó; cuir an comhéadan i bhfeidhm ar do rith-am dúchais agus ceangail é."

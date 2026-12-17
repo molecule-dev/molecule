@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Cincin kemajuan ({{count}} cincin)",
     "progressRings.ring": "Cincin {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Menyegarkan…",
+    "pullToRefresh.release": "Rilis untuk menyegarkan",
+    "pullToRefresh.pull": "Tarik untuk menyegarkan"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Notifikasi push tidak didukung",
     "push.error.permissionNotGranted": "Izin notifikasi tidak diberikan",
@@ -2683,7 +2688,37 @@
     "settings.twoFactorUnavailable": "Autentikasi dua faktor tidak tersedia untuk aplikasi ini.",
     "settings.twoFactorVerify": "Verifikasi & aktifkan",
     "settings.revokeDeviceWarning": "Akses perangkat ini akan segera dicabut. Keluar dari akun?",
-    "settings.signOutDevice": "Keluar"
+    "settings.signOutDevice": "Keluar",
+    "settings.done": "Selesai",
+    "settings.failedToLogout": "Gagal keluar.",
+    "settings.twoFactorPassword": "Kata sandi saat ini",
+    "settings.twoFactorRecoveryCodes": "Simpan kode pemulihan ini di tempat yang aman. Setiap kode hanya dapat digunakan sekali.",
+    "settings.twoFactorRecoveryCodesTitle": "Kode pemulihan",
+    "settings.billing.current": "Saat ini",
+    "settings.billing.downgrade": "Penurunan peringkat",
+    "settings.billing.renew": "Memperbarui",
+    "settings.billing.unavailable": "Tidak tersedia",
+    "settings.confirm": "Mengonfirmasi",
+    "settings.continue": "Melanjutkan",
+    "settings.copied": "Disalin",
+    "settings.copyCodes": "Salin kode",
+    "settings.deleteAccountModal.confirmLabel": "Ketik {{value}} untuk konfirmasi",
+    "settings.deleteAccountModal.confirmMismatch": "Teks konfirmasi tidak cocok.",
+    "settings.deviceName": "Nama perangkat",
+    "settings.deviceRevoked": "Perangkat Dicabut",
+    "settings.downloadCodes": "Unduh",
+    "settings.fieldRequired": "{{field}} wajib diisi.",
+    "settings.invalidEmail": "Masukkan alamat email yang valid.",
+    "settings.reauthTitle": "Konfirmasikan identitas Anda",
+    "settings.renameDevice": "Ganti nama",
+    "settings.renameDeviceFailed": "Tidak dapat mengganti nama perangkat.",
+    "settings.renameDeviceTitle": "Ganti nama perangkat",
+    "settings.revokeDeviceFailed": "Tidak dapat mencabut izin perangkat.",
+    "settings.save": "Menyimpan",
+    "settings.saved": "Tersimpan",
+    "settings.saving": "Penghematan...",
+    "settings.twoFactorRecoveryAck": "Saya telah menyimpan kode pemulihan ini di tempat yang aman.",
+    "settings.twoFactorRecoveryAckRequired": "Harap konfirmasi bahwa Anda telah menyimpan kode pemulihan Anda sebelum menutup aplikasi."
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Tidak ada penyedia yang ditetapkan. Panggil `setProvider()` dengan implementasi `ShareProvider` — Molecule tidak menyediakan penyedia untuk itu; implementasikan antarmuka pada runtime asli Anda dan ikatlah."

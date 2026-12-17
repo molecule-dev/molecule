@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Пръстени на напредъка ({{count}} пръстена)",
     "progressRings.ring": "Пръстен {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Освежаващо…",
+    "pullToRefresh.release": "Освободете за обновяване",
+    "pullToRefresh.pull": "Плъзнете, за да обновите"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Пуш известията не се поддържат",
     "push.error.permissionNotGranted": "Разрешението за известия не е предоставено",
@@ -2683,7 +2688,37 @@
     "settings.twoFactorUnavailable": "Двуфакторното удостоверяване не е налично за това приложение.",
     "settings.twoFactorVerify": "Проверка и активиране",
     "settings.revokeDeviceWarning": "Достъпът на това устройство ще бъде отнет скоро. Искате ли да излезете от него?",
-    "settings.signOutDevice": "Изход"
+    "settings.signOutDevice": "Изход",
+    "settings.done": "Готово",
+    "settings.failedToLogout": "Излизането не бе успешно.",
+    "settings.twoFactorPassword": "Текуща парола",
+    "settings.twoFactorRecoveryCodes": "Запазете тези кодове за възстановяване на сигурно място. Всеки код може да се използва веднъж.",
+    "settings.twoFactorRecoveryCodesTitle": "Кодове за възстановяване",
+    "settings.billing.current": "Текущ",
+    "settings.billing.downgrade": "Понижаване на версията",
+    "settings.billing.renew": "Подновяване",
+    "settings.billing.unavailable": "Не е налично",
+    "settings.confirm": "Потвърди",
+    "settings.continue": "Продължи",
+    "settings.copied": "Копирано",
+    "settings.copyCodes": "Копиране на кодове",
+    "settings.deleteAccountModal.confirmLabel": "Въведете {{value}} за потвърждение",
+    "settings.deleteAccountModal.confirmMismatch": "Текстът за потвърждение не съвпада.",
+    "settings.deviceName": "Име на устройството",
+    "settings.deviceRevoked": "Устройството е отменено",
+    "settings.downloadCodes": "Изтегляне",
+    "settings.fieldRequired": "{{field}} е задължително.",
+    "settings.invalidEmail": "Въведете валиден имейл адрес.",
+    "settings.reauthTitle": "Потвърдете самоличността си",
+    "settings.renameDevice": "Преименуване",
+    "settings.renameDeviceFailed": "Устройството не можа да бъде преименувано.",
+    "settings.renameDeviceTitle": "Преименуване на устройство",
+    "settings.revokeDeviceFailed": "Устройството не можа да бъде отменено.",
+    "settings.save": "Запазване",
+    "settings.saved": "Запазено",
+    "settings.saving": "Запазване...",
+    "settings.twoFactorRecoveryAck": "Запазих тези кодове за възстановяване на сигурно място",
+    "settings.twoFactorRecoveryAckRequired": "Моля, потвърдете, че сте запазили кодовете си за възстановяване, преди да затворите."
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Няма зададен доставчик. Извикайте `setProvider()` с имплементация на `ShareProvider` — Molecule не предоставя доставчик за него; имплементирайте интерфейса в собствената си среда за изпълнение и го свържете."

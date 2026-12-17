@@ -2500,6 +2500,11 @@
     "progressRings.summary": "प्रगती रिंग ({{count}} रिंग)",
     "progressRings.ring": "रिंग {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "ताजेतवाने करणारे…",
+    "pullToRefresh.release": "ताजेतवाने करण्यासाठी सोडा",
+    "pullToRefresh.pull": "रिफ्रेश करण्यासाठी खेचा"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "पुश सूचना समर्थित नाहीत",
     "push.error.permissionNotGranted": "सूचना परवानगी दिली नाही",
@@ -2683,7 +2688,37 @@
     "settings.twoFactorUnavailable": "या ॲपसाठी द्विघटक प्रमाणीकरण उपलब्ध नाही.",
     "settings.twoFactorVerify": "पडताळणी करा आणि सक्षम करा",
     "settings.revokeDeviceWarning": "या डिव्हाइसचा ॲक्सेस लवकरच रद्द केला जाईल. साइन आउट करायचे का?",
-    "settings.signOutDevice": "साइन आउट"
+    "settings.signOutDevice": "साइन आउट",
+    "settings.done": "पूर्ण झाले",
+    "settings.failedToLogout": "लॉग आउट करण्यात अयशस्वी झाले.",
+    "settings.twoFactorPassword": "सध्याचा पासवर्ड",
+    "settings.twoFactorRecoveryCodes": "हे रिकव्हरी कोड सुरक्षित ठिकाणी जतन करून ठेवा. प्रत्येक कोड एकदाच वापरता येतो.",
+    "settings.twoFactorRecoveryCodesTitle": "रिकव्हरी कोड",
+    "settings.billing.current": "वर्तमान",
+    "settings.billing.downgrade": "डाउनग्रेड",
+    "settings.billing.renew": "नूतनीकरण करा",
+    "settings.billing.unavailable": "अनुपलब्ध",
+    "settings.confirm": "पुष्टी करा",
+    "settings.continue": "पुढे चालू ठेवा",
+    "settings.copied": "कॉपी केले",
+    "settings.copyCodes": "कोड कॉपी करा",
+    "settings.deleteAccountModal.confirmLabel": "पुष्टी करण्यासाठी {{value}} टाईप करा.",
+    "settings.deleteAccountModal.confirmMismatch": "पुष्टीकरण मजकूर जुळत नाही.",
+    "settings.deviceName": "डिव्हाइसचे नाव",
+    "settings.deviceRevoked": "डिव्हाइस रद्द केले",
+    "settings.downloadCodes": "डाउनलोड करा",
+    "settings.fieldRequired": "{{field}} आवश्यक आहे.",
+    "settings.invalidEmail": "वैध ईमेल पत्ता प्रविष्ट करा.",
+    "settings.reauthTitle": "तुमची ओळख निश्चित करा",
+    "settings.renameDevice": "नाव बदला",
+    "settings.renameDeviceFailed": "डिव्हाइसचे नाव बदलता आले नाही.",
+    "settings.renameDeviceTitle": "डिव्हाइसचे नाव बदला",
+    "settings.revokeDeviceFailed": "डिव्हाइस रद्द करता आले नाही.",
+    "settings.save": "जतन करा",
+    "settings.saved": "जतन केले",
+    "settings.saving": "जतन करत आहे...",
+    "settings.twoFactorRecoveryAck": "मी हे रिकव्हरी कोड सुरक्षित ठिकाणी जतन करून ठेवले आहेत.",
+    "settings.twoFactorRecoveryAckRequired": "बंद करण्यापूर्वी तुम्ही तुमचे रिकव्हरी कोड सेव्ह केले आहेत याची कृपया खात्री करा."
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: कोणताही प्रोव्हायडर सेट केलेला नाही. `ShareProvider` इम्प्लिमेंटेशनसह `setProvider()` कॉल करा — मॉलिक्यूलमध्ये यासाठी कोणताही प्रोव्हायडर दिलेला नाही; तुमच्या नेटिव्ह रनटाइमवर इंटरफेस इम्प्लिमेंट करा आणि त्याला बाँड करा."

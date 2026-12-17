@@ -2506,6 +2506,11 @@
     "progressRings.summary": "Кільця прогресу ({{count}} кілець)",
     "progressRings.ring": "Кільце {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Освіжає…",
+    "pullToRefresh.release": "Відпустіть для оновлення",
+    "pullToRefresh.pull": "Потягніть, щоб оновити"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push-сповіщення не підтримуються",
     "push.error.permissionNotGranted": "Дозвіл на сповіщення не надано",
@@ -2689,7 +2694,37 @@
     "settings.twoFactorUnavailable": "Двофакторна автентифікація недоступна для цього додатка.",
     "settings.twoFactorVerify": "Перевірити та ввімкнути",
     "settings.revokeDeviceWarning": "Доступ цього пристрою буде скасовано незабаром. Вийти?",
-    "settings.signOutDevice": "Вийти"
+    "settings.signOutDevice": "Вийти",
+    "settings.done": "Готово",
+    "settings.failedToLogout": "Не вдалося вийти.",
+    "settings.twoFactorPassword": "Поточний пароль",
+    "settings.twoFactorRecoveryCodes": "Збережіть ці коди відновлення в безпечному місці. Кожен код можна використати один раз.",
+    "settings.twoFactorRecoveryCodesTitle": "Коди відновлення",
+    "settings.billing.current": "Поточний",
+    "settings.billing.downgrade": "Знизити версію",
+    "settings.billing.renew": "Поновити",
+    "settings.billing.unavailable": "Недоступно",
+    "settings.confirm": "Підтвердити",
+    "settings.continue": "Продовжити",
+    "settings.copied": "Скопійовано",
+    "settings.copyCodes": "Копіювати коди",
+    "settings.deleteAccountModal.confirmLabel": "Введіть {{value}} для підтвердження",
+    "settings.deleteAccountModal.confirmMismatch": "Текст підтвердження не збігається.",
+    "settings.deviceName": "Назва пристрою",
+    "settings.deviceRevoked": "Пристрій відкликано",
+    "settings.downloadCodes": "Завантажити",
+    "settings.fieldRequired": "Поле {{field}} обов'язкове.",
+    "settings.invalidEmail": "Введіть дійсну адресу електронної пошти.",
+    "settings.reauthTitle": "Підтвердьте свою особу",
+    "settings.renameDevice": "Перейменувати",
+    "settings.renameDeviceFailed": "Не вдалося перейменувати пристрій.",
+    "settings.renameDeviceTitle": "Перейменувати пристрій",
+    "settings.revokeDeviceFailed": "Не вдалося скасувати пристрій.",
+    "settings.save": "Зберегти",
+    "settings.saved": "Збережено",
+    "settings.saving": "Збереження...",
+    "settings.twoFactorRecoveryAck": "Я зберіг ці коди відновлення в безпечному місці",
+    "settings.twoFactorRecoveryAckRequired": "Будь ласка, підтвердіть, що ви зберегли свої коди відновлення, перш ніж закривати."
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Постачальника не встановлено. Викличте `setProvider()` з реалізацією `ShareProvider` — Molecule не надає для нього жодного постачальника; реалізуйте інтерфейс у вашому рідному середовищі виконання та зв'яжіть його."

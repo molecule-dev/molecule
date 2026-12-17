@@ -2506,6 +2506,11 @@
     "progressRings.summary": "Obroči napredka ({{count}} obročev)",
     "progressRings.ring": "Obroč {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Osvežitev …",
+    "pullToRefresh.release": "Spustite za osvežitev",
+    "pullToRefresh.pull": "Povlecite za osvežitev"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Potisna obvestila niso podprta",
     "push.error.permissionNotGranted": "Dovoljenje za obvestila ni odobreno",
@@ -2689,7 +2694,37 @@
     "settings.twoFactorUnavailable": "Dvofaktorska avtentikacija ni na voljo za to aplikacijo.",
     "settings.twoFactorVerify": "Preveri in omogoči",
     "settings.revokeDeviceWarning": "Dostop te naprave bo kmalu preklican. Želite jo odjaviti?",
-    "settings.signOutDevice": "Odjava"
+    "settings.signOutDevice": "Odjava",
+    "settings.done": "Končano",
+    "settings.failedToLogout": "Odjava ni uspela.",
+    "settings.twoFactorPassword": "Trenutno geslo",
+    "settings.twoFactorRecoveryCodes": "Te kode za obnovitev shranite na varno mesto. Vsako kodo je mogoče uporabiti enkrat.",
+    "settings.twoFactorRecoveryCodesTitle": "Kode za obnovitev",
+    "settings.billing.current": "Trenutni",
+    "settings.billing.downgrade": "Znižanje različice",
+    "settings.billing.renew": "Obnovi",
+    "settings.billing.unavailable": "Ni na voljo",
+    "settings.confirm": "Potrdi",
+    "settings.continue": "Nadaljuj",
+    "settings.copied": "Kopirano",
+    "settings.copyCodes": "Kopiraj kode",
+    "settings.deleteAccountModal.confirmLabel": "Za potrditev vnesite {{value}}",
+    "settings.deleteAccountModal.confirmMismatch": "Besedilo potrditve se ne ujema.",
+    "settings.deviceName": "Ime naprave",
+    "settings.deviceRevoked": "Naprava preklicana",
+    "settings.downloadCodes": "Prenesi",
+    "settings.fieldRequired": "Polje {{field}} je obvezno.",
+    "settings.invalidEmail": "Vnesite veljaven e-poštni naslov.",
+    "settings.reauthTitle": "Potrdite svojo identiteto",
+    "settings.renameDevice": "Preimenuj",
+    "settings.renameDeviceFailed": "Naprave ni bilo mogoče preimenovati.",
+    "settings.renameDeviceTitle": "Preimenuj napravo",
+    "settings.revokeDeviceFailed": "Naprave ni bilo mogoče preklicati.",
+    "settings.save": "Shrani",
+    "settings.saved": "Shranjeno",
+    "settings.saving": "Shranjevanje ...",
+    "settings.twoFactorRecoveryAck": "Te kode za obnovitev sem shranil na varno mesto",
+    "settings.twoFactorRecoveryAckRequired": "Pred zaprtjem potrdite, da ste shranili svoje obnovitvene kode."
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Ponudnik ni nastavljen. Pokličite `setProvider()` z implementacijo `ShareProvider` – Molecule zanj ne dobavlja nobenega ponudnika; implementirajte vmesnik v svojem izvornem izvajalnem okolju in ga povežite."

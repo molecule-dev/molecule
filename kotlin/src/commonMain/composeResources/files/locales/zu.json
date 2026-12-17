@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Amasongo enqubekela phambili ({{count}} amasongo)",
     "progressRings.ring": "Isongo {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Iyavuselela…",
+    "pullToRefresh.release": "Khulula ukuze uvuselele",
+    "pullToRefresh.pull": "Donsa ukuze uvuselele"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Izaziso zokuphusha azisekelwe",
     "push.error.permissionNotGranted": "Imvume yesaziso ayinikezwanga",
@@ -2683,7 +2688,37 @@
     "settings.twoFactorUnavailable": "Ukuqinisekiswa kwezinto ezimbili akutholakali kulolu hlelo lokusebenza.",
     "settings.twoFactorVerify": "Qinisekisa futhi unike amandla",
     "settings.revokeDeviceWarning": "Ukufinyelela kwale divayisi kuzohoxiswa maduze. Phuma ngemvume?",
-    "settings.signOutDevice": "Phuma ngemvume"
+    "settings.signOutDevice": "Phuma ngemvume",
+    "settings.done": "Kuqediwe",
+    "settings.failedToLogout": "Yehlulekile ukuphuma ngemvume.",
+    "settings.twoFactorPassword": "I-password Yamanje",
+    "settings.twoFactorRecoveryCodes": "Londoloza lawa makhodi okutakula endaweni ephephile. Ikhodi ngayinye ingasetshenziswa kanye.",
+    "settings.twoFactorRecoveryCodesTitle": "Amakhodi okutakula",
+    "settings.billing.current": "Okwamanje",
+    "settings.billing.downgrade": "Yehlisa izinga",
+    "settings.billing.renew": "Vuselela",
+    "settings.billing.unavailable": "Akutholakali",
+    "settings.confirm": "Qinisekisa",
+    "settings.continue": "Qhubeka",
+    "settings.copied": "Kukopishiwe",
+    "settings.copyCodes": "Kopisha amakhodi",
+    "settings.deleteAccountModal.confirmLabel": "Thayipha {{value}} ukuze uqinisekise",
+    "settings.deleteAccountModal.confirmMismatch": "Umbhalo wokuqinisekisa awufani.",
+    "settings.deviceName": "Igama ledivayisi",
+    "settings.deviceRevoked": "Idivayisi Ihoxisiwe",
+    "settings.downloadCodes": "Landa",
+    "settings.fieldRequired": "Kudingeka i {{field}}.",
+    "settings.invalidEmail": "Faka ikheli le-imeyili elivumelekile.",
+    "settings.reauthTitle": "Qinisekisa ubuwena bakho",
+    "settings.renameDevice": "Qamba kabusha",
+    "settings.renameDeviceFailed": "Ayikwazanga ukuqamba kabusha idivayisi.",
+    "settings.renameDeviceTitle": "Qamba kabusha idivayisi",
+    "settings.revokeDeviceFailed": "Ayikwazanga ukuhoxisa idivayisi.",
+    "settings.save": "Londoloza",
+    "settings.saved": "Kulondoloziwe",
+    "settings.saving": "Iyalondoloza...",
+    "settings.twoFactorRecoveryAck": "Ngiwagcinile la makhodi okutakula endaweni ephephile",
+    "settings.twoFactorRecoveryAckRequired": "Sicela uqinisekise ukuthi ulondoloze amakhodi akho okutakula ngaphambi kokuvala."
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Akukho umhlinzeki osethiwe. Shayela `setProvider()` ngokusetshenziswa kwe- `ShareProvider` — I-Molecule ayithumeli umhlinzeki wayo; sebenzisa isikhombimsebenzisi kusikhathi sakho sokusebenza bese usibopha."

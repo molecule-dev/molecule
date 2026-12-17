@@ -2503,6 +2503,11 @@
     "progressRings.summary": "Anillos de progreso ({{count}} anillos)",
     "progressRings.ring": "Anillo {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Refrescante…",
+    "pullToRefresh.release": "Lanzamiento para actualizar",
+    "pullToRefresh.pull": "Desliza para actualizar"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Las notificaciones push no son compatibles",
     "push.error.permissionNotGranted": "Permiso de notificación no concedido",
@@ -2686,7 +2691,37 @@
     "settings.twoFactorUnavailable": "La autenticación de dos factores no está disponible para esta aplicación.",
     "settings.twoFactorVerify": "Verificar y habilitar",
     "settings.revokeDeviceWarning": "El acceso a este dispositivo se revocará en breve. ¿Cerrar sesión?",
-    "settings.signOutDevice": "desconectar"
+    "settings.signOutDevice": "desconectar",
+    "settings.done": "Hecho",
+    "settings.failedToLogout": "No se pudo cerrar la sesión.",
+    "settings.twoFactorPassword": "Contraseña actual",
+    "settings.twoFactorRecoveryCodes": "Guarda estos códigos de recuperación en un lugar seguro. Cada código se puede usar una sola vez.",
+    "settings.twoFactorRecoveryCodesTitle": "Códigos de recuperación",
+    "settings.billing.current": "Actual",
+    "settings.billing.downgrade": "Degradar",
+    "settings.billing.renew": "Renovar",
+    "settings.billing.unavailable": "Indisponible",
+    "settings.confirm": "Confirmar",
+    "settings.continue": "Continuar",
+    "settings.copied": "Copiado",
+    "settings.copyCodes": "Copiar códigos",
+    "settings.deleteAccountModal.confirmLabel": "Escriba {{value}} para confirmar",
+    "settings.deleteAccountModal.confirmMismatch": "El texto de confirmación no coincide.",
+    "settings.deviceName": "Nombre del dispositivo",
+    "settings.deviceRevoked": "Dispositivo revocado",
+    "settings.downloadCodes": "Descargar",
+    "settings.fieldRequired": "{{field}} es obligatorio.",
+    "settings.invalidEmail": "Introduce una dirección de correo electrónico válida.",
+    "settings.reauthTitle": "Confirma tu identidad",
+    "settings.renameDevice": "Rebautizar",
+    "settings.renameDeviceFailed": "No se pudo cambiar el nombre del dispositivo.",
+    "settings.renameDeviceTitle": "Cambiar nombre del dispositivo",
+    "settings.revokeDeviceFailed": "No se pudo revocar el dispositivo.",
+    "settings.save": "Ahorrar",
+    "settings.saved": "Guardado",
+    "settings.saving": "Ahorro...",
+    "settings.twoFactorRecoveryAck": "He guardado estos códigos de recuperación en un lugar seguro.",
+    "settings.twoFactorRecoveryAckRequired": "Por favor, confirme que ha guardado sus códigos de recuperación antes de cerrar."
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: No se ha configurado ningún proveedor. Llame `setProvider()` con una implementación de `ShareProvider` ; Molecule no incluye ningún proveedor para ello; implemente la interfaz en su entorno de ejecución nativo y vincúlela."

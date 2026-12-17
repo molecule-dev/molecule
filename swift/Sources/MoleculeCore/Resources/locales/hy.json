@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Առաջընթացի օղակներ ({{count}} օղակ)",
     "progressRings.ring": "Օղակ {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Թարմացվում է…",
+    "pullToRefresh.release": "Թողեք՝ թարմացնելու համար",
+    "pullToRefresh.pull": "Քաշեք՝ թարմացնելու համար"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push tsanucumner chesupportavorvum en",
     "push.error.permissionNotGranted": "Tsanucman tuyltvutyuny trvac che",
@@ -2683,7 +2688,37 @@
     "settings.twoFactorUnavailable": "Երկփուլային նույնականացումը հասանելի չէ այս հավելվածի համար։",
     "settings.twoFactorVerify": "Հաստատել և միացնել",
     "settings.revokeDeviceWarning": "Այս սարքի մուտքը շուտով կչեղարկվի։ Դուրս գալ դրանից։",
-    "settings.signOutDevice": "Ելք"
+    "settings.signOutDevice": "Ելք",
+    "settings.done": "Կատարված է",
+    "settings.failedToLogout": "Չհաջողվեց դուրս գալ։",
+    "settings.twoFactorPassword": "Ընթացիկ գաղտնաբառ",
+    "settings.twoFactorRecoveryCodes": "Պահպանեք այս վերականգնման կոդերը անվտանգ տեղում: Յուրաքանչյուր կոդ կարող է օգտագործվել մեկ անգամ:",
+    "settings.twoFactorRecoveryCodesTitle": "Վերականգնման կոդեր",
+    "settings.billing.current": "Ընթացիկ",
+    "settings.billing.downgrade": "Իջեցնել որակը",
+    "settings.billing.renew": "Նորացնել",
+    "settings.billing.unavailable": "Անհասանելի է",
+    "settings.confirm": "Հաստատել",
+    "settings.continue": "Շարունակել",
+    "settings.copied": "Պատճենված է",
+    "settings.copyCodes": "Պատճենել կոդերը",
+    "settings.deleteAccountModal.confirmLabel": "Մուտքագրեք {{value}} ՝ հաստատելու համար",
+    "settings.deleteAccountModal.confirmMismatch": "Հաստատման տեքստը չի համընկնում։",
+    "settings.deviceName": "Սարքի անունը",
+    "settings.deviceRevoked": "Սարքը չեղարկված է",
+    "settings.downloadCodes": "Ներբեռնել",
+    "settings.fieldRequired": "{{field}}-ը պարտադիր է։",
+    "settings.invalidEmail": "Մուտքագրեք վավեր էլեկտրոնային հասցե։",
+    "settings.reauthTitle": "Հաստատեք ձեր ինքնությունը",
+    "settings.renameDevice": "Վերանվանել",
+    "settings.renameDeviceFailed": "Հնարավոր չէ վերանվանել սարքը։",
+    "settings.renameDeviceTitle": "Վերանվանել սարքը",
+    "settings.revokeDeviceFailed": "Սարքը չհաջողվեց չեղարկել։",
+    "settings.save": "Պահպանել",
+    "settings.saved": "Պահպանված է",
+    "settings.saving": "Պահպանվում է...",
+    "settings.twoFactorRecoveryAck": "Ես այս վերականգնման կոդերը պահպանել եմ անվտանգ տեղում",
+    "settings.twoFactorRecoveryAckRequired": "Խնդրում ենք փակելուց առաջ հաստատել, որ պահպանել եք վերականգնման կոդերը։"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Մատակարար սահմանված չէ։ Կանչեք `setProvider()`-ը `ShareProvider` իրականացմամբ. Molecule-ը դրա համար մատակարար չի տրամադրում։ Իրականացրեք ինտերֆեյսը ձեր բնօրինակ գործարկման ժամանակի վրա և կապեք այն։"

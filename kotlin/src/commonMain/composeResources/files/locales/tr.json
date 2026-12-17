@@ -2500,6 +2500,11 @@
     "progressRings.summary": "İlerleme halkaları ({{count}} halka)",
     "progressRings.ring": "Halka {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Ferahlatıcı…",
+    "pullToRefresh.release": "Yenilemek için serbest bırakın",
+    "pullToRefresh.pull": "Yenilemek için aşağı kaydırın"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push bildirimleri desteklenmiyor",
     "push.error.permissionNotGranted": "Bildirim izni verilmedi",
@@ -2683,7 +2688,37 @@
     "settings.twoFactorUnavailable": "Bu uygulama için iki faktörlü kimlik doğrulama özelliği mevcut değil.",
     "settings.twoFactorVerify": "Doğrula ve etkinleştir",
     "settings.revokeDeviceWarning": "Bu cihazın erişimi kısa süre içinde iptal edilecektir. Oturumu kapatmak ister misiniz?",
-    "settings.signOutDevice": "oturumu Kapat"
+    "settings.signOutDevice": "oturumu Kapat",
+    "settings.done": "Tamamlamak",
+    "settings.failedToLogout": "Oturum kapatma başarısız oldu.",
+    "settings.twoFactorPassword": "Mevcut Şifre",
+    "settings.twoFactorRecoveryCodes": "Bu kurtarma kodlarını güvenli bir yere kaydedin. Her kod yalnızca bir kez kullanılabilir.",
+    "settings.twoFactorRecoveryCodesTitle": "Kurtarma kodları",
+    "settings.billing.current": "Akım",
+    "settings.billing.downgrade": "Sürüm düşürme",
+    "settings.billing.renew": "Yenile",
+    "settings.billing.unavailable": "Mevcut değil",
+    "settings.confirm": "Onaylamak",
+    "settings.continue": "Devam etmek",
+    "settings.copied": "Kopyalandı",
+    "settings.copyCodes": "Kodları kopyala",
+    "settings.deleteAccountModal.confirmLabel": "Onaylamak için {{value}} yazın.",
+    "settings.deleteAccountModal.confirmMismatch": "Onay metni eşleşmiyor.",
+    "settings.deviceName": "Cihaz adı",
+    "settings.deviceRevoked": "Cihaz İptal Edildi",
+    "settings.downloadCodes": "İndirmek",
+    "settings.fieldRequired": "{{field}} zorunludur.",
+    "settings.invalidEmail": "Geçerli bir e-posta adresi girin.",
+    "settings.reauthTitle": "Kimliğinizi doğrulayın.",
+    "settings.renameDevice": "Yeniden isimlendirmek",
+    "settings.renameDeviceFailed": "Aygıtın adı değiştirilemedi.",
+    "settings.renameDeviceTitle": "Aygıtı yeniden adlandır",
+    "settings.revokeDeviceFailed": "Cihazın iptali mümkün olmadı.",
+    "settings.save": "Kaydetmek",
+    "settings.saved": "Kaydedildi",
+    "settings.saving": "Tasarruf...",
+    "settings.twoFactorRecoveryAck": "Bu kurtarma kodlarını güvenli bir yere kaydettim.",
+    "settings.twoFactorRecoveryAckRequired": "Lütfen kapatmadan önce kurtarma kodlarınızı kaydettiğinizden emin olun."
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Sağlayıcı ayarlanmadı. `setProvider()` işlevini bir `ShareProvider` uygulamasıyla çağırın — Molecule bunun için herhangi bir sağlayıcı içermiyor; arayüzü yerel çalışma ortamınızda uygulayın ve bağlayın."

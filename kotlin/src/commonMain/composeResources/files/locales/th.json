@@ -2500,6 +2500,11 @@
     "progressRings.summary": "วงแหวนความคืบหน้า ({{count}} วง)",
     "progressRings.ring": "วงแหวน {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "สดชื่น…",
+    "pullToRefresh.release": "ปล่อยเพื่อรีเฟรช",
+    "pullToRefresh.pull": "ดึงเพื่อรีเฟรช"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "ไม่รองรับการแจ้งเตือนแบบพุช",
     "push.error.permissionNotGranted": "ไม่ได้ให้สิทธิ์การแจ้งเตือน",
@@ -2683,7 +2688,37 @@
     "settings.twoFactorUnavailable": "แอปนี้ไม่รองรับการยืนยันตัวตนสองขั้นตอน",
     "settings.twoFactorVerify": "ตรวจสอบและเปิดใช้งาน",
     "settings.revokeDeviceWarning": "สิทธิ์การเข้าถึงของอุปกรณ์นี้จะถูกยกเลิกในไม่ช้า ต้องการออกจากระบบหรือไม่?",
-    "settings.signOutDevice": "ออกจากระบบ"
+    "settings.signOutDevice": "ออกจากระบบ",
+    "settings.done": "เสร็จแล้ว",
+    "settings.failedToLogout": "ไม่สามารถออกจากระบบได้",
+    "settings.twoFactorPassword": "รหัสผ่านปัจจุบัน",
+    "settings.twoFactorRecoveryCodes": "โปรดเก็บรหัสกู้คืนเหล่านี้ไว้ในที่ปลอดภัย รหัสแต่ละรหัสสามารถใช้ได้เพียงครั้งเดียว",
+    "settings.twoFactorRecoveryCodesTitle": "รหัสกู้คืน",
+    "settings.billing.current": "ปัจจุบัน",
+    "settings.billing.downgrade": "ลดระดับ",
+    "settings.billing.renew": "ต่ออายุ",
+    "settings.billing.unavailable": "ไม่พร้อมใช้งาน",
+    "settings.confirm": "ยืนยัน",
+    "settings.continue": "ดำเนินการต่อ",
+    "settings.copied": "คัดลอกแล้ว",
+    "settings.copyCodes": "คัดลอกรหัส",
+    "settings.deleteAccountModal.confirmLabel": "พิมพ์ {{value}} เพื่อยืนยัน",
+    "settings.deleteAccountModal.confirmMismatch": "ข้อความยืนยันไม่ตรงกัน",
+    "settings.deviceName": "ชื่ออุปกรณ์",
+    "settings.deviceRevoked": "อุปกรณ์ถูกยกเลิก",
+    "settings.downloadCodes": "ดาวน์โหลด",
+    "settings.fieldRequired": "{{field}} จำเป็นต้องระบุ",
+    "settings.invalidEmail": "กรุณาป้อนที่อยู่อีเมลที่ถูกต้อง",
+    "settings.reauthTitle": "ยืนยันตัวตนของคุณ",
+    "settings.renameDevice": "เปลี่ยนชื่อ",
+    "settings.renameDeviceFailed": "ไม่สามารถเปลี่ยนชื่ออุปกรณ์ได้",
+    "settings.renameDeviceTitle": "เปลี่ยนชื่ออุปกรณ์",
+    "settings.revokeDeviceFailed": "ไม่สามารถยกเลิกการใช้งานอุปกรณ์ได้",
+    "settings.save": "บันทึก",
+    "settings.saved": "บันทึกแล้ว",
+    "settings.saving": "ประหยัด...",
+    "settings.twoFactorRecoveryAck": "ฉันได้บันทึกรหัสกู้คืนเหล่านี้ไว้ในที่ปลอดภัยแล้ว",
+    "settings.twoFactorRecoveryAckRequired": "โปรดตรวจสอบให้แน่ใจว่าคุณได้บันทึกรหัสกู้คืนแล้วก่อนปิดโปรแกรม"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: ไม่ได้ตั้งค่าผู้ให้บริการ เรียกใช้ `setProvider()` ด้วยการใช้งาน `ShareProvider` — Molecule ไม่ได้จัดส่งผู้ให้บริการสำหรับอินเทอร์เฟซนี้ โปรดใช้งานอินเทอร์เฟซบนรันไทม์เนทีฟของคุณและเชื่อมโยงเข้าด้วยกัน"

@@ -2500,6 +2500,11 @@
     "progressRings.summary": "ວົງແຫວນຄວາມຄືບໜ້າ ({{count}} ວົງ)",
     "progressRings.ring": "ວົງແຫວນ {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "ກຳລັງໂຫຼດຄືນໃໝ່…",
+    "pullToRefresh.release": "ປ່ອຍເພື່ອໂຫຼດຄືນໃໝ່",
+    "pullToRefresh.pull": "ດຶງເພື່ອໂຫຼດຄືນໃໝ່"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "ບໍ່ຮອງຮັບການແຈ້ງເຕືອນ push",
     "push.error.permissionNotGranted": "ບໍ່ໄດ້ອະນຸຍາດການແຈ້ງເຕືອນ",
@@ -2683,7 +2688,37 @@
     "settings.twoFactorUnavailable": "ການພິສູດຢືນຢັນສອງປັດໄຈບໍ່ສາມາດໃຊ້ໄດ້ສຳລັບແອັບນີ້.",
     "settings.twoFactorVerify": "ຢືນຢັນ ແລະ ເປີດໃຊ້",
     "settings.revokeDeviceWarning": "ການເຂົ້າເຖິງຂອງອຸປະກອນນີ້ຈະຖືກຍົກເລີກໃນໄວໆນີ້. ອອກຈາກລະບົບບໍ?",
-    "settings.signOutDevice": "ອອກຈາກລະບົບ"
+    "settings.signOutDevice": "ອອກຈາກລະບົບ",
+    "settings.done": "ສຳເລັດແລ້ວ",
+    "settings.failedToLogout": "ອອກຈາກລະບົບບໍ່ສຳເລັດ.",
+    "settings.twoFactorPassword": "ລະຫັດຜ່ານປັດຈຸບັນ",
+    "settings.twoFactorRecoveryCodes": "ບັນທຶກລະຫັດກູ້ຄືນເຫຼົ່ານີ້ໄວ້ບ່ອນທີ່ປອດໄພ. ລະຫັດແຕ່ລະອັນສາມາດໃຊ້ໄດ້ພຽງຄັ້ງດຽວ.",
+    "settings.twoFactorRecoveryCodesTitle": "ລະຫັດກູ້ຄືນ",
+    "settings.billing.current": "ປັດຈຸບັນ",
+    "settings.billing.downgrade": "ຫຼຸດລະດັບ",
+    "settings.billing.renew": "ຕໍ່ອາຍຸ",
+    "settings.billing.unavailable": "ບໍ່ສາມາດໃຊ້ໄດ້",
+    "settings.confirm": "ຢືນຢັນ",
+    "settings.continue": "ສືບຕໍ່",
+    "settings.copied": "ສຳເນົາແລ້ວ",
+    "settings.copyCodes": "ສຳເນົາລະຫັດ",
+    "settings.deleteAccountModal.confirmLabel": "ພິມ {{value}} ເພື່ອຢືນຢັນ",
+    "settings.deleteAccountModal.confirmMismatch": "ຂໍ້ຄວາມຢືນຢັນບໍ່ກົງກັນ.",
+    "settings.deviceName": "ຊື່ອຸປະກອນ",
+    "settings.deviceRevoked": "ອຸປະກອນຖືກຍົກເລີກແລ້ວ",
+    "settings.downloadCodes": "ດາວໂຫຼດ",
+    "settings.fieldRequired": "ຕ້ອງລະບຸ {{field}}.",
+    "settings.invalidEmail": "ໃສ່ທີ່ຢູ່ອີເມວທີ່ຖືກຕ້ອງ.",
+    "settings.reauthTitle": "ຢືນຢັນຕົວຕົນຂອງທ່ານ",
+    "settings.renameDevice": "ປ່ຽນຊື່",
+    "settings.renameDeviceFailed": "ບໍ່ສາມາດປ່ຽນຊື່ອຸປະກອນໄດ້.",
+    "settings.renameDeviceTitle": "ປ່ຽນຊື່ອຸປະກອນ",
+    "settings.revokeDeviceFailed": "ບໍ່ສາມາດຍົກເລີກອຸປະກອນໄດ້.",
+    "settings.save": "ບັນທຶກ",
+    "settings.saved": "ບັນທຶກໄວ້ແລ້ວ",
+    "settings.saving": "ກຳລັງບັນທຶກ...",
+    "settings.twoFactorRecoveryAck": "ຂ້ອຍໄດ້ບັນທຶກລະຫັດກູ້ຄືນເຫຼົ່ານີ້ໄວ້ໃນບ່ອນທີ່ປອດໄພແລ້ວ",
+    "settings.twoFactorRecoveryAckRequired": "ກະລຸນາຢືນຢັນວ່າທ່ານໄດ້ບັນທຶກລະຫັດກູ້ຄືນຂອງທ່ານແລ້ວກ່ອນທີ່ຈະປິດ."
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: ບໍ່ໄດ້ຕັ້ງຜູ້ໃຫ້ບໍລິການໄວ້. ເອີ້ນ `setProvider()` ດ້ວຍການຈັດຕັ້ງປະຕິບັດ `ShareProvider` — Molecule ບໍ່ໄດ້ສົ່ງຜູ້ໃຫ້ບໍລິການໃຫ້ມັນ; ຈັດຕັ້ງປະຕິບັດອິນເຕີເຟດໃນ runtime ພື້ນເມືອງຂອງທ່ານ ແລະ ເຊື່ອມຕໍ່ມັນ."

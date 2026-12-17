@@ -2500,6 +2500,11 @@
     "progressRings.summary": "પ્રગતિ રિંગ્સ ({{count}} રિંગ્સ)",
     "progressRings.ring": "રિંગ {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "રિફ્રેશ કરી રહ્યું છે…",
+    "pullToRefresh.release": "રિફ્રેશ કરવા માટે રિલીઝ કરો",
+    "pullToRefresh.pull": "તાજું કરવા માટે ખેંચો"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "પુશ સૂચનાઓ સપોર્ટેડ નથી",
     "push.error.permissionNotGranted": "સૂચનાની પરવાનગી આપવામાં આવી નથી",
@@ -2683,7 +2688,37 @@
     "settings.twoFactorUnavailable": "આ એપ્લિકેશન માટે દ્વિ-પરિબળ પ્રમાણીકરણ ઉપલબ્ધ નથી.",
     "settings.twoFactorVerify": "ચકાસો અને સક્ષમ કરો",
     "settings.revokeDeviceWarning": "આ ઉપકરણનો ઍક્સેસ ટૂંક સમયમાં રદ કરવામાં આવશે. સાઇન આઉટ કરીએ?",
-    "settings.signOutDevice": "સાઇન આઉટ કરો"
+    "settings.signOutDevice": "સાઇન આઉટ કરો",
+    "settings.done": "થઈ ગયું",
+    "settings.failedToLogout": "સાઇન આઉટ કરવામાં નિષ્ફળ.",
+    "settings.twoFactorPassword": "હાલનો પાસવર્ડ",
+    "settings.twoFactorRecoveryCodes": "આ રિકવરી કોડ્સને ક્યાંક સુરક્ષિત જગ્યાએ સાચવો. દરેક કોડનો ઉપયોગ એકવાર કરી શકાય છે.",
+    "settings.twoFactorRecoveryCodesTitle": "પુનઃપ્રાપ્તિ કોડ્સ",
+    "settings.billing.current": "વર્તમાન",
+    "settings.billing.downgrade": "ડાઉનગ્રેડ કરો",
+    "settings.billing.renew": "રિન્યુ કરો",
+    "settings.billing.unavailable": "અનુપલબ્ધ",
+    "settings.confirm": "પુષ્ટિ કરો",
+    "settings.continue": "ચાલુ રાખો",
+    "settings.copied": "કૉપિ કર્યું",
+    "settings.copyCodes": "કોડ્સ કૉપિ કરો",
+    "settings.deleteAccountModal.confirmLabel": "પુષ્ટિ કરવા માટે {{value}} લખો",
+    "settings.deleteAccountModal.confirmMismatch": "પુષ્ટિકરણ ટેક્સ્ટ મેળ ખાતો નથી.",
+    "settings.deviceName": "ઉપકરણનું નામ",
+    "settings.deviceRevoked": "ઉપકરણ રદ કર્યું",
+    "settings.downloadCodes": "ડાઉનલોડ કરો",
+    "settings.fieldRequired": "{{field}} જરૂરી છે.",
+    "settings.invalidEmail": "માન્ય ઇમેઇલ સરનામું દાખલ કરો.",
+    "settings.reauthTitle": "તમારી ઓળખની પુષ્ટિ કરો",
+    "settings.renameDevice": "નામ બદલો",
+    "settings.renameDeviceFailed": "ડિવાઇસનું નામ બદલી શકાયું નથી.",
+    "settings.renameDeviceTitle": "ડિવાઇસનું નામ બદલો",
+    "settings.revokeDeviceFailed": "ઉપકરણ રદ કરી શકાયું નથી.",
+    "settings.save": "સાચવો",
+    "settings.saved": "સાચવેલ",
+    "settings.saving": "સાચવી રહ્યું છે...",
+    "settings.twoFactorRecoveryAck": "મેં આ રિકવરી કોડ્સને સુરક્ષિત જગ્યાએ સાચવ્યા છે.",
+    "settings.twoFactorRecoveryAckRequired": "બંધ કરતા પહેલા કૃપા કરીને ખાતરી કરો કે તમે તમારા પુનઃપ્રાપ્તિ કોડ્સ સાચવ્યા છે."
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: કોઈ પ્રદાતા સેટ નથી. `ShareProvider` અમલીકરણ સાથે `setProvider()` કૉલ કરો — Molecule તેના માટે કોઈ પ્રદાતા મોકલતું નથી; તમારા મૂળ રનટાઇમ પર ઇન્ટરફેસ લાગુ કરો અને તેને બોન્ડ કરો."

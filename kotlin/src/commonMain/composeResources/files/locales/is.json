@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Framvinduhringir ({{count}} hringir)",
     "progressRings.ring": "Hringur {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Hressandi…",
+    "pullToRefresh.release": "Slepptu til að endurnýja",
+    "pullToRefresh.pull": "Dragðu til að endurnýja"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Ýtitilkynningar eru ekki studdar",
     "push.error.permissionNotGranted": "Tilkynningaheimild ekki veitt",
@@ -2683,7 +2688,37 @@
     "settings.twoFactorUnavailable": "Tvíþátta auðkenning er ekki í boði fyrir þetta forrit.",
     "settings.twoFactorVerify": "Staðfesta og virkja",
     "settings.revokeDeviceWarning": "Aðgangur að þessu tæki verður afturkallaður innan skamms. Skrá það út?",
-    "settings.signOutDevice": "Skrá út"
+    "settings.signOutDevice": "Skrá út",
+    "settings.done": "Lokið",
+    "settings.failedToLogout": "Mistókst að skrá sig út.",
+    "settings.twoFactorPassword": "Núverandi lykilorð",
+    "settings.twoFactorRecoveryCodes": "Geymið þessa endurheimtarkóða á öruggum stað. Hægt er að nota hvern kóða einu sinni.",
+    "settings.twoFactorRecoveryCodesTitle": "Endurheimtarkóðar",
+    "settings.billing.current": "Núverandi",
+    "settings.billing.downgrade": "Lækkaðu",
+    "settings.billing.renew": "Endurnýja",
+    "settings.billing.unavailable": "Ekki tiltækt",
+    "settings.confirm": "Staðfesta",
+    "settings.continue": "Halda áfram",
+    "settings.copied": "Afritað",
+    "settings.copyCodes": "Afrita kóða",
+    "settings.deleteAccountModal.confirmLabel": "Sláðu inn {{value}} til að staðfesta",
+    "settings.deleteAccountModal.confirmMismatch": "Staðfestingartexti passar ekki.",
+    "settings.deviceName": "Nafn tækis",
+    "settings.deviceRevoked": "Tæki afturkallað",
+    "settings.downloadCodes": "Sækja",
+    "settings.fieldRequired": "{{field}} er nauðsynlegt.",
+    "settings.invalidEmail": "Sláðu inn gilt netfang.",
+    "settings.reauthTitle": "Staðfestu sjálfsmynd þína",
+    "settings.renameDevice": "Endurnefna",
+    "settings.renameDeviceFailed": "Gat ekki endurnefnt tækið.",
+    "settings.renameDeviceTitle": "Endurnefna tæki",
+    "settings.revokeDeviceFailed": "Gat ekki afturkallað tækið.",
+    "settings.save": "Vista",
+    "settings.saved": "Vistað",
+    "settings.saving": "Vistar...",
+    "settings.twoFactorRecoveryAck": "Ég hef vistað þessa endurheimtarkóða á öruggum stað",
+    "settings.twoFactorRecoveryAckRequired": "Vinsamlegast staðfestu að þú hafir vistað endurheimtarkóðana þína áður en þú lokar."
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Enginn veitandi stilltur. Kallaðu á `setProvider()` með `ShareProvider` útfærslu — Molecule sendir engan veitanda fyrir það; útfærðu viðmótið á innfædda keyrslutímanum þínum og tengdu það."

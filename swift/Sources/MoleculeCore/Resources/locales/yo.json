@@ -2496,6 +2496,11 @@
     "progressRings.summary": "Àwọn òrùka ìlọsíwájú ({{count}} òrùka)",
     "progressRings.ring": "Òrùka {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Ó ń múni tù…",
+    "pullToRefresh.release": "Tu silẹ lati tunse",
+    "pullToRefresh.pull": "Fa láti tún un ṣe"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Ìfitónilétí tí a ti tì kò ní àtìlẹ́yìn",
     "push.error.permissionNotGranted": "A kò fún ni àṣẹ ìfitónilétí",
@@ -2679,7 +2684,37 @@
     "settings.twoFactorUnavailable": "Ìfọwọ́sowọ́pọ̀ ìfàṣẹsí méjì kò sí fún àpù yìí.",
     "settings.twoFactorVerify": "Ṣàyẹ̀wò kí o sì mú un ṣiṣẹ́",
     "settings.revokeDeviceWarning": "A o fagile iwọle ẹrọ yii laipẹ. Ṣe o le jade?",
-    "settings.signOutDevice": "ifowosi jada"
+    "settings.signOutDevice": "ifowosi jada",
+    "settings.done": "Ti pari",
+    "settings.failedToLogout": "Kò ṣeéṣe láti jáde.",
+    "settings.twoFactorPassword": "Ọ̀rọ̀ìpamọ́ lọ́wọ́lọ́wọ́",
+    "settings.twoFactorRecoveryCodes": "Fi àwọn kódù ìgbàpadà wọ̀nyí pamọ́ sí ibi ààbò. A lè lo kódù kọ̀ọ̀kan lẹ́ẹ̀kan.",
+    "settings.twoFactorRecoveryCodesTitle": "Àwọn kódù ìgbàpadà",
+    "settings.billing.current": "Lọ́wọ́lọ́wọ́",
+    "settings.billing.downgrade": "Dín ìpele kù",
+    "settings.billing.renew": "Ṣe àtúnṣe",
+    "settings.billing.unavailable": "Kò sí nílẹ̀",
+    "settings.confirm": "Jẹ́rìísí",
+    "settings.continue": "Tẹ̀síwájú",
+    "settings.copied": "Ti daakọ",
+    "settings.copyCodes": "Ṣẹ̀dá àwọn kódù",
+    "settings.deleteAccountModal.confirmLabel": "Tẹ {{value}} lati jẹrisi",
+    "settings.deleteAccountModal.confirmMismatch": "Ọ̀rọ̀ ìjẹ́rìí kò báramu.",
+    "settings.deviceName": "Orúkọ ẹ̀rọ náà",
+    "settings.deviceRevoked": "A ti fagilé ẹ̀rọ náà",
+    "settings.downloadCodes": "Ṣe igbasilẹ",
+    "settings.fieldRequired": "{{field}} ni a nílò.",
+    "settings.invalidEmail": "Tẹ adirẹsi imeeli to wulo sii.",
+    "settings.reauthTitle": "Jẹ́rìí ìdánimọ̀ rẹ",
+    "settings.renameDevice": "Ṣe àtúnkọ orúkọ",
+    "settings.renameDeviceFailed": "Kò le fún ẹ̀rọ ní orúkọ tuntun.",
+    "settings.renameDeviceTitle": "Tún orúkọ ẹ̀rọ ṣe",
+    "settings.revokeDeviceFailed": "Kò le fagilé ẹ̀rọ náà.",
+    "settings.save": "Fipamọ",
+    "settings.saved": "Ti fipamọ",
+    "settings.saving": "Nfipamọ́...",
+    "settings.twoFactorRecoveryAck": "Mo ti fi awọn koodu imularada wọnyi pamọ si ibi aabo kan",
+    "settings.twoFactorRecoveryAckRequired": "Jọ̀wọ́ jẹ́rìí sí i pé o ti fi àwọn kódì ìgbàpadà rẹ pamọ́ kí o tó ti pa á."
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Kò sí ètò olùpèsè. Pe `setProvider()` pẹ̀lú ìgbékalẹ̀ `ShareProvider` — Molecule kò fi olùpèsè ránṣẹ́ fún un; ṣe àgbékalẹ̀ ìfọwọ́sowọ́pọ̀ náà lórí àkókò ìṣiṣẹ́ rẹ kí o sì so ó pọ̀."

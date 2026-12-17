@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Förloppsringar ({{count}} ringar)",
     "progressRings.ring": "Ring {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Uppfriskande…",
+    "pullToRefresh.release": "Släpp för att uppdatera",
+    "pullToRefresh.pull": "Dra för att uppdatera"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push-notiser stöds inte",
     "push.error.permissionNotGranted": "Notisbehörighet inte beviljad",
@@ -2683,7 +2688,37 @@
     "settings.twoFactorUnavailable": "Tvåfaktorsautentisering är inte tillgängligt för den här appen.",
     "settings.twoFactorVerify": "Verifiera och aktivera",
     "settings.revokeDeviceWarning": "Åtkomsten till den här enheten kommer att återkallas inom kort. Vill du logga ut?",
-    "settings.signOutDevice": "Logga ut"
+    "settings.signOutDevice": "Logga ut",
+    "settings.done": "Gjort",
+    "settings.failedToLogout": "Misslyckades med att logga ut.",
+    "settings.twoFactorPassword": "Nuvarande lösenord",
+    "settings.twoFactorRecoveryCodes": "Spara dessa återställningskoder på ett säkert ställe. Varje kod kan användas en gång.",
+    "settings.twoFactorRecoveryCodesTitle": "Återställningskoder",
+    "settings.billing.current": "Nuvarande",
+    "settings.billing.downgrade": "Nedvärdera",
+    "settings.billing.renew": "Förnya",
+    "settings.billing.unavailable": "Inte tillgänglig",
+    "settings.confirm": "Bekräfta",
+    "settings.continue": "Fortsätta",
+    "settings.copied": "Kopierad",
+    "settings.copyCodes": "Kopiera koder",
+    "settings.deleteAccountModal.confirmLabel": "Skriv {{value}} för att bekräfta",
+    "settings.deleteAccountModal.confirmMismatch": "Bekräftelsetexten matchar inte.",
+    "settings.deviceName": "Enhetsnamn",
+    "settings.deviceRevoked": "Enhet återkallad",
+    "settings.downloadCodes": "Ladda ner",
+    "settings.fieldRequired": "{{field}} är obligatoriskt.",
+    "settings.invalidEmail": "Ange en giltig e-postadress.",
+    "settings.reauthTitle": "Bekräfta din identitet",
+    "settings.renameDevice": "Döpa om",
+    "settings.renameDeviceFailed": "Kunde inte byta namn på enheten.",
+    "settings.renameDeviceTitle": "Byt namn på enhet",
+    "settings.revokeDeviceFailed": "Kunde inte återkalla enheten.",
+    "settings.save": "Spara",
+    "settings.saved": "Sparad",
+    "settings.saving": "Sparande...",
+    "settings.twoFactorRecoveryAck": "Jag har sparat dessa återställningskoder på ett säkert ställe",
+    "settings.twoFactorRecoveryAckRequired": "Bekräfta att du har sparat dina återställningskoder innan du stänger."
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Ingen provider angiven. Anropa `setProvider()` med en `ShareProvider`-implementering — Molecule levererar ingen provider för den; implementera gränssnittet på din native runtime och koppla den."

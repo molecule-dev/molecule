@@ -2506,6 +2506,11 @@
     "progressRings.summary": "Кольца прогресса ({{count}} колец)",
     "progressRings.ring": "Кольцо {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Освежающе…",
+    "pullToRefresh.release": "Нажмите для обновления",
+    "pullToRefresh.pull": "Потяните для обновления"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push-уведомления не поддерживаются",
     "push.error.permissionNotGranted": "Разрешение на уведомления не предоставлено",
@@ -2689,7 +2694,37 @@
     "settings.twoFactorUnavailable": "Двухфакторная аутентификация для этого приложения недоступна.",
     "settings.twoFactorVerify": "Проверить и включить",
     "settings.revokeDeviceWarning": "Доступ к этому устройству будет вскоре отозван. Выйти из системы?",
-    "settings.signOutDevice": "выход"
+    "settings.signOutDevice": "выход",
+    "settings.done": "Сделанный",
+    "settings.failedToLogout": "Не удалось выйти из системы.",
+    "settings.twoFactorPassword": "Текущий пароль",
+    "settings.twoFactorRecoveryCodes": "Сохраните эти коды восстановления в надежном месте. Каждый код можно использовать только один раз.",
+    "settings.twoFactorRecoveryCodesTitle": "коды восстановления",
+    "settings.billing.current": "Текущий",
+    "settings.billing.downgrade": "Понижение рейтинга",
+    "settings.billing.renew": "Обновить",
+    "settings.billing.unavailable": "Недоступно",
+    "settings.confirm": "Подтверждать",
+    "settings.continue": "Продолжать",
+    "settings.copied": "Скопировано",
+    "settings.copyCodes": "Скопировать коды",
+    "settings.deleteAccountModal.confirmLabel": "Введите {{value}} для подтверждения",
+    "settings.deleteAccountModal.confirmMismatch": "Текст подтверждения не совпадает.",
+    "settings.deviceName": "Название устройства",
+    "settings.deviceRevoked": "Устройство отозвано",
+    "settings.downloadCodes": "Скачать",
+    "settings.fieldRequired": "{{field}} обязательно для заполнения.",
+    "settings.invalidEmail": "Введите действительный адрес электронной почты.",
+    "settings.reauthTitle": "Подтвердите свою личность.",
+    "settings.renameDevice": "Переименовать",
+    "settings.renameDeviceFailed": "Не удалось переименовать устройство.",
+    "settings.renameDeviceTitle": "Переименовать устройство",
+    "settings.revokeDeviceFailed": "Не удалось отозвать устройство.",
+    "settings.save": "Сохранять",
+    "settings.saved": "Сохранено",
+    "settings.saving": "Сохранение...",
+    "settings.twoFactorRecoveryAck": "Я сохранил эти коды восстановления в надежном месте.",
+    "settings.twoFactorRecoveryAckRequired": "Пожалуйста, подтвердите, что вы сохранили свои коды восстановления, прежде чем закрывать окно."
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Провайдер не установлен. Вызовите `setProvider()` с реализацией `ShareProvider` — Molecule не предоставляет для него провайдер; реализуйте интерфейс в своей собственной среде выполнения и свяжите его."

@@ -2500,6 +2500,11 @@
     "progressRings.ring": "রিং {{index}}",
     "progressRings.summary": "অগ্রগতি বলয় ({{count}} বলয়)"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "সতেজকারক…",
+    "pullToRefresh.release": "রিফ্রেশ করতে ছেড়ে দিন",
+    "pullToRefresh.pull": "রিফ্রেশ করতে টানুন"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "পুশ বিজ্ঞপ্তি সমর্থিত নয়",
     "push.error.permissionNotGranted": "বিজ্ঞপ্তির অনুমতি দেওয়া হয়নি",
@@ -2683,7 +2688,37 @@
     "settings.twoFactorUnavailable": "এই অ্যাপটির জন্য দ্বি-স্তরীয় প্রমাণীকরণ উপলব্ধ নেই।",
     "settings.twoFactorVerify": "যাচাই ও সক্রিয় করুন",
     "settings.revokeDeviceWarning": "এই ডিভাইসটির অ্যাক্সেস শীঘ্রই বাতিল করা হবে। সাইন আউট করবেন?",
-    "settings.signOutDevice": "সাইন আউট"
+    "settings.signOutDevice": "সাইন আউট",
+    "settings.done": "সম্পন্ন হয়েছে",
+    "settings.failedToLogout": "সাইন আউট করতে ব্যর্থ হয়েছেন।",
+    "settings.twoFactorPassword": "বর্তমান পাসওয়ার্ড",
+    "settings.twoFactorRecoveryCodes": "এই রিকভারি কোডগুলো কোনো নিরাপদ স্থানে সংরক্ষণ করুন। প্রতিটি কোড একবার ব্যবহার করা যাবে।",
+    "settings.twoFactorRecoveryCodesTitle": "পুনরুদ্ধার কোড",
+    "settings.billing.current": "বর্তমান",
+    "settings.billing.downgrade": "অবনমন",
+    "settings.billing.renew": "পুনর্নবীকরণ করুন",
+    "settings.billing.unavailable": "অনুপলব্ধ",
+    "settings.confirm": "নিশ্চিত করুন",
+    "settings.continue": "চালিয়ে যান",
+    "settings.copied": "অনুলিপি করা হয়েছে",
+    "settings.copyCodes": "কোড কপি করুন",
+    "settings.deleteAccountModal.confirmLabel": "নিশ্চিত করতে {{value}} টাইপ করুন",
+    "settings.deleteAccountModal.confirmMismatch": "নিশ্চিতকরণ বার্তাটি মেলে না।",
+    "settings.deviceName": "ডিভাইসের নাম",
+    "settings.deviceRevoked": "ডিভাইস বাতিল করা হয়েছে",
+    "settings.downloadCodes": "ডাউনলোড করুন",
+    "settings.fieldRequired": "{{field}} আবশ্যক।",
+    "settings.invalidEmail": "একটি বৈধ ইমেল ঠিকানা লিখুন।",
+    "settings.reauthTitle": "আপনার পরিচয় নিশ্চিত করুন",
+    "settings.renameDevice": "পুনঃনামকরণ",
+    "settings.renameDeviceFailed": "ডিভাইসটির নাম পরিবর্তন করা সম্ভব হয়নি।",
+    "settings.renameDeviceTitle": "ডিভাইসের নাম পরিবর্তন করুন",
+    "settings.revokeDeviceFailed": "ডিভাইসটি বাতিল করা যায়নি।",
+    "settings.save": "সংরক্ষণ করুন",
+    "settings.saved": "সংরক্ষিত",
+    "settings.saving": "সঞ্চয়...",
+    "settings.twoFactorRecoveryAck": "আমি এই রিকভারি কোডগুলো একটি নিরাপদ স্থানে সংরক্ষণ করেছি।",
+    "settings.twoFactorRecoveryAckRequired": "বন্ধ করার আগে অনুগ্রহ করে নিশ্চিত করুন যে আপনি আপনার রিকভারি কোডগুলো সংরক্ষণ করেছেন।"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: কোনো প্রোভাইডার সেট করা নেই। `setProvider()` ফাংশনটিকে একটি `ShareProvider` ইমপ্লিমেন্টেশন দিয়ে কল করুন — Molecule এর জন্য কোনো প্রোভাইডার সরবরাহ করে না; আপনার নেটিভ রানটাইমে ইন্টারফেসটি ইমপ্লিমেন্ট করুন এবং এটিকে বন্ড করুন।"

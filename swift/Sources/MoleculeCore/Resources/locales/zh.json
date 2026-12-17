@@ -2500,6 +2500,11 @@
     "progressRings.summary": "进度环（{{count}} 个环）",
     "progressRings.ring": "环 {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "令人耳目一新……",
+    "pullToRefresh.release": "释放以刷新",
+    "pullToRefresh.pull": "下拉刷新"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "不支持推送通知",
     "push.error.permissionNotGranted": "未授予通知权限",
@@ -2683,7 +2688,37 @@
     "settings.twoFactorUnavailable": "此应用不支持双重身份验证。",
     "settings.twoFactorVerify": "验证并启用",
     "settings.revokeDeviceWarning": "此设备的访问权限即将被撤销。是否退出登录？",
-    "settings.signOutDevice": "登出"
+    "settings.signOutDevice": "登出",
+    "settings.done": "完毕",
+    "settings.failedToLogout": "登出失败。",
+    "settings.twoFactorPassword": "当前密码",
+    "settings.twoFactorRecoveryCodes": "请将这些恢复代码保存在安全的地方。每个代码只能使用一次。",
+    "settings.twoFactorRecoveryCodesTitle": "恢复代码",
+    "settings.billing.current": "当前的",
+    "settings.billing.downgrade": "降级",
+    "settings.billing.renew": "更新",
+    "settings.billing.unavailable": "不可用",
+    "settings.confirm": "确认",
+    "settings.continue": "继续",
+    "settings.copied": "已复制",
+    "settings.copyCodes": "复制代码",
+    "settings.deleteAccountModal.confirmLabel": "输入{{value}}以确认",
+    "settings.deleteAccountModal.confirmMismatch": "确认文本不匹配。",
+    "settings.deviceName": "设备名称",
+    "settings.deviceRevoked": "设备被吊销",
+    "settings.downloadCodes": "下载",
+    "settings.fieldRequired": "{{field}}为必填项。",
+    "settings.invalidEmail": "请输入有效的电子邮件地址。",
+    "settings.reauthTitle": "确认您的身份",
+    "settings.renameDevice": "重命名",
+    "settings.renameDeviceFailed": "无法重命名设备。",
+    "settings.renameDeviceTitle": "重命名设备",
+    "settings.revokeDeviceFailed": "无法撤销设备。",
+    "settings.save": "节省",
+    "settings.saved": "已保存",
+    "settings.saving": "保存...",
+    "settings.twoFactorRecoveryAck": "我已将这些恢复代码保存在安全的地方。",
+    "settings.twoFactorRecoveryAckRequired": "请在关闭前确认您已保存恢复代码。"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`：未设置提供程序。请使用 `ShareProvider` 实现调用 `setProvider()` — Molecule 未附带此提供程序；请在原生运行时中实现该接口并进行绑定。"

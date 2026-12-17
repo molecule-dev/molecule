@@ -2500,6 +2500,11 @@
     "progressRings.summary": "حلقه‌های پیشرفت ({{count}} حلقه)",
     "progressRings.ring": "حلقه {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "طراوت بخش…",
+    "pullToRefresh.release": "برای تازه کردن، رها کنید",
+    "pullToRefresh.pull": "برای تازه کردن بکشید"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "اعلان‌های فشاری پشتیبانی نمی‌شوند",
     "push.error.permissionNotGranted": "مجوز اعلان داده نشده",
@@ -2683,7 +2688,37 @@
     "settings.twoFactorUnavailable": "احراز هویت دو مرحله‌ای برای این برنامه در دسترس نیست.",
     "settings.twoFactorVerify": "تأیید و فعال کردن",
     "settings.revokeDeviceWarning": "دسترسی این دستگاه به زودی لغو خواهد شد. از سیستم خارج شوید؟",
-    "settings.signOutDevice": "خروج از سیستم"
+    "settings.signOutDevice": "خروج از سیستم",
+    "settings.done": "انجام شد",
+    "settings.failedToLogout": "خروج از سیستم ناموفق بود.",
+    "settings.twoFactorPassword": "رمز عبور فعلی",
+    "settings.twoFactorRecoveryCodes": "این کدهای بازیابی را در جایی امن ذخیره کنید. هر کد فقط یک بار قابل استفاده است.",
+    "settings.twoFactorRecoveryCodesTitle": "کدهای بازیابی",
+    "settings.billing.current": "فعلی",
+    "settings.billing.downgrade": "تنزل رتبه",
+    "settings.billing.renew": "تمدید",
+    "settings.billing.unavailable": "موجود نیست",
+    "settings.confirm": "تأیید",
+    "settings.continue": "ادامه",
+    "settings.copied": "کپی شده",
+    "settings.copyCodes": "کپی کردن کدها",
+    "settings.deleteAccountModal.confirmLabel": "برای تأیید {{value}} را تایپ کنید",
+    "settings.deleteAccountModal.confirmMismatch": "متن تایید مطابقت ندارد.",
+    "settings.deviceName": "نام دستگاه",
+    "settings.deviceRevoked": "دستگاه باطل شد",
+    "settings.downloadCodes": "دانلود",
+    "settings.fieldRequired": "{{field}} الزامی است.",
+    "settings.invalidEmail": "یک آدرس ایمیل معتبر وارد کنید.",
+    "settings.reauthTitle": "هویت خود را تأیید کنید",
+    "settings.renameDevice": "تغییر نام",
+    "settings.renameDeviceFailed": "تغییر نام دستگاه امکان‌پذیر نبود.",
+    "settings.renameDeviceTitle": "تغییر نام دستگاه",
+    "settings.revokeDeviceFailed": "نتوانست دستگاه را لغو کند.",
+    "settings.save": "ذخیره",
+    "settings.saved": "ذخیره شده",
+    "settings.saving": "در حال ذخیره...",
+    "settings.twoFactorRecoveryAck": "من این کدهای بازیابی را در جای امنی ذخیره کرده‌ام",
+    "settings.twoFactorRecoveryAckRequired": "لطفاً قبل از بستن، تأیید کنید که کدهای بازیابی خود را ذخیره کرده‌اید."
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: هیچ ارائه‌دهنده‌ای تنظیم نشده است. `setProvider()` را با پیاده‌سازی `ShareProvider` فراخوانی کنید — Molecule هیچ ارائه‌دهنده‌ای برای آن ارائه نمی‌دهد؛ رابط را در زمان اجرای بومی خود پیاده‌سازی کرده و آن را پیوند دهید."

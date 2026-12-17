@@ -2506,6 +2506,11 @@
     "progressRings.summary": "Pierścienie postępu ({{count}} pierścieni)",
     "progressRings.ring": "Pierścień {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Orzeźwiający…",
+    "pullToRefresh.release": "Zwolnij, aby odświeżyć",
+    "pullToRefresh.pull": "Pociągnij, aby odświeżyć"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Powiadomienia push nie są obsługiwane",
     "push.error.permissionNotGranted": "Nie udzielono uprawnień do powiadomień",
@@ -2689,7 +2694,37 @@
     "settings.twoFactorUnavailable": "Uwierzytelnianie dwuskładnikowe nie jest dostępne w tej aplikacji.",
     "settings.twoFactorVerify": "Zweryfikuj i włącz",
     "settings.revokeDeviceWarning": "Dostęp do tego urządzenia zostanie wkrótce cofnięty. Wylogować się?",
-    "settings.signOutDevice": "Wyloguj się"
+    "settings.signOutDevice": "Wyloguj się",
+    "settings.done": "Zrobione",
+    "settings.failedToLogout": "Nie udało się wylogować.",
+    "settings.twoFactorPassword": "Aktualne hasło",
+    "settings.twoFactorRecoveryCodes": "Zapisz te kody odzyskiwania w bezpiecznym miejscu. Każdego kodu można użyć tylko raz.",
+    "settings.twoFactorRecoveryCodesTitle": "Kody odzyskiwania",
+    "settings.billing.current": "Aktualny",
+    "settings.billing.downgrade": "Nachylenie",
+    "settings.billing.renew": "Odnowić",
+    "settings.billing.unavailable": "Nie płynny",
+    "settings.confirm": "Potwierdzać",
+    "settings.continue": "Kontynuować",
+    "settings.copied": "Skopiowano",
+    "settings.copyCodes": "Kopiuj kody",
+    "settings.deleteAccountModal.confirmLabel": "Wpisz {{value}}, aby potwierdzić",
+    "settings.deleteAccountModal.confirmMismatch": "Tekst potwierdzenia jest niezgodny.",
+    "settings.deviceName": "Nazwa urządzenia",
+    "settings.deviceRevoked": "Urządzenie odwołane",
+    "settings.downloadCodes": "Pobierać",
+    "settings.fieldRequired": "{{field}} jest wymagane.",
+    "settings.invalidEmail": "Podaj prawidłowy adres e-mail.",
+    "settings.reauthTitle": "Potwierdź swoją tożsamość",
+    "settings.renameDevice": "Przemianować",
+    "settings.renameDeviceFailed": "Nie można zmienić nazwy urządzenia.",
+    "settings.renameDeviceTitle": "Zmień nazwę urządzenia",
+    "settings.revokeDeviceFailed": "Nie można cofnąć urządzenia.",
+    "settings.save": "Ratować",
+    "settings.saved": "Zapisano",
+    "settings.saving": "Oszczędność...",
+    "settings.twoFactorRecoveryAck": "Zapisałem te kody odzyskiwania w bezpiecznym miejscu",
+    "settings.twoFactorRecoveryAckRequired": "Przed zamknięciem potwierdź, że zapisałeś kody odzyskiwania."
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Nie ustawiono dostawcy. Wywołaj `setProvider()` z implementacją `ShareProvider` — Molecule nie dostarcza dla niego żadnego dostawcy; zaimplementuj interfejs w swoim natywnym środowisku wykonawczym i powiąż go."

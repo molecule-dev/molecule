@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Cincin kemajuan ({{count}} cincin)",
     "progressRings.ring": "Cincin {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Menyegarkan…",
+    "pullToRefresh.release": "Lepaskan untuk menyegarkan semula",
+    "pullToRefresh.pull": "Tarik untuk menyegarkan semula"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Pemberitahuan push tidak disokong",
     "push.error.permissionNotGranted": "Kebenaran pemberitahuan tidak diberikan",
@@ -2683,7 +2688,37 @@
     "settings.twoFactorUnavailable": "Pengesahan dua faktor tidak tersedia untuk aplikasi ini.",
     "settings.twoFactorVerify": "Sahkan & dayakan",
     "settings.revokeDeviceWarning": "Akses peranti ini akan dibatalkan tidak lama lagi. Log keluar?",
-    "settings.signOutDevice": "Daftar keluar"
+    "settings.signOutDevice": "Daftar keluar",
+    "settings.done": "Selesai",
+    "settings.failedToLogout": "Gagal log keluar.",
+    "settings.twoFactorPassword": "Kata laluan semasa",
+    "settings.twoFactorRecoveryCodes": "Simpan kod pemulihan ini di tempat yang selamat. Setiap kod boleh digunakan sekali sahaja.",
+    "settings.twoFactorRecoveryCodesTitle": "Kod pemulihan",
+    "settings.billing.current": "Semasa",
+    "settings.billing.downgrade": "Turun taraf",
+    "settings.billing.renew": "Perbaharui",
+    "settings.billing.unavailable": "Tidak tersedia",
+    "settings.confirm": "Sahkan",
+    "settings.continue": "Teruskan",
+    "settings.copied": "Disalin",
+    "settings.copyCodes": "Salin kod",
+    "settings.deleteAccountModal.confirmLabel": "Taip {{value}} untuk mengesahkan",
+    "settings.deleteAccountModal.confirmMismatch": "Teks pengesahan tidak sepadan.",
+    "settings.deviceName": "Nama peranti",
+    "settings.deviceRevoked": "Peranti Dibatalkan",
+    "settings.downloadCodes": "Muat turun",
+    "settings.fieldRequired": "{{field}} diperlukan.",
+    "settings.invalidEmail": "Masukkan alamat e-mel yang sah.",
+    "settings.reauthTitle": "Sahkan identiti anda",
+    "settings.renameDevice": "Namakan semula",
+    "settings.renameDeviceFailed": "Tidak dapat menamakan semula peranti.",
+    "settings.renameDeviceTitle": "Namakan semula peranti",
+    "settings.revokeDeviceFailed": "Tidak dapat membatalkan peranti.",
+    "settings.save": "Simpan",
+    "settings.saved": "Disimpan",
+    "settings.saving": "Menyimpan...",
+    "settings.twoFactorRecoveryAck": "Saya telah menyimpan kod pemulihan ini di tempat yang selamat",
+    "settings.twoFactorRecoveryAckRequired": "Sila sahkan bahawa anda telah menyimpan kod pemulihan anda sebelum menutup."
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Tiada pembekal ditetapkan. Panggil `setProvider()` dengan pelaksanaan `ShareProvider` — Molecule tidak menghantar sebarang pembekal untuknya; laksanakan antara muka pada runtime natif anda dan ikatkannya."

@@ -2500,6 +2500,11 @@
     "progressRings.summary": "प्रगति रिङहरू ({{count}} रिङ)",
     "progressRings.ring": "रिङ {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "रिफ्रेस गर्दै...",
+    "pullToRefresh.release": "रिफ्रेस गर्न रिलिज गर्नुहोस्",
+    "pullToRefresh.pull": "रिफ्रेस गर्न तान्नुहोस्"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "पुश सूचनाहरू समर्थित छैनन्",
     "push.error.permissionNotGranted": "सूचना अनुमति दिइएको छैन",
@@ -2683,7 +2688,37 @@
     "settings.twoFactorUnavailable": "यस एपको लागि दुई-कारक प्रमाणीकरण उपलब्ध छैन।",
     "settings.twoFactorVerify": "प्रमाणित गर्नुहोस् र सक्षम गर्नुहोस्",
     "settings.revokeDeviceWarning": "यो उपकरणको पहुँच चाँडै नै खारेज गरिनेछ। साइन आउट गर्ने हो?",
-    "settings.signOutDevice": "साइन आउट गर्नुहोस्"
+    "settings.signOutDevice": "साइन आउट गर्नुहोस्",
+    "settings.done": "भयो",
+    "settings.failedToLogout": "साइन आउट गर्न असफल भयो।",
+    "settings.twoFactorPassword": "हालको पासवर्ड",
+    "settings.twoFactorRecoveryCodes": "यी रिकभरी कोडहरू कतै सुरक्षित राख्नुहोस्। प्रत्येक कोड एक पटक प्रयोग गर्न सकिन्छ।",
+    "settings.twoFactorRecoveryCodesTitle": "रिकभरी कोडहरू",
+    "settings.billing.current": "हालको",
+    "settings.billing.downgrade": "डाउनग्रेड गर्नुहोस्",
+    "settings.billing.renew": "नवीकरण गर्नुहोस्",
+    "settings.billing.unavailable": "उपलब्ध छैन",
+    "settings.confirm": "पुष्टि गर्नुहोस्",
+    "settings.continue": "जारी राख्नुहोस्",
+    "settings.copied": "प्रतिलिपि गरियो",
+    "settings.copyCodes": "कोडहरू प्रतिलिपि गर्नुहोस्",
+    "settings.deleteAccountModal.confirmLabel": "पुष्टि गर्न {{value}} टाइप गर्नुहोस्",
+    "settings.deleteAccountModal.confirmMismatch": "पुष्टिकरण पाठ मेल खाँदैन।",
+    "settings.deviceName": "उपकरणको नाम",
+    "settings.deviceRevoked": "यन्त्र रद्द गरियो",
+    "settings.downloadCodes": "डाउनलोड गर्नुहोस्",
+    "settings.fieldRequired": "{{field}} आवश्यक छ।",
+    "settings.invalidEmail": "मान्य इमेल ठेगाना प्रविष्ट गर्नुहोस्।",
+    "settings.reauthTitle": "आफ्नो पहिचान पुष्टि गर्नुहोस्",
+    "settings.renameDevice": "पुन: नामाकरण गर्नुहोस्",
+    "settings.renameDeviceFailed": "उपकरणको नाम परिवर्तन गर्न सकिएन।",
+    "settings.renameDeviceTitle": "यन्त्रको नाम बदल्नुहोस्",
+    "settings.revokeDeviceFailed": "उपकरण रद्द गर्न सकिएन।",
+    "settings.save": "बचत गर्नुहोस्",
+    "settings.saved": "सुरक्षित गरियो",
+    "settings.saving": "बचत गर्दै...",
+    "settings.twoFactorRecoveryAck": "मैले यी रिकभरी कोडहरू सुरक्षित ठाउँमा सुरक्षित गरेको छु।",
+    "settings.twoFactorRecoveryAckRequired": "कृपया बन्द गर्नु अघि तपाईंले आफ्नो रिकभरी कोडहरू बचत गर्नुभएको छ भनी पुष्टि गर्नुहोस्।"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: कुनै प्रदायक सेट गरिएको छैन। `ShareProvider` कार्यान्वयनको साथ `setProvider()` कल गर्नुहोस् — Molecule ले यसको लागि कुनै प्रदायक पठाउँदैन; तपाईंको नेटिभ रनटाइममा इन्टरफेस लागू गर्नुहोस् र यसलाई बन्ड गर्नुहोस्।"

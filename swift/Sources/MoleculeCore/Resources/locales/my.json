@@ -2500,6 +2500,11 @@
     "progressRings.summary": "တိုးတက်မှု ကွင်းများ ({{count}} ကွင်း)",
     "progressRings.ring": "ကွင်း {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "လန်းဆန်းစေသည်…",
+    "pullToRefresh.release": "ပြန်လည်စတင်ရန် လွှတ်ပါ",
+    "pullToRefresh.pull": "ပြန်လည်ဆန်းသစ်ရန် ဆွဲပါ"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push notification များ ပံ့ပိုးမထားပါ",
     "push.error.permissionNotGranted": "Notification ခွင့်ပြုချက် မပေးထားပါ",
@@ -2683,7 +2688,37 @@
     "settings.twoFactorUnavailable": "ဤအက်ပ်အတွက် နှစ်ဆင့်အထောက်အထားစိစစ်ခြင်း မရရှိနိုင်ပါ။",
     "settings.twoFactorVerify": "အတည်ပြုပြီး ဖွင့်ပါ",
     "settings.revokeDeviceWarning": "ဤစက်ပစ္စည်း၏ အသုံးပြုခွင့်ကို မကြာမီ ရုပ်သိမ်းပါမည်။ ထွက်လိုပါသလား။",
-    "settings.signOutDevice": "ဆိုင်းအောက်"
+    "settings.signOutDevice": "ဆိုင်းအောက်",
+    "settings.done": "ပြီးပါပြီ",
+    "settings.failedToLogout": "ထွက်၍မရပါ။",
+    "settings.twoFactorPassword": "လက်ရှိစကားဝှက်",
+    "settings.twoFactorRecoveryCodes": "ဤပြန်လည်ရယူရေးကုဒ်များကို လုံခြုံသောနေရာတွင် သိမ်းဆည်းပါ။ ကုဒ်တစ်ခုစီကို တစ်ကြိမ်သာ အသုံးပြုနိုင်ပါသည်။",
+    "settings.twoFactorRecoveryCodesTitle": "ပြန်လည်ရယူရေးကုဒ်များ",
+    "settings.billing.current": "လက်ရှိ",
+    "settings.billing.downgrade": "အဆင့်လျှော့ချပါ",
+    "settings.billing.renew": "သက်တမ်းတိုးပါ",
+    "settings.billing.unavailable": "မရနိုင်ပါ",
+    "settings.confirm": "အတည်ပြုပါ",
+    "settings.continue": "ဆက်လုပ်ပါ",
+    "settings.copied": "ကူးယူပြီးပါပြီ",
+    "settings.copyCodes": "ကုဒ်များကို ကူးယူပါ",
+    "settings.deleteAccountModal.confirmLabel": "အတည်ပြုရန် {{value}} ကို ရိုက်ထည့်ပါ",
+    "settings.deleteAccountModal.confirmMismatch": "အတည်ပြုချက်စာသား မကိုက်ညီပါ။",
+    "settings.deviceName": "စက်ပစ္စည်းအမည်",
+    "settings.deviceRevoked": "စက်ပစ္စည်းကို ရုပ်သိမ်းလိုက်ပါပြီ",
+    "settings.downloadCodes": "ဒေါင်းလုဒ်လုပ်ပါ",
+    "settings.fieldRequired": "{{field}} လိုအပ်ပါသည်။",
+    "settings.invalidEmail": "မှန်ကန်သော အီးမေးလ်လိပ်စာကို ရိုက်ထည့်ပါ။",
+    "settings.reauthTitle": "သင့်အထောက်အထားကို အတည်ပြုပါ",
+    "settings.renameDevice": "အမည်ပြောင်းပါ",
+    "settings.renameDeviceFailed": "စက်ပစ္စည်းကို အမည်ပြောင်း၍မရပါ။",
+    "settings.renameDeviceTitle": "စက်ပစ္စည်းကို အမည်ပြောင်းပါ",
+    "settings.revokeDeviceFailed": "စက်ပစ္စည်းကို ရုပ်သိမ်း၍မရပါ။",
+    "settings.save": "သိမ်းဆည်းပါ",
+    "settings.saved": "သိမ်းဆည်းပြီးပါပြီ",
+    "settings.saving": "သိမ်းဆည်းနေသည်...",
+    "settings.twoFactorRecoveryAck": "ဒီပြန်လည်ရယူရေးကုဒ်တွေကို လုံခြုံတဲ့နေရာမှာ သိမ်းထားပြီးပါပြီ။",
+    "settings.twoFactorRecoveryAckRequired": "ပိတ်သိမ်းခြင်းမပြုမီ သင်၏ ပြန်လည်ရယူရေးကုဒ်များကို သိမ်းဆည်းထားကြောင်း အတည်ပြုပါ။"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: provider သတ်မှတ်မထားပါ။ `ShareProvider` အကောင်အထည်ဖော်မှုဖြင့် `setProvider()` ကိုခေါ်ဆိုပါ — Molecule သည် ၎င်းအတွက် provider မပို့ပါ။ သင်၏ native runtime တွင် interface ကို အကောင်အထည်ဖော်ပြီး ၎င်းကို ချိတ်ဆက်ပါ။"

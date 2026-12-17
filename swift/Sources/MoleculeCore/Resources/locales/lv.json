@@ -2503,6 +2503,11 @@
     "progressRings.summary": "Progresa gredzeni ({{count}} gredzeni)",
     "progressRings.ring": "Gredzens {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Atsvaidzinoši…",
+    "pullToRefresh.release": "Atlaidiet, lai atsvaidzinātu",
+    "pullToRefresh.pull": "Pavelciet, lai atsvaidzinātu"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push paziņojumi nav atbalstīti",
     "push.error.permissionNotGranted": "Paziņojumu atļauja nav piešķirta",
@@ -2686,7 +2691,37 @@
     "settings.twoFactorUnavailable": "Divfaktoru autentifikācija šai lietotnei nav pieejama.",
     "settings.twoFactorVerify": "Verificēt un iespējot",
     "settings.revokeDeviceWarning": "Šīs ierīces piekļuve drīz tiks atsaukta. Vai izrakstīties?",
-    "settings.signOutDevice": "Izrakstīties"
+    "settings.signOutDevice": "Izrakstīties",
+    "settings.done": "Pabeigts",
+    "settings.failedToLogout": "Neizdevās izrakstīties.",
+    "settings.twoFactorPassword": "Pašreizējā parole",
+    "settings.twoFactorRecoveryCodes": "Saglabājiet šos atkopšanas kodus drošā vietā. Katru kodu var izmantot vienu reizi.",
+    "settings.twoFactorRecoveryCodesTitle": "Atkopšanas kodi",
+    "settings.billing.current": "Pašreizējais",
+    "settings.billing.downgrade": "Pazemināt",
+    "settings.billing.renew": "Atjaunot",
+    "settings.billing.unavailable": "Nav pieejams",
+    "settings.confirm": "Apstiprināt",
+    "settings.continue": "Turpināt",
+    "settings.copied": "Nokopēts",
+    "settings.copyCodes": "Kopēt kodus",
+    "settings.deleteAccountModal.confirmLabel": "Ievadiet {{value}}, lai apstiprinātu",
+    "settings.deleteAccountModal.confirmMismatch": "Apstiprinājuma teksts neatbilst.",
+    "settings.deviceName": "Ierīces nosaukums",
+    "settings.deviceRevoked": "Ierīce atsaukta",
+    "settings.downloadCodes": "Lejupielādēt",
+    "settings.fieldRequired": "{{field}} ir obligāts lauks.",
+    "settings.invalidEmail": "Ievadiet derīgu e-pasta adresi.",
+    "settings.reauthTitle": "Apstipriniet savu identitāti",
+    "settings.renameDevice": "Pārdēvēt",
+    "settings.renameDeviceFailed": "Nevarēja pārdēvēt ierīci.",
+    "settings.renameDeviceTitle": "Pārdēvēt ierīci",
+    "settings.revokeDeviceFailed": "Nevarēja atsaukt ierīci.",
+    "settings.save": "Saglabāt",
+    "settings.saved": "Saglabāts",
+    "settings.saving": "Saglabāšana...",
+    "settings.twoFactorRecoveryAck": "Esmu saglabājis šos atkopšanas kodus drošā vietā.",
+    "settings.twoFactorRecoveryAckRequired": "Pirms aizvēršanas, lūdzu, pārliecinieties, vai esat saglabājis atkopšanas kodus."
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Nav iestatīts nodrošinātājs. Izsauciet `setProvider()` ar `ShareProvider` ieviešanu — Molecule nenodrošina tam nodrošinātāju; ieviesiet saskarni savā vietējā izpildlaikā un sasaistiet to."

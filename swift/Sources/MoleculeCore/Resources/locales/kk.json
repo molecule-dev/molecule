@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Прогресс сақиналары ({{count}} сақина)",
     "progressRings.ring": "Сақина {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Жаңартылуда…",
+    "pullToRefresh.release": "Жаңарту үшін жіберіңіз",
+    "pullToRefresh.pull": "Жаңарту үшін тартыңыз"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push хабарландырулар қолдау көрсетілмейді",
     "push.error.permissionNotGranted": "Хабарландыру рұқсаты берілмеген",
@@ -2683,7 +2688,37 @@
     "settings.twoFactorUnavailable": "Бұл қолданба үшін екі факторлы аутентификация қолжетімді емес.",
     "settings.twoFactorVerify": "Тексеру және қосу",
     "settings.revokeDeviceWarning": "Бұл құрылғының кіру мүмкіндігі жақын арада қайтарып алынады. Жүйеден шығу керек пе?",
-    "settings.signOutDevice": "Шығу"
+    "settings.signOutDevice": "Шығу",
+    "settings.done": "Дайын",
+    "settings.failedToLogout": "Шығу сәтсіз аяқталды.",
+    "settings.twoFactorPassword": "Ағымдағы құпия сөз",
+    "settings.twoFactorRecoveryCodes": "Бұл қалпына келтіру кодтарын қауіпсіз жерде сақтаңыз. Әрбір кодты бір рет пайдалануға болады.",
+    "settings.twoFactorRecoveryCodesTitle": "Қалпына келтіру кодтары",
+    "settings.billing.current": "Ағымдағы",
+    "settings.billing.downgrade": "Төмендету",
+    "settings.billing.renew": "Жаңарту",
+    "settings.billing.unavailable": "Қолжетімді емес",
+    "settings.confirm": "Растау",
+    "settings.continue": "Жалғастыру",
+    "settings.copied": "Көшірілген",
+    "settings.copyCodes": "Кодтарды көшіру",
+    "settings.deleteAccountModal.confirmLabel": "Растау үшін {{value}} теріңіз",
+    "settings.deleteAccountModal.confirmMismatch": "Растау мәтіні сәйкес келмейді.",
+    "settings.deviceName": "Құрылғы атауы",
+    "settings.deviceRevoked": "Құрылғы қайтарылды",
+    "settings.downloadCodes": "Жүктеп алу",
+    "settings.fieldRequired": "{{field}} толтырылуы тиіс.",
+    "settings.invalidEmail": "Жарамды электрондық пошта мекенжайын енгізіңіз.",
+    "settings.reauthTitle": "Жеке басыңызды растаңыз",
+    "settings.renameDevice": "Атын өзгерту",
+    "settings.renameDeviceFailed": "Құрылғының атауын өзгерту мүмкін болмады.",
+    "settings.renameDeviceTitle": "Құрылғының атын өзгерту",
+    "settings.revokeDeviceFailed": "Құрылғыны қайтарып алу мүмкін болмады.",
+    "settings.save": "Сақтау",
+    "settings.saved": "Сақталған",
+    "settings.saving": "Сақталуда...",
+    "settings.twoFactorRecoveryAck": "Мен бұл қалпына келтіру кодтарын қауіпсіз жерде сақтадым",
+    "settings.twoFactorRecoveryAckRequired": "Жабу алдында қалпына келтіру кодтарыңызды сақтағаныңызды растаңыз."
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Провайдер орнатылмаған. `setProvider()` функциясын `ShareProvider` іске асыруымен шақырыңыз — Molecule оған ешқандай провайдер жібермейді; интерфейсті өзіңіздің жергілікті жұмыс уақытыңызда іске қосып, оны байланыстырыңыз."

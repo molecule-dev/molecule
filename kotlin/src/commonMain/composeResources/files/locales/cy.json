@@ -2512,6 +2512,11 @@
     "progressRings.summary": "Cylchoedd cynnydd ({{count}} cylch)",
     "progressRings.ring": "Cylch {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Yn adfywiol…",
+    "pullToRefresh.release": "Rhyddhewch i adnewyddu",
+    "pullToRefresh.pull": "Tynnwch i adnewyddu"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Nid yw hysbysiadau gwthio yn cael eu cefnogi",
     "push.error.permissionNotGranted": "Caniatâd hysbysiad heb ei roi",
@@ -2695,7 +2700,37 @@
     "settings.twoFactorUnavailable": "Nid yw dilysu dau ffactor ar gael ar gyfer yr ap hwn.",
     "settings.twoFactorVerify": "Dilysu a galluogi",
     "settings.revokeDeviceWarning": "Bydd mynediad y ddyfais hon yn cael ei ddirymu cyn bo hir. Allgofnodi?",
-    "settings.signOutDevice": "Allgofnodi"
+    "settings.signOutDevice": "Allgofnodi",
+    "settings.done": "Wedi'i wneud",
+    "settings.failedToLogout": "Methwyd allgofnodi.",
+    "settings.twoFactorPassword": "Cyfrinair cyfredol",
+    "settings.twoFactorRecoveryCodes": "Cadwch y codau adfer hyn yn rhywle diogel. Gellir defnyddio pob cod unwaith.",
+    "settings.twoFactorRecoveryCodesTitle": "Codau adfer",
+    "settings.billing.current": "Cyfredol",
+    "settings.billing.downgrade": "Israddio",
+    "settings.billing.renew": "Adnewyddu",
+    "settings.billing.unavailable": "Heb fod ar gael",
+    "settings.confirm": "Cadarnhau",
+    "settings.continue": "Parhau",
+    "settings.copied": "Wedi'i gopïo",
+    "settings.copyCodes": "Copïo codau",
+    "settings.deleteAccountModal.confirmLabel": "Teipiwch {{value}} i gadarnhau",
+    "settings.deleteAccountModal.confirmMismatch": "Nid yw'r testun cadarnhau yn cyfateb.",
+    "settings.deviceName": "Enw'r ddyfais",
+    "settings.deviceRevoked": "Dyfais Wedi'i Ddirymu",
+    "settings.downloadCodes": "Lawrlwytho",
+    "settings.fieldRequired": "Mae angen {{field}}.",
+    "settings.invalidEmail": "Rhowch gyfeiriad e-bost dilys.",
+    "settings.reauthTitle": "Cadarnhewch eich hunaniaeth",
+    "settings.renameDevice": "Ailenwi",
+    "settings.renameDeviceFailed": "Methwyd ailenwi'r ddyfais.",
+    "settings.renameDeviceTitle": "Ailenwi dyfais",
+    "settings.revokeDeviceFailed": "Methwyd dirymu'r ddyfais.",
+    "settings.save": "Cadw",
+    "settings.saved": "Wedi'i gadw",
+    "settings.saving": "Yn cadw...",
+    "settings.twoFactorRecoveryAck": "Rydw i wedi cadw'r codau adfer hyn mewn lle diogel",
+    "settings.twoFactorRecoveryAckRequired": "Cadarnhewch eich bod wedi cadw eich codau adfer cyn cau."
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Dim darparwr wedi'i osod. Ffoniwch `setProvider()` gyda gweithrediad `ShareProvider` — Nid yw Molecule yn cludo darparwr ar ei gyfer; gweithredwch y rhyngwyneb ar eich amser rhedeg brodorol a'i fondio."

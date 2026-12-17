@@ -2500,6 +2500,11 @@
     "progressRings.summary": "Aurrerapen-eraztunak ({{count}} eraztun)",
     "progressRings.ring": "{{index}}. eraztuna"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Freskagarria…",
+    "pullToRefresh.release": "Askatu freskatzeko",
+    "pullToRefresh.pull": "Tira freskatzeko"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push jakinarazpenak ez dira bateragarriak",
     "push.error.permissionNotGranted": "Jakinarazpen-baimena ez da eman",
@@ -2683,7 +2688,37 @@
     "settings.twoFactorUnavailable": "Bi faktoreko autentifikazioa ez dago erabilgarri aplikazio honetarako.",
     "settings.twoFactorVerify": "Egiaztatu eta gaitu",
     "settings.revokeDeviceWarning": "Gailu honen sarbidea laster ezeztatuko da. Saioa itxi nahi duzu?",
-    "settings.signOutDevice": "Saioa itxi"
+    "settings.signOutDevice": "Saioa itxi",
+    "settings.done": "Eginda",
+    "settings.failedToLogout": "Saioa ixte huts egin du.",
+    "settings.twoFactorPassword": "Uneko pasahitza",
+    "settings.twoFactorRecoveryCodes": "Gorde berreskuratze-kode hauek leku seguru batean. Kode bakoitza behin bakarrik erabil daiteke.",
+    "settings.twoFactorRecoveryCodesTitle": "Berreskuratze kodeak",
+    "settings.billing.current": "Oraingoa",
+    "settings.billing.downgrade": "Jaitsi maila",
+    "settings.billing.renew": "Berritu",
+    "settings.billing.unavailable": "Ez dago eskuragarri",
+    "settings.confirm": "Berretsi",
+    "settings.continue": "Jarraitu",
+    "settings.copied": "Kopiatu da",
+    "settings.copyCodes": "Kopiatu kodeak",
+    "settings.deleteAccountModal.confirmLabel": "Idatzi {{value}} baieztatzeko",
+    "settings.deleteAccountModal.confirmMismatch": "Berrespen-testua ez dator bat.",
+    "settings.deviceName": "Gailuaren izena",
+    "settings.deviceRevoked": "Gailua ezeztatu da",
+    "settings.downloadCodes": "Deskargatu",
+    "settings.fieldRequired": "{{field}} beharrezkoa da.",
+    "settings.invalidEmail": "Sartu baliozko helbide elektroniko bat.",
+    "settings.reauthTitle": "Berretsi zure nortasuna",
+    "settings.renameDevice": "Aldatu izena",
+    "settings.renameDeviceFailed": "Ezin izan da gailuaren izena aldatu.",
+    "settings.renameDeviceTitle": "Aldatu gailua izena",
+    "settings.revokeDeviceFailed": "Ezin izan da gailua ezeztatu.",
+    "settings.save": "Gorde",
+    "settings.saved": "Gordeta",
+    "settings.saving": "Gordetzen...",
+    "settings.twoFactorRecoveryAck": "Berreskuratze-kode hauek leku seguru batean gorde ditut",
+    "settings.twoFactorRecoveryAckRequired": "Mesedez, berretsi berreskuratze-kodeak gorde dituzula itxi aurretik."
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Ez da hornitzailerik ezarri. Deitu `setProvider()` `ShareProvider` inplementazio batekin — Molekulek ez du hornitzailerik bidaltzen berarentzat; inplementatu interfazea zure jatorrizko exekuzio-denboran eta lotu ezazu."

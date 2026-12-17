@@ -2503,6 +2503,11 @@
     "progressRings.summary": "Inele de progres ({{count}} inele)",
     "progressRings.ring": "Inel {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Răcoritor…",
+    "pullToRefresh.release": "Eliberați pentru a reîmprospăta",
+    "pullToRefresh.pull": "Trageți pentru a reîmprospăta"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Notificările push nu sunt suportate",
     "push.error.permissionNotGranted": "Permisiunea de notificare nu a fost acordată",
@@ -2686,7 +2691,37 @@
     "settings.twoFactorUnavailable": "Autentificarea cu doi factori nu este disponibilă pentru această aplicație.",
     "settings.twoFactorVerify": "Verificați și activați",
     "settings.revokeDeviceWarning": "Accesul acestui dispozitiv va fi revocat în curând. Deconectați-l?",
-    "settings.signOutDevice": "Sign out"
+    "settings.signOutDevice": "Sign out",
+    "settings.done": "Făcut",
+    "settings.failedToLogout": "Deconectare eșuată.",
+    "settings.twoFactorPassword": "Parola actuală",
+    "settings.twoFactorRecoveryCodes": "Păstrează aceste coduri de recuperare într-un loc sigur. Fiecare cod poate fi folosit o singură dată.",
+    "settings.twoFactorRecoveryCodesTitle": "Coduri de recuperare",
+    "settings.billing.current": "Actual",
+    "settings.billing.downgrade": "Retrogradare",
+    "settings.billing.renew": "Reînnoi",
+    "settings.billing.unavailable": "Indisponibil",
+    "settings.confirm": "Confirma",
+    "settings.continue": "Continua",
+    "settings.copied": "Copiat",
+    "settings.copyCodes": "Copiați codurile",
+    "settings.deleteAccountModal.confirmLabel": "Tastați {{value}} pentru a confirma",
+    "settings.deleteAccountModal.confirmMismatch": "Textul de confirmare nu se potrivește.",
+    "settings.deviceName": "Numele dispozitivului",
+    "settings.deviceRevoked": "Dispozitiv revocat",
+    "settings.downloadCodes": "Descărcare",
+    "settings.fieldRequired": "{{field}} este obligatoriu.",
+    "settings.invalidEmail": "Introduceți o adresă de e-mail validă.",
+    "settings.reauthTitle": "Confirmă-ți identitatea",
+    "settings.renameDevice": "Redenumire",
+    "settings.renameDeviceFailed": "Nu s-a putut redenumi dispozitivul.",
+    "settings.renameDeviceTitle": "Redenumiți dispozitivul",
+    "settings.revokeDeviceFailed": "Nu s-a putut revoca dispozitivul.",
+    "settings.save": "Salva",
+    "settings.saved": "Salvat",
+    "settings.saving": "Economisire...",
+    "settings.twoFactorRecoveryAck": "Am salvat aceste coduri de recuperare într-un loc sigur",
+    "settings.twoFactorRecoveryAckRequired": "Vă rugăm să confirmați că ați salvat codurile de recuperare înainte de a închide."
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Niciun furnizor setat. Apelați `setProvider()` cu o implementare `ShareProvider` — Molecule nu oferă niciun furnizor pentru aceasta; implementați interfața pe runtime-ul nativ și conectați-o la un link."

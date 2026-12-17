@@ -2500,6 +2500,11 @@
     "progressRings.ring": "링 {{index}}",
     "progressRings.summary": "진행률 링 ({{count}} 개 링)"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "상쾌한…",
+    "pullToRefresh.release": "놓으면 새로 고침됩니다",
+    "pullToRefresh.pull": "당겨서 새로 고침하세요"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "푸시 알림이 지원되지 않습니다",
     "push.error.permissionNotGranted": "알림 권한이 부여되지 않았습니다",
@@ -2683,7 +2688,37 @@
     "settings.twoFactorUnavailable": "이 앱에서는 2단계 인증을 사용할 수 없습니다.",
     "settings.twoFactorVerify": "확인 및 활성화",
     "settings.revokeDeviceWarning": "이 기기의 접근 권한이 곧 취소됩니다. 로그아웃하시겠습니까?",
-    "settings.signOutDevice": "로그아웃"
+    "settings.signOutDevice": "로그아웃",
+    "settings.done": "완료",
+    "settings.failedToLogout": "로그아웃에 실패했습니다.",
+    "settings.twoFactorPassword": "현재 비밀번호",
+    "settings.twoFactorRecoveryCodes": "이 복구 코드를 안전한 곳에 보관하세요. 각 코드는 한 번만 사용할 수 있습니다.",
+    "settings.twoFactorRecoveryCodesTitle": "복구 코드",
+    "settings.billing.current": "현재의",
+    "settings.billing.downgrade": "다운그레이드",
+    "settings.billing.renew": "고쳐 쓰다",
+    "settings.billing.unavailable": "없는",
+    "settings.confirm": "확인하다",
+    "settings.continue": "계속하다",
+    "settings.copied": "복사됨",
+    "settings.copyCodes": "코드 복사",
+    "settings.deleteAccountModal.confirmLabel": "확인하려면 {{value}} 입력하세요.",
+    "settings.deleteAccountModal.confirmMismatch": "확인 문구가 일치하지 않습니다.",
+    "settings.deviceName": "장치 이름",
+    "settings.deviceRevoked": "기기 사용 권한 취소됨",
+    "settings.downloadCodes": "다운로드",
+    "settings.fieldRequired": "{{field}}는 필수 입력 사항입니다.",
+    "settings.invalidEmail": "유효한 이메일 주소를 입력하세요.",
+    "settings.reauthTitle": "본인 확인을 해주세요",
+    "settings.renameDevice": "이름 변경",
+    "settings.renameDeviceFailed": "기기 이름을 변경할 수 없습니다.",
+    "settings.renameDeviceTitle": "장치 이름 변경",
+    "settings.revokeDeviceFailed": "기기 접근 권한을 취소할 수 없습니다.",
+    "settings.save": "구하다",
+    "settings.saved": "저장됨",
+    "settings.saving": "절약...",
+    "settings.twoFactorRecoveryAck": "저는 이 복구 코드를 안전한 곳에 보관해 두었습니다.",
+    "settings.twoFactorRecoveryAckRequired": "닫기 전에 복구 코드를 저장했는지 확인해 주세요."
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: 공급자가 설정되지 않았습니다. `ShareProvider` 구현체를 사용하여 `setProvider()` 호출하십시오. Molecule은 해당 공급자를 제공하지 않으므로 네이티브 런타임에서 인터페이스를 구현하고 연결해야 합니다."

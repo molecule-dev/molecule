@@ -2500,6 +2500,11 @@
     "progressRings.summary": "İrəliləyiş halqaları ({{count}} halqa)",
     "progressRings.ring": "Halqa {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Təravətləndirici…",
+    "pullToRefresh.release": "Yeniləmək üçün buraxın",
+    "pullToRefresh.pull": "Yeniləmək üçün çəkin"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Push bildirişləri dəstəklənmir",
     "push.error.permissionNotGranted": "Bildiriş icazəsi verilməyib",
@@ -2683,7 +2688,37 @@
     "settings.twoFactorUnavailable": "Bu tətbiq üçün iki faktorlu identifikasiya mövcud deyil.",
     "settings.twoFactorVerify": "Təsdiqləyin və aktivləşdirin",
     "settings.revokeDeviceWarning": "Bu cihazın girişi tezliklə ləğv ediləcək. Hesabdan çıxmaq istəyirsiniz?",
-    "settings.signOutDevice": "Çıxış"
+    "settings.signOutDevice": "Çıxış",
+    "settings.done": "Hazırdır",
+    "settings.failedToLogout": "Hesabdan çıxmaq alınmadı.",
+    "settings.twoFactorPassword": "Cari parol",
+    "settings.twoFactorRecoveryCodes": "Bu bərpa kodlarını təhlükəsiz bir yerdə saxlayın. Hər kod bir dəfə istifadə edilə bilər.",
+    "settings.twoFactorRecoveryCodesTitle": "Bərpa kodları",
+    "settings.billing.current": "Cari",
+    "settings.billing.downgrade": "Aşağı səviyyəyə endirin",
+    "settings.billing.renew": "Yeniləyin",
+    "settings.billing.unavailable": "Əlçatan deyil",
+    "settings.confirm": "Təsdiqləyin",
+    "settings.continue": "Davam et",
+    "settings.copied": "Kopyalandı",
+    "settings.copyCodes": "Kodları kopyalayın",
+    "settings.deleteAccountModal.confirmLabel": "Təsdiqləmək üçün {{value}} yazın",
+    "settings.deleteAccountModal.confirmMismatch": "Təsdiq mətni uyğun gəlmir.",
+    "settings.deviceName": "Cihaz adı",
+    "settings.deviceRevoked": "Cihaz Ləğv Edildi",
+    "settings.downloadCodes": "Yükləyin",
+    "settings.fieldRequired": "{{field}} tələb olunur.",
+    "settings.invalidEmail": "Düzgün e-poçt ünvanı daxil edin.",
+    "settings.reauthTitle": "Kimliyinizi təsdiqləyin",
+    "settings.renameDevice": "Adını dəyiş",
+    "settings.renameDeviceFailed": "Cihazın adını dəyişdirmək mümkün olmadı.",
+    "settings.renameDeviceTitle": "Cihazın adını dəyişdirin",
+    "settings.revokeDeviceFailed": "Cihazı ləğv etmək mümkün olmadı.",
+    "settings.save": "Yadda saxla",
+    "settings.saved": "Yadda saxlanıldı",
+    "settings.saving": "Yadda saxlanılır...",
+    "settings.twoFactorRecoveryAck": "Bu bərpa kodlarını təhlükəsiz yerdə saxladım",
+    "settings.twoFactorRecoveryAckRequired": "Bağlamadan əvvəl bərpa kodlarınızı yadda saxladığınızı təsdiqləyin."
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Provayder təyin edilməyib. `ShareProvider` implementasiyası ilə `setProvider()` çağırın — Molecule bunun üçün heç bir provayder göndərmir; interfeysi yerli işləmə müddətinizdə tətbiq edin və onu bağlayın."

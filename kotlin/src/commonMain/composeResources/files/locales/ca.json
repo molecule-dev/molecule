@@ -2503,6 +2503,11 @@
     "progressRings.summary": "Anells de progrés ({{count}} anells)",
     "progressRings.ring": "Anell {{index}}"
   },
+  "@molecule/app-locales-pull-to-refresh": {
+    "pullToRefresh.refreshing": "Refrescant…",
+    "pullToRefresh.release": "Deixa anar per actualitzar",
+    "pullToRefresh.pull": "Estireu per actualitzar"
+  },
   "@molecule/app-locales-push": {
     "push.error.notSupported": "Les notificacions push no són compatibles",
     "push.error.permissionNotGranted": "Permís de notificació no concedit",
@@ -2686,7 +2691,37 @@
     "settings.twoFactorUnavailable": "L'autenticació de dos factors no està disponible per a aquesta aplicació.",
     "settings.twoFactorVerify": "Verifica i activa",
     "settings.revokeDeviceWarning": "L'accés d'aquest dispositiu serà revocat en breu. Voleu tancar la sessió?",
-    "settings.signOutDevice": "Tanca la sessió"
+    "settings.signOutDevice": "Tanca la sessió",
+    "settings.done": "Fet",
+    "settings.failedToLogout": "No s'ha pogut tancar la sessió.",
+    "settings.twoFactorPassword": "Contrasenya actual",
+    "settings.twoFactorRecoveryCodes": "Guarda aquests codis de recuperació en un lloc segur. Cada codi es pot utilitzar una vegada.",
+    "settings.twoFactorRecoveryCodesTitle": "Codis de recuperació",
+    "settings.billing.current": "Actual",
+    "settings.billing.downgrade": "Baixa de categoria",
+    "settings.billing.renew": "Renovar",
+    "settings.billing.unavailable": "No disponible",
+    "settings.confirm": "Confirma",
+    "settings.continue": "Continua",
+    "settings.copied": "Copiat",
+    "settings.copyCodes": "Copiar codis",
+    "settings.deleteAccountModal.confirmLabel": "Escriu {{value}} per confirmar",
+    "settings.deleteAccountModal.confirmMismatch": "El text de confirmació no coincideix.",
+    "settings.deviceName": "Nom del dispositiu",
+    "settings.deviceRevoked": "Dispositiu revocat",
+    "settings.downloadCodes": "Descarrega",
+    "settings.fieldRequired": "És obligatori {{field}}.",
+    "settings.invalidEmail": "Introduïu una adreça electrònica vàlida.",
+    "settings.reauthTitle": "Confirma la teva identitat",
+    "settings.renameDevice": "Canvia el nom",
+    "settings.renameDeviceFailed": "No s'ha pogut canviar el nom del dispositiu.",
+    "settings.renameDeviceTitle": "Canvia el nom del dispositiu",
+    "settings.revokeDeviceFailed": "No s'ha pogut revocar el dispositiu.",
+    "settings.save": "Desa",
+    "settings.saved": "Desat",
+    "settings.saving": "Desant...",
+    "settings.twoFactorRecoveryAck": "He desat aquests codis de recuperació en un lloc segur",
+    "settings.twoFactorRecoveryAckRequired": "Si us plau, confirmeu que heu desat els codis de recuperació abans de tancar."
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: No s'ha definit cap proveïdor. Crida `setProvider()` amb una implementació de `ShareProvider` — Molecule no envia cap proveïdor; implementa la interfície al teu temps d'execució natiu i vincula-la."
