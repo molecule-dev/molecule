@@ -557,7 +557,10 @@ describe('SpritesSandboxProvider (Sprites 2 native)', () => {
     await expect(sandbox.readDir('/does-not-exist')).rejects.toThrow(/ENOENT/)
 
     await sandbox.deleteFile('/workspace/small.txt')
-    await expect(sandbox.readFile('/workspace/small.txt')).rejects.toThrow(/ENOENT/)
+    await expect(sandbox.readFile('/workspace/small.txt')).rejects.toMatchObject({
+      code: 'ENOENT',
+      statusCode: 404,
+    })
 
     // exportFiles + importFiles
     await expect(sandbox.exportFiles!('/')).rejects.toThrow(/requires an absolute directory/)

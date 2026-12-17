@@ -600,7 +600,13 @@ function buildV2Sandbox(
     if (res.exitCode !== 0) {
       const stderr = res.stderr.trim()
       if (/no such file/i.test(stderr)) {
-        throw new Error(`ENOENT: no such file: ${path}`)
+        const enoent = new Error(`ENOENT: no such file: ${path}`) as Error & {
+          code?: string
+          statusCode?: number
+        }
+        enoent.code = 'ENOENT'
+        enoent.statusCode = 404
+        throw enoent
       }
       if (/permission denied/i.test(stderr)) {
         // Fallback as root in case the file was written by root (e.g. /etc/mol/env).
@@ -638,7 +644,13 @@ function buildV2Sandbox(
       timeout_ms: 15_000,
     })
     if (check.exitCode !== 0) {
-      throw new Error(check.stderr.trim() || `ENOENT: no such path: ${normalized}`)
+      const msg = check.stderr.trim() || `ENOENT: no such path: ${normalized}`
+      const err = new Error(msg) as Error & { code?: string; statusCode?: number }
+      if (/\bENOENT\b/i.test(msg)) {
+        err.code = 'ENOENT'
+        err.statusCode = 404
+      }
+      throw err
     }
     return client.execStreamBytes(name, {
       argv: ['tar', '-C', parent, '-cf', '-', base],
