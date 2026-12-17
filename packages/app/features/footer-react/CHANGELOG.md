@@ -1,5 +1,11 @@
 # @molecule/app-footer-react
 
+## 4.5.0
+
+### Minor Changes
+
+- Add `variant="inline"`, optional `aboutHref`, `legalMode: 'modal' | 'route' | 'none'` with external URL support, `showLanguage="auto"`, and `version` overrides to `AppFooter`.
+
 ## 4.4.0
 
 ### Minor Changes

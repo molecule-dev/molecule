@@ -2405,7 +2405,7 @@
       "group": "core",
       "source": "packages/app/core/auth",
       "sourceSha256": "da96aa39edc215459dbbe7a49ac44613e57fd17e150264890af428fdd1c01867",
-      "version": "3.6.3",
+      "version": "3.7.0",
       "status": "partial",
       "browserEvidence": [
         {
@@ -11312,7 +11312,7 @@
       "group": "features",
       "source": "packages/app/features/footer-angular",
       "sourceSha256": "5ad905051d51053e4acdd756b7888542f2b9ea8015b9c72811375906c36cf617",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "status": "partial",
       "implementation": [
         "packages/molecule_features/lib/src/legal.dart"
@@ -11332,7 +11332,7 @@
       "group": "features",
       "source": "packages/app/features/footer-react",
       "sourceSha256": "6c611cecac8f5c0abfcdd60679b2451dea7dd0ae1f4ca085add582c05396de79",
-      "version": "4.4.0",
+      "version": "4.5.0",
       "status": "partial",
       "implementation": [
         "packages/molecule_features/lib/src/legal.dart"
@@ -11352,7 +11352,7 @@
       "group": "features",
       "source": "packages/app/features/footer-solid",
       "sourceSha256": "f282356b37290f7b3d469582c7569797ca9e8dfe447630e9168c88824099473a",
-      "version": "1.3.0",
+      "version": "1.4.0",
       "status": "partial",
       "implementation": [
         "packages/molecule_features/lib/src/legal.dart"
@@ -11372,7 +11372,7 @@
       "group": "features",
       "source": "packages/app/features/footer-svelte",
       "sourceSha256": "9919202817b76177db7a32fc3dee66225cdccfe0b3a18b1a0948d11c60b4fcf2",
-      "version": "1.3.0",
+      "version": "1.4.0",
       "status": "partial",
       "implementation": [
         "packages/molecule_features/lib/src/legal.dart"
@@ -11392,7 +11392,7 @@
       "group": "features",
       "source": "packages/app/features/footer-vue",
       "sourceSha256": "b5fd37e97d54defa28ee4e46596a90d43862b1de4039e5eb78c0918e8530d61c",
-      "version": "1.3.0",
+      "version": "1.4.0",
       "status": "partial",
       "implementation": [
         "packages/molecule_features/lib/src/legal.dart"
@@ -18565,7 +18565,7 @@
       "group": "locales",
       "source": "packages/app/locales/settings-panel",
       "sourceSha256": "7d155908f06a015f68b558b50729a7afc935296932198638646930873b2f24fe",
-      "version": "1.5.0",
+      "version": "1.6.0",
       "status": "partial",
       "implementation": [
         "packages/molecule_core/lib/src/i18n.dart"
@@ -23229,7 +23229,7 @@
       "group": "features",
       "source": "packages/app/features/pwa-default",
       "sourceSha256": "77f5f97f957f1511523079817176965e9d6632483e1269428243aadc9d02689b",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "status": "partial",
       "browserEvidence": [
         {
@@ -26464,7 +26464,7 @@
       "group": "features",
       "source": "packages/app/features/settings-panel-angular",
       "sourceSha256": "b0c65997acff8c109f3a4683c94aa9f2e3b9ed8532053fc28608146903cd8c90",
-      "version": "4.3.0",
+      "version": "4.4.0",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/settings_panel.dart",
@@ -26512,7 +26512,7 @@
       "group": "features",
       "source": "packages/app/features/settings-panel-react",
       "sourceSha256": "db2a9cc4ce9683f686c1116d0283d3a70fae47a18132a6303b89990a1ea33f55",
-      "version": "6.3.0",
+      "version": "6.4.0",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/settings_panel.dart",
@@ -26560,7 +26560,7 @@
       "group": "features",
       "source": "packages/app/features/settings-panel-solid",
       "sourceSha256": "73b90c2bb4dfa4226003cef319428fa7ecb0fe10b2ce37e86b38f63a7e3f8c57",
-      "version": "3.3.0",
+      "version": "3.4.0",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/settings_panel.dart",
@@ -26608,7 +26608,7 @@
       "group": "features",
       "source": "packages/app/features/settings-panel-svelte",
       "sourceSha256": "10351e8b8fffd52da3fdd05bc56bdefc054763a30c98f9b62ea053ef13ee1a6a",
-      "version": "3.3.0",
+      "version": "3.4.0",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/settings_panel.dart",
@@ -26656,7 +26656,7 @@
       "group": "features",
       "source": "packages/app/features/settings-panel-vue",
       "sourceSha256": "1b2b4c7c6c26d84c03468c69338350d17ccf4f0dc78fbfad86c5470ed1ad8421",
-      "version": "3.3.0",
+      "version": "3.4.0",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/settings_panel.dart",
@@ -32174,7 +32174,7 @@
       "group": "core",
       "source": "packages/app/core/version",
       "sourceSha256": "c215a40d914544e8f6b882a4ccef60848a843722e00c3d5365e088fe95ed5e96",
-      "version": "1.1.4",
+      "version": "1.2.0",
       "status": "verified",
       "browserEvidence": [
         {
@@ -32586,7 +32586,7 @@
       "group": "features",
       "source": "packages/app/features/vite-config-default",
       "sourceSha256": "c687f85225a0621f72920a83cf2ef1225aeac6df64039c0cd43b4d256b303395",
-      "version": "1.13.2",
+      "version": "1.14.0",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/web_build_config.dart",

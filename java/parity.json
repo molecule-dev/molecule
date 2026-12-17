@@ -2580,7 +2580,7 @@
     "@molecule/api-code-sandbox-flyio-sprites": {
       "group": "bonds",
       "source": "packages/api/bonds/code-sandbox/flyio-sprites",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "dependencies": ["@molecule/api-bond", "@molecule/api-code-sandbox", "@molecule/api-i18n"],
       "status": "verified",
       "evidence": [
@@ -5152,7 +5152,7 @@
     "@molecule/api-locales-user": {
       "group": "locales",
       "source": "packages/api/locales/user",
-      "version": "1.2.2",
+      "version": "1.3.0",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
       "evidence": [
@@ -7827,7 +7827,7 @@
     "@molecule/api-resource-device": {
       "group": "resources",
       "source": "packages/api/resources/device",
-      "version": "1.5.0",
+      "version": "1.6.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-database",
@@ -8534,7 +8534,7 @@
     "@molecule/api-resource-user": {
       "group": "resources",
       "source": "packages/api/resources/user",
-      "version": "1.13.2",
+      "version": "1.14.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",

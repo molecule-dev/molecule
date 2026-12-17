@@ -138,7 +138,7 @@
     }
   },
   "devDependencies": {
-    "@molecule/app-auth": "3.6.3",
+    "@molecule/app-auth": "3.7.0",
     "@molecule/app-charts-chartjs": "1.0.3",
     "@molecule/app-client-search": "1.0.4",
     "@molecule/app-client-search-minisearch": "1.0.4",

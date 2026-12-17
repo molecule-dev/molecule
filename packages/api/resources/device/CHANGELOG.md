@@ -1,5 +1,11 @@
 # @molecule/api-resource-device
 
+## 1.6.0
+
+### Minor Changes
+
+- Serialize device session creation and eviction in per-user transactions with post-commit revocation notifications and an `alwaysCreate` option.
+
 ## 1.5.0
 
 ### Minor Changes

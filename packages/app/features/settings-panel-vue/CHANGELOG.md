@@ -1,5 +1,11 @@
 # @molecule/app-settings-panel-vue
 
+## 3.4.0
+
+### Minor Changes
+
+- Support paid plan changes, renewals, tier details, and custom-layout modal triggers in `TiersUpgradeSection`, and add recovery-code regeneration plus default password re-authentication on two-factor setup and disable in `AuthSection`.
+
 ## 3.3.0
 
 ### Minor Changes

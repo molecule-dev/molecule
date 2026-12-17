@@ -1,5 +1,11 @@
 # @molecule/api-resource-user
 
+## 1.14.0
+
+### Minor Changes
+
+- Harden password reset, two-factor authentication, login, and password update with per-user transaction locking, encrypted TOTP secrets, single-use recovery codes, non-blocking reset mail dispatch, per-account/recipient/global reset caps, and extensibility hooks.
+
 ## 1.13.2
 
 ### Patch Changes

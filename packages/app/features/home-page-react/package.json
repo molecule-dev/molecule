@@ -37,7 +37,7 @@
     "@types/node": "26.6.5",
     "typescript": "6.0.3",
     "vitest": "4.1.12",
-    "@molecule/app-auth": "3.6.3",
+    "@molecule/app-auth": "3.7.0",
     "@molecule/app-react": "5.0.4",
     "@molecule/app-ui": "1.22.0",
     "@molecule/app-ui-react": "4.17.0",

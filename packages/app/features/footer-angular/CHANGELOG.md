@@ -1,5 +1,11 @@
 # @molecule/app-footer-angular
 
+## 1.3.0
+
+### Minor Changes
+
+- Add `variant="inline"`, optional `aboutHref`, `legalMode: 'modal' | 'route' | 'none'` with external URL support, `showLanguage="auto"`, and `version` overrides to `AppFooter`.
+
 ## 1.2.0
 
 ### Minor Changes

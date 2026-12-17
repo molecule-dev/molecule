@@ -8235,7 +8235,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/code-sandbox/flyio-sprites",
       "sourceSha256": "1974d858114d90209edff992d66ef36c6ca4ee60cb590f26df86503bfc04df78",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-code-sandbox",
@@ -16531,7 +16531,7 @@
       "group": "locales",
       "source": "packages/api/locales/user",
       "sourceSha256": "651a34799e1ffbfb6b1636fadd84358531efd0b3cb9751f2302a79c491c313aa",
-      "version": "1.2.2",
+      "version": "1.3.0",
       "dependencies": [
         "@molecule/api-i18n"
       ],
@@ -26359,7 +26359,7 @@
       "group": "resources",
       "source": "packages/api/resources/device",
       "sourceSha256": "70fde0acccbdbb0999ad178d89f45ff876454041f322cade69be2f05ee823fc6",
-      "version": "1.5.0",
+      "version": "1.6.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-database",
@@ -29905,7 +29905,7 @@
       "group": "resources",
       "source": "packages/api/resources/user",
       "sourceSha256": "714a45b75c522560372968d2cc9d544fd51afa53f584b10545d3e6095b3587aa",
-      "version": "1.13.2",
+      "version": "1.14.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",

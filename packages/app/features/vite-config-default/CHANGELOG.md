@@ -1,5 +1,11 @@
 # @molecule/app-vite-config-default
 
+## 1.14.0
+
+### Minor Changes
+
+- Inject the app version from `package.json` into Vite builds and initialize `createWebVersionProvider()` from it automatically.
+
 ## 1.13.2
 
 ### Patch Changes

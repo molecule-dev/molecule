@@ -1,5 +1,11 @@
 # @molecule/api-code-sandbox-flyio-sprites
 
+## 1.1.2
+
+### Patch Changes
+
+- Attach `code: 'ENOENT'` and `statusCode: 404` to missing-file errors from `readFile`, `readFileBytes`, and `exportFiles`.
+
 ## 1.1.1
 
 ### Patch Changes
