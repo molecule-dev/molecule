@@ -60,6 +60,8 @@ export interface NotificationsSectionProps {
   hideWhenUnsupported?: boolean
   /** Called after successfully enabling or disabling push on the current device. */
   onToggle?: (enabled: boolean) => void
+  /** Optional `data-mol-id` attribute applied to the root section element. */
+  dataMolId?: string
 }
 
 /**
@@ -108,6 +110,7 @@ function browserSupportsPush(): boolean {
   imports: [Flex, Switch],
   inputs: [
     'className',
+    'dataMolId',
     'enabled',
     'loadEnabled',
     'onEnable',
@@ -115,7 +118,7 @@ function browserSupportsPush(): boolean {
     'hideWhenUnsupported',
     'onToggle',
   ],
-  host: { '[class]': 'cm.cn(className)' },
+  host: { '[class]': 'cm.cn(className)', '[attr.data-mol-id]': 'dataMolId ?? null' },
   template: `@if (!isHidden()) {
     <h3 [class]="cm.cn(cm.sectionHeading, cm.sp('mb', 3))">
       {{ t('settings.notifications', undefined, { defaultValue: 'Notifications' }) }}
@@ -151,6 +154,8 @@ function browserSupportsPush(): boolean {
 export class NotificationsSection implements OnInit, AfterViewInit, NotificationsSectionProps {
   /** Additional classes on the section root. */
   className?: string
+  /** Optional `data-mol-id` attribute applied to the root section element. */
+  dataMolId?: string
   /** Custom enable handler replacing `enablePushOnCurrentDevice(...)`. */
   onEnable?: () => Promise<PushToggleOutcome>
   /** Custom disable handler replacing `disablePushOnCurrentDevice(...)`. */

@@ -66,4 +66,15 @@ export const bn: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'আমি এই রিকভারি কোডগুলো একটি নিরাপদ স্থানে সংরক্ষণ করেছি।',
   'settings.twoFactorRecoveryAckRequired':
     'বন্ধ করার আগে অনুগ্রহ করে নিশ্চিত করুন যে আপনি আপনার রিকভারি কোডগুলো সংরক্ষণ করেছেন।',
+  'settings.billing.featureNotIncluded': 'অন্তর্ভুক্ত নয়: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': '{{name}} এর প্রত্যাহার নিশ্চিত করুন',
+  'settings.currentPasswordRequired': 'আপনার বর্তমান পাসওয়ার্ডটি লিখুন।',
+  'settings.deviceCount': '{{count}} টি ডিভাইস',
+  'settings.deviceCountOne': '১টি ডিভাইস',
+  'settings.newPasswordRequired': 'একটি নতুন পাসওয়ার্ড দিন।',
+  'settings.passwordMinLength': 'পাসওয়ার্ডে কমপক্ষে {{min}} টি অক্ষর থাকতে হবে।',
+  'settings.renameDeviceNamed': '{{name}} এর নাম পরিবর্তন করুন',
+  'settings.revokeDeviceNamed': '{{name}} বাতিল করুন',
+  'settings.twoFactorCodeRequired': 'আপনার প্রমাণীকরণ কোডটি প্রবেশ করান।',
+  'settings.twoFactorOpenAuthenticator': 'প্রমাণীকরণ অ্যাপে খুলুন',
 }

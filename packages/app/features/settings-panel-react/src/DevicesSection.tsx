@@ -45,6 +45,8 @@ export interface DevicesSectionProps {
   className?: string
   /** Optional `id` on the section heading, linked to `<section aria-labelledby>`. */
   headingId?: string
+  /** Optional `data-mol-id` attribute applied to the root section element. */
+  dataMolId?: string
   /** Optional caller-supplied device list (skips the built-in `GET /api/devices` fetch). */
   devices?: readonly Device[]
   /** Show a Rename action and built-in rename modal for each device. Defaults to `false` (auto-enabled when `onRename` is provided). */
@@ -99,6 +101,7 @@ export function DevicesSection({
   showCount = false,
   showLastSeen = false,
   headingId,
+  dataMolId,
   children,
   className,
 }: DevicesSectionProps = {}): JSX.Element {
@@ -190,7 +193,18 @@ export function DevicesSection({
     e.preventDefault()
     if (!renamingDevice || renaming) return
     const nextName = renameValue.trim()
-    if (!nextName) return
+    if (!nextName) {
+      setRenameError(
+        t(
+          'settings.fieldRequired',
+          {
+            field: t('settings.deviceName', undefined, { defaultValue: 'Device name' }),
+          },
+          { defaultValue: '{{field}} is required.' },
+        ),
+      )
+      return
+    }
     if (nextName === renamingDevice.name) {
       setRenamingDevice(null)
       return
@@ -223,6 +237,7 @@ export function DevicesSection({
 
   const trailing = (device: Device): ReactNode => {
     if (renderRowIcon) return renderRowIcon(device)
+    const displayName = device.name || device.platform
     if (revokedDevices[device.id]) {
       return (
         <Text
@@ -249,6 +264,11 @@ export function DevicesSection({
             color="error"
             size="sm"
             loading={revokingId === device.id}
+            aria-label={t(
+              'settings.confirmRevokeDeviceNamed',
+              { name: displayName },
+              { defaultValue: 'Confirm revoke {{name}}' },
+            )}
             onClick={() => void revoke(device)}
             data-mol-id="device-revoke-confirm"
           >
@@ -263,6 +283,11 @@ export function DevicesSection({
           <Button
             variant="ghost"
             size="sm"
+            aria-label={t(
+              'settings.renameDeviceNamed',
+              { name: displayName },
+              { defaultValue: 'Rename {{name}}' },
+            )}
             onClick={() => openRename(device)}
             data-mol-id="device-rename"
           >
@@ -272,6 +297,11 @@ export function DevicesSection({
             <Button
               variant="ghost"
               size="sm"
+              aria-label={t(
+                'settings.revokeDeviceNamed',
+                { name: displayName },
+                { defaultValue: 'Revoke {{name}}' },
+              )}
               onClick={() => setConfirmingId(device.id)}
               data-mol-id="device-revoke"
             >
@@ -286,6 +316,11 @@ export function DevicesSection({
       <Button
         variant="ghost"
         size="sm"
+        aria-label={t(
+          'settings.revokeDeviceNamed',
+          { name: displayName },
+          { defaultValue: 'Revoke {{name}}' },
+        )}
         onClick={() => setConfirmingId(device.id)}
         data-mol-id="device-revoke"
       >
@@ -296,7 +331,12 @@ export function DevicesSection({
 
   return (
     <>
-      <Box as="section" className={cm.cn(className) || undefined} aria-labelledby={headingId}>
+      <Box
+        as="section"
+        className={cm.cn(className) || undefined}
+        aria-labelledby={headingId}
+        data-mol-id={dataMolId}
+      >
         <Flex align="center" gap="sm" className={cm.sp('mb', 3)}>
           <Text as="h3" id={headingId} className={cm.sectionHeading}>
             {t('settings.devices', undefined, { defaultValue: 'Devices' })}
@@ -307,7 +347,13 @@ export function DevicesSection({
               className={cm.cn(cm.textSize('xs'), cm.textSubtle)}
               data-mol-id="device-count"
             >
-              {listedDevices.length}
+              {listedDevices.length === 1
+                ? t('settings.deviceCountOne', undefined, { defaultValue: '1 device' })
+                : t(
+                    'settings.deviceCount',
+                    { count: listedDevices.length },
+                    { defaultValue: '{{count}} devices' },
+                  )}
             </Text>
           )}
           {loading && <Spinner size="xs" />}
@@ -315,7 +361,7 @@ export function DevicesSection({
         {listedDevices.length > 0 ? (
           <Box as="ul" className={cm.stack(2)}>
             {listedDevices.map((device) => (
-              <Box as="li" key={device.id}>
+              <Box as="li" key={device.id} data-mol-id="device" data-device-id={device.id}>
                 <Flex
                   align="center"
                   justify="between"
@@ -385,7 +431,7 @@ export function DevicesSection({
               {renameError}
             </Alert>
           ) : null}
-          <FormArea as="form" onSubmit={submitRename} className={cm.stack(4)}>
+          <FormArea as="form" noValidate onSubmit={submitRename} className={cm.stack(4)}>
             <Box as="div">
               <Input
                 id="rename-device-name"

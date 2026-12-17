@@ -83,6 +83,7 @@ export const NotificationsSection = defineComponent({
   props: {
     children: null,
     className: String,
+    dataMolId: String,
     enabled: { type: Boolean, default: undefined },
     loadEnabled: Function as PropType<NotificationsSectionProps['loadEnabled']>,
     onEnable: Function as PropType<NotificationsSectionProps['onEnable']>,
@@ -222,40 +223,47 @@ export const NotificationsSection = defineComponent({
 
     return (): VNodeChild => {
       if (props.hideWhenUnsupported && !browserSupportsPush()) return null
-      return h('section', { class: props.className ? cm.cn(props.className) : undefined }, [
-        h('h3', { class: cm.cn(cm.sectionHeading, cm.sp('mb', 3)) }, [
-          t('settings.notifications', undefined, { defaultValue: 'Notifications' }),
-        ]),
-        h(Flex, { align: 'center', justify: 'between' }, () => [
-          h('span', { class: cm.textSize('sm') }, [
-            t('settings.pushNotifications', undefined, { defaultValue: 'Push notifications' }),
+      return h(
+        'section',
+        {
+          class: props.className ? cm.cn(props.className) : undefined,
+          'data-mol-id': props.dataMolId,
+        },
+        [
+          h('h3', { class: cm.cn(cm.sectionHeading, cm.sp('mb', 3)) }, [
+            t('settings.notifications', undefined, { defaultValue: 'Notifications' }),
           ]),
-          h(Switch, {
-            checked: enabled.value,
-            disabled: busy.value,
-            // The visible text is a SIBLING span, not the Switch's label —
-            // without aria-label the control is announced as just "switch".
-            'aria-label': t('settings.pushNotifications', undefined, {
-              defaultValue: 'Push notifications',
+          h(Flex, { align: 'center', justify: 'between' }, () => [
+            h('span', { class: cm.textSize('sm') }, [
+              t('settings.pushNotifications', undefined, { defaultValue: 'Push notifications' }),
+            ]),
+            h(Switch, {
+              checked: enabled.value,
+              disabled: busy.value,
+              // The visible text is a SIBLING span, not the Switch's label —
+              // without aria-label the control is announced as just "switch".
+              'aria-label': t('settings.pushNotifications', undefined, {
+                defaultValue: 'Push notifications',
+              }),
+              onChange: () => void handleToggle(!enabled.value),
+              size: 'sm',
+              'data-mol-id': 'settings-push-toggle',
             }),
-            onChange: () => void handleToggle(!enabled.value),
-            size: 'sm',
-            'data-mol-id': 'settings-push-toggle',
-          }),
-        ]),
-        error.value
-          ? h(
-              'p',
-              {
-                class: cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1)),
-                role: 'alert',
-                'data-mol-id': 'settings-push-error',
-              },
-              [error.value],
-            )
-          : null,
-        ...toChildArray(slots.default ? slots.default() : props.children),
-      ])
+          ]),
+          error.value
+            ? h(
+                'p',
+                {
+                  class: cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1)),
+                  role: 'alert',
+                  'data-mol-id': 'settings-push-error',
+                },
+                [error.value],
+              )
+            : null,
+          ...toChildArray(slots.default ? slots.default() : props.children),
+        ],
+      )
     }
   },
 })

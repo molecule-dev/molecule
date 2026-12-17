@@ -66,4 +66,15 @@ export const th: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'ฉันได้บันทึกรหัสกู้คืนเหล่านี้ไว้ในที่ปลอดภัยแล้ว',
   'settings.twoFactorRecoveryAckRequired':
     'โปรดตรวจสอบให้แน่ใจว่าคุณได้บันทึกรหัสกู้คืนแล้วก่อนปิดโปรแกรม',
+  'settings.billing.featureNotIncluded': 'ไม่รวม: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'ยืนยันการยกเลิก {{name}}',
+  'settings.currentPasswordRequired': 'ป้อนรหัสผ่านปัจจุบันของคุณ',
+  'settings.deviceCount': '{{count}} อุปกรณ์',
+  'settings.deviceCountOne': '1 อุปกรณ์',
+  'settings.newPasswordRequired': 'ป้อนรหัสผ่านใหม่',
+  'settings.passwordMinLength': 'รหัสผ่านต้องมีความยาวอย่างน้อย {{min}} ตัวอักษร',
+  'settings.renameDeviceNamed': 'เปลี่ยนชื่อ {{name}}',
+  'settings.revokeDeviceNamed': 'เพิกถอน {{name}}',
+  'settings.twoFactorCodeRequired': 'ป้อนรหัสยืนยันตัวตนของคุณ',
+  'settings.twoFactorOpenAuthenticator': 'เปิดในแอปยืนยันตัวตน',
 }

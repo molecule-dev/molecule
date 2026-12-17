@@ -19,11 +19,13 @@
   const {
     showName = true,
     showEmail = true,
+    dataMolId,
     children,
     className,
   }: {
     showName?: boolean
     showEmail?: boolean
+    dataMolId?: string
     children?: Snippet
     className?: string
   } = $props()
@@ -88,7 +90,7 @@
   {/if}
 {/snippet}
 
-<section class={cm.cn(className) || undefined}>
+<section class={cm.cn(className) || undefined} data-mol-id={dataMolId}>
   <Flex align="center" gap="sm" className={cm.sp('mb', 3)}>
     <h3 class={cm.sectionHeading}>
       {t('settings.account', undefined, { defaultValue: 'Account' })}

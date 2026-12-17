@@ -15,6 +15,7 @@ import {
   type OnInit,
   signal,
 } from '@angular/core'
+import { DomSanitizer, type SafeUrl } from '@angular/platform-browser'
 
 import {
   MolPlacement,
@@ -32,6 +33,7 @@ import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { Alert, Button, Checkbox, Flex, Input, Modal } from '@molecule/app-ui-angular'
 
+import { buildQrSvgDataUrl, isOtpAuthUrl } from './qr.js'
 import type {
   AuthSectionProps,
   ChangePasswordInput,
@@ -100,9 +102,14 @@ function triggerTextDownload(filename: string, content: string): void {
   imports: [Alert, Button, Checkbox, Flex, Input, Modal],
   inputs: [
     'className',
+    'dataMolId',
     'twoFactorEnabled',
     'requirePasswordForTwoFactor',
+    'requirePasswordForTwoFactorEnable',
+    'requirePasswordForTwoFactorDisable',
     'requirePasswordForTwoFactorSetup',
+    'autoSubmitTwoFactorCode',
+    'minPasswordLength',
     'requireRecoveryAck',
     'recoveryCodesFilename',
     'requireTwoFactorOnPasswordChange',
@@ -113,7 +120,7 @@ function triggerTextDownload(filename: string, content: string): void {
     'onTwoFactorEnabled',
   ],
   // prettier-ignore
-  template: `@if (showSection()) {<section [class]="cm.cn(className)">
+  template: `@if (showSection()) {<section [class]="cm.cn(className)" [attr.data-mol-id]="dataMolId ?? null">
       <h3 [class]="cm.cn(cm.sectionHeading, cm.sp('mb', 3))">
         {{ t('settings.authentication', undefined, { defaultValue: 'Authentication' }) }}
       </h3>
@@ -165,7 +172,7 @@ function triggerTextDownload(filename: string, content: string): void {
       @if (passwordErrorMessage(); as changeError) {
         <div mol-alert [status]="'error'" [className]="cm.sp('mb', 4)">{{ changeError }}</div>
       }
-      <form [class]="cm.stack(4)" (submit)="submitPassword($event)">
+      <form novalidate [class]="cm.stack(4)" (submit)="submitPassword($event)">
         <div>
           <div
             mol-input
@@ -230,7 +237,7 @@ function triggerTextDownload(filename: string, content: string): void {
         <div mol-alert [status]="'error'" [className]="cm.sp('mb', 4)">{{ tfFailure }}</div>
       }
       @if (tfModal() === 'enable' && requirePasswordForTwoFactorSetup && !tfSetup()) {
-        <form [class]="cm.stack(4)" (submit)="submitSetupPassword($event)">
+        <form novalidate [class]="cm.stack(4)" (submit)="submitSetupPassword($event)">
           <div>
             <div
               mol-input
@@ -249,7 +256,7 @@ function triggerTextDownload(filename: string, content: string): void {
           </button>
         </form>
       }
-      @if (tfModal() === 'enable' && tfSetup()?.QRImageUrl) {
+      @if (tfModal() === 'enable' && (qrSrc() || tfSetup()?.secret)) {
         <div [class]="cm.cn(cm.stack(3), cm.sp('mb', 4))">
           <p [class]="cm.cn(cm.textSize('sm'), cm.textMuted)">
             {{
@@ -259,13 +266,35 @@ function triggerTextDownload(filename: string, content: string): void {
               })
             }}
           </p>
-          <img
-            [attr.src]="tfSetup()?.QRImageUrl"
-            [attr.alt]="
-              t('settings.twoFactorQrAlt', undefined, { defaultValue: 'Two-factor QR code' })
-            "
-            [class]="cm.cn(cm.mxAuto, cm.maxW('xs'))"
-          />
+          @if (qrSrc(); as src) {
+            @if (otpAuthHref(); as href) {
+              <a
+                [href]="href"
+                [attr.aria-label]="
+                  t('settings.twoFactorOpenAuthenticator', undefined, {
+                    defaultValue: 'Open in authenticator app',
+                  })
+                "
+                data-mol-id="two-factor-qr-link"
+              >
+                <img
+                  [src]="src"
+                  [attr.alt]="
+                    t('settings.twoFactorQrAlt', undefined, { defaultValue: 'Two-factor QR code' })
+                  "
+                  [class]="cm.cn(cm.mxAuto, cm.maxW('xs'))"
+                />
+              </a>
+            } @else {
+              <img
+                [src]="src"
+                [attr.alt]="
+                  t('settings.twoFactorQrAlt', undefined, { defaultValue: 'Two-factor QR code' })
+                "
+                [class]="cm.cn(cm.mxAuto, cm.maxW('xs'))"
+              />
+            }
+          }
           @if (tfSetup()?.secret) {
             <p [class]="cm.cn(cm.textSize('xs'), cm.textSubtle, cm.settingsPanelTwoFactorSecret)">
               {{ tfSetup()?.secret }}
@@ -340,7 +369,7 @@ function triggerTextDownload(filename: string, content: string): void {
           </button>
         </div>
       } @else if (tfModal() === 'disable' || (tfModal() === 'enable' && tfSetup())) {
-        <form [class]="cm.stack(4)" (submit)="submitTfForm($event)">
+        <form novalidate [class]="cm.stack(4)" (submit)="submitTfForm($event)">
           <div>
             <div
               mol-input
@@ -350,10 +379,10 @@ function triggerTextDownload(filename: string, content: string): void {
               autocomplete="one-time-code"
               [required]="true"
               [value]="tfToken()"
-              (change)="tfToken.set($any($event.target).value)"
+              (change)="onTfTokenChange($event)"
             ></div>
           </div>
-          @if (requirePasswordForTwoFactor) {
+          @if (needPasswordForActiveModal()) {
             <div>
               <div
                 mol-input
@@ -390,13 +419,36 @@ function triggerTextDownload(filename: string, content: string): void {
 export class AuthSection implements OnInit, AuthSectionProps {
   /** Additional classes on the section root. */
   className?: string
+  /** Optional `data-mol-id` attribute applied to the root section element. */
+  dataMolId?: string
   /**
    * Require the current password for enable and disable requests. Defaults to false.
    * The application's two-factor endpoint must enforce the password requirement.
    */
   requirePasswordForTwoFactor?: boolean = false
+  /**
+   * Require the current password alongside the authenticator code when enabling
+   * two-factor authentication. Defaults to `requirePasswordForTwoFactor`.
+   */
+  requirePasswordForTwoFactorEnable?: boolean
+  /**
+   * Require the current password alongside the authenticator code when disabling
+   * two-factor authentication. Defaults to `requirePasswordForTwoFactor`.
+   */
+  requirePasswordForTwoFactorDisable?: boolean
   /** Require the current password before initiating two-factor setup. Defaults to false. */
   requirePasswordForTwoFactorSetup?: boolean = false
+  /**
+   * Automatically submit the two-factor enable or disable form as soon as a
+   * 6-digit numeric code is entered (and the password is filled when required).
+   * Defaults to false.
+   */
+  autoSubmitTwoFactorCode?: boolean = false
+  /**
+   * Minimum length required for a new password in the Change Password modal.
+   * When set, shorter passwords fail inline before submitting.
+   */
+  minPasswordLength?: number
   /** Require checking an acknowledgment checkbox before closing the recovery-codes modal. */
   requireRecoveryAck?: boolean = false
   /** Filename used when downloading recovery codes. Defaults to `'recovery-codes.txt'`. */
@@ -532,11 +584,55 @@ export class AuthSection implements OnInit, AuthSectionProps {
   )
 
   private readonly twoFactorRead = { cancelled: false }
+  private lastAutoSubmittedToken = ''
 
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef)
+  private readonly sanitizer: DomSanitizer = inject(DomSanitizer)
 
   /** The bonded ClassMap (styling tokens resolve at render time). */
   protected readonly cm: UIClassMap = getClassMap()
+
+  /** Trusted QR image source: server-supplied URL or locally encoded SVG data URL. */
+  protected readonly qrSrc = computed<string | SafeUrl | null>(() => {
+    const setup = this.tfSetup()
+    if (setup?.QRImageUrl) return setup.QRImageUrl
+    if (setup?.keyUrl) {
+      const dataUrl = buildQrSvgDataUrl(setup.keyUrl)
+      return dataUrl ? this.sanitizer.bypassSecurityTrustUrl(dataUrl) : null
+    }
+    return null
+  })
+
+  /** Trusted `otpauth://` deep link for opening the TOTP secret in an authenticator app. */
+  protected readonly otpAuthHref = computed<SafeUrl | null>(() => {
+    const keyUrl = this.tfSetup()?.keyUrl
+    if (!isOtpAuthUrl(keyUrl)) return null
+    return this.sanitizer.bypassSecurityTrustUrl(keyUrl.trim())
+  })
+
+  /**
+   * Whether enabling two-factor requires the current password.
+   * @returns True when password is required on enable.
+   */
+  protected needPasswordOnEnable(): boolean {
+    return this.requirePasswordForTwoFactorEnable ?? Boolean(this.requirePasswordForTwoFactor)
+  }
+
+  /**
+   * Whether disabling two-factor requires the current password.
+   * @returns True when password is required on disable.
+   */
+  protected needPasswordOnDisable(): boolean {
+    return this.requirePasswordForTwoFactorDisable ?? Boolean(this.requirePasswordForTwoFactor)
+  }
+
+  /**
+   * Whether the currently open two-factor modal requires the current password.
+   * @returns True when the active enable/disable modal requires password.
+   */
+  protected needPasswordForActiveModal(): boolean {
+    return this.tfModal() === 'disable' ? this.needPasswordOnDisable() : this.needPasswordOnEnable()
+  }
 
   /**
    * Whether the section should render (authenticated, non-OAuth user).
@@ -644,6 +740,7 @@ export class AuthSection implements OnInit, AuthSectionProps {
     this.tfError.set('')
     this.tfToken.set('')
     this.tfPassword.set('')
+    this.lastAutoSubmittedToken = ''
     this.tfModal.set('disable')
   }
 
@@ -692,6 +789,7 @@ export class AuthSection implements OnInit, AuthSectionProps {
     this.tfSetup.set(null)
     this.tfToken.set('')
     this.tfPassword.set('')
+    this.lastAutoSubmittedToken = ''
     this.tfModal.set('enable')
     if (this.requirePasswordForTwoFactorSetup) return
     await this.requestSetup()
@@ -703,19 +801,70 @@ export class AuthSection implements OnInit, AuthSectionProps {
    */
   protected submitSetupPassword(event: Event): void {
     event.preventDefault()
-    if (!this.tfPassword() || this.tfLoading()) return
+    if (this.tfLoading()) return
+    if (!this.tfPassword()) {
+      this.tfError.set(
+        this.t('settings.currentPasswordRequired', undefined, {
+          defaultValue: 'Enter your current password.',
+        }),
+      )
+      return
+    }
     void this.requestSetup(this.tfPassword())
+  }
+
+  /**
+   * Handles edits to the two-factor code input and auto-submits 6-digit codes when enabled.
+   * @param event - The native input event re-emitted by the UI Input.
+   */
+  protected onTfTokenChange(event: Event): void {
+    const target = event.target as { value?: unknown } | null
+    const next = target && typeof target.value === 'string' ? target.value : ''
+    this.tfToken.set(next)
+    const trimmed = next.trim()
+    if (!/^\d{6}$/.test(trimmed)) {
+      this.lastAutoSubmittedToken = ''
+      return
+    }
+    const modal = this.tfModal()
+    if (
+      this.autoSubmitTwoFactorCode &&
+      !this.tfLoading() &&
+      (!this.needPasswordForActiveModal() || this.tfPassword().length > 0) &&
+      this.lastAutoSubmittedToken !== trimmed &&
+      (modal === 'enable' || modal === 'disable')
+    ) {
+      this.lastAutoSubmittedToken = trimmed
+      void this.submitTf(modal, trimmed)
+    }
   }
 
   /**
    * Submits the two-factor code (React's `submitTf`).
    * @param action - Whether the code enables or disables two-factor.
+   * @param tokenOverride - Optional token value (used by auto-submit before state settles).
    */
-  private async submitTf(action: 'enable' | 'disable'): Promise<void> {
+  private async submitTf(action: 'enable' | 'disable', tokenOverride?: string): Promise<void> {
     const userId = this.auth.user()?.id
-    const token = this.tfToken()
+    const needPassword =
+      action === 'disable' ? this.needPasswordOnDisable() : this.needPasswordOnEnable()
+    const token = (tokenOverride ?? this.tfToken()).trim()
     const password = this.tfPassword()
-    if (!userId || this.tfLoading() || !token || (this.requirePasswordForTwoFactor && !password)) {
+    if (!userId || this.tfLoading()) return
+    if (!token) {
+      this.tfError.set(
+        this.t('settings.twoFactorCodeRequired', undefined, {
+          defaultValue: 'Enter your authentication code.',
+        }),
+      )
+      return
+    }
+    if (needPassword && !password) {
+      this.tfError.set(
+        this.t('settings.currentPasswordRequired', undefined, {
+          defaultValue: 'Enter your current password.',
+        }),
+      )
       return
     }
     this.tfError.set('')
@@ -726,12 +875,12 @@ export class AuthSection implements OnInit, AuthSectionProps {
         result =
           (await this.onTwoFactorEnable({
             token,
-            ...(this.requirePasswordForTwoFactor ? { password } : {}),
+            ...(needPassword ? { password } : {}),
           })) ?? undefined
       } else if (action === 'disable' && this.onTwoFactorDisable) {
         await this.onTwoFactorDisable({
           token,
-          ...(this.requirePasswordForTwoFactor ? { password } : {}),
+          ...(needPassword ? { password } : {}),
         })
       } else {
         const response = await this.http.post<TwoFactorResult>(
@@ -739,7 +888,7 @@ export class AuthSection implements OnInit, AuthSectionProps {
           {
             action,
             token,
-            ...(this.requirePasswordForTwoFactor ? { password } : {}),
+            ...(needPassword ? { password } : {}),
           },
         )
         result = response && 'data' in response ? response.data : response
@@ -790,6 +939,7 @@ export class AuthSection implements OnInit, AuthSectionProps {
     this.recoveryAckError.set(false)
     this.recoveryCopied.set(false)
     this.tfError.set('')
+    this.lastAutoSubmittedToken = ''
   }
 
   /**
@@ -838,14 +988,49 @@ export class AuthSection implements OnInit, AuthSectionProps {
    */
   protected async submitPassword(event: Event): Promise<void> {
     event.preventDefault()
+    if (this.pwPending() || this.pwStatus() === 'pending') return
+    const currentPassword = this.currentPassword()
+    const newPassword = this.newPassword()
+    if (!currentPassword) {
+      this.pwCustomError.set(
+        this.t('settings.currentPasswordRequired', undefined, {
+          defaultValue: 'Enter your current password.',
+        }),
+      )
+      return
+    }
+    if (!newPassword) {
+      this.pwCustomError.set(
+        this.t('settings.newPasswordRequired', undefined, {
+          defaultValue: 'Enter a new password.',
+        }),
+      )
+      return
+    }
+    if (this.minPasswordLength && newPassword.length < this.minPasswordLength) {
+      this.pwCustomError.set(
+        this.t(
+          'settings.passwordMinLength',
+          { min: this.minPasswordLength },
+          { defaultValue: 'Password must be at least {{min}} characters.' },
+        ),
+      )
+      return
+    }
     const code = this.pwTwoFactorCode().trim()
     const needsCode = this.needsTwoFactorOnPasswordChange()
-    if (needsCode && !code) return
+    if (needsCode && !code) {
+      this.pwCustomError.set(
+        this.t('settings.twoFactorCodeRequired', undefined, {
+          defaultValue: 'Enter your authentication code.',
+        }),
+      )
+      return
+    }
+    this.pwCustomError.set('')
     if (this.onChangePassword || needsCode) {
-      if (this.pwPending()) return
       const userId = this.auth.user()?.id
       if (!this.onChangePassword && !userId) return
-      this.pwCustomError.set('')
       this.pwPending.set(true)
       try {
         if (this.onChangePassword) {

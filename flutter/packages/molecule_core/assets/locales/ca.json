@@ -2721,7 +2721,18 @@
     "settings.saved": "Desat",
     "settings.saving": "Desant...",
     "settings.twoFactorRecoveryAck": "He desat aquests codis de recuperació en un lloc segur",
-    "settings.twoFactorRecoveryAckRequired": "Si us plau, confirmeu que heu desat els codis de recuperació abans de tancar."
+    "settings.twoFactorRecoveryAckRequired": "Si us plau, confirmeu que heu desat els codis de recuperació abans de tancar.",
+    "settings.billing.featureNotIncluded": "No inclòs: {{feature}}",
+    "settings.confirmRevokeDeviceNamed": "Confirma la revocació de {{name}}",
+    "settings.currentPasswordRequired": "Introduïu la vostra contrasenya actual.",
+    "settings.deviceCount": "{{count}} dispositius",
+    "settings.deviceCountOne": "1 dispositiu",
+    "settings.newPasswordRequired": "Introduïu una contrasenya nova.",
+    "settings.passwordMinLength": "La contrasenya ha de tenir com a mínim {{min}} caràcters.",
+    "settings.renameDeviceNamed": "Canvia el nom {{name}}",
+    "settings.revokeDeviceNamed": "Revocar {{name}}",
+    "settings.twoFactorCodeRequired": "Introduïu el vostre codi d'autenticació.",
+    "settings.twoFactorOpenAuthenticator": "Obre a l'aplicació d'autenticació"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: No s'ha definit cap proveïdor. Crida `setProvider()` amb una implementació de `ShareProvider` — Molecule no envia cap proveïdor; implementa la interfície al teu temps d'execució natiu i vincula-la."

@@ -67,4 +67,15 @@ export const is: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Ég hef vistað þessa endurheimtarkóða á öruggum stað',
   'settings.twoFactorRecoveryAckRequired':
     'Vinsamlegast staðfestu að þú hafir vistað endurheimtarkóðana þína áður en þú lokar.',
+  'settings.billing.featureNotIncluded': 'Ekki innifalið: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Staðfesta afturköllun {{name}}',
+  'settings.currentPasswordRequired': 'Sláðu inn núverandi lykilorð þitt.',
+  'settings.deviceCount': '{{count}} tæki',
+  'settings.deviceCountOne': '1 tæki',
+  'settings.newPasswordRequired': 'Sláðu inn nýtt lykilorð.',
+  'settings.passwordMinLength': 'Lykilorðið verður að vera að minnsta kosti {{min}} stafir.',
+  'settings.renameDeviceNamed': 'Endurnefna {{name}}',
+  'settings.revokeDeviceNamed': 'Afturkalla {{name}}',
+  'settings.twoFactorCodeRequired': 'Sláðu inn auðkenningarkóðann þinn.',
+  'settings.twoFactorOpenAuthenticator': 'Opna í auðkenningarforriti',
 }

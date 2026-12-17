@@ -24,6 +24,7 @@
     onSave,
     onReauth,
     reauthTwoFactor,
+    dataMolId,
     children,
     className,
   }: AccountSectionProps = $props()
@@ -37,9 +38,10 @@
     {onSave}
     {onReauth}
     {reauthTwoFactor}
+    {dataMolId}
     {className}
     {children}
   />
 {:else}
-  <DefaultAccountSection {showName} {showEmail} {className} {children} />
+  <DefaultAccountSection {showName} {showEmail} {dataMolId} {className} {children} />
 {/if}

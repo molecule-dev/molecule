@@ -43,6 +43,7 @@
     onSave,
     onReauth,
     reauthTwoFactor = false,
+    dataMolId,
     children,
     className,
   }: {
@@ -52,6 +53,7 @@
     onSave?: (patch: Record<string, unknown>) => void | Promise<void>
     onReauth?: AccountSectionProps['onReauth']
     reauthTwoFactor?: boolean
+    dataMolId?: string
     children?: Snippet
     className?: string
   } = $props()
@@ -211,8 +213,19 @@
   const handleConfirmReauth = async (e: { preventDefault: () => void }): Promise<void> => {
     e.preventDefault()
     if (!pendingSensitivePatch || reauthBusy) return
+    if (!reauthPassword) {
+      reauthError = t('settings.currentPasswordRequired', undefined, {
+        defaultValue: 'Enter your current password.',
+      })
+      return
+    }
     const code = reauthCode.trim()
-    if (!reauthPassword || (reauthTwoFactor && !code)) return
+    if (reauthTwoFactor && !code) {
+      reauthError = t('settings.twoFactorCodeRequired', undefined, {
+        defaultValue: 'Enter your authentication code.',
+      })
+      return
+    }
     reauthError = ''
     reauthBusy = true
     try {
@@ -231,7 +244,7 @@
   }
 </script>
 
-<section class={cm.cn(className) || undefined}>
+<section class={cm.cn(className) || undefined} data-mol-id={dataMolId}>
   <Flex align="center" gap="sm" className={cm.sp('mb', 3)}>
     <h3 class={cm.sectionHeading}>
       {t('settings.account', undefined, { defaultValue: 'Account' })}
@@ -239,6 +252,7 @@
     {#if saving}<Spinner size="xs" />{/if}
   </Flex>
   <form
+    novalidate
     onsubmit={(e) => {
       e.preventDefault()
       void triggerSave()
@@ -319,7 +333,7 @@
       {reauthError}
     </Alert>
   {/if}
-  <form onsubmit={handleConfirmReauth} class={cm.stack(4)}>
+  <form novalidate onsubmit={handleConfirmReauth} class={cm.stack(4)}>
     <div>
       <Input
         id="account-reauth-password"

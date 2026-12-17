@@ -69,4 +69,16 @@ export const el: Partial<SettingsPanelTranslations> = {
     'Έχω αποθηκεύσει αυτούς τους κωδικούς ανάκτησης σε ασφαλές μέρος',
   'settings.twoFactorRecoveryAckRequired':
     'Επιβεβαιώστε ότι έχετε αποθηκεύσει τους κωδικούς ανάκτησης πριν το κλείσιμο.',
+  'settings.billing.featureNotIncluded': 'Δεν περιλαμβάνεται: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Επιβεβαίωση ανάκλησης {{name}}',
+  'settings.currentPasswordRequired': 'Εισαγάγετε τον τρέχοντα κωδικό πρόσβασής σας.',
+  'settings.deviceCount': '{{count}} συσκευές',
+  'settings.deviceCountOne': '1 συσκευή',
+  'settings.newPasswordRequired': 'Εισαγάγετε έναν νέο κωδικό πρόσβασης.',
+  'settings.passwordMinLength':
+    'Ο κωδικός πρόσβασης πρέπει να έχει τουλάχιστον {{min}} χαρακτήρες.',
+  'settings.renameDeviceNamed': 'Μετονομασία {{name}}',
+  'settings.revokeDeviceNamed': 'Ανάκληση {{name}}',
+  'settings.twoFactorCodeRequired': 'Εισαγάγετε τον κωδικό επαλήθευσης.',
+  'settings.twoFactorOpenAuthenticator': 'Άνοιγμα στην εφαρμογή ελέγχου ταυτότητας',
 }

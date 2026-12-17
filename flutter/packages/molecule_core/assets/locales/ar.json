@@ -2730,7 +2730,18 @@
     "settings.saved": "أنقذ",
     "settings.saving": "توفير...",
     "settings.twoFactorRecoveryAck": "لقد حفظت رموز الاسترداد هذه في مكان آمن",
-    "settings.twoFactorRecoveryAckRequired": "يرجى التأكد من حفظ رموز الاسترداد قبل الإغلاق."
+    "settings.twoFactorRecoveryAckRequired": "يرجى التأكد من حفظ رموز الاسترداد قبل الإغلاق.",
+    "settings.billing.featureNotIncluded": "غير مشمول: {{feature}}",
+    "settings.confirmRevokeDeviceNamed": "تأكيد إلغاء {{name}}",
+    "settings.currentPasswordRequired": "أدخل كلمة المرور الحالية الخاصة بك.",
+    "settings.deviceCount": "{{count}} جهازًا",
+    "settings.deviceCountOne": "جهاز واحد",
+    "settings.newPasswordRequired": "أدخل كلمة مرور جديدة.",
+    "settings.passwordMinLength": "يجب أن تتكون كلمة المرور {{min}} حرفًا على الأقل.",
+    "settings.renameDeviceNamed": "أعد تسمية {{name}}",
+    "settings.revokeDeviceNamed": "إلغاء {{name}}",
+    "settings.twoFactorCodeRequired": "أدخل رمز المصادقة الخاص بك.",
+    "settings.twoFactorOpenAuthenticator": "افتح في تطبيق المصادقة"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: لم يتم تعيين موفر. استدعِ `setProvider()` مع تطبيق `ShareProvider` — لا يوفر Molecule موفرًا له؛ قم بتنفيذ الواجهة على وقت التشغيل الأصلي الخاص بك وقم بربطها."

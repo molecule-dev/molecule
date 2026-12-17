@@ -42,6 +42,8 @@ export interface DevicesSectionProps {
   className?: string
   /** Optional `id` on the section heading, linked to `<section aria-labelledby>`. */
   headingId?: string
+  /** Optional `data-mol-id` attribute applied to the root section element. */
+  dataMolId?: string
   /** Optional caller-supplied device list (skips the built-in `GET /api/devices` fetch). */
   devices?: readonly Device[]
   /** Show a Rename action and built-in rename modal for each device. Defaults to `false` (auto-enabled when `onRename` is provided). */
@@ -172,7 +174,18 @@ export function DevicesSection(props: DevicesSectionProps = {}): JSX.Element {
     const target = renamingDevice()
     if (!target || renaming()) return
     const nextName = renameValue().trim()
-    if (!nextName) return
+    if (!nextName) {
+      setRenameError(
+        t(
+          'settings.fieldRequired',
+          {
+            field: t('settings.deviceName', undefined, { defaultValue: 'Device name' }),
+          },
+          { defaultValue: '{{field}} is required.' },
+        ),
+      )
+      return
+    }
     if (nextName === target.name) {
       setRenamingDevice(null)
       return
@@ -205,6 +218,7 @@ export function DevicesSection(props: DevicesSectionProps = {}): JSX.Element {
 
   const trailing = (device: Device): JSX.Element => {
     if (props.renderRowIcon) return props.renderRowIcon(device)
+    const displayName = device.name || device.platform
     if (revokedDevices()[device.id]) {
       return (
         <span class={cm.cn(cm.textSize('xs'), cm.textError)} {...molIdProps('device-revoked')}>
@@ -227,6 +241,11 @@ export function DevicesSection(props: DevicesSectionProps = {}): JSX.Element {
             color="error"
             size="sm"
             loading={revokingId() === device.id}
+            aria-label={t(
+              'settings.confirmRevokeDeviceNamed',
+              { name: displayName },
+              { defaultValue: 'Confirm revoke {{name}}' },
+            )}
             onClick={() => void revoke(device)}
             {...molIdProps('device-revoke-confirm')}
           >
@@ -241,6 +260,11 @@ export function DevicesSection(props: DevicesSectionProps = {}): JSX.Element {
           <Button
             variant="ghost"
             size="sm"
+            aria-label={t(
+              'settings.renameDeviceNamed',
+              { name: displayName },
+              { defaultValue: 'Rename {{name}}' },
+            )}
             onClick={() => openRename(device)}
             {...molIdProps('device-rename')}
           >
@@ -250,6 +274,11 @@ export function DevicesSection(props: DevicesSectionProps = {}): JSX.Element {
             <Button
               variant="ghost"
               size="sm"
+              aria-label={t(
+                'settings.revokeDeviceNamed',
+                { name: displayName },
+                { defaultValue: 'Revoke {{name}}' },
+              )}
               onClick={() => setConfirmingId(device.id)}
               {...molIdProps('device-revoke')}
             >
@@ -264,6 +293,11 @@ export function DevicesSection(props: DevicesSectionProps = {}): JSX.Element {
       <Button
         variant="ghost"
         size="sm"
+        aria-label={t(
+          'settings.revokeDeviceNamed',
+          { name: displayName },
+          { defaultValue: 'Revoke {{name}}' },
+        )}
         onClick={() => setConfirmingId(device.id)}
         {...molIdProps('device-revoke')}
       >
@@ -277,6 +311,7 @@ export function DevicesSection(props: DevicesSectionProps = {}): JSX.Element {
       <section
         class={props.className ? cm.cn(props.className) : undefined}
         aria-labelledby={props.headingId}
+        data-mol-id={props.dataMolId}
       >
         <Flex align="center" gap="sm" className={cm.sp('mb', 3)}>
           <h3 id={props.headingId} class={cm.sectionHeading}>
@@ -284,7 +319,13 @@ export function DevicesSection(props: DevicesSectionProps = {}): JSX.Element {
           </h3>
           <Show when={props.showCount && !loading()}>
             <span class={cm.cn(cm.textSize('xs'), cm.textSubtle)} {...molIdProps('device-count')}>
-              {listedDevices().length}
+              {listedDevices().length === 1
+                ? t('settings.deviceCountOne', undefined, { defaultValue: '1 device' })
+                : t(
+                    'settings.deviceCount',
+                    { count: listedDevices().length },
+                    { defaultValue: '{{count}} devices' },
+                  )}
             </span>
           </Show>
           <Show when={loading()}>
@@ -304,7 +345,7 @@ export function DevicesSection(props: DevicesSectionProps = {}): JSX.Element {
           <ul class={cm.stack(2)}>
             <For each={listedDevices()}>
               {(device) => (
-                <li>
+                <li data-mol-id="device" data-device-id={device.id}>
                   <Flex
                     align="center"
                     justify="between"
@@ -359,7 +400,7 @@ export function DevicesSection(props: DevicesSectionProps = {}): JSX.Element {
               {renameError()}
             </Alert>
           </Show>
-          <form class={cm.stack(4)} onSubmit={(e) => void submitRename(e)}>
+          <form noValidate class={cm.stack(4)} onSubmit={(e) => void submitRename(e)}>
             <div>
               <Input
                 id="rename-device-name"

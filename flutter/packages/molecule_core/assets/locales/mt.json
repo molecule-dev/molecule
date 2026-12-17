@@ -2727,7 +2727,18 @@
     "settings.saved": "Salvat",
     "settings.saving": "Qed niffranka...",
     "settings.twoFactorRecoveryAck": "Jiena salvajt dawn il-kodiċijiet ta' rkupru f'post sigur",
-    "settings.twoFactorRecoveryAckRequired": "Jekk jogħġbok ikkonferma li salvajt il-kodiċijiet ta' rkupru tiegħek qabel ma tagħlaq."
+    "settings.twoFactorRecoveryAckRequired": "Jekk jogħġbok ikkonferma li salvajt il-kodiċijiet ta' rkupru tiegħek qabel ma tagħlaq.",
+    "settings.billing.featureNotIncluded": "Mhux inkluż: {{feature}}",
+    "settings.confirmRevokeDeviceNamed": "Ikkonferma r-revoka ta {{name}}",
+    "settings.currentPasswordRequired": "Daħħal il-password attwali tiegħek.",
+    "settings.deviceCount": "apparati {{count}}",
+    "settings.deviceCountOne": "apparat wieħed",
+    "settings.newPasswordRequired": "Daħħal password ġdida.",
+    "settings.passwordMinLength": "Il-password trid tkun fiha mill-inqas {{min}} karattri.",
+    "settings.renameDeviceNamed": "Ibdel l-isem ta {{name}}",
+    "settings.revokeDeviceNamed": "Irrevoka {{name}}",
+    "settings.twoFactorCodeRequired": "Daħħal il-kodiċi tal-awtentikazzjoni tiegħek.",
+    "settings.twoFactorOpenAuthenticator": "Iftaħ fl-app tal-awtentikatur"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: L-ebda fornitur ma ġie stabbilit. Sejħa `setProvider()` b'implimentazzjoni ta `ShareProvider` — Molecule ma tibgħat l-ebda fornitur għaliha; implimenta l-interface fuq ir-runtime nattiv tiegħek u għaqqadha."

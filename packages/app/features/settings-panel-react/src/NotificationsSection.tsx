@@ -35,6 +35,8 @@ export interface NotificationsSectionProps {
   hideWhenUnsupported?: boolean
   /** Called after a user-initiated change succeeds. */
   onToggle?: (enabled: boolean) => void
+  /** Optional `data-mol-id` attribute applied to the root section element. */
+  dataMolId?: string
 }
 
 /** Type guard for a structured {@link PushToggleResult} returned by custom toggle handlers. */
@@ -75,6 +77,7 @@ export function NotificationsSection({
   onDisable,
   hideWhenUnsupported = false,
   onToggle,
+  dataMolId,
 }: NotificationsSectionProps = {}): JSX.Element | null {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -188,7 +191,7 @@ export function NotificationsSection({
   }
 
   return (
-    <Box as="section" className={cm.cn(className) || undefined}>
+    <Box as="section" className={cm.cn(className) || undefined} data-mol-id={dataMolId}>
       <Text as="h3" className={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
         {t('settings.notifications', undefined, { defaultValue: 'Notifications' })}
       </Text>

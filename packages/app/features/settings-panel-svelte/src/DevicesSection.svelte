@@ -49,6 +49,7 @@
     showCount = false,
     showLastSeen = false,
     headingId,
+    dataMolId,
     children,
     className,
   }: DevicesSectionProps = $props()
@@ -145,7 +146,16 @@
     if (!renamingDevice || renaming) return
     const target = renamingDevice
     const nextName = renameValue.trim()
-    if (!nextName) return
+    if (!nextName) {
+      renameError = t(
+        'settings.fieldRequired',
+        {
+          field: t('settings.deviceName', undefined, { defaultValue: 'Device name' }),
+        },
+        { defaultValue: '{{field}} is required.' },
+      )
+      return
+    }
     if (nextName === target.name) {
       renamingDevice = null
       return
@@ -176,14 +186,20 @@
   }
 </script>
 
-<section class={cm.cn(className) || undefined} aria-labelledby={headingId}>
+<section class={cm.cn(className) || undefined} aria-labelledby={headingId} data-mol-id={dataMolId}>
   <Flex align="center" gap="sm" className={cm.sp('mb', 3)}>
     <h3 id={headingId} class={cm.sectionHeading}>
       {t('settings.devices', undefined, { defaultValue: 'Devices' })}
     </h3>
     {#if showCount && !loading}
       <span class={cm.cn(cm.textSize('xs'), cm.textSubtle)} data-mol-id="device-count">
-        {listedDevices.length}
+        {listedDevices.length === 1
+          ? t('settings.deviceCountOne', undefined, { defaultValue: '1 device' })
+          : t(
+              'settings.deviceCount',
+              { count: listedDevices.length },
+              { defaultValue: '{{count}} devices' },
+            )}
       </span>
     {/if}
     {#if loading}<Spinner size="xs" />{/if}
@@ -191,14 +207,15 @@
   {#if listedDevices.length > 0}
     <ul class={cm.stack(2)}>
       {#each listedDevices as device (device.id)}
-        <li>
+        {@const displayName = device.name || device.platform}
+        <li data-mol-id="device" data-device-id={device.id}>
           <Flex
             align="center"
             justify="between"
             className={cm.cn(cm.textSize('sm'), cm.sp('py', 1))}
           >
             <span
-              >{device.name || device.platform}{#if device.isCurrent}<span
+              >{displayName}{#if device.isCurrent}<span
                   class={cm.cn(cm.textSize('xs'), cm.textSubtle, cm.sp('ml', 2))}
                 >
                   {t('settings.thisDevice', undefined, { defaultValue: 'This Device' })}
@@ -228,6 +245,11 @@
                   color="error"
                   size="sm"
                   loading={revokingId === device.id}
+                  aria-label={t(
+                    'settings.confirmRevokeDeviceNamed',
+                    { name: displayName },
+                    { defaultValue: 'Confirm revoke {{name}}' },
+                  )}
                   onClick={() => void revoke(device)}
                   data-mol-id="device-revoke-confirm"
                 >
@@ -239,6 +261,11 @@
                 <Button
                   variant="ghost"
                   size="sm"
+                  aria-label={t(
+                    'settings.renameDeviceNamed',
+                    { name: displayName },
+                    { defaultValue: 'Rename {{name}}' },
+                  )}
                   onClick={() => openRename(device)}
                   data-mol-id="device-rename"
                 >
@@ -248,6 +275,11 @@
                   <Button
                     variant="ghost"
                     size="sm"
+                    aria-label={t(
+                      'settings.revokeDeviceNamed',
+                      { name: displayName },
+                      { defaultValue: 'Revoke {{name}}' },
+                    )}
                     onClick={() => (confirmingId = device.id)}
                     data-mol-id="device-revoke"
                   >
@@ -261,6 +293,11 @@
               <Button
                 variant="ghost"
                 size="sm"
+                aria-label={t(
+                  'settings.revokeDeviceNamed',
+                  { name: displayName },
+                  { defaultValue: 'Revoke {{name}}' },
+                )}
                 onClick={() => (confirmingId = device.id)}
                 data-mol-id="device-revoke"
               >
@@ -309,7 +346,7 @@
         {renameError}
       </Alert>
     {/if}
-    <form onsubmit={submitRename} class={cm.stack(4)}>
+    <form novalidate onsubmit={submitRename} class={cm.stack(4)}>
       <div>
         <Input
           id="rename-device-name"

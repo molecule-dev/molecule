@@ -93,6 +93,13 @@ export interface TierPrice {
   priceLabel: string
 }
 
+/** One feature entry on a {@link Tier} card (plain string or included/excluded descriptor). */
+export interface TierFeature {
+  label: string
+  /** Defaults to `true`. Set `false` for features not included in this tier. */
+  included?: boolean
+}
+
 /** One billing tier, mapped from `/api/billing/tiers` or passed directly via `tiers`. */
 export interface Tier {
   planKey: string
@@ -100,12 +107,14 @@ export interface Tier {
   prices: TierPrice[]
   /** Optional short tier description shown in `'cards'` layout. */
   description?: string
-  /** Optional feature bullet list shown in `'cards'` layout. */
-  features?: readonly string[]
+  /** Optional feature bullet list shown in `'cards'` layout (strings or `{ label, included? }` entries). */
+  features?: readonly (string | TierFeature)[]
   /** Optional status line (for example renewal or expiration date) shown on the card. */
   statusNote?: string
   /** Optional custom action button label for this tier in `'cards'` layout. */
   actionLabel?: string
+  /** Optional transient button label shown briefly after this tier's action succeeds (for example `'Purchased!'`). */
+  doneLabel?: string
   /** Mark a non-free tier as unavailable for checkout in `'cards'` layout. */
   unavailable?: boolean
 }
@@ -130,6 +139,8 @@ export interface TiersUpgradeContextValue {
 }
 
 interface SectionContentProps {
+  /** Optional `data-mol-id` attribute applied to the root section element. */
+  dataMolId?: string
   /** Additional content projected into the section from the host template. */
   children?: unknown
   /** Additional classes on the section root. */
@@ -144,8 +155,6 @@ export interface SettingsSectionProps extends SectionContentProps {
   headingId?: string
   /** Optional description above the projected content. */
   description?: string
-  /** Optional value for the section's `data-mol-id` attribute. */
-  dataMolId?: string
 }
 
 /** Props for `AccountSection`. */
@@ -197,13 +206,39 @@ export interface AuthSectionProps extends SectionContentProps {
   twoFactor?: boolean
   /** Optional controlled two-factor status; when omitted, reads `GET /api/users/me`. */
   twoFactorEnabled?: boolean
-  /** Require the current password when enabling or disabling two-factor authentication. */
+  /**
+   * Require the current password alongside the authenticator code on enable or
+   * disable. The app's verify-two-factor endpoint must validate the password.
+   * Defaults to false. Can be overridden per action with
+   * `requirePasswordForTwoFactorEnable` / `requirePasswordForTwoFactorDisable`.
+   */
   requirePasswordForTwoFactor?: boolean
+  /**
+   * Require the current password alongside the authenticator code when enabling
+   * two-factor authentication. Defaults to `requirePasswordForTwoFactor`.
+   */
+  requirePasswordForTwoFactorEnable?: boolean
+  /**
+   * Require the current password alongside the authenticator code when disabling
+   * two-factor authentication. Defaults to `requirePasswordForTwoFactor`.
+   */
+  requirePasswordForTwoFactorDisable?: boolean
   /**
    * Require the current password before initiating two-factor setup
    * (`{ action: 'setup', password }`). Defaults to false.
    */
   requirePasswordForTwoFactorSetup?: boolean
+  /**
+   * Automatically submit the two-factor enable or disable form as soon as a
+   * 6-digit numeric code is entered (and the password is filled when required).
+   * Defaults to false.
+   */
+  autoSubmitTwoFactorCode?: boolean
+  /**
+   * Minimum length required for a new password in the Change Password modal.
+   * When set, shorter passwords fail inline before submitting.
+   */
+  minPasswordLength?: number
   /**
    * Require the user to check an acknowledgment checkbox before the
    * recovery-codes modal can be closed. Defaults to false.
@@ -306,10 +341,17 @@ export interface TiersUpgradeSectionProps extends SectionContentProps {
   isFree?: boolean
   /** Optional override indicating whether the current paid plan auto-renews (when `false`, `'cards'` layout offers Renew). */
   autoRenews?: boolean
-  /** Custom handler invoked when selecting a tier/price (replaces `POST /api/billing/checkout`). */
-  onSelectTier?: (tier: Tier, price: TierPrice) => void | Promise<void>
+  /**
+   * Custom handler invoked when selecting a tier/price (replaces `POST /api/billing/checkout`).
+   * Return `false` (for example after opening an external checkout page) to skip transient `doneLabel` feedback.
+   */
+  onSelectTier?: (tier: Tier, price: TierPrice) => void | boolean | Promise<void | boolean>
   /** Custom handler invoked when cancelling/downgrading (replaces `POST /api/billing/cancel`). */
-  onCancel?: () => void | Promise<void>
+  onCancel?: () => void | boolean | Promise<void | boolean>
+  /** Optional transient button label shown briefly after downgrading/cancelling when the tier omits `doneLabel`. */
+  cancelDoneLabel?: string
+  /** Duration in milliseconds to display `doneLabel` / `cancelDoneLabel` after a successful action. Defaults to `2500`. */
+  successFeedbackMs?: number
   /**
    * How the page leaves for the checkout URL the server returns. Defaults to a
    * full-page navigation (`openUrl` from `@molecule/app-utilities`).

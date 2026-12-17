@@ -21,6 +21,7 @@
   import { getClassMap } from '@molecule/app-ui'
   import { Alert, Button, Checkbox, Flex, Input, Modal } from '@molecule/app-ui-svelte'
 
+  import { buildQrSvgDataUrl, isOtpAuthUrl } from './qr.js'
   import type { AuthSectionProps, TwoFactorResult, TwoFactorSetup } from './types.js'
 
   /** Downloads plain text to the user's device when running in a browser DOM. */
@@ -49,7 +50,11 @@
     twoFactor = true,
     twoFactorEnabled: controlledTwoFactorEnabled,
     requirePasswordForTwoFactor = false,
+    requirePasswordForTwoFactorEnable,
+    requirePasswordForTwoFactorDisable,
     requirePasswordForTwoFactorSetup = false,
+    autoSubmitTwoFactorCode = false,
+    minPasswordLength,
     requireRecoveryAck = false,
     recoveryCodesFilename = 'recovery-codes.txt',
     requireTwoFactorOnPasswordChange = false,
@@ -58,6 +63,7 @@
     onTwoFactorEnable,
     onTwoFactorDisable,
     onTwoFactorEnabled,
+    dataMolId,
     children,
     className,
   }: AuthSectionProps = $props()
@@ -91,6 +97,7 @@
   let recoveryCopied = $state(false)
   let tfLoading = $state(false)
   let tfError = $state('')
+  let lastAutoSubmittedToken = ''
 
   // Read the persisted 2FA status from /users/me on mount (authenticated non-OAuth users only).
   $effect(() => {
@@ -118,6 +125,19 @@
     requireTwoFactorOnPasswordChange === true ||
       (requireTwoFactorOnPasswordChange === 'when-enabled' && twoFactorEnabled),
   )
+  const needPasswordOnEnable = $derived(
+    requirePasswordForTwoFactorEnable ?? requirePasswordForTwoFactor,
+  )
+  const needPasswordOnDisable = $derived(
+    requirePasswordForTwoFactorDisable ?? requirePasswordForTwoFactor,
+  )
+  const needPasswordForActiveModal = $derived(
+    tfModal === 'disable' ? needPasswordOnDisable : needPasswordOnEnable,
+  )
+  const qrSrc = $derived(
+    tfSetup?.QRImageUrl || (tfSetup?.keyUrl ? buildQrSvgDataUrl(tfSetup.keyUrl) : ''),
+  )
+  const otpAuthHref = $derived(isOtpAuthUrl(tfSetup?.keyUrl) ? tfSetup.keyUrl.trim() : undefined)
 
   const passwordErrorMessage = $derived(
     pwError ||
@@ -140,6 +160,7 @@
     recoveryAckError = false
     recoveryCopied = false
     tfError = ''
+    lastAutoSubmittedToken = ''
   }
 
   const closeTf = (): void => {
@@ -183,13 +204,28 @@
     tfSetup = null
     tfToken = ''
     tfPassword = ''
+    lastAutoSubmittedToken = ''
     tfModal = 'enable'
     if (requirePasswordForTwoFactorSetup) return
     await requestSetup()
   }
 
-  const submitTf = async (action: 'enable' | 'disable'): Promise<void> => {
-    if (!userId || tfLoading || !tfToken || (requirePasswordForTwoFactor && !tfPassword)) return
+  const submitTf = async (action: 'enable' | 'disable', tokenOverride?: string): Promise<void> => {
+    const needPassword = action === 'disable' ? needPasswordOnDisable : needPasswordOnEnable
+    const token = (tokenOverride ?? tfToken).trim()
+    if (!userId || tfLoading) return
+    if (!token) {
+      tfError = t('settings.twoFactorCodeRequired', undefined, {
+        defaultValue: 'Enter your authentication code.',
+      })
+      return
+    }
+    if (needPassword && !tfPassword) {
+      tfError = t('settings.currentPasswordRequired', undefined, {
+        defaultValue: 'Enter your current password.',
+      })
+      return
+    }
     tfError = ''
     tfLoading = true
     let result: TwoFactorResult | undefined
@@ -197,21 +233,21 @@
       if (action === 'enable' && onTwoFactorEnable) {
         result =
           (await onTwoFactorEnable({
-            token: tfToken,
-            ...(requirePasswordForTwoFactor ? { password: tfPassword } : {}),
+            token,
+            ...(needPassword ? { password: tfPassword } : {}),
           })) ?? undefined
       } else if (action === 'disable' && onTwoFactorDisable) {
         await onTwoFactorDisable({
-          token: tfToken,
-          ...(requirePasswordForTwoFactor ? { password: tfPassword } : {}),
+          token,
+          ...(needPassword ? { password: tfPassword } : {}),
         })
       } else {
         const response = await http.post<TwoFactorResult>(
           `/api/users/${userId}/verify-two-factor`,
           {
             action,
-            token: tfToken,
-            ...(requirePasswordForTwoFactor ? { password: tfPassword } : {}),
+            token,
+            ...(needPassword ? { password: tfPassword } : {}),
           },
         )
         result = response && 'data' in response ? response.data : response
@@ -238,12 +274,37 @@
 
   const handleChangePassword = async (e: { preventDefault: () => void }): Promise<void> => {
     e.preventDefault()
+    if (pwPending || $status === 'pending') return
+    if (!currentPassword) {
+      pwError = t('settings.currentPasswordRequired', undefined, {
+        defaultValue: 'Enter your current password.',
+      })
+      return
+    }
+    if (!newPassword) {
+      pwError = t('settings.newPasswordRequired', undefined, {
+        defaultValue: 'Enter a new password.',
+      })
+      return
+    }
+    if (minPasswordLength && newPassword.length < minPasswordLength) {
+      pwError = t(
+        'settings.passwordMinLength',
+        { min: minPasswordLength },
+        { defaultValue: 'Password must be at least {{min}} characters.' },
+      )
+      return
+    }
     const code = pwTwoFactorCode.trim()
-    if (needsTwoFactorOnPasswordChange && !code) return
+    if (needsTwoFactorOnPasswordChange && !code) {
+      pwError = t('settings.twoFactorCodeRequired', undefined, {
+        defaultValue: 'Enter your authentication code.',
+      })
+      return
+    }
+    pwError = ''
     if (onChangePassword || needsTwoFactorOnPasswordChange) {
-      if (pwPending) return
       if (!onChangePassword && !userId) return
-      pwError = ''
       pwPending = true
       try {
         if (onChangePassword) {
@@ -290,7 +351,7 @@
 </script>
 
 {#if $user && !isOauthOnly}
-  <section class={cm.cn(className) || undefined}>
+  <section class={cm.cn(className) || undefined} data-mol-id={dataMolId}>
     <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
       {t('settings.authentication', undefined, { defaultValue: 'Authentication' })}
     </h3>
@@ -317,6 +378,7 @@
                 tfError = ''
                 tfToken = ''
                 tfPassword = ''
+                lastAutoSubmittedToken = ''
                 tfModal = 'disable'
               }}
               data-mol-id="two-factor-disable"
@@ -360,7 +422,7 @@
         {passwordErrorMessage}
       </Alert>
     {/if}
-    <form onsubmit={handleChangePassword} class={cm.stack(4)}>
+    <form novalidate onsubmit={handleChangePassword} class={cm.stack(4)}>
       <div>
         <Input
           id="current-pw"
@@ -436,9 +498,16 @@
       {/if}
       {#if tfModal === 'enable' && requirePasswordForTwoFactorSetup && !tfSetup}
         <form
+          novalidate
           onsubmit={(e) => {
             e.preventDefault()
-            if (!tfPassword || tfLoading) return
+            if (tfLoading) return
+            if (!tfPassword) {
+              tfError = t('settings.currentPasswordRequired', undefined, {
+                defaultValue: 'Enter your current password.',
+              })
+              return
+            }
             void requestSetup(tfPassword)
           }}
           class={cm.stack(4)}
@@ -462,7 +531,7 @@
           </Button>
         </form>
       {/if}
-      {#if tfModal === 'enable' && tfSetup?.QRImageUrl}
+      {#if tfModal === 'enable' && (qrSrc || tfSetup?.secret)}
         <div class={cm.cn(cm.stack(3), cm.sp('mb', 4))}>
           <p class={cm.cn(cm.textSize('sm'), cm.textMuted)}>
             {t('settings.twoFactorScan', undefined, {
@@ -470,12 +539,34 @@
                 'Scan this QR code with your authenticator app, then enter the 6-digit code.',
             })}
           </p>
-          <img
-            src={tfSetup.QRImageUrl}
-            alt={t('settings.twoFactorQrAlt', undefined, { defaultValue: 'Two-factor QR code' })}
-            class={cm.cn(cm.mxAuto, cm.maxW('xs'))}
-          />
-          {#if tfSetup.secret}
+          {#if qrSrc}
+            {#if otpAuthHref}
+              <a
+                href={otpAuthHref}
+                aria-label={t('settings.twoFactorOpenAuthenticator', undefined, {
+                  defaultValue: 'Open in authenticator app',
+                })}
+                data-mol-id="two-factor-qr-link"
+              >
+                <img
+                  src={qrSrc}
+                  alt={t('settings.twoFactorQrAlt', undefined, {
+                    defaultValue: 'Two-factor QR code',
+                  })}
+                  class={cm.cn(cm.mxAuto, cm.maxW('xs'))}
+                />
+              </a>
+            {:else}
+              <img
+                src={qrSrc}
+                alt={t('settings.twoFactorQrAlt', undefined, {
+                  defaultValue: 'Two-factor QR code',
+                })}
+                class={cm.cn(cm.mxAuto, cm.maxW('xs'))}
+              />
+            {/if}
+          {/if}
+          {#if tfSetup?.secret}
             <p class={cm.cn(cm.textSize('xs'), cm.textSubtle, cm.settingsPanelTwoFactorSecret)}>
               {tfSetup.secret}
             </p>
@@ -558,6 +649,7 @@
       {/if}
       {#if tfModal === 'disable' || (tfModal === 'enable' && tfSetup)}
         <form
+          novalidate
           onsubmit={(e) => {
             e.preventDefault()
             void submitTf(tfModal === 'disable' ? 'disable' : 'enable')
@@ -572,12 +664,29 @@
               })}
               type="text"
               value={tfToken}
-              onChange={(e) => (tfToken = (e.target as HTMLInputElement).value)}
+              onChange={(e) => {
+                const next = (e.target as HTMLInputElement).value
+                tfToken = next
+                const trimmed = next.trim()
+                if (!/^\d{6}$/.test(trimmed)) {
+                  lastAutoSubmittedToken = ''
+                  return
+                }
+                if (
+                  autoSubmitTwoFactorCode &&
+                  !tfLoading &&
+                  (!needPasswordForActiveModal || tfPassword.length > 0) &&
+                  lastAutoSubmittedToken !== trimmed
+                ) {
+                  lastAutoSubmittedToken = trimmed
+                  void submitTf(tfModal === 'disable' ? 'disable' : 'enable', trimmed)
+                }
+              }}
               autoComplete="one-time-code"
               required
             />
           </div>
-          {#if requirePasswordForTwoFactor}
+          {#if needPasswordForActiveModal}
             <div>
               <Input
                 id="tf-password"

@@ -66,4 +66,15 @@ export const si: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'මම මෙම ප්‍රතිසාධන කේත ආරක්ෂිත ස්ථානයක සුරකින ලදී.',
   'settings.twoFactorRecoveryAckRequired':
     'කරුණාකර වසා දැමීමට පෙර ඔබගේ ප්‍රතිසාධන කේත සුරකින ලද බව තහවුරු කරන්න.',
+  'settings.billing.featureNotIncluded': 'ඇතුළත් නොවේ: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': '{{name}} අවලංගු කිරීම තහවුරු කරන්න',
+  'settings.currentPasswordRequired': 'ඔබගේ වත්මන් මුරපදය ඇතුළත් කරන්න.',
+  'settings.deviceCount': 'උපාංග {{count}}',
+  'settings.deviceCountOne': '1 උපාංගයක්',
+  'settings.newPasswordRequired': 'නව මුරපදයක් ඇතුළත් කරන්න.',
+  'settings.passwordMinLength': 'මුරපදය අවම වශයෙන් අක්ෂර {{min}} ක් විය යුතුය.',
+  'settings.renameDeviceNamed': '{{name}} නැවත නම් කරන්න',
+  'settings.revokeDeviceNamed': '{{name}} අවලංගු කරන්න',
+  'settings.twoFactorCodeRequired': 'ඔබගේ සත්‍යාපන කේතය ඇතුළත් කරන්න.',
+  'settings.twoFactorOpenAuthenticator': 'සත්‍යාපක යෙදුම තුළ විවෘත කරන්න',
 }

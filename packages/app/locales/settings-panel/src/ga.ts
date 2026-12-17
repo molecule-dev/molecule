@@ -67,4 +67,15 @@ export const ga: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Tá na cóid aisghabhála seo sábháilte agam in áit shábháilte',
   'settings.twoFactorRecoveryAckRequired':
     'Deimhnigh le do thoil go bhfuil do chóid aisghabhála sábháilte agat sula ndúnann tú.',
+  'settings.billing.featureNotIncluded': 'Gan áireamh: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Deimhnigh cúlghairm {{name}}',
+  'settings.currentPasswordRequired': 'Cuir isteach do phasfhocal reatha.',
+  'settings.deviceCount': '{{count}} gléasanna',
+  'settings.deviceCountOne': '1 gléas',
+  'settings.newPasswordRequired': 'Cuir isteach focal faire nua.',
+  'settings.passwordMinLength': 'Ní mór {{min}} carachtar ar a laghad a bheith sa phasfhocal.',
+  'settings.renameDeviceNamed': 'Athainmnigh {{name}}',
+  'settings.revokeDeviceNamed': 'Cúlghairm {{name}}',
+  'settings.twoFactorCodeRequired': 'Cuir isteach do chód fíordheimhnithe.',
+  'settings.twoFactorOpenAuthenticator': 'Oscail san aip fíordheimhnitheora',
 }

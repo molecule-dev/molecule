@@ -66,4 +66,15 @@ export const ka: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'ეს აღდგენის კოდები უსაფრთხო ადგილას მაქვს შენახული',
   'settings.twoFactorRecoveryAckRequired':
     'დახურვამდე გთხოვთ, დაადასტუროთ, რომ აღდგენის კოდები შენახულია.',
+  'settings.billing.featureNotIncluded': 'არ შედის: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'დაადასტურეთ {{name}}-ის გაუქმება',
+  'settings.currentPasswordRequired': 'შეიყვანეთ თქვენი მიმდინარე პაროლი.',
+  'settings.deviceCount': '{{count}} მოწყობილობა',
+  'settings.deviceCountOne': '1 მოწყობილობა',
+  'settings.newPasswordRequired': 'შეიყვანეთ ახალი პაროლი.',
+  'settings.passwordMinLength': 'პაროლი უნდა შედგებოდეს მინიმუმ {{min}} სიმბოლოსგან.',
+  'settings.renameDeviceNamed': 'სახელის გადარქმევა {{name}}',
+  'settings.revokeDeviceNamed': '{{name}}-ის გაუქმება',
+  'settings.twoFactorCodeRequired': 'შეიყვანეთ თქვენი ავტორიზაციის კოდი.',
+  'settings.twoFactorOpenAuthenticator': 'გახსენით ავთენტიფიკატორის აპლიკაციაში',
 }

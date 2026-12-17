@@ -2721,7 +2721,18 @@
     "settings.saved": "Salvato",
     "settings.saving": "Risparmio...",
     "settings.twoFactorRecoveryAck": "Ho salvato questi codici di recupero in un luogo sicuro.",
-    "settings.twoFactorRecoveryAckRequired": "Prima di chiudere, conferma di aver salvato i codici di recupero."
+    "settings.twoFactorRecoveryAckRequired": "Prima di chiudere, conferma di aver salvato i codici di recupero.",
+    "settings.billing.featureNotIncluded": "Non incluso: {{feature}}",
+    "settings.confirmRevokeDeviceNamed": "Conferma la revoca di {{name}}",
+    "settings.currentPasswordRequired": "Inserisci la tua password attuale.",
+    "settings.deviceCount": "{{count}} dispositivi",
+    "settings.deviceCountOne": "1 dispositivo",
+    "settings.newPasswordRequired": "Inserisci una nuova password.",
+    "settings.passwordMinLength": "La password deve essere lunga almeno {{min}} caratteri.",
+    "settings.renameDeviceNamed": "Rinomina {{name}}",
+    "settings.revokeDeviceNamed": "Revoca {{name}}",
+    "settings.twoFactorCodeRequired": "Inserisci il tuo codice di autenticazione.",
+    "settings.twoFactorOpenAuthenticator": "Apri nell'app di autenticazione"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Nessun provider impostato. Chiama `setProvider()` con un'implementazione `ShareProvider` : Molecule non fornisce alcun provider per questo; implementa l'interfaccia nel tuo runtime nativo e collegala."

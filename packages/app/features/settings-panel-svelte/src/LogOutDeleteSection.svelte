@@ -34,6 +34,7 @@
     confirmMismatchMessage,
     confirmNormalizer,
     requireTwoFactorOnDelete = false,
+    dataMolId,
     children,
     className,
   }: LogOutDeleteSectionProps = $props()
@@ -113,8 +114,7 @@
   const handleDelete = async (e: { preventDefault: () => void }): Promise<void> => {
     e.preventDefault()
     const currentUserId = get(user)?.id
-    const code = twoFactorCode.trim()
-    if (!currentUserId || loading || signingOut || (requireTwoFactorOnDelete && !code)) return
+    if (!currentUserId || loading || signingOut) return
     if (confirmText) {
       const normalize = confirmNormalizer ?? ((value: string) => value.trim())
       if (normalize(confirmValue) !== normalize(confirmText)) {
@@ -127,6 +127,19 @@
           )
         return
       }
+    }
+    if (!password) {
+      error = t('settings.currentPasswordRequired', undefined, {
+        defaultValue: 'Enter your current password.',
+      })
+      return
+    }
+    const code = twoFactorCode.trim()
+    if (requireTwoFactorOnDelete && !code) {
+      error = t('settings.twoFactorCodeRequired', undefined, {
+        defaultValue: 'Enter your authentication code.',
+      })
+      return
     }
     const generation = deleteGeneration
     let requestSent = false
@@ -181,7 +194,7 @@
 </script>
 
 {#if $user}
-  <section class={cm.cn(cm.stack(3), className)}>
+  <section class={cm.cn(cm.stack(3), className)} data-mol-id={dataMolId}>
     <Button color="error" fullWidth onClick={handleLogout} data-mol-id="user-menu-logout">
       {t('settings.logOut', undefined, { defaultValue: 'Sign out' })}
     </Button>
@@ -223,7 +236,7 @@
           {error}
         </Alert>
       {/if}
-      <form onsubmit={handleDelete} class={cm.stack(4)}>
+      <form novalidate onsubmit={handleDelete} class={cm.stack(4)}>
         {#if confirmText}
           <div>
             <Input

@@ -66,4 +66,15 @@ export const gu: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'મેં આ રિકવરી કોડ્સને સુરક્ષિત જગ્યાએ સાચવ્યા છે.',
   'settings.twoFactorRecoveryAckRequired':
     'બંધ કરતા પહેલા કૃપા કરીને ખાતરી કરો કે તમે તમારા પુનઃપ્રાપ્તિ કોડ્સ સાચવ્યા છે.',
+  'settings.billing.featureNotIncluded': 'શામેલ નથી: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'રદ કરવાની પુષ્ટિ કરો {{name}}',
+  'settings.currentPasswordRequired': 'તમારો હાલનો પાસવર્ડ દાખલ કરો.',
+  'settings.deviceCount': '{{count}} ઉપકરણો',
+  'settings.deviceCountOne': '1 ઉપકરણ',
+  'settings.newPasswordRequired': 'નવો પાસવર્ડ દાખલ કરો.',
+  'settings.passwordMinLength': 'પાસવર્ડ ઓછામાં ઓછા {{min}} અક્ષરોનો હોવો જોઈએ.',
+  'settings.renameDeviceNamed': '{{name}} નામ બદલો',
+  'settings.revokeDeviceNamed': '{{name}} રદ કરો',
+  'settings.twoFactorCodeRequired': 'તમારો પ્રમાણીકરણ કોડ દાખલ કરો.',
+  'settings.twoFactorOpenAuthenticator': 'પ્રમાણકર્તા ઍપમાં ખોલો',
 }

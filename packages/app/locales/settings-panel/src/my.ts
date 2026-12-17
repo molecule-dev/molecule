@@ -67,4 +67,15 @@ export const my: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'ဒီပြန်လည်ရယူရေးကုဒ်တွေကို လုံခြုံတဲ့နေရာမှာ သိမ်းထားပြီးပါပြီ။',
   'settings.twoFactorRecoveryAckRequired':
     'ပိတ်သိမ်းခြင်းမပြုမီ သင်၏ ပြန်လည်ရယူရေးကုဒ်များကို သိမ်းဆည်းထားကြောင်း အတည်ပြုပါ။',
+  'settings.billing.featureNotIncluded': 'မပါဝင်ပါ- {{feature}}',
+  'settings.confirmRevokeDeviceNamed': '{{name}} ကို ရုပ်သိမ်းရန် အတည်ပြုပါ',
+  'settings.currentPasswordRequired': 'သင့်လက်ရှိ စကားဝှက်ကို ရိုက်ထည့်ပါ။',
+  'settings.deviceCount': 'စက်ပစ္စည်းများ {{count}}',
+  'settings.deviceCountOne': 'ကိရိယာ ၁ ခု',
+  'settings.newPasswordRequired': 'စကားဝှက်အသစ်တစ်ခု ရိုက်ထည့်ပါ။',
+  'settings.passwordMinLength': 'စကားဝှက်သည် အနည်းဆုံး စာလုံး {{min}} ပါရှိရမည်။',
+  'settings.renameDeviceNamed': '{{name}} ဟု အမည်ပြောင်းပါ',
+  'settings.revokeDeviceNamed': '{{name}} ကို ရုပ်သိမ်းပါ',
+  'settings.twoFactorCodeRequired': 'သင့်ရဲ့ အထောက်အထားစိစစ်ရေးကုဒ်ကို ရိုက်ထည့်ပါ။',
+  'settings.twoFactorOpenAuthenticator': 'အထောက်အထားစိစစ်ရေးအက်ပ်တွင် ဖွင့်ပါ',
 }

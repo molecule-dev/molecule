@@ -66,4 +66,15 @@ export const uk: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Я зберіг ці коди відновлення в безпечному місці',
   'settings.twoFactorRecoveryAckRequired':
     'Будь ласка, підтвердіть, що ви зберегли свої коди відновлення, перш ніж закривати.',
+  'settings.billing.featureNotIncluded': 'Не включено: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Підтвердити скасування {{name}}',
+  'settings.currentPasswordRequired': 'Введіть свій поточний пароль.',
+  'settings.deviceCount': '{{count}} пристроїв',
+  'settings.deviceCountOne': '1 пристрій',
+  'settings.newPasswordRequired': 'Введіть новий пароль.',
+  'settings.passwordMinLength': 'Пароль має містити щонайменше {{min}} символів.',
+  'settings.renameDeviceNamed': 'Перейменувати {{name}}',
+  'settings.revokeDeviceNamed': 'Скасувати {{name}}',
+  'settings.twoFactorCodeRequired': 'Введіть свій код автентифікації.',
+  'settings.twoFactorOpenAuthenticator': 'Відкрити в програмі автентифікатора',
 }

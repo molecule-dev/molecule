@@ -66,4 +66,15 @@ export const lt: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Šiuos atkūrimo kodus išsaugojau saugioje vietoje',
   'settings.twoFactorRecoveryAckRequired':
     'Prieš uždarydami patvirtinkite, kad išsaugojote atkūrimo kodus.',
+  'settings.billing.featureNotIncluded': 'Neįtraukta: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Patvirtinkite atšaukimą {{name}}',
+  'settings.currentPasswordRequired': 'Įveskite dabartinį slaptažodį.',
+  'settings.deviceCount': '{{count}} įrenginių',
+  'settings.deviceCountOne': '1 įrenginys',
+  'settings.newPasswordRequired': 'Įveskite naują slaptažodį.',
+  'settings.passwordMinLength': 'Slaptažodis turi būti sudarytas iš bent {{min}} simbolių.',
+  'settings.renameDeviceNamed': 'Pervadinti {{name}}',
+  'settings.revokeDeviceNamed': 'Atšaukti {{name}}',
+  'settings.twoFactorCodeRequired': 'Įveskite savo autentifikavimo kodą.',
+  'settings.twoFactorOpenAuthenticator': 'Atidaryti autentifikavimo programoje',
 }

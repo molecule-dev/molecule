@@ -68,4 +68,15 @@ export const af: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': "Ek het hierdie herstelkodes op 'n veilige plek gestoor",
   'settings.twoFactorRecoveryAckRequired':
     'Bevestig asseblief dat u u herstelkodes gestoor het voordat u sluit.',
+  'settings.billing.featureNotIncluded': 'Nie ingesluit nie: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Bevestig herroeping van {{name}}',
+  'settings.currentPasswordRequired': 'Voer jou huidige wagwoord in.',
+  'settings.deviceCount': '{{count}} toestelle',
+  'settings.deviceCountOne': '1 toestel',
+  'settings.newPasswordRequired': "Voer 'n nuwe wagwoord in.",
+  'settings.passwordMinLength': 'Wagwoord moet ten minste {{min}} karakters wees.',
+  'settings.renameDeviceNamed': 'Hernoem {{name}}',
+  'settings.revokeDeviceNamed': 'Herroep {{name}}',
+  'settings.twoFactorCodeRequired': 'Voer jou verifikasiekode in.',
+  'settings.twoFactorOpenAuthenticator': 'Maak oop in verifikasie-app',
 }

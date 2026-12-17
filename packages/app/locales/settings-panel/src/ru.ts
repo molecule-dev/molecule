@@ -67,4 +67,15 @@ export const ru: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Я сохранил эти коды восстановления в надежном месте.',
   'settings.twoFactorRecoveryAckRequired':
     'Пожалуйста, подтвердите, что вы сохранили свои коды восстановления, прежде чем закрывать окно.',
+  'settings.billing.featureNotIncluded': 'Не включено: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Подтвердить отмену {{name}}',
+  'settings.currentPasswordRequired': 'Введите ваш текущий пароль.',
+  'settings.deviceCount': '{{count}} устройств',
+  'settings.deviceCountOne': '1 устройство',
+  'settings.newPasswordRequired': 'Введите новый пароль.',
+  'settings.passwordMinLength': 'Пароль должен содержать не менее {{min}} символов.',
+  'settings.renameDeviceNamed': 'Переименовать {{name}}',
+  'settings.revokeDeviceNamed': 'Отменить {{name}}',
+  'settings.twoFactorCodeRequired': 'Введите свой код аутентификации.',
+  'settings.twoFactorOpenAuthenticator': 'Открыть в приложении-аутентификаторе',
 }

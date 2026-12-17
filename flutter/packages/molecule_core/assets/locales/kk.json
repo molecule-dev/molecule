@@ -2718,7 +2718,18 @@
     "settings.saved": "Сақталған",
     "settings.saving": "Сақталуда...",
     "settings.twoFactorRecoveryAck": "Мен бұл қалпына келтіру кодтарын қауіпсіз жерде сақтадым",
-    "settings.twoFactorRecoveryAckRequired": "Жабу алдында қалпына келтіру кодтарыңызды сақтағаныңызды растаңыз."
+    "settings.twoFactorRecoveryAckRequired": "Жабу алдында қалпына келтіру кодтарыңызды сақтағаныңызды растаңыз.",
+    "settings.billing.featureNotIncluded": "Қамтылмаған: {{feature}}",
+    "settings.confirmRevokeDeviceNamed": "{{name}} күшін жоюды растау",
+    "settings.currentPasswordRequired": "Ағымдағы құпия сөзіңізді енгізіңіз.",
+    "settings.deviceCount": "{{count}} құрылғы",
+    "settings.deviceCountOne": "1 құрылғы",
+    "settings.newPasswordRequired": "Жаңа құпия сөзді енгізіңіз.",
+    "settings.passwordMinLength": "Құпия сөз кемінде {{min}} таңбадан тұруы керек.",
+    "settings.renameDeviceNamed": "{{name}} атауын өзгерту",
+    "settings.revokeDeviceNamed": "{{name}} күшін жою",
+    "settings.twoFactorCodeRequired": "Аутентификация кодын енгізіңіз.",
+    "settings.twoFactorOpenAuthenticator": "Аутентификатор қолданбасында ашу"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Провайдер орнатылмаған. `setProvider()` функциясын `ShareProvider` іске асыруымен шақырыңыз — Molecule оған ешқандай провайдер жібермейді; интерфейсті өзіңіздің жергілікті жұмыс уақытыңызда іске қосып, оны байланыстырыңыз."

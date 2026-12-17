@@ -32,8 +32,8 @@ import type { ThisDeviceSectionProps } from './types.js'
   selector: 'section[mol-settings-this-device]',
   standalone: true,
   imports: [Flex],
-  inputs: ['className'],
-  host: { '[class]': 'cm.cn(className)' },
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'cm.cn(className)', '[attr.data-mol-id]': 'dataMolId ?? null' },
   template: `<h3 [class]="cm.cn(cm.sectionHeading, cm.sp('mb', 3))">
       {{ t('settings.thisDevice', undefined, { defaultValue: 'This Device' }) }}
     </h3>
@@ -62,6 +62,8 @@ import type { ThisDeviceSectionProps } from './types.js'
 export class ThisDeviceSection implements ThisDeviceSectionProps {
   /** Additional classes on the section root. */
   className?: string
+  /** Optional `data-mol-id` attribute applied to the root section element. */
+  dataMolId?: string
 
   /** The bonded device provider's info (read once, like React's memoized hook). */
   protected readonly device = useDevice()

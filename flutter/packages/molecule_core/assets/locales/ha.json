@@ -2714,7 +2714,18 @@
     "settings.saved": "An adana",
     "settings.saving": "Ana adanawa...",
     "settings.twoFactorRecoveryAck": "Na ajiye waɗannan lambobin dawo da su a wuri mai aminci",
-    "settings.twoFactorRecoveryAckRequired": "Da fatan za a tabbatar da cewa kun adana lambobin dawo da ku kafin a rufe."
+    "settings.twoFactorRecoveryAckRequired": "Da fatan za a tabbatar da cewa kun adana lambobin dawo da ku kafin a rufe.",
+    "settings.billing.featureNotIncluded": "Ba a haɗa ba: {{feature}}",
+    "settings.confirmRevokeDeviceNamed": "Tabbatar da soke {{name}}",
+    "settings.currentPasswordRequired": "Shigar da kalmar sirrinka ta yanzu.",
+    "settings.deviceCount": "na'urori {{count}}",
+    "settings.deviceCountOne": "Na'ura 1",
+    "settings.newPasswordRequired": "Shigar da sabuwar kalmar sirri.",
+    "settings.passwordMinLength": "Dole ne kalmar sirri ta kasance aƙalla haruffa {{min}}.",
+    "settings.renameDeviceNamed": "Sake suna {{name}}",
+    "settings.revokeDeviceNamed": "Soke {{name}}",
+    "settings.twoFactorCodeRequired": "Shigar da lambar tantancewa.",
+    "settings.twoFactorOpenAuthenticator": "Buɗe a cikin manhajar tantancewa"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Babu saitin mai bada sabis. Kira `setProvider()` tare da aiwatar da `ShareProvider` — Molecule ba ya aika da mai bada sabis don sa; aiwatar da hanyar haɗin yanar gizo akan lokacin aiki na asali kuma haɗa shi."

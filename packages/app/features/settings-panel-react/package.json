@@ -37,6 +37,9 @@
     "url": "https://github.com/molecule-dev/molecule.git",
     "directory": "packages/app/features/settings-panel-react"
   },
+  "dependencies": {
+    "qrcode-generator": "2.0.4"
+  },
   "devDependencies": {
     "@molecule/app-auth": "3.6.3",
     "@molecule/app-http": "1.11.0",

@@ -66,4 +66,15 @@ export const lo: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'ຂ້ອຍໄດ້ບັນທຶກລະຫັດກູ້ຄືນເຫຼົ່ານີ້ໄວ້ໃນບ່ອນທີ່ປອດໄພແລ້ວ',
   'settings.twoFactorRecoveryAckRequired':
     'ກະລຸນາຢືນຢັນວ່າທ່ານໄດ້ບັນທຶກລະຫັດກູ້ຄືນຂອງທ່ານແລ້ວກ່ອນທີ່ຈະປິດ.',
+  'settings.billing.featureNotIncluded': 'ບໍ່ລວມ: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'ຢືນຢັນການຍົກເລີກ {{name}}',
+  'settings.currentPasswordRequired': 'ໃສ່ລະຫັດຜ່ານປັດຈຸບັນຂອງທ່ານ.',
+  'settings.deviceCount': 'ອຸປະກອນ {{count}}',
+  'settings.deviceCountOne': '1 ອຸປະກອນ',
+  'settings.newPasswordRequired': 'ໃສ່ລະຫັດຜ່ານໃໝ່.',
+  'settings.passwordMinLength': 'ລະຫັດຜ່ານຕ້ອງມີຢ່າງໜ້ອຍ {{min}} ຕົວອັກສອນ.',
+  'settings.renameDeviceNamed': 'ປ່ຽນຊື່ {{name}}',
+  'settings.revokeDeviceNamed': 'ຍົກເລີກ {{name}}',
+  'settings.twoFactorCodeRequired': 'ໃສ່ລະຫັດການພິສູດຢືນຢັນຂອງທ່ານ.',
+  'settings.twoFactorOpenAuthenticator': 'ເປີດໃນແອັບຕົວພິສູດຢືນຢັນຕົວຕົນ',
 }

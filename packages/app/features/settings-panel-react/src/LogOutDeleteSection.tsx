@@ -55,6 +55,8 @@ export interface LogOutDeleteSectionProps {
   confirmNormalizer?: (value: string) => string
   /** Require a code verified by the app's account deletion endpoint. */
   requireTwoFactorOnDelete?: boolean
+  /** Optional `data-mol-id` attribute applied to the root section element. */
+  dataMolId?: string
 }
 
 /**
@@ -82,6 +84,7 @@ export function LogOutDeleteSection({
   confirmMismatchMessage,
   confirmNormalizer,
   requireTwoFactorOnDelete = false,
+  dataMolId,
 }: LogOutDeleteSectionProps = {}): JSX.Element | null {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -142,8 +145,7 @@ export function LogOutDeleteSection({
 
   const handleDelete = async (e: KitEvent): Promise<void> => {
     e.preventDefault()
-    const code = twoFactorCode.trim()
-    if (!userId || loading || (requireTwoFactorOnDelete && !code)) return
+    if (!userId || loading) return
     if (confirmText) {
       const normalize = confirmNormalizer ?? ((value: string) => value.trim())
       if (normalize(confirmValue) !== normalize(confirmText)) {
@@ -157,6 +159,23 @@ export function LogOutDeleteSection({
         )
         return
       }
+    }
+    if (!password) {
+      setError(
+        t('settings.currentPasswordRequired', undefined, {
+          defaultValue: 'Enter your current password.',
+        }),
+      )
+      return
+    }
+    const code = twoFactorCode.trim()
+    if (requireTwoFactorOnDelete && !code) {
+      setError(
+        t('settings.twoFactorCodeRequired', undefined, {
+          defaultValue: 'Enter your authentication code.',
+        }),
+      )
+      return
     }
     const dialog = deleteDialog.current
     setLoading(true)
@@ -210,7 +229,7 @@ export function LogOutDeleteSection({
 
   return (
     <>
-      <Box as="section" className={cm.cn(cm.stack(3), className)}>
+      <Box as="section" className={cm.cn(cm.stack(3), className)} data-mol-id={dataMolId}>
         <Button color="error" fullWidth onClick={handleLogout} data-mol-id="user-menu-logout">
           {t('settings.logOut', undefined, { defaultValue: 'Sign out' })}
         </Button>
@@ -252,7 +271,7 @@ export function LogOutDeleteSection({
               {error}
             </Alert>
           )}
-          <FormArea as="form" onSubmit={handleDelete} className={cm.stack(4)}>
+          <FormArea as="form" noValidate onSubmit={handleDelete} className={cm.stack(4)}>
             {confirmText ? (
               <Box as="div">
                 <Input

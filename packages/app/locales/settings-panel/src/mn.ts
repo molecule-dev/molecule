@@ -67,4 +67,15 @@ export const mn: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Би эдгээр сэргээх кодуудыг аюулгүй газар хадгалсан',
   'settings.twoFactorRecoveryAckRequired':
     'Хаахаасаа өмнө сэргээх кодоо хадгалсан эсэхээ баталгаажуулна уу.',
+  'settings.billing.featureNotIncluded': 'Оруулаагүй: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': '{{name}} г цуцлахыг баталгаажуулах',
+  'settings.currentPasswordRequired': 'Одоогийн нууц үгээ оруулна уу.',
+  'settings.deviceCount': '{{count}} төхөөрөмж',
+  'settings.deviceCountOne': '1 төхөөрөмж',
+  'settings.newPasswordRequired': 'Шинэ нууц үг оруулна уу.',
+  'settings.passwordMinLength': 'Нууц үг дор хаяж {{min}} тэмдэгтээс бүрдэх ёстой.',
+  'settings.renameDeviceNamed': '{{name}} нэрийг өөрчлөх',
+  'settings.revokeDeviceNamed': '{{name}}-г хүчингүй болгох',
+  'settings.twoFactorCodeRequired': 'Баталгаажуулах кодоо оруулна уу.',
+  'settings.twoFactorOpenAuthenticator': 'Баталгаажуулагч аппликейшнд нээх',
 }

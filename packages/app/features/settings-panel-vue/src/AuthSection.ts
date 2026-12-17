@@ -33,6 +33,7 @@ import {
   useTranslation,
 } from '@molecule/app-vue'
 
+import { buildQrSvgDataUrl, isOtpAuthUrl } from './qr.js'
 import type { AuthSectionProps } from './types.js'
 
 /** The enrollment payload `POST /users/:id/verify-two-factor` answers with. */
@@ -119,11 +120,16 @@ export const AuthSection = defineComponent({
   props: {
     children: null,
     className: String,
+    dataMolId: String,
     /** Show the two-factor row; false when the API has no two-factor provider. */
     twoFactor: { type: Boolean, default: true },
     twoFactorEnabled: { type: Boolean, default: undefined },
     requirePasswordForTwoFactor: Boolean,
+    requirePasswordForTwoFactorEnable: { type: Boolean, default: undefined },
+    requirePasswordForTwoFactorDisable: { type: Boolean, default: undefined },
     requirePasswordForTwoFactorSetup: Boolean,
+    autoSubmitTwoFactorCode: Boolean,
+    minPasswordLength: Number,
     requireRecoveryAck: Boolean,
     recoveryCodesFilename: { type: String, default: 'recovery-codes.txt' },
     requireTwoFactorOnPasswordChange: {
@@ -164,6 +170,7 @@ export const AuthSection = defineComponent({
     const recoveryCopied: Ref<boolean> = ref(false)
     const tfLoading: Ref<boolean> = ref(false)
     const tfError: Ref<string> = ref('')
+    let lastAutoSubmittedToken = ''
 
     // Read the persisted 2FA status from /users/me on mount (authenticated non-OAuth users only).
     let cancelled = false
@@ -213,6 +220,23 @@ export const AuthSection = defineComponent({
         props.requireTwoFactorOnPasswordChange === true ||
         (props.requireTwoFactorOnPasswordChange === 'when-enabled' && twoFactorEnabled.value),
     )
+    const needPasswordOnEnable = computed(
+      () => props.requirePasswordForTwoFactorEnable ?? props.requirePasswordForTwoFactor,
+    )
+    const needPasswordOnDisable = computed(
+      () => props.requirePasswordForTwoFactorDisable ?? props.requirePasswordForTwoFactor,
+    )
+    const needPasswordForActiveModal = computed(() =>
+      tfModal.value === 'disable' ? needPasswordOnDisable.value : needPasswordOnEnable.value,
+    )
+    const qrSrc = computed(
+      () =>
+        tfSetup.value?.QRImageUrl ||
+        (tfSetup.value?.keyUrl ? buildQrSvgDataUrl(tfSetup.value.keyUrl) : ''),
+    )
+    const otpAuthHref = computed(() =>
+      isOtpAuthUrl(tfSetup.value?.keyUrl) ? tfSetup.value.keyUrl.trim() : undefined,
+    )
 
     /** Resets all two-factor modal state unconditionally. */
     const resetTfState = (): void => {
@@ -225,6 +249,7 @@ export const AuthSection = defineComponent({
       recoveryAckError.value = false
       recoveryCopied.value = false
       tfError.value = ''
+      lastAutoSubmittedToken = ''
     }
 
     /** Closes the two-factor modal unless recovery-code acknowledgment is required and unchecked. */
@@ -277,6 +302,7 @@ export const AuthSection = defineComponent({
       tfSetup.value = null
       tfToken.value = ''
       tfPassword.value = ''
+      lastAutoSubmittedToken = ''
       tfModal.value = 'enable'
       if (props.requirePasswordForTwoFactorSetup) return
       await requestSetup()
@@ -286,16 +312,29 @@ export const AuthSection = defineComponent({
      * Submits the entered code for the chosen action and transitions/closes the modal.
      *
      * @param action - `'enable'` turns two-factor on, `'disable'` off.
+     * @param tokenOverride - Optional token value overriding `tfToken` (used by auto-submit).
      */
-    const submitTf = async (action: 'enable' | 'disable'): Promise<void> => {
+    const submitTf = async (
+      action: 'enable' | 'disable',
+      tokenOverride?: string,
+    ): Promise<void> => {
       const userId = user.value?.id
-      if (
-        !userId ||
-        tfLoading.value ||
-        !tfToken.value ||
-        (props.requirePasswordForTwoFactor && !tfPassword.value)
-      )
+      const needPassword =
+        action === 'disable' ? needPasswordOnDisable.value : needPasswordOnEnable.value
+      const token = (tokenOverride ?? tfToken.value).trim()
+      if (!userId || tfLoading.value) return
+      if (!token) {
+        tfError.value = t('settings.twoFactorCodeRequired', undefined, {
+          defaultValue: 'Enter your authentication code.',
+        })
         return
+      }
+      if (needPassword && !tfPassword.value) {
+        tfError.value = t('settings.currentPasswordRequired', undefined, {
+          defaultValue: 'Enter your current password.',
+        })
+        return
+      }
       tfError.value = ''
       tfLoading.value = true
       let result: TwoFactorResult | undefined
@@ -303,21 +342,21 @@ export const AuthSection = defineComponent({
         if (action === 'enable' && props.onTwoFactorEnable) {
           result =
             (await props.onTwoFactorEnable({
-              token: tfToken.value,
-              ...(props.requirePasswordForTwoFactor ? { password: tfPassword.value } : {}),
+              token,
+              ...(needPassword ? { password: tfPassword.value } : {}),
             })) ?? undefined
         } else if (action === 'disable' && props.onTwoFactorDisable) {
           await props.onTwoFactorDisable({
-            token: tfToken.value,
-            ...(props.requirePasswordForTwoFactor ? { password: tfPassword.value } : {}),
+            token,
+            ...(needPassword ? { password: tfPassword.value } : {}),
           })
         } else {
           const response = await http.post<TwoFactorResult>(
             `/api/users/${userId}/verify-two-factor`,
             {
               action,
-              token: tfToken.value,
-              ...(props.requirePasswordForTwoFactor ? { password: tfPassword.value } : {}),
+              token,
+              ...(needPassword ? { password: tfPassword.value } : {}),
             },
           )
           result = response && 'data' in response ? response.data : response
@@ -352,13 +391,38 @@ export const AuthSection = defineComponent({
      */
     const handleChangePassword = async (event: Event): Promise<void> => {
       event.preventDefault()
+      if (pwPending.value || status.value === 'pending') return
+      if (!currentPassword.value) {
+        pwError.value = t('settings.currentPasswordRequired', undefined, {
+          defaultValue: 'Enter your current password.',
+        })
+        return
+      }
+      if (!newPassword.value) {
+        pwError.value = t('settings.newPasswordRequired', undefined, {
+          defaultValue: 'Enter a new password.',
+        })
+        return
+      }
+      if (props.minPasswordLength && newPassword.value.length < props.minPasswordLength) {
+        pwError.value = t(
+          'settings.passwordMinLength',
+          { min: props.minPasswordLength },
+          { defaultValue: 'Password must be at least {{min}} characters.' },
+        )
+        return
+      }
       const code = pwTwoFactorCode.value.trim()
-      if (needsTwoFactorOnPasswordChange.value && !code) return
+      if (needsTwoFactorOnPasswordChange.value && !code) {
+        pwError.value = t('settings.twoFactorCodeRequired', undefined, {
+          defaultValue: 'Enter your authentication code.',
+        })
+        return
+      }
+      pwError.value = ''
       if (props.onChangePassword || needsTwoFactorOnPasswordChange.value) {
-        if (pwPending.value) return
         const userId = user.value?.id
         if (!props.onChangePassword && !userId) return
-        pwError.value = ''
         pwPending.value = true
         try {
           if (props.onChangePassword) {
@@ -418,62 +482,74 @@ export const AuthSection = defineComponent({
       const passwordBusy = pwPending.value || status.value === 'pending'
 
       const children: VNodeChild[] = [
-        h('section', { class: props.className ? cm.cn(props.className) : undefined }, [
-          h('h3', { class: cm.cn(cm.sectionHeading, cm.sp('mb', 3)) }, [
-            t('settings.authentication', undefined, { defaultValue: 'Authentication' }),
-          ]),
-          h('div', { class: cm.stack(3) }, [
-            h(
-              Button,
-              { variant: 'outline', size: 'sm', onClick: () => (showModal.value = true) },
-              () => [t('settings.changePassword', undefined, { defaultValue: 'Change password' })],
-            ),
-            props.twoFactor &&
-              h(Flex, { align: 'center', justify: 'between' }, () => [
-                h('span', { class: cm.textSize('sm') }, [
-                  t('settings.twoFactor', undefined, {
-                    defaultValue: 'Two-factor authentication',
-                  }),
+        h(
+          'section',
+          {
+            class: props.className ? cm.cn(props.className) : undefined,
+            'data-mol-id': props.dataMolId,
+          },
+          [
+            h('h3', { class: cm.cn(cm.sectionHeading, cm.sp('mb', 3)) }, [
+              t('settings.authentication', undefined, { defaultValue: 'Authentication' }),
+            ]),
+            h('div', { class: cm.stack(3) }, [
+              h(
+                Button,
+                { variant: 'outline', size: 'sm', onClick: () => (showModal.value = true) },
+                () => [
+                  t('settings.changePassword', undefined, { defaultValue: 'Change password' }),
+                ],
+              ),
+              props.twoFactor &&
+                h(Flex, { align: 'center', justify: 'between' }, () => [
+                  h('span', { class: cm.textSize('sm') }, [
+                    t('settings.twoFactor', undefined, {
+                      defaultValue: 'Two-factor authentication',
+                    }),
+                    twoFactorEnabled.value
+                      ? h(
+                          'span',
+                          { class: cm.cn(cm.textSize('xs'), cm.textSubtle, cm.sp('ml', 2)) },
+                          [t('settings.twoFactorOn', undefined, { defaultValue: 'On' })],
+                        )
+                      : null,
+                  ]),
                   twoFactorEnabled.value
                     ? h(
-                        'span',
-                        { class: cm.cn(cm.textSize('xs'), cm.textSubtle, cm.sp('ml', 2)) },
-                        [t('settings.twoFactorOn', undefined, { defaultValue: 'On' })],
-                      )
-                    : null,
-                ]),
-                twoFactorEnabled.value
-                  ? h(
-                      Button,
-                      {
-                        variant: 'outline',
-                        size: 'sm',
-                        onClick: () => {
-                          tfError.value = ''
-                          tfToken.value = ''
-                          tfPassword.value = ''
-                          tfModal.value = 'disable'
+                        Button,
+                        {
+                          variant: 'outline',
+                          size: 'sm',
+                          onClick: () => {
+                            tfError.value = ''
+                            tfToken.value = ''
+                            tfPassword.value = ''
+                            lastAutoSubmittedToken = ''
+                            tfModal.value = 'disable'
+                          },
+                          'data-mol-id': 'two-factor-disable',
                         },
-                        'data-mol-id': 'two-factor-disable',
-                      },
-                      () => [
-                        t('settings.twoFactorDisable', undefined, { defaultValue: 'Disable' }),
-                      ],
-                    )
-                  : h(
-                      Button,
-                      {
-                        variant: 'outline',
-                        size: 'sm',
-                        onClick: () => void startEnable(),
-                        'data-mol-id': 'two-factor-enable',
-                      },
-                      () => [t('settings.twoFactorEnable', undefined, { defaultValue: 'Enable' })],
-                    ),
-              ]),
-          ]),
-          ...toChildArray(slots.default ? slots.default() : props.children),
-        ]),
+                        () => [
+                          t('settings.twoFactorDisable', undefined, { defaultValue: 'Disable' }),
+                        ],
+                      )
+                    : h(
+                        Button,
+                        {
+                          variant: 'outline',
+                          size: 'sm',
+                          onClick: () => void startEnable(),
+                          'data-mol-id': 'two-factor-enable',
+                        },
+                        () => [
+                          t('settings.twoFactorEnable', undefined, { defaultValue: 'Enable' }),
+                        ],
+                      ),
+                ]),
+            ]),
+            ...toChildArray(slots.default ? slots.default() : props.children),
+          ],
+        ),
         h(
           Modal,
           {
@@ -495,7 +571,7 @@ export const AuthSection = defineComponent({
                     passwordErrorMessage,
                   ])
                 : null,
-              h('form', { onSubmit: handleChangePassword, class: cm.stack(4) }, [
+              h('form', { novalidate: true, onSubmit: handleChangePassword, class: cm.stack(4) }, [
                 h('div', [
                   h(Input, {
                     id: 'current-pw',
@@ -583,9 +659,16 @@ export const AuthSection = defineComponent({
                   ? h(
                       'form',
                       {
+                        novalidate: true,
                         onSubmit: (e: Event) => {
                           e.preventDefault()
-                          if (!tfPassword.value || tfLoading.value) return
+                          if (tfLoading.value) return
+                          if (!tfPassword.value) {
+                            tfError.value = t('settings.currentPasswordRequired', undefined, {
+                              defaultValue: 'Enter your current password.',
+                            })
+                            return
+                          }
                           void requestSetup(tfPassword.value)
                         },
                         class: cm.stack(4),
@@ -613,7 +696,7 @@ export const AuthSection = defineComponent({
                       ],
                     )
                   : null,
-                tfModal.value === 'enable' && tfSetup.value?.QRImageUrl
+                tfModal.value === 'enable' && (qrSrc.value || tfSetup.value?.secret)
                   ? h('div', { class: cm.cn(cm.stack(3), cm.sp('mb', 4)) }, [
                       h('p', { class: cm.cn(cm.textSize('sm'), cm.textMuted) }, [
                         t('settings.twoFactorScan', undefined, {
@@ -621,13 +704,35 @@ export const AuthSection = defineComponent({
                             'Scan this QR code with your authenticator app, then enter the 6-digit code.',
                         }),
                       ]),
-                      h('img', {
-                        src: tfSetup.value?.QRImageUrl,
-                        alt: t('settings.twoFactorQrAlt', undefined, {
-                          defaultValue: 'Two-factor QR code',
-                        }),
-                        class: cm.cn(cm.mxAuto, cm.maxW('xs')),
-                      }),
+                      qrSrc.value
+                        ? otpAuthHref.value
+                          ? h(
+                              'a',
+                              {
+                                href: otpAuthHref.value,
+                                'aria-label': t('settings.twoFactorOpenAuthenticator', undefined, {
+                                  defaultValue: 'Open in authenticator app',
+                                }),
+                                'data-mol-id': 'two-factor-qr-link',
+                              },
+                              [
+                                h('img', {
+                                  src: qrSrc.value,
+                                  alt: t('settings.twoFactorQrAlt', undefined, {
+                                    defaultValue: 'Two-factor QR code',
+                                  }),
+                                  class: cm.cn(cm.mxAuto, cm.maxW('xs')),
+                                }),
+                              ],
+                            )
+                          : h('img', {
+                              src: qrSrc.value,
+                              alt: t('settings.twoFactorQrAlt', undefined, {
+                                defaultValue: 'Two-factor QR code',
+                              }),
+                              class: cm.cn(cm.mxAuto, cm.maxW('xs')),
+                            })
+                        : null,
                       tfSetup.value?.secret
                         ? h(
                             'p',
@@ -753,6 +858,7 @@ export const AuthSection = defineComponent({
                   ? h(
                       'form',
                       {
+                        novalidate: true,
                         onSubmit: (e: Event) => {
                           e.preventDefault()
                           void submitTf(tfModal.value === 'disable' ? 'disable' : 'enable')
@@ -768,12 +874,33 @@ export const AuthSection = defineComponent({
                             }),
                             type: 'text',
                             value: tfToken.value,
-                            onChange: (e: Event) => (tfToken.value = inputValue(e)),
+                            onChange: (e: Event) => {
+                              const next = inputValue(e)
+                              tfToken.value = next
+                              const trimmed = next.trim()
+                              if (!/^\d{6}$/.test(trimmed)) {
+                                lastAutoSubmittedToken = ''
+                                return
+                              }
+                              if (
+                                props.autoSubmitTwoFactorCode &&
+                                !tfLoading.value &&
+                                (!needPasswordForActiveModal.value ||
+                                  tfPassword.value.length > 0) &&
+                                lastAutoSubmittedToken !== trimmed
+                              ) {
+                                lastAutoSubmittedToken = trimmed
+                                void submitTf(
+                                  tfModal.value === 'disable' ? 'disable' : 'enable',
+                                  trimmed,
+                                )
+                              }
+                            },
                             autoComplete: 'one-time-code',
                             required: true,
                           }),
                         ]),
-                        ...(props.requirePasswordForTwoFactor
+                        ...(needPasswordForActiveModal.value
                           ? [
                               h('div', [
                                 h(Input, {

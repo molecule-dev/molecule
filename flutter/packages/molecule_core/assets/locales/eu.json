@@ -2718,7 +2718,18 @@
     "settings.saved": "Gordeta",
     "settings.saving": "Gordetzen...",
     "settings.twoFactorRecoveryAck": "Berreskuratze-kode hauek leku seguru batean gorde ditut",
-    "settings.twoFactorRecoveryAckRequired": "Mesedez, berretsi berreskuratze-kodeak gorde dituzula itxi aurretik."
+    "settings.twoFactorRecoveryAckRequired": "Mesedez, berretsi berreskuratze-kodeak gorde dituzula itxi aurretik.",
+    "settings.billing.featureNotIncluded": "Ez dago barne: {{feature}}",
+    "settings.confirmRevokeDeviceNamed": "Berretsi ezeztapena {{name}}",
+    "settings.currentPasswordRequired": "Sartu zure uneko pasahitza.",
+    "settings.deviceCount": "{{count}} gailu",
+    "settings.deviceCountOne": "Gailu 1",
+    "settings.newPasswordRequired": "Sartu pasahitz berri bat.",
+    "settings.passwordMinLength": "Pasahitzak gutxienez {{min}} karaktere izan behar ditu.",
+    "settings.renameDeviceNamed": "Aldatu {{name}} izena",
+    "settings.revokeDeviceNamed": "Ezeztatu {{name}}",
+    "settings.twoFactorCodeRequired": "Sartu zure autentifikazio kodea.",
+    "settings.twoFactorOpenAuthenticator": "Ireki autentifikazio aplikazioan"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Ez da hornitzailerik ezarri. Deitu `setProvider()` `ShareProvider` inplementazio batekin — Molekulek ez du hornitzailerik bidaltzen berarentzat; inplementatu interfazea zure jatorrizko exekuzio-denboran eta lotu ezazu."

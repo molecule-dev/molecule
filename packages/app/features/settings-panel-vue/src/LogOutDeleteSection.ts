@@ -62,6 +62,7 @@ export const LogOutDeleteSection = defineComponent({
   props: {
     children: null,
     className: String,
+    dataMolId: String,
     onBeforeLogout: Function as PropType<LogOutDeleteSectionProps['onBeforeLogout']>,
     onLogout: Function as PropType<LogOutDeleteSectionProps['onLogout']>,
     onAfterLogout: Function as PropType<LogOutDeleteSectionProps['onAfterLogout']>,
@@ -148,9 +149,7 @@ export const LogOutDeleteSection = defineComponent({
     const handleDelete = async (event: Event): Promise<void> => {
       event.preventDefault()
       const userId = user.value?.id
-      const code = twoFactorCode.value.trim()
-      if (!userId || loading.value || signingOut || (props.requireTwoFactorOnDelete && !code))
-        return
+      if (!userId || loading.value || signingOut) return
       if (props.confirmText) {
         const normalize = props.confirmNormalizer ?? ((value: string) => value.trim())
         if (normalize(confirmValue.value) !== normalize(props.confirmText)) {
@@ -163,6 +162,19 @@ export const LogOutDeleteSection = defineComponent({
             )
           return
         }
+      }
+      if (!password.value) {
+        error.value = t('settings.currentPasswordRequired', undefined, {
+          defaultValue: 'Enter your current password.',
+        })
+        return
+      }
+      const code = twoFactorCode.value.trim()
+      if (props.requireTwoFactorOnDelete && !code) {
+        error.value = t('settings.twoFactorCodeRequired', undefined, {
+          defaultValue: 'Enter your authentication code.',
+        })
+        return
       }
       const generation = deleteGeneration
       loading.value = true
@@ -213,34 +225,43 @@ export const LogOutDeleteSection = defineComponent({
 
     return (): VNodeChild => {
       if (!user.value) return null
-      const section = h('section', { class: cm.cn(cm.stack(3), props.className) }, [
-        h(
-          Button,
-          {
-            color: 'error',
-            fullWidth: true,
-            onClick: () => void handleLogout(),
-            'data-mol-id': 'user-menu-logout',
-          },
-          () => [t('settings.logOut', undefined, { defaultValue: 'Sign out' })],
-        ),
-        ...(props.showDelete
-          ? [
-              h(
-                Button,
-                {
-                  variant: 'ghost',
-                  fullWidth: true,
-                  onClick: () => (showModal.value = true),
-                  'data-mol-id': 'user-menu-delete-account',
-                },
-                () => [t('settings.deleteAccount', undefined, { defaultValue: 'Delete account' })],
-              ),
-            ]
-          : []),
-        ...(logoutError.value ? [h(Alert, { status: 'error' }, () => [logoutError.value])] : []),
-        ...toChildArray(slots.default ? slots.default() : props.children),
-      ])
+      const section = h(
+        'section',
+        {
+          class: cm.cn(cm.stack(3), props.className),
+          'data-mol-id': props.dataMolId,
+        },
+        [
+          h(
+            Button,
+            {
+              color: 'error',
+              fullWidth: true,
+              onClick: () => void handleLogout(),
+              'data-mol-id': 'user-menu-logout',
+            },
+            () => [t('settings.logOut', undefined, { defaultValue: 'Sign out' })],
+          ),
+          ...(props.showDelete
+            ? [
+                h(
+                  Button,
+                  {
+                    variant: 'ghost',
+                    fullWidth: true,
+                    onClick: () => (showModal.value = true),
+                    'data-mol-id': 'user-menu-delete-account',
+                  },
+                  () => [
+                    t('settings.deleteAccount', undefined, { defaultValue: 'Delete account' }),
+                  ],
+                ),
+              ]
+            : []),
+          ...(logoutError.value ? [h(Alert, { status: 'error' }, () => [logoutError.value])] : []),
+          ...toChildArray(slots.default ? slots.default() : props.children),
+        ],
+      )
 
       if (!props.showDelete) return [section]
 
@@ -272,7 +293,7 @@ export const LogOutDeleteSection = defineComponent({
               error.value
                 ? h(Alert, { status: 'error', className: cm.sp('mb', 4) }, () => [error.value])
                 : null,
-              h('form', { onSubmit: handleDelete, class: cm.stack(4) }, [
+              h('form', { novalidate: true, onSubmit: handleDelete, class: cm.stack(4) }, [
                 ...(props.confirmText
                   ? [
                       h('div', [

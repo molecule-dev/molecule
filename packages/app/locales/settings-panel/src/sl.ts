@@ -66,4 +66,15 @@ export const sl: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Te kode za obnovitev sem shranil na varno mesto',
   'settings.twoFactorRecoveryAckRequired':
     'Pred zaprtjem potrdite, da ste shranili svoje obnovitvene kode.',
+  'settings.billing.featureNotIncluded': 'Ni vključeno: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Potrdi preklic {{name}}',
+  'settings.currentPasswordRequired': 'Vnesite svoje trenutno geslo.',
+  'settings.deviceCount': '{{count}} naprav',
+  'settings.deviceCountOne': '1 naprava',
+  'settings.newPasswordRequired': 'Vnesite novo geslo.',
+  'settings.passwordMinLength': 'Geslo mora imeti vsaj {{min}} znakov.',
+  'settings.renameDeviceNamed': 'Preimenuj {{name}}',
+  'settings.revokeDeviceNamed': 'Prekliči {{name}}',
+  'settings.twoFactorCodeRequired': 'Vnesite svojo kodo za preverjanje pristnosti.',
+  'settings.twoFactorOpenAuthenticator': 'Odpri v aplikaciji za preverjanje pristnosti',
 }

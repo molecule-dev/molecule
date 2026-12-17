@@ -2718,7 +2718,18 @@
     "settings.saved": "Պահպանված է",
     "settings.saving": "Պահպանվում է...",
     "settings.twoFactorRecoveryAck": "Ես այս վերականգնման կոդերը պահպանել եմ անվտանգ տեղում",
-    "settings.twoFactorRecoveryAckRequired": "Խնդրում ենք փակելուց առաջ հաստատել, որ պահպանել եք վերականգնման կոդերը։"
+    "settings.twoFactorRecoveryAckRequired": "Խնդրում ենք փակելուց առաջ հաստատել, որ պահպանել եք վերականգնման կոդերը։",
+    "settings.billing.featureNotIncluded": "Չի ներառվում՝ {{feature}}",
+    "settings.confirmRevokeDeviceNamed": "Հաստատել {{name}}-ի չեղարկումը",
+    "settings.currentPasswordRequired": "Մուտքագրեք ձեր ներկայիս գաղտնաբառը։",
+    "settings.deviceCount": "{{count}} սարք",
+    "settings.deviceCountOne": "1 սարք",
+    "settings.newPasswordRequired": "Մուտքագրեք նոր գաղտնաբառ։",
+    "settings.passwordMinLength": "Գաղտնաբառը պետք է լինի առնվազն {{min}} նիշ։",
+    "settings.renameDeviceNamed": "Վերանվանել {{name}}",
+    "settings.revokeDeviceNamed": "Չեղարկել {{name}}",
+    "settings.twoFactorCodeRequired": "Մուտքագրեք ձեր նույնականացման կոդը։",
+    "settings.twoFactorOpenAuthenticator": "Բացել նույնականացման հավելվածում"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Մատակարար սահմանված չէ։ Կանչեք `setProvider()`-ը `ShareProvider` իրականացմամբ. Molecule-ը դրա համար մատակարար չի տրամադրում։ Իրականացրեք ինտերֆեյսը ձեր բնօրինակ գործարկման ժամանակի վրա և կապեք այն։"

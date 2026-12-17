@@ -12,7 +12,7 @@
     `useTiersUpgrade()` via Svelte context.
 -->
 <script lang="ts">
-  import { setContext } from 'svelte'
+  import { onDestroy, setContext } from 'svelte'
 
   import { serverErrorMessage } from '@molecule/app-http'
   import { useHttpClient, useTranslation } from '@molecule/app-svelte'
@@ -32,8 +32,11 @@
     isFree: controlledIsFree,
     autoRenews: controlledAutoRenews,
     headingId,
+    dataMolId,
     onSelectTier,
     onCancel,
+    cancelDoneLabel,
+    successFeedbackMs = 2500,
     children,
     className,
   }: TiersUpgradeSectionProps = $props()
@@ -53,6 +56,25 @@
   let upgradeLoading = $state<string | null>(null)
   let upgradeError = $state('')
   let cancelError = $state('')
+  let doneBanner = $state<{ planKey: string; label: string } | null>(null)
+  let doneTimer: ReturnType<typeof setTimeout> | null = null
+
+  onDestroy(() => {
+    if (doneTimer !== null) {
+      clearTimeout(doneTimer)
+      doneTimer = null
+    }
+  })
+
+  const flashDone = (targetPlanKey: string, label: string | undefined): void => {
+    if (!label) return
+    if (doneTimer !== null) clearTimeout(doneTimer)
+    doneBanner = { planKey: targetPlanKey, label }
+    doneTimer = setTimeout(() => {
+      doneBanner = null
+      doneTimer = null
+    }, successFeedbackMs)
+  }
 
   const needsStatusFetch = $derived(
     currentPlanKey === undefined && currentPlanName === undefined && controlledIsFree === undefined,
@@ -150,8 +172,9 @@
     upgradeLoading = stripePriceId || tier?.planKey || 'pending'
     try {
       if (onSelectTier && tier && price) {
-        await onSelectTier(tier, price)
+        const result = await onSelectTier(tier, price)
         showUpgrade = false
+        if (result !== false) flashDone(tier.planKey, tier.doneLabel)
         statusVersion += 1
         return
       }
@@ -166,6 +189,7 @@
       }
       if (data?.updated) {
         showUpgrade = false
+        if (tier) flashDone(tier.planKey, tier.doneLabel)
         statusVersion += 1
         return
       }
@@ -183,13 +207,17 @@
     }
   }
 
-  const handleCancelSubscription = async (): Promise<void> => {
+  const handleCancelSubscription = async (targetTier?: Tier): Promise<void> => {
     cancelError = ''
     try {
+      let outcome: void | boolean = undefined
       if (onCancel) {
-        await onCancel()
+        outcome = await onCancel()
       } else {
         await http.post('/api/billing/cancel', {})
+      }
+      if (outcome !== false && targetTier) {
+        flashDone(targetTier.planKey, targetTier.doneLabel ?? cancelDoneLabel)
       }
       // The server decides what the plan is now (a provider may cancel at period end).
       statusVersion += 1
@@ -240,7 +268,7 @@
   })
 </script>
 
-<section class={cm.cn(className) || undefined} aria-labelledby={headingId}>
+<section class={cm.cn(className) || undefined} aria-labelledby={headingId} data-mol-id={dataMolId}>
   <h3 id={headingId} class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
     {t('settings.billing', undefined, { defaultValue: 'Billing' })}
   </h3>
@@ -283,15 +311,17 @@
         {@const primaryPrice = tier.prices[0]}
         {@const isFreeTier =
           tier.planKey === 'free' || (tier.prices.length === 0 && !tier.unavailable)}
-        {@const canRenew = isCurrent && !isFreeTier && !autoRenews && Boolean(primaryPrice)}
+        {@const hasCheckout = Boolean(
+          !tier.unavailable && (primaryPrice?.stripePriceId || (primaryPrice && onSelectTier)),
+        )}
+        {@const canRenew = isCurrent && !isFreeTier && !autoRenews && hasCheckout}
         {@const canDowngrade = !isCurrent && isFreeTier && !isFree}
-        {@const canPurchase =
-          !isCurrent &&
-          !isFreeTier &&
-          !tier.unavailable &&
-          Boolean(primaryPrice?.stripePriceId || (primaryPrice && onSelectTier))}
-        {@const showUnavailable = !isCurrent && !isFreeTier && !canPurchase}
+        {@const canPurchase = !isCurrent && !isFreeTier && hasCheckout}
+        {@const showUnavailable =
+          (!isCurrent && !isFreeTier && !canPurchase) ||
+          (isCurrent && !isFreeTier && !autoRenews && !canRenew)}
         {@const loadingKey = primaryPrice?.stripePriceId || tier.planKey}
+        {@const doneLabel = doneBanner?.planKey === tier.planKey ? doneBanner.label : null}
         <article
           aria-current={isCurrent ? 'true' : undefined}
           data-mol-id={`tier-card-${tier.planKey}`}
@@ -316,7 +346,10 @@
               {/if}
             </Flex>
             {#if primaryPrice?.priceLabel}
-              <span class={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'))}>
+              <span
+                data-mol-id={`tier-price-${tier.planKey}`}
+                class={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'))}
+              >
                 {primaryPrice.priceLabel}
               </span>
             {/if}
@@ -326,22 +359,44 @@
           {/if}
           {#if tier.features && tier.features.length > 0}
             <ul class={cm.stack(1)}>
-              {#each tier.features as feature (feature)}
-                <li>
-                  <span class={cm.cn(cm.textSize('xs'), cm.textMuted)}>{feature}</span>
+              {#each tier.features as feature (typeof feature === 'string' ? feature : feature.label)}
+                {@const label = typeof feature === 'string' ? feature : feature.label}
+                {@const included = typeof feature === 'string' ? true : feature.included !== false}
+                <li data-included={included ? 'true' : 'false'}>
+                  <span
+                    aria-label={included
+                      ? undefined
+                      : t(
+                          'settings.billing.featureNotIncluded',
+                          { feature: label },
+                          { defaultValue: 'Not included: {{feature}}' },
+                        )}
+                    class={cm.cn(cm.textSize('xs'), included ? cm.textMuted : cm.textSubtle)}
+                  >
+                    {included ? label : `− ${label}`}
+                  </span>
                 </li>
               {/each}
             </ul>
           {/if}
           {#if tier.statusNote}
-            <p class={cm.cn(cm.textSize('xs'), cm.textMuted)}>{tier.statusNote}</p>
+            <p
+              data-mol-id={`tier-status-${tier.planKey}`}
+              class={cm.cn(cm.textSize('xs'), cm.textMuted)}
+            >
+              {tier.statusNote}
+            </p>
           {/if}
-          {#if canDowngrade}
+          {#if doneLabel}
+            <Button size="sm" fullWidth disabled data-mol-id={`tier-action-${tier.planKey}`}>
+              {doneLabel}
+            </Button>
+          {:else if canDowngrade}
             <Button
               variant="outline"
               size="sm"
               fullWidth
-              onClick={() => void handleCancelSubscription()}
+              onClick={() => void handleCancelSubscription(tier)}
               data-mol-id={`tier-action-${tier.planKey}`}
             >
               {tier.actionLabel ??

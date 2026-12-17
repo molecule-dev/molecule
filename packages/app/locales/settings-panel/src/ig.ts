@@ -66,4 +66,15 @@ export const ig: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': "Echekwara m koodu mgbake ndị a n'ebe dị nchebe",
   'settings.twoFactorRecoveryAckRequired':
     'Biko gosi na ị chekwara koodu mgbake gị tupu emechie ya.',
+  'settings.billing.featureNotIncluded': 'Agụnyeghị ya: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Kwenye na ịkagbu {{name}}',
+  'settings.currentPasswordRequired': 'Tinye paswọọdụ gị ugbu a.',
+  'settings.deviceCount': 'ngwaọrụ {{count}}',
+  'settings.deviceCountOne': 'Ngwaọrụ 1',
+  'settings.newPasswordRequired': 'Tinye paswọọdụ ọhụrụ.',
+  'settings.passwordMinLength': 'Paswọọdụ ga-abụrịrị ma ọ dịkarịa ala mkpụrụedemede {{min}}.',
+  'settings.renameDeviceNamed': 'Gbanwee aha {{name}}',
+  'settings.revokeDeviceNamed': 'Kagbuo {{name}}',
+  'settings.twoFactorCodeRequired': 'Tinye koodu nkwenye gị.',
+  'settings.twoFactorOpenAuthenticator': 'Mepee na ngwa ihe nyocha',
 }

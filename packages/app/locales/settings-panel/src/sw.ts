@@ -68,4 +68,15 @@ export const sw: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Nimehifadhi misimbo hii ya kurejesha data mahali salama',
   'settings.twoFactorRecoveryAckRequired':
     'Tafadhali thibitisha kwamba umehifadhi misimbo yako ya kurejesha kabla ya kufunga.',
+  'settings.billing.featureNotIncluded': 'Haijajumuishwa: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Thibitisha kubatilisha {{name}}',
+  'settings.currentPasswordRequired': 'Ingiza nenosiri lako la sasa.',
+  'settings.deviceCount': 'Vifaa {{count}}',
+  'settings.deviceCountOne': 'Kifaa 1',
+  'settings.newPasswordRequired': 'Ingiza nenosiri jipya.',
+  'settings.passwordMinLength': 'Nenosiri lazima liwe na angalau herufi {{min}}.',
+  'settings.renameDeviceNamed': 'Badilisha jina {{name}}',
+  'settings.revokeDeviceNamed': 'Batilisha {{name}}',
+  'settings.twoFactorCodeRequired': 'Ingiza msimbo wako wa uthibitishaji.',
+  'settings.twoFactorOpenAuthenticator': 'Fungua katika programu ya kithibitishaji',
 }

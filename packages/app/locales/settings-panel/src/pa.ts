@@ -68,4 +68,15 @@ export const pa: Partial<SettingsPanelTranslations> = {
     "ਮੈਂ ਇਹਨਾਂ ਰਿਕਵਰੀ ਕੋਡਾਂ ਨੂੰ ਇੱਕ ਸੁਰੱਖਿਅਤ ਥਾਂ 'ਤੇ ਸੁਰੱਖਿਅਤ ਕਰ ਲਿਆ ਹੈ।",
   'settings.twoFactorRecoveryAckRequired':
     'ਕਿਰਪਾ ਕਰਕੇ ਬੰਦ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਪੁਸ਼ਟੀ ਕਰੋ ਕਿ ਤੁਸੀਂ ਆਪਣੇ ਰਿਕਵਰੀ ਕੋਡ ਸੁਰੱਖਿਅਤ ਕਰ ਲਏ ਹਨ।',
+  'settings.billing.featureNotIncluded': 'ਸ਼ਾਮਲ ਨਹੀਂ: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'ਰੱਦ ਕਰਨ ਦੀ ਪੁਸ਼ਟੀ ਕਰੋ {{name}}',
+  'settings.currentPasswordRequired': 'ਆਪਣਾ ਮੌਜੂਦਾ ਪਾਸਵਰਡ ਦਰਜ ਕਰੋ।',
+  'settings.deviceCount': '{{count}} ਡਿਵਾਈਸਾਂ',
+  'settings.deviceCountOne': '1 ਡਿਵਾਈਸ',
+  'settings.newPasswordRequired': 'ਇੱਕ ਨਵਾਂ ਪਾਸਵਰਡ ਦਰਜ ਕਰੋ।',
+  'settings.passwordMinLength': 'ਪਾਸਵਰਡ ਘੱਟੋ-ਘੱਟ {{min}} ਅੱਖਰਾਂ ਦਾ ਹੋਣਾ ਚਾਹੀਦਾ ਹੈ।',
+  'settings.renameDeviceNamed': '{{name}} ਨਾਮ ਬਦਲੋ',
+  'settings.revokeDeviceNamed': '{{name}} ਰੱਦ ਕਰੋ',
+  'settings.twoFactorCodeRequired': 'ਆਪਣਾ ਪ੍ਰਮਾਣੀਕਰਨ ਕੋਡ ਦਰਜ ਕਰੋ।',
+  'settings.twoFactorOpenAuthenticator': 'ਪ੍ਰਮਾਣਕ ਐਪ ਵਿੱਚ ਖੋਲ੍ਹੋ',
 }

@@ -2721,7 +2721,18 @@
     "settings.saved": "Uložené",
     "settings.saving": "Ukladá sa...",
     "settings.twoFactorRecoveryAck": "Tieto kódy na obnovenie som si uložil na bezpečnom mieste.",
-    "settings.twoFactorRecoveryAckRequired": "Pred zatvorením potvrďte, že ste si uložili kódy na obnovenie."
+    "settings.twoFactorRecoveryAckRequired": "Pred zatvorením potvrďte, že ste si uložili kódy na obnovenie.",
+    "settings.billing.featureNotIncluded": "Nie je zahrnuté: {{feature}}",
+    "settings.confirmRevokeDeviceNamed": "Potvrdiť zrušenie {{name}}",
+    "settings.currentPasswordRequired": "Zadajte svoje aktuálne heslo.",
+    "settings.deviceCount": "{{count}} zariadení",
+    "settings.deviceCountOne": "1 zariadenie",
+    "settings.newPasswordRequired": "Zadajte nové heslo.",
+    "settings.passwordMinLength": "Heslo musí mať aspoň {{min}} znakov.",
+    "settings.renameDeviceNamed": "Premenovať {{name}}",
+    "settings.revokeDeviceNamed": "Zrušiť {{name}}",
+    "settings.twoFactorCodeRequired": "Zadajte svoj overovací kód.",
+    "settings.twoFactorOpenAuthenticator": "Otvoriť v aplikácii overovania"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Nie je nastavený poskytovateľ. Zavolajte `setProvider()` s implementáciou `ShareProvider` — Molecule preň neposkytuje žiadneho poskytovateľa; implementujte rozhranie vo vašom natívnom runtime prostredí a prepojte ho."

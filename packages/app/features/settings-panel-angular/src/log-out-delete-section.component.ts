@@ -46,6 +46,7 @@ export type { DeleteAccountInput } from './types.js'
   imports: [Alert, Button, Input, Modal],
   inputs: [
     'className',
+    'dataMolId',
     'onBeforeLogout',
     'onLogout',
     'onAfterLogout',
@@ -62,7 +63,7 @@ export type { DeleteAccountInput } from './types.js'
     'requireTwoFactorOnDelete',
   ],
   template: `@if (hasUser()) {
-    <section [class]="cm.cn(cm.stack(3), className)">
+    <section [class]="cm.cn(cm.stack(3), className)" [attr.data-mol-id]="dataMolId ?? null">
       <button
         mol-button
         [color]="'error'"
@@ -106,7 +107,7 @@ export type { DeleteAccountInput } from './types.js'
         @if (deleteError(); as submitError) {
           <div mol-alert [status]="'error'" [className]="cm.sp('mb', 4)">{{ submitError }}</div>
         }
-        <form [class]="cm.stack(4)" (submit)="deleteAccount($event)">
+        <form novalidate [class]="cm.stack(4)" (submit)="deleteAccount($event)">
           @if (confirmText) {
             <div>
               <div
@@ -177,6 +178,8 @@ export type { DeleteAccountInput } from './types.js'
 export class LogOutDeleteSection implements LogOutDeleteSectionProps {
   /** Additional classes on the section root. */
   className?: string
+  /** Optional `data-mol-id` attribute applied to the root section element. */
+  dataMolId?: string
   /** Runs before explicit sign-out. Reject to cancel sign-out. */
   onBeforeLogout?: () => void | Promise<void>
   /** Replaces the default `auth.logout()` call. */
@@ -344,9 +347,7 @@ export class LogOutDeleteSection implements LogOutDeleteSectionProps {
   protected async deleteAccount(event: Event): Promise<void> {
     event.preventDefault()
     const userId = this.auth.user()?.id
-    const requireCode = Boolean(this.requireTwoFactorOnDelete)
-    const twoFactorCode = this.twoFactorCode().trim()
-    if (!userId || this.loading() || (requireCode && !twoFactorCode)) return
+    if (!userId || this.loading()) return
     if (this.confirmText) {
       const normalize = this.confirmNormalizer ?? ((value: string) => value.trim())
       if (normalize(this.confirmValue()) !== normalize(this.confirmText)) {
@@ -362,6 +363,24 @@ export class LogOutDeleteSection implements LogOutDeleteSectionProps {
       }
     }
     const password = this.password()
+    if (!password) {
+      this.deleteError.set(
+        this.t('settings.currentPasswordRequired', undefined, {
+          defaultValue: 'Enter your current password.',
+        }),
+      )
+      return
+    }
+    const requireCode = Boolean(this.requireTwoFactorOnDelete)
+    const twoFactorCode = this.twoFactorCode().trim()
+    if (requireCode && !twoFactorCode) {
+      this.deleteError.set(
+        this.t('settings.twoFactorCodeRequired', undefined, {
+          defaultValue: 'Enter your authentication code.',
+        }),
+      )
+      return
+    }
     const confirmation = this.confirmValue()
     const generation = this.deleteGeneration
     const beforeDelete = this.onBeforeDelete

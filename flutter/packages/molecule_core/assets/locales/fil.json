@@ -2718,7 +2718,18 @@
     "settings.saved": "Na-save",
     "settings.saving": "Nagse-save...",
     "settings.twoFactorRecoveryAck": "Nai-save ko na ang mga recovery code na ito sa isang ligtas na lugar",
-    "settings.twoFactorRecoveryAckRequired": "Pakikumpirma na na-save mo na ang iyong mga recovery code bago magsara."
+    "settings.twoFactorRecoveryAckRequired": "Pakikumpirma na na-save mo na ang iyong mga recovery code bago magsara.",
+    "settings.billing.featureNotIncluded": "Hindi kasama: {{feature}}",
+    "settings.confirmRevokeDeviceNamed": "Kumpirmahin ang pagbawi {{name}}",
+    "settings.currentPasswordRequired": "Ilagay ang kasalukuyan mong password.",
+    "settings.deviceCount": "{{count}} na mga aparato",
+    "settings.deviceCountOne": "1 aparato",
+    "settings.newPasswordRequired": "Maglagay ng bagong password.",
+    "settings.passwordMinLength": "Ang password ay dapat na hindi bababa sa {{min}} na karakter.",
+    "settings.renameDeviceNamed": "Palitan ang pangalan {{name}}",
+    "settings.revokeDeviceNamed": "Bawiin si {{name}}",
+    "settings.twoFactorCodeRequired": "Ilagay ang iyong authentication code.",
+    "settings.twoFactorOpenAuthenticator": "Buksan sa authenticator app"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Walang nakatakdang provider. Tawagin ang `setProvider()` gamit ang isang implementasyong `ShareProvider` — Walang ipinapadalang provider ang Molecule para dito; ipatupad ang interface sa iyong native runtime at i-bond ito."

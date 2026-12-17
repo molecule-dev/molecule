@@ -92,6 +92,7 @@ function seedFieldValues(
   imports: [Alert, Button, Flex, Input, Modal, Spinner],
   inputs: [
     'className',
+    'dataMolId',
     'showName',
     'showEmail',
     'fields',
@@ -101,7 +102,7 @@ function seedFieldValues(
     'onReauth',
     'reauthTwoFactor',
   ],
-  host: { '[class]': 'cm.cn(className)' },
+  host: { '[class]': 'cm.cn(className)', '[attr.data-mol-id]': 'dataMolId ?? null' },
   template: `<div mol-flex [align]="'center'" [gap]="'sm'" [className]="cm.sp('mb', 3)">
       <h3 [class]="cm.sectionHeading">
         {{ t('settings.account', undefined, { defaultValue: 'Account' }) }}
@@ -111,7 +112,7 @@ function seedFieldValues(
       }
     </div>
     @if (hasCustomFields()) {
-      <form [class]="cm.stack(3)" (submit)="submitCustomForm($event)">
+      <form novalidate [class]="cm.stack(3)" (submit)="submitCustomForm($event)">
         @for (field of activeFields(); track field.name) {
           <div>
             <div
@@ -230,7 +231,7 @@ function seedFieldValues(
         @if (reauthError(); as modalError) {
           <div mol-alert [status]="'error'" [className]="cm.sp('mb', 4)">{{ modalError }}</div>
         }
-        <form [class]="cm.stack(4)" (submit)="confirmReauth($event)">
+        <form novalidate [class]="cm.stack(4)" (submit)="confirmReauth($event)">
           <div>
             <div
               mol-input
@@ -279,6 +280,8 @@ function seedFieldValues(
 export class AccountSection implements OnInit, AfterViewInit, AccountSectionProps {
   /** Additional classes on the section root. */
   className?: string
+  /** Optional `data-mol-id` attribute applied to the root section element. */
+  dataMolId?: string
   /** Show the built-in name field (ignored when `fields` is supplied). Defaults to true. */
   showName?: boolean = true
   /** Controls whether custom fields save on form submit (`'submit'`) or on blur (`'blur'`). */
@@ -721,8 +724,23 @@ export class AccountSection implements OnInit, AfterViewInit, AccountSectionProp
     event.preventDefault()
     const pending = this.pendingSensitivePatch()
     if (!pending || this.reauthBusy()) return
+    if (!this.reauthPassword()) {
+      this.reauthError.set(
+        this.t('settings.currentPasswordRequired', undefined, {
+          defaultValue: 'Enter your current password.',
+        }),
+      )
+      return
+    }
     const code = this.reauthCode().trim()
-    if (!this.reauthPassword() || (this.reauthTwoFactor && !code)) return
+    if (this.reauthTwoFactor && !code) {
+      this.reauthError.set(
+        this.t('settings.twoFactorCodeRequired', undefined, {
+          defaultValue: 'Enter your authentication code.',
+        }),
+      )
+      return
+    }
     this.reauthError.set('')
     this.reauthBusy.set(true)
     try {

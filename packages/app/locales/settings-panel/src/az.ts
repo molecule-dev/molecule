@@ -67,4 +67,15 @@ export const az: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Bu bərpa kodlarını təhlükəsiz yerdə saxladım',
   'settings.twoFactorRecoveryAckRequired':
     'Bağlamadan əvvəl bərpa kodlarınızı yadda saxladığınızı təsdiqləyin.',
+  'settings.billing.featureNotIncluded': 'Daxil deyil: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': '{{name}} ləğvini təsdiqləyin',
+  'settings.currentPasswordRequired': 'Cari parolunuzu daxil edin.',
+  'settings.deviceCount': '{{count}} cihaz',
+  'settings.deviceCountOne': '1 cihaz',
+  'settings.newPasswordRequired': 'Yeni parol daxil edin.',
+  'settings.passwordMinLength': 'Şifrə ən azı {{min}} simvoldan ibarət olmalıdır.',
+  'settings.renameDeviceNamed': 'Adını {{name}} olaraq dəyişin',
+  'settings.revokeDeviceNamed': '{{name}}-i ləğv edin',
+  'settings.twoFactorCodeRequired': 'Doğrulama kodunuzu daxil edin.',
+  'settings.twoFactorOpenAuthenticator': 'Doğrulama tətbiqində açın',
 }

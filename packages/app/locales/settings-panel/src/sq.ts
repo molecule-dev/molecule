@@ -68,4 +68,15 @@ export const sq: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'I kam ruajtur këto kode rikuperimi në një vend të sigurt',
   'settings.twoFactorRecoveryAckRequired':
     'Ju lutemi konfirmoni që i keni ruajtur kodet e rikuperimit përpara se ta mbyllni.',
+  'settings.billing.featureNotIncluded': 'Nuk përfshihet: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Konfirmo revokimin {{name}}',
+  'settings.currentPasswordRequired': 'Fut fjalëkalimin tënd aktual.',
+  'settings.deviceCount': '{{count}} pajisje',
+  'settings.deviceCountOne': '1 pajisje',
+  'settings.newPasswordRequired': 'Fut një fjalëkalim të ri.',
+  'settings.passwordMinLength': 'Fjalëkalimi duhet të jetë të paktën {{min}} karaktere.',
+  'settings.renameDeviceNamed': 'Riemërto {{name}}',
+  'settings.revokeDeviceNamed': 'Anulo {{name}}',
+  'settings.twoFactorCodeRequired': 'Fut kodin tënd të vërtetimit.',
+  'settings.twoFactorOpenAuthenticator': 'Hape në aplikacionin e autentifikuesit',
 }

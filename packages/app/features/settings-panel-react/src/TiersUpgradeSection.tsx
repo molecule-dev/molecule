@@ -1,4 +1,12 @@
-import { createContext, type JSX, type ReactNode, useContext, useEffect, useState } from 'react'
+import {
+  createContext,
+  type JSX,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 
 import { serverErrorMessage } from '@molecule/app-http'
 import { useHttpClient, useTranslation } from '@molecule/app-react'
@@ -14,6 +22,13 @@ export interface TierPrice {
   priceLabel: string
 }
 
+/** One feature entry on a {@link Tier} card (plain string or included/excluded descriptor). */
+export interface TierFeature {
+  label: string
+  /** Defaults to `true`. Set `false` for features not included in this tier. */
+  included?: boolean
+}
+
 /** One billing tier, mapped from `/api/billing/tiers` or passed directly via `tiers`. */
 export interface Tier {
   planKey: string
@@ -21,12 +36,14 @@ export interface Tier {
   prices: TierPrice[]
   /** Optional short tier description shown in `'cards'` layout. */
   description?: string
-  /** Optional feature bullet list shown in `'cards'` layout. */
-  features?: readonly string[]
+  /** Optional feature bullet list shown in `'cards'` layout (strings or `{ label, included? }` entries). */
+  features?: readonly (string | TierFeature)[]
   /** Optional status line (for example renewal or expiration date) shown on the card. */
   statusNote?: string
   /** Optional custom action button label for this tier in `'cards'` layout. */
   actionLabel?: string
+  /** Optional transient button label shown briefly after this tier's action succeeds (for example `'Purchased!'`). */
+  doneLabel?: string
   /** Mark a non-free tier as unavailable for checkout in `'cards'` layout. */
   unavailable?: boolean
 }
@@ -76,6 +93,8 @@ export interface TiersUpgradeSectionProps {
   className?: string
   /** Optional `id` on the section heading, linked to `<section aria-labelledby>`. */
   headingId?: string
+  /** Optional `data-mol-id` attribute applied to the root section element. */
+  dataMolId?: string
   /**
    * Presentation layout:
    * - `'summary'` (default): single current-plan row + Upgrade modal / Cancel button.
@@ -93,10 +112,17 @@ export interface TiersUpgradeSectionProps {
   isFree?: boolean
   /** Optional override indicating whether the current paid plan auto-renews (when `false`, `'cards'` layout offers Renew). */
   autoRenews?: boolean
-  /** Custom handler invoked when selecting a tier/price (replaces `POST /api/billing/checkout`). */
-  onSelectTier?: (tier: Tier, price: TierPrice) => void | Promise<void>
+  /**
+   * Custom handler invoked when selecting a tier/price (replaces `POST /api/billing/checkout`).
+   * Return `false` (for example after opening an external checkout page) to skip transient `doneLabel` feedback.
+   */
+  onSelectTier?: (tier: Tier, price: TierPrice) => void | boolean | Promise<void | boolean>
   /** Custom handler invoked when cancelling/downgrading (replaces `POST /api/billing/cancel`). */
-  onCancel?: () => void | Promise<void>
+  onCancel?: () => void | boolean | Promise<void | boolean>
+  /** Optional transient button label shown briefly after downgrading/cancelling when the tier omits `doneLabel`. */
+  cancelDoneLabel?: string
+  /** Duration in milliseconds to display `doneLabel` / `cancelDoneLabel` after a successful action. Defaults to `2500`. */
+  successFeedbackMs?: number
   /**
    * How the page leaves for the checkout URL the server returns. Defaults to a
    * full-page navigation (`openUrl` from `@molecule/app-utilities`).
@@ -129,8 +155,11 @@ export function TiersUpgradeSection({
   isFree: controlledIsFree,
   autoRenews: controlledAutoRenews = true,
   headingId,
+  dataMolId,
   onSelectTier,
   onCancel,
+  cancelDoneLabel,
+  successFeedbackMs = 2500,
   children,
   className,
 }: TiersUpgradeSectionProps = {}): JSX.Element {
@@ -148,6 +177,24 @@ export function TiersUpgradeSection({
   const [upgradeLoading, setUpgradeLoading] = useState<string | null>(null)
   const [upgradeError, setUpgradeError] = useState('')
   const [cancelError, setCancelError] = useState('')
+  const [doneBanner, setDoneBanner] = useState<{ planKey: string; label: string } | null>(null)
+  const doneTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (doneTimerRef.current !== null) clearTimeout(doneTimerRef.current)
+    }
+  }, [])
+
+  const flashDone = (targetPlanKey: string, label: string | undefined): void => {
+    if (!label) return
+    if (doneTimerRef.current !== null) clearTimeout(doneTimerRef.current)
+    setDoneBanner({ planKey: targetPlanKey, label })
+    doneTimerRef.current = setTimeout(() => {
+      setDoneBanner(null)
+      doneTimerRef.current = null
+    }, successFeedbackMs)
+  }
 
   const needsStatusFetch =
     currentPlanKey === undefined && currentPlanName === undefined && controlledIsFree === undefined
@@ -238,8 +285,9 @@ export function TiersUpgradeSection({
     setUpgradeLoading(stripePriceId || tier?.planKey || 'pending')
     try {
       if (onSelectTier && tier && price) {
-        await onSelectTier(tier, price)
+        const result = await onSelectTier(tier, price)
         setShowUpgrade(false)
+        if (result !== false) flashDone(tier.planKey, tier.doneLabel)
         setStatusVersion((version) => version + 1)
         return
       }
@@ -254,6 +302,7 @@ export function TiersUpgradeSection({
       }
       if (data?.updated) {
         setShowUpgrade(false)
+        if (tier) flashDone(tier.planKey, tier.doneLabel)
         setStatusVersion((version) => version + 1)
         return
       }
@@ -274,13 +323,17 @@ export function TiersUpgradeSection({
     }
   }
 
-  const handleCancelSubscription = async (): Promise<void> => {
+  const handleCancelSubscription = async (targetTier?: Tier): Promise<void> => {
     setCancelError('')
     try {
+      let outcome: void | boolean = undefined
       if (onCancel) {
-        await onCancel()
+        outcome = await onCancel()
       } else {
         await http.post('/api/billing/cancel', {})
+      }
+      if (outcome !== false && targetTier) {
+        flashDone(targetTier.planKey, targetTier.doneLabel ?? cancelDoneLabel)
       }
       // The server decides what the plan is now (a provider may cancel at period end).
       setStatusVersion((version) => version + 1)
@@ -311,7 +364,12 @@ export function TiersUpgradeSection({
 
   return (
     <TiersUpgradeContext.Provider value={contextValue}>
-      <Box as="section" className={cm.cn(className) || undefined} aria-labelledby={headingId}>
+      <Box
+        as="section"
+        className={cm.cn(className) || undefined}
+        aria-labelledby={headingId}
+        data-mol-id={dataMolId}
+      >
         <Text as="h3" id={headingId} className={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
           {t('settings.billing', undefined, { defaultValue: 'Billing' })}
         </Text>
@@ -355,15 +413,18 @@ export function TiersUpgradeSection({
               const primaryPrice = tier.prices[0]
               const isFreeTier =
                 tier.planKey === 'free' || (tier.prices.length === 0 && !tier.unavailable)
-              const canRenew = isCurrent && !isFreeTier && !autoRenews && Boolean(primaryPrice)
-              const canDowngrade = !isCurrent && isFreeTier && !isFree
-              const canPurchase =
-                !isCurrent &&
-                !isFreeTier &&
+              const hasCheckout = Boolean(
                 !tier.unavailable &&
-                Boolean(primaryPrice?.stripePriceId || (primaryPrice && onSelectTier))
-              const showUnavailable = !isCurrent && !isFreeTier && !canPurchase
+                (primaryPrice?.stripePriceId || (primaryPrice && onSelectTier)),
+              )
+              const canRenew = isCurrent && !isFreeTier && !autoRenews && hasCheckout
+              const canDowngrade = !isCurrent && isFreeTier && !isFree
+              const canPurchase = !isCurrent && !isFreeTier && hasCheckout
+              const showUnavailable =
+                (!isCurrent && !isFreeTier && !canPurchase) ||
+                (isCurrent && !isFreeTier && !autoRenews && !canRenew)
               const loadingKey = primaryPrice?.stripePriceId || tier.planKey
+              const doneLabel = doneBanner?.planKey === tier.planKey ? doneBanner.label : null
 
               return (
                 <Box
@@ -394,6 +455,7 @@ export function TiersUpgradeSection({
                     {primaryPrice?.priceLabel ? (
                       <Text
                         as="span"
+                        data-mol-id={`tier-price-${tier.planKey}`}
                         className={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'))}
                       >
                         {primaryPrice.priceLabel}
@@ -407,26 +469,59 @@ export function TiersUpgradeSection({
                   ) : null}
                   {tier.features && tier.features.length > 0 ? (
                     <Box as="ul" className={cm.stack(1)}>
-                      {tier.features.map((feature) => (
-                        <Box as="li" key={feature}>
-                          <Text as="span" className={cm.cn(cm.textSize('xs'), cm.textMuted)}>
-                            {feature}
-                          </Text>
-                        </Box>
-                      ))}
+                      {tier.features.map((feature) => {
+                        const label = typeof feature === 'string' ? feature : feature.label
+                        const included =
+                          typeof feature === 'string' ? true : feature.included !== false
+                        return (
+                          <Box as="li" key={label} data-included={included ? 'true' : 'false'}>
+                            <Text
+                              as="span"
+                              aria-label={
+                                included
+                                  ? undefined
+                                  : t(
+                                      'settings.billing.featureNotIncluded',
+                                      { feature: label },
+                                      { defaultValue: 'Not included: {{feature}}' },
+                                    )
+                              }
+                              className={cm.cn(
+                                cm.textSize('xs'),
+                                included ? cm.textMuted : cm.textSubtle,
+                              )}
+                            >
+                              {included ? label : `− ${label}`}
+                            </Text>
+                          </Box>
+                        )
+                      })}
                     </Box>
                   ) : null}
                   {tier.statusNote ? (
-                    <Text as="p" className={cm.cn(cm.textSize('xs'), cm.textMuted)}>
+                    <Text
+                      as="p"
+                      data-mol-id={`tier-status-${tier.planKey}`}
+                      className={cm.cn(cm.textSize('xs'), cm.textMuted)}
+                    >
                       {tier.statusNote}
                     </Text>
                   ) : null}
-                  {canDowngrade ? (
+                  {doneLabel ? (
+                    <Button
+                      size="sm"
+                      fullWidth
+                      disabled
+                      data-mol-id={`tier-action-${tier.planKey}`}
+                    >
+                      {doneLabel}
+                    </Button>
+                  ) : canDowngrade ? (
                     <Button
                       variant="outline"
                       size="sm"
                       fullWidth
-                      onClick={() => void handleCancelSubscription()}
+                      onClick={() => void handleCancelSubscription(tier)}
                       data-mol-id={`tier-action-${tier.planKey}`}
                     >
                       {tier.actionLabel ??

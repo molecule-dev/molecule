@@ -28,7 +28,10 @@ export function AppearanceSection(props: AppearanceSectionProps = {}): JSX.Eleme
   const { mode, toggleTheme } = useTheme()
 
   return (
-    <section class={props.className ? cm.cn(props.className) : undefined}>
+    <section
+      class={props.className ? cm.cn(props.className) : undefined}
+      data-mol-id={props.dataMolId}
+    >
       <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
         {t('settings.appearance', undefined, { defaultValue: 'Appearance' })}
       </h3>

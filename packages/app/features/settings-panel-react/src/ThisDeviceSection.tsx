@@ -7,6 +7,8 @@ import { Box, Text } from '@molecule/app-ui-react/elements'
 
 /** Props for {@link ThisDeviceSection}. */
 export interface ThisDeviceSectionProps {
+  /** Optional `data-mol-id` attribute applied to the root section element. */
+  dataMolId?: string
   /** Additional content displayed after the device details. */
   children?: ReactNode
   /** Classes applied to the section. */
@@ -21,6 +23,7 @@ export interface ThisDeviceSectionProps {
  * it shows. No side effects, no app-specific state.
  */
 export function ThisDeviceSection({
+  dataMolId,
   children,
   className,
 }: ThisDeviceSectionProps = {}): JSX.Element {
@@ -28,7 +31,7 @@ export function ThisDeviceSection({
   const { t } = useTranslation()
   const { deviceInfo, isOnline } = useDevice()
   return (
-    <Box as="section" className={cm.cn(className) || undefined}>
+    <Box as="section" className={cm.cn(className) || undefined} data-mol-id={dataMolId}>
       <Text as="h3" className={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
         {t('settings.thisDevice', undefined, { defaultValue: 'This Device' })}
       </Text>

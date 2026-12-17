@@ -69,4 +69,15 @@ export const fil: Partial<SettingsPanelTranslations> = {
     'Nai-save ko na ang mga recovery code na ito sa isang ligtas na lugar',
   'settings.twoFactorRecoveryAckRequired':
     'Pakikumpirma na na-save mo na ang iyong mga recovery code bago magsara.',
+  'settings.billing.featureNotIncluded': 'Hindi kasama: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Kumpirmahin ang pagbawi {{name}}',
+  'settings.currentPasswordRequired': 'Ilagay ang kasalukuyan mong password.',
+  'settings.deviceCount': '{{count}} na mga aparato',
+  'settings.deviceCountOne': '1 aparato',
+  'settings.newPasswordRequired': 'Maglagay ng bagong password.',
+  'settings.passwordMinLength': 'Ang password ay dapat na hindi bababa sa {{min}} na karakter.',
+  'settings.renameDeviceNamed': 'Palitan ang pangalan {{name}}',
+  'settings.revokeDeviceNamed': 'Bawiin si {{name}}',
+  'settings.twoFactorCodeRequired': 'Ilagay ang iyong authentication code.',
+  'settings.twoFactorOpenAuthenticator': 'Buksan sa authenticator app',
 }

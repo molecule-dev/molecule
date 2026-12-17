@@ -24,30 +24,37 @@ import { toChildArray, useTheme, useTranslation } from '@molecule/app-vue'
  */
 export const AppearanceSection = defineComponent({
   name: 'AppearanceSection',
-  props: { children: null, className: String },
+  props: { children: null, className: String, dataMolId: String },
   setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const { mode, toggleTheme } = useTheme()
 
     return (): VNodeChild =>
-      h('section', { class: props.className ? cm.cn(props.className) : undefined }, [
-        h('h3', { class: cm.cn(cm.sectionHeading, cm.sp('mb', 3)) }, [
-          t('settings.appearance', undefined, { defaultValue: 'Appearance' }),
-        ]),
-        h(Flex, { align: 'center', justify: 'between' }, () => [
-          h('span', { class: cm.textSize('sm') }, [
-            t('settings.darkMode', undefined, { defaultValue: 'Dark mode' }),
+      h(
+        'section',
+        {
+          class: props.className ? cm.cn(props.className) : undefined,
+          'data-mol-id': props.dataMolId,
+        },
+        [
+          h('h3', { class: cm.cn(cm.sectionHeading, cm.sp('mb', 3)) }, [
+            t('settings.appearance', undefined, { defaultValue: 'Appearance' }),
           ]),
-          h(Switch, {
-            id: 'settings-theme-toggle',
-            'aria-label': t('theme.toggle', undefined, { defaultValue: 'Toggle theme' }),
-            checked: mode.value === 'dark',
-            onChange: () => toggleTheme(),
-            size: 'sm',
-          }),
-        ]),
-        ...toChildArray(slots.default ? slots.default() : props.children),
-      ])
+          h(Flex, { align: 'center', justify: 'between' }, () => [
+            h('span', { class: cm.textSize('sm') }, [
+              t('settings.darkMode', undefined, { defaultValue: 'Dark mode' }),
+            ]),
+            h(Switch, {
+              id: 'settings-theme-toggle',
+              'aria-label': t('theme.toggle', undefined, { defaultValue: 'Toggle theme' }),
+              checked: mode.value === 'dark',
+              onChange: () => toggleTheme(),
+              size: 'sm',
+            }),
+          ]),
+          ...toChildArray(slots.default ? slots.default() : props.children),
+        ],
+      )
   },
 })

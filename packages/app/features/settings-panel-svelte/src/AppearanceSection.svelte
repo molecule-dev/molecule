@@ -11,13 +11,13 @@
 
   import type { AppearanceSectionProps } from './types.js'
 
-  const { children, className }: AppearanceSectionProps = $props()
+  const { dataMolId, children, className }: AppearanceSectionProps = $props()
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
   const { mode, toggleTheme } = useTheme()
 </script>
 
-<section class={cm.cn(className) || undefined}>
+<section class={cm.cn(className) || undefined} data-mol-id={dataMolId}>
   <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
     {t('settings.appearance', undefined, { defaultValue: 'Appearance' })}
   </h3>

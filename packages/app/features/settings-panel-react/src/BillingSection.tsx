@@ -11,6 +11,8 @@ export interface BillingSectionProps {
   plan?: string
   /** The route to open when the user chooses Upgrade. */
   upgradeTo: string
+  /** Optional `data-mol-id` attribute applied to the root section element. */
+  dataMolId?: string
   /** Additional content displayed after the plan row. */
   children?: ReactNode
   /** Classes applied to the section. */
@@ -36,6 +38,7 @@ export interface BillingSectionProps {
 export function BillingSection({
   plan,
   upgradeTo,
+  dataMolId,
   children,
   className,
 }: BillingSectionProps): JSX.Element {
@@ -68,7 +71,7 @@ export function BillingSection({
   }, [http])
 
   return (
-    <Box as="section" className={cm.cn(className) || undefined}>
+    <Box as="section" className={cm.cn(className) || undefined} data-mol-id={dataMolId}>
       <Text as="h3" className={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
         {t('settings.billing', undefined, { defaultValue: 'Billing' })}
       </Text>

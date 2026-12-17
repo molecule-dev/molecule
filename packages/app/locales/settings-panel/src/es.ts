@@ -68,4 +68,15 @@ export const es: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'He guardado estos códigos de recuperación en un lugar seguro.',
   'settings.twoFactorRecoveryAckRequired':
     'Por favor, confirme que ha guardado sus códigos de recuperación antes de cerrar.',
+  'settings.billing.featureNotIncluded': 'No incluido: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Confirmar revocar {{name}}',
+  'settings.currentPasswordRequired': 'Introduce tu contraseña actual.',
+  'settings.deviceCount': '{{count}} dispositivos',
+  'settings.deviceCountOne': '1 dispositivo',
+  'settings.newPasswordRequired': 'Introduzca una nueva contraseña.',
+  'settings.passwordMinLength': 'La contraseña debe tener al menos {{min}} caracteres.',
+  'settings.renameDeviceNamed': 'Cambiar el nombre {{name}}',
+  'settings.revokeDeviceNamed': 'Revocar {{name}}',
+  'settings.twoFactorCodeRequired': 'Introduce tu código de autenticación.',
+  'settings.twoFactorOpenAuthenticator': 'Abrir en la aplicación de autenticación',
 }

@@ -2714,7 +2714,18 @@
     "settings.saved": "Ti fipamọ",
     "settings.saving": "Nfipamọ́...",
     "settings.twoFactorRecoveryAck": "Mo ti fi awọn koodu imularada wọnyi pamọ si ibi aabo kan",
-    "settings.twoFactorRecoveryAckRequired": "Jọ̀wọ́ jẹ́rìí sí i pé o ti fi àwọn kódì ìgbàpadà rẹ pamọ́ kí o tó ti pa á."
+    "settings.twoFactorRecoveryAckRequired": "Jọ̀wọ́ jẹ́rìí sí i pé o ti fi àwọn kódì ìgbàpadà rẹ pamọ́ kí o tó ti pa á.",
+    "settings.billing.featureNotIncluded": "Kò sí nínú rẹ̀: {{feature}}",
+    "settings.confirmRevokeDeviceNamed": "Jẹ́rìísí pé a fagilé {{name}}",
+    "settings.currentPasswordRequired": "Tẹ ọrọ igbaniwọle rẹ lọwọlọwọ sii.",
+    "settings.deviceCount": "Àwọn ẹ̀rọ {{count}}",
+    "settings.deviceCountOne": "Ẹ̀rọ 1",
+    "settings.newPasswordRequired": "Tẹ ọrọ igbaniwọle tuntun sii.",
+    "settings.passwordMinLength": "Ọ̀rọ̀ìpamọ́ gbọ́dọ̀ jẹ́ ó kéré tán àwọn ohun kikọ {{min}}.",
+    "settings.renameDeviceNamed": "Ṣe àtúnsọ orúkọ {{name}}",
+    "settings.revokeDeviceNamed": "Fagilé {{name}}",
+    "settings.twoFactorCodeRequired": "Tẹ koodu ìfàṣẹsí rẹ sii.",
+    "settings.twoFactorOpenAuthenticator": "Ṣí nínú àpù olùjẹ́rìísí"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Kò sí ètò olùpèsè. Pe `setProvider()` pẹ̀lú ìgbékalẹ̀ `ShareProvider` — Molecule kò fi olùpèsè ránṣẹ́ fún un; ṣe àgbékalẹ̀ ìfọwọ́sowọ́pọ̀ náà lórí àkókò ìṣiṣẹ́ rẹ kí o sì so ó pọ̀."

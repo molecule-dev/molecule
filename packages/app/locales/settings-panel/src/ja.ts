@@ -67,4 +67,15 @@ export const ja: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'これらの復旧コードは安全な場所に保存しました',
   'settings.twoFactorRecoveryAckRequired':
     '閉じる前に、復旧コードを保存したことを確認してください。',
+  'settings.billing.featureNotIncluded': '含まれていないもの：{{feature}}',
+  'settings.confirmRevokeDeviceNamed': '{{name}}の取り消しを確認します',
+  'settings.currentPasswordRequired': '現在のパスワードを入力してください。',
+  'settings.deviceCount': '{{count}}台のデバイス',
+  'settings.deviceCountOne': '1台のデバイス',
+  'settings.newPasswordRequired': '新しいパスワードを入力してください。',
+  'settings.passwordMinLength': 'パスワードは最低でも{{min}}文字以上である必要があります。',
+  'settings.renameDeviceNamed': '名前変更{{name}}',
+  'settings.revokeDeviceNamed': '取り消す{{name}}',
+  'settings.twoFactorCodeRequired': '認証コードを入力してください。',
+  'settings.twoFactorOpenAuthenticator': '認証アプリで開く',
 }

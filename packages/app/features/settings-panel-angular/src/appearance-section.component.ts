@@ -42,8 +42,8 @@ import type { AppearanceSectionProps } from './types.js'
   selector: 'section[mol-settings-appearance]',
   standalone: true,
   imports: [Flex, Switch],
-  inputs: ['className'],
-  host: { '[class]': 'cm.cn(className)' },
+  inputs: ['className', 'dataMolId'],
+  host: { '[class]': 'cm.cn(className)', '[attr.data-mol-id]': 'dataMolId ?? null' },
   template: `<h3 [class]="cm.cn(cm.sectionHeading, cm.sp('mb', 3))">
       {{ t('settings.appearance', undefined, { defaultValue: 'Appearance' }) }}
     </h3>
@@ -65,6 +65,8 @@ import type { AppearanceSectionProps } from './types.js'
 export class AppearanceSection implements AfterViewInit, AppearanceSectionProps {
   /** Additional classes on the section root. */
   className?: string
+  /** Optional `data-mol-id` attribute applied to the root section element. */
+  dataMolId?: string
 
   /** The theme bond's state and actions. */
   protected readonly theme = useTheme()

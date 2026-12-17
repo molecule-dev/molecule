@@ -2718,7 +2718,18 @@
     "settings.saved": "შენახულია",
     "settings.saving": "შენახვა...",
     "settings.twoFactorRecoveryAck": "ეს აღდგენის კოდები უსაფრთხო ადგილას მაქვს შენახული",
-    "settings.twoFactorRecoveryAckRequired": "დახურვამდე გთხოვთ, დაადასტუროთ, რომ აღდგენის კოდები შენახულია."
+    "settings.twoFactorRecoveryAckRequired": "დახურვამდე გთხოვთ, დაადასტუროთ, რომ აღდგენის კოდები შენახულია.",
+    "settings.billing.featureNotIncluded": "არ შედის: {{feature}}",
+    "settings.confirmRevokeDeviceNamed": "დაადასტურეთ {{name}}-ის გაუქმება",
+    "settings.currentPasswordRequired": "შეიყვანეთ თქვენი მიმდინარე პაროლი.",
+    "settings.deviceCount": "{{count}} მოწყობილობა",
+    "settings.deviceCountOne": "1 მოწყობილობა",
+    "settings.newPasswordRequired": "შეიყვანეთ ახალი პაროლი.",
+    "settings.passwordMinLength": "პაროლი უნდა შედგებოდეს მინიმუმ {{min}} სიმბოლოსგან.",
+    "settings.renameDeviceNamed": "სახელის გადარქმევა {{name}}",
+    "settings.revokeDeviceNamed": "{{name}}-ის გაუქმება",
+    "settings.twoFactorCodeRequired": "შეიყვანეთ თქვენი ავტორიზაციის კოდი.",
+    "settings.twoFactorOpenAuthenticator": "გახსენით ავთენტიფიკატორის აპლიკაციაში"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: პროვაიდერი არ არის დაყენებული. გამოიძახეთ `setProvider()` `ShareProvider` იმპლემენტაციით — Molecule მისთვის პროვაიდერს არ აწვდის; დანერგეთ ინტერფეისი თქვენს მშობლიურ გაშვების დროს და დააკავშირეთ იგი."

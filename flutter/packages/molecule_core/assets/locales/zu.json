@@ -2718,7 +2718,18 @@
     "settings.saved": "Kulondoloziwe",
     "settings.saving": "Iyalondoloza...",
     "settings.twoFactorRecoveryAck": "Ngiwagcinile la makhodi okutakula endaweni ephephile",
-    "settings.twoFactorRecoveryAckRequired": "Sicela uqinisekise ukuthi ulondoloze amakhodi akho okutakula ngaphambi kokuvala."
+    "settings.twoFactorRecoveryAckRequired": "Sicela uqinisekise ukuthi ulondoloze amakhodi akho okutakula ngaphambi kokuvala.",
+    "settings.billing.featureNotIncluded": "Akufakiwe: {{feature}}",
+    "settings.confirmRevokeDeviceNamed": "Qinisekisa ukuhoxisa {{name}}",
+    "settings.currentPasswordRequired": "Faka iphasiwedi yakho yamanje.",
+    "settings.deviceCount": "amadivayisi angu {{count}}",
+    "settings.deviceCountOne": "Idivayisi e-1",
+    "settings.newPasswordRequired": "Faka iphasiwedi entsha.",
+    "settings.passwordMinLength": "Iphasiwedi kumele okungenani ibe nezinhlamvu ezingu {{min}}.",
+    "settings.renameDeviceNamed": "Qamba kabusha {{name}}",
+    "settings.revokeDeviceNamed": "Buyisa {{name}}",
+    "settings.twoFactorCodeRequired": "Faka ikhodi yakho yokuqinisekisa.",
+    "settings.twoFactorOpenAuthenticator": "Vula kuhlelo lokusebenza lokufakazela ubuqiniso"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Akukho umhlinzeki osethiwe. Shayela `setProvider()` ngokusetshenziswa kwe- `ShareProvider` — I-Molecule ayithumeli umhlinzeki wayo; sebenzisa isikhombimsebenzisi kusikhathi sakho sokusebenza bese usibopha."

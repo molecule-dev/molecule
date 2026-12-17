@@ -68,4 +68,15 @@ export const gl: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Gardei estes códigos de recuperación nun lugar seguro',
   'settings.twoFactorRecoveryAckRequired':
     'Confirma que gardaches os teus códigos de recuperación antes de pechar.',
+  'settings.billing.featureNotIncluded': 'Non incluído: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Confirmar a revogación de {{name}}',
+  'settings.currentPasswordRequired': 'Introduza o seu contrasinal actual.',
+  'settings.deviceCount': '{{count}} dispositivos',
+  'settings.deviceCountOne': '1 dispositivo',
+  'settings.newPasswordRequired': 'Introduza un novo contrasinal.',
+  'settings.passwordMinLength': 'O contrasinal debe ter polo menos {{min}} caracteres.',
+  'settings.renameDeviceNamed': 'Renomear {{name}}',
+  'settings.revokeDeviceNamed': 'Revogar {{name}}',
+  'settings.twoFactorCodeRequired': 'Introduza o seu código de autenticación.',
+  'settings.twoFactorOpenAuthenticator': 'Abrir na aplicación de autenticación',
 }

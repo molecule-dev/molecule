@@ -67,4 +67,15 @@ export const nl: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Ik heb deze herstelcodes op een veilige plek bewaard.',
   'settings.twoFactorRecoveryAckRequired':
     'Controleer of u uw herstelcodes hebt opgeslagen voordat u het venster sluit.',
+  'settings.billing.featureNotIncluded': 'Niet inbegrepen: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Bevestig intrekking van {{name}}',
+  'settings.currentPasswordRequired': 'Voer uw huidige wachtwoord in.',
+  'settings.deviceCount': '{{count}} apparaten',
+  'settings.deviceCountOne': '1 apparaat',
+  'settings.newPasswordRequired': 'Voer een nieuw wachtwoord in.',
+  'settings.passwordMinLength': 'Het wachtwoord moet minimaal {{min}} tekens lang zijn.',
+  'settings.renameDeviceNamed': 'Hernoem {{name}}',
+  'settings.revokeDeviceNamed': 'Herroep {{name}}',
+  'settings.twoFactorCodeRequired': 'Voer uw authenticatiecode in.',
+  'settings.twoFactorOpenAuthenticator': 'Openen in de authenticatie-app',
 }

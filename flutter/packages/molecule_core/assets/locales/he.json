@@ -2721,7 +2721,18 @@
     "settings.saved": "נשמר",
     "settings.saving": "חִסָכוֹן...",
     "settings.twoFactorRecoveryAck": "שמרתי את קודי השחזור האלה במקום בטוח",
-    "settings.twoFactorRecoveryAckRequired": "אנא ודא ששמרת את קודי השחזור שלך לפני הסגירה."
+    "settings.twoFactorRecoveryAckRequired": "אנא ודא ששמרת את קודי השחזור שלך לפני הסגירה.",
+    "settings.billing.featureNotIncluded": "לא כלול: {{feature}}",
+    "settings.confirmRevokeDeviceNamed": "אישור ביטול {{name}}",
+    "settings.currentPasswordRequired": "הזן את הסיסמה הנוכחית שלך.",
+    "settings.deviceCount": "{{count}}",
+    "settings.deviceCountOne": "מכשיר אחד",
+    "settings.newPasswordRequired": "הזן סיסמה חדשה.",
+    "settings.passwordMinLength": "הסיסמה חייבת להיות באורך של לפחות {{min}} תווים.",
+    "settings.renameDeviceNamed": "שינוי שם של {{name}}",
+    "settings.revokeDeviceNamed": "בטל את {{name}}",
+    "settings.twoFactorCodeRequired": "הזן את קוד האימות שלך.",
+    "settings.twoFactorOpenAuthenticator": "פתח באפליקציית האימות"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: לא הוגדר ספק. קריאה ל-`setProvider()` עם מימוש של `ShareProvider` — Molecule לא שולחת ספק עבורו; יש לממש את הממשק בזמן הריצה המקורי שלך וליצור קשר איתו."

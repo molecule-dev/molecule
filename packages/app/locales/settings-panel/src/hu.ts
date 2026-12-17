@@ -69,4 +69,15 @@ export const hu: Partial<SettingsPanelTranslations> = {
     'Elmentettem ezeket a helyreállítási kódokat egy biztonságos helyre',
   'settings.twoFactorRecoveryAckRequired':
     'Kérjük, zárás előtt ellenőrizze, hogy elmentette-e a helyreállítási kódokat.',
+  'settings.billing.featureNotIncluded': 'Nem tartalmazza: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': '{{name}} visszavonásának megerősítése',
+  'settings.currentPasswordRequired': 'Add meg a jelenlegi jelszavadat.',
+  'settings.deviceCount': '{{count}} eszköz',
+  'settings.deviceCountOne': '1 eszköz',
+  'settings.newPasswordRequired': 'Adjon meg egy új jelszót.',
+  'settings.passwordMinLength': 'A jelszónak legalább {{min}} karakterből kell állnia.',
+  'settings.renameDeviceNamed': 'Nevezd át a {{name}}',
+  'settings.revokeDeviceNamed': '{{name}} visszavonása',
+  'settings.twoFactorCodeRequired': 'Add meg a hitelesítési kódodat.',
+  'settings.twoFactorOpenAuthenticator': 'Megnyitás hitelesítő alkalmazásban',
 }

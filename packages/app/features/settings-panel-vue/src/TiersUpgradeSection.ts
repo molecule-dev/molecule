@@ -38,6 +38,13 @@ export interface TierPrice {
   priceLabel: string
 }
 
+/** One feature entry on a {@link Tier} card (plain string or included/excluded descriptor). */
+export interface TierFeature {
+  label: string
+  /** Defaults to `true`. Set `false` for features not included in this tier. */
+  included?: boolean
+}
+
 /** One billing tier, mapped from `/api/billing/tiers` or passed directly via `tiers`. */
 export interface Tier {
   planKey: string
@@ -45,12 +52,14 @@ export interface Tier {
   prices: TierPrice[]
   /** Optional short tier description shown in `'cards'` layout. */
   description?: string
-  /** Optional feature bullet list shown in `'cards'` layout. */
-  features?: readonly string[]
+  /** Optional feature bullet list shown in `'cards'` layout (strings or `{ label, included? }` entries). */
+  features?: readonly (string | TierFeature)[]
   /** Optional status line (for example renewal or expiration date) shown on the card. */
   statusNote?: string
   /** Optional custom action button label for this tier in `'cards'` layout. */
   actionLabel?: string
+  /** Optional transient button label shown briefly after this tier's action succeeds (for example `'Purchased!'`). */
+  doneLabel?: string
   /** Mark a non-free tier as unavailable for checkout in `'cards'` layout. */
   unavailable?: boolean
 }
@@ -114,6 +123,7 @@ export const TiersUpgradeSection = defineComponent({
     children: null,
     className: String,
     headingId: String,
+    dataMolId: String,
     layout: {
       type: String as PropType<TiersUpgradeLayout>,
       default: 'summary',
@@ -137,6 +147,11 @@ export const TiersUpgradeSection = defineComponent({
     },
     onSelectTier: Function as PropType<TiersUpgradeSectionProps['onSelectTier']>,
     onCancel: Function as PropType<TiersUpgradeSectionProps['onCancel']>,
+    cancelDoneLabel: String,
+    successFeedbackMs: {
+      type: Number,
+      default: 2500,
+    },
     /**
      * How the page leaves for the checkout URL the server returns. Defaults
      * to a full-page navigation (`openUrl`, which refuses anything but
@@ -162,6 +177,24 @@ export const TiersUpgradeSection = defineComponent({
     const upgradeLoading: Ref<string | null> = ref(null)
     const upgradeError: Ref<string> = ref('')
     const cancelError: Ref<string> = ref('')
+    const doneBanner: Ref<{ planKey: string; label: string } | null> = ref(null)
+    let doneTimer: ReturnType<typeof setTimeout> | null = null
+
+    /**
+     * Briefly replaces a tier's action button with `label` after a successful action.
+     *
+     * @param targetPlanKey - The tier whose action button shows `label`.
+     * @param label - Transient label to display, or undefined to skip.
+     */
+    const flashDone = (targetPlanKey: string, label: string | undefined): void => {
+      if (!label) return
+      if (doneTimer !== null) clearTimeout(doneTimer)
+      doneBanner.value = { planKey: targetPlanKey, label }
+      doneTimer = setTimeout(() => {
+        doneBanner.value = null
+        doneTimer = null
+      }, props.successFeedbackMs)
+    }
 
     const needsStatusFetch = computed(
       () =>
@@ -236,6 +269,7 @@ export const TiersUpgradeSection = defineComponent({
     watch([needsStatusFetch, needsTiersFetch], load)
     onUnmounted(() => {
       cancelled = true
+      if (doneTimer !== null) clearTimeout(doneTimer)
     })
 
     const plan = computed(() =>
@@ -283,8 +317,9 @@ export const TiersUpgradeSection = defineComponent({
       upgradeLoading.value = stripePriceId || tier?.planKey || 'pending'
       try {
         if (props.onSelectTier && tier && price) {
-          await props.onSelectTier(tier, price)
+          const result = await props.onSelectTier(tier, price)
           showUpgrade.value = false
+          if (result !== false) flashDone(tier.planKey, tier.doneLabel)
           load()
           return
         }
@@ -299,6 +334,7 @@ export const TiersUpgradeSection = defineComponent({
         }
         if (data?.updated) {
           showUpgrade.value = false
+          if (tier) flashDone(tier.planKey, tier.doneLabel)
           load()
           return
         }
@@ -316,14 +352,22 @@ export const TiersUpgradeSection = defineComponent({
       }
     }
 
-    /** Cancels the subscription, then reloads the plan the server now reports. */
-    const handleCancelSubscription = async (): Promise<void> => {
+    /**
+     * Cancels the subscription, then reloads the plan the server now reports.
+     *
+     * @param targetTier - Optional tier card that triggered the downgrade/cancel action.
+     */
+    const handleCancelSubscription = async (targetTier?: Tier): Promise<void> => {
       cancelError.value = ''
       try {
+        let outcome: void | boolean = undefined
         if (props.onCancel) {
-          await props.onCancel()
+          outcome = await props.onCancel()
         } else {
           await http.post('/api/billing/cancel', {})
+        }
+        if (outcome !== false && targetTier) {
+          flashDone(targetTier.planKey, targetTier.doneLabel ?? props.cancelDoneLabel)
         }
         // The server decides what the plan is now (a provider may cancel at period end).
         load()
@@ -379,6 +423,7 @@ export const TiersUpgradeSection = defineComponent({
         {
           class: props.className ? cm.cn(props.className) : undefined,
           'aria-labelledby': props.headingId,
+          'data-mol-id': props.dataMolId,
         },
         [
           h('h3', { id: props.headingId, class: cm.cn(cm.sectionHeading, cm.sp('mb', 3)) }, [
@@ -426,16 +471,19 @@ export const TiersUpgradeSection = defineComponent({
                   const primaryPrice = tier.prices[0]
                   const isFreeTier =
                     tier.planKey === 'free' || (tier.prices.length === 0 && !tier.unavailable)
-                  const canRenew =
-                    isCurrent && !isFreeTier && !autoRenews.value && Boolean(primaryPrice)
-                  const canDowngrade = !isCurrent && isFreeTier && !isFree.value
-                  const canPurchase =
-                    !isCurrent &&
-                    !isFreeTier &&
+                  const hasCheckout = Boolean(
                     !tier.unavailable &&
-                    Boolean(primaryPrice?.stripePriceId || (primaryPrice && props.onSelectTier))
-                  const showUnavailable = !isCurrent && !isFreeTier && !canPurchase
+                    (primaryPrice?.stripePriceId || (primaryPrice && props.onSelectTier)),
+                  )
+                  const canRenew = isCurrent && !isFreeTier && !autoRenews.value && hasCheckout
+                  const canDowngrade = !isCurrent && isFreeTier && !isFree.value
+                  const canPurchase = !isCurrent && !isFreeTier && hasCheckout
+                  const showUnavailable =
+                    (!isCurrent && !isFreeTier && !canPurchase) ||
+                    (isCurrent && !isFreeTier && !autoRenews.value && !canRenew)
                   const loadingKey = primaryPrice?.stripePriceId || tier.planKey
+                  const doneLabel =
+                    doneBanner.value?.planKey === tier.planKey ? doneBanner.value.label : null
 
                   return h(
                     'article',
@@ -473,7 +521,10 @@ export const TiersUpgradeSection = defineComponent({
                         primaryPrice?.priceLabel
                           ? h(
                               'span',
-                              { class: cm.cn(cm.textSize('sm'), cm.fontWeight('semibold')) },
+                              {
+                                'data-mol-id': `tier-price-${tier.planKey}`,
+                                class: cm.cn(cm.textSize('sm'), cm.fontWeight('semibold')),
+                              },
                               [primaryPrice.priceLabel],
                             )
                           : null,
@@ -487,58 +538,75 @@ export const TiersUpgradeSection = defineComponent({
                         ? h(
                             'ul',
                             { class: cm.stack(1) },
-                            tier.features.map((feature) =>
-                              h('li', { key: feature }, [
-                                h('span', { class: cm.cn(cm.textSize('xs'), cm.textMuted) }, [
-                                  feature,
-                                ]),
-                              ]),
-                            ),
+                            tier.features.map((feature) => {
+                              const label = typeof feature === 'string' ? feature : feature.label
+                              const included =
+                                typeof feature === 'string' ? true : feature.included !== false
+                              return h(
+                                'li',
+                                { key: label, 'data-included': included ? 'true' : 'false' },
+                                [
+                                  h(
+                                    'span',
+                                    {
+                                      'aria-label': included
+                                        ? undefined
+                                        : t(
+                                            'settings.billing.featureNotIncluded',
+                                            { feature: label },
+                                            { defaultValue: 'Not included: {{feature}}' },
+                                          ),
+                                      class: cm.cn(
+                                        cm.textSize('xs'),
+                                        included ? cm.textMuted : cm.textSubtle,
+                                      ),
+                                    },
+                                    [included ? label : `− ${label}`],
+                                  ),
+                                ],
+                              )
+                            }),
                           )
                         : null,
                       tier.statusNote
-                        ? h('p', { class: cm.cn(cm.textSize('xs'), cm.textMuted) }, [
-                            tier.statusNote,
-                          ])
+                        ? h(
+                            'p',
+                            {
+                              'data-mol-id': `tier-status-${tier.planKey}`,
+                              class: cm.cn(cm.textSize('xs'), cm.textMuted),
+                            },
+                            [tier.statusNote],
+                          )
                         : null,
-                      canDowngrade
+                      doneLabel
                         ? h(
                             Button,
                             {
-                              variant: 'outline',
                               size: 'sm',
                               fullWidth: true,
-                              onClick: () => void handleCancelSubscription(),
+                              disabled: true,
                               'data-mol-id': `tier-action-${tier.planKey}`,
                             },
-                            () => [
-                              tier.actionLabel ??
-                                t('settings.billing.downgrade', undefined, {
-                                  defaultValue: 'Downgrade',
-                                }),
-                            ],
+                            () => [doneLabel],
                           )
-                        : canRenew && primaryPrice
+                        : canDowngrade
                           ? h(
                               Button,
                               {
+                                variant: 'outline',
                                 size: 'sm',
                                 fullWidth: true,
-                                loading: upgradeLoading.value === loadingKey,
-                                onClick: () =>
-                                  void handleStartCheckout(
-                                    primaryPrice.stripePriceId ?? '',
-                                    tier,
-                                    primaryPrice,
-                                  ),
+                                onClick: () => void handleCancelSubscription(tier),
                                 'data-mol-id': `tier-action-${tier.planKey}`,
                               },
                               () => [
                                 tier.actionLabel ??
-                                  t('settings.billing.renew', undefined, { defaultValue: 'Renew' }),
+                                  t('settings.billing.downgrade', undefined, {
+                                    defaultValue: 'Downgrade',
+                                  }),
                               ],
                             )
-                          : canPurchase && primaryPrice
+                          : canRenew && primaryPrice
                             ? h(
                                 Button,
                                 {
@@ -555,29 +623,51 @@ export const TiersUpgradeSection = defineComponent({
                                 },
                                 () => [
                                   tier.actionLabel ??
-                                    t('settings.billing.subscribe', undefined, {
-                                      defaultValue: 'Subscribe',
+                                    t('settings.billing.renew', undefined, {
+                                      defaultValue: 'Renew',
                                     }),
                                 ],
                               )
-                            : showUnavailable
+                            : canPurchase && primaryPrice
                               ? h(
                                   Button,
                                   {
-                                    variant: 'outline',
                                     size: 'sm',
                                     fullWidth: true,
-                                    disabled: true,
+                                    loading: upgradeLoading.value === loadingKey,
+                                    onClick: () =>
+                                      void handleStartCheckout(
+                                        primaryPrice.stripePriceId ?? '',
+                                        tier,
+                                        primaryPrice,
+                                      ),
                                     'data-mol-id': `tier-action-${tier.planKey}`,
                                   },
                                   () => [
                                     tier.actionLabel ??
-                                      t('settings.billing.unavailable', undefined, {
-                                        defaultValue: 'Unavailable',
+                                      t('settings.billing.subscribe', undefined, {
+                                        defaultValue: 'Subscribe',
                                       }),
                                   ],
                                 )
-                              : null,
+                              : showUnavailable
+                                ? h(
+                                    Button,
+                                    {
+                                      variant: 'outline',
+                                      size: 'sm',
+                                      fullWidth: true,
+                                      disabled: true,
+                                      'data-mol-id': `tier-action-${tier.planKey}`,
+                                    },
+                                    () => [
+                                      tier.actionLabel ??
+                                        t('settings.billing.unavailable', undefined, {
+                                          defaultValue: 'Unavailable',
+                                        }),
+                                    ],
+                                  )
+                                : null,
                     ],
                   )
                 }),

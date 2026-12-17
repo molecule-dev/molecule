@@ -67,4 +67,15 @@ export const km: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'ខ្ញុំបានរក្សាទុកលេខកូដសង្គ្រោះទាំងនេះនៅកន្លែងសុវត្ថិភាពហើយ',
   'settings.twoFactorRecoveryAckRequired':
     'សូមបញ្ជាក់ថាអ្នកបានរក្សាទុកលេខកូដសង្គ្រោះរបស់អ្នកមុនពេលបិទ។',
+  'settings.billing.featureNotIncluded': 'មិនរាប់បញ្ចូល៖ {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'បញ្ជាក់ការលុបចោល {{name}}',
+  'settings.currentPasswordRequired': 'បញ្ចូលពាក្យសម្ងាត់បច្ចុប្បន្នរបស់អ្នក។',
+  'settings.deviceCount': 'ឧបករណ៍ {{count}}',
+  'settings.deviceCountOne': 'ឧបករណ៍ 1',
+  'settings.newPasswordRequired': 'បញ្ចូលពាក្យសម្ងាត់ថ្មី។',
+  'settings.passwordMinLength': 'ពាក្យសម្ងាត់ត្រូវតែមានយ៉ាងហោចណាស់ {{min}} តួអក្សរ។',
+  'settings.renameDeviceNamed': 'ប្តូរឈ្មោះ {{name}}',
+  'settings.revokeDeviceNamed': 'លុបចោល {{name}}',
+  'settings.twoFactorCodeRequired': 'បញ្ចូលលេខកូដផ្ទៀងផ្ទាត់របស់អ្នក។',
+  'settings.twoFactorOpenAuthenticator': 'បើកនៅក្នុងកម្មវិធីផ្ទៀងផ្ទាត់',
 }

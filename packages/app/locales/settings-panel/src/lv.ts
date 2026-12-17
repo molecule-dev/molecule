@@ -66,4 +66,15 @@ export const lv: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Esmu saglabājis šos atkopšanas kodus drošā vietā.',
   'settings.twoFactorRecoveryAckRequired':
     'Pirms aizvēršanas, lūdzu, pārliecinieties, vai esat saglabājis atkopšanas kodus.',
+  'settings.billing.featureNotIncluded': 'Nav iekļauts: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Apstiprināt atcelšanu {{name}}',
+  'settings.currentPasswordRequired': 'Ievadiet savu pašreizējo paroli.',
+  'settings.deviceCount': '{{count}} ierīces',
+  'settings.deviceCountOne': '1 ierīce',
+  'settings.newPasswordRequired': 'Ievadiet jaunu paroli.',
+  'settings.passwordMinLength': 'Parolei jābūt vismaz {{min}} rakstzīmes garai.',
+  'settings.renameDeviceNamed': 'Pārdēvēt {{name}}',
+  'settings.revokeDeviceNamed': 'Atsaukt {{name}}',
+  'settings.twoFactorCodeRequired': 'Ievadiet savu autentifikācijas kodu.',
+  'settings.twoFactorOpenAuthenticator': 'Atvērt autentifikatora lietotnē',
 }

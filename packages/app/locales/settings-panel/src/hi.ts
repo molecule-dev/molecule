@@ -67,4 +67,15 @@ export const hi: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'मैंने इन रिकवरी कोड्स को सुरक्षित स्थान पर सहेज लिया है।',
   'settings.twoFactorRecoveryAckRequired':
     'कृपया बंद करने से पहले पुष्टि करें कि आपने अपने रिकवरी कोड सहेज लिए हैं।',
+  'settings.billing.featureNotIncluded': 'शामिल नहीं: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': '{{name}} को निरस्त करने की पुष्टि करें',
+  'settings.currentPasswordRequired': 'अपने वर्तमान पासवर्ड को दर्ज करें।',
+  'settings.deviceCount': '{{count}} उपकरण',
+  'settings.deviceCountOne': '1 उपकरण',
+  'settings.newPasswordRequired': 'नया पारण शब्द भरे।',
+  'settings.passwordMinLength': 'पासवर्ड कम से कम {{min}} अक्षरों का होना चाहिए।',
+  'settings.renameDeviceNamed': '{{name}} नाम बदलें',
+  'settings.revokeDeviceNamed': '{{name}} रद्द करें',
+  'settings.twoFactorCodeRequired': 'अपना प्रमाणीकरण कोड दर्ज करें।',
+  'settings.twoFactorOpenAuthenticator': 'ऑथेंटिकेटर ऐप में खोलें',
 }

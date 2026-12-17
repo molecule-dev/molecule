@@ -66,4 +66,15 @@ export const hy: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Ես այս վերականգնման կոդերը պահպանել եմ անվտանգ տեղում',
   'settings.twoFactorRecoveryAckRequired':
     'Խնդրում ենք փակելուց առաջ հաստատել, որ պահպանել եք վերականգնման կոդերը։',
+  'settings.billing.featureNotIncluded': 'Չի ներառվում՝ {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Հաստատել {{name}}-ի չեղարկումը',
+  'settings.currentPasswordRequired': 'Մուտքագրեք ձեր ներկայիս գաղտնաբառը։',
+  'settings.deviceCount': '{{count}} սարք',
+  'settings.deviceCountOne': '1 սարք',
+  'settings.newPasswordRequired': 'Մուտքագրեք նոր գաղտնաբառ։',
+  'settings.passwordMinLength': 'Գաղտնաբառը պետք է լինի առնվազն {{min}} նիշ։',
+  'settings.renameDeviceNamed': 'Վերանվանել {{name}}',
+  'settings.revokeDeviceNamed': 'Չեղարկել {{name}}',
+  'settings.twoFactorCodeRequired': 'Մուտքագրեք ձեր նույնականացման կոդը։',
+  'settings.twoFactorOpenAuthenticator': 'Բացել նույնականացման հավելվածում',
 }

@@ -68,6 +68,7 @@ function CustomAccountFieldsSection(props: {
   onSave?: (patch: Record<string, unknown>) => void | Promise<void>
   onReauth?: AccountSectionProps['onReauth']
   reauthTwoFactor?: boolean
+  dataMolId?: string
   children?: JSX.Element
   className?: string
 }): JSX.Element {
@@ -230,8 +231,23 @@ function CustomAccountFieldsSection(props: {
     e.preventDefault()
     const patch = pendingSensitivePatch()
     if (!patch || reauthBusy()) return
+    if (!reauthPassword()) {
+      setReauthError(
+        t('settings.currentPasswordRequired', undefined, {
+          defaultValue: 'Enter your current password.',
+        }),
+      )
+      return
+    }
     const code = reauthCode().trim()
-    if (!reauthPassword() || (props.reauthTwoFactor && !code)) return
+    if (props.reauthTwoFactor && !code) {
+      setReauthError(
+        t('settings.twoFactorCodeRequired', undefined, {
+          defaultValue: 'Enter your authentication code.',
+        }),
+      )
+      return
+    }
     setReauthError('')
     setReauthBusy(true)
     try {
@@ -261,7 +277,10 @@ function CustomAccountFieldsSection(props: {
 
   return (
     <>
-      <section class={props.className ? cm.cn(props.className) : undefined}>
+      <section
+        class={props.className ? cm.cn(props.className) : undefined}
+        data-mol-id={props.dataMolId}
+      >
         <Flex align="center" gap="sm" className={cm.sp('mb', 3)}>
           <h3 class={cm.sectionHeading}>
             {t('settings.account', undefined, { defaultValue: 'Account' })}
@@ -271,6 +290,7 @@ function CustomAccountFieldsSection(props: {
           </Show>
         </Flex>
         <form
+          noValidate
           class={cm.stack(3)}
           onSubmit={(e) => {
             e.preventDefault()
@@ -365,7 +385,7 @@ function CustomAccountFieldsSection(props: {
             {reauthError()}
           </Alert>
         </Show>
-        <form class={cm.stack(4)} onSubmit={(e) => void handleConfirmReauth(e)}>
+        <form noValidate class={cm.stack(4)} onSubmit={(e) => void handleConfirmReauth(e)}>
           <div>
             <Input
               id="account-reauth-password"
@@ -419,6 +439,7 @@ function CustomAccountFieldsSection(props: {
 function DefaultAccountSection(props: {
   showName?: boolean
   showEmail?: boolean
+  dataMolId?: string
   children?: JSX.Element
   className?: string
 }): JSX.Element {
@@ -522,7 +543,10 @@ function DefaultAccountSection(props: {
   )
 
   return (
-    <section class={props.className ? cm.cn(props.className) : undefined}>
+    <section
+      class={props.className ? cm.cn(props.className) : undefined}
+      data-mol-id={props.dataMolId}
+    >
       <Flex align="center" gap="sm" className={cm.sp('mb', 3)}>
         <h3 class={cm.sectionHeading}>
           {t('settings.account', undefined, { defaultValue: 'Account' })}
@@ -615,6 +639,7 @@ export function AccountSection(props: AccountSectionProps = {}): JSX.Element {
         <DefaultAccountSection
           showName={props.showName}
           showEmail={props.showEmail}
+          dataMolId={props.dataMolId}
           className={props.className}
         >
           {props.children}
@@ -629,6 +654,7 @@ export function AccountSection(props: AccountSectionProps = {}): JSX.Element {
           onSave={props.onSave}
           onReauth={props.onReauth}
           reauthTwoFactor={props.reauthTwoFactor}
+          dataMolId={props.dataMolId}
           className={props.className}
         >
           {props.children}

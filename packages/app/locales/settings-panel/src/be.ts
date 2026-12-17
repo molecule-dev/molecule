@@ -66,4 +66,15 @@ export const be: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Я захаваў гэтыя коды аднаўлення ў бяспечным месцы',
   'settings.twoFactorRecoveryAckRequired':
     'Перад закрыццём пераканайцеся, што вы захавалі коды аднаўлення.',
+  'settings.billing.featureNotIncluded': 'Не ўключана: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Пацвердзіць адкліканне {{name}}',
+  'settings.currentPasswordRequired': 'Увядзіце свой бягучы пароль.',
+  'settings.deviceCount': 'прылады {{count}}',
+  'settings.deviceCountOne': '1 прылада',
+  'settings.newPasswordRequired': 'Увядзіце новы пароль.',
+  'settings.passwordMinLength': 'Пароль павінен утрымліваць не менш за {{min}} сімвалаў.',
+  'settings.renameDeviceNamed': 'Перайменаваць {{name}}',
+  'settings.revokeDeviceNamed': 'Адклікаць {{name}}',
+  'settings.twoFactorCodeRequired': 'Увядзіце свой код аўтэнтыфікацыі.',
+  'settings.twoFactorOpenAuthenticator': 'Адкрыць у праграме аўтэнтыфікацыі',
 }

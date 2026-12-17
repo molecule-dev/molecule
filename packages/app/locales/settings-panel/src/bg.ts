@@ -67,4 +67,15 @@ export const bg: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Запазих тези кодове за възстановяване на сигурно място',
   'settings.twoFactorRecoveryAckRequired':
     'Моля, потвърдете, че сте запазили кодовете си за възстановяване, преди да затворите.',
+  'settings.billing.featureNotIncluded': 'Не е включено: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Потвърждаване на отмяната на {{name}}',
+  'settings.currentPasswordRequired': 'Въведете текущата си парола.',
+  'settings.deviceCount': '{{count}} устройства',
+  'settings.deviceCountOne': '1 устройство',
+  'settings.newPasswordRequired': 'Въведете нова парола.',
+  'settings.passwordMinLength': 'Паролата трябва да е поне {{min}} знака.',
+  'settings.renameDeviceNamed': 'Преименувай {{name}}',
+  'settings.revokeDeviceNamed': 'Отмяна на {{name}}',
+  'settings.twoFactorCodeRequired': 'Въведете кода си за удостоверяване.',
+  'settings.twoFactorOpenAuthenticator': 'Отваряне в приложението за удостоверяване',
 }

@@ -67,4 +67,15 @@ export const kk: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Мен бұл қалпына келтіру кодтарын қауіпсіз жерде сақтадым',
   'settings.twoFactorRecoveryAckRequired':
     'Жабу алдында қалпына келтіру кодтарыңызды сақтағаныңызды растаңыз.',
+  'settings.billing.featureNotIncluded': 'Қамтылмаған: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': '{{name}} күшін жоюды растау',
+  'settings.currentPasswordRequired': 'Ағымдағы құпия сөзіңізді енгізіңіз.',
+  'settings.deviceCount': '{{count}} құрылғы',
+  'settings.deviceCountOne': '1 құрылғы',
+  'settings.newPasswordRequired': 'Жаңа құпия сөзді енгізіңіз.',
+  'settings.passwordMinLength': 'Құпия сөз кемінде {{min}} таңбадан тұруы керек.',
+  'settings.renameDeviceNamed': '{{name}} атауын өзгерту',
+  'settings.revokeDeviceNamed': '{{name}} күшін жою',
+  'settings.twoFactorCodeRequired': 'Аутентификация кодын енгізіңіз.',
+  'settings.twoFactorOpenAuthenticator': 'Аутентификатор қолданбасында ашу',
 }

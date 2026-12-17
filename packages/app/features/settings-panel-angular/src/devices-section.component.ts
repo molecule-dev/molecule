@@ -39,6 +39,8 @@ export interface DevicesSectionProps {
   className?: string
   /** Optional `id` on the section heading, linked to `<section aria-labelledby>`. */
   headingId?: string
+  /** Optional `data-mol-id` attribute applied to the root section element. */
+  dataMolId?: string
   /** Optional caller-supplied device list (skips the built-in `GET /api/devices` fetch). */
   devices?: readonly Device[]
   /** Show a Rename action and built-in rename modal for each device. Defaults to `false` (auto-enabled when `onRename` is provided). */
@@ -85,6 +87,7 @@ export interface DevicesSectionProps {
     'renderRowIcon',
     'className',
     'headingId',
+    'dataMolId',
     'devices',
     'allowRename',
     'onRename',
@@ -96,6 +99,7 @@ export interface DevicesSectionProps {
   host: {
     '[class]': 'cm.cn(className)',
     '[attr.aria-labelledby]': 'headingId ?? null',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
   },
   // prettier-ignore
   template: `<div mol-flex [align]="'center'" [gap]="'sm'" [className]="cm.sp('mb', 3)">
@@ -104,7 +108,7 @@ export interface DevicesSectionProps {
       </h3>
       @if (showCount && !loading()) {
         <span [class]="cm.cn(cm.textSize('xs'), cm.textSubtle)" data-mol-id="device-count">
-          {{ listedDevices().length }}
+          {{ deviceCountLabel() }}
         </span>
       }
       @if (loading()) {
@@ -114,7 +118,7 @@ export interface DevicesSectionProps {
     @if (listedDevices().length > 0) {
       <ul [class]="cm.stack(2)">
         @for (device of listedDevices(); track device.id) {
-          <li>
+          <li data-mol-id="device" [attr.data-device-id]="device.id">
             <div
               mol-flex
               [align]="'center'"
@@ -147,6 +151,13 @@ export interface DevicesSectionProps {
                     [color]="'error'"
                     [size]="'sm'"
                     [loading]="isRevoking(device)"
+                    [attr.aria-label]="
+                      t(
+                        'settings.confirmRevokeDeviceNamed',
+                        { name: deviceDisplayName(device) },
+                        { defaultValue: 'Confirm revoke {{name}}' }
+                      )
+                    "
                     (click)="revoke(device)"
                     data-mol-id="device-revoke-confirm"
                   >
@@ -159,6 +170,13 @@ export interface DevicesSectionProps {
                     mol-button
                     [variant]="'ghost'"
                     [size]="'sm'"
+                    [attr.aria-label]="
+                      t(
+                        'settings.renameDeviceNamed',
+                        { name: deviceDisplayName(device) },
+                        { defaultValue: 'Rename {{name}}' }
+                      )
+                    "
                     (click)="openRename(device)"
                     data-mol-id="device-rename"
                   >
@@ -169,6 +187,13 @@ export interface DevicesSectionProps {
                       mol-button
                       [variant]="'ghost'"
                       [size]="'sm'"
+                      [attr.aria-label]="
+                        t(
+                          'settings.revokeDeviceNamed',
+                          { name: deviceDisplayName(device) },
+                          { defaultValue: 'Revoke {{name}}' }
+                        )
+                      "
                       (click)="confirmingId.set(device.id)"
                       data-mol-id="device-revoke"
                     >
@@ -188,6 +213,13 @@ export interface DevicesSectionProps {
                   mol-button
                   [variant]="'ghost'"
                   [size]="'sm'"
+                  [attr.aria-label]="
+                    t(
+                      'settings.revokeDeviceNamed',
+                      { name: deviceDisplayName(device) },
+                      { defaultValue: 'Revoke {{name}}' }
+                    )
+                  "
                   (click)="confirmingId.set(device.id)"
                   data-mol-id="device-revoke"
                 >
@@ -229,7 +261,7 @@ export interface DevicesSectionProps {
         @if (renameError(); as err) {
           <div mol-alert [status]="'error'" [className]="cm.sp('mb', 4)">{{ err }}</div>
         }
-        <form [class]="cm.stack(4)" (submit)="submitRename($event)">
+        <form novalidate [class]="cm.stack(4)" (submit)="submitRename($event)">
           <div>
             <div
               mol-input
@@ -271,6 +303,8 @@ export class DevicesSection implements OnInit, DevicesSectionProps {
   className?: string
   /** Optional `id` on the section heading, linked to `<section aria-labelledby>`. */
   headingId?: string
+  /** Optional `data-mol-id` attribute applied to the root section element. */
+  dataMolId?: string
   /** Custom device revoke handler replacing `DELETE /api/devices/:id`. */
   onRevoke?: (device: Device) => void | Promise<void>
   /** Show the device count next to the heading. Defaults to `false`. */
@@ -383,6 +417,26 @@ export class DevicesSection implements OnInit, DevicesSectionProps {
 
   private destroyed = false
   private loadGeneration = 0
+
+  /**
+   * Returns the display name for a device row (used in per-device aria labels).
+   * @param device - The row's device.
+   * @returns The device's custom name, falling back to its platform label.
+   */
+  protected deviceDisplayName(device: Device): string {
+    return device.name || device.platform
+  }
+
+  /**
+   * Formats the pluralized device count label next to the section heading.
+   * @returns Localized device count string (for example `'1 device'` or `'2 devices'`).
+   */
+  protected deviceCountLabel(): string {
+    const count = this.listedDevices().length
+    return count === 1
+      ? this.t('settings.deviceCountOne', undefined, { defaultValue: '1 device' })
+      : this.t('settings.deviceCount', { count }, { defaultValue: '{{count}} devices' })
+  }
 
   /**
    * Whether one row shows its revoke confirmation.
@@ -550,7 +604,18 @@ export class DevicesSection implements OnInit, DevicesSectionProps {
     const device = this.renamingDevice()
     if (!device || this.renaming()) return
     const nextName = this.renameValue().trim()
-    if (!nextName) return
+    if (!nextName) {
+      this.renameError.set(
+        this.t(
+          'settings.fieldRequired',
+          {
+            field: this.t('settings.deviceName', undefined, { defaultValue: 'Device name' }),
+          },
+          { defaultValue: '{{field}} is required.' },
+        ),
+      )
+      return
+    }
     if (nextName === device.name) {
       this.renamingDevice.set(null)
       return

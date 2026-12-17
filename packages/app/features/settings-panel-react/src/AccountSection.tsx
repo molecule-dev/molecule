@@ -76,6 +76,8 @@ export interface AccountSectionProps {
   ) => Promise<Record<string, unknown> | null>
   /** Include a two-factor code field in the built-in re-authentication modal. Defaults to false. */
   reauthTwoFactor?: boolean
+  /** Optional `data-mol-id` attribute applied to the root section element. */
+  dataMolId?: string
   /** Additional account settings displayed after the fields. */
   children?: ReactNode
   /** Classes applied to the section. */
@@ -118,6 +120,7 @@ function CustomAccountFieldsSection({
   onSave,
   onReauth,
   reauthTwoFactor = false,
+  dataMolId,
   children,
   className,
 }: {
@@ -127,6 +130,7 @@ function CustomAccountFieldsSection({
   onSave?: (patch: Record<string, unknown>) => void | Promise<void>
   onReauth?: AccountSectionProps['onReauth']
   reauthTwoFactor?: boolean
+  dataMolId?: string
   children?: ReactNode
   className?: string
 }): JSX.Element {
@@ -278,8 +282,23 @@ function CustomAccountFieldsSection({
   const handleConfirmReauth = async (e: KitEvent): Promise<void> => {
     e.preventDefault()
     if (!pendingSensitivePatch || reauthBusy) return
+    if (!reauthPassword) {
+      setReauthError(
+        t('settings.currentPasswordRequired', undefined, {
+          defaultValue: 'Enter your current password.',
+        }),
+      )
+      return
+    }
     const code = reauthCode.trim()
-    if (!reauthPassword || (reauthTwoFactor && !code)) return
+    if (reauthTwoFactor && !code) {
+      setReauthError(
+        t('settings.twoFactorCodeRequired', undefined, {
+          defaultValue: 'Enter your authentication code.',
+        }),
+      )
+      return
+    }
     setReauthError('')
     setReauthBusy(true)
     try {
@@ -299,7 +318,7 @@ function CustomAccountFieldsSection({
 
   return (
     <>
-      <Box as="section" className={cm.cn(className) || undefined}>
+      <Box as="section" className={cm.cn(className) || undefined} data-mol-id={dataMolId}>
         <Flex align="center" gap="sm" className={cm.sp('mb', 3)}>
           <Text as="h3" className={cm.sectionHeading}>
             {t('settings.account', undefined, { defaultValue: 'Account' })}
@@ -308,6 +327,7 @@ function CustomAccountFieldsSection({
         </Flex>
         <FormArea
           as="form"
+          noValidate
           onSubmit={(e) => {
             e.preventDefault()
             void triggerSave()
@@ -403,7 +423,7 @@ function CustomAccountFieldsSection({
             {reauthError}
           </Alert>
         ) : null}
-        <FormArea as="form" onSubmit={handleConfirmReauth} className={cm.stack(4)}>
+        <FormArea as="form" noValidate onSubmit={handleConfirmReauth} className={cm.stack(4)}>
           <Box as="div">
             <Input
               id="account-reauth-password"
@@ -468,6 +488,7 @@ export function AccountSection({
   onSave,
   onReauth,
   reauthTwoFactor,
+  dataMolId,
   children,
   className,
 }: AccountSectionProps = {}): JSX.Element {
@@ -480,6 +501,7 @@ export function AccountSection({
         onSave={onSave}
         onReauth={onReauth}
         reauthTwoFactor={reauthTwoFactor}
+        dataMolId={dataMolId}
         className={className}
       >
         {children}
@@ -488,7 +510,12 @@ export function AccountSection({
   }
 
   return (
-    <DefaultAccountSection showName={showName} showEmail={showEmail} className={className}>
+    <DefaultAccountSection
+      showName={showName}
+      showEmail={showEmail}
+      dataMolId={dataMolId}
+      className={className}
+    >
       {children}
     </DefaultAccountSection>
   )
@@ -498,11 +525,13 @@ export function AccountSection({
 function DefaultAccountSection({
   showName = true,
   showEmail = true,
+  dataMolId,
   children,
   className,
 }: {
   showName?: boolean
   showEmail?: boolean
+  dataMolId?: string
   children?: ReactNode
   className?: string
 }): JSX.Element {
@@ -547,7 +576,7 @@ function DefaultAccountSection({
     }
 
   return (
-    <Box as="section" className={cm.cn(className) || undefined}>
+    <Box as="section" className={cm.cn(className) || undefined} data-mol-id={dataMolId}>
       <Flex align="center" gap="sm" className={cm.sp('mb', 3)}>
         <Text as="h3" className={cm.sectionHeading}>
           {t('settings.account', undefined, { defaultValue: 'Account' })}

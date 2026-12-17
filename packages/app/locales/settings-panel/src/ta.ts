@@ -68,4 +68,16 @@ export const ta: Partial<SettingsPanelTranslations> = {
     'இந்த மீட்புக் குறியீடுகளை நான் ஒரு பாதுகாப்பான இடத்தில் சேமித்து வைத்துள்ளேன்.',
   'settings.twoFactorRecoveryAckRequired':
     'மூடுவதற்கு முன், உங்கள் மீட்புக் குறியீடுகளைச் சேமித்துவிட்டீர்கள் என்பதை உறுதிப்படுத்தவும்.',
+  'settings.billing.featureNotIncluded': 'சேர்க்கப்படவில்லை: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': '{{name}} ஐ ரத்துசெய் என்பதை உறுதிப்படுத்து',
+  'settings.currentPasswordRequired': 'உங்கள் தற்போதைய கடவுச்சொல்லை உள்ளிடவும்.',
+  'settings.deviceCount': '{{count}}',
+  'settings.deviceCountOne': '1 சாதனம்',
+  'settings.newPasswordRequired': 'புதிய கடவுச்சொல்லை உள்ளிடவும்.',
+  'settings.passwordMinLength':
+    'கடவுச்சொல் குறைந்தபட்சம் {{min}} எழுத்துகள் கொண்டதாக இருக்க வேண்டும்.',
+  'settings.renameDeviceNamed': '{{name}} என்பதை மறுபெயரிடு',
+  'settings.revokeDeviceNamed': '{{name}} ஐ ரத்து செய்',
+  'settings.twoFactorCodeRequired': 'உங்கள் அங்கீகாரக் குறியீட்டை உள்ளிடவும்.',
+  'settings.twoFactorOpenAuthenticator': 'அங்கீகரிப்பான் செயலியில் திறக்கவும்',
 }

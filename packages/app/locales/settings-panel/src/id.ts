@@ -66,4 +66,15 @@ export const id: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Saya telah menyimpan kode pemulihan ini di tempat yang aman.',
   'settings.twoFactorRecoveryAckRequired':
     'Harap konfirmasi bahwa Anda telah menyimpan kode pemulihan Anda sebelum menutup aplikasi.',
+  'settings.billing.featureNotIncluded': 'Tidak termasuk: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Konfirmasi pencabutan {{name}}',
+  'settings.currentPasswordRequired': 'Masukkan kata sandi Anda saat ini.',
+  'settings.deviceCount': '{{count}} perangkat',
+  'settings.deviceCountOne': '1 perangkat',
+  'settings.newPasswordRequired': 'Masukkan kata sandi baru.',
+  'settings.passwordMinLength': 'Kata sandi harus memiliki minimal {{min}} karakter.',
+  'settings.renameDeviceNamed': 'Ganti nama {{name}}',
+  'settings.revokeDeviceNamed': 'Cabut {{name}}',
+  'settings.twoFactorCodeRequired': 'Masukkan kode autentikasi Anda.',
+  'settings.twoFactorOpenAuthenticator': 'Buka di aplikasi otentikasi',
 }

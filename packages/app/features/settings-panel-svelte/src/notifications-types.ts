@@ -32,4 +32,6 @@ export interface NotificationsSectionProps {
   hideWhenUnsupported?: boolean
   /** Receives the new setting after a successful user-initiated toggle. */
   onToggle?: (enabled: boolean) => void
+  /** Optional `data-mol-id` attribute applied to the root section element. */
+  dataMolId?: string
 }

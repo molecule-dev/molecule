@@ -91,8 +91,7 @@ export function LogOutDeleteSection(props: LogOutDeleteSectionProps = {}): JSX.E
   const handleDelete = async (e: Event): Promise<void> => {
     e.preventDefault()
     const currentUserId = userId()
-    const code = twoFactorCode().trim()
-    if (!currentUserId || loading() || signingOut || (props.requireTwoFactorOnDelete && !code)) {
+    if (!currentUserId || loading() || signingOut) {
       return
     }
     const expectedConfirm = props.confirmText
@@ -109,6 +108,23 @@ export function LogOutDeleteSection(props: LogOutDeleteSectionProps = {}): JSX.E
         )
         return
       }
+    }
+    if (!password()) {
+      setError(
+        t('settings.currentPasswordRequired', undefined, {
+          defaultValue: 'Enter your current password.',
+        }),
+      )
+      return
+    }
+    const code = twoFactorCode().trim()
+    if (props.requireTwoFactorOnDelete && !code) {
+      setError(
+        t('settings.twoFactorCodeRequired', undefined, {
+          defaultValue: 'Enter your authentication code.',
+        }),
+      )
+      return
     }
     const generation = deleteGeneration
     setLoading(true)
@@ -161,7 +177,7 @@ export function LogOutDeleteSection(props: LogOutDeleteSectionProps = {}): JSX.E
 
   return (
     <Show when={Boolean(user())}>
-      <section class={cm.cn(cm.stack(3), props.className)}>
+      <section class={cm.cn(cm.stack(3), props.className)} data-mol-id={props.dataMolId}>
         <Button
           color="error"
           fullWidth
@@ -210,7 +226,7 @@ export function LogOutDeleteSection(props: LogOutDeleteSectionProps = {}): JSX.E
               {error()}
             </Alert>
           </Show>
-          <form class={cm.stack(4)} onSubmit={(e) => void handleDelete(e)}>
+          <form noValidate class={cm.stack(4)} onSubmit={(e) => void handleDelete(e)}>
             <Show when={props.confirmText}>
               {(expected) => (
                 <div>

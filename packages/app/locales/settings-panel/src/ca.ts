@@ -68,4 +68,15 @@ export const ca: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'He desat aquests codis de recuperació en un lloc segur',
   'settings.twoFactorRecoveryAckRequired':
     'Si us plau, confirmeu que heu desat els codis de recuperació abans de tancar.',
+  'settings.billing.featureNotIncluded': 'No inclòs: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Confirma la revocació de {{name}}',
+  'settings.currentPasswordRequired': 'Introduïu la vostra contrasenya actual.',
+  'settings.deviceCount': '{{count}} dispositius',
+  'settings.deviceCountOne': '1 dispositiu',
+  'settings.newPasswordRequired': 'Introduïu una contrasenya nova.',
+  'settings.passwordMinLength': 'La contrasenya ha de tenir com a mínim {{min}} caràcters.',
+  'settings.renameDeviceNamed': 'Canvia el nom {{name}}',
+  'settings.revokeDeviceNamed': 'Revocar {{name}}',
+  'settings.twoFactorCodeRequired': "Introduïu el vostre codi d'autenticació.",
+  'settings.twoFactorOpenAuthenticator': "Obre a l'aplicació d'autenticació",
 }

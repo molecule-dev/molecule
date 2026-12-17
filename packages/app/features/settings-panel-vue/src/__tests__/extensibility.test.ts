@@ -487,14 +487,13 @@ describe('settings panel extensibility', () => {
     )
 
     await vi.waitFor(() => expect(document.body.textContent).toContain('Laptop'))
-    expect(find('[data-mol-id="device-count"]').textContent).toBe('2')
+    expect(find('[data-mol-id="device-count"]').textContent).toBe('2 devices')
     expect(document.body.textContent).toContain('3d ago')
     expect(find('h3').getAttribute('id')).toBe('devices-heading')
+    expect(document.querySelector('[data-mol-id="device"][data-device-id="d1"]')).toBeTruthy()
+    expect(document.querySelector('[data-mol-id="device"][data-device-id="d2"]')).toBeTruthy()
 
-    const renameButtons = document.querySelectorAll<HTMLButtonElement>(
-      '[data-mol-id="device-rename"]',
-    )
-    renameButtons[0].click()
+    buttonByName('Rename Phone').click()
     await nextTick()
     const dialog = find<HTMLElement>('[role="dialog"]')
     const nameInput = inputByLabel('Device name', dialog)
@@ -510,9 +509,9 @@ describe('settings panel extensibility', () => {
     await vi.waitFor(() => expect(document.body.textContent).toContain('Work Phone'))
 
     // Revoke Laptop -> stays listed as "Device Revoked".
-    find<HTMLButtonElement>('[data-mol-id="device-revoke"]').click()
+    buttonByName('Revoke Laptop').click()
     await nextTick()
-    find<HTMLButtonElement>('[data-mol-id="device-revoke-confirm"]').click()
+    buttonByName('Confirm revoke Laptop').click()
     await vi.waitFor(() =>
       expect(onRevoke).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 'd2' })),
     )
@@ -616,5 +615,228 @@ describe('settings panel extensibility', () => {
     expect(find('[data-testid="ctx-plan"]').textContent).toBe('pro')
     buttonByName('Custom Pro').click()
     await vi.waitFor(() => expect(onSelectTier).toHaveBeenCalledTimes(2))
+  })
+
+  it('AuthSection renders local QR SVG + otpauth link from keyUrl, splits enable/disable password flags, enforces minPasswordLength, and auto-submits 6-digit codes', async () => {
+    const onTwoFactorSetup = vi.fn().mockResolvedValue({
+      keyUrl: 'otpauth://totp/App:user@example.com?secret=JBSWY3DPEHPK3PXP&issuer=App',
+      secret: 'JBSWY3DPEHPK3PXP',
+    })
+    const onTwoFactorEnable = vi.fn().mockResolvedValue({})
+    const onTwoFactorDisable = vi.fn().mockResolvedValue(undefined)
+    const onChangePassword = vi.fn().mockResolvedValue(undefined)
+    const twoFactorEnabled = ref(false)
+
+    await mount(() =>
+      h(AuthSection, {
+        dataMolId: 'custom-auth-section',
+        twoFactorEnabled: twoFactorEnabled.value,
+        requirePasswordForTwoFactorSetup: true,
+        requirePasswordForTwoFactorEnable: false,
+        requirePasswordForTwoFactorDisable: true,
+        autoSubmitTwoFactorCode: true,
+        minPasswordLength: 8,
+        onChangePassword,
+        onTwoFactorSetup,
+        onTwoFactorEnable,
+        onTwoFactorDisable,
+      }),
+    )
+
+    expect(document.querySelector('[data-mol-id="custom-auth-section"]')).toBeTruthy()
+
+    // Inline noValidate validation + minPasswordLength in Change Password modal.
+    buttonByName('Change password').click()
+    await nextTick()
+    let dialog = find<HTMLElement>('[role="dialog"]')
+    await submit(find<HTMLFormElement>('form', dialog))
+    await vi.waitFor(() => expect(dialog.textContent).toContain('Enter your current password.'))
+    await enter(inputByLabel('Current Password', dialog), 'old-pass')
+    await enter(inputByLabel('New Password', dialog), 'short')
+    await submit(find<HTMLFormElement>('form', dialog))
+    await vi.waitFor(() =>
+      expect(dialog.textContent).toContain('Password must be at least 8 characters.'),
+    )
+    expect(onChangePassword).not.toHaveBeenCalled()
+    buttonByName('Close', dialog).click()
+    await nextTick()
+
+    // Enable 2FA: password asked on setup, NOT repeated on enable verify step; QR rendered locally from keyUrl with otpauth:// link; 6-digit code auto-submits.
+    buttonByName('Enable').click()
+    await nextTick()
+    dialog = find<HTMLElement>('[role="dialog"]')
+    await submit(find<HTMLFormElement>('form', dialog))
+    await vi.waitFor(() => expect(dialog.textContent).toContain('Enter your current password.'))
+
+    await enter(inputByLabel('Current password', dialog), 'pw-once')
+    await submit(find<HTMLFormElement>('form', dialog))
+    await vi.waitFor(() =>
+      expect(onTwoFactorSetup).toHaveBeenCalledExactlyOnceWith({ password: 'pw-once' }),
+    )
+
+    await vi.waitFor(() =>
+      expect(dialog.querySelector('a[aria-label="Open in authenticator app"]')).toBeTruthy(),
+    )
+    const qrLink = find<HTMLAnchorElement>('a[aria-label="Open in authenticator app"]', dialog)
+    expect(qrLink.getAttribute('href')).toBe(
+      'otpauth://totp/App:user@example.com?secret=JBSWY3DPEHPK3PXP&issuer=App',
+    )
+    const qrImg = qrLink.querySelector('img')
+    expect(qrImg?.getAttribute('src')).toMatch(/^data:image\/svg\+xml;charset=utf-8,/)
+    // Password field is NOT shown again because requirePasswordForTwoFactorEnable is false.
+    expect(dialog.querySelector('#tf-password')).toBeNull()
+
+    // Auto-submit on 6-digit code.
+    await enter(inputByLabel('Authentication code', dialog), '654321')
+    await vi.waitFor(() =>
+      expect(onTwoFactorEnable).toHaveBeenCalledExactlyOnceWith({ token: '654321' }),
+    )
+
+    // Disable 2FA: STILL requires password because requirePasswordForTwoFactorDisable is true.
+    twoFactorEnabled.value = true
+    await nextTick()
+    buttonByName('Disable').click()
+    await nextTick()
+    dialog = find<HTMLElement>('[role="dialog"]')
+    expect(inputByLabel('Current password', dialog)).toBeTruthy()
+    await enter(inputByLabel('Authentication code', dialog), '123456')
+    await submit(find<HTMLFormElement>('form', dialog))
+    await vi.waitFor(() => expect(dialog.textContent).toContain('Enter your current password.'))
+    expect(onTwoFactorDisable).not.toHaveBeenCalled()
+  })
+
+  it('TiersUpgradeSection supports excluded features, price/status data-mol-ids, unavailable current non-auto-renewing plan, transient doneLabel, and dataMolId', async () => {
+    const onSelectTier = vi.fn().mockResolvedValue(undefined)
+    const onCancel = vi.fn().mockResolvedValue(undefined)
+    const tiers = [
+      {
+        planKey: 'free',
+        name: 'Free',
+        prices: [],
+        features: ['10 sends/day', { label: 'Custom domains', included: false }],
+        doneLabel: 'Downgraded!',
+      },
+      {
+        planKey: 'monthly',
+        name: 'Monthly',
+        prices: [{ interval: 'month', priceLabel: '$5/mo' }],
+        statusNote: 'Expires Jan 1',
+        unavailable: true,
+      },
+      {
+        planKey: 'yearly',
+        name: 'Yearly',
+        prices: [{ stripePriceId: 'price_yr', interval: 'year', priceLabel: '$50/yr' }],
+        features: [{ label: 'Custom domains', included: true }],
+        actionLabel: 'Purchase',
+        doneLabel: 'Purchased!',
+      },
+    ]
+
+    await mount(() =>
+      h(TiersUpgradeSection, {
+        dataMolId: 'custom-billing-section',
+        layout: 'cards',
+        tiers,
+        currentPlanKey: 'monthly',
+        currentPlanName: 'Monthly',
+        isFree: false,
+        autoRenews: false,
+        onSelectTier,
+        onCancel,
+      }),
+    )
+
+    expect(document.querySelector('[data-mol-id="custom-billing-section"]')).toBeTruthy()
+    expect(document.querySelector('[data-mol-id="tier-price-monthly"]')?.textContent).toBe('$5/mo')
+    expect(document.querySelector('[data-mol-id="tier-status-monthly"]')?.textContent).toBe(
+      'Expires Jan 1',
+    )
+    const excluded = document.querySelector('[data-included="false"]')
+    expect(excluded?.textContent).toContain('Custom domains')
+    expect(excluded?.querySelector('[aria-label="Not included: Custom domains"]')).toBeTruthy()
+
+    // Current non-auto-renewing tier marked unavailable shows disabled Unavailable button.
+    const monthlyBtn = document.querySelector<HTMLButtonElement>(
+      '[data-mol-id="tier-action-monthly"]',
+    )
+    expect(monthlyBtn?.disabled).toBe(true)
+    expect(monthlyBtn?.textContent).toBe('Unavailable')
+
+    // Purchase shows transient doneLabel ("Purchased!").
+    buttonByName('Purchase').click()
+    await vi.waitFor(() => expect(onSelectTier).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(buttonByName('Purchased!')).toBeTruthy())
+
+    // Downgrade shows transient doneLabel ("Downgraded!").
+    buttonByName('Downgrade').click()
+    await vi.waitFor(() => expect(onCancel).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(buttonByName('Downgraded!')).toBeTruthy())
+  })
+
+  it('AccountSection and LogOutDeleteSection show inline validation errors via noValidate and forward dataMolId', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined)
+    const onDelete = vi.fn().mockResolvedValue(undefined)
+
+    await mount(() =>
+      h(SettingsContainer, { onClose: vi.fn() }, () => [
+        h(AccountSection, {
+          dataMolId: 'custom-account-section',
+          fields: [{ name: 'backupEmail', label: 'Backup email', type: 'email', sensitive: true }],
+          initialValues: { backupEmail: 'old@example.com' },
+          onSave,
+          reauthTwoFactor: true,
+        }),
+        h(LogOutDeleteSection, {
+          dataMolId: 'custom-logout-section',
+          onDelete,
+          requireTwoFactorOnDelete: true,
+        }),
+      ]),
+    )
+
+    expect(document.querySelector('[data-mol-id="custom-account-section"]')).toBeTruthy()
+    expect(document.querySelector('[data-mol-id="custom-logout-section"]')).toBeTruthy()
+
+    // AccountSection: invalid email renders inline error without browser popover blocking submit.
+    const emailInput = inputByLabel('Backup email')
+    await enter(emailInput, 'not-an-email')
+    await submit(emailInput.closest('form')!)
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain('Enter a valid email address.'),
+    )
+
+    // Valid sensitive change -> Confirm Identity modal validates missing password inline.
+    await enter(emailInput, 'new@example.com')
+    await submit(emailInput.closest('form')!)
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeTruthy())
+    const reauthDialog = find<HTMLElement>('[role="dialog"]')
+    await submit(find<HTMLFormElement>('form', reauthDialog))
+    await vi.waitFor(() =>
+      expect(reauthDialog.textContent).toContain('Enter your current password.'),
+    )
+    await enter(inputByLabel('Current password', reauthDialog), 'pw')
+    await submit(find<HTMLFormElement>('form', reauthDialog))
+    await vi.waitFor(() =>
+      expect(reauthDialog.textContent).toContain('Enter your authentication code.'),
+    )
+    expect(onSave).not.toHaveBeenCalled()
+    buttonByName('Close', reauthDialog).click()
+    await nextTick()
+
+    // LogOutDeleteSection: validates missing password & 2FA code inline.
+    buttonByName('Delete account').click()
+    await nextTick()
+    const deleteDialog = find<HTMLElement>('[role="dialog"]')
+    await submit(find<HTMLFormElement>('form', deleteDialog))
+    await vi.waitFor(() =>
+      expect(deleteDialog.textContent).toContain('Enter your current password.'),
+    )
+    await enter(inputByLabel('Password', deleteDialog), 'pw')
+    await submit(find<HTMLFormElement>('form', deleteDialog))
+    await vi.waitFor(() =>
+      expect(deleteDialog.textContent).toContain('Enter your authentication code.'),
+    )
+    expect(onDelete).not.toHaveBeenCalled()
   })
 })

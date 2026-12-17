@@ -68,4 +68,15 @@ export const kn: Partial<SettingsPanelTranslations> = {
     'ನಾನು ಈ ಮರುಪಡೆಯುವಿಕೆ ಕೋಡ್‌ಗಳನ್ನು ಸುರಕ್ಷಿತ ಸ್ಥಳದಲ್ಲಿ ಉಳಿಸಿದ್ದೇನೆ.',
   'settings.twoFactorRecoveryAckRequired':
     'ಮುಚ್ಚುವ ಮೊದಲು ನಿಮ್ಮ ಮರುಪಡೆಯುವಿಕೆ ಕೋಡ್‌ಗಳನ್ನು ಉಳಿಸಿದ್ದೀರಿ ಎಂದು ದಯವಿಟ್ಟು ಖಚಿತಪಡಿಸಿ.',
+  'settings.billing.featureNotIncluded': 'ಸೇರಿಸಲಾಗಿಲ್ಲ: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': '{{name}} ರದ್ದತಿಯನ್ನು ದೃಢೀಕರಿಸಿ',
+  'settings.currentPasswordRequired': 'ನಿಮ್ಮ ಪ್ರಸ್ತುತ ಪಾಸ್‌ವರ್ಡ್ ನಮೂದಿಸಿ.',
+  'settings.deviceCount': '{{count}} ಸಾಧನಗಳು',
+  'settings.deviceCountOne': '1 ಸಾಧನ',
+  'settings.newPasswordRequired': 'ಹೊಸ ಗುಪ್ತಪದವನ್ನು ನಮೂದಿಸಿ.',
+  'settings.passwordMinLength': 'ಪಾಸ್‌ವರ್ಡ್ ಕನಿಷ್ಠ {{min}} ಅಕ್ಷರಗಳನ್ನು ಹೊಂದಿರಬೇಕು.',
+  'settings.renameDeviceNamed': '{{name}} ಅನ್ನು ಮರುಹೆಸರಿಸಿ',
+  'settings.revokeDeviceNamed': '{{name}} ಅನ್ನು ಹಿಂತೆಗೆದುಕೊಳ್ಳಿ',
+  'settings.twoFactorCodeRequired': 'ನಿಮ್ಮ ದೃಢೀಕರಣ ಕೋಡ್ ಅನ್ನು ನಮೂದಿಸಿ.',
+  'settings.twoFactorOpenAuthenticator': 'ಅಥೆಂಟಿಕೇಟರ್ ಅಪ್ಲಿಕೇಶನ್‌ನಲ್ಲಿ ತೆರೆಯಿರಿ',
 }

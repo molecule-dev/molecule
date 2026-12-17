@@ -2724,7 +2724,18 @@
     "settings.saved": "Zapisano",
     "settings.saving": "Oszczędność...",
     "settings.twoFactorRecoveryAck": "Zapisałem te kody odzyskiwania w bezpiecznym miejscu",
-    "settings.twoFactorRecoveryAckRequired": "Przed zamknięciem potwierdź, że zapisałeś kody odzyskiwania."
+    "settings.twoFactorRecoveryAckRequired": "Przed zamknięciem potwierdź, że zapisałeś kody odzyskiwania.",
+    "settings.billing.featureNotIncluded": "Nie uwzględniono: {{feature}}",
+    "settings.confirmRevokeDeviceNamed": "Potwierdź odwołanie {{name}}",
+    "settings.currentPasswordRequired": "Wprowadź swoje aktualne hasło.",
+    "settings.deviceCount": "{{count}} urządzeń",
+    "settings.deviceCountOne": "1 urządzenie",
+    "settings.newPasswordRequired": "Wprowadź nowe hasło.",
+    "settings.passwordMinLength": "Hasło musi mieć co najmniej {{min}} znaków.",
+    "settings.renameDeviceNamed": "Zmień nazwę {{name}}",
+    "settings.revokeDeviceNamed": "Odwołaj {{name}}",
+    "settings.twoFactorCodeRequired": "Wprowadź swój kod uwierzytelniający.",
+    "settings.twoFactorOpenAuthenticator": "Otwórz w aplikacji uwierzytelniającej"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Nie ustawiono dostawcy. Wywołaj `setProvider()` z implementacją `ShareProvider` — Molecule nie dostarcza dla niego żadnego dostawcy; zaimplementuj interfejs w swoim natywnym środowisku wykonawczym i powiąż go."

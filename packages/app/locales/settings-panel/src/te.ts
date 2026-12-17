@@ -67,4 +67,15 @@ export const te: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'నేను ఈ రికవరీ కోడ్‌లను ఒక సురక్షితమైన ప్రదేశంలో భద్రపరిచాను.',
   'settings.twoFactorRecoveryAckRequired':
     'మూసివేసే ముందు మీరు మీ రికవరీ కోడ్‌లను సేవ్ చేశారని దయచేసి నిర్ధారించుకోండి.',
+  'settings.billing.featureNotIncluded': 'చేర్చబడలేదు: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'రద్దును నిర్ధారించండి {{name}}',
+  'settings.currentPasswordRequired': 'మీ ప్రస్తుత పాస్‌వర్డ్‌ను నమోదు చేయండి.',
+  'settings.deviceCount': '{{count}} పరికరాలు',
+  'settings.deviceCountOne': '1 పరికరం',
+  'settings.newPasswordRequired': 'కొత్త పాస్‌వర్డ్‌ను నమోదు చేయండి.',
+  'settings.passwordMinLength': 'పాస్‌వర్డ్ కనీసం {{min}} అక్షరాలను కలిగి ఉండాలి.',
+  'settings.renameDeviceNamed': '{{name}} పేరు మార్చండి',
+  'settings.revokeDeviceNamed': 'రద్దు చేయండి {{name}}',
+  'settings.twoFactorCodeRequired': 'మీ ప్రమాణీకరణ కోడ్‌ను నమోదు చేయండి.',
+  'settings.twoFactorOpenAuthenticator': 'అథెంటికేటర్ యాప్‌లో తెరవండి',
 }

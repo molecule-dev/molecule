@@ -46,6 +46,9 @@
   "publishConfig": {
     "access": "public"
   },
+  "dependencies": {
+    "qrcode-generator": "2.0.4"
+  },
   "peerDependencies": {
     "@molecule/app-auth": "^3.4.0",
     "@molecule/app-http": "^1.8.0",

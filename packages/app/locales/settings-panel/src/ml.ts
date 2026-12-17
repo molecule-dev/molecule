@@ -67,4 +67,15 @@ export const ml: Partial<SettingsPanelTranslations> = {
     'ഈ വീണ്ടെടുക്കൽ കോഡുകൾ ഞാൻ സുരക്ഷിതമായ ഒരു സ്ഥലത്ത് സംരക്ഷിച്ചു.',
   'settings.twoFactorRecoveryAckRequired':
     'അടയ്ക്കുന്നതിന് മുമ്പ് നിങ്ങളുടെ വീണ്ടെടുക്കൽ കോഡുകൾ സംരക്ഷിച്ചുവെന്ന് ദയവായി സ്ഥിരീകരിക്കുക.',
+  'settings.billing.featureNotIncluded': 'ഉൾപ്പെടുത്തിയിട്ടില്ല: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': '{{name}} അസാധുവാക്കൽ സ്ഥിരീകരിക്കുക',
+  'settings.currentPasswordRequired': 'നിങ്ങളുടെ നിലവിലെ പാസ്‌വേഡ് നൽകുക.',
+  'settings.deviceCount': '{{count}} ഉപകരണങ്ങൾ',
+  'settings.deviceCountOne': '1 ഉപകരണം',
+  'settings.newPasswordRequired': 'ഒരു പുതിയ പാസ്‌വേഡ് നൽകുക.',
+  'settings.passwordMinLength': 'പാസ്‌വേഡിൽ കുറഞ്ഞത് {{min}} പ്രതീകങ്ങൾ ഉണ്ടായിരിക്കണം.',
+  'settings.renameDeviceNamed': '{{name}} എന്ന പേര് മാറ്റുക',
+  'settings.revokeDeviceNamed': '{{name}} പിൻവലിക്കുക',
+  'settings.twoFactorCodeRequired': 'നിങ്ങളുടെ പ്രാമാണീകരണ കോഡ് നൽകുക.',
+  'settings.twoFactorOpenAuthenticator': 'ഓതന്റിക്കേറ്റർ ആപ്പിൽ തുറക്കുക',
 }

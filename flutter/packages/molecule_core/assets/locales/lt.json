@@ -2721,7 +2721,18 @@
     "settings.saved": "Išsaugota",
     "settings.saving": "Įrašoma...",
     "settings.twoFactorRecoveryAck": "Šiuos atkūrimo kodus išsaugojau saugioje vietoje",
-    "settings.twoFactorRecoveryAckRequired": "Prieš uždarydami patvirtinkite, kad išsaugojote atkūrimo kodus."
+    "settings.twoFactorRecoveryAckRequired": "Prieš uždarydami patvirtinkite, kad išsaugojote atkūrimo kodus.",
+    "settings.billing.featureNotIncluded": "Neįtraukta: {{feature}}",
+    "settings.confirmRevokeDeviceNamed": "Patvirtinkite atšaukimą {{name}}",
+    "settings.currentPasswordRequired": "Įveskite dabartinį slaptažodį.",
+    "settings.deviceCount": "{{count}} įrenginių",
+    "settings.deviceCountOne": "1 įrenginys",
+    "settings.newPasswordRequired": "Įveskite naują slaptažodį.",
+    "settings.passwordMinLength": "Slaptažodis turi būti sudarytas iš bent {{min}} simbolių.",
+    "settings.renameDeviceNamed": "Pervadinti {{name}}",
+    "settings.revokeDeviceNamed": "Atšaukti {{name}}",
+    "settings.twoFactorCodeRequired": "Įveskite savo autentifikavimo kodą.",
+    "settings.twoFactorOpenAuthenticator": "Atidaryti autentifikavimo programoje"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Nenustatytas tiekėjas. Iškvieskite `setProvider()` su `ShareProvider` įdiegimu — „Molecule“ neteikia jokio tiekėjo; įdiekite sąsają savo gimtojoje vykdymo aplinkoje ir ją sujunkite."

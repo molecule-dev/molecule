@@ -66,4 +66,15 @@ export const cy: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': "Rydw i wedi cadw'r codau adfer hyn mewn lle diogel",
   'settings.twoFactorRecoveryAckRequired':
     'Cadarnhewch eich bod wedi cadw eich codau adfer cyn cau.',
+  'settings.billing.featureNotIncluded': 'Heb ei gynnwys: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Cadarnhau dirymu {{name}}',
+  'settings.currentPasswordRequired': 'Rhowch eich cyfrinair cyfredol.',
+  'settings.deviceCount': '{{count}} dyfeisiau',
+  'settings.deviceCountOne': '1 dyfais',
+  'settings.newPasswordRequired': 'Rhowch gyfrinair newydd.',
+  'settings.passwordMinLength': "Rhaid i'r cyfrinair fod o leiaf {{min}} nod.",
+  'settings.renameDeviceNamed': 'Ail-enwi {{name}}',
+  'settings.revokeDeviceNamed': 'Diddymu {{name}}',
+  'settings.twoFactorCodeRequired': 'Rhowch eich cod dilysu.',
+  'settings.twoFactorOpenAuthenticator': 'Agor yn yr ap dilysu',
 }

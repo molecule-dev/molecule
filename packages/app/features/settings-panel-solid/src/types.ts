@@ -7,6 +7,8 @@
 import type { JSX } from 'solid-js'
 
 interface SectionContentProps {
+  /** Optional `data-mol-id` attribute applied to the root section element. */
+  dataMolId?: string
   /** Content to render inside the section after its built-in content. */
   children?: JSX.Element
   /** Additional classes on the section root. */
@@ -21,8 +23,6 @@ export interface SettingsSectionProps extends SectionContentProps {
   headingId?: string
   /** The optional text below the heading. */
   description?: string
-  /** Identifier attached to the section as `data-mol-id`. */
-  dataMolId?: string
 }
 
 /** One configurable field rendered by {@link AccountSection} when `fields` is provided. */

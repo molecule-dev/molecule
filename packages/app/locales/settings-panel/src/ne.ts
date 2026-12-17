@@ -66,4 +66,15 @@ export const ne: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'मैले यी रिकभरी कोडहरू सुरक्षित ठाउँमा सुरक्षित गरेको छु।',
   'settings.twoFactorRecoveryAckRequired':
     'कृपया बन्द गर्नु अघि तपाईंले आफ्नो रिकभरी कोडहरू बचत गर्नुभएको छ भनी पुष्टि गर्नुहोस्।',
+  'settings.billing.featureNotIncluded': 'समावेश गरिएको छैन: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'रद्द गर्ने पुष्टि गर्नुहोस् {{name}}',
+  'settings.currentPasswordRequired': 'आफ्नो हालको पासवर्ड प्रविष्ट गर्नुहोस्।',
+  'settings.deviceCount': '{{count}} उपकरणहरू',
+  'settings.deviceCountOne': '१ यन्त्र',
+  'settings.newPasswordRequired': 'नयाँ पासवर्ड प्रविष्ट गर्नुहोस्।',
+  'settings.passwordMinLength': 'पासवर्ड कम्तिमा {{min}} वर्णको हुनुपर्छ।',
+  'settings.renameDeviceNamed': '{{name}} पुन: नामाकरण गर्नुहोस्',
+  'settings.revokeDeviceNamed': '{{name}} रद्द गर्नुहोस्',
+  'settings.twoFactorCodeRequired': 'आफ्नो प्रमाणीकरण कोड प्रविष्ट गर्नुहोस्।',
+  'settings.twoFactorOpenAuthenticator': 'प्रमाणक एपमा खोल्नुहोस्',
 }

@@ -67,4 +67,15 @@ export const vi: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Tôi đã lưu trữ các mã khôi phục này ở một nơi an toàn.',
   'settings.twoFactorRecoveryAckRequired':
     'Vui lòng xác nhận rằng bạn đã lưu mã khôi phục trước khi đóng ứng dụng.',
+  'settings.billing.featureNotIncluded': 'Không bao gồm: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Xác nhận hủy bỏ {{name}}',
+  'settings.currentPasswordRequired': 'Nhập mật khẩu hiện tại của bạn.',
+  'settings.deviceCount': '{{count}} thiết bị',
+  'settings.deviceCountOne': '1 thiết bị',
+  'settings.newPasswordRequired': 'Nhập mật khẩu mới.',
+  'settings.passwordMinLength': 'Mật khẩu phải có ít nhất {{min}} ký tự.',
+  'settings.renameDeviceNamed': 'Đổi tên {{name}}',
+  'settings.revokeDeviceNamed': 'Thu hồi {{name}}',
+  'settings.twoFactorCodeRequired': 'Nhập mã xác thực của bạn.',
+  'settings.twoFactorOpenAuthenticator': 'Mở bằng ứng dụng xác thực',
 }

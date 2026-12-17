@@ -66,4 +66,15 @@ export const ur: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'میں نے ان ریکوری کوڈز کو ایک محفوظ جگہ پر محفوظ کر لیا ہے۔',
   'settings.twoFactorRecoveryAckRequired':
     'براہ کرم تصدیق کریں کہ آپ نے اپنے ریکوری کوڈز کو بند کرنے سے پہلے محفوظ کر لیا ہے۔',
+  'settings.billing.featureNotIncluded': 'شامل نہیں: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'منسوخ کرنے کی تصدیق کریں {{name}}',
+  'settings.currentPasswordRequired': 'اپنا موجودہ پاس ورڈ درج کریں۔',
+  'settings.deviceCount': '{{count}} آلات',
+  'settings.deviceCountOne': '1 آلہ',
+  'settings.newPasswordRequired': 'نیا پاس ورڈ درج کریں۔',
+  'settings.passwordMinLength': 'پاس ورڈ کم از کم {{min}} حروف کا ہونا چاہیے۔',
+  'settings.renameDeviceNamed': '{{name}} نام تبدیل کریں',
+  'settings.revokeDeviceNamed': 'منسوخ کریں {{name}}',
+  'settings.twoFactorCodeRequired': 'اپنا تصدیقی کوڈ درج کریں۔',
+  'settings.twoFactorOpenAuthenticator': 'تصدیق کنندہ ایپ میں کھولیں۔',
 }

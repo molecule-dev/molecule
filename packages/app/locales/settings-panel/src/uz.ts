@@ -67,4 +67,15 @@ export const uz: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Men ushbu tiklash kodlarini xavfsiz joyda saqladim',
   'settings.twoFactorRecoveryAckRequired':
     'Yopishdan oldin tiklash kodlaringizni saqlaganingizni tasdiqlang.',
+  'settings.billing.featureNotIncluded': "Qo'shilmagan: {{feature}}",
+  'settings.confirmRevokeDeviceNamed': '{{name}} bekor qilinishini tasdiqlang',
+  'settings.currentPasswordRequired': 'Joriy parolingizni kiriting.',
+  'settings.deviceCount': '{{count}} ta qurilma',
+  'settings.deviceCountOne': '1 ta qurilma',
+  'settings.newPasswordRequired': 'Yangi parolni kiriting.',
+  'settings.passwordMinLength': "Parol kamida {{min}} ta belgidan iborat bo'lishi kerak.",
+  'settings.renameDeviceNamed': '{{name}} ni qayta nomlash',
+  'settings.revokeDeviceNamed': '{{name}} ni bekor qilish',
+  'settings.twoFactorCodeRequired': 'Tasdiqlash kodingizni kiriting.',
+  'settings.twoFactorOpenAuthenticator': 'Autentifikator ilovasida ochish',
 }

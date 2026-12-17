@@ -36,6 +36,7 @@ export const BillingSection = defineComponent({
   props: {
     children: null,
     className: String,
+    dataMolId: String,
     /** Fallback plan label when the status endpoint is unavailable. */
     plan: {
       type: String,
@@ -76,28 +77,39 @@ export const BillingSection = defineComponent({
     })
 
     return (): VNodeChild =>
-      h('section', { class: props.className ? cm.cn(props.className) : undefined }, [
-        h('h3', { class: cm.cn(cm.sectionHeading, cm.sp('mb', 3)) }, [
-          t('settings.billing', undefined, { defaultValue: 'Billing' }),
-        ]),
-        h(Flex, { align: 'center', justify: 'between' }, () => [
-          h('span', { class: cm.textSize('sm') }, [
-            t('settings.plan', undefined, { defaultValue: 'Plan: ' }),
-            h('strong', [
-              livePlan.value ??
-                props.plan ??
-                t('settings.billing.freePlan', undefined, { defaultValue: 'Free' }),
-            ]),
+      h(
+        'section',
+        {
+          class: props.className ? cm.cn(props.className) : undefined,
+          'data-mol-id': props.dataMolId,
+        },
+        [
+          h('h3', { class: cm.cn(cm.sectionHeading, cm.sp('mb', 3)) }, [
+            t('settings.billing', undefined, { defaultValue: 'Billing' }),
           ]),
-          props.upgradeTo
-            ? h(
-                Button,
-                { variant: 'outline', size: 'sm', onClick: () => router.navigate(props.upgradeTo) },
-                () => [t('settings.upgrade', undefined, { defaultValue: 'Upgrade' })],
-              )
-            : null,
-        ]),
-        ...toChildArray(slots.default ? slots.default() : props.children),
-      ])
+          h(Flex, { align: 'center', justify: 'between' }, () => [
+            h('span', { class: cm.textSize('sm') }, [
+              t('settings.plan', undefined, { defaultValue: 'Plan: ' }),
+              h('strong', [
+                livePlan.value ??
+                  props.plan ??
+                  t('settings.billing.freePlan', undefined, { defaultValue: 'Free' }),
+              ]),
+            ]),
+            props.upgradeTo
+              ? h(
+                  Button,
+                  {
+                    variant: 'outline',
+                    size: 'sm',
+                    onClick: () => router.navigate(props.upgradeTo),
+                  },
+                  () => [t('settings.upgrade', undefined, { defaultValue: 'Upgrade' })],
+                )
+              : null,
+          ]),
+          ...toChildArray(slots.default ? slots.default() : props.children),
+        ],
+      )
   },
 })

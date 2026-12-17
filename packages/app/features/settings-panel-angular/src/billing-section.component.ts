@@ -36,8 +36,8 @@ import type { BillingSectionProps } from './types.js'
   selector: 'section[mol-settings-billing]',
   standalone: true,
   imports: [Button, Flex],
-  inputs: ['plan', { name: 'upgradeTo', required: true }, 'className'],
-  host: { '[class]': 'cm.cn(className)' },
+  inputs: ['plan', { name: 'upgradeTo', required: true }, 'className', 'dataMolId'],
+  host: { '[class]': 'cm.cn(className)', '[attr.data-mol-id]': 'dataMolId ?? null' },
   template: `<h3 [class]="cm.cn(cm.sectionHeading, cm.sp('mb', 3))">
       {{ t('settings.billing', undefined, { defaultValue: 'Billing' }) }}
     </h3>
@@ -61,6 +61,8 @@ export class BillingSection implements BillingSectionProps {
   upgradeTo!: string
   /** Additional classes on the section root. */
   className?: string
+  /** Optional `data-mol-id` attribute applied to the root section element. */
+  dataMolId?: string
 
   /** Reactive translation, read in the injection context. */
   protected readonly i18n = useTranslation()

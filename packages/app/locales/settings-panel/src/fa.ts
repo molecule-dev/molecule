@@ -66,4 +66,15 @@ export const fa: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'من این کدهای بازیابی را در جای امنی ذخیره کرده‌ام',
   'settings.twoFactorRecoveryAckRequired':
     'لطفاً قبل از بستن، تأیید کنید که کدهای بازیابی خود را ذخیره کرده‌اید.',
+  'settings.billing.featureNotIncluded': 'شامل نمی‌شود: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'لغو {{name}} را تأیید کنید',
+  'settings.currentPasswordRequired': 'رمز عبور فعلی خود را وارد کنید.',
+  'settings.deviceCount': '{{count}} دستگاه',
+  'settings.deviceCountOne': '۱ دستگاه',
+  'settings.newPasswordRequired': 'رمز عبور جدید را وارد کنید.',
+  'settings.passwordMinLength': 'رمز عبور باید حداقل {{min}} کاراکتر داشته باشد.',
+  'settings.renameDeviceNamed': 'تغییر نام {{name}}',
+  'settings.revokeDeviceNamed': 'لغو {{name}}',
+  'settings.twoFactorCodeRequired': 'کد احراز هویت خود را وارد کنید.',
+  'settings.twoFactorOpenAuthenticator': 'در برنامه تأییدکننده باز کنید',
 }

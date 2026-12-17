@@ -68,4 +68,15 @@ export const fi: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Olen tallentanut nämä palautuskoodit turvalliseen paikkaan',
   'settings.twoFactorRecoveryAckRequired':
     'Vahvista, että olet tallentanut palautuskoodisi ennen sulkemista.',
+  'settings.billing.featureNotIncluded': 'Ei sisälly: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Vahvista peruutus {{name}}',
+  'settings.currentPasswordRequired': 'Anna nykyinen salasanasi.',
+  'settings.deviceCount': '{{count}} laitetta',
+  'settings.deviceCountOne': '1 laite',
+  'settings.newPasswordRequired': 'Anna uusi salasana.',
+  'settings.passwordMinLength': 'Salasanan on oltava vähintään {{min}} merkkiä pitkä.',
+  'settings.renameDeviceNamed': 'Nimeä {{name}} uudelleen',
+  'settings.revokeDeviceNamed': 'Peruuta {{name}}',
+  'settings.twoFactorCodeRequired': 'Syötä todennuskoodisi.',
+  'settings.twoFactorOpenAuthenticator': 'Avaa todennussovelluksessa',
 }

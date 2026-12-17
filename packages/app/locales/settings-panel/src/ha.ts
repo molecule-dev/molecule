@@ -66,4 +66,15 @@ export const ha: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Na ajiye waɗannan lambobin dawo da su a wuri mai aminci',
   'settings.twoFactorRecoveryAckRequired':
     'Da fatan za a tabbatar da cewa kun adana lambobin dawo da ku kafin a rufe.',
+  'settings.billing.featureNotIncluded': 'Ba a haɗa ba: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Tabbatar da soke {{name}}',
+  'settings.currentPasswordRequired': 'Shigar da kalmar sirrinka ta yanzu.',
+  'settings.deviceCount': "na'urori {{count}}",
+  'settings.deviceCountOne': "Na'ura 1",
+  'settings.newPasswordRequired': 'Shigar da sabuwar kalmar sirri.',
+  'settings.passwordMinLength': 'Dole ne kalmar sirri ta kasance aƙalla haruffa {{min}}.',
+  'settings.renameDeviceNamed': 'Sake suna {{name}}',
+  'settings.revokeDeviceNamed': 'Soke {{name}}',
+  'settings.twoFactorCodeRequired': 'Shigar da lambar tantancewa.',
+  'settings.twoFactorOpenAuthenticator': 'Buɗe a cikin manhajar tantancewa',
 }

@@ -2718,7 +2718,18 @@
     "settings.saved": "Salvestatud",
     "settings.saving": "Salvestamine...",
     "settings.twoFactorRecoveryAck": "Olen need taastekoodid kindlasse kohta salvestanud",
-    "settings.twoFactorRecoveryAckRequired": "Enne sulgemist veenduge, et olete oma taastamiskoodid salvestanud."
+    "settings.twoFactorRecoveryAckRequired": "Enne sulgemist veenduge, et olete oma taastamiskoodid salvestanud.",
+    "settings.billing.featureNotIncluded": "Ei kuulu komplekti: {{feature}}",
+    "settings.confirmRevokeDeviceNamed": "Kinnitage tühistamine {{name}}",
+    "settings.currentPasswordRequired": "Sisestage oma praegune parool.",
+    "settings.deviceCount": "{{count}} seadet",
+    "settings.deviceCountOne": "1 seade",
+    "settings.newPasswordRequired": "Sisestage uus parool.",
+    "settings.passwordMinLength": "Parool peab olema vähemalt {{min}} tähemärki pikk.",
+    "settings.renameDeviceNamed": "Nimeta {{name}} ümber",
+    "settings.revokeDeviceNamed": "Tühista {{name}}",
+    "settings.twoFactorCodeRequired": "Sisestage oma autentimiskood.",
+    "settings.twoFactorOpenAuthenticator": "Ava autentimisrakenduses"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Pakkujat pole määratud. Kutsu `setProvider()` välja `ShareProvider` implementatsiooniga — Molecule ei paku selle jaoks pakkujat; implementeeri liides oma natiivses käituskeskkonnas ja seo see."

@@ -68,4 +68,15 @@ export const eu: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Berreskuratze-kode hauek leku seguru batean gorde ditut',
   'settings.twoFactorRecoveryAckRequired':
     'Mesedez, berretsi berreskuratze-kodeak gorde dituzula itxi aurretik.',
+  'settings.billing.featureNotIncluded': 'Ez dago barne: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Berretsi ezeztapena {{name}}',
+  'settings.currentPasswordRequired': 'Sartu zure uneko pasahitza.',
+  'settings.deviceCount': '{{count}} gailu',
+  'settings.deviceCountOne': 'Gailu 1',
+  'settings.newPasswordRequired': 'Sartu pasahitz berri bat.',
+  'settings.passwordMinLength': 'Pasahitzak gutxienez {{min}} karaktere izan behar ditu.',
+  'settings.renameDeviceNamed': 'Aldatu {{name}} izena',
+  'settings.revokeDeviceNamed': 'Ezeztatu {{name}}',
+  'settings.twoFactorCodeRequired': 'Sartu zure autentifikazio kodea.',
+  'settings.twoFactorOpenAuthenticator': 'Ireki autentifikazio aplikazioan',
 }

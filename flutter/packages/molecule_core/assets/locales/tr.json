@@ -2718,7 +2718,18 @@
     "settings.saved": "Kaydedildi",
     "settings.saving": "Tasarruf...",
     "settings.twoFactorRecoveryAck": "Bu kurtarma kodlarını güvenli bir yere kaydettim.",
-    "settings.twoFactorRecoveryAckRequired": "Lütfen kapatmadan önce kurtarma kodlarınızı kaydettiğinizden emin olun."
+    "settings.twoFactorRecoveryAckRequired": "Lütfen kapatmadan önce kurtarma kodlarınızı kaydettiğinizden emin olun.",
+    "settings.billing.featureNotIncluded": "Dahil değil: {{feature}}",
+    "settings.confirmRevokeDeviceNamed": "{{name}} i iptal etmeyi onaylayın",
+    "settings.currentPasswordRequired": "Mevcut şifrenizi girin.",
+    "settings.deviceCount": "{{count}} cihaz",
+    "settings.deviceCountOne": "1 cihaz",
+    "settings.newPasswordRequired": "Yeni bir parola girin.",
+    "settings.passwordMinLength": "Parola en az {{min}} karakter uzunluğunda olmalıdır.",
+    "settings.renameDeviceNamed": "{{name}} i yeniden adlandırın",
+    "settings.revokeDeviceNamed": "{{name}} i iptal et",
+    "settings.twoFactorCodeRequired": "Kimlik doğrulama kodunuzu girin.",
+    "settings.twoFactorOpenAuthenticator": "Kimlik doğrulama uygulamasında açın"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Sağlayıcı ayarlanmadı. `setProvider()` işlevini bir `ShareProvider` uygulamasıyla çağırın — Molecule bunun için herhangi bir sağlayıcı içermiyor; arayüzü yerel çalışma ortamınızda uygulayın ve bağlayın."

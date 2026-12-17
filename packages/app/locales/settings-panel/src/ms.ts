@@ -66,4 +66,15 @@ export const ms: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Saya telah menyimpan kod pemulihan ini di tempat yang selamat',
   'settings.twoFactorRecoveryAckRequired':
     'Sila sahkan bahawa anda telah menyimpan kod pemulihan anda sebelum menutup.',
+  'settings.billing.featureNotIncluded': 'Tidak termasuk: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Sahkan pembatalan {{name}}',
+  'settings.currentPasswordRequired': 'Masukkan kata laluan semasa anda.',
+  'settings.deviceCount': '{{count}} peranti',
+  'settings.deviceCountOne': '1 peranti',
+  'settings.newPasswordRequired': 'Masukkan kata laluan baharu.',
+  'settings.passwordMinLength': 'Kata laluan mestilah sekurang-kurangnya {{min}} aksara.',
+  'settings.renameDeviceNamed': 'Namakan semula {{name}}',
+  'settings.revokeDeviceNamed': 'Batalkan {{name}}',
+  'settings.twoFactorCodeRequired': 'Masukkan kod pengesahan anda.',
+  'settings.twoFactorOpenAuthenticator': 'Buka dalam aplikasi pengesah',
 }

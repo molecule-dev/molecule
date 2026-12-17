@@ -67,4 +67,15 @@ export const hr: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Spremio/la sam ove kodove za oporavak na sigurno mjesto',
   'settings.twoFactorRecoveryAckRequired':
     'Prije zatvaranja potvrdite da ste spremili svoje kodove za oporavak.',
+  'settings.billing.featureNotIncluded': 'Nije uključeno: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Potvrdi opoziv {{name}}',
+  'settings.currentPasswordRequired': 'Unesite svoju trenutnu lozinku.',
+  'settings.deviceCount': '{{count}} uređaja',
+  'settings.deviceCountOne': '1 uređaj',
+  'settings.newPasswordRequired': 'Unesite novu lozinku.',
+  'settings.passwordMinLength': 'Lozinka mora imati najmanje {{min}} znakova.',
+  'settings.renameDeviceNamed': 'Preimenuj {{name}}',
+  'settings.revokeDeviceNamed': 'Poništi {{name}}',
+  'settings.twoFactorCodeRequired': 'Unesite svoj autentifikacijski kod.',
+  'settings.twoFactorOpenAuthenticator': 'Otvori u aplikaciji za autentifikaciju',
 }

@@ -68,4 +68,15 @@ export const ro: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Am salvat aceste coduri de recuperare într-un loc sigur',
   'settings.twoFactorRecoveryAckRequired':
     'Vă rugăm să confirmați că ați salvat codurile de recuperare înainte de a închide.',
+  'settings.billing.featureNotIncluded': 'Nu este inclus: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Confirmați revocarea {{name}}',
+  'settings.currentPasswordRequired': 'Introduceți parola curentă.',
+  'settings.deviceCount': '{{count}} dispozitive',
+  'settings.deviceCountOne': '1 dispozitiv',
+  'settings.newPasswordRequired': 'Introduceți o parolă nouă.',
+  'settings.passwordMinLength': 'Parola trebuie să aibă cel puțin {{min}} caractere.',
+  'settings.renameDeviceNamed': 'Redenumiți {{name}}',
+  'settings.revokeDeviceNamed': 'Revocați {{name}}',
+  'settings.twoFactorCodeRequired': 'Introduceți codul dumneavoastră de autentificare.',
+  'settings.twoFactorOpenAuthenticator': 'Deschideți în aplicația de autentificare',
 }

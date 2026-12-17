@@ -68,4 +68,15 @@ export const ky: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Мен бул калыбына келтирүү коддорун коопсуз жерде сактап койдум',
   'settings.twoFactorRecoveryAckRequired':
     'Жабуудан мурун калыбына келтирүү коддоруңузду сактап койгонуңузду ырастаңыз.',
+  'settings.billing.featureNotIncluded': 'Кирбейт: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': '{{name}} жокко чыгарууну ырастоо',
+  'settings.currentPasswordRequired': 'Учурдагы сырсөзүңүздү киргизиңиз.',
+  'settings.deviceCount': '{{count}} түзмөктөр',
+  'settings.deviceCountOne': '1 түзмөк',
+  'settings.newPasswordRequired': 'Жаңы сырсөз киргизиңиз.',
+  'settings.passwordMinLength': 'Сырсөз кеминде {{min}} белгиден турушу керек.',
+  'settings.renameDeviceNamed': '{{name}} атын өзгөртүү',
+  'settings.revokeDeviceNamed': '{{name}} жокко чыгаруу',
+  'settings.twoFactorCodeRequired': 'Аутентификация кодуңузду киргизиңиз.',
+  'settings.twoFactorOpenAuthenticator': 'Аутентификатор колдонмосунда ачуу',
 }

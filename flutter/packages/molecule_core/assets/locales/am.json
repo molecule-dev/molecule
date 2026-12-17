@@ -2718,7 +2718,18 @@
     "settings.saved": "ተቀምጧል",
     "settings.saving": "በማስቀመጥ ላይ...",
     "settings.twoFactorRecoveryAck": "እነዚህን የመልሶ ማግኛ ኮዶች ደህንነቱ በተጠበቀ ቦታ አስቀምጫቸዋለሁ",
-    "settings.twoFactorRecoveryAckRequired": "ከመዝጋትዎ በፊት የመልሶ ማግኛ ኮዶችዎን እንዳስቀመጡ እባክዎ ያረጋግጡ።"
+    "settings.twoFactorRecoveryAckRequired": "ከመዝጋትዎ በፊት የመልሶ ማግኛ ኮዶችዎን እንዳስቀመጡ እባክዎ ያረጋግጡ።",
+    "settings.billing.featureNotIncluded": "አልተካተተም፦ {{feature}}",
+    "settings.confirmRevokeDeviceNamed": "{{name}} ን መሻር ያረጋግጡ",
+    "settings.currentPasswordRequired": "የአሁኑን የይለፍ ቃልዎን ያስገቡ።",
+    "settings.deviceCount": "{{count}} መሳሪያዎች",
+    "settings.deviceCountOne": "1 መሳሪያ",
+    "settings.newPasswordRequired": "አዲስ የይለፍ ቃል ያስገቡ።",
+    "settings.passwordMinLength": "የይለፍ ቃል ቢያንስ {{min}} ቁምፊዎች መሆን አለበት።",
+    "settings.renameDeviceNamed": "{{name}} ን እንደገና ይሰይሙ",
+    "settings.revokeDeviceNamed": "ሻር {{name}}",
+    "settings.twoFactorCodeRequired": "የማረጋገጫ ኮድዎን ያስገቡ።",
+    "settings.twoFactorOpenAuthenticator": "በአረጋጋጭ መተግበሪያ ውስጥ ክፈት"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: ምንም አቅራቢ አልተዘጋጀም። `setProvider()`ን በ`ShareProvider` ትግበራ ይጥሩ — Molecule ለዚህ አቅራቢ አያቀርብም፤ በመሣሪያዎ የአሂድ አካባቢ ላይ በይነገጹን ተግብረው ያገናኙት።"

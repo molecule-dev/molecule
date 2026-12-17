@@ -68,4 +68,15 @@ export const et: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Olen need taastekoodid kindlasse kohta salvestanud',
   'settings.twoFactorRecoveryAckRequired':
     'Enne sulgemist veenduge, et olete oma taastamiskoodid salvestanud.',
+  'settings.billing.featureNotIncluded': 'Ei kuulu komplekti: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Kinnitage tühistamine {{name}}',
+  'settings.currentPasswordRequired': 'Sisestage oma praegune parool.',
+  'settings.deviceCount': '{{count}} seadet',
+  'settings.deviceCountOne': '1 seade',
+  'settings.newPasswordRequired': 'Sisestage uus parool.',
+  'settings.passwordMinLength': 'Parool peab olema vähemalt {{min}} tähemärki pikk.',
+  'settings.renameDeviceNamed': 'Nimeta {{name}} ümber',
+  'settings.revokeDeviceNamed': 'Tühista {{name}}',
+  'settings.twoFactorCodeRequired': 'Sisestage oma autentimiskood.',
+  'settings.twoFactorOpenAuthenticator': 'Ava autentimisrakenduses',
 }

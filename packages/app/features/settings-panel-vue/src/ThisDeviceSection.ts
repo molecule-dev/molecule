@@ -25,7 +25,7 @@ import { toChildArray, useDevice, useTranslation } from '@molecule/app-vue'
  */
 export const ThisDeviceSection = defineComponent({
   name: 'ThisDeviceSection',
-  props: { children: null, className: String },
+  props: { children: null, className: String, dataMolId: String },
   setup(props, { slots }) {
     const cm = getClassMap()
     const { t, locale } = useTranslation()
@@ -47,28 +47,35 @@ export const ThisDeviceSection = defineComponent({
       ])
 
     return (): VNodeChild =>
-      h('section', { class: props.className ? cm.cn(props.className) : undefined }, [
-        h('h3', { class: cm.cn(cm.sectionHeading, cm.sp('mb', 3)) }, [
-          t('settings.thisDevice', undefined, { defaultValue: 'This Device' }),
-        ]),
-        h('dl', { class: cm.cn(cm.stack(1), cm.textSize('sm')) }, [
-          row(
-            t('settings.platform', undefined, { defaultValue: 'Platform' }),
-            deviceInfo.os.name || t('settings.unknown', undefined, { defaultValue: 'Unknown' }),
-          ),
-          row(
-            t('settings.browser', undefined, { defaultValue: 'Browser' }),
-            deviceInfo.browser.name ||
-              t('settings.unknown', undefined, { defaultValue: 'Unknown' }),
-          ),
-          row(
-            t('settings.network', undefined, { defaultValue: 'Network' }),
-            online.value
-              ? t('settings.online', undefined, { defaultValue: 'Online' })
-              : t('settings.offline', undefined, { defaultValue: 'Offline' }),
-          ),
-        ]),
-        ...toChildArray(slots.default ? slots.default() : props.children),
-      ])
+      h(
+        'section',
+        {
+          class: props.className ? cm.cn(props.className) : undefined,
+          'data-mol-id': props.dataMolId,
+        },
+        [
+          h('h3', { class: cm.cn(cm.sectionHeading, cm.sp('mb', 3)) }, [
+            t('settings.thisDevice', undefined, { defaultValue: 'This Device' }),
+          ]),
+          h('dl', { class: cm.cn(cm.stack(1), cm.textSize('sm')) }, [
+            row(
+              t('settings.platform', undefined, { defaultValue: 'Platform' }),
+              deviceInfo.os.name || t('settings.unknown', undefined, { defaultValue: 'Unknown' }),
+            ),
+            row(
+              t('settings.browser', undefined, { defaultValue: 'Browser' }),
+              deviceInfo.browser.name ||
+                t('settings.unknown', undefined, { defaultValue: 'Unknown' }),
+            ),
+            row(
+              t('settings.network', undefined, { defaultValue: 'Network' }),
+              online.value
+                ? t('settings.online', undefined, { defaultValue: 'Online' })
+                : t('settings.offline', undefined, { defaultValue: 'Offline' }),
+            ),
+          ]),
+          ...toChildArray(slots.default ? slots.default() : props.children),
+        ],
+      )
   },
 })

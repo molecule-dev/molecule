@@ -2721,7 +2721,18 @@
     "settings.saved": "Saglabāts",
     "settings.saving": "Saglabāšana...",
     "settings.twoFactorRecoveryAck": "Esmu saglabājis šos atkopšanas kodus drošā vietā.",
-    "settings.twoFactorRecoveryAckRequired": "Pirms aizvēršanas, lūdzu, pārliecinieties, vai esat saglabājis atkopšanas kodus."
+    "settings.twoFactorRecoveryAckRequired": "Pirms aizvēršanas, lūdzu, pārliecinieties, vai esat saglabājis atkopšanas kodus.",
+    "settings.billing.featureNotIncluded": "Nav iekļauts: {{feature}}",
+    "settings.confirmRevokeDeviceNamed": "Apstiprināt atcelšanu {{name}}",
+    "settings.currentPasswordRequired": "Ievadiet savu pašreizējo paroli.",
+    "settings.deviceCount": "{{count}} ierīces",
+    "settings.deviceCountOne": "1 ierīce",
+    "settings.newPasswordRequired": "Ievadiet jaunu paroli.",
+    "settings.passwordMinLength": "Parolei jābūt vismaz {{min}} rakstzīmes garai.",
+    "settings.renameDeviceNamed": "Pārdēvēt {{name}}",
+    "settings.revokeDeviceNamed": "Atsaukt {{name}}",
+    "settings.twoFactorCodeRequired": "Ievadiet savu autentifikācijas kodu.",
+    "settings.twoFactorOpenAuthenticator": "Atvērt autentifikatora lietotnē"
   },
   "@molecule/app-locales-share": {
     "share.error.noProvider": "`@molecule/app-share`: Nav iestatīts nodrošinātājs. Izsauciet `setProvider()` ar `ShareProvider` ieviešanu — Molecule nenodrošina tam nodrošinātāju; ieviesiet saskarni savā vietējā izpildlaikā un sasaistiet to."

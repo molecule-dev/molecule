@@ -66,4 +66,15 @@ export const sk: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Tieto kódy na obnovenie som si uložil na bezpečnom mieste.',
   'settings.twoFactorRecoveryAckRequired':
     'Pred zatvorením potvrďte, že ste si uložili kódy na obnovenie.',
+  'settings.billing.featureNotIncluded': 'Nie je zahrnuté: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Potvrdiť zrušenie {{name}}',
+  'settings.currentPasswordRequired': 'Zadajte svoje aktuálne heslo.',
+  'settings.deviceCount': '{{count}} zariadení',
+  'settings.deviceCountOne': '1 zariadenie',
+  'settings.newPasswordRequired': 'Zadajte nové heslo.',
+  'settings.passwordMinLength': 'Heslo musí mať aspoň {{min}} znakov.',
+  'settings.renameDeviceNamed': 'Premenovať {{name}}',
+  'settings.revokeDeviceNamed': 'Zrušiť {{name}}',
+  'settings.twoFactorCodeRequired': 'Zadajte svoj overovací kód.',
+  'settings.twoFactorOpenAuthenticator': 'Otvoriť v aplikácii overovania',
 }

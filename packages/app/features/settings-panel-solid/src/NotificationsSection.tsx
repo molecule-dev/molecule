@@ -39,6 +39,8 @@ export interface NotificationsSectionProps {
   hideWhenUnsupported?: boolean
   /** Receives the new enabled state after a successful push toggle. */
   onToggle?: (enabled: boolean) => void
+  /** Optional `data-mol-id` attribute applied to the root section element. */
+  dataMolId?: string
 }
 
 /**
@@ -194,7 +196,10 @@ export function NotificationsSection(props: NotificationsSectionProps = {}): JSX
 
   return (
     <Show when={!props.hideWhenUnsupported || browserSupportsPush()}>
-      <section class={props.className ? cm.cn(props.className) : undefined}>
+      <section
+        class={props.className ? cm.cn(props.className) : undefined}
+        data-mol-id={props.dataMolId}
+      >
         <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
           {t('settings.notifications', undefined, { defaultValue: 'Notifications' })}
         </h3>

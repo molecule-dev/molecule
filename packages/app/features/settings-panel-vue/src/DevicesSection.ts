@@ -35,6 +35,8 @@ export interface DevicesSectionProps {
   className?: string
   /** Optional `id` on the section heading, linked to `<section aria-labelledby>`. */
   headingId?: string
+  /** Optional `data-mol-id` attribute applied to the root section element. */
+  dataMolId?: string
   /** Optional caller-supplied device list (skips the built-in `GET /api/devices` fetch). */
   devices?: readonly Device[]
   /** Show a Rename action and built-in rename modal for each device. Defaults to `false` (auto-enabled when `onRename` is provided). */
@@ -92,6 +94,7 @@ export const DevicesSection = defineComponent({
     children: null,
     className: String,
     headingId: String,
+    dataMolId: String,
     devices: Array as PropType<readonly Device[]>,
     allowRename: Boolean,
     onRename: Function as PropType<DevicesSectionProps['onRename']>,
@@ -233,7 +236,16 @@ export const DevicesSection = defineComponent({
       const target = renamingDevice.value
       if (!target || renaming.value) return
       const nextName = renameValue.value.trim()
-      if (!nextName) return
+      if (!nextName) {
+        renameError.value = t(
+          'settings.fieldRequired',
+          {
+            field: t('settings.deviceName', undefined, { defaultValue: 'Device name' }),
+          },
+          { defaultValue: '{{field}} is required.' },
+        )
+        return
+      }
       if (nextName === target.name) {
         renamingDevice.value = null
         return
@@ -273,6 +285,7 @@ export const DevicesSection = defineComponent({
      */
     const trailing = (device: Device): VNodeChild => {
       if (props.renderRowIcon) return props.renderRowIcon(device)
+      const displayName = device.name || device.platform
       if (revokedDevices.value[device.id]) {
         return h(
           'span',
@@ -301,6 +314,11 @@ export const DevicesSection = defineComponent({
               color: 'error',
               size: 'sm',
               loading: revokingId.value === device.id,
+              'aria-label': t(
+                'settings.confirmRevokeDeviceNamed',
+                { name: displayName },
+                { defaultValue: 'Confirm revoke {{name}}' },
+              ),
               onClick: () => void revoke(device),
               'data-mol-id': 'device-revoke-confirm',
             },
@@ -315,6 +333,11 @@ export const DevicesSection = defineComponent({
             {
               variant: 'ghost',
               size: 'sm',
+              'aria-label': t(
+                'settings.renameDeviceNamed',
+                { name: displayName },
+                { defaultValue: 'Rename {{name}}' },
+              ),
               onClick: () => openRename(device),
               'data-mol-id': 'device-rename',
             },
@@ -326,6 +349,11 @@ export const DevicesSection = defineComponent({
                 {
                   variant: 'ghost',
                   size: 'sm',
+                  'aria-label': t(
+                    'settings.revokeDeviceNamed',
+                    { name: displayName },
+                    { defaultValue: 'Revoke {{name}}' },
+                  ),
                   onClick: () => (confirmingId.value = device.id),
                   'data-mol-id': 'device-revoke',
                 },
@@ -342,6 +370,11 @@ export const DevicesSection = defineComponent({
         {
           variant: 'ghost',
           size: 'sm',
+          'aria-label': t(
+            'settings.revokeDeviceNamed',
+            { name: displayName },
+            { defaultValue: 'Revoke {{name}}' },
+          ),
           onClick: () => (confirmingId.value = device.id),
           'data-mol-id': 'device-revoke',
         },
@@ -355,6 +388,7 @@ export const DevicesSection = defineComponent({
         {
           class: props.className ? cm.cn(props.className) : undefined,
           'aria-labelledby': props.headingId,
+          'data-mol-id': props.dataMolId,
         },
         [
           h(Flex, { align: 'center', gap: 'sm', className: cm.sp('mb', 3) }, () => [
@@ -368,7 +402,15 @@ export const DevicesSection = defineComponent({
                     class: cm.cn(cm.textSize('xs'), cm.textSubtle),
                     'data-mol-id': 'device-count',
                   },
-                  [String(listedDevices.value.length)],
+                  [
+                    listedDevices.value.length === 1
+                      ? t('settings.deviceCountOne', undefined, { defaultValue: '1 device' })
+                      : t(
+                          'settings.deviceCount',
+                          { count: listedDevices.value.length },
+                          { defaultValue: '{{count}} devices' },
+                        ),
+                  ],
                 )
               : null,
             loading.value ? h(Spinner, { size: 'xs' }) : null,
@@ -378,64 +420,74 @@ export const DevicesSection = defineComponent({
                 'ul',
                 { class: cm.stack(2) },
                 listedDevices.value.map((device) =>
-                  h('li', { key: device.id }, [
-                    h(
-                      Flex,
-                      {
-                        align: 'center',
-                        justify: 'between',
-                        className: cm.cn(cm.textSize('sm'), cm.sp('py', 1)),
-                      },
-                      () => [
-                        h('span', [
-                          device.name || device.platform,
-                          device.isCurrent
-                            ? h(
-                                'span',
-                                { class: cm.cn(cm.textSize('xs'), cm.textSubtle, cm.sp('ml', 2)) },
-                                [
-                                  t('settings.thisDevice', undefined, {
-                                    defaultValue: 'This Device',
-                                  }),
-                                ],
-                              )
-                            : null,
-                          props.showLastSeen && device.lastSeen
-                            ? h(
-                                'span',
-                                {
-                                  class: cm.cn(
-                                    cm.display('block'),
-                                    cm.textSize('xs'),
-                                    cm.textMuted,
-                                  ),
-                                },
-                                [device.lastSeen],
-                              )
-                            : null,
-                        ]),
-                        trailing(device),
-                      ],
-                    ),
-                    confirmingId.value === device.id
-                      ? h('p', { class: cm.cn(cm.textSize('xs'), cm.textMuted, cm.sp('mt', 1)) }, [
-                          t('settings.revokeDeviceWarning', undefined, {
-                            defaultValue:
-                              "This device's access will be revoked shortly. Sign it out?",
-                          }),
-                        ])
-                      : null,
-                    revokeErrors.value[device.id]
-                      ? h(
-                          'p',
-                          {
-                            role: 'alert',
-                            class: cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1)),
-                          },
-                          [revokeErrors.value[device.id]],
-                        )
-                      : null,
-                  ]),
+                  h(
+                    'li',
+                    { key: device.id, 'data-mol-id': 'device', 'data-device-id': device.id },
+                    [
+                      h(
+                        Flex,
+                        {
+                          align: 'center',
+                          justify: 'between',
+                          className: cm.cn(cm.textSize('sm'), cm.sp('py', 1)),
+                        },
+                        () => [
+                          h('span', [
+                            device.name || device.platform,
+                            device.isCurrent
+                              ? h(
+                                  'span',
+                                  {
+                                    class: cm.cn(cm.textSize('xs'), cm.textSubtle, cm.sp('ml', 2)),
+                                  },
+                                  [
+                                    t('settings.thisDevice', undefined, {
+                                      defaultValue: 'This Device',
+                                    }),
+                                  ],
+                                )
+                              : null,
+                            props.showLastSeen && device.lastSeen
+                              ? h(
+                                  'span',
+                                  {
+                                    class: cm.cn(
+                                      cm.display('block'),
+                                      cm.textSize('xs'),
+                                      cm.textMuted,
+                                    ),
+                                  },
+                                  [device.lastSeen],
+                                )
+                              : null,
+                          ]),
+                          trailing(device),
+                        ],
+                      ),
+                      confirmingId.value === device.id
+                        ? h(
+                            'p',
+                            { class: cm.cn(cm.textSize('xs'), cm.textMuted, cm.sp('mt', 1)) },
+                            [
+                              t('settings.revokeDeviceWarning', undefined, {
+                                defaultValue:
+                                  "This device's access will be revoked shortly. Sign it out?",
+                              }),
+                            ],
+                          )
+                        : null,
+                      revokeErrors.value[device.id]
+                        ? h(
+                            'p',
+                            {
+                              role: 'alert',
+                              class: cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1)),
+                            },
+                            [revokeErrors.value[device.id]],
+                          )
+                        : null,
+                    ],
+                  ),
                 ),
               )
             : !loading.value
@@ -468,7 +520,7 @@ export const DevicesSection = defineComponent({
                     renameError.value,
                   ])
                 : null,
-              h('form', { onSubmit: submitRename, class: cm.stack(4) }, [
+              h('form', { novalidate: true, onSubmit: submitRename, class: cm.stack(4) }, [
                 h('div', [
                   h(Input, {
                     id: 'rename-device-name',

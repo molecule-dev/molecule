@@ -11531,7 +11531,7 @@
     "@molecule/app-framework-conformance": {
       "group": "frameworks",
       "source": "packages/app/frameworks/conformance",
-      "sourceSha256": "a244c67336eee019bd17321dadd65f06da945b9a1e226c2a4cde7070f3b563ed",
+      "sourceSha256": "4fb9a622fe6654df2ac7e46a4475eb7b3b7a69ef3c8841ea6c7609a10d5dd00c",
       "version": "0.0.0",
       "status": "partial",
       "implementation": [
@@ -18557,7 +18557,7 @@
     "@molecule/app-locales-settings-panel": {
       "group": "locales",
       "source": "packages/app/locales/settings-panel",
-      "sourceSha256": "645c77055e45680793a516b95a03bf30b65c8aa5636427bca4cc1c40954d13a6",
+      "sourceSha256": "6283d2dad37dfa0b456f845762d7df1ab801749247866bcd57f10a98f2c3e9a1",
       "version": "1.4.0",
       "status": "partial",
       "implementation": [
@@ -26421,7 +26421,7 @@
     "@molecule/app-settings-panel-angular": {
       "group": "features",
       "source": "packages/app/features/settings-panel-angular",
-      "sourceSha256": "a7f02136e4d520969d668caa80f5ddb96d979d12cfd9b35ed00b88725583c479",
+      "sourceSha256": "b0259ba5da81587ee79c879d60fc116b7ab86b828ddb6ff072a2ff31b2ac9c07",
       "version": "4.2.0",
       "status": "partial",
       "implementation": [
@@ -26469,7 +26469,7 @@
     "@molecule/app-settings-panel-react": {
       "group": "features",
       "source": "packages/app/features/settings-panel-react",
-      "sourceSha256": "36d550d656d4e777369a835dd312b7db593de67d27c48d5a118377371baeb808",
+      "sourceSha256": "a72a228ddd719f017f77f0fa5f2409d4e6d929dbbe5bf42857a61769d4013b06",
       "version": "6.2.0",
       "status": "partial",
       "implementation": [
@@ -26517,7 +26517,7 @@
     "@molecule/app-settings-panel-solid": {
       "group": "features",
       "source": "packages/app/features/settings-panel-solid",
-      "sourceSha256": "4c643a131408b30484ee9ab215f3176286ff92df6c922747905e030c9e67a1fd",
+      "sourceSha256": "f3601b5eb717070eba659c743dd736f6835d2246ebac10ff381e0a5cbfe62ed5",
       "version": "3.2.0",
       "status": "partial",
       "implementation": [
@@ -26565,7 +26565,7 @@
     "@molecule/app-settings-panel-svelte": {
       "group": "features",
       "source": "packages/app/features/settings-panel-svelte",
-      "sourceSha256": "ad1c22ae53eb116aee41cf8626d45a4104745fd450a1f1df6b5c5a0ddf97bcd4",
+      "sourceSha256": "d32cd9a83296237bbea7722426b5875e6ae8edfc8488205086f5bc209e08c077",
       "version": "3.2.0",
       "status": "partial",
       "implementation": [
@@ -26613,7 +26613,7 @@
     "@molecule/app-settings-panel-vue": {
       "group": "features",
       "source": "packages/app/features/settings-panel-vue",
-      "sourceSha256": "6b595fcbced3d60e083bd7b7afb8c6a6ac82e76ec4a60894741717e9505502e6",
+      "sourceSha256": "86d037de94405790c80de002e82e3b826cebb8900108a772c6f2c51267d0523a",
       "version": "3.2.0",
       "status": "partial",
       "implementation": [

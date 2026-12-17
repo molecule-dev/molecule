@@ -21,7 +21,7 @@
 
   import type { BillingSectionProps } from './types.js'
 
-  const { plan, upgradeTo, children, className }: BillingSectionProps = $props()
+  const { plan, upgradeTo, dataMolId, children, className }: BillingSectionProps = $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
@@ -52,7 +52,7 @@
   })
 </script>
 
-<section class={cm.cn(className) || undefined}>
+<section class={cm.cn(className) || undefined} data-mol-id={dataMolId}>
   <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
     {t('settings.billing', undefined, { defaultValue: 'Billing' })}
   </h3>

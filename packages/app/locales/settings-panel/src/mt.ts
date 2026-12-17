@@ -68,4 +68,15 @@ export const mt: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': "Jiena salvajt dawn il-kodiċijiet ta' rkupru f'post sigur",
   'settings.twoFactorRecoveryAckRequired':
     "Jekk jogħġbok ikkonferma li salvajt il-kodiċijiet ta' rkupru tiegħek qabel ma tagħlaq.",
+  'settings.billing.featureNotIncluded': 'Mhux inkluż: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Ikkonferma r-revoka ta {{name}}',
+  'settings.currentPasswordRequired': 'Daħħal il-password attwali tiegħek.',
+  'settings.deviceCount': 'apparati {{count}}',
+  'settings.deviceCountOne': 'apparat wieħed',
+  'settings.newPasswordRequired': 'Daħħal password ġdida.',
+  'settings.passwordMinLength': 'Il-password trid tkun fiha mill-inqas {{min}} karattri.',
+  'settings.renameDeviceNamed': 'Ibdel l-isem ta {{name}}',
+  'settings.revokeDeviceNamed': 'Irrevoka {{name}}',
+  'settings.twoFactorCodeRequired': 'Daħħal il-kodiċi tal-awtentikazzjoni tiegħek.',
+  'settings.twoFactorOpenAuthenticator': 'Iftaħ fl-app tal-awtentikatur',
 }

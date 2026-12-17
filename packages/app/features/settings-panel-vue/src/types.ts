@@ -13,6 +13,8 @@ import type { PushToggleOutcome } from './NotificationsSection.js'
 import type { Tier, TierPrice, TiersUpgradeLayout } from './TiersUpgradeSection.js'
 
 interface SectionContentProps {
+  /** Optional `data-mol-id` attribute applied to the root section element. */
+  dataMolId?: string
   /** Content to render inside the section after its built-in content. */
   children?: VNodeChild
   /** Additional classes on the section root. */
@@ -97,14 +99,36 @@ export interface AuthSectionProps extends SectionContentProps {
   /**
    * Require the current password alongside the authenticator code on enable or
    * disable. The app's verify-two-factor endpoint must validate the password.
-   * Defaults to false.
+   * Defaults to false. Can be overridden per action with
+   * `requirePasswordForTwoFactorEnable` / `requirePasswordForTwoFactorDisable`.
    */
   requirePasswordForTwoFactor?: boolean
+  /**
+   * Require the current password alongside the authenticator code when enabling
+   * two-factor authentication. Defaults to `requirePasswordForTwoFactor`.
+   */
+  requirePasswordForTwoFactorEnable?: boolean
+  /**
+   * Require the current password alongside the authenticator code when disabling
+   * two-factor authentication. Defaults to `requirePasswordForTwoFactor`.
+   */
+  requirePasswordForTwoFactorDisable?: boolean
   /**
    * Require the current password before initiating two-factor setup
    * (`{ action: 'setup', password }`). Defaults to false.
    */
   requirePasswordForTwoFactorSetup?: boolean
+  /**
+   * Automatically submit the two-factor enable or disable form as soon as a
+   * 6-digit numeric code is entered (and the password is filled when required).
+   * Defaults to false.
+   */
+  autoSubmitTwoFactorCode?: boolean
+  /**
+   * Minimum length required for a new password in the Change Password modal.
+   * When set, shorter passwords fail inline before submitting.
+   */
+  minPasswordLength?: number
   /**
    * Require the user to check an acknowledgment checkbox before the
    * recovery-codes modal can be closed. Defaults to false.
@@ -220,10 +244,17 @@ export interface TiersUpgradeSectionProps extends SectionContentProps {
   isFree?: boolean
   /** Optional override indicating whether the current paid plan auto-renews (when `false`, `'cards'` layout offers Renew). */
   autoRenews?: boolean
-  /** Custom handler invoked when selecting a tier/price (replaces `POST /api/billing/checkout`). */
-  onSelectTier?: (tier: Tier, price: TierPrice) => void | Promise<void>
+  /**
+   * Custom handler invoked when selecting a tier/price (replaces `POST /api/billing/checkout`).
+   * Return `false` (for example after opening an external checkout page) to skip transient `doneLabel` feedback.
+   */
+  onSelectTier?: (tier: Tier, price: TierPrice) => void | boolean | Promise<void | boolean>
   /** Custom handler invoked when cancelling/downgrading (replaces `POST /api/billing/cancel`). */
-  onCancel?: () => void | Promise<void>
+  onCancel?: () => void | boolean | Promise<void | boolean>
+  /** Optional transient button label shown briefly after downgrading/cancelling when the tier omits `doneLabel`. */
+  cancelDoneLabel?: string
+  /** Duration in milliseconds to display `doneLabel` / `cancelDoneLabel` after a successful action. Defaults to `2500`. */
+  successFeedbackMs?: number
   /**
    * How the page leaves for the checkout URL the server returns. Defaults to a
    * full-page navigation (`openUrl` from `@molecule/app-utilities`).

@@ -68,4 +68,15 @@ export const sv: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Jag har sparat dessa återställningskoder på ett säkert ställe',
   'settings.twoFactorRecoveryAckRequired':
     'Bekräfta att du har sparat dina återställningskoder innan du stänger.',
+  'settings.billing.featureNotIncluded': 'Ingår ej: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Bekräfta återkallelse av {{name}}',
+  'settings.currentPasswordRequired': 'Ange ditt nuvarande lösenord.',
+  'settings.deviceCount': '{{count}} enheter',
+  'settings.deviceCountOne': '1 enhet',
+  'settings.newPasswordRequired': 'Ange ett nytt lösenord.',
+  'settings.passwordMinLength': 'Lösenordet måste vara minst {{min}} tecken långt.',
+  'settings.renameDeviceNamed': 'Byt namn på {{name}}',
+  'settings.revokeDeviceNamed': 'Återkalla {{name}}',
+  'settings.twoFactorCodeRequired': 'Ange din autentiseringskod.',
+  'settings.twoFactorOpenAuthenticator': 'Öppna i autentiseringsappen',
 }

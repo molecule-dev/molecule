@@ -67,4 +67,15 @@ export const da: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Jeg har gemt disse gendannelseskoder et sikkert sted',
   'settings.twoFactorRecoveryAckRequired':
     'Bekræft venligst, at du har gemt dine gendannelseskoder, inden du lukker.',
+  'settings.billing.featureNotIncluded': 'Ikke inkluderet: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Bekræft tilbagekaldelse af {{name}}',
+  'settings.currentPasswordRequired': 'Indtast din nuværende adgangskode.',
+  'settings.deviceCount': '{{count}} enheder',
+  'settings.deviceCountOne': '1 enhed',
+  'settings.newPasswordRequired': 'Indtast en ny adgangskode.',
+  'settings.passwordMinLength': 'Adgangskoden skal være mindst {{min}} tegn lang.',
+  'settings.renameDeviceNamed': 'Omdøb {{name}}',
+  'settings.revokeDeviceNamed': 'Tilbagekald {{name}}',
+  'settings.twoFactorCodeRequired': 'Indtast din godkendelseskode.',
+  'settings.twoFactorOpenAuthenticator': 'Åbn i godkendelsesappen',
 }

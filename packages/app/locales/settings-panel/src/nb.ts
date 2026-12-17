@@ -67,4 +67,15 @@ export const nb: Partial<SettingsPanelTranslations> = {
   'settings.twoFactorRecoveryAck': 'Jeg har lagret disse gjenopprettingskodene på et trygt sted',
   'settings.twoFactorRecoveryAckRequired':
     'Vennligst bekreft at du har lagret gjenopprettingskodene dine før du lukker.',
+  'settings.billing.featureNotIncluded': 'Ikke inkludert: {{feature}}',
+  'settings.confirmRevokeDeviceNamed': 'Bekreft tilbakekall av {{name}}',
+  'settings.currentPasswordRequired': 'Skriv inn ditt nåværende passord.',
+  'settings.deviceCount': '{{count}} enheter',
+  'settings.deviceCountOne': '1 enhet',
+  'settings.newPasswordRequired': 'Skriv inn et nytt passord.',
+  'settings.passwordMinLength': 'Passordet må være minst {{min}} tegn langt.',
+  'settings.renameDeviceNamed': 'Gi nytt navn til {{name}}',
+  'settings.revokeDeviceNamed': 'Tilbakekalling av {{name}}',
+  'settings.twoFactorCodeRequired': 'Skriv inn autentiseringskoden din.',
+  'settings.twoFactorOpenAuthenticator': 'Åpne i autentiseringsappen',
 }

@@ -11,6 +11,7 @@ import {
   effect,
   ElementRef,
   inject,
+  type OnDestroy,
   type OnInit,
   signal,
   untracked,
@@ -39,7 +40,13 @@ import type {
   TiersUpgradeSectionProps,
 } from './types.js'
 
-export type { Tier, TierPrice, TiersUpgradeContextValue, TiersUpgradeLayout } from './types.js'
+export type {
+  Tier,
+  TierFeature,
+  TierPrice,
+  TiersUpgradeContextValue,
+  TiersUpgradeLayout,
+} from './types.js'
 
 /**
  * Names the billing context `TiersUpgradeSection` publishes and projected
@@ -108,15 +115,24 @@ export function useTiersUpgrade(): TiersUpgradeContextValue {
   }
 }
 
+const EXCLUDED_FEATURE_PREFIX = `${String.fromCodePoint(0x2212)} `
+
+interface NormalizedTierFeature {
+  label: string
+  included: boolean
+}
+
 interface TierCardViewModel {
   tier: Tier
   isCurrent: boolean
   primaryPrice?: TierPrice
+  features: NormalizedTierFeature[]
   canRenew: boolean
   canDowngrade: boolean
   canPurchase: boolean
   showUnavailable: boolean
   loadingKey: string
+  doneLabel: string | null
 }
 
 /**
@@ -145,6 +161,7 @@ interface TierCardViewModel {
     'redirectToCheckout',
     'className',
     'headingId',
+    'dataMolId',
     'layout',
     'tiers',
     'currentPlanKey',
@@ -153,8 +170,14 @@ interface TierCardViewModel {
     'autoRenews',
     'onSelectTier',
     'onCancel',
+    'cancelDoneLabel',
+    'successFeedbackMs',
   ],
-  template: `<section [class]="cm.cn(className)" [attr.aria-labelledby]="headingId ?? null">
+  template: `<section
+      [class]="cm.cn(className)"
+      [attr.aria-labelledby]="headingId ?? null"
+      [attr.data-mol-id]="dataMolId ?? null"
+    >
       <h3 [attr.id]="headingId ?? null" [class]="cm.cn(cm.sectionHeading, cm.sp('mb', 3))">
         {{ t('settings.billing', undefined, { defaultValue: 'Billing' }) }}
       </h3>
@@ -185,7 +208,7 @@ interface TierCardViewModel {
               mol-confirm-button
               [variant]="'outline'"
               [size]="'sm'"
-              [onConfirm]="cancelSubscription"
+              [onConfirm]="confirmCancel"
               data-mol-id="billing-cancel-subscription"
             >
               <ng-container ngProjectAs="[slot=label]">{{
@@ -229,7 +252,10 @@ interface TierCardViewModel {
                   }
                 </div>
                 @if (card.primaryPrice?.priceLabel; as priceLabel) {
-                  <span [class]="cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'))">
+                  <span
+                    [attr.data-mol-id]="'tier-price-' + card.tier.planKey"
+                    [class]="cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'))"
+                  >
                     {{ priceLabel }}
                   </span>
                 }
@@ -239,27 +265,54 @@ interface TierCardViewModel {
                   {{ card.tier.description }}
                 </p>
               }
-              @if (card.tier.features && card.tier.features.length > 0) {
+              @if (card.features.length > 0) {
                 <ul [class]="cm.stack(1)">
-                  @for (feature of card.tier.features; track feature) {
-                    <li>
-                      <span [class]="cm.cn(cm.textSize('xs'), cm.textMuted)">{{ feature }}</span>
+                  @for (feature of card.features; track feature.label) {
+                    <li [attr.data-included]="feature.included ? 'true' : 'false'">
+                      <span
+                        [attr.aria-label]="
+                          feature.included
+                            ? null
+                            : t(
+                                'settings.billing.featureNotIncluded',
+                                { feature: feature.label },
+                                { defaultValue: 'Not included: {{feature}}' }
+                              )
+                        "
+                        [class]="
+                          cm.cn(cm.textSize('xs'), feature.included ? cm.textMuted : cm.textSubtle)
+                        "
+                        >{{ formatFeatureLabel(feature) }}</span
+                      >
                     </li>
                   }
                 </ul>
               }
               @if (card.tier.statusNote) {
-                <p [class]="cm.cn(cm.textSize('xs'), cm.textMuted)">
+                <p
+                  [attr.data-mol-id]="'tier-status-' + card.tier.planKey"
+                  [class]="cm.cn(cm.textSize('xs'), cm.textMuted)"
+                >
                   {{ card.tier.statusNote }}
                 </p>
               }
-              @if (card.canDowngrade) {
+              @if (card.doneLabel) {
+                <button
+                  mol-button
+                  [size]="'sm'"
+                  [fullWidth]="true"
+                  [disabled]="true"
+                  [data-mol-id]="'tier-action-' + card.tier.planKey"
+                >
+                  {{ card.doneLabel }}
+                </button>
+              } @else if (card.canDowngrade) {
                 <button
                   mol-button
                   [variant]="'outline'"
                   [size]="'sm'"
                   [fullWidth]="true"
-                  (click)="cancelSubscription()"
+                  (click)="cancelSubscription(card.tier)"
                   [data-mol-id]="'tier-action-' + card.tier.planKey"
                 >
                   {{
@@ -374,7 +427,7 @@ interface TierCardViewModel {
       </mol-modal>
     }`,
 })
-export class TiersUpgradeSection implements OnInit, TiersUpgradeSectionProps {
+export class TiersUpgradeSection implements OnInit, OnDestroy, TiersUpgradeSectionProps {
   /**
    * How the page leaves for the checkout URL the server returns. Defaults to
    * a full-page navigation (`openUrl`); an app passes its own opener (React's
@@ -385,12 +438,21 @@ export class TiersUpgradeSection implements OnInit, TiersUpgradeSectionProps {
   className?: string
   /** Optional `id` on the section heading, linked to `<section aria-labelledby>`. */
   headingId?: string
+  /** Optional `data-mol-id` attribute applied to the root section element. */
+  dataMolId?: string
   /** Presentation layout (`'summary'`, `'cards'`, or `'custom'`). Defaults to `'summary'`. */
   layout?: TiersUpgradeLayout = 'summary'
-  /** Custom handler invoked when selecting a tier/price (replaces `POST /api/billing/checkout`). */
-  onSelectTier?: (tier: Tier, price: TierPrice) => void | Promise<void>
+  /**
+   * Custom handler invoked when selecting a tier/price (replaces `POST /api/billing/checkout`).
+   * Return `false` (for example after opening an external checkout page) to skip transient `doneLabel` feedback.
+   */
+  onSelectTier?: (tier: Tier, price: TierPrice) => void | boolean | Promise<void | boolean>
   /** Custom handler invoked when cancelling/downgrading (replaces `POST /api/billing/cancel`). */
-  onCancel?: () => void | Promise<void>
+  onCancel?: () => void | boolean | Promise<void | boolean>
+  /** Optional transient button label shown briefly after downgrading/cancelling when the tier omits `doneLabel`. */
+  cancelDoneLabel?: string
+  /** Duration in milliseconds to display `doneLabel` / `cancelDoneLabel` after a successful action. Defaults to `2500`. */
+  successFeedbackMs?: number = 2500
 
   private readonly controlledTiers = signal<readonly Tier[] | undefined>(undefined)
   private readonly controlledPlanKey = signal<string | null | undefined>(undefined)
@@ -516,6 +578,9 @@ export class TiersUpgradeSection implements OnInit, TiersUpgradeSectionProps {
   protected readonly upgradeError = signal('')
   /** Why the last cancel failed, shown in the section. */
   protected readonly cancelError = signal('')
+  /** Transient completion label displayed briefly on a tier card action button. */
+  private readonly doneBanner = signal<{ planKey: string; label: string } | null>(null)
+  private doneTimer: ReturnType<typeof setTimeout> | null = null
 
   /** The bonded ClassMap (styling tokens resolve at render time). */
   protected readonly cm: UIClassMap = getClassMap()
@@ -557,6 +622,15 @@ export class TiersUpgradeSection implements OnInit, TiersUpgradeSectionProps {
   }
 
   /**
+   * Formats one normalized tier feature for display, prefixing excluded features with `− `.
+   * @param feature - Normalized tier feature entry.
+   * @returns Visible label text.
+   */
+  protected formatFeatureLabel(feature: NormalizedTierFeature): string {
+    return feature.included ? feature.label : `${EXCLUDED_FEATURE_PREFIX}${feature.label}`
+  }
+
+  /**
    * Builds the per-card action/state view models for `'cards'` layout.
    * @returns Card view models matching React's `layout="cards"` rules.
    */
@@ -564,28 +638,38 @@ export class TiersUpgradeSection implements OnInit, TiersUpgradeSectionProps {
     const planKey = this.effectivePlanKey()
     const isFree = this.effectiveIsFree()
     const autoRenews = this.effectiveAutoRenews()
+    const done = this.doneBanner()
     return this.effectiveTiers().map((tier) => {
       const isCurrent = planKey !== null && tier.planKey === planKey
       const primaryPrice = tier.prices[0]
       const isFreeTier = tier.planKey === 'free' || (tier.prices.length === 0 && !tier.unavailable)
-      const canRenew = isCurrent && !isFreeTier && !autoRenews && Boolean(primaryPrice)
+      const hasCheckout = Boolean(
+        !tier.unavailable && (primaryPrice?.stripePriceId || (primaryPrice && this.onSelectTier)),
+      )
+      const canRenew = isCurrent && !isFreeTier && !autoRenews && hasCheckout
       const canDowngrade = !isCurrent && isFreeTier && !isFree
-      const canPurchase =
-        !isCurrent &&
-        !isFreeTier &&
-        !tier.unavailable &&
-        Boolean(primaryPrice?.stripePriceId || (primaryPrice && this.onSelectTier))
-      const showUnavailable = !isCurrent && !isFreeTier && !canPurchase
+      const canPurchase = !isCurrent && !isFreeTier && hasCheckout
+      const showUnavailable =
+        (!isCurrent && !isFreeTier && !canPurchase) ||
+        (isCurrent && !isFreeTier && !autoRenews && !canRenew)
       const loadingKey = primaryPrice?.stripePriceId || tier.planKey
+      const doneLabel = done?.planKey === tier.planKey ? done.label : null
+      const features: NormalizedTierFeature[] = (tier.features ?? []).map((feature) =>
+        typeof feature === 'string'
+          ? { label: feature, included: true }
+          : { label: feature.label, included: feature.included !== false },
+      )
       return {
         tier,
         isCurrent,
         primaryPrice,
+        features,
         canRenew,
         canDowngrade,
         canPurchase,
         showUnavailable,
         loadingKey,
+        doneLabel,
       }
     })
   }
@@ -659,6 +743,29 @@ export class TiersUpgradeSection implements OnInit, TiersUpgradeSectionProps {
   /** Loads uncontrolled status/tiers once inputs are bound (React's mount effect). */
   ngOnInit(): void {
     this.load()
+  }
+
+  /** Clears any pending transient feedback timer when the component is destroyed. */
+  ngOnDestroy(): void {
+    if (this.doneTimer !== null) {
+      clearTimeout(this.doneTimer)
+      this.doneTimer = null
+    }
+  }
+
+  /**
+   * Shows a transient done label on one tier card's action button for `successFeedbackMs`.
+   * @param targetPlanKey - The tier's planKey.
+   * @param label - Transient button label to show, or undefined to skip.
+   */
+  private flashDone(targetPlanKey: string, label: string | undefined): void {
+    if (!label) return
+    if (this.doneTimer !== null) clearTimeout(this.doneTimer)
+    this.doneBanner.set({ planKey: targetPlanKey, label })
+    this.doneTimer = setTimeout(() => {
+      this.doneBanner.set(null)
+      this.doneTimer = null
+    }, this.successFeedbackMs ?? 2500)
   }
 
   /**
@@ -764,8 +871,9 @@ export class TiersUpgradeSection implements OnInit, TiersUpgradeSectionProps {
     this.upgradeLoading.set(stripePriceId || tier?.planKey || 'pending')
     try {
       if (this.onSelectTier && tier && price) {
-        await this.onSelectTier(tier, price)
+        const result = await this.onSelectTier(tier, price)
         this.showUpgrade.set(false)
+        if (result !== false) this.flashDone(tier.planKey, tier.doneLabel)
         this.load()
         return
       }
@@ -780,6 +888,7 @@ export class TiersUpgradeSection implements OnInit, TiersUpgradeSectionProps {
       }
       if (data?.updated) {
         this.showUpgrade.set(false)
+        if (tier) this.flashDone(tier.planKey, tier.doneLabel)
         this.load()
         return
       }
@@ -800,17 +909,25 @@ export class TiersUpgradeSection implements OnInit, TiersUpgradeSectionProps {
     }
   }
 
+  /** Zero-argument cancel callback for the summary layout's confirm button. */
+  protected readonly confirmCancel = (): Promise<void> => this.cancelSubscription()
+
   /**
    * Cancels the subscription (React's `handleCancelSubscription`); a failure
    * shows the server's message and keeps the plan.
+   * @param targetTier - Optional card tier whose transient done label should flash on success.
    */
-  protected cancelSubscription = async (): Promise<void> => {
+  protected cancelSubscription = async (targetTier?: Tier): Promise<void> => {
     this.cancelError.set('')
     try {
+      let outcome: void | boolean = undefined
       if (this.onCancel) {
-        await this.onCancel()
+        outcome = await this.onCancel()
       } else {
         await this.http.post('/api/billing/cancel', {})
+      }
+      if (outcome !== false && targetTier) {
+        this.flashDone(targetTier.planKey, targetTier.doneLabel ?? this.cancelDoneLabel)
       }
       // The server decides what the plan is now (a provider may cancel at period end).
       this.load()
