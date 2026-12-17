@@ -52,7 +52,7 @@
     "@molecule/app-react": "5.0.4",
     "@molecule/app-ui": "1.22.0",
     "@molecule/app-ui-react": "4.17.0",
-    "@testing-library/react": "16.3.2",
+    "@testing-library/react": "16.3.3",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
     "jsdom": "31.0.1",
