@@ -321,6 +321,31 @@ describe('settings panel extensibility', () => {
     expect(changePassword).not.toHaveBeenCalled()
   })
 
+  it('AuthSection sends 2FA password changes to PATCH /api/users/:id/password when onChangePassword is omitted', async () => {
+    http.patch.mockResolvedValue({ data: { success: true } })
+
+    mount(() => (
+      <AuthSection twoFactorEnabled={true} requireTwoFactorOnPasswordChange="when-enabled" />
+    ))
+
+    findButton('Change password').click()
+    const pwDialog = getDialog()
+    typeValue(findInputByLabel('Current Password', pwDialog), 'old-pw')
+    const newPw = findInputByLabel('New Password', pwDialog)
+    typeValue(newPw, 'new-pw-1234')
+    typeValue(findInputByLabel('Authentication code', pwDialog), '654321')
+    submitForm(newPw)
+
+    await vi.waitFor(() =>
+      expect(http.patch).toHaveBeenCalledExactlyOnceWith('/api/users/user-1/password', {
+        currentPassword: 'old-pw',
+        newPassword: 'new-pw-1234',
+        twoFactorCode: '654321',
+      }),
+    )
+    expect(http.post).not.toHaveBeenCalled()
+  })
+
   it('AccountSection supports configurable fields with built-in sensitive-field re-auth modal and custom onReauth', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined)
     const fields = [

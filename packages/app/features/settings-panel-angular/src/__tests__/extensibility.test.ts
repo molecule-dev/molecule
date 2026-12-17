@@ -371,6 +371,36 @@ describe('settings panel extensibility', () => {
     expect(seams.changePassword).not.toHaveBeenCalled()
   })
 
+  it('AuthSection sends 2FA password changes to PATCH /api/users/:id/password when onChangePassword is omitted', async () => {
+    seams.http.patch.mockResolvedValue({ data: { success: true } })
+
+    const { flush } = await mount(
+      `
+      <mol-auth-section
+        [twoFactorEnabled]="true"
+        requireTwoFactorOnPasswordChange="when-enabled"
+      ></mol-auth-section>
+      `,
+    )
+
+    buttonByText('Change password').click()
+    await flush()
+    const pwDialog = find('[role="dialog"]')
+    fill(inputByLabel('Current Password', pwDialog), 'old-pw')
+    const newPw = inputByLabel('New Password', pwDialog)
+    fill(newPw, 'new-pw-1234')
+    fill(inputByLabel('Authentication code', pwDialog), '654321')
+    submitForm(newPw.closest('form') as HTMLFormElement)
+    await flush()
+
+    expect(seams.http.patch).toHaveBeenCalledExactlyOnceWith('/api/users/user-1/password', {
+      currentPassword: 'old-pw',
+      newPassword: 'new-pw-1234',
+      twoFactorCode: '654321',
+    })
+    expect(seams.http.post).not.toHaveBeenCalled()
+  })
+
   it('AccountSection supports configurable fields with built-in sensitive-field re-auth modal and custom onReauth', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined)
     const fields = [

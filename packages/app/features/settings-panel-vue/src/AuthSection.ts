@@ -345,7 +345,7 @@ export const AuthSection = defineComponent({
     }
 
     /**
-     * Submits the change-password form; uses `onChangePassword` or `/api/auth/password/change`
+     * Submits the change-password form; uses `onChangePassword` or `PATCH /api/users/:id/password`
      * when a custom handler or 2FA code is required, otherwise delegates to `useChangePassword()`.
      *
      * @param event - The native form submit event.
@@ -356,6 +356,8 @@ export const AuthSection = defineComponent({
       if (needsTwoFactorOnPasswordChange.value && !code) return
       if (props.onChangePassword || needsTwoFactorOnPasswordChange.value) {
         if (pwPending.value) return
+        const userId = user.value?.id
+        if (!props.onChangePassword && !userId) return
         pwError.value = ''
         pwPending.value = true
         try {
@@ -366,7 +368,7 @@ export const AuthSection = defineComponent({
               ...(needsTwoFactorOnPasswordChange.value ? { twoFactorCode: code } : {}),
             })
           } else {
-            await http.post('/api/auth/password/change', {
+            await http.patch(`/api/users/${userId}/password`, {
               currentPassword: currentPassword.value,
               newPassword: newPassword.value,
               twoFactorCode: code,

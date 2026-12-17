@@ -242,6 +242,7 @@
     if (needsTwoFactorOnPasswordChange && !code) return
     if (onChangePassword || needsTwoFactorOnPasswordChange) {
       if (pwPending) return
+      if (!onChangePassword && !userId) return
       pwError = ''
       pwPending = true
       try {
@@ -252,7 +253,7 @@
             ...(needsTwoFactorOnPasswordChange ? { twoFactorCode: code } : {}),
           })
         } else {
-          await http.post('/api/auth/password/change', {
+          await http.patch(`/api/users/${userId}/password`, {
             currentPassword,
             newPassword,
             twoFactorCode: code,

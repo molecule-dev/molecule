@@ -843,6 +843,8 @@ export class AuthSection implements OnInit, AuthSectionProps {
     if (needsCode && !code) return
     if (this.onChangePassword || needsCode) {
       if (this.pwPending()) return
+      const userId = this.auth.user()?.id
+      if (!this.onChangePassword && !userId) return
       this.pwCustomError.set('')
       this.pwPending.set(true)
       try {
@@ -853,7 +855,7 @@ export class AuthSection implements OnInit, AuthSectionProps {
             ...(needsCode ? { twoFactorCode: code } : {}),
           })
         } else {
-          await this.http.post('/api/auth/password/change', {
+          await this.http.patch(`/api/users/${userId}/password`, {
             currentPassword: this.currentPassword(),
             newPassword: this.newPassword(),
             twoFactorCode: code,

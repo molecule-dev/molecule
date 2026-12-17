@@ -335,6 +335,32 @@ describe('settings panel extensibility', () => {
     expect(changePassword).not.toHaveBeenCalled()
   })
 
+  it('AuthSection sends 2FA password changes to PATCH /api/users/:id/password when onChangePassword is omitted', async () => {
+    http.patch.mockResolvedValue({ data: { success: true } })
+
+    render(AuthSection, {
+      twoFactorEnabled: true,
+      requireTwoFactorOnPasswordChange: 'when-enabled',
+    })
+
+    clickEl(getButton(document, 'Change password'))
+    const pwDialog = getDialog()
+    typeValue(getByLabel(pwDialog, 'Current Password'), 'old-pw')
+    const newPwInput = getByLabel(pwDialog, 'New Password')
+    typeValue(newPwInput, 'new-pw-1234')
+    typeValue(getByLabel(pwDialog, 'Authentication code'), '654321')
+    submitForm(newPwInput.closest('form')!)
+
+    await waitFor(() =>
+      expect(http.patch).toHaveBeenCalledExactlyOnceWith('/api/users/user-1/password', {
+        currentPassword: 'old-pw',
+        newPassword: 'new-pw-1234',
+        twoFactorCode: '654321',
+      }),
+    )
+    expect(http.post).not.toHaveBeenCalled()
+  })
+
   it('AuthSection supports controlled twoFactorEnabled and custom 2FA handlers', async () => {
     const onTwoFactorSetup = vi.fn().mockResolvedValue({ secret: 'CUSTOM-SECRET' })
     const onTwoFactorEnable = vi.fn().mockResolvedValue({ recoveryCodes: ['CODE-A'] })

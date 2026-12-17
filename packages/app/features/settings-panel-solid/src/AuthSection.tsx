@@ -337,6 +337,8 @@ export function AuthSection(props: AuthSectionProps = {}): JSX.Element {
     if (needsTwoFactorOnPasswordChange() && !code) return
     if (props.onChangePassword || needsTwoFactorOnPasswordChange()) {
       if (pwPending()) return
+      const id = userId()
+      if (!props.onChangePassword && !id) return
       setPwError('')
       setPwPending(true)
       try {
@@ -347,7 +349,7 @@ export function AuthSection(props: AuthSectionProps = {}): JSX.Element {
             ...(needsTwoFactorOnPasswordChange() ? { twoFactorCode: code } : {}),
           })
         } else {
-          await http.post('/api/auth/password/change', {
+          await http.patch(`/api/users/${id}/password`, {
             currentPassword: currentPassword(),
             newPassword: newPassword(),
             twoFactorCode: code,

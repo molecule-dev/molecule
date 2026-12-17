@@ -320,6 +320,7 @@ export function AuthSection({
     if (needsTwoFactorOnPasswordChange && !code) return
     if (onChangePassword || needsTwoFactorOnPasswordChange) {
       if (pwPending) return
+      if (!onChangePassword && !userId) return
       setPwError('')
       setPwPending(true)
       try {
@@ -330,7 +331,7 @@ export function AuthSection({
             ...(needsTwoFactorOnPasswordChange ? { twoFactorCode: code } : {}),
           })
         } else {
-          await http.post('/api/auth/password/change', {
+          await http.patch(`/api/users/${userId}/password`, {
             currentPassword,
             newPassword,
             twoFactorCode: code,
