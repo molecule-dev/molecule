@@ -83,18 +83,24 @@ const ADVERSARIAL: ReadonlyArray<[string, string]> = [
 ]
 
 describe('linear time on hostile input', () => {
-  it.each(ADVERSARIAL)('%s: parse, extractHandles and render stay within budget', (_name, text) => {
-    for (const run of [
-      (): unknown => parse(text),
-      (): unknown => extractHandles(text),
-      (): unknown => render(text, { urlTemplate: (m) => `/u/${encodeURIComponent(m.handle)}` }),
-      (): unknown => render(text, { format: 'markdown', urlTemplate: () => '/u' }),
-    ]) {
-      const started = performance.now()
-      run()
-      expect(performance.now() - started).toBeLessThan(BUDGET_MS)
-    }
-  })
+  it.each(ADVERSARIAL)(
+    '%s: parse, extractHandles and render stay within budget',
+    // Each case runs four full 1 MB passes (parse, extractHandles, HTML render, markdown render),
+    // each budgeted at BUDGET_MS (3 s), so the enclosing test limit needs > 4 × BUDGET_MS headroom.
+    { timeout: 15_000 },
+    (_name, text) => {
+      for (const run of [
+        (): unknown => parse(text),
+        (): unknown => extractHandles(text),
+        (): unknown => render(text, { urlTemplate: (m) => `/u/${encodeURIComponent(m.handle)}` }),
+        (): unknown => render(text, { format: 'markdown', urlTemplate: () => '/u' }),
+      ]) {
+        const started = performance.now()
+        run()
+        expect(performance.now() - started).toBeLessThan(BUDGET_MS)
+      }
+    },
+  )
 
   /**
    * A flat budget misses a mildly quadratic scan (an unbounded `indexOf` per
@@ -108,21 +114,26 @@ describe('linear time on hostile input', () => {
     ['many code spans', (size) => '`x` @a '.repeat(size / 8)],
     ['many structured mentions', (size) => '@[A b](u_1) '.repeat(size / 12)],
     ['many emails and handles', (size) => 'a@b.c @d '.repeat(size / 9)],
-  ])('%s: time grows linearly with the input', (_name, build) => {
-    const best = (text: string): number => {
-      let fastest = Infinity
-      for (let i = 0; i < 3; i++) {
-        const started = performance.now()
-        parse(text)
-        render(text, { urlTemplate: () => '/u' })
-        fastest = Math.min(fastest, performance.now() - started)
+  ])(
+    '%s: time grows linearly with the input',
+    // Best-of-3 across 250 KB and 1 MB inputs runs six parse+render passes per case.
+    { timeout: 15_000 },
+    (_name, build) => {
+      const best = (text: string): number => {
+        let fastest = Infinity
+        for (let i = 0; i < 3; i++) {
+          const started = performance.now()
+          parse(text)
+          render(text, { urlTemplate: () => '/u' })
+          fastest = Math.min(fastest, performance.now() - started)
+        }
+        return fastest
       }
-      return fastest
-    }
-    const small = best(build(250_000))
-    const large = best(build(1_000_000))
-    expect(large).toBeLessThan(small * 8 + 25)
-  })
+      const small = best(build(250_000))
+      const large = best(build(1_000_000))
+      expect(large).toBeLessThan(small * 8 + 25)
+    },
+  )
 
   it('finds every mention in a megabyte of them', () => {
     const text = fill(' @a')
