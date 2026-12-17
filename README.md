@@ -1,6 +1,6 @@
 # molecule
 
-1,900+ free, open-source building blocks across 150+ categories for almost any web, mobile, or backend app.
+2,100+ free, open-source building blocks across 180+ categories for almost any web, mobile, or backend app.
 
 Drop polished features and infrastructure into your existing app in minutes, or build a fresh one from scratch. Every piece is swappable, so changing tools or providers later never means rewriting your app.
 
@@ -24,7 +24,7 @@ Drop polished features and infrastructure into your existing app in minutes, or 
 
 **Covers the full stack**
 
-- 1,900+ tested packages across 150+ categories, growing daily.
+- 2,100+ tested packages across 180+ categories, growing daily.
 - Backend infrastructure, APIs, rich UI features, native mobile tools, translations in dozens of languages, testing, and CI/CD.
 
 **Faster and cheaper with AI**
@@ -65,7 +65,7 @@ Prefer building in the browser? Open [molecule.dev](https://www.molecule.dev). (
 
 ## What's Included
 
-A sample of the 1,900+ packages across 150+ categories, growing daily ([browse full catalog](https://www.molecule.dev/packages)):
+A sample of the 2,100+ packages across 180+ categories, growing daily ([browse full catalog](https://www.molecule.dev/packages)):
 
 | Backend (`@molecule/api-*`) | Examples                                                                   |
 | --------------------------- | -------------------------------------------------------------------------- |
@@ -173,7 +173,7 @@ Your app only calls the core (`findMany`, `create`, `updateById`). Swap the bond
 
 ### Today
 
-- 1,900+ packages across 150+ categories, with 12 backend stacks (TypeScript Express, Hono on Node.js/Bun/Deno/Cloudflare Workers, Fastify, NestJS, Python FastAPI, Go, Rust Axum, Ruby on Rails, Java Spring Boot, Elixir Phoenix, PHP Laravel, and C# ASP.NET Core) and Tauri v2 desktop on `main`.
+- 2,100+ packages across 180+ categories, with 12 backend stacks (TypeScript Express, Hono on Node.js/Bun/Deno/Cloudflare Workers, Fastify, NestJS, Python FastAPI, Go, Rust Axum, Ruby on Rails, Java Spring Boot, Elixir Phoenix, PHP Laravel, and C# ASP.NET Core) and Tauri v2 desktop on `main`.
 - 13 web, SSR, and native frontend stacks (React, Vue, Svelte, Solid, Angular, React Native, Next.js, Astro, SvelteKit, Nuxt, SwiftUI, Flutter, and Kotlin Compose Multiplatform), CLI + MCP server, source-generated docs, and [molecule.dev](https://www.molecule.dev).
 
 ### Multi-runtime parity
@@ -194,7 +194,7 @@ Agents work around the clock to guarantee exact parity across every stack for in
 Fits almost any web, mobile, desktop, or API project (12 backend stacks across TypeScript, Python, Go, Rust, Ruby, Java, Elixir, PHP, and C#, Tauri v2 desktop, and 13 web/SSR/native frontend stacks on `main`, with agents working around the clock for exact parity and instant swappability across every stack). Use `@molecule/*` packages via the `molecule` MCP server or `mlcl` CLI instead of hand-writing integrations.
 
 - Strict abstract core types with docs generated from `src/index.ts` JSDoc.
-- Uniform bond, `UIClassMap`, and `t()` conventions across all 1,900+ packages.
+- Uniform bond, `UIClassMap`, and `t()` conventions across all 2,100+ packages.
 - Always call `@molecule/api-*` and `@molecule/app-*` cores directly, never vendor SDKs.
 - `add --inject` wires providers in `src/bonds/` without changing existing routers, entry points, or tests.
 
