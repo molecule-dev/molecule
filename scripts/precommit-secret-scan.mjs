@@ -29,6 +29,24 @@ const RULES = [
   ['GitLab PAT', /\bglpat-[A-Za-z0-9_-]{20}\b/],
   ['Slack token', /\bxox[baprs]-[0-9A-Za-z-]{10,}/],
   ['Google API key', /\bAIza[0-9A-Za-z_-]{35}\b/],
+  ['Google OAuth client secret', /\bGOCSPX-[A-Za-z0-9_-]{20,}\b/],
+  ['SendGrid API key', /\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}\b/],
+  // Vendor tokens flagged by GitHub Push Protection (GH013). Catching them here
+  // stops a synthetic fixture or pasted key at commit time instead of blocking push.
+  [
+    'HubSpot private app token',
+    /\bpat-(?:na1|eu1|ap1)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i,
+  ],
+  ['Shopify token', /\bshp(?:at|ss|ca|pa)_[0-9a-fA-F]{32,}\b/],
+  ['Mailchimp API key', /\b[0-9a-f]{32}-us[0-9]{1,2}\b/i],
+  ['Intercom access token', /\bdG9r:[0-9a-f_]{20,}/],
+  ['Linear API or webhook key', /\blin_(?:api|wh)_[A-Za-z0-9]{20,}\b/],
+  ['Atlassian API token', /\bATATT3x[A-Za-z0-9_\-=]{20,}/],
+  ['Inngest signing key', /\bsignkey-(?:prod|test)-[0-9a-f]{32,}\b/i],
+  ['Klaviyo private API key', /\bpk_[0-9a-f]{34}\b/i],
+  ['WooCommerce consumer key or secret', /\bc[ks]_[0-9a-f]{40}\b/i],
+  ['Cal.com API key', /\bcal_(?:live|test)_[0-9a-f]{32}\b/i],
+  ['Notion integration token', /\bntn_[A-Za-z0-9]{20,}\b/],
   ['Stripe live key', /\b[sr]k_live_[0-9a-zA-Z]{16,}/],
   // Stripe webhook signing secret. Real ones are `whsec_` + 24+ alphanumeric
   // chars. `_` is deliberately NOT in the class: every `whsec_` already
