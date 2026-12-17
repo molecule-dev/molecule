@@ -1,5 +1,11 @@
 # @molecule/api-resource-ai-models
 
+## 1.28.1
+
+### Patch Changes
+
+- Default deepseek-flash, deepseek-v4-pro, qwen4-35b-a3b, and glm-5.3-flash to the US processing region while keeping China selectable.
+
 ## 1.28.0
 
 ### Minor Changes
