@@ -1,5 +1,11 @@
 # @molecule/api-code-sandbox-flyio-sprites
 
+## 1.1.1
+
+### Patch Changes
+
+- Stage shell commands and creation env scripts exceeding Fly Sprites 2's 8 KiB per-argument limit through `/fs/write` before execution.
+
 ## 1.1.0
 
 ### Minor Changes
