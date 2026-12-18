@@ -2187,7 +2187,7 @@
     "@molecule/api-billing-routes": {
       "group": "middleware",
       "source": "packages/api/middleware/billing-routes",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "sourceSha256": "dcb0ac979818b70bf0e03ce8873ed64e540bab0afa9ec71191cd85052c2c6689",
       "dependencies": [
         "@molecule/api-bond",
@@ -8090,7 +8090,7 @@
     "@molecule/api-phone-verification": {
       "group": "core",
       "source": "packages/api/core/phone-verification",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "sourceSha256": "10365297e72dd98fb4af3841f4da0d99a59512b0779fc640bdf69ec387318560",
       "dependencies": ["@molecule/api-bond"],
       "status": "unported"
@@ -8098,7 +8098,7 @@
     "@molecule/api-phone-verification-sms": {
       "group": "bonds",
       "source": "packages/api/bonds/phone-verification/sms",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "sourceSha256": "47a2caff64364274ce94efe0709670e63a0507a7e7f3199f3cbd6088b2431411",
       "dependencies": [
         "@molecule/api-analytics",
@@ -9263,7 +9263,7 @@
     "@molecule/api-resource-device": {
       "group": "resources",
       "source": "packages/api/resources/device",
-      "version": "1.6.0",
+      "version": "1.7.0",
       "sourceSha256": "8a640627f6881929d16b21e99c753a8fc11d86bb1b4e38d9fc0b6e5403de0f03",
       "dependencies": [
         "@molecule/api-bond",
@@ -9979,7 +9979,7 @@
     "@molecule/api-resource-user": {
       "group": "resources",
       "source": "packages/api/resources/user",
-      "version": "1.14.0",
+      "version": "1.15.0",
       "sourceSha256": "7162f15b18b18a55f6aa252d875e81589cbfc910aa88a81f07ccee82261e5ebc",
       "dependencies": [
         "@molecule/api-bond",

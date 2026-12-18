@@ -2960,8 +2960,8 @@
   "@molecule/api-phone-verification-sms": {
     "group": "bonds",
     "source": "packages/api/bonds/phone-verification/sms",
-    "version": "1.0.0",
-    "sha256": "90fdf666f76527fc73fa10085b40a81f49bcdfbee8748b5fbfc561b3a06f027b",
+    "version": "1.1.0",
+    "sha256": "8919221a0b779f849eed3daf74ef4713611f0f2e1e90ea248d52a4e824727326",
     "dependencies": [
       "@molecule/api-analytics",
       "@molecule/api-bond",
@@ -4784,8 +4784,8 @@
   "@molecule/api-phone-verification": {
     "group": "core",
     "source": "packages/api/core/phone-verification",
-    "version": "1.0.0",
-    "sha256": "c95ce48d384481eee96e0ab8d842e1e5b2e15e02b6d3009dd897ab0be5c0216e",
+    "version": "1.1.0",
+    "sha256": "0eafca847a4a619eb9aa91d24f36098737a46ba60f05a51bd1e943d3276f2286",
     "dependencies": ["@molecule/api-bond"],
     "status": "unported"
   },
@@ -5125,7 +5125,7 @@
     "group": "infrastructure",
     "source": "packages/api/infrastructure/bonds-default-express",
     "version": "1.3.2",
-    "sha256": "2379a81155f84b849dd732510faef2bfadeb4a6765c2c277eec8123716f138d2",
+    "sha256": "0008e7d4802cebc94c6b9fb999998c96bcf15e34cf72eed085f3a2516d1a4116",
     "dependencies": [
       "@molecule/api-ai",
       "@molecule/api-ai-anthropic",
@@ -5232,7 +5232,7 @@
     "group": "infrastructure",
     "source": "packages/api/infrastructure/bonds-default-fastify",
     "version": "1.1.0",
-    "sha256": "13eacc08aac59802bf92c8d276f1c0a0b00514f2e724b40fb863be80980f47cf",
+    "sha256": "affc73c2a2e9bd1773c4c7043e5850af2bf7c2264d2b181b0674e4b6c4b99913",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-config",
@@ -5264,7 +5264,7 @@
     "group": "infrastructure",
     "source": "packages/api/infrastructure/bonds-default-hono",
     "version": "1.0.0",
-    "sha256": "5af8b0d9620cd32f0ee76539685b68e6443657d8b1b48914e4d99ec10593994f",
+    "sha256": "8000ebc91473b649c7dff61c3face595cfa04be02e8061033cdc0df5570577ea",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-config",
@@ -5296,7 +5296,7 @@
     "group": "infrastructure",
     "source": "packages/api/infrastructure/bonds-default-nestjs",
     "version": "1.1.0",
-    "sha256": "f0e3a56354180e1e44a64a3c5b1547549f4278adf01ed5da829430e68caf876a",
+    "sha256": "ecef1f4f1ed9d0c31686ea0279e4d6aea23531eb7dd4be1f26d367232be31986",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-config",
@@ -5714,8 +5714,8 @@
   "@molecule/api-billing-routes": {
     "group": "middleware",
     "source": "packages/api/middleware/billing-routes",
-    "version": "1.2.0",
-    "sha256": "0ba0628e05f3bf66057f5f92ae203ebdb338aa5b82e984f82b1c1fcd2fdce55c",
+    "version": "1.3.0",
+    "sha256": "e0877c97c1afb3d94664c28e88ba11cdcedd981654af5434da496449131c5077",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-logger",
@@ -5887,7 +5887,7 @@
     "group": "resources",
     "source": "packages/api/resources/comment",
     "version": "1.7.2",
-    "sha256": "e6d767f07ee33aca7d08e0cec0642bce0bf0649037561ddd580f88371d020c4b",
+    "sha256": "e5c3658f3e5b42034670bf536e23db51aa4962defbc0ef932ddd23d1f0225314",
     "dependencies": [
       "@molecule/api-database",
       "@molecule/api-i18n",
@@ -5920,8 +5920,8 @@
   "@molecule/api-resource-device": {
     "group": "resources",
     "source": "packages/api/resources/device",
-    "version": "1.6.0",
-    "sha256": "14fec7b36d2441e324d4c364d6da5e78fbdb1c9e067975f97bdb6c46c2faaaa5",
+    "version": "1.7.0",
+    "sha256": "94c968d05a57573a7519a12dd8aa3197b86126aa3dce0799281f9bb0655179d2",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-database",
@@ -6401,8 +6401,8 @@
   "@molecule/api-resource-user": {
     "group": "resources",
     "source": "packages/api/resources/user",
-    "version": "1.14.0",
-    "sha256": "7e64cfc8401b60cd94156b8fe505c982e6e74fc710e7979ae0c5479d6174dbc1",
+    "version": "1.15.0",
+    "sha256": "71da2318a9ccb9c61f74b3464d5c17a5c46980a164887acb7898f470abecb548",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-config",

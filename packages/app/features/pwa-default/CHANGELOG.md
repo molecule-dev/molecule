@@ -1,5 +1,11 @@
 # @molecule/app-pwa-default
 
+## 1.3.1
+
+### Patch Changes
+
+- Eagerly initialize the install-prompt listener inside `registerPWA()` so early browser `beforeinstallprompt` events are captured automatically in both development and production.
+
 ## 1.3.0
 
 ### Minor Changes

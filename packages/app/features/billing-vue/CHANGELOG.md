@@ -1,5 +1,11 @@
 # @molecule/app-billing-vue
 
+## 1.3.0
+
+### Minor Changes
+
+- Forward optional tier `description` and `features` through `GET /api/billing/tiers` and `PricingTierEntry`, automatically treat paid tiers missing `stripePriceId` as unavailable unless opted in with `unavailable: false`, and add per-state `Tier.actionLabels` without letting generic `actionLabel` replace the disabled Unavailable state.
+
 ## 1.2.0
 
 ### Minor Changes

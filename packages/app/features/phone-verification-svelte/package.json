@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-phone-verification-svelte",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Composable phone number verification row and two-step SMS OTP modal for Svelte apps on molecule.dev.",
   "homepage": "https://www.molecule.dev/packages/app-phone-verification-svelte",
   "type": "module",

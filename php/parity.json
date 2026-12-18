@@ -2667,8 +2667,8 @@
     "@molecule/api-billing-routes": {
       "group": "middleware",
       "source": "packages/api/middleware/billing-routes",
-      "version": "1.2.0",
-      "digest": "cf5a81c36de4483dfbb13fa4b804804b6dc66b8a5ac1051a79858c554e7df0b0",
+      "version": "1.3.0",
+      "digest": "f62334afa376fb81bcbc960141a0c796c7cafe6e35936bbdb39c5545e01c3e03",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-logger",
@@ -2725,7 +2725,7 @@
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-express",
       "version": "1.3.2",
-      "digest": "3888a6047cf5ed21ce26da53fa49412a7874721c0c03a34b9a59b17cb5978736",
+      "digest": "67441a0eccff7cb0755ccff346c129dcbda562e821db96c42d4696d9a1ff6c96",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-ai-anthropic",
@@ -2845,7 +2845,7 @@
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-fastify",
       "version": "1.1.0",
-      "digest": "11eac12617fe815aa3ef703e65dcd948256cc41f0c965283c3b6a5aad27bf25a",
+      "digest": "ef78fff467f5d908f70c6ec74bc3e7bedddfeb6f055ed7a635e7bc88d5834970",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -2878,7 +2878,7 @@
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-hono",
       "version": "1.0.0",
-      "digest": "8568a549f1f6b3586e7b54d9fa7bca97a907b9a0d66d1e194d7df8637c686809",
+      "digest": "06edabbeb73417eee3d77041ca4c89efba0c44cb503921180d6dd3b136bc3ec7",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -2921,7 +2921,7 @@
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-nestjs",
       "version": "1.1.0",
-      "digest": "3abbfb47c5de7a6d5815a546f8e93cc9581d2178567e6b9a3bfa1b385cbd02e4",
+      "digest": "996c4c9c678681235f3c153192665288fab1d67288a03a27f9f2cd1d6b660e2a",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -9485,8 +9485,8 @@
     "@molecule/api-phone-verification": {
       "group": "core",
       "source": "packages/api/core/phone-verification",
-      "version": "1.0.0",
-      "digest": "345771cf221561487c484bfa13811445c7af908ab6eaaa9f107f2da64f337961",
+      "version": "1.1.0",
+      "digest": "539ee1298af2f24fb3ed9ee831f2707d8e8cd7cce41cc9fd2bc0b873e54bedea",
       "dependencies": [
         "@molecule/api-bond"
       ],
@@ -9495,8 +9495,8 @@
     "@molecule/api-phone-verification-sms": {
       "group": "bonds",
       "source": "packages/api/bonds/phone-verification/sms",
-      "version": "1.0.0",
-      "digest": "1dc00ef18f9a4ebe595ae58afc8a5948e6844cebbb5a7a6a07354958056ef1b4",
+      "version": "1.1.0",
+      "digest": "5b20fa40d83fe6b9b5738d9415f60d8d235ab5007babcbb9da5733a0d80d0ea0",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -10811,7 +10811,7 @@
       "group": "resources",
       "source": "packages/api/resources/comment",
       "version": "1.7.2",
-      "digest": "a4fa25709b1ec307276336c2e2e8f1a3ed3586eb804fa0a935aca9d5791d2b71",
+      "digest": "dec98564ea9a244119d8020ba6e80ad513472953c8111526048facb2f8b3e226",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -10867,8 +10867,8 @@
     "@molecule/api-resource-device": {
       "group": "resources",
       "source": "packages/api/resources/device",
-      "version": "1.6.0",
-      "digest": "bc04a2a1edc2b78a5c1e80402587b3629760e85e89c677b0b695235e0c8fb912",
+      "version": "1.7.0",
+      "digest": "894458687b7170201b11897899b84763f967adffc93924cdddabf434491176c5",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-database",
@@ -11666,8 +11666,8 @@
     "@molecule/api-resource-user": {
       "group": "resources",
       "source": "packages/api/resources/user",
-      "version": "1.14.0",
-      "digest": "1ade27127e69c195808235e144dbeeccd13305b984a34251bff1035af5e19142",
+      "version": "1.15.0",
+      "digest": "6ce159ba5784631b196b912bd345c3042ba3935ee10a4503c9e834cc96e6c57d",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",

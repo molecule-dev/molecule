@@ -2885,7 +2885,7 @@
     "@molecule/api-billing-routes": {
       "group": "middleware",
       "source": "packages/api/middleware/billing-routes",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-logger",
@@ -10147,7 +10147,7 @@
     "@molecule/api-phone-verification": {
       "group": "core",
       "source": "packages/api/core/phone-verification",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-bond"
       ],
@@ -10156,7 +10156,7 @@
     "@molecule/api-phone-verification-sms": {
       "group": "bonds",
       "source": "packages/api/bonds/phone-verification/sms",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -11594,7 +11594,7 @@
     "@molecule/api-resource-device": {
       "group": "resources",
       "source": "packages/api/resources/device",
-      "version": "1.6.0",
+      "version": "1.7.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-database",
@@ -12616,7 +12616,7 @@
     "@molecule/api-resource-user": {
       "group": "resources",
       "source": "packages/api/resources/user",
-      "version": "1.14.0",
+      "version": "1.15.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
