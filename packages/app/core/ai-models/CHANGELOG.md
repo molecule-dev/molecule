@@ -1,5 +1,11 @@
 # @molecule/app-ai-models
 
+## 1.6.0
+
+### Minor Changes
+
+- Allow free-tier users to select models strictly cheaper than the free-tier default model (raises the `@molecule/app-ai-models` peer floor to `^1.6.0`).
+
 ## 1.5.0
 
 ### Minor Changes

@@ -731,8 +731,8 @@
   "@molecule/api-ai-alibaba": {
     "group": "bonds",
     "source": "packages/api/bonds/ai/alibaba",
-    "version": "1.3.1",
-    "sha256": "f7ca8ae6c94b55d5fbff86b386017ff8909ceb28607f0d2ce4b3d856d318efeb",
+    "version": "1.3.2",
+    "sha256": "b4f58d3e865e34f594467111d719572b2dc4256f56a18e13a34858f7e3dae2bd",
     "dependencies": [
       "@molecule/api-ai",
       "@molecule/api-bond",
@@ -5795,8 +5795,8 @@
   "@molecule/api-resource-ai-models": {
     "group": "resources",
     "source": "packages/api/resources/ai-models",
-    "version": "1.30.0",
-    "sha256": "8a2e9eb2176e4775b6364aa320eba8f7ab74dbe1a9726a6a8a1ea2155c940b37",
+    "version": "1.31.0",
+    "sha256": "09ff70ede446a8a7d7d61407d12bf59833bc36a26f597578bb3bc9e31ea6410a",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-resource"],
     "status": "verified"
   },

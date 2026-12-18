@@ -1,5 +1,16 @@
 # @molecule/app-ide-svelte
 
+## 2.5.0
+
+### Minor Changes
+
+- Allow free-tier users to select models strictly cheaper than the free-tier default model (raises the `@molecule/app-ai-models` peer floor to `^1.6.0`).
+
+### Patch Changes
+
+- Updated dependencies
+  - @molecule/app-ide-panel-logic@1.10.0
+
 ## 2.4.1
 
 ### Patch Changes

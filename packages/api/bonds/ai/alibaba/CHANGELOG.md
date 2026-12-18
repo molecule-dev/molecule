@@ -1,5 +1,11 @@
 # @molecule/api-ai-alibaba
 
+## 1.3.2
+
+### Patch Changes
+
+- Omit `chat_template_kwargs` on forced tool-choice requests so re-hosted Qwen4 models preserve structured tool arguments.
+
 ## 1.3.1
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @molecule/api-resource-ai-models
 
+## 1.31.0
+
+### Minor Changes
+
+- Allow free-tier users to select models strictly cheaper than the free-tier default model (raises the `@molecule/app-ai-models` peer floor to `^1.6.0`).
+
 ## 1.30.0
 
 ### Minor Changes
