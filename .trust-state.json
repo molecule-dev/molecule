@@ -492,6 +492,7 @@
   "@molecule/api-quiz-grading",
   "@molecule/api-rank-score",
   "@molecule/api-rate-limit",
+  "@molecule/api-rate-limit-database",
   "@molecule/api-rate-limit-memory",
   "@molecule/api-rate-limit-redis",
   "@molecule/api-realtime",
