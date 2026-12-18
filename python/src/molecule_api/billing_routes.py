@@ -40,6 +40,8 @@ class PricingPrice(TypedDict):
 class PricingTier(TypedDict):
     key: str
     name: str
+    description: NotRequired[str]
+    features: NotRequired[Sequence[str]]
     prices: Sequence[PricingPrice]
     limits: Mapping[str, object]
 
@@ -61,6 +63,7 @@ class TierDef:
     price_yearly: int | None = None
     limits: Mapping[str, object] = field(default_factory=dict)
     stripe_price_id: str | None = None
+    description: str | None = None
 
     def price(self) -> tuple[Period, int]:
         if self.price_monthly is None and self.price_yearly is not None:
@@ -264,7 +267,11 @@ class BillingRoutes:
                     "price": "$" + js_string(price / 100),
                     "autoRenews": price > 0,
                     "title": tier.name,
-                    "description": ", ".join(tier.features),
+                    "description": (
+                        tier.description
+                        if tier.description is not None
+                        else ", ".join(tier.features)
+                    ),
                     "capabilities": {"premium": price > 0},
                 }
         try:
@@ -304,22 +311,25 @@ class BillingRoutes:
             entries = []
             for tier in self.options.tiers.get_pricing_tiers():
                 period, amount = tier.price()
-                entries.append(
-                    {
-                        "key": tier.id,
-                        "name": tier.name,
-                        "limits": tier.limits,
-                        "prices": [
-                            {
-                                "period": period,
-                                "price": format_price(amount, period),
-                                "stripePriceId": tier.stripe_price_id
-                                if purchasable
-                                else None,
-                            }
-                        ],
-                    }
-                )
+                entry: PricingTier = {
+                    "key": tier.id,
+                    "name": tier.name,
+                    "prices": [
+                        {
+                            "period": period,
+                            "price": format_price(amount, period),
+                            "stripePriceId": tier.stripe_price_id
+                            if purchasable
+                            else None,
+                        }
+                    ],
+                    "limits": tier.limits,
+                }
+                if tier.description:
+                    entry["description"] = tier.description
+                if tier.features:
+                    entry["features"] = list(tier.features)
+                entries.append(entry)
         return json_response({"data": entries})
 
     async def checkout(self, request: Request) -> Response:

@@ -824,7 +824,7 @@ if (input.vendor === 'cloud-run') {
     restBaseUrl: `${baseUrl}/runpod-rest`,
     graphqlUrl: `${baseUrl}/runpod-graphql`,
     endpointUrlTemplate: `${baseUrl}/runpod-ep/{id}`,
-    pollIntervalMs: 300,
+    pollIntervalMs: 800,
   })
 
   const createLogs = []
@@ -836,7 +836,7 @@ if (input.vendor === 'cloud-run') {
     provider.deploy({ ...spec, region: 'eu' }, { log: (l) => updateLogs.push(l) }),
   )
   const deployTimeout = await capture(() =>
-    provider.deploy({ ...spec, name: 'slow-ep', healthPath: '/never-healthy' }, { timeoutMs: 200 }),
+    provider.deploy({ ...spec, name: 'slow-ep', healthPath: '/never-healthy' }, { timeoutMs: 500 }),
   )
   const getReady = await capture(() => provider.get('ep1'))
   const getZero = await capture(() => provider.get('ep-zero'))

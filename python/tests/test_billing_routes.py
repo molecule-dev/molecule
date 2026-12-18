@@ -29,6 +29,7 @@ _TIERS = define_tiers(
             "team",
             "Team",
             ("More seats",),
+            description="Built for small teams",
             price_monthly=1250,
             limits={"seats": 5},
             stripe_price_id="price_team",
@@ -120,6 +121,11 @@ async def test_original_billing_route_wire_contract(run_original_provider, monke
                     "id": tier.id,
                     "name": tier.name,
                     "features": tier.features,
+                    **(
+                        {"description": tier.description}
+                        if tier.description is not None
+                        else {}
+                    ),
                     "limits": tier.limits,
                     **(
                         {"priceMonthly": tier.price_monthly}
@@ -408,6 +414,9 @@ async def test_billing_provider_selection_overrides_and_safe_failure(monkeypatch
         ) as client:
             data = (await client.get("/billing/tiers")).json()["data"]
             assert data[1]["prices"][0]["price"] == "1250 month"
+            assert data[1]["description"] == "Built for small teams"
+            assert data[1]["features"] == ["More seats"]
+            assert "description" not in data[0] and "features" not in data[0]
             assert (await client.get("/billing/status")).json()["planKey"] == "custom"
             checkout = await client.post(
                 "/billing/checkout", json={"priceId": "price_team"}

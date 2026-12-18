@@ -1806,7 +1806,7 @@ public class ModelHostingVendorTests
         RestBaseUrl: $"{baseUrl}/runpod-rest",
         GraphQlUrl: $"{baseUrl}/runpod-graphql",
         EndpointUrlTemplate: $"{baseUrl}/runpod-ep/{{id}}",
-        PollIntervalMs: 300),
+        PollIntervalMs: 800),
       env: NoEnv);
 
     var spec = new ModelDeploySpec(
@@ -1826,7 +1826,7 @@ public class ModelHostingVendorTests
     var updateLogs = new List<string>();
     var deployCreate = await CaptureAsync(async () => ModelHostingJson.ToJson(await provider.DeployAsync(spec, new ModelDeployOptions(l => createLogs.Add(l)))));
     var deployUpdate = await CaptureAsync(async () => ModelHostingJson.ToJson(await provider.DeployAsync(spec with { Region = "eu" }, new ModelDeployOptions(l => updateLogs.Add(l)))));
-    var deployTimeout = await CaptureAsync(async () => ModelHostingJson.ToJson(await provider.DeployAsync(spec with { Name = "slow-ep", HealthPath = "/never-healthy" }, new ModelDeployOptions(TimeoutMs: 200))));
+    var deployTimeout = await CaptureAsync(async () => ModelHostingJson.ToJson(await provider.DeployAsync(spec with { Name = "slow-ep", HealthPath = "/never-healthy" }, new ModelDeployOptions(TimeoutMs: 500))));
     var getReady = await CaptureAsync(async () => (await provider.GetAsync("ep1")) is { } ep ? ModelHostingJson.ToJson(ep) : null);
     var getZero = await CaptureAsync(async () => (await provider.GetAsync("ep-zero")) is { } ep ? ModelHostingJson.ToJson(ep) : null);
     var getMissing = await CaptureAsync(async () => (await provider.GetAsync("missing")) is { } ep ? ModelHostingJson.ToJson(ep) : null);
