@@ -49,13 +49,14 @@ class EvidenceGateTest(unittest.TestCase):
 
     def test_inventory_and_source_drift(self):
         self.assertEqual(self.check({self.test}), "verified")
-        # Pure release version bumps and internal @molecule/* pin bumps do not change source semantics.
+        # Pure release version bumps, devDependencies bumps, and internal @molecule/* pin bumps do not change source semantics.
         self.save(
             self.package / "package.json",
             {
                 "name": self.name,
                 "version": "1.1.0",
                 "dependencies": {"@molecule/app-i18n": "1.2.3"},
+                "devDependencies": {"vite": "8.3.5"},
             },
         )
         self.claim["sourceSha256"] = parity.digest(self.package)
@@ -65,6 +66,7 @@ class EvidenceGateTest(unittest.TestCase):
                 "name": self.name,
                 "version": "1.2.0",
                 "dependencies": {"@molecule/app-i18n": "1.2.4"},
+                "devDependencies": {"vite": "8.3.8", "vitest": "4.2.0"},
             },
         )
         self.assertEqual(self.check({self.test}), "verified")

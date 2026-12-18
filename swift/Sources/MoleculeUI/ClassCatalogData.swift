@@ -77,15 +77,15 @@ enum ClassCatalogData {
         "authFormError": "text-error mt-[15px]",
         "forgotPasswordLink": "border-0 p-0 m-0 bg-transparent text-foreground-secondary text-[12px] cursor-pointer hover:text-primary",
         "floatingInputWrapper": "relative inline-block align-middle w-full",
-        "floatingInput": "peer",
-        "floatingLabel": "absolute top-0 left-0 right-0 w-full p-[3px] text-[11px] leading-none whitespace-nowrap text-foreground pointer-events-none transition-all duration-250 peer-hover:bg-input-background peer-focus:text-primary peer-focus:[text-shadow:0_0_var(--color-primary)] peer-focus:bg-input-background",
+        "floatingInput": "peer placeholder:opacity-0",
+        "floatingLabel": "absolute top-[1px] left-[1px] right-[1px] pt-[4px] px-[6px] pb-[1px] text-[11px] font-medium leading-none tracking-[0.04em] uppercase whitespace-nowrap truncate text-foreground-secondary pointer-events-none transition-colors duration-250 ease-in-out peer-hover:text-foreground peer-hover:bg-input-background peer-focus:text-primary peer-focus:bg-input-background peer-disabled:opacity-50",
         "logoText": "text-[26px] leading-[26px] tracking-[-1px]",
         "logoIcon": "text-primary",
         "headerFixed": "top-0 left-0 right-0 w-full",
         "headerInner": "w-full max-w-[1280px] mx-auto h-10 p-[5px]",
         "authHeaderInner": "w-full h-10 p-[5px]",
         "authPageBody": "flex flex-col flex-1 items-center justify-center px-4 pb-[30px]",
-        "authFormWrapper": "w-max min-w-[330px] max-w-[90vw] py-[30px] mx-auto text-center",
+        "authFormWrapper": "w-max min-w-[min(330px,100%)] max-w-[90vw] py-[30px] mx-auto text-center",
         "authField": "mb-[15px]",
         "authAfterSubmit": "mt-[15px]",
         "authButtonRow": "flex",
@@ -106,6 +106,7 @@ enum ClassCatalogData {
         "inputClearButton": "text-foreground-secondary hover:text-foreground",
         "inputPadLeft": "pl-10",
         "inputPadRight": "pr-10",
+        "inputAdornmentLabeled": "pt-[14px]",
         "selectNative": "appearance-none",
         "labelBlock": "mb-1.5 block",
         "formFieldset": "space-y-4",
@@ -513,15 +514,15 @@ enum ClassCatalogData {
         "authFormError": "text-error mt-[15px]",
         "forgotPasswordLink": "border-0 p-0 m-0 bg-transparent text-foreground-secondary text-[12px] cursor-pointer hover:text-primary",
         "floatingInputWrapper": "relative inline-block align-middle w-full",
-        "floatingInput": "",
-        "floatingLabel": "absolute top-0 left-0 right-0 w-full p-[3px] text-[11px] leading-none whitespace-nowrap text-foreground pointer-events-none transition-all duration-250",
+        "floatingInput": "placeholder:opacity-0",
+        "floatingLabel": "absolute top-[1px] left-[1px] right-[1px] pt-[4px] px-[6px] pb-[1px] text-[11px] font-medium leading-none tracking-[0.04em] uppercase whitespace-nowrap truncate text-foreground-secondary pointer-events-none transition-colors duration-250 ease-in-out",
         "logoText": "text-[26px] leading-[26px] tracking-[-1px]",
         "logoIcon": "text-primary",
         "headerFixed": "absolute top-0 left-0 right-0 z-50",
         "headerInner": "w-full max-w-[1280px] mx-auto h-10 p-[5px]",
         "authHeaderInner": "w-full h-10 p-[5px]",
         "authPageBody": "flex flex-col flex-1 items-center justify-center px-4 pb-[30px]",
-        "authFormWrapper": "w-max min-w-[330px] max-w-[90vw] py-[30px] mx-auto text-center",
+        "authFormWrapper": "w-max min-w-[min(330px,100%)] max-w-[90vw] py-[30px] mx-auto text-center",
         "authField": "mb-[15px]",
         "authAfterSubmit": "mt-[15px]",
         "authButtonRow": "flex",
@@ -542,6 +543,7 @@ enum ClassCatalogData {
         "inputClearButton": "text-foreground-secondary hover:text-foreground",
         "inputPadLeft": "pl-10",
         "inputPadRight": "pr-10",
+        "inputAdornmentLabeled": "pt-[14px]",
         "selectNative": "appearance-none",
         "labelBlock": "mb-1.5 block",
         "formFieldset": "gap-y-4",
@@ -888,6 +890,7 @@ enum ClassCatalogData {
         "switchBase",
         "switchThumb",
         "label",
+        "fieldLabelInside",
         "card",
         "badge",
         "alert",
@@ -1276,36 +1279,82 @@ enum ClassCatalogData {
           },
           "compounds": []
         },
+        "fieldLabelInside": {
+          "base": "absolute top-[1px] left-[1px] right-[1px] font-medium leading-none tracking-[0.04em] uppercase whitespace-nowrap truncate pointer-events-none transition-colors duration-250 ease-in-out peer-hover:bg-input-background peer-focus:bg-input-background peer-disabled:opacity-50",
+          "variants": [
+            {
+              "name": "size",
+              "choices": {
+                "sm": "pt-[3px] px-[6px] pb-[1px] text-[10px]",
+                "md": "pt-[4px] px-[6px] pb-[1px] text-[11px]",
+                "lg": "pt-[5px] px-[6px] pb-[1px] text-[11px]"
+              }
+            },
+            {
+              "name": "variant",
+              "choices": {
+                "default": "text-foreground-secondary peer-hover:text-foreground peer-focus:text-primary",
+                "error": "text-error peer-hover:text-error peer-focus:text-error"
+              }
+            },
+            {
+              "name": "required",
+              "choices": {
+                "true": "after:content-['*'] after:ml-0.5 after:text-error",
+                "false": ""
+              }
+            }
+          ],
+          "defaults": {
+            "size": "md",
+            "variant": "default",
+            "required": "false"
+          },
+          "compounds": []
+        },
         "input": {
-          "base": "flex w-full border border-transparent border-b-[rgba(170,170,170,0.33)] bg-transparent rounded-[1px] px-[3px] leading-none text-foreground transition-all duration-250 ease-in-out file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:opacity-0 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+          "base": "peer block w-full border border-transparent border-b-[rgba(170,170,170,0.33)] bg-transparent rounded-[1px] px-[6px] font-inherit text-foreground transition-all duration-250 ease-in-out file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-foreground-secondary/70 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
           "variants": [
             {
               "name": "variant",
               "choices": {
-                "default": "hover:border-b-[#909CB8] hover:bg-input-background hover:shadow-[0_0_1.5px_1.5px_rgba(0,0,0,0.025)] focus-visible:border-b-primary focus-visible:bg-input-background focus-visible:shadow-[0_0_1.5px_1.5px_rgba(0,0,0,0.025)]",
-                "error": "border-b-error focus-visible:border-b-error"
+                "default": "hover:border-b-[#909CB8] hover:bg-input-background hover:shadow-[0_0_1.5px_1.5px_rgba(0,0,0,0.025)] focus:border-b-primary focus:bg-input-background focus:shadow-[0_0_1.5px_1.5px_rgba(0,0,0,0.025)]",
+                "error": "border-b-error hover:bg-input-background focus:border-b-error focus:bg-input-background"
               }
             },
             {
               "name": "size",
               "choices": {
-                "sm": "h-[35px] pt-[18px] pb-[3px] text-[15px]",
-                "md": "h-[45px] pt-[22px] pb-[5px] text-[18px]",
-                "lg": "h-[55px] pt-[28px] pb-[5px] text-xl"
+                "sm": "h-[40px] text-[14px] leading-[19px]",
+                "md": "h-[45px] text-[16px] leading-[22px]",
+                "lg": "h-[55px] text-[18px] leading-[26px]"
+              }
+            },
+            {
+              "name": "padding",
+              "choices": {
+                "sm": "pt-[10px] pb-[9px]",
+                "md": "pt-[11px] pb-[10px]",
+                "lg": "pt-[14px] pb-[13px]",
+                "sm-labeled": "pt-[16px] pb-[3px]",
+                "md-labeled": "pt-[18px] pb-[3px]",
+                "lg-labeled": "pt-[22px] pb-[5px]"
               }
             },
             {
               "name": "align",
               "choices": {
                 "left": "text-left",
-                "center": "text-center"
+                "center": "text-center",
+                "right": "text-right"
               }
             }
           ],
           "defaults": {
             "variant": "default",
             "size": "md",
-            "align": "center"
+            "padding": "md",
+            "align": "left"
           },
           "compounds": []
         },
@@ -1367,27 +1416,52 @@ enum ClassCatalogData {
           "compounds": []
         },
         "select": {
-          "base": "flex w-full border border-transparent border-b-[rgba(170,170,170,0.33)] bg-transparent rounded-[1px] px-[3px] text-foreground transition-all duration-250 ease-in-out focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+          "base": "peer block w-full border border-transparent border-b-[rgba(170,170,170,0.33)] bg-transparent rounded-[1px] px-[6px] font-inherit text-foreground transition-all duration-250 ease-in-out focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
           "variants": [
             {
               "name": "variant",
               "choices": {
-                "default": "hover:border-b-[#909CB8] hover:bg-input-background hover:shadow-[0_0_1.5px_1.5px_rgba(0,0,0,0.025)] focus-visible:border-b-primary focus-visible:bg-input-background focus-visible:shadow-[0_0_1.5px_1.5px_rgba(0,0,0,0.025)]",
-                "error": "border-b-error focus-visible:border-b-error"
+                "default": "hover:border-b-[#909CB8] hover:bg-input-background hover:shadow-[0_0_1.5px_1.5px_rgba(0,0,0,0.025)] focus:border-b-primary focus:bg-input-background focus:shadow-[0_0_1.5px_1.5px_rgba(0,0,0,0.025)]",
+                "error": "border-b-error hover:bg-input-background focus:border-b-error focus:bg-input-background"
               }
             },
             {
               "name": "size",
               "choices": {
-                "sm": "h-[35px] text-[15px]",
-                "md": "h-[45px] text-[18px]",
-                "lg": "h-[55px] text-xl"
+                "sm": "h-[40px] text-[14px] leading-[19px]",
+                "md": "h-[45px] text-[16px] leading-[22px]",
+                "lg": "h-[55px] text-[18px] leading-[26px]",
+                "sm-multiple": "h-auto text-[14px] leading-[19px]",
+                "md-multiple": "h-auto text-[16px] leading-[22px]",
+                "lg-multiple": "h-auto text-[18px] leading-[26px]"
+              }
+            },
+            {
+              "name": "padding",
+              "choices": {
+                "sm": "pt-[10px] pb-[9px]",
+                "md": "pt-[11px] pb-[10px]",
+                "lg": "pt-[14px] pb-[13px]",
+                "sm-labeled": "pt-[16px] pb-[3px]",
+                "md-labeled": "pt-[18px] pb-[3px]",
+                "lg-labeled": "pt-[22px] pb-[5px]",
+                "multiple": "py-[6px]"
+              }
+            },
+            {
+              "name": "align",
+              "choices": {
+                "left": "text-left",
+                "center": "text-center",
+                "right": "text-right"
               }
             }
           ],
           "defaults": {
             "variant": "default",
-            "size": "md"
+            "size": "md",
+            "padding": "md",
+            "align": "left"
           },
           "compounds": []
         },
@@ -1544,27 +1618,48 @@ enum ClassCatalogData {
           "compounds": []
         },
         "textarea": {
-          "base": "flex min-h-[150px] w-full border border-transparent border-b-[rgba(170,170,170,0.33)] bg-transparent rounded-[1px] px-[3px] py-[5px] leading-[1.25] font-inherit text-foreground transition-all duration-250 ease-in-out placeholder:opacity-0 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+          "base": "peer block min-h-[150px] w-full border border-transparent border-b-[rgba(170,170,170,0.33)] bg-transparent rounded-[1px] px-[6px] font-inherit text-foreground transition-all duration-250 ease-in-out placeholder:text-foreground-secondary/70 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
           "variants": [
             {
               "name": "variant",
               "choices": {
-                "default": "hover:border-b-[#909CB8] hover:bg-input-background hover:shadow-[0_0_1.5px_1.5px_rgba(0,0,0,0.025)] focus-visible:border-b-primary focus-visible:bg-input-background focus-visible:shadow-[0_0_1.5px_1.5px_rgba(0,0,0,0.025)]",
-                "error": "border-b-error focus-visible:border-b-error"
+                "default": "hover:border-b-[#909CB8] hover:bg-input-background hover:shadow-[0_0_1.5px_1.5px_rgba(0,0,0,0.025)] focus:border-b-primary focus:bg-input-background focus:shadow-[0_0_1.5px_1.5px_rgba(0,0,0,0.025)]",
+                "error": "border-b-error hover:bg-input-background focus:border-b-error focus:bg-input-background"
               }
             },
             {
               "name": "size",
               "choices": {
-                "sm": "text-[15px]",
-                "md": "text-[17px]",
-                "lg": "text-xl"
+                "sm": "text-[14px] leading-[19px]",
+                "md": "text-[16px] leading-[22px]",
+                "lg": "text-[18px] leading-[26px]"
+              }
+            },
+            {
+              "name": "padding",
+              "choices": {
+                "sm": "py-[6px]",
+                "md": "py-[6px]",
+                "lg": "py-[8px]",
+                "sm-labeled": "pt-[16px] pb-[6px]",
+                "md-labeled": "pt-[18px] pb-[6px]",
+                "lg-labeled": "pt-[22px] pb-[8px]"
+              }
+            },
+            {
+              "name": "align",
+              "choices": {
+                "left": "text-left",
+                "center": "text-center",
+                "right": "text-right"
               }
             }
           ],
           "defaults": {
             "variant": "default",
-            "size": "md"
+            "size": "md",
+            "padding": "md",
+            "align": "left"
           },
           "compounds": []
         },

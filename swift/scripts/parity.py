@@ -31,6 +31,7 @@ def digest(package):
         if path.name == "package.json":
             manifest = json.loads(path.read_text(encoding="utf-8"))
             manifest.pop("version", None)
+            manifest.pop("devDependencies", None)
             for field in ("dependencies", "peerDependencies", "optionalDependencies"):
                 if isinstance(manifest.get(field), dict):
                     manifest[field] = {

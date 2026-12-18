@@ -1,7 +1,8 @@
 /**
- * Regression checks for `flutter/scripts/parity.py` source digests:
- * JS build/test `devDependencies` bumps (e.g. `vite`) must not invalidate Flutter
- * parity evidence, while runtime dependencies and `src/` edits still must.
+ * Regression checks for frontend `scripts/parity.py` source digests (Flutter,
+ * Kotlin, and Swift): JS build/test `devDependencies` bumps (e.g. `vite`) must
+ * not invalidate native parity evidence, while runtime dependencies and `src/`
+ * edits still must.
  *
  * @module
  */
@@ -14,9 +15,10 @@ import process from 'node:process'
 import { describe, expect, it } from 'vitest'
 
 const ROOT = resolve(import.meta.dirname, '..', '..')
-const PARITY_SCRIPT = join(ROOT, 'flutter', 'scripts', 'parity.py')
+const FRONTEND_PORTS = ['flutter', 'kotlin', 'swift'] as const
 
-function computeFlutterDigest(pkgDir: string): string {
+function computePortDigest(port: (typeof FRONTEND_PORTS)[number], pkgDir: string): string {
+  const parityScript = join(ROOT, port, 'scripts', 'parity.py')
   const py = [
     'import importlib.util, pathlib, sys',
     'spec = importlib.util.spec_from_file_location("fp", pathlib.Path(sys.argv[1]))',
@@ -24,16 +26,16 @@ function computeFlutterDigest(pkgDir: string): string {
     'spec.loader.exec_module(mod)',
     'print(mod.digest(pathlib.Path(sys.argv[2])))',
   ].join('\n')
-  return execFileSync('python3', ['-B', '-c', py, PARITY_SCRIPT, pkgDir], {
+  return execFileSync('python3', ['-B', '-c', py, parityScript, pkgDir], {
     cwd: ROOT,
     encoding: 'utf8',
     env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' },
   }).trim()
 }
 
-describe('flutter/scripts/parity.py digest()', () => {
+describe.each(FRONTEND_PORTS)('%s/scripts/parity.py digest()', (port) => {
   it('ignores devDependencies, package version, and @molecule/* pin bumps while still detecting runtime deps and src/ changes', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'flutter-parity-digest-'))
+    const dir = mkdtempSync(join(tmpdir(), `${port}-parity-digest-`))
     try {
       mkdirSync(join(dir, 'src'), { recursive: true })
       writeFileSync(join(dir, 'src', 'index.ts'), 'export const value = 1\n', 'utf8')
@@ -49,7 +51,7 @@ describe('flutter/scripts/parity.py digest()', () => {
         'utf8',
       )
 
-      const baseline = computeFlutterDigest(dir)
+      const baseline = computePortDigest(port, dir)
 
       // Pure devDependencies, version, and @molecule/* pin bumps keep the exact same digest.
       writeFileSync(
@@ -63,7 +65,7 @@ describe('flutter/scripts/parity.py digest()', () => {
         }),
         'utf8',
       )
-      expect(computeFlutterDigest(dir)).toBe(baseline)
+      expect(computePortDigest(port, dir)).toBe(baseline)
 
       // Non-@molecule runtime dependency bump MUST invalidate the digest.
       writeFileSync(
@@ -77,7 +79,7 @@ describe('flutter/scripts/parity.py digest()', () => {
         }),
         'utf8',
       )
-      expect(computeFlutterDigest(dir)).not.toBe(baseline)
+      expect(computePortDigest(port, dir)).not.toBe(baseline)
 
       // Restore runtime deps, then change src/ — MUST invalidate the digest.
       writeFileSync(
@@ -91,10 +93,10 @@ describe('flutter/scripts/parity.py digest()', () => {
         }),
         'utf8',
       )
-      expect(computeFlutterDigest(dir)).toBe(baseline)
+      expect(computePortDigest(port, dir)).toBe(baseline)
 
       writeFileSync(join(dir, 'src', 'index.ts'), 'export const value = 2\n', 'utf8')
-      expect(computeFlutterDigest(dir)).not.toBe(baseline)
+      expect(computePortDigest(port, dir)).not.toBe(baseline)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

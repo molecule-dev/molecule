@@ -26,7 +26,7 @@ final class ClassCatalogTests: XCTestCase {
     XCTAssertEqual(
       Set(vectors.map(\.name)), cs.methods.subtracting(["when", "cn", "checkFieldMark"]))
     XCTAssertEqual(cs.primitives.count, 147)
-    XCTAssertEqual(cs.methods.count, 178)
+    XCTAssertEqual(cs.methods.count, 179)
     XCTAssertGreaterThan(vectors.count, 5300)
     for sample in vectors {
       let actual = try cs.call(sample.name, arguments: sample.args)
@@ -37,7 +37,7 @@ final class ClassCatalogTests: XCTestCase {
   func testTailwindCatalog() throws {
     try compare(.tailwind)
     let map = ClassCatalog(.tailwind)
-    XCTAssertEqual(map.tokens.count, 434)
+    XCTAssertEqual(map.tokens.count, 435)
     XCTAssertEqual(try map.resolve("headerFixed"), "top-0 left-0 right-0 w-full")
     XCTAssertEqual(try map.resolve("page"), "min-h-screen bg-background text-foreground")
     XCTAssertEqual(

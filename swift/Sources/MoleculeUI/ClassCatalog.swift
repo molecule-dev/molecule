@@ -274,7 +274,7 @@ public struct ClassCatalog: Sendable {
     if let fixed = data.fixed[key] { return fixed }
     if [
       "button", "input", "textarea", "select", "switchBase", "switchThumb", "pagination",
-      "tabsList", "tabsTrigger",
+      "tabsList", "tabsTrigger", "fieldLabelInside",
     ].contains(key) {
       options["size"] = ["xs": "sm", "xl": "lg"][size] ?? size
     }
@@ -285,7 +285,18 @@ public struct ClassCatalog: Sendable {
         ["primary": "default", "info": "default", "solid": "default", "error": "danger"][variant]
         ?? variant
       if options["fullWidth"] == "true" { extra = "w-full" }
-    case "input", "textarea", "select", "checkbox", "radio":
+    case "input", "textarea":
+      let mappedSize = options["size"] ?? "md"
+      options["variant"] = options["error"] == "true" ? "error" : "default"
+      options["padding"] = options["hasLabel"] == "true" ? mappedSize + "-labeled" : mappedSize
+    case "select":
+      let baseSize = options["size"] ?? "md"
+      let multiple = options["multiple"] == "true"
+      let labelPadding = options["hasLabel"] == "true" ? baseSize + "-labeled" : baseSize
+      options["variant"] = options["error"] == "true" ? "error" : "default"
+      options["size"] = multiple ? baseSize + "-multiple" : baseSize
+      options["padding"] = multiple ? "multiple" : labelPadding
+    case "checkbox", "radio", "fieldLabelInside":
       options["variant"] = options["error"] == "true" ? "error" : "default"
     case "badge":
       if ["primary", "info"].contains(options["variant"] ?? "") { options["variant"] = "default" }
