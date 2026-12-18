@@ -1,5 +1,11 @@
 # @molecule/api-agent-runtime-pi
 
+## 1.0.15
+
+### Patch Changes
+
+- Adds a Pi runtime model mapping for gemini-helium.
+
 ## 1.0.14
 
 ### Patch Changes

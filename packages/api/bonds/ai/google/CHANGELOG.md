@@ -1,5 +1,11 @@
 # @molecule/api-ai-google
 
+## 1.3.11
+
+### Patch Changes
+
+- Defaults to gemini-helium when no model is configured, and sends its thinking level.
+
 ## 1.3.10
 
 ### Patch Changes
