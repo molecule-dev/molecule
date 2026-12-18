@@ -10184,8 +10184,8 @@
     "@molecule/api-rate-limit-database": {
       "group": "bonds",
       "source": "packages/api/bonds/rate-limit/database",
-      "version": "1.0.0",
-      "digest": "ad29e1506f720c271698b1bd132f60020e57600704be6e32c05e30999a0a4c41",
+      "version": "1.0.1",
+      "digest": "86a1d6865f8f6ff7a68337acb9faa259a6378156e33f848c06980fd2d4385e80",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",

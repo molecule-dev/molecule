@@ -1,5 +1,11 @@
 # @molecule/api-rate-limit-database
 
+## 1.0.1
+
+### Patch Changes
+
+- Move `@molecule/api-analytics` from `peerDependencies` to `dependencies` so installing the database rate-limit bond does not require an unbonded analytics core in consumer apps.
+
 ## 1.0.0
 
 ### Major Changes

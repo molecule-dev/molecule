@@ -8682,7 +8682,7 @@
     "@molecule/api-rate-limit-database": {
       "group": "bonds",
       "source": "packages/api/bonds/rate-limit/database",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "sourceSha256": "bddf12bd9868d4bdb16370059fa5ad5244ebd2f6dbb6e7a31adbd5b14c78194c",
       "dependencies": [
         "@molecule/api-analytics",
