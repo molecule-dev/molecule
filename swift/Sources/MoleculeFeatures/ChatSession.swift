@@ -33,6 +33,8 @@ public struct ChatSessionState: Sendable {
   public fileprivate(set) var fastMode = false
   public fileprivate(set) var streamingStatus: String?
   public fileprivate(set) var backgroundTasks: [[String: AssistantValue]] = []
+  public fileprivate(set) var taskList: [[String: AssistantValue]] = []
+  public fileprivate(set) var activePlan: String?
   public fileprivate(set) var retryCountdown: Retry?
   public fileprivate(set) var conversationID: String?
   public fileprivate(set) var persistenceError: String?
@@ -63,6 +65,22 @@ public struct ChatSessionState: Sendable {
       backgroundTasks[i] = value
     } else {
       backgroundTasks.append(value)
+    }
+  }
+  fileprivate mutating func setTaskList(
+    _ todos: [AssistantValue], activePlan plan: AssistantValue? = nil, clearEmpty: Bool = false
+  ) {
+    taskList = todos.compactMap { item in
+      if case .object(let record) = item { return record }
+      return nil
+    }
+    if let plan { setActivePlan(plan, clearEmpty: clearEmpty) }
+  }
+  fileprivate mutating func setActivePlan(_ value: AssistantValue, clearEmpty: Bool = false) {
+    if let text = value.string, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+      activePlan = text
+    } else if value == .null || clearEmpty {
+      activePlan = nil
     }
   }
 }
@@ -312,6 +330,11 @@ private struct ChatEventError: Error { let frame: AssistantFrame }
     if case .list(let tasks) = history.metadata["backgroundTasks"] {
       for task in tasks { state.mergeTask(task) }
     }
+    if case .list(let todos) = history.metadata["taskList"] {
+      state.setTaskList(todos, activePlan: history.metadata["activePlan"])
+    } else if let plan = history.metadata["activePlan"] {
+      state.setActivePlan(plan)
+    }
     if requested == intent, !state.isLoading,
       !(history.metadata["userStoppedAt"]?.string ?? "").isEmpty
     {
@@ -528,6 +551,12 @@ private struct ChatEventError: Error { let frame: AssistantFrame }
     case "background_task":
       if let task = fields["task"] {
         state.mergeTask(task)
+        publish()
+      }
+      return
+    case "task_list":
+      if case .list(let todos) = fields["todos"] {
+        state.setTaskList(todos, activePlan: fields["activePlan"], clearEmpty: true)
         publish()
       }
       return

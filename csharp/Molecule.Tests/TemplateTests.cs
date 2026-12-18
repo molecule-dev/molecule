@@ -62,12 +62,12 @@ public class TemplateTests
     i.SetLocale("en");
     Compare(expected["trace"], trace);
 
-    var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     List<object> formats = [];
     foreach (var loc in new[] { "en", "fr", "de", "es", "ar", "ja", "zh-TW" })
     {
       i.AddLocale(new(loc, loc));
       i.SetLocale(loc);
+      var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
       formats.Add(new
       {
         locale = loc,
@@ -96,11 +96,11 @@ public class TemplateTests
         dateRel = i.FormatDate(DateTimeOffset.FromUnixTimeMilliseconds(nowMs - 2L * 3_600_000), new(Relative: true)),
         dateBad = i.FormatDate("not-a-date"),
         dateNaN = i.FormatDate(double.NaN),
-        relAutoSec = i.FormatRelativeTime(nowMs - 25_000L),
+        relAutoSec = i.FormatRelativeTime(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - 25_000L),
         relAutoMin = i.FormatRelativeTime(nowMs + 3L * 60_000),
         relAutoHour = i.FormatRelativeTime(nowMs - 2L * 3_600_000),
-        relAutoDayPast = i.FormatRelativeTime(nowMs - 86_400_000L),
-        relAutoDayFuture = i.FormatRelativeTime(nowMs + 86_400_000L),
+        relAutoDayPast = i.FormatRelativeTime(nowMs - 86_430_000L),
+        relAutoDayFuture = i.FormatRelativeTime(nowMs + 86_430_000L),
         relAutoMonth = i.FormatRelativeTime(nowMs - 3L * 2_592_000_000),
         relAutoYear = i.FormatRelativeTime(nowMs + 2L * 31_536_000_000),
         relUnitDay0 = i.FormatRelativeTime(nowMs, new("day")),

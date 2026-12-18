@@ -217,7 +217,8 @@ private struct ChatFake: FrameworkChatRouting, FrameworkChatNamed {
         "isRemoteStreaming": .bool(state.isRemoteStreaming),
         "mode": .string(state.mode.rawValue), "fastMode": .bool(state.fastMode),
         "error": wire(state.error), "errorMeta": wire(state.errorMeta),
-        "backgroundTasks": wire(state.backgroundTasks), "retryCountdown": countdown,
+        "backgroundTasks": wire(state.backgroundTasks), "taskList": wire(state.taskList),
+        "activePlan": wire(state.activePlan), "retryCountdown": countdown,
         "streamingStatus": wire(state.streamingStatus),
       ],
       methods: [

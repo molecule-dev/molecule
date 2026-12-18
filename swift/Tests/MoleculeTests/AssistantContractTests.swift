@@ -566,6 +566,14 @@ extension AssistantContractTests {
           ]),
         ]))
     }
+    try await viewer.applyRemoteEvent(
+      .init([
+        "type": .text("task_list"),
+        "todos": .list([
+          .object(["id": .text("1"), "content": .text("Build"), "status": .text("in_progress")])
+        ]),
+        "activePlan": .text(".agents/plans/app.md"),
+      ]))
     try await viewer.applyRemoteEvent(.init(["type": .text("mode"), "mode": .text("plan")]))
     viewer.appendCardMessage(.text("card"), id: "card", timestamp: 2)
     viewer.appendCardMessage(.text("duplicate"), id: "card", timestamp: 3)
@@ -575,6 +583,12 @@ extension AssistantContractTests {
     XCTAssertEqual(snapshot?.attributes["card"]?["cardEvent"], .text("card"))
     XCTAssertEqual(snapshot?.backgroundTasks.first?["status"], .text("succeeded"))
     XCTAssertEqual(snapshot?.backgroundTasks.first?["outputChars"], .number(7))
+    XCTAssertEqual(snapshot?.taskList.first?["id"], .text("1"))
+    XCTAssertEqual(snapshot?.activePlan, ".agents/plans/app.md")
+    try await viewer.applyRemoteEvent(
+      .init(["type": .text("task_list"), "todos": .list([]), "activePlan": .null]))
+    XCTAssertTrue(viewer.state.taskList.isEmpty)
+    XCTAssertNil(viewer.state.activePlan)
     await viewer.sendMessage(.init("forbidden"))
     try await viewer.clearHistory()
     XCTAssertTrue(fixture.calls.values.isEmpty)

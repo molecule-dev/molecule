@@ -76,11 +76,11 @@ for (const locale of ['en', 'es', 'ar', 'de', 'zh-TW'])
 i.setLocale('en')
 
 // Format checks across locales using top-level facade + provider.formatList + getPluralForm
-const nowMs = Date.now()
 const formats = []
 for (const loc of ['en', 'fr', 'de', 'es', 'ar', 'ja', 'zh-TW']) {
   i.addLocale({ code: loc, name: loc })
   i.setLocale(loc)
+  const nowMs = Date.now()
   formats.push({
     locale: loc,
     numDef: i.formatNumber(1234.56),
@@ -112,11 +112,11 @@ for (const loc of ['en', 'fr', 'de', 'es', 'ar', 'ja', 'zh-TW']) {
     dateRel: i.formatDate(new Date(nowMs - 2 * 3_600_000), { relative: true }),
     dateBad: i.formatDate('not-a-date'),
     dateNaN: i.formatDate(Number.NaN),
-    relAutoSec: i.formatRelativeTime(nowMs - 25_000),
+    relAutoSec: i.formatRelativeTime(Date.now() - 25_000),
     relAutoMin: i.formatRelativeTime(nowMs + 3 * 60_000),
     relAutoHour: i.formatRelativeTime(nowMs - 2 * 3_600_000),
-    relAutoDayPast: i.formatRelativeTime(nowMs - 86_400_000),
-    relAutoDayFuture: i.formatRelativeTime(nowMs + 86_400_000),
+    relAutoDayPast: i.formatRelativeTime(nowMs - 86_430_000),
+    relAutoDayFuture: i.formatRelativeTime(nowMs + 86_430_000),
     relAutoMonth: i.formatRelativeTime(nowMs - 3 * 2_592_000_000),
     relAutoYear: i.formatRelativeTime(nowMs + 2 * 31_536_000_000),
     relUnitDay0: i.formatRelativeTime(nowMs, { unit: 'day' }),
