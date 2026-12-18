@@ -1,5 +1,11 @@
 # @molecule/api-model-hosting-runpod
 
+## 1.0.6
+
+### Patch Changes
+
+- Preserve the last HTTP health status when a RunPod deploy health probe aborts at the deadline.
+
 ## 1.0.5
 
 ### Patch Changes

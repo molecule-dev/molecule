@@ -19995,7 +19995,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/model-hosting/runpod",
       "sourceSha256": "9a2d3523e88b12a1c4f6b501bbd43e37f220f0d9ebc88dd97e1c702705635aa3",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n",
