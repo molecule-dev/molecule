@@ -315,4 +315,92 @@ describe('@molecule/app-phone-verification-react', () => {
       expect(onClose).toHaveBeenCalled()
     })
   })
+
+  it('displays local Error message thrown by custom onRequestCode and onConfirmCode', async () => {
+    const onRequestCode = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Enter a valid phone number.'))
+      .mockRejectedValueOnce(new Error('   '))
+      .mockResolvedValueOnce({ phone: '+14155552671' })
+    const onConfirmCode = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Verification code expired.'))
+      .mockRejectedValueOnce(new Error('   '))
+    const onClose = vi.fn()
+
+    render(
+      <PhoneVerificationModal
+        open
+        onClose={onClose}
+        autoSubmitCode={false}
+        onRequestCode={onRequestCode}
+        onConfirmCode={onConfirmCode}
+      />,
+    )
+
+    fireEvent.change(screen.getByLabelText('Phone number'), {
+      target: { value: '+14155552671' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toBe('Enter a valid phone number.')
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }))
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toBe('Could not send verification code.')
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }))
+    await waitFor(() => {
+      expect(screen.getByLabelText('Verification code')).toBeTruthy()
+    })
+
+    fireEvent.change(screen.getByLabelText('Verification code'), {
+      target: { value: '123456' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Verify code' }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toBe('Verification code expired.')
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Verify code' }))
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toBe('Could not verify code.')
+    })
+  })
+
+  it('preserves server-normalized phone number when navigating back from code step', async () => {
+    const onRequestCode = vi.fn(async () => ({ phone: '+14155552671' }))
+    const onClose = vi.fn()
+
+    render(
+      <PhoneVerificationModal
+        open
+        onClose={onClose}
+        autoSubmitCode={false}
+        onRequestCode={onRequestCode}
+      />,
+    )
+
+    fireEvent.change(screen.getByLabelText('Phone number'), {
+      target: { value: '415-555-2671' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Enter the verification code sent to +14155552671.')).toBeTruthy()
+    })
+    expect(onRequestCode).toHaveBeenCalledWith({ phone: '415-555-2671' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect((screen.getByLabelText('Phone number') as HTMLInputElement).value).toBe('+14155552671')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }))
+    await waitFor(() => {
+      expect(onRequestCode).toHaveBeenLastCalledWith({ phone: '+14155552671' })
+    })
+  })
 })

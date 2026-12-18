@@ -464,6 +464,50 @@ describe('createBillingRoutes', () => {
       ])
     })
 
+    it('forwards tier description and features when present and omits them when unset or empty', async () => {
+      const describedTiers = defineTiers([
+        { id: 'free', name: 'Free', features: [], priceMonthly: 0 },
+        {
+          id: 'pro',
+          name: 'Pro',
+          description: 'For power users',
+          features: ['Unlimited projects', 'Priority support'],
+          priceMonthly: 1200,
+          stripePriceId: 'price_pro',
+        },
+        {
+          id: 'starter',
+          name: 'Starter',
+          description: '',
+          features: ['5 projects'],
+          priceMonthly: 500,
+          stripePriceId: 'price_starter',
+        },
+      ])
+      const router = createBillingRoutes({
+        tiers: describedTiers,
+        provider: buildProvider({ updateSubscription: vi.fn() }),
+      })
+      const app = buildApp(router, null)
+
+      const res = await request<{
+        data: Array<{
+          key: string
+          description?: string
+          features?: string[]
+        }>
+      }>(app, 'GET', '/billing/tiers')
+
+      expect(res.status).toBe(200)
+      const byKey = Object.fromEntries(res.body.data.map((tier) => [tier.key, tier]))
+      expect('description' in byKey.free).toBe(false)
+      expect('features' in byKey.free).toBe(false)
+      expect(byKey.pro.description).toBe('For power users')
+      expect(byKey.pro.features).toEqual(['Unlimited projects', 'Priority support'])
+      expect('description' in byKey.starter).toBe(false)
+      expect(byKey.starter.features).toEqual(['5 projects'])
+    })
+
     it('honors a custom formatPrice on the derive path', async () => {
       const formatPrice = vi.fn(
         (amountMinor: number, period: 'month' | 'year') => `${amountMinor}${period[0]}`,

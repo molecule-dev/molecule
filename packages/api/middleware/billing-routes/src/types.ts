@@ -15,6 +15,8 @@ export interface TierDef<TLimits extends Record<string, unknown> = Record<string
   id: string
   /** Human-readable label (e.g. `'Pro (Monthly)'`). Not localized — display layer applies i18n. */
   name: string
+  /** Optional short description of the tier. Not localized — display layer applies i18n. */
+  description?: string
   /** Optional monthly price in the smallest currency unit (e.g. cents). `0` means free. */
   priceMonthly?: number
   /** Optional yearly price in the smallest currency unit (e.g. cents). */
@@ -119,6 +121,10 @@ export interface PricingTierEntry<TLimits = unknown> {
   key: string
   /** Display name shown in the page heading and CTA. */
   name: string
+  /** Optional short description shown under the tier name. */
+  description?: string
+  /** Optional feature bullet list (plain strings or `{ label, included? }` entries). */
+  features?: ReadonlyArray<string | { label: string; included?: boolean }>
   /** Price variants for the tier. Presentation order. */
   prices: PricingPrice[]
   /** Tier-specific limits rendered on the comparison row. */

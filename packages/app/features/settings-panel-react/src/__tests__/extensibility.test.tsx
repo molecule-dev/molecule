@@ -71,9 +71,23 @@ afterEach(() => {
   vi.resetAllMocks()
 })
 
+function deferred<T = void>(): {
+  promise: Promise<T>
+  resolve: (value: T | PromiseLike<T>) => void
+  reject: (reason?: unknown) => void
+} {
+  let resolve!: (value: T | PromiseLike<T>) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
 describe('settings panel extensibility', () => {
   it('LogOutDeleteSection awaits onAfterLogout, supports custom onLogout and redirectTo', async () => {
-    const afterGate = Promise.withResolvers<void>()
+    const afterGate = deferred<void>()
     const onLogout = vi.fn().mockResolvedValue(undefined)
     const onAfterLogout = vi.fn().mockReturnValue(afterGate.promise)
     const onClose = vi.fn()
@@ -901,5 +915,262 @@ describe('settings panel extensibility', () => {
     fireEvent.submit(deleteDialog.querySelector('form')!)
     expect(await within(deleteDialog).findByText('Enter your authentication code.')).toBeTruthy()
     expect(onDelete).not.toHaveBeenCalled()
+  })
+
+  it('TiersUpgradeSection treats paid tiers missing stripePriceId as unavailable by default even with onSelectTier and allows unavailable: false opt-in', async () => {
+    const onSelectTier = vi.fn().mockResolvedValue(undefined)
+
+    // Summary layout: paid tier missing stripePriceId is unavailable even when onSelectTier is supplied.
+    const { rerender } = render(
+      <TiersUpgradeSection
+        layout="summary"
+        tiers={[
+          { planKey: 'free', name: 'Free', prices: [] },
+          {
+            planKey: 'pro',
+            name: 'Pro',
+            prices: [{ stripePriceId: null, interval: 'month', priceLabel: '$9/mo' }],
+          },
+        ]}
+        currentPlanKey="free"
+        currentPlanName="Free"
+        isFree
+        onSelectTier={onSelectTier}
+      />,
+    )
+    const summaryUnavail = document.querySelector(
+      '[data-mol-id="billing-unavailable"]',
+    ) as HTMLButtonElement | null
+    expect(summaryUnavail?.disabled).toBe(true)
+    expect(summaryUnavail?.textContent).toBe('Unavailable')
+    expect(screen.queryByRole('button', { name: 'Upgrade' })).toBeNull()
+
+    // Summary modal with mixed tiers: buyable tier is enabled and unconfigured tier renders disabled Unavailable.
+    rerender(
+      <TiersUpgradeSection
+        layout="summary"
+        tiers={[
+          {
+            planKey: 'pro',
+            name: 'Pro',
+            prices: [{ stripePriceId: 'price_pro', interval: 'month', priceLabel: '$9/mo' }],
+          },
+          {
+            planKey: 'enterprise',
+            name: 'Enterprise',
+            prices: [{ stripePriceId: null, interval: 'year', priceLabel: '$99/yr' }],
+          },
+        ]}
+        currentPlanKey="free"
+        currentPlanName="Free"
+        isFree
+        onSelectTier={onSelectTier}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Upgrade' }))
+    const mixedDialog = screen.getByRole('dialog')
+    expect(
+      (
+        within(mixedDialog).getByRole('button', {
+          name: 'Subscribe',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false)
+    const modalUnavail = mixedDialog.querySelector(
+      '[data-mol-id="tier-modal-action-enterprise"]',
+    ) as HTMLButtonElement | null
+    expect(modalUnavail?.disabled).toBe(true)
+    expect(modalUnavail?.textContent).toBe('Unavailable')
+
+    // Cards layout: null or empty stripePriceId renders disabled Unavailable, while unavailable: false opts in.
+    rerender(
+      <TiersUpgradeSection
+        layout="cards"
+        tiers={[
+          {
+            planKey: 'pro',
+            name: 'Pro',
+            prices: [{ stripePriceId: null, interval: 'month', priceLabel: '$9/mo' }],
+          },
+          {
+            planKey: 'team',
+            name: 'Team',
+            prices: [{ stripePriceId: '', interval: 'month', priceLabel: '$19/mo' }],
+          },
+          {
+            planKey: 'custom',
+            name: 'Custom',
+            prices: [{ interval: 'month', priceLabel: '$15/mo' }],
+            unavailable: false,
+          },
+        ]}
+        currentPlanKey="free"
+        currentPlanName="Free"
+        isFree
+        onSelectTier={onSelectTier}
+      />,
+    )
+    const proBtn = document.querySelector(
+      '[data-mol-id="tier-action-pro"]',
+    ) as HTMLButtonElement | null
+    const teamBtn = document.querySelector(
+      '[data-mol-id="tier-action-team"]',
+    ) as HTMLButtonElement | null
+    const customBtn = document.querySelector(
+      '[data-mol-id="tier-action-custom"]',
+    ) as HTMLButtonElement | null
+    expect(proBtn?.disabled).toBe(true)
+    expect(proBtn?.textContent).toBe('Unavailable')
+    expect(teamBtn?.disabled).toBe(true)
+    expect(teamBtn?.textContent).toBe('Unavailable')
+    expect(customBtn?.disabled).toBe(false)
+    expect(customBtn?.textContent).toBe('Subscribe')
+    fireEvent.click(customBtn!)
+    await waitFor(() =>
+      expect(onSelectTier).toHaveBeenCalledWith(
+        expect.objectContaining({ planKey: 'custom' }),
+        expect.objectContaining({ priceLabel: '$15/mo' }),
+      ),
+    )
+
+    // Summary layout: unavailable: false allows non-Stripe onSelectTier checkout through the modal.
+    rerender(
+      <TiersUpgradeSection
+        layout="summary"
+        tiers={[
+          {
+            planKey: 'custom',
+            name: 'Custom',
+            prices: [{ interval: 'month', priceLabel: '$15/mo' }],
+            unavailable: false,
+          },
+        ]}
+        currentPlanKey="free"
+        currentPlanName="Free"
+        isFree
+        onSelectTier={onSelectTier}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Upgrade' }))
+    const optInDialog = screen.getByRole('dialog')
+    fireEvent.click(within(optInDialog).getByRole('button', { name: 'Subscribe' }))
+    await waitFor(() => expect(onSelectTier).toHaveBeenCalledTimes(2))
+  })
+
+  it('TiersUpgradeSection preserves Unavailable over generic actionLabel and supports per-state actionLabels', async () => {
+    const onSelectTier = vi.fn().mockResolvedValue(undefined)
+    const onCancel = vi.fn().mockResolvedValue(undefined)
+    const tiers = [
+      {
+        planKey: 'free',
+        name: 'Free',
+        prices: [],
+        actionLabel: 'Generic',
+        actionLabels: { downgrade: 'Switch to Free' },
+      },
+      {
+        planKey: 'monthly',
+        name: 'Monthly',
+        prices: [{ stripePriceId: 'price_mo', interval: 'month', priceLabel: '$5/mo' }],
+        actionLabel: 'Generic',
+        actionLabels: { renew: 'Renew Monthly' },
+      },
+      {
+        planKey: 'yearly',
+        name: 'Yearly',
+        prices: [{ stripePriceId: 'price_yr', interval: 'year', priceLabel: '$50/yr' }],
+        actionLabel: 'Generic',
+        actionLabels: { subscribe: 'Upgrade Yearly' },
+      },
+      {
+        planKey: 'pro_unconfigured',
+        name: 'Pro Unconfigured',
+        prices: [{ stripePriceId: null, interval: 'month', priceLabel: '$12/mo' }],
+        actionLabel: 'Purchase Pro',
+      },
+      {
+        planKey: 'enterprise',
+        name: 'Enterprise',
+        prices: [{ interval: 'year', priceLabel: '$99/yr' }],
+        unavailable: true,
+        actionLabel: 'Contact Sales',
+        actionLabels: { unavailable: 'Coming Soon' },
+      },
+    ]
+
+    const { rerender } = render(
+      <TiersUpgradeSection
+        layout="cards"
+        tiers={tiers}
+        currentPlanKey="monthly"
+        currentPlanName="Monthly"
+        isFree={false}
+        autoRenews={false}
+        onSelectTier={onSelectTier}
+        onCancel={onCancel}
+      />,
+    )
+
+    const freeBtn = document.querySelector(
+      '[data-mol-id="tier-action-free"]',
+    ) as HTMLButtonElement | null
+    const monthlyBtn = document.querySelector(
+      '[data-mol-id="tier-action-monthly"]',
+    ) as HTMLButtonElement | null
+    const yearlyBtn = document.querySelector(
+      '[data-mol-id="tier-action-yearly"]',
+    ) as HTMLButtonElement | null
+    const proBtn = document.querySelector(
+      '[data-mol-id="tier-action-pro_unconfigured"]',
+    ) as HTMLButtonElement | null
+    const enterpriseBtn = document.querySelector(
+      '[data-mol-id="tier-action-enterprise"]',
+    ) as HTMLButtonElement | null
+
+    expect(freeBtn?.textContent).toBe('Switch to Free')
+    expect(monthlyBtn?.textContent).toBe('Renew Monthly')
+    expect(yearlyBtn?.textContent).toBe('Upgrade Yearly')
+    expect(proBtn?.disabled).toBe(true)
+    expect(proBtn?.textContent).toBe('Unavailable')
+    expect(enterpriseBtn?.disabled).toBe(true)
+    expect(enterpriseBtn?.textContent).toBe('Coming Soon')
+
+    fireEvent.click(freeBtn!)
+    await waitFor(() => expect(onCancel).toHaveBeenCalledTimes(1))
+    fireEvent.click(monthlyBtn!)
+    await waitFor(() => expect(onSelectTier).toHaveBeenCalledTimes(1))
+    fireEvent.click(yearlyBtn!)
+    await waitFor(() => expect(onSelectTier).toHaveBeenCalledTimes(2))
+
+    // Summary modal applies the exact same per-state actionLabels and never overwrites Unavailable with actionLabel.
+    rerender(
+      <TiersUpgradeSection
+        layout="summary"
+        tiers={tiers}
+        currentPlanKey="monthly"
+        currentPlanName="Monthly"
+        isFree={false}
+        autoRenews={false}
+        onSelectTier={onSelectTier}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Change plan' }))
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.querySelector('[data-mol-id="tier-modal-action-monthly"]')?.textContent).toBe(
+      'Renew Monthly',
+    )
+    expect(dialog.querySelector('[data-mol-id="tier-modal-action-yearly"]')?.textContent).toBe(
+      'Upgrade Yearly',
+    )
+    const modalPro = dialog.querySelector(
+      '[data-mol-id="tier-modal-action-pro_unconfigured"]',
+    ) as HTMLButtonElement | null
+    const modalEnt = dialog.querySelector(
+      '[data-mol-id="tier-modal-action-enterprise"]',
+    ) as HTMLButtonElement | null
+    expect(modalPro?.disabled).toBe(true)
+    expect(modalPro?.textContent).toBe('Unavailable')
+    expect(modalEnt?.disabled).toBe(true)
+    expect(modalEnt?.textContent).toBe('Coming Soon')
   })
 })

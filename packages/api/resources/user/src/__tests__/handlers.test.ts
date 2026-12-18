@@ -556,7 +556,7 @@ describe('logIn handler — timing attack prevention', () => {
     const result = await handler(req as MoleculeRequest, res as MoleculeResponse)
 
     expect(result?.statusCode).toBe(403)
-    expect(result?.body?.errorKey).toBe('user.error.invalidCredentials')
+    expect(result?.body).toMatchObject({ errorKey: 'user.error.invalidCredentials' })
   })
 })
 
@@ -697,7 +697,7 @@ describe('logIn handler — password reset token', () => {
     const result = await handler(req as MoleculeRequest, res as MoleculeResponse)
 
     expect(result?.statusCode).toBe(403)
-    expect(result?.body?.errorKey).toBe('user.error.invalidCredentials')
+    expect(result?.body).toMatchObject({ errorKey: 'user.error.invalidCredentials' })
     // No session was minted for the loser of the race.
     expect(mockGet).not.toHaveBeenCalled()
   })
@@ -719,7 +719,7 @@ describe('logIn handler — password reset token', () => {
     const result = await handler(req as MoleculeRequest, res as MoleculeResponse)
 
     expect(result?.statusCode).toBe(403)
-    expect(result?.body?.errorKey).toBe('user.error.invalidCredentials')
+    expect(result?.body).toMatchObject({ errorKey: 'user.error.invalidCredentials' })
   })
 
   it('should reject mismatched reset tokens', async () => {
@@ -799,7 +799,7 @@ describe('logIn handler — 2FA replay guard is atomic', () => {
     const result = await handler(req as MoleculeRequest, makeRes())
 
     expect(result?.statusCode).toBe(403)
-    expect(result?.body?.errorKey).toBe('user.error.invalidTwoFactorToken')
+    expect(result?.body).toMatchObject({ errorKey: 'user.error.invalidTwoFactorToken' })
     // No session minted for the replay.
     expect(mockGet).not.toHaveBeenCalledWith('device')
   })
@@ -1995,7 +1995,7 @@ describe('logInOAuth handler — pre-account-hijacking defense (M1-1)', () => {
     )
 
     expect(loginResult?.statusCode).toBe(403)
-    expect(loginResult?.body?.errorKey).toBe('user.error.invalidCredentials')
+    expect(loginResult?.body).toMatchObject({ errorKey: 'user.error.invalidCredentials' })
     // The wiped hash means the attacker's stored secret is never consulted: the
     // only compare this refusal runs is the dummy-KDF timing fill (logIn runs it
     // for every invalid-credentials answer that got no real compare), which is
@@ -3203,8 +3203,12 @@ describe('auth responses strip secret user columns', () => {
     )
 
     expect(result?.statusCode).toBe(200)
+    expect(result?.body && 'props' in result.body).toBe(true)
+    if (!result?.body || !('props' in result.body)) {
+      throw new Error('Expected 200 login body with props and user')
+    }
     for (const key of ['props', 'user'] as const) {
-      const payload = result?.body?.[key] as Record<string, unknown>
+      const payload = result.body[key]
       expect(payload).toMatchObject({ id: 'user-1', email: 'u@example.com', emailVerified: false })
       for (const secret of Object.keys(SECRETS)) expect(payload).not.toHaveProperty(secret)
     }

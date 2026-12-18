@@ -5,6 +5,8 @@ import { t } from '@molecule/app-i18n'
 import { error as logError } from '@molecule/app-logger'
 import { getUpdateSummary, type UpdateSummary } from '@molecule/app-version'
 
+import { getInstallPrompt } from './installPrompt.js'
+
 const CHECK_INTERVAL = 5 * 60 * 1000 // 5 minutes
 const registeredPages = new WeakSet<Window>()
 const summaryResizeListeners = new WeakMap<Window, () => void>()
@@ -44,19 +46,23 @@ export interface RegisterPWAOptions {
 
 /**
  * Registers the service worker with full PWA lifecycle management:
+ * - Eager browser install-prompt capture (`beforeinstallprompt` / `appinstalled`) via {@link getInstallPrompt} in top-level windows (dev and production)
  * - Periodic update checks (every 5 minutes)
  * - Styled update banner with Update button and an optional one-line summary
  * - Multi-tab coordination (all tabs reload when new SW activates)
  * - Window focus notification to SW
  * - Error recovery (unregister SW + reload on fatal errors)
  *
- * Runs once per page in a production browser tab. A second call, such as a
- * legacy entry point alongside build-injected registration, is harmless.
+ * Service-worker registration runs once per page in a production browser tab. A
+ * second call, such as a legacy entry point alongside build-injected
+ * registration, is harmless.
  *
  * @param options - Optional banner font, summary toggle, or custom update renderer.
  */
 export function registerPWA(options: RegisterPWAOptions = {}): void {
-  if (typeof window === 'undefined' || import.meta.env?.DEV || window.top !== window) return
+  if (typeof window === 'undefined' || window.top !== window) return
+  getInstallPrompt()
+  if (import.meta.env?.DEV) return
   if (registeredPages.has(window)) return
   registeredPages.add(window)
   const showSummary = options.summary !== false

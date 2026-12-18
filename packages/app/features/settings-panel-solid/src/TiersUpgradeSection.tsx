@@ -26,7 +26,7 @@ import { openUrl } from '@molecule/app-utilities'
 
 /** One price of a billing tier, mapped from `/api/billing/tiers`. */
 export interface TierPrice {
-  stripePriceId?: string
+  stripePriceId?: string | null
   interval: string
   priceLabel: string
 }
@@ -36,6 +36,18 @@ export interface TierFeature {
   label: string
   /** Defaults to `true`. Set `false` for features not included in this tier. */
   included?: boolean
+}
+
+/** Per-state custom action button labels for a {@link Tier}. */
+export interface TierActionLabels {
+  /** Label when subscribing or switching to this tier. */
+  subscribe?: string
+  /** Label when renewing the current non-auto-renewing tier. */
+  renew?: string
+  /** Label when downgrading to this free tier. */
+  downgrade?: string
+  /** Label when this tier cannot be checked out (disabled button). */
+  unavailable?: string
 }
 
 /** One billing tier, mapped from `/api/billing/tiers` or passed directly via `tiers`. */
@@ -49,11 +61,13 @@ export interface Tier {
   features?: readonly (string | TierFeature)[]
   /** Optional status line (for example renewal or expiration date) shown on the card, summary row, and modal. */
   statusNote?: string
-  /** Optional custom action button label for this tier in `'cards'` layout and the upgrade modal. */
+  /** Optional custom action button label for actionable states (`subscribe`, `renew`, `downgrade`). Never overrides the disabled `Unavailable` label. */
   actionLabel?: string
+  /** Optional per-state custom action button labels; takes precedence over `actionLabel`. */
+  actionLabels?: TierActionLabels
   /** Optional transient button label shown briefly after this tier's action succeeds (for example `'Purchased!'`). */
   doneLabel?: string
-  /** Mark a non-free tier as unavailable for checkout in `'cards'` layout and the upgrade modal. */
+  /** Mark a non-free tier as unavailable (`true`) or explicitly allow `onSelectTier` without a `stripePriceId` (`false`). */
   unavailable?: boolean
 }
 
@@ -222,7 +236,7 @@ export function TiersUpgradeSection(props: TiersUpgradeSectionProps = {}): JSX.E
                 key: string
                 name: string
                 description?: string
-                features?: string[]
+                features?: ReadonlyArray<string | TierFeature>
                 prices: Array<{ stripePriceId: string | null; period: string; price: string }>
               }>
             }>('/api/billing/tiers')
@@ -294,18 +308,17 @@ export function TiersUpgradeSection(props: TiersUpgradeSectionProps = {}): JSX.E
       const isFreeTier = tier.planKey === 'free' || (tier.prices.length === 0 && !tier.unavailable)
       if (isFreeTier) return []
       if (isCurrent && (free || renews)) return []
-      return tier.prices.flatMap((price) => {
-        const canCheckout = Boolean(!tier.unavailable && (price.stripePriceId || hasSelectHandler))
-        if (!canCheckout && !tier.unavailable) return []
-        return [
-          {
-            tier,
-            price,
-            priceId: price.stripePriceId ?? `${tier.planKey}-${price.interval}`,
-            isCurrent,
-            canCheckout,
-          },
-        ]
+      return tier.prices.map((price) => {
+        const canCheckout =
+          !tier.unavailable &&
+          (Boolean(price.stripePriceId) || (tier.unavailable === false && hasSelectHandler))
+        return {
+          tier,
+          price,
+          priceId: price.stripePriceId || `${tier.planKey}-${price.interval}`,
+          isCurrent,
+          canCheckout,
+        }
       })
     })
   })
@@ -319,9 +332,12 @@ export function TiersUpgradeSection(props: TiersUpgradeSectionProps = {}): JSX.E
     const renews = autoRenews()
     return tiers().some(
       (tier) =>
-        Boolean(tier.unavailable) &&
         tier.planKey !== 'free' &&
-        (tier.planKey !== currentKey || (!free && !renews)),
+        (tier.planKey !== currentKey || (!free && !renews)) &&
+        (Boolean(tier.unavailable) ||
+          (tier.unavailable !== false &&
+            tier.prices.length > 0 &&
+            tier.prices.every((price) => !price.stripePriceId))),
     )
   }
 
@@ -540,11 +556,15 @@ export function TiersUpgradeSection(props: TiersUpgradeSectionProps = {}): JSX.E
                 const primaryPrice = (): TierPrice | undefined => tier.prices[0]
                 const isFreeTier = (): boolean =>
                   tier.planKey === 'free' || (tier.prices.length === 0 && !tier.unavailable)
-                const hasCheckout = (): boolean =>
-                  Boolean(
+                const hasCheckout = (): boolean => {
+                  const price = primaryPrice()
+                  return Boolean(
                     !tier.unavailable &&
-                    (primaryPrice()?.stripePriceId || (primaryPrice() && props.onSelectTier)),
+                    price &&
+                    (Boolean(price.stripePriceId) ||
+                      (tier.unavailable === false && Boolean(props.onSelectTier))),
                   )
+                }
                 const canRenew = (): boolean =>
                   isCurrent() && !isFreeTier() && !autoRenews() && hasCheckout()
                 const canDowngrade = (): boolean => !isCurrent() && isFreeTier() && !isFree()
@@ -655,7 +675,8 @@ export function TiersUpgradeSection(props: TiersUpgradeSectionProps = {}): JSX.E
                           onClick={() => void handleCancelSubscription(tier)}
                           {...molIdProps(`tier-action-${tier.planKey}`)}
                         >
-                          {tier.actionLabel ??
+                          {tier.actionLabels?.downgrade ??
+                            tier.actionLabel ??
                             t('settings.billing.downgrade', undefined, {
                               defaultValue: 'Downgrade',
                             })}
@@ -672,7 +693,8 @@ export function TiersUpgradeSection(props: TiersUpgradeSectionProps = {}): JSX.E
                           }}
                           {...molIdProps(`tier-action-${tier.planKey}`)}
                         >
-                          {tier.actionLabel ??
+                          {tier.actionLabels?.renew ??
+                            tier.actionLabel ??
                             t('settings.billing.renew', undefined, { defaultValue: 'Renew' })}
                         </Button>
                       </Match>
@@ -687,7 +709,8 @@ export function TiersUpgradeSection(props: TiersUpgradeSectionProps = {}): JSX.E
                           }}
                           {...molIdProps(`tier-action-${tier.planKey}`)}
                         >
-                          {tier.actionLabel ??
+                          {tier.actionLabels?.subscribe ??
+                            tier.actionLabel ??
                             t('settings.billing.subscribe', undefined, {
                               defaultValue: 'Subscribe',
                             })}
@@ -701,7 +724,7 @@ export function TiersUpgradeSection(props: TiersUpgradeSectionProps = {}): JSX.E
                           disabled
                           {...molIdProps(`tier-action-${tier.planKey}`)}
                         >
-                          {tier.actionLabel ??
+                          {tier.actionLabels?.unavailable ??
                             t('settings.billing.unavailable', undefined, {
                               defaultValue: 'Unavailable',
                             })}
@@ -776,7 +799,7 @@ export function TiersUpgradeSection(props: TiersUpgradeSectionProps = {}): JSX.E
                           disabled
                           {...molIdProps(`tier-modal-action-${tier.planKey}`)}
                         >
-                          {tier.actionLabel ??
+                          {tier.actionLabels?.unavailable ??
                             t('settings.billing.unavailable', undefined, {
                               defaultValue: 'Unavailable',
                             })}
@@ -791,12 +814,15 @@ export function TiersUpgradeSection(props: TiersUpgradeSectionProps = {}): JSX.E
                         }
                         {...molIdProps(`tier-modal-action-${tier.planKey}`)}
                       >
-                        {tier.actionLabel ??
-                          (isCurrent
-                            ? t('settings.billing.renew', undefined, { defaultValue: 'Renew' })
-                            : t('settings.billing.subscribe', undefined, {
-                                defaultValue: 'Subscribe',
-                              }))}
+                        {isCurrent
+                          ? (tier.actionLabels?.renew ??
+                            tier.actionLabel ??
+                            t('settings.billing.renew', undefined, { defaultValue: 'Renew' }))
+                          : (tier.actionLabels?.subscribe ??
+                            tier.actionLabel ??
+                            t('settings.billing.subscribe', undefined, {
+                              defaultValue: 'Subscribe',
+                            }))}
                       </Button>
                     </Show>
                   </Flex>

@@ -88,7 +88,7 @@ export interface DeleteAccountInput {
 
 /** One price of a billing tier, mapped from `/api/billing/tiers`. */
 export interface TierPrice {
-  stripePriceId?: string
+  stripePriceId?: string | null
   interval: string
   priceLabel: string
 }
@@ -98,6 +98,18 @@ export interface TierFeature {
   label: string
   /** Defaults to `true`. Set `false` for features not included in this tier. */
   included?: boolean
+}
+
+/** Per-state custom action button labels for a {@link Tier}. */
+export interface TierActionLabels {
+  /** Label when subscribing or switching to this tier. */
+  subscribe?: string
+  /** Label when renewing the current non-auto-renewing tier. */
+  renew?: string
+  /** Label when downgrading to this free tier. */
+  downgrade?: string
+  /** Label when this tier cannot be checked out (disabled button). */
+  unavailable?: string
 }
 
 /** One billing tier, mapped from `/api/billing/tiers` or passed directly via `tiers`. */
@@ -111,11 +123,13 @@ export interface Tier {
   features?: readonly (string | TierFeature)[]
   /** Optional status line (for example renewal or expiration date) shown on the card, summary row, and modal. */
   statusNote?: string
-  /** Optional custom action button label for this tier in `'cards'` layout and the upgrade modal. */
+  /** Optional custom action button label for actionable states (`subscribe`, `renew`, `downgrade`). Never overrides the disabled `Unavailable` label. */
   actionLabel?: string
+  /** Optional per-state custom action button labels; takes precedence over `actionLabel`. */
+  actionLabels?: TierActionLabels
   /** Optional transient button label shown briefly after this tier's action succeeds (for example `'Purchased!'`). */
   doneLabel?: string
-  /** Mark a non-free tier as unavailable for checkout in `'cards'` layout and the upgrade modal. */
+  /** Mark a non-free tier as unavailable (`true`) or explicitly allow `onSelectTier` without a `stripePriceId` (`false`). */
   unavailable?: boolean
 }
 

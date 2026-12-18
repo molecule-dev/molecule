@@ -14,7 +14,7 @@ import { MAX_AVATAR_LENGTH } from '../../schema.js'
 /** What a name resolves to. A test answers for each host it names. */
 const answers = vi.fn()
 vi.mock('node:dns', async (importOriginal) => {
-  const actual = await importOriginal<typeof Dns>()
+  const actual = await importOriginal<typeof Dns & { default: typeof Dns }>()
   return {
     ...actual,
     default: { ...actual.default, promises: { ...actual.default.promises, lookup: answers } },

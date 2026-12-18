@@ -82,4 +82,17 @@ describe('billing types', () => {
     expect(monthly.savings).toBeUndefined()
     expect(yearly.savings).toBe('2 months free')
   })
+
+  it('PricingTierEntry accepts optional description and features', () => {
+    const tier: PricingTierEntry<BlogLimits> = {
+      key: 'pro',
+      name: 'Pro',
+      description: 'For growing teams',
+      features: ['Unlimited posts', { label: 'Custom domain', included: false }],
+      prices: [{ period: 'month', price: '$8/mo', stripePriceId: 'price_123' }],
+      limits: { maxPosts: 100, canExport: true },
+    }
+    expect(tier.description).toBe('For growing teams')
+    expect(tier.features).toHaveLength(2)
+  })
 })

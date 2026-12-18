@@ -20,6 +20,8 @@ import {
   withTransaction,
 } from '@molecule/api-database'
 
+import { getUserResourceHooks, type UserResourceHooks } from '../hooks.js'
+
 const userLockTails = new Map<string, Promise<void>>()
 const heldUserLocks = new AsyncLocalStorage<Set<string>>()
 const nonPostgresPools = new WeakSet<object>()
@@ -93,7 +95,13 @@ export async function withUserLock<T>(userId: string, fn: () => Promise<T>): Pro
 /**
  * Serializes `fn` per `userId` via {@link withUserLock} AND, when a database pool with
  * interactive transactions is bonded, executes `fn` inside `withTransaction(...)` with a
- * best-effort PostgreSQL `pg_advisory_xact_lock(hashtext($1))` acquired inside a savepoint.
+ * best-effort PostgreSQL `pg_advisory_xact_lock(hashtext($1))` acquired inside a savepoint,
+ * followed by optional `hooks.acquireUserLock?.(userId)`.
+ *
+ * When a database transaction is already active (`getActiveTransaction()` is truthy), skips
+ * the in-process {@link withUserLock} mutex and executes `fn` directly inside the active
+ * transaction so external transactions holding DB locks never AB-BA deadlock against the
+ * in-process mutex.
  *
  * Non-PostgreSQL pools (SQLite, MySQL, custom test pools) roll back to the savepoint cleanly
  * and are remembered in a `WeakSet` so the probe runs at most once per pool instance. When no
@@ -102,9 +110,18 @@ export async function withUserLock<T>(userId: string, fn: () => Promise<T>): Pro
  *
  * @param userId - The user identifier to serialize and lock on.
  * @param fn - Async work to run atomically under the per-user lock.
+ * @param hooks - Optional resolved hooks providing `acquireUserLock` (falls back to global hooks).
  * @returns What `fn` resolves to.
  */
-export async function withUserTransactionLock<T>(userId: string, fn: () => Promise<T>): Promise<T> {
+export async function withUserTransactionLock<T>(
+  userId: string,
+  fn: () => Promise<T>,
+  hooks?: Pick<UserResourceHooks, 'acquireUserLock'>,
+): Promise<T> {
+  if (typeof getActiveTransaction === 'function' && getActiveTransaction()) {
+    return fn()
+  }
+
   return withUserLock(userId, async () => {
     let pool: DatabasePool | undefined
     try {
@@ -121,6 +138,8 @@ export async function withUserTransactionLock<T>(userId: string, fn: () => Promi
     }
 
     const activePool = pool
+    const acquireUserLock = hooks?.acquireUserLock ?? getUserResourceHooks().acquireUserLock
+
     return withTransaction(async () => {
       const tx = typeof getActiveTransaction === 'function' ? getActiveTransaction() : undefined
       if (tx && typeof tx.query === 'function' && !nonPostgresPools.has(activePool)) {
@@ -149,6 +168,10 @@ export async function withUserTransactionLock<T>(userId: string, fn: () => Promi
           }
           nonPostgresPools.add(activePool)
         }
+      }
+
+      if (acquireUserLock) {
+        await acquireUserLock(userId)
       }
 
       return fn()

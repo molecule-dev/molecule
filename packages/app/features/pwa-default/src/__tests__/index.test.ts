@@ -81,6 +81,7 @@ describe('@molecule/app-pwa-default', () => {
       return { sw, reload }
     }
     afterEach(() => {
+      resetInstallPromptForTests()
       Object.defineProperty(globalThis, 'window', {
         value: saved.window,
         configurable: true,
@@ -184,6 +185,7 @@ describe('@molecule/app-pwa-default', () => {
     })
 
     afterEach(() => {
+      resetInstallPromptForTests()
       closeDom?.()
       closeDom = null
     })
@@ -325,6 +327,94 @@ describe('@molecule/app-pwa-default', () => {
       expect(render).toHaveBeenCalledTimes(1)
       expect(typeof render.mock.calls[0][0].update).toBe('function')
       expect(render.mock.calls[0][0].summary).toBeUndefined()
+    })
+  })
+
+  describe('eager install-prompt capture', () => {
+    const saved = { window: globalThis.window, navigator: globalThis.navigator }
+
+    const installWindow = (inFrame = false): EventTarget => {
+      const sw = new EventTarget() as EventTarget & { controller: object | null }
+      sw.controller = null
+      const win = new EventTarget() as EventTarget & { location: { reload: () => void } }
+      win.location = { reload: vi.fn() }
+      Object.assign(win, { top: inFrame ? new EventTarget() : win })
+      Object.defineProperty(globalThis, 'window', {
+        value: win,
+        configurable: true,
+        writable: true,
+      })
+      Object.defineProperty(globalThis, 'navigator', {
+        value: { serviceWorker: sw },
+        configurable: true,
+        writable: true,
+      })
+      return win
+    }
+
+    const createBeforeInstallPromptEvent = (): Event => {
+      const event = new Event('beforeinstallprompt', { cancelable: true })
+      Object.defineProperties(event, {
+        platforms: { value: ['web'], enumerable: true },
+        prompt: { value: vi.fn(async () => {}), enumerable: true },
+        userChoice: {
+          value: Promise.resolve({ outcome: 'accepted' as const, platform: 'web' }),
+          enumerable: true,
+        },
+      })
+      return event
+    }
+
+    afterEach(() => {
+      resetInstallPromptForTests()
+      Object.defineProperty(globalThis, 'window', {
+        value: saved.window,
+        configurable: true,
+        writable: true,
+      })
+      Object.defineProperty(globalThis, 'navigator', {
+        value: saved.navigator,
+        configurable: true,
+        writable: true,
+      })
+    })
+
+    it('eagerly initializes install-prompt listener on registerPWA() in production without calling getInstallPrompt()', () => {
+      const win = installWindow()
+      registerPWA()
+
+      const event = createBeforeInstallPromptEvent()
+      win.dispatchEvent(event)
+
+      expect(event.defaultPrevented).toBe(true)
+      expect(getInstallPromptState().canInstall).toBe(true)
+      expect(registerSWMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('eagerly initializes install-prompt listener on registerPWA() in dev while skipping service worker registration', () => {
+      vi.stubEnv('DEV', true)
+      const win = installWindow()
+      registerPWA()
+
+      expect(registerSWMock).not.toHaveBeenCalled()
+
+      const event = createBeforeInstallPromptEvent()
+      win.dispatchEvent(event)
+
+      expect(event.defaultPrevented).toBe(true)
+      expect(getInstallPromptState().canInstall).toBe(true)
+    })
+
+    it('does not attach install-prompt listener when registerPWA() runs inside an iframe', () => {
+      const win = installWindow(true)
+      registerPWA()
+
+      const event = createBeforeInstallPromptEvent()
+      win.dispatchEvent(event)
+
+      expect(event.defaultPrevented).toBe(false)
+      expect(getInstallPromptState().canInstall).toBe(false)
+      expect(registerSWMock).not.toHaveBeenCalled()
     })
   })
 })

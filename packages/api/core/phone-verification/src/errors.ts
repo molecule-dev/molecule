@@ -4,7 +4,7 @@
  * @module
  */
 
-import type { PhoneVerificationErrorCode } from './types.js'
+import type { PhoneVerificationErrorCode, PhoneVerificationLimitScope } from './types.js'
 
 const DEFAULT_HTTP_STATUS: Record<PhoneVerificationErrorCode, number> = {
   invalid_phone: 400,
@@ -17,6 +17,7 @@ const DEFAULT_HTTP_STATUS: Record<PhoneVerificationErrorCode, number> = {
   rate_limited: 429,
   change_cooldown: 429,
   delivery_failed: 502,
+  not_configured: 503,
 }
 
 /**
@@ -31,6 +32,12 @@ export interface PhoneVerificationErrorOptions {
 
   /** Remaining verification attempts before the challenge is invalidated. */
   remainingAttempts?: number
+
+  /** Scope of the rate limit or cooldown that rejected the request, when applicable. */
+  limitScope?: PhoneVerificationLimitScope
+
+  /** Sliding-window or cooldown duration in seconds that rejected the request, when applicable. */
+  windowSeconds?: number
 
   /** Underlying error cause, if any. */
   cause?: unknown
@@ -53,12 +60,18 @@ export class PhoneVerificationError extends Error {
   /** Remaining verification attempts on an active challenge, when applicable. */
   readonly remainingAttempts?: number
 
+  /** Scope of the rate limit or cooldown that rejected the request, when applicable. */
+  readonly limitScope?: PhoneVerificationLimitScope
+
+  /** Sliding-window or cooldown duration in seconds that rejected the request, when applicable. */
+  readonly windowSeconds?: number
+
   /**
    * Creates a typed phone verification error.
    *
    * @param code - Machine-readable error code.
    * @param message - Human-readable fallback message.
-   * @param options - Optional HTTP status override, retry/attempt metadata, and cause.
+   * @param options - Optional HTTP status override, retry/attempt/limit metadata, and cause.
    */
   constructor(
     code: PhoneVerificationErrorCode,
@@ -74,6 +87,12 @@ export class PhoneVerificationError extends Error {
     }
     if (options.remainingAttempts !== undefined) {
       this.remainingAttempts = options.remainingAttempts
+    }
+    if (options.limitScope !== undefined) {
+      this.limitScope = options.limitScope
+    }
+    if (options.windowSeconds !== undefined) {
+      this.windowSeconds = options.windowSeconds
     }
   }
 }

@@ -8161,6 +8161,7 @@
       },
       "evidence": {
         "nodeImports": [
+          "async_hooks",
           "crypto"
         ],
         "globals": [
@@ -8169,6 +8170,7 @@
         ],
         "moleculeImports": [
           "@molecule/api-analytics",
+          "@molecule/api-bond",
           "@molecule/api-database",
           "@molecule/api-phone-verification",
           "@molecule/api-sms"
@@ -8825,6 +8827,25 @@
         ]
       }
     },
+    "@molecule/api-rate-limit-database": {
+      "path": "packages/api/bonds/rate-limit/database",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-database"
+        ]
+      }
+    },
     "@molecule/api-rate-limit-memory": {
       "path": "packages/api/bonds/rate-limit/memory",
       "runtimes": {
@@ -9433,6 +9454,7 @@
       },
       "evidence": {
         "nodeImports": [
+          "async_hooks",
           "crypto",
           "net"
         ],

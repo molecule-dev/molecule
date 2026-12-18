@@ -586,7 +586,11 @@ export class PhoneVerificationModal
         )
         result = res.data
       }
-      const nextPhone = result?.phone || trimmedPhone
+      const normalizedPhone = typeof result?.phone === 'string' ? result.phone.trim() : ''
+      const nextPhone = normalizedPhone || trimmedPhone
+      if (normalizedPhone) {
+        this.phone.set(normalizedPhone)
+      }
       this.sentPhone.set(nextPhone)
       this.displayPhone.set(result?.maskedPhone || nextPhone)
       this.code.set('')
@@ -598,6 +602,7 @@ export class PhoneVerificationModal
     } catch (err) {
       this.error.set(
         serverErrorMessage(err) ??
+          (err instanceof Error && err.message.trim() ? err.message : null) ??
           this.t('phoneVerification.requestFailed', undefined, {
             defaultValue: 'Could not send verification code.',
           }),
@@ -643,6 +648,7 @@ export class PhoneVerificationModal
     } catch (err) {
       this.error.set(
         serverErrorMessage(err) ??
+          (err instanceof Error && err.message.trim() ? err.message : null) ??
           this.t('phoneVerification.confirmFailed', undefined, {
             defaultValue: 'Could not verify code.',
           }),

@@ -56,10 +56,11 @@ import {
   type DatabaseTransaction,
   getActiveTransaction,
   setPool,
+  withTransaction,
 } from '@molecule/api-database'
 
 import { configureDeviceService, createDeviceService, deviceService } from '../service.js'
-import type { BuiltDeviceService } from '../types.js'
+import type { BuiltDeviceService, CreateSessionOptions } from '../types.js'
 
 afterEach(() => {
   unbond('database')
@@ -484,7 +485,7 @@ describe('transactional session creation and advisory locking', () => {
       expect(events).toEqual([
         'tx:begin',
         'tx:query:SAVEPOINT mol_dev_lock',
-        'tx:query:SELECT pg_advisory_xact_lock(hashtext($1)):molecule:device:user-1',
+        'tx:query:SELECT pg_advisory_xact_lock(hashtext($1)):molecule:user:user-1',
         'tx:query:RELEASE SAVEPOINT mol_dev_lock',
         'hook:beforeCreateSession',
         'db:findMany',
@@ -575,7 +576,7 @@ describe('transactional session creation and advisory locking', () => {
     expect(events).toEqual([
       'tx:begin',
       'tx:query:SAVEPOINT mol_dev_lock',
-      'tx:query:SELECT pg_advisory_xact_lock(hashtext($1)):molecule:device:user-1',
+      'tx:query:SELECT pg_advisory_xact_lock(hashtext($1)):molecule:user:user-1',
       'tx:query:ROLLBACK TO SAVEPOINT mol_dev_lock',
       'tx:query:RELEASE SAVEPOINT mol_dev_lock',
       'tx:commit',
@@ -853,5 +854,217 @@ describe('BuiltDeviceService typing', () => {
     await deleteOthersFn('user-1', 'd-keep')
     const off = onRevokedFn(() => undefined)
     off()
+  })
+})
+
+describe('AB-BA deadlock avoidance, re-entrancy, advisoryLockKey, and per-call context', () => {
+  it('avoids AB-BA deadlock when createSession holds in-process lock waiting on DB lock while active tx calls deleteByUserIdReturningIds', async () => {
+    const events: string[] = []
+    const { pool, querySpy } = createMockTransactionalPool({ events })
+    setPool(pool)
+
+    mockFindMany.mockResolvedValue([{ id: 'revoked-1' }])
+    mockDeleteMany.mockResolvedValue({ affected: 1 })
+    mockCreate.mockResolvedValue({ data: {} })
+
+    let releaseDbRowLock!: () => void
+    const dbRowLock = new Promise<void>((resolve) => {
+      releaseDbRowLock = resolve
+    })
+    let signalCreateSessionWaitingOnDbLock!: () => void
+    const createSessionWaitingOnDbLock = new Promise<void>((resolve) => {
+      signalCreateSessionWaitingOnDbLock = resolve
+    })
+
+    const svc = createDeviceService({
+      beforeCreateSession: async () => {
+        events.push('createSession:waitingOnDbLock')
+        signalCreateSessionWaitingOnDbLock()
+        // Simulated `SELECT ... FROM users WHERE id = $1 FOR UPDATE` blocked by Caller A's active tx.
+        await dbRowLock
+        events.push('createSession:acquiredDbLock')
+      },
+    })
+
+    const startedAt = Date.now()
+
+    // Caller B starts top-level createSession -> acquires withUserDeviceLock('user-deadlock') -> pauses on dbRowLock.
+    const callerB = svc.createSession('user-deadlock', 'Chrome')
+    await createSessionWaitingOnDbLock
+
+    // Caller A is inside an active DB transaction holding the DB row lock and calls deleteByUserIdReturningIds.
+    // Pre-fix: Caller A tried to acquire withUserDeviceLock('user-deadlock') held by Caller B -> AB-BA deadlock!
+    const callerA = withTransaction(async () => {
+      events.push('callerA:inTx')
+      const deleted = await svc.deleteByUserIdReturningIds('user-deadlock')
+      events.push('callerA:deletedDevices')
+      releaseDbRowLock()
+      return deleted
+    })
+
+    const [deletedIds, createdId] = await Promise.all([callerA, callerB])
+    const elapsedMs = Date.now() - startedAt
+
+    expect(deletedIds).toEqual(['revoked-1'])
+    expect(createdId).toMatch(/^[a-f0-9-]{36}$/)
+    expect(elapsedMs).toBeLessThan(100)
+
+    // Only top-level Caller B acquired the PostgreSQL advisory lock; Caller A inside its active tx did NOT.
+    const advisoryLockCalls = querySpy.mock.calls.filter(
+      (call) => typeof call[0] === 'string' && call[0].includes('pg_advisory_xact_lock'),
+    )
+    expect(advisoryLockCalls).toEqual([
+      ['SELECT pg_advisory_xact_lock(hashtext($1))', ['molecule:user:user-deadlock']],
+    ])
+  })
+
+  it('skips in-process mutex and advisory lock inside an active transaction for deleteOthersByUserIdReturningIds, createSession, and createOrUpdate', async () => {
+    const events: string[] = []
+    const { pool, querySpy } = createMockTransactionalPool({ events })
+    setPool(pool)
+
+    mockFindMany.mockResolvedValue([{ id: 'other-1' }])
+    mockDeleteMany.mockResolvedValue({ affected: 1 })
+    mockFindOne.mockResolvedValue(null)
+    mockCreate.mockResolvedValue({ data: {} })
+
+    let releaseLockHolder!: () => void
+    const lockHolderGate = new Promise<void>((resolve) => {
+      releaseLockHolder = resolve
+    })
+    let signalHolderInside!: () => void
+    const holderInside = new Promise<void>((resolve) => {
+      signalHolderInside = resolve
+    })
+
+    let blockFirstCall = true
+    const svc = createDeviceService({
+      beforeCreateSession: async () => {
+        if (blockFirstCall) {
+          blockFirstCall = false
+          signalHolderInside()
+          await lockHolderGate
+        }
+      },
+    })
+
+    const holder = svc.createSession('user-tx-skip', 'HolderBrowser')
+    await holderInside
+
+    const startedAt = Date.now()
+    const nestedResults = await withTransaction(async () => {
+      const deletedOthers = await svc.deleteOthersByUserIdReturningIds('user-tx-skip', 'keep-1')
+      const createdInTx = await svc.createSession('user-tx-skip', 'NestedSession')
+      const upsertedInTx = await svc.createOrUpdate('user-tx-skip', 'NestedUpsert')
+      return { deletedOthers, createdInTx, upsertedInTx }
+    })
+    const elapsedMs = Date.now() - startedAt
+
+    releaseLockHolder()
+    const holderId = await holder
+
+    expect(elapsedMs).toBeLessThan(100)
+    expect(nestedResults.deletedOthers).toEqual(['other-1'])
+    expect(nestedResults.createdInTx).toMatch(/^[a-f0-9-]{36}$/)
+    expect(nestedResults.upsertedInTx).toMatch(/^[a-f0-9-]{36}$/)
+    expect(holderId).toMatch(/^[a-f0-9-]{36}$/)
+
+    // Only the top-level holder call acquired an advisory lock; none of the 3 nested active-tx calls did.
+    const advisoryLockCalls = querySpy.mock.calls.filter(
+      (call) => typeof call[0] === 'string' && call[0].includes('pg_advisory_xact_lock'),
+    )
+    expect(advisoryLockCalls).toHaveLength(1)
+    expect(advisoryLockCalls[0]).toEqual([
+      'SELECT pg_advisory_xact_lock(hashtext($1))',
+      ['molecule:user:user-tx-skip'],
+    ])
+  })
+
+  it('allows re-entrant same-async-context calls on withUserDeviceLock without self-deadlocking', async () => {
+    mockFindMany.mockResolvedValue([{ id: 'stale-1' }])
+    mockDeleteMany.mockResolvedValue({ affected: 1 })
+    mockCreate.mockResolvedValue({ data: {} })
+
+    let revokedInsideHook: string[] = []
+    const svc = createDeviceService({
+      transaction: false,
+      beforeCreateSession: async (userId) => {
+        // Same async context already holds withUserDeviceLock(userId); must not self-deadlock.
+        revokedInsideHook = await svc.deleteByUserIdReturningIds(userId)
+      },
+    })
+
+    const startedAt = Date.now()
+    const id = await svc.createSession('user-reentrant', 'Safari')
+    expect(Date.now() - startedAt).toBeLessThan(100)
+    expect(id).toMatch(/^[a-f0-9-]{36}$/)
+    expect(revokedInsideHook).toEqual(['stale-1'])
+  })
+
+  it('supports custom advisoryLockKey alongside the default molecule:user:<id> key', async () => {
+    const events: string[] = []
+    const { pool, querySpy } = createMockTransactionalPool({ events })
+    setPool(pool)
+    mockCreate.mockResolvedValue({ data: {} })
+
+    const defaultSvc = createDeviceService()
+    await defaultSvc.createSession('u-42', 'Chrome')
+
+    const customSvc = createDeviceService({
+      advisoryLockKey: (userId) => `myapp:auth:user:${userId}`,
+    })
+    await customSvc.createSession('u-42', 'Firefox')
+
+    const lockKeys = querySpy.mock.calls
+      .filter((call) => typeof call[0] === 'string' && call[0].includes('pg_advisory_xact_lock'))
+      .map((call) => call[1])
+    expect(lockKeys).toEqual([['molecule:user:u-42'], ['myapp:auth:user:u-42']])
+  })
+
+  it('forwards optional per-call options.context to beforeCreateSession in createSession and createOrUpdate', async () => {
+    mockFindOne.mockResolvedValue(null)
+    mockCreate.mockResolvedValue({ data: {} })
+
+    interface LoginContext {
+      requestId: string
+      authVersion: number
+    }
+    const received: Array<{ userId: string; deviceName: string; context: unknown }> = []
+    const svc = createDeviceService({
+      beforeCreateSession: (userId, deviceName, context) => {
+        received.push({ userId, deviceName, context })
+      },
+    })
+
+    const sessionOpts: CreateSessionOptions<LoginContext> = {
+      context: { requestId: 'req-1', authVersion: 7 },
+    }
+    const id1 = await svc.createSession('user-ctx', 'Chrome', sessionOpts)
+    const id2 = await svc.createOrUpdate('user-ctx', 'Firefox', {
+      context: { requestId: 'req-2', authVersion: 8 },
+    })
+
+    const alwaysCreateSvc = createDeviceService({
+      alwaysCreate: true,
+      beforeCreateSession: (userId, deviceName, context) => {
+        received.push({ userId, deviceName, context })
+      },
+    })
+    const id3 = await alwaysCreateSvc.createOrUpdate('user-ctx', 'Safari', {
+      context: { requestId: 'req-3', authVersion: 9 },
+    })
+
+    expect(id1).toMatch(/^[a-f0-9-]{36}$/)
+    expect(id2).toMatch(/^[a-f0-9-]{36}$/)
+    expect(id3).toMatch(/^[a-f0-9-]{36}$/)
+    expect(received).toEqual([
+      { userId: 'user-ctx', deviceName: 'Chrome', context: { requestId: 'req-1', authVersion: 7 } },
+      {
+        userId: 'user-ctx',
+        deviceName: 'Firefox',
+        context: { requestId: 'req-2', authVersion: 8 },
+      },
+      { userId: 'user-ctx', deviceName: 'Safari', context: { requestId: 'req-3', authVersion: 9 } },
+    ])
   })
 })

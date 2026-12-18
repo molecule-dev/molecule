@@ -201,7 +201,11 @@ export const PhoneVerificationModal = defineComponent({
           )
           result = res.data
         }
-        const nextPhone = result?.phone || trimmedPhone
+        const normalizedPhone = typeof result?.phone === 'string' ? result.phone.trim() : ''
+        const nextPhone = normalizedPhone || trimmedPhone
+        if (normalizedPhone) {
+          phone.value = normalizedPhone
+        }
         sentPhone.value = nextPhone
         displayPhone.value = result?.maskedPhone || nextPhone
         code.value = ''
@@ -213,6 +217,7 @@ export const PhoneVerificationModal = defineComponent({
       } catch (err) {
         error.value =
           serverErrorMessage(err) ??
+          (err instanceof Error && err.message.trim() ? err.message : null) ??
           t('phoneVerification.requestFailed', undefined, {
             defaultValue: 'Could not send verification code.',
           })
@@ -256,6 +261,7 @@ export const PhoneVerificationModal = defineComponent({
       } catch (err) {
         error.value =
           serverErrorMessage(err) ??
+          (err instanceof Error && err.message.trim() ? err.message : null) ??
           t('phoneVerification.confirmFailed', undefined, {
             defaultValue: 'Could not verify code.',
           })

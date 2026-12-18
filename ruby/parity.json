@@ -2961,9 +2961,10 @@
     "group": "bonds",
     "source": "packages/api/bonds/phone-verification/sms",
     "version": "1.0.0",
-    "sha256": "ed3984bd50918030b429b3be1aecb93572ef5649f3720d2df67583d53f3ea67a",
+    "sha256": "90fdf666f76527fc73fa10085b40a81f49bcdfbee8748b5fbfc561b3a06f027b",
     "dependencies": [
       "@molecule/api-analytics",
+      "@molecule/api-bond",
       "@molecule/api-database",
       "@molecule/api-phone-verification",
       "@molecule/api-sms"
@@ -3196,6 +3197,19 @@
       "@molecule/api-secrets"
     ],
     "status": "verified"
+  },
+  "@molecule/api-rate-limit-database": {
+    "group": "bonds",
+    "source": "packages/api/bonds/rate-limit/database",
+    "version": "1.0.0",
+    "sha256": "00e2f9409feab8420ba3e319532c7a0dab254ce3cc15bb005039f002b33e5bd0",
+    "dependencies": [
+      "@molecule/api-analytics",
+      "@molecule/api-bond",
+      "@molecule/api-database",
+      "@molecule/api-rate-limit"
+    ],
+    "status": "unported"
   },
   "@molecule/api-rate-limit-memory": {
     "group": "bonds",
@@ -4771,7 +4785,7 @@
     "group": "core",
     "source": "packages/api/core/phone-verification",
     "version": "1.0.0",
-    "sha256": "d8659d51b06da0e8bc4e28840ee3332fb0f8a06ada5089b384a122d171a4640f",
+    "sha256": "c95ce48d384481eee96e0ab8d842e1e5b2e15e02b6d3009dd897ab0be5c0216e",
     "dependencies": ["@molecule/api-bond"],
     "status": "unported"
   },
@@ -5701,7 +5715,7 @@
     "group": "middleware",
     "source": "packages/api/middleware/billing-routes",
     "version": "1.2.0",
-    "sha256": "7ec0328f6f9f43bf238920d050372f490aa1217ac64c108d061110040c1cfa34",
+    "sha256": "0ba0628e05f3bf66057f5f92ae203ebdb338aa5b82e984f82b1c1fcd2fdce55c",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-logger",
@@ -5907,7 +5921,7 @@
     "group": "resources",
     "source": "packages/api/resources/device",
     "version": "1.6.0",
-    "sha256": "6d16445768f7a07d7e02bf7b50d5d719360e7b8a69b57464a0cc3502af1cd9a3",
+    "sha256": "14fec7b36d2441e324d4c364d6da5e78fbdb1c9e067975f97bdb6c46c2faaaa5",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-database",
@@ -6388,7 +6402,7 @@
     "group": "resources",
     "source": "packages/api/resources/user",
     "version": "1.14.0",
-    "sha256": "e85fda2461a610dfb64bb8cac7ab0d4687a4e0e2c939cdd36e0ff76bb5a609db",
+    "sha256": "7e64cfc8401b60cd94156b8fe505c982e6e74fc710e7979ae0c5479d6174dbc1",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-config",

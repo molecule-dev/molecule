@@ -44,8 +44,10 @@
  * without it the banner shows the headline alone.
  * Molecule's Vite configs inject registration into production builds. Each
  * browser tab sets up the worker once even when existing startup code also
- * calls `registerPWA()`. Dev servers, iframes (including the IDE preview),
- * and server rendering skip registration.
+ * calls `registerPWA()`. `registerPWA()` eagerly initializes the shared
+ * install-prompt listener in top-level browser windows (both dev and
+ * production); dev servers, iframes (including the IDE preview), and server
+ * rendering skip service-worker registration.
  *
  * @module
  */

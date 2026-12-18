@@ -125,6 +125,14 @@ export interface PhoneVerificationStore {
 
   /** Upserts the subject's verified phone record. */
   setVerifiedRecord(subjectId: string, phone: string, verifiedAt: Date): Promise<void>
+
+  /**
+   * Optional distributed critical-section helper (for example a database transaction
+   * acquiring sorted PostgreSQL `pg_advisory_xact_lock` keys). When provided, the
+   * provider wraps atomic read-check-write sequences in this runner so concurrent
+   * requests across multiple API instances serialize cleanly.
+   */
+  withLock?<T>(keys: readonly string[], fn: () => Promise<T>): Promise<T>
 }
 
 /**
@@ -204,14 +212,26 @@ export interface SmsPhoneVerificationConfig {
    */
   changeCooldownHours?: number
 
-  /** Per-subject send rate limit, or `false` to disable. Defaults to `{ max: 3, windowSeconds: 3600 }`. */
-  perSubjectLimit?: PhoneVerificationRateLimit | false
+  /**
+   * Per-subject send rate limit(s), or `false` to disable.
+   * Accepts a single window or an array of windows checked in order (for example hourly and daily).
+   * Defaults to `{ max: 3, windowSeconds: 3600 }`.
+   */
+  perSubjectLimit?: PhoneVerificationRateLimit | readonly PhoneVerificationRateLimit[] | false
 
-  /** Per-destination-phone send rate limit, or `false` to disable. Defaults to `{ max: 3, windowSeconds: 3600 }`. */
-  perPhoneLimit?: PhoneVerificationRateLimit | false
+  /**
+   * Per-destination-phone send rate limit(s), or `false` to disable.
+   * Accepts a single window or an array of windows checked in order (for example hourly and daily).
+   * Defaults to `{ max: 3, windowSeconds: 3600 }`.
+   */
+  perPhoneLimit?: PhoneVerificationRateLimit | readonly PhoneVerificationRateLimit[] | false
 
-  /** Global send rate limit across all subjects, or `false` to disable. Defaults to `{ max: 100, windowSeconds: 3600 }`. */
-  globalLimit?: PhoneVerificationRateLimit | false
+  /**
+   * Global send rate limit(s) across all subjects, or `false` to disable.
+   * Accepts a single window or an array of windows checked in order.
+   * Defaults to `{ max: 100, windowSeconds: 3600 }`.
+   */
+  globalLimit?: PhoneVerificationRateLimit | readonly PhoneVerificationRateLimit[] | false
 
   /** Optional default country calling code (e.g. `'+1'`) for national-format inputs. */
   defaultCountryCode?: string
@@ -246,6 +266,22 @@ export interface SmsPhoneVerificationConfig {
   checkPhoneInUse?: (phone: string, subjectId: string) => Promise<boolean> | boolean
 
   /**
+   * Optional hook to read the subject's current verified phone record (for example from an
+   * application's `users` or `profiles` table). When provided, used instead of
+   * `store.getVerifiedRecord(subjectId)` for change-cooldown, re-authentication, and status checks.
+   */
+  getVerifiedRecord?: (
+    subjectId: string,
+  ) => Promise<StoredPhoneVerificationRecord | null> | StoredPhoneVerificationRecord | null
+
+  /**
+   * Whether `confirmCode` writes the verified phone record to `store.setVerifiedRecord`.
+   * Defaults to `true`. Set to `false` when the application persists verified phones solely via
+   * `onVerified` into its own tables.
+   */
+  persistVerifiedRecord?: boolean
+
+  /**
    * Optional callback invoked after atomic code confirmation so the application can update
    * its own user profile columns or emit audit logs.
    */
@@ -254,6 +290,14 @@ export interface SmsPhoneVerificationConfig {
     phone: string
     verifiedAt: Date
   }) => Promise<void> | void
+
+  /**
+   * When truthy (`true` or `'log'`) and `process.env.NODE_ENV !== 'production'`, logs the
+   * verification code and destination phone via `getLogger().info(...)` instead of throwing
+   * `not_configured` (HTTP 503) when no `sms` option or bonded `@molecule/api-sms` provider exists.
+   * Never takes effect in production. Defaults to `false`.
+   */
+  devFallback?: boolean | 'log'
 
   /** Optional clock injection for deterministic testing. Defaults to `() => new Date()`. */
   now?: () => Date

@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
 
 import { getAnalytics, getLogger } from '@molecule/api-bond'
@@ -20,7 +21,7 @@ import {
 
 import { resource } from './resource.js'
 import { addDeviceRevokedListener, deviceRevoked } from './revocation.js'
-import type { BuiltDeviceService, DeviceServiceOptions } from './types.js'
+import type { BuiltDeviceService, CreateSessionOptions, DeviceServiceOptions } from './types.js'
 
 const logger = getLogger()
 const analytics = getAnalytics()
@@ -36,6 +37,13 @@ const ADVISORY_LOCK_SAVEPOINT = 'mol_dev_lock'
 const userDeviceLocks = new Map<string, Promise<void>>()
 
 /**
+ * Tracks user ids currently held by the active async execution context so
+ * nested same-context calls to {@link withUserDeviceLock} execute re-entrantly
+ * without self-deadlocking.
+ */
+const heldUserDeviceLocks = new AsyncLocalStorage<Set<string>>()
+
+/**
  * Pools already probed and confirmed not to support PostgreSQL's
  * `pg_advisory_xact_lock`, so non-Postgres engines (SQLite, MySQL, mocks)
  * only pay the savepoint probe once per pool instance.
@@ -49,15 +57,36 @@ const poolsWithoutAdvisoryLock = new WeakSet<DatabasePool>()
 let defaultServiceOptions: DeviceServiceOptions = {}
 
 /**
+ * Returns `true` when the caller is already executing inside an active
+ * `@molecule/api-database` transaction.
+ *
+ * @returns `true` if `getActiveTransaction()` returns a truthy transaction.
+ */
+function hasActiveTransaction(): boolean {
+  return Boolean(typeof getActiveTransaction === 'function' && getActiveTransaction())
+}
+
+/**
  * Serializes async work for a single `userId` within the current process so
  * concurrent sign-ins cannot race past `maxDevicesPerUser` even on stores
- * without cross-process advisory locks (SQLite, mock stores).
+ * without cross-process advisory locks (SQLite, mock stores). Re-entrant calls
+ * from the same async execution context holding `userId` execute immediately
+ * without deadlocking.
  *
  * @param userId - Owning user id to serialize on.
  * @param fn - Critical section to run exclusively for `userId`.
  * @returns The resolved value of `fn`.
  */
 async function withUserDeviceLock<T>(userId: string, fn: () => Promise<T>): Promise<T> {
+  if (!userId) {
+    return fn()
+  }
+
+  const currentHeld = heldUserDeviceLocks.getStore()
+  if (currentHeld?.has(userId)) {
+    return fn()
+  }
+
   const previous = userDeviceLocks.get(userId) ?? Promise.resolve()
   let release!: () => void
   const current = new Promise<void>((resolve) => {
@@ -67,8 +96,12 @@ async function withUserDeviceLock<T>(userId: string, fn: () => Promise<T>): Prom
   userDeviceLocks.set(userId, tail)
 
   await previous
+
+  const nextHeld = new Set(currentHeld)
+  nextHeld.add(userId)
+
   try {
-    return await fn()
+    return await heldUserDeviceLocks.run(nextHeld, fn)
   } finally {
     release()
     if (userDeviceLocks.get(userId) === tail) {
@@ -78,7 +111,7 @@ async function withUserDeviceLock<T>(userId: string, fn: () => Promise<T>): Prom
 }
 
 /**
- * Determines whether the operation should run inside an interactive database
+ * Determines whether a top-level operation should open an interactive database
  * transaction via `withTransaction`.
  *
  * @param opts - Active device service options.
@@ -87,20 +120,34 @@ async function withUserDeviceLock<T>(userId: string, fn: () => Promise<T>): Prom
  */
 function canUseTransaction(opts: DeviceServiceOptions): boolean {
   if (opts.transaction === false) return false
-  if (getActiveTransaction()) return true
+  if (hasActiveTransaction()) return true
   return hasPool() && typeof getPool().transaction === 'function'
 }
 
 /**
+ * Resolves the PostgreSQL advisory lock key for `userId`. Defaults to
+ * `molecule:user:<userId>` so device session mutations align with
+ * `@molecule/api-resource-user`'s `withUserTransactionLock`.
+ *
+ * @param userId - Owning user id.
+ * @param opts - Active device service options.
+ * @returns Advisory lock key string passed to `hashtext($1)`.
+ */
+function resolveAdvisoryLockKey(userId: string, opts: DeviceServiceOptions): string {
+  return opts.advisoryLockKey ? opts.advisoryLockKey(userId) : `molecule:user:${userId}`
+}
+
+/**
  * Best-effort acquires a PostgreSQL transaction-scoped advisory lock keyed on
- * `molecule:device:<userId>`. Wrapped in a SQL `SAVEPOINT` so engines without
- * `pg_advisory_xact_lock` (SQLite, MySQL) roll back only the probe without
- * aborting the enclosing transaction, and are cached in a `WeakSet` so the
- * probe runs at most once per pool.
+ * `molecule:user:<userId>` (or `opts.advisoryLockKey(userId)`). Wrapped in a
+ * SQL `SAVEPOINT` so engines without `pg_advisory_xact_lock` (SQLite, MySQL)
+ * roll back only the probe without aborting the enclosing transaction, and are
+ * cached in a `WeakSet` so the probe runs at most once per pool.
  *
  * @param userId - Owning user id whose device mutations should be serialized.
+ * @param opts - Active device service options.
  */
-async function tryAcquireAdvisoryLock(userId: string): Promise<void> {
+async function tryAcquireAdvisoryLock(userId: string, opts: DeviceServiceOptions): Promise<void> {
   if (!hasPool()) return
   const pool = getPool()
   if (poolsWithoutAdvisoryLock.has(pool)) return
@@ -109,11 +156,12 @@ async function tryAcquireAdvisoryLock(userId: string): Promise<void> {
     return
   }
 
+  const lockKey = resolveAdvisoryLockKey(userId, opts)
   let savepointCreated = false
   try {
     await query(`SAVEPOINT ${ADVISORY_LOCK_SAVEPOINT}`)
     savepointCreated = true
-    await query('SELECT pg_advisory_xact_lock(hashtext($1))', [`molecule:device:${userId}`])
+    await query('SELECT pg_advisory_xact_lock(hashtext($1))', [lockKey])
     await query(`RELEASE SAVEPOINT ${ADVISORY_LOCK_SAVEPOINT}`)
   } catch (error) {
     if (savepointCreated) {
@@ -250,21 +298,40 @@ function buildDeviceService(
       })
   }
 
-  const runCreateSession = async (userId: string, deviceName: string): Promise<string | null> => {
+  const invokeBeforeCreateSession = async (
+    opts: DeviceServiceOptions,
+    userId: string,
+    safeName: string,
+    options?: CreateSessionOptions,
+  ): Promise<void> => {
+    if (!opts.beforeCreateSession) return
+    if (options?.context !== undefined) {
+      await opts.beforeCreateSession(userId, safeName, options.context)
+    } else {
+      await opts.beforeCreateSession(userId, safeName)
+    }
+  }
+
+  const runCreateSession = async (
+    userId: string,
+    deviceName: string,
+    options?: CreateSessionOptions,
+  ): Promise<string | null> => {
     const opts = getOptions()
     const maxLen = opts.maxDeviceNameLength ?? DEFAULT_MAX_DEVICE_NAME_LENGTH
     const safeName = deviceName.slice(0, maxLen)
     let beforeHookError: { error: unknown } | undefined
+    const inActiveTx = hasActiveTransaction()
     try {
-      const outcome = await withUserDeviceLock(userId, async () => {
-        const useTx = canUseTransaction(opts)
+      const execute = async (): Promise<{ deviceId: string; evictedIds: string[] }> => {
+        const useTx = !inActiveTx && canUseTransaction(opts)
         const run = async (): Promise<{ deviceId: string; evictedIds: string[] }> => {
           if (useTx && opts.advisoryLock !== false) {
-            await tryAcquireAdvisoryLock(userId)
+            await tryAcquireAdvisoryLock(userId, opts)
           }
           if (opts.beforeCreateSession) {
             try {
-              await opts.beforeCreateSession(userId, safeName)
+              await invokeBeforeCreateSession(opts, userId, safeName, options)
             } catch (error) {
               beforeHookError = { error }
               throw error
@@ -273,7 +340,12 @@ function buildDeviceService(
           return insertDeviceRowInTx(userId, safeName, opts)
         }
         return useTx ? withTransaction(run) : run()
-      })
+      }
+
+      // Skip the in-process mutex when the caller already holds an active DB
+      // transaction (and potentially DB row locks): acquiring JS lock -> DB lock
+      // on one caller while another holds DB lock -> JS lock creates an AB-BA deadlock.
+      const outcome = inActiveTx ? await execute() : await withUserDeviceLock(userId, execute)
 
       await notifySessionCreated(userId, outcome.deviceId, outcome.evictedIds)
       return outcome.deviceId
@@ -291,12 +363,13 @@ function buildDeviceService(
     where: WhereCondition[],
   ): Promise<string[]> => {
     const opts = getOptions()
+    const inActiveTx = hasActiveTransaction()
     try {
-      const deletedIds = await withUserDeviceLock(userId, async () => {
-        const useTx = canUseTransaction(opts)
+      const execute = async (): Promise<string[]> => {
+        const useTx = !inActiveTx && canUseTransaction(opts)
         const run = async (): Promise<string[]> => {
           if (useTx && opts.advisoryLock !== false) {
-            await tryAcquireAdvisoryLock(userId)
+            await tryAcquireAdvisoryLock(userId, opts)
           }
           const rows = await findMany<{ id: string }>(tableName, { where })
           const ids = Array.isArray(rows) ? rows.map((row) => row.id) : []
@@ -304,7 +377,9 @@ function buildDeviceService(
           return ids
         }
         return useTx ? withTransaction(run) : run()
-      })
+      }
+
+      const deletedIds = inActiveTx ? await execute() : await withUserDeviceLock(userId, execute)
       deviceRevoked(null)
       return deletedIds
     } catch (error) {
@@ -314,24 +389,33 @@ function buildDeviceService(
   }
 
   const service: BuiltDeviceService = {
-    async createOrUpdate(userId: string, deviceName: string): Promise<string | null> {
+    async createOrUpdate(
+      userId: string,
+      deviceName: string,
+      options?: CreateSessionOptions,
+    ): Promise<string | null> {
       const opts = getOptions()
       if (opts.alwaysCreate) {
-        return runCreateSession(userId, deviceName)
+        return runCreateSession(userId, deviceName, options)
       }
       const maxLen = opts.maxDeviceNameLength ?? DEFAULT_MAX_DEVICE_NAME_LENGTH
       const safeName = deviceName.slice(0, maxLen)
       let beforeHookError: { error: unknown } | undefined
+      const inActiveTx = hasActiveTransaction()
       try {
-        const outcome = await withUserDeviceLock(userId, async () => {
-          const useTx = canUseTransaction(opts)
+        const execute = async (): Promise<{
+          deviceId: string
+          created: boolean
+          evictedIds: string[]
+        }> => {
+          const useTx = !inActiveTx && canUseTransaction(opts)
           const run = async (): Promise<{
             deviceId: string
             created: boolean
             evictedIds: string[]
           }> => {
             if (useTx && opts.advisoryLock !== false) {
-              await tryAcquireAdvisoryLock(userId)
+              await tryAcquireAdvisoryLock(userId, opts)
             }
             const existingDevice = await findOne<{ id: string }>(tableName, [
               { field: 'userId', operator: '=', value: userId },
@@ -345,7 +429,7 @@ function buildDeviceService(
             }
             if (opts.beforeCreateSession) {
               try {
-                await opts.beforeCreateSession(userId, safeName)
+                await invokeBeforeCreateSession(opts, userId, safeName, options)
               } catch (error) {
                 beforeHookError = { error }
                 throw error
@@ -355,7 +439,9 @@ function buildDeviceService(
             return { deviceId, created: true, evictedIds }
           }
           return useTx ? withTransaction(run) : run()
-        })
+        }
+
+        const outcome = inActiveTx ? await execute() : await withUserDeviceLock(userId, execute)
 
         if (outcome.created) {
           await notifySessionCreated(userId, outcome.deviceId, outcome.evictedIds)
@@ -370,8 +456,12 @@ function buildDeviceService(
       }
     },
 
-    async createSession(userId: string, deviceName: string): Promise<string | null> {
-      return runCreateSession(userId, deviceName)
+    async createSession(
+      userId: string,
+      deviceName: string,
+      options?: CreateSessionOptions,
+    ): Promise<string | null> {
+      return runCreateSession(userId, deviceName, options)
     },
 
     async updateLastSeen(deviceId: string): Promise<void> {

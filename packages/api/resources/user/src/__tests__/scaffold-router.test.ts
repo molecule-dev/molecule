@@ -204,7 +204,8 @@ describe('editable user router', () => {
       const feature = String(optional).replace(/-(\w)/g, (_match, letter: string) =>
         letter.toUpperCase(),
       )
-      const featureRouter = featureRouters[`${feature}Router`]
+      const exportsMap: Record<string, unknown> = { ...featureRouters }
+      const featureRouter = exportsMap[`${feature}Router`]
       expect(featureRouter, `scaffold-router.ts exports no ${feature}Router`).toBeDefined()
       expect(served(featureRouter as Router)).toBe(true)
       expect(served(router)).toBe(false)

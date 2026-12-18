@@ -281,4 +281,93 @@ describe('@molecule/app-phone-verification-angular', () => {
     expect(onVerified).toHaveBeenCalledWith('+14155550003')
     expect(onClose).toHaveBeenCalled()
   })
+
+  it('displays local Error message thrown by custom onRequestCode and onConfirmCode', async () => {
+    const onRequestCode = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Enter a valid phone number.'))
+      .mockRejectedValueOnce(new Error('   '))
+      .mockResolvedValueOnce({ phone: '+14155552671' })
+    const onConfirmCode = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Verification code expired.'))
+      .mockRejectedValueOnce(new Error('   '))
+    const onClose = vi.fn()
+
+    const { flush } = await mount(
+      `
+      <mol-phone-verification-modal
+        [open]="true"
+        [onClose]="props['onClose']"
+        [autoSubmitCode]="false"
+        [onRequestCode]="props['onRequestCode']"
+        [onConfirmCode]="props['onConfirmCode']"
+      ></mol-phone-verification-modal>
+    `,
+      { onClose, onRequestCode, onConfirmCode },
+    )
+
+    const dialog = find('[role="dialog"]')
+    fill(inputByLabel('Phone number', dialog), '+14155552671')
+    await flush()
+    buttonByText('Send code', dialog).click()
+    await flush()
+
+    expect(find('[role="alert"]', dialog).textContent?.trim()).toBe('Enter a valid phone number.')
+
+    buttonByText('Send code', dialog).click()
+    await flush()
+    expect(find('[role="alert"]', dialog).textContent?.trim()).toBe(
+      'Could not send verification code.',
+    )
+
+    buttonByText('Send code', dialog).click()
+    await flush()
+    expect(inputByLabel('Verification code', dialog)).toBeTruthy()
+
+    fill(inputByLabel('Verification code', dialog), '123456')
+    await flush()
+    buttonByText('Verify code', dialog).click()
+    await flush()
+
+    expect(find('[role="alert"]', dialog).textContent?.trim()).toBe('Verification code expired.')
+
+    buttonByText('Verify code', dialog).click()
+    await flush()
+    expect(find('[role="alert"]', dialog).textContent?.trim()).toBe('Could not verify code.')
+  })
+
+  it('preserves server-normalized phone number when navigating back from code step', async () => {
+    const onRequestCode = vi.fn(async () => ({ phone: '+14155552671' }))
+    const onClose = vi.fn()
+
+    const { flush } = await mount(
+      `
+      <mol-phone-verification-modal
+        [open]="true"
+        [onClose]="props['onClose']"
+        [autoSubmitCode]="false"
+        [onRequestCode]="props['onRequestCode']"
+      ></mol-phone-verification-modal>
+    `,
+      { onClose, onRequestCode },
+    )
+
+    const dialog = find('[role="dialog"]')
+    fill(inputByLabel('Phone number', dialog), '415-555-2671')
+    await flush()
+    buttonByText('Send code', dialog).click()
+    await flush()
+
+    expect(dialog.textContent).toContain('Enter the verification code sent to +14155552671.')
+    expect(onRequestCode).toHaveBeenCalledWith({ phone: '415-555-2671' })
+
+    buttonByText('Back', dialog).click()
+    await flush()
+    expect(inputByLabel('Phone number', dialog).value).toBe('+14155552671')
+
+    buttonByText('Send code', dialog).click()
+    await flush()
+    expect(onRequestCode).toHaveBeenLastCalledWith({ phone: '+14155552671' })
+  })
 })

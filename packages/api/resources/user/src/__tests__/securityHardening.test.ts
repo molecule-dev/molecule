@@ -46,7 +46,9 @@ const {
   mockWithTransaction,
   mockGetActiveTransaction,
 } = vi.hoisted(() => {
-  const track = vi.fn(() => ({ catch: vi.fn() }))
+  const track = vi.fn<(event?: { name?: string }) => { catch: ReturnType<typeof vi.fn> }>(() => ({
+    catch: vi.fn(),
+  }))
   return {
     mockGet: vi.fn(),
     mockTrack: track,
@@ -148,6 +150,8 @@ vi.mock('@molecule/api-config', async (importOriginal) => ({
   get: mockGetConfig,
 }))
 
+import crypto from 'node:crypto'
+
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
 import * as authorization from '../authorization.js'
@@ -162,13 +166,20 @@ import {
   configureUserResource,
   DEFAULT_FORGOT_PASSWORD_GLOBAL_LIMIT,
   DEFAULT_FORGOT_PASSWORD_PER_RECIPIENT_DAILY_LIMIT,
+  DEFAULT_RECOVERY_CODE_LENGTH,
   getUserResourceHooks,
+  type ResetEmailParams,
+  type ResetLinkParams,
   resetUserResourceHooks,
 } from '../hooks.js'
 import * as rootIndex from '../index.js'
 import { propsSchema } from '../schema.js'
 import { hashResetToken } from '../utilities/hashResetToken.js'
-import { generateRecoveryCodes } from '../utilities/recoveryCodes.js'
+import {
+  generateRecoveryCodes,
+  normalizeRecoveryCode,
+  RECOVERY_CODE_HMAC_PREFIX,
+} from '../utilities/recoveryCodes.js'
 import { TWO_FACTOR_SECRET_ENC_PREFIX } from '../utilities/secretCrypto.js'
 import { checkSecurityLimit, resetSecurityLimitsForTests } from '../utilities/securityLimits.js'
 
@@ -213,8 +224,13 @@ function makeMockEncryptionBond() {
   }
 }
 
+const savedRecoverySecret = process.env.TWO_FACTOR_RECOVERY_SECRET
+const savedJwtSecret = process.env.JWT_SECRET
+
 beforeEach(() => {
   vi.clearAllMocks()
+  delete process.env.TWO_FACTOR_RECOVERY_SECRET
+  delete process.env.JWT_SECRET
   mockTrack.mockImplementation(() => ({ catch: vi.fn() }))
   resetUserResourceHooks()
   resetSecurityLimitsForTests()
@@ -226,6 +242,10 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  if (savedRecoverySecret === undefined) delete process.env.TWO_FACTOR_RECOVERY_SECRET
+  else process.env.TWO_FACTOR_RECOVERY_SECRET = savedRecoverySecret
+  if (savedJwtSecret === undefined) delete process.env.JWT_SECRET
+  else process.env.JWT_SECRET = savedJwtSecret
   resetUserResourceHooks()
   resetSecurityLimitsForTests()
   vi.restoreAllMocks()
@@ -423,7 +443,7 @@ describe('forgotPassword hardening & hooks', () => {
   })
 
   it('supports identifier, multi-account lookupResetAccounts, buildResetLink, and buildResetEmail', async () => {
-    const sendMail = vi.fn(async () => undefined)
+    const sendMail = vi.fn<(message: { text: string }) => Promise<void>>(async () => undefined)
     mockGet.mockImplementation((cat: string) => (cat === 'email' ? { sendMail } : undefined))
     mockUpdateById.mockResolvedValue({ affected: 1 })
 
@@ -438,9 +458,9 @@ describe('forgotPassword hardening & hooks', () => {
       }
     })
     const buildResetLink = vi.fn(
-      ({ token, user, origin }) => `${origin}/recover/${user.username}#${token}`,
+      ({ token, user, origin }: ResetLinkParams) => `${origin}/recover/${user.username}#${token}`,
     )
-    const buildResetEmail = vi.fn(({ entries, appName }) => ({
+    const buildResetEmail = vi.fn(({ entries, appName }: ResetEmailParams) => ({
       subject: `${appName}: reset ${entries.length} accounts`,
       text: entries.map((e) => `${e.user.username}=${e.resetUrl}`).join('\n'),
       html: entries.map((e) => `<a href="${e.resetUrl}">${e.user.username}</a>`).join(''),
@@ -474,7 +494,7 @@ describe('forgotPassword hardening & hooks', () => {
         subject: 'TestApp: reset 2 accounts',
       }),
     )
-    const sent = sendMail.mock.calls[0]![0] as { text: string }
+    const sent = sendMail.mock.calls[0]![0]
     expect(sent.text).toContain('alice=https://app.example.com/recover/alice#')
     expect(sent.text).toContain('bob=https://app.example.com/recover/bob#')
   })
@@ -1302,12 +1322,18 @@ describe('logIn hardening & concurrency serialization', () => {
     const pgPool = { transaction: vi.fn() }
     mockHasPool.mockReturnValue(true)
     mockGetPool.mockReturnValue(pgPool)
-    mockGetActiveTransaction.mockReturnValue({ query: txQuery })
+    let activeTx: { query: typeof txQuery } | undefined
+    mockGetActiveTransaction.mockImplementation(() => activeTx)
     mockWithTransaction.mockImplementation(async <T>(fn: () => Promise<T>): Promise<T> => {
       order.push('tx:begin')
-      const result = await fn()
-      order.push('tx:commit')
-      return result
+      activeTx = { query: txQuery }
+      try {
+        const result = await fn()
+        order.push('tx:commit')
+        return result
+      } finally {
+        activeTx = undefined
+      }
     })
 
     mockGet.mockImplementation((cat: string) =>
@@ -1335,7 +1361,7 @@ describe('logIn hardening & concurrency serialization', () => {
       order.push('auth:setAsync')
       return 'signed-access-token'
     })
-    mockTrack.mockImplementation((event: { name?: string }) => {
+    mockTrack.mockImplementation((event?: { name?: string }) => {
       if (event?.name === 'user.login') {
         order.push('analytics:user.login')
       }
@@ -1386,9 +1412,7 @@ describe('logIn hardening & concurrency serialization', () => {
     expect(rollbackRes.statusCode).toBe(500)
     expect(rollbackRes.body).toMatchObject({ errorKey: 'user.error.loginFailed' })
     expect(setAsyncSpy).not.toHaveBeenCalled()
-    expect(
-      mockTrack.mock.calls.some((call) => (call[0] as { name?: string })?.name === 'user.login'),
-    ).toBe(false)
+    expect(mockTrack.mock.calls.some((call) => call[0]?.name === 'user.login')).toBe(false)
     setAsyncSpy.mockRestore()
   })
 })
@@ -1485,12 +1509,18 @@ describe('updatePassword transaction lock, pending 2FA cleanup & optional 2FA st
     const pgPool = { transaction: vi.fn() }
     mockHasPool.mockReturnValue(true)
     mockGetPool.mockReturnValue(pgPool)
-    mockGetActiveTransaction.mockReturnValue({ query: txQuery })
+    let activeTx: { query: typeof txQuery } | undefined
+    mockGetActiveTransaction.mockImplementation(() => activeTx)
     mockWithTransaction.mockImplementation(async <T>(fn: () => Promise<T>): Promise<T> => {
       order.push('tx:begin')
-      const result = await fn()
-      order.push('tx:commit')
-      return result
+      activeTx = { query: txQuery }
+      try {
+        const result = await fn()
+        order.push('tx:commit')
+        return result
+      } finally {
+        activeTx = undefined
+      }
     })
 
     const deleteOthersByUserIdReturningIds = vi.fn(async () => {
@@ -1782,5 +1812,379 @@ describe('updatePassword transaction lock, pending 2FA cleanup & optional 2FA st
       passwordResetTokenAt: null,
       pendingTwoFactorSecret: null,
     })
+  })
+})
+
+// ============================================================================
+// 8. Keyed HMAC recovery codes, custom recoveryCodeLength, acquireUserLock & del 2FA gate
+// ============================================================================
+
+describe('keyed HMAC recovery codes, acquireUserLock hook, and del requireTwoFactorOnDelete', () => {
+  const USER_ID = 'u-hmac-lock'
+
+  it('exports DEFAULT_RECOVERY_CODE_LENGTH (20) and verifyUserTwoFactor from package root', () => {
+    expect(DEFAULT_RECOVERY_CODE_LENGTH).toBe(20)
+    expect(rootIndex.DEFAULT_RECOVERY_CODE_LENGTH).toBe(20)
+    expect(typeof rootIndex.verifyUserTwoFactor).toBe('function')
+    expect(typeof rootIndex.utilities.verifyUserTwoFactor).toBe('function')
+  })
+
+  it('threads recoveryCodeLength, recoveryCodeSecret (HMAC-SHA256 + legacy compat), and acquireUserLock through verifyTwoFactor, logIn, resetPassword, and updatePassword', async () => {
+    const order: string[] = []
+    const txQuery = vi.fn(async (sql: string) => {
+      if (sql.includes('pg_advisory_xact_lock')) order.push('tx:advisory_lock')
+      return { rows: [] }
+    })
+    const pgPool = { transaction: vi.fn() }
+    let activeTx: { query: typeof txQuery } | undefined
+    mockHasPool.mockReturnValue(true)
+    mockGetPool.mockReturnValue(pgPool)
+    mockGetActiveTransaction.mockImplementation(() => activeTx)
+    mockWithTransaction.mockImplementation(async <T>(fn: () => Promise<T>): Promise<T> => {
+      order.push('tx:begin')
+      activeTx = { query: txQuery }
+      try {
+        const result = await fn()
+        order.push('tx:commit')
+        return result
+      } finally {
+        activeTx = undefined
+      }
+    })
+
+    const acquireUserLock = vi.fn(async (uid: string) => {
+      order.push(`hook:acquireUserLock:${uid}`)
+    })
+    const secret = 'tenant-recovery-hmac-secret'
+
+    // 1. verifyTwoFactor(enable): generates custom-length recovery codes and stores hmac-v1 hashes
+    let persistedHashesJson = ''
+    mockFindById.mockResolvedValue({
+      id: USER_ID,
+      pendingTwoFactorSecret: 'PENDING-SECRET',
+    })
+    mockTwoFactorVerify.mockResolvedValue({ valid: true, timeStep: 100 })
+    mockUpdateMany.mockImplementation(
+      async (_t: string, _w: unknown, patch: Record<string, unknown>) => {
+        if (typeof patch.twoFactorRecoveryCodes === 'string') {
+          persistedHashesJson = patch.twoFactorRecoveryCodes
+        }
+        return { data: null, affected: 1 }
+      },
+    )
+    mockUpdateById.mockResolvedValue({ data: null, affected: 1 })
+
+    const enableRes = await verifyTwoFactor({
+      ...baseResource,
+      hooks: {
+        recoveryCodeCount: 4,
+        recoveryCodeLength: 16,
+        recoveryCodeSecret: secret,
+        acquireUserLock,
+      },
+    })(makeReq({ params: { id: USER_ID }, body: { action: 'enable', token: '123456' } }))
+
+    expect(enableRes.statusCode).toBe(200)
+    const { recoveryCodes } = enableRes.body as { recoveryCodes: string[] }
+    expect(recoveryCodes).toHaveLength(4)
+    for (const code of recoveryCodes) {
+      expect(code).toMatch(
+        /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}(-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}){3}$/,
+      )
+    }
+    const storedHashes = JSON.parse(persistedHashesJson) as string[]
+    expect(storedHashes).toHaveLength(4)
+    for (const h of storedHashes) {
+      expect(h.startsWith(RECOVERY_CODE_HMAC_PREFIX)).toBe(true)
+    }
+    expect(order).toEqual([
+      'tx:begin',
+      'tx:advisory_lock',
+      `hook:acquireUserLock:${USER_ID}`,
+      'tx:commit',
+    ])
+
+    // Add a legacy 8-char <saltHex>:<sha256Hex> code alongside the hmac-v1 hashes.
+    const legacyCode = '2345-ABCD'
+    const legacySalt = crypto.randomBytes(16).toString('hex')
+    const legacyHash = `${legacySalt}:${crypto
+      .createHash('sha256')
+      .update(`${legacySalt}:${normalizeRecoveryCode(legacyCode)}`)
+      .digest('hex')}`
+    let liveRecoveryJson = JSON.stringify([...storedHashes, legacyHash])
+
+    // 2. logIn: rejects with wrong recoveryCodeSecret, accepts hmac-v1 code with matching secret, runs acquireUserLock
+    order.length = 0
+    mockGet.mockImplementation((cat: string) =>
+      cat === 'device' ? { createSession: vi.fn(async () => 'dev-1') } : undefined,
+    )
+    mockFindOne.mockResolvedValue({ id: USER_ID, username: 'alice', twoFactorEnabled: true })
+    mockFindById.mockImplementation(async () => ({
+      id: USER_ID,
+      passwordHash: 'pw-hash',
+      twoFactorSecret: 'ACTIVE-SECRET',
+      twoFactorRecoveryCodes: liveRecoveryJson,
+    }))
+    mockCompare.mockResolvedValue(true)
+    mockTwoFactorVerify.mockResolvedValue({ valid: false })
+    mockUpdateMany.mockImplementation(
+      async (_t: string, _w: unknown, patch: Record<string, unknown>) => {
+        if (typeof patch.twoFactorRecoveryCodes === 'string') {
+          liveRecoveryJson = patch.twoFactorRecoveryCodes
+        }
+        return { data: null, affected: 1 }
+      },
+    )
+
+    const badSecretLogin = await logIn({
+      ...baseResource,
+      hooks: { recoveryCodeSecret: 'wrong-secret' },
+    })(
+      makeReq({ body: { username: 'alice', password: 'pw', twoFactorToken: recoveryCodes[0] } }),
+      makeRes(),
+    )
+    expect(badSecretLogin.statusCode).toBe(403)
+
+    resetSecurityLimitsForTests()
+    const okLogin = await logIn({
+      ...baseResource,
+      hooks: { recoveryCodeSecret: secret, acquireUserLock },
+    })(
+      makeReq({ body: { username: 'alice', password: 'pw', twoFactorToken: recoveryCodes[0] } }),
+      makeRes(),
+    )
+    expect(okLogin.statusCode).toBe(200)
+    expect(acquireUserLock).toHaveBeenCalledWith(USER_ID)
+
+    // 3. resetPassword: accepts keyed hmac-v1 recovery code with matching recoveryCodeSecret
+    const rawResetToken = 'reset-tok-hmac'
+    const resetTokenHash = hashResetToken(rawResetToken)
+    mockFindOne.mockResolvedValue({
+      id: USER_ID,
+      passwordResetToken: resetTokenHash,
+      passwordResetTokenAt: new Date(Date.now() - 5000).toISOString(),
+      twoFactorSecret: 'ACTIVE-SECRET',
+      twoFactorRecoveryCodes: liveRecoveryJson,
+    })
+    mockFindById.mockResolvedValue({ id: USER_ID, twoFactorEnabled: true })
+    mockHash.mockResolvedValue('new-pw-hash')
+
+    const resetOk = await resetPassword({
+      ...baseResource,
+      hooks: { recoveryCodeSecret: secret, acquireUserLock },
+    })(
+      makeReq({
+        body: { token: rawResetToken, password: 'NewPassword123!', recoveryCode: recoveryCodes[1] },
+      }),
+    )
+    expect(resetOk).toEqual({ statusCode: 200, body: { success: true } })
+
+    // 4. updatePassword (requireTwoFactorOnPasswordChange): accepts keyed hmac-v1 code AND legacy 8-char code
+    mockFindById.mockImplementation(async (table: string) =>
+      table === 'usersSecrets'
+        ? {
+            id: USER_ID,
+            passwordHash: 'old-hash',
+            twoFactorSecret: 'ACTIVE-SECRET',
+            twoFactorRecoveryCodes: liveRecoveryJson,
+          }
+        : { id: USER_ID, twoFactorEnabled: true },
+    )
+    const upwHmac = await updatePassword({
+      ...baseResource,
+      hooks: {
+        requireTwoFactorOnPasswordChange: true,
+        recoveryCodeSecret: secret,
+        acquireUserLock,
+      },
+    })(
+      makeReq({
+        params: { id: USER_ID },
+        body: {
+          currentPassword: 'oldPassword1',
+          newPassword: 'newPassword2!',
+          recoveryCode: recoveryCodes[2],
+        },
+      }),
+    )
+    expect(upwHmac).toEqual({ statusCode: 200, body: { success: true } })
+
+    // 5. verifyTwoFactor(disable): accepts legacy 8-char <saltHex>:<sha256Hex> code even while HMAC secret is active
+    const disableLegacy = await verifyTwoFactor({
+      ...baseResource,
+      hooks: { recoveryCodeSecret: secret, acquireUserLock },
+    })(
+      makeReq({
+        params: { id: USER_ID },
+        body: { action: 'disable', currentPassword: 'oldPassword1', recoveryCode: legacyCode },
+      }),
+      makeRes('keep-dev'),
+    )
+    expect(disableLegacy).toEqual({ statusCode: 200, body: { twoFactorEnabled: false } })
+  })
+
+  it('enforces requireTwoFactorOnDelete in handlers.del with matching status codes, Retry-After, transaction lock, and post-commit revocation', async () => {
+    const secret = 'del-recovery-secret'
+    const { codes, hashes } = generateRecoveryCodes(2, { secret })
+    const order: string[] = []
+    const txQuery = vi.fn(async (sql: string) => {
+      if (sql.includes('pg_advisory_xact_lock')) order.push('tx:advisory_lock')
+      return { rows: [] }
+    })
+    const pgPool = { transaction: vi.fn() }
+    let activeTx: { query: typeof txQuery } | undefined
+    mockHasPool.mockReturnValue(true)
+    mockGetPool.mockReturnValue(pgPool)
+    mockGetActiveTransaction.mockImplementation(() => activeTx)
+    mockWithTransaction.mockImplementation(async <T>(fn: () => Promise<T>): Promise<T> => {
+      order.push('tx:begin')
+      activeTx = { query: txQuery }
+      try {
+        const result = await fn()
+        order.push('tx:commit')
+        return result
+      } finally {
+        activeTx = undefined
+      }
+    })
+
+    const deleteByUserIdReturningIds = vi.fn(async () => {
+      order.push('device:delete')
+      return ['d-1', 'd-2']
+    })
+    mockGet.mockImplementation((cat: string) =>
+      cat === 'device' ? { deleteByUserIdReturningIds } : undefined,
+    )
+
+    const acquireUserLock = vi.fn(async () => {
+      order.push('hook:acquireUserLock')
+    })
+    const onSessionsRevoked = vi.fn(async () => {
+      order.push('hook:onSessionsRevoked')
+    })
+    const invalidateSpy = vi
+      .spyOn(authorization, 'invalidateAllDeviceExistsCache')
+      .mockImplementation(() => {
+        order.push('cache:invalidate')
+      })
+
+    const handler = del({
+      ...baseResource,
+      hooks: {
+        requireTwoFactorOnDelete: true,
+        recoveryCodeSecret: secret,
+        acquireUserLock,
+        onSessionsRevoked,
+      },
+    })
+
+    // 1. User not found -> 404
+    mockFindById.mockResolvedValueOnce(null)
+    const notFound = await handler(makeReq({ params: { id: USER_ID } }), makeRes())
+    expect(notFound.statusCode).toBe(404)
+    expect(notFound.body).toMatchObject({ errorKey: 'user.error.notFound' })
+    expect(mockDeleteById).not.toHaveBeenCalled()
+
+    // Wire 2FA-enabled user
+    const wire2FAUser = (overrides: Record<string, unknown> = {}) => {
+      mockFindById.mockImplementation(async (table: string) =>
+        table === 'usersSecrets'
+          ? {
+              id: USER_ID,
+              twoFactorSecret: 'DEL-2FA-SECRET',
+              lastTwoFactorTimeStep: 500,
+              twoFactorRecoveryCodes: JSON.stringify(hashes),
+              ...overrides,
+            }
+          : { id: USER_ID, username: 'alice', twoFactorEnabled: true },
+      )
+    }
+    wire2FAUser()
+
+    // 2. Missing 2FA code -> 403 twoFactorRequired: true (no deletion, no guess consumed)
+    const missing = await handler(makeReq({ params: { id: USER_ID }, body: {} }), makeRes())
+    expect(missing).toEqual({
+      statusCode: 403,
+      body: {
+        error: 'A two-factor code is required.',
+        errorKey: 'user.error.twoFactorRequired',
+        twoFactorRequired: true,
+      },
+    })
+    expect(mockDeleteById).not.toHaveBeenCalled()
+
+    // 3. 5 wrong codes -> 403 invalidTwoFactorToken, 6th -> 429 tooManyAttempts + Retry-After header
+    mockTwoFactorVerify.mockResolvedValue({ valid: false })
+    for (let i = 0; i < 5; i += 1) {
+      const bad = await handler(
+        makeReq({ params: { id: USER_ID }, body: { twoFactorCode: '000000' } }),
+        makeRes(),
+      )
+      expect(bad.statusCode).toBe(403)
+      expect(bad.body).toMatchObject({ errorKey: 'user.error.invalidTwoFactorToken' })
+    }
+    const rateLimited = await handler(
+      makeReq({ params: { id: USER_ID }, body: { twoFactorCode: '123456' } }),
+      makeRes(),
+    )
+    expect(rateLimited.statusCode).toBe(429)
+    expect(rateLimited.body).toMatchObject({ errorKey: 'user.error.tooManyAttempts' })
+    expect(
+      Number((rateLimited as { headers?: Record<string, string> }).headers?.['Retry-After']),
+    ).toBeGreaterThan(0)
+    expect(mockDeleteById).not.toHaveBeenCalled()
+
+    // 4. Valid TOTP -> 200; verify, delete user/secrets/devices inside tx, invalidate & notify AFTER commit
+    resetSecurityLimitsForTests()
+    order.length = 0
+    mockTwoFactorVerify.mockResolvedValueOnce({ valid: true, timeStep: 501 })
+    mockUpdateMany.mockImplementationOnce(async () => {
+      order.push('2fa:consume_step')
+      return { data: null, affected: 1 }
+    })
+    mockDeleteById.mockImplementation(async (table: string) => {
+      order.push(`delete:${table}`)
+      return { affected: 1 }
+    })
+
+    const okTotp = await handler(
+      makeReq({ params: { id: USER_ID }, body: { token: '654321' } }),
+      makeRes(),
+    )
+    expect(okTotp).toEqual({ statusCode: 200, body: { props: { id: USER_ID } } })
+    expect(order).toEqual([
+      'tx:begin',
+      'tx:advisory_lock',
+      'hook:acquireUserLock',
+      '2fa:consume_step',
+      'delete:users',
+      'delete:usersSecrets',
+      'device:delete',
+      'tx:commit',
+      'cache:invalidate',
+      'hook:onSessionsRevoked',
+    ])
+    expect(onSessionsRevoked).toHaveBeenCalledWith({
+      userId: USER_ID,
+      deviceIds: ['d-1', 'd-2'],
+      reason: 'account_deleted',
+    })
+
+    // 5. Valid single-use HMAC recovery code -> 200
+    resetSecurityLimitsForTests()
+    mockTwoFactorVerify.mockResolvedValue({ valid: false })
+    mockUpdateMany.mockResolvedValueOnce({ data: null, affected: 1 })
+    const okRecovery = await handler(
+      makeReq({ params: { id: USER_ID }, body: { recoveryCode: codes[0] } }),
+      makeRes(),
+    )
+    expect(okRecovery).toEqual({ statusCode: 200, body: { props: { id: USER_ID } } })
+
+    // 6. User with twoFactorEnabled: false -> deletes cleanly without requiring a code
+    mockFindById.mockResolvedValueOnce({ id: USER_ID, username: 'alice', twoFactorEnabled: false })
+    const okNo2fa = await handler(makeReq({ params: { id: USER_ID }, body: {} }), makeRes())
+    expect(okNo2fa).toEqual({ statusCode: 200, body: { props: { id: USER_ID } } })
+
+    invalidateSpy.mockRestore()
   })
 })

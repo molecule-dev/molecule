@@ -17,7 +17,7 @@ import { openUrl } from '@molecule/app-utilities'
 
 /** One price of a billing tier, mapped from `/api/billing/tiers`. */
 export interface TierPrice {
-  stripePriceId?: string
+  stripePriceId?: string | null
   interval: string
   priceLabel: string
 }
@@ -27,6 +27,18 @@ export interface TierFeature {
   label: string
   /** Defaults to `true`. Set `false` for features not included in this tier. */
   included?: boolean
+}
+
+/** Per-state custom action button labels for a {@link Tier}. */
+export interface TierActionLabels {
+  /** Label when subscribing or switching to this tier. */
+  subscribe?: string
+  /** Label when renewing the current non-auto-renewing tier. */
+  renew?: string
+  /** Label when downgrading to this free tier. */
+  downgrade?: string
+  /** Label when this tier cannot be checked out (disabled button). */
+  unavailable?: string
 }
 
 /** One billing tier, mapped from `/api/billing/tiers` or passed directly via `tiers`. */
@@ -40,11 +52,13 @@ export interface Tier {
   features?: readonly (string | TierFeature)[]
   /** Optional status line (for example renewal or expiration date) shown on the card, summary row, and modal. */
   statusNote?: string
-  /** Optional custom action button label for this tier in `'cards'` layout and the upgrade modal. */
+  /** Optional custom action button label for actionable states (`subscribe`, `renew`, `downgrade`). Never overrides the disabled `Unavailable` label. */
   actionLabel?: string
+  /** Optional per-state custom action button labels; takes precedence over `actionLabel`. */
+  actionLabels?: TierActionLabels
   /** Optional transient button label shown briefly after this tier's action succeeds (for example `'Purchased!'`). */
   doneLabel?: string
-  /** Mark a non-free tier as unavailable for checkout in `'cards'` layout and the upgrade modal. */
+  /** Mark a non-free tier as unavailable (`true`) or explicitly allow `onSelectTier` without a `stripePriceId` (`false`). */
   unavailable?: boolean
 }
 
@@ -221,7 +235,7 @@ export function TiersUpgradeSection({
                 key: string
                 name: string
                 description?: string
-                features?: string[]
+                features?: ReadonlyArray<string | TierFeature>
                 prices: Array<{ stripePriceId: string | null; period: string; price: string }>
               }>
             }>('/api/billing/tiers')
@@ -277,18 +291,17 @@ export function TiersUpgradeSection({
     const isFreeTier = tier.planKey === 'free' || (tier.prices.length === 0 && !tier.unavailable)
     if (isFreeTier) return []
     if (isCurrent && (isFree || autoRenews)) return []
-    return tier.prices.flatMap((price) => {
-      const canCheckout = Boolean(!tier.unavailable && (price.stripePriceId || onSelectTier))
-      if (!canCheckout && !tier.unavailable) return []
-      return [
-        {
-          tier,
-          price,
-          priceId: price.stripePriceId ?? `${tier.planKey}-${price.interval}`,
-          isCurrent,
-          canCheckout,
-        },
-      ]
+    return tier.prices.map((price) => {
+      const canCheckout =
+        !tier.unavailable &&
+        (Boolean(price.stripePriceId) || (tier.unavailable === false && Boolean(onSelectTier)))
+      return {
+        tier,
+        price,
+        priceId: price.stripePriceId || `${tier.planKey}-${price.interval}`,
+        isCurrent,
+        canCheckout,
+      }
     })
   })
   const hasBuyableOffers = modalOffers.some((offer) => offer.canCheckout)
@@ -297,9 +310,12 @@ export function TiersUpgradeSection({
     !hasBuyableOffers &&
     tiers.some(
       (tier) =>
-        tier.unavailable &&
         tier.planKey !== 'free' &&
-        (tier.planKey !== planKey || (!isFree && !autoRenews)),
+        (tier.planKey !== planKey || (!isFree && !autoRenews)) &&
+        (Boolean(tier.unavailable) ||
+          (tier.unavailable !== false &&
+            tier.prices.length > 0 &&
+            tier.prices.every((price) => !price.stripePriceId))),
     )
 
   const handleStartCheckout = async (
@@ -480,7 +496,9 @@ export function TiersUpgradeSection({
                 tier.planKey === 'free' || (tier.prices.length === 0 && !tier.unavailable)
               const hasCheckout = Boolean(
                 !tier.unavailable &&
-                (primaryPrice?.stripePriceId || (primaryPrice && onSelectTier)),
+                primaryPrice &&
+                (Boolean(primaryPrice.stripePriceId) ||
+                  (tier.unavailable === false && Boolean(onSelectTier))),
               )
               const canRenew = isCurrent && !isFreeTier && !autoRenews && hasCheckout
               const canDowngrade = !isCurrent && isFreeTier && !isFree
@@ -589,7 +607,8 @@ export function TiersUpgradeSection({
                       onClick={() => void handleCancelSubscription(tier)}
                       data-mol-id={`tier-action-${tier.planKey}`}
                     >
-                      {tier.actionLabel ??
+                      {tier.actionLabels?.downgrade ??
+                        tier.actionLabel ??
                         t('settings.billing.downgrade', undefined, { defaultValue: 'Downgrade' })}
                     </Button>
                   ) : canRenew && primaryPrice ? (
@@ -606,7 +625,8 @@ export function TiersUpgradeSection({
                       }
                       data-mol-id={`tier-action-${tier.planKey}`}
                     >
-                      {tier.actionLabel ??
+                      {tier.actionLabels?.renew ??
+                        tier.actionLabel ??
                         t('settings.billing.renew', undefined, { defaultValue: 'Renew' })}
                     </Button>
                   ) : canPurchase && primaryPrice ? (
@@ -623,7 +643,8 @@ export function TiersUpgradeSection({
                       }
                       data-mol-id={`tier-action-${tier.planKey}`}
                     >
-                      {tier.actionLabel ??
+                      {tier.actionLabels?.subscribe ??
+                        tier.actionLabel ??
                         t('settings.billing.subscribe', undefined, { defaultValue: 'Subscribe' })}
                     </Button>
                   ) : showUnavailable ? (
@@ -634,7 +655,7 @@ export function TiersUpgradeSection({
                       disabled
                       data-mol-id={`tier-action-${tier.planKey}`}
                     >
-                      {tier.actionLabel ??
+                      {tier.actionLabels?.unavailable ??
                         t('settings.billing.unavailable', undefined, {
                           defaultValue: 'Unavailable',
                         })}
@@ -709,12 +730,15 @@ export function TiersUpgradeSection({
                       }
                       data-mol-id={`tier-modal-action-${tier.planKey}`}
                     >
-                      {tier.actionLabel ??
-                        (isCurrent
-                          ? t('settings.billing.renew', undefined, { defaultValue: 'Renew' })
-                          : t('settings.billing.subscribe', undefined, {
-                              defaultValue: 'Subscribe',
-                            }))}
+                      {isCurrent
+                        ? (tier.actionLabels?.renew ??
+                          tier.actionLabel ??
+                          t('settings.billing.renew', undefined, { defaultValue: 'Renew' }))
+                        : (tier.actionLabels?.subscribe ??
+                          tier.actionLabel ??
+                          t('settings.billing.subscribe', undefined, {
+                            defaultValue: 'Subscribe',
+                          }))}
                     </Button>
                   ) : (
                     <Button
@@ -723,7 +747,7 @@ export function TiersUpgradeSection({
                       disabled
                       data-mol-id={`tier-modal-action-${tier.planKey}`}
                     >
-                      {tier.actionLabel ??
+                      {tier.actionLabels?.unavailable ??
                         t('settings.billing.unavailable', undefined, {
                           defaultValue: 'Unavailable',
                         })}

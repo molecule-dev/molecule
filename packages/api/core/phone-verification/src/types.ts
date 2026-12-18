@@ -18,6 +18,12 @@ export type PhoneVerificationErrorCode =
   | 'phone_in_use'
   | 'reauth_required'
   | 'delivery_failed'
+  | 'not_configured'
+
+/**
+ * Scope of a rate-limit or resend-cooldown refusal attached to {@link PhoneVerificationError}.
+ */
+export type PhoneVerificationLimitScope = 'subject' | 'phone' | 'global' | 'cooldown'
 
 /**
  * Parameters for requesting a new phone verification code.

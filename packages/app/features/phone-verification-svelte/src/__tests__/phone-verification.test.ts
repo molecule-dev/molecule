@@ -283,4 +283,93 @@ describe('@molecule/app-phone-verification-svelte', () => {
       expect(onClose).toHaveBeenCalled()
     })
   })
+
+  it('displays local Error message thrown by custom onRequestCode and onConfirmCode', async () => {
+    const onRequestCode = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Enter a valid phone number.'))
+      .mockRejectedValueOnce(new Error('   '))
+      .mockResolvedValueOnce({ phone: '+14155552671' })
+    const onConfirmCode = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Verification code expired.'))
+      .mockRejectedValueOnce(new Error('   '))
+    const onClose = vi.fn()
+
+    render(PhoneVerificationModal, {
+      open: true,
+      onClose,
+      autoSubmitCode: false,
+      onRequestCode,
+      onConfirmCode,
+    })
+
+    const dialog = getDialog('Verify phone number')
+    typeValue(getByLabel(dialog, 'Phone number'), '+14155552671')
+    submitForm(dialog.querySelector('form')!)
+
+    await waitFor(() => {
+      expect(dialog.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+        'Enter a valid phone number.',
+      )
+    })
+
+    submitForm(dialog.querySelector('form')!)
+    await waitFor(() => {
+      expect(dialog.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+        'Could not send verification code.',
+      )
+    })
+
+    submitForm(dialog.querySelector('form')!)
+    await waitFor(() => {
+      expect(getByLabel(dialog, 'Verification code')).toBeTruthy()
+    })
+
+    const codeInput = getByLabel(dialog, 'Verification code')
+    typeValue(codeInput, '123456')
+    submitForm(codeInput.closest('form')!)
+
+    await waitFor(() => {
+      expect(dialog.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+        'Verification code expired.',
+      )
+    })
+
+    submitForm(codeInput.closest('form')!)
+    await waitFor(() => {
+      expect(dialog.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+        'Could not verify code.',
+      )
+    })
+  })
+
+  it('preserves server-normalized phone number when navigating back from code step', async () => {
+    const onRequestCode = vi.fn(async () => ({ phone: '+14155552671' }))
+    const onClose = vi.fn()
+
+    render(PhoneVerificationModal, {
+      open: true,
+      onClose,
+      autoSubmitCode: false,
+      onRequestCode,
+    })
+
+    const dialog = getDialog('Verify phone number')
+    typeValue(getByLabel(dialog, 'Phone number'), '415-555-2671')
+    submitForm(dialog.querySelector('form')!)
+
+    await waitFor(() => {
+      expect(dialog.textContent).toContain('Enter the verification code sent to +14155552671.')
+    })
+    expect(onRequestCode).toHaveBeenCalledWith({ phone: '415-555-2671' })
+
+    clickEl(getButton(dialog, 'Back'))
+    expect(getByLabel(dialog, 'Phone number').value).toBe('+14155552671')
+
+    submitForm(dialog.querySelector('form')!)
+    await waitFor(() => {
+      expect(onRequestCode).toHaveBeenLastCalledWith({ phone: '+14155552671' })
+    })
+  })
 })

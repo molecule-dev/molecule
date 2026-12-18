@@ -43,6 +43,7 @@ import type {
 
 export type {
   Tier,
+  TierActionLabels,
   TierFeature,
   TierPrice,
   TiersUpgradeContextValue,
@@ -399,7 +400,8 @@ interface TierCardViewModel {
                   [data-mol-id]="'tier-action-' + card.tier.planKey"
                 >
                   {{
-                    card.tier.actionLabel ??
+                    card.tier.actionLabels?.downgrade ??
+                      card.tier.actionLabel ??
                       t('settings.billing.downgrade', undefined, { defaultValue: 'Downgrade' })
                   }}
                 </button>
@@ -419,7 +421,8 @@ interface TierCardViewModel {
                   [data-mol-id]="'tier-action-' + card.tier.planKey"
                 >
                   {{
-                    card.tier.actionLabel ??
+                    card.tier.actionLabels?.renew ??
+                      card.tier.actionLabel ??
                       t('settings.billing.renew', undefined, { defaultValue: 'Renew' })
                   }}
                 </button>
@@ -439,7 +442,8 @@ interface TierCardViewModel {
                   [data-mol-id]="'tier-action-' + card.tier.planKey"
                 >
                   {{
-                    card.tier.actionLabel ??
+                    card.tier.actionLabels?.subscribe ??
+                      card.tier.actionLabel ??
                       t('settings.billing.subscribe', undefined, { defaultValue: 'Subscribe' })
                   }}
                 </button>
@@ -453,7 +457,7 @@ interface TierCardViewModel {
                   [data-mol-id]="'tier-action-' + card.tier.planKey"
                 >
                   {{
-                    card.tier.actionLabel ??
+                    card.tier.actionLabels?.unavailable ??
                       t('settings.billing.unavailable', undefined, { defaultValue: 'Unavailable' })
                   }}
                 </button>
@@ -519,12 +523,15 @@ interface TierCardViewModel {
                     [data-mol-id]="'tier-modal-action-' + offer.tier.planKey"
                   >
                     {{
-                      offer.tier.actionLabel ??
-                        (offer.isCurrent
-                          ? t('settings.billing.renew', undefined, { defaultValue: 'Renew' })
-                          : t('settings.billing.subscribe', undefined, {
-                              defaultValue: 'Subscribe',
-                            }))
+                      offer.isCurrent
+                        ? (offer.tier.actionLabels?.renew ??
+                          offer.tier.actionLabel ??
+                          t('settings.billing.renew', undefined, { defaultValue: 'Renew' }))
+                        : (offer.tier.actionLabels?.subscribe ??
+                          offer.tier.actionLabel ??
+                          t('settings.billing.subscribe', undefined, {
+                            defaultValue: 'Subscribe',
+                          }))
                     }}
                   </button>
                 } @else {
@@ -536,7 +543,7 @@ interface TierCardViewModel {
                     [data-mol-id]="'tier-modal-action-' + offer.tier.planKey"
                   >
                     {{
-                      offer.tier.actionLabel ??
+                      offer.tier.actionLabels?.unavailable ??
                         t('settings.billing.unavailable', undefined, {
                           defaultValue: 'Unavailable',
                         })
@@ -786,9 +793,11 @@ export class TiersUpgradeSection implements OnInit, OnDestroy, TiersUpgradeSecti
       if (isCurrent && (isFree || autoRenews)) continue
       const features = normalizeTierFeatures(tier.features)
       for (const price of tier.prices) {
-        const canCheckout = Boolean(!tier.unavailable && (price.stripePriceId || this.onSelectTier))
-        if (!canCheckout && !tier.unavailable) continue
-        const priceId = price.stripePriceId ?? `${tier.planKey}-${price.interval}`
+        const canCheckout =
+          !tier.unavailable &&
+          (Boolean(price.stripePriceId) ||
+            (tier.unavailable === false && Boolean(this.onSelectTier)))
+        const priceId = price.stripePriceId || `${tier.planKey}-${price.interval}`
         entries.push({
           key: `${tier.planKey}-${priceId}`,
           tier,
@@ -830,9 +839,12 @@ export class TiersUpgradeSection implements OnInit, OnDestroy, TiersUpgradeSecti
     const autoRenews = this.effectiveAutoRenews()
     return this.effectiveTiers().some(
       (tier) =>
-        tier.unavailable &&
         tier.planKey !== 'free' &&
-        (tier.planKey !== planKey || (!isFree && !autoRenews)),
+        (tier.planKey !== planKey || (!isFree && !autoRenews)) &&
+        (Boolean(tier.unavailable) ||
+          (tier.unavailable !== false &&
+            tier.prices.length > 0 &&
+            tier.prices.every((price) => !price.stripePriceId))),
     )
   }
 
@@ -859,7 +871,10 @@ export class TiersUpgradeSection implements OnInit, OnDestroy, TiersUpgradeSecti
       const primaryPrice = tier.prices[0]
       const isFreeTier = tier.planKey === 'free' || (tier.prices.length === 0 && !tier.unavailable)
       const hasCheckout = Boolean(
-        !tier.unavailable && (primaryPrice?.stripePriceId || (primaryPrice && this.onSelectTier)),
+        !tier.unavailable &&
+        primaryPrice &&
+        (Boolean(primaryPrice.stripePriceId) ||
+          (tier.unavailable === false && Boolean(this.onSelectTier))),
       )
       const canRenew = isCurrent && !isFreeTier && !autoRenews && hasCheckout
       const canDowngrade = !isCurrent && isFreeTier && !isFree
@@ -1028,7 +1043,7 @@ export class TiersUpgradeSection implements OnInit, OnDestroy, TiersUpgradeSecti
                 key: string
                 name: string
                 description?: string
-                features?: string[]
+                features?: ReadonlyArray<string | TierFeature>
                 prices: Array<{ stripePriceId: string | null; period: string; price: string }>
               }>
             }>('/api/billing/tiers')

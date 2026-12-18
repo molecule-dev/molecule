@@ -12,6 +12,11 @@ import {
 import { resolveUserResourceHooks } from '../hooks.js'
 import type * as types from '../types.js'
 import { notifySessionsRevoked, revokeUserDevices } from '../utilities/sessionRevocation.js'
+import { withUserTransactionLock } from '../utilities/userLock.js'
+import {
+  verifyUserTwoFactor,
+  type VerifyUserTwoFactorInput,
+} from '../utilities/verifyUserTwoFactor.js'
 
 const analytics = getAnalytics()
 const logger = getLogger()
@@ -46,35 +51,153 @@ export const del = ({
   return async (req: MoleculeRequest, res?: MoleculeResponse) => {
     try {
       const id = req.params.id as string
+      const hooks = resolveUserResourceHooks(resourceHooks)
 
-      // Delete the user row first — see the note above.
-      const result = await deleteById(tableName, id)
+      let revokedDeviceIds: string[] | null = null
 
-      if (!result?.affected) {
-        return {
-          statusCode: 404,
-          body: { error: t('user.error.notFound'), errorKey: 'user.error.notFound' },
+      if (hooks.requireTwoFactorOnDelete) {
+        const twoFactorInput = (
+          req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {}
+        ) as VerifyUserTwoFactorInput
+
+        const txOutcome = await withUserTransactionLock(
+          id,
+          async () => {
+            const verification = await verifyUserTwoFactor(id, twoFactorInput, {
+              tableName,
+              hooks,
+            })
+
+            if (!verification.verified) {
+              if (verification.reason === 'not_found') {
+                return {
+                  ok: false as const,
+                  response: {
+                    statusCode: 404,
+                    body: { error: t('user.error.notFound'), errorKey: 'user.error.notFound' },
+                  },
+                }
+              }
+              if (verification.reason === 'rate_limited') {
+                return {
+                  ok: false as const,
+                  response: {
+                    statusCode: 429,
+                    ...(verification.retryAfter !== undefined
+                      ? { headers: { 'Retry-After': String(verification.retryAfter) } }
+                      : {}),
+                    body: {
+                      error: t('user.error.tooManyAttempts', undefined, {
+                        defaultValue: 'Too many failed attempts. Try again later.',
+                      }),
+                      errorKey: 'user.error.tooManyAttempts',
+                    },
+                  },
+                }
+              }
+              if (verification.reason === 'missing_code') {
+                return {
+                  ok: false as const,
+                  response: {
+                    statusCode: 403,
+                    body: {
+                      error: t('user.error.twoFactorRequired', undefined, {
+                        defaultValue: 'A two-factor code is required.',
+                      }),
+                      errorKey: 'user.error.twoFactorRequired',
+                      twoFactorRequired: true,
+                    },
+                  },
+                }
+              }
+              if (verification.reason === 'unavailable') {
+                return {
+                  ok: false as const,
+                  response: {
+                    statusCode: 500,
+                    body: {
+                      error: t('user.error.twoFactorVerificationUnavailable'),
+                      errorKey: 'user.error.twoFactorVerificationUnavailable',
+                    },
+                  },
+                }
+              }
+              return {
+                ok: false as const,
+                response: {
+                  statusCode: 403,
+                  body: {
+                    error: t('user.error.invalidTwoFactorToken'),
+                    errorKey: 'user.error.invalidTwoFactorToken',
+                  },
+                },
+              }
+            }
+
+            // Delete the user row first — see the note above.
+            const result = await deleteById(tableName, id)
+
+            if (!result?.affected) {
+              return {
+                ok: false as const,
+                response: {
+                  statusCode: 404,
+                  body: { error: t('user.error.notFound'), errorKey: 'user.error.notFound' },
+                },
+              }
+            }
+
+            // Delete secrets.
+            await deleteById(`${tableName}Secrets`, id).catch((err) => {
+              logger.warn('Failed to delete user secrets', { userId: id, error: err })
+            })
+
+            // Delete devices via bond inside the transaction.
+            let deletedIds: string[] | null = null
+            try {
+              deletedIds = await revokeUserDevices(id)
+            } catch (err) {
+              logger.warn('Failed to delete user devices', { userId: id, error: err })
+            }
+
+            return { ok: true as const, revokedDeviceIds: deletedIds }
+          },
+          hooks,
+        )
+
+        if (!txOutcome.ok) {
+          return txOutcome.response
+        }
+        revokedDeviceIds = txOutcome.revokedDeviceIds
+      } else {
+        // Delete the user row first — see the note above.
+        const result = await deleteById(tableName, id)
+
+        if (!result?.affected) {
+          return {
+            statusCode: 404,
+            body: { error: t('user.error.notFound'), errorKey: 'user.error.notFound' },
+          }
+        }
+
+        // Delete secrets.
+        await deleteById(`${tableName}Secrets`, id).catch((err) => {
+          logger.warn('Failed to delete user secrets', { userId: id, error: err })
+        })
+
+        // Delete devices via bond, then evict this process's positive
+        // device-exists cache so any in-flight token for a just-deleted device is
+        // rejected on its very next request (immediate in-process revocation).
+        // Evicted even if the bond call fails: the user row is already gone.
+        try {
+          revokedDeviceIds = await revokeUserDevices(id)
+        } catch (err) {
+          logger.warn('Failed to delete user devices', { userId: id, error: err })
         }
       }
 
-      // Delete secrets.
-      await deleteById(`${tableName}Secrets`, id).catch((err) => {
-        logger.warn('Failed to delete user secrets', { userId: id, error: err })
-      })
-
-      // Delete devices via bond, then evict this process's positive
-      // device-exists cache so any in-flight token for a just-deleted device is
-      // rejected on its very next request (immediate in-process revocation).
-      // Evicted even if the bond call fails: the user row is already gone.
-      let revokedDeviceIds: string[] | null = null
-      try {
-        revokedDeviceIds = await revokeUserDevices(id)
-      } catch (err) {
-        logger.warn('Failed to delete user devices', { userId: id, error: err })
-      }
       invalidateAllDeviceExistsCache()
 
-      const hooks = resolveUserResourceHooks(resourceHooks)
       await notifySessionsRevoked(hooks, {
         userId: id,
         deviceIds: revokedDeviceIds,

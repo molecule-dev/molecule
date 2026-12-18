@@ -2668,7 +2668,7 @@
       "group": "middleware",
       "source": "packages/api/middleware/billing-routes",
       "version": "1.2.0",
-      "digest": "935bde9c69520baa252de6cf4925e077391876de94256e73a4d8bcbafb908ea3",
+      "digest": "cf5a81c36de4483dfbb13fa4b804804b6dc66b8a5ac1051a79858c554e7df0b0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-logger",
@@ -9486,7 +9486,7 @@
       "group": "core",
       "source": "packages/api/core/phone-verification",
       "version": "1.0.0",
-      "digest": "1ce4cca72261c42a65d777cea7fa2a6cb81270bf5f67e2b0d705c61b56125022",
+      "digest": "345771cf221561487c484bfa13811445c7af908ab6eaaa9f107f2da64f337961",
       "dependencies": [
         "@molecule/api-bond"
       ],
@@ -9496,9 +9496,10 @@
       "group": "bonds",
       "source": "packages/api/bonds/phone-verification/sms",
       "version": "1.0.0",
-      "digest": "608fa10479e9e4f9be0384fb9de2d7c6cd240ddb0c67e97bf629f002d4ca6878",
+      "digest": "1dc00ef18f9a4ebe595ae58afc8a5948e6844cebbb5a7a6a07354958056ef1b4",
       "dependencies": [
         "@molecule/api-analytics",
+        "@molecule/api-bond",
         "@molecule/api-database",
         "@molecule/api-phone-verification",
         "@molecule/api-sms"
@@ -10180,6 +10181,19 @@
       ],
       "composer": "molecule/api-rate-limit"
     },
+    "@molecule/api-rate-limit-database": {
+      "group": "bonds",
+      "source": "packages/api/bonds/rate-limit/database",
+      "version": "1.0.0",
+      "digest": "ad29e1506f720c271698b1bd132f60020e57600704be6e32c05e30999a0a4c41",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-database",
+        "@molecule/api-rate-limit"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-rate-limit-memory": {
       "group": "bonds",
       "source": "packages/api/bonds/rate-limit/memory",
@@ -10854,7 +10868,7 @@
       "group": "resources",
       "source": "packages/api/resources/device",
       "version": "1.6.0",
-      "digest": "90a73a3a8c411f6ce252b00a4bff4295e83249725fc298c46055423d49d23758",
+      "digest": "bc04a2a1edc2b78a5c1e80402587b3629760e85e89c677b0b695235e0c8fb912",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-database",
@@ -11653,7 +11667,7 @@
       "group": "resources",
       "source": "packages/api/resources/user",
       "version": "1.14.0",
-      "digest": "b364ec3009eea2e7e4e235503d304dd7d9cef8c0682f22ca75c6d19de7037fe0",
+      "digest": "1ade27127e69c195808235e144dbeeccd13305b984a34251bff1035af5e19142",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",

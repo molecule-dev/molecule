@@ -25,6 +25,19 @@ export type {
 export type Resource<T = unknown> = resourceTypes.Resource<T>
 
 /**
+ * Optional per-call options for {@link DeviceService.createSession} and
+ * {@link DeviceService.createOrUpdate}.
+ */
+export interface CreateSessionOptions<TContext = unknown> {
+  /**
+   * Optional caller-supplied context forwarded to
+   * {@link DeviceServiceOptions.beforeCreateSession}, allowing callers to pass
+   * per-request state without relying on `AsyncLocalStorage`.
+   */
+  context?: TContext
+}
+
+/**
  * Configuration options for {@link createDeviceService} / {@link configureDeviceService}.
  */
 export interface DeviceServiceOptions {
@@ -48,9 +61,14 @@ export interface DeviceServiceOptions {
   /**
    * Optional hook invoked right before a new session device row is inserted by
    * `createSession` (or a new row by `createOrUpdate`). Throw to abort device
-   * creation (for example, if credentials changed concurrently).
+   * creation (for example, if credentials changed concurrently). Receives any
+   * per-call `options.context` forwarded from `createSession` / `createOrUpdate`.
    */
-  beforeCreateSession?: (userId: string, deviceName: string) => void | Promise<void>
+  beforeCreateSession?: (
+    userId: string,
+    deviceName: string,
+    context?: unknown,
+  ) => void | Promise<void>
 
   /**
    * Optional callback invoked after oldest device rows are evicted to enforce
@@ -80,15 +98,26 @@ export interface DeviceServiceOptions {
   transaction?: boolean
 
   /**
-   * When `true` and running inside a database transaction on PostgreSQL,
-   * best-effort acquires `pg_advisory_xact_lock(hashtext('molecule:device:' || userId))`
-   * to serialize concurrent session creation across processes. Falls back
-   * silently on engines without `pg_advisory_xact_lock` (SQLite, MySQL); an
-   * in-process per-user async mutex always serializes same-process callers too.
+   * When `true` and opening a top-level database transaction on PostgreSQL,
+   * best-effort acquires `pg_advisory_xact_lock(hashtext('molecule:user:' || userId))`
+   * (or the custom key returned by {@link advisoryLockKey}) to serialize concurrent
+   * session creation and user mutations across processes. Falls back silently on
+   * engines without `pg_advisory_xact_lock` (SQLite, MySQL); an in-process per-user
+   * async mutex always serializes top-level same-process callers too. Skipped when
+   * called inside an already-active database transaction so the outer transaction
+   * owns lock ordering.
    *
    * @defaultValue `true`
    */
   advisoryLock?: boolean
+
+  /**
+   * Optional custom PostgreSQL advisory lock key builder used when
+   * {@link advisoryLock} is enabled. Defaults to `(userId) => \`molecule:user:${userId}\``,
+   * matching `@molecule/api-resource-user`'s `withUserTransactionLock` so user
+   * mutations and device session creation take the exact same advisory lock first.
+   */
+  advisoryLockKey?: (userId: string) => string
 }
 
 /**
@@ -98,7 +127,11 @@ export interface DeviceServiceOptions {
  * can use through `get<DeviceService>('device')`.
  */
 export interface DeviceService {
-  createOrUpdate(userId: string, deviceName: string): Promise<string | null>
+  createOrUpdate(
+    userId: string,
+    deviceName: string,
+    options?: CreateSessionOptions,
+  ): Promise<string | null>
   /**
    * Always creates a brand-new device row with a fresh UUID for a new session,
    * even if the user already has another session with the same `deviceName`
@@ -111,9 +144,14 @@ export interface DeviceService {
    *
    * @param userId - Owning user id.
    * @param deviceName - Display label for the session's device row.
+   * @param options - Optional per-call session creation options (e.g. `context` for `beforeCreateSession`).
    * @returns The newly minted device id string, or `null` on failure.
    */
-  createSession?(userId: string, deviceName: string): Promise<string | null>
+  createSession?(
+    userId: string,
+    deviceName: string,
+    options?: CreateSessionOptions,
+  ): Promise<string | null>
   updateLastSeen(deviceId: string): Promise<void>
   deleteByUserId(userId: string): Promise<void>
   /**

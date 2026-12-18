@@ -212,11 +212,40 @@ export interface UserResourceHooks {
   recoveryCodeCount?: number
 
   /**
+   * Number of characters per single-use 2FA recovery code, formatted in 4-character groups
+   * (default `20` — `XXXX-XXXX-XXXX-XXXX-XXXX`, ~99 bits of entropy; minimum `8`).
+   */
+  recoveryCodeLength?: number
+
+  /**
+   * Optional secret key for keyed HMAC-SHA256 hashing (`hmac-v1:<saltHex>:<hmacHex>`) of
+   * 2FA recovery codes. Overrides `process.env.TWO_FACTOR_RECOVERY_SECRET` and
+   * `process.env.JWT_SECRET`. When no secret is configured, recovery codes fall back to
+   * salted SHA-256 (`<saltHex>:<sha256Hex>`).
+   */
+  recoveryCodeSecret?: string
+
+  /**
+   * Optional custom row/application lock hook invoked by {@link withUserTransactionLock}
+   * when opening a new database transaction, immediately after acquiring the PostgreSQL
+   * advisory lock `molecule:user:<userId>` (for example, `SELECT id FROM users WHERE id = $1 FOR UPDATE`).
+   */
+  acquireUserLock?: (userId: string) => void | Promise<void>
+
+  /**
    * When `true` and the account has `twoFactorEnabled`, `handlers.updatePassword` requires
    * and atomically verifies a TOTP token or single-use recovery code before updating the
    * password hash. Defaults to `false`.
    */
   requireTwoFactorOnPasswordChange?: boolean
+
+  /**
+   * When `true` and the account has `twoFactorEnabled`, `handlers.del` wraps verification and
+   * account deletion in {@link withUserTransactionLock} and requires a valid TOTP token or
+   * single-use recovery code via {@link verifyUserTwoFactor} before deleting the account.
+   * Defaults to `false`.
+   */
+  requireTwoFactorOnDelete?: boolean
 
   /**
    * Whether `handlers.verifyTwoFactor` requires the current password for password-backed
@@ -258,6 +287,12 @@ export const DEFAULT_TWO_FACTOR_GUESS_LIMIT: RateLimitWindowConfig = {
 
 /** Default count of single-use 2FA recovery codes generated. */
 export const DEFAULT_RECOVERY_CODE_COUNT = 10
+
+/** Default length (in unambiguous characters, formatted in 4-char groups) of each 2FA recovery code (~99 bits). */
+export const DEFAULT_RECOVERY_CODE_LENGTH = 20
+
+/** Minimum allowed length (in characters) of each 2FA recovery code. */
+export const MIN_RECOVERY_CODE_LENGTH = 8
 
 let globalHooks: UserResourceHooks = {}
 

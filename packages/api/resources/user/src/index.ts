@@ -375,3 +375,9 @@ export * from './schema.js'
 export * from './secrets.js'
 export * as types from './types.js'
 export * as utilities from './utilities/index.js'
+export {
+  verifyUserTwoFactor,
+  type VerifyUserTwoFactorInput,
+  type VerifyUserTwoFactorOptions,
+  type VerifyUserTwoFactorResult,
+} from './utilities/verifyUserTwoFactor.js'

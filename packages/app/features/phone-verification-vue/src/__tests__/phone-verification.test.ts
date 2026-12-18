@@ -279,4 +279,89 @@ describe('@molecule/app-phone-verification-vue', () => {
       expect(onClose).toHaveBeenCalled()
     })
   })
+
+  it('displays local Error message thrown by custom onRequestCode and onConfirmCode', async () => {
+    const onRequestCode = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Enter a valid phone number.'))
+      .mockRejectedValueOnce(new Error('   '))
+      .mockResolvedValueOnce({ phone: '+14155552671' })
+    const onConfirmCode = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Verification code expired.'))
+      .mockRejectedValueOnce(new Error('   '))
+    const onClose = vi.fn()
+
+    await mount(() =>
+      h(PhoneVerificationModal, {
+        open: true,
+        onClose,
+        autoSubmitCode: false,
+        onRequestCode,
+        onConfirmCode,
+      }),
+    )
+
+    const dialog = find<HTMLElement>('[role="dialog"]')
+    await enter(inputByLabel('Phone number', dialog), '+14155552671')
+    await submit(find<HTMLFormElement>('form', dialog))
+
+    await vi.waitFor(() => {
+      expect(find('[role="alert"]', dialog).textContent).toBe('Enter a valid phone number.')
+    })
+
+    await submit(find<HTMLFormElement>('form', dialog))
+    await vi.waitFor(() => {
+      expect(find('[role="alert"]', dialog).textContent).toBe('Could not send verification code.')
+    })
+
+    await submit(find<HTMLFormElement>('form', dialog))
+    await vi.waitFor(() => {
+      expect(inputByLabel('Verification code', dialog)).toBeTruthy()
+    })
+
+    await enter(inputByLabel('Verification code', dialog), '123456')
+    await submit(find<HTMLFormElement>('form', dialog))
+
+    await vi.waitFor(() => {
+      expect(find('[role="alert"]', dialog).textContent).toBe('Verification code expired.')
+    })
+
+    await submit(find<HTMLFormElement>('form', dialog))
+    await vi.waitFor(() => {
+      expect(find('[role="alert"]', dialog).textContent).toBe('Could not verify code.')
+    })
+  })
+
+  it('preserves server-normalized phone number when navigating back from code step', async () => {
+    const onRequestCode = vi.fn(async () => ({ phone: '+14155552671' }))
+    const onClose = vi.fn()
+
+    await mount(() =>
+      h(PhoneVerificationModal, {
+        open: true,
+        onClose,
+        autoSubmitCode: false,
+        onRequestCode,
+      }),
+    )
+
+    const dialog = find<HTMLElement>('[role="dialog"]')
+    await enter(inputByLabel('Phone number', dialog), '415-555-2671')
+    await submit(find<HTMLFormElement>('form', dialog))
+
+    await vi.waitFor(() => {
+      expect(dialog.textContent).toContain('Enter the verification code sent to +14155552671.')
+    })
+    expect(onRequestCode).toHaveBeenCalledWith({ phone: '415-555-2671' })
+
+    buttonByName('Back', dialog).click()
+    await nextTick()
+    expect(inputByLabel('Phone number', dialog).value).toBe('+14155552671')
+
+    await submit(find<HTMLFormElement>('form', dialog))
+    await vi.waitFor(() => {
+      expect(onRequestCode).toHaveBeenLastCalledWith({ phone: '+14155552671' })
+    })
+  })
 })

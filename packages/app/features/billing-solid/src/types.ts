@@ -47,6 +47,12 @@ export interface PricingTierEntry<TLimits = unknown> {
   /** Display name shown in the page heading and CTA. */
   name: string
 
+  /** Optional short description shown under the tier name. */
+  description?: string
+
+  /** Optional feature bullet list (plain strings or `{ label, included? }` entries). */
+  features?: ReadonlyArray<string | { label: string; included?: boolean }>
+
   /** Price variants for the tier. Order is presentation order. */
   prices: PricingTierPrice[]
 

@@ -138,7 +138,11 @@ export function PhoneVerificationModal(props: PhoneVerificationModalProps): JSX.
         const res = await http.post<PhoneVerificationRequestOutput>(requestEndpoint(), payload)
         result = res.data
       }
-      const nextPhone = result?.phone || trimmedPhone
+      const normalizedPhone = typeof result?.phone === 'string' ? result.phone.trim() : ''
+      const nextPhone = normalizedPhone || trimmedPhone
+      if (normalizedPhone) {
+        setPhone(normalizedPhone)
+      }
       setSentPhone(nextPhone)
       setDisplayPhone(result?.maskedPhone || nextPhone)
       setCode('')
@@ -150,6 +154,7 @@ export function PhoneVerificationModal(props: PhoneVerificationModalProps): JSX.
     } catch (err) {
       setError(
         serverErrorMessage(err) ??
+          (err instanceof Error && err.message.trim() ? err.message : null) ??
           t('phoneVerification.requestFailed', undefined, {
             defaultValue: 'Could not send verification code.',
           }),
@@ -188,6 +193,7 @@ export function PhoneVerificationModal(props: PhoneVerificationModalProps): JSX.
     } catch (err) {
       setError(
         serverErrorMessage(err) ??
+          (err instanceof Error && err.message.trim() ? err.message : null) ??
           t('phoneVerification.confirmFailed', undefined, {
             defaultValue: 'Could not verify code.',
           }),

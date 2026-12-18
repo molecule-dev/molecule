@@ -187,7 +187,7 @@ describe('verifyTwoFactor (enable) — replay guard is atomic', () => {
     const result = await handler(makeReq({ action: 'enable', token: '123456' }, USER_ID))
 
     expect(result?.statusCode).toBe(403)
-    expect(result?.body?.errorKey).toBe('user.error.invalidToken')
+    expect(result?.body).toMatchObject({ errorKey: 'user.error.invalidToken' })
     // The loser must NOT flip twoFactorEnabled on the users table…
     expect(mockUpdateById).not.toHaveBeenCalled()
     // …and the replay is surfaced as a 2FA failure, not an enable event.
@@ -273,7 +273,7 @@ describe('verifyTwoFactor (disable) — replay guard is atomic', () => {
     const result = await handler(makeReq({ action: 'disable', token: '123456' }, USER_ID))
 
     expect(result?.statusCode).toBe(403)
-    expect(result?.body?.errorKey).toBe('user.error.invalidToken')
+    expect(result?.body).toMatchObject({ errorKey: 'user.error.invalidToken' })
     // The loser must NOT flip twoFactorEnabled on the users table…
     expect(mockUpdateById).not.toHaveBeenCalled()
     // …and the replay is surfaced as a 2FA failure, not a disable event.

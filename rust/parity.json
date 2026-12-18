@@ -16974,6 +16974,7 @@
       "version": "1.0.0",
       "dependencies": [
         "@molecule/api-analytics",
+        "@molecule/api-bond",
         "@molecule/api-database",
         "@molecule/api-phone-verification",
         "@molecule/api-sms"
@@ -18348,6 +18349,18 @@
       "implementation": [
         "rust/crates/molecule-api/src/rate_limit.rs"
       ]
+    },
+    "@molecule/api-rate-limit-database": {
+      "group": "bonds",
+      "source": "packages/api/bonds/rate-limit/database",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-database",
+        "@molecule/api-rate-limit"
+      ],
+      "status": "unported"
     },
     "@molecule/api-rate-limit-memory": {
       "group": "bonds",

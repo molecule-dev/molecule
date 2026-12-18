@@ -11,11 +11,12 @@ import {
   maskPhoneNumber,
   normalizePhone,
   PhoneVerificationError,
+  type PhoneVerificationLimitScope,
+  type PhoneVerificationProvider,
   requestPhoneCode,
   revokePendingPhoneCodes,
   setProvider,
 } from '../index.js'
-import type { PhoneVerificationProvider } from '../types.js'
 
 function createMockProvider(): PhoneVerificationProvider {
   return {
@@ -101,6 +102,28 @@ describe('@molecule/api-phone-verification', () => {
     expect(new PhoneVerificationError('phone_in_use', 'In use').httpStatus).toBe(409)
     expect(new PhoneVerificationError('too_many_attempts', 'Locked').httpStatus).toBe(429)
     expect(new PhoneVerificationError('delivery_failed', 'Down').httpStatus).toBe(502)
+
+    const notConfigured = new PhoneVerificationError('not_configured', 'SMS is not configured')
+    expect(notConfigured.code).toBe('not_configured')
+    expect(notConfigured.httpStatus).toBe(503)
+    expect(notConfigured.limitScope).toBeUndefined()
+    expect(notConfigured.windowSeconds).toBeUndefined()
+  })
+
+  it('attaches limitScope and windowSeconds metadata on PhoneVerificationError', () => {
+    const scopes: PhoneVerificationLimitScope[] = ['subject', 'phone', 'global', 'cooldown']
+    for (const scope of scopes) {
+      const err = new PhoneVerificationError('rate_limited', 'Limited', {
+        retryAfterSeconds: 45,
+        limitScope: scope,
+        windowSeconds: scope === 'cooldown' ? 30 : 3600,
+      })
+      expect(err.code).toBe('rate_limited')
+      expect(err.httpStatus).toBe(429)
+      expect(err.retryAfterSeconds).toBe(45)
+      expect(err.limitScope).toBe(scope)
+      expect(err.windowSeconds).toBe(scope === 'cooldown' ? 30 : 3600)
+    }
   })
 
   it('masks phone numbers safely without exposing middle digits', () => {

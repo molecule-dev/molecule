@@ -4,9 +4,11 @@
  * @module
  */
 
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
 
-import type { DatabasePool } from '@molecule/api-database'
+import type * as DatabaseApi from '@molecule/api-database'
+import type { DatabaseConnection, DatabasePool, DatabaseTransaction } from '@molecule/api-database'
 
 import type {
   DatabasePhoneVerificationStoreOptions,
@@ -230,10 +232,116 @@ function toDate(value: Date | string): Date {
   return value instanceof Date ? value : new Date(value)
 }
 
+const ADVISORY_LOCK_SAVEPOINT = 'mol_phone_verify_lock'
+const nonPostgresPools = new WeakSet<object>()
+
+type DatabaseApiModule = typeof DatabaseApi
+
+/** Lazily loads `@molecule/api-database` so the optional peer is never imported at module load. */
+async function loadDatabaseApi(): Promise<DatabaseApiModule | null> {
+  try {
+    return await import('@molecule/api-database')
+  } catch (_error) {
+    return null
+  }
+}
+
+/**
+ * Detects transient/operational database errors (deadlocks, lock timeouts, canceled queries,
+ * connection drops) that must NOT permanently mark a PostgreSQL pool as non-PostgreSQL.
+ *
+ * @param error - The error thrown while attempting `pg_advisory_xact_lock`.
+ * @returns `true` if the error looks transient rather than an unsupported SQL dialect.
+ */
+function isTransientLockError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false
+  const err = error as { code?: unknown; message?: unknown }
+  const code = err.code !== undefined ? String(err.code) : ''
+  if (
+    code.startsWith('40') ||
+    code.startsWith('53') ||
+    code.startsWith('55') ||
+    code.startsWith('57') ||
+    code.startsWith('08')
+  ) {
+    return true
+  }
+  const message = typeof err.message === 'string' ? err.message : ''
+  return /deadlock|lock timeout|canceling statement|terminating connection|connection terminated/i.test(
+    message,
+  )
+}
+
+/**
+ * Checks whether `pool` is the exact pool currently bonded in `@molecule/api-database`.
+ *
+ * @param db - Loaded `@molecule/api-database` module.
+ * @param pool - Candidate database pool.
+ * @returns `true` if `pool` is the bonded pool.
+ */
+function isBondedPoolMatch(db: DatabaseApiModule, pool: DatabasePool): boolean {
+  try {
+    const poolAvailable = typeof db.hasPool === 'function' ? db.hasPool() : true
+    return Boolean(poolAvailable && typeof db.getPool === 'function' && db.getPool() === pool)
+  } catch (_error) {
+    return false
+  }
+}
+
+/**
+ * Best-effort acquires sorted PostgreSQL transaction-scoped advisory locks inside a savepoint.
+ * Non-PostgreSQL pools (SQLite, MySQL, custom test pools) roll back to the savepoint cleanly
+ * and are remembered in a `WeakSet` so the probe runs at most once per pool instance.
+ * Transient errors (deadlocks, lock timeouts, connection loss) are rethrown without caching.
+ *
+ * @param tx - Active database transaction.
+ * @param poolKey - Pool identity used for `WeakSet` dialect memoization.
+ * @param sortedKeys - Deduplicated, lexicographically sorted lock keys.
+ */
+async function acquireAdvisoryLocks(
+  tx: DatabaseTransaction,
+  poolKey: object,
+  sortedKeys: readonly string[],
+): Promise<void> {
+  if (sortedKeys.length === 0 || nonPostgresPools.has(poolKey) || typeof tx.query !== 'function') {
+    return
+  }
+
+  try {
+    await tx.query(`SAVEPOINT ${ADVISORY_LOCK_SAVEPOINT}`)
+    try {
+      for (const key of sortedKeys) {
+        await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [key])
+      }
+      await tx.query(`RELEASE SAVEPOINT ${ADVISORY_LOCK_SAVEPOINT}`)
+    } catch (lockError) {
+      try {
+        await tx.query(`ROLLBACK TO SAVEPOINT ${ADVISORY_LOCK_SAVEPOINT}`)
+        await tx.query(`RELEASE SAVEPOINT ${ADVISORY_LOCK_SAVEPOINT}`)
+      } catch (_rollbackError) {
+        // Dialect or mock pool does not support SAVEPOINT rollback/release.
+      }
+      if (isTransientLockError(lockError)) {
+        throw lockError
+      }
+      nonPostgresPools.add(poolKey)
+    }
+  } catch (savepointError) {
+    if (isTransientLockError(savepointError)) {
+      throw savepointError
+    }
+    nonPostgresPools.add(poolKey)
+  }
+}
+
 /**
  * Creates a SQL-backed {@link PhoneVerificationStore} using `@molecule/api-database`.
  * Run {@link getPhoneVerificationMigrationSql} (or {@link PHONE_VERIFICATION_MIGRATION_SQL})
  * in your database migration before using this store.
+ *
+ * Implements {@link PhoneVerificationStore.withLock} using database transactions and sorted
+ * PostgreSQL `pg_advisory_xact_lock(hashtext($1))` locks inside a savepoint (falling back
+ * cleanly on SQLite, MySQL, D1, and mock pools).
  *
  * @param options - Optional explicit pool and table prefix.
  * @returns Database-backed phone verification store.
@@ -245,20 +353,99 @@ export function createDatabasePhoneVerificationStore(
   const challengesTable = `${prefix}_challenges`
   const eventsTable = `${prefix}_events`
   const recordsTable = `${prefix}_records`
+  const storeTxStorage = new AsyncLocalStorage<DatabaseTransaction>()
 
-  const resolvePool = async (): Promise<DatabasePool> => {
-    if (options.pool) return options.pool
-    const { getPool } = await import('@molecule/api-database')
-    return getPool()
+  const resolveExecutor = async (): Promise<DatabasePool | DatabaseConnection> => {
+    const localTx = storeTxStorage.getStore()
+    if (localTx) return localTx
+
+    const db = await loadDatabaseApi()
+    if (options.pool) {
+      if (db && isBondedPoolMatch(db, options.pool)) {
+        const activeTx =
+          typeof db.getActiveTransaction === 'function' ? db.getActiveTransaction() : undefined
+        if (activeTx) return activeTx
+      }
+      return options.pool
+    }
+
+    if (!db || typeof db.getPool !== 'function') {
+      throw new Error('Database pool not configured. Call setPool() first.')
+    }
+    const activeTx =
+      typeof db.getActiveTransaction === 'function' ? db.getActiveTransaction() : undefined
+    return activeTx ?? db.getPool()
   }
 
   return {
+    async withLock<T>(keys: readonly string[], fn: () => Promise<T>): Promise<T> {
+      const sortedKeys = [...new Set(keys)].sort()
+
+      const localTx = storeTxStorage.getStore()
+      if (localTx && options.pool) {
+        await acquireAdvisoryLocks(localTx, options.pool, sortedKeys)
+        return fn()
+      }
+
+      const db = await loadDatabaseApi()
+      let pool: DatabasePool | undefined = options.pool
+      if (!pool && db) {
+        try {
+          const poolAvailable = typeof db.hasPool === 'function' ? db.hasPool() : true
+          if (poolAvailable && typeof db.getPool === 'function') {
+            pool = db.getPool()
+          }
+        } catch (_error) {
+          pool = undefined
+        }
+      }
+
+      if (!pool || typeof pool.transaction !== 'function') {
+        return fn()
+      }
+
+      const activePool = pool
+      const beginTransaction = pool.transaction.bind(pool)
+      if (db && isBondedPoolMatch(db, activePool) && typeof db.withTransaction === 'function') {
+        return db.withTransaction(async () => {
+          const activeTx =
+            typeof db.getActiveTransaction === 'function' ? db.getActiveTransaction() : undefined
+          if (activeTx) {
+            await acquireAdvisoryLocks(activeTx, activePool, sortedKeys)
+          }
+          return fn()
+        })
+      }
+
+      const tx = await beginTransaction()
+      let result: T
+      try {
+        result = await storeTxStorage.run(tx, async () => {
+          await acquireAdvisoryLocks(tx, activePool, sortedKeys)
+          return fn()
+        })
+      } catch (error) {
+        try {
+          await tx.rollback()
+        } catch (rollbackError) {
+          throw new AggregateError(
+            [error, rollbackError],
+            'PhoneVerificationStore.withLock(): work failed and rollback also failed',
+            { cause: rollbackError },
+          )
+        }
+        throw error
+      }
+      await tx.commit()
+      return result
+    },
+
     async saveChallenge(challenge: StoredPhoneVerificationChallenge): Promise<void> {
-      const pool = await resolvePool()
-      await pool.query(`DELETE FROM ${challengesTable} WHERE subject_id = $1`, [
+      const executor = await resolveExecutor()
+      await executor.query(`DELETE FROM ${challengesTable} WHERE subject_id = $1`, [
         challenge.subjectId,
       ])
-      await pool.query(
+      await executor.query(
         `INSERT INTO ${challengesTable}
           (id, subject_id, phone, code_salt, code_hash, attempts, max_attempts, expires_at, created_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
@@ -277,8 +464,8 @@ export function createDatabasePhoneVerificationStore(
     },
 
     async getChallenge(subjectId: string): Promise<StoredPhoneVerificationChallenge | null> {
-      const pool = await resolvePool()
-      const result = await pool.query<ChallengeRow>(
+      const executor = await resolveExecutor()
+      const result = await executor.query<ChallengeRow>(
         `SELECT id, subject_id, phone, code_salt, code_hash, attempts, max_attempts, expires_at, created_at
          FROM ${challengesTable}
          WHERE subject_id = $1
@@ -305,8 +492,8 @@ export function createDatabasePhoneVerificationStore(
       challengeId: string,
       maxAttempts: number,
     ): Promise<IncrementAttemptsResult> {
-      const pool = await resolvePool()
-      const updated = await pool.query<{ attempts: number | string }>(
+      const executor = await resolveExecutor()
+      const updated = await executor.query<{ attempts: number | string }>(
         `UPDATE ${challengesTable}
          SET attempts = attempts + 1
          WHERE id = $1 AND attempts < $2
@@ -316,7 +503,7 @@ export function createDatabasePhoneVerificationStore(
       const row = updated.rows[0]
       if (!row) {
         try {
-          await pool.query(`DELETE FROM ${challengesTable} WHERE id = $1`, [challengeId])
+          await executor.query(`DELETE FROM ${challengesTable} WHERE id = $1`, [challengeId])
         } catch (_error) {
           // Best-effort cleanup when the challenge was already exhausted or concurrently deleted.
         }
@@ -325,14 +512,14 @@ export function createDatabasePhoneVerificationStore(
       const attempts = Number(row.attempts)
       const exhausted = attempts >= maxAttempts
       if (exhausted) {
-        await pool.query(`DELETE FROM ${challengesTable} WHERE id = $1`, [challengeId])
+        await executor.query(`DELETE FROM ${challengesTable} WHERE id = $1`, [challengeId])
       }
       return { attempts, exhausted }
     },
 
     async consumeChallenge(challengeId: string, now: Date): Promise<boolean> {
-      const pool = await resolvePool()
-      const result = await pool.query<{ id: string }>(
+      const executor = await resolveExecutor()
+      const result = await executor.query<{ id: string }>(
         `DELETE FROM ${challengesTable}
          WHERE id = $1 AND expires_at > $2
          RETURNING id`,
@@ -342,8 +529,8 @@ export function createDatabasePhoneVerificationStore(
     },
 
     async deleteChallengesForSubject(subjectId: string): Promise<void> {
-      const pool = await resolvePool()
-      await pool.query(`DELETE FROM ${challengesTable} WHERE subject_id = $1`, [subjectId])
+      const executor = await resolveExecutor()
+      await executor.query(`DELETE FROM ${challengesTable} WHERE subject_id = $1`, [subjectId])
     },
 
     async recordSendEvent(event: {
@@ -351,9 +538,9 @@ export function createDatabasePhoneVerificationStore(
       phone: string
       sentAt: Date
     }): Promise<string> {
-      const pool = await resolvePool()
+      const executor = await resolveExecutor()
       const id = randomUUID()
-      await pool.query(
+      await executor.query(
         `INSERT INTO ${eventsTable} (id, subject_id, phone, sent_at) VALUES ($1, $2, $3, $4)`,
         [id, event.subjectId, event.phone, event.sentAt],
       )
@@ -361,8 +548,8 @@ export function createDatabasePhoneVerificationStore(
     },
 
     async deleteSendEvent(eventId: string): Promise<void> {
-      const pool = await resolvePool()
-      await pool.query(`DELETE FROM ${eventsTable} WHERE id = $1`, [eventId])
+      const executor = await resolveExecutor()
+      await executor.query(`DELETE FROM ${eventsTable} WHERE id = $1`, [eventId])
     },
 
     async countSendEvents(filter: {
@@ -370,7 +557,7 @@ export function createDatabasePhoneVerificationStore(
       phone?: string
       since: Date
     }): Promise<number> {
-      const pool = await resolvePool()
+      const executor = await resolveExecutor()
       const clauses = ['sent_at >= $1']
       const values: unknown[] = [filter.since]
       if (filter.subjectId !== undefined) {
@@ -381,7 +568,7 @@ export function createDatabasePhoneVerificationStore(
         values.push(filter.phone)
         clauses.push(`phone = $${values.length}`)
       }
-      const result = await pool.query<{ count: number | string }>(
+      const result = await executor.query<{ count: number | string }>(
         `SELECT COUNT(*) AS count FROM ${eventsTable} WHERE ${clauses.join(' AND ')}`,
         values,
       )
@@ -389,8 +576,8 @@ export function createDatabasePhoneVerificationStore(
     },
 
     async getLastSendAt(subjectId: string): Promise<Date | null> {
-      const pool = await resolvePool()
-      const result = await pool.query<{ sent_at: Date | string }>(
+      const executor = await resolveExecutor()
+      const result = await executor.query<{ sent_at: Date | string }>(
         `SELECT sent_at FROM ${eventsTable} WHERE subject_id = $1 ORDER BY sent_at DESC LIMIT 1`,
         [subjectId],
       )
@@ -399,8 +586,8 @@ export function createDatabasePhoneVerificationStore(
     },
 
     async getVerifiedRecord(subjectId: string): Promise<StoredPhoneVerificationRecord | null> {
-      const pool = await resolvePool()
-      const result = await pool.query<VerifiedRow>(
+      const executor = await resolveExecutor()
+      const result = await executor.query<VerifiedRow>(
         `SELECT subject_id, phone, verified_at FROM ${recordsTable} WHERE subject_id = $1`,
         [subjectId],
       )
@@ -414,8 +601,8 @@ export function createDatabasePhoneVerificationStore(
     },
 
     async setVerifiedRecord(subjectId: string, phone: string, verifiedAt: Date): Promise<void> {
-      const pool = await resolvePool()
-      await pool.query(
+      const executor = await resolveExecutor()
+      await executor.query(
         `INSERT INTO ${recordsTable} (subject_id, phone, verified_at)
          VALUES ($1, $2, $3)
          ON CONFLICT (subject_id) DO UPDATE

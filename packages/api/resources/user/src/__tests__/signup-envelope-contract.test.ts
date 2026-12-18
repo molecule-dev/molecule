@@ -177,6 +177,10 @@ describe('existing signup/login contract plus ordinary envelope adapter', () => 
       )
       expect(rejected.statusCode).toBe(400)
       expect(rejected.body).toMatchObject({ errorKey: 'user.error.credentialsNested' })
+      expect('error' in rejected.body && typeof rejected.body.error === 'string').toBe(true)
+      if (!('error' in rejected.body) || typeof rejected.body.error !== 'string') {
+        throw new Error('Expected 400 error body')
+      }
       expect(rejected.body.error).toContain(JSON.stringify(envelope))
       expect(rejected.body.error).toContain('loginEndpoint')
       expect(rejected.body.error).toContain('mapRequest')

@@ -33,7 +33,7 @@ import type { TiersUpgradeSectionProps } from './types.js'
 
 /** One price line of a tier, as the section renders it. */
 export interface TierPrice {
-  stripePriceId?: string
+  stripePriceId?: string | null
   interval: string
   priceLabel: string
 }
@@ -43,6 +43,18 @@ export interface TierFeature {
   label: string
   /** Defaults to `true`. Set `false` for features not included in this tier. */
   included?: boolean
+}
+
+/** Per-state custom action button labels for a {@link Tier}. */
+export interface TierActionLabels {
+  /** Label when subscribing or switching to this tier. */
+  subscribe?: string
+  /** Label when renewing the current non-auto-renewing tier. */
+  renew?: string
+  /** Label when downgrading to this free tier. */
+  downgrade?: string
+  /** Label when this tier cannot be checked out (disabled button). */
+  unavailable?: string
 }
 
 /** One billing tier, mapped from `/api/billing/tiers` or passed directly via `tiers`. */
@@ -56,11 +68,13 @@ export interface Tier {
   features?: readonly (string | TierFeature)[]
   /** Optional status line (for example renewal or expiration date) shown on the card, summary row, and modal. */
   statusNote?: string
-  /** Optional custom action button label for this tier in `'cards'` layout and the upgrade modal. */
+  /** Optional custom action button label for actionable states (`subscribe`, `renew`, `downgrade`). Never overrides the disabled `Unavailable` label. */
   actionLabel?: string
+  /** Optional per-state custom action button labels; takes precedence over `actionLabel`. */
+  actionLabels?: TierActionLabels
   /** Optional transient button label shown briefly after this tier's action succeeds (for example `'Purchased!'`). */
   doneLabel?: string
-  /** Mark a non-free tier as unavailable for checkout in `'cards'` layout and the upgrade modal. */
+  /** Mark a non-free tier as unavailable (`true`) or explicitly allow `onSelectTier` without a `stripePriceId` (`false`). */
   unavailable?: boolean
 }
 
@@ -231,7 +245,7 @@ export const TiersUpgradeSection = defineComponent({
                   key: string
                   name: string
                   description?: string
-                  features?: string[]
+                  features?: ReadonlyArray<string | TierFeature>
                   prices: Array<{ stripePriceId: string | null; period: string; price: string }>
                 }>
               }>('/api/billing/tiers')
@@ -302,20 +316,18 @@ export const TiersUpgradeSection = defineComponent({
           tier.planKey === 'free' || (tier.prices.length === 0 && !tier.unavailable)
         if (isFreeTier) return []
         if (isCurrent && (isFree.value || autoRenews.value)) return []
-        return tier.prices.flatMap((price) => {
-          const canCheckout = Boolean(
-            !tier.unavailable && (price.stripePriceId || props.onSelectTier),
-          )
-          if (!canCheckout && !tier.unavailable) return []
-          return [
-            {
-              tier,
-              price,
-              priceId: price.stripePriceId ?? `${tier.planKey}-${price.interval}`,
-              isCurrent,
-              canCheckout,
-            },
-          ]
+        return tier.prices.map((price) => {
+          const canCheckout =
+            !tier.unavailable &&
+            (Boolean(price.stripePriceId) ||
+              (tier.unavailable === false && Boolean(props.onSelectTier)))
+          return {
+            tier,
+            price,
+            priceId: price.stripePriceId || `${tier.planKey}-${price.interval}`,
+            isCurrent,
+            canCheckout,
+          }
         })
       }),
     )
@@ -328,9 +340,12 @@ export const TiersUpgradeSection = defineComponent({
         !hasBuyableOffers.value &&
         tiers.value.some(
           (tier) =>
-            tier.unavailable &&
             tier.planKey !== 'free' &&
-            (tier.planKey !== planKey.value || (!isFree.value && !autoRenews.value)),
+            (tier.planKey !== planKey.value || (!isFree.value && !autoRenews.value)) &&
+            (Boolean(tier.unavailable) ||
+              (tier.unavailable !== false &&
+                tier.prices.length > 0 &&
+                tier.prices.every((price) => !price.stripePriceId))),
         ),
     )
 
@@ -575,7 +590,9 @@ export const TiersUpgradeSection = defineComponent({
                     tier.planKey === 'free' || (tier.prices.length === 0 && !tier.unavailable)
                   const hasCheckout = Boolean(
                     !tier.unavailable &&
-                    (primaryPrice?.stripePriceId || (primaryPrice && props.onSelectTier)),
+                    primaryPrice &&
+                    (Boolean(primaryPrice.stripePriceId) ||
+                      (tier.unavailable === false && Boolean(props.onSelectTier))),
                   )
                   const canRenew = isCurrent && !isFreeTier && !autoRenews.value && hasCheckout
                   const canDowngrade = !isCurrent && isFreeTier && !isFree.value
@@ -702,7 +719,8 @@ export const TiersUpgradeSection = defineComponent({
                                 'data-mol-id': `tier-action-${tier.planKey}`,
                               },
                               () => [
-                                tier.actionLabel ??
+                                tier.actionLabels?.downgrade ??
+                                  tier.actionLabel ??
                                   t('settings.billing.downgrade', undefined, {
                                     defaultValue: 'Downgrade',
                                   }),
@@ -724,7 +742,8 @@ export const TiersUpgradeSection = defineComponent({
                                   'data-mol-id': `tier-action-${tier.planKey}`,
                                 },
                                 () => [
-                                  tier.actionLabel ??
+                                  tier.actionLabels?.renew ??
+                                    tier.actionLabel ??
                                     t('settings.billing.renew', undefined, {
                                       defaultValue: 'Renew',
                                     }),
@@ -746,7 +765,8 @@ export const TiersUpgradeSection = defineComponent({
                                     'data-mol-id': `tier-action-${tier.planKey}`,
                                   },
                                   () => [
-                                    tier.actionLabel ??
+                                    tier.actionLabels?.subscribe ??
+                                      tier.actionLabel ??
                                       t('settings.billing.subscribe', undefined, {
                                         defaultValue: 'Subscribe',
                                       }),
@@ -763,7 +783,7 @@ export const TiersUpgradeSection = defineComponent({
                                       'data-mol-id': `tier-action-${tier.planKey}`,
                                     },
                                     () => [
-                                      tier.actionLabel ??
+                                      tier.actionLabels?.unavailable ??
                                         t('settings.billing.unavailable', undefined, {
                                           defaultValue: 'Unavailable',
                                         }),
@@ -855,14 +875,17 @@ export const TiersUpgradeSection = defineComponent({
                                 'data-mol-id': `tier-modal-action-${tier.planKey}`,
                               },
                               () => [
-                                tier.actionLabel ??
-                                  (isCurrent
-                                    ? t('settings.billing.renew', undefined, {
-                                        defaultValue: 'Renew',
-                                      })
-                                    : t('settings.billing.subscribe', undefined, {
-                                        defaultValue: 'Subscribe',
-                                      })),
+                                isCurrent
+                                  ? (tier.actionLabels?.renew ??
+                                    tier.actionLabel ??
+                                    t('settings.billing.renew', undefined, {
+                                      defaultValue: 'Renew',
+                                    }))
+                                  : (tier.actionLabels?.subscribe ??
+                                    tier.actionLabel ??
+                                    t('settings.billing.subscribe', undefined, {
+                                      defaultValue: 'Subscribe',
+                                    })),
                               ],
                             )
                           : h(
@@ -874,7 +897,7 @@ export const TiersUpgradeSection = defineComponent({
                                 'data-mol-id': `tier-modal-action-${tier.planKey}`,
                               },
                               () => [
-                                tier.actionLabel ??
+                                tier.actionLabels?.unavailable ??
                                   t('settings.billing.unavailable', undefined, {
                                     defaultValue: 'Unavailable',
                                   }),

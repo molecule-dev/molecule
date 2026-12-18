@@ -188,252 +188,169 @@ export const resetPassword = ({
         }
       }
 
-      const txOutcome = await withUserTransactionLock(userId, async () => {
-        // Re-verify the reset token inside the lock + transaction so concurrent resets
-        // or logins cannot race on the same one-time link.
-        const secrets = await findOne<types.SecretProps>(`${tableName}Secrets`, [
-          { field: 'passwordResetToken', operator: '=', value: tokenHash },
-        ])
+      const txOutcome = await withUserTransactionLock(
+        userId,
+        async () => {
+          // Re-verify the reset token inside the lock + transaction so concurrent resets
+          // or logins cannot race on the same one-time link.
+          const secrets = await findOne<types.SecretProps>(`${tableName}Secrets`, [
+            { field: 'passwordResetToken', operator: '=', value: tokenHash },
+          ])
 
-        if (!isValidResetSecrets(secrets, tokenHash) || secrets!.id !== userId) {
-          return {
-            ok: false as const,
-            response: {
-              statusCode: 401,
-              body: {
-                error: t('user.error.invalidToken'),
-                errorKey: 'user.error.invalidToken',
-              },
-            },
-          }
-        }
-
-        const user = await findById<types.Props>(tableName, userId)
-        const guessLimit =
-          hooks.twoFactorGuessLimit === undefined
-            ? DEFAULT_TWO_FACTOR_GUESS_LIMIT
-            : hooks.twoFactorGuessLimit
-        const guessKey = `sec:2fa:guess:${userId}`
-
-        let matchedTotpTimeStep: number | undefined
-        let matchedRecoveryRemaining: string[] | undefined
-        let previousRecoveryRaw: string | null | undefined
-        let consumedGuessSlot = false
-
-        if (user?.twoFactorEnabled) {
-          if (!secrets!.twoFactorSecret) {
-            logger.error(
-              '2FA is enabled for this account but no secret is stored; refusing password reset rather than dropping the challenge',
-              { userId },
-            )
+          if (!isValidResetSecrets(secrets, tokenHash) || secrets!.id !== userId) {
             return {
               ok: false as const,
               response: {
-                statusCode: 500,
+                statusCode: 401,
                 body: {
-                  error: t('user.error.twoFactorVerificationUnavailable'),
-                  errorKey: 'user.error.twoFactorVerificationUnavailable',
+                  error: t('user.error.invalidToken'),
+                  errorKey: 'user.error.invalidToken',
                 },
               },
             }
           }
 
-          const bodyWith2FA = rawBody as {
-            twoFactorToken?: unknown
-            twoFactorCode?: unknown
-            recoveryCode?: unknown
-          }
-          const rawCandidate =
-            bodyWith2FA.twoFactorToken !== undefined &&
-            bodyWith2FA.twoFactorToken !== null &&
-            bodyWith2FA.twoFactorToken !== ''
-              ? bodyWith2FA.twoFactorToken
-              : bodyWith2FA.twoFactorCode !== undefined &&
-                  bodyWith2FA.twoFactorCode !== null &&
-                  bodyWith2FA.twoFactorCode !== ''
-                ? bodyWith2FA.twoFactorCode
-                : bodyWith2FA.recoveryCode
+          const user = await findById<types.Props>(tableName, userId)
+          const guessLimit =
+            hooks.twoFactorGuessLimit === undefined
+              ? DEFAULT_TWO_FACTOR_GUESS_LIMIT
+              : hooks.twoFactorGuessLimit
+          const guessKey = `sec:2fa:guess:${userId}`
 
-          if (rawCandidate === undefined || rawCandidate === null || rawCandidate === '') {
-            return {
-              ok: false as const,
-              response: {
-                statusCode: 403,
-                body: {
-                  error: t('user.error.twoFactorRequired', undefined, {
-                    defaultValue: 'A two-factor code is required.',
-                  }),
-                  errorKey: 'user.error.twoFactorRequired',
-                  twoFactorRequired: true,
-                },
-              },
-            }
-          }
+          let matchedTotpTimeStep: number | undefined
+          let matchedRecoveryRemaining: string[] | undefined
+          let previousRecoveryRaw: string | null | undefined
+          let consumedGuessSlot = false
 
-          if (guessLimit !== false) {
-            const limitResult = await consumeSecurityLimit(guessKey, guessLimit)
-            if (!limitResult.allowed) {
+          if (user?.twoFactorEnabled) {
+            if (!secrets!.twoFactorSecret) {
+              logger.error(
+                '2FA is enabled for this account but no secret is stored; refusing password reset rather than dropping the challenge',
+                { userId },
+              )
               return {
                 ok: false as const,
                 response: {
-                  statusCode: 429,
+                  statusCode: 500,
                   body: {
-                    error: t('user.error.tooManyAttempts', undefined, {
-                      defaultValue: 'Too many failed attempts. Try again later.',
-                    }),
-                    errorKey: 'user.error.tooManyAttempts',
+                    error: t('user.error.twoFactorVerificationUnavailable'),
+                    errorKey: 'user.error.twoFactorVerificationUnavailable',
                   },
                 },
               }
             }
-            consumedGuessSlot = true
-          }
 
-          if (typeof rawCandidate !== 'string') {
-            analytics.track({ name: 'user.two_factor_failed', userId }).catch((error) => {
-              logger.debug('user.two_factor_failed analytics track failed', { error, userId })
-            })
-            return {
-              ok: false as const,
-              response: {
-                statusCode: 403,
-                body: {
-                  error: t('user.error.invalidTwoFactorToken'),
-                  errorKey: 'user.error.invalidTwoFactorToken',
-                },
-              },
+            const bodyWith2FA = rawBody as {
+              twoFactorToken?: unknown
+              twoFactorCode?: unknown
+              recoveryCode?: unknown
             }
-          }
+            const rawCandidate =
+              bodyWith2FA.twoFactorToken !== undefined &&
+              bodyWith2FA.twoFactorToken !== null &&
+              bodyWith2FA.twoFactorToken !== ''
+                ? bodyWith2FA.twoFactorToken
+                : bodyWith2FA.twoFactorCode !== undefined &&
+                    bodyWith2FA.twoFactorCode !== null &&
+                    bodyWith2FA.twoFactorCode !== ''
+                  ? bodyWith2FA.twoFactorCode
+                  : bodyWith2FA.recoveryCode
 
-          let twoFactorVerified = false
-          try {
-            const decryptedSecret = await decryptTwoFactorSecret(secrets!.twoFactorSecret, userId)
-            const twoFactor = await import('@molecule/api-two-factor')
-            const verifyResult = await twoFactor.verify({
-              secret: decryptedSecret,
-              token: rawCandidate,
-              afterTimeStep: secrets!.lastTwoFactorTimeStep,
-            })
-
-            if (verifyResult.valid) {
-              matchedTotpTimeStep = verifyResult.timeStep
-              twoFactorVerified = true
-            } else {
-              const storedHashes = parseStoredRecoveryCodes(secrets!.twoFactorRecoveryCodes)
-              const recoveryMatch = matchAndRemoveRecoveryCode(rawCandidate, storedHashes)
-              if (recoveryMatch.matched) {
-                matchedRecoveryRemaining = recoveryMatch.remaining
-                previousRecoveryRaw = secrets!.twoFactorRecoveryCodes
-                twoFactorVerified = true
+            if (rawCandidate === undefined || rawCandidate === null || rawCandidate === '') {
+              return {
+                ok: false as const,
+                response: {
+                  statusCode: 403,
+                  body: {
+                    error: t('user.error.twoFactorRequired', undefined, {
+                      defaultValue: 'A two-factor code is required.',
+                    }),
+                    errorKey: 'user.error.twoFactorRequired',
+                    twoFactorRequired: true,
+                  },
+                },
               }
             }
-          } catch (error) {
-            if (consumedGuessSlot) {
-              await refundSecurityLimit(guessKey, 1)
-            }
-            logger.error('2FA verification during password reset failed:', error)
-            return {
-              ok: false as const,
-              response: {
-                statusCode: 500,
-                body: {
-                  error: t('user.error.twoFactorVerificationUnavailable'),
-                  errorKey: 'user.error.twoFactorVerificationUnavailable',
-                },
-              },
-            }
-          }
 
-          if (!twoFactorVerified) {
-            analytics.track({ name: 'user.two_factor_failed', userId }).catch((error) => {
-              logger.debug('user.two_factor_failed analytics track failed', { error, userId })
-            })
-            return {
-              ok: false as const,
-              response: {
-                statusCode: 403,
-                body: {
-                  error: t('user.error.invalidTwoFactorToken'),
-                  errorKey: 'user.error.invalidTwoFactorToken',
-                },
-              },
-            }
-          }
-        }
-
-        let passwordHash: string
-        try {
-          passwordHash = await hash(password)
-        } catch (error) {
-          if (consumedGuessSlot) {
-            await refundSecurityLimit(guessKey, 1)
-          }
-          if (error instanceof RangeError) {
-            return {
-              ok: false as const,
-              response: {
-                statusCode: 400,
-                body: {
-                  error: t(
-                    'user.error.passwordTooLong',
-                    { max: 72 },
-                    {
-                      defaultValue: 'Password must be at most {{max}} characters',
+            if (guessLimit !== false) {
+              const limitResult = await consumeSecurityLimit(guessKey, guessLimit)
+              if (!limitResult.allowed) {
+                return {
+                  ok: false as const,
+                  response: {
+                    statusCode: 429,
+                    body: {
+                      error: t('user.error.tooManyAttempts', undefined, {
+                        defaultValue: 'Too many failed attempts. Try again later.',
+                      }),
+                      errorKey: 'user.error.tooManyAttempts',
                     },
-                  ),
-                  errorKey: 'user.error.passwordTooLong',
-                },
-              },
+                  },
+                }
+              }
+              consumedGuessSlot = true
             }
-          }
-          throw error
-        }
 
-        // Consume the reset link (and any 2FA time step or recovery code) ATOMICALLY
-        // in one WHERE-guarded update, always clearing any pending 2FA setup too.
-        const where: WhereCondition[] = [
-          { field: 'id', operator: '=', value: userId },
-          { field: 'passwordResetToken', operator: '=', value: tokenHash },
-        ]
-        const patch: Record<string, unknown> = {
-          passwordHash,
-          passwordResetToken: null,
-          passwordResetTokenAt: null,
-          pendingTwoFactorSecret: null,
-        }
+            if (typeof rawCandidate !== 'string') {
+              analytics.track({ name: 'user.two_factor_failed', userId }).catch((error) => {
+                logger.debug('user.two_factor_failed analytics track failed', { error, userId })
+              })
+              return {
+                ok: false as const,
+                response: {
+                  statusCode: 403,
+                  body: {
+                    error: t('user.error.invalidTwoFactorToken'),
+                    errorKey: 'user.error.invalidTwoFactorToken',
+                  },
+                },
+              }
+            }
 
-        if (matchedTotpTimeStep !== undefined) {
-          const previousStep = secrets!.lastTwoFactorTimeStep ?? null
-          if (previousStep === null) {
-            where.push({ field: 'lastTwoFactorTimeStep', operator: 'is_null' })
-          } else {
-            where.push({
-              field: 'lastTwoFactorTimeStep',
-              operator: '<',
-              value: matchedTotpTimeStep,
-            })
-          }
-          patch.lastTwoFactorTimeStep = matchedTotpTimeStep
-        } else if (matchedRecoveryRemaining !== undefined) {
-          where.push({
-            field: 'twoFactorRecoveryCodes',
-            operator: '=',
-            value: previousRecoveryRaw,
-          })
-          patch.twoFactorRecoveryCodes = JSON.stringify(matchedRecoveryRemaining)
-        }
+            let twoFactorVerified = false
+            try {
+              const decryptedSecret = await decryptTwoFactorSecret(secrets!.twoFactorSecret, userId)
+              const twoFactor = await import('@molecule/api-two-factor')
+              const verifyResult = await twoFactor.verify({
+                secret: decryptedSecret,
+                token: rawCandidate,
+                afterTimeStep: secrets!.lastTwoFactorTimeStep,
+              })
 
-        const { result: consumed } = await writeSecretsWithRecoveryFallback(patch, (data) =>
-          updateMany(`${tableName}Secrets`, where, data),
-        )
+              if (verifyResult.valid) {
+                matchedTotpTimeStep = verifyResult.timeStep
+                twoFactorVerified = true
+              } else {
+                const storedHashes = parseStoredRecoveryCodes(secrets!.twoFactorRecoveryCodes)
+                const recoveryMatch = matchAndRemoveRecoveryCode(
+                  rawCandidate,
+                  storedHashes,
+                  hooks.recoveryCodeSecret,
+                )
+                if (recoveryMatch.matched) {
+                  matchedRecoveryRemaining = recoveryMatch.remaining
+                  previousRecoveryRaw = secrets!.twoFactorRecoveryCodes
+                  twoFactorVerified = true
+                }
+              }
+            } catch (error) {
+              if (consumedGuessSlot) {
+                await refundSecurityLimit(guessKey, 1)
+              }
+              logger.error('2FA verification during password reset failed:', error)
+              return {
+                ok: false as const,
+                response: {
+                  statusCode: 500,
+                  body: {
+                    error: t('user.error.twoFactorVerificationUnavailable'),
+                    errorKey: 'user.error.twoFactorVerificationUnavailable',
+                  },
+                },
+              }
+            }
 
-        if (consumed.affected !== 1) {
-          if (matchedTotpTimeStep !== undefined || matchedRecoveryRemaining !== undefined) {
-            const stillHasToken = await findOne<types.SecretProps>(`${tableName}Secrets`, [
-              { field: 'id', operator: '=', value: userId },
-              { field: 'passwordResetToken', operator: '=', value: tokenHash },
-            ])
-            if (stillHasToken) {
+            if (!twoFactorVerified) {
               analytics.track({ name: 'user.two_factor_failed', userId }).catch((error) => {
                 logger.debug('user.two_factor_failed analytics track failed', { error, userId })
               })
@@ -449,35 +366,126 @@ export const resetPassword = ({
               }
             }
           }
-          if (consumedGuessSlot) {
-            await refundSecurityLimit(guessKey, 1)
+
+          let passwordHash: string
+          try {
+            passwordHash = await hash(password)
+          } catch (error) {
+            if (consumedGuessSlot) {
+              await refundSecurityLimit(guessKey, 1)
+            }
+            if (error instanceof RangeError) {
+              return {
+                ok: false as const,
+                response: {
+                  statusCode: 400,
+                  body: {
+                    error: t(
+                      'user.error.passwordTooLong',
+                      { max: 72 },
+                      {
+                        defaultValue: 'Password must be at most {{max}} characters',
+                      },
+                    ),
+                    errorKey: 'user.error.passwordTooLong',
+                  },
+                },
+              }
+            }
+            throw error
           }
-          // Another request spent this link between our read and this write.
-          return {
-            ok: false as const,
-            response: {
-              statusCode: 401,
-              body: {
-                error: t('user.error.invalidToken'),
-                errorKey: 'user.error.invalidToken',
+
+          // Consume the reset link (and any 2FA time step or recovery code) ATOMICALLY
+          // in one WHERE-guarded update, always clearing any pending 2FA setup too.
+          const where: WhereCondition[] = [
+            { field: 'id', operator: '=', value: userId },
+            { field: 'passwordResetToken', operator: '=', value: tokenHash },
+          ]
+          const patch: Record<string, unknown> = {
+            passwordHash,
+            passwordResetToken: null,
+            passwordResetTokenAt: null,
+            pendingTwoFactorSecret: null,
+          }
+
+          if (matchedTotpTimeStep !== undefined) {
+            const previousStep = secrets!.lastTwoFactorTimeStep ?? null
+            if (previousStep === null) {
+              where.push({ field: 'lastTwoFactorTimeStep', operator: 'is_null' })
+            } else {
+              where.push({
+                field: 'lastTwoFactorTimeStep',
+                operator: '<',
+                value: matchedTotpTimeStep,
+              })
+            }
+            patch.lastTwoFactorTimeStep = matchedTotpTimeStep
+          } else if (matchedRecoveryRemaining !== undefined) {
+            where.push({
+              field: 'twoFactorRecoveryCodes',
+              operator: '=',
+              value: previousRecoveryRaw,
+            })
+            patch.twoFactorRecoveryCodes = JSON.stringify(matchedRecoveryRemaining)
+          }
+
+          const { result: consumed } = await writeSecretsWithRecoveryFallback(patch, (data) =>
+            updateMany(`${tableName}Secrets`, where, data),
+          )
+
+          if (consumed.affected !== 1) {
+            if (matchedTotpTimeStep !== undefined || matchedRecoveryRemaining !== undefined) {
+              const stillHasToken = await findOne<types.SecretProps>(`${tableName}Secrets`, [
+                { field: 'id', operator: '=', value: userId },
+                { field: 'passwordResetToken', operator: '=', value: tokenHash },
+              ])
+              if (stillHasToken) {
+                analytics.track({ name: 'user.two_factor_failed', userId }).catch((error) => {
+                  logger.debug('user.two_factor_failed analytics track failed', { error, userId })
+                })
+                return {
+                  ok: false as const,
+                  response: {
+                    statusCode: 403,
+                    body: {
+                      error: t('user.error.invalidTwoFactorToken'),
+                      errorKey: 'user.error.invalidTwoFactorToken',
+                    },
+                  },
+                }
+              }
+            }
+            if (consumedGuessSlot) {
+              await refundSecurityLimit(guessKey, 1)
+            }
+            // Another request spent this link between our read and this write.
+            return {
+              ok: false as const,
+              response: {
+                statusCode: 401,
+                body: {
+                  error: t('user.error.invalidToken'),
+                  errorKey: 'user.error.invalidToken',
+                },
               },
-            },
+            }
           }
-        }
 
-        if (consumedGuessSlot) {
-          await resetSecurityLimit(guessKey)
-        }
+          if (consumedGuessSlot) {
+            await resetSecurityLimit(guessKey)
+          }
 
-        let revokedDeviceIds: string[] | null = null
-        try {
-          revokedDeviceIds = await revokeUserDevices(userId)
-        } catch (error) {
-          logger.warn('Failed to invalidate sessions after password reset', { userId, error })
-        }
+          let revokedDeviceIds: string[] | null = null
+          try {
+            revokedDeviceIds = await revokeUserDevices(userId)
+          } catch (error) {
+            logger.warn('Failed to invalidate sessions after password reset', { userId, error })
+          }
 
-        return { ok: true as const, userId, revokedDeviceIds }
-      })
+          return { ok: true as const, userId, revokedDeviceIds }
+        },
+        hooks,
+      )
 
       if (!txOutcome.ok) {
         return txOutcome.response

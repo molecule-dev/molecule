@@ -126,6 +126,8 @@ const tierDefToPricingEntry = <TLimits extends Record<string, unknown>>(
   return {
     key: tier.id,
     name: tier.name,
+    ...(tier.description ? { description: tier.description } : {}),
+    ...(tier.features.length > 0 ? { features: tier.features } : {}),
     prices: [
       {
         period,
@@ -265,7 +267,7 @@ export const createBillingRoutes = <
         price: `$${cents / 100}`,
         autoRenews: cents > 0,
         title: tier.name,
-        description: tier.features.join(', '),
+        description: tier.description ?? tier.features.join(', '),
         capabilities: { premium: cents > 0 },
       }
     }

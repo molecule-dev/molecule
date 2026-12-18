@@ -102,6 +102,20 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+function deferred<T = void>(): {
+  promise: Promise<T>
+  resolve: (value: T | PromiseLike<T>) => void
+  reject: (reason?: unknown) => void
+} {
+  let resolve!: (value: T | PromiseLike<T>) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
 describe('settings panel composition', () => {
   it('composes children and classes in every settings section', () => {
     const host = mount(() => (
@@ -244,7 +258,7 @@ describe('settings panel composition', () => {
   })
 
   it('awaits the sign-out hooks in order', async () => {
-    const before = Promise.withResolvers<void>()
+    const before = deferred<void>()
     const order: string[] = []
     const onBeforeLogout = vi
       .fn()
@@ -284,8 +298,8 @@ describe('settings panel composition', () => {
   })
 
   it('awaits the delete hook and sends the required two-factor code', async () => {
-    const cancelled = Promise.withResolvers<void>()
-    const before = Promise.withResolvers<void>()
+    const cancelled = deferred<void>()
+    const before = deferred<void>()
     const onBeforeDelete = vi
       .fn()
       .mockRejectedValueOnce(new Error('cancel delete'))
@@ -344,7 +358,7 @@ describe('settings panel composition', () => {
 
   it('notifies after a successful push toggle', async () => {
     const onToggle = vi.fn()
-    const save = Promise.withResolvers<{ data: object }>()
+    const save = deferred<{ data: object }>()
     push.requestPermission.mockResolvedValueOnce('denied').mockResolvedValueOnce('granted')
     push.register.mockResolvedValue({ platform: 'web', value: '{"endpoint":"example"}' })
     transport.get.mockImplementation(async (path: string) => ({

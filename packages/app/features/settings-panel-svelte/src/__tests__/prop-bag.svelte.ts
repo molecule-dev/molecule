@@ -13,7 +13,7 @@
  * @param initial - The props the host mounts with.
  * @returns The reactive bag; assigning a key re-renders the host.
  */
-export function createPropBag<Props extends Record<string, unknown>>(initial: Props): Props {
+export function createPropBag<Props extends object>(initial: Props): Props {
   const bag = $state<Props>(initial)
   return bag
 }

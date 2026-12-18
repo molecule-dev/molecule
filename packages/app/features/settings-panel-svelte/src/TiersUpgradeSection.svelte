@@ -21,7 +21,7 @@
   import { openUrl } from '@molecule/app-utilities'
 
   import { TiersUpgradeContext } from './context.js'
-  import type { Tier, TierPrice, TiersUpgradeSectionProps } from './types.js'
+  import type { Tier, TierFeature, TierPrice, TiersUpgradeSectionProps } from './types.js'
 
   const {
     redirectToCheckout = openUrl,
@@ -104,7 +104,7 @@
                 key: string
                 name: string
                 description?: string
-                features?: string[]
+                features?: ReadonlyArray<string | TierFeature>
                 prices: Array<{ stripePriceId: string | null; period: string; price: string }>
               }>
             }>('/api/billing/tiers')
@@ -165,18 +165,17 @@
       const isFreeTier = tier.planKey === 'free' || (tier.prices.length === 0 && !tier.unavailable)
       if (isFreeTier) return []
       if (isCurrent && (isFree || autoRenews)) return []
-      return tier.prices.flatMap((price) => {
-        const canCheckout = Boolean(!tier.unavailable && (price.stripePriceId || onSelectTier))
-        if (!canCheckout && !tier.unavailable) return []
-        return [
-          {
-            tier,
-            price,
-            priceId: price.stripePriceId ?? `${tier.planKey}-${price.interval}`,
-            isCurrent,
-            canCheckout,
-          },
-        ]
+      return tier.prices.map((price) => {
+        const canCheckout =
+          !tier.unavailable &&
+          (Boolean(price.stripePriceId) || (tier.unavailable === false && Boolean(onSelectTier)))
+        return {
+          tier,
+          price,
+          priceId: price.stripePriceId || `${tier.planKey}-${price.interval}`,
+          isCurrent,
+          canCheckout,
+        }
       })
     }),
   )
@@ -188,9 +187,12 @@
     !hasBuyableOffers &&
       tiers.some(
         (tier) =>
-          tier.unavailable &&
           tier.planKey !== 'free' &&
-          (tier.planKey !== planKey || (!isFree && !autoRenews)),
+          (tier.planKey !== planKey || (!isFree && !autoRenews)) &&
+          (Boolean(tier.unavailable) ||
+            (tier.unavailable !== false &&
+              tier.prices.length > 0 &&
+              tier.prices.every((price) => !price.stripePriceId))),
       ),
   )
 
@@ -380,7 +382,10 @@
         {@const isFreeTier =
           tier.planKey === 'free' || (tier.prices.length === 0 && !tier.unavailable)}
         {@const hasCheckout = Boolean(
-          !tier.unavailable && (primaryPrice?.stripePriceId || (primaryPrice && onSelectTier)),
+          !tier.unavailable &&
+          primaryPrice &&
+          (Boolean(primaryPrice.stripePriceId) ||
+            (tier.unavailable === false && Boolean(onSelectTier))),
         )}
         {@const canRenew = isCurrent && !isFreeTier && !autoRenews && hasCheckout}
         {@const canDowngrade = !isCurrent && isFreeTier && !isFree}
@@ -467,7 +472,8 @@
               onClick={() => void handleCancelSubscription(tier)}
               data-mol-id={`tier-action-${tier.planKey}`}
             >
-              {tier.actionLabel ??
+              {tier.actionLabels?.downgrade ??
+                tier.actionLabel ??
                 t('settings.billing.downgrade', undefined, { defaultValue: 'Downgrade' })}
             </Button>
           {:else if canRenew && primaryPrice}
@@ -479,7 +485,8 @@
                 void handleStartCheckout(primaryPrice.stripePriceId ?? '', tier, primaryPrice)}
               data-mol-id={`tier-action-${tier.planKey}`}
             >
-              {tier.actionLabel ??
+              {tier.actionLabels?.renew ??
+                tier.actionLabel ??
                 t('settings.billing.renew', undefined, { defaultValue: 'Renew' })}
             </Button>
           {:else if canPurchase && primaryPrice}
@@ -491,7 +498,8 @@
                 void handleStartCheckout(primaryPrice.stripePriceId ?? '', tier, primaryPrice)}
               data-mol-id={`tier-action-${tier.planKey}`}
             >
-              {tier.actionLabel ??
+              {tier.actionLabels?.subscribe ??
+                tier.actionLabel ??
                 t('settings.billing.subscribe', undefined, { defaultValue: 'Subscribe' })}
             </Button>
           {:else if showUnavailable}
@@ -502,7 +510,7 @@
               disabled
               data-mol-id={`tier-action-${tier.planKey}`}
             >
-              {tier.actionLabel ??
+              {tier.actionLabels?.unavailable ??
                 t('settings.billing.unavailable', undefined, {
                   defaultValue: 'Unavailable',
                 })}
@@ -575,12 +583,15 @@
                 onClick={() => void handleStartCheckout(price.stripePriceId ?? '', tier, price)}
                 data-mol-id={`tier-modal-action-${tier.planKey}`}
               >
-                {tier.actionLabel ??
-                  (isCurrent
-                    ? t('settings.billing.renew', undefined, { defaultValue: 'Renew' })
-                    : t('settings.billing.subscribe', undefined, {
-                        defaultValue: 'Subscribe',
-                      }))}
+                {isCurrent
+                  ? (tier.actionLabels?.renew ??
+                    tier.actionLabel ??
+                    t('settings.billing.renew', undefined, { defaultValue: 'Renew' }))
+                  : (tier.actionLabels?.subscribe ??
+                    tier.actionLabel ??
+                    t('settings.billing.subscribe', undefined, {
+                      defaultValue: 'Subscribe',
+                    }))}
               </Button>
             {:else}
               <Button
@@ -589,7 +600,7 @@
                 disabled
                 data-mol-id={`tier-modal-action-${tier.planKey}`}
               >
-                {tier.actionLabel ??
+                {tier.actionLabels?.unavailable ??
                   t('settings.billing.unavailable', undefined, {
                     defaultValue: 'Unavailable',
                   })}

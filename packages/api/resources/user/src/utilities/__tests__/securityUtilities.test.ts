@@ -44,6 +44,11 @@ vi.mock('@molecule/api-database', async (importOriginal) => ({
 }))
 
 import {
+  configureUserResource,
+  DEFAULT_RECOVERY_CODE_LENGTH,
+  resetUserResourceHooks,
+} from '../../hooks.js'
+import {
   generateRecoveryCodes,
   isMissingRecoveryCodesColumnError,
   matchAndRemoveRecoveryCode,
@@ -65,8 +70,14 @@ import {
 } from '../securityLimits.js'
 import { withUserLock, withUserTransactionLock } from '../userLock.js'
 
+const savedRecoverySecret = process.env.TWO_FACTOR_RECOVERY_SECRET
+const savedJwtSecret = process.env.JWT_SECRET
+
 beforeEach(() => {
   vi.clearAllMocks()
+  delete process.env.TWO_FACTOR_RECOVERY_SECRET
+  delete process.env.JWT_SECRET
+  resetUserResourceHooks()
   mockHasPool.mockReturnValue(false)
   mockGetActiveTransaction.mockReturnValue(undefined)
   mockWithTransaction.mockImplementation(async <T>(fn: () => Promise<T>): Promise<T> => fn())
@@ -74,9 +85,33 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  if (savedRecoverySecret === undefined) delete process.env.TWO_FACTOR_RECOVERY_SECRET
+  else process.env.TWO_FACTOR_RECOVERY_SECRET = savedRecoverySecret
+  if (savedJwtSecret === undefined) delete process.env.JWT_SECRET
+  else process.env.JWT_SECRET = savedJwtSecret
+  resetUserResourceHooks()
   vi.useRealTimers()
   vi.restoreAllMocks()
 })
+
+/** Wires `mockWithTransaction` and `mockGetActiveTransaction` with realistic active-tx scoping. */
+function wireTransactionalPoolMock(
+  pool: { transaction: ReturnType<typeof vi.fn> },
+  txQuery: ReturnType<typeof vi.fn>,
+): void {
+  let activeTx: { query: typeof txQuery } | undefined
+  mockHasPool.mockReturnValue(true)
+  mockGetPool.mockReturnValue(pool)
+  mockGetActiveTransaction.mockImplementation(() => activeTx)
+  mockWithTransaction.mockImplementation(async <T>(fn: () => Promise<T>): Promise<T> => {
+    activeTx = { query: txQuery }
+    try {
+      return await fn()
+    } finally {
+      activeTx = undefined
+    }
+  })
+}
 
 describe('userLock', () => {
   it('serializes concurrent operations for the same userId while allowing different users in parallel', async () => {
@@ -136,9 +171,7 @@ describe('userLock', () => {
   it('acquires a PostgreSQL transaction-scoped advisory lock inside a savepoint when a tx pool is bonded', async () => {
     const txQuery = vi.fn(async () => ({ rows: [], rowCount: 0 }))
     const pgPool = { transaction: vi.fn() }
-    mockHasPool.mockReturnValue(true)
-    mockGetPool.mockReturnValue(pgPool)
-    mockGetActiveTransaction.mockReturnValue({ query: txQuery })
+    wireTransactionalPoolMock(pgPool, txQuery)
 
     const out = await withUserTransactionLock('user-pg', async () => 'committed')
 
@@ -161,9 +194,7 @@ describe('userLock', () => {
       return { rows: [], rowCount: 0 }
     })
     const sqlitePool = { transaction: vi.fn() }
-    mockHasPool.mockReturnValue(true)
-    mockGetPool.mockReturnValue(sqlitePool)
-    mockGetActiveTransaction.mockReturnValue({ query: txQuery })
+    wireTransactionalPoolMock(sqlitePool, txQuery)
 
     await withUserTransactionLock('user-sq', async () => 'first')
     await withUserTransactionLock('user-sq', async () => 'second')
@@ -190,9 +221,7 @@ describe('userLock', () => {
       return { rows: [], rowCount: 0 }
     })
     const pgPool = { transaction: vi.fn() }
-    mockHasPool.mockReturnValue(true)
-    mockGetPool.mockReturnValue(pgPool)
-    mockGetActiveTransaction.mockReturnValue({ query: txQuery })
+    wireTransactionalPoolMock(pgPool, txQuery)
 
     await expect(withUserTransactionLock('user-dl', async () => 'never')).rejects.toThrow(
       'deadlock detected',
@@ -200,6 +229,88 @@ describe('userLock', () => {
     // Subsequent call still attempts the advisory lock and succeeds.
     expect(await withUserTransactionLock('user-dl', async () => 'recovered')).toBe('recovered')
     expect(attempts).toBe(2)
+  })
+
+  it('skips in-process withUserLock and runs directly when getActiveTransaction() is already active', async () => {
+    let releaseLockHolder!: () => void
+    const holderGate = new Promise<void>((resolve) => {
+      releaseLockHolder = resolve
+    })
+    let signalHolderInside!: () => void
+    const holderInside = new Promise<void>((resolve) => {
+      signalHolderInside = resolve
+    })
+
+    // Caller 1 holds in-process withUserLock('user-active-tx') and waits on an external DB lock.
+    const holder = withUserLock('user-active-tx', async () => {
+      signalHolderInside()
+      await holderGate
+      return 'holder-done'
+    })
+    await holderInside
+
+    const acquireUserLock = vi.fn()
+    const pgPool = { transaction: vi.fn() }
+    mockHasPool.mockReturnValue(true)
+    mockGetPool.mockReturnValue(pgPool)
+    // Caller 2 already has an active DB transaction (simulating an outer transaction holding DB locks).
+    mockGetActiveTransaction.mockReturnValue({ query: vi.fn() })
+
+    const startedAt = Date.now()
+    const nestedResult = await withUserTransactionLock(
+      'user-active-tx',
+      async () => {
+        releaseLockHolder()
+        return 'ran-in-active-tx'
+      },
+      { acquireUserLock },
+    )
+    const elapsedMs = Date.now() - startedAt
+
+    expect(nestedResult).toBe('ran-in-active-tx')
+    expect(await holder).toBe('holder-done')
+    expect(elapsedMs).toBeLessThan(100)
+    expect(mockWithTransaction).not.toHaveBeenCalled()
+    expect(acquireUserLock).not.toHaveBeenCalled()
+  })
+
+  it('invokes hooks.acquireUserLock right after acquiring the PostgreSQL advisory lock', async () => {
+    const events: string[] = []
+    const txQuery = vi.fn(async (sql: string) => {
+      if (sql.includes('pg_advisory_xact_lock')) {
+        events.push('tx:advisory_lock')
+      }
+      return { rows: [], rowCount: 0 }
+    })
+    const pgPool = { transaction: vi.fn() }
+    wireTransactionalPoolMock(pgPool, txQuery)
+
+    const perCallAcquire = vi.fn(async (uid: string) => {
+      events.push(`hook:acquireUserLock:${uid}`)
+    })
+
+    const res = await withUserTransactionLock(
+      'user-hook',
+      async () => {
+        events.push('body')
+        return 'ok'
+      },
+      { acquireUserLock: perCallAcquire },
+    )
+    expect(res).toBe('ok')
+    expect(events).toEqual(['tx:advisory_lock', 'hook:acquireUserLock:user-hook', 'body'])
+
+    // Also respects globally configured hooks.acquireUserLock when no per-call hooks are passed.
+    events.length = 0
+    const globalAcquire = vi.fn(async (uid: string) => {
+      events.push(`global:acquireUserLock:${uid}`)
+    })
+    configureUserResource({ acquireUserLock: globalAcquire })
+    await withUserTransactionLock('user-global', async () => {
+      events.push('body')
+      return 'ok'
+    })
+    expect(events).toEqual(['tx:advisory_lock', 'global:acquireUserLock:user-global', 'body'])
   })
 })
 
@@ -250,7 +361,8 @@ describe('secretCrypto', () => {
 })
 
 describe('recoveryCodes', () => {
-  it('generates unambiguous XXXX-XXXX codes and salted SHA-256 hashes', () => {
+  it('generates unambiguous 20-char XXXX-XXXX-XXXX-XXXX-XXXX codes and salted SHA-256 fallback hashes when no secret is set', () => {
+    expect(DEFAULT_RECOVERY_CODE_LENGTH).toBe(20)
     const { codes, hashes } = generateRecoveryCodes()
     expect(codes).toHaveLength(10)
     expect(hashes).toHaveLength(10)
@@ -260,8 +372,9 @@ describe('recoveryCodes', () => {
       const code = codes[i]!
       const hash = hashes[i]!
       expect(code).toMatch(
-        /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}$/,
+        /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}(-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}){4}$/,
       )
+      expect(normalizeRecoveryCode(code)).toHaveLength(20)
       expect(code).not.toMatch(/[01OIL]/)
       expect(hash).toMatch(/^[0-9a-f]{32}:[0-9a-f]{64}$/)
       expect(hash).not.toContain(normalizeRecoveryCode(code))
