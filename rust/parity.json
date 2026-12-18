@@ -19140,7 +19140,7 @@
     "@molecule/api-resource-ai-models": {
       "group": "resources",
       "source": "packages/api/resources/ai-models",
-      "version": "1.29.0",
+      "version": "1.30.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n",

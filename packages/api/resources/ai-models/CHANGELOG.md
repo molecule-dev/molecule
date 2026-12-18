@@ -1,5 +1,11 @@
 # @molecule/api-resource-ai-models
 
+## 1.30.0
+
+### Minor Changes
+
+- Adds EU regional inference support for `glm-5.4` (EU default) and `glm-5.3-flash` via Mistral EU regional pricing.
+
 ## 1.29.0
 
 ### Minor Changes

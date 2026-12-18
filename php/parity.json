@@ -10637,8 +10637,8 @@
     "@molecule/api-resource-ai-models": {
       "group": "resources",
       "source": "packages/api/resources/ai-models",
-      "version": "1.29.0",
-      "digest": "32b25f88cc092ca6132c53f0e3ed1c39e1aa7cc77ef137c30d3f824a3a3a88e0",
+      "version": "1.30.0",
+      "digest": "402c4da7bfa0392d7eb7f9ec2fd966f621ea65fa36facfe9832940006cbdbf8e",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n",
