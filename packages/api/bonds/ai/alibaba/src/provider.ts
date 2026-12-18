@@ -317,13 +317,18 @@ class AlibabaAIProvider implements AIProvider {
           params.toolChoice === 'required' ||
           (typeof params.toolChoice === 'object' && params.toolChoice.type === 'tool')
         if (forced && !params.thinking) {
-          // BOTH forms, verified live 2026-08-28: native DashScope honors the
-          // top-level `enable_thinking` (and accepts the kwargs form), while the
-          // DeepInfra re-host STRIPS the top-level form (proxying the request
-          // through to DashScope, which then 400s on the forced choice) and
-          // honors only `chat_template_kwargs.enable_thinking`.
+          // Native DashScope rejects forced tool_choice in thinking mode and
+          // honors top-level `enable_thinking: false` (verified live
+          // 2026-12-18 across qwen4-35b-a3b, qwen4-max, qwen3.8-max,
+          // qwen3.8-flash). Do NOT also send `chat_template_kwargs: {
+          // enable_thinking: false }`: on DeepInfra US, self-hosted
+          // Qwen/Qwen4-35B-A3B applies `chat_template_kwargs` to its Jinja
+          // template and breaks its guided-decoding tool parser under forced
+          // `tool_choice` (dropping optional fields like `packages`/`slug`
+          // and leaking raw tool XML tokens into `content`), while DeepInfra's
+          // Qwen3.7/3.8/4-Max and Qwen3-Coder all accept top-level
+          // `enable_thinking: false` cleanly (verified live 2026-12-18).
           body.enable_thinking = false
-          body.chat_template_kwargs = { enable_thinking: false }
         }
         if (params.toolChoice === 'required') {
           body.tool_choice = 'required'

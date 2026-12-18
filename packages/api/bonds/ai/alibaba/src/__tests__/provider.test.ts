@@ -153,7 +153,11 @@ describe('chat()', () => {
     // DashScope 400s a forced tool_choice in thinking mode, and hybrid qwen
     // models default thinking ON — a forced choice must ride with an explicit
     // thinking-off (forced-tool turns are non-thinking by design anyway).
+    // Never send chat_template_kwargs alongside it: DeepInfra's self-hosted
+    // Qwen/Qwen4-35B-A3B breaks forced tool parsing when chat_template_kwargs
+    // disables thinking in its Jinja template.
     expect(forcedBody.enable_thinking).toBe(false)
+    expect(forcedBody.chat_template_kwargs).toBeUndefined()
     for await (const _ of provider.chat({
       messages: [{ role: 'user', content: 'h' }],
       tools,
@@ -162,10 +166,13 @@ describe('chat()', () => {
     })) {
       // drain
     }
-    expect(JSON.parse((fetch.mock.calls[1][1] as RequestInit).body as string).tool_choice).toEqual({
+    const namedBody = JSON.parse((fetch.mock.calls[1][1] as RequestInit).body as string)
+    expect(namedBody.tool_choice).toEqual({
       type: 'function',
       function: { name: 'ask_user' },
     })
+    expect(namedBody.enable_thinking).toBe(false)
+    expect(namedBody.chat_template_kwargs).toBeUndefined()
   })
 
   it('POSTs to default DashScope baseUrl with Bearer auth', async () => {
