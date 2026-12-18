@@ -1030,6 +1030,75 @@
       ]
     },
     {
+      "id": "glm-5.4",
+      "cases": [
+        {
+          "date": "2026-12-04T23:59:59.999Z",
+          "region": "native",
+          "prompt": 100,
+          "effectiveRegion": "eu",
+          "rates": {
+            "inputPricePerMTok": 1.54,
+            "outputPricePerMTok": 4.84,
+            "cacheReadPricePerMTok": 0.198,
+            "cacheWritePricePerMTok": 1.54
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:00:00Z",
+          "prompt": 101,
+          "effectiveRegion": "eu",
+          "rates": {
+            "inputPricePerMTok": 1.54,
+            "outputPricePerMTok": 4.84,
+            "cacheReadPricePerMTok": 0.198,
+            "cacheWritePricePerMTok": 1.54
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T02:00:00Z",
+          "region": "unsupported",
+          "prompt": 101,
+          "effectiveRegion": "eu",
+          "rates": {
+            "inputPricePerMTok": 1.54,
+            "outputPricePerMTok": 4.84,
+            "cacheReadPricePerMTok": 0.198,
+            "cacheWritePricePerMTok": 1.54
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:30:00Z",
+          "region": "us",
+          "prompt": 1000,
+          "effectiveRegion": "eu",
+          "rates": {
+            "inputPricePerMTok": 1.54,
+            "outputPricePerMTok": 4.84,
+            "cacheReadPricePerMTok": 0.198,
+            "cacheWritePricePerMTok": 1.54
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-12T00:30:00Z",
+          "region": "native",
+          "prompt": 1000,
+          "effectiveRegion": "eu",
+          "rates": {
+            "inputPricePerMTok": 1.54,
+            "outputPricePerMTok": 4.84,
+            "cacheReadPricePerMTok": 0.198,
+            "cacheWritePricePerMTok": 1.54
+          },
+          "multiplier": 1
+        }
+      ]
+    },
+    {
       "id": "glm-5.3-flash",
       "cases": [
         {

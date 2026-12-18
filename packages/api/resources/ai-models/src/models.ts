@@ -966,7 +966,10 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   (same flagship tier and rate card); glm-5.2 and glm-5 repoint one hop to
  *   glm-5.4; glm-5.3-flash and glm-5.3-flashx remain selectable as Zhipu's
  *   cheaper tiers. Not on DeepInfra (checked api.deepinfra.com/models/list
- *   2026-12-02), so cn-region-only.)
+ *   2026-12-02); EU region added 2026-12-18 via Mistral EU (`api.eu.mistral.ai`
+ *   `zai-glm-5-4` for `glm-5.4` as default `['eu', 'cn']`, and `zai-glm-5-3-flash`
+ *   for `glm-5.3-flash` as `['us', 'eu', 'cn']`, billed at 1.1× Mistral list
+ *   rates verified on docs.mistral.ai/models/zai-glm-5-4 and zai-glm-5-3-flash).)
  * - Mistral: https://docs.mistral.ai/inference/pricing/ +
  *   /models/mistral-large-4-0 + /models/mistral-5-flash + /models/mistral-5-nano +
  *   /inference/regional-inference + /inference/conversations/reasoning
@@ -990,8 +993,9 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   omit it or use 1.0") → rejectsTemperature: true. No webSearchToolType
  *   (Mistral regional endpoints support function calling only).
  *   DO NOT ADD zai-glm-5-4, zai-glm-5-3-flash, zai-glm-5-3, deepseek-v4-1-flash-1017
- *   under provider mistral — those are third-party partner re-hosts of models
- *   already cataloged under their native providers (zhipu / deepseek).)
+ *   under provider mistral — those are partner re-hosts; zai-glm-5-4 and
+ *   zai-glm-5-3-flash serve the 'eu' region of glm-5.4 and glm-5.3-flash via
+ *   the zhipu-eu bond (deepseek-v4-1-flash-1017 is older -1017 weights vs -1214).)
  *
  * Knowledge-cutoff dates on non-Anthropic entries are best-effort estimates
  * where the provider doesn't publish one; the provider sources above verify
@@ -4371,10 +4375,21 @@ export const MODELS: readonly ModelDefinition[] = [
     // GLM context cache: read ≈0.19× input, no write premium (storage free).
     cacheReadPricePerMTok: 0.26,
     cacheWritePricePerMTok: 1.4,
-    // Native host only: DeepInfra does not serve GLM-5.4 yet (checked
-    // 2026-12-02 against api.deepinfra.com/models/list), so this is pinned to
-    // the native host and bills the list card above.
-    regions: ['cn'],
+    // EU default since 2026-12-18 via Mistral EU (api.eu.mistral.ai, model
+    // zai-glm-5-4; live-verified 2026-12-18: 1M ctx, vision, low|high|max
+    // reasoning_effort, temperature=0, forced tool_choice, and prompt_cache_key
+    // hits). Billed at 1.1× Mistral list ($1.40/$4.40, cached $0.18 →
+    // $1.54/$4.84, cached $0.198, verified on docs.mistral.ai/models/zai-glm-5-4).
+    // DeepInfra does not serve GLM-5.4 yet; native z.ai stays selectable as 'cn'.
+    regions: ['eu', 'cn'],
+    regionPricing: {
+      eu: {
+        inputPricePerMTok: 1.54,
+        outputPricePerMTok: 4.84,
+        cacheReadPricePerMTok: 0.198,
+        cacheWritePricePerMTok: 1.54,
+      },
+    },
     // Not published by Z.ai — best-effort estimate for the 5.4 generation.
     knowledgeCutoff: '2025-06-01',
   },
@@ -4499,11 +4514,21 @@ export const MODELS: readonly ModelDefinition[] = [
     // zero-data-retention host defaults to 'us'). Live-verified 2026-12-17 on
     // DeepInfra's zai-org/GLM-5.3-Flash: 200 OK, identical rate card
     // ($0.15/$0.50, cache read 0.2× = $0.03), and prompt caching hits and bills
-    // cached tokens cleanly (resolving the 2026-08-28 no-cache and 2026-10-13
-    // intermittent-429 observations). Native z.ai stays selectable as 'cn'.
-    regions: ['us', 'cn'],
+    // cached tokens cleanly. EU added 2026-12-18 via Mistral EU
+    // (api.eu.mistral.ai, zai-glm-5-3-flash; live-verified 2026-12-18: 1M ctx,
+    // vision, low|high|max reasoning_effort, temperature=0, forced tool_choice,
+    // and prompt_cache_key hits; 1.1× Mistral list $0.15/$0.50/$0.03 →
+    // $0.165/$0.55/$0.033, verified on docs.mistral.ai/models/zai-glm-5-3-flash).
+    // Native z.ai stays selectable as 'cn'.
+    regions: ['us', 'eu', 'cn'],
     regionPricing: {
       us: { inputPricePerMTok: 0.15, outputPricePerMTok: 0.5, cacheReadPricePerMTok: 0.03 },
+      eu: {
+        inputPricePerMTok: 0.165,
+        outputPricePerMTok: 0.55,
+        cacheReadPricePerMTok: 0.033,
+        cacheWritePricePerMTok: 0.165,
+      },
     },
     // Not published by Z.ai — best-effort estimate for the 5.3 generation.
     knowledgeCutoff: '2025-06-01',

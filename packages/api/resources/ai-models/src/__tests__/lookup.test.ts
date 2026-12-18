@@ -1581,9 +1581,10 @@ describe('default processing region', () => {
     // the US re-host rate card (flat, no CN peak surcharge), while explicit 'cn'
     // still resolves to native rates and (for DeepSeek) native 2x peak windows.
     const peakAt = new Date('2026-09-24T02:00:00Z') // Thu 02:00 UTC — CN peak, non-holiday
-    for (const [id, usRates, cnRates, hasCnPeak] of [
+    for (const [id, expectedRegions, usRates, cnRates, hasCnPeak] of [
       [
         'deepseek-flash',
+        ['us', 'cn'],
         {
           inputPricePerMTok: 0.2,
           outputPricePerMTok: 0.6,
@@ -1600,6 +1601,7 @@ describe('default processing region', () => {
       ],
       [
         'deepseek-v4-pro',
+        ['us', 'cn'],
         {
           inputPricePerMTok: 1.3,
           outputPricePerMTok: 2.6,
@@ -1616,6 +1618,7 @@ describe('default processing region', () => {
       ],
       [
         'qwen4-35b-a3b',
+        ['us', 'cn'],
         {
           inputPricePerMTok: 0.06,
           outputPricePerMTok: 0.36,
@@ -1632,6 +1635,7 @@ describe('default processing region', () => {
       ],
       [
         'glm-5.3-flash',
+        ['us', 'eu', 'cn'],
         {
           inputPricePerMTok: 0.15,
           outputPricePerMTok: 0.5,
@@ -1648,7 +1652,7 @@ describe('default processing region', () => {
       ],
     ] as const) {
       const model = MODELS.find((m) => m.id === id)!
-      expect(model.regions, id).toEqual(['us', 'cn'])
+      expect(model.regions, id).toEqual(expectedRegions)
       expect(effectiveModelRegion(model), id).toBe('us')
       expect(modelRegionRates(model), id).toEqual(usRates)
       expect(modelRegionRates(model, 'cn'), id).toEqual(cnRates)
@@ -1848,5 +1852,35 @@ describe('Mistral EU regional models', () => {
       expect(m.defaultEffortLevel, m.id).toBe('high')
       expect(m.rejectsTemperature, m.id).toBe(true)
     }
+  })
+
+  it('offers Mistral EU regional hosting on glm-5.4 (EU default) and glm-5.3-flash (US default, EU + CN selectable)', () => {
+    const glm54 = getModel('glm-5.4')!
+    expect(glm54.regions).toEqual(['eu', 'cn'])
+    expect(effectiveModelRegion(glm54)).toBe('eu')
+    expect(effectiveModelRegion(glm54, 'cn')).toBe('cn')
+    expect(modelRegionRates(glm54)).toEqual({
+      inputPricePerMTok: 1.54,
+      outputPricePerMTok: 4.84,
+      cacheReadPricePerMTok: 0.198,
+      cacheWritePricePerMTok: 1.54,
+    })
+    expect(modelRegionRates(glm54, 'cn')).toEqual({
+      inputPricePerMTok: 1.4,
+      outputPricePerMTok: 4.4,
+      cacheReadPricePerMTok: 0.26,
+      cacheWritePricePerMTok: 1.4,
+    })
+
+    const glm53Flash = getModel('glm-5.3-flash')!
+    expect(glm53Flash.regions).toEqual(['us', 'eu', 'cn'])
+    expect(effectiveModelRegion(glm53Flash)).toBe('us')
+    expect(effectiveModelRegion(glm53Flash, 'eu')).toBe('eu')
+    expect(modelRegionRates(glm53Flash, 'eu')).toEqual({
+      inputPricePerMTok: 0.165,
+      outputPricePerMTok: 0.55,
+      cacheReadPricePerMTok: 0.033,
+      cacheWritePricePerMTok: 0.165,
+    })
   })
 })
