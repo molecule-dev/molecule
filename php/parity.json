@@ -8131,7 +8131,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/model-hosting/runpod",
       "version": "1.0.5",
-      "digest": "acc5aa5593ebd41c6068613ef505311a37689fed4b9b023130dff3d83ed0295e",
+      "digest": "10d4dc0affdc87bff41fad7191fc8477e56e80b0714229cf68b04491f492ffa5",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n",

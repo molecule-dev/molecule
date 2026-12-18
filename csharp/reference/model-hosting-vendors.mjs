@@ -824,7 +824,7 @@ if (input.vendor === 'cloud-run') {
     restBaseUrl: `${baseUrl}/runpod-rest`,
     graphqlUrl: `${baseUrl}/runpod-graphql`,
     endpointUrlTemplate: `${baseUrl}/runpod-ep/{id}`,
-    pollIntervalMs: 1,
+    pollIntervalMs: 300,
   })
 
   const createLogs = []

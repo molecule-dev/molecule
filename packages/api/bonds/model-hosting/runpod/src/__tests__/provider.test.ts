@@ -133,6 +133,59 @@ describe('model-hosting-runpod', () => {
     ])
   })
 
+  it('preserves the last HTTP status when a deadline-capped health probe aborts', async () => {
+    mockFetch
+      .mockResolvedValueOnce(json(200, [{ id: 'tpl1', name: 'jeff-template' }]))
+      .mockResolvedValueOnce(json(200, { id: 'tpl1' }))
+      .mockResolvedValueOnce(json(200, [{ id: 'ep1', name: 'jeff' }]))
+      .mockResolvedValueOnce(json(200, { id: 'ep1', name: 'jeff' }))
+      .mockResolvedValueOnce(new Response('no workers', { status: 503 }))
+      .mockImplementationOnce(
+        (_url: string, init?: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            const signal = init?.signal
+            if (signal?.aborted) {
+              reject(signal.reason)
+              return
+            }
+            signal?.addEventListener('abort', () => reject(signal.reason), { once: true })
+          }),
+      )
+    const ep = await createProvider({ apiKey: 'k', pollIntervalMs: 1 }).deploy(SPEC, {
+      timeoutMs: 60,
+    })
+    expect(ep).toMatchObject({
+      status: 'failed',
+      error: 'not healthy before the timeout (health 503)',
+    })
+  })
+
+  it('reports health request failed when no HTTP status was received before deadline', async () => {
+    mockFetch
+      .mockResolvedValueOnce(json(200, [{ id: 'tpl1', name: 'jeff-template' }]))
+      .mockResolvedValueOnce(json(200, { id: 'tpl1' }))
+      .mockResolvedValueOnce(json(200, [{ id: 'ep1', name: 'jeff' }]))
+      .mockResolvedValueOnce(json(200, { id: 'ep1', name: 'jeff' }))
+      .mockImplementationOnce(
+        (_url: string, init?: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            const signal = init?.signal
+            if (signal?.aborted) {
+              reject(signal.reason)
+              return
+            }
+            signal?.addEventListener('abort', () => reject(signal.reason), { once: true })
+          }),
+      )
+    const ep = await createProvider({ apiKey: 'k', pollIntervalMs: 1 }).deploy(SPEC, {
+      timeoutMs: 40,
+    })
+    expect(ep).toMatchObject({
+      status: 'failed',
+      error: 'not healthy before the timeout (health request failed)',
+    })
+  })
+
   it('authHeaders is the API key; a missing key is named', async () => {
     expect(await createProvider({ apiKey: 'k' }).authHeaders('ep1')).toEqual({
       authorization: 'Bearer k',

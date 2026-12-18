@@ -1806,7 +1806,7 @@ public class ModelHostingVendorTests
         RestBaseUrl: $"{baseUrl}/runpod-rest",
         GraphQlUrl: $"{baseUrl}/runpod-graphql",
         EndpointUrlTemplate: $"{baseUrl}/runpod-ep/{{id}}",
-        PollIntervalMs: 1),
+        PollIntervalMs: 300),
       env: NoEnv);
 
     var spec = new ModelDeploySpec(

@@ -226,13 +226,14 @@ class RunPodModelHosting implements ModelHostingProvider {
     const interval = Math.max(0, this.config.pollIntervalMs ?? 5000)
     let lastError = 'no health response'
     while (Date.now() < deadline) {
+      const remainingMs = Math.ceil(deadline - Date.now())
+      const deadlineCapped = remainingMs <= 10_000
+      const signal = AbortSignal.timeout(Math.max(1, Math.min(10_000, remainingMs)))
       try {
         const res = await fetch(`${url}${spec.healthPath}`, {
           headers: { authorization: `Bearer ${this.key()}` },
           redirect: 'manual',
-          signal: AbortSignal.timeout(
-            Math.max(1, Math.min(10_000, Math.ceil(deadline - Date.now()))),
-          ),
+          signal,
         })
         void res.body?.cancel().catch((_error) => {
           // The response status is sufficient when a stream has already closed.
@@ -243,7 +244,9 @@ class RunPodModelHosting implements ModelHostingProvider {
         }
         lastError = `health ${res.status}`
       } catch (_error) {
-        lastError = 'health request failed'
+        if (!deadlineCapped || !signal.aborted || lastError === 'no health response') {
+          lastError = 'health request failed'
+        }
       }
       await new Promise((r) =>
         setTimeout(r, Math.max(0, Math.min(interval, deadline - Date.now()))),
