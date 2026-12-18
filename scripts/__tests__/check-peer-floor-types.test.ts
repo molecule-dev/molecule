@@ -387,6 +387,52 @@ it('gives a workspace dependency the peer copy the checked package selected, as 
   expect(row.diagnostics).toEqual([])
 })
 
+it('shares a transitive published peer with a workspace peer whose range resolves to that same floor', async () => {
+  // Feature peers on a published framework (which peers on model@^1.0.0 → 1.0.0) and an
+  // unpublished workspace helper (which ALSO peers on model@^1.0.0). Both must see the same
+  // 1.0.0 copy of model rather than splitting published 1.0.0 against workspace 1.2.0.
+  const framework = '@molecule/floor-framework'
+  const helper = '@molecule/floor-helper'
+  publishes(model, ['1.0.0'])
+  publishedFile(
+    model,
+    '1.0.0',
+    { types: './dist/index.d.ts' },
+    { 'dist/index.d.ts': 'export interface Client { send(): void }\n' },
+  )
+  write(
+    `${workspaceModel}/src/index.ts`,
+    'export interface Client { send(): void; extra: boolean }\n',
+  )
+  publishes(framework, ['1.0.0'])
+  publishedFile(
+    framework,
+    '1.0.0',
+    { types: './dist/index.d.ts', peerDependencies: { [model]: '^1.0.0' } },
+    {
+      'dist/index.d.ts': `import type { Client } from '${model}'\nexport declare function useClient(): Client\n`,
+    },
+  )
+  write('packages/helper/package.json', {
+    name: helper,
+    version: '1.0.0',
+    type: 'module',
+    types: 'dist/index.d.ts',
+    peerDependencies: { [model]: '^1.0.0' },
+  })
+  write(
+    'packages/helper/src/index.ts',
+    `import type { Client } from '${model}'\nexport function loadWith(client: Client): void { client.send() }\n`,
+  )
+  createFeature(
+    { [framework]: '^1.0.0', [helper]: '^2.0.0' },
+    `import { useClient } from '${framework}'\nimport { loadWith } from '${helper}'\n\nloadWith(useClient())\n`,
+  )
+
+  const [row] = await scanPeerFloorTypes(root, new Set([feature]))
+  expect(row.diagnostics).toEqual([])
+})
+
 it('skips packages without Molecule peers without a registry request', async () => {
   createFeature({ react: '^19.0.0' }, 'export const ok = true')
   const [row] = await scanPeerFloorTypes(root, new Set([feature]))

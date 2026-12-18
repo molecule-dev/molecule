@@ -245,6 +245,13 @@ function compilerHost(root, dir, options, workspace, graph, peers, installed, pr
         owner.pkg.dependencies?.[name] ??
         owner.pkg.optionalDependencies?.[name]
       if (selected && own !== undefined && semver.satisfies(selected.version, own)) return selected
+      if (own !== undefined) {
+        // A transitive peer already loaded by a published peer (e.g. app-http@^1.0.1 via
+        // app-react) must also be shared with a workspace-slotted peer whose range accepts
+        // that same floor; otherwise TS splits one install's peer into two incompatible copies.
+        const floor = graph.dependency(name, own)
+        if (floor) return floor
+      }
       return workspace.get(name) ?? selected
     }
     return selected ?? workspace.get(name)
