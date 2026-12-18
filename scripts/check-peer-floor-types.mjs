@@ -227,6 +227,13 @@ function compilerHost(root, dir, options, workspace, graph, peers, installed, pr
     host.getCanonicalFileName,
     mountedOptions,
   )
+  const ownRange = (name, owner) =>
+    owner?.deps?.get(name) ??
+    (owner?.slot === 'workspace'
+      ? (owner.pkg.peerDependencies?.[name] ??
+        owner.pkg.dependencies?.[name] ??
+        owner.pkg.optionalDependencies?.[name])
+      : undefined)
   const targetFor = (name, owner) => {
     if (name === owner?.pkg.name) return owner
     const selected = peers.get(name)
@@ -240,10 +247,7 @@ function compilerHost(root, dir, options, workspace, graph, peers, installed, pr
       // accepts the version the checked package selected uses that copy. A second copy would
       // keep apart what they share: an interface one augments and the other reads
       // (app-ide-panel-logic registering icon names for app-ide-react).
-      const own =
-        owner.pkg.peerDependencies?.[name] ??
-        owner.pkg.dependencies?.[name] ??
-        owner.pkg.optionalDependencies?.[name]
+      const own = ownRange(name, owner)
       if (selected && own !== undefined && semver.satisfies(selected.version, own)) return selected
       if (own !== undefined) {
         // A transitive peer already loaded by a published peer (e.g. app-http@^1.0.1 via
@@ -257,7 +261,8 @@ function compilerHost(root, dir, options, workspace, graph, peers, installed, pr
     return selected ?? workspace.get(name)
   }
   const controlledPeer = (name, owner) =>
-    isMolecule(name) && (peers.has(name) || owner?.deps?.has(name) || name === owner?.pkg.name)
+    isMolecule(name) &&
+    (peers.has(name) || ownRange(name, owner) !== undefined || name === owner?.pkg.name)
   const installedFrom = (owner) =>
     join(owner?.slot === 'workspace' ? owner.dir : dir, 'package.json')
   host.resolveModuleNameLiterals = (literals, file, redirected, opts, source) => {

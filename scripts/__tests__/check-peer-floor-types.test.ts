@@ -404,6 +404,18 @@ it('shares a transitive published peer with a workspace peer whose range resolve
     `${workspaceModel}/src/index.ts`,
     'export interface Client { send(): void; extra: boolean }\n',
   )
+  // Mirror the real monorepo's hoisted node_modules link so a workspace peer that
+  // forgets to mark its own peers as controlled would leak the workspace dist/ copy.
+  write(`node_modules/${model}/package.json`, {
+    name: model,
+    version: '1.2.0',
+    type: 'module',
+    types: 'dist/index.d.ts',
+  })
+  write(
+    `node_modules/${model}/dist/index.d.ts`,
+    'export interface Client { send(): void; extra: boolean }\n',
+  )
   publishes(framework, ['1.0.0'])
   publishedFile(
     framework,
