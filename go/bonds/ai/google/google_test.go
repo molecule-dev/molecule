@@ -162,6 +162,55 @@ func TestGeminiRetriesAndMergesStreamUsage(t *testing.T) {
 	}
 }
 
+func TestGeminiDefaultModelAndThinkingAllowList(t *testing.T) {
+	// gemini-helium carries no version number, so the version-based allow-list
+	// does not reach it on its own: without its explicit alternative the effort
+	// level was silently never sent (2026-12-18). A pre-thinking id must still
+	// send none — the provider refuses the block there.
+	type captured struct {
+		path string
+		body struct {
+			Generation struct {
+				Thinking *struct {
+					Level string `json:"thinkingLevel"`
+				} `json:"thinkingConfig"`
+			} `json:"generationConfig"`
+		}
+	}
+	sent := make(chan captured, 2)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request captured
+		request.path = r.URL.Path
+		if err := json.NewDecoder(r.Body).Decode(&request.body); err != nil {
+			t.Error("Gemini did not receive a JSON request")
+		}
+		sent <- request
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, geminiFixture)
+	}))
+	defer server.Close()
+	t.Setenv("GOOGLE_AI_MODEL", "")
+	provider, err := google.New(google.Config{APIKey: "go-fixture-key", BaseURL: server.URL + "/v1beta"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	prompt := "Go thinking fixture"
+	for _, model := range []string{"", "gemini-2.0-flash"} {
+		err = provider.Chat(t.Context(), ai.Chat{NonStreaming: true, Model: model, MaxTokens: 100,
+			Messages: []ai.Message{{Role: ai.User, Text: &prompt}}, Thinking: &ai.Thinking{Effort: "minimal", BudgetTokens: 8000}},
+			func(ai.Event) error { return nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	defaultRequest, oldRequest := <-sent, <-sent
+	if defaultRequest.path != "/v1beta/models/gemini-helium:generateContent" || defaultRequest.body.Generation.Thinking == nil ||
+		defaultRequest.body.Generation.Thinking.Level != "minimal" || oldRequest.path != "/v1beta/models/gemini-2.0-flash:generateContent" ||
+		oldRequest.body.Generation.Thinking != nil {
+		t.Fatalf("Gemini default model or thinking allow-list changed: %+v %+v", defaultRequest, oldRequest)
+	}
+}
+
 func TestGeminiGroundedSearchLive(t *testing.T) {
 	if os.Getenv("MOLECULE_TEST_LIVE_AI") != "1" || os.Getenv("GOOGLE_AI_API_KEY") == "" {
 		t.Skip("live Gemini grounding verification requires credentials and explicit opt-in")

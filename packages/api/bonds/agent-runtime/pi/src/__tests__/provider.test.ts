@@ -461,4 +461,14 @@ describe('resolvePiModel', () => {
       })
     }
   })
+
+  it('maps gemini-helium to the google provider', () => {
+    // The catalog id is also the native id on Google's own API, so the row
+    // passes it through unchanged; without a row the runtime refuses the id.
+    expect(resolvePiModel('gemini-helium', DEFAULT_MODEL_MAP, PI_PROVIDERS)).toMatchObject({
+      provider: 'google',
+      model: 'gemini-helium',
+      access: { keyEnv: 'GEMINI_API_KEY', host: 'generativelanguage.googleapis.com' },
+    })
+  })
 })

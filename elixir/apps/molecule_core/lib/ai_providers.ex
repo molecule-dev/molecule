@@ -588,15 +588,19 @@ defmodule Molecule.AI.Google do
   alias Molecule.AI.Transport
 
   @default_base_url "https://generativelanguage.googleapis.com/v1beta"
-  @default_model "gemini-4-hydrogen"
+  @default_model "gemini-helium"
 
   def gemini_signature?(sig) when is_binary(sig),
     do: sig != "" and Regex.match?(~r/\A[A-Za-z0-9+\/_-]+={0,2}\z/, sig)
 
   def gemini_signature?(_), do: false
 
+  # An allow-list on purpose: an id it does not match only sends no thinking
+  # block, where a wrong match would fail the whole request. It matches by
+  # version number, and gemini-helium (the successor of gemini-4-hydrogen) has
+  # none, so it is named here — otherwise its effort levels were never sent.
   def supports_thinking?(model) when is_binary(model),
-    do: Regex.match?(~r/gemini-2\.5|gemini-[3-9]|thinking/i, model)
+    do: Regex.match?(~r/gemini-2\.5|gemini-[3-9]|gemini-helium|thinking/i, model)
 
   def supports_thinking?(_), do: false
 

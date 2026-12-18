@@ -918,12 +918,16 @@
       "replacement": "gpt-6-luna"
     },
     {
+      "id": "gemini-helium",
+      "replacement": "gemini-helium"
+    },
+    {
       "id": "gemini-4-neon",
       "replacement": "gemini-4-neon"
     },
     {
       "id": "gemini-4-hydrogen",
-      "replacement": "gemini-4-hydrogen"
+      "replacement": "gemini-helium"
     },
     {
       "id": "gemini-4-carbon",
@@ -935,19 +939,19 @@
     },
     {
       "id": "gemini-3.8-flash",
-      "replacement": "gemini-4-hydrogen"
+      "replacement": "gemini-helium"
     },
     {
       "id": "gemini-3.7-flash",
-      "replacement": "gemini-4-hydrogen"
+      "replacement": "gemini-helium"
     },
     {
       "id": "gemini-3.6-flash",
-      "replacement": "gemini-4-hydrogen"
+      "replacement": "gemini-helium"
     },
     {
       "id": "gemini-3.5-flash",
-      "replacement": "gemini-4-hydrogen"
+      "replacement": "gemini-helium"
     },
     {
       "id": "gemini-3.1-pro-preview",

@@ -11,7 +11,11 @@ module Molecule
     module Ai
       # Request formatting helpers for Google Gemini.
       module GoogleRequest
-        THINKING_RE = /gemini-2\.5|gemini-[3-9]|thinking/i
+        # An allow-list on purpose: an id it does not match only sends no thinking block, where a wrong
+        # match would fail the whole request. It matches by version number, and gemini-helium (the
+        # successor of gemini-4-hydrogen) has none, so it is named here — otherwise its effort levels
+        # were never sent.
+        THINKING_RE = /gemini-2\.5|gemini-[3-9]|gemini-helium|thinking/i
         SKIP_SIG = 'skip_thought_signature_validator'
 
         module_function
@@ -224,7 +228,7 @@ module Molecule
       # Google Gemini API provider matching @molecule/api-ai-google.
       class Google
         DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta'
-        DEFAULT_MODEL = 'gemini-4-hydrogen'
+        DEFAULT_MODEL = 'gemini-helium'
 
         def initialize(sleeper: ->(s) { sleep(s) }, **config)
           @sleeper = sleeper

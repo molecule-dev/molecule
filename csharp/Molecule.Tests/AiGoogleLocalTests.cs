@@ -248,6 +248,41 @@ public sealed class AiGoogleLocalTests
   }
 
   [Fact]
+  public async Task GoogleAiDefaultModelAndThinkingAllowList()
+  {
+    // gemini-helium carries no version number, so the version-based allow-list does not reach it on
+    // its own: without its explicit alternative the effort level was silently never sent (2026-12-18).
+    // A pre-thinking id must still send none — the provider refuses the block there.
+    using var http = new HttpClient();
+    var recorded = new List<(string Path, JsonNode? Body)>();
+    var (app, url) = await StartStubAsync(async (ctx, body) =>
+    {
+      recorded.Add(((ctx.Request.Path.Value ?? "") + ctx.Request.QueryString.Value, string.IsNullOrEmpty(body) ? null : JsonNode.Parse(body)));
+      ctx.Response.ContentType = "application/json";
+      await ctx.Response.WriteAsync(
+        "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"ok\"}]}}],\"usageMetadata\":{\"promptTokenCount\":5,\"candidatesTokenCount\":1}}");
+    });
+    await using var _ = app;
+
+    var ai = GoogleAiProvider.Create(
+      http,
+      new GoogleAiOptions(ApiKey: "g-test-key", BaseUrl: url, Delay: (_, _) => Task.CompletedTask, Jitter: () => 0),
+      Config());
+    const string thinking = ",\"thinking\":{\"effort\":\"minimal\",\"budgetTokens\":8000},\"stream\":false";
+    await CollectAsync(ai.ChatAsync(JsonNode.Parse(
+      "{\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]" + thinking + "}")!.AsObject()));
+    await CollectAsync(ai.ChatAsync(JsonNode.Parse(
+      "{\"model\":\"gemini-2.0-flash\",\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]" + thinking + "}")!.AsObject()));
+
+    Assert.Equal(2, recorded.Count);
+    Assert.EndsWith("models/gemini-helium:generateContent", recorded[0].Path);
+    var heliumConfig = Assert.IsType<JsonObject>(recorded[0].Body!["generationConfig"]);
+    Assert.Equal("minimal", heliumConfig["thinkingConfig"]!["thinkingLevel"]!.GetValue<string>());
+    Assert.EndsWith("models/gemini-2.0-flash:generateContent", recorded[1].Path);
+    Assert.Null(recorded[1].Body!["generationConfig"]?["thinkingConfig"]);
+  }
+
+  [Fact]
   public async Task LocalAiMatchesPublishedContract()
   {
     var expected = await Published.RunJson("ai-google-local.mjs", "{\"mode\":\"local\"}");

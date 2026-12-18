@@ -223,7 +223,10 @@ defmodule Molecule.AiLlmProvidersTest do
       )
       |> Enum.to_list()
 
-    assert_received {:req, "/v1beta/models/gemini-4-hydrogen:streamGenerateContent", "alt=sse",
+    # No model is passed, so this is the bond's default: gemini-helium, which
+    # carries no version number. It is named in the thinking allow-list for that
+    # reason — without it the thinkingConfig asserted below was never sent.
+    assert_received {:req, "/v1beta/models/gemini-helium:streamGenerateContent", "alt=sse",
                      headers, body}
 
     assert {"x-goog-api-key", "gk"} in headers

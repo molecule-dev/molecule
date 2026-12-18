@@ -1148,13 +1148,10 @@ const cmpVersion = (a: number[], b: number[]): number => {
  * reviewed exception; anything else must carry `supersededBy`.
  */
 const INTENTIONAL_FAMILY_OVERLAPS: { older: string; newer: string; why: string }[] = [
-  {
-    older: 'gemini-3.1-pro-preview',
-    newer: 'gemini-4-hydrogen',
-    why:
-      "Google's only pro-tier id ($2/$12); hydrogen is the flash tier at $1.50/$7.50, " +
-      'not a pro successor — hiding pro would leave no mid-price Google option.',
-  },
+  // No gemini-helium row: an id without a version number has no family key
+  // (`parseFamily` returns null), so it is never compared against another
+  // generation here. gemini-3.1-pro-preview still stays for the same-tier
+  // reason — helium is the flash tier at $1.50/$7.50, not a pro successor.
   {
     older: 'gemini-3.1-pro-preview',
     newer: 'gemini-4-carbon',
@@ -1167,7 +1164,7 @@ const INTENTIONAL_FAMILY_OVERLAPS: { older: string; newer: string; why: string }
     newer: 'gemini-4-neon',
     why:
       "Google's only pro-tier id ($2/$12); neon is the mid frontier tier at $3/$15 " +
-      '(between hydrogen and carbon), not a pro successor — hiding pro would leave ' +
+      '(between helium and carbon), not a pro successor — hiding pro would leave ' +
       'no mid-price Google option.',
   },
   {
@@ -1401,10 +1398,11 @@ describe('supersededBy', () => {
       'gpt-5.4': 'gpt-6.2-sol',
       'gpt-5.4-mini': 'gpt-6-luna',
       'gemini-4-argon': 'gemini-4-carbon',
-      'gemini-3.5-flash': 'gemini-4-hydrogen',
-      'gemini-3.6-flash': 'gemini-4-hydrogen',
-      'gemini-3.7-flash': 'gemini-4-hydrogen',
-      'gemini-3.8-flash': 'gemini-4-hydrogen',
+      'gemini-4-hydrogen': 'gemini-helium',
+      'gemini-3.5-flash': 'gemini-helium',
+      'gemini-3.6-flash': 'gemini-helium',
+      'gemini-3.7-flash': 'gemini-helium',
+      'gemini-3.8-flash': 'gemini-helium',
       'grok-4.6': 'grok-4.7',
       'grok-4.5': 'grok-4.7',
       'grok-4.3': 'grok-4.7',
@@ -1437,6 +1435,51 @@ describe('resolveSelectableModelId', () => {
     expect(resolveSelectableModelId('gemini-4-argon')).toBe('gemini-4-carbon')
     expect(resolveSelectableModelId('gpt-6.2-astra')).toBe('gpt-6.3-astra')
     expect(resolveSelectableModelId('gpt-6-astra')).toBe('gpt-6.3-astra')
+  })
+
+  it('carries gemini-helium with verified pricing, effort levels, and request flags', () => {
+    // Google's model page, pricing page and thinking guide (2026-12-18), plus
+    // the live probe through the bond: every level served, a sixth refused, a
+    // forced tool call and temperature 0 served.
+    const helium = getModel('gemini-helium')
+    expect(helium).toMatchObject({
+      id: 'gemini-helium',
+      provider: 'google',
+      contextWindow: 1_048_576,
+      maxOutputTokens: 65_536,
+      supportedEffortLevels: ['minimal', 'low', 'medium', 'high', 'xhigh'],
+      defaultEffortLevel: 'high',
+      supportsVision: true,
+      supportsPromptCaching: true,
+      supportsTools: true,
+      webSearchToolType: 'google_search',
+      webSearchPricePer1k: 14,
+      inputPricePerMTok: 1.5,
+      outputPricePerMTok: 7.5,
+      cacheReadPricePerMTok: 0.075,
+      cacheWritePricePerMTok: 1.5,
+      knowledgeCutoff: '2026-03-01',
+    })
+    expect(helium!.rejectsTemperature).toBeUndefined()
+    expect(helium!.rejectsForcedToolChoice).toBeUndefined()
+    expect(helium!.toolsRequireReasoningOff).toBeUndefined()
+    expect(isSelectableModel(helium!)).toBe(true)
+  })
+
+  it('resolves the Gemini flash line to gemini-helium in one hop', () => {
+    // Google's changelog (2026-12-18): Helium succeeds gemini-4-hydrogen, which
+    // had succeeded 3.5–3.8 Flash. Every older id names the SELECTABLE model,
+    // never another superseded one.
+    expect(resolveSelectableModelId('gemini-4-hydrogen')).toBe('gemini-helium')
+    for (const id of [
+      'gemini-3.5-flash',
+      'gemini-3.6-flash',
+      'gemini-3.7-flash',
+      'gemini-3.8-flash',
+    ]) {
+      expect(resolveSelectableModelId(id), id).toBe('gemini-helium')
+    }
+    expect(isSelectableModel(getModel('gemini-4-hydrogen')!)).toBe(false)
   })
 
   it('carries gpt-6.3-astra with verified pricing, effort levels, and temperature flag', () => {

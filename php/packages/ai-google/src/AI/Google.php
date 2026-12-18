@@ -15,7 +15,7 @@ final readonly class Google implements ChatProvider
 {
     public const string DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
 
-    public const string DEFAULT_MODEL = 'gemini-4-hydrogen';
+    public const string DEFAULT_MODEL = 'gemini-helium';
 
     private const string FOREIGN_CALL_THOUGHT_SIGNATURE = 'skip_thought_signature_validator';
 
@@ -278,7 +278,11 @@ final readonly class Google implements ChatProvider
         if (array_key_exists('maxTokens', $params) && $params['maxTokens'] !== null) {
             $genConfig['maxOutputTokens'] = $params['maxTokens'];
         }
-        if (is_array($params['thinking'] ?? null) && preg_match('/gemini-2\.5|gemini-[3-9]|thinking/i', $model) === 1) {
+        // An allow-list on purpose: an id it does not match only sends no thinking block, where a wrong
+        // match would fail the whole request. It matches by version number, and gemini-helium (the
+        // successor of gemini-4-hydrogen) has none, so it is named here — otherwise its effort levels
+        // were never sent.
+        if (is_array($params['thinking'] ?? null) && preg_match('/gemini-2\.5|gemini-[3-9]|gemini-helium|thinking/i', $model) === 1) {
             $thinkingConfig = ['includeThoughts' => true];
             if (! empty($params['thinking']['effort'])) {
                 $thinkingConfig['thinkingLevel'] = $params['thinking']['effort'];

@@ -204,7 +204,7 @@ class GoogleAIProvider implements AIProvider {
 
   constructor(config: GoogleConfig = {}) {
     this.apiKey = config.apiKey ?? process.env.GOOGLE_AI_API_KEY ?? ''
-    this.defaultModel = config.model ?? process.env.GOOGLE_AI_MODEL ?? 'gemini-4-hydrogen'
+    this.defaultModel = config.model ?? process.env.GOOGLE_AI_MODEL ?? 'gemini-helium'
     this.onRateLimit = config.onRateLimit
     this.baseUrl = (
       config.baseUrl ??
@@ -592,11 +592,18 @@ class GoogleAIProvider implements AIProvider {
    * Whether a model id accepts `generationConfig.thinkingConfig`. Gemini 2.5+
    * (and explicit "thinking" variants) support it; older models 400 on it.
    *
+   * This is an allow-list on purpose: an id it does not match only sends no
+   * thinking block, where a wrong match would fail the whole request. It
+   * matches by VERSION number, and `gemini-helium` (the flash-tier successor
+   * of gemini-4-hydrogen, GA 2026-12-18) has none, so it is named here —
+   * otherwise every effort level the catalog offers on it was silently never
+   * sent. A new Google id without a version number needs an alternative here.
+   *
    * @param model - The model id.
    * @returns True if the model supports thinking config.
    */
   private supportsThinking(model: string): boolean {
-    return /gemini-2\.5|gemini-[3-9]|thinking/i.test(model)
+    return /gemini-2\.5|gemini-[3-9]|gemini-helium|thinking/i.test(model)
   }
 
   /**

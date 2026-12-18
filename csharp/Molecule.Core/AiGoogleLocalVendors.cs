@@ -108,13 +108,16 @@ public sealed record GoogleAiOptions(
 public sealed class GoogleAiProvider : IChatProvider
 {
   public const string DefaultBaseUrl = "https://generativelanguage.googleapis.com/v1beta";
-  public const string DefaultModel = "gemini-4-hydrogen";
+  public const string DefaultModel = "gemini-helium";
   private const string ForeignCallThoughtSignature = "skip_thought_signature_validator";
   private const int DefaultTimeoutMs = 5 * 60 * 1000;
   private const int MaxRetries = 3;
 
   private static readonly Regex GeminiSignaturePattern = new(@"^[A-Za-z0-9+/_-]+={0,2}$", RegexOptions.CultureInvariant);
-  private static readonly Regex ThinkingModelPattern = new(@"gemini-2\.5|gemini-[3-9]|thinking", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+  // An allow-list on purpose: an id it does not match only sends no thinking block, where a wrong match
+  // would fail the whole request. It matches by version number, and gemini-helium (the successor of
+  // gemini-4-hydrogen) has none, so it is named here — otherwise its effort levels were never sent.
+  private static readonly Regex ThinkingModelPattern = new(@"gemini-2\.5|gemini-[3-9]|gemini-helium|thinking", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
   private static readonly Regex ContextLengthPattern = new(@"token count|exceeds the maximum|context.*length|too many tokens|input token", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
   private static readonly Regex StreamOverloadPattern = new(@"unavailable|overload|capacity|503|529", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
   private static readonly Regex StreamRateLimitPattern = new(@"resource_exhausted|rate.?limit|429|quota", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);

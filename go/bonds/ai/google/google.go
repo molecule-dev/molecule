@@ -53,7 +53,7 @@ func New(cfg Config) (*Provider, error) {
 		cfg.Model = os.Getenv("GOOGLE_AI_MODEL")
 	}
 	if cfg.Model == "" {
-		cfg.Model = "gemini-4-hydrogen"
+		cfg.Model = "gemini-helium"
 	}
 	address, err := url.Parse(cfg.BaseURL)
 	if err != nil || address.Hostname() == "" || address.User != nil || address.RawQuery != "" || address.ForceQuery || address.Fragment != "" ||
@@ -164,7 +164,11 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 	return state.done()
 }
 
-var thinkingModel = regexp.MustCompile(`(?i)gemini-2\.5|gemini-[3-9]|thinking`)
+// An allow-list on purpose: an id it does not match only sends no thinking
+// block, where a wrong match would fail the whole request. It matches by
+// version number, and gemini-helium (the successor of gemini-4-hydrogen) has
+// none, so it is named here — otherwise its effort levels were never sent.
+var thinkingModel = regexp.MustCompile(`(?i)gemini-2\.5|gemini-[3-9]|gemini-helium|thinking`)
 var thoughtSignature = regexp.MustCompile(`^[A-Za-z0-9+/_-]+={0,2}$`)
 
 func (p *Provider) request(input ai.Chat) (httpclient.Request, error) {

@@ -1,6 +1,6 @@
 /**
  * LIVE integration tests against the real Google Gemini API (model
- * `gemini-4-hydrogen`).
+ * `gemini-helium`).
  *
  * These tests make REAL API calls that cost money and are excluded from the
  * ordinary unit run (`vitest.config.ts` excludes this file). Run them only
@@ -20,7 +20,7 @@ import type { AITool, ChatEvent, ChatMessage } from '@molecule/api-ai'
 
 import { createProvider } from '../provider.js'
 
-const MODEL = 'gemini-4-hydrogen'
+const MODEL = 'gemini-helium'
 const BASE_URL = 'https://generativelanguage.googleapis.com/v1beta'
 const BAD_BASE_URL = 'https://nonexistent-host.invalid/v1beta'
 const ABORT_REASON = 'live-test-abort'

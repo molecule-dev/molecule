@@ -22,7 +22,13 @@ from molecule_api.secrets import SecretDefinition
 
 _SIGNATURE = re.compile(r"[A-Za-z0-9+/_-]+={0,2}")
 _FOREIGN_SIGNATURE = "skip_thought_signature_validator"
-_THINKING_MODELS = re.compile(r"gemini-2\.5|gemini-[3-9]|thinking", re.IGNORECASE)
+# An allow-list on purpose: an id it does not match only sends no thinking
+# block, where a wrong match would fail the whole request. It matches by
+# version number, and gemini-helium (the successor of gemini-4-hydrogen) has
+# none, so it is named here — otherwise its effort levels were never sent.
+_THINKING_MODELS = re.compile(
+    r"gemini-2\.5|gemini-[3-9]|gemini-helium|thinking", re.IGNORECASE
+)
 
 
 def gemini_contents(messages: Sequence[ChatMessage]) -> list[dict[str, object]]:
@@ -273,7 +279,7 @@ class GoogleAI(ChatHttp):
             if api_key is not None
             else os.getenv("GOOGLE_AI_API_KEY") or "",
             endpoint=base,
-            default_model=model or os.getenv("GOOGLE_AI_MODEL") or "gemini-4-hydrogen",
+            default_model=model or os.getenv("GOOGLE_AI_MODEL") or "gemini-helium",
             timeout_ms=timeout_ms,
             on_rate_limit=on_rate_limit,
             required_key="GOOGLE_AI_API_KEY" if official else None,

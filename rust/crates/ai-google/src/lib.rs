@@ -52,7 +52,7 @@ impl Default for Options {
     fn default() -> Self {
         Self {
             base_url: DEFAULT_ENDPOINT.to_owned(),
-            model: "gemini-4-hydrogen".to_owned(),
+            model: "gemini-helium".to_owned(),
             timeout: Duration::from_secs(300),
         }
     }

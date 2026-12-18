@@ -247,7 +247,7 @@
     "@molecule/api-agent-runtime-pi": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-runtime/pi",
-      "sourceSha256": "b68355f18913279cb971b7bbfadbec21bae6b2aedc8ff3626fdbb8c7ac573430",
+      "sourceSha256": "bd88563740681ea3436e029cf8cfd7b6c6d1abcd2e8d83f8aa4f150325a96e6b",
       "version": "1.0.14",
       "dependencies": [
         "@molecule/api-agent-run",
@@ -2103,7 +2103,7 @@
     "@molecule/api-ai-google": {
       "group": "bonds",
       "source": "packages/api/bonds/ai/google",
-      "sourceSha256": "115f8f444d76d89928b0bf7180147da88f3a7900ff2f71659457b9428983f7bc",
+      "sourceSha256": "51475a12be112bfdf74a7c05b9a1a2f57197af7a33009b1a5604c2d456e0a08c",
       "version": "1.3.10",
       "dependencies": [
         "@molecule/api-ai",
@@ -27001,7 +27001,7 @@
     "@molecule/api-resource-ai-models": {
       "group": "resources",
       "source": "packages/api/resources/ai-models",
-      "sourceSha256": "5c7f4cd8cc283428cea87c8eebe2f06d0681ca548990e729fccfc645742b0311",
+      "sourceSha256": "f6dc493a7e20e3ff9795fef7a31640601535a9f8cab096f1dd70528c6ef5f2cf",
       "version": "1.31.0",
       "dependencies": [
         "@molecule/api-bond",

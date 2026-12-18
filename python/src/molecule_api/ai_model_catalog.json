@@ -946,6 +946,37 @@
     "supersededBy": "gpt-6-luna"
   },
   {
+    "id": "gemini-helium",
+    "provider": "google",
+    "label": "Gemini Helium",
+    "description": "Google fast efficient model — high-volume tasks, parallel subagents & everyday coding",
+    "contextWindow": 1048576,
+    "maxOutputTokens": 65536,
+    "supportsThinking": true,
+    "thinkingBudgetTokens": 10000,
+    "thinkingConfigurable": true,
+    "supportedEffortLevels": [
+      "minimal",
+      "low",
+      "medium",
+      "high",
+      "xhigh"
+    ],
+    "defaultEffortLevel": "high",
+    "supportsVision": true,
+    "supportsPromptCaching": true,
+    "supportsTools": true,
+    "webSearchToolType": "google_search",
+    "webSearchPricePer1k": 14,
+    "codeExecutionToolType": "code_execution",
+    "webFetchToolType": "url_context",
+    "inputPricePerMTok": 1.5,
+    "outputPricePerMTok": 7.5,
+    "cacheReadPricePerMTok": 0.075,
+    "cacheWritePricePerMTok": 1.5,
+    "knowledgeCutoff": "2026-03-01"
+  },
+  {
     "id": "gemini-4-neon",
     "provider": "google",
     "label": "Gemini 4 Neon",
@@ -1003,7 +1034,9 @@
     "outputPricePerMTok": 7.5,
     "cacheReadPricePerMTok": 0.075,
     "cacheWritePricePerMTok": 1.5,
-    "knowledgeCutoff": "2026-03-01"
+    "knowledgeCutoff": "2026-03-01",
+    "deprecatedAt": "2026-12-18",
+    "supersededBy": "gemini-helium"
   },
   {
     "id": "gemini-4-carbon",
@@ -1094,7 +1127,7 @@
     "cacheWritePricePerMTok": 1.5,
     "knowledgeCutoff": "2026-03-01",
     "deprecatedAt": "2026-11-12",
-    "supersededBy": "gemini-4-hydrogen"
+    "supersededBy": "gemini-helium"
   },
   {
     "id": "gemini-3.7-flash",
@@ -1125,7 +1158,7 @@
     "cacheWritePricePerMTok": 1.5,
     "knowledgeCutoff": "2026-03-01",
     "deprecatedAt": "2026-09-02",
-    "supersededBy": "gemini-4-hydrogen"
+    "supersededBy": "gemini-helium"
   },
   {
     "id": "gemini-3.6-flash",
@@ -1156,7 +1189,7 @@
     "cacheWritePricePerMTok": 1.5,
     "knowledgeCutoff": "2026-01-01",
     "deprecatedAt": "2026-08-13",
-    "supersededBy": "gemini-4-hydrogen"
+    "supersededBy": "gemini-helium"
   },
   {
     "id": "gemini-3.5-flash",
@@ -1187,7 +1220,7 @@
     "cacheWritePricePerMTok": 1.5,
     "knowledgeCutoff": "2025-01-01",
     "deprecatedAt": "2026-07-21",
-    "supersededBy": "gemini-4-hydrogen"
+    "supersededBy": "gemini-helium"
   },
   {
     "id": "gemini-3.1-pro-preview",

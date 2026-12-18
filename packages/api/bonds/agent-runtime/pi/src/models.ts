@@ -79,7 +79,8 @@ export const DEFAULT_MODEL_MAP: Readonly<Record<string, string>> = {
   'gpt-5.4': 'openai/gpt-5.4',
   'gpt-5.4-mini': 'openai/gpt-5.4-mini',
   // Released after pi 1.0.0's bundled catalog (see the claude-haiku-5-5 note);
-  // a passthrough row — same google provider/host as the rows below.
+  // passthrough rows — same google provider/host as the rows below.
+  'gemini-helium': 'google/gemini-helium',
   'gemini-4-hydrogen': 'google/gemini-4-hydrogen',
   'gemini-4-carbon': 'google/gemini-4-carbon',
   'gemini-4-argon': 'google/gemini-4-argon',

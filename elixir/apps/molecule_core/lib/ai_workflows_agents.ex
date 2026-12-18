@@ -1333,6 +1333,7 @@ defmodule Molecule.AgentRuntime.Pi do
     "gpt-5.5" => "openai/gpt-5.5",
     "gpt-5.4" => "openai/gpt-5.4",
     "gpt-5.4-mini" => "openai/gpt-5.4-mini",
+    "gemini-helium" => "google/gemini-helium",
     "gemini-4-hydrogen" => "google/gemini-4-hydrogen",
     "gemini-4-carbon" => "google/gemini-4-carbon",
     "gemini-4-argon" => "google/gemini-4-argon",

@@ -506,6 +506,33 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   unpublished on Google's page — carried from models.dev 2026-03 lead, same
  *   policy as argon/neon/hydrogen. Re-checked /docs/deprecations:
  *   gemini-3.1-pro-preview still reads "No shutdown date announced".)
+ *   (verified 2026-12-18 on https://aistudio.google.com/docs/models/gemini-helium,
+ *   /docs/pricing, /docs/thinking, /docs/whats-new-gemini-helium,
+ *   /docs/changelog, /docs/deprecations and the DeepMind model card: ADDED
+ *   gemini-helium ("Stable", GA 2026-12-18) and marked gemini-4-hydrogen
+ *   supersededBy it, with 3.5-3.8 Flash repointed one hop — the changelog and
+ *   the what's-new page both say Helium succeeds gemini-4-hydrogen. It is
+ *   served on generateContent as well as the Interactions API, so the bond's
+ *   endpoint reaches it. Pricing table Standard $1.50/$7.50, implicit cache
+ *   read $0.075 (explicit caching unsupported, no write premium), no
+ *   launch-promo row; search grounding $14/1k after the shared 5,000/month.
+ *   Specs: 1,048,576 unified ctx / 65,536 default output, text+image+video
+ *   +audio+document input, function calling + Google Search + code execution
+ *   + URL context, thinking minimal|low|medium|high|xhigh default high.
+ *   Knowledge cutoff March 2026, on the model card. Live through the bond the
+ *   same day: all five levels served beside a function tool and google_search
+ *   and a sixth value was refused; a forced tool call and temperature 0
+ *   served; a real search ran beside a function tool. Every other cataloged
+ *   Google rate re-read unchanged: carbon $4/$20, $0.20; neon $3/$15, $0.15;
+ *   hydrogen $1.50/$7.50, $0.075; 3.8-flash and 3.6-flash "$0.75 through
+ *   December 31, 2026. $1.50 starting January 1, 2027."; 3.1-pro-preview
+ *   $2/$12, $0.20 up to 200K prompts. /docs/deprecations lists "No shutdown
+ *   date announced" for every cataloged Google id, hydrogen included.
+ *   ANNOUNCED, not yet in effect: /docs/caching and /docs/pricing say
+ *   "Starting January 12, 2027, cache writes on all Gemini 4 models cost
+ *   1.25x your service tier's base input rate". The page does not say whether
+ *   that covers gemini-helium, and the Google bond reports no cache-write
+ *   tokens, so no entry here meters it — re-verify when it takes effect.)
  * - xAI: https://docs.x.ai/developers/models + /developers/grok-4-7 +
  *   /developers/model-capabilities/text/reasoning (re-read 2026-09-30:
  *   grok-4.7 flagship: $2/$6, cached $0.50, 500K ctx, ≥200K prompts bill 2× —
@@ -2245,13 +2272,64 @@ export const MODELS: readonly ModelDefinition[] = [
   //           https://ai.google.dev/gemini-api/docs/pricing
   //           https://ai.google.dev/gemini-api/docs/thinking
   // Reasoning control is `thinking_level` (minimal|low|medium|high on 3.x —
-  // cannot be fully off; Gemini 4 adds xhigh and drops minimal. Combining with
-  // legacy thinking_budget returns 400).
+  // cannot be fully off; Gemini 4 adds xhigh and drops minimal; gemini-helium
+  // offers all five. Combining with legacy thinking_budget returns 400).
   // NOTE: the previous catalog carried a fictional "gemini-3.1-pro" GA id — no
   // such model exists; the pro tier is (still) gemini-3.1-pro-preview. Safe to
   // replace outright: the google bond has never been implemented/wired, so no
   // historical usage can reference the old ids.
   // ---------------------------------------------------------------------------
+  {
+    id: 'gemini-helium',
+    provider: 'google',
+    label: 'Gemini Helium',
+    description:
+      'Google fast efficient model — high-volume tasks, parallel subagents & everyday coding',
+    // Verified against https://aistudio.google.com/docs/models/gemini-helium,
+    // /docs/pricing, /docs/thinking, /docs/whats-new-gemini-helium,
+    // /docs/changelog and the DeepMind model card (2026-12-18).
+    contextWindow: 1_048_576,
+    // "65,536 (default per request) / up to 1,048,576" via background execution
+    // / long decode, which Synthase never requests — the synchronous default
+    // is what a maxOutputTokens cap can rely on (same policy as hydrogen).
+    maxOutputTokens: 65_536,
+    supportsThinking: true,
+    thinkingBudgetTokens: 10_000,
+    thinkingConfigurable: true,
+    // thinking_level minimal|low|medium|high|xhigh, DEFAULT HIGH — helium adds
+    // `minimal` (near-off thinking) to the four levels of hydrogen; the
+    // /docs/thinking level table lists exactly these five for this id, and a
+    // sixth value is refused live with "Invalid value at
+    // 'generation_config.thinking_config.thinking_level'".
+    supportedEffortLevels: ['minimal', 'low', 'medium', 'high', 'xhigh'],
+    defaultEffortLevel: 'high',
+    supportsVision: true,
+    supportsPromptCaching: true,
+    supportsTools: true,
+    webSearchToolType: 'google_search',
+    webSearchPricePer1k: 14,
+    codeExecutionToolType: 'code_execution',
+    webFetchToolType: 'url_context',
+    // GA 2026-12-18 at $1.50/$7.50 (output includes thinking tokens) — the SAME
+    // card as hydrogen: the changelog and what's-new page both say Helium
+    // succeeds gemini-4-hydrogen, so it is the flash-tier successor. NO launch
+    // promo — flat list rates on both the pricing page and the model page, so
+    // no KNOWN_DIVERGENCES entry. Implicit cache reads at $0.075 (0.05× input;
+    // implicit caching only, explicit caching unsupported); no write premium
+    // and no hourly storage fee. In-range temperature/top_p are IGNORED by the
+    // server, not refused: live 2026-12-18, the tool-less temperature-0 call
+    // and a forced tool call beside temperature 0 both served, so neither
+    // rejectsTemperature nor rejectsForcedToolChoice is set. A real search ran
+    // beside a function tool on a streaming request (webSearchRequests = 2,
+    // live 2026-12-18).
+    inputPricePerMTok: 1.5,
+    outputPricePerMTok: 7.5,
+    cacheReadPricePerMTok: 0.075,
+    cacheWritePricePerMTok: 1.5,
+    // Published by the provider, unlike the Gemini 4 ids: the DeepMind model
+    // card says "The knowledge cutoff for Gemini Helium is March 2026".
+    knowledgeCutoff: '2026-03-01',
+  },
   {
     id: 'gemini-4-neon',
     provider: 'google',
@@ -2303,8 +2381,8 @@ export const MODELS: readonly ModelDefinition[] = [
     // 3.8-flash carrying 3.7-flash's cutoff).
     knowledgeCutoff: '2026-03-01',
     // NOT superseding anything: neon is a new mid tier. The flash tier's
-    // successor is still gemini-4-hydrogen (same version 4, cheaper tier);
-    // argon remains the flagship-reasoning tier; the pro tier stays for the
+    // successor is gemini-helium (a cheaper tier, no version number); argon's
+    // is carbon in the flagship-reasoning tier; the pro tier stays for the
     // same same-tier reason (see INTENTIONAL_FAMILY_OVERLAPS in
     // lookup.test.ts for the surviving pro-tier exception).
   },
@@ -2335,8 +2413,8 @@ export const MODELS: readonly ModelDefinition[] = [
     webSearchPricePer1k: 14,
     codeExecutionToolType: 'code_execution',
     webFetchToolType: 'url_context',
-    // "Stable" 2026-11-12 at $1.50/$7.50 — the flash-tier successor: Google's
-    // own what's-new page calls it the "Recommended upgrade from Gemini 3.8
+    // "Stable" 2026-11-12 at $1.50/$7.50 — was the flash-tier successor: Google's
+    // own what's-new page called it the "Recommended upgrade from Gemini 3.8
     // Flash and earlier Gemini 3 and 2.5 models". Implicit cache reads at
     // $0.075 (0.05× input, the same Gemini 4 ratio as argon); explicit caching
     // is UNSUPPORTED (implicit only); no write premium and no hourly storage
@@ -2351,6 +2429,13 @@ export const MODELS: readonly ModelDefinition[] = [
     // reports 2026-03 (lead, not authority), same carry-forward estimate policy
     // as gemini-4-argon.
     knowledgeCutoff: '2026-03-01',
+    // Superseded by gemini-helium (2026-12-18): Google's changelog and
+    // what's-new page both say Helium succeeds gemini-4-hydrogen — the same
+    // $1.50/$7.50 card and $0.075 implicit cache read, with `minimal` added
+    // as a fifth thinking level. /docs/deprecations lists no shutdown date
+    // for hydrogen, so it is still served upstream and stays priceable.
+    deprecatedAt: '2026-12-18',
+    supersededBy: 'gemini-helium',
   },
   {
     id: 'gemini-4-carbon',
@@ -2435,9 +2520,9 @@ export const MODELS: readonly ModelDefinition[] = [
     knowledgeCutoff: '2026-03-01',
     // NOT superseding anything: argon is the flagship-REASONING tier ($4/$20
     // list, 2.7× the flash card). The flash tier's successor is
-    // gemini-4-hydrogen — same version 4, different tier, no family conflict;
-    // hydrogen supersedes 3.8-flash. See INTENTIONAL_FAMILY_OVERLAPS in
-    // lookup.test.ts for the surviving pro-tier exception (same-tier rule).
+    // gemini-helium — a different tier, no family conflict; helium supersedes
+    // hydrogen and, through it, 3.5–3.8 Flash. See INTENTIONAL_FAMILY_OVERLAPS
+    // in lookup.test.ts for the surviving pro-tier exception (same-tier rule).
     // DEPRECATED by Google 2026-12-01 — the changelog entry "Gemini 4 Argon
     // deprecation"; /docs/deprecations gives shutdown December 15, 2026 and
     // `gemini-4-carbon` as the recommended replacement. "Effective December
@@ -2491,12 +2576,13 @@ export const MODELS: readonly ModelDefinition[] = [
     // Published by neither Google's model page nor models.dev for this id —
     // carried from 3.7-flash (same generation) as a best-effort estimate.
     knowledgeCutoff: '2026-03-01',
-    // Superseded by gemini-4-hydrogen (2026-11-12) — the flash-tier successor
-    // at the same $1.50/$7.50 list price with four thinking levels; Google's
-    // own what's-new page names it the "Recommended upgrade from Gemini 3.8
-    // Flash". Still served upstream, so it stays priceable.
+    // Superseded within the flash tier — first by gemini-4-hydrogen
+    // (2026-11-12, the "Recommended upgrade from Gemini 3.8 Flash" at the same
+    // $1.50/$7.50 list price), now pointed one hop to gemini-helium, which
+    // succeeded hydrogen on 2026-12-18: supersededBy must target a SELECTABLE
+    // model, never a chain. Still served upstream, so it stays priceable.
     deprecatedAt: '2026-11-12',
-    supersededBy: 'gemini-4-hydrogen',
+    supersededBy: 'gemini-helium',
   },
   {
     id: 'gemini-3.7-flash',
@@ -2534,11 +2620,11 @@ export const MODELS: readonly ModelDefinition[] = [
     // Not on Google's docs — models.dev reports 2026-03 (lead, not authority).
     knowledgeCutoff: '2026-03-01',
     // Superseded within the flash tier (first by 3.8-flash on 2026-09-02, now
-    // pointed one hop to gemini-4-hydrogen — supersededBy must target a
+    // pointed one hop to gemini-helium — supersededBy must target a
     // SELECTABLE model, never a chain). Still served upstream, so it stays
     // priceable.
     deprecatedAt: '2026-09-02',
-    supersededBy: 'gemini-4-hydrogen',
+    supersededBy: 'gemini-helium',
   },
   {
     id: 'gemini-3.6-flash',
@@ -2582,9 +2668,10 @@ export const MODELS: readonly ModelDefinition[] = [
     // price; Google's own models page now calls 3.6 "previous-generation".
     // Still served upstream, so it stays priceable. Re-pointed to
     // gemini-4-hydrogen on 2026-11-12 when 3.8-flash was itself superseded —
-    // supersededBy must target a SELECTABLE model, never a chain.
+    // supersededBy must target a SELECTABLE model, never a chain. Re-pointed
+    // again to gemini-helium on 2026-12-18, when hydrogen was superseded.
     deprecatedAt: '2026-08-13',
-    supersededBy: 'gemini-4-hydrogen',
+    supersededBy: 'gemini-helium',
   },
   {
     id: 'gemini-3.5-flash',
@@ -2616,11 +2703,11 @@ export const MODELS: readonly ModelDefinition[] = [
     cacheWritePricePerMTok: 1.5,
     knowledgeCutoff: '2025-01-01',
     // Superseded within the flash tier (first by 3.6-flash on 2026-07-21, now
-    // pointed one hop to gemini-4-hydrogen — supersededBy must target a
+    // pointed one hop to gemini-helium — supersededBy must target a
     // SELECTABLE model, never a chain). Still served upstream, so it stays
     // priceable.
     deprecatedAt: '2026-07-21',
-    supersededBy: 'gemini-4-hydrogen',
+    supersededBy: 'gemini-helium',
   },
   {
     id: 'gemini-3.1-pro-preview',

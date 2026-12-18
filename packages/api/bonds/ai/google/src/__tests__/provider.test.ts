@@ -326,7 +326,7 @@ describe('GoogleAIProvider — streaming + request mapping', () => {
   it('targets the streaming endpoint with alt=sse and authenticates through headers', async () => {
     mockFetch.mockResolvedValue(emptyStream())
     await collectEvents(provider.chat(minimalParams))
-    expect(urlOf()).toBe('https://test.api/models/gemini-4-hydrogen:streamGenerateContent?alt=sse')
+    expect(urlOf()).toBe('https://test.api/models/gemini-helium:streamGenerateContent?alt=sse')
     expect(mockFetch.mock.calls[0][1]).toMatchObject({
       headers: { 'X-Goog-Api-Key': 'test-key' },
       redirect: 'error',
@@ -338,7 +338,7 @@ describe('GoogleAIProvider — streaming + request mapping', () => {
     mockFetch.mockResolvedValue(emptyStream())
     await collectEvents(keyless.chat(minimalParams))
     expect(urlOf()).toBe(
-      'https://gemini.local-proxy.test/models/gemini-4-hydrogen:streamGenerateContent?alt=sse',
+      'https://gemini.local-proxy.test/models/gemini-helium:streamGenerateContent?alt=sse',
     )
     expect(mockFetch.mock.calls[0][1]?.headers).not.toHaveProperty('X-Goog-Api-Key')
   })
@@ -663,6 +663,24 @@ describe('GoogleAIProvider — streaming + request mapping', () => {
     expect(bodyOf().generationConfig ?? {}).not.toHaveProperty('thinkingConfig')
   })
 
+  it('sends thinkingLevel on gemini-helium, the default model, which carries no version number', async () => {
+    // The allow-list matches by VERSION, and gemini-helium has none: without
+    // its own alternative every effort level the catalog offers on it was
+    // silently dropped and the model ran at its own default (2026-12-18).
+    mockFetch.mockResolvedValue(emptyStream())
+    await collectEvents(
+      provider.chat({
+        ...minimalParams,
+        thinking: { type: 'enabled', budgetTokens: 10_000, effort: 'minimal' },
+      }),
+    )
+    expect(urlOf()).toContain('/models/gemini-helium:')
+    expect(bodyOf().generationConfig.thinkingConfig).toEqual({
+      includeThoughts: true,
+      thinkingLevel: 'minimal',
+    })
+  })
+
   it('parses a non-streaming response (:generateContent, key in query)', async () => {
     mockFetch.mockResolvedValue({
       ok: true,
@@ -683,7 +701,7 @@ describe('GoogleAIProvider — streaming + request mapping', () => {
 
     const events = await collectEvents(provider.chat({ ...minimalParams, stream: false }))
 
-    expect(urlOf()).toBe('https://test.api/models/gemini-4-hydrogen:generateContent')
+    expect(urlOf()).toBe('https://test.api/models/gemini-helium:generateContent')
     expect(events.find((e) => e.type === 'text')).toMatchObject({ content: 'Done' })
     expect(events.find((e) => e.type === 'tool_use')).toMatchObject({
       name: 'f',
@@ -703,7 +721,7 @@ describe('GoogleAIProvider — streaming + request mapping', () => {
       const p = createProvider({ apiKey: 'test-key' })
       await collectEvents(p.chat(minimalParams))
       expect(urlOf()).toBe(
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:streamGenerateContent?alt=sse',
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:streamGenerateContent?alt=sse',
       )
     } finally {
       if (prev === undefined) delete process.env.GOOGLE_AI_BASE_URL

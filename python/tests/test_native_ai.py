@@ -14,7 +14,7 @@ from uuid import uuid4
 import pytest
 
 from molecule_api.bonds.anthropic_ai import AnthropicAI, anthropic_tool_id
-from molecule_api.bonds.gemini_ai import GoogleAI
+from molecule_api.bonds.gemini_ai import GoogleAI, gemini_body
 
 
 def test_anthropic_tool_ids_match_typescript():
@@ -424,6 +424,24 @@ async def test_gemini_native_stream_uses_signature_and_counts_search(native_rece
         assert plain[-1]["type"] == "done"
     finally:
         await provider.close()
+
+
+def test_gemini_default_model_and_thinking_allow_list(monkeypatch):
+    # gemini-helium carries no version number, so the version-based allow-list
+    # does not reach it on its own: without its explicit alternative the effort
+    # level was silently never sent (2026-12-18). A pre-thinking id must still
+    # send none — the provider refuses the block there.
+    monkeypatch.delenv("GOOGLE_AI_MODEL", raising=False)
+    provider = GoogleAI(base_url="https://google.invalid/v1beta", api_key="gk")
+    params = {
+        "messages": [{"role": "user", "content": "hi"}],
+        "thinking": {"type": "enabled", "budgetTokens": 8000, "effort": "minimal"},
+    }
+    assert provider._model == "gemini-helium"
+    assert gemini_body(params, "gemini-helium")["generationConfig"] == {
+        "thinkingConfig": {"includeThoughts": True, "thinkingLevel": "minimal"}
+    }
+    assert "generationConfig" not in gemini_body(params, "gemini-2.0-flash")
 
 
 async def test_anthropic_native_stream_cache_flags_and_tool_ids(native_receiver):
