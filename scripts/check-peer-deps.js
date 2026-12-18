@@ -138,6 +138,35 @@ export function dependencyPeerProblems(pkg, workspace, manifests) {
 }
 
 /**
+ * Non-analytics API bonds must depend on `@molecule/api-analytics` (for
+ * `trackBondFailure`), never declare it in `peerDependencies`.
+ *
+ * Putting `@molecule/api-analytics` in `peerDependencies` marks it as a
+ * molecule peer in `mlcl/registry.json`, which causes `mlcl add` to install
+ * `@molecule/api-analytics` directly into consumer apps and trigger an
+ * unbonded-core warning when the app does not configure an analytics bond.
+ *
+ * @param pkg - A parsed package.json.
+ * @param workspace - The package's directory relative to the repo root.
+ * @returns One message when the manifest violates the rule; empty otherwise.
+ */
+export function bondAnalyticsPeerProblems(pkg, workspace) {
+  if (
+    !workspace.startsWith('packages/api/bonds/') ||
+    workspace.startsWith('packages/api/bonds/analytics/')
+  ) {
+    return []
+  }
+  if (pkg.peerDependencies?.['@molecule/api-analytics']) {
+    return [
+      `${pkg.name} lists @molecule/api-analytics in peerDependencies instead of dependencies.\n` +
+        `  Move "@molecule/api-analytics" to dependencies in ${workspace}/package.json so \`mlcl add\` does not install an unbonded analytics core into consumer apps.`,
+    ]
+  }
+  return []
+}
+
+/**
  * Every package.json under a directory, with its directory relative to the repo root.
  *
  * @param dir - Directory to walk.
@@ -171,6 +200,7 @@ if (isMainModule(import.meta.url)) {
   const problems = found.flatMap(({ pkg, workspace }) => [
     ...peerDependencyProblems(pkg, workspace),
     ...dependencyPeerProblems(pkg, workspace, manifests),
+    ...bondAnalyticsPeerProblems(pkg, workspace),
   ])
   for (const problem of problems) console.error(`ERROR: ${problem}`)
   if (problems.length > 0) {

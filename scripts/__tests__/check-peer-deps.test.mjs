@@ -7,7 +7,11 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { dependencyPeerProblems, peerDependencyProblems } from '../check-peer-deps.js'
+import {
+  bondAnalyticsPeerProblems,
+  dependencyPeerProblems,
+  peerDependencyProblems,
+} from '../check-peer-deps.js'
 
 const ROOT = join(import.meta.dirname, '..', '..')
 
@@ -112,6 +116,55 @@ describe('dependencyPeerProblems', () => {
         { name: '@molecule/app-x', dependencies: { '@molecule/app-overlay-dom': '1.0.0' } },
         'packages/app/x',
         manifests,
+      ),
+    ).toEqual([])
+  })
+})
+
+describe('bondAnalyticsPeerProblems', () => {
+  it('refuses @molecule/api-analytics in peerDependencies of non-analytics API bonds', () => {
+    const problems = bondAnalyticsPeerProblems(
+      {
+        name: '@molecule/api-rate-limit-database',
+        peerDependencies: {
+          '@molecule/api-analytics': '^1.1.0',
+          '@molecule/api-rate-limit': '^1.1.0',
+        },
+      },
+      'packages/api/bonds/rate-limit/database',
+    )
+    expect(problems).toHaveLength(1)
+    expect(problems[0]).toContain('lists @molecule/api-analytics in peerDependencies')
+    expect(problems[0]).toContain('packages/api/bonds/rate-limit/database/package.json')
+  })
+
+  it('allows analytics provider bonds and non-analytics bonds that use dependencies', () => {
+    expect(
+      bondAnalyticsPeerProblems(
+        {
+          name: '@molecule/api-analytics-posthog',
+          peerDependencies: { '@molecule/api-analytics': '^1.1.0' },
+        },
+        'packages/api/bonds/analytics/posthog',
+      ),
+    ).toEqual([])
+    expect(
+      bondAnalyticsPeerProblems(
+        {
+          name: '@molecule/api-rate-limit-database',
+          dependencies: { '@molecule/api-analytics': '1.1.2' },
+          peerDependencies: { '@molecule/api-rate-limit': '^1.1.0' },
+        },
+        'packages/api/bonds/rate-limit/database',
+      ),
+    ).toEqual([])
+    expect(
+      bondAnalyticsPeerProblems(
+        {
+          name: '@molecule/api-bonds-default-express',
+          peerDependencies: { '@molecule/api-analytics': '^1.0.1' },
+        },
+        'packages/api/infrastructure/bonds-default-express',
       ),
     ).toEqual([])
   })
