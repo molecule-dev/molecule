@@ -426,6 +426,87 @@ describe('ChatPanel /model picker — mode dropdown + manage seam', () => {
     expect(patchCalls).toHaveLength(0)
   })
 
+  it('allows free users to pick and type models strictly cheaper than the free-tier default', async () => {
+    const modelsWithCheaper = [
+      ...MODELS,
+      {
+        ...MODELS[0],
+        id: 'cheaper-model',
+        provider: 'qwen',
+        label: 'Cheaper Model',
+        description: 'strictly cheaper than free-model',
+        inputPricePerMTok: 0.1,
+        outputPricePerMTok: 0.4,
+        cacheReadPricePerMTok: 0,
+        cacheWritePricePerMTok: 0,
+        freeTier: false,
+      },
+    ]
+    const patchCalls: PatchCall[] = []
+    const container = mountChatPanel(
+      patchCalls,
+      'proj-picker-cheaper',
+      undefined,
+      false,
+      () => modelsWithCheaper,
+    )
+    const modeSelect = await openModelPicker(container)
+    modeSelect.value = 'plan'
+    modeSelect.dispatchEvent(new Event('change', { bubbles: true }))
+
+    let cheaperRow: HTMLButtonElement | null = null
+    await waitFor(() => {
+      const el = modelRow(container, 'Cheaper Model')
+      if (!el) throw new Error('cheaper model row not rendered')
+      cheaperRow = el
+    })
+    const cheaperPills = Array.from(cheaperRow!.querySelectorAll('span')).map(
+      (span) => span.textContent ?? '',
+    )
+    expect(cheaperPills).not.toContain('Pro')
+    expect(cheaperPills).not.toContain('free in execute')
+
+    const getTextarea = (): HTMLTextAreaElement => {
+      const el = container.querySelector<HTMLTextAreaElement>('[data-mol-chat-input]')
+      if (!el) throw new Error('composer textarea not mounted')
+      return el
+    }
+    const getSendButton = (): HTMLButtonElement => {
+      const el = container.querySelector<HTMLButtonElement>('[data-mol-id="chat-send-button"]')
+      if (!el) throw new Error('send button not mounted')
+      return el
+    }
+    typeInto(getTextarea(), '/model cheaper-model')
+    await waitFor(() => expect(getSendButton().disabled).toBe(false))
+    getSendButton().click()
+
+    await waitFor(() =>
+      expect(
+        patchCalls.some(
+          (call) =>
+            call.path === '/projects/proj-picker-cheaper' &&
+            (call.body as { settings?: { executeModel?: string } }).settings?.executeModel ===
+              'cheaper-model',
+        ),
+      ).toBe(true),
+    )
+    expect(container.textContent).not.toContain('available on Pro')
+
+    const patchCountAfterCheaper = patchCalls.length
+    await waitFor(() => expect(getTextarea().value).toBe(''))
+    await flush()
+    typeInto(getTextarea(), '/model pro-model')
+    await flush()
+    await waitFor(() => expect(getSendButton().disabled).toBe(false))
+    getSendButton().click()
+    await waitFor(() => {
+      if (!container.textContent?.includes('available on Pro')) {
+        throw new Error('Pro upgrade card not shown for paid model')
+      }
+    })
+    expect(patchCalls).toHaveLength(patchCountAfterCheaper)
+  })
+
   it('hides the manage row without the host prop, shows + fires it with the prop', async () => {
     // Without the prop: no row.
     let container = mountChatPanel([], 'proj-picker-4')

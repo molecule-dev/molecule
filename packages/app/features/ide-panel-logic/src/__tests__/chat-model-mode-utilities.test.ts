@@ -318,4 +318,32 @@ describe('effectiveModeModelId — what a mode ACTUALLY uses (display truth)', (
       ),
     ).toBe('custom/openai/gpt-6')
   })
+
+  it('unlocks and honors platform models strictly cheaper than the free-tier default', () => {
+    const cheaper = model({
+      id: 'qwen4-35b-a3b',
+      provider: 'alibaba',
+      label: 'Qwen4 35B-A3B',
+      inputPricePerMTok: 0.06,
+      outputPricePerMTok: 0.36,
+      cacheReadPricePerMTok: 0.003,
+      cacheWritePricePerMTok: 0.06,
+    })
+    const catalog = [...clampCatalog, cheaper]
+    for (const mode of ['plan', 'execute', 'commit', 'compact'] as const) {
+      expect(freeTierLockReason('qwen4-35b-a3b', mode, true, catalog, freeDefaults)).toBeNull()
+      expect(isModeModelLocked('qwen4-35b-a3b', mode, true, catalog, freeDefaults)).toBe(false)
+    }
+    expect(freeTierLockReason('qwen4-35b-a3b', undefined, true, catalog, freeDefaults)).toBeNull()
+    expect(
+      effectiveModeModelId(
+        'execute',
+        { executeModel: 'qwen4-35b-a3b' },
+        freeDefaults,
+        true,
+        catalog,
+        'fb',
+      ),
+    ).toBe('qwen4-35b-a3b')
+  })
 })

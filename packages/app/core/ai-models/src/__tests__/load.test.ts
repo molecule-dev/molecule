@@ -4,8 +4,10 @@ import type { HttpClient, HttpResponse } from '@molecule/app-http'
 
 import {
   isDeprecated,
+  isFreeTierModel,
   isSelectableModel,
   loadAIModels,
+  modelBlendedCost,
   partitionByDeprecation,
   pickFreeTierModel,
 } from '../load.js'
@@ -104,6 +106,76 @@ describe('pickFreeTierModel', () => {
     expect(
       pickFreeTierModel([fixtureModel({ id: 'free', freeTier: true, supersededBy: 'newer' })]),
     ).toBeUndefined()
+  })
+})
+
+describe('isFreeTierModel', () => {
+  const freeDefault = fixtureModel({
+    id: 'deepseek-flash',
+    freeTier: true,
+    inputPricePerMTok: 0.2,
+    outputPricePerMTok: 0.6,
+    cacheReadPricePerMTok: 0.006,
+    cacheWritePricePerMTok: 0.2,
+  })
+  const cheaper = fixtureModel({
+    id: 'qwen4-35b-a3b',
+    inputPricePerMTok: 0.06,
+    outputPricePerMTok: 0.36,
+    cacheReadPricePerMTok: 0.003,
+    cacheWritePricePerMTok: 0.06,
+  })
+  const equalPrice = fixtureModel({
+    id: 'same-price',
+    inputPricePerMTok: 0.2,
+    outputPricePerMTok: 0.6,
+    cacheReadPricePerMTok: 0.006,
+    cacheWritePricePerMTok: 0.2,
+  })
+  const pricier = fixtureModel({
+    id: 'paid-model',
+    inputPricePerMTok: 1,
+    outputPricePerMTok: 5,
+    cacheReadPricePerMTok: 0.1,
+    cacheWritePricePerMTok: 1.25,
+  })
+  const regionalSplit = fixtureModel({
+    id: 'regional-split',
+    regions: ['us', 'cn'],
+    inputPricePerMTok: 0.05,
+    outputPricePerMTok: 0.25,
+    cacheReadPricePerMTok: 0.002,
+    cacheWritePricePerMTok: 0.05,
+    regionPricing: {
+      us: { inputPricePerMTok: 0.8, outputPricePerMTok: 3, cacheReadPricePerMTok: 0.08 },
+    },
+  })
+  const custom = fixtureModel({
+    id: 'custom/local/model',
+    provider: 'custom',
+    inputPricePerMTok: 0,
+    outputPricePerMTok: 0,
+    cacheReadPricePerMTok: 0,
+    cacheWritePricePerMTok: 0,
+  })
+  const catalog = [freeDefault, cheaper, equalPrice, pricier, regionalSplit, custom]
+
+  it('allows the free-tier default and strictly cheaper platform models', () => {
+    expect(modelBlendedCost(cheaper)).toBeLessThan(modelBlendedCost(freeDefault))
+    expect(isFreeTierModel(freeDefault, catalog)).toBe(true)
+    expect(isFreeTierModel(cheaper, catalog)).toBe(true)
+    expect(isFreeTierModel(equalPrice, catalog)).toBe(false)
+    expect(isFreeTierModel(pricier, catalog)).toBe(false)
+  })
+
+  it('checks per-region pricing and excludes custom, disabled, superseded, and unpriced models', () => {
+    expect(isFreeTierModel(regionalSplit, catalog, 'us')).toBe(false)
+    expect(isFreeTierModel(regionalSplit, catalog, 'cn')).toBe(true)
+    expect(isFreeTierModel(custom, catalog)).toBe(false)
+    expect(isFreeTierModel({ ...cheaper, disabled: true }, catalog)).toBe(false)
+    expect(isFreeTierModel({ ...cheaper, supersededBy: 'newer' }, catalog)).toBe(false)
+    const unpriced = { ...pricier, inputPricePerMTok: undefined as unknown as number }
+    expect(isFreeTierModel(unpriced, catalog)).toBe(false)
   })
 })
 

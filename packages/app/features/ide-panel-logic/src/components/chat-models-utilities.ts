@@ -9,7 +9,12 @@
  */
 
 import type { AppModelDefinition } from '@molecule/app-ai-models'
-import { isDeprecated, PROVIDER_BRAND_COLORS } from '@molecule/app-ai-models'
+import {
+  isDeprecated,
+  isFreeTierModel,
+  modelBlendedCost,
+  PROVIDER_BRAND_COLORS,
+} from '@molecule/app-ai-models'
 import type { TranslateFunction } from '@molecule/app-i18n'
 
 import type {
@@ -193,29 +198,14 @@ export function modelPeakWindowLabels(model: AppModelDefinition): string[] {
 }
 
 /**
- * The token mix a real agentic turn bills at, used to weight the cost figure.
- *
- * Agentic conversations re-send a growing prefix every turn, so prompt-cache
- * HITS dominate: measured traffic runs ~94% cache reads (deepseek, 2026-08-01).
- * Weighting matters more than the exact numbers — what breaks is ignoring cache
- * reads entirely, not being a few points off the ratio.
- */
-const AGENTIC_TOKEN_MIX = { cacheRead: 47_000, input: 3_000, output: 800 } as const
-
-/**
  * What a representative agentic turn costs on a model, in USD — the single
  * "cost" figure, at the rates of the model's effective region (`regionPricing`
  * override when the region has one, else the base rates).
  *
- * This weighted `AGENTIC_TOKEN_MIX` replaced a plain `input + output` sum on
- * 2026-08-14. That sum ignored cache reads, which is the term that actually
- * dominates the bill, and the error was not small: it showed Claude Haiku at
- * ×23 the cheapest model when the real figure is ×10, and gemini-3.7-flash at
- * ×35 against a true ×15 — systematically scaring users off cache-friendly
- * models while making a couple of others look cheaper than they bill. The sum
- * was a fine proxy while every provider's cache read was a fixed fraction of
- * input; it stopped being one once hosts started pricing cache reads
- * independently (DeepSeek's absolute cache-hit rates, DeepInfra's 0.2x).
+ * Delegates to {@link modelBlendedCost} in `@molecule/app-ai-models` (47k cache
+ * reads + 3k fresh input + 800 output). That weighted mix replaced a plain
+ * `input + output` sum on 2026-08-14, which ignored cache reads and overstated
+ * cache-friendly models by up to ~2.5×.
  *
  * Not currency: callers surface this only as a RELATIVE multiplier
  * ({@link modelUsageRate}), never as a price.
@@ -226,20 +216,7 @@ const AGENTIC_TOKEN_MIX = { cacheRead: 47_000, input: 3_000, output: 800 } as co
  * @returns The blended cost of one representative turn in USD.
  */
 export function modelTotalCost(model: AppModelDefinition, region?: string): number {
-  const override = model.regionPricing?.[effectiveModelRegion(model, region)]
-  const input = override?.inputPricePerMTok ?? model.inputPricePerMTok
-  const output = override?.outputPricePerMTok ?? model.outputPricePerMTok
-  // An override with no cache fields bills cache reads at its input rate — the
-  // same fallback `modelRegionRates` applies server-side for metering.
-  const cacheRead = override
-    ? (override.cacheReadPricePerMTok ?? override.inputPricePerMTok)
-    : model.cacheReadPricePerMTok
-  return (
-    (AGENTIC_TOKEN_MIX.cacheRead * cacheRead +
-      AGENTIC_TOKEN_MIX.input * input +
-      AGENTIC_TOKEN_MIX.output * output) /
-    1_000_000
-  )
+  return modelBlendedCost(model, region)
 }
 
 /**
@@ -290,9 +267,11 @@ export function modelUsageRate(
  * @param b - Second model.
  * @param column - Column to compare by.
  * @param regionOf - Resolves a model's effective processing region (used by
- *   the `'region'` and `'cost'` columns; omitting it treats every model as its
- *   default region). The caller supplies this because the effective region
- *   depends on per-project settings the pure helper cannot know.
+ *   the `'region'`, `'cost'`, and `'free'` columns; omitting it treats every
+ *   model as its default region). The caller supplies this because the
+ *   effective region depends on per-project settings the pure helper cannot know.
+ * @param allModels - Optional full catalog so `'free'` sorting includes models
+ *   cheaper than the free-tier default (omitted → checks `freeTier` flag only).
  * @returns Negative if `a` sorts before `b`, positive if after, zero if equal.
  */
 export function compareModels(
@@ -300,6 +279,7 @@ export function compareModels(
   b: AppModelDefinition,
   column: ModelSortColumn,
   regionOf?: (model: AppModelDefinition) => ModelProcessingRegion,
+  allModels?: readonly AppModelDefinition[],
 ): number {
   let primary: number
   switch (column) {
@@ -320,10 +300,15 @@ export function compareModels(
       // first.
       primary = a.knowledgeCutoff.localeCompare(b.knowledgeCutoff)
       break
-    case 'free':
-      // Free-tier models sort first in ascending order.
-      primary = (b.freeTier ? 1 : 0) - (a.freeTier ? 1 : 0)
+    case 'free': {
+      // Free-tier-eligible models sort first in ascending order (the free-tier
+      // default and any strictly cheaper platform model when the full catalog is
+      // supplied).
+      const aFree = allModels ? isFreeTierModel(a, allModels, regionOf?.(a)) : Boolean(a.freeTier)
+      const bFree = allModels ? isFreeTierModel(b, allModels, regionOf?.(b)) : Boolean(b.freeTier)
+      primary = (bFree ? 1 : 0) - (aFree ? 1 : 0)
       break
+    }
     case 'region': {
       // US-processed (platform-default) models sort first ascending; other
       // regions follow alphabetically by region code.
@@ -346,7 +331,7 @@ export function compareModels(
  * @param column - Column to sort by.
  * @param direction - `'asc'` or `'desc'`.
  * @param regionOf - Resolves a model's effective processing region (used by
- *   the `'region'` and `'cost'` columns). See {@link compareModels}.
+ *   the `'region'`, `'cost'`, and `'free'` columns). See {@link compareModels}.
  * @returns A new, sorted array.
  */
 export function sortModels(
@@ -359,8 +344,8 @@ export function sortModels(
   // (including the label tiebreak) without relying on Array#sort stability.
   return [...models].sort((a, b) =>
     direction === 'desc'
-      ? compareModels(b, a, column, regionOf)
-      : compareModels(a, b, column, regionOf),
+      ? compareModels(b, a, column, regionOf, models)
+      : compareModels(a, b, column, regionOf, models),
   )
 }
 
@@ -717,24 +702,28 @@ export function modelPickerRowView(input: ModelPickerRowInput): ModelPickerRowVi
   const modelRegionOptions = availableModelRegions(model)
   const showRegionPill = modelRegionOptions.length > 1 || modelRegion !== 'us'
   const accent = PROVIDER_BRAND_COLORS[model.provider] ?? '#888'
-  // Free tier is clamped per mode to what the SERVER allows (the catalog's
-  // freeTier-flagged model + the server-sent default for the scoped mode —
-  // never a hardcoded id); the unscoped picker keeps the single free-tier
-  // model. Custom (bring-your-own AI) models are never locked — the user pays
-  // their own provider directly. The lock REASON matters: 'paid' gets the Pro
-  // pill + upgrade card, while 'mode' (a model the free tier uses in a
-  // DIFFERENT mode, e.g. the execute clamp shown in the plan scope) must never
-  // claim "Pro".
-  const lockReason: FreeTierLockReason | null = mode
-    ? freeTierLockReason(model.id, mode, isFreeTier, models, serverDefaults)
-    : isFreeTier && model.id !== freeTierModel && model.provider !== 'custom'
-      ? 'paid'
-      : null
+  // Free tier is clamped to what the SERVER allows (the catalog's freeTier
+  // default model, any strictly cheaper platform model at this effective
+  // region, and any server-sent default for the scoped mode — never a
+  // hardcoded id). Custom (bring-your-own AI) models are never locked — the
+  // user pays their own provider directly. The lock REASON matters: 'paid'
+  // gets the Pro pill + upgrade card, while 'mode' (a model the free tier uses
+  // in a DIFFERENT mode, e.g. the execute clamp shown in the plan scope) must
+  // never claim "Pro".
+  const lockReason: FreeTierLockReason | null = freeTierLockReason(
+    model.id,
+    mode,
+    isFreeTier,
+    models,
+    serverDefaults,
+    modelRegion,
+    freeTierModel,
+  )
   const locked = lockReason !== null
   // For 'mode' locks: which mode the free tier actually uses this model in
   // ('commit' stands for both aux jobs).
   const usableMode: ModelMode | null =
-    lockReason === 'mode' ? freeTierUsableMode(model.id, models, serverDefaults) : null
+    lockReason === 'mode' ? freeTierUsableMode(model.id, models, serverDefaults, modelRegion) : null
   const freeInLabel =
     usableMode === 'plan'
       ? t('ide.chat.freeInPlan', undefined, { defaultValue: 'free in plan' })

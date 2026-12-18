@@ -657,7 +657,14 @@ describe('modelPickerRowView', () => {
   })
 
   it('locks a paid model for a free-tier user but never a custom model', () => {
-    const paid = model({ id: 'paid', provider: 'anthropic', label: 'Paid' })
+    const paid = model({
+      id: 'paid',
+      provider: 'anthropic',
+      label: 'Paid',
+      inputPricePerMTok: 5,
+      outputPricePerMTok: 20,
+      cacheReadPricePerMTok: 1.5,
+    })
     const custom = model({ id: 'custom/prov/x', provider: 'custom', label: 'Mine' })
     expect(modelPickerRowView(rowInput({ model: paid, isFreeTier: true })).lockReason).toBe('paid')
     expect(modelPickerRowView(rowInput({ model: paid, isFreeTier: true })).locked).toBe(true)
@@ -666,7 +673,14 @@ describe('modelPickerRowView', () => {
   })
 
   it('reports a mode lock with the mode the free tier actually uses', () => {
-    const paid = model({ id: 'paid', provider: 'anthropic', label: 'Paid' })
+    const paid = model({
+      id: 'paid',
+      provider: 'anthropic',
+      label: 'Paid',
+      inputPricePerMTok: 5,
+      outputPricePerMTok: 20,
+      cacheReadPricePerMTok: 1.5,
+    })
     const row = modelPickerRowView(
       rowInput({
         model: paid,
@@ -747,5 +761,53 @@ describe('modelPickerRowView', () => {
   it('derives the provider accent color', () => {
     const row = modelPickerRowView(rowInput({ model: model({ id: 'a', provider: 'anthropic' }) }))
     expect(row.accent).toMatch(/^#[0-9a-fA-F]{6}$/)
+  })
+
+  it('unlocks platform models strictly cheaper than the free-tier default in scoped and unscoped pickers', () => {
+    const ultraCheap = model({
+      id: 'ultra-cheap',
+      label: 'Ultra Cheap',
+      inputPricePerMTok: 0.06,
+      outputPricePerMTok: 0.36,
+      cacheReadPricePerMTok: 0.003,
+      cacheWritePricePerMTok: 0.06,
+    })
+    const models = [cheapFree, ultraCheap, mid]
+    const unscoped = modelPickerRowView(
+      rowInput({
+        model: ultraCheap,
+        isFreeTier: true,
+        mode: undefined,
+        models,
+        freeTierModel: cheapFree.id,
+      }),
+    )
+    expect(unscoped.locked).toBe(false)
+    expect(unscoped.lockReason).toBeNull()
+
+    const scoped = modelPickerRowView(
+      rowInput({
+        model: ultraCheap,
+        isFreeTier: true,
+        mode: 'execute',
+        models,
+        serverDefaults: { execute: cheapFree.id },
+        freeTierModel: cheapFree.id,
+      }),
+    )
+    expect(scoped.locked).toBe(false)
+    expect(scoped.lockReason).toBeNull()
+
+    const paidRow = modelPickerRowView(
+      rowInput({
+        model: mid,
+        isFreeTier: true,
+        mode: undefined,
+        models,
+        freeTierModel: cheapFree.id,
+      }),
+    )
+    expect(paidRow.locked).toBe(true)
+    expect(paidRow.lockReason).toBe('paid')
   })
 })

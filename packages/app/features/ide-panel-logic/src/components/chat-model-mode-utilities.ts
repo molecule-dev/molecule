@@ -26,6 +26,7 @@
  */
 
 import type { AppModelDefinition, AppModeModelDefaults } from '@molecule/app-ai-models'
+import { isFreeTierModel } from '@molecule/app-ai-models'
 
 /** A conversation mode or auxiliary job that can have its own model. */
 export type ModelMode = 'plan' | 'execute' | 'commit' | 'compact'
@@ -137,15 +138,18 @@ export function freeTierModeModelId(
 }
 
 /**
- * Whether a free/anon user may use a (non-custom) model in a mode: the catalog
- * flags it `freeTier` (free in every mode, as the server's `freeTierAllows`
- * treats it), or it is the server-sent default for that very mode (the server
- * only sends a free user defaults it would itself dispatch to).
+ * Whether a free/anon user may use a (non-custom) model in a mode: the model is
+ * free-tier eligible at the effective region (the catalog's `freeTier` default
+ * or any strictly cheaper platform model, mirroring the server's
+ * `freeTierAllows`), or it is the server-sent default for that very mode (the
+ * server only sends a free user defaults it would itself dispatch to).
  *
  * @param model - The candidate's catalog entry (undefined when unknown).
  * @param modelId - The candidate model id.
  * @param mode - The conversation mode or auxiliary job.
  * @param serverDefaults - Server-sent per-mode defaults (`GET /ai/models`).
+ * @param models - Full available-model catalog (supplies the free-tier cost ceiling).
+ * @param region - Optional processing region code (omitted → model's default region).
  * @returns `true` when the free tier may use the model in that mode.
  */
 function freeTierAllowsIn(
@@ -153,8 +157,13 @@ function freeTierAllowsIn(
   modelId: string,
   mode: ModelMode,
   serverDefaults: ServerModeDefaults,
+  models: readonly AppModelDefinition[],
+  region?: string,
 ): boolean {
-  return model?.freeTier === true || (!!serverDefaults?.[mode] && serverDefaults[mode] === modelId)
+  return (
+    (model !== undefined && isFreeTierModel(model, models, region)) ||
+    (!!serverDefaults?.[mode] && serverDefaults[mode] === modelId)
+  )
 }
 
 /**
@@ -214,37 +223,50 @@ export type FreeTierLockReason = 'paid' | 'mode'
 const MODEL_MODES: readonly ModelMode[] = ['plan', 'execute', 'commit', 'compact']
 
 /**
- * The lock reason for a model in a mode under the free-tier clamp, or `null`
- * when it is selectable. Pro users and `provider: 'custom'` (bring-your-own
- * AI) models are never locked; a free/anon user may pick a `freeTier`-flagged
- * model in any mode, or the server-sent default for the scoped mode.
+ * The lock reason for a model in a mode (or unscoped) under the free-tier
+ * clamp, or `null` when it is selectable. Pro users and `provider: 'custom'`
+ * (bring-your-own AI) models are never locked; a free/anon user may pick the
+ * `freeTier`-flagged default model or any strictly cheaper platform model at
+ * the effective region in any mode, or the server-sent default for the scoped
+ * mode.
  *
  * A locked model splits into two very different cases the UI must not
  * conflate: `'paid'` (upgrade actually unlocks it) versus `'mode'` (the model
  * is free-tier-usable in ANOTHER mode, so a "Pro" badge would be flatly wrong).
  *
  * @param modelId - The candidate model id.
- * @param mode - The conversation mode the picker is scoped to.
+ * @param mode - The conversation mode the picker is scoped to, or `undefined` when unscoped.
  * @param isFreeTier - Whether the current user is on the free/anon tier.
  * @param models - The available models from the catalog.
  * @param serverDefaults - Server-sent per-mode defaults (`GET /ai/models`).
+ * @param region - Optional processing region code (omitted → model's default region).
+ * @param freeTierModelId - Optional explicit free-tier default model id fallback for unscoped pickers.
  * @returns `'paid'` / `'mode'` when locked, `null` when selectable.
  */
 export function freeTierLockReason(
   modelId: string,
-  mode: ModelMode,
+  mode: ModelMode | undefined,
   isFreeTier: boolean,
   models: readonly AppModelDefinition[],
   serverDefaults?: ServerModeDefaults,
+  region?: string,
+  freeTierModelId?: string,
 ): FreeTierLockReason | null {
   if (!isFreeTier) return null
   const candidate = models.find((m) => m.id === modelId)
   if (candidate?.provider === 'custom') return null
-  if (freeTierAllowsIn(candidate, modelId, mode, serverDefaults)) return null
-  const freeElsewhere = MODEL_MODES.some(
-    (other) => other !== mode && freeTierAllowsIn(candidate, modelId, other, serverDefaults),
-  )
-  return freeElsewhere ? 'mode' : 'paid'
+  if (mode) {
+    if (freeTierAllowsIn(candidate, modelId, mode, serverDefaults, models, region)) return null
+    const freeElsewhere = MODEL_MODES.some(
+      (other) =>
+        other !== mode &&
+        freeTierAllowsIn(candidate, modelId, other, serverDefaults, models, region),
+    )
+    return freeElsewhere ? 'mode' : 'paid'
+  }
+  if (candidate && isFreeTierModel(candidate, models, region)) return null
+  if (freeTierModelId && modelId === freeTierModelId) return null
+  return 'paid'
 }
 
 /**
@@ -257,19 +279,22 @@ export function freeTierLockReason(
  * @param modelId - The candidate model id.
  * @param models - The available models from the catalog.
  * @param serverDefaults - Server-sent per-mode defaults (`GET /ai/models`).
+ * @param region - Optional processing region code (omitted → model's default region).
  * @returns The mode the model is free-tier-usable in, or `null`.
  */
 export function freeTierUsableMode(
   modelId: string,
   models: readonly AppModelDefinition[],
   serverDefaults?: ServerModeDefaults,
+  region?: string,
 ): ModelMode | null {
   const candidate = models.find((m) => m.id === modelId)
-  if (freeTierAllowsIn(candidate, modelId, 'plan', serverDefaults)) return 'plan'
-  if (freeTierAllowsIn(candidate, modelId, 'execute', serverDefaults)) return 'execute'
+  if (freeTierAllowsIn(candidate, modelId, 'plan', serverDefaults, models, region)) return 'plan'
+  if (freeTierAllowsIn(candidate, modelId, 'execute', serverDefaults, models, region))
+    return 'execute'
   if (
-    freeTierAllowsIn(candidate, modelId, 'commit', serverDefaults) ||
-    freeTierAllowsIn(candidate, modelId, 'compact', serverDefaults)
+    freeTierAllowsIn(candidate, modelId, 'commit', serverDefaults, models, region) ||
+    freeTierAllowsIn(candidate, modelId, 'compact', serverDefaults, models, region)
   ) {
     return 'commit'
   }
@@ -282,18 +307,32 @@ export function freeTierUsableMode(
  * for the rules).
  *
  * @param modelId - The candidate model id.
- * @param mode - The conversation mode the picker is scoped to.
+ * @param mode - The conversation mode the picker is scoped to, or `undefined` when unscoped.
  * @param isFreeTier - Whether the current user is on the free/anon tier.
  * @param models - The available models from the catalog.
  * @param serverDefaults - Server-sent per-mode defaults (`GET /ai/models`).
+ * @param region - Optional processing region code (omitted → model's default region).
+ * @param freeTierModelId - Optional explicit free-tier default model id fallback for unscoped pickers.
  * @returns `true` when the model is locked for this user and mode.
  */
 export function isModeModelLocked(
   modelId: string,
-  mode: ModelMode,
+  mode: ModelMode | undefined,
   isFreeTier: boolean,
   models: readonly AppModelDefinition[],
   serverDefaults?: ServerModeDefaults,
+  region?: string,
+  freeTierModelId?: string,
 ): boolean {
-  return freeTierLockReason(modelId, mode, isFreeTier, models, serverDefaults) !== null
+  return (
+    freeTierLockReason(
+      modelId,
+      mode,
+      isFreeTier,
+      models,
+      serverDefaults,
+      region,
+      freeTierModelId,
+    ) !== null
+  )
 }

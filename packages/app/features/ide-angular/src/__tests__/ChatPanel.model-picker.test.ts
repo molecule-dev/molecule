@@ -408,6 +408,84 @@ describe('ChatPanel /model picker — mode dropdown + manage seam', () => {
   )
 
   it(
+    'allows free users to pick and type models strictly cheaper than the free-tier default',
+    { timeout: PANEL_TEST_TIMEOUT_MS },
+    async () => {
+      const modelsWithCheaper = [
+        ...MODELS,
+        {
+          ...MODELS[0],
+          id: 'cheaper-model',
+          provider: 'qwen',
+          label: 'Cheaper Model',
+          description: 'strictly cheaper than free-model',
+          inputPricePerMTok: 0.1,
+          outputPricePerMTok: 0.4,
+          cacheReadPricePerMTok: 0,
+          cacheWritePricePerMTok: 0,
+          freeTier: false,
+        },
+      ]
+      const patchCalls: PatchCall[] = []
+      const container = await renderChatPanel(
+        patchCalls,
+        'proj-picker-cheaper',
+        undefined,
+        false,
+        () => modelsWithCheaper,
+      )
+      const modeSelect = await openModelPicker(container)
+      modeSelect.value = 'plan'
+      modeSelect.dispatchEvent(new Event('change', { bubbles: true }))
+      mounted?.tick()
+
+      const cheaperRow = await vi.waitFor(() => {
+        const el = modelRow(container, 'Cheaper Model')
+        if (!el) throw new Error('cheaper model row not rendered')
+        return el
+      })
+      const cheaperPills = Array.from(cheaperRow.querySelectorAll('span')).map(
+        (span) => span.textContent ?? '',
+      )
+      expect(cheaperPills).not.toContain('Pro')
+      expect(cheaperPills).not.toContain('free in execute')
+
+      await typeIntoComposer(container, '/model cheaper-model')
+      const sendButton = container.querySelector(
+        '[data-mol-id="chat-send-button"]',
+      ) as HTMLButtonElement
+      await vi.waitFor(() => expect(sendButton.disabled).toBe(false))
+      sendButton.click()
+      mounted?.tick()
+
+      await vi.waitFor(() =>
+        expect(
+          patchCalls.some(
+            (call) =>
+              call.path === '/projects/proj-picker-cheaper' &&
+              (call.body as { settings?: { executeModel?: string } }).settings?.executeModel ===
+                'cheaper-model',
+          ),
+        ).toBe(true),
+      )
+      expect(container.textContent).not.toContain('available on Pro')
+
+      const patchCountAfterCheaper = patchCalls.length
+      await vi.waitFor(() =>
+        expect((container.querySelector('textarea') as HTMLTextAreaElement).value).toBe(''),
+      )
+      await typeIntoComposer(container, '/model pro-model')
+      await vi.waitFor(() => expect(sendButton.disabled).toBe(false))
+      sendButton.click()
+      mounted?.tick()
+      await vi.waitFor(() => {
+        expect(container.textContent).toContain('available on Pro')
+      })
+      expect(patchCalls).toHaveLength(patchCountAfterCheaper)
+    },
+  )
+
+  it(
     'hides the manage row without the host prop, shows + fires it with the prop',
     { timeout: PANEL_TEST_TIMEOUT_MS },
     async () => {

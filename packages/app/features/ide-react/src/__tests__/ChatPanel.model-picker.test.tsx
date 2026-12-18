@@ -424,6 +424,77 @@ describe('ChatPanel /model picker — mode dropdown + manage seam', () => {
     expect(patchCalls).toHaveLength(0)
   })
 
+  it('allows free users to pick and type models strictly cheaper than the free-tier default', async () => {
+    const modelsWithCheaper = [
+      ...MODELS,
+      {
+        ...MODELS[0],
+        id: 'cheaper-model',
+        provider: 'qwen',
+        label: 'Cheaper Model',
+        description: 'strictly cheaper than free-model',
+        inputPricePerMTok: 0.1,
+        outputPricePerMTok: 0.4,
+        cacheReadPricePerMTok: 0,
+        cacheWritePricePerMTok: 0,
+        freeTier: false,
+      },
+    ]
+    const patchCalls: PatchCall[] = []
+    const container = renderChatPanel(
+      patchCalls,
+      'proj-picker-cheaper',
+      undefined,
+      false,
+      () => modelsWithCheaper,
+    )
+    const modeSelect = await openModelPicker(container)
+    fireEvent.change(modeSelect, { target: { value: 'plan' } })
+
+    const cheaperRow = await waitFor(() => {
+      const el = modelRow(container, 'Cheaper Model')
+      if (!el) throw new Error('cheaper model row not rendered')
+      return el
+    })
+    const cheaperPills = Array.from(cheaperRow.querySelectorAll('span')).map(
+      (s) => s.textContent ?? '',
+    )
+    expect(cheaperPills).not.toContain('Pro')
+    expect(cheaperPills).not.toContain('free in execute')
+
+    // Typing `/model cheaper-model` and submitting persists the choice without
+    // showing the Pro upgrade card.
+    const textarea = container.querySelector('textarea') as HTMLTextAreaElement
+    const sendButton = container.querySelector(
+      '[data-mol-id="chat-send-button"]',
+    ) as HTMLButtonElement
+    fireEvent.change(textarea, { target: { value: '/model cheaper-model' } })
+    fireEvent.click(sendButton)
+
+    await waitFor(() =>
+      expect(
+        patchCalls.some(
+          (c) =>
+            c.path === '/projects/proj-picker-cheaper' &&
+            (c.body as { settings?: { executeModel?: string } }).settings?.executeModel ===
+              'cheaper-model',
+        ),
+      ).toBe(true),
+    )
+    expect(container.textContent).not.toContain('available on Pro')
+
+    // Typing a pricier model is still blocked on the free tier.
+    const patchCountAfterCheaper = patchCalls.length
+    fireEvent.change(textarea, { target: { value: '/model pro-model' } })
+    fireEvent.click(sendButton)
+    await waitFor(() => {
+      if (!container.textContent?.includes('available on Pro')) {
+        throw new Error('Pro upgrade card not shown for paid model')
+      }
+    })
+    expect(patchCalls).toHaveLength(patchCountAfterCheaper)
+  })
+
   it('hides the manage row without the host prop, shows + fires it with the prop', async () => {
     // Without the prop: no row.
     let container = renderChatPanel([], 'proj-picker-4')

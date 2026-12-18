@@ -730,19 +730,22 @@ export function composerKeyAction(
       }
       const model = state.visibleModels[idx]
       if (!model) return act(true, { kind: 'none' })
-      // Honor the free-tier clamp for the active mode; ignore Enter on a
-      // locked model (the click path shows the upgrade card). Custom
-      // (bring-your-own AI) models are never locked — the user pays their
-      // own provider directly.
-      const locked = picker.mode
-        ? isModeModelLocked(
-            model.id,
-            picker.mode,
-            state.isFreeTier,
-            state.models,
-            state.serverModelDefaults,
-          )
-        : state.isFreeTier && model.id !== state.freeTierModelId && model.provider !== 'custom'
+      // Honor the free-tier clamp for the active mode (or unscoped picker: the
+      // free-tier default plus any strictly cheaper platform model); ignore
+      // Enter on a locked model (the click path shows the upgrade card). Custom
+      // (bring-your-own AI) models are never locked — the user pays their own
+      // provider directly.
+      const locked =
+        model.provider !== 'custom' &&
+        isModeModelLocked(
+          model.id,
+          picker.mode,
+          state.isFreeTier,
+          state.models,
+          state.serverModelDefaults,
+          undefined,
+          state.freeTierModelId,
+        )
       return act(true, { kind: 'model-pick', model, mode: picker.mode, locked })
     }
   }

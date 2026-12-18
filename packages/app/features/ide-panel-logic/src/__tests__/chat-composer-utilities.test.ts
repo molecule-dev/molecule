@@ -1213,6 +1213,37 @@ describe('composerKeyAction', () => {
       })
     })
 
+    it('unlocks platform models strictly cheaper than the free-tier default', () => {
+      const freeDefault = model({
+        id: 'free-default',
+        freeTier: true,
+        inputPricePerMTok: 0.2,
+        outputPricePerMTok: 0.6,
+        cacheReadPricePerMTok: 0.006,
+      })
+      const cheaper = model({
+        id: 'cheaper-model',
+        inputPricePerMTok: 0.06,
+        outputPricePerMTok: 0.36,
+        cacheReadPricePerMTok: 0.003,
+      })
+      expect(
+        composerKeyAction(
+          keyEvent(),
+          keyState({
+            modelPicker: { selectedIdx: 0, text: '' },
+            visibleModels: [cheaper],
+            models: [freeDefault, cheaper],
+            isFreeTier: true,
+            freeTierModelId: freeDefault.id,
+          }),
+        ),
+      ).toEqual({
+        preventDefault: true,
+        effect: { kind: 'model-pick', model: cheaper, mode: undefined, locked: false },
+      })
+    })
+
     it('lets Enter fall through to submit when there are no rows', () => {
       expect(
         composerKeyAction(keyEvent(), keyState({ modelPicker: { selectedIdx: 0, text: '' } })),

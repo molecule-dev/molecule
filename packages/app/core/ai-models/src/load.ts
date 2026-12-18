@@ -93,6 +93,72 @@ export function pickFreeTierModel(
 }
 
 /**
+ * Representative token mix of a real agentic turn (~94% prompt-cache reads).
+ * Mirrors `AGENTIC_TOKEN_MIX` in `@molecule/api-resource-ai-models` so client
+ * cost rankings and free-tier gating match the server's policy identically.
+ */
+export const AGENTIC_TOKEN_MIX = { cacheRead: 47_000, input: 3_000, output: 800 } as const
+
+/**
+ * Representative agentic-turn blended cost for a model in a given region (USD),
+ * using off-peak base or region-override rates. Mirrors `modelBlendedCost` on
+ * the API catalog resource.
+ *
+ * @param model - Client model definition.
+ * @param region - Optional processing region code (omitted → default region).
+ * @returns Blended cost of one representative turn in USD.
+ */
+export function modelBlendedCost(model: AppModelDefinition, region?: string): number {
+  const regions = model.regions ?? ['us']
+  const effective = region && regions.includes(region) ? region : (regions[0] ?? 'us')
+  const override = model.regionPricing?.[effective]
+  const input = override?.inputPricePerMTok ?? model.inputPricePerMTok
+  const output = override?.outputPricePerMTok ?? model.outputPricePerMTok
+  const cacheRead = override
+    ? (override.cacheReadPricePerMTok ?? override.inputPricePerMTok)
+    : model.cacheReadPricePerMTok
+  return (
+    (AGENTIC_TOKEN_MIX.cacheRead * cacheRead +
+      AGENTIC_TOKEN_MIX.input * input +
+      AGENTIC_TOKEN_MIX.output * output) /
+    1_000_000
+  )
+}
+
+/**
+ * Whether a selectable platform model is eligible for free-tier users at a
+ * given processing region: either the catalog's `freeTier: true` default model
+ * itself, OR any selectable platform model whose representative agentic-turn
+ * blended cost at that region is strictly cheaper than the free-tier default
+ * model's default-region cost.
+ *
+ * Bring-your-own-key (`provider: 'custom'`) models return `false` here (callers
+ * exempt custom models separately as user-billed). Models with missing or
+ * non-positive prices fail closed (`false`).
+ *
+ * @param model - Candidate model definition.
+ * @param models - Loaded model catalog (supplies the free-tier default ceiling).
+ * @param region - Optional processing region code (omitted → model's default region).
+ * @returns `true` when free-tier users may select this platform model at that region.
+ */
+export function isFreeTierModel(
+  model: AppModelDefinition,
+  models: readonly AppModelDefinition[],
+  region?: string,
+): boolean {
+  if (model.provider === 'custom') return false
+  if (!isSelectableModel(model)) return false
+  if (model.freeTier === true) return true
+  const base = pickFreeTierModel(models)
+  if (!base) return false
+  const ceiling = modelBlendedCost(base)
+  const cost = modelBlendedCost(model, region)
+  return (
+    Number.isFinite(ceiling) && ceiling > 0 && Number.isFinite(cost) && cost > 0 && cost < ceiling
+  )
+}
+
+/**
  * Returns `true` when the model is deprecated as of `now`. A model is deprecated
  * if `deprecatedAt` is set and lexicographically `<=` the `now` date (YYYY-MM-DD
  * strings compare as dates). Models with a future `deprecatedAt` are still

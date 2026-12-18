@@ -25,6 +25,7 @@ import {
   effortModeStatusLine,
   effortOptionsForModel,
   getTestsBarVisible,
+  isModeModelLocked,
   limitRefusalFromError,
   resolveEffortArg,
   resolveModelQuery,
@@ -250,13 +251,19 @@ export function createChatSubmit(ctx: ChatContext): ChatSubmitSlice {
           // Resolve partial name to closest model
           const resolved = resolveModelQuery(query, ctx.models.AVAILABLE_MODELS)
           const name = resolved?.id ?? query
-          // Block free-tier users from selecting paid models. Custom
-          // (bring-your-own AI) models are exempt on every tier — the user pays
-          // their own provider directly.
+          // Block free-tier users from selecting paid models. Free users may
+          // pick the free-tier default, any strictly cheaper platform model,
+          // the active mode's server default, or custom (BYO) models.
           if (
-            ctx.models.isFreeTier &&
-            name !== ctx.models.FREE_TIER_MODEL &&
-            resolved?.provider !== 'custom'
+            isModeModelLocked(
+              name,
+              ctx.chat.liveModelMode,
+              ctx.models.isFreeTier,
+              ctx.models.AVAILABLE_MODELS,
+              ctx.models.serverModelDefaults,
+              undefined,
+              ctx.models.FREE_TIER_MODEL,
+            )
           ) {
             ctx.systemCards.addSystemCard(
               ctx.env.t(

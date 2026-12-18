@@ -380,3 +380,89 @@ export function modelRegionRates(
     cacheWritePricePerMTok: override.cacheWritePricePerMTok ?? override.inputPricePerMTok,
   }
 }
+
+/**
+ * Representative token mix of a real agentic turn (~94% prompt-cache reads),
+ * shared with the client model picker (`modelBlendedCost` / `modelUsageRate`)
+ * so server-side free-tier eligibility and client-side cost rankings always
+ * agree on which models are cheaper than the free-tier default.
+ */
+export const AGENTIC_TOKEN_MIX = { cacheRead: 47_000, input: 3_000, output: 800 } as const
+
+/**
+ * Representative agentic-turn blended cost for a model in a given region (USD),
+ * using off-peak base/region-override rates at `at`.
+ *
+ * @param modelDef - The model definition.
+ * @param requested - Optional processing region code (omitted → default region).
+ * @param at - Instant to resolve scheduled pricing at (defaults to now).
+ * @returns Blended cost of one representative turn in USD.
+ */
+export function modelBlendedCost(
+  modelDef: ModelDefinition,
+  requested?: string,
+  at: Date = new Date(),
+): number {
+  const rates = modelRegionRates(modelDef, requested, at)
+  return (
+    (AGENTIC_TOKEN_MIX.cacheRead * rates.cacheReadPricePerMTok +
+      AGENTIC_TOKEN_MIX.input * rates.inputPricePerMTok +
+      AGENTIC_TOKEN_MIX.output * rates.outputPricePerMTok) /
+    1_000_000
+  )
+}
+
+/**
+ * Returns the catalog's single selectable free-tier default model (`freeTier: true`),
+ * or `undefined` if none is marked.
+ *
+ * @returns The free-tier default model definition, or `undefined`.
+ */
+export function getFreeTierDefaultModel(): ModelDefinition | undefined {
+  return MODELS.find((m) => m.freeTier === true && isSelectableModel(m))
+}
+
+/**
+ * Whether a selectable platform model is eligible on the free tier at a given
+ * processing region: either the catalog's `freeTier: true` default model itself
+ * (in any of its regions) OR any selectable model whose representative
+ * agentic-turn blended cost at that region is strictly cheaper than the
+ * free-tier default model's default-region cost.
+ *
+ * @param modelDef - The candidate model definition.
+ * @param requested - Optional processing region code (omitted → default region).
+ * @param at - Instant to resolve scheduled pricing at (defaults to now).
+ * @returns `true` when free-tier users may select this model at that region.
+ */
+export function isFreeTierEligible(
+  modelDef: ModelDefinition,
+  requested?: string,
+  at: Date = new Date(),
+): boolean {
+  if (!isSelectableModel(modelDef)) return false
+  if (modelDef.freeTier === true) return true
+  const base = getFreeTierDefaultModel()
+  if (!base) return false
+  const ceiling = modelBlendedCost(base, effectiveModelRegion(base), at)
+  const cost = modelBlendedCost(modelDef, requested, at)
+  return (
+    Number.isFinite(ceiling) && ceiling > 0 && Number.isFinite(cost) && cost > 0 && cost < ceiling
+  )
+}
+
+/**
+ * Processing regions in which a model is free-tier eligible under
+ * {@link isFreeTierEligible}, preserving catalog region order (default first).
+ *
+ * @param modelDef - The candidate model definition.
+ * @param at - Instant to resolve scheduled pricing at (defaults to now).
+ * @returns Free-tier-eligible region codes (empty when paid-only in all regions).
+ */
+export function freeTierEligibleRegions(
+  modelDef: ModelDefinition,
+  at: Date = new Date(),
+): string[] {
+  if (!isSelectableModel(modelDef)) return []
+  const regions = modelDef.regions ?? ['us']
+  return regions.filter((region) => isFreeTierEligible(modelDef, region, at))
+}

@@ -5,11 +5,15 @@ import {
   effectiveLongContextPricing,
   effectiveModelRegion,
   effectivePeakPricing,
+  freeTierEligibleRegions,
   getAvailableModels,
+  getFreeTierDefaultModel,
   getModel,
   getModelsByProvider,
+  isFreeTierEligible,
   isSelectableModel,
   MODEL_IDS,
+  modelBlendedCost,
   modelRegionRates,
   priceMultiplierAt,
   resolveSelectableModelId,
@@ -1882,5 +1886,69 @@ describe('Mistral EU regional models', () => {
       cacheReadPricePerMTok: 0.033,
       cacheWritePricePerMTok: 0.165,
     })
+  })
+})
+
+describe('free-tier cost eligibility (cheaper models than free-tier default)', () => {
+  it('allows the free-tier default and every selectable model strictly cheaper than it', () => {
+    const base = getFreeTierDefaultModel()
+    expect(base?.id).toBe('deepseek-flash')
+    const ceiling = modelBlendedCost(base!, effectiveModelRegion(base!))
+
+    expect(isFreeTierEligible(base!, 'us')).toBe(true)
+    expect(isFreeTierEligible(base!, 'cn')).toBe(true)
+
+    for (const id of [
+      'qwen4-35b-a3b',
+      'gpt-6-luna',
+      'claude-haiku-5-5',
+      'mistral-5-nano',
+      'qwen3.8-flash',
+      'deepseek-v4-flash',
+    ]) {
+      const m = getModel(id)!
+      expect(m, id).toBeDefined()
+      expect(modelBlendedCost(m), id).toBeLessThan(ceiling)
+      expect(isFreeTierEligible(m), id).toBe(true)
+    }
+
+    for (const id of ['minimax-m3.1-flash', 'glm-5.3-flash', 'gpt-6.2-sol', 'claude-opus-5-5']) {
+      const m = getModel(id)!
+      expect(m, id).toBeDefined()
+      expect(modelBlendedCost(m), id).toBeGreaterThan(ceiling)
+      expect(isFreeTierEligible(m), id).toBe(false)
+      expect(freeTierEligibleRegions(m), id).toEqual([])
+    }
+  })
+
+  it('evaluates per-region cost independently and excludes disabled/superseded/equal-cost models', () => {
+    const base = getFreeTierDefaultModel()!
+    const cheapInCnOnly = {
+      ...base,
+      id: 'synthetic-regional',
+      freeTier: undefined,
+      regions: ['us', 'cn'],
+      inputPricePerMTok: 0.05,
+      outputPricePerMTok: 0.2,
+      cacheReadPricePerMTok: 0.002,
+      cacheWritePricePerMTok: 0.05,
+      regionPricing: {
+        us: { inputPricePerMTok: 1.0, outputPricePerMTok: 4.0, cacheReadPricePerMTok: 0.1 },
+      },
+    }
+    expect(isFreeTierEligible(cheapInCnOnly, 'us')).toBe(false)
+    expect(isFreeTierEligible(cheapInCnOnly, 'cn')).toBe(true)
+    expect(freeTierEligibleRegions(cheapInCnOnly)).toEqual(['cn'])
+
+    // Equal-cost non-freeTier model stays paid-only (strictly cheaper only).
+    const sameCost = { ...base, id: 'synthetic-same-cost', freeTier: undefined }
+    expect(isFreeTierEligible(sameCost, effectiveModelRegion(base))).toBe(false)
+
+    // Disabled / superseded cheap models are never eligible.
+    const cheapDisabled = { ...getModel('qwen4-35b-a3b')!, disabled: true }
+    const cheapSuperseded = { ...getModel('qwen4-35b-a3b')!, supersededBy: 'qwen4-max' }
+    expect(isFreeTierEligible(cheapDisabled)).toBe(false)
+    expect(isFreeTierEligible(cheapSuperseded)).toBe(false)
+    expect(freeTierEligibleRegions(cheapDisabled)).toEqual([])
   })
 })

@@ -157,6 +157,7 @@ import {
   getTestsBarVisible,
   initialUndoneToolCallIds,
   isModelPickerInput,
+  isModeModelLocked,
   isRegistryCommandId,
   isStaleAnonymousLimit,
   isWorkVisible,
@@ -4196,10 +4197,20 @@ function ChatInner({
           // Resolve partial name to closest model
           const resolved = resolveModelQuery(query, AVAILABLE_MODELS)
           const name = resolved?.id ?? query
-          // Block free-tier users from selecting paid models. Custom
-          // (bring-your-own AI) models are exempt on every tier — the user pays
-          // their own provider directly.
-          if (isFreeTier && name !== FREE_TIER_MODEL && resolved?.provider !== 'custom') {
+          // Block free-tier users from selecting paid models. Free users may
+          // pick the free-tier default, any strictly cheaper platform model,
+          // the active mode's server default, or custom (BYO) models.
+          if (
+            isModeModelLocked(
+              name,
+              liveModelMode,
+              isFreeTier,
+              AVAILABLE_MODELS,
+              serverModelDefaults,
+              undefined,
+              FREE_TIER_MODEL,
+            )
+          ) {
             addSystemCard(
               t(
                 'ide.chat.modelUpgradeRequired',
@@ -4459,6 +4470,7 @@ function ChatInner({
     runSavedScript,
     shareAllowed,
     AVAILABLE_MODELS,
+    serverModelDefaults,
     isFreeTier,
     FREE_TIER_MODEL,
     buildUpgradeCta,
