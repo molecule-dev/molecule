@@ -228,7 +228,12 @@ module Molecule
       # Google Gemini API provider matching @molecule/api-ai-google.
       class Google
         DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta'
-        DEFAULT_MODEL = 'gemini-helium'
+        # The default follows the PUBLISHED @molecule/api-ai-google at the version pinned in
+        # ruby/package.json, not the workspace source: the parity suite replays a model-less
+        # request against that package, so a default ahead of the pin fails molecule CI and with
+        # it the Release that would publish the new one (2026-12-18, gemini-helium). gemini-helium
+        # moves in together with that pin.
+        DEFAULT_MODEL = 'gemini-4-hydrogen'
 
         def initialize(sleeper: ->(s) { sleep(s) }, **config)
           @sleeper = sleeper

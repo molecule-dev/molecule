@@ -21,12 +21,17 @@ class AiGoogleThinkingTest < Minitest::Test
     refute config.key?(:thinkingConfig)
   end
 
-  def test_defaults_to_helium_when_no_model_is_configured
+  def test_defaults_to_the_published_bond_model_when_no_model_is_configured
     without_configured_model do
       # A custom endpoint is keyless, so no credential is needed to construct the provider.
       provider = Molecule::Providers::Ai::Google.new(sleeper: ->(_seconds) {}, baseUrl: 'https://gemini.local-proxy.test')
 
-      assert_equal 'gemini-helium', provider.instance_variable_get(:@model)
+      # The model the PUBLISHED @molecule/api-ai-google at the version pinned in ruby/package.json
+      # defaults to. Ahead of that pin, ai_chat_providers_test.rb replays a model-less request
+      # against a package still defaulting to this model and fails molecule CI, which blocks the
+      # Release that would publish the new one (2026-12-18, gemini-helium). The default moves
+      # together with the pin.
+      assert_equal 'gemini-4-hydrogen', provider.instance_variable_get(:@model)
     end
   end
 
