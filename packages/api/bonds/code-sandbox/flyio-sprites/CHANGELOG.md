@@ -1,5 +1,11 @@
 # @molecule/api-code-sandbox-flyio-sprites
 
+## 1.1.4
+
+### Patch Changes
+
+- Apply defaultIdleAction to forked Sprites 2 sandboxes and self-unlink staged spawn scripts at launch instead of executing cleanup on stream close.
+
 ## 1.1.3
 
 ### Patch Changes
