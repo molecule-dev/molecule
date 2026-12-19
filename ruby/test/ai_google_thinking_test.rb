@@ -28,10 +28,10 @@ class AiGoogleThinkingTest < Minitest::Test
 
       # The model the PUBLISHED @molecule/api-ai-google at the version pinned in ruby/package.json
       # defaults to. Ahead of that pin, ai_chat_providers_test.rb replays a model-less request
-      # against a package still defaulting to this model and fails molecule CI, which blocks the
-      # Release that would publish the new one (2026-12-18, gemini-helium). The default moves
-      # together with the pin.
-      assert_equal 'gemini-4-hydrogen', provider.instance_variable_get(:@model)
+      # against a package still defaulting to the previous model and fails molecule CI, which
+      # blocks the Release that would publish the new one (2026-12-18, gemini-helium). The
+      # default moves together with the pin: gemini-helium came in with 1.3.11.
+      assert_equal 'gemini-helium', provider.instance_variable_get(:@model)
     end
   end
 

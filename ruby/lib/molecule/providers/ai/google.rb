@@ -231,9 +231,9 @@ module Molecule
         # The default follows the PUBLISHED @molecule/api-ai-google at the version pinned in
         # ruby/package.json, not the workspace source: the parity suite replays a model-less
         # request against that package, so a default ahead of the pin fails molecule CI and with
-        # it the Release that would publish the new one (2026-12-18, gemini-helium). gemini-helium
-        # moves in together with that pin.
-        DEFAULT_MODEL = 'gemini-4-hydrogen'
+        # it the Release that would publish the new one (2026-12-18, gemini-helium). A new default
+        # moves in together with that pin, as gemini-helium did with 1.3.11.
+        DEFAULT_MODEL = 'gemini-helium'
 
         def initialize(sleeper: ->(s) { sleep(s) }, **config)
           @sleeper = sleeper

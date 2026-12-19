@@ -20,9 +20,10 @@ final readonly class Google implements ChatProvider
      * reference pins (tests/published/package.json), not the workspace source: the parity
      * suite replays a model-less request against that package, so a default ahead of the
      * pin fails molecule CI and with it the Release that would publish the new one
-     * (2026-12-18, gemini-helium). gemini-helium moves in together with that pin.
+     * (2026-12-18, gemini-helium). A new default moves in together with that pin, as
+     * gemini-helium did with 1.3.11.
      */
-    public const string DEFAULT_MODEL = 'gemini-4-hydrogen';
+    public const string DEFAULT_MODEL = 'gemini-helium';
 
     private const string FOREIGN_CALL_THOUGHT_SIGNATURE = 'skip_thought_signature_validator';
 
