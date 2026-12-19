@@ -658,10 +658,14 @@ function buildV2Sandbox(
     })
   }
 
-  const stageTempScript = async (prefix: string, script: string): Promise<string> => {
+  const stageTempScript = async (
+    prefix: string,
+    script: string,
+    opts?: { writableByDefaultUser?: boolean },
+  ): Promise<string> => {
     const tmpPath = `/tmp/.mol-${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}.sh`
     const bytes = new TextEncoder().encode(script)
-    if (bytes.byteLength <= SPRITES_FS_WRITE_MAX_BYTES) {
+    if (!opts?.writableByDefaultUser && bytes.byteLength <= SPRITES_FS_WRITE_MAX_BYTES) {
       await client.writeFile(name, tmpPath, bytes, { mkdirParents: true, mode: '0644' })
     } else {
       await writeBytesImpl(tmpPath, bytes)
@@ -778,12 +782,19 @@ function buildV2Sandbox(
         sandbox.status = 'running'
         return handle
       }
-      const tmpScript = await stageTempScript('spawn', command)
+      const tmpScript = await stageTempScript('spawn', command, { writableByDefaultUser: true })
       try {
-        const handle = await client.spawn(name, `exec /bin/sh ${shellQuote(tmpScript)}`, opts)
-        handle.onClose(() => {
-          void cleanupTempScript(tmpScript)
-        })
+        // Open the staged script on fd 3 and unlink it immediately inside the
+        // spawned shell instead of calling POST /exec on handle.onClose: on
+        // Sprites 2 an exec wakes a suspended sprite (so suspending a sprite
+        // with a live PTY would immediately resume it), and failed post-close
+        // cleanups leak /tmp/.mol-spawn-*.sh files.
+        const quoted = shellQuote(tmpScript)
+        const handle = await client.spawn(
+          name,
+          `exec 3<${quoted} && rm -f -- ${quoted} 2>/dev/null; exec /bin/sh /proc/self/fd/3`,
+          opts,
+        )
         sandbox.status = 'running'
         return handle
       } catch (error) {
@@ -1231,9 +1242,12 @@ export class SpritesSandboxProvider implements SandboxProvider {
       record = await this.forkWithRetry(holderName, name, urlAuth, labels)
 
       // Apply caller resource ceilings and idle policy onto the forked sprite.
+      // Always set `auto_idle` (falling back to `this.defaultIdleAction`) so
+      // forks never inherit a template holder's `auto_idle: 'warm'` policy,
+      // which powers off idle VMs instead of memory-suspending them.
       const v2Config: SpriteV2Config = {
         ...(config.resources ? resourcesToV2Config(config.resources) : {}),
-        ...(config.idleAction ? { auto_idle: toSpritesAutoIdle(config.idleAction) } : {}),
+        auto_idle: toSpritesAutoIdle(config.idleAction ?? this.defaultIdleAction),
         ...(this.config.idleTimeoutMs !== undefined
           ? { idle_timeout_ms: this.config.idleTimeoutMs }
           : {}),

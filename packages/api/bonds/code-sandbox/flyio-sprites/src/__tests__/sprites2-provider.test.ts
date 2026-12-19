@@ -668,9 +668,18 @@ describe('SpritesSandboxProvider (Sprites 2 native)', () => {
     expect(await provider.listTemplates!({ idPrefix: 'saas-' })).toHaveLength(1)
     expect(await provider.listTemplates!({ idPrefix: 'other-' })).toHaveLength(0)
 
-    // Fork a new sandbox from the template
+    // Fork a new sandbox from a template holder whose own `auto_idle` is `'warm'`
+    // (the real production holder policy so cold template sprites bill $0).
+    // Without explicit `idleAction`, the fork must still apply the provider's
+    // `defaultIdleAction` (`'suspend'`) instead of inheriting `'warm'`.
+    const holderName = [...server.sprites.keys()].find((k) => k.startsWith('mol-tpl-'))!
+    server.sprites.get(holderName)!.record.config = {
+      ...server.sprites.get(holderName)!.record.config,
+      auto_idle: 'warm',
+    }
     const forked = await provider.create({ projectId: 'user-1', templateId: 'saas-starter-v1' })
     expect(forked.status).toBe('running')
+    expect(server.sprites.get(forked.id)!.record.config?.auto_idle).toBe('suspend')
     expect(await forked.readFile('/workspace/seed.txt')).toBe('seeded-content')
 
     // Template now reports inUse: true and refuses removal
@@ -686,7 +695,6 @@ describe('SpritesSandboxProvider (Sprites 2 native)', () => {
     expect((await provider.getTemplate!('saas-starter-v1'))?.inUse).toBe(false)
 
     // A template holder in asynchronous `deleting` state reads as absent
-    const holderName = [...server.sprites.keys()].find((k) => k.startsWith('mol-tpl-'))!
     server.sprites.get(holderName)!.record.status = 'deleting'
     expect(await provider.getTemplate!('saas-starter-v1')).toBeNull()
     expect(await provider.listTemplates!()).toEqual([])
@@ -846,7 +854,7 @@ describe('SpritesSandboxProvider (Sprites 2 native)', () => {
     expect(spriteState.files.get(SPRITES_ACCESS_SHIM_PATH)).toBeDefined()
   })
 
-  it('stages >8 KiB spawn commands via /fs/write and removes the temp script on close', async () => {
+  it('stages >8 KiB spawn commands owned by default user, self-unlinks at start, and never calls exec on close', async () => {
     const server = createMockSpritesV2Server()
     const seenUrls: string[] = []
     const sockets: FakeWs[] = []
@@ -891,21 +899,71 @@ describe('SpritesSandboxProvider (Sprites 2 native)', () => {
     const handle = await sandbox.spawn!(largeSpawn)
     expect(seenUrls).toHaveLength(1)
     expect(seenUrls[0]).toContain('%2Ftmp%2F.mol-spawn-')
+    expect(seenUrls[0]).toContain('rm+-f+--+')
+    expect(seenUrls[0]).toContain('%2Fproc%2Fself%2Ffd%2F3')
     expect(seenUrls[0].length).toBeLessThan(2_000)
 
     const spriteState = server.sprites.get(sandbox.id)!
-    const stagedBeforeClose = [...spriteState.files.keys()].filter((p) =>
+    const stagedBeforeClose = [...spriteState.files.entries()].filter(([p]) =>
       p.startsWith('/tmp/.mol-spawn-'),
     )
     expect(stagedBeforeClose).toHaveLength(1)
+    // Must be owned by the non-root default user so the spawned shell can unlink
+    // it inside sticky /tmp without needing a root exec after close.
+    expect(stagedBeforeClose[0][1].owner).toBe('1001:1001')
 
-    // Emit server exit message → handle closes and deletes temp script.
-    sockets[0].emit('message', { data: JSON.stringify({ type: 'exit', exit_code: 0 }) })
+    // Suspend the sprite, then close the PTY stream as Sprites 2 does on suspend.
+    // Closing must NOT issue POST /exec (which would immediately wake the sprite).
+    await sandbox.hibernate!()
+    const execCountBeforeClose = server.requests.filter(
+      (r) => r.method === 'POST' && r.path === `/v1/sprites/${sandbox.id}/exec`,
+    ).length
+    sockets[0].emit('close', {})
     await new Promise((resolve) => setTimeout(resolve, 25))
-    const leakedAfterClose = [...spriteState.files.keys()].filter((p) =>
-      p.startsWith('/tmp/.mol-spawn-'),
-    )
-    expect(leakedAfterClose).toEqual([])
+    const execCountAfterClose = server.requests.filter(
+      (r) => r.method === 'POST' && r.path === `/v1/sprites/${sandbox.id}/exec`,
+    ).length
+    expect(execCountAfterClose).toBe(execCountBeforeClose)
+    expect(spriteState.record.status).toBe('suspended')
     void handle
+  })
+
+  it('cleans up the staged spawn temp script if opening the spawn WebSocket fails', async () => {
+    const server = createMockSpritesV2Server()
+    class FailingWs {
+      binaryType = 'arraybuffer'
+      private listeners = new Map<string, Array<(ev: unknown) => void>>()
+      constructor() {
+        queueMicrotask(() => this.emit('error', { message: 'connect refused' }))
+      }
+      addEventListener(type: string, cb: (ev: unknown) => void) {
+        const list = this.listeners.get(type) ?? []
+        list.push(cb)
+        this.listeners.set(type, list)
+      }
+      removeEventListener(type: string, cb: (ev: unknown) => void) {
+        const list = this.listeners.get(type) ?? []
+        this.listeners.set(
+          type,
+          list.filter((fn) => fn !== cb),
+        )
+      }
+      emit(type: string, ev: unknown) {
+        for (const fn of [...(this.listeners.get(type) ?? [])]) fn(ev)
+      }
+    }
+
+    const provider = createProvider({
+      token: 'fm2_tok',
+      baseUrl: 'https://api.sprites.test',
+      fetch: server.fetch,
+      WebSocket: FailingWs as unknown as typeof globalThis.WebSocket,
+    })
+
+    const sandbox = await provider.create({ projectId: 'spawn-fail' })
+    await expect(sandbox.spawn!(`echo ${'z'.repeat(15_000)}`)).rejects.toThrow(/connect refused/)
+    const spriteState = server.sprites.get(sandbox.id)!
+    const leaked = [...spriteState.files.keys()].filter((p) => p.startsWith('/tmp/.mol-spawn-'))
+    expect(leaked).toEqual([])
   })
 })
