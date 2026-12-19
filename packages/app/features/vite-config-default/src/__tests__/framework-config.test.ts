@@ -276,4 +276,160 @@ describe('createFrameworkViteConfig', () => {
       cwd.mockRestore()
     }
   })
+
+  it('serves a self-unregistering /sw.js in dev mode when PWA is enabled so stale preview workers cannot hijack dev', () => {
+    const config = createFrameworkViteConfig(branding, { plugins: [] })
+    const plugins = (config.plugins ?? []).flat() as Array<{
+      name?: string
+      apply?: string
+      configureServer?: (server: {
+        middlewares: {
+          use: (
+            fn: (
+              req: { url?: string; method?: string },
+              res: {
+                statusCode?: number
+                headers: Record<string, string>
+                body?: string
+                setHeader: (k: string, v: string) => void
+                end: (chunk?: string) => void
+              },
+              next: () => void,
+            ) => void,
+          ) => void
+        }
+      }) => void
+    }>
+    const cleanup = plugins.find((plugin) => plugin?.name === 'molecule:dev-sw-cleanup')
+    expect(cleanup).toBeDefined()
+    expect(cleanup?.apply).toBe('serve')
+
+    const handlers: Array<
+      (
+        req: { url?: string; method?: string },
+        res: {
+          statusCode?: number
+          headers: Record<string, string>
+          body?: string
+          setHeader: (k: string, v: string) => void
+          end: (chunk?: string) => void
+        },
+        next: () => void,
+      ) => void
+    > = []
+    cleanup?.configureServer?.({
+      middlewares: {
+        use: (fn) => handlers.push(fn),
+      },
+    })
+    expect(handlers).toHaveLength(1)
+
+    const makeRes = () => {
+      const res = {
+        statusCode: 0,
+        headers: {} as Record<string, string>,
+        body: undefined as string | undefined,
+        setHeader(k: string, v: string) {
+          res.headers[k.toLowerCase()] = v
+        },
+        end(chunk?: string) {
+          res.body = chunk
+        },
+      }
+      return res
+    }
+
+    const swRes = makeRes()
+    const swNext = vi.fn()
+    handlers[0]({ url: '/sw.js', method: 'GET' }, swRes, swNext)
+    expect(swNext).not.toHaveBeenCalled()
+    expect(swRes.statusCode).toBe(200)
+    expect(swRes.headers['content-type']).toContain('application/javascript')
+    expect(swRes.headers['cache-control']).toBe('no-store')
+    expect(swRes.body).toContain('self.registration.unregister()')
+    expect(swRes.body).toContain('caches.delete')
+
+    const otherRes = makeRes()
+    const otherNext = vi.fn()
+    handlers[0]({ url: '/login', method: 'GET' }, otherRes, otherNext)
+    expect(otherNext).toHaveBeenCalledOnce()
+
+    const disabledConfig = createFrameworkViteConfig(branding, { plugins: [], pwa: false })
+    const disabledPlugins = (disabledConfig.plugins ?? []).flat() as Array<{ name?: string }>
+    expect(
+      disabledPlugins.find((plugin) => plugin?.name === 'molecule:dev-sw-cleanup'),
+    ).toBeUndefined()
+    expect(
+      disabledPlugins.find((plugin) => plugin?.name === 'molecule:dev-manifest'),
+    ).toBeUndefined()
+  })
+
+  it('serves /manifest.webmanifest and injects the manifest link in dev mode when PWA is enabled', () => {
+    const config = createFrameworkViteConfig(branding, { plugins: [] })
+    const plugins = (config.plugins ?? []).flat() as Array<{
+      name?: string
+      apply?: string
+      transformIndexHtml?: () => Array<{ tag: string; attrs: Record<string, string> }>
+      configureServer?: (server: {
+        middlewares: {
+          use: (
+            fn: (
+              req: { url?: string; method?: string },
+              res: {
+                statusCode?: number
+                headers: Record<string, string>
+                body?: string
+                setHeader: (k: string, v: string) => void
+                end: (chunk?: string) => void
+              },
+              next: () => void,
+            ) => void,
+          ) => void
+        }
+      }) => void
+    }>
+    const manifestPlugin = plugins.find((plugin) => plugin?.name === 'molecule:dev-manifest')
+    expect(manifestPlugin).toBeDefined()
+    expect(manifestPlugin?.apply).toBe('serve')
+    expect(manifestPlugin?.transformIndexHtml?.()).toEqual([
+      { tag: 'link', attrs: { rel: 'manifest', href: '/manifest.webmanifest' }, injectTo: 'head' },
+    ])
+
+    const handlers: Array<
+      (
+        req: { url?: string; method?: string },
+        res: {
+          statusCode?: number
+          headers: Record<string, string>
+          body?: string
+          setHeader: (k: string, v: string) => void
+          end: (chunk?: string) => void
+        },
+        next: () => void,
+      ) => void
+    > = []
+    manifestPlugin?.configureServer?.({
+      middlewares: { use: (fn) => handlers.push(fn) },
+    })
+    const res = {
+      statusCode: 0,
+      headers: {} as Record<string, string>,
+      body: undefined as string | undefined,
+      setHeader(k: string, v: string) {
+        res.headers[k.toLowerCase()] = v
+      },
+      end(chunk?: string) {
+        res.body = chunk
+      },
+    }
+    const next = vi.fn()
+    handlers[0]({ url: '/manifest.webmanifest', method: 'GET' }, res, next)
+    expect(next).not.toHaveBeenCalled()
+    expect(res.statusCode).toBe(200)
+    expect(res.headers['content-type']).toContain('application/manifest+json')
+    expect(JSON.parse(res.body ?? '{}')).toMatchObject({
+      name: branding.APP_NAME,
+      display: 'standalone',
+    })
+  })
 })

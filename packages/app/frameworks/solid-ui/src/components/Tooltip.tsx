@@ -9,7 +9,6 @@ import {
   createSignal,
   createUniqueId,
   type JSX,
-  on,
   onCleanup,
   Show,
   splitProps,
@@ -27,6 +26,7 @@ import { withDisplayName } from './displayName.js'
 interface Position {
   top: number
   left: number
+  surface: HTMLDivElement | null
 }
 
 /** Arrow square size (px) before the 45° rotation that turns it into a diamond. */
@@ -142,7 +142,8 @@ export const Tooltip = withDisplayName<WithRef<TooltipProps, HTMLDivElement>>((p
   const generatedId = createUniqueId()
   const tooltipId = (): string => rest.id ?? generatedId
   const [isVisible, setIsVisible] = createSignal(false)
-  const [position, setPosition] = createSignal<Position>({ top: 0, left: 0 })
+  const [position, setPosition] = createSignal<Position>({ top: 0, left: 0, surface: null })
+  const [tooltipEl, setTooltipEl] = createSignal<HTMLDivElement | null>(null)
   // Assigned through the SolidJS ref bindings below and read by the
   // positioning/focus code; declared unassigned on purpose.
   let triggerRef: HTMLDivElement | undefined
@@ -154,10 +155,14 @@ export const Tooltip = withDisplayName<WithRef<TooltipProps, HTMLDivElement>>((p
 
   const placement = (): TooltipPlacement => local.placement || 'top'
   const delay = (): number => local.delay || 0
+  const positioned = (): boolean =>
+    isVisible() && tooltipEl() !== null && position().surface === tooltipEl()
 
   const updatePosition = (): void => {
-    if (triggerRef && tooltipRef?.isConnected)
-      setPosition(measureTooltipPosition(triggerRef, tooltipRef, placement()))
+    if (triggerRef && tooltipRef?.isConnected) {
+      const measured = measureTooltipPosition(triggerRef, tooltipRef, placement())
+      setPosition({ top: measured.top, left: measured.left, surface: tooltipRef })
+    }
   }
 
   const hide = (): void => {
@@ -168,6 +173,8 @@ export const Tooltip = withDisplayName<WithRef<TooltipProps, HTMLDivElement>>((p
     layer.release()
     if (owner && activeTooltips.get(owner) === hide) activeTooltips.delete(owner)
     owner = undefined
+    setPosition({ top: 0, left: 0, surface: null })
+    setTooltipEl(null)
     setIsVisible(false)
   }
 
@@ -301,6 +308,7 @@ export const Tooltip = withDisplayName<WithRef<TooltipProps, HTMLDivElement>>((p
               top: position().top,
               left: position().left,
               zIndex: 9999,
+              visibility: positioned() ? undefined : 'hidden',
             })}
             onMouseOver={(event) => {
               if (crossedBoundary(event.currentTarget, event)) keepVisible()
@@ -314,13 +322,14 @@ export const Tooltip = withDisplayName<WithRef<TooltipProps, HTMLDivElement>>((p
                 anywhere else, such as in an effect's dependency list, creates them too. */}
             <ResolveNode node={local.content}>
               {(content) => {
-                // Position the tooltip when it shows, and again whenever its content changes:
-                // React re-runs its layout effect on `content`, so content that expands
-                // asynchronously (a "Loading" label that resolves into a longer one) keeps the
-                // tooltip anchored above its trigger instead of staying at the height it was
-                // first measured with. A microtask (not rAF), after the box is in the DOM, so
-                // fake-timer environments place it too.
-                createEffect(on(content, () => queueMicrotask(updatePosition)))
+                // Position synchronously after the portalled box is inserted into the DOM
+                // (before paint), and again whenever its content or placement changes so
+                // asynchronously expanded content stays anchored above its trigger.
+                createEffect(() => {
+                  content()
+                  placement()
+                  updatePosition()
+                })
                 createEffect(() =>
                   layer.sync({
                     open: isVisible(),
@@ -335,6 +344,7 @@ export const Tooltip = withDisplayName<WithRef<TooltipProps, HTMLDivElement>>((p
                   <div
                     ref={(el) => {
                       tooltipRef = el
+                      setTooltipEl(el)
                       // A caller's ref reaches the box too, as React forwards it there. Solid hands a
                       // component its ref as a callback prop, kept out of the spread below.
                       if (typeof local.ref === 'function') local.ref(el)

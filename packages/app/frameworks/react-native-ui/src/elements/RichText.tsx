@@ -8,7 +8,7 @@ import { type ReactElement, type ReactNode, useEffect } from 'react'
 
 import type { RichNode } from '@molecule/app-i18n'
 import { getLogger } from '@molecule/app-logger'
-import { getClassMap, type UIClassMap } from '@molecule/app-ui'
+import { getClassMap, type KitMouseEvent, type UIClassMap } from '@molecule/app-ui'
 
 import { Box } from './Box.js'
 import { Text } from './Text.js'
@@ -19,6 +19,8 @@ export interface RichTextProps {
   nodes: readonly RichNode[]
   /** Classes on the surrounding container. */
   className?: string
+  /** Optional click handler on web (no-op on native where links use native navigation). */
+  onClick?: (event: KitMouseEvent) => void
 }
 
 /**

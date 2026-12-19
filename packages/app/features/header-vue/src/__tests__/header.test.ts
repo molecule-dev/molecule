@@ -394,9 +394,9 @@ describe('AppHeader', () => {
     expect(markup).toContain('Search')
   })
 
-  it('renders compound sub-components with children and className', () => {
+  it('renders compound sub-components with children, className, and innerClassName', () => {
     const markup = render(
-      { className: 'root-cls' },
+      { className: 'root-cls', innerClassName: 'inner-full-width' },
       {
         default: () => [
           h(AppHeaderBrand, { className: 'brand-cls', dataMolId: 'hdr-brand' }, () => 'Brand'),
@@ -406,6 +406,7 @@ describe('AppHeader', () => {
       },
     )
     expect(markup).toContain('root-cls')
+    expect(markup).toContain('inner-full-width')
     expect(markup).toContain('brand-cls')
     expect(markup).toContain('data-mol-id="hdr-brand"')
     expect(markup).toContain('Brand')

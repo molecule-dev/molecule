@@ -1,16 +1,232 @@
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 
 import { useRichTranslation, useTranslation, useVersion } from '@molecule/app-react'
-import { getClassMap } from '@molecule/app-ui'
+import { getClassMap, type ModalProps } from '@molecule/app-ui'
 import { Icon, Modal } from '@molecule/app-ui-react'
 import { Anchor, Box, Link, Pressable, RichText, Text } from '@molecule/app-ui-react/elements'
+
+/** Legal document keys supported by {@link LegalModal} and {@link AppFooter}. */
+export type LegalDocumentKey = 'privacyPolicy' | 'termsOfService'
 
 /**
  * The preloader `loadContent` takes: called immediately before the
  * privacy/terms modals open, so an app can lazy-load its legal HTML into the
  * i18n catalog. Only used when `legalMode === 'modal'`.
  */
-export type AppFooterLoadContent = (key: 'privacyPolicy' | 'termsOfService') => Promise<void> | void
+export type AppFooterLoadContent = (key: LegalDocumentKey) => Promise<void> | void
+
+/** Props for the {@link LegalModal} component. */
+export interface LegalModalProps {
+  /** Which legal document to display, or `null` when closed. */
+  document: LegalDocumentKey | null
+  /** Called when the modal is dismissed. */
+  onClose: () => void
+  /** Display name interpolated into the legal document copy (`{{appName}}`). */
+  appName: string
+  /**
+   * Optional site URL (e.g. `https://example.com`) whose `/privacy`,
+   * `/privacy-policy`, `/terms`, `/terms-of-service`, and `/terms-and-conditions`
+   * links inside the modal switch documents in-place when {@link onDocumentChange}
+   * is provided, instead of opening a new tab. Third-party hosts are never intercepted.
+   */
+  siteHref?: string
+  /**
+   * Called when an in-document cross-link (e.g. Privacy Policy link inside Terms
+   * of Service) switches to the other legal document in-place.
+   */
+  onDocumentChange?: (document: LegalDocumentKey) => void
+  /** Optional lazy preloader called before displaying the modal body. */
+  loadContent?: AppFooterLoadContent
+  /** Optional modal title overriding the default localized Privacy Policy / Terms of Service title. */
+  title?: string
+  /** Modal size. Defaults to `'lg'`. */
+  size?: ModalProps['size']
+  /** Extra classes applied to the underlying `<Modal>`. */
+  className?: string
+  /** Optional custom content rendered beneath the legal document body inside the modal. */
+  children?: ReactNode
+}
+
+/**
+ * Extracts a normalized host name (without leading `www.`) from an `http(s)` URL.
+ *
+ * @param href - Candidate URL string.
+ * @returns Lowercased hostname or `null` when invalid or non-HTTP(S).
+ */
+function normalizeHost(href: string): string | null {
+  try {
+    const url = new URL(href)
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
+    return url.hostname.replace(/^www\./i, '').toLowerCase()
+  } catch (_error) {
+    /* Non-URL strings (e.g. relative paths or malformed hrefs) return null. */
+    return null
+  }
+}
+
+/**
+ * Maps an anchor `href` inside a legal document to the corresponding modal
+ * document key when it targets a relative/hash path or the same site host.
+ *
+ * @param href - Anchor `href` attribute value.
+ * @param siteHref - Optional app website URL used to recognize same-site links.
+ * @returns Matching legal document key, or `null` for external/non-legal links.
+ */
+function resolveLegalDocumentLink(href: string, siteHref?: string): LegalDocumentKey | null {
+  const trimmed = href.trim()
+  if (!trimmed) return null
+  let targetPath: string
+  if (trimmed.startsWith('#')) {
+    targetPath = trimmed.slice(1)
+  } else if (trimmed.startsWith('/')) {
+    targetPath = trimmed.split(/[?#]/)[0] ?? ''
+  } else {
+    const linkHost = normalizeHost(trimmed)
+    const allowedHost = siteHref ? normalizeHost(siteHref) : null
+    if (!linkHost || !allowedHost || linkHost !== allowedHost) return null
+    try {
+      targetPath = new URL(trimmed).pathname
+    } catch (_error) {
+      /* Unparseable href falls through to normal browser link navigation. */
+      return null
+    }
+  }
+  const normalized = targetPath.replace(/^\/+|\/+$/g, '').toLowerCase()
+  if (normalized === 'privacy' || normalized === 'privacy-policy') return 'privacyPolicy'
+  if (
+    normalized === 'terms' ||
+    normalized === 'terms-of-service' ||
+    normalized === 'terms-and-conditions'
+  ) {
+    return 'termsOfService'
+  }
+  return null
+}
+
+/**
+ * Reusable in-place legal document modal for Privacy Policy and Terms of Service.
+ *
+ * Lazily invokes `loadContent` (when supplied) before opening, then renders
+ * `content.privacyPolicy` or `content.termsOfService` from the bonded i18n
+ * catalog via `<RichText>` with an honest `footer.legalNotConfigured` fallback.
+ * When `onDocumentChange` is provided, in-document links pointing to the app's
+ * own Privacy Policy or Terms of Service switch documents in-place instead of
+ * opening a new tab.
+ *
+ * @param props - Component props (see {@link LegalModalProps}).
+ */
+export function LegalModal({
+  document,
+  onClose,
+  appName,
+  siteHref,
+  onDocumentChange,
+  loadContent,
+  title,
+  size = 'lg',
+  className,
+  children,
+}: LegalModalProps): React.JSX.Element {
+  const cm = getClassMap()
+  const { t } = useTranslation()
+  const tRich = useRichTranslation()
+  const [loadedDoc, setLoadedDoc] = useState<LegalDocumentKey | null>(null)
+
+  useEffect(() => {
+    if (!document) {
+      setLoadedDoc(null)
+      return
+    }
+    if (!loadContent) return
+    let cancelled = false
+    Promise.resolve(loadContent(document)).finally(() => {
+      if (!cancelled) setLoadedDoc(document)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [document, loadContent])
+
+  // Keep the previously loaded document displayed while switching so the modal
+  // transitions smoothly in-place without flashing closed.
+  const displayedDoc = document === null ? null : loadContent ? loadedDoc : document
+  const isOpen = displayedDoc !== null
+  const resolvedTitle =
+    title ??
+    (displayedDoc === 'termsOfService'
+      ? t('footer.termsOfService', {}, { defaultValue: 'Terms of Service' })
+      : t('footer.privacyPolicy', {}, { defaultValue: 'Privacy Policy' }))
+
+  const legalNotConfigured = t(
+    'footer.legalNotConfigured',
+    {},
+    {
+      defaultValue: 'This content has not been configured yet. The app owner must provide it.',
+    },
+  )
+
+  const contentKey =
+    displayedDoc === 'termsOfService' ? 'content.termsOfService' : 'content.privacyPolicy'
+  const nodes = isOpen ? tRich(contentKey, { appName }, { defaultValue: '' }) : []
+  // A whitespace entity such as &nbsp; still counts as configured catalog content.
+  const hasContent =
+    nodes.some((node) => node.kind !== 'text' || node.text.trim()) ||
+    (nodes.length > 0 && t(contentKey, { appName }, { defaultValue: '' }).trim())
+
+  const [dialogEl, setDialogEl] = useState<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (
+      !isOpen ||
+      !onDocumentChange ||
+      !dialogEl ||
+      typeof dialogEl.addEventListener !== 'function'
+    )
+      return
+    const handleBodyClick = (rawEvent: Event): void => {
+      const event = rawEvent as MouseEvent
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+        return
+      }
+      const target = event.target as { closest?: (selector: string) => unknown } | null
+      const anchor = target?.closest?.('a[href]') as {
+        getAttribute?: (name: string) => string | null
+      } | null
+      const href = anchor?.getAttribute?.('href')
+      if (!href) return
+      const nextDoc = resolveLegalDocumentLink(href, siteHref)
+      if (!nextDoc) return
+      event.preventDefault()
+      dialogEl.scrollTop = 0
+      for (const el of dialogEl.querySelectorAll('*')) {
+        if (el.scrollTop > 0) el.scrollTop = 0
+      }
+      onDocumentChange(nextDoc)
+    }
+    dialogEl.addEventListener('click', handleBodyClick)
+    return () => dialogEl.removeEventListener('click', handleBodyClick)
+  }, [dialogEl, isOpen, onDocumentChange, siteHref])
+
+  return (
+    <Modal
+      ref={setDialogEl}
+      open={isOpen}
+      onClose={onClose}
+      title={resolvedTitle}
+      size={size}
+      className={className}
+    >
+      {hasContent ? (
+        <RichText className={cm.prose} nodes={nodes} />
+      ) : (
+        <Text as="p" className={cm.prose}>
+          {legalNotConfigured}
+        </Text>
+      )}
+      {children}
+    </Modal>
+  )
+}
 
 /** Visual presentation variant for {@link AppFooter}. */
 export type AppFooterVariant = 'bar' | 'inline'
@@ -102,10 +318,8 @@ export function AppFooter({
 }: AppFooterProps): React.JSX.Element {
   const cm = getClassMap()
   const { t, locale, setLocale, locales } = useTranslation()
-  const tRich = useRichTranslation()
   const { state: versionState } = useVersion()
-  const [privacyOpen, setPrivacyOpen] = useState(false)
-  const [termsOpen, setTermsOpen] = useState(false)
+  const [legalDoc, setLegalDoc] = useState<LegalDocumentKey | null>(null)
   const [languageOpen, setLanguageOpen] = useState(false)
 
   const resolvedVersion =
@@ -132,37 +346,12 @@ export function AppFooter({
 
   const aboutLabel = t('footer.about', { appName }, { defaultValue: 'About {{appName}}' })
 
-  const legalNotConfigured = t(
-    'footer.legalNotConfigured',
-    {},
-    {
-      defaultValue: 'This content has not been configured yet. The app owner must provide it.',
-    },
-  )
-
-  const renderLegal = (key: string): React.JSX.Element => {
-    const nodes = tRich(key, { appName }, { defaultValue: '' })
-    // A whitespace entity such as &nbsp; still counts as configured catalog content.
-    const hasContent =
-      nodes.some((node) => node.kind !== 'text' || node.text.trim()) ||
-      (nodes.length > 0 && t(key, { appName }, { defaultValue: '' }).trim())
-    return hasContent ? (
-      <RichText className={cm.prose} nodes={nodes} />
-    ) : (
-      <Text as="p" className={cm.prose}>
-        {legalNotConfigured}
-      </Text>
-    )
+  const openPrivacy = (): void => {
+    setLegalDoc('privacyPolicy')
   }
 
-  const openPrivacy = async (): Promise<void> => {
-    if (loadContent) await loadContent('privacyPolicy')
-    setPrivacyOpen(true)
-  }
-
-  const openTerms = async (): Promise<void> => {
-    if (loadContent) await loadContent('termsOfService')
-    setTermsOpen(true)
+  const openTerms = (): void => {
+    setLegalDoc('termsOfService')
   }
 
   return (
@@ -247,24 +436,14 @@ export function AppFooter({
         {children}
       </Box>
       {legalMode === 'modal' && (
-        <>
-          <Modal
-            open={privacyOpen}
-            onClose={() => setPrivacyOpen(false)}
-            title={t('footer.privacyPolicy', {}, { defaultValue: 'Privacy Policy' })}
-            size="lg"
-          >
-            {renderLegal('content.privacyPolicy')}
-          </Modal>
-          <Modal
-            open={termsOpen}
-            onClose={() => setTermsOpen(false)}
-            title={t('footer.termsOfService', {}, { defaultValue: 'Terms of Service' })}
-            size="lg"
-          >
-            {renderLegal('content.termsOfService')}
-          </Modal>
-        </>
+        <LegalModal
+          document={legalDoc}
+          onDocumentChange={setLegalDoc}
+          onClose={() => setLegalDoc(null)}
+          appName={appName}
+          siteHref={aboutHref}
+          loadContent={loadContent}
+        />
       )}
       {languageVisible && (
         <Modal

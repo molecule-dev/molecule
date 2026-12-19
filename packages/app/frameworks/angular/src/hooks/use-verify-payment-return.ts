@@ -10,6 +10,7 @@ import { computed, DestroyRef, effect, inject, type Signal, signal } from '@angu
 import type { UserProfile } from '@molecule/app-auth'
 import { getLogger } from '@molecule/app-logger'
 
+import { ROUTER } from '../tokens.js'
 import { useAuth } from './use-auth.js'
 import { useHttpClient } from './use-http.js'
 
@@ -131,9 +132,11 @@ export function useVerifyPaymentReturn(
 
   const http = useHttpClient()
   const { state, refresh } = useAuth<UserProfile>()
+  const router = inject(ROUTER, { optional: true })
   const destroyRef = inject(DestroyRef)
 
-  const search = typeof window === 'undefined' ? '' : window.location.search
+  const routerSearch = router?.getLocation().search ?? ''
+  const search = routerSearch || (typeof window === 'undefined' ? '' : window.location.search)
   const params = new URLSearchParams(search)
   const transactionId =
     TRANSACTION_ID_PARAMS.map((name) => params.get(name)).find((value) => !!value) ?? null
@@ -185,14 +188,35 @@ export function useVerifyPaymentReturn(
       status.set('verified')
       onVerified?.()
 
-      if (cleanUrl && typeof window !== 'undefined' && window.history?.replaceState) {
-        const url = new URL(window.location.href)
-        for (const name of TRANSACTION_ID_PARAMS) url.searchParams.delete(name)
-        url.searchParams.delete('provider')
-        window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`)
-        // React re-reads the address bar when it re-renders for the `verified`
+      if (cleanUrl) {
+        if (router) {
+          const current = router.getLocation()
+          if (current.search) {
+            const cleaned = new URLSearchParams(current.search)
+            for (const name of TRANSACTION_ID_PARAMS) cleaned.delete(name)
+            cleaned.delete('provider')
+            const nextSearch = cleaned.toString()
+            const nextPath = `${current.pathname}${nextSearch ? `?${nextSearch}` : ''}${current.hash}`
+            if (nextPath !== `${current.pathname}${current.search}${current.hash}`) {
+              router.navigate(nextPath, { replace: true })
+            }
+          }
+        }
+        if (
+          typeof window !== 'undefined' &&
+          window.history?.replaceState &&
+          window.location.search
+        ) {
+          const url = new URL(window.location.href)
+          for (const name of TRANSACTION_ID_PARAMS) url.searchParams.delete(name)
+          url.searchParams.delete('provider')
+          window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`)
+        }
+        // React re-reads the router/address bar when it re-renders for the `verified`
         // status, so the cleaned URL's missing parameters are what it reports.
-        const cleaned = typeof window === 'undefined' ? '' : window.location.search
+        const cleanedRouterSearch = router?.getLocation().search ?? ''
+        const cleaned =
+          cleanedRouterSearch || (typeof window === 'undefined' ? '' : window.location.search)
         const cleanedParams = new URLSearchParams(cleaned)
         const cleanedId =
           TRANSACTION_ID_PARAMS.map((name) => cleanedParams.get(name)).find((value) => !!value) ??

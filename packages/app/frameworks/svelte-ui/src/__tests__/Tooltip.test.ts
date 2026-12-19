@@ -274,6 +274,7 @@ describe('tooltip hover interactions', () => {
       ;(document.querySelector('[data-action="expand"]') as HTMLButtonElement).click()
     })
     expect(screen.getByRole('tooltip').parentElement?.style.top).toBe('172px')
+    expect(screen.getByRole('tooltip').parentElement?.style.visibility).toBe('')
     vi.restoreAllMocks()
   })
 })

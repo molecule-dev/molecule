@@ -179,7 +179,7 @@ export function LogOutDeleteSection(props: LogOutDeleteSectionProps = {}): JSX.E
     <Show when={Boolean(user())}>
       <section class={cm.cn(cm.stack(3), props.className)} data-mol-id={props.dataMolId}>
         <Button
-          color="error"
+          color="primary"
           fullWidth
           onClick={() => void handleLogout()}
           {...molIdProps('user-menu-logout')}
@@ -188,7 +188,7 @@ export function LogOutDeleteSection(props: LogOutDeleteSectionProps = {}): JSX.E
         </Button>
         <Show when={showDelete()}>
           <Button
-            variant="ghost"
+            color="error"
             fullWidth
             onClick={() => setShowModal(true)}
             {...molIdProps('user-menu-delete-account')}

@@ -25,6 +25,7 @@ import {
   getProvider as getLoggerProvider,
   setProvider as setLoggerProvider,
 } from '@molecule/app-logger'
+import type { Router } from '@molecule/app-routing'
 
 import { setMoleculeContext } from '../../context.js'
 import type { MoleculeConfig } from '../../types.js'
@@ -421,6 +422,28 @@ describe('useVerifyPaymentReturn', () => {
 
     expect(get(result.status)).toBe('idle')
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('reads query params from RouterContext and cleans the router location (MemoryRouter support)', async () => {
+    setSearch('')
+    const { client } = makeAuthClient()
+    let loc = { pathname: '/plan-updated', search: '?session_id=cs_mem_1', hash: '' }
+    const navigate = vi.fn((next: string) => {
+      const url = new URL(next, 'http://localhost')
+      loc = { pathname: url.pathname, search: url.search, hash: url.hash }
+    })
+    const router = { getLocation: () => loc, navigate } as unknown as Router
+
+    const { result } = renderHook({ auth: client, http: makeHttpClient(), router }, () =>
+      useVerifyPaymentReturn({ provider: 'stripe' }),
+    )
+
+    await vi.waitFor(() => expect(get(result.status)).toBe('verified'))
+    expect(requestAt()).toEqual({
+      url: '/users/user_1/verify-payment/stripe',
+      body: JSON.stringify({ subscriptionId: 'cs_mem_1' }),
+    })
+    expect(navigate).toHaveBeenCalledWith('/plan-updated', { replace: true })
   })
 })
 

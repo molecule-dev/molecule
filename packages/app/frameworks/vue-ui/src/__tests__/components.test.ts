@@ -5675,7 +5675,7 @@ describe('UserMenu component', () => {
     expect(props.side.default).toBe('right')
   })
 
-  it('should render a ghost small Button trigger with the translated aria-label', async () => {
+  it('should render a ghost icon Button trigger with the translated aria-label', async () => {
     const { UserMenu } = await import('../components/UserMenu.js')
     const { Button } = await import('../components/Button.js')
     const renderFn = (UserMenu.setup as (...args: unknown[]) => (...args: unknown[]) => unknown)(
@@ -5690,7 +5690,7 @@ describe('UserMenu component', () => {
     expect(trigger[1]).toEqual(
       expect.objectContaining({
         variant: 'ghost',
-        size: 'sm',
+        size: 'icon',
         'aria-label': 'Open user menu',
         'data-mol-id': 'user-menu',
         className: 'min-height-10 min-width-10',

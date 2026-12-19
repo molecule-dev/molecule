@@ -52,6 +52,23 @@ export interface UserMenuProps {
    */
   onClick?: (event: MouseEvent) => void
   /**
+   * Controlled open state for the drawer. When provided, the parent owns
+   * whether the drawer is open and receives toggle/dismiss notifications
+   * via {@link onOpenChange}. Omit to let `UserMenu` manage open state
+   * internally (including auto-closing on route changes).
+   */
+  open?: boolean
+  /**
+   * Initial open state when uncontrolled. Defaults to `false`.
+   */
+  defaultOpen?: boolean
+  /**
+   * Called whenever the user opens or dismisses the drawer (trigger click,
+   * backdrop/escape close, or `usePanelClose()`). Works in both controlled
+   * and uncontrolled modes.
+   */
+  onOpenChange?: (open: boolean) => void
+  /**
    * Which side of the viewport the panel opens from. Defaults to `'right'`.
    */
   side?: 'left' | 'right'
@@ -78,20 +95,33 @@ export const UserMenu: Component<UserMenuProps> = (props) => {
     'className',
     'disabled',
     'onClick',
+    'open',
+    'defaultOpen',
+    'onOpenChange',
     'side',
   ])
 
   const cm = getClassMap()
   const { t } = useTranslation()
   const location = useLocation()
-  const [open, setOpen] = createSignal(false)
+  const [uncontrolledOpen, setUncontrolledOpen] = createSignal(local.defaultOpen ?? false)
+  const isControlled = (): boolean => local.open !== undefined
+  const open = (): boolean => (isControlled() ? Boolean(local.open) : uncontrolledOpen())
+  const setOpen = (next: boolean): void => {
+    if (!isControlled()) setUncontrolledOpen(next)
+    local.onOpenChange?.(next)
+  }
 
-  // Close the drawer whenever the route changes (in-app navigation and
-  // browser back/forward both update the location).
+  // Close an uncontrolled drawer whenever the route changes (in-app navigation
+  // and browser back/forward both update the location). Controlled hosts own
+  // `open` explicitly (e.g. a `/settings` route that opens the drawer).
   createEffect(
     on(
       () => [location().pathname, location().search] as const,
-      () => setOpen(false),
+      () => {
+        if (!isControlled()) setUncontrolledOpen(false)
+      },
+      { defer: true },
     ),
   )
 
@@ -99,7 +129,7 @@ export const UserMenu: Component<UserMenuProps> = (props) => {
     <>
       <Button
         variant="ghost"
-        size="sm"
+        size="icon"
         onClick={local.onClick ?? (() => setOpen(true))}
         aria-label={t(
           local.ariaLabelKey ?? 'userMenu.open',

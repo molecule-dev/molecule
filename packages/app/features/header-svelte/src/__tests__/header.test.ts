@@ -192,10 +192,16 @@ describe('AppHeader', () => {
   })
 
   it('sets data-mol-id and forwards className', async () => {
-    await render({ appName: 'Acme', dataMolId: 'hdr-x', className: 'hdr-cls' })
+    await render({
+      appName: 'Acme',
+      dataMolId: 'hdr-x',
+      className: 'hdr-cls',
+      innerClassName: 'inner-full-width',
+    })
     const header = document.body.querySelector('header')
     expect(header?.getAttribute('data-mol-id')).toBe('hdr-x')
     expect(header?.getAttribute('class')).toContain('hdr-cls')
+    expect(header?.firstElementChild?.getAttribute('class')).toContain('inner-full-width')
   })
 
   it('accepts conditional navigation link spreads with undefined entries', async () => {
@@ -237,7 +243,11 @@ describe('AppHeader', () => {
     expect(document.body.innerHTML).toContain('Search')
   })
 
-  it('renders compound sub-components with children and className', () => {
+  it('renders compound sub-components with children, className, and innerClassName', async () => {
+    await render({ innerClassName: 'inner-compound-cls' })
+    expect(
+      document.body.querySelector('header')?.firstElementChild?.getAttribute('class'),
+    ).toContain('inner-compound-cls')
     const mountSub = <T extends typeof AppHeaderBrand>(
       component: T,
       props: ComponentProps<T>,

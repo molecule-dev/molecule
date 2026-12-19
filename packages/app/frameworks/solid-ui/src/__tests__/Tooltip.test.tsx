@@ -259,8 +259,61 @@ describe('tooltip hover interactions', () => {
     pointerEnter(button('Context'))
     await Promise.resolve()
     expect(getTooltip().parentElement?.style.top).toBe('272px')
+    expect(getTooltip().parentElement?.style.visibility).toBe('')
     setContent('Loaded context and allowance details')
     await Promise.resolve()
     expect(getTooltip().parentElement?.style.top).toBe('172px')
+  })
+
+  it('hides the tooltip wrapper until measured synchronously on open', () => {
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(800)
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1000)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      top: 300,
+      left: 300,
+      width: 100,
+      height: 30,
+      bottom: 330,
+      right: 400,
+      x: 300,
+      y: 300,
+      toJSON: () => ({}),
+    })
+    mount(() => (
+      <Tooltip content="Helpful tip">
+        <button type="button">Context</button>
+      </Tooltip>
+    ))
+    const seenAtInsert: string[] = []
+    const recordNode = (child: Node): void => {
+      if (child instanceof HTMLElement && child.querySelector('[role="tooltip"]')) {
+        seenAtInsert.push(child.style.visibility)
+      }
+    }
+    const origAppend = Node.prototype.appendChild
+    const origInsertBefore = Node.prototype.insertBefore
+    const appendSpy = vi.spyOn(Node.prototype, 'appendChild').mockImplementation(function (
+      this: Node,
+      child: Node,
+    ) {
+      recordNode(child)
+      return origAppend.call(this, child)
+    })
+    const insertSpy = vi.spyOn(Node.prototype, 'insertBefore').mockImplementation(function <
+      T extends Node,
+    >(this: Node, child: T, ref: Node | null): T {
+      recordNode(child)
+      return origInsertBefore.call(this, child, ref) as T
+    })
+    try {
+      pointerEnter(button('Context'))
+    } finally {
+      appendSpy.mockRestore()
+      insertSpy.mockRestore()
+    }
+    expect(seenAtInsert).toEqual(['hidden'])
+    const wrapper = getTooltip().parentElement!
+    expect(wrapper.style.visibility).toBe('')
+    expect(wrapper.style.top).toBe('262px')
   })
 })

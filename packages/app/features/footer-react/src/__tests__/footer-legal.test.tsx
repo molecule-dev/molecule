@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render } from '@testing-library/react'
-import type { ReactNode } from 'react'
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import type { ReactNode, Ref } from 'react'
 import { createElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -63,8 +63,15 @@ vi.mock('@molecule/app-ui-react', async (importOriginal) => ({
   Icon: ({ name }: { name?: string }) => createElement('span', { 'data-icon': name }),
   // Render children only when open, like the real Modal — so a closed modal has
   // no body and an opened one exposes exactly what the footer put inside it.
-  Modal: ({ open, children }: { open: boolean; children?: ReactNode }) =>
-    open ? createElement('div', { 'data-modal': '' }, children) : null,
+  Modal: ({
+    open,
+    children,
+    ref,
+  }: {
+    open: boolean
+    children?: ReactNode
+    ref?: Ref<HTMLDivElement>
+  }) => (open ? createElement('div', { 'data-modal': '', ref }, children) : null),
 }))
 
 vi.mock('@molecule/app-react/link', async (importOriginal) => ({
@@ -73,7 +80,7 @@ vi.mock('@molecule/app-react/link', async (importOriginal) => ({
     createElement('a', { href: to, 'data-link': '' }, children),
 }))
 
-const { AppFooter } = await import('../AppFooter.js')
+const { AppFooter, LegalModal } = await import('../AppFooter.js')
 
 afterEach(() => {
   cleanup()
@@ -147,5 +154,79 @@ describe('AppFooter legal modals — app-registered content renders as HTML', ()
     expect(modal.firstElementChild?.tagName).toBe('DIV')
     expect(modal.firstElementChild?.innerHTML).toContain('These terms govern Acme.')
     expect(modal.textContent).not.toContain('has not been configured yet')
+  })
+})
+
+describe('LegalModal standalone usage', () => {
+  it('awaits loadContent before opening and renders composed children', async () => {
+    const loadContent = vi.fn(async (key: 'privacyPolicy' | 'termsOfService') => {
+      catalog[`content.${key}`] = '<p>Terms for {{appName}}.</p>'
+    })
+    const { container } = render(
+      createElement(
+        LegalModal,
+        {
+          document: 'termsOfService',
+          onClose: () => {},
+          appName: 'Acme',
+          loadContent,
+        },
+        createElement('span', { 'data-extra': 'yes' }, 'Extra note'),
+      ),
+    )
+    expect(loadContent).toHaveBeenCalledWith('termsOfService')
+    await waitFor(() => {
+      expect(container.querySelector('[data-modal]')).not.toBeNull()
+    })
+    const modal = container.querySelector<HTMLElement>('[data-modal]')!
+    expect(modal.textContent).toContain('Terms for Acme.')
+    expect(modal.querySelector('[data-extra="yes"]')?.textContent).toBe('Extra note')
+  })
+
+  it('switches documents in-place for same-site legal cross-links without hijacking third-party links', () => {
+    catalog['content.privacyPolicy'] =
+      '<p>See <a href="https://acme.example/terms-of-service/" target="_blank">Terms &amp; Conditions</a> and <a href="https://thirdparty.example/privacy" target="_blank">Third Party</a>.</p>'
+    catalog['content.termsOfService'] =
+      '<p>Read our <a href="https://www.acme.example/privacy-policy/" target="_blank">Privacy Policy</a>.</p>'
+
+    const onDocumentChange = vi.fn()
+    const { container, rerender } = render(
+      createElement(LegalModal, {
+        document: 'privacyPolicy',
+        onDocumentChange,
+        onClose: () => {},
+        appName: 'Acme',
+        siteHref: 'https://acme.example',
+      }),
+    )
+
+    const termsLink = container.querySelector<HTMLAnchorElement>('a[href*="terms-of-service"]')!
+    const termsEvent = new MouseEvent('click', { bubbles: true, cancelable: true })
+    termsLink.dispatchEvent(termsEvent)
+    expect(termsEvent.defaultPrevented).toBe(true)
+    expect(onDocumentChange).toHaveBeenCalledWith('termsOfService')
+
+    const thirdPartyLink = container.querySelector<HTMLAnchorElement>(
+      'a[href="https://thirdparty.example/privacy"]',
+    )!
+    const thirdPartyEvent = new MouseEvent('click', { bubbles: true, cancelable: true })
+    thirdPartyLink.dispatchEvent(thirdPartyEvent)
+    expect(thirdPartyEvent.defaultPrevented).toBe(false)
+    expect(onDocumentChange).toHaveBeenCalledTimes(1)
+
+    rerender(
+      createElement(LegalModal, {
+        document: 'termsOfService',
+        onDocumentChange,
+        onClose: () => {},
+        appName: 'Acme',
+        siteHref: 'https://acme.example',
+      }),
+    )
+    const privacyLink = container.querySelector<HTMLAnchorElement>('a[href*="privacy-policy"]')!
+    const privacyEvent = new MouseEvent('click', { bubbles: true, cancelable: true })
+    privacyLink.dispatchEvent(privacyEvent)
+    expect(privacyEvent.defaultPrevented).toBe(true)
+    expect(onDocumentChange).toHaveBeenLastCalledWith('privacyPolicy')
   })
 })

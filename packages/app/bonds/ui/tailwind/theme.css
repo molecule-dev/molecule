@@ -531,19 +531,19 @@
 }
 
 @utility fade-in-* {
-  --mol-enter-opacity: calc(--value(integer) * 1%);
+  --mol-enter-opacity: calc(--value(integer) / 100);
 }
 
 @utility fade-out-* {
-  --mol-exit-opacity: calc(--value(integer) * 1%);
+  --mol-exit-opacity: calc(--value(integer) / 100);
 }
 
 @utility zoom-in-* {
-  --mol-enter-scale: calc(--value(integer) * 1%);
+  --mol-enter-scale: calc(--value(integer) / 100);
 }
 
 @utility zoom-out-* {
-  --mol-exit-scale: calc(--value(integer) * 1%);
+  --mol-exit-scale: calc(--value(integer) / 100);
 }
 
 @utility slide-in-from-top-full {

@@ -5,11 +5,12 @@
  * @module
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 
 import type { UserProfile } from '@molecule/app-auth'
 import { getLogger } from '@molecule/app-logger'
 
+import { RouterContext } from '../contexts.js'
 import { useStableCallback } from '../render/useStableCallback.js'
 import { useAuth } from './useAuth.js'
 import { useHttpClient } from './useHttp.js'
@@ -124,8 +125,10 @@ export function useVerifyPaymentReturn(
 
   const http = useHttpClient()
   const { state, refresh } = useAuth<UserProfile>()
+  const router = useContext(RouterContext)
 
-  const search = typeof window === 'undefined' ? '' : window.location.search
+  const routerSearch = router?.getLocation().search ?? ''
+  const search = routerSearch || (typeof window === 'undefined' ? '' : window.location.search)
   const params = new URLSearchParams(search)
   const transactionId =
     TRANSACTION_ID_PARAMS.map((name) => params.get(name)).find((value) => !!value) ?? null
@@ -184,11 +187,30 @@ export function useVerifyPaymentReturn(
       setStatus('verified')
       notifyVerified()
 
-      if (cleanUrl && typeof window !== 'undefined' && window.history?.replaceState) {
-        const url = new URL(window.location.href)
-        for (const name of TRANSACTION_ID_PARAMS) url.searchParams.delete(name)
-        url.searchParams.delete('provider')
-        window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`)
+      if (cleanUrl) {
+        if (router) {
+          const current = router.getLocation()
+          if (current.search) {
+            const cleaned = new URLSearchParams(current.search)
+            for (const name of TRANSACTION_ID_PARAMS) cleaned.delete(name)
+            cleaned.delete('provider')
+            const nextSearch = cleaned.toString()
+            const nextPath = `${current.pathname}${nextSearch ? `?${nextSearch}` : ''}${current.hash}`
+            if (nextPath !== `${current.pathname}${current.search}${current.hash}`) {
+              router.navigate(nextPath, { replace: true })
+            }
+          }
+        }
+        if (
+          typeof window !== 'undefined' &&
+          window.history?.replaceState &&
+          window.location.search
+        ) {
+          const url = new URL(window.location.href)
+          for (const name of TRANSACTION_ID_PARAMS) url.searchParams.delete(name)
+          url.searchParams.delete('provider')
+          window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`)
+        }
       }
     } catch (caught) {
       const failure = caught instanceof Error ? caught : new Error(String(caught))
@@ -203,7 +225,17 @@ export function useVerifyPaymentReturn(
       setError(failure)
       notifyError(failure)
     }
-  }, [cleanUrl, http, notifyError, notifyVerified, provider, refresh, transactionId, userId])
+  }, [
+    cleanUrl,
+    http,
+    notifyError,
+    notifyVerified,
+    provider,
+    refresh,
+    router,
+    transactionId,
+    userId,
+  ])
 
   useEffect(() => {
     if (!isReturn || !transactionId) return

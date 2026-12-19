@@ -8,8 +8,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthClient, AuthState } from '@molecule/app-auth'
 import type { HttpClient } from '@molecule/app-http'
 import { type LoggerProvider, setProvider as setLoggerProvider } from '@molecule/app-logger'
+import type { Router } from '@molecule/app-routing'
 
-import { AuthContext, HttpContext } from '../../contexts.js'
+import { AuthContext, HttpContext, RouterContext } from '../../contexts.js'
 import { useVerifyPaymentReturn } from '../useVerifyPaymentReturn.js'
 
 type User = { id: string; email: string }
@@ -255,6 +256,32 @@ describe('useVerifyPaymentReturn', () => {
 
     expect(result.current.status).toBe('idle')
     expect(post).not.toHaveBeenCalled()
+  })
+
+  it('reads query params from RouterContext and cleans the router location (MemoryRouter support)', async () => {
+    setSearch('')
+    const post = vi.fn().mockResolvedValue({ data: {}, status: 200, statusText: 'OK', headers: {} })
+    const { client } = makeAuthClient()
+    let loc = { pathname: '/plan-updated', search: '?session_id=cs_mem_1', hash: '' }
+    const navigate = vi.fn((next: string) => {
+      const url = new URL(next, 'http://localhost')
+      loc = { pathname: url.pathname, search: url.search, hash: url.hash }
+    })
+    const router = { getLocation: () => loc, navigate } as unknown as Router
+
+    const { result } = renderHook(() => useVerifyPaymentReturn({ provider: 'stripe' }), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <RouterContext.Provider value={router}>
+          {wrapper(client, makeHttpClient(post))({ children })}
+        </RouterContext.Provider>
+      ),
+    })
+
+    await waitFor(() => expect(result.current.status).toBe('verified'))
+    expect(post).toHaveBeenCalledWith('/users/user_1/verify-payment/stripe', {
+      subscriptionId: 'cs_mem_1',
+    })
+    expect(navigate).toHaveBeenCalledWith('/plan-updated', { replace: true })
   })
 })
 

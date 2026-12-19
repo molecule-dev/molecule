@@ -82,9 +82,9 @@ vi.mock('@molecule/app-ui-angular', async (importOriginal) => {
       changeDetection: ChangeDetectionStrategy.Eager,
       selector: 'mol-modal',
       standalone: true,
-      inputs: ['open', 'title', 'size'],
+      inputs: ['open', 'title', 'size', 'className'],
       outputs: ['close'],
-      template: `@if (open) {<div data-modal=""><ng-content></ng-content></div>}`,
+      template: `@if (open) {<div role="dialog" data-modal=""><ng-content></ng-content></div>}`,
     })(
       class MockModal {
         /** Whether the dialog is open. */
@@ -93,6 +93,8 @@ vi.mock('@molecule/app-ui-angular', async (importOriginal) => {
         title?: string
         /** Dialog width preset. */
         size?: string
+        /** Extra dialog classes. */
+        className?: string
         /** Fires when the dialog asks to close. */
         readonly close = new EventEmitter<unknown>()
       },
@@ -126,7 +128,7 @@ vi.mock('@molecule/app-angular', async (importOriginal) => {
   }
 })
 
-const { AppFooter } = await import('../index.js')
+const { AppFooter, LegalModal } = await import('../index.js')
 const { provideRouter } = await import('@molecule/app-angular')
 
 /** The host template for one AppFooter render: every React prop is bound. */
@@ -141,10 +143,12 @@ const footerTemplate = `<mol-app-footer
   [dataMolId]="p['dataMolId']"
 ></mol-app-footer>`
 
-/** A mounted spec host: its DOM and a teardown. */
+/** A mounted spec host: its DOM, a props updater, and a teardown. */
 interface Mounted {
   /** The host element whose children the component template produced. */
   readonly host: HTMLElement
+  /** Merges props and runs change detection. */
+  setProps(next: Record<string, unknown>): Promise<void>
   /** Runs change detection to settle a click's updates. */
   flush(): Promise<void>
   /** Destroys the app and removes the host. */
@@ -193,6 +197,13 @@ async function mount(
   appRef.tick()
   return {
     host,
+    setProps: async (next: Record<string, unknown>) => {
+      ref.instance.p = { ...ref.instance.p, ...next }
+      ref.changeDetectorRef.markForCheck()
+      appRef.tick()
+      await Promise.resolve()
+      appRef.tick()
+    },
     flush: async () => {
       appRef.tick()
       await Promise.resolve()
@@ -291,5 +302,87 @@ describe('AppFooter legal modals — app-registered content renders as HTML', ()
     expect(modal.firstElementChild?.tagName).toBe('DIV')
     expect(modal.firstElementChild?.innerHTML).toContain('These terms govern Acme.')
     expect(modal.textContent).not.toContain('has not been configured yet')
+  })
+})
+
+describe('LegalModal standalone usage', () => {
+  it('awaits loadContent before opening and renders composed children', async () => {
+    const loadContent = vi.fn(async (key: 'privacyPolicy' | 'termsOfService') => {
+      catalog[`content.${key}`] = '<p>Terms for {{appName}}.</p>'
+    })
+    const m = await mount(
+      `<mol-legal-modal
+        [document]="p['document']"
+        [appName]="p['appName']"
+        [loadContent]="p['loadContent']"
+        (close)="p['onClose']()"
+      ><span data-extra="yes">Extra note</span></mol-legal-modal>`,
+      LegalModal as Type<unknown>,
+      {
+        document: 'termsOfService',
+        appName: 'Acme',
+        loadContent,
+        onClose: vi.fn(),
+      },
+    )
+    mounted.push(m)
+    expect(loadContent).toHaveBeenCalledWith('termsOfService')
+    await m.flush()
+    const modal = m.host.querySelector<HTMLElement>('[data-modal]')
+    expect(modal).not.toBeNull()
+    expect(modal?.textContent).toContain('Terms for Acme.')
+    expect(modal?.querySelector('[data-extra="yes"]')?.textContent).toBe('Extra note')
+  })
+
+  it('switches documents in-place for same-site legal cross-links without hijacking third-party links', async () => {
+    catalog['content.privacyPolicy'] =
+      '<p>See <a href="https://acme.example/terms-of-service/" target="_blank">Terms &amp; Conditions</a> and <a href="https://thirdparty.example/privacy" target="_blank">Third Party</a>.</p>'
+    catalog['content.termsOfService'] =
+      '<p>Read our <a href="https://www.acme.example/privacy-policy/" target="_blank">Privacy Policy</a>.</p>'
+
+    const onDocumentChange = vi.fn()
+    const m = await mount(
+      `<mol-legal-modal
+        [document]="p['document']"
+        (documentChange)="p['onDocumentChange']($event)"
+        (close)="p['onClose']()"
+        [appName]="p['appName']"
+        [siteHref]="p['siteHref']"
+      ></mol-legal-modal>`,
+      LegalModal as Type<unknown>,
+      {
+        document: 'privacyPolicy',
+        onDocumentChange,
+        onClose: vi.fn(),
+        appName: 'Acme',
+        siteHref: 'https://acme.example',
+      },
+    )
+    mounted.push(m)
+
+    const dialog = m.host.querySelector<HTMLElement>('[role="dialog"]')!
+    dialog.scrollTop = 120
+
+    const termsLink = m.host.querySelector<HTMLAnchorElement>('a[href*="terms-of-service"]')!
+    const termsEvent = new MouseEvent('click', { bubbles: true, cancelable: true })
+    termsLink.dispatchEvent(termsEvent)
+    expect(termsEvent.defaultPrevented).toBe(true)
+    expect(dialog.scrollTop).toBe(0)
+    expect(onDocumentChange).toHaveBeenCalledWith('termsOfService')
+
+    const thirdPartyLink = m.host.querySelector<HTMLAnchorElement>(
+      'a[href="https://thirdparty.example/privacy"]',
+    )!
+    const thirdPartyEvent = new MouseEvent('click', { bubbles: true, cancelable: true })
+    thirdPartyLink.dispatchEvent(thirdPartyEvent)
+    expect(thirdPartyEvent.defaultPrevented).toBe(false)
+    expect(onDocumentChange).toHaveBeenCalledTimes(1)
+
+    await m.setProps({ document: 'termsOfService' })
+    const privacyLink = m.host.querySelector<HTMLAnchorElement>('a[href*="privacy-policy"]')!
+    const privacyEvent = new MouseEvent('click', { bubbles: true, cancelable: true })
+    privacyLink.dispatchEvent(privacyEvent)
+    expect(privacyEvent.defaultPrevented).toBe(true)
+    expect(onDocumentChange).toHaveBeenLastCalledWith('privacyPolicy')
   })
 })

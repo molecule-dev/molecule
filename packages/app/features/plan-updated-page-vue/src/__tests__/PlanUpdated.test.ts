@@ -181,4 +181,45 @@ describe('PlanUpdated', () => {
     expect(markup).not.toContain('View receipt')
     expect(markup).toContain('Thank you!')
   })
+
+  it('shows the unverified state on direct visits when requireVerified is true', () => {
+    const markup = html({
+      requireVerified: true,
+      receiptHref: '/settings',
+    })
+    expect(markup).toContain('data-mol-id="plan-updated-unverified"')
+    expect(markup).toContain('No payment to confirm.')
+    expect(markup).toContain('href="/settings"')
+    expect(markup).not.toContain('Thank you!')
+  })
+
+  it('shows the spinner before verification starts on a return URL (no 1-frame flash)', () => {
+    mockUseAuth.mockReturnValue({ state: ref({ initialized: true, user: { id: 'u1' } }) })
+    mockUseVerifyPaymentReturn.mockReturnValue({
+      status: ref('idle'),
+      isReturn: ref(true),
+      provider: ref('stripe'),
+      transactionId: ref('cs_live_1'),
+      error: ref(null),
+      retry: vi.fn(),
+    })
+    const markup = html({ requireVerified: true })
+    expect(markup).toContain('data-spinner=""')
+    expect(markup).not.toContain('No payment to confirm.')
+    expect(markup).not.toContain('Thank you!')
+  })
+
+  it('renders confirmation once verified even after cleanUrl strips query params', () => {
+    mockUseVerifyPaymentReturn.mockReturnValue({
+      status: ref('verified'),
+      isReturn: ref(false),
+      provider: ref('stripe'),
+      transactionId: ref(null),
+      error: ref(null),
+      retry: vi.fn(),
+    })
+    const markup = html({ requireVerified: true })
+    expect(markup).toContain('data-mol-id="plan-updated-page"')
+    expect(markup).toContain('Thank you!')
+  })
 })

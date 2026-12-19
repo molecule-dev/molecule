@@ -5,7 +5,17 @@
  * @module
  */
 
-import { Component, effect, ElementRef, inject, signal, ViewChild } from '@angular/core'
+import {
+  Component,
+  effect,
+  ElementRef,
+  EventEmitter,
+  inject,
+  type OnInit,
+  Output,
+  signal,
+  ViewChild,
+} from '@angular/core'
 
 import {
   MolPlacement,
@@ -45,6 +55,21 @@ export interface UserMenuProps {
   disabled?: boolean
   /** Overrides the trigger click (called instead of opening the panel). */
   onClick?: (event: MouseEvent) => void
+  /**
+   * Controlled open state for the drawer. When provided, the parent owns
+   * whether the drawer is open and receives toggle/dismiss notifications
+   * via {@link onOpenChange}. Omit to let `UserMenu` manage open state
+   * internally (including auto-closing on route changes).
+   */
+  open?: boolean
+  /** Initial open state when uncontrolled. Defaults to `false`. */
+  defaultOpen?: boolean
+  /**
+   * Called whenever the user opens or dismisses the drawer (trigger click,
+   * backdrop/escape close, or `usePanelClose()`). Works in both controlled
+   * and uncontrolled modes. In Angular, bind via `(openChange)`.
+   */
+  onOpenChange?: (open: boolean) => void
   /** Which side the panel opens from (default `right`). */
   side?: 'left' | 'right'
 }
@@ -72,13 +97,16 @@ export interface UserMenuProps {
     'className',
     'disabled',
     'onClick',
+    'open',
+    'defaultOpen',
     'side',
   ],
+  outputs: ['openChange'],
   template: `<button
       #trigger
       mol-button
       [variant]="'ghost'"
-      [size]="'sm'"
+      [size]="'icon'"
       [className]="triggerClasses()"
       [disabled]="!!disabled"
       (click)="handleTriggerClick($event)"
@@ -92,14 +120,14 @@ export interface UserMenuProps {
       ></svg></button
     ><mol-modal
       [open]="isOpen()"
-      (close)="isOpen.set(false)"
+      (close)="setOpen(false)"
       [className]="drawerClasses()"
       [attr.aria-label]="panelLabel()"
       ><mol-panel-close-provider [close]="closePanel"
         ><ng-content></ng-content></mol-panel-close-provider
     ></mol-modal>`,
 })
-export class UserMenu {
+export class UserMenu implements OnInit {
   /** i18n key for the trigger's aria-label (default `userMenu.open`). */
   ariaLabelKey?: UserMenuProps['ariaLabelKey']
   /** Fallback aria-label (default `Open user menu`). */
@@ -116,12 +144,21 @@ export class UserMenu {
   disabled?: UserMenuProps['disabled']
   /** Overrides the trigger click (called instead of opening the panel). */
   onClick?: UserMenuProps['onClick']
+  /** Controlled open state for the drawer. */
+  open?: UserMenuProps['open']
+  /** Initial open state when uncontrolled. Defaults to `false`. */
+  defaultOpen?: UserMenuProps['defaultOpen'] = false
   /** Which side the panel opens from (default `right`). */
   side?: UserMenuProps['side'] = 'right'
 
-  /** Whether the drawer is open. */
-  readonly isOpen = signal(false)
-  /** Router state: a route change closes the drawer (React's effect). */
+  /** Fires whenever the user opens or dismisses the drawer (React's `onOpenChange`). */
+  @Output() readonly openChange = new EventEmitter<boolean>()
+
+  /** Uncontrolled drawer open state. */
+  private readonly uncontrolledOpen = signal(false)
+  /** The route (path and query) last seen; `null` until mount. */
+  private lastRoute: string | null = null
+  /** Router state: a route change closes an uncontrolled drawer (React's effect). */
   readonly router = useRouter()
 
   /**
@@ -144,12 +181,42 @@ export class UserMenu {
       setElementPresent(this.host.nativeElement, false)
     })
   }
+
   private readonly routeEffect = effect(() => {
     const location = this.router.location()
-    void `${location.pathname}${location.search}`
-    // React's effect runs on mount too; closing an already-closed drawer is a no-op.
-    this.isOpen.set(false)
+    const key = `${location.pathname}${location.search}`
+    if (key === this.lastRoute) return
+    const mounting = this.lastRoute === null
+    this.lastRoute = key
+    if (!mounting && this.open === undefined) {
+      this.uncontrolledOpen.set(false)
+    }
   })
+
+  /** Seeds uncontrolled open state from `defaultOpen` once inputs are set. */
+  ngOnInit(): void {
+    if (this.defaultOpen) {
+      this.uncontrolledOpen.set(true)
+    }
+  }
+
+  /**
+   * Whether the drawer is currently open (controlled `open` or uncontrolled state).
+   * @returns True when open.
+   */
+  isOpen(): boolean {
+    return this.open !== undefined ? this.open : this.uncontrolledOpen()
+  }
+
+  /**
+   * Updates uncontrolled open state (when uncontrolled) and notifies `openChange`.
+   *
+   * @param next - The next open state.
+   */
+  setOpen(next: boolean): void {
+    if (this.open === undefined) this.uncontrolledOpen.set(next)
+    this.openChange.emit(next)
+  }
 
   /**
    * The current class map.
@@ -201,7 +268,7 @@ export class UserMenu {
 
   /** Closes the drawer (the panel-close context's callback). */
   closePanel = (): void => {
-    this.isOpen.set(false)
+    this.setOpen(false)
   }
 
   /**
@@ -212,6 +279,6 @@ export class UserMenu {
    */
   handleTriggerClick(event: MouseEvent): void {
     if (this.onClick) this.onClick(event)
-    else this.isOpen.set(true)
+    else this.setOpen(true)
   }
 }

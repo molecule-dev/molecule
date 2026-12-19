@@ -140,7 +140,7 @@ interface Mounted {
 }
 
 /** The host template: the component element with every prop bound. */
-const TEMPLATE = `<mol-plan-updated [messageKey]="p['messageKey']" [messageDefault]="p['messageDefault']" [thankYouKey]="p['thankYouKey']" [thankYouDefault]="p['thankYouDefault']" [actionKey]="p['actionKey']" [actionDefault]="p['actionDefault']" [actionHref]="p['actionHref']" [receiptHref]="p['receiptHref']" [provider]="p['provider']" [verify]="p['verify']"></mol-plan-updated>`
+const TEMPLATE = `<mol-plan-updated [messageKey]="p['messageKey']" [messageDefault]="p['messageDefault']" [thankYouKey]="p['thankYouKey']" [thankYouDefault]="p['thankYouDefault']" [actionKey]="p['actionKey']" [actionDefault]="p['actionDefault']" [actionHref]="p['actionHref']" [receiptHref]="p['receiptHref']" [provider]="p['provider']" [verify]="p['verify']" [requireVerified]="p['requireVerified']" [unverifiedMessageKey]="p['unverifiedMessageKey']" [unverifiedMessageDefault]="p['unverifiedMessageDefault']" [unverifiedSubheadingKey]="p['unverifiedSubheadingKey']" [unverifiedSubheadingDefault]="p['unverifiedSubheadingDefault']" [unverifiedActionKey]="p['unverifiedActionKey']" [unverifiedActionDefault]="p['unverifiedActionDefault']" [unverifiedActionHref]="p['unverifiedActionHref']"></mol-plan-updated>`
 
 /**
  * Mounts the component through a JIT host template, written the way an Angular
@@ -307,5 +307,63 @@ describe('PlanUpdated', () => {
     authState.set({ initialized: false })
     m.tick()
     expect(children()).toEqual(['i', 'div', 'i'])
+  })
+
+  it('shows the unverified state on direct visits when requireVerified is true', async () => {
+    const m = await mount({ requireVerified: true, receiptHref: '/settings' })
+    mounted.push(m)
+    expect(m.host.innerHTML).toContain('data-mol-id="plan-updated-unverified"')
+    expect(m.host.innerHTML).toContain('No payment to confirm.')
+    expect(m.host.innerHTML).toContain('href="/settings"')
+    expect(m.host.innerHTML).not.toContain('Thank you!')
+  })
+
+  it('supports customizable unverified copy and action href', async () => {
+    const m = await mount({
+      requireVerified: true,
+      unverifiedMessageDefault: 'Nothing pending',
+      unverifiedSubheadingDefault: 'Check billing settings.',
+      unverifiedActionDefault: 'Open billing',
+      unverifiedActionHref: '/account/billing',
+    })
+    mounted.push(m)
+    expect(m.host.innerHTML).toContain('Nothing pending')
+    expect(m.host.innerHTML).toContain('Check billing settings.')
+    expect(m.host.innerHTML).toContain('Open billing')
+    expect(m.host.innerHTML).toContain('href="/account/billing"')
+  })
+
+  it('shows the spinner before verification starts on a return URL (no 1-frame flash)', async () => {
+    mockUseAuth.mockReturnValue({
+      state: computed(() => ({ initialized: true, user: { id: 'u1' } })),
+    })
+    mockUseVerifyPaymentReturn.mockReturnValue({
+      status: signal('idle'),
+      isReturn: computed(() => true),
+      provider: computed(() => 'stripe'),
+      transactionId: computed(() => 'cs_live_1'),
+      error: signal(null),
+      retry: vi.fn(),
+    })
+    const m = await mount({ requireVerified: true })
+    mounted.push(m)
+    expect(m.host.innerHTML).toContain('data-spinner')
+    expect(m.host.innerHTML).not.toContain('No payment to confirm.')
+    expect(m.host.innerHTML).not.toContain('Thank you!')
+  })
+
+  it('renders confirmation once verified even after cleanUrl strips query params', async () => {
+    mockUseVerifyPaymentReturn.mockReturnValue({
+      status: signal('verified'),
+      isReturn: computed(() => false),
+      provider: computed(() => 'stripe'),
+      transactionId: computed(() => null),
+      error: signal(null),
+      retry: vi.fn(),
+    })
+    const m = await mount({ requireVerified: true })
+    mounted.push(m)
+    expect(m.host.innerHTML).toContain('data-mol-id="plan-updated-page"')
+    expect(m.host.innerHTML).toContain('Thank you!')
   })
 })

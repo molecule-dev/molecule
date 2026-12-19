@@ -151,6 +151,7 @@ export const AppHeader = defineComponent({
       default: true,
     },
     className: String,
+    innerClassName: String,
     dataMolId: String,
   },
   setup(props, { slots }) {
@@ -200,9 +201,7 @@ export const AppHeader = defineComponent({
           h(
             Inner,
             {
-              class: navigation?.className
-                ? cm.cn(cm.headerInner, navigation.className)
-                : cm.headerInner,
+              class: cm.cn(cm.headerInner, navigation?.className, props.innerClassName),
               'aria-label': navigation?.label,
             },
             [

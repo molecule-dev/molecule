@@ -73,6 +73,29 @@ type DropdownPlacement =
 type DropdownAlign = 'start' | 'center' | 'end'
 
 /**
+ * Keeps zoom-in/zoom-out anchored to the menu edge nearest the trigger instead of shifting from center.
+ *
+ * @param placement - The dropdown placement.
+ * @param align - The dropdown alignment.
+ * @returns CSS `transform-origin` value.
+ */
+function dropdownTransformOrigin(placement: DropdownPlacement, align: DropdownAlign): string {
+  const horiz = placement.endsWith('-start')
+    ? 'left'
+    : placement.endsWith('-end')
+      ? 'right'
+      : align === 'start'
+        ? 'left'
+        : align === 'end'
+          ? 'right'
+          : 'center'
+  if (placement.startsWith('top')) return `${horiz} bottom`
+  if (placement.startsWith('bottom')) return `${horiz} top`
+  if (placement === 'left') return 'right center'
+  return 'left center'
+}
+
+/**
  * Dropdown component.
  *
  * Implements the WAI-ARIA APG menu-button pattern exactly as React does: a
@@ -118,7 +141,7 @@ type DropdownAlign = 'start' | 'center' | 'end'
         [attr.id]="menuId"
         role="menu"
         tabindex="-1"
-        data-state="open"
+        [attr.data-state]="positioned() ? 'open' : null"
         [class]="menuClasses()"
         [style]="menuStyleText()"
         [attr.data-testid]="menuTestId()"
@@ -220,6 +243,8 @@ export class Dropdown implements AfterViewInit, DoCheck, OnDestroy, HasElement<H
   private readonly activeIndex = signal(-1)
   /** The menu position (React's state, initial `{0,0}`). */
   private readonly position = signal<Position>({ top: 0, left: 0 })
+  /** Whether the menu has been measured and positioned against its trigger. */
+  private readonly positioned = signal(false)
 
   /** Router state; a route change closes the menu (React's effect). */
   readonly router = useRouter()
@@ -256,7 +281,6 @@ export class Dropdown implements AfterViewInit, DoCheck, OnDestroy, HasElement<H
   private lastPlacement: DropdownPlacement = 'bottom-start'
   private lastAlign: DropdownAlign = 'start'
   private menuWidth: number | string | undefined
-  private cancelPosition?: () => void
   /** The route (path and query) the menu last saw; `null` until the first check. */
   private lastRoute: string | null = null
   /** Which end a keyboard open focuses (`first`, or `last` for ArrowUp). */
@@ -371,6 +395,7 @@ export class Dropdown implements AfterViewInit, DoCheck, OnDestroy, HasElement<H
    * @returns The style attribute text, or null.
    */
   menuStyleText(): string | null {
+    const isPositioned = this.positioned()
     return styleText({
       ...this.style,
       position: 'absolute',
@@ -378,6 +403,9 @@ export class Dropdown implements AfterViewInit, DoCheck, OnDestroy, HasElement<H
       left: this.position().left,
       width: this.menuWidth,
       zIndex: 50,
+      transformOrigin: dropdownTransformOrigin(this.placement, this.align),
+      visibility: isPositioned ? undefined : 'hidden',
+      pointerEvents: isPositioned ? undefined : 'none',
     })
   }
 
@@ -537,7 +565,6 @@ export class Dropdown implements AfterViewInit, DoCheck, OnDestroy, HasElement<H
   /** Removes the document listeners and the menu view (unmount). */
   ngOnDestroy(): void {
     this.release()
-    this.cancelPosition?.()
     this.destroyMenu()
   }
 
@@ -596,6 +623,10 @@ export class Dropdown implements AfterViewInit, DoCheck, OnDestroy, HasElement<H
       ]
     }
     this.syncTrigger()
+    if (this.menuEl && this.isOpen() && !this.positioned()) {
+      this.updatePosition()
+      this.menuView?.detectChanges()
+    }
   }
 
   /** Stops listening to the trigger and gives a cloned element its own attributes back. */
@@ -701,8 +732,13 @@ export class Dropdown implements AfterViewInit, DoCheck, OnDestroy, HasElement<H
       // (ngAfterViewInit), so creation is keyed on its absence, not on an
       // open-state transition.
       if (!this.menuEl) this.openMenu()
-      else if (this.placement !== this.lastPlacement || this.align !== this.lastAlign)
-        this.schedulePosition()
+      else if (
+        this.placement !== this.lastPlacement ||
+        this.align !== this.lastAlign ||
+        !this.positioned()
+      ) {
+        this.updatePosition()
+      }
       this.updateMenuWidth()
       this.layer.sync({
         open,
@@ -731,8 +767,13 @@ export class Dropdown implements AfterViewInit, DoCheck, OnDestroy, HasElement<H
     const anchor = this.menuAnchor
     const template = this.menuTpl
     if (!this.menuEl && anchor && template) {
+      this.positioned.set(false)
       const view = anchor.createEmbeddedView(template)
       this.menuView = view
+      // Run the first view check before appending to document.body so the menu
+      // enters the DOM hidden (`visibility: hidden`, no `data-state="open"`)
+      // until synchronous measurement runs below.
+      view.detectChanges()
       const root = view.rootNodes.find((node: Node) => node.nodeType === 1) as
         HTMLDivElement | undefined
       if (root) {
@@ -740,9 +781,6 @@ export class Dropdown implements AfterViewInit, DoCheck, OnDestroy, HasElement<H
         placeElement(root, (this.triggerEl?.ownerDocument ?? root.ownerDocument).body)
         this.inner.set(root)
       }
-      // The view is created in "create" mode; run its first update now so the
-      // menu element's attributes (role, tabindex, classes) exist before focus.
-      view.detectChanges()
     }
     this.updateMenuWidth()
     // React's open-transition effect: focus the first (or last) item.
@@ -753,18 +791,21 @@ export class Dropdown implements AfterViewInit, DoCheck, OnDestroy, HasElement<H
       )
     }
     this.pendingOpenFocus = 'first'
+    // Measure synchronously before paint so the menu appears at its anchored
+    // coordinates immediately without waiting for requestAnimationFrame.
+    this.updatePosition()
+    this.menuView?.detectChanges()
     // The menu can be created from a change-detection hook (the open state is
     // reconciled in ngDoCheck), so the focus runs after the check: a `focusin`
     // listener's state change made during it is never rendered.
     afterNextRender(() => this.focusActive(), { injector: this.injector })
-    this.schedulePosition()
     this.syncTrigger()
   }
 
   /** Destroys the menu view (moving its DOM back under the host first). */
   private destroyMenu(): void {
     this.layer.release()
-    this.cancelPosition?.()
+    this.positioned.set(false)
     this.position.set({ top: 0, left: 0 })
     this.activeIndex.set(-1)
     if (this.menuEl) placeElement(this.menuEl, null)
@@ -784,18 +825,6 @@ export class Dropdown implements AfterViewInit, DoCheck, OnDestroy, HasElement<H
         : this.width
   }
 
-  /** Schedules a position measurement on the next animation frame (React's effect). */
-  private schedulePosition(): void {
-    this.cancelPosition?.()
-    const view = this.menuEl?.ownerDocument.defaultView
-    if (!view) return
-    const frame = view.requestAnimationFrame(() => {
-      this.cancelPosition = undefined
-      this.updatePosition()
-    })
-    this.cancelPosition = () => view.cancelAnimationFrame(frame)
-  }
-
   /** Measures the trigger and menu and updates the position (React's `updatePosition`). */
   private updatePosition(): void {
     if (!this.triggerEl || !this.menuEl) return
@@ -803,6 +832,7 @@ export class Dropdown implements AfterViewInit, DoCheck, OnDestroy, HasElement<H
       measureDropdownPosition(this.triggerEl, this.menuEl, this.placement, this.align),
     )
     this.updateMenuWidth()
+    this.positioned.set(true)
   }
 
   /** Applies React's cloned-trigger attributes to the adopted trigger. */

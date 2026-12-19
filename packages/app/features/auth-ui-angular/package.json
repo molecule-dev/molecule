@@ -48,7 +48,8 @@
     "@angular/platform-browser": "^22.0.0",
     "@molecule/app-angular": "^3.12.0 || ^4.0.0",
     "@molecule/app-oauth-buttons-angular": "^1.0.0",
-    "@molecule/app-ui": "^1.0.1"
+    "@molecule/app-ui": "^1.0.1",
+    "@molecule/app-ui-angular": "^1.13.3"
   },
   "devDependencies": {
     "@angular/common": "22.2.3",

@@ -388,4 +388,33 @@ describe('tooltip hover interactions', () => {
     expect(set([])).toBe('head tail')
     expect(set(['a', 'c'])).toBe('head [a] [c] tail')
   })
+
+  it('hides the portal at append and positions synchronously before paint', () => {
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0)
+    try {
+      const fixture = mount(SingleHost)
+      const seenAtAppend: string[] = []
+      const origAppend = Node.prototype.appendChild
+      const appendSpy = vi.spyOn(Node.prototype, 'appendChild').mockImplementation(function (
+        this: Node,
+        child: Node,
+      ) {
+        if (child instanceof HTMLElement && child.querySelector('[role="tooltip"]')) {
+          seenAtAppend.push(child.style.visibility)
+        }
+        return origAppend.call(this, child)
+      })
+      try {
+        pointerEnter(button('Context'))
+        fixture.detectChanges()
+      } finally {
+        appendSpy.mockRestore()
+      }
+      expect(seenAtAppend).toEqual(['hidden'])
+      const wrapper = getTooltip().parentElement
+      expect(wrapper?.style.visibility).toBe('')
+    } finally {
+      raf.mockRestore()
+    }
+  })
 })

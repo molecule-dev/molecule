@@ -39,8 +39,16 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 vi.mock('@molecule/app-ui-react', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   Alert: ({ children }: { children?: ReactNode }) => <div role="alert">{children}</div>,
-  Button: ({ children, onClick }: { children?: ReactNode; onClick?: () => void }) => (
-    <button type="button" onClick={onClick}>
+  Button: ({
+    children,
+    color,
+    onClick,
+  }: {
+    children?: ReactNode
+    color?: string
+    onClick?: () => void
+  }) => (
+    <button type="button" data-color={color} onClick={onClick}>
       {children}
     </button>
   ),
@@ -91,5 +99,19 @@ describe('AuthSection two-factor row', () => {
     )
     expect(screen.queryByText('Sign out')).toBeNull()
     expect(screen.queryByText('Delete account')).toBeNull()
+  })
+
+  it('styles Sign out as primary and Delete account as error', () => {
+    render(
+      <SettingsContainer onClose={vi.fn()}>
+        <LogOutDeleteSection />
+      </SettingsContainer>,
+    )
+    expect(screen.getByRole('button', { name: 'Sign out' }).getAttribute('data-color')).toBe(
+      'primary',
+    )
+    expect(screen.getByRole('button', { name: 'Delete account' }).getAttribute('data-color')).toBe(
+      'error',
+    )
   })
 })

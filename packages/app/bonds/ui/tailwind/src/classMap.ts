@@ -352,6 +352,14 @@ const buttonColorMap: Record<
   info: 'default',
 }
 
+/** Text/hover tints for icon-only ghost buttons when a semantic color is requested. */
+const ghostButtonColorTints: Partial<Record<ColorVariant, string>> = {
+  secondary: 'text-foreground-secondary hover:text-foreground',
+  success: 'text-success-text hover:bg-success/15',
+  warning: 'text-warning-text hover:bg-warning/15',
+  error: 'text-error-text hover:bg-error/15',
+}
+
 /** Map generic ColorVariant to Tailwind badge CVA variant. */
 const badgeColorMap: Record<
   ColorVariant,
@@ -486,12 +494,19 @@ export const classMap: UIClassMap = {
     const v = opts?.variant
     const c = opts?.color
     const s = opts?.size
+    const size = s === 'icon' ? ('icon' as const) : s ? size3Map[s] : 'md'
+    // Icon-only ghost buttons stay borderless and backgroundless even when Button
+    // passes its default `color="primary"` (or a semantic color like `error`).
+    if (v === 'ghost' && s === 'icon') {
+      const tint = c === undefined ? undefined : ghostButtonColorTints[c]
+      const base = cn(button({ variant: 'ghost', size }), tint)
+      return opts?.fullWidth ? cn(base, 'w-full') : base
+    }
     let variant:
       'default' | 'secondary' | 'success' | 'warning' | 'outline' | 'ghost' | 'link' | 'danger' =
       'default'
     if (c) variant = buttonColorMap[c]
     else if (v) variant = buttonVariantMap[v]
-    const size = s === 'icon' ? ('icon' as const) : s ? size3Map[s] : 'md'
     const base = button({ variant, size })
     return opts?.fullWidth ? cn(base, 'w-full') : base
   },

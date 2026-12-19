@@ -140,6 +140,26 @@ function focusableItemIndexes(items: DropdownItem<string>[]): number[] {
   }, [])
 }
 
+/** Keeps zoom-in/zoom-out anchored to the menu edge nearest the trigger instead of shifting from center. */
+function dropdownTransformOrigin(
+  placement: NonNullable<DropdownProps<string>['placement']>,
+  align: NonNullable<DropdownProps<string>['align']>,
+): string {
+  const horiz = placement.endsWith('-start')
+    ? 'left'
+    : placement.endsWith('-end')
+      ? 'right'
+      : align === 'start'
+        ? 'left'
+        : align === 'end'
+          ? 'right'
+          : 'center'
+  if (placement.startsWith('top')) return `${horiz} bottom`
+  if (placement.startsWith('bottom')) return `${horiz} top`
+  if (placement === 'left') return 'right center'
+  return 'left center'
+}
+
 /**
  * Dropdown component.
  *
@@ -279,7 +299,7 @@ export const Dropdown: NamedExoticComponent<DropdownProps<string> & RefAttribute
         offset: 4,
         padding: 0,
         collision: 'none',
-        timing: 'frame',
+        timing: 'layout',
         matchAnchorWidth: sizeToTrigger,
         listFallback: true,
       })
@@ -384,6 +404,7 @@ export const Dropdown: NamedExoticComponent<DropdownProps<string> & RefAttribute
       // string, which would be an invalid inline width.
       const menuWidth = sizeToTrigger ? position.anchorWidth : width
 
+      const positioned = Boolean(position.fallback || position.ready)
       const menu = isOpen && (
         <Box
           as="div"
@@ -394,7 +415,7 @@ export const Dropdown: NamedExoticComponent<DropdownProps<string> & RefAttribute
           // a click on a separator or the menu's padding keeps focus in the menu,
           // so the arrow keys still move between its items.
           tabIndex={-1}
-          data-state="open"
+          data-state={positioned ? 'open' : undefined}
           className={cm.cn(cm.dropdownContent, className)}
           webStyle={{
             ...style,
@@ -403,6 +424,11 @@ export const Dropdown: NamedExoticComponent<DropdownProps<string> & RefAttribute
             left: position.fallback ? undefined : position.left,
             width: position.fallback ? undefined : menuWidth,
             zIndex: position.fallback ? undefined : 50,
+            transformOrigin: position.fallback
+              ? undefined
+              : dropdownTransformOrigin(placement, align),
+            visibility: positioned ? undefined : 'hidden',
+            pointerEvents: positioned ? undefined : 'none',
           }}
           data-testid={testId ? `${testId}-menu` : undefined}
           data-mol-id={automationId ? `${automationId}-menu` : undefined}

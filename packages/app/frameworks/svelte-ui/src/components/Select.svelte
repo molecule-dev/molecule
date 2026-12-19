@@ -68,7 +68,7 @@
     cm.cn(
       cm.select({ error: !!error, size, align, hasLabel: isInsideLabel, multiple: isMultiple }),
       cm.selectNative,
-      !isMultiple && cm.inputPadRight,
+      !isMultiple && align !== 'center' && cm.inputPadRight,
       className,
     ),
   )
@@ -176,7 +176,9 @@
         for={selectId}
         class={cm.cn(
           cm.fieldLabelInside({ size, required: !!required, error: !!error }),
-          cm.inputPadRight,
+          align !== 'center' && cm.inputPadRight,
+          align === 'center' && cm.textCenter,
+          align === 'right' && cm.textRight,
         )}>{label}</label
       >
     {/if}

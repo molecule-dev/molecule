@@ -5,12 +5,50 @@
  * @module
  */
 
+import type { ModalProps } from '@molecule/app-ui'
+
+/** Legal document keys supported by {@link LegalModal} and {@link AppFooter}. */
+export type LegalDocumentKey = 'privacyPolicy' | 'termsOfService'
+
 /**
  * The preloader React accepts as `loadContent` — called immediately before the
  * privacy/terms modals open, so an app can lazy-load its legal HTML into the
  * i18n catalog. Only used when `legalMode === 'modal'`.
  */
-export type AppFooterLoadContent = (key: 'privacyPolicy' | 'termsOfService') => Promise<void> | void
+export type AppFooterLoadContent = (key: LegalDocumentKey) => Promise<void> | void
+
+/** Props for the {@link LegalModal} component. */
+export interface LegalModalProps {
+  /** Which legal document to display, or `null` when closed. */
+  document: LegalDocumentKey | null
+  /** Called when the modal is dismissed. In Angular, bind via `(close)`. */
+  onClose: () => void
+  /** Display name interpolated into the legal document copy (`{{appName}}`). */
+  appName: string
+  /**
+   * Optional site URL (e.g. `https://example.com`) whose `/privacy`,
+   * `/privacy-policy`, `/terms`, `/terms-of-service`, and `/terms-and-conditions`
+   * links inside the modal switch documents in-place when `documentChange`
+   * is bound, instead of opening a new tab. Third-party hosts are never intercepted.
+   */
+  siteHref?: string
+  /**
+   * Called when an in-document cross-link (e.g. Privacy Policy link inside Terms
+   * of Service) switches to the other legal document in-place. In Angular, bind
+   * via `(documentChange)`.
+   */
+  onDocumentChange?: (document: LegalDocumentKey) => void
+  /** Optional lazy preloader called before displaying the modal body. */
+  loadContent?: AppFooterLoadContent
+  /** Optional modal title overriding the default localized Privacy Policy / Terms of Service title. */
+  title?: string
+  /** Modal size. Defaults to `'lg'`. */
+  size?: ModalProps['size']
+  /** Extra classes applied to the underlying `<mol-modal>`. */
+  className?: string
+  /** Optional custom content projected beneath the legal document body inside the modal. */
+  children?: unknown
+}
 
 /** Visual presentation variant for `AppFooter`. */
 export type AppFooterVariant = 'bar' | 'inline'

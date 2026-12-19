@@ -68,6 +68,7 @@ type Align = NonNullable<DropdownProps['align']>
 interface Position {
   top: number
   left: number
+  surface: HTMLDivElement | null
 }
 
 /** Counter backing the generated menu id that stands in for React's `useId()`. */
@@ -79,6 +80,23 @@ function focusableItemIndexes(items: DropdownItem<string>[]): number[] {
     if (!item.separator && !item.disabled) acc.push(i)
     return acc
   }, [])
+}
+
+/** Keeps zoom-in/zoom-out anchored to the menu edge nearest the trigger instead of shifting from center. */
+function dropdownTransformOrigin(placement: Placement, align: Align): string {
+  const horiz = placement.endsWith('-start')
+    ? 'left'
+    : placement.endsWith('-end')
+      ? 'right'
+      : align === 'start'
+        ? 'left'
+        : align === 'end'
+          ? 'right'
+          : 'center'
+  if (placement.startsWith('top')) return `${horiz} bottom`
+  if (placement.startsWith('bottom')) return `${horiz} top`
+  if (placement === 'left') return 'right center'
+  return 'left center'
 }
 
 /**
@@ -213,7 +231,7 @@ export const Dropdown = defineComponent({
     const cm = getClassMap()
 
     const internalOpen = ref(false)
-    const position = ref<Position>({ top: 0, left: 0 })
+    const position = ref<Position>({ top: 0, left: 0, surface: null })
     const activeIndex = ref(-1)
     // The actual interactive trigger node — either the cloned single-element
     // trigger, or the fallback `role="button"` wrapper. Used for position
@@ -248,7 +266,10 @@ export const Dropdown = defineComponent({
       const trigger = triggerRef.value
       const menu = menuRef.value
       if (trigger && menu) {
-        position.value = measureDropdownPosition(trigger, menu, props.placement, props.align)
+        position.value = {
+          ...measureDropdownPosition(trigger, menu, props.placement, props.align),
+          surface: menu,
+        }
       }
     }
 
@@ -342,18 +363,17 @@ export const Dropdown = defineComponent({
         onDismiss: (reason) => (reason === 'outside' ? handleClose() : closeAndRefocusTrigger()),
       })
     })
-    watchPostEffect((onCleanup) => {
+    watchPostEffect(() => {
       if (!isOpen.value) {
-        position.value = { top: 0, left: 0 }
+        position.value = { top: 0, left: 0, surface: null }
         return
       }
-      const view = triggerRef.value?.ownerDocument.defaultView
-      if (!menuRef.value || !view) return
-      // Reposition when an open menu's placement or alignment changes.
+      if (!triggerRef.value || !menuRef.value) return
+      // Reposition synchronously after mount (before paint) and whenever
+      // placement or alignment changes while open.
       void props.placement
       void props.align
-      const frame = view.requestAnimationFrame(updatePosition)
-      onCleanup(() => view.cancelAnimationFrame(frame))
+      updatePosition()
     })
     onBeforeUnmount(() => layer.release())
 
@@ -445,6 +465,8 @@ export const Dropdown = defineComponent({
       const menuWidth =
         props.width === 'trigger' ? trigger && readOverlayAnchorWidth(trigger) : props.width
 
+      const positioned =
+        isOpen.value && position.value.surface !== null && position.value.surface === menuRef.value
       const menuStyle = reactStyleProps([
         props.style,
         {
@@ -452,6 +474,9 @@ export const Dropdown = defineComponent({
           top: position.value.top,
           left: position.value.left,
           zIndex: 50,
+          transformOrigin: dropdownTransformOrigin(props.placement, props.align),
+          visibility: positioned ? undefined : 'hidden',
+          pointerEvents: positioned ? undefined : 'none',
           ...(menuWidth !== undefined ? { width: menuWidth } : {}),
         },
       ])
@@ -470,7 +495,7 @@ export const Dropdown = defineComponent({
                   // a click on a separator or the menu's padding keeps focus in the menu,
                   // so the arrow keys still move between its items.
                   tabindex: -1,
-                  'data-state': 'open',
+                  'data-state': positioned ? 'open' : undefined,
                   class: cm.cn(cm.dropdownContent, ...classOf(props.className, attrs)),
                   style: menuStyle,
                   'data-testid': props.testId ? `${props.testId}-menu` : undefined,

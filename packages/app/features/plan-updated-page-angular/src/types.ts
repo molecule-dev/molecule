@@ -41,6 +41,27 @@ export interface PlanUpdatedProps {
    * know is configured, or a manual back-office flow).
    */
   verify?: boolean
+  /**
+   * When `true` (and `verify` is not `false`), require a completed payment
+   * verification before showing the thank-you confirmation. Direct visits
+   * without a payment-return query param render an honest unverified message
+   * instead of a celebratory confirmation. Defaults to `false`.
+   */
+  requireVerified?: boolean
+  /** i18n key for the heading when `requireVerified` is `true` and no payment return was verified. */
+  unverifiedMessageKey?: string
+  /** Default heading when `requireVerified` is `true` and no payment return was verified. */
+  unverifiedMessageDefault?: string
+  /** i18n key for the subheading in the unverified state. */
+  unverifiedSubheadingKey?: string
+  /** Default subheading in the unverified state. */
+  unverifiedSubheadingDefault?: string
+  /** i18n key for the primary link in the unverified state. */
+  unverifiedActionKey?: string
+  /** Default label for the primary link in the unverified state. */
+  unverifiedActionDefault?: string
+  /** Href for the primary link in the unverified state. Defaults to `receiptHref ?? actionHref`. */
+  unverifiedActionHref?: string
   /** Additional content projected after the page's built-in content. */
   children?: unknown
   /** Additional classes on the page root. */

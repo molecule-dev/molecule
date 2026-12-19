@@ -55,8 +55,22 @@ export const PlanUpdated: Component<PlanUpdatedProps> = (props) => {
   const actionHref = (): string => props.actionHref ?? '/'
   const receiptHref = (): string | null =>
     props.receiptHref === undefined ? '/billing' : props.receiptHref
-  const waiting = (): boolean => !auth.state().initialized || verification.status() === 'verifying'
+  const verifyEnabled = (): boolean => props.verify ?? true
+  const pendingStart = (): boolean =>
+    verification.isReturn() && verification.status() === 'idle' && Boolean(auth.state().user)
+  const waiting = (): boolean =>
+    !auth.state().initialized || verification.status() === 'verifying' || pendingStart()
   const failed = (): boolean => verification.status() === 'failed'
+  const unverified = (): boolean =>
+    Boolean(props.requireVerified && verifyEnabled() && verification.status() !== 'verified')
+  const unverifiedFallbackHref = (): string =>
+    props.unverifiedActionHref ?? receiptHref() ?? actionHref()
+  const unverifiedFallbackLabel = (): string =>
+    props.unverifiedActionKey
+      ? t(props.unverifiedActionKey, undefined, {
+          defaultValue: props.unverifiedActionDefault ?? actionDefault(),
+        })
+      : (props.unverifiedActionDefault ?? t(actionKey(), {}, { defaultValue: actionDefault() }))
   const pageClasses = (): string =>
     cm.cn(cm.maxW('xl'), cm.mxAuto, cm.textCenter, cm.sp('px', 6), cm.sp('py', 16), props.className)
 
@@ -94,80 +108,117 @@ export const PlanUpdated: Component<PlanUpdatedProps> = (props) => {
           </section>
         }
       >
-        <section class={pageClasses()} data-mol-id="plan-updated-page">
-          <div
-            class={cm.cn(
-              cm.mxAuto,
-              cm.sp('mb', 8),
-              cm.roundedFull,
-              cm.bgPrimarySubtle,
-              cm.textPrimary,
-              cm.flex({ align: 'center', justify: 'center' }),
-            )}
-            // Inline size — `cm.w(28)`/`cm.h(28)` produce runtime class strings
-            // (`w-28`, `h-28`) that Tailwind's static scanner doesn't pick up,
-            // so the classes land in the DOM but the CSS rules are never
-            // generated. Width/height aren't managed by any ClassMap token, so
-            // inline style is safe per the "no inline that conflicts with
-            // ClassMap" rule.
-            style={{ width: '7rem', height: '7rem' }}
-          >
-            <Icon
-              name="check-circle"
-              size={64}
-              aria-hidden="true"
-              data-mol-id="plan-updated-icon"
-            />
-          </div>
-          {/* Both message + thankYou stay as <h2> for backward compatibility
+        <Show
+          when={!unverified()}
+          fallback={
+            <section class={pageClasses()} data-mol-id="plan-updated-unverified">
+              <h2
+                class={cm.cn(cm.textSize('2xl'), cm.fontWeight('bold'), cm.sp('mb', 4))}
+                data-mol-id="plan-updated-unverified-heading"
+              >
+                {t(props.unverifiedMessageKey ?? 'planUpdated.nothingToConfirm', undefined, {
+                  defaultValue: props.unverifiedMessageDefault ?? 'No payment to confirm.',
+                })}
+              </h2>
+              <p
+                class={cm.cn(cm.textSize('base'), cm.textMuted, cm.sp('mb', 8))}
+                data-mol-id="plan-updated-unverified-subheading"
+              >
+                {t(props.unverifiedSubheadingKey ?? 'planUpdated.unverifiedDetail', undefined, {
+                  defaultValue:
+                    props.unverifiedSubheadingDefault ??
+                    'Manage your subscription and receipts from account settings.',
+                })}
+              </p>
+              <Link to={unverifiedFallbackHref()}>
+                <Button variant="solid" size="lg" data-mol-id="plan-updated-unverified-action">
+                  {unverifiedFallbackLabel()}
+                </Button>
+              </Link>
+              {props.children}
+            </section>
+          }
+        >
+          <section class={pageClasses()} data-mol-id="plan-updated-page">
+            <div
+              class={cm.cn(
+                cm.mxAuto,
+                cm.sp('mb', 8),
+                cm.roundedFull,
+                cm.bgPrimarySubtle,
+                cm.textPrimary,
+                cm.flex({ align: 'center', justify: 'center' }),
+              )}
+              // Inline size — `cm.w(28)`/`cm.h(28)` produce runtime class strings
+              // (`w-28`, `h-28`) that Tailwind's static scanner doesn't pick up,
+              // so the classes land in the DOM but the CSS rules are never
+              // generated. Width/height aren't managed by any ClassMap token, so
+              // inline style is safe per the "no inline that conflicts with
+              // ClassMap" rule.
+              style={{ width: '7rem', height: '7rem' }}
+            >
+              <Icon
+                name="check-circle"
+                size={64}
+                aria-hidden="true"
+                data-mol-id="plan-updated-icon"
+              />
+            </div>
+            {/* Both message + thankYou stay as <h2> for backward compatibility
               with per-app plan-updated.spec.ts assertions that two level-2
               headings are present. Visual hierarchy comes from the font
               scale, not the heading level. */}
-          <h2
-            class={cm.cn(cm.textSize('4xl'), cm.italic, cm.fontWeight('bold'), cm.sp('mb', 4))}
-            style={{ 'font-family': 'var(--font-headline, inherit)' }}
-            data-mol-id="plan-updated-heading"
-          >
-            {t(messageKey(), {}, { defaultValue: messageDefault() })}
-          </h2>
-          <h2
-            class={cm.cn(cm.textSize('lg'), cm.fontWeight('normal'), cm.textMuted, cm.sp('mb', 10))}
-            data-mol-id="plan-updated-subheading"
-          >
-            {t(thankYouKey(), {}, { defaultValue: thankYouDefault() })}
-          </h2>
-          <Link to={actionHref()}>
-            <Button
-              variant="solid"
-              size="lg"
-              className={cm.cn(cm.gradientPrimary, cm.uppercase, cm.trackingWide)}
-              data-mol-id="plan-updated-return-home"
+            <h2
+              class={cm.cn(cm.textSize('4xl'), cm.italic, cm.fontWeight('bold'), cm.sp('mb', 4))}
+              style={{ 'font-family': 'var(--font-headline, inherit)' }}
+              data-mol-id="plan-updated-heading"
             >
-              {t(actionKey(), {}, { defaultValue: actionDefault() })}
-            </Button>
-          </Link>
-          <Show when={receiptHref()}>
-            {(href) => (
-              <div class={cm.sp('mt', 6)}>
-                <Link
-                  to={href()}
-                  class={cm.cn(
-                    cm.textSize('xs'),
-                    cm.textSubtle,
-                    cm.uppercase,
-                    cm.trackingWide,
-                    cm.fontWeight('semibold'),
-                    cm.link,
-                  )}
-                  data-mol-id="plan-updated-view-receipt"
-                >
-                  {t('planUpdated.viewReceipt', undefined, { defaultValue: 'View receipt' })}
-                </Link>
-              </div>
-            )}
-          </Show>
-          {props.children}
-        </section>
+              {t(messageKey(), {}, { defaultValue: messageDefault() })}
+            </h2>
+            <h2
+              class={cm.cn(
+                cm.textSize('lg'),
+                cm.fontWeight('normal'),
+                cm.textMuted,
+                cm.sp('mb', 10),
+              )}
+              data-mol-id="plan-updated-subheading"
+            >
+              {t(thankYouKey(), {}, { defaultValue: thankYouDefault() })}
+            </h2>
+            <Link to={actionHref()}>
+              <Button
+                variant="solid"
+                size="lg"
+                className={cm.cn(cm.gradientPrimary, cm.uppercase, cm.trackingWide)}
+                data-mol-id="plan-updated-return-home"
+              >
+                {t(actionKey(), {}, { defaultValue: actionDefault() })}
+              </Button>
+            </Link>
+            <Show when={receiptHref()}>
+              {(href) => (
+                <div class={cm.sp('mt', 6)}>
+                  <Link
+                    to={href()}
+                    class={cm.cn(
+                      cm.textSize('xs'),
+                      cm.textSubtle,
+                      cm.uppercase,
+                      cm.trackingWide,
+                      cm.fontWeight('semibold'),
+                      cm.link,
+                    )}
+                    data-mol-id="plan-updated-view-receipt"
+                  >
+                    {t('planUpdated.viewReceipt', undefined, { defaultValue: 'View receipt' })}
+                  </Link>
+                </div>
+              )}
+            </Show>
+            {props.children}
+          </section>
+        </Show>
       </Show>
     </Show>
   )

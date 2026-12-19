@@ -195,12 +195,12 @@
 
 {#if $user}
   <section class={cm.cn(cm.stack(3), className)} data-mol-id={dataMolId}>
-    <Button color="error" fullWidth onClick={handleLogout} data-mol-id="user-menu-logout">
+    <Button color="primary" fullWidth onClick={handleLogout} data-mol-id="user-menu-logout">
       {t('settings.logOut', undefined, { defaultValue: 'Sign out' })}
     </Button>
     {#if showDelete}
       <Button
-        variant="ghost"
+        color="error"
         fullWidth
         onClick={() => (showModal = true)}
         data-mol-id="user-menu-delete-account"

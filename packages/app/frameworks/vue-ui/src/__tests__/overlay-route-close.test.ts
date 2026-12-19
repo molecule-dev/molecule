@@ -58,7 +58,7 @@ vi.mock('@molecule/app-icons', async (importOriginal) => ({
   getIcon: () => ({ viewBox: '0 0 20 20', paths: [{ d: 'M0 0h20v20H0z' }] }),
 }))
 
-import { type App, createApp, defineComponent, h, nextTick, type VNodeChild } from 'vue'
+import { type App, createApp, defineComponent, h, nextTick, ref, type VNodeChild } from 'vue'
 
 const { UserMenu } = await import('../components/UserMenu.js')
 const { SidebarUserCard } = await import('../components/SidebarUserCard.js')
@@ -106,6 +106,37 @@ describe('UserMenu — close on route change', () => {
     location.value = { pathname: '/settings', search: '' }
     await nextTick()
     expect(body().queryByText('panel')).toBeNull()
+  })
+
+  it('supports controlled open / onOpenChange without closing on route change', async () => {
+    const onOpenChange = vi.fn()
+    const open = ref(false)
+    const ControlledPanel = defineComponent({
+      name: 'ControlledPanel',
+      setup() {
+        const close = usePanelClose()
+        return () => h('button', { type: 'button', onClick: close }, 'close-controlled')
+      },
+    })
+    mount(() =>
+      h(UserMenu, { open: open.value, onOpenChange }, { default: () => h(ControlledPanel) }),
+    )
+    expect(body().queryByText('close-controlled')).toBeNull()
+
+    body().getByRole('button', { name: 'Open user menu' }).click()
+    await nextTick()
+    expect(onOpenChange).toHaveBeenCalledWith(true)
+
+    // Parent opens the drawer while navigating to /settings; route change must
+    // not override the controlled prop.
+    location.value = { pathname: '/settings', search: '' }
+    open.value = true
+    await nextTick()
+    expect(body().getByText('close-controlled')).toBeDefined()
+
+    body().getByText('close-controlled').click()
+    await nextTick()
+    expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 })
 

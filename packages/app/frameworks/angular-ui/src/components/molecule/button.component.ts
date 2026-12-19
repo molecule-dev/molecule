@@ -21,7 +21,7 @@ import {
   setElementPresent,
   usePlacement,
 } from '@molecule/app-angular'
-import type { ButtonVariant, ColorVariant, Size, UIClassMap } from '@molecule/app-ui'
+import type { ButtonSize, ButtonVariant, ColorVariant, UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
 /**
@@ -66,7 +66,7 @@ import { getClassMap } from '@molecule/app-ui'
 export class MoleculeButton {
   @Input() variant: ButtonVariant = 'solid'
   @Input() color: ColorVariant = 'primary'
-  @Input() size: Size = 'md'
+  @Input() size: ButtonSize = 'md'
   @Input() loading = false
   @Input() loadingText?: string
   @Input() fullWidth = false

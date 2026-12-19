@@ -84,6 +84,41 @@ describe('UserMenu — close on route change', () => {
     )
     expect(screen.queryByText('panel')).toBeNull()
   })
+
+  it('supports controlled open / onOpenChange without closing on route change', () => {
+    const onOpenChange = vi.fn()
+    /** Child calling usePanelClose to dismiss a controlled UserMenu. */
+    function ControlledPanel(): JSX.Element {
+      const close = usePanelClose()
+      return (
+        <button type="button" onClick={close}>
+          close-controlled
+        </button>
+      )
+    }
+    const { rerender } = render(
+      <UserMenu open={false} onOpenChange={onOpenChange}>
+        <ControlledPanel />
+      </UserMenu>,
+    )
+    expect(screen.queryByText('close-controlled')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open user menu' }))
+    expect(onOpenChange).toHaveBeenCalledWith(true)
+
+    // Parent opens the drawer while navigating to /settings; route change must
+    // not override the controlled prop.
+    mockLocation.pathname = '/settings'
+    rerender(
+      <UserMenu open onOpenChange={onOpenChange}>
+        <ControlledPanel />
+      </UserMenu>,
+    )
+    expect(screen.getByText('close-controlled')).toBeDefined()
+
+    fireEvent.click(screen.getByText('close-controlled'))
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
 })
 
 describe('SidebarUserCard — close on route change', () => {

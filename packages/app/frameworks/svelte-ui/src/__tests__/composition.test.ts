@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 import '@molecule/app-framework-conformance/ui/setup'
+import { flushSync, mount, unmount } from 'svelte'
 import { expect, it } from 'vitest'
 
 import { createSvelteAdapter } from '@molecule/app-framework-conformance/adapters/svelte'
 import { hashClassToken, type UICase } from '@molecule/app-framework-conformance/ui'
+import { setIconSet } from '@molecule/app-icons'
 import * as binding from '@molecule/app-svelte'
+import { createEchoClassMap, getClassMap, setClassMap } from '@molecule/app-ui'
 
 import * as kit from '../index.js'
 
@@ -147,3 +150,35 @@ it('renders composed children and merges custom classes', async () => {
     menu!.querySelectorAll(`button.${hashClassToken(className)} > strong:only-child`),
   ).toHaveLength(2)
 }, 30_000)
+
+it('keeps symmetric padding without inputPadRight/Left and centers the inside label when Select uses align="center"', () => {
+  const prevClassMap = getClassMap()
+  setClassMap(createEchoClassMap())
+  setIconSet({ 'chevron-down': { paths: [{ d: 'M6 9l6 6 6-6' }] } })
+  const target = document.createElement('div')
+  document.body.appendChild(target)
+  const instance = mount(kit.Select, {
+    target,
+    props: {
+      id: 'plan',
+      label: 'Plan',
+      align: 'center',
+      options: [{ value: 'free', label: 'Free' }],
+      value: 'free',
+    },
+  })
+  flushSync()
+  try {
+    const selectEl = target.querySelector('select')
+    const labelEl = target.querySelector('label')
+    expect(selectEl?.className).not.toContain('inputPadLeft')
+    expect(selectEl?.className).not.toContain('inputPadRight')
+    expect(labelEl?.className).not.toContain('inputPadLeft')
+    expect(labelEl?.className).not.toContain('inputPadRight')
+    expect(labelEl?.className).toContain('textCenter')
+  } finally {
+    void unmount(instance)
+    target.remove()
+    setClassMap(prevClassMap)
+  }
+})

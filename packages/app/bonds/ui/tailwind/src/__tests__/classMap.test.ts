@@ -120,6 +120,31 @@ describe('classMap', () => {
       expect(result).toContain('bg-error')
     })
 
+    it('should keep icon-only ghost buttons borderless and backgroundless while preserving tinted text buttons', () => {
+      const ghostIconPrimary = classMap.button({ variant: 'ghost', size: 'icon', color: 'primary' })
+      expect(ghostIconPrimary).toContain('bg-transparent')
+      expect(ghostIconPrimary).not.toContain('bg-primary')
+      expect(ghostIconPrimary).not.toContain('border ')
+
+      const ghostIconError = classMap.button({ variant: 'ghost', size: 'icon', color: 'error' })
+      expect(ghostIconError).toContain('bg-transparent')
+      expect(ghostIconError).toContain('text-error-text')
+      expect(ghostIconError).not.toContain('bg-error/25')
+      expect(ghostIconError).not.toContain('border ')
+
+      const textOutlinePrimary = classMap.button({
+        variant: 'outline',
+        color: 'primary',
+        size: 'sm',
+      })
+      expect(textOutlinePrimary).toContain('bg-primary/25')
+      expect(textOutlinePrimary).toContain('border')
+
+      const textGhostError = classMap.button({ variant: 'ghost', color: 'error', size: 'sm' })
+      expect(textGhostError).toContain('bg-error/25')
+      expect(textGhostError).toContain('border')
+    })
+
     it('should map size "xs" to small', () => {
       const result = classMap.button({ size: 'xs' })
       expect(result).toContain('h-[26px]')
@@ -225,6 +250,13 @@ describe('classMap', () => {
       const result = classMap.select({ multiple: true })
       expect(result).toContain('h-auto')
       expect(result).not.toContain('h-[45px]')
+    })
+
+    it('should include text-align-last for centered and right-aligned selects', () => {
+      expect(classMap.select({ align: 'center' })).toContain('text-center')
+      expect(classMap.select({ align: 'center' })).toContain('[text-align-last:center]')
+      expect(classMap.select({ align: 'right' })).toContain('text-right')
+      expect(classMap.select({ align: 'right' })).toContain('[text-align-last:right]')
     })
   })
 
@@ -899,6 +931,24 @@ describe('prose theme mapping', () => {
           /^var\(--color-[a-z-]+\)$/,
         )
       }
+    }
+  })
+})
+
+describe('enter/exit animation utilities in theme.css', () => {
+  it('expresses fade-in/out and zoom-in/out as unitless numbers so opacity interpolates smoothly in Chromium', () => {
+    const themeCss = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'theme.css'),
+      'utf8',
+    )
+    for (const prop of [
+      '--mol-enter-opacity',
+      '--mol-exit-opacity',
+      '--mol-enter-scale',
+      '--mol-exit-scale',
+    ]) {
+      expect(themeCss).toContain(`${prop}: calc(--value(integer) / 100);`)
+      expect(themeCss).not.toContain(`${prop}: calc(--value(integer) * 1%);`)
     }
   })
 })

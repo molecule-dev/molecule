@@ -167,4 +167,62 @@ describe('uncontrolled Dropdown onOpenChange', () => {
     fireEvent.keyDown(trigger, { key: 'Enter' })
     expect(onOpenChange).not.toHaveBeenCalled()
   })
+
+  it('measures anchored menu position synchronously on open without waiting for requestAnimationFrame', () => {
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0)
+    try {
+      mount(() => <Dropdown trigger={<button type="button">Options</button>} items={ITEMS} />)
+      const trigger = within(document.body).getByRole('button', { name: 'Options' })
+      vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue({
+        top: 10,
+        bottom: 50,
+        left: 16,
+        right: 116,
+        width: 100,
+        height: 40,
+        x: 16,
+        y: 10,
+        toJSON: () => ({}),
+      })
+      const seenAtInsert: { visibility: string; state: string | null }[] = []
+      const recordNode = (child: Node): void => {
+        if (child instanceof HTMLElement && child.getAttribute('role') === 'menu') {
+          seenAtInsert.push({
+            visibility: child.style.visibility,
+            state: child.getAttribute('data-state'),
+          })
+        }
+      }
+      const origAppend = Node.prototype.appendChild
+      const origInsertBefore = Node.prototype.insertBefore
+      const appendSpy = vi.spyOn(Node.prototype, 'appendChild').mockImplementation(function (
+        this: Node,
+        child: Node,
+      ) {
+        recordNode(child)
+        return origAppend.call(this, child)
+      })
+      const insertSpy = vi.spyOn(Node.prototype, 'insertBefore').mockImplementation(function <
+        T extends Node,
+      >(this: Node, child: T, ref: Node | null): T {
+        recordNode(child)
+        return origInsertBefore.call(this, child, ref) as T
+      })
+      try {
+        fireEvent.click(trigger)
+      } finally {
+        appendSpy.mockRestore()
+        insertSpy.mockRestore()
+      }
+      expect(seenAtInsert).toEqual([{ visibility: 'hidden', state: null }])
+      const menu = within(document.body).getByRole('menu')
+      expect(menu.style.top).toBe('54px')
+      expect(menu.style.left).toBe('16px')
+      expect(menu.style.visibility).toBe('')
+      expect(menu.style.transformOrigin).toBe('left top')
+      expect(menu.getAttribute('data-state')).toBe('open')
+    } finally {
+      raf.mockRestore()
+    }
+  })
 })

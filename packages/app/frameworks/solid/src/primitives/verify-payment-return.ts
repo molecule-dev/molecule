@@ -5,11 +5,12 @@
  * @module
  */
 
-import { type Accessor, createEffect, createSignal, onCleanup, onMount } from 'solid-js'
+import { type Accessor, createEffect, createSignal, onCleanup, onMount, useContext } from 'solid-js'
 
 import type { UserProfile } from '@molecule/app-auth'
 import { getLogger } from '@molecule/app-logger'
 
+import { RouterContext } from '../context.js'
 import { useAuth } from './auth.js'
 import { useHttpClient } from './http.js'
 
@@ -103,13 +104,17 @@ export function useVerifyPaymentReturn(
 
   const http = useHttpClient()
   const { state, refresh } = useAuth<UserProfile>()
+  const router = useContext(RouterContext)
 
-  // React re-derives these from `window.location` on every render, so a URL
-  // the hook itself cleans (cleanUrl) is reflected in the next snapshot. A
-  // Solid component body runs once, so the fields are accessors that read the
-  // address bar when asked.
-  const searchParams = (): URLSearchParams =>
-    new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search)
+  // React re-derives these from `RouterContext` / `window.location` on every
+  // render, so a URL the hook itself cleans (cleanUrl) is reflected in the next
+  // snapshot. A Solid component body runs once, so the fields are accessors
+  // that read the router / address bar when asked.
+  const searchParams = (): URLSearchParams => {
+    const routerSearch = router?.getLocation().search ?? ''
+    const search = routerSearch || (typeof window === 'undefined' ? '' : window.location.search)
+    return new URLSearchParams(search)
+  }
   const readTransactionId = (): string | null =>
     TRANSACTION_ID_PARAMS.map((name) => searchParams().get(name)).find((value) => !!value) ?? null
   const readProvider = (): string | null => searchParams().get('provider') || providerOption || null
@@ -161,11 +166,30 @@ export function useVerifyPaymentReturn(
       setStatus('verified')
       callbacks().onVerified?.()
 
-      if (cleanUrl && typeof window !== 'undefined' && window.history?.replaceState) {
-        const url = new URL(window.location.href)
-        for (const name of TRANSACTION_ID_PARAMS) url.searchParams.delete(name)
-        url.searchParams.delete('provider')
-        window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`)
+      if (cleanUrl) {
+        if (router) {
+          const current = router.getLocation()
+          if (current.search) {
+            const cleaned = new URLSearchParams(current.search)
+            for (const name of TRANSACTION_ID_PARAMS) cleaned.delete(name)
+            cleaned.delete('provider')
+            const nextSearch = cleaned.toString()
+            const nextPath = `${current.pathname}${nextSearch ? `?${nextSearch}` : ''}${current.hash}`
+            if (nextPath !== `${current.pathname}${current.search}${current.hash}`) {
+              router.navigate(nextPath, { replace: true })
+            }
+          }
+        }
+        if (
+          typeof window !== 'undefined' &&
+          window.history?.replaceState &&
+          window.location.search
+        ) {
+          const url = new URL(window.location.href)
+          for (const name of TRANSACTION_ID_PARAMS) url.searchParams.delete(name)
+          url.searchParams.delete('provider')
+          window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`)
+        }
       }
     } catch (caught) {
       const failure = caught instanceof Error ? caught : new Error(String(caught))

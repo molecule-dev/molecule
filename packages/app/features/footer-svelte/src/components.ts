@@ -6,3 +6,4 @@
  */
 
 export { default as AppFooter } from './AppFooter.svelte'
+export { default as LegalModal } from './LegalModal.svelte'

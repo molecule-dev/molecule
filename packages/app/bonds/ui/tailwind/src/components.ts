@@ -171,9 +171,9 @@ export const select = cva(
         multiple: 'py-[6px]',
       },
       align: {
-        left: 'text-left',
-        center: 'text-center',
-        right: 'text-right',
+        left: 'text-left [text-align-last:left]',
+        center: 'text-center [text-align-last:center]',
+        right: 'text-right [text-align-last:right]',
       },
     },
     defaultVariants: {

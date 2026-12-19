@@ -153,6 +153,7 @@ const headerTemplate = `<header mol-app-header
   [themeToggle]="p()['themeToggle']"
   [fixed]="p()['fixed']"
   [className]="p()['className']"
+  [innerClassName]="p()['innerClassName']"
   [dataMolId]="p()['dataMolId']"
 ></header>`
 
@@ -656,9 +657,9 @@ describe('AppHeader', () => {
     expect(m.host.innerHTML).toContain('Search')
   })
 
-  it('renders compound sub-components with children and className', async () => {
+  it('renders compound sub-components with children, className, and innerClassName', async () => {
     const m = await mount(
-      `<header mol-app-header [className]="'root-cls'">
+      `<header mol-app-header [className]="'root-cls'" [innerClassName]="'inner-full-width'">
         <div mol-app-header-brand [className]="'brand-cls'" [dataMolId]="'hdr-brand'">Brand</div>
         <nav mol-app-header-nav [className]="'nav-cls'" [dataMolId]="'hdr-nav'">Nav</nav>
         <div mol-app-header-actions [className]="'act-cls'" [dataMolId]="'hdr-act'">Act</div>
@@ -672,6 +673,9 @@ describe('AppHeader', () => {
     )
     mounted.push(m)
     expect(m.host.innerHTML).toContain('root-cls')
+    const inner = m.host.querySelector('header > div')
+    expect(inner?.className).toContain('headerInner')
+    expect(inner?.className).toContain('inner-full-width')
     expect(m.host.innerHTML).toContain('brand-cls')
     expect(m.host.innerHTML).toContain('data-mol-id="hdr-brand"')
     expect(m.host.innerHTML).toContain('Brand')

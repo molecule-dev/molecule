@@ -41,6 +41,7 @@ import {
 import type { AuthClient, AuthState } from '@molecule/app-auth'
 import type { HttpClient, HttpResponse } from '@molecule/app-http'
 import { setProvider as setLoggerProvider } from '@molecule/app-logger'
+import type { Router } from '@molecule/app-routing'
 
 import {
   createTestAuthClient,
@@ -49,7 +50,7 @@ import {
   createTestLoggerProvider,
   testHttpResponse,
 } from '../../__tests__/helpers/test-providers.js'
-import { provideAuth, provideHttp } from '../../providers.js'
+import { provideAuth, provideHttp, provideRouter } from '../../providers.js'
 import {
   useVerifyPaymentReturn,
   type UseVerifyPaymentReturnOptions,
@@ -163,6 +164,7 @@ function mountVerify(
   options: UseVerifyPaymentReturnOptions,
   client: AuthClient<TestUser>,
   http: HttpClient,
+  extraProviders: (Provider | EnvironmentProviders)[] = [],
 ): { fixture: ComponentFixture<unknown>; result: UseVerifyPaymentReturnResult } {
   /** Host whose only job is to call the function where injection works. */
   @Component({
@@ -174,7 +176,12 @@ function mountVerify(
     readonly result = useVerifyPaymentReturn(options)
   }
 
-  const fixture = mount(VerifyPaymentReturnProbe, provideAuth(client), provideHttp(http))
+  const fixture = mount(
+    VerifyPaymentReturnProbe,
+    provideAuth(client),
+    provideHttp(http),
+    ...extraProviders,
+  )
   return { fixture, result: fixture.componentInstance.result }
 }
 
@@ -384,6 +391,33 @@ describe('useVerifyPaymentReturn', () => {
     await fixture.whenStable()
     expect(result.status()).toBe('idle')
     expect(vi.mocked(http.post)).not.toHaveBeenCalled()
+  })
+
+  it('reads query params from RouterContext and cleans the router location (MemoryRouter support)', async () => {
+    setSearch('')
+    const http = createTestHttpClient()
+    vi.mocked(http.post).mockResolvedValue(
+      testHttpResponse({}, 'POST', '/users/user_1/verify-payment/stripe'),
+    )
+    const client = makeAuthClient()
+    let loc = { pathname: '/plan-updated', search: '?session_id=cs_mem_1', hash: '' }
+    const navigate = vi.fn((next: string) => {
+      const url = new URL(next, 'http://localhost')
+      loc = { pathname: url.pathname, search: url.search, hash: url.hash }
+    })
+    const router = { getLocation: () => loc, navigate } as unknown as Router
+
+    const { fixture, result } = mountVerify({ provider: 'stripe' }, client, http, [
+      provideRouter(router),
+    ])
+
+    await waitFor(fixture, () => result.status() === 'verified', 'verified')
+    expect(vi.mocked(http.post)).toHaveBeenCalledWith('/users/user_1/verify-payment/stripe', {
+      subscriptionId: 'cs_mem_1',
+    })
+    expect(navigate).toHaveBeenCalledWith('/plan-updated', { replace: true })
+    expect(result.isReturn()).toBe(false)
+    expect(result.transactionId()).toBeNull()
   })
 })
 

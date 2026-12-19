@@ -35,6 +35,7 @@ import { withDisplayName } from './displayName.js'
 interface Position {
   top: number
   left: number
+  surface: HTMLDivElement | null
 }
 
 /** Props for {@link DropdownMenuItem}. */
@@ -126,6 +127,26 @@ function focusableItemIndexes(items: DropdownItem<string>[]): number[] {
   }, [])
 }
 
+/** Keeps zoom-in/zoom-out anchored to the menu edge nearest the trigger instead of shifting from center. */
+function dropdownTransformOrigin(
+  placement: NonNullable<DropdownProps<string>['placement']>,
+  align: NonNullable<DropdownProps<string>['align']>,
+): string {
+  const horiz = placement.endsWith('-start')
+    ? 'left'
+    : placement.endsWith('-end')
+      ? 'right'
+      : align === 'start'
+        ? 'left'
+        : align === 'end'
+          ? 'right'
+          : 'center'
+  if (placement.startsWith('top')) return `${horiz} bottom`
+  if (placement.startsWith('bottom')) return `${horiz} top`
+  if (placement === 'left') return 'right center'
+  return 'left center'
+}
+
 /** Renders a caller-supplied trigger element with the dropdown's wiring merged onto it. */
 const ClonedTrigger: Component<{
   node: HTMLElement | SVGElement
@@ -158,7 +179,7 @@ const ClonedTrigger: Component<{
 export const Dropdown = withDisplayName<WithRef<DropdownProps<string>, HTMLDivElement>>((props) => {
   const cm = getClassMap()
   const [internalOpen, setInternalOpen] = createSignal(false)
-  const [position, setPosition] = createSignal<Position>({ top: 0, left: 0 })
+  const [position, setPosition] = createSignal<Position>({ top: 0, left: 0, surface: null })
   const [activeIndex, setActiveIndex] = createSignal(-1)
   // The actual interactive trigger node — either the merged single-element
   // trigger, or the fallback `role="button"` wrapper. Used for position
@@ -253,22 +274,21 @@ export const Dropdown = withDisplayName<WithRef<DropdownProps<string>, HTMLDivEl
     props.onSelect?.(value)
   }
 
-  // Wait for the portalled menu to mount before measuring it.
+  // Measure synchronously after the portalled menu is inserted into the DOM,
+  // before the browser paints, so the menu reveals already in place with no
+  // flash at (0, 0).
   createEffect(() => {
     if (!isOpen()) {
-      setPosition({ top: 0, left: 0 })
+      setPosition({ top: 0, left: 0, surface: null })
       return
     }
     const anchor = trigger()
     const surface = menu()
-    const view = anchor?.ownerDocument.defaultView
-    if (!anchor || !surface || !view) return
+    if (!anchor || !surface || !surface.isConnected) return
     const placement = props.placement ?? 'bottom-start'
     const align = props.align ?? 'start'
-    const frame = view.requestAnimationFrame(() =>
-      setPosition(measureDropdownPosition(anchor, surface, placement, align)),
-    )
-    onCleanup(() => view.cancelAnimationFrame(frame))
+    const measured = measureDropdownPosition(anchor, surface, placement, align)
+    setPosition({ top: measured.top, left: measured.left, surface })
   })
 
   // Moves focus to the first (or last, for an ArrowUp-driven open) item
@@ -438,6 +458,8 @@ export const Dropdown = withDisplayName<WithRef<DropdownProps<string>, HTMLDivEl
     })
   }
 
+  const positioned = (): boolean => isOpen() && menu() !== null && position().surface === menu()
+
   return (
     <>
       <Show
@@ -483,7 +505,7 @@ export const Dropdown = withDisplayName<WithRef<DropdownProps<string>, HTMLDivEl
             // a click on a separator or the menu's padding keeps focus in the menu,
             // so the arrow keys still move between its items.
             tabindex={-1}
-            data-state="open"
+            data-state={positioned() ? 'open' : undefined}
             class={cm.cn(cm.dropdownContent, props.className)}
             style={toStyleProps({
               ...props.style,
@@ -492,6 +514,12 @@ export const Dropdown = withDisplayName<WithRef<DropdownProps<string>, HTMLDivEl
               left: position().left,
               width: menuWidth(),
               zIndex: 50,
+              transformOrigin: dropdownTransformOrigin(
+                props.placement ?? 'bottom-start',
+                props.align ?? 'start',
+              ),
+              visibility: positioned() ? undefined : 'hidden',
+              pointerEvents: positioned() ? undefined : 'none',
             })}
             data-testid={props.testId ? `${props.testId}-menu` : undefined}
             data-mol-id={props.automationId ? `${props.automationId}-menu` : undefined}

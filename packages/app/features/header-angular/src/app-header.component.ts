@@ -152,6 +152,7 @@ export class AppHeaderActions {
     'themeToggle',
     'fixed',
     'className',
+    'innerClassName',
     'dataMolId',
   ],
   host: {
@@ -235,6 +236,8 @@ export class AppHeader {
   fixed?: boolean
   /** Extra className on the outer `<header>`. */
   className?: string
+  /** Extra className on the inner header container (composed with `cm.headerInner`, e.g. to span full width). */
+  innerClassName?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
 
@@ -284,16 +287,13 @@ export class AppHeader {
 
   /**
    * The header inner wrapper's class — `cm.headerInner`, plus the
-   * navigation's `className` when one is declared (React composes them the
-   * same way), through `cn()` so a token that is a function in the bonded map
-   * resolves to its string.
+   * navigation's `className` when one is declared and `innerClassName` when
+   * supplied (React composes them the same way), through `cn()` so a token
+   * that is a function in the bonded map resolves to its string.
    * @returns The class string.
    */
   innerClasses(): string {
-    const navigation = this.navigation
-    return navigation?.className
-      ? this.cm().cn(this.cm().headerInner, navigation.className)
-      : this.cm().cn(this.cm().headerInner)
+    return this.cm().cn(this.cm().headerInner, this.navigation?.className, this.innerClassName)
   }
 
   /**

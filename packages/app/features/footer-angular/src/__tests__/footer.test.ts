@@ -79,7 +79,7 @@ vi.mock('@molecule/app-ui-angular', async (importOriginal) => {
       changeDetection: ChangeDetectionStrategy.Eager,
       selector: 'mol-modal',
       standalone: true,
-      inputs: ['open', 'title', 'size'],
+      inputs: ['open', 'title', 'size', 'className'],
       outputs: ['close'],
       template: `@if (open) {<div data-modal=""><ng-content></ng-content></div>}`,
     })(
@@ -90,6 +90,8 @@ vi.mock('@molecule/app-ui-angular', async (importOriginal) => {
         title?: string
         /** Dialog width preset. */
         size?: string
+        /** Extra dialog classes. */
+        className?: string
         /** Fires when the dialog asks to close. */
         readonly close = new EventEmitter<unknown>()
       },
@@ -395,7 +397,7 @@ describe('AppFooter', () => {
     const m = await renderInList('modal')
     const children = (): string[] =>
       Array.from(m.host.children).map((child) => child.tagName.toLowerCase())
-    expect(children()).toEqual(['i', 'footer', 'mol-modal', 'mol-modal', 'mol-modal', 'i'])
+    expect(children()).toEqual(['i', 'footer', 'mol-modal', 'mol-modal', 'i'])
     m.set({ legalMode: 'route' })
     expect(children()).toEqual(['i', 'footer', 'mol-modal', 'i'])
     m.set({ legalMode: 'none' })
@@ -448,14 +450,14 @@ describe('AppFooter', () => {
     try {
       const hidden = await renderFooter({ appName: 'Acme', aboutHref: '/about' })
       expect(hidden.host.querySelector('[data-icon="globe"]')).toBeNull()
-      expect(hidden.host.querySelectorAll('mol-modal').length).toBe(2)
+      expect(hidden.host.querySelectorAll('mol-modal').length).toBe(1)
       const forced = await renderFooter({
         appName: 'Acme',
         aboutHref: '/about',
         showLanguage: true,
       })
       expect(forced.host.querySelector('[data-icon="globe"]')).not.toBeNull()
-      expect(forced.host.querySelectorAll('mol-modal').length).toBe(3)
+      expect(forced.host.querySelectorAll('mol-modal').length).toBe(2)
     } finally {
       activeLocales.push(...removed)
     }

@@ -97,7 +97,7 @@ export function createSelect(
           multiple: isMultiple,
         }),
         cm.selectNative,
-        !isMultiple && cm.inputPadRight,
+        !isMultiple && align !== 'center' && cm.inputPadRight,
         className,
       )
 
@@ -162,7 +162,9 @@ export function createSelect(
                 htmlFor={selectId}
                 className={cm.cn(
                   cm.fieldLabelInside({ size, required: !!required, error: !!error }),
-                  cm.inputPadRight,
+                  align !== 'center' && cm.inputPadRight,
+                  align === 'center' && cm.textCenter,
+                  align === 'right' && cm.textRight,
                 )}
               >
                 {label}

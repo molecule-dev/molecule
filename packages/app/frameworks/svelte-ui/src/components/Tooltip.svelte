@@ -75,6 +75,7 @@
 
   let isVisible = $state(false)
   let position = $state<{ top: number; left: number }>({ top: 0, left: 0 })
+  let positionedSurface = $state<HTMLElement | null>(null)
   let triggerEl = $state<HTMLDivElement | null>(null)
   let showTimer: ReturnType<typeof setTimeout> | undefined
   let hideTimer: ReturnType<typeof setTimeout> | undefined
@@ -89,9 +90,12 @@
   const layer = new OverlayLayer()
   let owner: Document | undefined
 
+  const ready = $derived(Boolean(isVisible && ref && positionedSurface === ref))
+
   const updatePosition = (): void => {
     if (!triggerEl || !ref) return
     position = measureTooltipPosition(triggerEl, ref, placement)
+    positionedSurface = ref
   }
 
   const hide = (): void => {
@@ -157,10 +161,13 @@
 
   // Position in the same frame the box mounts (React's layout effect).
   $effect(() => {
-    if (isVisible) {
-      void content
-      updatePosition()
+    if (!isVisible) {
+      positionedSurface = null
+      return
     }
+    void content
+    void placement
+    updatePosition()
   })
 
   $effect(() => {
@@ -236,11 +243,13 @@
        overflow-hidden, so a nested arrow would be clipped invisible. -->
   <BodyPortal target={triggerEl.ownerDocument.body}
     ><div
+      style:visibility={ready ? undefined : 'hidden'}
       use:reactStyle={{
         position: 'absolute',
         top: position.top,
         left: position.left,
         zIndex: 9999,
+        visibility: ready ? undefined : 'hidden',
       }}
       use:spreadEvents={boxHandlers}
     >

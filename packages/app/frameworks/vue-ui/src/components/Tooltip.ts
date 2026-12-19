@@ -34,6 +34,7 @@ import { setDisplayName } from './displayName.js'
 interface Position {
   top: number
   left: number
+  surface: HTMLDivElement | null
 }
 
 /** Arrow square size (px) before the 45° rotation that turns it into a diamond. */
@@ -153,7 +154,7 @@ export const Tooltip = defineComponent({
     // the single-child clone below).
     const generatedTooltipId = `mol-tooltip-${nextTooltipId++}`
     const isVisible = ref(false)
-    const position = ref<Position>({ top: 0, left: 0 })
+    const position = ref<Position>({ top: 0, left: 0, surface: null })
     const triggerRef = ref<HTMLElement | null>(null)
     // The visible tooltip box is React's `forwardRef` target; it holds `null`
     // while the tooltip is closed.
@@ -164,8 +165,12 @@ export const Tooltip = defineComponent({
     const layer = new OverlayLayer()
 
     const updatePosition = (): void => {
-      if (triggerRef.value && tooltipRef.value)
-        position.value = measureTooltipPosition(triggerRef.value, tooltipRef.value, props.placement)
+      if (triggerRef.value && tooltipRef.value) {
+        position.value = {
+          ...measureTooltipPosition(triggerRef.value, tooltipRef.value, props.placement),
+          surface: tooltipRef.value,
+        }
+      }
     }
 
     const hide = (): void => {
@@ -299,7 +304,11 @@ export const Tooltip = defineComponent({
     watch(
       [isVisible, () => props.content, () => props.placement],
       ([visible]) => {
-        if (visible) updatePosition()
+        if (visible) {
+          updatePosition()
+        } else {
+          position.value = { top: 0, left: 0, surface: null }
+        }
         layer.sync({
           open: visible,
           kind: 'tooltip',
@@ -373,6 +382,10 @@ export const Tooltip = defineComponent({
       // poke past the box's own edge would be clipped invisible if it were a
       // descendant of that element instead.
       const body = triggerRef.value?.ownerDocument.body
+      const positioned =
+        isVisible.value &&
+        position.value.surface !== null &&
+        position.value.surface === tooltipRef.value
       const tooltipElement =
         isVisible.value && body
           ? h(
@@ -386,6 +399,7 @@ export const Tooltip = defineComponent({
                     top: `${position.value.top}px`,
                     left: `${position.value.left}px`,
                     zIndex: 9999,
+                    ...(positioned ? {} : { visibility: 'hidden' }),
                   },
                   onMouseover: handleTooltipMouseEnter,
                   onMouseout: handleTooltipMouseLeave,

@@ -98,6 +98,8 @@ export interface AppHeaderProps {
   children?: unknown
   /** Extra className on the outer `<header>` (composed with `cm.headerBar` + optional `cm.headerFixed`). */
   className?: string
+  /** Extra className on the inner header container (composed with `cm.headerInner`, e.g. to span full width). */
+  innerClassName?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
 }

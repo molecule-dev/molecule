@@ -11,8 +11,9 @@ import { type Readable, writable } from 'svelte/store'
 
 import type { AuthState, UserProfile } from '@molecule/app-auth'
 import { getLogger } from '@molecule/app-logger'
+import type { Router } from '@molecule/app-routing'
 
-import { useHttpClient } from '../context.js'
+import { useHttpClient, useRouterInstance } from '../context.js'
 import { useAuth } from './useAuth.js'
 
 /** Query parameters a payment provider may use for its transaction id. */
@@ -127,6 +128,13 @@ export function useVerifyPaymentReturn(
 
   const http = useHttpClient()
   const { state: authState, refresh } = useAuth<UserProfile>()
+  let router: Router | null = null
+  try {
+    router = useRouterInstance()
+  } catch (_error) {
+    /* Router context is optional; fall back to window.location.search. */
+    router = null
+  }
 
   // The URL-derived fields are re-read the way React's re-render is: on every
   // auth change and after the verified path cleans the address, so a cleaned
@@ -140,7 +148,8 @@ export function useVerifyPaymentReturn(
   let currentProvider: string | null = null
   let currentIsReturn = false
   const readUrl = (): void => {
-    const search = typeof window === 'undefined' ? '' : window.location.search
+    const routerSearch = router?.getLocation().search ?? ''
+    const search = routerSearch || (typeof window === 'undefined' ? '' : window.location.search)
     const params = new URLSearchParams(search)
     const tid =
       TRANSACTION_ID_PARAMS.map((name) => params.get(name)).find((value) => !!value) ?? null
@@ -192,11 +201,30 @@ export function useVerifyPaymentReturn(
       status.set('verified')
       onVerified?.()
 
-      if (cleanUrl && typeof window !== 'undefined' && window.history?.replaceState) {
-        const url = new URL(window.location.href)
-        for (const name of TRANSACTION_ID_PARAMS) url.searchParams.delete(name)
-        url.searchParams.delete('provider')
-        window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`)
+      if (cleanUrl) {
+        if (router) {
+          const current = router.getLocation()
+          if (current.search) {
+            const cleaned = new URLSearchParams(current.search)
+            for (const name of TRANSACTION_ID_PARAMS) cleaned.delete(name)
+            cleaned.delete('provider')
+            const nextSearch = cleaned.toString()
+            const nextPath = `${current.pathname}${nextSearch ? `?${nextSearch}` : ''}${current.hash}`
+            if (nextPath !== `${current.pathname}${current.search}${current.hash}`) {
+              router.navigate(nextPath, { replace: true })
+            }
+          }
+        }
+        if (
+          typeof window !== 'undefined' &&
+          window.history?.replaceState &&
+          window.location.search
+        ) {
+          const url = new URL(window.location.href)
+          for (const name of TRANSACTION_ID_PARAMS) url.searchParams.delete(name)
+          url.searchParams.delete('provider')
+          window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`)
+        }
       }
       // React re-renders with the cleaned address: the URL fields re-read.
       readUrl()

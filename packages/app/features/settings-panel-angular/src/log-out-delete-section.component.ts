@@ -66,7 +66,7 @@ export type { DeleteAccountInput } from './types.js'
     <section [class]="cm.cn(cm.stack(3), className)" [attr.data-mol-id]="dataMolId ?? null">
       <button
         mol-button
-        [color]="'error'"
+        [color]="'primary'"
         [fullWidth]="true"
         (click)="logout()"
         data-mol-id="user-menu-logout"
@@ -76,7 +76,7 @@ export type { DeleteAccountInput } from './types.js'
       @if (showDelete !== false) {
         <button
           mol-button
-          [variant]="'ghost'"
+          [color]="'error'"
           [fullWidth]="true"
           (click)="showModal.set(true)"
           data-mol-id="user-menu-delete-account"

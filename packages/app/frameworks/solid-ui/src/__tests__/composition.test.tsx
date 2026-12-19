@@ -6,6 +6,7 @@ import { expect, it } from 'vitest'
 
 import { buildServices, CallRecorder } from '@molecule/app-framework-conformance/ui'
 import { MoleculeProvider } from '@molecule/app-solid'
+import { getClassMap } from '@molecule/app-ui'
 
 import {
   Accordion,
@@ -20,6 +21,7 @@ import {
   PromptDialog,
   ResponsiveAppShell,
   ResponsiveAppShellTopBar,
+  Select,
   Table,
   Tabs,
   ThemeToggle,
@@ -196,6 +198,43 @@ it('renders composed children and merges custom classes', async () => {
     for (const name of ['confirm-dialog', 'prompt-dialog']) {
       expect(document.querySelector(`[role="dialog"].${name}`)?.textContent).toContain('Extra')
     }
+  } finally {
+    dispose()
+    host.remove()
+    services.router.destroy?.()
+  }
+})
+
+it('keeps symmetric padding without inputPadRight/Left and centers the inside label when Select uses align="center"', () => {
+  const services = buildServices(
+    { name: 'select-align', context: { auth: { status: 'authenticated', user: { id: '1' } } } },
+    new CallRecorder(),
+  )
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const dispose = render(
+    () => (
+      <MoleculeProvider {...services}>
+        <Select
+          id="plan"
+          label="Plan"
+          align="center"
+          options={[{ value: 'free', label: 'Free' }]}
+          value="free"
+        />
+      </MoleculeProvider>
+    ),
+    host,
+  )
+  try {
+    const cm = getClassMap()
+    const selectEl = host.querySelector('select')
+    const labelEl = host.querySelector('label')
+    expect(selectEl?.className).not.toContain(cm.inputPadLeft)
+    expect(selectEl?.className).not.toContain(cm.inputPadRight)
+    expect(labelEl?.className).not.toContain(cm.inputPadLeft)
+    expect(labelEl?.className).not.toContain(cm.inputPadRight)
+    expect(labelEl?.className).toContain(cm.textCenter)
   } finally {
     dispose()
     host.remove()

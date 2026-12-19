@@ -77,6 +77,29 @@ export const PlanUpdated = defineComponent({
       type: Boolean,
       default: true,
     },
+    requireVerified: {
+      type: Boolean,
+      default: false,
+    },
+    unverifiedMessageKey: {
+      type: String,
+      default: 'planUpdated.nothingToConfirm',
+    },
+    unverifiedMessageDefault: {
+      type: String,
+      default: 'No payment to confirm.',
+    },
+    unverifiedSubheadingKey: {
+      type: String,
+      default: 'planUpdated.unverifiedDetail',
+    },
+    unverifiedSubheadingDefault: {
+      type: String,
+      default: 'Manage your subscription and receipts from account settings.',
+    },
+    unverifiedActionKey: String,
+    unverifiedActionDefault: String,
+    unverifiedActionHref: String,
     children: null,
     className: String,
   },
@@ -98,7 +121,12 @@ export const PlanUpdated = defineComponent({
           ? [props.children]
           : []
 
-      if (!state.value.initialized || verification.status.value === 'verifying') {
+      const pendingStart =
+        verification.isReturn.value &&
+        verification.status.value === 'idle' &&
+        Boolean(state.value.user)
+
+      if (!state.value.initialized || verification.status.value === 'verifying' || pendingStart) {
         return h(
           Flex,
           {
@@ -147,6 +175,67 @@ export const PlanUpdated = defineComponent({
               },
               {
                 default: () => [t('planUpdated.retry', undefined, { defaultValue: 'Try again' })],
+              },
+            ),
+            ...defaultChildren,
+          ],
+        )
+      }
+
+      if (props.requireVerified && props.verify && verification.status.value !== 'verified') {
+        const actionKey = props.actionKey ?? 'planUpdated.returnHome'
+        const actionDefault = props.actionDefault ?? 'Return home'
+        const fallbackHref =
+          props.unverifiedActionHref ?? props.receiptHref ?? props.actionHref ?? '/'
+        const fallbackLabel = props.unverifiedActionKey
+          ? t(props.unverifiedActionKey, undefined, {
+              defaultValue: props.unverifiedActionDefault ?? actionDefault,
+            })
+          : (props.unverifiedActionDefault ?? t(actionKey, {}, { defaultValue: actionDefault }))
+        return h(
+          'section',
+          {
+            class: pageClasses,
+            'data-mol-id': 'plan-updated-unverified',
+          },
+          [
+            h(
+              'h2',
+              {
+                class: cm.cn(cm.textSize('2xl'), cm.fontWeight('bold'), cm.sp('mb', 4)),
+                'data-mol-id': 'plan-updated-unverified-heading',
+              },
+              t(props.unverifiedMessageKey ?? 'planUpdated.nothingToConfirm', undefined, {
+                defaultValue: props.unverifiedMessageDefault ?? 'No payment to confirm.',
+              }),
+            ),
+            h(
+              'p',
+              {
+                class: cm.cn(cm.textSize('base'), cm.textMuted, cm.sp('mb', 8)),
+                'data-mol-id': 'plan-updated-unverified-subheading',
+              },
+              t(props.unverifiedSubheadingKey ?? 'planUpdated.unverifiedDetail', undefined, {
+                defaultValue:
+                  props.unverifiedSubheadingDefault ??
+                  'Manage your subscription and receipts from account settings.',
+              }),
+            ),
+            h(
+              Link,
+              { to: fallbackHref },
+              {
+                default: () => [
+                  h(
+                    Button,
+                    {
+                      variant: 'solid',
+                      size: 'lg',
+                      'data-mol-id': 'plan-updated-unverified-action',
+                    },
+                    { default: () => [fallbackLabel] },
+                  ),
+                ],
               },
             ),
             ...defaultChildren,

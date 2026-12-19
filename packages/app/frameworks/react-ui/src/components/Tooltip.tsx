@@ -199,6 +199,7 @@ export const Tooltip: TooltipComponent = forwardRef<ElementHandle, WebTooltipPro
         as="div"
         accessibilityGroup={false}
         style={{ position: 'absolute', top: position.top, left: position.left, zIndex: 9999 }}
+        webStyle={{ visibility: position.ready ? undefined : 'hidden' }}
         onMouseEnter={keepVisible}
         onMouseLeave={scheduleHide}
       >

@@ -258,6 +258,41 @@ describe('closed form controls lay their wrappers out with the shared field layo
     expect(classesOf(row)).toEqual(sorted(field.inner))
   })
 
+  it('keeps symmetric padding without inputPadRight/Left and centers the inside label when Select uses align="center"', () => {
+    const host = mount(() =>
+      h(Select, {
+        id: 'plan-centered',
+        label: 'Plan',
+        align: 'center',
+        options: [{ value: 'free', label: 'Free' }],
+        value: 'free',
+      }),
+    )
+    const cm = getClassMap()
+    const selectEl = host.querySelector('select')!
+    const labelEl = host.querySelector('label')!
+    expect(classesOf(selectEl)).not.toContain(cm.inputPadLeft)
+    expect(classesOf(selectEl)).not.toContain(cm.inputPadRight)
+    expect(classesOf(labelEl)).not.toContain(cm.inputPadLeft)
+    expect(classesOf(labelEl)).not.toContain(cm.inputPadRight)
+    for (const token of sorted(cm.textCenter)) expect(classesOf(labelEl)).toContain(token)
+  })
+
+  it('aligns the inside label right when Select uses align="right"', () => {
+    const host = mount(() =>
+      h(Select, {
+        id: 'plan-right',
+        label: 'Plan',
+        align: 'right',
+        options: [{ value: 'free', label: 'Free' }],
+        value: 'free',
+      }),
+    )
+    const cm = getClassMap()
+    const labelEl = host.querySelector('label')!
+    for (const token of sorted(cm.textRight)) expect(classesOf(labelEl)).toContain(token)
+  })
+
   it('Textarea: the outer wrapper takes root and the control row takes inner', () => {
     const host = mount(() => h(Textarea, { label: 'Notes', testId: 'notes' }))
     const field = fieldLayout(getClassMap())

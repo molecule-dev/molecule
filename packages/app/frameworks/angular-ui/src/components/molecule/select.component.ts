@@ -175,7 +175,9 @@ export class MoleculeSelect {
   get insideLabelClasses(): string {
     return this.cm.cn(
       this.cm.fieldLabelInside({ size: this.size, required: this.required, error: !!this.error }),
-      this.cm.inputPadRight,
+      this.align !== 'center' && this.cm.inputPadRight,
+      this.align === 'center' && this.cm.textCenter,
+      this.align === 'right' && this.cm.textRight,
     )
   }
 

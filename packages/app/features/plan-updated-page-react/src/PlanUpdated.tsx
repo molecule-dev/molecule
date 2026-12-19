@@ -41,6 +41,27 @@ export interface PlanUpdatedProps {
    * know is configured, or a manual back-office flow).
    */
   verify?: boolean
+  /**
+   * When `true` (and `verify` is not `false`), require a completed payment
+   * verification before showing the thank-you confirmation. Direct visits
+   * without a payment-return query param render an honest unverified message
+   * instead of a celebratory confirmation. Defaults to `false`.
+   */
+  requireVerified?: boolean
+  /** i18n key for the heading when `requireVerified` is `true` and no payment return was verified. */
+  unverifiedMessageKey?: string
+  /** Default heading when `requireVerified` is `true` and no payment return was verified. */
+  unverifiedMessageDefault?: string
+  /** i18n key for the subheading in the unverified state. */
+  unverifiedSubheadingKey?: string
+  /** Default subheading in the unverified state. */
+  unverifiedSubheadingDefault?: string
+  /** i18n key for the primary link in the unverified state. */
+  unverifiedActionKey?: string
+  /** Default label for the primary link in the unverified state. */
+  unverifiedActionDefault?: string
+  /** Href for the primary link in the unverified state. Defaults to `receiptHref ?? actionHref`. */
+  unverifiedActionHref?: string
   /** Additional content after the page's built-in content. */
   children?: ReactNode
   /** Additional classes on the page root. */
@@ -78,6 +99,14 @@ export function PlanUpdated({
   receiptHref = '/billing',
   provider,
   verify = true,
+  requireVerified = false,
+  unverifiedMessageKey = 'planUpdated.nothingToConfirm',
+  unverifiedMessageDefault = 'No payment to confirm.',
+  unverifiedSubheadingKey = 'planUpdated.unverifiedDetail',
+  unverifiedSubheadingDefault = 'Manage your subscription and receipts from account settings.',
+  unverifiedActionKey,
+  unverifiedActionDefault,
+  unverifiedActionHref,
   children,
   className,
 }: PlanUpdatedProps = {}): React.JSX.Element {
@@ -87,8 +116,10 @@ export function PlanUpdated({
   // The provider redirects here with the purchase id in the query; confirming
   // it server-side from THIS origin is what grants the plan (see remarks).
   const verification = useVerifyPaymentReturn({ provider, enabled: verify })
+  const pendingStart =
+    verification.isReturn && verification.status === 'idle' && Boolean(state.user)
 
-  if (!state.initialized || verification.status === 'verifying') {
+  if (!state.initialized || verification.status === 'verifying' || pendingStart) {
     return (
       <Flex align="center" justify="center" className={cm.cn(cm.sp('py', 12), className)}>
         <Spinner />
@@ -126,6 +157,39 @@ export function PlanUpdated({
         >
           {t('planUpdated.retry', undefined, { defaultValue: 'Try again' })}
         </Button>
+        {children}
+      </Box>
+    )
+  }
+
+  if (requireVerified && verify && verification.status !== 'verified') {
+    const fallbackHref = unverifiedActionHref ?? receiptHref ?? actionHref
+    const fallbackLabel = unverifiedActionKey
+      ? t(unverifiedActionKey, undefined, {
+          defaultValue: unverifiedActionDefault ?? actionDefault,
+        })
+      : (unverifiedActionDefault ?? t(actionKey, {}, { defaultValue: actionDefault }))
+    return (
+      <Box as="section" className={pageClasses} data-mol-id="plan-updated-unverified">
+        <Text
+          as="h2"
+          className={cm.cn(cm.textSize('2xl'), cm.fontWeight('bold'), cm.sp('mb', 4))}
+          data-mol-id="plan-updated-unverified-heading"
+        >
+          {t(unverifiedMessageKey, undefined, { defaultValue: unverifiedMessageDefault })}
+        </Text>
+        <Text
+          as="p"
+          className={cm.cn(cm.textSize('base'), cm.textMuted, cm.sp('mb', 8))}
+          data-mol-id="plan-updated-unverified-subheading"
+        >
+          {t(unverifiedSubheadingKey, undefined, { defaultValue: unverifiedSubheadingDefault })}
+        </Text>
+        <Link to={fallbackHref}>
+          <Button variant="solid" size="lg" data-mol-id="plan-updated-unverified-action">
+            {fallbackLabel}
+          </Button>
+        </Link>
         {children}
       </Box>
     )

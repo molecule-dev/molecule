@@ -4,6 +4,8 @@
   via usePanelClose(); the drawer closes on route change.
 -->
 <script lang="ts">
+  import { untrack } from 'svelte'
+
   import { useLocation, useTranslation } from '@molecule/app-svelte'
   import { getClassMap } from '@molecule/app-ui'
 
@@ -23,27 +25,40 @@
     className,
     disabled,
     onClick,
+    open: openProp,
+    defaultOpen = false,
+    onOpenChange,
     side = 'right',
   }: UserMenuProps = $props()
 
   const { t } = useTranslation()
   const location = useLocation()
   const cm = $derived(getClassMap())
-  let open = $state(false)
+  let uncontrolledOpen = $state(untrack(() => defaultOpen))
+  const isControlled = $derived(openProp !== undefined)
+  const open = $derived(openProp !== undefined ? openProp : uncontrolledOpen)
+  const setOpen = (next: boolean): void => {
+    if (!isControlled) uncontrolledOpen = next
+    onOpenChange?.(next)
+  }
 
-  // Close the drawer whenever the route changes (in-app navigation and
-  // back/forward both update the location).
+  // Close an uncontrolled drawer whenever the route changes (in-app navigation
+  // and back/forward both update the location). Mounting is not a route change,
+  // and controlled hosts own `open` explicitly (e.g. a `/settings` route).
+  let seenRoute: string | null = null
   $effect(() => {
-    void $location.pathname
-    void $location.search
-    open = false
+    const route = `${$location.pathname}${$location.search}`
+    if (route === seenRoute) return
+    const mounting = seenRoute === null
+    seenRoute = route
+    if (!mounting && !untrack(() => isControlled)) uncontrolledOpen = false
   })
 </script>
 
 <Button
   variant="ghost"
-  size="sm"
-  onClick={onClick ?? (() => (open = true))}
+  size="icon"
+  onClick={onClick ?? (() => setOpen(true))}
   aria-label={t(ariaLabelKey, {}, { defaultValue: ariaLabelDefault })}
   data-mol-id={dataMolId}
   className={cm.cn(cm.minH(10), cm.minW(10), className)}
@@ -53,9 +68,9 @@
 </Button>
 <Modal
   {open}
-  onClose={() => (open = false)}
+  onClose={() => setOpen(false)}
   className={side === 'left' ? cm.cn(cm.drawer, cm.drawerLeft) : cm.drawer}
   aria-label={t('userMenu.panelLabel', {}, { defaultValue: 'Account menu' })}
 >
-  <PanelCloseProvider close={() => (open = false)}>{@render children?.()}</PanelCloseProvider>
+  <PanelCloseProvider close={() => setOpen(false)}>{@render children?.()}</PanelCloseProvider>
 </Modal>

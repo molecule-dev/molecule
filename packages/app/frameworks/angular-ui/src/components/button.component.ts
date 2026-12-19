@@ -14,7 +14,13 @@ import {
   type SlotReader,
   usePlacement,
 } from '@molecule/app-angular'
-import type { AriaBoolean, ButtonVariant, ColorVariant, Size, UIClassMap } from '@molecule/app-ui'
+import type {
+  AriaBoolean,
+  ButtonSize,
+  ButtonVariant,
+  ColorVariant,
+  UIClassMap,
+} from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
 import { type HasElement, hostElement } from '../utilities/element.js'
@@ -130,7 +136,7 @@ export class Button implements HasElement<HTMLButtonElement> {
   /** Button color. */
   color: ColorVariant = 'primary'
   /** Button size. */
-  size: Size = 'md'
+  size: ButtonSize = 'md'
   /** Whether the button is in its loading (busy) state. */
   loading = false
   /** Text shown instead of children while loading. */

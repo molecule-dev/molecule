@@ -6,6 +6,8 @@ import { expect, it } from 'vitest'
 import * as binding from '@molecule/app-angular'
 import { createAngularAdapter } from '@molecule/app-framework-conformance/adapters/angular'
 import { hashClassToken, type UICase } from '@molecule/app-framework-conformance/ui'
+import { setIconSet } from '@molecule/app-icons'
+import { createEchoClassMap, setClassMap } from '@molecule/app-ui'
 
 import * as kit from '../index.js'
 
@@ -164,3 +166,43 @@ it('renders composed children and merges custom classes', async () => {
     menu!.querySelectorAll(`button.${hashClassToken(className)} > strong:only-child`),
   ).toHaveLength(2)
 }, 30_000)
+
+it('keeps symmetric padding without inputPadRight/Left and aligns inside label on Select align="center" and align="right"', async () => {
+  setClassMap(createEchoClassMap())
+  setIconSet({ 'chevron-down': { paths: [{ d: 'M6 9l6 6 6-6' }] } })
+  const centeredResult = await adapter.run('Select', {
+    name: 'select align center',
+    props: {
+      id: 'plan',
+      label: 'Plan',
+      align: 'center',
+      options: [{ value: 'free', label: 'Free' }],
+      value: 'free',
+    },
+  })
+  const centeredDoc = new DOMParser().parseFromString(centeredResult.snapshots[0]!, 'text/html')
+  const selectEl = centeredDoc.querySelector('select')
+  const labelEl = centeredDoc.querySelector('label')
+  expect(selectEl?.className).not.toContain(hashClassToken('inputPadLeft'))
+  expect(selectEl?.className).not.toContain(hashClassToken('inputPadRight'))
+  expect(labelEl?.className).not.toContain(hashClassToken('inputPadLeft'))
+  expect(labelEl?.className).not.toContain(hashClassToken('inputPadRight'))
+  expect(labelEl?.className).toContain(hashClassToken('textCenter'))
+
+  const rightResult = await adapter.run('Select', {
+    name: 'select align right',
+    props: {
+      id: 'plan-right',
+      label: 'Plan',
+      align: 'right',
+      options: [{ value: 'free', label: 'Free' }],
+      value: 'free',
+    },
+  })
+  const rightDoc = new DOMParser().parseFromString(rightResult.snapshots[0]!, 'text/html')
+  const rightSelect = rightDoc.querySelector('select')
+  const rightLabel = rightDoc.querySelector('label')
+  expect(rightSelect?.className).toContain(hashClassToken('inputPadRight'))
+  expect(rightLabel?.className).toContain(hashClassToken('inputPadRight'))
+  expect(rightLabel?.className).toContain(hashClassToken('textRight'))
+})

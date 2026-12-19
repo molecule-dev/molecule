@@ -343,7 +343,7 @@ export class Select implements AfterViewInit, AfterViewChecked, HasElement<HTMLS
         multiple,
       }),
       this.cm().selectNative,
-      !multiple && this.cm().inputPadRight,
+      !multiple && this.align !== 'center' && this.cm().inputPadRight,
       this.className,
     )
   }
@@ -359,7 +359,9 @@ export class Select implements AfterViewInit, AfterViewChecked, HasElement<HTMLS
         required: !!this.required,
         error: !!this.error,
       }),
-      this.cm().inputPadRight,
+      this.align !== 'center' && this.cm().inputPadRight,
+      this.align === 'center' && this.cm().textCenter,
+      this.align === 'right' && this.cm().textRight,
     )
   }
 

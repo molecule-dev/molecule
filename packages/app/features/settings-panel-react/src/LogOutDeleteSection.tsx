@@ -230,12 +230,12 @@ export function LogOutDeleteSection({
   return (
     <>
       <Box as="section" className={cm.cn(cm.stack(3), className)} data-mol-id={dataMolId}>
-        <Button color="error" fullWidth onClick={handleLogout} data-mol-id="user-menu-logout">
+        <Button color="primary" fullWidth onClick={handleLogout} data-mol-id="user-menu-logout">
           {t('settings.logOut', undefined, { defaultValue: 'Sign out' })}
         </Button>
         {showDelete && (
           <Button
-            variant="ghost"
+            color="error"
             fullWidth
             onClick={() => setShowModal(true)}
             data-mol-id="user-menu-delete-account"

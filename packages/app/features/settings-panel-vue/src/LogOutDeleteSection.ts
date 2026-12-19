@@ -235,7 +235,7 @@ export const LogOutDeleteSection = defineComponent({
           h(
             Button,
             {
-              color: 'error',
+              color: 'primary',
               fullWidth: true,
               onClick: () => void handleLogout(),
               'data-mol-id': 'user-menu-logout',
@@ -247,7 +247,7 @@ export const LogOutDeleteSection = defineComponent({
                 h(
                   Button,
                   {
-                    variant: 'ghost',
+                    color: 'error',
                     fullWidth: true,
                     onClick: () => (showModal.value = true),
                     'data-mol-id': 'user-menu-delete-account',

@@ -467,6 +467,8 @@ describe('UserMenu props', () => {
     expectTypeOf<UserMenu['className']>().toEqualTypeOf<UserMenuProps['className']>()
     expectTypeOf<UserMenu['disabled']>().toEqualTypeOf<UserMenuProps['disabled']>()
     expectTypeOf<UserMenu['onClick']>().toEqualTypeOf<UserMenuProps['onClick']>()
+    expectTypeOf<UserMenu['open']>().toEqualTypeOf<UserMenuProps['open']>()
+    expectTypeOf<UserMenu['defaultOpen']>().toEqualTypeOf<UserMenuProps['defaultOpen']>()
     expectTypeOf<UserMenu['side']>().toEqualTypeOf<UserMenuProps['side']>()
   })
 })

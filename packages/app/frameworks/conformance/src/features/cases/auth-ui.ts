@@ -146,5 +146,83 @@ export const authUiFeature: FeatureCases = {
         },
       ],
     },
+    {
+      component: 'AuthPageLayout',
+      cases: [
+        {
+          name: 'hides heading visually by default with srOnly h1',
+          props: { heading: 'Log In' },
+          children: ['Body'],
+          context: signedOut,
+        },
+        {
+          name: 'renders visible heading when showHeading is true',
+          props: { heading: 'Log In', showHeading: true, className: 'parity-token' },
+          children: ['Body'],
+          context: signedOut,
+        },
+      ],
+    },
+    {
+      component: 'AuthFormField',
+      cases: [
+        {
+          name: 'wraps a form field in standard auth spacing',
+          props: { className: 'parity-token' },
+          children: ['Field'],
+          context: signedOut,
+        },
+      ],
+    },
+    {
+      component: 'LoginForm',
+      cases: [
+        {
+          name: 'default email login form',
+          props: {},
+          context: signedOut,
+        },
+        {
+          name: 'username login form with className',
+          props: { identifierMode: 'username', className: 'parity-token' },
+          context: signedOut,
+        },
+      ],
+    },
+    {
+      component: 'SignupForm',
+      cases: [
+        {
+          name: 'default signup form hides password hint',
+          props: {},
+          context: signedOut,
+        },
+        {
+          name: 'signup form with visible password hint',
+          props: { showPasswordHint: true, className: 'parity-token' },
+          context: signedOut,
+        },
+      ],
+    },
+    {
+      component: 'ForgotPasswordForm',
+      cases: [
+        {
+          name: 'default forgot password form',
+          props: {},
+          context: signedOut,
+        },
+      ],
+    },
+    {
+      component: 'ResetPasswordForm',
+      cases: [
+        {
+          name: 'default reset password form',
+          props: { initialToken: 'reset-tok' },
+          context: signedOut,
+        },
+      ],
+    },
   ],
 }

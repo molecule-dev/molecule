@@ -13,7 +13,7 @@
  */
 import { fireEvent, screen } from '@testing-library/dom'
 import { flushSync, mount, tick, unmount } from 'svelte'
-import type { Writable } from 'svelte/store'
+import { type Writable, writable } from 'svelte/store'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 /** The route location shape the mocked `useLocation` exposes. */
@@ -81,8 +81,10 @@ const mounted: Array<ReturnType<typeof mount>> = []
 const hosts: HTMLElement[] = []
 
 type OverlayHostProps = {
-  kind: 'user-menu' | 'sidebar' | 'panel-close' | 'dropdown'
+  kind: 'user-menu' | 'user-menu-controlled' | 'sidebar' | 'panel-close' | 'dropdown'
   items?: { label: string; value: string }[]
+  open?: Writable<boolean>
+  onOpenChange?: (next: boolean) => void
 }
 
 /**
@@ -128,6 +130,27 @@ describe('UserMenu — close on route change', () => {
     // Navigate — the location effect must close the drawer.
     await navigate('/settings')
     expect(screen.queryByText('panel')).toBeNull()
+  })
+
+  it('supports controlled open / onOpenChange without closing on route change', async () => {
+    const onOpenChange = vi.fn()
+    const open = writable(false)
+    await mountOverlay({ kind: 'user-menu-controlled', open, onOpenChange })
+    expect(screen.queryByText('dismiss')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open user menu' }))
+    flushSync()
+    expect(onOpenChange).toHaveBeenCalledWith(true)
+
+    // Parent opens the drawer while navigating to /settings; route change must
+    // not override the controlled prop.
+    open.set(true)
+    await navigate('/settings')
+    expect(screen.getByText('dismiss')).toBeDefined()
+
+    fireEvent.click(screen.getByText('dismiss'))
+    flushSync()
+    expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 })
 

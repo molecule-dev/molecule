@@ -4,7 +4,16 @@
  * @module
  */
 
-import { Component, ElementRef, inject, signal } from '@angular/core'
+import {
+  ChangeDetectorRef,
+  Component,
+  effect,
+  ElementRef,
+  EventEmitter,
+  inject,
+  Output,
+  signal,
+} from '@angular/core'
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser'
 
 import {
@@ -17,15 +26,333 @@ import {
   useVersion,
 } from '@molecule/app-angular'
 import type { IconName } from '@molecule/app-icons'
-import type { UIClassMap } from '@molecule/app-ui'
+import type { ModalProps, UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { Icon, Modal } from '@molecule/app-ui-angular'
 
 import { escapeHtml } from './escape-html.js'
-import type { AppFooterLoadContent, AppFooterVariant } from './types.js'
+import type { AppFooterLoadContent, AppFooterVariant, LegalDocumentKey } from './types.js'
 
 /** Most cached trusted-HTML values kept at once (two modals need two; the cap bounds misuse). */
 const TRUSTED_CACHE_LIMIT = 8
+
+/**
+ * Extracts a normalized host name (without leading `www.`) from an `http(s)` URL.
+ *
+ * @param href - Candidate URL string.
+ * @returns Lowercased hostname or `null` when invalid or non-HTTP(S).
+ */
+function normalizeHost(href: string): string | null {
+  try {
+    const url = new URL(href)
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
+    return url.hostname.replace(/^www\./i, '').toLowerCase()
+  } catch (_error) {
+    /* Non-URL strings (e.g. relative paths or malformed hrefs) return null. */
+    return null
+  }
+}
+
+/**
+ * Maps an anchor `href` inside a legal document to the corresponding modal
+ * document key when it targets a relative/hash path or the same site host.
+ *
+ * @param href - Anchor `href` attribute value.
+ * @param siteHref - Optional app website URL used to recognize same-site links.
+ * @returns Matching legal document key, or `null` for external/non-legal links.
+ */
+function resolveLegalDocumentLink(href: string, siteHref?: string): LegalDocumentKey | null {
+  const trimmed = href.trim()
+  if (!trimmed) return null
+  let targetPath: string
+  if (trimmed.startsWith('#')) {
+    targetPath = trimmed.slice(1)
+  } else if (trimmed.startsWith('/')) {
+    targetPath = trimmed.split(/[?#]/)[0] ?? ''
+  } else {
+    const linkHost = normalizeHost(trimmed)
+    const allowedHost = siteHref ? normalizeHost(siteHref) : null
+    if (!linkHost || !allowedHost || linkHost !== allowedHost) return null
+    try {
+      targetPath = new URL(trimmed).pathname
+    } catch (_error) {
+      /* Unparseable href falls through to normal browser link navigation. */
+      return null
+    }
+  }
+  const normalized = targetPath.replace(/^\/+|\/+$/g, '').toLowerCase()
+  if (normalized === 'privacy' || normalized === 'privacy-policy') return 'privacyPolicy'
+  if (
+    normalized === 'terms' ||
+    normalized === 'terms-of-service' ||
+    normalized === 'terms-and-conditions'
+  ) {
+    return 'termsOfService'
+  }
+  return null
+}
+
+/**
+ * Reusable in-place legal document modal for Privacy Policy and Terms of Service.
+ *
+ * Lazily invokes `loadContent` (when supplied) before opening, then renders
+ * `content.privacyPolicy` or `content.termsOfService` from the bonded i18n
+ * catalog with an honest `footer.legalNotConfigured` fallback. When
+ * `(documentChange)` is bound, in-document links pointing to the app's own
+ * Privacy Policy or Terms of Service switch documents in-place instead of
+ * opening a new tab, resetting modal scroll positions to the top.
+ */
+@Component({
+  selector: 'mol-legal-modal',
+  standalone: true,
+  imports: [Modal],
+  hostDirectives: [MolPlacement],
+  inputs: ['document', 'appName', 'siteHref', 'loadContent', 'title', 'size', 'className'],
+  outputs: ['close', 'documentChange'],
+  template: `<mol-modal
+    [open]="isOpen()"
+    [title]="resolvedTitle()"
+    [size]="size ?? 'lg'"
+    [className]="className"
+    (close)="close.emit()"
+  >
+    @if (hasLegalHtml(docHtml())) {
+      <div
+        [class]="proseClasses()"
+        [innerHTML]="legalTrusted(docHtml())"
+        (click)="handleBodyClick($event)"
+      ></div>
+    } @else {
+      <p [class]="proseClasses()">{{ legalNotConfigured() }}</p>
+    }
+    <ng-content></ng-content>
+  </mol-modal>`,
+})
+export class LegalModal {
+  /** Signal backing the `document` input. */
+  private readonly docSignal = signal<LegalDocumentKey | null>(null)
+  /** Signal backing the `loadContent` input. */
+  private readonly loadContentSignal = signal<AppFooterLoadContent | undefined>(undefined)
+  /** Most recently preloaded document when `loadContent` is supplied. */
+  private readonly loadedDoc = signal<LegalDocumentKey | null>(null)
+
+  /**
+   * Which legal document to display, or `null` when closed.
+   * @param value - The target document key or `null`.
+   */
+  set document(value: LegalDocumentKey | null) {
+    this.docSignal.set(value ?? null)
+  }
+
+  /**
+   * The active legal document key, or `null` when closed.
+   * @returns The current document key or `null`.
+   */
+  get document(): LegalDocumentKey | null {
+    return this.docSignal()
+  }
+
+  /** Display name interpolated into the legal document copy (`{{appName}}`). */
+  appName = ''
+  /** Optional site URL used to recognize same-site legal cross-links. */
+  siteHref?: string
+
+  /**
+   * Optional lazy preloader called before displaying the modal body.
+   * @param value - The preloader callback.
+   */
+  set loadContent(value: AppFooterLoadContent | undefined) {
+    this.loadContentSignal.set(value)
+  }
+
+  /**
+   * Optional lazy preloader callback.
+   * @returns The preloader callback, if supplied.
+   */
+  get loadContent(): AppFooterLoadContent | undefined {
+    return this.loadContentSignal()
+  }
+
+  /** Optional modal title overriding the default localized title. */
+  title?: string
+  /** Modal size. Defaults to `'lg'`. */
+  size?: ModalProps['size']
+  /** Extra classes applied to the underlying `<mol-modal>`. */
+  className?: string
+
+  /** Emitted when the modal is dismissed (React's `onClose`). */
+  @Output() readonly close = new EventEmitter<void>()
+  /** Emitted when a same-site legal cross-link switches documents in-place (React's `onDocumentChange`). */
+  @Output() readonly documentChange = new EventEmitter<LegalDocumentKey>()
+
+  /** Reactive translation, read in the injection context. */
+  private readonly i18n = useTranslation()
+  private readonly sanitizer = inject(DomSanitizer)
+  private readonly cdr = inject(ChangeDetectorRef)
+  private readonly trustedCache = new Map<string, SafeHtml>()
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef)
+
+  private readonly loadEffect = effect((onCleanup) => {
+    const doc = this.docSignal()
+    const loader = this.loadContentSignal()
+    if (!doc) {
+      this.loadedDoc.set(null)
+      return
+    }
+    if (!loader) return
+    let cancelled = false
+    onCleanup(() => {
+      cancelled = true
+    })
+    void Promise.resolve(loader(doc)).finally(() => {
+      if (!cancelled) {
+        this.loadedDoc.set(doc)
+        this.cdr.markForCheck()
+      }
+    })
+  })
+
+  constructor() {
+    usePlacement(() => {
+      placeContentBefore(this.host.nativeElement, this.host.nativeElement)
+      setElementPresent(this.host.nativeElement, false)
+    })
+  }
+
+  /**
+   * The current class map.
+   * @returns The UIClassMap.
+   */
+  cm(): UIClassMap {
+    return getClassMap()
+  }
+
+  /**
+   * The document currently displayed (keeps the previously loaded document
+   * visible while switching so the modal transitions smoothly in-place).
+   * @returns The displayed document key, or `null` when closed.
+   */
+  displayedDoc(): LegalDocumentKey | null {
+    const doc = this.docSignal()
+    if (doc === null) return null
+    return this.loadContentSignal() ? this.loadedDoc() : doc
+  }
+
+  /**
+   * Whether the underlying modal is open.
+   * @returns True when a document is ready to display.
+   */
+  isOpen(): boolean {
+    return this.displayedDoc() !== null
+  }
+
+  /**
+   * Resolved modal title.
+   * @returns The explicit `title` or localized Privacy Policy / Terms of Service heading.
+   */
+  resolvedTitle(): string {
+    if (this.title !== undefined) return this.title
+    return this.displayedDoc() === 'termsOfService'
+      ? this.i18n.t('footer.termsOfService', {}, { defaultValue: 'Terms of Service' })
+      : this.i18n.t('footer.privacyPolicy', {}, { defaultValue: 'Privacy Policy' })
+  }
+
+  /**
+   * The legal content's class (`cm.prose`).
+   * @returns The class string.
+   */
+  proseClasses(): string {
+    return this.cm().cn(this.cm().prose)
+  }
+
+  /**
+   * The honest placeholder shown while no legal content is registered.
+   * @returns The placeholder text.
+   */
+  legalNotConfigured(): string {
+    return this.i18n.t(
+      'footer.legalNotConfigured',
+      {},
+      {
+        defaultValue: 'This content has not been configured yet. The app owner must provide it.',
+      },
+    )
+  }
+
+  /**
+   * Raw HTML for the displayed legal document with `appName` HTML-escaped.
+   * @returns The raw HTML string, or empty when closed or unconfigured.
+   */
+  docHtml(): string {
+    const doc = this.displayedDoc()
+    if (!doc) return ''
+    const contentKey = doc === 'termsOfService' ? 'content.termsOfService' : 'content.privacyPolicy'
+    return this.i18n.t(contentKey, { appName: escapeHtml(this.appName) }, { defaultValue: '' })
+  }
+
+  /**
+   * Whether a legal HTML string carries non-whitespace content.
+   *
+   * @param html - The raw HTML string from the catalog.
+   * @returns True when non-empty.
+   */
+  hasLegalHtml(html: string): boolean {
+    return html.trim().length > 0
+  }
+
+  /**
+   * Marks legal HTML as safe for `[innerHTML]` (same trust model as React's
+   * catalog-backed rich HTML), memoized by string.
+   *
+   * @param html - The raw HTML string from the catalog.
+   * @returns The trusted value for `[innerHTML]`.
+   */
+  legalTrusted(html: string): SafeHtml {
+    const hit = this.trustedCache.get(html)
+    if (hit !== undefined) return hit
+    if (this.trustedCache.size >= TRUSTED_CACHE_LIMIT) this.trustedCache.clear()
+    const trusted = this.sanitizer.bypassSecurityTrustHtml(html)
+    this.trustedCache.set(html, trusted)
+    return trusted
+  }
+
+  /**
+   * Intercepts same-site `/privacy` and `/terms` links inside the legal body
+   * when `(documentChange)` is bound, resetting scroll positions and switching
+   * documents in-place without hijacking third-party links.
+   *
+   * @param event - The click event inside the legal body.
+   */
+  handleBodyClick(event: MouseEvent): void {
+    if (!this.documentChange.observed) return
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+      return
+    }
+    const target = event.target as { closest?: (selector: string) => unknown } | null
+    const anchor = target?.closest?.('a[href]') as {
+      getAttribute?: (name: string) => string | null
+      closest?: (selector: string) => unknown
+    } | null
+    const href = anchor?.getAttribute?.('href')
+    if (!href) return
+    const nextDoc = resolveLegalDocumentLink(href, this.siteHref)
+    if (!nextDoc) return
+    event.preventDefault()
+    const dialog = anchor?.closest?.('[role="dialog"]') as {
+      querySelectorAll?: (selector: string) => Iterable<{ scrollTop: number }>
+      scrollTop?: number
+    } | null
+    if (dialog) {
+      if (typeof dialog.scrollTop === 'number') dialog.scrollTop = 0
+      if (dialog.querySelectorAll) {
+        for (const el of dialog.querySelectorAll('*')) {
+          if (el.scrollTop > 0) el.scrollTop = 0
+        }
+      }
+    }
+    this.documentChange.emit(nextDoc)
+  }
+}
 
 /**
  * Whether an href points at an external site (React's `isExternalHref`).
@@ -59,7 +386,7 @@ const isExternalHref = (href: string): boolean => /^https?:\/\//i.test(href)
 @Component({
   selector: 'mol-app-footer',
   standalone: true,
-  imports: [Icon, Link, Modal],
+  imports: [Icon, LegalModal, Link, Modal],
   hostDirectives: [MolPlacement],
   inputs: [
     'appName',
@@ -140,25 +467,14 @@ const isExternalHref = (href: string): boolean => /^https?:\/\//i.test(href)
       <ng-content></ng-content>
     </footer>
     @if (isModalMode()) {
-      <mol-modal
-        [open]="privacyOpen()"
-        [title]="privacyLabel()"
-        [size]="'lg'"
-        (close)="closePrivacy()"
-      >
-        @if (hasLegalHtml(privacyHtml())) {
-          <div [class]="proseClasses()" [innerHTML]="legalTrusted(privacyHtml())"></div>
-        } @else {
-          <p [class]="proseClasses()">{{ legalNotConfigured() }}</p>
-        }
-      </mol-modal>
-      <mol-modal [open]="termsOpen()" [title]="termsLabel()" [size]="'lg'" (close)="closeTerms()">
-        @if (hasLegalHtml(termsHtml())) {
-          <div [class]="proseClasses()" [innerHTML]="legalTrusted(termsHtml())"></div>
-        } @else {
-          <p [class]="proseClasses()">{{ legalNotConfigured() }}</p>
-        }
-      </mol-modal>
+      <mol-legal-modal
+        [document]="legalDoc()"
+        (documentChange)="legalDoc.set($event)"
+        (close)="closeLegal()"
+        [appName]="appName"
+        [siteHref]="aboutHref"
+        [loadContent]="loadContent"
+      ></mol-legal-modal>
     }
     @if (showLanguageButton()) {
       <mol-modal
@@ -211,11 +527,8 @@ export class AppFooter {
   /** The glyph before the current locale name. */
   readonly globeIcon: IconName = 'globe'
 
-  /** Whether the privacy modal is open. */
-  readonly privacyOpen = signal(false)
-
-  /** Whether the terms modal is open. */
-  readonly termsOpen = signal(false)
+  /** The active legal document shown in the modal, or `null` when closed. */
+  readonly legalDoc = signal<LegalDocumentKey | null>(null)
 
   /** Whether the language modal is open. */
   readonly languageOpen = signal(false)
@@ -229,11 +542,6 @@ export class AppFooter {
 
   /** Version state (the version core's web provider, like React's `useVersion`). */
   readonly versionState = useVersion().state
-
-  private readonly sanitizer = inject(DomSanitizer)
-
-  /** Memoized trusted-HTML values, by raw HTML string (React skips a re-render whose `__html` is unchanged). */
-  private readonly trustedCache = new Map<string, SafeHtml>()
 
   /** The component's host element (React renders a fragment, no element of its own). */
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef)
@@ -291,14 +599,6 @@ export class AppFooter {
    */
   buttonClasses(): string {
     return this.cm().cn(this.cm().footerButton)
-  }
-
-  /**
-   * The legal content's class (`cm.prose`).
-   * @returns The class string.
-   */
-  proseClasses(): string {
-    return this.cm().cn(this.cm().prose)
   }
 
   /**
@@ -449,81 +749,6 @@ export class AppFooter {
   }
 
   /**
-   * The honest placeholder shown while no legal content is registered.
-   * @returns The placeholder text.
-   */
-  legalNotConfigured(): string {
-    return this.i18n.t(
-      'footer.legalNotConfigured',
-      {},
-      {
-        defaultValue: 'This content has not been configured yet. The app owner must provide it.',
-      },
-    )
-  }
-
-  /**
-   * The Privacy modal's legal HTML from the bonded i18n catalog, with the
-   * app name HTML-escaped before interpolation (a markup-carrying app name
-   * must arrive as inert entities).
-   * @returns The raw HTML string (empty until the app registers content).
-   */
-  privacyHtml(): string {
-    return this.i18n.t(
-      'content.privacyPolicy',
-      { appName: escapeHtml(this.appName) },
-      { defaultValue: '' },
-    )
-  }
-
-  /**
-   * The Terms modal's legal HTML from the bonded i18n catalog, with the
-   * app name HTML-escaped before interpolation.
-   * @returns The raw HTML string (empty until the app registers content).
-   */
-  termsHtml(): string {
-    return this.i18n.t(
-      'content.termsOfService',
-      { appName: escapeHtml(this.appName) },
-      { defaultValue: '' },
-    )
-  }
-
-  /**
-   * Whether a legal HTML string carries content (React's `html.trim()` check):
-   * when it does not, the modal renders the placeholder paragraph instead of
-   * a blank injected-HTML div.
-   *
-   * @param html - The raw HTML string from the catalog.
-   * @returns True when it has non-whitespace content.
-   */
-  hasLegalHtml(html: string): boolean {
-    return html.trim().length > 0
-  }
-
-  /**
-   * Marks legal HTML as safe for the `[innerHTML]` binding. This bypasses
-   * Angular's sanitizer DELIBERATELY: the legal HTML is app-supplied catalog
-   * content, and React renders it with `dangerouslySetInnerHTML` — sanitizing
-   * here would strip markup and render a different DOM than React. The value
-   * is memoized by string so a re-render that carries the same HTML does not
-   * re-parse and recreate the modal's nodes (React skips such an update too).
-   *
-   * @param html - The raw HTML string from the catalog.
-   * @returns The trusted value for `[innerHTML]`.
-   */
-  legalTrusted(html: string): SafeHtml {
-    const hit = this.trustedCache.get(html)
-    if (hit !== undefined) return hit
-    // Bound the cache: distinct legal strings per page are a handful; a churn
-    // above the limit is dropped wholesale rather than leaking.
-    if (this.trustedCache.size >= TRUSTED_CACHE_LIMIT) this.trustedCache.clear()
-    const trusted = this.sanitizer.bypassSecurityTrustHtml(html)
-    this.trustedCache.set(html, trusted)
-    return trusted
-  }
-
-  /**
    * The active locale's display name (React's `locales.find(...)?.name`).
    * @returns The name, or null when the locale is not registered.
    */
@@ -547,16 +772,14 @@ export class AppFooter {
     return this.i18n.locale()
   }
 
-  /** Opens the Privacy modal, lazy-loading the catalog body first (React's `openPrivacy`). */
-  async openPrivacy(): Promise<void> {
-    if (this.loadContent) await this.loadContent('privacyPolicy')
-    this.privacyOpen.set(true)
+  /** Opens the Privacy modal. */
+  openPrivacy(): void {
+    this.legalDoc.set('privacyPolicy')
   }
 
-  /** Opens the Terms modal, lazy-loading the catalog body first (React's `openTerms`). */
-  async openTerms(): Promise<void> {
-    if (this.loadContent) await this.loadContent('termsOfService')
-    this.termsOpen.set(true)
+  /** Opens the Terms modal. */
+  openTerms(): void {
+    this.legalDoc.set('termsOfService')
   }
 
   /** Opens the language modal. */
@@ -564,14 +787,9 @@ export class AppFooter {
     this.languageOpen.set(true)
   }
 
-  /** Closes the Privacy modal (React's `onClose`). */
-  closePrivacy(): void {
-    this.privacyOpen.set(false)
-  }
-
-  /** Closes the Terms modal (React's `onClose`). */
-  closeTerms(): void {
-    this.termsOpen.set(false)
+  /** Closes the active legal modal. */
+  closeLegal(): void {
+    this.legalDoc.set(null)
   }
 
   /** Closes the language modal (React's `onClose`). */

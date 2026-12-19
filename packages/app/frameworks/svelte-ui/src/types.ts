@@ -251,7 +251,7 @@ export interface ButtonProps extends WithElementRef<object, HTMLButtonElement> {
   /** Color variant. */
   color?: 'primary' | 'secondary' | 'success' | 'warning' | 'error' | 'info'
   /** Control size. */
-  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'icon'
   /** Disables the button and marks it busy while true. */
   loading?: boolean
   /** Text shown instead of children while loading. */
@@ -1785,6 +1785,21 @@ export interface UserMenuProps {
   disabled?: boolean
   /** Override for the trigger click handler. */
   onClick?: () => void
+  /**
+   * Controlled open state for the drawer. When provided, the parent owns
+   * whether the drawer is open and receives toggle/dismiss notifications
+   * via {@link onOpenChange}. Omit to let `UserMenu` manage open state
+   * internally (including auto-closing on route changes).
+   */
+  open?: boolean
+  /** Initial open state when uncontrolled. Defaults to `false`. */
+  defaultOpen?: boolean
+  /**
+   * Called whenever the user opens or dismisses the drawer (trigger click,
+   * backdrop/escape close, or `usePanelClose()`). Works in both controlled
+   * and uncontrolled modes.
+   */
+  onOpenChange?: (open: boolean) => void
   /** Which side of the viewport the panel opens from. */
   side?: 'left' | 'right'
   /** Any extra props. */

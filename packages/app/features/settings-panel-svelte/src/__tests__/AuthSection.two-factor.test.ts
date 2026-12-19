@@ -10,6 +10,8 @@ import '@molecule/app-framework-conformance/ui/setup'
 import { flushSync, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { getClassMap } from '@molecule/app-ui'
+
 import AuthSection from '../AuthSection.svelte'
 import { SettingsPanelContext } from '../context.js'
 import LogOutDeleteSection from '../LogOutDeleteSection.svelte'
@@ -101,5 +103,30 @@ describe('AuthSection two-factor row', () => {
     })
     expect(container.textContent).not.toContain('Sign out')
     expect(container.textContent).not.toContain('Delete account')
+  })
+
+  it('styles Sign out as primary and Delete account as error', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const instance = mount(LogOutDeleteSection, {
+      target: container,
+      context: new Map([[SettingsPanelContext, { onClose: vi.fn() }]]),
+    })
+    flushSync()
+    mounted.push(() => {
+      void unmount(instance)
+      container.remove()
+    })
+    const cm = getClassMap()
+    const logoutBtn = container.querySelector<HTMLButtonElement>('[data-mol-id="user-menu-logout"]')
+    const deleteBtn = container.querySelector<HTMLButtonElement>(
+      '[data-mol-id="user-menu-delete-account"]',
+    )
+    expect(logoutBtn?.className).toBe(
+      cm.button({ variant: 'solid', color: 'primary', size: 'md', fullWidth: true }),
+    )
+    expect(deleteBtn?.className).toBe(
+      cm.button({ variant: 'solid', color: 'error', size: 'md', fullWidth: true }),
+    )
   })
 })

@@ -19,6 +19,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   provideZonelessChangeDetection,
+  signal,
   type Type,
 } from '@angular/core'
 import { type ComponentFixture, TestBed } from '@angular/core/testing'
@@ -62,6 +63,10 @@ vi.mock('@molecule/app-ui', async (actual) => ({
               .flat(Infinity)
               .filter((c) => typeof c === 'string' && c.length > 0)
               .join(' ')
+        }
+        if (prop === 'button') {
+          return (opts?: { size?: string; variant?: string }) =>
+            `button${opts?.variant ? `-${opts.variant}` : ''}${opts?.size ? `-${opts.size}` : ''}`
         }
         if (typeof prop === 'string' && CALLABLE.has(prop)) return () => prop
         return String(prop)
@@ -215,6 +220,31 @@ const PanelHost = Component({
   template: `<mol-user-menu><mol-spec-closing-panel></mol-spec-closing-panel></mol-user-menu>`,
 })(class SpecPanelHost {})
 
+/** Controlled UserMenu host mirroring React's controlled open / onOpenChange test. */
+const ControlledUserMenuHost = Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
+  selector: 'mol-spec-controlled-user-menu-host',
+  standalone: true,
+  imports: [UserMenu, ClosingPanel],
+  template: `<mol-user-menu [open]="open()" (openChange)="onOpenChange($event)"
+    ><mol-spec-closing-panel></mol-spec-closing-panel
+  ></mol-user-menu>`,
+})(
+  class SpecControlledUserMenuHost {
+    open = signal(false)
+    onOpenChange = vi.fn()
+  },
+)
+
+/** Uncontrolled UserMenu host starting open via defaultOpen. */
+const DefaultOpenUserMenuHost = Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
+  selector: 'mol-spec-default-open-user-menu-host',
+  standalone: true,
+  imports: [UserMenu],
+  template: `<mol-user-menu [defaultOpen]="true"><div>default-panel</div></mol-user-menu>`,
+})(class SpecDefaultOpenUserMenuHost {})
+
 /** The dropdown with a trigger whose click opens it. */
 const DropdownHost = Component({
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -268,7 +298,9 @@ describe('UserMenu — close on route change', () => {
     // Drawer is closed initially.
     expect(within(document.body).queryByText('panel')).toBeNull()
     // Open it.
-    fireEvent.click(within(fixture.nativeElement).getByRole('button'))
+    const trigger = within(fixture.nativeElement).getByRole('button')
+    expect(trigger.className).toContain('button-ghost-icon')
+    fireEvent.click(trigger)
     fixture.detectChanges()
     expect(within(document.body).getByText('panel')).toBeDefined()
     // Navigate — the route effect must close the drawer.
@@ -276,6 +308,40 @@ describe('UserMenu — close on route change', () => {
     await fixture.whenStable()
     fixture.detectChanges()
     expect(within(document.body).queryByText('panel')).toBeNull()
+  })
+
+  it('supports controlled open / onOpenChange without closing on route change', async () => {
+    const router = memoryRouter('/')
+    const fixture = render(ControlledUserMenuHost, router.router)
+    const instance = fixture.componentInstance
+    expect(within(document.body).queryByText('dismiss')).toBeNull()
+
+    fireEvent.click(within(fixture.nativeElement).getByRole('button', { name: 'Open user menu' }))
+    fixture.detectChanges()
+    expect(instance.onOpenChange).toHaveBeenCalledWith(true)
+
+    // Parent opens the drawer while navigating to /settings; route change must
+    // not override the controlled input.
+    instance.open.set(true)
+    router.navigate('/settings')
+    await fixture.whenStable()
+    fixture.detectChanges()
+    expect(within(document.body).getByText('dismiss')).toBeDefined()
+
+    fireEvent.click(within(document.body).getByText('dismiss'))
+    fixture.detectChanges()
+    expect(instance.onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it('opens initially when defaultOpen is true and still closes on route change', async () => {
+    const router = memoryRouter('/')
+    const fixture = render(DefaultOpenUserMenuHost, router.router)
+    expect(within(document.body).getByText('default-panel')).toBeDefined()
+
+    router.navigate('/settings')
+    await fixture.whenStable()
+    fixture.detectChanges()
+    expect(within(document.body).queryByText('default-panel')).toBeNull()
   })
 })
 

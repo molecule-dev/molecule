@@ -376,4 +376,33 @@ describe('tooltip hover interactions', () => {
       },
     )
   })
+
+  it('keeps the tooltip hidden until measured and becomes visible synchronously before paint', async () => {
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0)
+    const seenAtInsert: string[] = []
+    const origInsertBefore = Node.prototype.insertBefore
+    const insertSpy = vi.spyOn(Node.prototype, 'insertBefore').mockImplementation(function <
+      T extends Node,
+    >(this: Node, child: T, refNode: Node | null): T {
+      if (child instanceof HTMLElement && child.querySelector('[role="tooltip"]')) {
+        seenAtInsert.push(child.style.visibility)
+      }
+      return origInsertBefore.call(this, child, refNode) as T
+    })
+    try {
+      await withMount(
+        () => h(Tooltip, { content: 'Ready tip' }, () => h('button', { type: 'button' }, 'Help')),
+        async () => {
+          mouseEnter(button('Help'))
+          await nextTick()
+          expect(seenAtInsert).toEqual(['hidden'])
+          const tip = tooltip()!
+          expect(tip.parentElement!.style.visibility).toBe('')
+        },
+      )
+    } finally {
+      insertSpy.mockRestore()
+      raf.mockRestore()
+    }
+  })
 })

@@ -104,11 +104,7 @@ export const AppHeader: Component<AppHeaderProps> = (props) => {
     >
       <Dynamic
         component={Inner()}
-        class={
-          props.navigation?.className
-            ? cm.cn(cm.headerInner, props.navigation.className)
-            : cm.headerInner
-        }
+        class={cm.cn(cm.headerInner, props.navigation?.className, props.innerClassName)}
         aria-label={props.navigation?.label}
       >
         <Flex align="center" justify="between" className={cm.h('full')}>

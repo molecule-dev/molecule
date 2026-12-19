@@ -3,6 +3,8 @@
   each case exercises, with the same children the React test renders.
 -->
 <script lang="ts">
+  import type { Readable } from 'svelte/store'
+
   import Dropdown from '../components/Dropdown.svelte'
   import SidebarUserCard from '../components/SidebarUserCard.svelte'
   import UserMenu from '../components/UserMenu.svelte'
@@ -12,9 +14,13 @@
   let {
     kind,
     items = [],
+    open,
+    onOpenChange,
   }: {
-    kind: 'user-menu' | 'sidebar' | 'panel-close' | 'dropdown'
+    kind: 'user-menu' | 'user-menu-controlled' | 'sidebar' | 'panel-close' | 'dropdown'
     items?: DropdownItem[]
+    open?: Readable<boolean>
+    onOpenChange?: (next: boolean) => void
   } = $props()
 </script>
 
@@ -24,6 +30,8 @@
 
 {#if kind === 'user-menu'}
   <UserMenu><div data-mol-id="panel-body">panel</div></UserMenu>
+{:else if kind === 'user-menu-controlled'}
+  <UserMenu open={open ? $open : false} {onOpenChange}><PanelClosePanel /></UserMenu>
 {:else if kind === 'sidebar'}
   <SidebarUserCard><div>sidebar-panel</div></SidebarUserCard>
 {:else if kind === 'panel-close'}

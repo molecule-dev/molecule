@@ -56,6 +56,23 @@ export interface UserMenuProps {
    */
   onClick?: (event: MouseEvent) => void
   /**
+   * Controlled open state for the drawer. When provided, the parent owns
+   * whether the drawer is open and receives toggle/dismiss notifications
+   * via {@link onOpenChange}. Omit to let `UserMenu` manage open state
+   * internally (including auto-closing on route changes).
+   */
+  open?: boolean
+  /**
+   * Initial open state when uncontrolled. Defaults to `false`.
+   */
+  defaultOpen?: boolean
+  /**
+   * Called whenever the user opens or dismisses the drawer (trigger click,
+   * backdrop/escape close, or `usePanelClose()`). Works in both controlled
+   * and uncontrolled modes.
+   */
+  onOpenChange?: (open: boolean) => void
+  /**
    * Which side of the viewport the panel opens from. Defaults to
    * `'right'`. Apps whose sidebar trigger sits on the left should pass
    * `'left'` so the panel opens adjacent to the trigger.
@@ -109,68 +126,85 @@ export const UserMenu = defineComponent({
       type: Function as PropType<UserMenuProps['onClick']>,
       default: undefined,
     },
+    open: {
+      type: Boolean,
+      default: undefined,
+    },
+    defaultOpen: {
+      type: Boolean,
+      default: false,
+    },
     side: {
       type: String as PropType<'left' | 'right'>,
       default: 'right',
     },
   },
-  setup(props, { attrs, slots }) {
+  emits: { openChange: (_open: boolean) => true },
+  setup(props, { attrs, slots, emit }) {
     const cm = getClassMap()
     const { t } = useTranslation()
-    const open = ref(false)
+    const uncontrolledOpen = ref(Boolean(props.defaultOpen))
+    const isControlled = (): boolean => props.open !== undefined
+    const setOpen = (next: boolean): void => {
+      if (!isControlled()) uncontrolledOpen.value = next
+      emit('openChange', next)
+    }
     const location = useLocation()
 
-    // Close the drawer whenever the route changes. The router updates the
-    // location on both in-app navigation and browser back/forward, so a
-    // single watcher covers both — without it the drawer stays mounted
-    // over the next page and blocks clicks underneath. (React: one effect
-    // keyed on [location.pathname, location.search].)
+    // Close an uncontrolled drawer whenever the route changes. The router
+    // updates the location on both in-app navigation and browser back/forward,
+    // so a single watcher covers both — without it the drawer stays mounted
+    // over the next page and blocks clicks underneath. Controlled hosts own
+    // `open` explicitly (e.g. a `/settings` route that opens the drawer).
     watch(
       () => location.value.pathname + location.value.search,
       () => {
-        open.value = false
+        if (!isControlled()) uncontrolledOpen.value = false
       },
     )
 
-    return () => [
-      h(
-        Button,
-        {
-          variant: 'ghost',
-          size: 'sm',
-          onClick: props.onClick ?? (() => (open.value = true)),
-          'aria-label': t(props.ariaLabelKey, {}, { defaultValue: props.ariaLabelDefault }),
-          'data-mol-id': props.dataMolId,
-          // 40x40 trigger floor: the icon-only `size="sm"` button measured
-          // 42x26px fleet-wide (flagged as a tiny target in every app QA).
-          // Apps can still widen via `className`; the floor is the default.
-          className: cm.cn(cm.minH(10), cm.minW(10), ...classOf(props.className, attrs)),
-          disabled: props.disabled,
-        },
-        {
-          default: () => [h(Icon, { name: props.triggerIcon, size: props.triggerIconSize })],
-        },
-      ),
-      h(
-        Modal,
-        {
-          open: open.value,
-          onClose: () => (open.value = false),
-          className: props.side === 'left' ? cm.cn(cm.drawer, cm.drawerLeft) : cm.drawer,
-          // The drawer has no `title`, so without an explicit label the
-          // dialog is announced as an unnamed "dialog" — give it a name.
-          'aria-label': t('userMenu.panelLabel', {}, { defaultValue: 'Account menu' }),
-        },
-        {
-          default: () => [
-            h(
-              PanelCloseProvider,
-              { close: () => (open.value = false) },
-              { default: () => defaultChildren(slots.default, props.children) },
-            ),
-          ],
-        },
-      ),
-    ]
+    return () => {
+      const open = isControlled() ? Boolean(props.open) : uncontrolledOpen.value
+      return [
+        h(
+          Button,
+          {
+            variant: 'ghost',
+            size: 'icon',
+            onClick: props.onClick ?? (() => setOpen(true)),
+            'aria-label': t(props.ariaLabelKey, {}, { defaultValue: props.ariaLabelDefault }),
+            'data-mol-id': props.dataMolId,
+            // 40x40 trigger floor: the icon-only `size="sm"` button measured
+            // 42x26px fleet-wide (flagged as a tiny target in every app QA).
+            // Apps can still widen via `className`; the floor is the default.
+            className: cm.cn(cm.minH(10), cm.minW(10), ...classOf(props.className, attrs)),
+            disabled: props.disabled,
+          },
+          {
+            default: () => [h(Icon, { name: props.triggerIcon, size: props.triggerIconSize })],
+          },
+        ),
+        h(
+          Modal,
+          {
+            open,
+            onClose: () => setOpen(false),
+            className: props.side === 'left' ? cm.cn(cm.drawer, cm.drawerLeft) : cm.drawer,
+            // The drawer has no `title`, so without an explicit label the
+            // dialog is announced as an unnamed "dialog" — give it a name.
+            'aria-label': t('userMenu.panelLabel', {}, { defaultValue: 'Account menu' }),
+          },
+          {
+            default: () => [
+              h(
+                PanelCloseProvider,
+                { close: () => setOpen(false) },
+                { default: () => defaultChildren(slots.default, props.children) },
+              ),
+            ],
+          },
+        ),
+      ]
+    }
   },
 })

@@ -12,8 +12,9 @@
   import { getClassMap } from '@molecule/app-ui'
   import { Icon, Modal } from '@molecule/app-ui-svelte'
 
-  import { escapeHtml, isExternalHref } from './html.js'
-  import type { AppFooterProps } from './types.js'
+  import { isExternalHref } from './html.js'
+  import LegalModal from './LegalModal.svelte'
+  import type { AppFooterProps, LegalDocumentKey } from './types.js'
 
   let {
     appName,
@@ -34,8 +35,7 @@
   const { t, locale, setLocale, locales } = useTranslation()
   const { state: versionState } = useVersion()
 
-  let privacyOpen = $state(false)
-  let termsOpen = $state(false)
+  let legalDoc = $state<LegalDocumentKey | null>(null)
   let languageOpen = $state(false)
 
   // Every `t(…)` runs inside a `$derived`: it reads the i18n version under the
@@ -74,40 +74,17 @@
   const privacyTitle = $derived(t('footer.privacyPolicy', {}, { defaultValue: 'Privacy Policy' }))
   const termsTitle = $derived(t('footer.termsOfService', {}, { defaultValue: 'Terms of Service' }))
   const languageLabel = $derived(t('footer.language', {}, { defaultValue: 'Language' }))
-  const legalNotConfigured = $derived(
-    t(
-      'footer.legalNotConfigured',
-      {},
-      {
-        defaultValue: 'This content has not been configured yet. The app owner must provide it.',
-      },
-    ),
-  )
-  const privacyHtml = $derived(
-    t('content.privacyPolicy', { appName: escapeHtml(appName) }, { defaultValue: '' }),
-  )
-  const termsHtml = $derived(
-    t('content.termsOfService', { appName: escapeHtml(appName) }, { defaultValue: '' }),
-  )
   // Sort a copy of the locale list without mutating the provider's array.
   const sortedLocales = $derived([...$locales].sort((a, b) => a.name.localeCompare(b.name)))
 
-  /**
-   * Opens the Privacy modal, lazy-loading the catalog body first when the app
-   * supplied a preloader — exactly React's `openPrivacy`.
-   */
-  async function openPrivacy(): Promise<void> {
-    if (loadContent) await loadContent('privacyPolicy')
-    privacyOpen = true
+  /** Opens the Privacy modal. */
+  function openPrivacy(): void {
+    legalDoc = 'privacyPolicy'
   }
 
-  /**
-   * Opens the Terms modal, lazy-loading the catalog body first when the app
-   * supplied a preloader — exactly React's `openTerms`.
-   */
-  async function openTerms(): Promise<void> {
-    if (loadContent) await loadContent('termsOfService')
-    termsOpen = true
+  /** Opens the Terms modal. */
+  function openTerms(): void {
+    legalDoc = 'termsOfService'
   }
 </script>
 
@@ -161,25 +138,14 @@
 </footer>
 
 {#if legalMode === 'modal'}
-  <!-- Legal HTML from the i18n catalog renders raw — the catalog is
-       app-supplied, the same trust model as React's `dangerouslySetInnerHTML`.
-       When the app has registered none (the locale bond ships `content.*`
-       empty by design) the modal shows the placeholder instead of a
-       silently-blank body, and never fabricated legal text. -->
-  <Modal open={privacyOpen} onClose={() => (privacyOpen = false)} title={privacyTitle} size="lg">
-    {#if privacyHtml.trim()}
-      <div class={cm.prose}>{@html privacyHtml}</div>
-    {:else}
-      <p class={cm.prose}>{legalNotConfigured}</p>
-    {/if}
-  </Modal>
-  <Modal open={termsOpen} onClose={() => (termsOpen = false)} title={termsTitle} size="lg">
-    {#if termsHtml.trim()}
-      <div class={cm.prose}>{@html termsHtml}</div>
-    {:else}
-      <p class={cm.prose}>{legalNotConfigured}</p>
-    {/if}
-  </Modal>
+  <LegalModal
+    document={legalDoc}
+    onDocumentChange={(next) => (legalDoc = next)}
+    onClose={() => (legalDoc = null)}
+    {appName}
+    siteHref={aboutHref}
+    {loadContent}
+  />
 {/if}
 {#if languageVisible}
   <Modal open={languageOpen} onClose={() => (languageOpen = false)} title={languageLabel} size="lg">

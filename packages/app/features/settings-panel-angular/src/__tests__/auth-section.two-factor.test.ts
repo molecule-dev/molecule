@@ -151,4 +151,52 @@ describe('AuthSection two-factor row', () => {
     expect(container.textContent).not.toContain('Sign out')
     expect(container.textContent).not.toContain('Delete account')
   })
+
+  it('styles Sign out as primary and Delete account as error', async () => {
+    const Host = Component({
+      selector: 'mol-test-logout-style-host',
+      standalone: true,
+      changeDetection: ChangeDetectionStrategy.Eager,
+      imports: [SettingsContainer, LogOutDeleteSection],
+      template: `<div mol-settings-container [onClose]="onClose"><mol-log-out-delete-section></mol-log-out-delete-section></div>`,
+    })(
+      class TestLogoutStyleHost {
+        onClose = vi.fn()
+      },
+    )
+    const appRef: ApplicationRef = await createApplication({
+      providers: [provideZonelessChangeDetection(), provideDomPlacement()],
+    })
+    const ref: ComponentRef<unknown> = createComponent(Host as Type<unknown>, {
+      environmentInjector: appRef.injector,
+    })
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    container.appendChild(ref.location.nativeElement as HTMLElement)
+    appRef.attachView(ref.hostView)
+    appRef.tick()
+    await Promise.resolve()
+    appRef.tick()
+    destroys.push(() => {
+      appRef.destroy()
+      container.remove()
+    })
+    const signOutBtn = container.querySelector<HTMLButtonElement>(
+      '[data-mol-id="user-menu-logout"]',
+    )
+    const deleteBtn = container.querySelector<HTMLButtonElement>(
+      '[data-mol-id="user-menu-delete-account"]',
+    )
+    expect(signOutBtn).not.toBeNull()
+    expect(deleteBtn).not.toBeNull()
+    const tokens = (cls: string): string[] =>
+      [...new Set(cls.trim().split(/\s+/).filter(Boolean))].sort()
+    expect(tokens(signOutBtn!.className)).toEqual(
+      tokens(classMap.button({ variant: 'solid', color: 'primary', size: 'md', fullWidth: true })),
+    )
+    expect(tokens(deleteBtn!.className)).toEqual(
+      tokens(classMap.button({ variant: 'solid', color: 'error', size: 'md', fullWidth: true })),
+    )
+    expect(signOutBtn!.className).not.toBe(deleteBtn!.className)
+  })
 })

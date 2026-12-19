@@ -26,6 +26,7 @@
     fixed = true,
     children,
     className,
+    innerClassName,
     dataMolId,
   }: AppHeaderProps = $props()
 
@@ -84,7 +85,7 @@
 <header class={cm.cn(cm.headerBar, fixed ? cm.headerFixed : '', className)} data-mol-id={dataMolId}>
   <svelte:element
     this={navigation ? 'nav' : 'div'}
-    class={navigation?.className ? cm.cn(cm.headerInner, navigation.className) : cm.headerInner}
+    class={cm.cn(cm.headerInner, navigation?.className, innerClassName)}
     aria-label={navigation?.label}
   >
     <Flex align="center" justify="between" className={cm.h('full')}>

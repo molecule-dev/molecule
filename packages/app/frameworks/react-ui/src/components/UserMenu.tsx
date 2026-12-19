@@ -55,6 +55,23 @@ export interface UserMenuProps {
    */
   onClick?: () => void
   /**
+   * Controlled open state for the drawer. When provided, the parent owns
+   * whether the drawer is open and receives toggle/dismiss notifications
+   * via {@link onOpenChange}. Omit to let `UserMenu` manage open state
+   * internally (including auto-closing on route changes).
+   */
+  open?: boolean
+  /**
+   * Initial open state when uncontrolled. Defaults to `false`.
+   */
+  defaultOpen?: boolean
+  /**
+   * Called whenever the user opens or dismisses the drawer (trigger click,
+   * backdrop/escape close, or `usePanelClose()`). Works in both controlled
+   * and uncontrolled modes.
+   */
+  onOpenChange?: (open: boolean) => void
+  /**
    * Which side of the viewport the panel opens from. Defaults to
    * `'right'`. Apps whose sidebar trigger sits on the left should pass
    * `'left'` so the panel opens adjacent to the trigger.
@@ -82,33 +99,43 @@ export function UserMenu({
   className,
   disabled,
   onClick,
+  open: openProp,
+  defaultOpen = false,
+  onOpenChange,
   side = 'right',
 }: UserMenuProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen)
+  const isControlled = openProp !== undefined
+  const open = isControlled ? openProp : uncontrolledOpen
+  const setOpen = (next: boolean): void => {
+    if (!isControlled) setUncontrolledOpen(next)
+    onOpenChange?.(next)
+  }
   const location = useLocation()
 
-  // Close the drawer whenever the route changes. React Router updates
-  // `location` on both in-app navigation and browser back/forward
+  // Close an uncontrolled drawer whenever the route changes. React Router
+  // updates `location` on both in-app navigation and browser back/forward
   // (popstate), so a single check covers both — without it the drawer
   // stays mounted over the next page and blocks clicks underneath. The
   // reset happens during render (React's pattern for state derived from a
-  // changed input) so the closed drawer is what commits.
+  // changed input) so the closed drawer is what commits. Controlled hosts
+  // own `open` explicitly (e.g. a `/settings` route that opens the drawer).
   const [seenRoute, setSeenRoute] = useState({
     pathname: location.pathname,
     search: location.search,
   })
   if (seenRoute.pathname !== location.pathname || seenRoute.search !== location.search) {
     setSeenRoute({ pathname: location.pathname, search: location.search })
-    setOpen(false)
+    if (!isControlled) setUncontrolledOpen(false)
   }
 
   return (
     <>
       <Button
         variant="ghost"
-        size="sm"
+        size="icon"
         onClick={onClick ?? (() => setOpen(true))}
         aria-label={t(ariaLabelKey, {}, { defaultValue: ariaLabelDefault })}
         data-mol-id={dataMolId}

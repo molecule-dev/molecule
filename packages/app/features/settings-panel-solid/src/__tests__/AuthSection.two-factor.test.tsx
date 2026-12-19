@@ -46,8 +46,8 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 vi.mock('@molecule/app-ui-solid', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   Alert: (props: { children?: JSX.Element }) => <div role="alert">{props.children}</div>,
-  Button: (props: { children?: JSX.Element; onClick?: () => void }) => (
-    <button type="button" onClick={() => props.onClick?.()}>
+  Button: (props: { children?: JSX.Element; color?: string; onClick?: () => void }) => (
+    <button type="button" data-color={props.color} onClick={() => props.onClick?.()}>
       {props.children}
     </button>
   ),
@@ -126,5 +126,27 @@ describe('AuthSection two-factor row', () => {
     })
     expect(container.textContent).not.toContain('Sign out')
     expect(container.textContent).not.toContain('Delete account')
+  })
+
+  it('styles Sign out as primary and Delete account as error', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const dispose = render(
+      () => (
+        <SettingsContainer onClose={vi.fn()}>
+          <LogOutDeleteSection />
+        </SettingsContainer>
+      ),
+      container,
+    )
+    disposers.push(() => {
+      dispose()
+      container.remove()
+    })
+    const buttons = [...container.querySelectorAll('button')]
+    const signOut = buttons.find((button) => button.textContent === 'Sign out')
+    const deleteAccount = buttons.find((button) => button.textContent === 'Delete account')
+    expect(signOut?.getAttribute('data-color')).toBe('primary')
+    expect(deleteAccount?.getAttribute('data-color')).toBe('error')
   })
 })

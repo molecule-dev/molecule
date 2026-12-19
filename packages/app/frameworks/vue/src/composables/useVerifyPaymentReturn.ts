@@ -9,6 +9,7 @@ import {
   computed,
   type ComputedRef,
   getCurrentScope,
+  inject,
   onScopeDispose,
   type Ref,
   ref,
@@ -18,6 +19,7 @@ import {
 import type { UserProfile } from '@molecule/app-auth'
 import { getLogger } from '@molecule/app-logger'
 
+import { RouterKey } from '../injection-keys.js'
 import { useAuth } from './useAuth.js'
 import { useHttpClient } from './useHttp.js'
 
@@ -141,6 +143,7 @@ export function useVerifyPaymentReturn(
 
   const http = useHttpClient()
   const { state, refresh } = useAuth<UserProfile>()
+  const router = inject(RouterKey, undefined)
 
   const status = ref<VerifyPaymentReturnStatus>('idle')
   const error = ref<Error | null>(null)
@@ -155,13 +158,17 @@ export function useVerifyPaymentReturn(
     })
   }
 
-  // React re-reads `window.location.search` on every render, so the parsed
+  // React re-reads the router/window search on every render, so the parsed
   // fields are LIVE: once the verified purchase cleans the URL, they read
   // null. The composable's own state changes are those renders — re-read the
   // URL when they flush (after the whole synchronous block, cleanup included).
-  const locationSearch = ref(typeof window === 'undefined' ? '' : window.location.search)
+  const readSearch = (): string => {
+    const routerSearch = router?.getLocation().search ?? ''
+    return routerSearch || (typeof window === 'undefined' ? '' : window.location.search)
+  }
+  const locationSearch = ref(readSearch())
   watch([status, error], () => {
-    locationSearch.value = typeof window === 'undefined' ? '' : window.location.search
+    locationSearch.value = readSearch()
   })
 
   const parsed = computed(() => {
@@ -201,11 +208,30 @@ export function useVerifyPaymentReturn(
       status.value = 'verified'
       onVerified?.()
 
-      if (cleanUrl && typeof window !== 'undefined' && window.history?.replaceState) {
-        const url = new URL(window.location.href)
-        for (const name of TRANSACTION_ID_PARAMS) url.searchParams.delete(name)
-        url.searchParams.delete('provider')
-        window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`)
+      if (cleanUrl) {
+        if (router) {
+          const current = router.getLocation()
+          if (current.search) {
+            const cleaned = new URLSearchParams(current.search)
+            for (const name of TRANSACTION_ID_PARAMS) cleaned.delete(name)
+            cleaned.delete('provider')
+            const nextSearch = cleaned.toString()
+            const nextPath = `${current.pathname}${nextSearch ? `?${nextSearch}` : ''}${current.hash}`
+            if (nextPath !== `${current.pathname}${current.search}${current.hash}`) {
+              router.navigate(nextPath, { replace: true })
+            }
+          }
+        }
+        if (
+          typeof window !== 'undefined' &&
+          window.history?.replaceState &&
+          window.location.search
+        ) {
+          const url = new URL(window.location.href)
+          for (const name of TRANSACTION_ID_PARAMS) url.searchParams.delete(name)
+          url.searchParams.delete('provider')
+          window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`)
+        }
       }
     } catch (caught) {
       const failure = caught instanceof Error ? caught : new Error(String(caught))

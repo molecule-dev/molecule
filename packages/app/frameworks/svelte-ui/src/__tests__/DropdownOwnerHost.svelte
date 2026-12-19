@@ -16,7 +16,7 @@
   }: {
     open?: Readable<boolean>
     items: DropdownItem[]
-    onOpenChange: (open: boolean) => void
+    onOpenChange?: (open: boolean) => void
   } = $props()
 </script>
 

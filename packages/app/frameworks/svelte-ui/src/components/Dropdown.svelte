@@ -61,8 +61,29 @@
       return acc
     }, [])
 
+  /** Keeps zoom-in/zoom-out anchored to the menu edge nearest the trigger instead of shifting from center. */
+  const dropdownTransformOrigin = (
+    currentPlacement: NonNullable<DropdownProps['placement']>,
+    currentAlign: NonNullable<DropdownProps['align']>,
+  ): string => {
+    const horiz = currentPlacement.endsWith('-start')
+      ? 'left'
+      : currentPlacement.endsWith('-end')
+        ? 'right'
+        : currentAlign === 'start'
+          ? 'left'
+          : currentAlign === 'end'
+            ? 'right'
+            : 'center'
+    if (currentPlacement.startsWith('top')) return `${horiz} bottom`
+    if (currentPlacement.startsWith('bottom')) return `${horiz} top`
+    if (currentPlacement === 'left') return 'right center'
+    return 'left center'
+  }
+
   let internalOpen = $state(false)
   let position = $state<{ top: number; left: number }>({ top: 0, left: 0 })
+  let positionedSurface = $state<HTMLElement | null>(null)
   let activeIndex = $state(-1)
   // The interactive trigger node — the element the trigger snippet spread the
   // attachment on, or the role="button" wrapper. Used for position measurement,
@@ -83,10 +104,15 @@
     onOpenChange?.(open)
   }
 
+  const positioned = $derived(Boolean(isOpen && ref && positionedSurface === ref))
+
   const updatePosition = (): void => {
     const t = triggerEl
     const m = ref
-    if (t && m) position = measureDropdownPosition(t, m, placement, align)
+    if (t && m) {
+      position = measureDropdownPosition(t, m, placement, align)
+      positionedSurface = m
+    }
   }
 
   const handleTriggerClick = (): void => {
@@ -132,19 +158,19 @@
     triggerEl?.focus()
   }
 
-  // Update position when menu opens: the animation frame ensures the menu is
-  // rendered before its position is calculated.
+  // Measure position synchronously before paint once the portaled menu mounts
+  // (React's `timing: 'layout'`). The menu stays hidden without `data-state="open"`
+  // until measured so it never flashes at (0, 0).
   $effect(() => {
     if (!isOpen) {
       position = { top: 0, left: 0 }
+      positionedSurface = null
       return
     }
-    const view = triggerEl?.ownerDocument.defaultView
-    if (!ref || !view) return
+    if (!ref || !triggerEl) return
     void placement
     void align
-    const frame = view.requestAnimationFrame(updatePosition)
-    return () => view.cancelAnimationFrame(frame)
+    updatePosition()
   })
 
   // Moves focus to the first (or last, for an ArrowUp-driven open) item
@@ -391,6 +417,9 @@
     out.left = position.left
     if (menuWidth !== undefined) out.width = menuWidth
     out.zIndex = 50
+    out.transformOrigin = dropdownTransformOrigin(placement, align)
+    out.visibility = positioned ? undefined : 'hidden'
+    out.pointerEvents = positioned ? undefined : 'none'
     return out
   })
 
@@ -432,8 +461,10 @@
       id={menuId}
       role="menu"
       tabindex={-1}
-      data-state="open"
+      data-state={positioned ? 'open' : undefined}
       class={cm.cn(cm.dropdownContent, className)}
+      style:visibility={positioned ? undefined : 'hidden'}
+      style:pointer-events={positioned ? undefined : 'none'}
       use:reactStyle={menuStyle}
       data-testid={testId ? `${testId}-menu` : undefined}
       data-mol-id={automationId ? `${automationId}-menu` : undefined}

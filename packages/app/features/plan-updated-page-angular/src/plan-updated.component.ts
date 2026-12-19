@@ -54,6 +54,14 @@ import { Button, Flex, Icon, Spinner } from '@molecule/app-ui-angular'
     'receiptHref',
     'provider',
     'verify',
+    'requireVerified',
+    'unverifiedMessageKey',
+    'unverifiedMessageDefault',
+    'unverifiedSubheadingKey',
+    'unverifiedSubheadingDefault',
+    'unverifiedActionKey',
+    'unverifiedActionDefault',
+    'unverifiedActionHref',
     'className',
   ],
   template: `<ng-template #pageContent><ng-content></ng-content></ng-template>
@@ -85,6 +93,26 @@ import { Button, Flex, Icon, Spinner } from '@molecule/app-ui-angular'
         >
           {{ t('planUpdated.retry', undefined, { defaultValue: 'Try again' }) }}
         </button>
+        <ng-container [ngTemplateOutlet]="pageContent" />
+      </section>
+    } @else if (unverified()) {
+      <section [class]="pageClasses()" data-mol-id="plan-updated-unverified">
+        <h2 [class]="errorClasses()" data-mol-id="plan-updated-unverified-heading">
+          {{ unverifiedMessage() }}
+        </h2>
+        <p [class]="unverifiedSubheadingClasses()" data-mol-id="plan-updated-unverified-subheading">
+          {{ unverifiedSubheading() }}
+        </p>
+        <a [molLink]="unverifiedActionHrefValue()">
+          <button
+            mol-button
+            [variant]="'solid'"
+            [size]="'lg'"
+            data-mol-id="plan-updated-unverified-action"
+          >
+            {{ unverifiedActionLabel() }}
+          </button>
+        </a>
         <ng-container [ngTemplateOutlet]="pageContent" />
       </section>
     } @else {
@@ -149,6 +177,22 @@ export class PlanUpdated implements OnInit {
   provider?: string
   /** `false` renders the confirmation without verifying the purchase. */
   verify?: boolean
+  /** Require a completed payment verification before showing confirmation. Defaults to `false`. */
+  requireVerified?: boolean
+  /** i18n key for the unverified-state heading. */
+  unverifiedMessageKey?: string
+  /** Default heading for the unverified state. */
+  unverifiedMessageDefault?: string
+  /** i18n key for the unverified-state subheading. */
+  unverifiedSubheadingKey?: string
+  /** Default subheading for the unverified state. */
+  unverifiedSubheadingDefault?: string
+  /** i18n key for the primary link in the unverified state. */
+  unverifiedActionKey?: string
+  /** Default label for the primary link in the unverified state. */
+  unverifiedActionDefault?: string
+  /** Href for the primary link in the unverified state. Defaults to `receiptHref ?? actionHref`. */
+  unverifiedActionHref?: string
   /** Additional classes on the page root. */
   className?: string
 
@@ -217,12 +261,18 @@ export class PlanUpdated implements OnInit {
   }
 
   /**
-   * Whether the page shows the spinner: the session is still hydrating, or the
-   * purchase is being confirmed.
+   * Whether the page shows the spinner: the session is still hydrating, the
+   * purchase is being confirmed, or a return URL is about to start verifying
+   * (prevents a 1-frame flash before the verification effect fires).
    * @returns True while the page waits.
    */
   protected waiting(): boolean {
-    return !this.auth.state().initialized || this.verification?.status() === 'verifying'
+    const authState = this.auth.state()
+    const pendingStart =
+      Boolean(this.verification?.isReturn?.()) &&
+      this.verification?.status() === 'idle' &&
+      Boolean(authState.user)
+    return !authState.initialized || this.verification?.status() === 'verifying' || pendingStart
   }
 
   /**
@@ -231,6 +281,19 @@ export class PlanUpdated implements OnInit {
    */
   protected failed(): boolean {
     return this.verification?.status() === 'failed'
+  }
+
+  /**
+   * Whether the unverified fallback screen renders (direct visit without a
+   * verified payment when `requireVerified` is true).
+   * @returns True for the unverified screen.
+   */
+  protected unverified(): boolean {
+    return (
+      Boolean(this.requireVerified) &&
+      (this.verify ?? true) &&
+      this.verification?.status() !== 'verified'
+    )
   }
 
   /** Re-runs the confirmation (React's `verification.retry`). */
@@ -294,6 +357,62 @@ export class PlanUpdated implements OnInit {
    */
   protected receiptHrefValue(): string | null {
     return this.receiptHref === undefined ? '/billing' : this.receiptHref
+  }
+
+  /**
+   * Heading shown in the unverified state.
+   * @returns The translated heading.
+   */
+  protected unverifiedMessage(): string {
+    return this.t(this.unverifiedMessageKey ?? 'planUpdated.nothingToConfirm', undefined, {
+      defaultValue: this.unverifiedMessageDefault ?? 'No payment to confirm.',
+    })
+  }
+
+  /**
+   * Subheading shown in the unverified state.
+   * @returns The translated subheading.
+   */
+  protected unverifiedSubheading(): string {
+    return this.t(this.unverifiedSubheadingKey ?? 'planUpdated.unverifiedDetail', undefined, {
+      defaultValue:
+        this.unverifiedSubheadingDefault ??
+        'Manage your subscription and receipts from account settings.',
+    })
+  }
+
+  /**
+   * Primary action label shown in the unverified state.
+   * @returns The translated label.
+   */
+  protected unverifiedActionLabel(): string {
+    const fallbackDefault = this.actionDefault ?? 'Return home'
+    if (this.unverifiedActionKey) {
+      return this.t(this.unverifiedActionKey, undefined, {
+        defaultValue: this.unverifiedActionDefault ?? fallbackDefault,
+      })
+    }
+    return (
+      this.unverifiedActionDefault ??
+      this.t(this.actionKey ?? 'planUpdated.returnHome', {}, { defaultValue: fallbackDefault })
+    )
+  }
+
+  /**
+   * Primary action destination in the unverified state.
+   * @returns The href.
+   */
+  protected unverifiedActionHrefValue(): string {
+    return this.unverifiedActionHref ?? this.receiptHrefValue() ?? this.actionHrefValue()
+  }
+
+  /**
+   * Computes the unverified subheading's class list.
+   * @returns The class string.
+   */
+  protected unverifiedSubheadingClasses(): string {
+    const cm = this.cm()
+    return cm.cn(cm.textSize('base'), cm.textMuted, cm.sp('mb', 8))
   }
 
   /**

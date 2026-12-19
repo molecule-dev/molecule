@@ -51,7 +51,13 @@ vi.mock('@molecule/app-ui-vue', async (importOriginal) => {
   return {
     ...(await importOriginal<Record<string, unknown>>()),
     Alert: slot('div'),
-    Button: slot('button'),
+    Button: defineComponent({
+      props: { color: String },
+      setup:
+        (props, { slots }) =>
+        () =>
+          h('button', { type: 'button', 'data-color': props.color }, slots.default?.()),
+    }),
     Flex: slot('div'),
     Input: slot('input'),
     Modal: defineComponent({
@@ -128,5 +134,24 @@ describe('AuthSection two-factor row', () => {
     await nextTick()
     expect(container.textContent).not.toContain('Sign out')
     expect(container.textContent).not.toContain('Delete account')
+  })
+
+  it('styles Sign out as primary and Delete account as error', async () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({
+      render: () => h(SettingsContainer, { onClose: vi.fn() }, () => [h(LogOutDeleteSection)]),
+    })
+    app.mount(container)
+    unmounts.push(() => {
+      app.unmount()
+      container.remove()
+    })
+    await nextTick()
+    const buttons = [...container.querySelectorAll('button')]
+    const signOut = buttons.find((b) => b.textContent?.trim() === 'Sign out')
+    const deleteAccount = buttons.find((b) => b.textContent?.trim() === 'Delete account')
+    expect(signOut?.getAttribute('data-color')).toBe('primary')
+    expect(deleteAccount?.getAttribute('data-color')).toBe('error')
   })
 })

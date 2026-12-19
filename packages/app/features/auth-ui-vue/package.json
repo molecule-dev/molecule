@@ -45,6 +45,7 @@
   "peerDependencies": {
     "@molecule/app-oauth-buttons-vue": "^1.0.0",
     "@molecule/app-ui": "^1.0.1",
+    "@molecule/app-ui-vue": "^1.10.0",
     "@molecule/app-vue": "^4.0.0",
     "vue": "^3.4.0"
   },

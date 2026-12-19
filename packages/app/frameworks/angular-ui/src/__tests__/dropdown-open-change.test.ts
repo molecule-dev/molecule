@@ -333,4 +333,54 @@ describe('uncontrolled Dropdown onOpenChange', () => {
     expect(menu()).toBeNull()
     expect(fixture.componentInstance.reports).toEqual([true, false])
   })
+
+  it('measures anchored menu position synchronously on open without waiting for requestAnimationFrame', () => {
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0)
+    try {
+      const router = memoryRouter('/')
+      const fixture = render(UncontrolledOwner, router.router)
+      const trigger = within(fixture.nativeElement).getByRole('button', { name: 'Options' })
+      vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue({
+        top: 10,
+        bottom: 50,
+        left: 16,
+        right: 116,
+        width: 100,
+        height: 40,
+        x: 16,
+        y: 10,
+        toJSON: () => ({}),
+      })
+      const seenAtAppend: { visibility: string; state: string | null }[] = []
+      const origAppend = Node.prototype.appendChild
+      const appendSpy = vi.spyOn(Node.prototype, 'appendChild').mockImplementation(function (
+        this: Node,
+        child: Node,
+      ) {
+        if (child instanceof HTMLElement && child.getAttribute('role') === 'menu') {
+          seenAtAppend.push({
+            visibility: child.style.visibility,
+            state: child.getAttribute('data-state'),
+          })
+        }
+        return origAppend.call(this, child)
+      })
+      try {
+        fireEvent.click(trigger)
+        fixture.detectChanges()
+      } finally {
+        appendSpy.mockRestore()
+      }
+      expect(seenAtAppend).toEqual([{ visibility: 'hidden', state: null }])
+      const menuEl = menu()
+      expect(menuEl).toBeTruthy()
+      expect(menuEl?.style.top).toBe('54px')
+      expect(menuEl?.style.left).toBe('16px')
+      expect(menuEl?.style.visibility).toBe('')
+      expect(menuEl?.style.transformOrigin).toBe('left top')
+      expect(menuEl?.getAttribute('data-state')).toBe('open')
+    } finally {
+      raf.mockRestore()
+    }
+  })
 })

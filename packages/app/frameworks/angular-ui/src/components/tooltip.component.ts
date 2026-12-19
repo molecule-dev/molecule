@@ -219,6 +219,8 @@ export class Tooltip
   readonly visible = signal(false)
   /** The current position (React's `{0,0}` initial state). */
   private readonly position = signal<Position>({ top: 0, left: 0 })
+  /** Whether the tooltip has been measured and positioned against its trigger. */
+  private readonly positioned = signal(false)
 
   /** The trigger wrapper (adopted beside the host). */
   @ViewChild('triggerWrap') triggerWrap?: ElementRef<HTMLDivElement>
@@ -329,6 +331,7 @@ export class Tooltip
       top: this.position().top,
       left: this.position().left,
       zIndex: 9999,
+      visibility: this.positioned() ? undefined : 'hidden',
     })
   }
 
@@ -477,6 +480,9 @@ export class Tooltip
     const portal = this.portalWrap?.nativeElement
     const trigger = this.triggerWrap?.nativeElement
     if (!portal || !trigger) return
+    this.positioned.set(false)
+    // Stay hidden when first appended to document.body until positioned synchronously below.
+    portal.style.visibility = 'hidden'
     placeElement(portal, trigger.ownerDocument.body)
     const surface = this.contentEl?.nativeElement ?? null
     this.inner.set(surface)
@@ -495,6 +501,7 @@ export class Tooltip
   /** Detaches the portal and removes the trigger association. */
   private detachPortal(): void {
     const portal = this.portalWrap?.nativeElement
+    this.positioned.set(false)
     placeElement(portal, null)
     setElementPresent(portal, false)
     this.inner.set(null)
@@ -508,5 +515,6 @@ export class Tooltip
     const tooltip = this.contentEl?.nativeElement
     if (!trigger || !tooltip) return
     this.position.set(measureTooltipPosition(trigger, tooltip, this.placement))
+    this.positioned.set(true)
   }
 }

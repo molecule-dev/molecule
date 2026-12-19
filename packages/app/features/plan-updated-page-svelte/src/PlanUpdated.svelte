@@ -26,6 +26,14 @@
     receiptHref = '/billing',
     provider,
     verify = true,
+    requireVerified = false,
+    unverifiedMessageKey = 'planUpdated.nothingToConfirm',
+    unverifiedMessageDefault = 'No payment to confirm.',
+    unverifiedSubheadingKey = 'planUpdated.unverifiedDetail',
+    unverifiedSubheadingDefault = 'Manage your subscription and receipts from account settings.',
+    unverifiedActionKey,
+    unverifiedActionDefault,
+    unverifiedActionHref,
     children,
     className,
   }: PlanUpdatedProps = $props()
@@ -41,10 +49,20 @@
     provider: untrack(() => provider),
     enabled: untrack(() => verify),
   })
-  const { status } = verification
+  const { status, isReturn } = verification
 
-  const waiting = $derived(!$authState.initialized || $status === 'verifying')
+  const pendingStart = $derived($isReturn && $status === 'idle' && Boolean($authState.user))
+  const waiting = $derived(!$authState.initialized || $status === 'verifying' || pendingStart)
   const failed = $derived($status === 'failed')
+  const unverified = $derived(requireVerified && verify && $status !== 'verified')
+  const fallbackHref = $derived(unverifiedActionHref ?? receiptHref ?? actionHref)
+  const fallbackLabel = $derived(
+    unverifiedActionKey
+      ? t(unverifiedActionKey, undefined, {
+          defaultValue: unverifiedActionDefault ?? actionDefault,
+        })
+      : (unverifiedActionDefault ?? t(actionKey, {}, { defaultValue: actionDefault })),
+  )
   const pageClasses = $derived(
     cm.cn(cm.maxW('xl'), cm.mxAuto, cm.textCenter, cm.sp('px', 6), cm.sp('py', 16), className),
   )
@@ -75,6 +93,26 @@
     <Button variant="solid" size="lg" onClick={verification.retry} data-mol-id="plan-updated-retry">
       {t('planUpdated.retry', undefined, { defaultValue: 'Try again' })}
     </Button>{@render additionalContent?.()}
+  </section>
+{:else if unverified}
+  <section class={pageClasses} data-mol-id="plan-updated-unverified">
+    <h2
+      class={cm.cn(cm.textSize('2xl'), cm.fontWeight('bold'), cm.sp('mb', 4))}
+      data-mol-id="plan-updated-unverified-heading"
+    >
+      {t(unverifiedMessageKey, undefined, { defaultValue: unverifiedMessageDefault })}
+    </h2>
+    <p
+      class={cm.cn(cm.textSize('base'), cm.textMuted, cm.sp('mb', 8))}
+      data-mol-id="plan-updated-unverified-subheading"
+    >
+      {t(unverifiedSubheadingKey, undefined, { defaultValue: unverifiedSubheadingDefault })}
+    </p>
+    <Link to={fallbackHref}>
+      <Button variant="solid" size="lg" data-mol-id="plan-updated-unverified-action">
+        {fallbackLabel}
+      </Button>
+    </Link>{@render additionalContent?.()}
   </section>
 {:else}
   <section class={pageClasses} data-mol-id="plan-updated-page">

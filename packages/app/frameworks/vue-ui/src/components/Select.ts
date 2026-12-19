@@ -145,7 +145,7 @@ export const Select = defineComponent({
           multiple: isMultiple,
         }),
         cm.selectNative,
-        !isMultiple && cm.inputPadRight,
+        !isMultiple && props.align !== 'center' && cm.inputPadRight,
         ...classOf(props.className, attrs),
       )
 
@@ -268,7 +268,9 @@ export const Select = defineComponent({
                     required: !!props.required,
                     error: !!props.error,
                   }),
-                  cm.inputPadRight,
+                  props.align !== 'center' && cm.inputPadRight,
+                  props.align === 'center' && cm.textCenter,
+                  props.align === 'right' && cm.textRight,
                 ),
               },
               props.label,

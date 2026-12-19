@@ -66,6 +66,8 @@ export interface AppHeaderProps {
   children?: ReactNode
   /** Extra className on the outer `<header>` (composed with `cm.headerBar` + optional `cm.headerFixed`). */
   className?: string
+  /** Extra className on the inner header container (composed with `cm.headerInner`, e.g. to span full width). */
+  innerClassName?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
 }
@@ -208,6 +210,7 @@ export function AppHeader({
   fixed = true,
   children,
   className,
+  innerClassName,
   dataMolId,
 }: AppHeaderProps): ReactElement {
   // An omitted `themeToggle` renders the default toggle; an explicit `null` force-hides it; a prop
@@ -232,9 +235,7 @@ export function AppHeader({
     >
       <Box
         as={inner}
-        className={
-          navigation?.className ? cm.cn(cm.headerInner, navigation.className) : cm.headerInner
-        }
+        className={cm.cn(cm.headerInner, navigation?.className, innerClassName)}
         aria-label={navigation?.label}
       >
         <Flex align="center" justify="between" className={cm.h('full')}>

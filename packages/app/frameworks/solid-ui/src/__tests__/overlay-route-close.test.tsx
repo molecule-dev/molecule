@@ -12,7 +12,7 @@
  * @module
  */
 import { fireEvent, within } from '@testing-library/dom'
-import type { JSX } from 'solid-js'
+import { createSignal, type JSX } from 'solid-js'
 import { render } from 'solid-js/web'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -95,6 +95,38 @@ describe('UserMenu — close on route change', () => {
     // Navigate — the location effect must close the drawer.
     setOverlayLocation({ pathname: '/settings', search: '' })
     expect(within(document.body).queryByText('panel')).toBeNull()
+  })
+
+  it('supports controlled open / onOpenChange without closing on route change', () => {
+    const onOpenChange = vi.fn()
+    const [open, setOpen] = createSignal(false)
+    /** Child calling usePanelClose to dismiss a controlled UserMenu. */
+    function ControlledPanel(): JSX.Element {
+      const close = usePanelClose()
+      return (
+        <button type="button" onClick={close}>
+          close-controlled
+        </button>
+      )
+    }
+    mount(() => (
+      <UserMenu open={open()} onOpenChange={onOpenChange}>
+        <ControlledPanel />
+      </UserMenu>
+    ))
+    expect(within(document.body).queryByText('close-controlled')).toBeNull()
+
+    fireEvent.click(within(document.body).getByRole('button', { name: 'Open user menu' }))
+    expect(onOpenChange).toHaveBeenCalledWith(true)
+
+    // Parent opens the drawer while navigating to /settings; route change must
+    // not override the controlled prop.
+    setOverlayLocation({ pathname: '/settings', search: '' })
+    setOpen(true)
+    expect(within(document.body).getByText('close-controlled')).toBeDefined()
+
+    fireEvent.click(within(document.body).getByText('close-controlled'))
+    expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 })
 

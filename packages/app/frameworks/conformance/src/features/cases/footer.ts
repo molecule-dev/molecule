@@ -97,5 +97,38 @@ export const footerFeature: FeatureCases = {
         },
       ],
     },
+    {
+      component: 'LegalModal',
+      cases: [
+        {
+          name: 'closed when document is null',
+          props: { appName: 'Acme', document: null },
+          callbacks: ['onClose'],
+        },
+        {
+          name: 'renders privacy content with escaped app name',
+          props: { appName: 'Acme <b>Co</b>', document: 'privacyPolicy' },
+          callbacks: ['onClose'],
+          context: { translations: legal },
+        },
+        {
+          name: 'switches documents in place when clicking a same-site legal link',
+          props: { appName: 'Acme', document: 'termsOfService', siteHref: 'https://acme.example' },
+          callbacks: ['onClose', 'onDocumentChange'],
+          context: {
+            translations: {
+              en: {
+                content: {
+                  privacyPolicy: '<h2>Privacy</h2><p>Read the <a href="/terms">Terms</a>.</p>',
+                  termsOfService:
+                    '<h2>Terms</h2><p>See our <a href="https://acme.example/privacy">Privacy Policy</a>.</p>',
+                },
+              },
+            },
+          },
+          interactions: [{ type: 'click', selector: '[role="dialog"] a' }],
+        },
+      ],
+    },
   ],
 }

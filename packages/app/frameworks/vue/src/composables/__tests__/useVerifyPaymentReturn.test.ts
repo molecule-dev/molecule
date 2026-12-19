@@ -22,6 +22,7 @@ import type { AuthClient, AuthState } from '@molecule/app-auth'
 import { createFetchClient, type HttpClient } from '@molecule/app-http'
 import type { Logger, LoggerProvider } from '@molecule/app-logger'
 import { setProvider as setLoggerProvider } from '@molecule/app-logger'
+import type { Router } from '@molecule/app-routing'
 
 import { moleculePlugin } from '../../plugin.js'
 import {
@@ -192,6 +193,7 @@ function runVerification(
   auth: Mocked<AuthClient<User>>,
   http: HttpClient,
   options: UseVerifyPaymentReturnOptions = {},
+  router?: Router,
 ): { result: UseVerifyPaymentReturnResult; wrapper: VueWrapper } {
   let captured: UseVerifyPaymentReturnResult | null = null
   const Probe = defineComponent({
@@ -200,7 +202,9 @@ function runVerification(
       return () => h('div')
     },
   })
-  const wrapper = mount(Probe, { global: { plugins: [[moleculePlugin, { auth, http }]] } })
+  const wrapper = mount(Probe, {
+    global: { plugins: [[moleculePlugin, { auth, http, ...(router ? { router } : {}) }]] },
+  })
   wrappers.push(wrapper)
   if (!captured) throw new Error('useVerifyPaymentReturn setup did not run')
   return { result: captured, wrapper }
@@ -400,6 +404,28 @@ describe('useVerifyPaymentReturn', () => {
 
     expect(result.status.value).toBe('idle')
     expect(postCalls(fetchMock)).toHaveLength(0)
+  })
+
+  it('reads query params from RouterContext and cleans the router location (MemoryRouter support)', async () => {
+    setSearch('')
+    const fetchMock = installFetch(async () => okResponse())
+    const { client } = makeAuthClient()
+    let loc = { pathname: '/plan-updated', search: '?session_id=cs_mem_1', hash: '' }
+    const navigate = vi.fn((next: string) => {
+      const url = new URL(next, 'http://localhost')
+      loc = { pathname: url.pathname, search: url.search, hash: url.hash }
+    })
+    const router = { getLocation: () => loc, navigate } as unknown as Router
+
+    const { result } = runVerification(client, makeHttpClient(), { provider: 'stripe' }, router)
+
+    await vi.waitFor(() => expect(result.status.value).toBe('verified'))
+    const calls = postCalls(fetchMock)
+    expect(calls).toHaveLength(1)
+    expect(String(calls[0][0])).toBe('/users/user_1/verify-payment/stripe')
+    const body: unknown = JSON.parse(String(calls[0][1]?.body))
+    expect(body).toEqual({ subscriptionId: 'cs_mem_1' })
+    expect(navigate).toHaveBeenCalledWith('/plan-updated', { replace: true })
   })
 })
 

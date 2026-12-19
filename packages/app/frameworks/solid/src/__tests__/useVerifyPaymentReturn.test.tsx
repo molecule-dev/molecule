@@ -19,8 +19,9 @@ import type { AuthClient, AuthState } from '@molecule/app-auth'
 import type { HttpClient, HttpResponse } from '@molecule/app-http'
 import type { Logger, LoggerProvider } from '@molecule/app-logger'
 import { setProvider as setLoggerProvider } from '@molecule/app-logger'
+import type { Router } from '@molecule/app-routing'
 
-import { AuthContext, HttpContext } from '../context.js'
+import { AuthContext, HttpContext, RouterContext } from '../context.js'
 import {
   useVerifyPaymentReturn,
   type UseVerifyPaymentReturnOptions,
@@ -453,6 +454,49 @@ describe('useVerifyPaymentReturn', () => {
 
     expect(result.status()).toBe('idle')
     expect(post).not.toHaveBeenCalled()
+  })
+
+  it('reads query params from RouterContext and cleans the router location (MemoryRouter support)', async () => {
+    setSearch('')
+    const post = makePost()
+    post.mockResolvedValue(httpResponse({}))
+    const { client } = makeAuthClient()
+    let loc = { pathname: '/plan-updated', search: '?session_id=cs_mem_1', hash: '' }
+    const navigate = vi.fn((next: string) => {
+      const url = new URL(next, 'http://localhost')
+      loc = { pathname: url.pathname, search: url.search, hash: url.hash }
+    })
+    const router = { getLocation: () => loc, navigate } as unknown as Router
+
+    let captured: UseVerifyPaymentReturnResult | undefined
+    function Probe(): JSX.Element {
+      captured = useVerifyPaymentReturn({ provider: 'stripe' })
+      return <></>
+    }
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const dispose = render(
+      () => (
+        <RouterContext.Provider value={router}>
+          <AuthContext.Provider value={client}>
+            <HttpContext.Provider value={makeHttpClient(post)}>
+              <Probe />
+            </HttpContext.Provider>
+          </AuthContext.Provider>
+        </RouterContext.Provider>
+      ),
+      container,
+    )
+    disposers.push(() => {
+      dispose()
+      container.remove()
+    })
+
+    await waitFor(() => expect(captured?.status()).toBe('verified'))
+    expect(post).toHaveBeenCalledWith('/users/user_1/verify-payment/stripe', {
+      subscriptionId: 'cs_mem_1',
+    })
+    expect(navigate).toHaveBeenCalledWith('/plan-updated', { replace: true })
   })
 })
 

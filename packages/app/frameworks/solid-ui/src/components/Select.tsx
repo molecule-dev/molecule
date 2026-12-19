@@ -160,7 +160,7 @@ export const Select = withDisplayName<WithRef<SolidSelectProps<string>, HTMLSele
           multiple: isMultiple(),
         }),
         cm.selectNative,
-        !isMultiple() && cm.inputPadRight,
+        !isMultiple() && local.align !== 'center' && cm.inputPadRight,
         local.className,
       )
 
@@ -282,7 +282,9 @@ export const Select = withDisplayName<WithRef<SolidSelectProps<string>, HTMLSele
                   required: !!local.required,
                   error: !!local.error,
                 }),
-                cm.inputPadRight,
+                local.align !== 'center' && cm.inputPadRight,
+                local.align === 'center' && cm.textCenter,
+                local.align === 'right' && cm.textRight,
               )}
             >
               {local.label}

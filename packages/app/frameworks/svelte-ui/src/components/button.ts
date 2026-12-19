@@ -4,7 +4,7 @@
  * @module
  */
 
-import type { ButtonVariant, ColorVariant, Size } from '@molecule/app-ui'
+import type { ButtonSize, ButtonVariant, ColorVariant } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
 /**
@@ -13,7 +13,7 @@ import { getClassMap } from '@molecule/app-ui'
 export interface ButtonClassOptions {
   variant?: ButtonVariant
   color?: ColorVariant
-  size?: Size
+  size?: ButtonSize
   fullWidth?: boolean
   loading?: boolean
   disabled?: boolean

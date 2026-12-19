@@ -660,6 +660,104 @@ function declaredTestSetupFiles(appRoot: string, packages: string[]): string[] {
 }
 
 /**
+ * Serves a self-unregistering service worker at the PWA worker URL during
+ * `vite` dev (`apply: 'serve'`). Without this, a production service worker
+ * previously registered on the same localhost port (for example from a prior
+ * `vite preview` or production build) keeps intercepting every navigation with
+ * stale precached `dist/` bundles because Vite's SPA fallback returns
+ * `text/html` for `/sw.js`, causing the browser's worker update check to fail.
+ *
+ * @param filename - Configured service worker filename (defaults to `'sw.js'`).
+ * @returns A serve-only Vite plugin that unregisters stale workers in dev.
+ */
+function devServiceWorkerCleanupPlugin(filename = 'sw.js'): Plugin {
+  const swPath = `/${filename.replace(/^\/+/, '').replace(/\.ts$/, '.js')}`
+  const body = [
+    "self.addEventListener('install', () => {",
+    '  self.skipWaiting()',
+    '})',
+    "self.addEventListener('activate', (event) => {",
+    '  event.waitUntil(',
+    '    Promise.resolve()',
+    '      .then(() =>',
+    "        typeof caches !== 'undefined'",
+    '          ? caches.keys().then((keys) => Promise.all(keys.map((key) => caches.delete(key))))',
+    '          : undefined,',
+    '      )',
+    '      .then(() => self.registration.unregister())',
+    "      .then(() => self.clients.matchAll({ type: 'window' }))",
+    '      .then((clients) =>',
+    '        Promise.all(',
+    "          clients.map((client) => (typeof client.navigate === 'function' ? client.navigate(client.url) : undefined)),",
+    '        ),',
+    '      ),',
+    '  )',
+    '})',
+    '',
+  ].join('\n')
+  return {
+    name: 'molecule:dev-sw-cleanup',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const pathname = req.url?.split('?')[0]
+        if (pathname !== swPath || (req.method && req.method !== 'GET' && req.method !== 'HEAD')) {
+          next()
+          return
+        }
+        res.statusCode = 200
+        res.setHeader('Content-Type', 'application/javascript; charset=utf-8')
+        res.setHeader('Cache-Control', 'no-store')
+        res.end(req.method === 'HEAD' ? undefined : body)
+      })
+    },
+  }
+}
+
+/**
+ * Serves `/manifest.webmanifest` and injects `<link rel="manifest">` during
+ * `vite` dev (`apply: 'serve'`) when PWA is enabled. Without this, browsers
+ * report `no-manifest` in dev and never fire `beforeinstallprompt`, so
+ * "Install the app" controls always fall back to manual instructions during
+ * local development.
+ *
+ * @param manifest - Resolved PWA manifest object.
+ * @returns A serve-only Vite plugin exposing the manifest in dev mode.
+ */
+function devManifestPlugin(manifest: Record<string, unknown>): Plugin {
+  const manifestJson = JSON.stringify(manifest, null, 2)
+  return {
+    name: 'molecule:dev-manifest',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const pathname = req.url?.split('?')[0]
+        if (
+          pathname !== '/manifest.webmanifest' ||
+          (req.method && req.method !== 'GET' && req.method !== 'HEAD')
+        ) {
+          next()
+          return
+        }
+        res.statusCode = 200
+        res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8')
+        res.setHeader('Cache-Control', 'no-store')
+        res.end(req.method === 'HEAD' ? undefined : manifestJson)
+      })
+    },
+    transformIndexHtml() {
+      return [
+        {
+          tag: 'link',
+          attrs: { rel: 'manifest', href: '/manifest.webmanifest' },
+          injectTo: 'head',
+        },
+      ]
+    },
+  }
+}
+
+/**
  * The Vite config every Molecule app uses, for any UI framework: the framework's
  * plugins plus the PWA, push worker, release notes and root-relative asset plugins,
  * molecule-package pre-bundle exclusion, one module identity per package, the dev
@@ -1082,6 +1180,13 @@ export function createFrameworkViteConfig(
         ? svelteKitPwaPlugins(vitePwa.VitePWA(pwaOptions))
         : vitePwa.VitePWA(pwaOptions)
       : []
+  const devSwCleanupPlugins =
+    pwaEnabled && vitePwa
+      ? [
+          devServiceWorkerCleanupPlugin(pwaConfig?.filename),
+          ...(resolvedManifest !== false ? [devManifestPlugin(resolvedManifest)] : []),
+        ]
+      : []
 
   // Origin-isolate this app so a buggy/looping build can't freeze the IDE that
   // previews it. The IDE and this dev server are the same site (localhost/
@@ -1101,6 +1206,7 @@ export function createFrameworkViteConfig(
       classMapCandidatesPlugin({ moleculeDir, packages: declaredMoleculePackages }),
       ...options.plugins,
       pwaPlugins,
+      ...devSwCleanupPlugins,
       ...(registerPwaEnabled
         ? [pwaRegistrationPlugin(Boolean(svelteKit), (api) => (pwa = api), registerPwaOptions)]
         : []),

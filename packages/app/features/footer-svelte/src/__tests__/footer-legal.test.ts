@@ -6,15 +6,18 @@
  * entering the raw-HTML body, and app-registered content renders as HTML.
  */
 import '@molecule/app-framework-conformance/ui/setup'
-import { type ComponentProps, flushSync, mount, unmount } from 'svelte'
-import { afterEach, describe, expect, it } from 'vitest'
+import { type ComponentProps, createRawSnippet, flushSync, mount, unmount } from 'svelte'
+import { writable } from 'svelte/store'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createSimpleI18nProvider } from '@molecule/app-i18n'
 import { createMemoryRouter, type Router } from '@molecule/app-routing'
 import { createWebVersionProvider, setProvider as setVersionProvider } from '@molecule/app-version'
 
 import type AppFooter from '../AppFooter.svelte'
+import type { LegalDocumentKey } from '../types.js'
 import AppFooterHost from './AppFooterHost.svelte'
+import LegalModalHost from './LegalModalHost.svelte'
 
 // A mutable i18n catalog the tests seed to simulate an app that registered
 // real legal HTML — read through the provider at `t()` time (the provider
@@ -150,5 +153,88 @@ describe('AppFooter legal modals — app-registered content renders as HTML', ()
     expect(proseElement(dialog).tagName).toBe('DIV')
     expect(proseElement(dialog).innerHTML).toContain('These terms govern Acme.')
     expect(dialog.textContent).not.toContain('has not been configured yet')
+  })
+})
+
+describe('LegalModal standalone usage', () => {
+  it('awaits loadContent before opening and renders composed children', async () => {
+    const loadContent = vi.fn(async (key: LegalDocumentKey) => {
+      catalog[`content.${key}`] = '<p>Terms for {{appName}}.</p>'
+    })
+    instance = mount(LegalModalHost, {
+      target: document.body,
+      props: {
+        config: { router, i18n },
+        props: {
+          document: 'termsOfService',
+          onClose: () => {},
+          appName: 'Acme',
+          loadContent,
+          children: createRawSnippet(() => ({
+            render: () => '<span data-extra="yes">Extra note</span>',
+          })),
+        },
+      },
+    })
+    flushSync()
+    expect(loadContent).toHaveBeenCalledWith('termsOfService')
+    await vi.waitFor(() => {
+      expect(document.body.querySelector('[role="dialog"]')).not.toBeNull()
+    })
+    const modal = document.body.querySelector<HTMLElement>('[role="dialog"]')!
+    expect(modal.textContent).toContain('Terms for Acme.')
+    expect(modal.querySelector('[data-extra="yes"]')?.textContent).toBe('Extra note')
+  })
+
+  it('switches documents in-place for same-site legal cross-links without hijacking third-party links', () => {
+    catalog['content.privacyPolicy'] =
+      '<p>See <a href="https://acme.example/terms-of-service/" target="_blank">Terms &amp; Conditions</a> and <a href="https://thirdparty.example/privacy" target="_blank">Third Party</a>.</p>'
+    catalog['content.termsOfService'] =
+      '<p>Read our <a href="https://www.acme.example/privacy-policy/" target="_blank">Privacy Policy</a>.</p>'
+
+    const docStore = writable<LegalDocumentKey | null>('privacyPolicy')
+    const onDocumentChange = vi.fn((next: LegalDocumentKey) => {
+      docStore.set(next)
+    })
+    instance = mount(LegalModalHost, {
+      target: document.body,
+      props: {
+        config: { router, i18n },
+        documentStore: docStore,
+        props: {
+          document: 'privacyPolicy',
+          onDocumentChange,
+          onClose: () => {},
+          appName: 'Acme',
+          siteHref: 'https://acme.example',
+        },
+      },
+    })
+    flushSync()
+
+    const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')!
+    dialog.scrollTop = 120
+    const termsLink = dialog.querySelector<HTMLAnchorElement>('a[href*="terms-of-service"]')!
+    const termsEvent = new MouseEvent('click', { bubbles: true, cancelable: true })
+    termsLink.dispatchEvent(termsEvent)
+    flushSync()
+    expect(termsEvent.defaultPrevented).toBe(true)
+    expect(onDocumentChange).toHaveBeenCalledWith('termsOfService')
+    expect(dialog.scrollTop).toBe(0)
+
+    const privacyLink = document.body.querySelector<HTMLAnchorElement>('a[href*="privacy-policy"]')!
+    const privacyEvent = new MouseEvent('click', { bubbles: true, cancelable: true })
+    privacyLink.dispatchEvent(privacyEvent)
+    flushSync()
+    expect(privacyEvent.defaultPrevented).toBe(true)
+    expect(onDocumentChange).toHaveBeenLastCalledWith('privacyPolicy')
+
+    const thirdPartyLink = document.body.querySelector<HTMLAnchorElement>(
+      'a[href="https://thirdparty.example/privacy"]',
+    )!
+    const thirdPartyEvent = new MouseEvent('click', { bubbles: true, cancelable: true })
+    thirdPartyLink.dispatchEvent(thirdPartyEvent)
+    expect(thirdPartyEvent.defaultPrevented).toBe(false)
+    expect(onDocumentChange).toHaveBeenCalledTimes(2)
   })
 })

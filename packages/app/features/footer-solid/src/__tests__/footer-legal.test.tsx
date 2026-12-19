@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { JSX } from 'solid-js'
-import { Show } from 'solid-js'
+import { createSignal, Show } from 'solid-js'
 import { render } from 'solid-js/web'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -75,7 +75,7 @@ vi.mock('@molecule/app-ui-solid', async (importOriginal) => ({
   ),
 }))
 
-const { AppFooter } = await import('../AppFooter.jsx')
+const { AppFooter, LegalModal } = await import('../AppFooter.jsx')
 const { RouterContext } = await import('@molecule/app-solid')
 
 const disposers: Array<() => void> = []
@@ -186,5 +186,85 @@ describe('AppFooter legal modals — app-registered content renders as HTML', ()
     expect(modal.firstElementChild?.tagName).toBe('DIV')
     expect(modal.firstElementChild?.innerHTML).toContain('These terms govern Acme.')
     expect(modal.textContent).not.toContain('has not been configured yet')
+  })
+})
+
+describe('LegalModal standalone usage', () => {
+  it('awaits loadContent before opening and renders composed children', async () => {
+    const loadContent = vi.fn(async (key: 'privacyPolicy' | 'termsOfService') => {
+      catalog[`content.${key}`] = '<p>Terms for {{appName}}.</p>'
+    })
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <LegalModal
+            document="termsOfService"
+            onClose={() => {}}
+            appName="Acme"
+            loadContent={loadContent}
+          >
+            <span data-extra="yes">Extra note</span>
+          </LegalModal>
+        ),
+        container,
+      ),
+    )
+    expect(loadContent).toHaveBeenCalledWith('termsOfService')
+    await settle()
+    const modal = container.querySelector<HTMLElement>('[data-modal]')
+    expect(modal).not.toBeNull()
+    expect(modal!.textContent).toContain('Terms for Acme.')
+    expect(modal!.querySelector('[data-extra="yes"]')?.textContent).toBe('Extra note')
+  })
+
+  it('switches documents in-place for same-site legal cross-links without hijacking third-party links', () => {
+    catalog['content.privacyPolicy'] =
+      '<p>See <a href="https://acme.example/terms-of-service/" target="_blank">Terms &amp; Conditions</a> and <a href="https://thirdparty.example/privacy" target="_blank">Third Party</a>.</p>'
+    catalog['content.termsOfService'] =
+      '<p>Read our <a href="https://www.acme.example/privacy-policy/" target="_blank">Privacy Policy</a>.</p>'
+
+    const [doc, setDoc] = createSignal<'privacyPolicy' | 'termsOfService'>('privacyPolicy')
+    const onDocumentChange = vi.fn((next: 'privacyPolicy' | 'termsOfService') => setDoc(next))
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <LegalModal
+            document={doc()}
+            onDocumentChange={onDocumentChange}
+            onClose={() => {}}
+            appName="Acme"
+            siteHref="https://acme.example"
+          />
+        ),
+        container,
+      ),
+    )
+
+    const termsLink = container.querySelector<HTMLAnchorElement>('a[href*="terms-of-service"]')!
+    const termsEvent = new MouseEvent('click', { bubbles: true, cancelable: true })
+    termsLink.dispatchEvent(termsEvent)
+    expect(termsEvent.defaultPrevented).toBe(true)
+    expect(onDocumentChange).toHaveBeenCalledWith('termsOfService')
+
+    const thirdPartyLink = container.querySelector<HTMLAnchorElement>('a[href*="privacy-policy"]')
+    expect(thirdPartyLink).not.toBeNull()
+
+    // Switch back to privacy policy to also check third-party link pass-through.
+    const privacyEvent = new MouseEvent('click', { bubbles: true, cancelable: true })
+    thirdPartyLink!.dispatchEvent(privacyEvent)
+    expect(privacyEvent.defaultPrevented).toBe(true)
+    expect(onDocumentChange).toHaveBeenLastCalledWith('privacyPolicy')
+
+    const extLink = container.querySelector<HTMLAnchorElement>(
+      'a[href="https://thirdparty.example/privacy"]',
+    )!
+    const extEvent = new MouseEvent('click', { bubbles: true, cancelable: true })
+    extLink.dispatchEvent(extEvent)
+    expect(extEvent.defaultPrevented).toBe(false)
+    expect(onDocumentChange).toHaveBeenCalledTimes(2)
   })
 })

@@ -1,13 +1,134 @@
-import type { Component, JSX } from 'solid-js'
-import { createSignal, For } from 'solid-js'
+import type { Component } from 'solid-js'
+import { createEffect, createSignal, For, onCleanup, Show } from 'solid-js'
 
 import type { LocaleConfig } from '@molecule/app-i18n'
 import { Link, useTranslation, useVersion } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 import { Icon, Modal } from '@molecule/app-ui-solid'
 
-import type { AppFooterProps, AppFooterVariant } from './types.js'
-import { escapeHtml, isExternalHref } from './utilities.js'
+import type {
+  AppFooterProps,
+  AppFooterVariant,
+  LegalDocumentKey,
+  LegalModalProps,
+} from './types.js'
+import { escapeHtml, isExternalHref, resolveLegalDocumentLink } from './utilities.js'
+
+/**
+ * Reusable in-place legal document modal for Privacy Policy and Terms of Service.
+ *
+ * Lazily invokes `loadContent` (when supplied) before opening, then renders
+ * `content.privacyPolicy` or `content.termsOfService` from the bonded i18n
+ * catalog with an honest `footer.legalNotConfigured` fallback. When
+ * `onDocumentChange` is provided, in-document links pointing to the app's own
+ * Privacy Policy or Terms of Service switch documents in-place instead of
+ * opening a new tab.
+ *
+ * @param props - Component props (see {@link LegalModalProps}).
+ * @returns The rendered legal document modal.
+ */
+export const LegalModal: Component<LegalModalProps> = (props) => {
+  const cm = getClassMap()
+  const { t } = useTranslation()
+  const [loadedDoc, setLoadedDoc] = createSignal<LegalDocumentKey | null>(null)
+
+  createEffect(() => {
+    const doc = props.document
+    const loader = props.loadContent
+    if (!doc) {
+      setLoadedDoc(null)
+      return
+    }
+    if (!loader) return
+    let cancelled = false
+    Promise.resolve(loader(doc)).finally(() => {
+      if (!cancelled) setLoadedDoc(doc)
+    })
+    onCleanup(() => {
+      cancelled = true
+    })
+  })
+
+  // Keep the previously loaded document displayed while switching so the modal
+  // transitions smoothly in-place without flashing closed.
+  const displayedDoc = (): LegalDocumentKey | null =>
+    props.document === null ? null : props.loadContent ? loadedDoc() : props.document
+  const isOpen = (): boolean => displayedDoc() !== null
+
+  const resolvedTitle = (): string =>
+    props.title ??
+    (displayedDoc() === 'termsOfService'
+      ? t('footer.termsOfService', {}, { defaultValue: 'Terms of Service' })
+      : t('footer.privacyPolicy', {}, { defaultValue: 'Privacy Policy' }))
+
+  const legalNotConfigured = (): string =>
+    t(
+      'footer.legalNotConfigured',
+      {},
+      {
+        defaultValue: 'This content has not been configured yet. The app owner must provide it.',
+      },
+    )
+
+  const contentKey = (): string =>
+    displayedDoc() === 'termsOfService' ? 'content.termsOfService' : 'content.privacyPolicy'
+
+  /** The legal modal's HTML: the catalog body with the app name escaped. */
+  const legalHtml = (): string =>
+    isOpen() ? t(contentKey(), { appName: escapeHtml(props.appName) }, { defaultValue: '' }) : ''
+
+  const handleBodyClick = (event: MouseEvent): void => {
+    if (!props.onDocumentChange) return
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+      return
+    }
+    const target = event.target as { closest?: (selector: string) => unknown } | null
+    const anchor = target?.closest?.('a[href]') as {
+      getAttribute?: (name: string) => string | null
+      closest?: (selector: string) => unknown
+    } | null
+    const href = anchor?.getAttribute?.('href')
+    if (!href) return
+    const nextDoc = resolveLegalDocumentLink(href, props.siteHref)
+    if (!nextDoc) return
+    event.preventDefault()
+    const dialog = anchor?.closest?.('[role="dialog"]') as {
+      querySelectorAll?: (selector: string) => Iterable<{ scrollTop: number }>
+      scrollTop?: number
+    } | null
+    if (dialog) {
+      if (typeof dialog.scrollTop === 'number') dialog.scrollTop = 0
+      if (dialog.querySelectorAll) {
+        for (const el of dialog.querySelectorAll('*')) {
+          if (el.scrollTop > 0) el.scrollTop = 0
+        }
+      }
+    }
+    props.onDocumentChange(nextDoc)
+  }
+
+  return (
+    <Modal
+      open={isOpen()}
+      onClose={props.onClose}
+      title={resolvedTitle()}
+      size={props.size ?? 'lg'}
+      className={props.className}
+    >
+      <Show
+        when={legalHtml().trim().length > 0}
+        fallback={<p class={cm.prose}>{legalNotConfigured()}</p>}
+      >
+        <div
+          class={cm.prose}
+          innerHTML={legalHtml()}
+          onClick={props.onDocumentChange ? handleBodyClick : undefined}
+        />
+      </Show>
+      {props.children}
+    </Modal>
+  )
+}
 
 /**
  * App-shell footer — About link, Privacy/Terms modals, language picker,
@@ -32,8 +153,7 @@ export const AppFooter: Component<AppFooterProps> = (props) => {
   const cm = getClassMap()
   const { t, locale, setLocale, locales } = useTranslation()
   const { state: versionState } = useVersion()
-  const [privacyOpen, setPrivacyOpen] = createSignal(false)
-  const [termsOpen, setTermsOpen] = createSignal(false)
+  const [legalDoc, setLegalDoc] = createSignal<LegalDocumentKey | null>(null)
   const [languageOpen, setLanguageOpen] = createSignal(false)
 
   const variant = (): AppFooterVariant => props.variant ?? 'bar'
@@ -74,15 +194,6 @@ export const AppFooter: Component<AppFooterProps> = (props) => {
   const aboutLabel = (): string =>
     t('footer.about', { appName: props.appName }, { defaultValue: 'About {{appName}}' })
 
-  const legalNotConfigured = (): string =>
-    t(
-      'footer.legalNotConfigured',
-      {},
-      {
-        defaultValue: 'This content has not been configured yet. The app owner must provide it.',
-      },
-    )
-
   /** The current locale's display name (the language button's label). */
   const currentLocaleName = (): string | undefined =>
     locales().find((l) => l.code === locale())?.name
@@ -91,49 +202,14 @@ export const AppFooter: Component<AppFooterProps> = (props) => {
   const sortedLocales = (): LocaleConfig[] =>
     [...locales()].sort((a, b) => a.name.localeCompare(b.name))
 
-  /**
-   * Render legal HTML from the i18n catalog, or — when the app has registered
-   * none (the bond ships `content.*` empty by design) — a clear placeholder.
-   * Never a silently-blank modal, and never fabricated legal text. The HTML
-   * branch inserts the catalog's markup RAW (`innerHTML`), the exact trust
-   * model React's reference renders with through `dangerouslySetInnerHTML`:
-   * the catalog is app-supplied, and the `{{appName}}` interpolation is
-   * escaped by the caller.
-   *
-   * @param html - The legal HTML from the i18n catalog.
-   * @returns The legal body.
-   */
-  const renderLegal = (html: string): JSX.Element =>
-    html.trim() ? (
-      <div class={cm.prose} innerHTML={html} />
-    ) : (
-      <p class={cm.prose}>{legalNotConfigured()}</p>
-    )
-
-  /** The privacy modal's HTML: the catalog body with the app name escaped. */
-  const privacyHtml = (): string =>
-    t('content.privacyPolicy', { appName: escapeHtml(props.appName) }, { defaultValue: '' })
-
-  /** The terms modal's HTML: the catalog body with the app name escaped. */
-  const termsHtml = (): string =>
-    t('content.termsOfService', { appName: escapeHtml(props.appName) }, { defaultValue: '' })
-
-  /**
-   * Opens the privacy modal, lazy-loading its catalog body first when the
-   * app supplies a preloader.
-   */
-  const openPrivacy = async (): Promise<void> => {
-    if (props.loadContent) await props.loadContent('privacyPolicy')
-    setPrivacyOpen(true)
+  /** Opens the privacy modal. */
+  const openPrivacy = (): void => {
+    setLegalDoc('privacyPolicy')
   }
 
-  /**
-   * Opens the terms modal, lazy-loading its catalog body first when the app
-   * supplies a preloader.
-   */
-  const openTerms = async (): Promise<void> => {
-    if (props.loadContent) await props.loadContent('termsOfService')
-    setTermsOpen(true)
+  /** Opens the terms modal. */
+  const openTerms = (): void => {
+    setLegalDoc('termsOfService')
   }
 
   /**
@@ -219,24 +295,14 @@ export const AppFooter: Component<AppFooterProps> = (props) => {
         {props.children}
       </footer>
       {legalMode() === 'modal' && (
-        <>
-          <Modal
-            open={privacyOpen()}
-            onClose={() => setPrivacyOpen(false)}
-            title={t('footer.privacyPolicy', {}, { defaultValue: 'Privacy Policy' })}
-            size="lg"
-          >
-            {renderLegal(privacyHtml())}
-          </Modal>
-          <Modal
-            open={termsOpen()}
-            onClose={() => setTermsOpen(false)}
-            title={t('footer.termsOfService', {}, { defaultValue: 'Terms of Service' })}
-            size="lg"
-          >
-            {renderLegal(termsHtml())}
-          </Modal>
-        </>
+        <LegalModal
+          document={legalDoc()}
+          onDocumentChange={setLegalDoc}
+          onClose={() => setLegalDoc(null)}
+          appName={props.appName}
+          siteHref={props.aboutHref}
+          loadContent={props.loadContent}
+        />
       )}
       {languageVisible() && (
         <Modal

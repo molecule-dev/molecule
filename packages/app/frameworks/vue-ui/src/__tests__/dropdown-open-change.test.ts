@@ -166,4 +166,56 @@ describe('uncontrolled Dropdown onOpenChange', () => {
     expect(body().queryByRole('menu')).toBeNull()
     expect(onOpenChange.mock.calls).toEqual([[true], [false]])
   })
+
+  it('measures anchored menu position synchronously on open without waiting for requestAnimationFrame', async () => {
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0)
+    try {
+      mount(() =>
+        h(Dropdown, {
+          trigger: h('button', { type: 'button' }, 'Options'),
+          items: ITEMS,
+        }),
+      )
+      const trigger = optionsButton()
+      vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue({
+        top: 10,
+        bottom: 50,
+        left: 16,
+        right: 116,
+        width: 100,
+        height: 40,
+        x: 16,
+        y: 10,
+        toJSON: () => ({}),
+      })
+      const seenAtInsert: { visibility: string; state: string | null }[] = []
+      const origInsertBefore = Node.prototype.insertBefore
+      const insertSpy = vi.spyOn(Node.prototype, 'insertBefore').mockImplementation(function <
+        T extends Node,
+      >(this: Node, child: T, refNode: Node | null): T {
+        if (child instanceof HTMLElement && child.getAttribute('role') === 'menu') {
+          seenAtInsert.push({
+            visibility: child.style.visibility,
+            state: child.getAttribute('data-state'),
+          })
+        }
+        return origInsertBefore.call(this, child, refNode) as T
+      })
+      try {
+        trigger.click()
+        await nextTick()
+      } finally {
+        insertSpy.mockRestore()
+      }
+      expect(seenAtInsert).toEqual([{ visibility: 'hidden', state: null }])
+      const menu = body().getByRole('menu')
+      expect(menu.style.top).toBe('54px')
+      expect(menu.style.left).toBe('16px')
+      expect(menu.style.visibility).toBe('')
+      expect(menu.style.transformOrigin).toBe('left top')
+      expect(menu.getAttribute('data-state')).toBe('open')
+    } finally {
+      raf.mockRestore()
+    }
+  })
 })

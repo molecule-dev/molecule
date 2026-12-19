@@ -244,7 +244,7 @@ export const useAnchoredPosition: OverlayPlatform['useAnchoredPosition'] = ({
   }, [open, anchor, surface, placement, align, offset, padding, collision, timing, contentKey])
   return open && sample && sample.surface === surface
     ? { ...sample.position, anchorWidth }
-    : { top: 0, left: 0, placement, ready: open, anchorWidth }
+    : { top: 0, left: 0, placement, ready: false, anchorWidth }
 }
 
 /** Web assistive technology reads the toast's existing role and live attributes. */

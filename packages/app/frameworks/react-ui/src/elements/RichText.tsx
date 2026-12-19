@@ -7,6 +7,7 @@
 import { createElement, type ReactElement, type ReactNode } from 'react'
 
 import type { RichNode } from '@molecule/app-i18n'
+import type { KitMouseEvent } from '@molecule/app-ui'
 
 import { Box } from './Box.js'
 import { Text } from './Text.js'
@@ -17,6 +18,8 @@ export interface RichTextProps {
   nodes: readonly RichNode[]
   /** Classes on the surrounding container. */
   className?: string
+  /** Optional click handler on the surrounding container (e.g. delegated in-document link clicks). */
+  onClick?: (event: KitMouseEvent) => void
 }
 
 /**
@@ -26,12 +29,16 @@ export interface RichTextProps {
  * @param props - The rich translation and container classes.
  * @returns The rich text inside its container.
  */
-export function RichText({ nodes, className }: RichTextProps): ReactElement {
+export function RichText({ nodes, className, onClick }: RichTextProps): ReactElement {
   const legacy = nodes.find((node) => node.kind === 'legacy-html')
   if (legacy) {
-    return createElement('div', { className, dangerouslySetInnerHTML: { __html: legacy.html } })
+    return createElement('div', {
+      className,
+      onClick,
+      dangerouslySetInnerHTML: { __html: legacy.html },
+    })
   }
-  return createElement('div', { className }, renderNodes(nodes))
+  return createElement('div', { className, onClick }, renderNodes(nodes))
 }
 
 /**
