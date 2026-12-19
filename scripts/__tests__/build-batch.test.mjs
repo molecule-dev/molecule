@@ -510,9 +510,18 @@ it('batches real svelte-check and svelte-package builds and cleans temp batch co
   const checkCalls = ok.trace.filter((a) => a[0]?.includes('svelte-check'))
   expect(checkCalls).toHaveLength(1)
 
-  // Counterexample: a type error fails svelte-check and refuses emission.
+  // Counterexample: a type error fails svelte-check and refuses emission. One
+  // package rebuilds here, so this is the package's own build script, and the
+  // assertion is on what every svelte-check output format carries: the file and
+  // the diagnostic's message. It used to assert on the source line, which only
+  // the human format's code frame prints — and with CLAUDECODE=1 in the
+  // environment svelte-check switches to its machine format, so a release
+  // driven from a Claude Code session failed this test before its push
+  // (2026-12-19) while the cron and CI, which run without that variable, passed.
   write(root + '/packages/sv2/src/index.ts', 'export const sv2: number = "nope"\n')
   const bad = run(root, ['--only=@molecule/sv1,@molecule/sv2'])
   expect(bad.status).not.toBe(0)
-  expect(bad.stdout + bad.stderr).toContain('nope')
+  const output = bad.stdout + bad.stderr
+  expect(output).toContain('src/index.ts')
+  expect(output).toContain("Type 'string' is not assignable to type 'number'")
 }, 60_000)
