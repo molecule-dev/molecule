@@ -1,5 +1,16 @@
 # @molecule/app-ui-react
 
+## 4.18.0
+
+### Minor Changes
+
+- Add controlled open state and icon-sized trigger to `UserMenu`, prevent initial position flicker in `Dropdown` and `Tooltip`, fix centered `Select` padding, and support `onClick` on `RichText`.
+
+### Patch Changes
+
+- Updated dependencies
+  - @molecule/app-react-ui-kit-components@1.3.1
+
 ## 4.17.0
 
 ### Minor Changes

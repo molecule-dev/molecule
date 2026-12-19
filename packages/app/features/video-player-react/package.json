@@ -53,10 +53,10 @@
   "devDependencies": {
     "@molecule/app-bond": "1.1.0",
     "@molecule/app-logger": "1.1.1",
-    "@molecule/app-react": "5.0.4",
+    "@molecule/app-react": "5.0.5",
     "@molecule/app-ui": "1.22.0",
-    "@molecule/app-ui-react": "4.17.0",
-    "@molecule/app-ui-tailwind": "1.8.0",
+    "@molecule/app-ui-react": "4.18.0",
+    "@molecule/app-ui-tailwind": "1.8.1",
     "@molecule/app-utilities": "1.2.0",
     "@molecule/app-video": "2.0.1",
     "@testing-library/react": "16.3.3",

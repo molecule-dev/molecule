@@ -1,5 +1,11 @@
 # @molecule/app-auth-ui-solid
 
+## 1.3.0
+
+### Minor Changes
+
+- Add composable `AuthPageLayout`, `AuthFormField`, `LoginForm`, `SignupForm`, `ForgotPasswordForm`, and `ResetPasswordForm` components.
+
 ## 1.2.0
 
 ### Minor Changes

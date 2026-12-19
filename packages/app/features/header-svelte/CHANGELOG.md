@@ -1,5 +1,11 @@
 # @molecule/app-header-svelte
 
+## 1.4.0
+
+### Minor Changes
+
+- Add `innerClassName` option to `AppHeader` for customizing the inner container width and spacing.
+
 ## 1.3.0
 
 ### Minor Changes

@@ -1,5 +1,11 @@
 # @molecule/app-plan-updated-page-react
 
+## 4.5.0
+
+### Minor Changes
+
+- Add `requireVerified` option and customizable unverified copy to `PlanUpdated`, and avoid a brief idle flash before verification starts.
+
 ## 4.4.0
 
 ### Minor Changes

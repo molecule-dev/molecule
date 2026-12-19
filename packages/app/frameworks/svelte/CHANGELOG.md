@@ -1,5 +1,11 @@
 # @molecule/app-svelte
 
+## 4.0.6
+
+### Patch Changes
+
+- Read and clean payment return query parameters via the active router before falling back to `window.location`.
+
 ## 4.0.5
 
 ### Patch Changes

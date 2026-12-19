@@ -1,5 +1,11 @@
 # @molecule/app-vite-config-default
 
+## 1.14.1
+
+### Patch Changes
+
+- Serve a self-unregistering service worker and web app manifest during `vite` dev so stale preview workers do not hijack development and PWA install prompts work in dev.
+
 ## 1.14.0
 
 ### Minor Changes

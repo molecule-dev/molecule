@@ -1,5 +1,11 @@
 # @molecule/app-settings-panel-angular
 
+## 4.5.1
+
+### Patch Changes
+
+- Use primary styling for Log Out and error styling for Delete account in `LogOutDeleteSection`.
+
 ## 4.5.0
 
 ### Minor Changes

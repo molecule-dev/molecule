@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-auth-ui-react",
-  "version": "4.2.0",
+  "version": "4.3.0",
   "description": "React auth OAuth button row — config-driven providers + callback exchange (OAuthButtons)",
   "homepage": "https://www.molecule.dev/packages/app-auth-ui-react",
   "type": "module",
@@ -42,9 +42,9 @@
   },
   "devDependencies": {
     "@molecule/app-oauth-buttons-react": "4.5.0",
-    "@molecule/app-react": "5.0.4",
+    "@molecule/app-react": "5.0.5",
     "@molecule/app-ui": "1.22.0",
-    "@molecule/app-ui-react": "4.17.0",
+    "@molecule/app-ui-react": "4.18.0",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",

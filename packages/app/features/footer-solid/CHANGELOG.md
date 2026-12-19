@@ -1,5 +1,11 @@
 # @molecule/app-footer-solid
 
+## 1.5.0
+
+### Minor Changes
+
+- Export standalone `LegalModal` with in-place same-site legal document link switching and scroll reset.
+
 ## 1.4.0
 
 ### Minor Changes

@@ -1,5 +1,11 @@
 # @molecule/app-ui-tailwind
 
+## 1.8.1
+
+### Patch Changes
+
+- Keep ghost icon buttons borderless across semantic colors, align native select options with `text-align-last`, and use unitless numbers in enter/exit fade and zoom keyframes for smooth opacity interpolation.
+
 ## 1.8.0
 
 ### Minor Changes

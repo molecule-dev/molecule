@@ -1,5 +1,11 @@
 # @molecule/app-auth-ui-angular
 
+## 1.4.0
+
+### Minor Changes
+
+- Add composable `AuthPageLayout`, `AuthFormField`, `LoginForm`, `SignupForm`, `ForgotPasswordForm`, and `ResetPasswordForm` components.
+
 ## 1.3.0
 
 ### Minor Changes

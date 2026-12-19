@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-plan-updated-page-react",
-  "version": "4.4.0",
+  "version": "4.5.0",
   "description": "Post-purchase confirmation page shown after a plan upgrade. Reads auth state and displays a localized thank-you message + Return Home button.",
   "homepage": "https://www.molecule.dev/packages/app-plan-updated-page-react",
   "type": "module",
@@ -38,9 +38,9 @@
     "@types/node": "26.6.5",
     "typescript": "6.0.3",
     "vitest": "4.1.12",
-    "@molecule/app-react": "5.0.4",
+    "@molecule/app-react": "5.0.5",
     "@molecule/app-ui": "1.22.0",
-    "@molecule/app-ui-react": "4.17.0",
+    "@molecule/app-ui-react": "4.18.0",
     "@molecule/app-locales-common": "1.1.0",
     "@types/react": "19.3.0",
     "react": "19.3.1"

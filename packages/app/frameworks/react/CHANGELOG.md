@@ -1,5 +1,11 @@
 # @molecule/app-react
 
+## 5.0.5
+
+### Patch Changes
+
+- Read and clean payment return query parameters via the active router before falling back to `window.location`.
+
 ## 5.0.4
 
 ### Patch Changes

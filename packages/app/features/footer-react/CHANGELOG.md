@@ -1,5 +1,11 @@
 # @molecule/app-footer-react
 
+## 4.6.0
+
+### Minor Changes
+
+- Export standalone `LegalModal` with in-place same-site legal document link switching and scroll reset.
+
 ## 4.5.0
 
 ### Minor Changes

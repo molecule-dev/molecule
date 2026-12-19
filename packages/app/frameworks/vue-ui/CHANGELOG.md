@@ -1,5 +1,11 @@
 # @molecule/app-ui-vue
 
+## 1.14.0
+
+### Minor Changes
+
+- Add controlled open state and icon-sized trigger to `UserMenu`, prevent initial position flicker in `Dropdown` and `Tooltip`, fix centered `Select` padding, and support `onClick` on `RichText`.
+
 ## 1.13.0
 
 ### Minor Changes

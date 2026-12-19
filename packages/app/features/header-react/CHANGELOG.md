@@ -1,5 +1,11 @@
 # @molecule/app-header-react
 
+## 4.5.0
+
+### Minor Changes
+
+- Add `innerClassName` option to `AppHeader` for customizing the inner container width and spacing.
+
 ## 4.4.0
 
 ### Minor Changes

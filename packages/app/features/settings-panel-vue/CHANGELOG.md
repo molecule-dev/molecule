@@ -1,5 +1,11 @@
 # @molecule/app-settings-panel-vue
 
+## 3.5.1
+
+### Patch Changes
+
+- Use primary styling for Log Out and error styling for Delete account in `LogOutDeleteSection`.
+
 ## 3.5.0
 
 ### Minor Changes
