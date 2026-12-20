@@ -34,9 +34,9 @@ export const button = cva(
           'bg-error/25 text-error-text border border-error/50 hover:bg-error/40 hover:border-error/65 active:bg-error/55',
       },
       size: {
-        sm: 'h-[26px] px-2.5 text-[13px] leading-normal',
-        md: 'h-[30px] px-2.5 text-[15px] leading-normal',
-        lg: 'h-10 px-2.5 text-[18px] leading-normal',
+        sm: 'h-[26px] px-2.5 text-[13px]',
+        md: 'h-[30px] px-2.5 text-[15px]',
+        lg: 'h-10 px-2.5 text-[18px]',
         icon: 'h-[30px] w-[30px]',
       },
     },
