@@ -37,7 +37,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => {
-    const callable = new Set(['sp', 'stack', 'textSize', 'fontWeight', 'maxW'])
+    const callable = new Set([
+      'sp',
+      'stack',
+      'textSize',
+      'fontWeight',
+      'maxW',
+      'borderWidth',
+      'borderColor',
+      'cornerRadius',
+      'flex',
+      'minW',
+      'bgColor',
+      'textAlign',
+      'transition',
+    ])
     const handler: ProxyHandler<Record<string, unknown>> = {
       get(_t, prop) {
         if (prop === 'cn') {
@@ -48,6 +62,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .filter((c) => typeof c === 'string' && c.length > 0)
               .join(' ')
         }
+        if (prop === 'when') return () => ({ bgColor: () => '' })
         const token = String(prop)
         if (callable.has(token)) return (..._args: unknown[]) => token
         return token

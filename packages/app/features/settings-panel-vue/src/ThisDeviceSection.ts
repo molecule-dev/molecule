@@ -8,11 +8,13 @@
  * @module
  */
 
-import { computed, defineComponent, h, type VNodeChild } from 'vue'
+import { computed, defineComponent, h, type PropType, type VNodeChild } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
 import { Flex } from '@molecule/app-ui-vue'
 import { toChildArray, useDevice, useTranslation } from '@molecule/app-vue'
+
+import { SettingsSection } from './SettingsSection.js'
 
 /**
  * "This device" detail strip — OS, browser, online/offline.
@@ -25,7 +27,17 @@ import { toChildArray, useDevice, useTranslation } from '@molecule/app-vue'
  */
 export const ThisDeviceSection = defineComponent({
   name: 'ThisDeviceSection',
-  props: { children: null, className: String, dataMolId: String },
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+    variant: { type: String as PropType<'card' | 'plain'>, default: undefined },
+    collapsible: { type: Boolean, default: undefined },
+    defaultOpen: { type: Boolean, default: undefined },
+    open: { type: Boolean, default: undefined },
+    onOpenChange: Function as PropType<(open: boolean) => void>,
+    summary: String,
+  },
   setup(props, { slots }) {
     const cm = getClassMap()
     const { t, locale } = useTranslation()
@@ -46,36 +58,39 @@ export const ThisDeviceSection = defineComponent({
         h('dd', [value]),
       ])
 
-    return (): VNodeChild =>
-      h(
-        'section',
+    return (): VNodeChild => {
+      const platform =
+        deviceInfo.os.name || t('settings.unknown', undefined, { defaultValue: 'Unknown' })
+      const browser =
+        deviceInfo.browser.name || t('settings.unknown', undefined, { defaultValue: 'Unknown' })
+      const network = online.value
+        ? t('settings.online', undefined, { defaultValue: 'Online' })
+        : t('settings.offline', undefined, { defaultValue: 'Offline' })
+
+      return h(
+        SettingsSection,
         {
-          class: props.className ? cm.cn(props.className) : undefined,
-          'data-mol-id': props.dataMolId,
+          title: t('settings.thisDevice', undefined, { defaultValue: 'This Device' }),
+          className: props.className,
+          dataMolId: props.dataMolId,
+          variant: props.variant,
+          collapsible: props.collapsible,
+          defaultOpen: props.defaultOpen,
+          open: props.open,
+          onOpenChange: props.onOpenChange,
+          summary: props.summary ?? `${platform} · ${browser} · ${network}`,
         },
-        [
-          h('h3', { class: cm.cn(cm.sectionHeading, cm.sp('mb', 3)) }, [
-            t('settings.thisDevice', undefined, { defaultValue: 'This Device' }),
-          ]),
-          h('dl', { class: cm.cn(cm.stack(1), cm.textSize('sm')) }, [
-            row(
-              t('settings.platform', undefined, { defaultValue: 'Platform' }),
-              deviceInfo.os.name || t('settings.unknown', undefined, { defaultValue: 'Unknown' }),
-            ),
-            row(
-              t('settings.browser', undefined, { defaultValue: 'Browser' }),
-              deviceInfo.browser.name ||
-                t('settings.unknown', undefined, { defaultValue: 'Unknown' }),
-            ),
-            row(
-              t('settings.network', undefined, { defaultValue: 'Network' }),
-              online.value
-                ? t('settings.online', undefined, { defaultValue: 'Online' })
-                : t('settings.offline', undefined, { defaultValue: 'Offline' }),
-            ),
-          ]),
-          ...toChildArray(slots.default ? slots.default() : props.children),
-        ],
+        {
+          default: () => [
+            h('dl', { class: cm.cn(cm.stack(1), cm.textSize('sm')) }, [
+              row(t('settings.platform', undefined, { defaultValue: 'Platform' }), platform),
+              row(t('settings.browser', undefined, { defaultValue: 'Browser' }), browser),
+              row(t('settings.network', undefined, { defaultValue: 'Network' }), network),
+            ]),
+            ...toChildArray(slots.default ? slots.default() : props.children),
+          ],
+        },
       )
+    }
   },
 })

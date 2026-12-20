@@ -30,7 +30,7 @@ export interface SettingsContainerProps {
  *
  * Outer settings-panel layout: padded vertical stack that hosts the section
  * sub-components (projected content). The host IS the `<div>` React renders
- * (`div[mol-settings-container]`), with `cm.sp('p', 6)` + `cm.stack(6)`.
+ * (`div[mol-settings-container]`), with `cm.sp('p', 6)` + `cm.stack(4)`.
  *
  * Publishes `onClose` to descendants via the settings-panel context so
  * `<LogOutDeleteSection>` etc. can dismiss the panel after an action without
@@ -67,10 +67,10 @@ export class SettingsContainer implements SettingsContainerProps {
   protected readonly cm: UIClassMap = getClassMap()
 
   /**
-   * Computes the container class list (`cm.sp('p', 6)` + `cm.stack(6)`).
+   * Computes the container class list (`cm.sp('p', 6)` + `cm.stack(4)`).
    * @returns The class string.
    */
   classes(): string {
-    return this.cm.cn(this.cm.sp('p', 6), this.cm.stack(6), this.className)
+    return this.cm.cn(this.cm.sp('p', 6), this.cm.stack(4), this.className)
   }
 }

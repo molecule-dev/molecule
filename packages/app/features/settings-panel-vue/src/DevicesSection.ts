@@ -25,10 +25,11 @@ import { getClassMap } from '@molecule/app-ui'
 import { Alert, Button, Flex, Icon, Input, Modal, Spinner } from '@molecule/app-ui-vue'
 import { toChildArray, useHttpClient, useTranslation } from '@molecule/app-vue'
 
-import type { Device } from './types.js'
+import { SettingsSectionFrame } from './sectionFrame.js'
+import type { Device, SettingsSectionCollapsibleProps } from './types.js'
 
 /** Props for the `DevicesSection` component. */
-export interface DevicesSectionProps {
+export interface DevicesSectionProps extends SettingsSectionCollapsibleProps {
   /** Content to render after the device list. */
   children?: VNodeChild
   /** Additional classes on the section root. */
@@ -111,6 +112,12 @@ export const DevicesSection = defineComponent({
       required: false,
       default: undefined,
     },
+    variant: { type: String as PropType<'card' | 'plain'>, default: undefined },
+    collapsible: { type: Boolean, default: undefined },
+    defaultOpen: { type: Boolean, default: undefined },
+    open: { type: Boolean, default: undefined },
+    onOpenChange: Function as PropType<(open: boolean) => void>,
+    summary: String,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -275,6 +282,9 @@ export const DevicesSection = defineComponent({
       }
     }
 
+    const buttonNoWrap = cm.cn(cm.shrink0, cm.whiteSpace('nowrap'))
+    const stackedActions = computed(() => renameEnabled.value && !props.renderRowIcon)
+
     /**
      * Builds a row's trailing element: the caller's renderer, the revoked label,
      * the confirm/cancel pair, rename + revoke controls, the current-device chevron,
@@ -297,12 +307,13 @@ export const DevicesSection = defineComponent({
         )
       }
       if (confirmingId.value === device.id) {
-        return h(Flex, { align: 'center', gap: 'sm' }, () => [
+        return h(Flex, { align: 'center', gap: 'sm', wrap: 'wrap' }, () => [
           h(
             Button,
             {
               variant: 'ghost',
               size: 'sm',
+              className: buttonNoWrap,
               disabled: revokingId.value === device.id,
               onClick: () => (confirmingId.value = null),
             },
@@ -313,6 +324,7 @@ export const DevicesSection = defineComponent({
             {
               color: 'error',
               size: 'sm',
+              className: buttonNoWrap,
               loading: revokingId.value === device.id,
               'aria-label': t(
                 'settings.confirmRevokeDeviceNamed',
@@ -327,12 +339,13 @@ export const DevicesSection = defineComponent({
         ])
       }
       if (renameEnabled.value) {
-        return h(Flex, { align: 'center', gap: 'sm' }, () => [
+        return h(Flex, { align: 'center', gap: 'sm', wrap: 'wrap' }, () => [
           h(
             Button,
             {
               variant: 'ghost',
               size: 'sm',
+              className: buttonNoWrap,
               'aria-label': t(
                 'settings.renameDeviceNamed',
                 { name: displayName },
@@ -349,6 +362,7 @@ export const DevicesSection = defineComponent({
                 {
                   variant: 'ghost',
                   size: 'sm',
+                  className: buttonNoWrap,
                   'aria-label': t(
                     'settings.revokeDeviceNamed',
                     { name: displayName },
@@ -370,6 +384,7 @@ export const DevicesSection = defineComponent({
         {
           variant: 'ghost',
           size: 'sm',
+          className: buttonNoWrap,
           'aria-label': t(
             'settings.revokeDeviceNamed',
             { name: displayName },
@@ -383,120 +398,138 @@ export const DevicesSection = defineComponent({
     }
 
     return (): VNodeChild => {
+      const countLabel =
+        listedDevices.value.length === 1
+          ? t('settings.deviceCountOne', undefined, { defaultValue: '1 device' })
+          : t(
+              'settings.deviceCount',
+              { count: listedDevices.value.length },
+              { defaultValue: '{{count}} devices' },
+            )
+      const autoSummary = props.summary ?? (loading.value ? undefined : countLabel)
+      const showHeaderCount = Boolean(props.showCount && !loading.value && !props.collapsible)
+      const addon: VNodeChild =
+        showHeaderCount || loading.value
+          ? [
+              showHeaderCount
+                ? h(
+                    'span',
+                    {
+                      class: cm.cn(cm.textSize('xs'), cm.textSubtle),
+                      'data-mol-id': 'device-count',
+                    },
+                    [countLabel],
+                  )
+                : null,
+              loading.value ? h(Spinner, { size: 'xs' }) : null,
+            ]
+          : undefined
+      const extraChildren = toChildArray(slots.default ? slots.default() : props.children)
+
       const section = h(
-        'section',
+        SettingsSectionFrame,
         {
-          class: props.className ? cm.cn(props.className) : undefined,
-          'aria-labelledby': props.headingId,
-          'data-mol-id': props.dataMolId,
+          title: t('settings.devices', undefined, { defaultValue: 'Devices' }),
+          headingId: props.headingId,
+          headerAddon: addon,
+          className: props.className,
+          dataMolId: props.dataMolId,
+          variant: props.variant,
+          collapsible: props.collapsible,
+          defaultOpen: props.defaultOpen,
+          open: props.open,
+          onOpenChange: props.onOpenChange,
+          summary: autoSummary,
         },
-        [
-          h(Flex, { align: 'center', gap: 'sm', className: cm.sp('mb', 3) }, () => [
-            h('h3', { id: props.headingId, class: cm.sectionHeading }, [
-              t('settings.devices', undefined, { defaultValue: 'Devices' }),
-            ]),
-            props.showCount && !loading.value
+        {
+          default: () => [
+            listedDevices.value.length > 0
               ? h(
-                  'span',
-                  {
-                    class: cm.cn(cm.textSize('xs'), cm.textSubtle),
-                    'data-mol-id': 'device-count',
-                  },
-                  [
-                    listedDevices.value.length === 1
-                      ? t('settings.deviceCountOne', undefined, { defaultValue: '1 device' })
-                      : t(
-                          'settings.deviceCount',
-                          { count: listedDevices.value.length },
-                          { defaultValue: '{{count}} devices' },
-                        ),
-                  ],
-                )
-              : null,
-            loading.value ? h(Spinner, { size: 'xs' }) : null,
-          ]),
-          listedDevices.value.length > 0
-            ? h(
-                'ul',
-                { class: cm.stack(2) },
-                listedDevices.value.map((device) =>
-                  h(
-                    'li',
-                    { key: device.id, 'data-mol-id': 'device', 'data-device-id': device.id },
-                    [
-                      h(
-                        Flex,
-                        {
-                          align: 'center',
-                          justify: 'between',
-                          className: cm.cn(cm.textSize('sm'), cm.sp('py', 1)),
-                        },
-                        () => [
-                          h('span', [
-                            device.name || device.platform,
-                            device.isCurrent
-                              ? h(
-                                  'span',
-                                  {
-                                    class: cm.cn(cm.textSize('xs'), cm.textSubtle, cm.sp('ml', 2)),
-                                  },
-                                  [
-                                    t('settings.thisDevice', undefined, {
-                                      defaultValue: 'This Device',
-                                    }),
-                                  ],
-                                )
-                              : null,
-                            props.showLastSeen && device.lastSeen
-                              ? h(
-                                  'span',
-                                  {
-                                    class: cm.cn(
-                                      cm.display('block'),
-                                      cm.textSize('xs'),
-                                      cm.textMuted,
-                                    ),
-                                  },
-                                  [device.lastSeen],
-                                )
-                              : null,
-                          ]),
-                          trailing(device),
-                        ],
-                      ),
-                      confirmingId.value === device.id
+                  'ul',
+                  { class: cm.stack(3) },
+                  listedDevices.value.map((device) => {
+                    const deviceLabel = h('span', { class: cm.minW(0) }, [
+                      device.name || device.platform,
+                      device.isCurrent
                         ? h(
-                            'p',
-                            { class: cm.cn(cm.textSize('xs'), cm.textMuted, cm.sp('mt', 1)) },
+                            'span',
+                            {
+                              class: cm.cn(cm.textSize('xs'), cm.textSubtle, cm.sp('ml', 2)),
+                            },
                             [
-                              t('settings.revokeDeviceWarning', undefined, {
-                                defaultValue:
-                                  "This device's access will be revoked shortly. Sign it out?",
+                              t('settings.thisDevice', undefined, {
+                                defaultValue: 'This Device',
                               }),
                             ],
                           )
                         : null,
-                      revokeErrors.value[device.id]
+                      props.showLastSeen && device.lastSeen
                         ? h(
-                            'p',
+                            'span',
                             {
-                              role: 'alert',
-                              class: cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1)),
+                              class: cm.cn(cm.display('block'), cm.textSize('xs'), cm.textMuted),
                             },
-                            [revokeErrors.value[device.id]],
+                            [device.lastSeen],
                           )
                         : null,
-                    ],
-                  ),
-                ),
-              )
-            : !loading.value
-              ? h('p', { class: cm.cn(cm.textSize('sm'), cm.textMuted) }, [
-                  t('settings.noDevices', undefined, { defaultValue: 'No devices found' }),
-                ])
-              : null,
-          ...toChildArray(slots.default ? slots.default() : props.children),
-        ],
+                    ])
+
+                    return h(
+                      'li',
+                      { key: device.id, 'data-mol-id': 'device', 'data-device-id': device.id },
+                      [
+                        stackedActions.value
+                          ? h(
+                              'div',
+                              { class: cm.cn(cm.stack(2), cm.textSize('sm'), cm.sp('py', 1)) },
+                              [deviceLabel, trailing(device)],
+                            )
+                          : h(
+                              Flex,
+                              {
+                                align: 'center',
+                                justify: 'between',
+                                gap: 'sm',
+                                className: cm.cn(cm.textSize('sm'), cm.sp('py', 1)),
+                              },
+                              () => [deviceLabel, trailing(device)],
+                            ),
+                        confirmingId.value === device.id
+                          ? h(
+                              'p',
+                              { class: cm.cn(cm.textSize('xs'), cm.textMuted, cm.sp('mt', 2)) },
+                              [
+                                t('settings.revokeDeviceWarning', undefined, {
+                                  defaultValue:
+                                    "This device's access will be revoked shortly. Sign it out?",
+                                }),
+                              ],
+                            )
+                          : null,
+                        revokeErrors.value[device.id]
+                          ? h(
+                              'p',
+                              {
+                                role: 'alert',
+                                class: cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 2)),
+                              },
+                              [revokeErrors.value[device.id]],
+                            )
+                          : null,
+                      ],
+                    )
+                  }),
+                )
+              : !loading.value
+                ? h('p', { class: cm.cn(cm.textSize('sm'), cm.textMuted) }, [
+                    t('settings.noDevices', undefined, { defaultValue: 'No devices found' }),
+                  ])
+                : null,
+            ...(extraChildren.length > 0
+              ? [h('div', { class: cm.sp('mt', 3) }, extraChildren)]
+              : []),
+          ],
+        },
       )
 
       if (!renameEnabled.value) return section

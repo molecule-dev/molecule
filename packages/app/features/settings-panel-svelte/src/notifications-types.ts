@@ -11,11 +11,13 @@ import type { Snippet } from 'svelte'
 
 import type { PushToggleResult } from '@molecule/app-push'
 
+import type { SettingsSectionCollapsibleProps } from './types.js'
+
 /** Return type accepted by custom `NotificationsSectionProps.onEnable` / `onDisable` handlers. */
 export type PushToggleOutcome = boolean | PushToggleResult | void
 
 /** Props for the current device's push notification settings. */
-export interface NotificationsSectionProps {
+export interface NotificationsSectionProps extends SettingsSectionCollapsibleProps {
   /** Additional content rendered inside the section. */
   children?: Snippet
   /** Additional class names for the section root. */

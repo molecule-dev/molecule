@@ -25,17 +25,32 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => ({
     sp: () => '',
-    cn: (...parts: string[]) => parts.join(' '),
+    cn: (...parts: unknown[]) =>
+      parts.filter((p): p is string => typeof p === 'string' && p.length > 0).join(' '),
     stack: () => '',
     sectionHeading: '',
     formLabelSmall: '',
     textSize: () => '',
     textError: '',
+    textMuted: '',
+    borderWidth: () => '',
+    borderColor: () => '',
+    cornerRadius: () => '',
+    flex: () => '',
+    flex1: '',
+    minW: () => '',
+    shrink0: '',
+    bgColor: () => '',
+    textAlign: () => '',
+    cursorPointer: '',
+    transition: () => '',
+    when: () => ({ bgColor: () => '' }),
   }),
 }))
 vi.mock('@molecule/app-ui-react', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   Flex: (props: React.HTMLAttributes<HTMLDivElement>) => <div {...props} />,
+  Icon: () => <span aria-hidden />,
   Input: ({
     label,
     ...props

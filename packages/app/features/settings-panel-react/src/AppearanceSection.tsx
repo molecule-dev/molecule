@@ -3,10 +3,12 @@ import type { JSX, ReactNode } from 'react'
 import { useTheme, useTranslation } from '@molecule/app-react'
 import { getClassMap } from '@molecule/app-ui'
 import { Flex, Switch } from '@molecule/app-ui-react'
-import { Box, Text } from '@molecule/app-ui-react/elements'
+import { Text } from '@molecule/app-ui-react/elements'
+
+import { SettingsSection, type SettingsSectionCollapsibleProps } from './SettingsSection.js'
 
 /** Props for {@link AppearanceSection}. */
-export interface AppearanceSectionProps {
+export interface AppearanceSectionProps extends SettingsSectionCollapsibleProps {
   /** Optional `data-mol-id` attribute applied to the root section element. */
   dataMolId?: string
   /** Additional preferences displayed after the theme toggle. */
@@ -25,16 +27,34 @@ export function AppearanceSection({
   dataMolId,
   children,
   className,
+  variant,
+  collapsible,
+  defaultOpen,
+  open,
+  onOpenChange,
+  summary,
 }: AppearanceSectionProps = {}): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
   const { mode, toggleTheme } = useTheme()
+  const autoSummary =
+    summary ??
+    (mode === 'dark'
+      ? t('settings.darkMode', undefined, { defaultValue: 'Dark mode' })
+      : t('status.off', undefined, { defaultValue: 'Off' }))
 
   return (
-    <Box as="section" className={cm.cn(className) || undefined} data-mol-id={dataMolId}>
-      <Text as="h3" className={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
-        {t('settings.appearance', undefined, { defaultValue: 'Appearance' })}
-      </Text>
+    <SettingsSection
+      title={t('settings.appearance', undefined, { defaultValue: 'Appearance' })}
+      className={className}
+      dataMolId={dataMolId}
+      variant={variant}
+      collapsible={collapsible}
+      defaultOpen={defaultOpen}
+      open={open}
+      onOpenChange={onOpenChange}
+      summary={autoSummary}
+    >
       <Flex align="center" justify="between">
         <Text as="span" className={cm.textSize('sm')}>
           {t('settings.darkMode', undefined, { defaultValue: 'Dark mode' })}
@@ -48,6 +68,6 @@ export function AppearanceSection({
         />
       </Flex>
       {children}
-    </Box>
+    </SettingsSection>
   )
 }

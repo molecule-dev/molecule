@@ -1,38 +1,39 @@
 /**
- * A heading, description and content for a custom settings section.
+ * A visually distinct settings section with optional expand/collapse behavior.
  *
  * @module
  */
 
-import { type JSX, Show } from 'solid-js'
+import type { JSX } from 'solid-js'
 
-import { getClassMap } from '@molecule/app-ui'
+import { SettingsSectionFrame } from './sectionFrame.jsx'
+import type { SettingsSectionCollapsibleProps, SettingsSectionProps } from './types.js'
 
-import type { SettingsSectionProps } from './types.js'
+export type { SettingsSectionCollapsibleProps, SettingsSectionProps }
 
 /**
- * Renders a custom settings section with optional heading and description.
+ * Displays a visually distinct settings section (bordered rounded card by default)
+ * with optional expand/collapse behavior and a collapsed summary line.
  *
- * @param props - Component props.
- * @returns The custom settings section.
+ * @param props - Optional heading, description, collapsible state, content and styling.
+ * @returns The settings section.
  */
 export function SettingsSection(props: SettingsSectionProps = {}): JSX.Element {
-  const cm = getClassMap()
   return (
-    <section
-      class={cm.cn(props.className) || undefined}
-      aria-labelledby={props.title && props.headingId ? props.headingId : undefined}
-      data-mol-id={props.dataMolId}
+    <SettingsSectionFrame
+      title={props.title}
+      headingId={props.headingId}
+      description={props.description}
+      className={props.className}
+      dataMolId={props.dataMolId}
+      variant={props.variant}
+      collapsible={props.collapsible}
+      defaultOpen={props.defaultOpen}
+      open={props.open}
+      onOpenChange={props.onOpenChange}
+      summary={props.summary}
     >
-      <Show when={props.title}>
-        <h3 id={props.headingId} class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
-          {props.title}
-        </h3>
-      </Show>
-      <Show when={props.description}>
-        <p class={cm.cn(cm.textSize('sm'), cm.textMuted, cm.sp('mb', 3))}>{props.description}</p>
-      </Show>
       {props.children}
-    </section>
+    </SettingsSectionFrame>
   )
 }

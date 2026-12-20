@@ -3,10 +3,12 @@ import { type JSX, type ReactNode, useEffect, useState } from 'react'
 import { useHttpClient, useNavigate, useTranslation } from '@molecule/app-react'
 import { getClassMap } from '@molecule/app-ui'
 import { Button, Flex } from '@molecule/app-ui-react'
-import { Box, Text } from '@molecule/app-ui-react/elements'
+import { Text } from '@molecule/app-ui-react/elements'
+
+import { SettingsSection, type SettingsSectionCollapsibleProps } from './SettingsSection.js'
 
 /** Props for {@link BillingSection}. */
-export interface BillingSectionProps {
+export interface BillingSectionProps extends SettingsSectionCollapsibleProps {
   /** Fallback plan label when the billing status is unavailable. */
   plan?: string
   /** The route to open when the user chooses Upgrade. */
@@ -41,6 +43,12 @@ export function BillingSection({
   dataMolId,
   children,
   className,
+  variant,
+  collapsible,
+  defaultOpen,
+  open,
+  onOpenChange,
+  summary,
 }: BillingSectionProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -70,19 +78,24 @@ export function BillingSection({
     }
   }, [http])
 
+  const activePlan =
+    livePlan ?? plan ?? t('settings.billing.freePlan', undefined, { defaultValue: 'Free' })
   return (
-    <Box as="section" className={cm.cn(className) || undefined} data-mol-id={dataMolId}>
-      <Text as="h3" className={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
-        {t('settings.billing', undefined, { defaultValue: 'Billing' })}
-      </Text>
+    <SettingsSection
+      title={t('settings.billing', undefined, { defaultValue: 'Billing' })}
+      className={className}
+      dataMolId={dataMolId}
+      variant={variant}
+      collapsible={collapsible}
+      defaultOpen={defaultOpen}
+      open={open}
+      onOpenChange={onOpenChange}
+      summary={summary ?? activePlan}
+    >
       <Flex align="center" justify="between">
         <Text as="span" className={cm.textSize('sm')}>
           {t('settings.plan', undefined, { defaultValue: 'Plan: ' })}
-          <Text as="strong">
-            {livePlan ??
-              plan ??
-              t('settings.billing.freePlan', undefined, { defaultValue: 'Free' })}
-          </Text>
+          <Text as="strong">{activePlan}</Text>
         </Text>
         {upgradeTo ? (
           <Button variant="outline" size="sm" onClick={() => navigate(upgradeTo)}>
@@ -91,6 +104,6 @@ export function BillingSection({
         ) : null}
       </Flex>
       {children}
-    </Box>
+    </SettingsSection>
   )
 }

@@ -43,7 +43,7 @@ import {
   useRouter,
 } from '@molecule/app-angular'
 import {
-  measureDropdownPosition,
+  measureOverlayPosition,
   OverlayLayer,
   readOverlayAnchorWidth,
 } from '@molecule/app-overlay-dom'
@@ -125,6 +125,7 @@ function dropdownTransformOrigin(placement: DropdownPlacement, align: DropdownAl
     'open',
     'align',
     'width',
+    'offset',
     'className',
     'style',
     'testId',
@@ -210,6 +211,8 @@ export class Dropdown implements AfterViewInit, DoCheck, OnDestroy, HasElement<H
   align: DropdownAlign = 'start'
   /** Menu width (`trigger`, `auto`, a number of pixels or a CSS length). */
   width?: 'trigger' | 'auto' | number | string
+  /** Gap in pixels between the trigger and the menu. Defaults to `4`. */
+  offset = 4
   /** Extra classes for the menu. */
   className?: string
   /** Inline style object for the menu (React camelCase). */
@@ -280,6 +283,7 @@ export class Dropdown implements AfterViewInit, DoCheck, OnDestroy, HasElement<H
   private lastOpen = false
   private lastPlacement: DropdownPlacement = 'bottom-start'
   private lastAlign: DropdownAlign = 'start'
+  private lastOffset = 4
   private menuWidth: number | string | undefined
   /** The route (path and query) the menu last saw; `null` until the first check. */
   private lastRoute: string | null = null
@@ -735,6 +739,7 @@ export class Dropdown implements AfterViewInit, DoCheck, OnDestroy, HasElement<H
       else if (
         this.placement !== this.lastPlacement ||
         this.align !== this.lastAlign ||
+        this.offset !== this.lastOffset ||
         !this.positioned()
       ) {
         this.updatePosition()
@@ -759,6 +764,7 @@ export class Dropdown implements AfterViewInit, DoCheck, OnDestroy, HasElement<H
     this.lastOpen = open
     this.lastPlacement = this.placement
     this.lastAlign = this.align
+    this.lastOffset = this.offset
     this.syncTrigger()
   }
 
@@ -828,9 +834,14 @@ export class Dropdown implements AfterViewInit, DoCheck, OnDestroy, HasElement<H
   /** Measures the trigger and menu and updates the position (React's `updatePosition`). */
   private updatePosition(): void {
     if (!this.triggerEl || !this.menuEl) return
-    this.position.set(
-      measureDropdownPosition(this.triggerEl, this.menuEl, this.placement, this.align),
-    )
+    const { top, left } = measureOverlayPosition(this.triggerEl, this.menuEl, {
+      placement: this.placement,
+      align: this.align,
+      offset: this.offset ?? 4,
+      padding: 0,
+      collision: 'none',
+    })
+    this.position.set({ top, left })
     this.updateMenuWidth()
     this.positioned.set(true)
   }

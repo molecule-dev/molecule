@@ -20,7 +20,7 @@ import {
 } from 'solid-js'
 
 import {
-  measureDropdownPosition,
+  measureOverlayPosition,
   OverlayLayer,
   readOverlayAnchorWidth,
 } from '@molecule/app-overlay-dom'
@@ -176,7 +176,9 @@ const ClonedTrigger: Component<{
  * @param props - The component props.
  * @returns The rendered component element.
  */
-export const Dropdown = withDisplayName<WithRef<DropdownProps<string>, HTMLDivElement>>((props) => {
+export const Dropdown = withDisplayName<
+  WithRef<DropdownProps<string> & { offset?: number }, HTMLDivElement>
+>((props) => {
   const cm = getClassMap()
   const [internalOpen, setInternalOpen] = createSignal(false)
   const [position, setPosition] = createSignal<Position>({ top: 0, left: 0, surface: null })
@@ -287,7 +289,14 @@ export const Dropdown = withDisplayName<WithRef<DropdownProps<string>, HTMLDivEl
     if (!anchor || !surface || !surface.isConnected) return
     const placement = props.placement ?? 'bottom-start'
     const align = props.align ?? 'start'
-    const measured = measureDropdownPosition(anchor, surface, placement, align)
+    const offset = props.offset ?? 4
+    const measured = measureOverlayPosition(anchor, surface, {
+      placement,
+      align,
+      offset,
+      padding: 0,
+      collision: 'none',
+    })
     setPosition({ top: measured.top, left: measured.left, surface })
   })
 

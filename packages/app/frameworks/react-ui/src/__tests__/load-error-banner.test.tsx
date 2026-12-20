@@ -15,7 +15,21 @@ import { LoadErrorBanner } from '../components/LoadErrorBanner.js'
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => {
-    const CALLABLE = new Set(['stack', 'flex', 'sp', 'textSize', 'fontWeight', 'button', 'alert'])
+    const CALLABLE = new Set([
+      'stack',
+      'flex',
+      'sp',
+      'textSize',
+      'fontWeight',
+      'button',
+      'alert',
+      'cornerRadius',
+      'borderWidth',
+      'borderColor',
+      'bgColor',
+      'minW',
+      'h',
+    ])
     const handler: ProxyHandler<Record<string, unknown>> = {
       get(_t, prop) {
         if (prop === 'cn') {

@@ -569,6 +569,8 @@ export interface DropdownProps extends WithElementRef<object, HTMLDivElement> {
   align?: 'start' | 'center' | 'end'
   /** Menu width in pixels, `'trigger'` to match the trigger, or `'auto'`. */
   width?: number | 'trigger' | 'auto'
+  /** Gap in pixels between the trigger and the menu. Defaults to `4`. */
+  offset?: number
   /** Extra class names on the menu. */
   className?: string
   /** Inline styles on the menu. */
@@ -1802,6 +1804,12 @@ export interface UserMenuProps {
   onOpenChange?: (open: boolean) => void
   /** Which side of the viewport the panel opens from. */
   side?: 'left' | 'right'
+  /**
+   * Heading displayed in the drawer's top bar beside the close button.
+   * Defaults to localized `"Settings"` so the close button sits in its own
+   * non-overlapping header row above the scrollable panel sections.
+   */
+  title?: string
   /** Any extra props. */
   [key: string]: unknown
 }

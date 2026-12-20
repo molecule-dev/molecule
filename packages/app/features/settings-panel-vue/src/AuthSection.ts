@@ -34,6 +34,7 @@ import {
 } from '@molecule/app-vue'
 
 import { buildQrSvgDataUrl, isOtpAuthUrl } from './qr.js'
+import { SettingsSection } from './SettingsSection.js'
 import type { AuthSectionProps } from './types.js'
 
 /** The enrollment payload `POST /users/:id/verify-two-factor` answers with. */
@@ -145,6 +146,12 @@ export const AuthSection = defineComponent({
     onTwoFactorRegenerate: Function as PropType<AuthSectionProps['onTwoFactorRegenerate']>,
     onTwoFactorEnabled: Function as PropType<AuthSectionProps['onTwoFactorEnabled']>,
     onTwoFactorRegenerated: Function as PropType<AuthSectionProps['onTwoFactorRegenerated']>,
+    variant: { type: String as PropType<'card' | 'plain'>, default: undefined },
+    collapsible: { type: Boolean, default: undefined },
+    defaultOpen: { type: Boolean, default: undefined },
+    open: { type: Boolean, default: undefined },
+    onOpenChange: Function as PropType<(open: boolean) => void>,
+    summary: String,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -509,117 +516,122 @@ export const AuthSection = defineComponent({
           : '')
       const passwordBusy = pwPending.value || status.value === 'pending'
 
+      const autoSummary =
+        props.summary ??
+        (props.twoFactor
+          ? twoFactorEnabled.value
+            ? t('settings.twoFactorOn', undefined, { defaultValue: 'On' })
+            : t('status.off', undefined, { defaultValue: 'Off' })
+          : undefined)
+
       const children: VNodeChild[] = [
         h(
-          'section',
+          SettingsSection,
           {
-            class: props.className ? cm.cn(props.className) : undefined,
-            'data-mol-id': props.dataMolId,
+            title: t('settings.authentication', undefined, { defaultValue: 'Authentication' }),
+            className: props.className,
+            dataMolId: props.dataMolId,
+            variant: props.variant,
+            collapsible: props.collapsible,
+            defaultOpen: props.defaultOpen,
+            open: props.open,
+            onOpenChange: props.onOpenChange,
+            summary: autoSummary,
           },
-          [
-            h('h3', { class: cm.cn(cm.sectionHeading, cm.sp('mb', 3)) }, [
-              t('settings.authentication', undefined, { defaultValue: 'Authentication' }),
-            ]),
-            h('div', { class: cm.stack(3) }, [
-              h(
-                Button,
-                { variant: 'outline', size: 'sm', onClick: () => (showModal.value = true) },
-                () => [
-                  t('settings.changePassword', undefined, { defaultValue: 'Change password' }),
-                ],
-              ),
-              props.twoFactor &&
-                h(Flex, { align: 'center', justify: 'between' }, () => [
-                  h('span', { class: cm.textSize('sm') }, [
-                    t('settings.twoFactor', undefined, {
-                      defaultValue: 'Two-factor authentication',
-                    }),
-                    twoFactorEnabled.value
-                      ? h(
-                          'span',
-                          { class: cm.cn(cm.textSize('xs'), cm.textSubtle, cm.sp('ml', 2)) },
-                          [t('settings.twoFactorOn', undefined, { defaultValue: 'On' })],
-                        )
-                      : null,
-                  ]),
-                  twoFactorEnabled.value
-                    ? showRegenerateRecoveryCodes.value
-                      ? h(Flex, { align: 'center', gap: 'xs' }, () => [
-                          h(
-                            Button,
-                            {
-                              variant: 'outline',
-                              size: 'sm',
-                              onClick: () => {
-                                tfError.value = ''
-                                tfToken.value = ''
-                                tfPassword.value = ''
-                                lastAutoSubmittedToken = ''
-                                tfModal.value = 'regenerate'
+          {
+            default: () => [
+              h('div', { class: cm.stack(3) }, [
+                h(
+                  Button,
+                  { variant: 'outline', size: 'sm', onClick: () => (showModal.value = true) },
+                  () => [
+                    t('settings.changePassword', undefined, { defaultValue: 'Change password' }),
+                  ],
+                ),
+                props.twoFactor &&
+                  h('div', { class: cm.stack(2) }, [
+                    h(Flex, { align: 'center', justify: 'between', gap: 'sm' }, () => [
+                      h('span', { class: cm.textSize('sm') }, [
+                        t('settings.twoFactor', undefined, {
+                          defaultValue: 'Two-factor authentication',
+                        }),
+                      ]),
+                      twoFactorEnabled.value
+                        ? h(
+                            'span',
+                            { class: cm.cn(cm.textSize('xs'), cm.textSubtle, cm.shrink0) },
+                            [t('settings.twoFactorOn', undefined, { defaultValue: 'On' })],
+                          )
+                        : null,
+                    ]),
+                    h(Flex, { align: 'center', wrap: 'wrap', gap: 'sm' }, () =>
+                      twoFactorEnabled.value
+                        ? [
+                            showRegenerateRecoveryCodes.value
+                              ? h(
+                                  Button,
+                                  {
+                                    variant: 'outline',
+                                    size: 'sm',
+                                    onClick: () => {
+                                      tfError.value = ''
+                                      tfToken.value = ''
+                                      tfPassword.value = ''
+                                      lastAutoSubmittedToken = ''
+                                      tfModal.value = 'regenerate'
+                                    },
+                                    'data-mol-id': 'two-factor-regenerate',
+                                  },
+                                  () => [
+                                    t('settings.twoFactorRegenerate', undefined, {
+                                      defaultValue: 'Regenerate',
+                                    }),
+                                  ],
+                                )
+                              : null,
+                            h(
+                              Button,
+                              {
+                                variant: 'outline',
+                                size: 'sm',
+                                onClick: () => {
+                                  tfError.value = ''
+                                  tfToken.value = ''
+                                  tfPassword.value = ''
+                                  lastAutoSubmittedToken = ''
+                                  tfModal.value = 'disable'
+                                },
+                                'data-mol-id': 'two-factor-disable',
                               },
-                              'data-mol-id': 'two-factor-regenerate',
-                            },
-                            () => [
-                              t('settings.twoFactorRegenerate', undefined, {
-                                defaultValue: 'Regenerate',
-                              }),
-                            ],
-                          ),
-                          h(
-                            Button,
-                            {
-                              variant: 'outline',
-                              size: 'sm',
-                              onClick: () => {
-                                tfError.value = ''
-                                tfToken.value = ''
-                                tfPassword.value = ''
-                                lastAutoSubmittedToken = ''
-                                tfModal.value = 'disable'
+                              () => [
+                                t('settings.twoFactorDisable', undefined, {
+                                  defaultValue: 'Disable',
+                                }),
+                              ],
+                            ),
+                          ]
+                        : [
+                            h(
+                              Button,
+                              {
+                                variant: 'outline',
+                                size: 'sm',
+                                onClick: () => void startEnable(),
+                                'data-mol-id': 'two-factor-enable',
                               },
-                              'data-mol-id': 'two-factor-disable',
-                            },
-                            () => [
-                              t('settings.twoFactorDisable', undefined, {
-                                defaultValue: 'Disable',
-                              }),
-                            ],
-                          ),
-                        ])
-                      : h(
-                          Button,
-                          {
-                            variant: 'outline',
-                            size: 'sm',
-                            onClick: () => {
-                              tfError.value = ''
-                              tfToken.value = ''
-                              tfPassword.value = ''
-                              lastAutoSubmittedToken = ''
-                              tfModal.value = 'disable'
-                            },
-                            'data-mol-id': 'two-factor-disable',
-                          },
-                          () => [
-                            t('settings.twoFactorDisable', undefined, { defaultValue: 'Disable' }),
+                              () => [
+                                t('settings.twoFactorEnable', undefined, {
+                                  defaultValue: 'Enable',
+                                }),
+                              ],
+                            ),
                           ],
-                        )
-                    : h(
-                        Button,
-                        {
-                          variant: 'outline',
-                          size: 'sm',
-                          onClick: () => void startEnable(),
-                          'data-mol-id': 'two-factor-enable',
-                        },
-                        () => [
-                          t('settings.twoFactorEnable', undefined, { defaultValue: 'Enable' }),
-                        ],
-                      ),
-                ]),
-            ]),
-            ...toChildArray(slots.default ? slots.default() : props.children),
-          ],
+                    ),
+                  ]),
+              ]),
+              ...toChildArray(slots.default ? slots.default() : props.children),
+            ],
+          },
         ),
         h(
           Modal,

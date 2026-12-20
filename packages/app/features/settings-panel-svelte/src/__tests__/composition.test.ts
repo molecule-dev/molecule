@@ -59,8 +59,9 @@ it('composes children and classes in every settings section', async () => {
   expect(container?.querySelectorAll('section.custom-section')).toHaveLength(sections.length)
   for (const component of sections) {
     const child = container?.querySelector(`[data-section="${component}"]`)
-    expect(child?.parentElement?.matches('section.custom-section'), component).toBe(true)
-    expect(child?.parentElement?.lastElementChild, component).toBe(child)
+    const section = child?.closest('section.custom-section')
+    expect(Boolean(section), component).toBe(true)
+    expect(section?.lastElementChild?.contains(child ?? null), component).toBe(true)
   }
 })
 

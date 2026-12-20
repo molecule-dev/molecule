@@ -13,16 +13,19 @@ import {
   enablePushOnCurrentDevice,
   readCurrentDevicePushEnabled,
 } from '@molecule/app-push'
-import { useHttpClient, useTranslation } from '@molecule/app-solid'
+import { PresentWhileNode, useHttpClient, useTranslation } from '@molecule/app-solid'
 import { usePush } from '@molecule/app-solid/push'
 import { getClassMap, molIdProps } from '@molecule/app-ui'
 import { Flex, Switch } from '@molecule/app-ui-solid'
+
+import { SettingsSection } from './SettingsSection.jsx'
+import type { SettingsSectionCollapsibleProps } from './types.js'
 
 /** Return type accepted by custom {@link NotificationsSectionProps.onEnable} / `onDisable` handlers. */
 export type PushToggleOutcome = boolean | PushToggleResult | void
 
 /** Props for {@link NotificationsSection}. */
-export interface NotificationsSectionProps {
+export interface NotificationsSectionProps extends SettingsSectionCollapsibleProps {
   /** Content to render inside the section after its built-in controls. */
   children?: JSX.Element
   /** Additional classes on the section root. */
@@ -194,15 +197,25 @@ export function NotificationsSection(props: NotificationsSectionProps = {}): JSX
     }
   }
 
+  const autoSummary = (): string =>
+    props.summary ??
+    (enabled()
+      ? t('settings.twoFactorOn', undefined, { defaultValue: 'On' })
+      : t('status.off', undefined, { defaultValue: 'Off' }))
+
   return (
     <Show when={!props.hideWhenUnsupported || browserSupportsPush()}>
-      <section
-        class={props.className ? cm.cn(props.className) : undefined}
-        data-mol-id={props.dataMolId}
+      <SettingsSection
+        title={t('settings.notifications', undefined, { defaultValue: 'Notifications' })}
+        className={props.className}
+        dataMolId={props.dataMolId}
+        variant={props.variant}
+        collapsible={props.collapsible}
+        defaultOpen={props.defaultOpen}
+        open={props.open}
+        onOpenChange={props.onOpenChange}
+        summary={autoSummary()}
       >
-        <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
-          {t('settings.notifications', undefined, { defaultValue: 'Notifications' })}
-        </h3>
         <Flex align="center" justify="between">
           <span class={cm.textSize('sm')}>
             {t('settings.pushNotifications', undefined, { defaultValue: 'Push notifications' })}
@@ -222,15 +235,17 @@ export function NotificationsSection(props: NotificationsSectionProps = {}): JSX
         </Flex>
         <Show when={error()}>
           <p
-            class={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))}
+            class={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 3))}
             role="alert"
             data-mol-id="settings-push-error"
           >
             {error()}
           </p>
         </Show>
-        {props.children}
-      </section>
+        <PresentWhileNode node={props.children}>
+          {(content) => <div class={cm.sp('mt', 3)}>{content()}</div>}
+        </PresentWhileNode>
+      </SettingsSection>
     </Show>
   )
 }

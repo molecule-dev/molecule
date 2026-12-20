@@ -9,6 +9,7 @@ import { createEffect, createMemo, createSignal, For, type JSX, onMount, Show } 
 import type { UserProfile } from '@molecule/app-auth'
 import { serverErrorMessage } from '@molecule/app-http'
 import {
+  PresentWhileNode,
   useAuth,
   useAuthClient,
   useHttpClient,
@@ -16,9 +17,10 @@ import {
   useTranslation,
 } from '@molecule/app-solid'
 import { getClassMap, molIdProps } from '@molecule/app-ui'
-import { Alert, Button, Flex, Input, Modal, Spinner } from '@molecule/app-ui-solid'
+import { Alert, Button, Input, Modal, Spinner } from '@molecule/app-ui-solid'
 
-import type { AccountField, AccountSectionProps } from './types.js'
+import { SettingsSectionFrame } from './sectionFrame.jsx'
+import type { AccountField, AccountSectionProps, SettingsSectionCollapsibleProps } from './types.js'
 
 /** The profile values `AccountSection` edits (its controlled form fields). */
 export interface AccountValues {
@@ -61,17 +63,19 @@ function seedFieldValues(
  * @param props - Custom fields, save mode, re-auth hook, children, and styling.
  * @returns The configurable account fields section.
  */
-function CustomAccountFieldsSection(props: {
-  fields: readonly AccountField[]
-  initialValues?: Record<string, string>
-  saveMode?: 'blur' | 'submit'
-  onSave?: (patch: Record<string, unknown>) => void | Promise<void>
-  onReauth?: AccountSectionProps['onReauth']
-  reauthTwoFactor?: boolean
-  dataMolId?: string
-  children?: JSX.Element
-  className?: string
-}): JSX.Element {
+function CustomAccountFieldsSection(
+  props: {
+    fields: readonly AccountField[]
+    initialValues?: Record<string, string>
+    saveMode?: 'blur' | 'submit'
+    onSave?: (patch: Record<string, unknown>) => void | Promise<void>
+    onReauth?: AccountSectionProps['onReauth']
+    reauthTwoFactor?: boolean
+    dataMolId?: string
+    children?: JSX.Element
+    className?: string
+  } & SettingsSectionCollapsibleProps,
+): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
   const { user } = useAuth<UserProfile>()
@@ -277,18 +281,18 @@ function CustomAccountFieldsSection(props: {
 
   return (
     <>
-      <section
-        class={props.className ? cm.cn(props.className) : undefined}
-        data-mol-id={props.dataMolId}
+      <SettingsSectionFrame
+        title={t('settings.account', undefined, { defaultValue: 'Account' })}
+        headerAddon={saving() ? <Spinner size="xs" /> : undefined}
+        className={props.className}
+        dataMolId={props.dataMolId}
+        variant={props.variant}
+        collapsible={props.collapsible}
+        defaultOpen={props.defaultOpen}
+        open={props.open}
+        onOpenChange={props.onOpenChange}
+        summary={props.summary}
       >
-        <Flex align="center" gap="sm" className={cm.sp('mb', 3)}>
-          <h3 class={cm.sectionHeading}>
-            {t('settings.account', undefined, { defaultValue: 'Account' })}
-          </h3>
-          <Show when={saving()}>
-            <Spinner size="xs" />
-          </Show>
-        </Flex>
         <form
           noValidate
           class={cm.stack(3)}
@@ -336,7 +340,7 @@ function CustomAccountFieldsSection(props: {
                     <p
                       id={errId}
                       role="alert"
-                      class={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))}
+                      class={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 2))}
                     >
                       {fieldError()}
                     </p>
@@ -346,7 +350,7 @@ function CustomAccountFieldsSection(props: {
             }}
           </For>
           <Show when={saveError()}>
-            <p role="alert" class={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))}>
+            <p role="alert" class={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 2))}>
               {saveError()}
             </p>
           </Show>
@@ -367,8 +371,10 @@ function CustomAccountFieldsSection(props: {
             </div>
           </Show>
         </form>
-        {props.children}
-      </section>
+        <PresentWhileNode node={props.children}>
+          {(content) => <div class={cm.sp('mt', 3)}>{content()}</div>}
+        </PresentWhileNode>
+      </SettingsSectionFrame>
 
       <Modal
         open={pendingSensitivePatch() !== null}
@@ -436,13 +442,15 @@ function CustomAccountFieldsSection(props: {
  * @param props - Field visibility, additional content, and styling.
  * @returns The default account settings section.
  */
-function DefaultAccountSection(props: {
-  showName?: boolean
-  showEmail?: boolean
-  dataMolId?: string
-  children?: JSX.Element
-  className?: string
-}): JSX.Element {
+function DefaultAccountSection(
+  props: {
+    showName?: boolean
+    showEmail?: boolean
+    dataMolId?: string
+    children?: JSX.Element
+    className?: string
+  } & SettingsSectionCollapsibleProps,
+): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
   const authClient = useAuthClient<UserProfile>()
@@ -543,18 +551,18 @@ function DefaultAccountSection(props: {
   )
 
   return (
-    <section
-      class={props.className ? cm.cn(props.className) : undefined}
-      data-mol-id={props.dataMolId}
+    <SettingsSectionFrame
+      title={t('settings.account', undefined, { defaultValue: 'Account' })}
+      headerAddon={profile.isSubmitting() ? <Spinner size="xs" /> : undefined}
+      className={props.className}
+      dataMolId={props.dataMolId}
+      variant={props.variant}
+      collapsible={props.collapsible}
+      defaultOpen={props.defaultOpen}
+      open={props.open}
+      onOpenChange={props.onOpenChange}
+      summary={props.summary}
     >
-      <Flex align="center" gap="sm" className={cm.sp('mb', 3)}>
-        <h3 class={cm.sectionHeading}>
-          {t('settings.account', undefined, { defaultValue: 'Account' })}
-        </h3>
-        <Show when={profile.isSubmitting()}>
-          <Spinner size="xs" />
-        </Show>
-      </Flex>
       <Show
         when={props.showName !== false || props.showEmail !== false}
         fallback={saveErrorAlert()}
@@ -608,7 +616,7 @@ function DefaultAccountSection(props: {
         </form>
       </Show>
       {props.children}
-    </section>
+    </SettingsSectionFrame>
   )
 }
 
@@ -641,6 +649,12 @@ export function AccountSection(props: AccountSectionProps = {}): JSX.Element {
           showEmail={props.showEmail}
           dataMolId={props.dataMolId}
           className={props.className}
+          variant={props.variant}
+          collapsible={props.collapsible}
+          defaultOpen={props.defaultOpen}
+          open={props.open}
+          onOpenChange={props.onOpenChange}
+          summary={props.summary}
         >
           {props.children}
         </DefaultAccountSection>
@@ -656,6 +670,12 @@ export function AccountSection(props: AccountSectionProps = {}): JSX.Element {
           reauthTwoFactor={props.reauthTwoFactor}
           dataMolId={props.dataMolId}
           className={props.className}
+          variant={props.variant}
+          collapsible={props.collapsible}
+          defaultOpen={props.defaultOpen}
+          open={props.open}
+          onOpenChange={props.onOpenChange}
+          summary={props.summary}
         >
           {props.children}
         </CustomAccountFieldsSection>

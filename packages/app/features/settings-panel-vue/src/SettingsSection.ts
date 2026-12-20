@@ -1,15 +1,18 @@
 /**
- * A heading, description and content for a custom settings section.
+ * A visually distinct settings section (bordered rounded card by default)
+ * with optional expand/collapse behavior and a collapsed summary line.
  *
  * @module
  */
 
-import { defineComponent, h, type VNodeChild } from 'vue'
+import { defineComponent, h, type PropType, type VNodeChild } from 'vue'
 
-import { getClassMap } from '@molecule/app-ui'
-import { toChildArray } from '@molecule/app-vue'
+import { SettingsSectionFrame } from './sectionFrame.js'
 
-/** Renders a custom settings section with optional heading and description. */
+/**
+ * Displays a visually distinct settings section (bordered rounded card by default)
+ * with optional expand/collapse behavior and a collapsed summary line.
+ */
 export const SettingsSection = defineComponent({
   name: 'SettingsSection',
   props: {
@@ -19,38 +22,44 @@ export const SettingsSection = defineComponent({
     className: String,
     dataMolId: String,
     children: null,
+    variant: {
+      type: String as PropType<'card' | 'plain'>,
+      default: 'card',
+    },
+    collapsible: {
+      type: Boolean,
+      default: false,
+    },
+    defaultOpen: {
+      type: Boolean,
+      default: true,
+    },
+    open: {
+      type: Boolean,
+      default: undefined,
+    },
+    onOpenChange: Function as PropType<(open: boolean) => void>,
+    summary: String,
   },
   setup(props, { slots }) {
-    const cm = getClassMap()
     return (): VNodeChild =>
       h(
-        'section',
+        SettingsSectionFrame,
         {
-          class: cm.cn(props.className) || undefined,
-          'aria-labelledby': props.title && props.headingId ? props.headingId : undefined,
-          'data-mol-id': props.dataMolId,
+          title: props.title,
+          headingId: props.headingId,
+          description: props.description,
+          className: props.className,
+          dataMolId: props.dataMolId,
+          children: props.children,
+          variant: props.variant,
+          collapsible: props.collapsible,
+          defaultOpen: props.defaultOpen,
+          open: props.open,
+          onOpenChange: props.onOpenChange,
+          summary: props.summary,
         },
-        [
-          ...(props.title
-            ? [
-                h(
-                  'h3',
-                  { id: props.headingId, class: cm.cn(cm.sectionHeading, cm.sp('mb', 3)) },
-                  props.title,
-                ),
-              ]
-            : []),
-          ...(props.description
-            ? [
-                h(
-                  'p',
-                  { class: cm.cn(cm.textSize('sm'), cm.textMuted, cm.sp('mb', 3)) },
-                  props.description,
-                ),
-              ]
-            : []),
-          ...toChildArray(slots.default ? slots.default() : props.children),
-        ],
+        slots.default ? { default: slots.default } : undefined,
       )
   },
 })

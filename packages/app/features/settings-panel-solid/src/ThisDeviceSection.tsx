@@ -10,6 +10,7 @@ import { useDevice, useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 import { Flex } from '@molecule/app-ui-solid'
 
+import { SettingsSection } from './SettingsSection.jsx'
 import type { ThisDeviceSectionProps } from './types.js'
 
 /**
@@ -26,6 +27,10 @@ export function ThisDeviceSection(props: ThisDeviceSectionProps = {}): JSX.Eleme
   const cm = getClassMap()
   const { t } = useTranslation()
   const { deviceInfo, isOnline } = useDevice()
+  const platform = (): string =>
+    deviceInfo.os.name || t('settings.unknown', undefined, { defaultValue: 'Unknown' })
+  const browser = (): string =>
+    deviceInfo.browser.name || t('settings.unknown', undefined, { defaultValue: 'Unknown' })
   // The provider call must sit INSIDE the accessor: a ternary condition in
   // JSX children is memoized by Solid's compiler, which would cache the
   // provider call and stop re-reading it on re-renders (React re-reads it
@@ -35,30 +40,29 @@ export function ThisDeviceSection(props: ThisDeviceSectionProps = {}): JSX.Eleme
       ? t('settings.online', undefined, { defaultValue: 'Online' })
       : t('settings.offline', undefined, { defaultValue: 'Offline' })
   return (
-    <section
-      class={props.className ? cm.cn(props.className) : undefined}
-      data-mol-id={props.dataMolId}
+    <SettingsSection
+      title={t('settings.thisDevice', undefined, { defaultValue: 'This Device' })}
+      className={props.className}
+      dataMolId={props.dataMolId}
+      variant={props.variant}
+      collapsible={props.collapsible}
+      defaultOpen={props.defaultOpen}
+      open={props.open}
+      onOpenChange={props.onOpenChange}
+      summary={props.summary ?? `${platform()} · ${browser()} · ${network()}`}
     >
-      <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
-        {t('settings.thisDevice', undefined, { defaultValue: 'This Device' })}
-      </h3>
       <dl class={cm.cn(cm.stack(1), cm.textSize('sm'))}>
         <Flex justify="between">
           <dt class={cm.textMuted}>
             {t('settings.platform', undefined, { defaultValue: 'Platform' })}
           </dt>
-          <dd>
-            {deviceInfo.os.name || t('settings.unknown', undefined, { defaultValue: 'Unknown' })}
-          </dd>
+          <dd>{platform()}</dd>
         </Flex>
         <Flex justify="between">
           <dt class={cm.textMuted}>
             {t('settings.browser', undefined, { defaultValue: 'Browser' })}
           </dt>
-          <dd>
-            {deviceInfo.browser.name ||
-              t('settings.unknown', undefined, { defaultValue: 'Unknown' })}
-          </dd>
+          <dd>{browser()}</dd>
         </Flex>
         <Flex justify="between">
           <dt class={cm.textMuted}>
@@ -68,6 +72,6 @@ export function ThisDeviceSection(props: ThisDeviceSectionProps = {}): JSX.Eleme
         </Flex>
       </dl>
       {props.children}
-    </section>
+    </SettingsSection>
   )
 }

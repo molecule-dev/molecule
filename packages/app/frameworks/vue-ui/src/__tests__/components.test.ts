@@ -5754,11 +5754,15 @@ describe('UserMenu component', () => {
     setup(baseProps, { attrs: {}, slots: {}, emit: vi.fn() })()
     const right = mockH.mock.calls.filter((call) => call[0] === Modal).pop()!
     expect(right[1].className).toBe('drawer-classes')
-    expect(right[1]['aria-label']).toBe('Account menu')
+    expect(right[1].title).toBe('Settings')
 
-    setup({ ...baseProps, side: 'left' }, { attrs: {}, slots: {}, emit: vi.fn() })()
+    setup(
+      { ...baseProps, side: 'left', title: 'Preferences' },
+      { attrs: {}, slots: {}, emit: vi.fn() },
+    )()
     const left = mockH.mock.calls.filter((call) => call[0] === Modal).pop()!
     expect(left[1].className).toBe('drawer-classes drawer-left-classes')
+    expect(left[1].title).toBe('Preferences')
   })
 
   it('should open the drawer when the trigger is clicked', async () => {

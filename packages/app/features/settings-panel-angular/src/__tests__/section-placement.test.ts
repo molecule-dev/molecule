@@ -25,7 +25,21 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => {
-    const callable = new Set(['sp', 'stack', 'textSize', 'fontWeight', 'maxW', 'flex'])
+    const callable = new Set([
+      'sp',
+      'stack',
+      'textSize',
+      'fontWeight',
+      'maxW',
+      'flex',
+      'borderWidth',
+      'borderColor',
+      'cornerRadius',
+      'minW',
+      'bgColor',
+      'textAlign',
+      'transition',
+    ])
     const handler: ProxyHandler<Record<string, unknown>> = {
       get(_t, prop) {
         if (prop === 'cn') {
@@ -36,6 +50,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .filter((c) => typeof c === 'string' && c.length > 0)
               .join(' ')
         }
+        if (prop === 'when') return () => ({ bgColor: () => '' })
         const token = String(prop)
         if (callable.has(token)) return (..._args: unknown[]) => token
         return token
@@ -78,7 +93,8 @@ vi.mock('@molecule/app-ui-angular', async (importOriginal) => {
       'onConfirm',
       'className',
     ]),
-    Flex: stub('div[mol-flex]', ['align', 'justify', 'gap', 'className']),
+    Flex: stub('div[mol-flex]', ['align', 'justify', 'gap', 'wrap', 'className']),
+    Icon: stub('svg[mol-icon-root]', ['name', 'size', 'className', 'ariaHidden']),
     Input: stub('div[mol-input]', ['id', 'label', 'type', 'value', 'required', 'autocomplete']),
     Modal: stub('mol-modal', ['open', 'title', 'size', 'closeLabel', 'showCloseButton'], ['close']),
     Spinner: stub('div[mol-spinner]', []),

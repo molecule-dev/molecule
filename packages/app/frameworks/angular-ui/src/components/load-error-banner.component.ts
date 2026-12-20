@@ -27,7 +27,7 @@ import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
 import { asTemplate, isGiven, nodeText } from '../utilities/node-value.js'
-import { Alert } from './alert.component.js'
+import { Icon } from './icon.component.js'
 import { MolTemplateOutlet } from './template-outlet.directive.js'
 
 /**
@@ -67,43 +67,61 @@ export interface LoadErrorBannerProps {
   selector: 'div[mol-load-error-banner]',
   standalone: true,
   hostDirectives: [MolPlacement],
-  imports: [Alert, MolTemplateOutlet],
-  inputs: ['message', 'detail', 'retryLabel', 'retryMolId', 'onRetry', 'testId', 'automationId'],
+  imports: [Icon, MolTemplateOutlet],
+  inputs: [
+    'message',
+    'detail',
+    'retryLabel',
+    'retryMolId',
+    'onRetry',
+    'className',
+    'testId',
+    'automationId',
+  ],
   host: {
-    '[class]': 'className',
+    role: 'status',
+    '[class]': 'rootClasses()',
     '[attr.data-testid]': 'testId',
   },
-  template: `<div mol-alert [status]="'error'" [live]="false">
-    <div [class]="cm().stack(2)">
-      <p [class]="cm().textSize('sm')">
-        <ng-container [molTemplateOutlet]="asTemplate(message)"></ng-container
-        ><ng-content select="[slot=message]"></ng-content>{{ nodeText(message) }}
-      </p>
-      <p #detailSlot [class]="detailClasses()">
-        <ng-container [molTemplateOutlet]="asTemplate(detail)"></ng-container
-        ><ng-content select="[slot=detail]"></ng-content>{{ nodeText(detail) }}
-      </p>
-      <ng-content></ng-content>
-      <div #retrySlot [class]="cm().flex({ justify: 'start' })">
-        <button
-          type="button"
-          [class]="retryClasses()"
-          [attr.aria-busy]="'false'"
-          [disabled]="pending()"
-          [attr.data-mol-id]="retryMolId"
-          (click)="handleRetry()"
-        >
-          <span #retryLabelSlot><ng-content select="[slot=retryLabel]"></ng-content></span>
-          @if (!hasRetryLabel() && isGiven(retryLabel)) {
-            <ng-container [molTemplateOutlet]="asTemplate(retryLabel)"></ng-container
-            >{{ nodeText(retryLabel) }}
-          } @else if (!hasRetryLabel()) {
-            {{ retryText() }}
-          }
-        </button>
+  template: `<div [class]="leadingClasses()">
+      <svg
+        mol-icon-root
+        [name]="'x-circle'"
+        [size]="15"
+        [ariaHidden]="true"
+        [className]="cm().shrink0"
+      ></svg>
+      <div [class]="cm().minW(0)">
+        <p [class]="messageClasses()">
+          <ng-container [molTemplateOutlet]="asTemplate(message)"></ng-container
+          ><ng-content select="[slot=message]"></ng-content>{{ nodeText(message) }}
+        </p>
+        <p #detailSlot [class]="detailClasses()">
+          <ng-container [molTemplateOutlet]="asTemplate(detail)"></ng-container
+          ><ng-content select="[slot=detail]"></ng-content>{{ nodeText(detail) }}
+        </p>
+        <ng-content></ng-content>
       </div>
     </div>
-  </div>`,
+    <button
+      #retrySlot
+      type="button"
+      [class]="retryClasses()"
+      [attr.aria-busy]="'false'"
+      [disabled]="pending()"
+      [attr.data-mol-id]="retryMolId"
+      (click)="handleRetry()"
+    >
+      <span #retryLabelSlot><ng-content select="[slot=retryLabel]"></ng-content></span>
+      @if (pending()) {
+        {{ retryText() }}
+      } @else if (!hasRetryLabel() && isGiven(retryLabel)) {
+        <ng-container [molTemplateOutlet]="asTemplate(retryLabel)"></ng-container
+        >{{ nodeText(retryLabel) }}
+      } @else if (!hasRetryLabel()) {
+        {{ retryText() }}
+      }
+    </button>`,
 })
 export class LoadErrorBanner implements AfterViewChecked {
   /** The primary error line (node-valued prop). */
@@ -135,8 +153,8 @@ export class LoadErrorBanner implements AfterViewChecked {
 
   /** The detail paragraph (always in the template; detached when unused). */
   @ViewChild('detailSlot') detailSlot?: ElementRef<HTMLParagraphElement>
-  /** The retry row (always in the template; detached when no callback). */
-  @ViewChild('retrySlot') retrySlot?: ElementRef<HTMLDivElement>
+  /** The retry button (always in the template; detached when no callback). */
+  @ViewChild('retrySlot') retrySlot?: ElementRef<HTMLButtonElement>
   /** The retry label capture point. */
   @ViewChild('retryLabelSlot') retryLabelSlot?: ElementRef<HTMLSpanElement>
 
@@ -187,6 +205,43 @@ export class LoadErrorBanner implements AfterViewChecked {
   }
 
   /**
+   * The root strip classes merged with the caller's optional `className`.
+   * @returns The class string.
+   */
+  rootClasses(): string {
+    const cm = this.cm()
+    return cm.cn(
+      cm.flex({ align: 'center', justify: 'between', gap: 'sm', wrap: 'wrap' }),
+      cm.sp('px', 3),
+      cm.sp('py', 2),
+      cm.cornerRadius('lg'),
+      cm.borderWidth(1),
+      cm.borderColor('error', undefined, 25),
+      cm.bgColor('error', 8),
+      cm.textError,
+      this.className,
+    )
+  }
+
+  /**
+   * The leading icon + text container classes.
+   * @returns The class string.
+   */
+  leadingClasses(): string {
+    const cm = this.cm()
+    return cm.cn(cm.flex({ align: 'center', gap: 'xs' }), cm.flex1, cm.minW(0))
+  }
+
+  /**
+   * The primary message paragraph classes.
+   * @returns The class string.
+   */
+  messageClasses(): string {
+    const cm = this.cm()
+    return cm.cn(cm.textSize('xs'), cm.fontWeight('medium'))
+  }
+
+  /**
    * The detail paragraph classes.
    * @returns The class string.
    */
@@ -195,11 +250,18 @@ export class LoadErrorBanner implements AfterViewChecked {
   }
 
   /**
-   * The retry button classes (React renders `Button variant="outline" size="sm"`).
+   * The retry button classes (React renders `Button variant="ghost" color="error" size="sm"`).
    * @returns The class string.
    */
   retryClasses(): string {
-    return this.cm().button({ variant: 'outline', color: 'primary', size: 'sm' })
+    const cm = this.cm()
+    return cm.cn(
+      cm.button({ variant: 'ghost', color: 'error', size: 'sm' }),
+      cm.shrink0,
+      cm.h(7),
+      cm.sp('px', 2),
+      cm.textSize('xs'),
+    )
   }
 
   /**
@@ -254,10 +316,10 @@ export class LoadErrorBanner implements AfterViewChecked {
 
   /** Moves the projected retry label onto the retry button (React: no wrapper). */
   private showRetryLabel(): void {
-    const host = this.retrySlot?.nativeElement?.querySelector('button')
+    const host = this.retrySlot?.nativeElement
     const span = this.retryLabelSlot?.nativeElement
     if (!host || !span) return
-    if (!this.hasRetryLabel()) {
+    if (!this.hasRetryLabel() || this.pending()) {
       placeContent(span, null)
       return
     }

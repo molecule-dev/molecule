@@ -6,6 +6,9 @@ import { getClassMap, type KitEvent } from '@molecule/app-ui'
 import { Alert, Button, Flex, Icon, Input, Modal, Spinner } from '@molecule/app-ui-react'
 import { Box, FormArea, Text } from '@molecule/app-ui-react/elements'
 
+import { SettingsSectionFrame } from './sectionFrame.js'
+import type { SettingsSectionCollapsibleProps } from './SettingsSection.js'
+
 /** A user's registered device (subset rendered in the settings list). */
 export interface Device {
   id: string
@@ -38,7 +41,7 @@ async function fetchDevices(http: HttpClient): Promise<Device[] | null> {
 }
 
 /** Props for {@link DevicesSection}. */
-export interface DevicesSectionProps {
+export interface DevicesSectionProps extends SettingsSectionCollapsibleProps {
   /** Additional content displayed after the device list. */
   children?: ReactNode
   /** Classes applied to the section. */
@@ -104,6 +107,12 @@ export function DevicesSection({
   dataMolId,
   children,
   className,
+  variant,
+  collapsible,
+  defaultOpen,
+  open,
+  onOpenChange,
+  summary,
 }: DevicesSectionProps = {}): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -235,6 +244,9 @@ export function DevicesSection({
     }
   }
 
+  const buttonNoWrap = cm.cn(cm.shrink0, cm.whiteSpace('nowrap'))
+  const stackedActions = renameEnabled && !renderRowIcon
+
   const trailing = (device: Device): ReactNode => {
     if (renderRowIcon) return renderRowIcon(device)
     const displayName = device.name || device.platform
@@ -251,10 +263,11 @@ export function DevicesSection({
     }
     if (confirmingId === device.id) {
       return (
-        <Flex align="center" gap="sm">
+        <Flex align="center" gap="sm" wrap="wrap">
           <Button
             variant="ghost"
             size="sm"
+            className={buttonNoWrap}
             disabled={revokingId === device.id}
             onClick={() => setConfirmingId(null)}
           >
@@ -263,6 +276,7 @@ export function DevicesSection({
           <Button
             color="error"
             size="sm"
+            className={buttonNoWrap}
             loading={revokingId === device.id}
             aria-label={t(
               'settings.confirmRevokeDeviceNamed',
@@ -279,10 +293,11 @@ export function DevicesSection({
     }
     if (renameEnabled) {
       return (
-        <Flex align="center" gap="sm">
+        <Flex align="center" gap="sm" wrap="wrap">
           <Button
             variant="ghost"
             size="sm"
+            className={buttonNoWrap}
             aria-label={t(
               'settings.renameDeviceNamed',
               { name: displayName },
@@ -297,6 +312,7 @@ export function DevicesSection({
             <Button
               variant="ghost"
               size="sm"
+              className={buttonNoWrap}
               aria-label={t(
                 'settings.revokeDeviceNamed',
                 { name: displayName },
@@ -316,6 +332,7 @@ export function DevicesSection({
       <Button
         variant="ghost"
         size="sm"
+        className={buttonNoWrap}
         aria-label={t(
           'settings.revokeDeviceNamed',
           { name: displayName },
@@ -329,67 +346,104 @@ export function DevicesSection({
     )
   }
 
+  const countLabel =
+    listedDevices.length === 1
+      ? t('settings.deviceCountOne', undefined, { defaultValue: '1 device' })
+      : t(
+          'settings.deviceCount',
+          { count: listedDevices.length },
+          { defaultValue: '{{count}} devices' },
+        )
+  const autoSummary = summary ?? (loading ? undefined : countLabel)
+  const showHeaderCount = showCount && !loading && !collapsible
+  const addon = (
+    <>
+      {showHeaderCount && (
+        <Text
+          as="span"
+          className={cm.cn(cm.textSize('xs'), cm.textSubtle)}
+          data-mol-id="device-count"
+        >
+          {countLabel}
+        </Text>
+      )}
+      {loading && <Spinner size="xs" />}
+    </>
+  )
+
   return (
     <>
-      <Box
-        as="section"
-        className={cm.cn(className) || undefined}
-        aria-labelledby={headingId}
-        data-mol-id={dataMolId}
+      <SettingsSectionFrame
+        title={t('settings.devices', undefined, { defaultValue: 'Devices' })}
+        headingId={headingId}
+        headerAddon={showHeaderCount || loading ? addon : undefined}
+        className={className}
+        dataMolId={dataMolId}
+        variant={variant}
+        collapsible={collapsible}
+        defaultOpen={defaultOpen}
+        open={open}
+        onOpenChange={onOpenChange}
+        summary={autoSummary}
       >
-        <Flex align="center" gap="sm" className={cm.sp('mb', 3)}>
-          <Text as="h3" id={headingId} className={cm.sectionHeading}>
-            {t('settings.devices', undefined, { defaultValue: 'Devices' })}
-          </Text>
-          {showCount && !loading && (
-            <Text
-              as="span"
-              className={cm.cn(cm.textSize('xs'), cm.textSubtle)}
-              data-mol-id="device-count"
-            >
-              {listedDevices.length === 1
-                ? t('settings.deviceCountOne', undefined, { defaultValue: '1 device' })
-                : t(
-                    'settings.deviceCount',
-                    { count: listedDevices.length },
-                    { defaultValue: '{{count}} devices' },
-                  )}
-            </Text>
-          )}
-          {loading && <Spinner size="xs" />}
-        </Flex>
         {listedDevices.length > 0 ? (
-          <Box as="ul" className={cm.stack(2)}>
+          <Box as="ul" className={cm.stack(3)}>
             {listedDevices.map((device) => (
               <Box as="li" key={device.id} data-mol-id="device" data-device-id={device.id}>
-                <Flex
-                  align="center"
-                  justify="between"
-                  className={cm.cn(cm.textSize('sm'), cm.sp('py', 1))}
-                >
-                  <Text as="span">
-                    {device.name || device.platform}
-                    {device.isCurrent ? (
-                      <Text
-                        as="span"
-                        className={cm.cn(cm.textSize('xs'), cm.textSubtle, cm.sp('ml', 2))}
-                      >
-                        {t('settings.thisDevice', undefined, { defaultValue: 'This Device' })}
-                      </Text>
-                    ) : null}
-                    {showLastSeen && device.lastSeen ? (
-                      <Text
-                        as="span"
-                        className={cm.cn(cm.display('block'), cm.textSize('xs'), cm.textMuted)}
-                      >
-                        {device.lastSeen}
-                      </Text>
-                    ) : null}
-                  </Text>
-                  {trailing(device)}
-                </Flex>
+                {stackedActions ? (
+                  <Box as="div" className={cm.cn(cm.stack(2), cm.textSize('sm'), cm.sp('py', 1))}>
+                    <Text as="span" className={cm.minW(0)}>
+                      {device.name || device.platform}
+                      {device.isCurrent ? (
+                        <Text
+                          as="span"
+                          className={cm.cn(cm.textSize('xs'), cm.textSubtle, cm.sp('ml', 2))}
+                        >
+                          {t('settings.thisDevice', undefined, { defaultValue: 'This Device' })}
+                        </Text>
+                      ) : null}
+                      {showLastSeen && device.lastSeen ? (
+                        <Text
+                          as="span"
+                          className={cm.cn(cm.display('block'), cm.textSize('xs'), cm.textMuted)}
+                        >
+                          {device.lastSeen}
+                        </Text>
+                      ) : null}
+                    </Text>
+                    {trailing(device)}
+                  </Box>
+                ) : (
+                  <Flex
+                    align="center"
+                    justify="between"
+                    gap="sm"
+                    className={cm.cn(cm.textSize('sm'), cm.sp('py', 1))}
+                  >
+                    <Text as="span" className={cm.minW(0)}>
+                      {device.name || device.platform}
+                      {device.isCurrent ? (
+                        <Text
+                          as="span"
+                          className={cm.cn(cm.textSize('xs'), cm.textSubtle, cm.sp('ml', 2))}
+                        >
+                          {t('settings.thisDevice', undefined, { defaultValue: 'This Device' })}
+                        </Text>
+                      ) : null}
+                      {showLastSeen && device.lastSeen ? (
+                        <Text
+                          as="span"
+                          className={cm.cn(cm.display('block'), cm.textSize('xs'), cm.textMuted)}
+                        >
+                          {device.lastSeen}
+                        </Text>
+                      ) : null}
+                    </Text>
+                    {trailing(device)}
+                  </Flex>
+                )}
                 {confirmingId === device.id ? (
-                  <Text as="p" className={cm.cn(cm.textSize('xs'), cm.textMuted, cm.sp('mt', 1))}>
+                  <Text as="p" className={cm.cn(cm.textSize('xs'), cm.textMuted, cm.sp('mt', 2))}>
                     {t('settings.revokeDeviceWarning', undefined, {
                       defaultValue: "This device's access will be revoked shortly. Sign it out?",
                     })}
@@ -399,7 +453,7 @@ export function DevicesSection({
                   <Text
                     as="p"
                     role="alert"
-                    className={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))}
+                    className={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 2))}
                   >
                     {revokeErrors[device.id]}
                   </Text>
@@ -414,8 +468,12 @@ export function DevicesSection({
             </Text>
           )
         )}
-        {children}
-      </Box>
+        {children ? (
+          <Box as="div" className={cm.sp('mt', 3)}>
+            {children}
+          </Box>
+        ) : null}
+      </SettingsSectionFrame>
 
       {renameEnabled && (
         <Modal

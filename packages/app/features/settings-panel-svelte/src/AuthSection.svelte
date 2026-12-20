@@ -22,6 +22,7 @@
   import { Alert, Button, Checkbox, Flex, Input, Modal } from '@molecule/app-ui-svelte'
 
   import { buildQrSvgDataUrl, isOtpAuthUrl } from './qr.js'
+  import SettingsSection from './SettingsSection.svelte'
   import type { AuthSectionProps, TwoFactorResult, TwoFactorSetup } from './types.js'
 
   /** Downloads plain text to the user's device when running in a browser DOM. */
@@ -70,6 +71,12 @@
     dataMolId,
     children,
     className,
+    variant,
+    collapsible,
+    defaultOpen,
+    open,
+    onOpenChange,
+    summary,
   }: AuthSectionProps = $props()
 
   const cm = $derived(getClassMap())
@@ -161,6 +168,14 @@
         : ''),
   )
   const passwordBusy = $derived(pwPending || $status === 'pending')
+  const autoSummary = $derived(
+    summary ??
+      (twoFactor
+        ? twoFactorEnabled
+          ? t('settings.twoFactorOn', undefined, { defaultValue: 'On' })
+          : t('status.off', undefined, { defaultValue: 'Off' })
+        : undefined),
+  )
 
   const resetTfState = (): void => {
     tfModal = null
@@ -383,28 +398,36 @@
 </script>
 
 {#if $user && !isOauthOnly}
-  <section class={cm.cn(className) || undefined} data-mol-id={dataMolId}>
-    <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
-      {t('settings.authentication', undefined, { defaultValue: 'Authentication' })}
-    </h3>
+  <SettingsSection
+    title={t('settings.authentication', undefined, { defaultValue: 'Authentication' })}
+    {className}
+    {dataMolId}
+    {variant}
+    {collapsible}
+    {defaultOpen}
+    {open}
+    {onOpenChange}
+    summary={autoSummary}
+  >
     <div class={cm.stack(3)}>
       <Button variant="outline" size="sm" onClick={() => (showModal = true)}>
         {t('settings.changePassword', undefined, { defaultValue: 'Change password' })}
       </Button>
       {#if twoFactor}
-        <Flex align="center" justify="between">
-          <span class={cm.textSize('sm')}
-            >{t('settings.twoFactor', undefined, {
-              defaultValue: 'Two-factor authentication',
-            })}{#if twoFactorEnabled}<span
-                class={cm.cn(cm.textSize('xs'), cm.textSubtle, cm.sp('ml', 2))}
-              >
+        <div class={cm.stack(2)}>
+          <Flex align="center" justify="between" gap="sm">
+            <span class={cm.textSize('sm')}
+              >{t('settings.twoFactor', undefined, {
+                defaultValue: 'Two-factor authentication',
+              })}</span
+            >
+            {#if twoFactorEnabled}<span class={cm.cn(cm.textSize('xs'), cm.textSubtle, cm.shrink0)}>
                 {t('settings.twoFactorOn', undefined, { defaultValue: 'On' })}
-              </span>{/if}</span
-          >
-          {#if twoFactorEnabled}
-            {#if showRegenerateRecoveryCodes}
-              <Flex align="center" gap="xs">
+              </span>{/if}
+          </Flex>
+          <Flex align="center" wrap="wrap" gap="sm">
+            {#if twoFactorEnabled}
+              {#if showRegenerateRecoveryCodes}
                 <Button
                   variant="outline"
                   size="sm"
@@ -421,22 +444,7 @@
                     defaultValue: 'Regenerate',
                   })}
                 </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    tfError = ''
-                    tfToken = ''
-                    tfPassword = ''
-                    lastAutoSubmittedToken = ''
-                    tfModal = 'disable'
-                  }}
-                  data-mol-id="two-factor-disable"
-                >
-                  {t('settings.twoFactorDisable', undefined, { defaultValue: 'Disable' })}
-                </Button>
-              </Flex>
-            {:else}
+              {/if}
               <Button
                 variant="outline"
                 size="sm"
@@ -451,18 +459,18 @@
               >
                 {t('settings.twoFactorDisable', undefined, { defaultValue: 'Disable' })}
               </Button>
+            {:else}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={startEnable}
+                data-mol-id="two-factor-enable"
+              >
+                {t('settings.twoFactorEnable', undefined, { defaultValue: 'Enable' })}
+              </Button>
             {/if}
-          {:else}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={startEnable}
-              data-mol-id="two-factor-enable"
-            >
-              {t('settings.twoFactorEnable', undefined, { defaultValue: 'Enable' })}
-            </Button>
-          {/if}
-        </Flex>
+          </Flex>
+        </div>
       {/if}
     </div>
     {#if typeof children === 'function'}
@@ -470,7 +478,7 @@
     {:else if children !== undefined && children !== null}
       {children}
     {/if}
-  </section>
+  </SettingsSection>
 
   <Modal
     open={showModal}

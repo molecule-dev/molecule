@@ -14,11 +14,13 @@ import { getClassMap } from '@molecule/app-ui'
 import { Flex, Switch } from '@molecule/app-ui-react'
 import { Box, Text } from '@molecule/app-ui-react/elements'
 
+import { SettingsSection, type SettingsSectionCollapsibleProps } from './SettingsSection.js'
+
 /** Return type accepted by custom {@link NotificationsSectionProps.onEnable} / `onDisable` handlers. */
 export type PushToggleOutcome = boolean | PushToggleResult | void
 
 /** Props for {@link NotificationsSection}. */
-export interface NotificationsSectionProps {
+export interface NotificationsSectionProps extends SettingsSectionCollapsibleProps {
   /** Additional content displayed after the push controls. */
   children?: ReactNode
   /** Classes applied to the section. */
@@ -78,6 +80,12 @@ export function NotificationsSection({
   hideWhenUnsupported = false,
   onToggle,
   dataMolId,
+  variant,
+  collapsible,
+  defaultOpen,
+  open,
+  onOpenChange,
+  summary,
 }: NotificationsSectionProps = {}): JSX.Element | null {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -190,11 +198,24 @@ export function NotificationsSection({
     }
   }
 
+  const autoSummary =
+    summary ??
+    (enabled
+      ? t('settings.twoFactorOn', undefined, { defaultValue: 'On' })
+      : t('status.off', undefined, { defaultValue: 'Off' }))
+
   return (
-    <Box as="section" className={cm.cn(className) || undefined} data-mol-id={dataMolId}>
-      <Text as="h3" className={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
-        {t('settings.notifications', undefined, { defaultValue: 'Notifications' })}
-      </Text>
+    <SettingsSection
+      title={t('settings.notifications', undefined, { defaultValue: 'Notifications' })}
+      className={className}
+      dataMolId={dataMolId}
+      variant={variant}
+      collapsible={collapsible}
+      defaultOpen={defaultOpen}
+      open={open}
+      onOpenChange={onOpenChange}
+      summary={autoSummary}
+    >
       <Flex align="center" justify="between">
         <Text as="span" className={cm.textSize('sm')}>
           {t('settings.pushNotifications', undefined, { defaultValue: 'Push notifications' })}
@@ -215,14 +236,18 @@ export function NotificationsSection({
       {error ? (
         <Text
           as="p"
-          className={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))}
+          className={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 3))}
           role="alert"
           data-mol-id="settings-push-error"
         >
           {error}
         </Text>
       ) : null}
-      {children}
-    </Box>
+      {children ? (
+        <Box as="div" className={cm.sp('mt', 3)}>
+          {children}
+        </Box>
+      ) : null}
+    </SettingsSection>
   )
 }

@@ -10,23 +10,38 @@ import {
   computed,
   DestroyRef,
   effect,
+  type ElementRef,
+  EventEmitter,
   inject,
   type OnInit,
+  Output,
   signal,
   type TemplateRef,
   untracked,
+  ViewChild,
 } from '@angular/core'
 
-import { useHttpClient, useTranslation } from '@molecule/app-angular'
+import {
+  MolPlacement,
+  setElementPresent,
+  useHttpClient,
+  usePlacement,
+  useTranslation,
+} from '@molecule/app-angular'
 import { serverErrorMessage } from '@molecule/app-http'
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { Alert, Button, Flex, Icon, Input, Modal, Spinner } from '@molecule/app-ui-angular'
 
-import type { Device } from './types.js'
+import {
+  CollapsibleSectionState,
+  sectionRootClass,
+  SettingsSectionFrame,
+} from './section-chrome.js'
+import type { Device, SettingsSectionCollapsibleProps } from './types.js'
 
 /** Props for `DevicesSection` — the same props React's `DevicesSection` accepts. */
-export interface DevicesSectionProps {
+export interface DevicesSectionProps extends SettingsSectionCollapsibleProps {
   /**
    * Custom trailing element per device row, replacing the built-in revoke
    * control. It is a template in Angular (its context carries the device as
@@ -82,12 +97,29 @@ export interface DevicesSectionProps {
 @Component({
   selector: 'section[mol-settings-devices]',
   standalone: true,
-  imports: [Alert, Button, Flex, Icon, Input, Modal, NgTemplateOutlet, Spinner],
+  hostDirectives: [MolPlacement],
+  imports: [
+    Alert,
+    Button,
+    Flex,
+    Icon,
+    Input,
+    Modal,
+    NgTemplateOutlet,
+    SettingsSectionFrame,
+    Spinner,
+  ],
   inputs: [
     'renderRowIcon',
     'className',
     'headingId',
     'dataMolId',
+    'variant',
+    'collapsible',
+    'defaultOpen',
+    'open',
+    'onOpenChange',
+    'summary',
     'devices',
     'allowRename',
     'onRename',
@@ -96,162 +128,169 @@ export interface DevicesSectionProps {
     'showCount',
     'showLastSeen',
   ],
+  outputs: ['openChange'],
   host: {
-    '[class]': 'cm.cn(className)',
-    '[attr.aria-labelledby]': 'headingId ?? null',
+    '[class]': 'rootClass()',
+    '[attr.aria-labelledby]': 'resolvedHeadingId()',
     '[attr.data-mol-id]': 'dataMolId ?? null',
   },
   // prettier-ignore
-  template: `<div mol-flex [align]="'center'" [gap]="'sm'" [className]="cm.sp('mb', 3)">
-      <h3 [attr.id]="headingId ?? null" [class]="cm.sectionHeading">
-        {{ t('settings.devices', undefined, { defaultValue: 'Devices' }) }}
-      </h3>
-      @if (showCount && !loading()) {
-        <span [class]="cm.cn(cm.textSize('xs'), cm.textSubtle)" data-mol-id="device-count">
-          {{ deviceCountLabel() }}
-        </span>
-      }
-      @if (loading()) {
-        <div mol-spinner [size]="'xs'"></div>
-      }
-    </div>
-    @if (listedDevices().length > 0) {
-      <ul [class]="cm.stack(2)">
-        @for (device of listedDevices(); track device.id) {
-          <li data-mol-id="device" [attr.data-device-id]="device.id">
-            <div
-              mol-flex
-              [align]="'center'"
-              [justify]="'between'"
-              [className]="cm.cn(cm.textSize('sm'), cm.sp('py', 1))"
-            >
-              <span>{{ device.name || device.platform }}@if (device.isCurrent) {<span [class]="cm.cn(cm.textSize('xs'), cm.textSubtle, cm.sp('ml', 2))">{{ t('settings.thisDevice', undefined, { defaultValue: 'This Device' }) }}</span>}@if (showLastSeen && device.lastSeen) {<span [class]="cm.cn(cm.display('block'), cm.textSize('xs'), cm.textMuted)">{{ device.lastSeen }}</span>}</span>
-              @if (renderRowIcon) {
-                <ng-container
-                  [ngTemplateOutlet]="renderRowIcon"
-                  [ngTemplateOutletContext]="rowContext(device)"
-                />
-              } @else if (isRevoked(device)) {
-                <span [class]="cm.cn(cm.textSize('xs'), cm.textError)" data-mol-id="device-revoked">
-                  {{ t('settings.deviceRevoked', undefined, { defaultValue: 'Device Revoked' }) }}
-                </span>
-              } @else if (isConfirming(device)) {
-                <div mol-flex [align]="'center'" [gap]="'sm'">
-                  <button
-                    mol-button
-                    [variant]="'ghost'"
-                    [size]="'sm'"
-                    [disabled]="isRevoking(device)"
-                    (click)="confirmingId.set(null)"
-                  >
-                    {{ t('common.cancel', undefined, { defaultValue: 'Cancel' }) }}
-                  </button>
-                  <button
-                    mol-button
-                    [color]="'error'"
-                    [size]="'sm'"
-                    [loading]="isRevoking(device)"
-                    [attr.aria-label]="
-                      t(
-                        'settings.confirmRevokeDeviceNamed',
-                        { name: deviceDisplayName(device) },
-                        { defaultValue: 'Confirm revoke {{name}}' }
-                      )
-                    "
-                    (click)="revoke(device)"
-                    data-mol-id="device-revoke-confirm"
-                  >
-                    {{ t('settings.signOutDevice', undefined, { defaultValue: 'Sign out' }) }}
-                  </button>
-                </div>
-              } @else if (renameEnabled()) {
-                <div mol-flex [align]="'center'" [gap]="'sm'">
-                  <button
-                    mol-button
-                    [variant]="'ghost'"
-                    [size]="'sm'"
-                    [attr.aria-label]="
-                      t(
-                        'settings.renameDeviceNamed',
-                        { name: deviceDisplayName(device) },
-                        { defaultValue: 'Rename {{name}}' }
-                      )
-                    "
-                    (click)="openRename(device)"
-                    data-mol-id="device-rename"
-                  >
-                    {{ t('settings.renameDevice', undefined, { defaultValue: 'Rename' }) }}
-                  </button>
-                  @if (!device.isCurrent) {
-                    <button
-                      mol-button
-                      [variant]="'ghost'"
-                      [size]="'sm'"
-                      [attr.aria-label]="
-                        t(
-                          'settings.revokeDeviceNamed',
-                          { name: deviceDisplayName(device) },
-                          { defaultValue: 'Revoke {{name}}' }
-                        )
-                      "
-                      (click)="confirmingId.set(device.id)"
-                      data-mol-id="device-revoke"
-                    >
-                      {{ t('settings.signOutDevice', undefined, { defaultValue: 'Sign out' }) }}
-                    </button>
-                  }
-                </div>
-              } @else if (device.isCurrent) {
-                <svg
-                  mol-icon-root
-                  [name]="'chevron-right'"
-                  [size]="16"
-                  [className]="cm.textSubtle"
-                ></svg>
-              } @else {
-                <button
-                  mol-button
-                  [variant]="'ghost'"
-                  [size]="'sm'"
-                  [attr.aria-label]="
-                    t(
-                      'settings.revokeDeviceNamed',
-                      { name: deviceDisplayName(device) },
-                      { defaultValue: 'Revoke {{name}}' }
-                    )
-                  "
-                  (click)="confirmingId.set(device.id)"
-                  data-mol-id="device-revoke"
-                >
-                  {{ t('settings.signOutDevice', undefined, { defaultValue: 'Sign out' }) }}
-                </button>
-              }
-            </div>
-            @if (isConfirming(device)) {
-              <p [class]="cm.cn(cm.textSize('xs'), cm.textMuted, cm.sp('mt', 1))">
-                {{
-                  t('settings.revokeDeviceWarning', undefined, {
-                    defaultValue: "This device's access will be revoked shortly. Sign it out?",
-                  })
-                }}
-              </p>
-            }
-            @if (revokeError(device); as errMsg) {
-              <p role="alert" [class]="cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))">
-                {{ errMsg }}
-              </p>
-            }
-          </li>
+  template: `<ng-template #deviceTrailing let-device
+      >@if (renderRowIcon) {<ng-container
+        [ngTemplateOutlet]="renderRowIcon"
+        [ngTemplateOutletContext]="rowContext(device)"
+      />} @else if (isRevoked(device)) {<span [class]="cm.cn(cm.textSize('xs'), cm.textError)" data-mol-id="device-revoked">{{ t('settings.deviceRevoked', undefined, { defaultValue: 'Device Revoked' }) }}</span>} @else if (isConfirming(device)) {<div mol-flex [align]="'center'" [gap]="'sm'" [wrap]="'wrap'">
+        <button
+          mol-button
+          [variant]="'ghost'"
+          [size]="'sm'"
+          [className]="buttonNoWrap()"
+          [disabled]="isRevoking(device)"
+          (click)="confirmingId.set(null)"
+        >
+          {{ t('common.cancel', undefined, { defaultValue: 'Cancel' }) }}
+        </button>
+        <button
+          mol-button
+          [color]="'error'"
+          [size]="'sm'"
+          [className]="buttonNoWrap()"
+          [loading]="isRevoking(device)"
+          [attr.aria-label]="
+            t(
+              'settings.confirmRevokeDeviceNamed',
+              { name: deviceDisplayName(device) },
+              { defaultValue: 'Confirm revoke {{name}}' }
+            )
+          "
+          (click)="revoke(device)"
+          data-mol-id="device-revoke-confirm"
+        >
+          {{ t('settings.signOutDevice', undefined, { defaultValue: 'Sign out' }) }}
+        </button>
+      </div>} @else if (renameEnabled()) {<div mol-flex [align]="'center'" [gap]="'sm'" [wrap]="'wrap'">
+        <button
+          mol-button
+          [variant]="'ghost'"
+          [size]="'sm'"
+          [className]="buttonNoWrap()"
+          [attr.aria-label]="
+            t(
+              'settings.renameDeviceNamed',
+              { name: deviceDisplayName(device) },
+              { defaultValue: 'Rename {{name}}' }
+            )
+          "
+          (click)="openRename(device)"
+          data-mol-id="device-rename"
+        >
+          {{ t('settings.renameDevice', undefined, { defaultValue: 'Rename' }) }}
+        </button>
+        @if (!device.isCurrent) {
+          <button
+            mol-button
+            [variant]="'ghost'"
+            [size]="'sm'"
+            [className]="buttonNoWrap()"
+            [attr.aria-label]="
+              t(
+                'settings.revokeDeviceNamed',
+                { name: deviceDisplayName(device) },
+                { defaultValue: 'Revoke {{name}}' }
+              )
+            "
+            (click)="confirmingId.set(device.id)"
+            data-mol-id="device-revoke"
+          >
+            {{ t('settings.signOutDevice', undefined, { defaultValue: 'Sign out' }) }}
+          </button>
         }
-      </ul>
-    } @else {
-      @if (!loading()) {
-        <p [class]="cm.cn(cm.textSize('sm'), cm.textMuted)">
-          {{ t('settings.noDevices', undefined, { defaultValue: 'No devices found' }) }}
-        </p>
+      </div>} @else if (device.isCurrent) {<svg
+        mol-icon-root
+        [name]="'chevron-right'"
+        [size]="16"
+        [className]="cm.textSubtle"
+      ></svg>} @else {<button
+        mol-button
+        [variant]="'ghost'"
+        [size]="'sm'"
+        [className]="buttonNoWrap()"
+        [attr.aria-label]="
+          t(
+            'settings.revokeDeviceNamed',
+            { name: deviceDisplayName(device) },
+            { defaultValue: 'Revoke {{name}}' }
+          )
+        "
+        (click)="confirmingId.set(device.id)"
+        data-mol-id="device-revoke"
+      >
+        {{ t('settings.signOutDevice', undefined, { defaultValue: 'Sign out' }) }}
+      </button>}</ng-template
+    ><ng-template #devicesHeaderAddon
+      >@if (showHeaderCount()) {<span
+        [class]="cm.cn(cm.textSize('xs'), cm.textSubtle)"
+        data-mol-id="device-count"
+        >{{ deviceCountLabel() }}</span
+      >}@if (loading()) {<div mol-spinner [size]="'xs'"></div>}</ng-template
+    ><mol-settings-section-frame
+      [title]="t('settings.devices', undefined, { defaultValue: 'Devices' })"
+      [headingId]="resolvedHeadingId()"
+      [contentId]="section.ids.contentId"
+      [dataMolId]="dataMolId"
+      [collapsible]="collapsible"
+      [isOpen]="section.isOpen()"
+      [headerAddon]="showHeaderCount() || loading() ? devicesHeaderAddon : undefined"
+      [summary]="autoSummary()"
+      (toggle)="toggleOpen()"
+    >
+      @if (listedDevices().length > 0) {
+        <ul [class]="cm.stack(3)">
+          @for (device of listedDevices(); track device.id) {
+            <li data-mol-id="device" [attr.data-device-id]="device.id">
+              @if (stackedActions()) {
+                <div [class]="cm.cn(cm.stack(2), cm.textSize('sm'), cm.sp('py', 1))">
+                  <span [class]="cm.minW(0)">{{ device.name || device.platform }}@if (device.isCurrent) {<span [class]="cm.cn(cm.textSize('xs'), cm.textSubtle, cm.sp('ml', 2))">{{ t('settings.thisDevice', undefined, { defaultValue: 'This Device' }) }}</span>}@if (showLastSeen && device.lastSeen) {<span [class]="cm.cn(cm.display('block'), cm.textSize('xs'), cm.textMuted)">{{ device.lastSeen }}</span>}</span>
+                  <ng-container [ngTemplateOutlet]="deviceTrailing" [ngTemplateOutletContext]="{ $implicit: device }" />
+                </div>
+              } @else {
+                <div
+                  mol-flex
+                  [align]="'center'"
+                  [justify]="'between'"
+                  [gap]="'sm'"
+                  [className]="cm.cn(cm.textSize('sm'), cm.sp('py', 1))"
+                >
+                  <span [class]="cm.minW(0)">{{ device.name || device.platform }}@if (device.isCurrent) {<span [class]="cm.cn(cm.textSize('xs'), cm.textSubtle, cm.sp('ml', 2))">{{ t('settings.thisDevice', undefined, { defaultValue: 'This Device' }) }}</span>}@if (showLastSeen && device.lastSeen) {<span [class]="cm.cn(cm.display('block'), cm.textSize('xs'), cm.textMuted)">{{ device.lastSeen }}</span>}</span>
+                  <ng-container [ngTemplateOutlet]="deviceTrailing" [ngTemplateOutletContext]="{ $implicit: device }" />
+                </div>
+              }
+              @if (isConfirming(device)) {
+                <p [class]="cm.cn(cm.textSize('xs'), cm.textMuted, cm.sp('mt', 2))">
+                  {{
+                    t('settings.revokeDeviceWarning', undefined, {
+                      defaultValue: "This device's access will be revoked shortly. Sign it out?",
+                    })
+                  }}
+                </p>
+              }
+              @if (revokeError(device); as errMsg) {
+                <p role="alert" [class]="cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 2))">
+                  {{ errMsg }}
+                </p>
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        @if (!loading()) {
+          <p [class]="cm.cn(cm.textSize('sm'), cm.textMuted)">
+            {{ t('settings.noDevices', undefined, { defaultValue: 'No devices found' }) }}
+          </p>
+        }
       }
-    }
-    <ng-content></ng-content>
+      <div #childrenWrap [class]="cm.sp('mt', 3)"><ng-content></ng-content></div>
+    </mol-settings-section-frame>
     @if (renameEnabled()) {
       <mol-modal
         [open]="renamingDevice() !== null"
@@ -305,6 +344,60 @@ export class DevicesSection implements OnInit, DevicesSectionProps {
   headingId?: string
   /** Optional `data-mol-id` attribute applied to the root section element. */
   dataMolId?: string
+  /** Visual framing: bordered rounded card (`'card'`, default) or unboxed (`'plain'`). */
+  variant?: 'card' | 'plain' = 'card'
+  /** Called when the user toggles a collapsible section. */
+  onOpenChange?: (open: boolean) => void
+  /** Optional one-line muted state summary shown under the header while collapsed. */
+  summary?: string
+  /** Emits whenever the user toggles a collapsible section. */
+  @Output() readonly openChange = new EventEmitter<boolean>()
+
+  /** Shared collapsible state and generated heading/region ids. */
+  protected readonly section = new CollapsibleSectionState()
+
+  /** Render the section heading as an expand/collapse toggle. Defaults to `false`. */
+  get collapsible(): boolean {
+    return this.section.collapsible
+  }
+
+  /**
+   * Sets whether the section is collapsible.
+   * @param value - Boolean or bare attribute value.
+   */
+  set collapsible(value: boolean | '' | undefined) {
+    this.section.collapsible = value
+  }
+
+  /** Initial expanded state when `collapsible` is `true` and uncontrolled. Defaults to `true`. */
+  get defaultOpen(): boolean {
+    return this.section.defaultOpen
+  }
+
+  /**
+   * Sets the initial uncontrolled open state.
+   * @param value - Boolean or bare attribute value.
+   */
+  set defaultOpen(value: boolean | '' | undefined) {
+    this.section.defaultOpen = value
+  }
+
+  /** Controlled expanded state when `collapsible` is `true`. */
+  get open(): boolean | undefined {
+    return this.section.open
+  }
+
+  /**
+   * Sets the controlled expanded state.
+   * @param value - Boolean, bare attribute value, or `undefined` for uncontrolled mode.
+   */
+  set open(value: boolean | '' | undefined) {
+    this.section.open = value
+  }
+
+  /** Wrapper around projected children (detached when empty). */
+  @ViewChild('childrenWrap') private childrenWrap?: ElementRef<HTMLDivElement>
+
   /** Custom device revoke handler replacing `DELETE /api/devices/:id`. */
   onRevoke?: (device: Device) => void | Promise<void>
   /** Show the device count next to the heading. Defaults to `false`. */
@@ -418,6 +511,41 @@ export class DevicesSection implements OnInit, DevicesSectionProps {
   private destroyed = false
   private loadGeneration = 0
 
+  /** Computes the root `<section>` class list. */
+  protected rootClass(): string | null {
+    return sectionRootClass(this.cm, this.variant ?? 'card', this.className) || null
+  }
+
+  /** Resolves the heading id (explicit `headingId` or generated fallback). */
+  protected resolvedHeadingId(): string {
+    return this.headingId ?? this.section.ids.headingId
+  }
+
+  /** Toggles the collapsible section state. */
+  protected toggleOpen(): void {
+    this.section.toggle(this.onOpenChange, this.openChange)
+  }
+
+  /** Resolves the collapsed summary string (explicit `summary` or device count once loaded). */
+  protected autoSummary(): string | undefined {
+    return this.summary ?? (this.loading() ? undefined : this.deviceCountLabel())
+  }
+
+  /** Whether to show the count next to the heading (omitted when collapsible since summary carries it). */
+  protected showHeaderCount(): boolean {
+    return Boolean(this.showCount) && !this.loading() && !this.collapsible
+  }
+
+  /** Whether device rows stack action buttons below the device info (when rename is enabled without a custom row icon). */
+  protected stackedActions(): boolean {
+    return this.renameEnabled() && !this.renderRowIcon
+  }
+
+  /** Shared non-wrapping class list for row action buttons. */
+  protected buttonNoWrap(): string {
+    return this.cm.cn(this.cm.shrink0, this.cm.whiteSpace('nowrap'))
+  }
+
   /**
    * Returns the display name for a device row (used in per-device aria labels).
    * @param device - The row's device.
@@ -510,8 +638,12 @@ export class DevicesSection implements OnInit, DevicesSectionProps {
     }
   }
 
-  /** Wires teardown and controlled-devices reactivity. */
+  /** Wires teardown, children spacing wrapper, and controlled-devices reactivity. */
   constructor() {
+    usePlacement((hasContent) => {
+      const wrap = this.childrenWrap?.nativeElement
+      if (wrap) setElementPresent(wrap, hasContent(wrap))
+    })
     inject(DestroyRef).onDestroy(() => {
       this.destroyed = true
     })
@@ -535,6 +667,7 @@ export class DevicesSection implements OnInit, DevicesSectionProps {
 
   /** Loads once on mount when `devices` is not controlled (React's mount effect). */
   ngOnInit(): void {
+    this.section.init()
     if (this.controlledDevices() !== undefined) {
       this.loading.set(false)
       return

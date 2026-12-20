@@ -78,6 +78,12 @@ export interface UserMenuProps {
    * `'left'` so the panel opens adjacent to the trigger.
    */
   side?: 'left' | 'right'
+  /**
+   * Heading displayed in the drawer's top bar beside the close button.
+   * Defaults to localized `"Settings"` so the close button sits in its own
+   * non-overlapping header row above the scrollable panel sections.
+   */
+  title?: string
 }
 
 /**
@@ -138,6 +144,10 @@ export const UserMenu = defineComponent({
       type: String as PropType<'left' | 'right'>,
       default: 'right',
     },
+    title: {
+      type: String,
+      default: undefined,
+    },
   },
   emits: { openChange: (_open: boolean) => true },
   setup(props, { attrs, slots, emit }) {
@@ -189,10 +199,8 @@ export const UserMenu = defineComponent({
           {
             open,
             onClose: () => setOpen(false),
+            title: props.title ?? t('nav.settings', {}, { defaultValue: 'Settings' }),
             className: props.side === 'left' ? cm.cn(cm.drawer, cm.drawerLeft) : cm.drawer,
-            // The drawer has no `title`, so without an explicit label the
-            // dialog is announced as an unnamed "dialog" — give it a name.
-            'aria-label': t('userMenu.panelLabel', {}, { defaultValue: 'Account menu' }),
           },
           {
             default: () => [

@@ -10,6 +10,7 @@ import { useHttpClient, useRouter, useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 import { Button, Flex } from '@molecule/app-ui-solid'
 
+import { SettingsSection } from './SettingsSection.jsx'
 import type { BillingSectionProps } from './types.js'
 
 /**
@@ -38,8 +39,8 @@ export function BillingSection(props: BillingSectionProps): JSX.Element {
   const http = useHttpClient()
   const [livePlan, setLivePlan] = createSignal<string | null>(null)
 
-  const plan = (): string =>
-    props.plan ?? t('settings.billing.freePlan', undefined, { defaultValue: 'Free' })
+  const activePlan = (): string =>
+    livePlan() ?? props.plan ?? t('settings.billing.freePlan', undefined, { defaultValue: 'Free' })
 
   // Refresh the current plan from the bonded entitlements/billing
   // status endpoint on mount. Fire-and-forget; the prop-supplied
@@ -62,17 +63,21 @@ export function BillingSection(props: BillingSectionProps): JSX.Element {
     })
 
   return (
-    <section
-      class={props.className ? cm.cn(props.className) : undefined}
-      data-mol-id={props.dataMolId}
+    <SettingsSection
+      title={t('settings.billing', undefined, { defaultValue: 'Billing' })}
+      className={props.className}
+      dataMolId={props.dataMolId}
+      variant={props.variant}
+      collapsible={props.collapsible}
+      defaultOpen={props.defaultOpen}
+      open={props.open}
+      onOpenChange={props.onOpenChange}
+      summary={props.summary ?? activePlan()}
     >
-      <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
-        {t('settings.billing', undefined, { defaultValue: 'Billing' })}
-      </h3>
       <Flex align="center" justify="between">
         <span class={cm.textSize('sm')}>
           {t('settings.plan', undefined, { defaultValue: 'Plan: ' })}
-          <strong>{livePlan() ?? plan()}</strong>
+          <strong>{activePlan()}</strong>
         </span>
         {props.upgradeTo ? (
           <Button variant="outline" size="sm" onClick={() => navigate(props.upgradeTo)}>
@@ -81,6 +86,6 @@ export function BillingSection(props: BillingSectionProps): JSX.Element {
         ) : null}
       </Flex>
       {props.children}
-    </section>
+    </SettingsSection>
   )
 }

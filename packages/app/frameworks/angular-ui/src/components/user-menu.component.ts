@@ -72,6 +72,12 @@ export interface UserMenuProps {
   onOpenChange?: (open: boolean) => void
   /** Which side the panel opens from (default `right`). */
   side?: 'left' | 'right'
+  /**
+   * Heading displayed in the drawer's top bar beside the close button.
+   * Defaults to localized `"Settings"` so the close button sits in its own
+   * non-overlapping header row above the scrollable panel sections.
+   */
+  title?: string
 }
 
 /**
@@ -100,6 +106,7 @@ export interface UserMenuProps {
     'open',
     'defaultOpen',
     'side',
+    'title',
   ],
   outputs: ['openChange'],
   template: `<button
@@ -121,8 +128,8 @@ export interface UserMenuProps {
     ><mol-modal
       [open]="isOpen()"
       (close)="setOpen(false)"
+      [title]="drawerTitle()"
       [className]="drawerClasses()"
-      [attr.aria-label]="panelLabel()"
       ><mol-panel-close-provider [close]="closePanel"
         ><ng-content></ng-content></mol-panel-close-provider
     ></mol-modal>`,
@@ -150,6 +157,8 @@ export class UserMenu implements OnInit {
   defaultOpen?: UserMenuProps['defaultOpen'] = false
   /** Which side the panel opens from (default `right`). */
   side?: UserMenuProps['side'] = 'right'
+  /** Heading displayed in the drawer's top bar beside the close button. */
+  title?: UserMenuProps['title']
 
   /** Fires whenever the user opens or dismisses the drawer (React's `onOpenChange`). */
   @Output() readonly openChange = new EventEmitter<boolean>()
@@ -241,11 +250,11 @@ export class UserMenu implements OnInit {
   }
 
   /**
-   * The drawer panel's accessible label.
-   * @returns The label text.
+   * The drawer heading shown beside the close button.
+   * @returns The localized drawer title.
    */
-  panelLabel(): string {
-    return this.i18n.t('userMenu.panelLabel', {}, { defaultValue: 'Account menu' })
+  drawerTitle(): string {
+    return this.title ?? this.i18n.t('nav.settings', {}, { defaultValue: 'Settings' })
   }
 
   /**

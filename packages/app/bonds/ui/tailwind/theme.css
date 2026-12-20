@@ -642,3 +642,88 @@
     display: none;
   }
 }
+
+/* Form fields inside elevated surfaces (modals, drawers, cards) contrast subtly
+   against bg-surface instead of sharing their parent container's background. */
+.bg-surface {
+  --color-input-background: color-mix(in srgb, var(--color-foreground) 4.5%, var(--color-surface));
+}
+
+[data-mol-mode='dark'] .bg-surface {
+  --color-input-background: color-mix(in srgb, var(--color-foreground) 6%, var(--color-surface));
+}
+
+/* Theme Quill rich-text editors (.ql-snow / .ql-editor) with semantic tokens
+   so placeholders, links, quotes, code blocks, tables, and tooltips stay
+   readable in both light and dark themes (quill.snow.css hardcodes light colors). */
+.ql-container.ql-snow {
+  color: var(--color-foreground);
+  border-color: var(--color-border);
+}
+
+.ql-editor.ql-blank::before {
+  color: var(--color-foreground-tertiary);
+}
+
+.ql-snow a {
+  color: var(--color-primary-text, var(--color-primary));
+}
+
+.ql-snow .ql-editor blockquote {
+  border-left-color: var(--color-border-secondary);
+  color: var(--color-foreground-secondary);
+}
+
+.ql-snow .ql-editor code {
+  background-color: var(--color-surface-secondary);
+  color: var(--color-foreground);
+}
+
+.ql-snow .ql-editor .ql-code-block-container {
+  background-color: var(--color-background-secondary);
+  color: var(--color-foreground);
+  border: 1px solid var(--color-border);
+}
+
+.ql-editor td {
+  border-color: var(--color-border-secondary);
+}
+
+.ql-editor li[data-list='checked'] > .ql-ui,
+.ql-editor li[data-list='unchecked'] > .ql-ui {
+  color: var(--color-foreground-secondary);
+}
+
+.ql-snow .ql-tooltip {
+  background-color: var(--color-surface);
+  border-color: var(--color-border);
+  box-shadow: 0 4px 12px var(--color-shadow, rgba(0, 0, 0, 0.25));
+  color: var(--color-foreground);
+}
+
+.ql-snow .ql-tooltip input[type='text'] {
+  background-color: var(--color-input-background);
+  border-color: var(--color-border);
+  color: var(--color-foreground);
+}
+
+/* Restore pointer cursor on interactive controls (Tailwind v4 Preflight resets
+   button cursor to default). Kept in @layer base so explicit cursor-* utilities
+   (such as disabled cursor-not-allowed) still override cleanly. */
+@layer base {
+  a[href],
+  button:not(:disabled),
+  select:not(:disabled),
+  summary,
+  [role='button']:not([aria-disabled='true']),
+  [role='tab']:not([aria-disabled='true']),
+  [role='menuitem']:not([aria-disabled='true']),
+  [role='option']:not([aria-disabled='true']),
+  input[type='checkbox']:not(:disabled),
+  input[type='radio']:not(:disabled),
+  input[type='submit']:not(:disabled),
+  input[type='reset']:not(:disabled),
+  input[type='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}

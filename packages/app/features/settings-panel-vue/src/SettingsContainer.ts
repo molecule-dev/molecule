@@ -63,7 +63,7 @@ export const SettingsContainer = defineComponent({
     return (): VNodeChild =>
       h(
         'div',
-        { class: cm.cn(cm.sp('p', 6), cm.stack(6), props.className) },
+        { class: cm.cn(cm.sp('p', 6), cm.stack(4), props.className) },
         slots.default ? slots.default() : toChildArray(props.children),
       )
   },

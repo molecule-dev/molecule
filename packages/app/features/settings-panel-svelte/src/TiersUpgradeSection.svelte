@@ -21,6 +21,7 @@
   import { openUrl } from '@molecule/app-utilities'
 
   import { TiersUpgradeContext } from './context.js'
+  import SettingsSection from './SettingsSection.svelte'
   import type { Tier, TierFeature, TierPrice, TiersUpgradeSectionProps } from './types.js'
 
   const {
@@ -39,6 +40,12 @@
     successFeedbackMs = 2500,
     children,
     className,
+    variant,
+    collapsible,
+    defaultOpen,
+    open,
+    onOpenChange,
+    summary,
   }: TiersUpgradeSectionProps = $props()
 
   const cm = $derived(getClassMap())
@@ -301,11 +308,19 @@
   })
 </script>
 
-<section class={cm.cn(className) || undefined} aria-labelledby={headingId} data-mol-id={dataMolId}>
-  <h3 id={headingId} class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
-    {t('settings.billing', undefined, { defaultValue: 'Billing' })}
-  </h3>
-
+<SettingsSection
+  title={t('settings.billing', undefined, { defaultValue: 'Billing' })}
+  {headingId}
+  {className}
+  {dataMolId}
+  {variant}
+  {collapsible}
+  {defaultOpen}
+  {open}
+  {onOpenChange}
+  summary={summary ??
+    (plan ? `${t('settings.plan', undefined, { defaultValue: 'Plan: ' })}${plan}` : undefined)}
+>
   {#if layout === 'summary'}
     <div class={cm.stack(1)}>
       <Flex align="center" justify="between" gap="sm">
@@ -532,11 +547,19 @@
     </Alert>
   {/if}
   {#if typeof children === 'function'}
-    {@render children?.()}
+    {#if layout === 'custom'}
+      {@render children?.()}
+    {:else}
+      <div class={cm.sp('mt', 3)}>{@render children?.()}</div>
+    {/if}
   {:else if children !== undefined && children !== null}
-    {children}
+    {#if layout === 'custom'}
+      {children}
+    {:else}
+      <div class={cm.sp('mt', 3)}>{children}</div>
+    {/if}
   {/if}
-</section>
+</SettingsSection>
 
 {#if layout === 'summary' || layout === 'custom'}
   <Modal

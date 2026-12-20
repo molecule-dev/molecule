@@ -180,7 +180,7 @@ describe('settings section composition', () => {
     const cm = getClassMap()
     const panel = find('div[mol-settings-container]', host)
     expect(new Set(panel.classList)).toEqual(
-      new Set(cm.cn(cm.sp('p', 6), cm.stack(6), 'custom-panel').split(' ')),
+      new Set(cm.cn(cm.sp('p', 6), cm.stack(4), 'custom-panel').split(' ')),
     )
     for (const name of [
       'account',
@@ -194,10 +194,10 @@ describe('settings section composition', () => {
       'tiers',
     ]) {
       const child = find(`[data-child="${name}"]`, panel)
-      const root = child.parentElement
+      const root = child.closest('section')
       expect(root?.tagName).toBe('SECTION')
       expect(root?.classList.contains(`custom-${name}`)).toBe(true)
-      expect(root?.lastElementChild).toBe(child)
+      expect(root?.lastElementChild?.textContent).toBe(child.textContent)
     }
     const account = find('section[mol-settings-account]', panel)
     expect(account.querySelector('form [data-child]')).toBeNull()
@@ -216,7 +216,19 @@ describe('settings section composition', () => {
     `)
     const cm = getClassMap()
     const custom = find('section[data-mol-id="preferences"]', host)
-    expect(new Set(custom.classList)).toEqual(new Set(cm.cn('custom-section').split(' ')))
+    expect(new Set(custom.classList)).toEqual(
+      new Set(
+        cm
+          .cn(
+            cm.borderWidth(1),
+            cm.borderColor('border'),
+            cm.cornerRadius('xl'),
+            cm.sp('p', 4),
+            'custom-section',
+          )
+          .split(' '),
+      ),
+    )
     expect(custom.classList.contains(cm.sp('mb', 4))).toBe(false)
     expect(custom.getAttribute('aria-labelledby')).toBe('preferences-heading')
     expect(custom.querySelector('h3')?.getAttribute('id')).toBe('preferences-heading')

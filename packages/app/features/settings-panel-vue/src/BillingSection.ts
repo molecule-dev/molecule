@@ -7,11 +7,22 @@
  * @module
  */
 
-import { defineComponent, h, onMounted, onUnmounted, type Ref, ref, type VNodeChild } from 'vue'
+import {
+  defineComponent,
+  h,
+  onMounted,
+  onUnmounted,
+  type PropType,
+  type Ref,
+  ref,
+  type VNodeChild,
+} from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
 import { Button, Flex } from '@molecule/app-ui-vue'
 import { toChildArray, useHttpClient, useRouter, useTranslation } from '@molecule/app-vue'
+
+import { SettingsSection } from './SettingsSection.js'
 
 /**
  * Billing section — current plan + Upgrade button.
@@ -46,6 +57,12 @@ export const BillingSection = defineComponent({
       type: String,
       required: true,
     },
+    variant: { type: String as PropType<'card' | 'plain'>, default: undefined },
+    collapsible: { type: Boolean, default: undefined },
+    defaultOpen: { type: Boolean, default: undefined },
+    open: { type: Boolean, default: undefined },
+    onOpenChange: Function as PropType<(open: boolean) => void>,
+    summary: String,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -76,40 +93,47 @@ export const BillingSection = defineComponent({
       cancelled = true
     })
 
-    return (): VNodeChild =>
-      h(
-        'section',
+    return (): VNodeChild => {
+      const activePlan =
+        livePlan.value ??
+        props.plan ??
+        t('settings.billing.freePlan', undefined, { defaultValue: 'Free' })
+      return h(
+        SettingsSection,
         {
-          class: props.className ? cm.cn(props.className) : undefined,
-          'data-mol-id': props.dataMolId,
+          title: t('settings.billing', undefined, { defaultValue: 'Billing' }),
+          className: props.className,
+          dataMolId: props.dataMolId,
+          variant: props.variant,
+          collapsible: props.collapsible,
+          defaultOpen: props.defaultOpen,
+          open: props.open,
+          onOpenChange: props.onOpenChange,
+          summary: props.summary ?? activePlan,
         },
-        [
-          h('h3', { class: cm.cn(cm.sectionHeading, cm.sp('mb', 3)) }, [
-            t('settings.billing', undefined, { defaultValue: 'Billing' }),
-          ]),
-          h(Flex, { align: 'center', justify: 'between' }, () => [
-            h('span', { class: cm.textSize('sm') }, [
-              t('settings.plan', undefined, { defaultValue: 'Plan: ' }),
-              h('strong', [
-                livePlan.value ??
-                  props.plan ??
-                  t('settings.billing.freePlan', undefined, { defaultValue: 'Free' }),
+        {
+          default: () => [
+            h(Flex, { align: 'center', justify: 'between' }, () => [
+              h('span', { class: cm.textSize('sm') }, [
+                t('settings.plan', undefined, { defaultValue: 'Plan: ' }),
+                h('strong', [activePlan]),
               ]),
+              props.upgradeTo
+                ? h(
+                    Button,
+                    {
+                      variant: 'outline',
+                      size: 'sm',
+                      onClick: () => router.navigate(props.upgradeTo),
+                    },
+                    () => [t('settings.upgrade', undefined, { defaultValue: 'Upgrade' })],
+                  )
+                : null,
             ]),
-            props.upgradeTo
-              ? h(
-                  Button,
-                  {
-                    variant: 'outline',
-                    size: 'sm',
-                    onClick: () => router.navigate(props.upgradeTo),
-                  },
-                  () => [t('settings.upgrade', undefined, { defaultValue: 'Upgrade' })],
-                )
-              : null,
-          ]),
-          ...toChildArray(slots.default ? slots.default() : props.children),
-        ],
+            ...toChildArray(slots.default ? slots.default() : props.children),
+          ],
+        },
       )
+    }
   },
 })

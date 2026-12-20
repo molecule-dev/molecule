@@ -147,7 +147,7 @@ describe('settings panel composition', () => {
     )
     const cm = getClassMap()
     expect(host.firstElementChild?.className).toBe(
-      cm.cn(cm.sp('p', 6), cm.stack(6), 'custom-container'),
+      cm.cn(cm.sp('p', 6), cm.stack(4), 'custom-container'),
     )
     for (const name of [
       'account',
@@ -188,7 +188,15 @@ describe('settings panel composition', () => {
     expect(section.getAttribute('aria-labelledby')).toBe('reading-heading')
     expect(section.classList.contains('reading-preferences')).toBe(true)
     expect(section.classList.contains(cm.sp('mb', 4))).toBe(false)
-    expect(section.className).toBe('reading-preferences')
+    expect(section.className).toBe(
+      cm.cn(
+        cm.borderWidth(1),
+        cm.borderColor('border'),
+        cm.cornerRadius('xl'),
+        cm.sp('p', 4),
+        'reading-preferences',
+      ),
+    )
     expect(
       Array.from(section.children, (element) => [element.tagName, element.textContent]),
     ).toEqual([

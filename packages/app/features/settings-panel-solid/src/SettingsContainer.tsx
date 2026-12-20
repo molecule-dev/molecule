@@ -41,7 +41,7 @@ export function SettingsContainer(props: SettingsContainerProps): JSX.Element {
   }
   return (
     <SettingsPanelContext.Provider value={value}>
-      <div class={cm.cn(cm.sp('p', 6), cm.stack(6), props.className)}>{props.children}</div>
+      <div class={cm.cn(cm.sp('p', 6), cm.stack(4), props.className)}>{props.children}</div>
     </SettingsPanelContext.Provider>
   )
 }

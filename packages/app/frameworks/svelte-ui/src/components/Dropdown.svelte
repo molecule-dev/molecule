@@ -20,7 +20,7 @@
   import { type Attachment, createAttachmentKey } from 'svelte/attachments'
 
   import {
-    measureDropdownPosition,
+    measureOverlayPosition,
     OverlayLayer,
     readOverlayAnchorWidth,
   } from '@molecule/app-overlay-dom'
@@ -43,6 +43,7 @@
     onOpenChange,
     align = 'start',
     width,
+    offset = 4,
     className,
     style,
     testId,
@@ -110,7 +111,14 @@
     const t = triggerEl
     const m = ref
     if (t && m) {
-      position = measureDropdownPosition(t, m, placement, align)
+      const { top, left } = measureOverlayPosition(t, m, {
+        placement,
+        align,
+        offset,
+        padding: 0,
+        collision: 'none',
+      })
+      position = { top, left }
       positionedSurface = m
     }
   }
@@ -170,6 +178,7 @@
     if (!ref || !triggerEl) return
     void placement
     void align
+    void offset
     updatePosition()
   })
 

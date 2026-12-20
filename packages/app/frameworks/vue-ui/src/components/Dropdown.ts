@@ -26,7 +26,7 @@ import {
 
 import {
   domElement,
-  measureDropdownPosition,
+  measureOverlayPosition,
   OverlayLayer,
   readOverlayAnchorWidth,
 } from '@molecule/app-overlay-dom'
@@ -220,6 +220,10 @@ export const Dropdown = defineComponent({
       type: [String, Number] as PropType<DropdownProps['width']>,
       default: undefined,
     },
+    offset: {
+      type: Number,
+      default: 4,
+    },
     className: String,
     style: [String, Object] as PropType<DropdownProps['style']>,
     testId: String,
@@ -266,10 +270,14 @@ export const Dropdown = defineComponent({
       const trigger = triggerRef.value
       const menu = menuRef.value
       if (trigger && menu) {
-        position.value = {
-          ...measureDropdownPosition(trigger, menu, props.placement, props.align),
-          surface: menu,
-        }
+        const { top, left } = measureOverlayPosition(trigger, menu, {
+          placement: props.placement,
+          align: props.align,
+          offset: props.offset,
+          padding: 0,
+          collision: 'none',
+        })
+        position.value = { top, left, surface: menu }
       }
     }
 
@@ -370,9 +378,10 @@ export const Dropdown = defineComponent({
       }
       if (!triggerRef.value || !menuRef.value) return
       // Reposition synchronously after mount (before paint) and whenever
-      // placement or alignment changes while open.
+      // placement, alignment, or offset changes while open.
       void props.placement
       void props.align
+      void props.offset
       updatePosition()
     })
     onBeforeUnmount(() => layer.release())

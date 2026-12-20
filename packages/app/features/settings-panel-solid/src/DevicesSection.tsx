@@ -7,11 +7,12 @@
 import { createEffect, createMemo, createSignal, For, type JSX, onCleanup, Show } from 'solid-js'
 
 import { type HttpClient, serverErrorMessage } from '@molecule/app-http'
-import { useHttpClient, useTranslation } from '@molecule/app-solid'
+import { PresentWhileNode, useHttpClient, useTranslation } from '@molecule/app-solid'
 import { getClassMap, molIdProps } from '@molecule/app-ui'
 import { Alert, Button, Flex, Icon, Input, Modal, Spinner } from '@molecule/app-ui-solid'
 
-import type { Device } from './types.js'
+import { SettingsSectionFrame } from './sectionFrame.jsx'
+import type { Device, SettingsSectionCollapsibleProps } from './types.js'
 
 /**
  * Reads the current device list, or `null` when the endpoint is unavailable.
@@ -35,7 +36,7 @@ async function fetchDevices(http: HttpClient): Promise<Device[] | null> {
 }
 
 /** Props for {@link DevicesSection}. */
-export interface DevicesSectionProps {
+export interface DevicesSectionProps extends SettingsSectionCollapsibleProps {
   /** Content to render after the device list. */
   children?: JSX.Element
   /** Additional classes on the section root. */
@@ -216,6 +217,9 @@ export function DevicesSection(props: DevicesSectionProps = {}): JSX.Element {
     }
   }
 
+  const buttonNoWrap = cm.cn(cm.shrink0, cm.whiteSpace('nowrap'))
+  const stackedActions = (): boolean => renameEnabled() && !props.renderRowIcon
+
   const trailing = (device: Device): JSX.Element => {
     if (props.renderRowIcon) return props.renderRowIcon(device)
     const displayName = device.name || device.platform
@@ -228,10 +232,11 @@ export function DevicesSection(props: DevicesSectionProps = {}): JSX.Element {
     }
     if (confirmingId() === device.id) {
       return (
-        <Flex align="center" gap="sm">
+        <Flex align="center" gap="sm" wrap="wrap">
           <Button
             variant="ghost"
             size="sm"
+            className={buttonNoWrap}
             disabled={revokingId() === device.id}
             onClick={() => setConfirmingId(null)}
           >
@@ -240,6 +245,7 @@ export function DevicesSection(props: DevicesSectionProps = {}): JSX.Element {
           <Button
             color="error"
             size="sm"
+            className={buttonNoWrap}
             loading={revokingId() === device.id}
             aria-label={t(
               'settings.confirmRevokeDeviceNamed',
@@ -256,10 +262,11 @@ export function DevicesSection(props: DevicesSectionProps = {}): JSX.Element {
     }
     if (renameEnabled()) {
       return (
-        <Flex align="center" gap="sm">
+        <Flex align="center" gap="sm" wrap="wrap">
           <Button
             variant="ghost"
             size="sm"
+            className={buttonNoWrap}
             aria-label={t(
               'settings.renameDeviceNamed',
               { name: displayName },
@@ -274,6 +281,7 @@ export function DevicesSection(props: DevicesSectionProps = {}): JSX.Element {
             <Button
               variant="ghost"
               size="sm"
+              className={buttonNoWrap}
               aria-label={t(
                 'settings.revokeDeviceNamed',
                 { name: displayName },
@@ -293,6 +301,7 @@ export function DevicesSection(props: DevicesSectionProps = {}): JSX.Element {
       <Button
         variant="ghost"
         size="sm"
+        className={buttonNoWrap}
         aria-label={t(
           'settings.revokeDeviceNamed',
           { name: displayName },
@@ -306,32 +315,47 @@ export function DevicesSection(props: DevicesSectionProps = {}): JSX.Element {
     )
   }
 
+  const countLabel = (): string =>
+    listedDevices().length === 1
+      ? t('settings.deviceCountOne', undefined, { defaultValue: '1 device' })
+      : t(
+          'settings.deviceCount',
+          { count: listedDevices().length },
+          { defaultValue: '{{count}} devices' },
+        )
+  const autoSummary = (): string | undefined =>
+    props.summary ?? (loading() ? undefined : countLabel())
+  const showHeaderCount = (): boolean =>
+    Boolean(props.showCount) && !loading() && !props.collapsible
+  const headerAddon = (): JSX.Element =>
+    showHeaderCount() || loading() ? (
+      <>
+        <Show when={showHeaderCount()}>
+          <span class={cm.cn(cm.textSize('xs'), cm.textSubtle)} {...molIdProps('device-count')}>
+            {countLabel()}
+          </span>
+        </Show>
+        <Show when={loading()}>
+          <Spinner size="xs" />
+        </Show>
+      </>
+    ) : undefined
+
   return (
     <>
-      <section
-        class={props.className ? cm.cn(props.className) : undefined}
-        aria-labelledby={props.headingId}
-        data-mol-id={props.dataMolId}
+      <SettingsSectionFrame
+        title={t('settings.devices', undefined, { defaultValue: 'Devices' })}
+        headingId={props.headingId}
+        headerAddon={headerAddon()}
+        className={props.className}
+        dataMolId={props.dataMolId}
+        variant={props.variant}
+        collapsible={props.collapsible}
+        defaultOpen={props.defaultOpen}
+        open={props.open}
+        onOpenChange={props.onOpenChange}
+        summary={autoSummary()}
       >
-        <Flex align="center" gap="sm" className={cm.sp('mb', 3)}>
-          <h3 id={props.headingId} class={cm.sectionHeading}>
-            {t('settings.devices', undefined, { defaultValue: 'Devices' })}
-          </h3>
-          <Show when={props.showCount && !loading()}>
-            <span class={cm.cn(cm.textSize('xs'), cm.textSubtle)} {...molIdProps('device-count')}>
-              {listedDevices().length === 1
-                ? t('settings.deviceCountOne', undefined, { defaultValue: '1 device' })
-                : t(
-                    'settings.deviceCount',
-                    { count: listedDevices().length },
-                    { defaultValue: '{{count}} devices' },
-                  )}
-            </span>
-          </Show>
-          <Show when={loading()}>
-            <Spinner size="xs" />
-          </Show>
-        </Flex>
         <Show
           when={listedDevices().length > 0}
           fallback={
@@ -342,39 +366,64 @@ export function DevicesSection(props: DevicesSectionProps = {}): JSX.Element {
             </Show>
           }
         >
-          <ul class={cm.stack(2)}>
+          <ul class={cm.stack(3)}>
             <For each={listedDevices()}>
               {(device) => (
                 <li data-mol-id="device" data-device-id={device.id}>
-                  <Flex
-                    align="center"
-                    justify="between"
-                    className={cm.cn(cm.textSize('sm'), cm.sp('py', 1))}
+                  <Show
+                    when={stackedActions()}
+                    fallback={
+                      <Flex
+                        align="center"
+                        justify="between"
+                        gap="sm"
+                        className={cm.cn(cm.textSize('sm'), cm.sp('py', 1))}
+                      >
+                        <span class={cm.minW(0)}>
+                          {device.name || device.platform}
+                          <Show when={device.isCurrent}>
+                            <span class={cm.cn(cm.textSize('xs'), cm.textSubtle, cm.sp('ml', 2))}>
+                              {t('settings.thisDevice', undefined, { defaultValue: 'This Device' })}
+                            </span>
+                          </Show>
+                          <Show when={props.showLastSeen && device.lastSeen}>
+                            <span
+                              class={cm.cn(cm.display('block'), cm.textSize('xs'), cm.textMuted)}
+                            >
+                              {device.lastSeen}
+                            </span>
+                          </Show>
+                        </span>
+                        {trailing(device)}
+                      </Flex>
+                    }
                   >
-                    <span>
-                      {device.name || device.platform}
-                      <Show when={device.isCurrent}>
-                        <span class={cm.cn(cm.textSize('xs'), cm.textSubtle, cm.sp('ml', 2))}>
-                          {t('settings.thisDevice', undefined, { defaultValue: 'This Device' })}
-                        </span>
-                      </Show>
-                      <Show when={props.showLastSeen && device.lastSeen}>
-                        <span class={cm.cn(cm.display('block'), cm.textSize('xs'), cm.textMuted)}>
-                          {device.lastSeen}
-                        </span>
-                      </Show>
-                    </span>
-                    {trailing(device)}
-                  </Flex>
+                    <div class={cm.cn(cm.stack(2), cm.textSize('sm'), cm.sp('py', 1))}>
+                      <span class={cm.minW(0)}>
+                        {device.name || device.platform}
+                        <Show when={device.isCurrent}>
+                          <span class={cm.cn(cm.textSize('xs'), cm.textSubtle, cm.sp('ml', 2))}>
+                            {t('settings.thisDevice', undefined, { defaultValue: 'This Device' })}
+                          </span>
+                        </Show>
+                        <Show when={props.showLastSeen && device.lastSeen}>
+                          <span class={cm.cn(cm.display('block'), cm.textSize('xs'), cm.textMuted)}>
+                            {device.lastSeen}
+                          </span>
+                        </Show>
+                      </span>
+                      {trailing(device)}
+                    </div>
+                  </Show>
                   <Show when={confirmingId() === device.id}>
-                    <p class={cm.cn(cm.textSize('xs'), cm.textMuted, cm.sp('mt', 1))}>
+                    <p class={cm.cn(cm.textSize('xs'), cm.textMuted, cm.sp('mt', 2))}>
                       {t('settings.revokeDeviceWarning', undefined, {
                         defaultValue: "This device's access will be revoked shortly. Sign it out?",
                       })}
                     </p>
                   </Show>
                   <Show when={revokeErrors()[device.id]}>
-                    <p role="alert" class={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))}>
+                    <p role="alert" class={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 2))}>
                       {revokeErrors()[device.id]}
                     </p>
                   </Show>
@@ -383,8 +432,10 @@ export function DevicesSection(props: DevicesSectionProps = {}): JSX.Element {
             </For>
           </ul>
         </Show>
-        {props.children}
-      </section>
+        <PresentWhileNode node={props.children}>
+          {(content) => <div class={cm.sp('mt', 3)}>{content()}</div>}
+        </PresentWhileNode>
+      </SettingsSectionFrame>
 
       <Show when={renameEnabled()}>
         <Modal

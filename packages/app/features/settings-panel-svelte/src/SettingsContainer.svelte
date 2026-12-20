@@ -22,7 +22,7 @@
   setContext(SettingsPanelContext, { onClose: () => onClose() })
 </script>
 
-<div class={cm.cn(cm.sp('p', 6), cm.stack(6), className)}>
+<div class={cm.cn(cm.sp('p', 6), cm.stack(4), className)}>
   {#if typeof children === 'function'}
     {@render children?.()}
   {:else if children !== undefined && children !== null}

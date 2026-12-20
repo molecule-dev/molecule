@@ -9,18 +9,42 @@
   import { getClassMap } from '@molecule/app-ui'
   import { Flex, Switch } from '@molecule/app-ui-svelte'
 
+  import SettingsSection from './SettingsSection.svelte'
   import type { AppearanceSectionProps } from './types.js'
 
-  const { dataMolId, children, className }: AppearanceSectionProps = $props()
+  const {
+    dataMolId,
+    children,
+    className,
+    variant,
+    collapsible,
+    defaultOpen,
+    open,
+    onOpenChange,
+    summary,
+  }: AppearanceSectionProps = $props()
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
   const { mode, toggleTheme } = useTheme()
+  const autoSummary = $derived(
+    summary ??
+      ($mode === 'dark'
+        ? t('settings.darkMode', undefined, { defaultValue: 'Dark mode' })
+        : t('status.off', undefined, { defaultValue: 'Off' })),
+  )
 </script>
 
-<section class={cm.cn(className) || undefined} data-mol-id={dataMolId}>
-  <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
-    {t('settings.appearance', undefined, { defaultValue: 'Appearance' })}
-  </h3>
+<SettingsSection
+  title={t('settings.appearance', undefined, { defaultValue: 'Appearance' })}
+  {className}
+  {dataMolId}
+  {variant}
+  {collapsible}
+  {defaultOpen}
+  {open}
+  {onOpenChange}
+  summary={autoSummary}
+>
   <Flex align="center" justify="between">
     <span class={cm.textSize('sm')}>
       {t('settings.darkMode', undefined, { defaultValue: 'Dark mode' })}
@@ -38,4 +62,4 @@
   {:else if children !== undefined && children !== null}
     {children}
   {/if}
-</section>
+</SettingsSection>

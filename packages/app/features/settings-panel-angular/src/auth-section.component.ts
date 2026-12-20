@@ -9,10 +9,12 @@ import {
   computed,
   DestroyRef,
   ElementRef,
+  EventEmitter,
   inject,
   // The UI kit's text field is `Input` here, so the decorator takes another name.
   Input as InputProperty,
   type OnInit,
+  Output,
   signal,
 } from '@angular/core'
 import { DomSanitizer, type SafeUrl } from '@angular/platform-browser'
@@ -34,6 +36,7 @@ import { getClassMap } from '@molecule/app-ui'
 import { Alert, Button, Checkbox, Flex, Input, Modal } from '@molecule/app-ui-angular'
 
 import { buildQrSvgDataUrl, isOtpAuthUrl } from './qr.js'
+import { SettingsSection } from './settings-section.component.js'
 import type {
   AuthSectionProps,
   ChangePasswordInput,
@@ -99,10 +102,16 @@ function triggerTextDownload(filename: string, content: string): void {
   selector: 'mol-auth-section',
   standalone: true,
   hostDirectives: [MolPlacement],
-  imports: [Alert, Button, Checkbox, Flex, Input, Modal],
+  imports: [Alert, Button, Checkbox, Flex, Input, Modal, SettingsSection],
   inputs: [
     'className',
     'dataMolId',
+    'variant',
+    'collapsible',
+    'defaultOpen',
+    'open',
+    'onOpenChange',
+    'summary',
     'twoFactorEnabled',
     'requirePasswordForTwoFactor',
     'requirePasswordForTwoFactorEnable',
@@ -123,11 +132,20 @@ function triggerTextDownload(filename: string, content: string): void {
     'onTwoFactorEnabled',
     'onTwoFactorRegenerated',
   ],
+  outputs: ['openChange'],
   // prettier-ignore
-  template: `@if (showSection()) {<section [class]="cm.cn(className)" [attr.data-mol-id]="dataMolId ?? null">
-      <h3 [class]="cm.cn(cm.sectionHeading, cm.sp('mb', 3))">
-        {{ t('settings.authentication', undefined, { defaultValue: 'Authentication' }) }}
-      </h3>
+  template: `@if (showSection()) {<section
+      mol-settings-section
+      [title]="t('settings.authentication', undefined, { defaultValue: 'Authentication' })"
+      [className]="className"
+      [dataMolId]="dataMolId"
+      [variant]="variant"
+      [collapsible]="collapsible"
+      [defaultOpen]="defaultOpen"
+      [open]="open"
+      [onOpenChange]="forwardOpenChange"
+      [summary]="autoSummary()"
+    >
       <div [class]="cm.stack(3)">
         <button
           mol-button
@@ -138,11 +156,16 @@ function triggerTextDownload(filename: string, content: string): void {
           {{ t('settings.changePassword', undefined, { defaultValue: 'Change password' }) }}
         </button>
         @if (showTwoFactor()) {
-        <div mol-flex [align]="'center'" [justify]="'between'">
-          <span [class]="cm.textSize('sm')">{{ t('settings.twoFactor', undefined, { defaultValue: 'Two-factor authentication' }) }}@if (isTwoFactorEnabled()) {<span [class]="cm.cn(cm.textSize('xs'), cm.textSubtle, cm.sp('ml', 2))">{{ t('settings.twoFactorOn', undefined, { defaultValue: 'On' }) }}</span>}</span>
-          @if (isTwoFactorEnabled()) {
-            @if (showRegenerateRecoveryCodes()) {
-              <div mol-flex [align]="'center'" [gap]="'xs'">
+        <div [class]="cm.stack(2)">
+          <div mol-flex [align]="'center'" [justify]="'between'" [gap]="'sm'">
+            <span [class]="cm.textSize('sm')">{{ t('settings.twoFactor', undefined, { defaultValue: 'Two-factor authentication' }) }}</span>
+            @if (isTwoFactorEnabled()) {
+              <span [class]="cm.cn(cm.textSize('xs'), cm.textSubtle, cm.shrink0)">{{ t('settings.twoFactorOn', undefined, { defaultValue: 'On' }) }}</span>
+            }
+          </div>
+          <div mol-flex [align]="'center'" [wrap]="'wrap'" [gap]="'sm'">
+            @if (isTwoFactorEnabled()) {
+              @if (showRegenerateRecoveryCodes()) {
                 <button
                   mol-button
                   [variant]="'outline'"
@@ -152,17 +175,7 @@ function triggerTextDownload(filename: string, content: string): void {
                 >
                   {{ t('settings.twoFactorRegenerate', undefined, { defaultValue: 'Regenerate' }) }}
                 </button>
-                <button
-                  mol-button
-                  [variant]="'outline'"
-                  [size]="'sm'"
-                  (click)="openDisableTf()"
-                  data-mol-id="two-factor-disable"
-                >
-                  {{ t('settings.twoFactorDisable', undefined, { defaultValue: 'Disable' }) }}
-                </button>
-              </div>
-            } @else {
+              }
               <button
                 mol-button
                 [variant]="'outline'"
@@ -172,18 +185,18 @@ function triggerTextDownload(filename: string, content: string): void {
               >
                 {{ t('settings.twoFactorDisable', undefined, { defaultValue: 'Disable' }) }}
               </button>
+            } @else {
+              <button
+                mol-button
+                [variant]="'outline'"
+                [size]="'sm'"
+                (click)="startEnable()"
+                data-mol-id="two-factor-enable"
+              >
+                {{ t('settings.twoFactorEnable', undefined, { defaultValue: 'Enable' }) }}
+              </button>
             }
-          } @else {
-            <button
-              mol-button
-              [variant]="'outline'"
-              [size]="'sm'"
-              (click)="startEnable()"
-              data-mol-id="two-factor-enable"
-            >
-              {{ t('settings.twoFactorEnable', undefined, { defaultValue: 'Enable' }) }}
-            </button>
-          }
+          </div>
         </div>
         }
       </div>
@@ -450,6 +463,38 @@ export class AuthSection implements OnInit, AuthSectionProps {
   className?: string
   /** Optional `data-mol-id` attribute applied to the root section element. */
   dataMolId?: string
+  /** Visual framing: bordered rounded card (`'card'`, default) or unboxed (`'plain'`). */
+  variant?: 'card' | 'plain'
+  /** Render the section heading as an expand/collapse toggle. Defaults to `false`. */
+  collapsible?: boolean
+  /** Initial expanded state when `collapsible` is `true` and uncontrolled. Defaults to `true`. */
+  defaultOpen?: boolean
+  /** Controlled expanded state when `collapsible` is `true`. */
+  open?: boolean
+  /** Called when the user toggles a collapsible section. */
+  onOpenChange?: (open: boolean) => void
+  /** Optional one-line muted state summary shown under the header while collapsed. */
+  summary?: string
+  /** Emits whenever the user toggles a collapsible section. */
+  @Output() readonly openChange = new EventEmitter<boolean>()
+
+  /** Forwards section toggle notifications to both callback input and Angular output. */
+  protected readonly forwardOpenChange = (next: boolean): void => {
+    this.onOpenChange?.(next)
+    this.openChange.emit(next)
+  }
+
+  /**
+   * Resolves the collapsed summary (explicit `summary` or two-factor on/off summary).
+   * @returns Summary string, or `undefined` when two-factor is hidden.
+   */
+  protected autoSummary(): string | undefined {
+    if (this.summary !== undefined) return this.summary
+    if (!this.showTwoFactor()) return undefined
+    return this.isTwoFactorEnabled()
+      ? this.t('settings.twoFactorOn', undefined, { defaultValue: 'On' })
+      : this.t('status.off', undefined, { defaultValue: 'Off' })
+  }
   /**
    * Require the current password alongside the authenticator code on enable or
    * disable. Defaults to false (so enable does not ask for the password twice

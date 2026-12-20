@@ -12,9 +12,10 @@
   import type { UserProfile } from '@molecule/app-auth'
   import { useAuthClient, useProfileForm, useTranslation } from '@molecule/app-svelte'
   import { getClassMap } from '@molecule/app-ui'
-  import { Flex, Input, Spinner } from '@molecule/app-ui-svelte'
+  import { Input, Spinner } from '@molecule/app-ui-svelte'
 
-  import type { AccountValues } from './types.js'
+  import SettingsSectionFrame from './SettingsSectionFrame.svelte'
+  import type { AccountValues, SettingsSectionCollapsibleProps } from './types.js'
 
   const {
     showName = true,
@@ -22,13 +23,19 @@
     dataMolId,
     children,
     className,
+    variant,
+    collapsible,
+    defaultOpen,
+    open,
+    onOpenChange,
+    summary,
   }: {
     showName?: boolean
     showEmail?: boolean
     dataMolId?: string
     children?: Snippet
     className?: string
-  } = $props()
+  } & SettingsSectionCollapsibleProps = $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
@@ -90,13 +97,20 @@
   {/if}
 {/snippet}
 
-<section class={cm.cn(className) || undefined} data-mol-id={dataMolId}>
-  <Flex align="center" gap="sm" className={cm.sp('mb', 3)}>
-    <h3 class={cm.sectionHeading}>
-      {t('settings.account', undefined, { defaultValue: 'Account' })}
-    </h3>
-    {#if $isSubmitting}<Spinner size="xs" />{/if}
-  </Flex>
+{#snippet submittingAddon()}<Spinner size="xs" />{/snippet}
+
+<SettingsSectionFrame
+  title={t('settings.account', undefined, { defaultValue: 'Account' })}
+  headerAddon={$isSubmitting ? submittingAddon : undefined}
+  {className}
+  {dataMolId}
+  {variant}
+  {collapsible}
+  {defaultOpen}
+  {open}
+  {onOpenChange}
+  {summary}
+>
   {#if showName || showEmail}
     <form onsubmit={profile.formProps.onSubmit} class={cm.stack(3)}>
       {#if showName}
@@ -150,4 +164,4 @@
   {:else if children !== undefined && children !== null}
     {children}
   {/if}
-</section>
+</SettingsSectionFrame>

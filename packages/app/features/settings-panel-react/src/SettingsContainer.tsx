@@ -36,7 +36,7 @@ export function SettingsContainer({
   const cm = getClassMap()
   return (
     <SettingsPanelContext.Provider value={value}>
-      <Box as="div" className={cm.cn(cm.sp('p', 6), cm.stack(6), className)}>
+      <Box as="div" className={cm.cn(cm.sp('p', 6), cm.stack(4), className)}>
         {children}
       </Box>
     </SettingsPanelContext.Provider>

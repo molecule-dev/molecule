@@ -26,6 +26,7 @@
   import { Flex, Switch } from '@molecule/app-ui-svelte'
 
   import type { NotificationsSectionProps } from './notifications-types.js'
+  import SettingsSection from './SettingsSection.svelte'
 
   /** Type guard for a structured {@link PushToggleResult} returned by custom toggle handlers. */
   function isPushResult(value: unknown): value is PushToggleResult {
@@ -52,6 +53,12 @@
     dataMolId,
     children,
     className,
+    variant,
+    collapsible,
+    defaultOpen,
+    open,
+    onOpenChange,
+    summary,
   }: NotificationsSectionProps = $props()
 
   const cm = $derived(getClassMap())
@@ -164,13 +171,26 @@
       busy = false
     }
   }
+  const autoSummary = $derived(
+    summary ??
+      (enabled
+        ? t('settings.twoFactorOn', undefined, { defaultValue: 'On' })
+        : t('status.off', undefined, { defaultValue: 'Off' })),
+  )
 </script>
 
 {#if visible}
-  <section class={cm.cn(className) || undefined} data-mol-id={dataMolId}>
-    <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
-      {t('settings.notifications', undefined, { defaultValue: 'Notifications' })}
-    </h3>
+  <SettingsSection
+    title={t('settings.notifications', undefined, { defaultValue: 'Notifications' })}
+    {className}
+    {dataMolId}
+    {variant}
+    {collapsible}
+    {defaultOpen}
+    {open}
+    {onOpenChange}
+    summary={autoSummary}
+  >
     <Flex align="center" justify="between">
       <span class={cm.textSize('sm')}>
         {t('settings.pushNotifications', undefined, { defaultValue: 'Push notifications' })}
@@ -188,7 +208,7 @@
     </Flex>
     {#if error}
       <p
-        class={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))}
+        class={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 3))}
         role="alert"
         data-mol-id="settings-push-error"
       >
@@ -196,9 +216,9 @@
       </p>
     {/if}
     {#if typeof children === 'function'}
-      {@render children?.()}
+      <div class={cm.sp('mt', 3)}>{@render children?.()}</div>
     {:else if children !== undefined && children !== null}
-      {children}
+      <div class={cm.sp('mt', 3)}>{children}</div>
     {/if}
-  </section>
+  </SettingsSection>
 {/if}

@@ -29,6 +29,7 @@
     defaultOpen = false,
     onOpenChange,
     side = 'right',
+    title,
   }: UserMenuProps = $props()
 
   const { t } = useTranslation()
@@ -69,8 +70,8 @@
 <Modal
   {open}
   onClose={() => setOpen(false)}
+  title={title ?? t('nav.settings', {}, { defaultValue: 'Settings' })}
   className={side === 'left' ? cm.cn(cm.drawer, cm.drawerLeft) : cm.drawer}
-  aria-label={t('userMenu.panelLabel', {}, { defaultValue: 'Account menu' })}
 >
   <PanelCloseProvider close={() => setOpen(false)}>{@render children?.()}</PanelCloseProvider>
 </Modal>

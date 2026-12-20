@@ -10,6 +10,7 @@ import { useTheme, useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 import { Flex, Switch } from '@molecule/app-ui-solid'
 
+import { SettingsSection } from './SettingsSection.jsx'
 import type { AppearanceSectionProps } from './types.js'
 
 /**
@@ -27,14 +28,24 @@ export function AppearanceSection(props: AppearanceSectionProps = {}): JSX.Eleme
   const { t } = useTranslation()
   const { mode, toggleTheme } = useTheme()
 
+  const autoSummary = (): string =>
+    props.summary ??
+    (mode() === 'dark'
+      ? t('settings.darkMode', undefined, { defaultValue: 'Dark mode' })
+      : t('status.off', undefined, { defaultValue: 'Off' }))
+
   return (
-    <section
-      class={props.className ? cm.cn(props.className) : undefined}
-      data-mol-id={props.dataMolId}
+    <SettingsSection
+      title={t('settings.appearance', undefined, { defaultValue: 'Appearance' })}
+      className={props.className}
+      dataMolId={props.dataMolId}
+      variant={props.variant}
+      collapsible={props.collapsible}
+      defaultOpen={props.defaultOpen}
+      open={props.open}
+      onOpenChange={props.onOpenChange}
+      summary={autoSummary()}
     >
-      <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
-        {t('settings.appearance', undefined, { defaultValue: 'Appearance' })}
-      </h3>
       <Flex align="center" justify="between">
         <span class={cm.textSize('sm')}>
           {t('settings.darkMode', undefined, { defaultValue: 'Dark mode' })}
@@ -48,6 +59,6 @@ export function AppearanceSection(props: AppearanceSectionProps = {}): JSX.Eleme
         />
       </Flex>
       {props.children}
-    </section>
+    </SettingsSection>
   )
 }

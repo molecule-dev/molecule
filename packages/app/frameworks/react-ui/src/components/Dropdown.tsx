@@ -176,346 +176,343 @@ function dropdownTransformOrigin(
  * returns focus to the trigger, and Tab closes the menu in sync with focus
  * leaving it (matching native menus, which do not trap Tab).
  */
-export const Dropdown: NamedExoticComponent<DropdownProps<string> & RefAttributes<ElementHandle>> =
-  forwardRef<ElementHandle, DropdownProps<string>>(
-    (
-      {
-        trigger,
-        items = [],
-        children,
-        onSelect,
-        placement = 'bottom-start',
-        open: controlledOpen,
-        onOpenChange,
-        align = 'start',
-        width,
-        className,
-        style,
-        testId,
-        automationId,
-        disabled,
-      },
-      ref,
-    ) => {
-      const [internalOpen, setInternalOpen] = useState(false)
-      const [activeIndex, setActiveIndex] = useState(-1)
-      // The actual interactive trigger node — either the cloned single-element
-      // trigger, or the fallback `role="button"` wrapper. Used for position
-      // measurement, outside-click detection, AND focus restoration.
-      const triggerRef = useRef<ElementHandle>(null)
-      const menuRef = useRef<ElementHandle>(null)
-      const [menuElement, setMenuElement] = useState<ElementHandle | null>(null)
-      const itemRefs = useRef<(ElementHandle | null)[]>([])
-      // Which end of the menu keyboard-driven opens should focus: ArrowDown
-      // (and Enter/Space/click) want the first item, ArrowUp wants the last.
-      // State, because the open transition below reads it while rendering.
-      const [pendingOpenFocus, setPendingOpenFocus] = useState<'first' | 'last'>('first')
-      const location = useLocation()
-      const menuId = useId()
-
-      const cm = getClassMap()
-      // A disabled dropdown never opens, whatever `open` says.
-      const isOpen = !disabled && (controlledOpen !== undefined ? controlledOpen : internalOpen)
-      // The forwarded ref names the menu, the element that carries className and style.
-      const setMenuRef = useMemo(() => mergeRefs(ref, menuRef, setMenuElement), [ref])
-
-      const setOpen = useCallback(
-        (open: boolean) => {
-          if (controlledOpen === undefined) {
-            setInternalOpen(open)
-          }
-          onOpenChange?.(open)
-        },
-        [controlledOpen, onOpenChange],
-      )
-
-      const handleTriggerClick = useCallback(() => {
-        if (disabled) return
-        if (!isOpen) setPendingOpenFocus('first')
-        setOpen(!isOpen)
-      }, [disabled, isOpen, setOpen])
-
-      const handleTriggerKeyDown = useCallback(
-        (e: KitKeyboardEvent) => {
-          if (disabled) return
-          switch (e.key) {
-            case 'Enter':
-            case ' ':
-              e.preventDefault()
-              setPendingOpenFocus('first')
-              setOpen(true)
-              break
-            case 'ArrowDown':
-              e.preventDefault()
-              setPendingOpenFocus('first')
-              setOpen(true)
-              break
-            case 'ArrowUp':
-              e.preventDefault()
-              setPendingOpenFocus('last')
-              setOpen(true)
-              break
-            default:
-              break
-          }
-        },
-        [disabled, setOpen],
-      )
-
-      const handleClose = useCallback(() => {
-        setOpen(false)
-      }, [setOpen])
-
-      // Closes AND returns focus to the trigger — used for every USER-DRIVEN
-      // close (Escape, item selection) so keyboard focus never gets dropped
-      // onto the (now-removed) menu. Outside-click and route-change closes
-      // deliberately do NOT refocus (the user's attention is already elsewhere).
-      const closeAndRefocusTrigger = useCallback(() => {
-        handleClose()
-        triggerRef.current?.focus()
-      }, [handleClose])
-
-      const layer = useOverlayLayer({
-        open: isOpen,
-        kind: 'popover',
-        surface: menuRef,
-        anchor: triggerRef,
-        dismissKey: true,
-        outside: { inside: [triggerRef, menuRef], phase: 'start' },
-        onDismiss: (reason) => {
-          if (reason === 'escape' || reason === 'back') closeAndRefocusTrigger()
-          else handleClose()
-        },
-      })
-
-      const sizeToTrigger = width === 'trigger'
-      const position = useAnchoredPosition({
-        layer,
-        open: isOpen,
-        anchor: triggerRef,
-        surface: menuElement,
-        placement,
-        align,
-        offset: 4,
-        padding: 0,
-        collision: 'none',
-        timing: 'layout',
-        matchAnchorWidth: sizeToTrigger,
-        listFallback: true,
-      })
-
-      const handleSelect = useCallback(
-        (value: string) => {
-          onSelect?.(value)
-        },
-        [onSelect],
-      )
-
-      // Moves the roving tab stop to the first (or last, for an ArrowUp-driven
-      // open) item whenever the menu opens, a menu mounted open included, and
-      // drops it when the menu closes. It is adjusted during render, React's
-      // pattern for state that follows a changed input, and only on the
-      // transition: a parent re-render that recreates the `items` array
-      // (extremely common: `items={[...]}` inline) does NOT move the stop back
-      // to the first item under a user who already arrow-keyed further in.
-      const [openSeen, setOpenSeen] = useState(false)
-      if (openSeen !== isOpen) {
-        setOpenSeen(isOpen)
-        if (isOpen) {
-          const focusable = focusableItemIndexes(items)
-          setPendingOpenFocus('first')
-          if (focusable.length > 0) {
-            setActiveIndex(
-              pendingOpenFocus === 'last' ? focusable[focusable.length - 1] : focusable[0],
-            )
-          }
-        } else {
-          setActiveIndex(-1)
-        }
-      }
-
-      // Sync focus to the roving tab stop once the presentation can receive it.
-      useEffect(() => {
-        if (!menuElement || activeIndex < 0 || !position.ready || position.fallback) return
-        itemRefs.current[activeIndex]?.focus()
-      }, [menuElement, activeIndex, position.ready, position.fallback])
-
-      // Close on route change — a dropdown left open over the next page
-      // blocks clicks underneath. React Router's `location` updates on
-      // both in-app navigation and browser back/forward (popstate). The
-      // uncontrolled menu closes in the render that sees the new route; the
-      // close is reported through `onOpenChange` after it commits, in both
-      // modes, and only for a real route change, so an owner that follows
-      // `onOpenChange` keeps a menu it opened (or mounted open) open.
-      // (`pathname` holds no `?` and `search` starts with one, so the key
-      // cannot collide.)
-      const locationKey = `${location.pathname}${location.search}`
-      const [closedForLocation, setClosedForLocation] = useState(locationKey)
-      if (closedForLocation !== locationKey) {
-        setClosedForLocation(locationKey)
-        setInternalOpen(false)
-      }
-      const reportedLocationRef = useRef(locationKey)
-      useEffect(() => {
-        if (reportedLocationRef.current === locationKey) return
-        reportedLocationRef.current = locationKey
-        onOpenChange?.(false)
-      }, [locationKey, onOpenChange])
-
-      const handleMenuKeyDown = useCallback(
-        (e: KitKeyboardEvent) => {
-          const focusable = focusableItemIndexes(items)
-          if (focusable.length === 0) return
-          const currentPos = focusable.indexOf(activeIndex)
-
-          switch (e.key) {
-            case 'ArrowDown': {
-              e.preventDefault()
-              setActiveIndex(focusable[(currentPos + 1 + focusable.length) % focusable.length])
-              break
-            }
-            case 'ArrowUp': {
-              e.preventDefault()
-              setActiveIndex(focusable[(currentPos - 1 + focusable.length) % focusable.length])
-              break
-            }
-            case 'Home':
-              e.preventDefault()
-              setActiveIndex(focusable[0])
-              break
-            case 'End':
-              e.preventDefault()
-              setActiveIndex(focusable[focusable.length - 1])
-              break
-            case 'Tab':
-              // APG: native menus do not trap Tab — it exits the menu. Don't
-              // preventDefault (the browser still moves focus natively);
-              // just close our state in sync with focus leaving.
-              handleClose()
-              break
-            default:
-              break
-          }
-        },
-        [items, activeIndex, handleClose],
-      )
-
-      // The menu width: the measured trigger width for 'trigger', never the raw
-      // string, which would be an invalid inline width.
-      const menuWidth = sizeToTrigger ? position.anchorWidth : width
-
-      const positioned = Boolean(position.fallback || position.ready)
-      const menu = isOpen && (
-        <Box
-          as="div"
-          ref={setMenuRef}
-          id={menuId}
-          role="menu"
-          // Focusable but never a Tab stop (the items carry the roving tab stop):
-          // a click on a separator or the menu's padding keeps focus in the menu,
-          // so the arrow keys still move between its items.
-          tabIndex={-1}
-          data-state={positioned ? 'open' : undefined}
-          className={cm.cn(cm.dropdownContent, className)}
-          webStyle={{
-            ...style,
-            position: position.fallback ? undefined : 'absolute',
-            top: position.fallback ? undefined : position.top,
-            left: position.fallback ? undefined : position.left,
-            width: position.fallback ? undefined : menuWidth,
-            zIndex: position.fallback ? undefined : 50,
-            transformOrigin: position.fallback
-              ? undefined
-              : dropdownTransformOrigin(placement, align),
-            visibility: positioned ? undefined : 'hidden',
-            pointerEvents: positioned ? undefined : 'none',
-          }}
-          data-testid={testId ? `${testId}-menu` : undefined}
-          data-mol-id={automationId ? `${automationId}-menu` : undefined}
-          onKeyDown={handleMenuKeyDown}
-        >
-          {items.map((item, index) => (
-            <DropdownMenuItem
-              key={item.separator ? `separator-${index}` : item.value}
-              item={item}
-              isActive={index === activeIndex}
-              onSelect={handleSelect}
-              onClose={closeAndRefocusTrigger}
-              registerRef={(node) => {
-                itemRefs.current[index] = node
-              }}
-            />
-          ))}
-          {children}
-        </Box>
-      )
-
-      // A single element (not a fragment) becomes the menu button itself; anything else is wrapped.
-      const cloneable =
-        React.isValidElement<CloneableTriggerProps>(trigger) && trigger.type !== React.Fragment
-          ? trigger
-          : null
-      const callerRef = childRef(cloneable)
-      const setTriggerNode = useMemo(() => mergeRefs(callerRef, triggerRef), [callerRef])
-
-      const renderedTrigger: React.ReactNode = cloneable ? (
-        React.cloneElement(cloneable, {
-          ref: setTriggerNode,
-          tabIndex: cloneable.props.tabIndex ?? 0,
-          'aria-haspopup': 'menu',
-          'aria-expanded': isOpen,
-          'aria-controls': isOpen ? menuId : undefined,
-          // Only a given id replaces the trigger's own; an absent one leaves it in place.
-          ...(testId === undefined ? {} : { 'data-testid': testId }),
-          ...(automationId === undefined ? {} : { 'data-mol-id': automationId }),
-          // A disabled dropdown disables its trigger (a Button or a native button then ignores clicks).
-          ...(disabled ? { disabled: true } : {}),
-          onClick: (e: KitMouseEvent) => {
-            cloneable.props.onClick?.(e)
-            handleTriggerClick()
-          },
-          onKeyDown: (e: KitKeyboardEvent) => {
-            cloneable.props.onKeyDown?.(e)
-            handleTriggerKeyDown(e)
-          },
-        })
-      ) : (
-        <Pressable
-          as="div"
-          ref={setTriggerNode}
-          role="button"
-          tabIndex={disabled ? -1 : 0}
-          aria-disabled={disabled || undefined}
-          aria-haspopup="menu"
-          aria-expanded={isOpen}
-          aria-controls={isOpen ? menuId : undefined}
-          onClick={handleTriggerClick}
-          onKeyDown={handleTriggerKeyDown}
-          className={cm.dropdownTrigger}
-          data-testid={testId}
-          data-mol-id={automationId}
-        >
-          {isReactNode(trigger) ? trigger : null}
-        </Pressable>
-      )
-
-      return (
-        <>
-          {renderedTrigger}
-          {menu && (
-            <OverlayPortal
-              layer={layer}
-              presentation="host"
-              server="omit"
-              anchorPosition={position}
-            >
-              {menu}
-            </OverlayPortal>
-          )}
-        </>
-      )
+export const Dropdown: NamedExoticComponent<
+  DropdownProps<string> & { offset?: number } & RefAttributes<ElementHandle>
+> = forwardRef<ElementHandle, DropdownProps<string> & { offset?: number }>(
+  (
+    {
+      trigger,
+      items = [],
+      children,
+      onSelect,
+      placement = 'bottom-start',
+      open: controlledOpen,
+      onOpenChange,
+      align = 'start',
+      width,
+      offset = 4,
+      className,
+      style,
+      testId,
+      automationId,
+      disabled,
     },
-  )
+    ref,
+  ) => {
+    const [internalOpen, setInternalOpen] = useState(false)
+    const [activeIndex, setActiveIndex] = useState(-1)
+    // The actual interactive trigger node — either the cloned single-element
+    // trigger, or the fallback `role="button"` wrapper. Used for position
+    // measurement, outside-click detection, AND focus restoration.
+    const triggerRef = useRef<ElementHandle>(null)
+    const menuRef = useRef<ElementHandle>(null)
+    const [menuElement, setMenuElement] = useState<ElementHandle | null>(null)
+    const itemRefs = useRef<(ElementHandle | null)[]>([])
+    // Which end of the menu keyboard-driven opens should focus: ArrowDown
+    // (and Enter/Space/click) want the first item, ArrowUp wants the last.
+    // State, because the open transition below reads it while rendering.
+    const [pendingOpenFocus, setPendingOpenFocus] = useState<'first' | 'last'>('first')
+    const location = useLocation()
+    const menuId = useId()
+
+    const cm = getClassMap()
+    // A disabled dropdown never opens, whatever `open` says.
+    const isOpen = !disabled && (controlledOpen !== undefined ? controlledOpen : internalOpen)
+    // The forwarded ref names the menu, the element that carries className and style.
+    const setMenuRef = useMemo(() => mergeRefs(ref, menuRef, setMenuElement), [ref])
+
+    const setOpen = useCallback(
+      (open: boolean) => {
+        if (controlledOpen === undefined) {
+          setInternalOpen(open)
+        }
+        onOpenChange?.(open)
+      },
+      [controlledOpen, onOpenChange],
+    )
+
+    const handleTriggerClick = useCallback(() => {
+      if (disabled) return
+      if (!isOpen) setPendingOpenFocus('first')
+      setOpen(!isOpen)
+    }, [disabled, isOpen, setOpen])
+
+    const handleTriggerKeyDown = useCallback(
+      (e: KitKeyboardEvent) => {
+        if (disabled) return
+        switch (e.key) {
+          case 'Enter':
+          case ' ':
+            e.preventDefault()
+            setPendingOpenFocus('first')
+            setOpen(true)
+            break
+          case 'ArrowDown':
+            e.preventDefault()
+            setPendingOpenFocus('first')
+            setOpen(true)
+            break
+          case 'ArrowUp':
+            e.preventDefault()
+            setPendingOpenFocus('last')
+            setOpen(true)
+            break
+          default:
+            break
+        }
+      },
+      [disabled, setOpen],
+    )
+
+    const handleClose = useCallback(() => {
+      setOpen(false)
+    }, [setOpen])
+
+    // Closes AND returns focus to the trigger — used for every USER-DRIVEN
+    // close (Escape, item selection) so keyboard focus never gets dropped
+    // onto the (now-removed) menu. Outside-click and route-change closes
+    // deliberately do NOT refocus (the user's attention is already elsewhere).
+    const closeAndRefocusTrigger = useCallback(() => {
+      handleClose()
+      triggerRef.current?.focus()
+    }, [handleClose])
+
+    const layer = useOverlayLayer({
+      open: isOpen,
+      kind: 'popover',
+      surface: menuRef,
+      anchor: triggerRef,
+      dismissKey: true,
+      outside: { inside: [triggerRef, menuRef], phase: 'start' },
+      onDismiss: (reason) => {
+        if (reason === 'escape' || reason === 'back') closeAndRefocusTrigger()
+        else handleClose()
+      },
+    })
+
+    const sizeToTrigger = width === 'trigger'
+    const position = useAnchoredPosition({
+      layer,
+      open: isOpen,
+      anchor: triggerRef,
+      surface: menuElement,
+      placement,
+      align,
+      offset,
+      padding: 0,
+      collision: 'none',
+      timing: 'layout',
+      matchAnchorWidth: sizeToTrigger,
+      listFallback: true,
+    })
+
+    const handleSelect = useCallback(
+      (value: string) => {
+        onSelect?.(value)
+      },
+      [onSelect],
+    )
+
+    // Moves the roving tab stop to the first (or last, for an ArrowUp-driven
+    // open) item whenever the menu opens, a menu mounted open included, and
+    // drops it when the menu closes. It is adjusted during render, React's
+    // pattern for state that follows a changed input, and only on the
+    // transition: a parent re-render that recreates the `items` array
+    // (extremely common: `items={[...]}` inline) does NOT move the stop back
+    // to the first item under a user who already arrow-keyed further in.
+    const [openSeen, setOpenSeen] = useState(false)
+    if (openSeen !== isOpen) {
+      setOpenSeen(isOpen)
+      if (isOpen) {
+        const focusable = focusableItemIndexes(items)
+        setPendingOpenFocus('first')
+        if (focusable.length > 0) {
+          setActiveIndex(
+            pendingOpenFocus === 'last' ? focusable[focusable.length - 1] : focusable[0],
+          )
+        }
+      } else {
+        setActiveIndex(-1)
+      }
+    }
+
+    // Sync focus to the roving tab stop once the presentation can receive it.
+    useEffect(() => {
+      if (!menuElement || activeIndex < 0 || !position.ready || position.fallback) return
+      itemRefs.current[activeIndex]?.focus()
+    }, [menuElement, activeIndex, position.ready, position.fallback])
+
+    // Close on route change — a dropdown left open over the next page
+    // blocks clicks underneath. React Router's `location` updates on
+    // both in-app navigation and browser back/forward (popstate). The
+    // uncontrolled menu closes in the render that sees the new route; the
+    // close is reported through `onOpenChange` after it commits, in both
+    // modes, and only for a real route change, so an owner that follows
+    // `onOpenChange` keeps a menu it opened (or mounted open) open.
+    // (`pathname` holds no `?` and `search` starts with one, so the key
+    // cannot collide.)
+    const locationKey = `${location.pathname}${location.search}`
+    const [closedForLocation, setClosedForLocation] = useState(locationKey)
+    if (closedForLocation !== locationKey) {
+      setClosedForLocation(locationKey)
+      setInternalOpen(false)
+    }
+    const reportedLocationRef = useRef(locationKey)
+    useEffect(() => {
+      if (reportedLocationRef.current === locationKey) return
+      reportedLocationRef.current = locationKey
+      onOpenChange?.(false)
+    }, [locationKey, onOpenChange])
+
+    const handleMenuKeyDown = useCallback(
+      (e: KitKeyboardEvent) => {
+        const focusable = focusableItemIndexes(items)
+        if (focusable.length === 0) return
+        const currentPos = focusable.indexOf(activeIndex)
+
+        switch (e.key) {
+          case 'ArrowDown': {
+            e.preventDefault()
+            setActiveIndex(focusable[(currentPos + 1 + focusable.length) % focusable.length])
+            break
+          }
+          case 'ArrowUp': {
+            e.preventDefault()
+            setActiveIndex(focusable[(currentPos - 1 + focusable.length) % focusable.length])
+            break
+          }
+          case 'Home':
+            e.preventDefault()
+            setActiveIndex(focusable[0])
+            break
+          case 'End':
+            e.preventDefault()
+            setActiveIndex(focusable[focusable.length - 1])
+            break
+          case 'Tab':
+            // APG: native menus do not trap Tab — it exits the menu. Don't
+            // preventDefault (the browser still moves focus natively);
+            // just close our state in sync with focus leaving.
+            handleClose()
+            break
+          default:
+            break
+        }
+      },
+      [items, activeIndex, handleClose],
+    )
+
+    // The menu width: the measured trigger width for 'trigger', never the raw
+    // string, which would be an invalid inline width.
+    const menuWidth = sizeToTrigger ? position.anchorWidth : width
+
+    const positioned = Boolean(position.fallback || position.ready)
+    const menu = isOpen && (
+      <Box
+        as="div"
+        ref={setMenuRef}
+        id={menuId}
+        role="menu"
+        // Focusable but never a Tab stop (the items carry the roving tab stop):
+        // a click on a separator or the menu's padding keeps focus in the menu,
+        // so the arrow keys still move between its items.
+        tabIndex={-1}
+        data-state={positioned ? 'open' : undefined}
+        className={cm.cn(cm.dropdownContent, className)}
+        webStyle={{
+          ...style,
+          position: position.fallback ? undefined : 'absolute',
+          top: position.fallback ? undefined : position.top,
+          left: position.fallback ? undefined : position.left,
+          width: position.fallback ? undefined : menuWidth,
+          zIndex: position.fallback ? undefined : 50,
+          transformOrigin: position.fallback
+            ? undefined
+            : dropdownTransformOrigin(placement, align),
+          visibility: positioned ? undefined : 'hidden',
+          pointerEvents: positioned ? undefined : 'none',
+        }}
+        data-testid={testId ? `${testId}-menu` : undefined}
+        data-mol-id={automationId ? `${automationId}-menu` : undefined}
+        onKeyDown={handleMenuKeyDown}
+      >
+        {items.map((item, index) => (
+          <DropdownMenuItem
+            key={item.separator ? `separator-${index}` : item.value}
+            item={item}
+            isActive={index === activeIndex}
+            onSelect={handleSelect}
+            onClose={closeAndRefocusTrigger}
+            registerRef={(node) => {
+              itemRefs.current[index] = node
+            }}
+          />
+        ))}
+        {children}
+      </Box>
+    )
+
+    // A single element (not a fragment) becomes the menu button itself; anything else is wrapped.
+    const cloneable =
+      React.isValidElement<CloneableTriggerProps>(trigger) && trigger.type !== React.Fragment
+        ? trigger
+        : null
+    const callerRef = childRef(cloneable)
+    const setTriggerNode = useMemo(() => mergeRefs(callerRef, triggerRef), [callerRef])
+
+    const renderedTrigger: React.ReactNode = cloneable ? (
+      React.cloneElement(cloneable, {
+        ref: setTriggerNode,
+        tabIndex: cloneable.props.tabIndex ?? 0,
+        'aria-haspopup': 'menu',
+        'aria-expanded': isOpen,
+        'aria-controls': isOpen ? menuId : undefined,
+        // Only a given id replaces the trigger's own; an absent one leaves it in place.
+        ...(testId === undefined ? {} : { 'data-testid': testId }),
+        ...(automationId === undefined ? {} : { 'data-mol-id': automationId }),
+        // A disabled dropdown disables its trigger (a Button or a native button then ignores clicks).
+        ...(disabled ? { disabled: true } : {}),
+        onClick: (e: KitMouseEvent) => {
+          cloneable.props.onClick?.(e)
+          handleTriggerClick()
+        },
+        onKeyDown: (e: KitKeyboardEvent) => {
+          cloneable.props.onKeyDown?.(e)
+          handleTriggerKeyDown(e)
+        },
+      })
+    ) : (
+      <Pressable
+        as="div"
+        ref={setTriggerNode}
+        role="button"
+        tabIndex={disabled ? -1 : 0}
+        aria-disabled={disabled || undefined}
+        aria-haspopup="menu"
+        aria-expanded={isOpen}
+        aria-controls={isOpen ? menuId : undefined}
+        onClick={handleTriggerClick}
+        onKeyDown={handleTriggerKeyDown}
+        className={cm.dropdownTrigger}
+        data-testid={testId}
+        data-mol-id={automationId}
+      >
+        {isReactNode(trigger) ? trigger : null}
+      </Pressable>
+    )
+
+    return (
+      <>
+        {renderedTrigger}
+        {menu && (
+          <OverlayPortal layer={layer} presentation="host" server="omit" anchorPosition={position}>
+            {menu}
+          </OverlayPortal>
+        )}
+      </>
+    )
+  },
+)
 
 Dropdown.displayName = 'Dropdown'
 

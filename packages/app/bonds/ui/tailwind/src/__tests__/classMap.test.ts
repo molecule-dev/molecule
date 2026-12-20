@@ -83,6 +83,9 @@ describe('classMap', () => {
       const result = classMap.button()
       expect(result).toBeTruthy()
       expect(typeof result).toBe('string')
+      expect(classMap.cn(classMap.button({ size: 'sm' }))).toContain('leading-normal')
+      expect(classMap.cn(classMap.button({ size: 'md' }))).toContain('leading-normal')
+      expect(classMap.cn(classMap.button({ size: 'lg' }))).toContain('leading-normal')
     })
 
     it('should map generic variant "solid" to Tailwind default', () => {
@@ -316,14 +319,13 @@ describe('classMap', () => {
     })
 
     it('defaults to the primary color, reproducing the exact expected classes', () => {
-      // The unchecked track is foreground/20 (2026-08): the old
-      // surface-secondary matched panel backgrounds in light theme, collapsing
-      // an OFF switch into one solid shape.
+      // The unchecked track is foreground/45 so it meets WCAG 3:1 contrast against
+      // both the panel surface and the white thumb in light and dark themes.
       // 2026-09: + `relative` and the after: 40x40 touch hit-area expansion —
       // the visual track is 20-28px tall, below the touch-target floor; the
       // pseudo is part of the button so taps there drive the same control.
       const EXPECTED_SWITCH_BASE =
-        'peer relative inline-flex shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent shadow-sm transition-colors after:absolute after:left-1/2 after:top-1/2 after:h-10 after:w-10 after:-translate-x-1/2 after:-translate-y-1/2 after:content-[""] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-foreground/20 focus-visible:ring-primary h-6 w-11'
+        'peer relative inline-flex shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent shadow-sm transition-colors after:absolute after:left-1/2 after:top-1/2 after:h-10 after:w-10 after:-translate-x-1/2 after:-translate-y-1/2 after:content-[""] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-foreground/45 focus-visible:ring-primary h-6 w-11'
       const tokens = (s: string): string[] => s.split(/\s+/).filter(Boolean).sort()
       expect(tokens(classMap.switchBase())).toEqual(tokens(EXPECTED_SWITCH_BASE))
     })
@@ -950,5 +952,31 @@ describe('enter/exit animation utilities in theme.css', () => {
       expect(themeCss).toContain(`${prop}: calc(--value(integer) / 100);`)
       expect(themeCss).not.toContain(`${prop}: calc(--value(integer) * 1%);`)
     }
+  })
+})
+
+describe('accordion border color tokens', () => {
+  it('uses border-border on accordion items and bordered triggers instead of bare currentColor borders', () => {
+    expect(classMap.accordionItem).toContain('border-border')
+    expect(classMap.accordion({ variant: 'bordered' })).toContain('border-border')
+  })
+})
+
+describe('field background contrast', () => {
+  it('paints input, textarea, select, and inside/floating labels with bg-input-background at rest', () => {
+    expect(classMap.input()).toContain('bg-input-background')
+    expect(classMap.textarea()).toContain('bg-input-background')
+    expect(classMap.select()).toContain('bg-input-background')
+    expect(classMap.fieldLabelInside()).toContain('bg-input-background')
+    expect(classMap.floatingLabel).toContain('bg-input-background')
+  })
+
+  it('scopes --color-input-background inside .bg-surface in theme.css so fields never blend into modals, drawers, or cards', () => {
+    const themeCss = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'theme.css'),
+      'utf8',
+    )
+    expect(themeCss).toContain('.bg-surface {\n  --color-input-background:')
+    expect(themeCss).toContain("[data-mol-mode='dark'] .bg-surface {\n  --color-input-background:")
   })
 })

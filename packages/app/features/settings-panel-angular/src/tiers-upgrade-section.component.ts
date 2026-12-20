@@ -10,11 +10,14 @@ import {
   DestroyRef,
   effect,
   ElementRef,
+  EventEmitter,
   inject,
   type OnDestroy,
   type OnInit,
+  Output,
   signal,
   untracked,
+  ViewChild,
 } from '@angular/core'
 
 import {
@@ -31,6 +34,7 @@ import { getClassMap } from '@molecule/app-ui'
 import { Alert, Badge, Button, ConfirmButton, Flex, Modal } from '@molecule/app-ui-angular'
 import { openUrl } from '@molecule/app-utilities'
 
+import { SettingsSection } from './settings-section.component.js'
 import { provideTiersUpgradeContext, tiersUpgradeDomContext } from './tiers-upgrade-context.js'
 import type {
   Tier,
@@ -183,12 +187,18 @@ interface TierCardViewModel {
   selector: 'mol-tiers-upgrade-section',
   standalone: true,
   hostDirectives: [MolPlacement],
-  imports: [Alert, Badge, Button, ConfirmButton, Flex, Modal],
+  imports: [Alert, Badge, Button, ConfirmButton, Flex, Modal, SettingsSection],
   inputs: [
     'redirectToCheckout',
     'className',
     'headingId',
     'dataMolId',
+    'variant',
+    'collapsible',
+    'defaultOpen',
+    'open',
+    'onOpenChange',
+    'summary',
     'layout',
     'tiers',
     'currentPlanKey',
@@ -200,14 +210,20 @@ interface TierCardViewModel {
     'cancelDoneLabel',
     'successFeedbackMs',
   ],
+  outputs: ['openChange'],
   template: `<section
-      [class]="cm.cn(className)"
-      [attr.aria-labelledby]="headingId ?? null"
-      [attr.data-mol-id]="dataMolId ?? null"
+      mol-settings-section
+      [title]="t('settings.billing', undefined, { defaultValue: 'Billing' })"
+      [headingId]="headingId"
+      [className]="className"
+      [dataMolId]="dataMolId"
+      [variant]="variant"
+      [collapsible]="collapsible"
+      [defaultOpen]="defaultOpen"
+      [open]="open"
+      [onOpenChange]="forwardOpenChange"
+      [summary]="autoSummary()"
     >
-      <h3 [attr.id]="headingId ?? null" [class]="cm.cn(cm.sectionHeading, cm.sp('mb', 3))">
-        {{ t('settings.billing', undefined, { defaultValue: 'Billing' }) }}
-      </h3>
       @if (effectiveLayout() === 'summary') {
         <div [class]="cm.stack(1)">
           <div mol-flex [align]="'center'" [justify]="'between'" [gap]="'sm'">
@@ -474,7 +490,7 @@ interface TierCardViewModel {
       @if (cancelError(); as cancelMessage) {
         <div mol-alert [status]="'error'" [className]="cm.sp('mt', 3)">{{ cancelMessage }}</div>
       }
-      <ng-content></ng-content>
+      <div #childrenWrap [class]="cm.sp('mt', 3)"><ng-content></ng-content></div>
     </section>
     @if (effectiveLayout() === 'summary' || effectiveLayout() === 'custom') {
       <mol-modal
@@ -606,6 +622,39 @@ export class TiersUpgradeSection implements OnInit, OnDestroy, TiersUpgradeSecti
   headingId?: string
   /** Optional `data-mol-id` attribute applied to the root section element. */
   dataMolId?: string
+  /** Visual framing: bordered rounded card (`'card'`, default) or unboxed (`'plain'`). */
+  variant?: 'card' | 'plain'
+  /** Render the section heading as an expand/collapse toggle. Defaults to `false`. */
+  collapsible?: boolean
+  /** Initial expanded state when `collapsible` is `true` and uncontrolled. Defaults to `true`. */
+  defaultOpen?: boolean
+  /** Controlled expanded state when `collapsible` is `true`. */
+  open?: boolean
+  /** Called when the user toggles a collapsible section. */
+  onOpenChange?: (open: boolean) => void
+  /** Optional one-line muted state summary shown under the header while collapsed. */
+  summary?: string
+  /** Emits whenever the user toggles a collapsible section. */
+  @Output() readonly openChange = new EventEmitter<boolean>()
+
+  /** Wrapper around projected children (applied outside `layout="custom"` when non-empty). */
+  @ViewChild('childrenWrap') private childrenWrap?: ElementRef<HTMLDivElement>
+
+  /** Forwards section toggle notifications to both callback input and Angular output. */
+  protected readonly forwardOpenChange = (next: boolean): void => {
+    this.onOpenChange?.(next)
+    this.openChange.emit(next)
+  }
+
+  /** Resolves the collapsed summary (explicit `summary` or current plan line). */
+  protected autoSummary(): string | undefined {
+    if (this.summary !== undefined) return this.summary
+    const plan = this.effectivePlan()
+    return plan
+      ? `${this.t('settings.plan', undefined, { defaultValue: 'Plan: ' })}${plan}`
+      : undefined
+  }
+
   /** Presentation layout (`'summary'`, `'cards'`, or `'custom'`). Defaults to `'summary'`. */
   layout?: TiersUpgradeLayout = 'summary'
   /**
@@ -942,11 +991,21 @@ export class TiersUpgradeSection implements OnInit, OnDestroy, TiersUpgradeSecti
     }
     const removeContext = provideTiersUpgradeContext(this.host.nativeElement, contextValue)
 
-    usePlacement(() => {
+    usePlacement((hasContent) => {
       // React's fragment (the section plus the upgrade modal) renders in the
       // host's place; the host itself leaves the page.
       placeContentBefore(this.host.nativeElement, this.host.nativeElement)
       setElementPresent(this.host.nativeElement, false)
+      const wrap = this.childrenWrap?.nativeElement
+      if (wrap) {
+        const hasChildren = hasContent(wrap)
+        if (this.effectiveLayout() === 'custom') {
+          placeContentBefore(wrap, wrap)
+          setElementPresent(wrap, false)
+        } else {
+          setElementPresent(wrap, hasChildren)
+        }
+      }
     })
     inject(DestroyRef).onDestroy(() => {
       this.destroyed = true

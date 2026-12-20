@@ -22,6 +22,8 @@ import { getClassMap, molIdProps } from '@molecule/app-ui'
 import { Alert, Button, Checkbox, Flex, Input, Modal } from '@molecule/app-ui-solid'
 
 import { buildQrSvgDataUrl, isOtpAuthUrl } from './qr.js'
+import { SettingsSection } from './SettingsSection.jsx'
+import type { SettingsSectionCollapsibleProps } from './types.js'
 
 /** The two-factor enrollment payload `POST /users/:id/verify-two-factor` answers with. */
 export interface TwoFactorSetup {
@@ -71,7 +73,7 @@ function triggerTextDownload(filename: string, content: string): void {
 }
 
 /** Options for {@link AuthSection}. */
-export interface AuthSectionProps {
+export interface AuthSectionProps extends SettingsSectionCollapsibleProps {
   /** Content to render inside the section after its built-in controls. */
   children?: JSX.Element
   /** Additional classes on the section root. */
@@ -527,62 +529,60 @@ export function AuthSection(props: AuthSectionProps = {}): JSX.Element {
   const passwordErrorMessage = (): string => pwError() || (error() ? errorMessage(error(), t) : '')
   const passwordBusy = (): boolean => pwPending() || status() === 'pending'
 
+  const autoSummary = (): string | undefined =>
+    props.summary ??
+    (twoFactor()
+      ? twoFactorEnabled()
+        ? t('settings.twoFactorOn', undefined, { defaultValue: 'On' })
+        : t('status.off', undefined, { defaultValue: 'Off' })
+      : undefined)
+
   return (
     <Show when={Boolean(user()) && !isOauthOnly()}>
-      <section
-        class={props.className ? cm.cn(props.className) : undefined}
-        data-mol-id={props.dataMolId}
+      <SettingsSection
+        title={t('settings.authentication', undefined, { defaultValue: 'Authentication' })}
+        className={props.className}
+        dataMolId={props.dataMolId}
+        variant={props.variant}
+        collapsible={props.collapsible}
+        defaultOpen={props.defaultOpen}
+        open={props.open}
+        onOpenChange={props.onOpenChange}
+        summary={autoSummary()}
       >
-        <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
-          {t('settings.authentication', undefined, { defaultValue: 'Authentication' })}
-        </h3>
         <div class={cm.stack(3)}>
           <Button variant="outline" size="sm" onClick={() => setShowModal(true)}>
             {t('settings.changePassword', undefined, { defaultValue: 'Change password' })}
           </Button>
           <Show when={twoFactor()}>
-            <Flex align="center" justify="between">
-              <span class={cm.textSize('sm')}>
-                {t('settings.twoFactor', undefined, { defaultValue: 'Two-factor authentication' })}
+            <div class={cm.stack(2)}>
+              <Flex align="center" justify="between" gap="sm">
+                <span class={cm.textSize('sm')}>
+                  {t('settings.twoFactor', undefined, {
+                    defaultValue: 'Two-factor authentication',
+                  })}
+                </span>
                 <Show when={twoFactorEnabled()}>
-                  <span class={cm.cn(cm.textSize('xs'), cm.textSubtle, cm.sp('ml', 2))}>
+                  <span class={cm.cn(cm.textSize('xs'), cm.textSubtle, cm.shrink0)}>
                     {t('settings.twoFactorOn', undefined, { defaultValue: 'On' })}
                   </span>
                 </Show>
-              </span>
-              <Show
-                when={twoFactorEnabled()}
-                fallback={
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => void startEnable()}
-                    {...molIdProps('two-factor-enable')}
-                  >
-                    {t('settings.twoFactorEnable', undefined, { defaultValue: 'Enable' })}
-                  </Button>
-                }
-              >
+              </Flex>
+              <Flex align="center" wrap="wrap" gap="sm">
                 <Show
-                  when={showRegenerateRecoveryCodes()}
+                  when={twoFactorEnabled()}
                   fallback={
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => {
-                        setTfError('')
-                        setTfToken('')
-                        setTfPassword('')
-                        lastAutoSubmittedToken = ''
-                        setTfModal('disable')
-                      }}
-                      {...molIdProps('two-factor-disable')}
+                      onClick={() => void startEnable()}
+                      {...molIdProps('two-factor-enable')}
                     >
-                      {t('settings.twoFactorDisable', undefined, { defaultValue: 'Disable' })}
+                      {t('settings.twoFactorEnable', undefined, { defaultValue: 'Enable' })}
                     </Button>
                   }
                 >
-                  <Flex align="center" gap="xs">
+                  <Show when={showRegenerateRecoveryCodes()}>
                     <Button
                       variant="outline"
                       size="sm"
@@ -599,28 +599,28 @@ export function AuthSection(props: AuthSectionProps = {}): JSX.Element {
                         defaultValue: 'Regenerate',
                       })}
                     </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        setTfError('')
-                        setTfToken('')
-                        setTfPassword('')
-                        lastAutoSubmittedToken = ''
-                        setTfModal('disable')
-                      }}
-                      {...molIdProps('two-factor-disable')}
-                    >
-                      {t('settings.twoFactorDisable', undefined, { defaultValue: 'Disable' })}
-                    </Button>
-                  </Flex>
+                  </Show>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setTfError('')
+                      setTfToken('')
+                      setTfPassword('')
+                      lastAutoSubmittedToken = ''
+                      setTfModal('disable')
+                    }}
+                    {...molIdProps('two-factor-disable')}
+                  >
+                    {t('settings.twoFactorDisable', undefined, { defaultValue: 'Disable' })}
+                  </Button>
                 </Show>
-              </Show>
-            </Flex>
+              </Flex>
+            </div>
           </Show>
         </div>
         {props.children}
-      </section>
+      </SettingsSection>
 
       <Modal
         open={showModal()}

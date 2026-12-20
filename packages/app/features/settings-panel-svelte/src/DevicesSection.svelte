@@ -21,6 +21,7 @@
   import { getClassMap } from '@molecule/app-ui'
   import { Alert, Button, Flex, Icon, Input, Modal, Spinner } from '@molecule/app-ui-svelte'
 
+  import SettingsSectionFrame from './SettingsSectionFrame.svelte'
   import type { Device, DevicesSectionProps } from './types.js'
 
   /**
@@ -52,6 +53,12 @@
     dataMolId,
     children,
     className,
+    variant,
+    collapsible,
+    defaultOpen,
+    open,
+    onOpenChange,
+    summary,
   }: DevicesSectionProps = $props()
 
   const cm = $derived(getClassMap())
@@ -71,6 +78,8 @@
   let renameError = $state('')
 
   const renameEnabled = $derived(Boolean(allowRename || onRename))
+  const buttonNoWrap = $derived(cm.cn(cm.shrink0, cm.whiteSpace('nowrap')))
+  const stackedActions = $derived(renameEnabled && !renderRowIcon)
 
   const load = async (): Promise<void> => {
     if (controlledDevices !== undefined) return
@@ -104,6 +113,17 @@
       ? [...baseDevices.filter((d) => !revokedDevices[d.id]), ...Object.values(revokedDevices)]
       : baseDevices,
   )
+
+  const countLabel = $derived(
+    listedDevices.length === 1
+      ? t('settings.deviceCountOne', undefined, { defaultValue: '1 device' })
+      : t(
+          'settings.deviceCount',
+          { count: listedDevices.length },
+          { defaultValue: '{{count}} devices' },
+        ),
+  )
+  const showHeaderCount = $derived(showCount && !loading && !collapsible)
 
   const revoke = async (device: Device): Promise<void> => {
     revokingId = device.id
@@ -186,134 +206,159 @@
   }
 </script>
 
-<section class={cm.cn(className) || undefined} aria-labelledby={headingId} data-mol-id={dataMolId}>
-  <Flex align="center" gap="sm" className={cm.sp('mb', 3)}>
-    <h3 id={headingId} class={cm.sectionHeading}>
-      {t('settings.devices', undefined, { defaultValue: 'Devices' })}
-    </h3>
-    {#if showCount && !loading}
-      <span class={cm.cn(cm.textSize('xs'), cm.textSubtle)} data-mol-id="device-count">
-        {listedDevices.length === 1
-          ? t('settings.deviceCountOne', undefined, { defaultValue: '1 device' })
-          : t(
-              'settings.deviceCount',
-              { count: listedDevices.length },
-              { defaultValue: '{{count}} devices' },
-            )}
-      </span>
-    {/if}
-    {#if loading}<Spinner size="xs" />{/if}
-  </Flex>
+{#snippet headerAddonSnippet()}
+  {#if showHeaderCount}
+    <span class={cm.cn(cm.textSize('xs'), cm.textSubtle)} data-mol-id="device-count"
+      >{countLabel}</span
+    >
+  {/if}
+  {#if loading}<Spinner size="xs" />{/if}
+{/snippet}
+
+{#snippet deviceInfo(device: Device, displayName: string)}
+  <span class={cm.minW(0)}
+    >{displayName}{#if device.isCurrent}<span
+        class={cm.cn(cm.textSize('xs'), cm.textSubtle, cm.sp('ml', 2))}
+      >
+        {t('settings.thisDevice', undefined, { defaultValue: 'This Device' })}
+      </span>{/if}{#if showLastSeen && device.lastSeen}<span
+        class={cm.cn(cm.display('block'), cm.textSize('xs'), cm.textMuted)}
+      >
+        {device.lastSeen}
+      </span>{/if}</span
+  >
+{/snippet}
+
+{#snippet trailing(device: Device, displayName: string)}
+  {#if renderRowIcon}
+    {@render renderRowIcon?.(device)}
+  {:else if revokedDevices[device.id]}
+    <span class={cm.cn(cm.textSize('xs'), cm.textError)} data-mol-id="device-revoked">
+      {t('settings.deviceRevoked', undefined, { defaultValue: 'Device Revoked' })}
+    </span>
+  {:else if confirmingId === device.id}
+    <Flex align="center" gap="sm" wrap="wrap">
+      <Button
+        variant="ghost"
+        size="sm"
+        className={buttonNoWrap}
+        disabled={revokingId === device.id}
+        onClick={() => (confirmingId = null)}
+      >
+        {t('common.cancel', undefined, { defaultValue: 'Cancel' })}
+      </Button>
+      <Button
+        color="error"
+        size="sm"
+        className={buttonNoWrap}
+        loading={revokingId === device.id}
+        aria-label={t(
+          'settings.confirmRevokeDeviceNamed',
+          { name: displayName },
+          { defaultValue: 'Confirm revoke {{name}}' },
+        )}
+        onClick={() => void revoke(device)}
+        data-mol-id="device-revoke-confirm"
+      >
+        {t('settings.signOutDevice', undefined, { defaultValue: 'Sign out' })}
+      </Button>
+    </Flex>
+  {:else if renameEnabled}
+    <Flex align="center" gap="sm" wrap="wrap">
+      <Button
+        variant="ghost"
+        size="sm"
+        className={buttonNoWrap}
+        aria-label={t(
+          'settings.renameDeviceNamed',
+          { name: displayName },
+          { defaultValue: 'Rename {{name}}' },
+        )}
+        onClick={() => openRename(device)}
+        data-mol-id="device-rename"
+      >
+        {t('settings.renameDevice', undefined, { defaultValue: 'Rename' })}
+      </Button>
+      {#if !device.isCurrent}
+        <Button
+          variant="ghost"
+          size="sm"
+          className={buttonNoWrap}
+          aria-label={t(
+            'settings.revokeDeviceNamed',
+            { name: displayName },
+            { defaultValue: 'Revoke {{name}}' },
+          )}
+          onClick={() => (confirmingId = device.id)}
+          data-mol-id="device-revoke"
+        >
+          {t('settings.signOutDevice', undefined, { defaultValue: 'Sign out' })}
+        </Button>
+      {/if}
+    </Flex>
+  {:else if device.isCurrent}
+    <Icon name="chevron-right" size={16} className={cm.textSubtle} />
+  {:else}
+    <Button
+      variant="ghost"
+      size="sm"
+      className={buttonNoWrap}
+      aria-label={t(
+        'settings.revokeDeviceNamed',
+        { name: displayName },
+        { defaultValue: 'Revoke {{name}}' },
+      )}
+      onClick={() => (confirmingId = device.id)}
+      data-mol-id="device-revoke"
+    >
+      {t('settings.signOutDevice', undefined, { defaultValue: 'Sign out' })}
+    </Button>
+  {/if}
+{/snippet}
+
+<SettingsSectionFrame
+  title={t('settings.devices', undefined, { defaultValue: 'Devices' })}
+  {headingId}
+  headerAddon={showHeaderCount || loading ? headerAddonSnippet : undefined}
+  {className}
+  {dataMolId}
+  {variant}
+  {collapsible}
+  {defaultOpen}
+  {open}
+  {onOpenChange}
+  summary={summary ?? (loading ? undefined : countLabel)}
+>
   {#if listedDevices.length > 0}
-    <ul class={cm.stack(2)}>
+    <ul class={cm.stack(3)}>
       {#each listedDevices as device (device.id)}
         {@const displayName = device.name || device.platform}
         <li data-mol-id="device" data-device-id={device.id}>
-          <Flex
-            align="center"
-            justify="between"
-            className={cm.cn(cm.textSize('sm'), cm.sp('py', 1))}
-          >
-            <span
-              >{displayName}{#if device.isCurrent}<span
-                  class={cm.cn(cm.textSize('xs'), cm.textSubtle, cm.sp('ml', 2))}
-                >
-                  {t('settings.thisDevice', undefined, { defaultValue: 'This Device' })}
-                </span>{/if}{#if showLastSeen && device.lastSeen}<span
-                  class={cm.cn(cm.display('block'), cm.textSize('xs'), cm.textMuted)}
-                >
-                  {device.lastSeen}
-                </span>{/if}</span
+          {#if stackedActions}
+            <div class={cm.cn(cm.stack(2), cm.textSize('sm'), cm.sp('py', 1))}>
+              {@render deviceInfo(device, displayName)}
+              {@render trailing(device, displayName)}
+            </div>
+          {:else}
+            <Flex
+              align="center"
+              justify="between"
+              gap="sm"
+              className={cm.cn(cm.textSize('sm'), cm.sp('py', 1))}
             >
-            {#if renderRowIcon}
-              {@render renderRowIcon?.(device)}
-            {:else if revokedDevices[device.id]}
-              <span class={cm.cn(cm.textSize('xs'), cm.textError)} data-mol-id="device-revoked">
-                {t('settings.deviceRevoked', undefined, { defaultValue: 'Device Revoked' })}
-              </span>
-            {:else if confirmingId === device.id}
-              <Flex align="center" gap="sm">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={revokingId === device.id}
-                  onClick={() => (confirmingId = null)}
-                >
-                  {t('common.cancel', undefined, { defaultValue: 'Cancel' })}
-                </Button>
-                <Button
-                  color="error"
-                  size="sm"
-                  loading={revokingId === device.id}
-                  aria-label={t(
-                    'settings.confirmRevokeDeviceNamed',
-                    { name: displayName },
-                    { defaultValue: 'Confirm revoke {{name}}' },
-                  )}
-                  onClick={() => void revoke(device)}
-                  data-mol-id="device-revoke-confirm"
-                >
-                  {t('settings.signOutDevice', undefined, { defaultValue: 'Sign out' })}
-                </Button>
-              </Flex>
-            {:else if renameEnabled}
-              <Flex align="center" gap="sm">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-label={t(
-                    'settings.renameDeviceNamed',
-                    { name: displayName },
-                    { defaultValue: 'Rename {{name}}' },
-                  )}
-                  onClick={() => openRename(device)}
-                  data-mol-id="device-rename"
-                >
-                  {t('settings.renameDevice', undefined, { defaultValue: 'Rename' })}
-                </Button>
-                {#if !device.isCurrent}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={t(
-                      'settings.revokeDeviceNamed',
-                      { name: displayName },
-                      { defaultValue: 'Revoke {{name}}' },
-                    )}
-                    onClick={() => (confirmingId = device.id)}
-                    data-mol-id="device-revoke"
-                  >
-                    {t('settings.signOutDevice', undefined, { defaultValue: 'Sign out' })}
-                  </Button>
-                {/if}
-              </Flex>
-            {:else if device.isCurrent}
-              <Icon name="chevron-right" size={16} className={cm.textSubtle} />
-            {:else}
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label={t(
-                  'settings.revokeDeviceNamed',
-                  { name: displayName },
-                  { defaultValue: 'Revoke {{name}}' },
-                )}
-                onClick={() => (confirmingId = device.id)}
-                data-mol-id="device-revoke"
-              >
-                {t('settings.signOutDevice', undefined, { defaultValue: 'Sign out' })}
-              </Button>
-            {/if}
-          </Flex>
+              {@render deviceInfo(device, displayName)}
+              {@render trailing(device, displayName)}
+            </Flex>
+          {/if}
           {#if confirmingId === device.id}
-            <p class={cm.cn(cm.textSize('xs'), cm.textMuted, cm.sp('mt', 1))}>
+            <p class={cm.cn(cm.textSize('xs'), cm.textMuted, cm.sp('mt', 2))}>
               {t('settings.revokeDeviceWarning', undefined, {
                 defaultValue: "This device's access will be revoked shortly. Sign it out?",
               })}
             </p>
           {/if}
           {#if revokeErrors[device.id]}
-            <p role="alert" class={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))}>
+            <p role="alert" class={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 2))}>
               {revokeErrors[device.id]}
             </p>
           {/if}
@@ -326,11 +371,11 @@
     </p>
   {/if}
   {#if typeof children === 'function'}
-    {@render children?.()}
+    <div class={cm.sp('mt', 3)}>{@render children?.()}</div>
   {:else if children !== undefined && children !== null}
-    {children}
+    <div class={cm.sp('mt', 3)}>{children}</div>
   {/if}
-</section>
+</SettingsSectionFrame>
 
 {#if renameEnabled}
   <Modal

@@ -33,6 +33,7 @@ import { Flex, Switch } from '@molecule/app-ui-vue'
 import { toChildArray, useHttpClient, useTranslation } from '@molecule/app-vue'
 import { usePush } from '@molecule/app-vue/push'
 
+import { SettingsSection } from './SettingsSection.js'
 import type { NotificationsSectionProps } from './types.js'
 
 /** Return type accepted by custom {@link NotificationsSectionProps.onEnable} / `onDisable` handlers. */
@@ -90,6 +91,12 @@ export const NotificationsSection = defineComponent({
     onDisable: Function as PropType<NotificationsSectionProps['onDisable']>,
     hideWhenUnsupported: Boolean,
     onToggle: Function as PropType<NotificationsSectionProps['onToggle']>,
+    variant: { type: String as PropType<'card' | 'plain'>, default: undefined },
+    collapsible: { type: Boolean, default: undefined },
+    defaultOpen: { type: Boolean, default: undefined },
+    open: { type: Boolean, default: undefined },
+    onOpenChange: Function as PropType<(open: boolean) => void>,
+    summary: String,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -223,46 +230,61 @@ export const NotificationsSection = defineComponent({
 
     return (): VNodeChild => {
       if (props.hideWhenUnsupported && !browserSupportsPush()) return null
+      const autoSummary =
+        props.summary ??
+        (enabled.value
+          ? t('settings.twoFactorOn', undefined, { defaultValue: 'On' })
+          : t('status.off', undefined, { defaultValue: 'Off' }))
+      const extraChildren = toChildArray(slots.default ? slots.default() : props.children)
+
       return h(
-        'section',
+        SettingsSection,
         {
-          class: props.className ? cm.cn(props.className) : undefined,
-          'data-mol-id': props.dataMolId,
+          title: t('settings.notifications', undefined, { defaultValue: 'Notifications' }),
+          className: props.className,
+          dataMolId: props.dataMolId,
+          variant: props.variant,
+          collapsible: props.collapsible,
+          defaultOpen: props.defaultOpen,
+          open: props.open,
+          onOpenChange: props.onOpenChange,
+          summary: autoSummary,
         },
-        [
-          h('h3', { class: cm.cn(cm.sectionHeading, cm.sp('mb', 3)) }, [
-            t('settings.notifications', undefined, { defaultValue: 'Notifications' }),
-          ]),
-          h(Flex, { align: 'center', justify: 'between' }, () => [
-            h('span', { class: cm.textSize('sm') }, [
-              t('settings.pushNotifications', undefined, { defaultValue: 'Push notifications' }),
-            ]),
-            h(Switch, {
-              checked: enabled.value,
-              disabled: busy.value,
-              // The visible text is a SIBLING span, not the Switch's label —
-              // without aria-label the control is announced as just "switch".
-              'aria-label': t('settings.pushNotifications', undefined, {
-                defaultValue: 'Push notifications',
+        {
+          default: () => [
+            h(Flex, { align: 'center', justify: 'between' }, () => [
+              h('span', { class: cm.textSize('sm') }, [
+                t('settings.pushNotifications', undefined, { defaultValue: 'Push notifications' }),
+              ]),
+              h(Switch, {
+                checked: enabled.value,
+                disabled: busy.value,
+                // The visible text is a SIBLING span, not the Switch's label —
+                // without aria-label the control is announced as just "switch".
+                'aria-label': t('settings.pushNotifications', undefined, {
+                  defaultValue: 'Push notifications',
+                }),
+                onChange: () => void handleToggle(!enabled.value),
+                size: 'sm',
+                'data-mol-id': 'settings-push-toggle',
               }),
-              onChange: () => void handleToggle(!enabled.value),
-              size: 'sm',
-              'data-mol-id': 'settings-push-toggle',
-            }),
-          ]),
-          error.value
-            ? h(
-                'p',
-                {
-                  class: cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1)),
-                  role: 'alert',
-                  'data-mol-id': 'settings-push-error',
-                },
-                [error.value],
-              )
-            : null,
-          ...toChildArray(slots.default ? slots.default() : props.children),
-        ],
+            ]),
+            error.value
+              ? h(
+                  'p',
+                  {
+                    class: cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 3)),
+                    role: 'alert',
+                    'data-mol-id': 'settings-push-error',
+                  },
+                  [error.value],
+                )
+              : null,
+            ...(extraChildren.length > 0
+              ? [h('div', { class: cm.sp('mt', 3) }, extraChildren)]
+              : []),
+          ],
+        },
       )
     }
   },

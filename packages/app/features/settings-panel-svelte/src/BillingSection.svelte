@@ -19,9 +19,22 @@
   import { getClassMap } from '@molecule/app-ui'
   import { Button, Flex } from '@molecule/app-ui-svelte'
 
+  import SettingsSection from './SettingsSection.svelte'
   import type { BillingSectionProps } from './types.js'
 
-  const { plan, upgradeTo, dataMolId, children, className }: BillingSectionProps = $props()
+  const {
+    plan,
+    upgradeTo,
+    dataMolId,
+    children,
+    className,
+    variant,
+    collapsible,
+    defaultOpen,
+    open,
+    onOpenChange,
+    summary,
+  }: BillingSectionProps = $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
@@ -50,18 +63,25 @@
       cancelled = true
     }
   })
+  const activePlan = $derived(
+    livePlan ?? plan ?? t('settings.billing.freePlan', undefined, { defaultValue: 'Free' }),
+  )
 </script>
 
-<section class={cm.cn(className) || undefined} data-mol-id={dataMolId}>
-  <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
-    {t('settings.billing', undefined, { defaultValue: 'Billing' })}
-  </h3>
+<SettingsSection
+  title={t('settings.billing', undefined, { defaultValue: 'Billing' })}
+  {className}
+  {dataMolId}
+  {variant}
+  {collapsible}
+  {defaultOpen}
+  {open}
+  {onOpenChange}
+  summary={summary ?? activePlan}
+>
   <Flex align="center" justify="between">
     <span class={cm.textSize('sm')}
-      >{t('settings.plan', undefined, { defaultValue: 'Plan: ' })}<strong
-        >{livePlan ??
-          plan ??
-          t('settings.billing.freePlan', undefined, { defaultValue: 'Free' })}</strong
+      >{t('settings.plan', undefined, { defaultValue: 'Plan: ' })}<strong>{activePlan}</strong
       ></span
     >
     {#if upgradeTo}
@@ -75,4 +95,4 @@
   {:else if children !== undefined && children !== null}
     {children}
   {/if}
-</section>
+</SettingsSection>

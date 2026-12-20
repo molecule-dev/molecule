@@ -10,44 +10,66 @@
   import { getClassMap } from '@molecule/app-ui'
   import { Flex } from '@molecule/app-ui-svelte'
 
+  import SettingsSection from './SettingsSection.svelte'
   import type { ThisDeviceSectionProps } from './types.js'
 
-  const { dataMolId, children, className }: ThisDeviceSectionProps = $props()
+  const {
+    dataMolId,
+    children,
+    className,
+    variant,
+    collapsible,
+    defaultOpen,
+    open,
+    onOpenChange,
+    summary,
+  }: ThisDeviceSectionProps = $props()
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
   const { deviceInfo, isOnline } = useDevice()
+  const platform = $derived(
+    deviceInfo.os.name || t('settings.unknown', undefined, { defaultValue: 'Unknown' }),
+  )
+  const browser = $derived(
+    deviceInfo.browser.name || t('settings.unknown', undefined, { defaultValue: 'Unknown' }),
+  )
+  const network = $derived(
+    isOnline()
+      ? t('settings.online', undefined, { defaultValue: 'Online' })
+      : t('settings.offline', undefined, { defaultValue: 'Offline' }),
+  )
+  const middleDot = String.fromCodePoint(0xb7)
 </script>
 
-<section class={cm.cn(className) || undefined} data-mol-id={dataMolId}>
-  <h3 class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
-    {t('settings.thisDevice', undefined, { defaultValue: 'This Device' })}
-  </h3>
+<SettingsSection
+  title={t('settings.thisDevice', undefined, { defaultValue: 'This Device' })}
+  {className}
+  {dataMolId}
+  {variant}
+  {collapsible}
+  {defaultOpen}
+  {open}
+  {onOpenChange}
+  summary={summary ?? `${platform} ${middleDot} ${browser} ${middleDot} ${network}`}
+>
   <dl class={cm.cn(cm.stack(1), cm.textSize('sm'))}>
     <Flex justify="between">
       <dt class={cm.textMuted}>
         {t('settings.platform', undefined, { defaultValue: 'Platform' })}
       </dt>
-      <dd>
-        {deviceInfo.os.name || t('settings.unknown', undefined, { defaultValue: 'Unknown' })}
-      </dd>
+      <dd>{platform}</dd>
     </Flex>
     <Flex justify="between">
       <dt class={cm.textMuted}>
         {t('settings.browser', undefined, { defaultValue: 'Browser' })}
       </dt>
-      <dd>
-        {deviceInfo.browser.name || t('settings.unknown', undefined, { defaultValue: 'Unknown' })}
-      </dd>
+      <dd>{browser}</dd>
     </Flex>
     <Flex justify="between">
       <dt class={cm.textMuted}>
         {t('settings.network', undefined, { defaultValue: 'Network' })}
       </dt>
-      <dd>
-        {isOnline()
-          ? t('settings.online', undefined, { defaultValue: 'Online' })
-          : t('settings.offline', undefined, { defaultValue: 'Offline' })}
-      </dd>
+      <dd>{network}</dd>
     </Flex>
   </dl>
   {#if typeof children === 'function'}
@@ -55,4 +77,4 @@
   {:else if children !== undefined && children !== null}
     {children}
   {/if}
-</section>
+</SettingsSection>

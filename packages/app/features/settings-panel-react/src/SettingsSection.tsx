@@ -1,10 +1,25 @@
 import type { JSX, ReactNode } from 'react'
 
-import { getClassMap } from '@molecule/app-ui'
-import { Box, Text } from '@molecule/app-ui-react/elements'
+import { SettingsSectionFrame } from './sectionFrame.js'
+
+/** Shared visual & collapsible props supported by every settings section. */
+export interface SettingsSectionCollapsibleProps {
+  /** Visual framing: bordered rounded card (`'card'`, default) or unboxed (`'plain'`). */
+  variant?: 'card' | 'plain'
+  /** Render the section heading as an expand/collapse toggle. Defaults to `false`. */
+  collapsible?: boolean
+  /** Initial expanded state when `collapsible` is `true` and uncontrolled. Defaults to `true`. */
+  defaultOpen?: boolean
+  /** Controlled expanded state when `collapsible` is `true`. */
+  open?: boolean
+  /** Called when the user toggles a collapsible section. */
+  onOpenChange?: (open: boolean) => void
+  /** Optional one-line muted state summary shown under the header while collapsed. */
+  summary?: string
+}
 
 /** Props for {@link SettingsSection}. */
-export interface SettingsSectionProps {
+export interface SettingsSectionProps extends SettingsSectionCollapsibleProps {
   /** Optional section heading. */
   title?: string
   /** Optional id for the heading element; also wired as `aria-labelledby` on the section. */
@@ -20,10 +35,11 @@ export interface SettingsSectionProps {
 }
 
 /**
- * Displays custom settings alongside the built-in settings sections.
+ * Displays a visually distinct settings section (bordered rounded card by default)
+ * with optional expand/collapse behavior and a collapsed summary line.
  *
- * @param props - Optional heading, description, content and styling.
- * @returns The custom settings section.
+ * @param props - Optional heading, description, collapsible state, content and styling.
+ * @returns The settings section.
  */
 export function SettingsSection({
   title,
@@ -32,26 +48,28 @@ export function SettingsSection({
   children,
   className,
   dataMolId,
+  variant = 'card',
+  collapsible = false,
+  defaultOpen = true,
+  open,
+  onOpenChange,
+  summary,
 }: SettingsSectionProps = {}): JSX.Element {
-  const cm = getClassMap()
   return (
-    <Box
-      as="section"
-      className={cm.cn(className) || undefined}
-      aria-labelledby={title && headingId ? headingId : undefined}
-      data-mol-id={dataMolId}
+    <SettingsSectionFrame
+      title={title}
+      headingId={headingId}
+      description={description}
+      className={className}
+      dataMolId={dataMolId}
+      variant={variant}
+      collapsible={collapsible}
+      defaultOpen={defaultOpen}
+      open={open}
+      onOpenChange={onOpenChange}
+      summary={summary}
     >
-      {title ? (
-        <Text as="h3" id={headingId} className={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
-          {title}
-        </Text>
-      ) : null}
-      {description ? (
-        <Text as="p" className={cm.cn(cm.textSize('sm'), cm.textMuted, cm.sp('mb', 3))}>
-          {description}
-        </Text>
-      ) : null}
       {children}
-    </Box>
+    </SettingsSectionFrame>
   )
 }

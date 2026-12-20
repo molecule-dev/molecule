@@ -17,6 +17,22 @@ interface SectionContentProps {
   className?: string
 }
 
+/** Shared visual & collapsible props supported by every settings section. */
+export interface SettingsSectionCollapsibleProps {
+  /** Visual framing: bordered rounded card (`'card'`, default) or unboxed (`'plain'`). */
+  variant?: 'card' | 'plain'
+  /** Render the section heading as an expand/collapse toggle. Defaults to `false`. */
+  collapsible?: boolean
+  /** Initial expanded state when `collapsible` is `true` and uncontrolled. Defaults to `true`. */
+  defaultOpen?: boolean
+  /** Controlled expanded state when `collapsible` is `true`. */
+  open?: boolean
+  /** Called when the user toggles a collapsible section. */
+  onOpenChange?: (open: boolean) => void
+  /** Optional one-line muted state summary shown under the header while collapsed. */
+  summary?: string
+}
+
 /**
  * A user's registered device (subset rendered in the settings list).
  *
@@ -42,7 +58,7 @@ export interface SettingsContainerProps extends SectionContentProps {
 }
 
 /** Props for a custom settings section. */
-export interface SettingsSectionProps extends SectionContentProps {
+export interface SettingsSectionProps extends SectionContentProps, SettingsSectionCollapsibleProps {
   /** Optional heading above the custom content. */
   title?: string
   /** Optional id for the heading element; also wired as `aria-labelledby` on the section. */
@@ -77,7 +93,7 @@ export interface AccountField {
 }
 
 /** Props for the account fields. */
-export interface AccountSectionProps extends SectionContentProps {
+export interface AccountSectionProps extends SectionContentProps, SettingsSectionCollapsibleProps {
   /** Show the built-in name field (ignored when `fields` is supplied). Defaults to true. */
   showName?: boolean
   /** Show the built-in email field (ignored when `fields` is supplied). Defaults to true. */
@@ -115,13 +131,10 @@ export interface AccountSectionProps extends SectionContentProps {
 }
 
 /** Props for the appearance settings. */
-export interface AppearanceSectionProps {
+export interface AppearanceSectionProps
+  extends SectionContentProps, SettingsSectionCollapsibleProps {
   /** Optional `data-mol-id` attribute applied to the root section element. */
   dataMolId?: string
-  /** Additional content rendered after the theme toggle. */
-  children?: Snippet
-  /** Additional class names for the appearance section. */
-  className?: string
 }
 
 /** Response body returned by two-factor enrollment. */
@@ -142,7 +155,7 @@ export interface ChangePasswordInput {
 }
 
 /** Props for `AuthSection`. Same name and meaning as the React component's. */
-export interface AuthSectionProps extends SectionContentProps {
+export interface AuthSectionProps extends SectionContentProps, SettingsSectionCollapsibleProps {
   /**
    * Show the two-factor row. Set false when the API has no two-factor provider
    * (no `POST /users/:id/verify-two-factor` route). Default true.
@@ -236,7 +249,7 @@ export interface AuthSectionProps extends SectionContentProps {
 }
 
 /** Props for the read-only billing plan and upgrade link. */
-export interface BillingSectionProps extends SectionContentProps {
+export interface BillingSectionProps extends SectionContentProps, SettingsSectionCollapsibleProps {
   /** Fallback plan label while the API status is unavailable. */
   plan?: string
   /** The app's route for choosing a plan. */
@@ -246,7 +259,7 @@ export interface BillingSectionProps extends SectionContentProps {
 }
 
 /** Props for the `DevicesSection` component. */
-export interface DevicesSectionProps extends SectionContentProps {
+export interface DevicesSectionProps extends SectionContentProps, SettingsSectionCollapsibleProps {
   /** Optional `id` on the section heading, linked to `<section aria-labelledby>`. */
   headingId?: string
   /** Optional `data-mol-id` attribute applied to the root section element. */
@@ -326,20 +339,18 @@ export interface LogOutDeleteSectionProps extends SectionContentProps {
 }
 
 /** Props for the current device details. */
-export interface ThisDeviceSectionProps {
+export interface ThisDeviceSectionProps
+  extends SectionContentProps, SettingsSectionCollapsibleProps {
   /** Optional `data-mol-id` attribute applied to the root section element. */
   dataMolId?: string
-  /** Additional content rendered after the device details. */
-  children?: Snippet
-  /** Additional class names for the current-device section. */
-  className?: string
 }
 
 /** Layout modes supported by `TiersUpgradeSection`. */
 export type TiersUpgradeLayout = 'summary' | 'cards' | 'custom'
 
 /** Props for the `TiersUpgradeSection` component. */
-export interface TiersUpgradeSectionProps extends SectionContentProps {
+export interface TiersUpgradeSectionProps
+  extends SectionContentProps, SettingsSectionCollapsibleProps {
   /** Optional `id` on the section heading, linked to `<section aria-labelledby>`. */
   headingId?: string
   /** Optional `data-mol-id` attribute applied to the root section element. */

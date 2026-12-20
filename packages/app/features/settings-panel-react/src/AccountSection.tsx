@@ -10,8 +10,11 @@ import {
   useTranslation,
 } from '@molecule/app-react'
 import { getClassMap, type KitEvent } from '@molecule/app-ui'
-import { Alert, Button, Flex, Input, Modal, Spinner } from '@molecule/app-ui-react'
+import { Alert, Button, Input, Modal, Spinner } from '@molecule/app-ui-react'
 import { Box, FormArea, Text } from '@molecule/app-ui-react/elements'
+
+import { SettingsSectionFrame } from './sectionFrame.js'
+import type { SettingsSectionCollapsibleProps } from './SettingsSection.js'
 
 /** The profile values `AccountSection` edits (its default controlled form fields). */
 export type AccountValues = {
@@ -43,7 +46,7 @@ export interface AccountField {
 }
 
 /** Props for {@link AccountSection}. */
-export interface AccountSectionProps {
+export interface AccountSectionProps extends SettingsSectionCollapsibleProps {
   /** Show the built-in name field (ignored when `fields` is supplied). Defaults to true. */
   showName?: boolean
   /** Show the built-in email field (ignored when `fields` is supplied). Defaults to true. */
@@ -123,6 +126,12 @@ function CustomAccountFieldsSection({
   dataMolId,
   children,
   className,
+  variant,
+  collapsible,
+  defaultOpen,
+  open,
+  onOpenChange,
+  summary,
 }: {
   fields: readonly AccountField[]
   initialValues?: Record<string, string>
@@ -133,7 +142,7 @@ function CustomAccountFieldsSection({
   dataMolId?: string
   children?: ReactNode
   className?: string
-}): JSX.Element {
+} & SettingsSectionCollapsibleProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
   const { user } = useAuth<UserProfile>()
@@ -318,13 +327,18 @@ function CustomAccountFieldsSection({
 
   return (
     <>
-      <Box as="section" className={cm.cn(className) || undefined} data-mol-id={dataMolId}>
-        <Flex align="center" gap="sm" className={cm.sp('mb', 3)}>
-          <Text as="h3" className={cm.sectionHeading}>
-            {t('settings.account', undefined, { defaultValue: 'Account' })}
-          </Text>
-          {saving && <Spinner size="xs" />}
-        </Flex>
+      <SettingsSectionFrame
+        title={t('settings.account', undefined, { defaultValue: 'Account' })}
+        headerAddon={saving ? <Spinner size="xs" /> : undefined}
+        className={className}
+        dataMolId={dataMolId}
+        variant={variant}
+        collapsible={collapsible}
+        defaultOpen={defaultOpen}
+        open={open}
+        onOpenChange={onOpenChange}
+        summary={summary}
+      >
         <FormArea
           as="form"
           noValidate
@@ -371,7 +385,7 @@ function CustomAccountFieldsSection({
                     as="p"
                     id={errId}
                     role="alert"
-                    className={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))}
+                    className={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 2))}
                   >
                     {fieldError}
                   </Text>
@@ -383,7 +397,7 @@ function CustomAccountFieldsSection({
             <Text
               as="p"
               role="alert"
-              className={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))}
+              className={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 2))}
             >
               {saveError}
             </Text>
@@ -405,8 +419,12 @@ function CustomAccountFieldsSection({
             </Box>
           )}
         </FormArea>
-        {children}
-      </Box>
+        {children ? (
+          <Box as="div" className={cm.sp('mt', 3)}>
+            {children}
+          </Box>
+        ) : null}
+      </SettingsSectionFrame>
 
       <Modal
         open={pendingSensitivePatch !== null}
@@ -491,6 +509,12 @@ export function AccountSection({
   dataMolId,
   children,
   className,
+  variant,
+  collapsible,
+  defaultOpen,
+  open,
+  onOpenChange,
+  summary,
 }: AccountSectionProps = {}): JSX.Element {
   if (fields && fields.length > 0) {
     return (
@@ -503,6 +527,12 @@ export function AccountSection({
         reauthTwoFactor={reauthTwoFactor}
         dataMolId={dataMolId}
         className={className}
+        variant={variant}
+        collapsible={collapsible}
+        defaultOpen={defaultOpen}
+        open={open}
+        onOpenChange={onOpenChange}
+        summary={summary}
       >
         {children}
       </CustomAccountFieldsSection>
@@ -515,6 +545,12 @@ export function AccountSection({
       showEmail={showEmail}
       dataMolId={dataMolId}
       className={className}
+      variant={variant}
+      collapsible={collapsible}
+      defaultOpen={defaultOpen}
+      open={open}
+      onOpenChange={onOpenChange}
+      summary={summary}
     >
       {children}
     </DefaultAccountSection>
@@ -528,13 +564,19 @@ function DefaultAccountSection({
   dataMolId,
   children,
   className,
+  variant,
+  collapsible,
+  defaultOpen,
+  open,
+  onOpenChange,
+  summary,
 }: {
   showName?: boolean
   showEmail?: boolean
   dataMolId?: string
   children?: ReactNode
   className?: string
-}): JSX.Element {
+} & SettingsSectionCollapsibleProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
   const authClient = useAuthClient<UserProfile>()
@@ -576,13 +618,18 @@ function DefaultAccountSection({
     }
 
   return (
-    <Box as="section" className={cm.cn(className) || undefined} data-mol-id={dataMolId}>
-      <Flex align="center" gap="sm" className={cm.sp('mb', 3)}>
-        <Text as="h3" className={cm.sectionHeading}>
-          {t('settings.account', undefined, { defaultValue: 'Account' })}
-        </Text>
-        {profile.isSubmitting && <Spinner size="xs" />}
-      </Flex>
+    <SettingsSectionFrame
+      title={t('settings.account', undefined, { defaultValue: 'Account' })}
+      headerAddon={profile.isSubmitting ? <Spinner size="xs" /> : undefined}
+      className={className}
+      dataMolId={dataMolId}
+      variant={variant}
+      collapsible={collapsible}
+      defaultOpen={defaultOpen}
+      open={open}
+      onOpenChange={onOpenChange}
+      summary={summary}
+    >
       {(showName || showEmail) && (
         <FormArea as="form" {...profile.formProps} className={cm.stack(3)}>
           {showName && (
@@ -629,6 +676,6 @@ function DefaultAccountSection({
         </FormArea>
       )}
       {children}
-    </Box>
+    </SettingsSectionFrame>
   )
 }

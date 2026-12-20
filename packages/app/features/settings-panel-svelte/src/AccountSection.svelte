@@ -27,6 +27,12 @@
     dataMolId,
     children,
     className,
+    variant,
+    collapsible,
+    defaultOpen,
+    open,
+    onOpenChange,
+    summary,
   }: AccountSectionProps = $props()
 </script>
 
@@ -40,8 +46,26 @@
     {reauthTwoFactor}
     {dataMolId}
     {className}
+    {variant}
+    {collapsible}
+    {defaultOpen}
+    {open}
+    {onOpenChange}
+    {summary}
     {children}
   />
 {:else}
-  <DefaultAccountSection {showName} {showEmail} {dataMolId} {className} {children} />
+  <DefaultAccountSection
+    {showName}
+    {showEmail}
+    {dataMolId}
+    {className}
+    {variant}
+    {collapsible}
+    {defaultOpen}
+    {open}
+    {onOpenChange}
+    {summary}
+    {children}
+  />
 {/if}

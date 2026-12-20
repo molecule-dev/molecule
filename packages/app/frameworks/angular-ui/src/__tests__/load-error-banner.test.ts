@@ -40,10 +40,18 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
       'cn',
       'stack',
       'flex',
+      'sp',
       'textSize',
+      'fontWeight',
       'button',
       'alert',
       'alertLeftAccent',
+      'cornerRadius',
+      'borderWidth',
+      'borderColor',
+      'bgColor',
+      'minW',
+      'h',
     ])
     const handler: ProxyHandler<Record<string, unknown>> = {
       get(_t, prop) {

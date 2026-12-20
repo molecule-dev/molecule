@@ -72,6 +72,12 @@ export interface UserMenuProps {
    * Which side of the viewport the panel opens from. Defaults to `'right'`.
    */
   side?: 'left' | 'right'
+  /**
+   * Heading displayed in the drawer's top bar beside the close button.
+   * Defaults to localized `"Settings"` so the close button sits in its own
+   * non-overlapping header row above the scrollable panel sections.
+   */
+  title?: string
 }
 
 /**
@@ -99,6 +105,7 @@ export const UserMenu: Component<UserMenuProps> = (props) => {
     'defaultOpen',
     'onOpenChange',
     'side',
+    'title',
   ])
 
   const cm = getClassMap()
@@ -150,10 +157,8 @@ export const UserMenu: Component<UserMenuProps> = (props) => {
       <Modal
         open={open()}
         onClose={() => setOpen(false)}
+        title={local.title ?? t('nav.settings', {}, { defaultValue: 'Settings' })}
         className={local.side === 'left' ? cm.cn(cm.drawer, cm.drawerLeft) : cm.drawer}
-        // The drawer has no `title`, so without an explicit label the dialog is
-        // announced as an unnamed "dialog" — give it a name.
-        aria-label={t('userMenu.panelLabel', {}, { defaultValue: 'Account menu' })}
       >
         <PanelCloseProvider close={() => setOpen(false)}>{local.children}</PanelCloseProvider>
       </Modal>

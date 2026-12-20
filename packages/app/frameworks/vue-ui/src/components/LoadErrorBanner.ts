@@ -31,8 +31,8 @@ import { getClassMap, type HTMLElementProps } from '@molecule/app-ui'
 import { toChildArray, useTranslation } from '@molecule/app-vue'
 
 import { childProp, classOf, defaultChildren, restAttrs, styleOf } from '../utilities/attrs.js'
-import { Alert } from './Alert.js'
 import { Button } from './Button.js'
+import { Icon } from './Icon.js'
 
 /**
  * Props for {@link LoadErrorBanner}.
@@ -118,47 +118,59 @@ export const LoadErrorBanner = defineComponent({
       const retryLabelNode = props.retryLabel ?? slots.retryLabel?.()
       const retryLabel = toChildArray(retryLabelNode).length > 0 ? retryLabelNode : undefined
 
-      const stack: VNodeChild[] = [h('p', { class: cm.textSize('sm') }, [message])]
-      if (detail) stack.push(h('p', { class: cm.cn(cm.textSize('xs'), cm.textMuted) }, [detail]))
+      const content: VNodeChild[] = [
+        h('p', { class: cm.cn(cm.textSize('xs'), cm.fontWeight('medium')) }, [message]),
+      ]
+      if (detail) content.push(h('p', { class: cm.cn(cm.textSize('xs'), cm.textMuted) }, [detail]))
       const children = defaultChildren(slots.default, props.children)
-      if (children !== undefined) stack.push(children)
-      if (props.onRetry) {
-        stack.push(
-          h('div', { class: cm.flex({ justify: 'start' }) }, [
-            h(
-              Button,
-              {
-                variant: 'outline',
-                size: 'sm',
-                disabled: pending.value,
-                'data-mol-id': props.retryMolId,
-                onClick: () => handleRetry(),
-              },
-              () =>
-                pending.value
-                  ? t('loadError.retrying', {}, { defaultValue: 'Retrying…' })
-                  : (retryLabel ?? t('loadError.retry', {}, { defaultValue: 'Retry' })),
-            ),
-          ]),
-        )
-      }
+      if (children !== undefined) content.push(children)
 
       return h(
         'div',
         {
-          class: classOf(props.className, attrs),
+          role: 'status',
+          class: cm.cn(
+            cm.flex({ align: 'center', justify: 'between', gap: 'sm', wrap: 'wrap' }),
+            cm.sp('px', 3),
+            cm.sp('py', 2),
+            cm.cornerRadius('lg'),
+            cm.borderWidth(1),
+            cm.borderColor('error', undefined, 25),
+            cm.bgColor('error', 8),
+            cm.textError,
+            ...classOf(props.className, attrs),
+          ),
           style: styleOf(props.style, attrs),
           'data-testid': props.testId,
           ...restAttrs(attrs),
         },
         [
           h(
-            Alert,
-            { status: 'error', live: false },
-            {
-              default: () => [h('div', { class: cm.stack(2) }, stack)],
-            },
+            'div',
+            { class: cm.cn(cm.flex({ align: 'center', gap: 'xs' }), cm.flex1, cm.minW(0)) },
+            [
+              h(Icon, { name: 'x-circle', size: 15, 'aria-hidden': true, className: cm.shrink0 }),
+              h('div', { class: cm.minW(0) }, content),
+            ],
           ),
+          props.onRetry
+            ? h(
+                Button,
+                {
+                  variant: 'ghost',
+                  color: 'error',
+                  size: 'sm',
+                  className: cm.cn(cm.shrink0, cm.h(7), cm.sp('px', 2), cm.textSize('xs')),
+                  disabled: pending.value,
+                  'data-mol-id': props.retryMolId,
+                  onClick: () => handleRetry(),
+                },
+                () =>
+                  pending.value
+                    ? t('loadError.retrying', {}, { defaultValue: 'Retrying…' })
+                    : (retryLabel ?? t('loadError.retry', {}, { defaultValue: 'Retry' })),
+              )
+            : null,
         ],
       )
     }

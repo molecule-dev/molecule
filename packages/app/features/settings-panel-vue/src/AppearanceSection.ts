@@ -7,11 +7,13 @@
  * @module
  */
 
-import { defineComponent, h, type VNodeChild } from 'vue'
+import { defineComponent, h, type PropType, type VNodeChild } from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
 import { Flex, Switch } from '@molecule/app-ui-vue'
 import { toChildArray, useTheme, useTranslation } from '@molecule/app-vue'
+
+import { SettingsSection } from './SettingsSection.js'
 
 /**
  * Appearance section — dark-mode toggle wired to the theme bond.
@@ -24,37 +26,60 @@ import { toChildArray, useTheme, useTranslation } from '@molecule/app-vue'
  */
 export const AppearanceSection = defineComponent({
   name: 'AppearanceSection',
-  props: { children: null, className: String, dataMolId: String },
+  props: {
+    children: null,
+    className: String,
+    dataMolId: String,
+    variant: { type: String as PropType<'card' | 'plain'>, default: undefined },
+    collapsible: { type: Boolean, default: undefined },
+    defaultOpen: { type: Boolean, default: undefined },
+    open: { type: Boolean, default: undefined },
+    onOpenChange: Function as PropType<(open: boolean) => void>,
+    summary: String,
+  },
   setup(props, { slots }) {
     const cm = getClassMap()
     const { t } = useTranslation()
     const { mode, toggleTheme } = useTheme()
 
-    return (): VNodeChild =>
-      h(
-        'section',
+    return (): VNodeChild => {
+      const autoSummary =
+        props.summary ??
+        (mode.value === 'dark'
+          ? t('settings.darkMode', undefined, { defaultValue: 'Dark mode' })
+          : t('status.off', undefined, { defaultValue: 'Off' }))
+
+      return h(
+        SettingsSection,
         {
-          class: props.className ? cm.cn(props.className) : undefined,
-          'data-mol-id': props.dataMolId,
+          title: t('settings.appearance', undefined, { defaultValue: 'Appearance' }),
+          className: props.className,
+          dataMolId: props.dataMolId,
+          variant: props.variant,
+          collapsible: props.collapsible,
+          defaultOpen: props.defaultOpen,
+          open: props.open,
+          onOpenChange: props.onOpenChange,
+          summary: autoSummary,
         },
-        [
-          h('h3', { class: cm.cn(cm.sectionHeading, cm.sp('mb', 3)) }, [
-            t('settings.appearance', undefined, { defaultValue: 'Appearance' }),
-          ]),
-          h(Flex, { align: 'center', justify: 'between' }, () => [
-            h('span', { class: cm.textSize('sm') }, [
-              t('settings.darkMode', undefined, { defaultValue: 'Dark mode' }),
+        {
+          default: () => [
+            h(Flex, { align: 'center', justify: 'between' }, () => [
+              h('span', { class: cm.textSize('sm') }, [
+                t('settings.darkMode', undefined, { defaultValue: 'Dark mode' }),
+              ]),
+              h(Switch, {
+                id: 'settings-theme-toggle',
+                'aria-label': t('theme.toggle', undefined, { defaultValue: 'Toggle theme' }),
+                checked: mode.value === 'dark',
+                onChange: () => toggleTheme(),
+                size: 'sm',
+              }),
             ]),
-            h(Switch, {
-              id: 'settings-theme-toggle',
-              'aria-label': t('theme.toggle', undefined, { defaultValue: 'Toggle theme' }),
-              checked: mode.value === 'dark',
-              onChange: () => toggleTheme(),
-              size: 'sm',
-            }),
-          ]),
-          ...toChildArray(slots.default ? slots.default() : props.children),
-        ],
+            ...toChildArray(slots.default ? slots.default() : props.children),
+          ],
+        },
       )
+    }
   },
 })

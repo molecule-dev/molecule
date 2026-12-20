@@ -14,7 +14,7 @@ import { cva } from './utilities.js'
  * Button component classes.
  */
 export const button = cva(
-  'inline-flex items-center justify-center gap-1 rounded-[3px] text-[15px] font-normal cursor-pointer transition-all duration-250 ease-in-out focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex items-center justify-center gap-1 rounded-[3px] text-[15px] leading-normal font-normal cursor-pointer transition-all duration-250 ease-in-out focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50',
   {
     variants: {
       variant: {
@@ -34,9 +34,9 @@ export const button = cva(
           'bg-error/25 text-error-text border border-error/50 hover:bg-error/40 hover:border-error/65 active:bg-error/55',
       },
       size: {
-        sm: 'h-[26px] px-2.5 text-[13px]',
-        md: 'h-[30px] px-2.5 text-[15px]',
-        lg: 'h-10 px-2.5 text-[18px]',
+        sm: 'h-[26px] px-2.5 text-[13px] leading-normal',
+        md: 'h-[30px] px-2.5 text-[15px] leading-normal',
+        lg: 'h-10 px-2.5 text-[18px] leading-normal',
         icon: 'h-[30px] w-[30px]',
       },
     },
@@ -55,7 +55,7 @@ export const button = cva(
  * multiline fields align cleanly in any form layout.
  */
 export const input = cva(
-  'peer block w-full border border-transparent border-b-[rgba(170,170,170,0.33)] bg-transparent rounded-[1px] px-[6px] font-inherit text-foreground transition-all duration-250 ease-in-out file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-foreground-secondary/70 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',
+  'peer block w-full border border-transparent border-b-[rgba(170,170,170,0.33)] bg-input-background rounded-[1px] px-[6px] font-inherit text-foreground transition-all duration-250 ease-in-out file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-foreground-secondary/70 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',
   {
     variants: {
       variant: {
@@ -99,7 +99,7 @@ export const input = cva(
  * top padding when paired with an inside label, and underline hover/focus treatment.
  */
 export const textarea = cva(
-  'peer block min-h-[150px] w-full border border-transparent border-b-[rgba(170,170,170,0.33)] bg-transparent rounded-[1px] px-[6px] font-inherit text-foreground transition-all duration-250 ease-in-out placeholder:text-foreground-secondary/70 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',
+  'peer block min-h-[150px] w-full border border-transparent border-b-[rgba(170,170,170,0.33)] bg-input-background rounded-[1px] px-[6px] font-inherit text-foreground transition-all duration-250 ease-in-out placeholder:text-foreground-secondary/70 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',
   {
     variants: {
       variant: {
@@ -144,7 +144,7 @@ export const textarea = cva(
  * and date inputs sit on the same baseline with zero descender clipping.
  */
 export const select = cva(
-  'peer block w-full border border-transparent border-b-[rgba(170,170,170,0.33)] bg-transparent rounded-[1px] px-[6px] font-inherit text-foreground transition-all duration-250 ease-in-out focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',
+  'peer block w-full cursor-pointer border border-transparent border-b-[rgba(170,170,170,0.33)] bg-input-background rounded-[1px] px-[6px] font-inherit text-foreground transition-all duration-250 ease-in-out focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',
   {
     variants: {
       variant: {
@@ -189,7 +189,7 @@ export const select = cva(
  * Checkbox component classes.
  */
 export const checkbox = cva(
-  'peer h-4 w-4 shrink-0 rounded border shadow transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
+  'peer h-4 w-4 shrink-0 cursor-pointer rounded border shadow transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
   {
     variants: {
       variant: {
@@ -209,7 +209,7 @@ export const checkbox = cva(
  * Radio component classes.
  */
 export const radio = cva(
-  'aspect-square h-4 w-4 rounded-full border shadow transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
+  'aspect-square h-4 w-4 cursor-pointer rounded-full border shadow transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
   {
     variants: {
       variant: {
@@ -232,10 +232,9 @@ export const radio = cva(
  * differently-named CVA variants.
  */
 export const switchBase = cva(
-  // Unchecked track: `foreground/20` — a mid-alpha gray that stays visible on
-  // ANY theme background. The old surface-secondary track matched the panel
-  // background in light theme, collapsing an OFF switch (white thumb on a
-  // same-color track) into one solid shape.
+  // Unchecked track: `foreground/45` — meets WCAG 3:1 non-text contrast against
+  // both the panel surface and the white thumb in light and dark themes (the old
+  // `foreground/20` measured only ~1.57:1 against white).
   // Touch hit-area: the visual track is 20-28px tall (sm/md/lg), below every
   // touch-target floor. The after: pseudo expands the clickable area to a
   // 40x40 box centered on the track WITHOUT changing the visual size - the
@@ -245,16 +244,16 @@ export const switchBase = cva(
     variants: {
       color: {
         primary:
-          'data-[state=checked]:bg-primary data-[state=unchecked]:bg-foreground/20 focus-visible:ring-primary',
+          'data-[state=checked]:bg-primary data-[state=unchecked]:bg-foreground/45 focus-visible:ring-primary',
         secondary:
-          'data-[state=checked]:bg-secondary data-[state=unchecked]:bg-foreground/20 focus-visible:ring-secondary',
+          'data-[state=checked]:bg-secondary data-[state=unchecked]:bg-foreground/45 focus-visible:ring-secondary',
         success:
-          'data-[state=checked]:bg-success data-[state=unchecked]:bg-foreground/20 focus-visible:ring-success',
+          'data-[state=checked]:bg-success data-[state=unchecked]:bg-foreground/45 focus-visible:ring-success',
         warning:
-          'data-[state=checked]:bg-warning data-[state=unchecked]:bg-foreground/20 focus-visible:ring-warning',
+          'data-[state=checked]:bg-warning data-[state=unchecked]:bg-foreground/45 focus-visible:ring-warning',
         error:
-          'data-[state=checked]:bg-error data-[state=unchecked]:bg-foreground/20 focus-visible:ring-error',
-        info: 'data-[state=checked]:bg-info data-[state=unchecked]:bg-foreground/20 focus-visible:ring-info',
+          'data-[state=checked]:bg-error data-[state=unchecked]:bg-foreground/45 focus-visible:ring-error',
+        info: 'data-[state=checked]:bg-info data-[state=unchecked]:bg-foreground/45 focus-visible:ring-info',
       },
       size: {
         sm: 'h-5 w-9',
@@ -296,7 +295,7 @@ export const switchThumb = cva(
  * clickable so clicking anywhere focuses an input/textarea or opens a select.
  */
 export const fieldLabelInside = cva(
-  'absolute top-[1px] left-[1px] right-[1px] font-medium leading-none tracking-[0.04em] uppercase whitespace-nowrap truncate pointer-events-none transition-colors duration-250 ease-in-out peer-hover:bg-input-background peer-focus:bg-input-background peer-disabled:opacity-50',
+  'absolute top-[1px] left-[1px] right-[1px] bg-input-background font-medium leading-none tracking-[0.04em] uppercase whitespace-nowrap truncate pointer-events-none transition-colors duration-250 ease-in-out peer-hover:bg-input-background peer-focus:bg-input-background peer-disabled:opacity-50',
   {
     variants: {
       size: {
@@ -566,7 +565,7 @@ export const dialogContent = cva(
 /**
  * The dialog header.
  */
-export const dialogHeader = 'flex-shrink-0 flex items-center justify-between px-6 py-2'
+export const dialogHeader = 'flex-shrink-0 flex items-center justify-between px-6 pt-4 pb-2'
 /** Dialog footer classes. */
 export const dialogFooter =
   'flex-shrink-0 flex flex-col-reverse px-6 py-4 border-t border-border sm:flex-row sm:justify-end sm:space-x-2'
@@ -580,7 +579,7 @@ export const dialogTitle = 'text-xl font-semibold leading-tight tracking-tight'
 export const dialogDescription = 'text-sm text-foreground-secondary'
 /** Dialog close button classes. */
 export const dialogClose =
-  'flex-shrink-0 ml-4 -mr-4 p-1.5 cursor-pointer text-foreground-secondary hover:text-foreground transition-colors focus:outline-none'
+  'flex-shrink-0 ml-4 -mr-2 p-1.5 cursor-pointer text-foreground-secondary hover:text-foreground transition-colors focus:outline-none'
 /**
  * Floating close for title-less dialogs — overlays the top-right corner of
  * the dialog box (`dialogContent` is `relative`) instead of rendering a
@@ -666,7 +665,7 @@ export const tableCaption = 'mt-4 text-sm text-foreground-secondary'
 export const tabsList = cva('inline-flex items-center text-foreground-secondary', {
   variants: {
     variant: {
-      line: 'w-full gap-6 border-b border-border',
+      line: 'w-full items-stretch gap-6 border-b border-border',
       enclosed: 'justify-center rounded-md bg-surface-secondary p-1',
       'soft-rounded': 'gap-1 rounded-full bg-surface-secondary p-1',
       'solid-rounded': 'gap-1 rounded-full bg-surface-secondary p-1',
@@ -701,7 +700,7 @@ export const tabsTrigger = cva(
   {
     variants: {
       variant: {
-        line: 'border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:text-primary',
+        line: '-mb-px border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:text-primary',
         enclosed:
           'rounded-sm data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm',
         'soft-rounded':
@@ -842,18 +841,19 @@ export const accordion = 'w-full'
 /**
  * The accordion item.
  */
-export const accordionItem = 'border-b'
+export const accordionItem = 'border-b border-border'
 
 /**
  * The accordion trigger.
  */
 export const accordionTrigger = cva(
-  'flex flex-1 items-center justify-between py-4 font-medium transition-all hover:underline [&[data-state=open]>svg]:rotate-180',
+  'flex flex-1 cursor-pointer items-center justify-between py-4 font-medium transition-all hover:underline [&[data-state=open]>svg]:rotate-180',
   {
     variants: {
       variant: {
         default: '',
-        bordered: 'px-4 first:rounded-t-lg last:rounded-b-lg border-x border-t last:border-b',
+        bordered:
+          'px-4 first:rounded-t-lg last:rounded-b-lg border-x border-t last:border-b border-border',
       },
     },
     defaultVariants: {
@@ -883,7 +883,7 @@ export const paginationContent = 'flex flex-row items-center gap-1'
  * The pagination item.
  */
 export const paginationItem = cva(
-  'inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
   {
     variants: {
       variant: {
@@ -1032,7 +1032,7 @@ export const floatingInputWrapper = 'relative inline-block align-middle w-full'
 export const floatingInput = 'peer placeholder:opacity-0'
 /** Floating label classes (absolute positioned, animated on focus). */
 export const floatingLabel =
-  'absolute top-[1px] left-[1px] right-[1px] pt-[4px] px-[6px] pb-[1px] text-[11px] font-medium leading-none tracking-[0.04em] uppercase whitespace-nowrap truncate text-foreground-secondary pointer-events-none transition-colors duration-250 ease-in-out peer-hover:text-foreground peer-hover:bg-input-background peer-focus:text-primary peer-focus:bg-input-background peer-disabled:opacity-50'
+  'absolute top-[1px] left-[1px] right-[1px] pt-[4px] px-[6px] pb-[1px] bg-input-background text-[11px] font-medium leading-none tracking-[0.04em] uppercase whitespace-nowrap truncate text-foreground-secondary pointer-events-none transition-colors duration-250 ease-in-out peer-hover:text-foreground peer-hover:bg-input-background peer-focus:text-primary peer-focus:bg-input-background peer-disabled:opacity-50'
 
 /** Input wrapper classes. */
 export const inputWrapper = 'w-full'

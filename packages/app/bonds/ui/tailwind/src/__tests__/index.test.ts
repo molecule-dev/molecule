@@ -770,6 +770,8 @@ describe('tabs components', () => {
 
   it('tabsList/tabsTrigger/tabsContent apply the "line" variant', () => {
     expect(tabsList({ variant: 'line' })).toContain('border-b')
+    expect(tabsList({ variant: 'line' })).toContain('items-stretch')
+    expect(tabsTrigger({ variant: 'line' })).toContain('-mb-px')
     expect(tabsTrigger({ variant: 'line' })).toContain('data-[state=active]:border-primary')
     expect(tabsContent({ variant: 'line' })).toContain('mt-4')
   })

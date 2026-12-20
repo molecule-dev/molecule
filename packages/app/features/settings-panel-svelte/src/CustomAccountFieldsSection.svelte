@@ -10,9 +10,14 @@
   import { serverErrorMessage } from '@molecule/app-http'
   import { useAuth, useHttpClient, useTranslation } from '@molecule/app-svelte'
   import { getClassMap } from '@molecule/app-ui'
-  import { Alert, Button, Flex, Input, Modal, Spinner } from '@molecule/app-ui-svelte'
+  import { Alert, Button, Input, Modal, Spinner } from '@molecule/app-ui-svelte'
 
-  import type { AccountField, AccountSectionProps } from './types.js'
+  import SettingsSectionFrame from './SettingsSectionFrame.svelte'
+  import type {
+    AccountField,
+    AccountSectionProps,
+    SettingsSectionCollapsibleProps,
+  } from './types.js'
 
   const SIMPLE_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -46,6 +51,12 @@
     dataMolId,
     children,
     className,
+    variant,
+    collapsible,
+    defaultOpen,
+    open,
+    onOpenChange,
+    summary,
   }: {
     fields: readonly AccountField[]
     initialValues?: Record<string, string>
@@ -56,7 +67,7 @@
     dataMolId?: string
     children?: Snippet
     className?: string
-  } = $props()
+  } & SettingsSectionCollapsibleProps = $props()
 
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
@@ -244,13 +255,20 @@
   }
 </script>
 
-<section class={cm.cn(className) || undefined} data-mol-id={dataMolId}>
-  <Flex align="center" gap="sm" className={cm.sp('mb', 3)}>
-    <h3 class={cm.sectionHeading}>
-      {t('settings.account', undefined, { defaultValue: 'Account' })}
-    </h3>
-    {#if saving}<Spinner size="xs" />{/if}
-  </Flex>
+{#snippet savingAddon()}<Spinner size="xs" />{/snippet}
+
+<SettingsSectionFrame
+  title={t('settings.account', undefined, { defaultValue: 'Account' })}
+  headerAddon={saving ? savingAddon : undefined}
+  {className}
+  {dataMolId}
+  {variant}
+  {collapsible}
+  {defaultOpen}
+  {open}
+  {onOpenChange}
+  {summary}
+>
   <form
     novalidate
     onsubmit={(e) => {
@@ -288,14 +306,14 @@
           data-mol-id={`account-field-${field.name}`}
         />
         {#if fieldError}
-          <p id={errId} role="alert" class={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))}>
+          <p id={errId} role="alert" class={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 2))}>
             {fieldError}
           </p>
         {/if}
       </div>
     {/each}
     {#if saveError}
-      <p role="alert" class={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))}>
+      <p role="alert" class={cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 2))}>
         {saveError}
       </p>
     {/if}
@@ -312,11 +330,11 @@
     {/if}
   </form>
   {#if typeof children === 'function'}
-    {@render children?.()}
+    <div class={cm.sp('mt', 3)}>{@render children?.()}</div>
   {:else if children !== undefined && children !== null}
-    {children}
+    <div class={cm.sp('mt', 3)}>{children}</div>
   {/if}
-</section>
+</SettingsSectionFrame>
 
 <Modal
   open={pendingSensitivePatch !== null}

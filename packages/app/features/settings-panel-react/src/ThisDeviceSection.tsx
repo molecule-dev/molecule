@@ -5,8 +5,10 @@ import { getClassMap } from '@molecule/app-ui'
 import { Flex } from '@molecule/app-ui-react'
 import { Box, Text } from '@molecule/app-ui-react/elements'
 
+import { SettingsSection, type SettingsSectionCollapsibleProps } from './SettingsSection.js'
+
 /** Props for {@link ThisDeviceSection}. */
-export interface ThisDeviceSectionProps {
+export interface ThisDeviceSectionProps extends SettingsSectionCollapsibleProps {
   /** Optional `data-mol-id` attribute applied to the root section element. */
   dataMolId?: string
   /** Additional content displayed after the device details. */
@@ -26,45 +28,56 @@ export function ThisDeviceSection({
   dataMolId,
   children,
   className,
+  variant,
+  collapsible,
+  defaultOpen,
+  open,
+  onOpenChange,
+  summary,
 }: ThisDeviceSectionProps = {}): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
   const { deviceInfo, isOnline } = useDevice()
+  const platform =
+    deviceInfo.os.name || t('settings.unknown', undefined, { defaultValue: 'Unknown' })
+  const browser =
+    deviceInfo.browser.name || t('settings.unknown', undefined, { defaultValue: 'Unknown' })
+  const network = isOnline()
+    ? t('settings.online', undefined, { defaultValue: 'Online' })
+    : t('settings.offline', undefined, { defaultValue: 'Offline' })
   return (
-    <Box as="section" className={cm.cn(className) || undefined} data-mol-id={dataMolId}>
-      <Text as="h3" className={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
-        {t('settings.thisDevice', undefined, { defaultValue: 'This Device' })}
-      </Text>
+    <SettingsSection
+      title={t('settings.thisDevice', undefined, { defaultValue: 'This Device' })}
+      className={className}
+      dataMolId={dataMolId}
+      variant={variant}
+      collapsible={collapsible}
+      defaultOpen={defaultOpen}
+      open={open}
+      onOpenChange={onOpenChange}
+      summary={summary ?? `${platform} · ${browser} · ${network}`}
+    >
       <Box as="dl" className={cm.cn(cm.stack(1), cm.textSize('sm'))}>
         <Flex justify="between">
           <Text as="dt" className={cm.textMuted}>
             {t('settings.platform', undefined, { defaultValue: 'Platform' })}
           </Text>
-          <Text as="dd">
-            {deviceInfo.os.name || t('settings.unknown', undefined, { defaultValue: 'Unknown' })}
-          </Text>
+          <Text as="dd">{platform}</Text>
         </Flex>
         <Flex justify="between">
           <Text as="dt" className={cm.textMuted}>
             {t('settings.browser', undefined, { defaultValue: 'Browser' })}
           </Text>
-          <Text as="dd">
-            {deviceInfo.browser.name ||
-              t('settings.unknown', undefined, { defaultValue: 'Unknown' })}
-          </Text>
+          <Text as="dd">{browser}</Text>
         </Flex>
         <Flex justify="between">
           <Text as="dt" className={cm.textMuted}>
             {t('settings.network', undefined, { defaultValue: 'Network' })}
           </Text>
-          <Text as="dd">
-            {isOnline()
-              ? t('settings.online', undefined, { defaultValue: 'Online' })
-              : t('settings.offline', undefined, { defaultValue: 'Offline' })}
-          </Text>
+          <Text as="dd">{network}</Text>
         </Flex>
       </Box>
       {children}
-    </Box>
+    </SettingsSection>
   )
 }

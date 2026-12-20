@@ -21,8 +21,24 @@ interface SectionContentProps {
   className?: string
 }
 
+/** Shared visual & collapsible props supported by every settings section. */
+export interface SettingsSectionCollapsibleProps {
+  /** Visual framing: bordered rounded card (`'card'`, default) or unboxed (`'plain'`). */
+  variant?: 'card' | 'plain'
+  /** Render the section heading as an expand/collapse toggle. Defaults to `false`. */
+  collapsible?: boolean
+  /** Initial expanded state when `collapsible` is `true` and uncontrolled. Defaults to `true`. */
+  defaultOpen?: boolean
+  /** Controlled expanded state when `collapsible` is `true`. */
+  open?: boolean
+  /** Called when the user toggles a collapsible section. */
+  onOpenChange?: (open: boolean) => void
+  /** Optional one-line muted state summary shown under the header while collapsed. */
+  summary?: string
+}
+
 /** Props for a custom settings section. */
-export interface SettingsSectionProps extends SectionContentProps {
+export interface SettingsSectionProps extends SectionContentProps, SettingsSectionCollapsibleProps {
   /** The optional section heading. */
   title?: string
   /** Optional id for the heading element; also wired as `aria-labelledby` on the section. */
@@ -34,7 +50,7 @@ export interface SettingsSectionProps extends SectionContentProps {
 }
 
 /** Props for the account fields. */
-export interface AccountSectionProps extends SectionContentProps {
+export interface AccountSectionProps extends SectionContentProps, SettingsSectionCollapsibleProps {
   /** Show the built-in name field (ignored when `fields` is supplied). Defaults to true. */
   showName?: boolean
   /** Show the built-in email field (ignored when `fields` is supplied). Defaults to true. */
@@ -70,7 +86,7 @@ export interface AccountSectionProps extends SectionContentProps {
 }
 
 /** Props for the appearance section. */
-export type AppearanceSectionProps = SectionContentProps
+export type AppearanceSectionProps = SectionContentProps & SettingsSectionCollapsibleProps
 
 /** A user's registered device (subset rendered in the settings list). */
 export interface Device {
@@ -87,7 +103,7 @@ export interface Device {
 }
 
 /** Props for `AuthSection`. Same name and meaning as the React component's. */
-export interface AuthSectionProps extends SectionContentProps {
+export interface AuthSectionProps extends SectionContentProps, SettingsSectionCollapsibleProps {
   /**
    * Show the two-factor row. Set false when the API has no two-factor provider
    * (no `POST /users/:id/verify-two-factor` route). Default true. Bound in a template as
@@ -180,7 +196,7 @@ export interface AuthSectionProps extends SectionContentProps {
 }
 
 /** Props for the billing summary section. */
-export interface BillingSectionProps extends SectionContentProps {
+export interface BillingSectionProps extends SectionContentProps, SettingsSectionCollapsibleProps {
   /** Fallback plan label when the status endpoint is unavailable. */
   plan?: string
   /** The app's page for choosing a plan, which the Upgrade button opens. */
@@ -224,7 +240,8 @@ export interface LogOutDeleteSectionProps extends SectionContentProps {
 }
 
 /** Props for the push notifications section. */
-export interface NotificationsSectionProps extends SectionContentProps {
+export interface NotificationsSectionProps
+  extends SectionContentProps, SettingsSectionCollapsibleProps {
   /** Optional controlled enabled state; skips the initial device status fetch when set. */
   enabled?: boolean
   /** Custom initial status loader replacing `readCurrentDevicePushEnabled(http)`. */
@@ -240,10 +257,11 @@ export interface NotificationsSectionProps extends SectionContentProps {
 }
 
 /** Props for the current-device section. */
-export type ThisDeviceSectionProps = SectionContentProps
+export type ThisDeviceSectionProps = SectionContentProps & SettingsSectionCollapsibleProps
 
 /** Props for the {@link TiersUpgradeSection} component. */
-export interface TiersUpgradeSectionProps extends SectionContentProps {
+export interface TiersUpgradeSectionProps
+  extends SectionContentProps, SettingsSectionCollapsibleProps {
   /** Optional `id` on the section heading, linked to `<section aria-labelledby>`. */
   headingId?: string
   /**

@@ -24,7 +24,7 @@ import {
 import type { UserProfile } from '@molecule/app-auth'
 import { serverErrorMessage } from '@molecule/app-http'
 import { getClassMap } from '@molecule/app-ui'
-import { Alert, Button, Flex, Input, Modal, Spinner } from '@molecule/app-ui-vue'
+import { Alert, Button, Input, Modal, Spinner } from '@molecule/app-ui-vue'
 import {
   toChildArray,
   useAuth,
@@ -34,6 +34,7 @@ import {
   useTranslation,
 } from '@molecule/app-vue'
 
+import { SettingsSectionFrame } from './sectionFrame.js'
 import type { AccountSectionProps } from './types.js'
 
 /** The account section's controlled values. */
@@ -124,6 +125,12 @@ const CustomAccountFieldsSection = defineComponent({
     onSave: Function as PropType<AccountSectionProps['onSave']>,
     onReauth: Function as PropType<AccountSectionProps['onReauth']>,
     reauthTwoFactor: Boolean,
+    variant: { type: String as PropType<'card' | 'plain'>, default: undefined },
+    collapsible: { type: Boolean, default: undefined },
+    defaultOpen: { type: Boolean, default: undefined },
+    open: { type: Boolean, default: undefined },
+    onOpenChange: Function as PropType<(open: boolean) => void>,
+    summary: String,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -323,175 +330,186 @@ const CustomAccountFieldsSection = defineComponent({
       }
     }
 
-    return (): VNodeChild => [
-      h(
-        'section',
-        {
-          class: props.className ? cm.cn(props.className) : undefined,
-          'data-mol-id': props.dataMolId,
-        },
-        [
-          h(Flex, { align: 'center', gap: 'sm', className: cm.sp('mb', 3) }, () => [
-            h('h3', { class: cm.sectionHeading }, [
-              t('settings.account', undefined, { defaultValue: 'Account' }),
-            ]),
-            saving.value ? h(Spinner, { size: 'xs' }) : null,
-          ]),
-          h(
-            'form',
-            {
-              novalidate: true,
-              onSubmit: (event: Event) => {
-                event.preventDefault()
-                void triggerSave()
-              },
-              class: cm.stack(3),
-            },
-            [
-              ...props.fields.map((field) => {
-                const fieldError = fieldErrors.value[field.name]
-                const inputId = `settings-field-${field.name}`
-                const errId = `${inputId}-error`
-                return h('div', { key: field.name }, [
-                  h(Input, {
-                    id: inputId,
-                    label: field.label,
-                    type: field.type ?? 'text',
-                    value: values.value[field.name] ?? '',
-                    onChange: (event: Event) => {
-                      const next = readInputValue(event)
-                      values.value = { ...values.value, [field.name]: next }
-                      saved.value = false
-                      if (fieldErrors.value[field.name]) {
-                        const copy = { ...fieldErrors.value }
-                        delete copy[field.name]
-                        fieldErrors.value = copy
-                      }
-                    },
-                    onBlur: props.saveMode === 'blur' ? () => void triggerSave() : undefined,
-                    autoComplete: field.autoComplete,
-                    maxLength: field.maxLength,
-                    required: field.required,
-                    size: 'sm',
-                    'aria-invalid': fieldError ? true : undefined,
-                    'aria-describedby': fieldError ? errId : undefined,
-                    'data-mol-id': `account-field-${field.name}`,
+    return (): VNodeChild => {
+      const extraChildren = toChildArray(slots.default ? slots.default() : props.children)
+      return [
+        h(
+          SettingsSectionFrame,
+          {
+            title: t('settings.account', undefined, { defaultValue: 'Account' }),
+            headerAddon: saving.value ? h(Spinner, { size: 'xs' }) : undefined,
+            className: props.className,
+            dataMolId: props.dataMolId,
+            variant: props.variant,
+            collapsible: props.collapsible,
+            defaultOpen: props.defaultOpen,
+            open: props.open,
+            onOpenChange: props.onOpenChange,
+            summary: props.summary,
+          },
+          {
+            default: () => [
+              h(
+                'form',
+                {
+                  novalidate: true,
+                  onSubmit: (event: Event) => {
+                    event.preventDefault()
+                    void triggerSave()
+                  },
+                  class: cm.stack(3),
+                },
+                [
+                  ...props.fields.map((field) => {
+                    const fieldError = fieldErrors.value[field.name]
+                    const inputId = `settings-field-${field.name}`
+                    const errId = `${inputId}-error`
+                    return h('div', { key: field.name }, [
+                      h(Input, {
+                        id: inputId,
+                        label: field.label,
+                        type: field.type ?? 'text',
+                        value: values.value[field.name] ?? '',
+                        onChange: (event: Event) => {
+                          const next = readInputValue(event)
+                          values.value = { ...values.value, [field.name]: next }
+                          saved.value = false
+                          if (fieldErrors.value[field.name]) {
+                            const copy = { ...fieldErrors.value }
+                            delete copy[field.name]
+                            fieldErrors.value = copy
+                          }
+                        },
+                        onBlur: props.saveMode === 'blur' ? () => void triggerSave() : undefined,
+                        autoComplete: field.autoComplete,
+                        maxLength: field.maxLength,
+                        required: field.required,
+                        size: 'sm',
+                        'aria-invalid': fieldError ? true : undefined,
+                        'aria-describedby': fieldError ? errId : undefined,
+                        'data-mol-id': `account-field-${field.name}`,
+                      }),
+                      fieldError
+                        ? h(
+                            'p',
+                            {
+                              id: errId,
+                              role: 'alert',
+                              class: cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 2)),
+                            },
+                            [fieldError],
+                          )
+                        : null,
+                    ])
                   }),
-                  fieldError
+                  saveError.value
                     ? h(
                         'p',
                         {
-                          id: errId,
                           role: 'alert',
-                          class: cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1)),
+                          class: cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 2)),
                         },
-                        [fieldError],
+                        [saveError.value],
                       )
                     : null,
-                ])
-              }),
-              saveError.value
-                ? h(
-                    'p',
-                    {
-                      role: 'alert',
-                      class: cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1)),
-                    },
-                    [saveError.value],
-                  )
-                : null,
-              ...(props.saveMode === 'submit'
-                ? [
-                    h('div', [
-                      h(
-                        Button,
-                        {
-                          type: 'submit',
-                          size: 'sm',
-                          disabled: !dirty.value || saving.value,
-                          'data-mol-id': 'account-save',
-                        },
-                        () => [
-                          saving.value
-                            ? t('settings.saving', undefined, { defaultValue: 'Saving...' })
-                            : saved.value
-                              ? t('settings.saved', undefined, { defaultValue: 'Saved' })
-                              : t('settings.save', undefined, { defaultValue: 'Save' }),
-                        ],
-                      ),
-                    ]),
-                  ]
+                  ...(props.saveMode === 'submit'
+                    ? [
+                        h('div', [
+                          h(
+                            Button,
+                            {
+                              type: 'submit',
+                              size: 'sm',
+                              disabled: !dirty.value || saving.value,
+                              'data-mol-id': 'account-save',
+                            },
+                            () => [
+                              saving.value
+                                ? t('settings.saving', undefined, { defaultValue: 'Saving...' })
+                                : saved.value
+                                  ? t('settings.saved', undefined, { defaultValue: 'Saved' })
+                                  : t('settings.save', undefined, { defaultValue: 'Save' }),
+                            ],
+                          ),
+                        ]),
+                      ]
+                    : []),
+                ],
+              ),
+              ...(extraChildren.length > 0
+                ? [h('div', { class: cm.sp('mt', 3) }, extraChildren)]
                 : []),
             ],
-          ),
-          ...toChildArray(slots.default ? slots.default() : props.children),
-        ],
-      ),
-      h(
-        Modal,
-        {
-          open: pendingSensitivePatch.value !== null,
-          onClose: () => {
-            pendingSensitivePatch.value = null
-            reauthPassword.value = ''
-            reauthCode.value = ''
-            reauthError.value = ''
           },
-          title: t('settings.reauthTitle', undefined, { defaultValue: 'Confirm your identity' }),
-        },
-        {
-          default: () => [
-            reauthError.value
-              ? h(Alert, { status: 'error', className: cm.sp('mb', 4) }, () => [reauthError.value])
-              : null,
-            h('form', { novalidate: true, onSubmit: handleConfirmReauth, class: cm.stack(4) }, [
-              h('div', [
-                h(Input, {
-                  id: 'account-reauth-password',
-                  label: t('settings.twoFactorPassword', undefined, {
-                    defaultValue: 'Current password',
+        ),
+        h(
+          Modal,
+          {
+            open: pendingSensitivePatch.value !== null,
+            onClose: () => {
+              pendingSensitivePatch.value = null
+              reauthPassword.value = ''
+              reauthCode.value = ''
+              reauthError.value = ''
+            },
+            title: t('settings.reauthTitle', undefined, { defaultValue: 'Confirm your identity' }),
+          },
+          {
+            default: () => [
+              reauthError.value
+                ? h(Alert, { status: 'error', className: cm.sp('mb', 4) }, () => [
+                    reauthError.value,
+                  ])
+                : null,
+              h('form', { novalidate: true, onSubmit: handleConfirmReauth, class: cm.stack(4) }, [
+                h('div', [
+                  h(Input, {
+                    id: 'account-reauth-password',
+                    label: t('settings.twoFactorPassword', undefined, {
+                      defaultValue: 'Current password',
+                    }),
+                    type: 'password',
+                    value: reauthPassword.value,
+                    onChange: (event: Event) => (reauthPassword.value = readInputValue(event)),
+                    autoComplete: 'current-password',
+                    required: true,
+                    'data-mol-id': 'account-reauth-password',
                   }),
-                  type: 'password',
-                  value: reauthPassword.value,
-                  onChange: (event: Event) => (reauthPassword.value = readInputValue(event)),
-                  autoComplete: 'current-password',
-                  required: true,
-                  'data-mol-id': 'account-reauth-password',
-                }),
-              ]),
-              ...(props.reauthTwoFactor
-                ? [
-                    h('div', [
-                      h(Input, {
-                        id: 'account-reauth-two-factor',
-                        label: t('settings.twoFactorCode', undefined, {
-                          defaultValue: 'Authentication code',
+                ]),
+                ...(props.reauthTwoFactor
+                  ? [
+                      h('div', [
+                        h(Input, {
+                          id: 'account-reauth-two-factor',
+                          label: t('settings.twoFactorCode', undefined, {
+                            defaultValue: 'Authentication code',
+                          }),
+                          type: 'text',
+                          value: reauthCode.value,
+                          onChange: (event: Event) => (reauthCode.value = readInputValue(event)),
+                          autoComplete: 'one-time-code',
+                          required: true,
+                          'data-mol-id': 'account-reauth-two-factor',
                         }),
-                        type: 'text',
-                        value: reauthCode.value,
-                        onChange: (event: Event) => (reauthCode.value = readInputValue(event)),
-                        autoComplete: 'one-time-code',
-                        required: true,
-                        'data-mol-id': 'account-reauth-two-factor',
-                      }),
-                    ]),
-                  ]
-                : []),
-              h(
-                Button,
-                {
-                  type: 'submit',
-                  fullWidth: true,
-                  loading: reauthBusy.value,
-                  'data-mol-id': 'account-reauth-confirm',
-                },
-                () => [t('settings.confirm', undefined, { defaultValue: 'Confirm' })],
-              ),
-            ]),
-          ],
-        },
-      ),
-    ]
+                      ]),
+                    ]
+                  : []),
+                h(
+                  Button,
+                  {
+                    type: 'submit',
+                    fullWidth: true,
+                    loading: reauthBusy.value,
+                    'data-mol-id': 'account-reauth-confirm',
+                  },
+                  () => [t('settings.confirm', undefined, { defaultValue: 'Confirm' })],
+                ),
+              ]),
+            ],
+          },
+        ),
+      ]
+    }
   },
 })
 
@@ -504,6 +522,12 @@ const DefaultAccountSection = defineComponent({
     dataMolId: String,
     showName: { type: Boolean, default: true },
     showEmail: { type: Boolean, default: true },
+    variant: { type: String as PropType<'card' | 'plain'>, default: undefined },
+    collapsible: { type: Boolean, default: undefined },
+    defaultOpen: { type: Boolean, default: undefined },
+    open: { type: Boolean, default: undefined },
+    onOpenChange: Function as PropType<(open: boolean) => void>,
+    summary: String,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -586,70 +610,74 @@ const DefaultAccountSection = defineComponent({
         : null
 
       return h(
-        'section',
+        SettingsSectionFrame,
         {
-          class: props.className ? cm.cn(props.className) : undefined,
-          'data-mol-id': props.dataMolId,
+          title: t('settings.account', undefined, { defaultValue: 'Account' }),
+          headerAddon: profile.isSubmitting.value ? h(Spinner, { size: 'xs' }) : undefined,
+          className: props.className,
+          dataMolId: props.dataMolId,
+          variant: props.variant,
+          collapsible: props.collapsible,
+          defaultOpen: props.defaultOpen,
+          open: props.open,
+          onOpenChange: props.onOpenChange,
+          summary: props.summary,
         },
-        [
-          h(Flex, { align: 'center', gap: 'sm', className: cm.sp('mb', 3) }, () => [
-            h('h3', { class: cm.sectionHeading }, [
-              t('settings.account', undefined, { defaultValue: 'Account' }),
-            ]),
-            profile.isSubmitting.value ? h(Spinner, { size: 'xs' }) : null,
-          ]),
-          props.showName || props.showEmail
-            ? h('form', { ...profile.formProps, class: cm.stack(3) }, [
-                props.showName
-                  ? h('div', [
-                      h(Input, {
-                        ref: nameFieldRef,
-                        name: name.name,
-                        value: name.value,
-                        onChange: name.onChange,
-                        onBlur: saveOnBlur(name.onBlur),
-                        id: 'settings-name',
-                        label: t('settings.name', undefined, { defaultValue: 'Name' }),
-                        type: 'text',
-                        autoComplete: 'name',
-                        size: 'sm',
-                      }),
-                    ])
-                  : null,
-                props.showEmail
-                  ? h('div', [
-                      h(Input, {
-                        ref: emailFieldRef,
-                        name: email.name,
-                        value: email.value,
-                        onChange: email.onChange,
-                        onBlur: saveOnBlur(email.onBlur),
-                        id: 'settings-email',
-                        label: t('settings.email', undefined, { defaultValue: 'Email' }),
-                        type: 'email',
-                        autoComplete: 'email',
-                        size: 'sm',
-                        'aria-invalid': emailError ? true : undefined,
-                        'aria-describedby': emailError ? 'settings-email-error' : undefined,
-                      }),
-                      emailError
-                        ? h(
-                            'p',
-                            {
-                              id: 'settings-email-error',
-                              role: 'alert',
-                              class: cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1)),
-                            },
-                            [emailError],
-                          )
-                        : null,
-                      saveError,
-                    ])
-                  : saveError,
-              ])
-            : saveError,
-          ...toChildArray(slots.default ? slots.default() : props.children),
-        ],
+        {
+          default: () => [
+            props.showName || props.showEmail
+              ? h('form', { ...profile.formProps, class: cm.stack(3) }, [
+                  props.showName
+                    ? h('div', [
+                        h(Input, {
+                          ref: nameFieldRef,
+                          name: name.name,
+                          value: name.value,
+                          onChange: name.onChange,
+                          onBlur: saveOnBlur(name.onBlur),
+                          id: 'settings-name',
+                          label: t('settings.name', undefined, { defaultValue: 'Name' }),
+                          type: 'text',
+                          autoComplete: 'name',
+                          size: 'sm',
+                        }),
+                      ])
+                    : null,
+                  props.showEmail
+                    ? h('div', [
+                        h(Input, {
+                          ref: emailFieldRef,
+                          name: email.name,
+                          value: email.value,
+                          onChange: email.onChange,
+                          onBlur: saveOnBlur(email.onBlur),
+                          id: 'settings-email',
+                          label: t('settings.email', undefined, { defaultValue: 'Email' }),
+                          type: 'email',
+                          autoComplete: 'email',
+                          size: 'sm',
+                          'aria-invalid': emailError ? true : undefined,
+                          'aria-describedby': emailError ? 'settings-email-error' : undefined,
+                        }),
+                        emailError
+                          ? h(
+                              'p',
+                              {
+                                id: 'settings-email-error',
+                                role: 'alert',
+                                class: cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1)),
+                              },
+                              [emailError],
+                            )
+                          : null,
+                        saveError,
+                      ])
+                    : saveError,
+                ])
+              : saveError,
+            ...toChildArray(slots.default ? slots.default() : props.children),
+          ],
+        },
       )
     }
   },
@@ -687,6 +715,12 @@ export const AccountSection = defineComponent({
     onSave: Function as PropType<AccountSectionProps['onSave']>,
     onReauth: Function as PropType<AccountSectionProps['onReauth']>,
     reauthTwoFactor: Boolean,
+    variant: { type: String as PropType<'card' | 'plain'>, default: undefined },
+    collapsible: { type: Boolean, default: undefined },
+    defaultOpen: { type: Boolean, default: undefined },
+    open: { type: Boolean, default: undefined },
+    onOpenChange: Function as PropType<(open: boolean) => void>,
+    summary: String,
   },
   setup(props, { slots }) {
     return (): VNodeChild => {
@@ -704,6 +738,12 @@ export const AccountSection = defineComponent({
             dataMolId: props.dataMolId,
             className: props.className,
             children: props.children,
+            variant: props.variant,
+            collapsible: props.collapsible,
+            defaultOpen: props.defaultOpen,
+            open: props.open,
+            onOpenChange: props.onOpenChange,
+            summary: props.summary,
           },
           forwardedSlots,
         )
@@ -716,6 +756,12 @@ export const AccountSection = defineComponent({
           dataMolId: props.dataMolId,
           className: props.className,
           children: props.children,
+          variant: props.variant,
+          collapsible: props.collapsible,
+          defaultOpen: props.defaultOpen,
+          open: props.open,
+          onOpenChange: props.onOpenChange,
+          summary: props.summary,
         },
         forwardedSlots,
       )

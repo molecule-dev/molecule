@@ -29,6 +29,7 @@ import { Alert, Badge, Button, ConfirmButton, Flex, Modal } from '@molecule/app-
 import { openUrl } from '@molecule/app-utilities'
 import { toChildArray, useHttpClient, useTranslation } from '@molecule/app-vue'
 
+import { SettingsSection } from './SettingsSection.js'
 import type { TiersUpgradeSectionProps } from './types.js'
 
 /** One price line of a tier, as the section renders it. */
@@ -176,6 +177,12 @@ export const TiersUpgradeSection = defineComponent({
       required: false,
       default: openUrl,
     },
+    variant: { type: String as PropType<'card' | 'plain'>, default: undefined },
+    collapsible: { type: Boolean, default: undefined },
+    defaultOpen: { type: Boolean, default: undefined },
+    open: { type: Boolean, default: undefined },
+    onOpenChange: Function as PropType<(open: boolean) => void>,
+    summary: String,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -467,289 +474,278 @@ export const TiersUpgradeSection = defineComponent({
     provide(TiersUpgradeContext, contextValue)
 
     return (): VNodeChild => {
+      const extraChildren = toChildArray(slots.default ? slots.default() : props.children)
       const section = h(
-        'section',
+        SettingsSection,
         {
-          class: props.className ? cm.cn(props.className) : undefined,
-          'aria-labelledby': props.headingId,
-          'data-mol-id': props.dataMolId,
+          title: t('settings.billing', undefined, { defaultValue: 'Billing' }),
+          headingId: props.headingId,
+          className: props.className,
+          dataMolId: props.dataMolId,
+          variant: props.variant,
+          collapsible: props.collapsible,
+          defaultOpen: props.defaultOpen,
+          open: props.open,
+          onOpenChange: props.onOpenChange,
+          summary:
+            props.summary ??
+            (plan.value
+              ? `${t('settings.plan', undefined, { defaultValue: 'Plan: ' })}${plan.value}`
+              : undefined),
         },
-        [
-          h('h3', { id: props.headingId, class: cm.cn(cm.sectionHeading, cm.sp('mb', 3)) }, [
-            t('settings.billing', undefined, { defaultValue: 'Billing' }),
-          ]),
-          props.layout === 'summary'
-            ? h('div', { class: cm.stack(1) }, [
-                h(Flex, { align: 'center', justify: 'between', gap: 'sm' }, () => [
-                  // The plan line waits for the server: there is no plan name to guess.
-                  plan.value
-                    ? h('span', { class: cm.textSize('sm') }, [
-                        t('settings.plan', undefined, { defaultValue: 'Plan: ' }),
-                        h('strong', [plan.value]),
-                      ])
-                    : h('span'),
-                  isFree.value
-                    ? hasBuyableOffers.value
-                      ? h(
-                          Button,
-                          {
-                            variant: 'outline',
-                            size: 'sm',
-                            onClick: () => (showUpgrade.value = true),
-                          },
-                          () => [t('settings.upgrade', undefined, { defaultValue: 'Upgrade' })],
-                        )
-                      : hasUnavailablePaidTiers.value
+        {
+          default: () => [
+            props.layout === 'summary'
+              ? h('div', { class: cm.stack(1) }, [
+                  h(Flex, { align: 'center', justify: 'between', gap: 'sm' }, () => [
+                    // The plan line waits for the server: there is no plan name to guess.
+                    plan.value
+                      ? h('span', { class: cm.textSize('sm') }, [
+                          t('settings.plan', undefined, { defaultValue: 'Plan: ' }),
+                          h('strong', [plan.value]),
+                        ])
+                      : h('span'),
+                    isFree.value
+                      ? hasBuyableOffers.value
                         ? h(
                             Button,
                             {
                               variant: 'outline',
                               size: 'sm',
-                              disabled: true,
-                              'data-mol-id': 'billing-unavailable',
+                              onClick: () => (showUpgrade.value = true),
                             },
-                            () => [
-                              t('settings.billing.unavailable', undefined, {
-                                defaultValue: 'Unavailable',
-                              }),
-                            ],
+                            () => [t('settings.upgrade', undefined, { defaultValue: 'Upgrade' })],
                           )
-                        : null
-                    : h(Flex, { align: 'center', gap: 'xs' }, () => [
-                        hasBuyableOffers.value
+                        : hasUnavailablePaidTiers.value
                           ? h(
                               Button,
                               {
                                 variant: 'outline',
                                 size: 'sm',
-                                onClick: () => (showUpgrade.value = true),
-                                'data-mol-id': 'billing-change-plan',
+                                disabled: true,
+                                'data-mol-id': 'billing-unavailable',
                               },
                               () => [
-                                hasOtherBuyableOffers.value
-                                  ? t('settings.billing.changePlan', undefined, {
-                                      defaultValue: 'Change plan',
-                                    })
-                                  : t('settings.billing.renew', undefined, {
-                                      defaultValue: 'Renew',
-                                    }),
+                                t('settings.billing.unavailable', undefined, {
+                                  defaultValue: 'Unavailable',
+                                }),
                               ],
                             )
-                          : !autoRenews.value && hasUnavailablePaidTiers.value
+                          : null
+                      : h(Flex, { align: 'center', gap: 'xs' }, () => [
+                          hasBuyableOffers.value
                             ? h(
                                 Button,
                                 {
                                   variant: 'outline',
                                   size: 'sm',
-                                  disabled: true,
-                                  'data-mol-id': 'billing-unavailable',
+                                  onClick: () => (showUpgrade.value = true),
+                                  'data-mol-id': 'billing-change-plan',
                                 },
                                 () => [
-                                  t('settings.billing.unavailable', undefined, {
-                                    defaultValue: 'Unavailable',
-                                  }),
+                                  hasOtherBuyableOffers.value
+                                    ? t('settings.billing.changePlan', undefined, {
+                                        defaultValue: 'Change plan',
+                                      })
+                                    : t('settings.billing.renew', undefined, {
+                                        defaultValue: 'Renew',
+                                      }),
                                 ],
                               )
+                            : !autoRenews.value && hasUnavailablePaidTiers.value
+                              ? h(
+                                  Button,
+                                  {
+                                    variant: 'outline',
+                                    size: 'sm',
+                                    disabled: true,
+                                    'data-mol-id': 'billing-unavailable',
+                                  },
+                                  () => [
+                                    t('settings.billing.unavailable', undefined, {
+                                      defaultValue: 'Unavailable',
+                                    }),
+                                  ],
+                                )
+                              : null,
+                          autoRenews.value
+                            ? h(ConfirmButton, {
+                                variant: 'outline',
+                                size: 'sm',
+                                label: t('settings.billing.cancel', undefined, {
+                                  defaultValue: 'Cancel',
+                                }),
+                                confirmLabel: t('settings.billing.cancelConfirm', undefined, {
+                                  defaultValue: 'Cancel your subscription?',
+                                }),
+                                onConfirm: handleCancelSubscription,
+                                'data-mol-id': 'billing-cancel-subscription',
+                              })
                             : null,
-                        autoRenews.value
-                          ? h(ConfirmButton, {
-                              variant: 'outline',
-                              size: 'sm',
-                              label: t('settings.billing.cancel', undefined, {
-                                defaultValue: 'Cancel',
-                              }),
-                              confirmLabel: t('settings.billing.cancelConfirm', undefined, {
-                                defaultValue: 'Cancel your subscription?',
-                              }),
-                              onConfirm: handleCancelSubscription,
-                              'data-mol-id': 'billing-cancel-subscription',
-                            })
-                          : null,
-                      ]),
-                ]),
-                currentTier.value?.statusNote
-                  ? h(
-                      'p',
-                      {
-                        'data-mol-id': `tier-status-${currentTier.value.planKey}`,
-                        class: cm.cn(cm.textSize('xs'), cm.textMuted),
-                      },
-                      [currentTier.value.statusNote],
+                        ]),
+                  ]),
+                  currentTier.value?.statusNote
+                    ? h(
+                        'p',
+                        {
+                          'data-mol-id': `tier-status-${currentTier.value.planKey}`,
+                          class: cm.cn(cm.textSize('xs'), cm.textMuted),
+                        },
+                        [currentTier.value.statusNote],
+                      )
+                    : null,
+                ])
+              : null,
+            props.layout === 'cards'
+              ? h(
+                  'div',
+                  { class: cm.stack(3), 'data-mol-id': 'tier-cards' },
+                  tiers.value.map((tier) => {
+                    const isCurrent = planKey.value !== null && tier.planKey === planKey.value
+                    const primaryPrice = tier.prices[0]
+                    const isFreeTier =
+                      tier.planKey === 'free' || (tier.prices.length === 0 && !tier.unavailable)
+                    const hasCheckout = Boolean(
+                      !tier.unavailable &&
+                      primaryPrice &&
+                      (Boolean(primaryPrice.stripePriceId) ||
+                        (tier.unavailable === false && Boolean(props.onSelectTier))),
                     )
-                  : null,
-              ])
-            : null,
-          props.layout === 'cards'
-            ? h(
-                'div',
-                { class: cm.stack(3), 'data-mol-id': 'tier-cards' },
-                tiers.value.map((tier) => {
-                  const isCurrent = planKey.value !== null && tier.planKey === planKey.value
-                  const primaryPrice = tier.prices[0]
-                  const isFreeTier =
-                    tier.planKey === 'free' || (tier.prices.length === 0 && !tier.unavailable)
-                  const hasCheckout = Boolean(
-                    !tier.unavailable &&
-                    primaryPrice &&
-                    (Boolean(primaryPrice.stripePriceId) ||
-                      (tier.unavailable === false && Boolean(props.onSelectTier))),
-                  )
-                  const canRenew = isCurrent && !isFreeTier && !autoRenews.value && hasCheckout
-                  const canDowngrade = !isCurrent && isFreeTier && !isFree.value
-                  const canPurchase = !isCurrent && !isFreeTier && hasCheckout
-                  const showUnavailable =
-                    (!isCurrent && !isFreeTier && !canPurchase) ||
-                    (isCurrent && !isFreeTier && !autoRenews.value && !canRenew)
-                  const loadingKey = primaryPrice?.stripePriceId || tier.planKey
-                  const doneLabel =
-                    doneBanner.value?.planKey === tier.planKey ? doneBanner.value.label : null
+                    const canRenew = isCurrent && !isFreeTier && !autoRenews.value && hasCheckout
+                    const canDowngrade = !isCurrent && isFreeTier && !isFree.value
+                    const canPurchase = !isCurrent && !isFreeTier && hasCheckout
+                    const showUnavailable =
+                      (!isCurrent && !isFreeTier && !canPurchase) ||
+                      (isCurrent && !isFreeTier && !autoRenews.value && !canRenew)
+                    const loadingKey = primaryPrice?.stripePriceId || tier.planKey
+                    const doneLabel =
+                      doneBanner.value?.planKey === tier.planKey ? doneBanner.value.label : null
 
-                  return h(
-                    'article',
-                    {
-                      key: tier.planKey,
-                      'aria-current': isCurrent ? 'true' : undefined,
-                      'data-mol-id': `tier-card-${tier.planKey}`,
-                      'data-current': isCurrent ? 'true' : undefined,
-                      class: cm.cn(
-                        cm.borderAll,
-                        cm.cornerRadius('md'),
-                        cm.sp('p', 3),
-                        cm.stack(2),
-                        isCurrent ? cm.borderColor('primary') : undefined,
-                      ),
-                    },
-                    [
-                      h(Flex, { align: 'center', justify: 'between', gap: 'sm' }, () => [
-                        h(Flex, { align: 'center', gap: 'xs' }, () => [
-                          h('h4', { class: cm.cn(cm.textSize('sm'), cm.fontWeight('semibold')) }, [
-                            tier.name,
+                    return h(
+                      'article',
+                      {
+                        key: tier.planKey,
+                        'aria-current': isCurrent ? 'true' : undefined,
+                        'data-mol-id': `tier-card-${tier.planKey}`,
+                        'data-current': isCurrent ? 'true' : undefined,
+                        class: cm.cn(
+                          cm.borderAll,
+                          cm.cornerRadius('md'),
+                          cm.sp('p', 3),
+                          cm.stack(2),
+                          isCurrent ? cm.borderColor('primary') : undefined,
+                        ),
+                      },
+                      [
+                        h(Flex, { align: 'center', justify: 'between', gap: 'sm' }, () => [
+                          h(Flex, { align: 'center', gap: 'xs' }, () => [
+                            h(
+                              'h4',
+                              { class: cm.cn(cm.textSize('sm'), cm.fontWeight('semibold')) },
+                              [tier.name],
+                            ),
+                            isCurrent
+                              ? h(
+                                  Badge,
+                                  { color: 'primary', size: 'sm', 'data-mol-id': 'tier-current' },
+                                  () => [
+                                    t('settings.billing.current', undefined, {
+                                      defaultValue: 'Current',
+                                    }),
+                                  ],
+                                )
+                              : null,
                           ]),
-                          isCurrent
+                          primaryPrice?.priceLabel
                             ? h(
-                                Badge,
-                                { color: 'primary', size: 'sm', 'data-mol-id': 'tier-current' },
-                                () => [
-                                  t('settings.billing.current', undefined, {
-                                    defaultValue: 'Current',
-                                  }),
-                                ],
+                                'span',
+                                {
+                                  'data-mol-id': `tier-price-${tier.planKey}`,
+                                  class: cm.cn(cm.textSize('sm'), cm.fontWeight('semibold')),
+                                },
+                                [primaryPrice.priceLabel],
                               )
                             : null,
                         ]),
-                        primaryPrice?.priceLabel
+                        tier.description
+                          ? h('p', { class: cm.cn(cm.textSize('xs'), cm.textMuted) }, [
+                              tier.description,
+                            ])
+                          : null,
+                        tier.features && tier.features.length > 0
                           ? h(
-                              'span',
-                              {
-                                'data-mol-id': `tier-price-${tier.planKey}`,
-                                class: cm.cn(cm.textSize('sm'), cm.fontWeight('semibold')),
-                              },
-                              [primaryPrice.priceLabel],
+                              'ul',
+                              { class: cm.stack(1) },
+                              tier.features.map((feature) => {
+                                const label = typeof feature === 'string' ? feature : feature.label
+                                const included =
+                                  typeof feature === 'string' ? true : feature.included !== false
+                                return h(
+                                  'li',
+                                  { key: label, 'data-included': included ? 'true' : 'false' },
+                                  [
+                                    h(
+                                      'span',
+                                      {
+                                        'aria-label': included
+                                          ? undefined
+                                          : t(
+                                              'settings.billing.featureNotIncluded',
+                                              { feature: label },
+                                              { defaultValue: 'Not included: {{feature}}' },
+                                            ),
+                                        class: cm.cn(
+                                          cm.textSize('xs'),
+                                          included ? cm.textMuted : cm.textSubtle,
+                                        ),
+                                      },
+                                      [included ? label : `− ${label}`],
+                                    ),
+                                  ],
+                                )
+                              }),
                             )
                           : null,
-                      ]),
-                      tier.description
-                        ? h('p', { class: cm.cn(cm.textSize('xs'), cm.textMuted) }, [
-                            tier.description,
-                          ])
-                        : null,
-                      tier.features && tier.features.length > 0
-                        ? h(
-                            'ul',
-                            { class: cm.stack(1) },
-                            tier.features.map((feature) => {
-                              const label = typeof feature === 'string' ? feature : feature.label
-                              const included =
-                                typeof feature === 'string' ? true : feature.included !== false
-                              return h(
-                                'li',
-                                { key: label, 'data-included': included ? 'true' : 'false' },
-                                [
-                                  h(
-                                    'span',
-                                    {
-                                      'aria-label': included
-                                        ? undefined
-                                        : t(
-                                            'settings.billing.featureNotIncluded',
-                                            { feature: label },
-                                            { defaultValue: 'Not included: {{feature}}' },
-                                          ),
-                                      class: cm.cn(
-                                        cm.textSize('xs'),
-                                        included ? cm.textMuted : cm.textSubtle,
-                                      ),
-                                    },
-                                    [included ? label : `− ${label}`],
-                                  ),
-                                ],
-                              )
-                            }),
-                          )
-                        : null,
-                      tier.statusNote
-                        ? h(
-                            'p',
-                            {
-                              'data-mol-id': `tier-status-${tier.planKey}`,
-                              class: cm.cn(cm.textSize('xs'), cm.textMuted),
-                            },
-                            [tier.statusNote],
-                          )
-                        : null,
-                      doneLabel
-                        ? h(
-                            Button,
-                            {
-                              size: 'sm',
-                              fullWidth: true,
-                              disabled: true,
-                              'data-mol-id': `tier-action-${tier.planKey}`,
-                            },
-                            () => [doneLabel],
-                          )
-                        : canDowngrade
+                        tier.statusNote
+                          ? h(
+                              'p',
+                              {
+                                'data-mol-id': `tier-status-${tier.planKey}`,
+                                class: cm.cn(cm.textSize('xs'), cm.textMuted),
+                              },
+                              [tier.statusNote],
+                            )
+                          : null,
+                        doneLabel
                           ? h(
                               Button,
                               {
-                                variant: 'outline',
                                 size: 'sm',
                                 fullWidth: true,
-                                onClick: () => void handleCancelSubscription(tier),
+                                disabled: true,
                                 'data-mol-id': `tier-action-${tier.planKey}`,
                               },
-                              () => [
-                                tier.actionLabels?.downgrade ??
-                                  tier.actionLabel ??
-                                  t('settings.billing.downgrade', undefined, {
-                                    defaultValue: 'Downgrade',
-                                  }),
-                              ],
+                              () => [doneLabel],
                             )
-                          : canRenew && primaryPrice
+                          : canDowngrade
                             ? h(
                                 Button,
                                 {
+                                  variant: 'outline',
                                   size: 'sm',
                                   fullWidth: true,
-                                  loading: upgradeLoading.value === loadingKey,
-                                  onClick: () =>
-                                    void handleStartCheckout(
-                                      primaryPrice.stripePriceId ?? '',
-                                      tier,
-                                      primaryPrice,
-                                    ),
+                                  onClick: () => void handleCancelSubscription(tier),
                                   'data-mol-id': `tier-action-${tier.planKey}`,
                                 },
                                 () => [
-                                  tier.actionLabels?.renew ??
+                                  tier.actionLabels?.downgrade ??
                                     tier.actionLabel ??
-                                    t('settings.billing.renew', undefined, {
-                                      defaultValue: 'Renew',
+                                    t('settings.billing.downgrade', undefined, {
+                                      defaultValue: 'Downgrade',
                                     }),
                                 ],
                               )
-                            : canPurchase && primaryPrice
+                            : canRenew && primaryPrice
                               ? h(
                                   Button,
                                   {
@@ -765,44 +761,72 @@ export const TiersUpgradeSection = defineComponent({
                                     'data-mol-id': `tier-action-${tier.planKey}`,
                                   },
                                   () => [
-                                    tier.actionLabels?.subscribe ??
+                                    tier.actionLabels?.renew ??
                                       tier.actionLabel ??
-                                      t('settings.billing.subscribe', undefined, {
-                                        defaultValue: 'Subscribe',
+                                      t('settings.billing.renew', undefined, {
+                                        defaultValue: 'Renew',
                                       }),
                                   ],
                                 )
-                              : showUnavailable
+                              : canPurchase && primaryPrice
                                 ? h(
                                     Button,
                                     {
-                                      variant: 'outline',
                                       size: 'sm',
                                       fullWidth: true,
-                                      disabled: true,
+                                      loading: upgradeLoading.value === loadingKey,
+                                      onClick: () =>
+                                        void handleStartCheckout(
+                                          primaryPrice.stripePriceId ?? '',
+                                          tier,
+                                          primaryPrice,
+                                        ),
                                       'data-mol-id': `tier-action-${tier.planKey}`,
                                     },
                                     () => [
-                                      tier.actionLabels?.unavailable ??
-                                        t('settings.billing.unavailable', undefined, {
-                                          defaultValue: 'Unavailable',
+                                      tier.actionLabels?.subscribe ??
+                                        tier.actionLabel ??
+                                        t('settings.billing.subscribe', undefined, {
+                                          defaultValue: 'Subscribe',
                                         }),
                                     ],
                                   )
-                                : null,
-                    ],
-                  )
-                }),
-              )
-            : null,
-          props.layout !== 'summary' && upgradeError.value
-            ? h(Alert, { status: 'error', className: cm.sp('mt', 3) }, () => [upgradeError.value])
-            : null,
-          cancelError.value
-            ? h(Alert, { status: 'error', className: cm.sp('mt', 3) }, () => [cancelError.value])
-            : null,
-          ...toChildArray(slots.default ? slots.default() : props.children),
-        ],
+                                : showUnavailable
+                                  ? h(
+                                      Button,
+                                      {
+                                        variant: 'outline',
+                                        size: 'sm',
+                                        fullWidth: true,
+                                        disabled: true,
+                                        'data-mol-id': `tier-action-${tier.planKey}`,
+                                      },
+                                      () => [
+                                        tier.actionLabels?.unavailable ??
+                                          t('settings.billing.unavailable', undefined, {
+                                            defaultValue: 'Unavailable',
+                                          }),
+                                      ],
+                                    )
+                                  : null,
+                      ],
+                    )
+                  }),
+                )
+              : null,
+            props.layout !== 'summary' && upgradeError.value
+              ? h(Alert, { status: 'error', className: cm.sp('mt', 3) }, () => [upgradeError.value])
+              : null,
+            cancelError.value
+              ? h(Alert, { status: 'error', className: cm.sp('mt', 3) }, () => [cancelError.value])
+              : null,
+            ...(extraChildren.length > 0
+              ? props.layout === 'custom'
+                ? extraChildren
+                : [h('div', { class: cm.sp('mt', 3) }, extraChildren)]
+              : []),
+          ],
+        },
       )
 
       if (props.layout !== 'summary' && props.layout !== 'custom') return [section]

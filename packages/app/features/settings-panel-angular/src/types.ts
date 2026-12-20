@@ -152,6 +152,22 @@ export interface TiersUpgradeContextValue {
   closeUpgradeModal: () => void
 }
 
+/** Shared visual & collapsible props supported by every settings section. */
+export interface SettingsSectionCollapsibleProps {
+  /** Visual framing: bordered rounded card (`'card'`, default) or unboxed (`'plain'`). */
+  variant?: 'card' | 'plain'
+  /** Render the section heading as an expand/collapse toggle. Defaults to `false`. */
+  collapsible?: boolean
+  /** Initial expanded state when `collapsible` is `true` and uncontrolled. Defaults to `true`. */
+  defaultOpen?: boolean
+  /** Controlled expanded state when `collapsible` is `true`. */
+  open?: boolean
+  /** Called when the user toggles a collapsible section. */
+  onOpenChange?: (open: boolean) => void
+  /** Optional one-line muted state summary shown under the header while collapsed. */
+  summary?: string
+}
+
 interface SectionContentProps {
   /** Optional `data-mol-id` attribute applied to the root section element. */
   dataMolId?: string
@@ -162,7 +178,7 @@ interface SectionContentProps {
 }
 
 /** Props for `SettingsSection`. */
-export interface SettingsSectionProps extends SectionContentProps {
+export interface SettingsSectionProps extends SectionContentProps, SettingsSectionCollapsibleProps {
   /** Optional heading for the section. */
   title?: string
   /** Optional id for the heading element; also wired as `aria-labelledby` on the section. */
@@ -172,7 +188,7 @@ export interface SettingsSectionProps extends SectionContentProps {
 }
 
 /** Props for `AccountSection`. */
-export interface AccountSectionProps extends SectionContentProps {
+export interface AccountSectionProps extends SectionContentProps, SettingsSectionCollapsibleProps {
   /** Show the built-in name field (ignored when `fields` is supplied). Defaults to true. */
   showName?: boolean
   /** Show the built-in email field (ignored when `fields` is supplied). Defaults to true. */
@@ -208,10 +224,10 @@ export interface AccountSectionProps extends SectionContentProps {
 }
 
 /** Props for `AppearanceSection`. */
-export type AppearanceSectionProps = SectionContentProps
+export type AppearanceSectionProps = SectionContentProps & SettingsSectionCollapsibleProps
 
 /** Props for `AuthSection`. Same name and meaning as the React component's. */
-export interface AuthSectionProps extends SectionContentProps {
+export interface AuthSectionProps extends SectionContentProps, SettingsSectionCollapsibleProps {
   /**
    * Show the two-factor row. Set false when the API has no two-factor provider
    * (no `POST /users/:id/verify-two-factor` route). Default true. Bound in a template as
@@ -304,7 +320,7 @@ export interface AuthSectionProps extends SectionContentProps {
 }
 
 /** Props for `BillingSection`. */
-export interface BillingSectionProps extends SectionContentProps {
+export interface BillingSectionProps extends SectionContentProps, SettingsSectionCollapsibleProps {
   /** Fallback plan name when the billing status is unavailable. */
   plan?: string
   /** Route opened by the Upgrade button. */
@@ -348,13 +364,14 @@ export interface LogOutDeleteSectionProps extends SectionContentProps {
 }
 
 /** Props for `ThisDeviceSection`. */
-export type ThisDeviceSectionProps = SectionContentProps
+export type ThisDeviceSectionProps = SectionContentProps & SettingsSectionCollapsibleProps
 
 /**
  * Props for `TiersUpgradeSection` — the same props
  * `@molecule/app-settings-panel-react` accepts.
  */
-export interface TiersUpgradeSectionProps extends SectionContentProps {
+export interface TiersUpgradeSectionProps
+  extends SectionContentProps, SettingsSectionCollapsibleProps {
   /** Optional `id` on the section heading, linked to `<section aria-labelledby>`. */
   headingId?: string
   /**

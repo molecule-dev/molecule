@@ -19,10 +19,13 @@ import {
 } from 'solid-js'
 
 import { serverErrorMessage } from '@molecule/app-http'
-import { useHttpClient, useTranslation } from '@molecule/app-solid'
+import { PresentWhileNode, useHttpClient, useTranslation } from '@molecule/app-solid'
 import { getClassMap, molIdProps } from '@molecule/app-ui'
 import { Alert, Badge, Button, ConfirmButton, Flex, Modal } from '@molecule/app-ui-solid'
 import { openUrl } from '@molecule/app-utilities'
+
+import { SettingsSection } from './SettingsSection.jsx'
+import type { SettingsSectionCollapsibleProps } from './types.js'
 
 /** One price of a billing tier, mapped from `/api/billing/tiers`. */
 export interface TierPrice {
@@ -109,7 +112,7 @@ export function useTiersUpgrade(): TiersUpgradeContextValue {
 }
 
 /** Props for {@link TiersUpgradeSection}. */
-export interface TiersUpgradeSectionProps {
+export interface TiersUpgradeSectionProps extends SettingsSectionCollapsibleProps {
   /** Additional content (or full custom tier UI when `layout="custom"`). */
   children?: JSX.Element
   /** Additional classes on the section root. */
@@ -446,15 +449,23 @@ export function TiersUpgradeSection(props: TiersUpgradeSectionProps = {}): JSX.E
 
   return (
     <TiersUpgradeContext.Provider value={contextValue}>
-      <section
-        class={props.className ? cm.cn(props.className) : undefined}
-        aria-labelledby={props.headingId}
-        data-mol-id={props.dataMolId}
+      <SettingsSection
+        title={t('settings.billing', undefined, { defaultValue: 'Billing' })}
+        headingId={props.headingId}
+        className={props.className}
+        dataMolId={props.dataMolId}
+        variant={props.variant}
+        collapsible={props.collapsible}
+        defaultOpen={props.defaultOpen}
+        open={props.open}
+        onOpenChange={props.onOpenChange}
+        summary={
+          props.summary ??
+          (plan()
+            ? `${t('settings.plan', undefined, { defaultValue: 'Plan: ' })}${plan()}`
+            : undefined)
+        }
       >
-        <h3 id={props.headingId} class={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
-          {t('settings.billing', undefined, { defaultValue: 'Billing' })}
-        </h3>
-
         <Show when={layout() === 'summary'}>
           <div class={cm.stack(1)}>
             <Flex align="center" justify="between" gap="sm">
@@ -748,8 +759,17 @@ export function TiersUpgradeSection(props: TiersUpgradeSectionProps = {}): JSX.E
             {cancelError()}
           </Alert>
         </Show>
-        {props.children}
-      </section>
+        <PresentWhileNode node={props.children}>
+          {(content) => (
+            <Show
+              when={layout() === 'custom'}
+              fallback={<div class={cm.sp('mt', 3)}>{content()}</div>}
+            >
+              {content()}
+            </Show>
+          )}
+        </PresentWhileNode>
+      </SettingsSection>
 
       <Show when={layout() === 'summary' || layout() === 'custom'}>
         <Modal

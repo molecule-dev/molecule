@@ -15,6 +15,8 @@ import { Alert, Badge, Button, ConfirmButton, Flex, Modal } from '@molecule/app-
 import { Box, Text } from '@molecule/app-ui-react/elements'
 import { openUrl } from '@molecule/app-utilities'
 
+import { SettingsSection, type SettingsSectionCollapsibleProps } from './SettingsSection.js'
+
 /** One price of a billing tier, mapped from `/api/billing/tiers`. */
 export interface TierPrice {
   stripePriceId?: string | null
@@ -100,7 +102,7 @@ export function useTiersUpgrade(): TiersUpgradeContextValue {
 }
 
 /** Props for {@link TiersUpgradeSection}. */
-export interface TiersUpgradeSectionProps {
+export interface TiersUpgradeSectionProps extends SettingsSectionCollapsibleProps {
   /** Additional content (or full custom tier UI when `layout="custom"`). */
   children?: ReactNode
   /** Classes applied to the section. */
@@ -176,6 +178,12 @@ export function TiersUpgradeSection({
   successFeedbackMs = 2500,
   children,
   className,
+  variant,
+  collapsible,
+  defaultOpen,
+  open,
+  onOpenChange,
+  summary,
 }: TiersUpgradeSectionProps = {}): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -406,16 +414,21 @@ export function TiersUpgradeSection({
 
   return (
     <TiersUpgradeContext.Provider value={contextValue}>
-      <Box
-        as="section"
-        className={cm.cn(className) || undefined}
-        aria-labelledby={headingId}
-        data-mol-id={dataMolId}
+      <SettingsSection
+        title={t('settings.billing', undefined, { defaultValue: 'Billing' })}
+        headingId={headingId}
+        className={className}
+        dataMolId={dataMolId}
+        variant={variant}
+        collapsible={collapsible}
+        defaultOpen={defaultOpen}
+        open={open}
+        onOpenChange={onOpenChange}
+        summary={
+          summary ??
+          (plan ? `${t('settings.plan', undefined, { defaultValue: 'Plan: ' })}${plan}` : undefined)
+        }
       >
-        <Text as="h3" id={headingId} className={cm.cn(cm.sectionHeading, cm.sp('mb', 3))}>
-          {t('settings.billing', undefined, { defaultValue: 'Billing' })}
-        </Text>
-
         {layout === 'summary' && (
           <Box as="div" className={cm.stack(1)}>
             <Flex align="center" justify="between" gap="sm">
@@ -677,8 +690,16 @@ export function TiersUpgradeSection({
             {cancelError}
           </Alert>
         ) : null}
-        {children}
-      </Box>
+        {children ? (
+          layout === 'custom' ? (
+            children
+          ) : (
+            <Box as="div" className={cm.sp('mt', 3)}>
+              {children}
+            </Box>
+          )
+        ) : null}
+      </SettingsSection>
 
       {(layout === 'summary' || layout === 'custom') && (
         <Modal

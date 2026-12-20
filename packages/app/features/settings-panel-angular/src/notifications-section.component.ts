@@ -11,8 +11,10 @@ import {
   DestroyRef,
   effect,
   ElementRef,
+  EventEmitter,
   inject,
   type OnInit,
+  Output,
   signal,
   untracked,
   ViewChild,
@@ -38,12 +40,18 @@ import { getClassMap } from '@molecule/app-ui'
 import { Flex, Switch } from '@molecule/app-ui-angular'
 
 import { ControlledSwitchSync } from './controlled-switch.js'
+import {
+  CollapsibleSectionState,
+  sectionRootClass,
+  SettingsSectionFrame,
+} from './section-chrome.js'
+import type { SettingsSectionCollapsibleProps } from './types.js'
 
 /** Return type accepted by custom {@link NotificationsSectionProps.onEnable} / `onDisable` handlers. */
 export type PushToggleOutcome = boolean | PushToggleResult | void
 
 /** Props for `NotificationsSection`. */
-export interface NotificationsSectionProps {
+export interface NotificationsSectionProps extends SettingsSectionCollapsibleProps {
   /** Additional content projected into the section from the host template. */
   children?: unknown
   /** Additional classes on the section root. */
@@ -107,10 +115,16 @@ function browserSupportsPush(): boolean {
   selector: 'section[mol-settings-notifications]',
   standalone: true,
   hostDirectives: [MolPlacement],
-  imports: [Flex, Switch],
+  imports: [Flex, SettingsSectionFrame, Switch],
   inputs: [
     'className',
     'dataMolId',
+    'variant',
+    'collapsible',
+    'defaultOpen',
+    'open',
+    'onOpenChange',
+    'summary',
     'enabled',
     'loadEnabled',
     'onEnable',
@@ -118,37 +132,50 @@ function browserSupportsPush(): boolean {
     'hideWhenUnsupported',
     'onToggle',
   ],
-  host: { '[class]': 'cm.cn(className)', '[attr.data-mol-id]': 'dataMolId ?? null' },
+  outputs: ['openChange'],
+  host: {
+    '[class]': 'rootClass()',
+    '[attr.aria-labelledby]': 'section.ids.headingId',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
   template: `@if (!isHidden()) {
-    <h3 [class]="cm.cn(cm.sectionHeading, cm.sp('mb', 3))">
-      {{ t('settings.notifications', undefined, { defaultValue: 'Notifications' }) }}
-    </h3>
-    <div mol-flex [align]="'center'" [justify]="'between'">
-      <span [class]="cm.textSize('sm')">{{
-        t('settings.pushNotifications', undefined, { defaultValue: 'Push notifications' })
-      }}</span>
-      <mol-switch
-        #pushSwitch
-        [checked]="isEnabled()"
-        [disabled]="busy()"
-        [attr.aria-label]="
+    <mol-settings-section-frame
+      [title]="t('settings.notifications', undefined, { defaultValue: 'Notifications' })"
+      [headingId]="section.ids.headingId"
+      [contentId]="section.ids.contentId"
+      [dataMolId]="dataMolId"
+      [collapsible]="collapsible"
+      [isOpen]="section.isOpen()"
+      [summary]="autoSummary()"
+      (toggle)="toggleOpen()"
+    >
+      <div mol-flex [align]="'center'" [justify]="'between'">
+        <span [class]="cm.textSize('sm')">{{
           t('settings.pushNotifications', undefined, { defaultValue: 'Push notifications' })
-        "
-        (change)="pushToggleChanged($event)"
-        [size]="'sm'"
-        data-mol-id="settings-push-toggle"
-      ></mol-switch>
-    </div>
-    @if (error(); as pushError) {
-      <p
-        [class]="cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))"
-        role="alert"
-        data-mol-id="settings-push-error"
-      >
-        {{ pushError }}
-      </p>
-    }
-    <ng-content></ng-content>
+        }}</span>
+        <mol-switch
+          #pushSwitch
+          [checked]="isEnabled()"
+          [disabled]="busy()"
+          [attr.aria-label]="
+            t('settings.pushNotifications', undefined, { defaultValue: 'Push notifications' })
+          "
+          (change)="pushToggleChanged($event)"
+          [size]="'sm'"
+          data-mol-id="settings-push-toggle"
+        ></mol-switch>
+      </div>
+      @if (error(); as pushError) {
+        <p
+          [class]="cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 3))"
+          role="alert"
+          data-mol-id="settings-push-error"
+        >
+          {{ pushError }}
+        </p>
+      }
+      <div #childrenWrap [class]="cm.sp('mt', 3)"><ng-content></ng-content></div>
+    </mol-settings-section-frame>
   }`,
 })
 export class NotificationsSection implements OnInit, AfterViewInit, NotificationsSectionProps {
@@ -156,6 +183,56 @@ export class NotificationsSection implements OnInit, AfterViewInit, Notification
   className?: string
   /** Optional `data-mol-id` attribute applied to the root section element. */
   dataMolId?: string
+  /** Visual framing: bordered rounded card (`'card'`, default) or unboxed (`'plain'`). */
+  variant?: 'card' | 'plain' = 'card'
+  /** Called when the user toggles a collapsible section. */
+  onOpenChange?: (open: boolean) => void
+  /** Optional one-line muted state summary shown under the header while collapsed. */
+  summary?: string
+  /** Emits whenever the user toggles a collapsible section. */
+  @Output() readonly openChange = new EventEmitter<boolean>()
+
+  /** Shared collapsible state and generated heading/region ids. */
+  protected readonly section = new CollapsibleSectionState()
+
+  /** Render the section heading as an expand/collapse toggle. Defaults to `false`. */
+  get collapsible(): boolean {
+    return this.section.collapsible
+  }
+
+  /**
+   * Sets whether the section is collapsible.
+   * @param value - Boolean or bare attribute value.
+   */
+  set collapsible(value: boolean | '' | undefined) {
+    this.section.collapsible = value
+  }
+
+  /** Initial expanded state when `collapsible` is `true` and uncontrolled. Defaults to `true`. */
+  get defaultOpen(): boolean {
+    return this.section.defaultOpen
+  }
+
+  /**
+   * Sets the initial uncontrolled open state.
+   * @param value - Boolean or bare attribute value.
+   */
+  set defaultOpen(value: boolean | '' | undefined) {
+    this.section.defaultOpen = value
+  }
+
+  /** Controlled expanded state when `collapsible` is `true`. */
+  get open(): boolean | undefined {
+    return this.section.open
+  }
+
+  /**
+   * Sets the controlled expanded state.
+   * @param value - Boolean, bare attribute value, or `undefined` for uncontrolled mode.
+   */
+  set open(value: boolean | '' | undefined) {
+    this.section.open = value
+  }
   /** Custom enable handler replacing `enablePushOnCurrentDevice(...)`. */
   onEnable?: () => Promise<PushToggleOutcome>
   /** Custom disable handler replacing `disablePushOnCurrentDevice(...)`. */
@@ -233,6 +310,8 @@ export class NotificationsSection implements OnInit, AfterViewInit, Notification
 
   /** The push switch's host element (the hidden checkbox lives inside). */
   @ViewChild('pushSwitch', { read: ElementRef }) pushSwitch?: ElementRef<HTMLElement>
+  /** Wrapper around projected children (detached when empty). */
+  @ViewChild('childrenWrap') private childrenWrap?: ElementRef<HTMLDivElement>
 
   /** The controlled-`checked` sync (created once the host exists). */
   private sync?: ControlledSwitchSync
@@ -252,8 +331,10 @@ export class NotificationsSection implements OnInit, AfterViewInit, Notification
     inject(DestroyRef).onDestroy(() => {
       this.destroyed = true
     })
-    usePlacement(() => {
+    usePlacement((hasContent) => {
       setElementPresent(this.host.nativeElement, !this.isHidden())
+      const wrap = this.childrenWrap?.nativeElement
+      if (wrap) setElementPresent(wrap, hasContent(wrap))
     })
     let firstEffectRun = true
     effect(() => {
@@ -285,7 +366,28 @@ export class NotificationsSection implements OnInit, AfterViewInit, Notification
    * Reads the initial push status once inputs are bound (React's mount effect).
    */
   ngOnInit(): void {
+    this.section.init()
     this.refreshEnabledState()
+  }
+
+  /** Computes the root `<section>` class list. */
+  protected rootClass(): string | null {
+    return sectionRootClass(this.cm, this.variant ?? 'card', this.className) || null
+  }
+
+  /** Resolves the collapsed summary (explicit `summary` or On/Off state). */
+  protected autoSummary(): string {
+    return (
+      this.summary ??
+      (this.isEnabled()
+        ? this.t('settings.twoFactorOn', undefined, { defaultValue: 'On' })
+        : this.t('status.off', undefined, { defaultValue: 'Off' }))
+    )
+  }
+
+  /** Toggles the collapsible section state. */
+  protected toggleOpen(): void {
+    this.section.toggle(this.onOpenChange, this.openChange)
   }
 
   /** Captures the mount-time attribute state (hooks run on the mount passes). */

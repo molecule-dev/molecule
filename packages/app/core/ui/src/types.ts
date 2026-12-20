@@ -1818,6 +1818,11 @@ export interface DropdownProps<T = string> extends BaseProps {
    * Menu width.
    */
   width?: 'trigger' | 'auto' | number | string
+
+  /**
+   * Gap in pixels between the trigger and the menu. Defaults to `4`.
+   */
+  offset?: number
 }
 
 // ============================================================================

@@ -10,16 +10,22 @@ import {
   computed,
   effect,
   ElementRef,
+  EventEmitter,
   type OnInit,
+  Output,
   signal,
   untracked,
   ViewChild,
 } from '@angular/core'
 
 import {
+  MolPlacement,
+  placeContentBefore,
+  setElementPresent,
   useAuth,
   useAuthClient,
   useHttpClient,
+  usePlacement,
   useProfileForm,
   useTranslation,
 } from '@molecule/app-angular'
@@ -27,8 +33,13 @@ import type { UserProfile } from '@molecule/app-auth'
 import { serverErrorMessage } from '@molecule/app-http'
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
-import { Alert, Button, Flex, Input, Modal, Spinner } from '@molecule/app-ui-angular'
+import { Alert, Button, Input, Modal, Spinner } from '@molecule/app-ui-angular'
 
+import {
+  CollapsibleSectionState,
+  sectionRootClass,
+  SettingsSectionFrame,
+} from './section-chrome.js'
 import type { AccountField, AccountSectionProps } from './types.js'
 
 export type { AccountField } from './types.js'
@@ -89,10 +100,17 @@ function seedFieldValues(
 @Component({
   selector: 'section[mol-settings-account]',
   standalone: true,
-  imports: [Alert, Button, Flex, Input, Modal, Spinner],
+  hostDirectives: [MolPlacement],
+  imports: [Alert, Button, Input, Modal, SettingsSectionFrame, Spinner],
   inputs: [
     'className',
     'dataMolId',
+    'variant',
+    'collapsible',
+    'defaultOpen',
+    'open',
+    'onOpenChange',
+    'summary',
     'showName',
     'showEmail',
     'fields',
@@ -102,126 +120,141 @@ function seedFieldValues(
     'onReauth',
     'reauthTwoFactor',
   ],
-  host: { '[class]': 'cm.cn(className)', '[attr.data-mol-id]': 'dataMolId ?? null' },
-  template: `<div mol-flex [align]="'center'" [gap]="'sm'" [className]="cm.sp('mb', 3)">
-      <h3 [class]="cm.sectionHeading">
-        {{ t('settings.account', undefined, { defaultValue: 'Account' }) }}
-      </h3>
+  outputs: ['openChange'],
+  host: {
+    '[class]': 'rootClass()',
+    '[attr.aria-labelledby]': 'section.ids.headingId',
+    '[attr.data-mol-id]': 'dataMolId ?? null',
+  },
+  template: `<mol-settings-section-frame
+      [title]="t('settings.account', undefined, { defaultValue: 'Account' })"
+      [headingId]="section.ids.headingId"
+      [contentId]="section.ids.contentId"
+      [dataMolId]="dataMolId"
+      [collapsible]="collapsible"
+      [isOpen]="section.isOpen()"
+      [summary]="summary"
+      (toggle)="toggleOpen()"
+    >
       @if (hasCustomFields() ? customSaving() : profile.isSubmitting()) {
-        <div mol-spinner [size]="'xs'"></div>
+        <div slot="headerAddon" mol-spinner [size]="'xs'"></div>
       }
-    </div>
-    @if (hasCustomFields()) {
-      <form novalidate [class]="cm.stack(3)" (submit)="submitCustomForm($event)">
-        @for (field of activeFields(); track field.name) {
-          <div>
-            <div
-              mol-input
-              [id]="customFieldId(field)"
-              [label]="field.label"
-              [type]="field.type ?? 'text'"
-              [value]="customValues()[field.name] ?? ''"
-              (change)="customFieldChange(field, $event)"
-              [onBlur]="(saveMode ?? 'submit') === 'blur' ? customBlurHandler : undefined"
-              [attr.autocomplete]="field.autoComplete ?? null"
-              [attr.maxlength]="field.maxLength ?? null"
-              [required]="field.required"
-              [size]="'sm'"
-              [aria-invalid]="customFieldError(field) ? true : undefined"
-              [aria-describedby]="customFieldError(field) ? customFieldErrorId(field) : undefined"
-              [data-mol-id]="'account-field-' + field.name"
-            ></div>
-            @if (customFieldError(field); as fieldError) {
-              <p
-                [id]="customFieldErrorId(field)"
-                role="alert"
-                [class]="cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))"
-              >
-                {{ fieldError }}
-              </p>
-            }
-          </div>
-        }
-        @if (customSaveError(); as customError) {
-          <p role="alert" [class]="cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))">
-            {{ customError }}
-          </p>
-        }
-        @if ((saveMode ?? 'submit') === 'submit') {
-          <div>
-            <button
-              mol-button
-              type="submit"
-              [size]="'sm'"
-              [disabled]="!customDirty() || customSaving()"
-              data-mol-id="account-save"
-            >
-              @if (customSaving()) {
-                {{ t('settings.saving', undefined, { defaultValue: 'Saving...' }) }}
-              } @else if (customSaved()) {
-                {{ t('settings.saved', undefined, { defaultValue: 'Saved' }) }}
-              } @else {
-                {{ t('settings.save', undefined, { defaultValue: 'Save' }) }}
+      @if (hasCustomFields()) {
+        <form novalidate [class]="cm.stack(3)" (submit)="submitCustomForm($event)">
+          @for (field of activeFields(); track field.name) {
+            <div>
+              <div
+                mol-input
+                [id]="customFieldId(field)"
+                [label]="field.label"
+                [type]="field.type ?? 'text'"
+                [value]="customValues()[field.name] ?? ''"
+                (change)="customFieldChange(field, $event)"
+                [onBlur]="(saveMode ?? 'submit') === 'blur' ? customBlurHandler : undefined"
+                [attr.autocomplete]="field.autoComplete ?? null"
+                [attr.maxlength]="field.maxLength ?? null"
+                [required]="field.required"
+                [size]="'sm'"
+                [aria-invalid]="customFieldError(field) ? true : undefined"
+                [aria-describedby]="customFieldError(field) ? customFieldErrorId(field) : undefined"
+                [data-mol-id]="'account-field-' + field.name"
+              ></div>
+              @if (customFieldError(field); as fieldError) {
+                <p
+                  [id]="customFieldErrorId(field)"
+                  role="alert"
+                  [class]="cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 2))"
+                >
+                  {{ fieldError }}
+                </p>
               }
-            </button>
-          </div>
-        }
-      </form>
-    } @else if (showName !== false || showEmail !== false) {
-      <form [class]="cm.stack(3)" (submit)="submitForm($event)" (focusout)="saveOnFormBlur($event)">
-        @if (showName !== false) {
-          <div>
-            <div
-              mol-input
-              #nameField
-              [id]="'settings-name'"
-              [label]="t('settings.name', undefined, { defaultValue: 'Name' })"
-              type="text"
-              autocomplete="name"
-              [size]="'sm'"
-              [value]="nameValue()"
-              [name]="'name'"
-              (change)="nameChange($event)"
-            ></div>
-          </div>
-        }
-        @if (showEmail !== false) {
-          <div>
-            <div
-              mol-input
-              #emailField
-              [id]="'settings-email'"
-              [label]="t('settings.email', undefined, { defaultValue: 'Email' })"
-              type="email"
-              autocomplete="email"
-              [size]="'sm'"
-              [value]="emailValue()"
-              [name]="'email'"
-              (change)="emailChange($event)"
-            ></div>
-            @if (emailError(); as fieldError) {
-              <p
-                id="settings-email-error"
-                role="alert"
-                [class]="cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))"
+            </div>
+          }
+          @if (customSaveError(); as customError) {
+            <p role="alert" [class]="cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 2))">
+              {{ customError }}
+            </p>
+          }
+          @if ((saveMode ?? 'submit') === 'submit') {
+            <div>
+              <button
+                mol-button
+                type="submit"
+                [size]="'sm'"
+                [disabled]="!customDirty() || customSaving()"
+                data-mol-id="account-save"
               >
-                {{ fieldError }}
-              </p>
-            }
-            @if (saveError(); as submitError) {
-              <p role="alert" [class]="cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))">
-                {{ submitError }}
-              </p>
-            }
-          </div>
-        } @else if (saveError(); as submitError) {
-          <p role="alert" [class]="cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))">
-            {{ submitError }}
-          </p>
-        }
-      </form>
-    }
-    <ng-content></ng-content>
+                @if (customSaving()) {
+                  {{ t('settings.saving', undefined, { defaultValue: 'Saving...' }) }}
+                } @else if (customSaved()) {
+                  {{ t('settings.saved', undefined, { defaultValue: 'Saved' }) }}
+                } @else {
+                  {{ t('settings.save', undefined, { defaultValue: 'Save' }) }}
+                }
+              </button>
+            </div>
+          }
+        </form>
+      } @else if (showName !== false || showEmail !== false) {
+        <form
+          [class]="cm.stack(3)"
+          (submit)="submitForm($event)"
+          (focusout)="saveOnFormBlur($event)"
+        >
+          @if (showName !== false) {
+            <div>
+              <div
+                mol-input
+                #nameField
+                [id]="'settings-name'"
+                [label]="t('settings.name', undefined, { defaultValue: 'Name' })"
+                type="text"
+                autocomplete="name"
+                [size]="'sm'"
+                [value]="nameValue()"
+                [name]="'name'"
+                (change)="nameChange($event)"
+              ></div>
+            </div>
+          }
+          @if (showEmail !== false) {
+            <div>
+              <div
+                mol-input
+                #emailField
+                [id]="'settings-email'"
+                [label]="t('settings.email', undefined, { defaultValue: 'Email' })"
+                type="email"
+                autocomplete="email"
+                [size]="'sm'"
+                [value]="emailValue()"
+                [name]="'email'"
+                (change)="emailChange($event)"
+              ></div>
+              @if (emailError(); as fieldError) {
+                <p
+                  id="settings-email-error"
+                  role="alert"
+                  [class]="cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))"
+                >
+                  {{ fieldError }}
+                </p>
+              }
+              @if (saveError(); as submitError) {
+                <p role="alert" [class]="cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))">
+                  {{ submitError }}
+                </p>
+              }
+            </div>
+          } @else if (saveError(); as submitError) {
+            <p role="alert" [class]="cm.cn(cm.textSize('xs'), cm.textError, cm.sp('mt', 1))">
+              {{ submitError }}
+            </p>
+          }
+        </form>
+      }
+      <div #childrenWrap [class]="cm.sp('mt', 3)"><ng-content></ng-content></div>
+    </mol-settings-section-frame>
     @if (hasCustomFields()) {
       <mol-modal
         [open]="pendingSensitivePatch() !== null"
@@ -282,6 +315,57 @@ export class AccountSection implements OnInit, AfterViewInit, AccountSectionProp
   className?: string
   /** Optional `data-mol-id` attribute applied to the root section element. */
   dataMolId?: string
+  /** Visual framing: bordered rounded card (`'card'`, default) or unboxed (`'plain'`). */
+  variant?: 'card' | 'plain' = 'card'
+  /** Called when the user toggles a collapsible section. */
+  onOpenChange?: (open: boolean) => void
+  /** Optional one-line muted state summary shown under the header while collapsed. */
+  summary?: string
+  /** Emits whenever the user toggles a collapsible section. */
+  @Output() readonly openChange = new EventEmitter<boolean>()
+
+  /** Shared collapsible state and generated heading/region ids. */
+  protected readonly section = new CollapsibleSectionState()
+
+  /** Render the section heading as an expand/collapse toggle. Defaults to `false`. */
+  get collapsible(): boolean {
+    return this.section.collapsible
+  }
+
+  /**
+   * Sets whether the section is collapsible.
+   * @param value - Boolean or bare attribute value.
+   */
+  set collapsible(value: boolean | '' | undefined) {
+    this.section.collapsible = value
+  }
+
+  /** Initial expanded state when `collapsible` is `true` and uncontrolled. Defaults to `true`. */
+  get defaultOpen(): boolean {
+    return this.section.defaultOpen
+  }
+
+  /**
+   * Sets the initial uncontrolled open state.
+   * @param value - Boolean or bare attribute value.
+   */
+  set defaultOpen(value: boolean | '' | undefined) {
+    this.section.defaultOpen = value
+  }
+
+  /** Controlled expanded state when `collapsible` is `true`. */
+  get open(): boolean | undefined {
+    return this.section.open
+  }
+
+  /**
+   * Sets the controlled expanded state.
+   * @param value - Boolean, bare attribute value, or `undefined` for uncontrolled mode.
+   */
+  set open(value: boolean | '' | undefined) {
+    this.section.open = value
+  }
+
   /** Show the built-in name field (ignored when `fields` is supplied). Defaults to true. */
   showName?: boolean = true
   /** Controls whether custom fields save on form submit (`'submit'`) or on blur (`'blur'`). */
@@ -372,6 +456,9 @@ export class AccountSection implements OnInit, AfterViewInit, AccountSectionProp
   private readonly auth = useAuth<UserProfile>()
   private readonly authClient = useAuthClient<UserProfile>()
   private readonly http = useHttpClient()
+
+  /** Wrapper around projected children (applied only in custom `fields` mode when non-empty). */
+  @ViewChild('childrenWrap') private childrenWrap?: ElementRef<HTMLDivElement>
 
   /** The name field's host (the native control is looked up inside it). */
   @ViewChild('nameField', { read: ElementRef }) nameField?: ElementRef<HTMLElement>
@@ -469,9 +556,20 @@ export class AccountSection implements OnInit, AfterViewInit, AccountSectionProp
   private emailControl: HTMLInputElement | null = null
 
   /**
-   * Wires default-mode aria sync and custom-field seed updates.
+   * Wires default-mode aria sync, children spacing wrapper, and custom-field seed updates.
    */
   constructor() {
+    usePlacement((hasContent) => {
+      const wrap = this.childrenWrap?.nativeElement
+      if (!wrap) return
+      const hasChildren = hasContent(wrap)
+      if (this.hasCustomFields()) {
+        setElementPresent(wrap, hasChildren)
+      } else {
+        placeContentBefore(wrap, wrap)
+        setElementPresent(wrap, false)
+      }
+    })
     // React's rest props on the email input: present with the error target
     // while the field is invalid, REMOVED while valid. An effect (view hooks
     // are skipped by signal-driven refreshes) keeps it exact.
@@ -492,6 +590,7 @@ export class AccountSection implements OnInit, AfterViewInit, AccountSectionProp
    * or seeds custom fields once inputs are bound.
    */
   ngOnInit(): void {
+    this.section.init()
     if (this.hasCustomFields()) {
       this.syncCustomSeed(this.fieldsSignal(), this.initialValuesSignal(), this.auth.user())
       return
@@ -509,6 +608,16 @@ export class AccountSection implements OnInit, AfterViewInit, AccountSectionProp
     if (name) this.nameReg.ref?.(name)
     this.resolveEmailControl()
     this.syncEmailAria(this.emailError())
+  }
+
+  /** Computes the root `<section>` class list. */
+  protected rootClass(): string | null {
+    return sectionRootClass(this.cm, this.variant ?? 'card', this.className) || null
+  }
+
+  /** Toggles the collapsible section state. */
+  protected toggleOpen(): void {
+    this.section.toggle(this.onOpenChange, this.openChange)
   }
 
   /**

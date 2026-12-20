@@ -49,8 +49,8 @@ import { getClassMap } from '@molecule/app-ui'
 import { Box, Text } from '@molecule/app-ui-react/elements'
 
 import { rootProps } from '../utilities/rootProps.js'
-import { Alert } from './Alert.js'
 import { Button } from './Button.js'
+import { Icon } from './Icon.js'
 
 /**
  * Props for {@link LoadErrorBanner}. Rest props are forwarded to the root
@@ -87,6 +87,7 @@ export function LoadErrorBanner({
   retryLabel: retryLabelProp,
   retryMolId = 'load-error-retry',
   children,
+  className,
   style,
   testId,
   ...rest
@@ -109,10 +110,31 @@ export function LoadErrorBanner({
   }
 
   return (
-    <Box as="div" webStyle={style} data-testid={testId} {...rootProps(rest)}>
-      <Alert status="error" live={false}>
-        <Box as="div" className={cm.stack(2)}>
-          <Text as="p" className={cm.textSize('sm')}>
+    <Box
+      as="div"
+      role="status"
+      className={cm.cn(
+        cm.flex({ align: 'center', justify: 'between', gap: 'sm', wrap: 'wrap' }),
+        cm.sp('px', 3),
+        cm.sp('py', 2),
+        cm.cornerRadius('lg'),
+        cm.borderWidth(1),
+        cm.borderColor('error', undefined, 25),
+        cm.bgColor('error', 8),
+        cm.textError,
+        className,
+      )}
+      webStyle={style}
+      data-testid={testId}
+      {...rootProps(rest)}
+    >
+      <Box
+        as="div"
+        className={cm.cn(cm.flex({ align: 'center', gap: 'xs' }), cm.flex1, cm.minW(0))}
+      >
+        <Icon name="x-circle" size={15} aria-hidden className={cm.shrink0} />
+        <Box as="div" className={cm.minW(0)}>
+          <Text as="p" className={cm.cn(cm.textSize('xs'), cm.fontWeight('medium'))}>
             {message}
           </Text>
           {detail ? (
@@ -121,23 +143,23 @@ export function LoadErrorBanner({
             </Text>
           ) : null}
           {children}
-          {onRetry ? (
-            <Box as="div" className={cm.flex({ justify: 'start' })}>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleRetry}
-                disabled={pending}
-                data-mol-id={retryMolId}
-              >
-                {pending
-                  ? t('loadError.retrying', {}, { defaultValue: 'Retrying…' })
-                  : (retryLabel ?? t('loadError.retry', {}, { defaultValue: 'Retry' }))}
-              </Button>
-            </Box>
-          ) : null}
         </Box>
-      </Alert>
+      </Box>
+      {onRetry ? (
+        <Button
+          variant="ghost"
+          color="error"
+          size="sm"
+          className={cm.cn(cm.shrink0, cm.h(7), cm.sp('px', 2), cm.textSize('xs'))}
+          onClick={handleRetry}
+          disabled={pending}
+          data-mol-id={retryMolId}
+        >
+          {pending
+            ? t('loadError.retrying', {}, { defaultValue: 'Retrying…' })
+            : (retryLabel ?? t('loadError.retry', {}, { defaultValue: 'Retry' }))}
+        </Button>
+      ) : null}
     </Box>
   )
 }

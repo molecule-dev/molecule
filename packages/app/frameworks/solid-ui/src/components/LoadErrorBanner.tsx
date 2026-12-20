@@ -16,8 +16,8 @@ import { PresentWhileNode, ResolveNode, useTranslation } from '@molecule/app-sol
 import { getClassMap } from '@molecule/app-ui'
 
 import { reactDomProps, toStyleProps } from '../utilities/dom.js'
-import { Alert } from './Alert.jsx'
 import { Button } from './Button.jsx'
+import { Icon } from './Icon.jsx'
 
 /**
  * Props for {@link LoadErrorBanner}. Rest props are forwarded to the root
@@ -88,49 +88,61 @@ export const LoadErrorBanner: Component<LoadErrorBannerProps> = (props) => {
 
   return (
     <div
-      class={local.className}
+      role="status"
+      class={cm.cn(
+        cm.flex({ align: 'center', justify: 'between', gap: 'sm', wrap: 'wrap' }),
+        cm.sp('px', 3),
+        cm.sp('py', 2),
+        cm.cornerRadius('lg'),
+        cm.borderWidth(1),
+        cm.borderColor('error', undefined, 25),
+        cm.bgColor('error', 8),
+        cm.textError,
+        local.className,
+      )}
       style={toStyleProps(local.style)}
       data-testid={local.testId}
       {...reactDomProps(rest)}
     >
-      <Alert status="error" live={false}>
-        <div class={cm.stack(2)}>
-          <p class={cm.textSize('sm')}>{local.message}</p>
+      <div class={cm.cn(cm.flex({ align: 'center', gap: 'xs' }), cm.flex1, cm.minW(0))}>
+        <Icon name="x-circle" size={15} aria-hidden className={cm.shrink0} />
+        <div class={cm.minW(0)}>
+          <p class={cm.cn(cm.textSize('xs'), cm.fontWeight('medium'))}>{local.message}</p>
           {/* React's `slot(...)`: a `detail` or `retryLabel` that renders nothing is absent (the
               detail hides; the label falls back to the localized "Retry"). */}
           <PresentWhileNode node={local.detail}>
             {(detail) => <p class={cm.cn(cm.textSize('xs'), cm.textMuted)}>{detail()}</p>}
           </PresentWhileNode>
           {local.children}
-          <Show when={local.onRetry}>
-            <div class={cm.flex({ justify: 'start' })}>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleRetry}
-                disabled={pending()}
-                data-mol-id={local.retryMolId ?? 'load-error-retry'}
-              >
-                <Show
-                  when={!pending()}
-                  fallback={t('loadError.retrying', {}, { defaultValue: 'Retrying…' })}
-                >
-                  <ResolveNode node={local.retryLabel}>
-                    {(label, hasLabel) => (
-                      <Show
-                        when={hasLabel()}
-                        fallback={t('loadError.retry', {}, { defaultValue: 'Retry' })}
-                      >
-                        {label()}
-                      </Show>
-                    )}
-                  </ResolveNode>
-                </Show>
-              </Button>
-            </div>
-          </Show>
         </div>
-      </Alert>
+      </div>
+      <Show when={local.onRetry}>
+        <Button
+          variant="ghost"
+          color="error"
+          size="sm"
+          className={cm.cn(cm.shrink0, cm.h(7), cm.sp('px', 2), cm.textSize('xs'))}
+          onClick={handleRetry}
+          disabled={pending()}
+          data-mol-id={local.retryMolId ?? 'load-error-retry'}
+        >
+          <Show
+            when={!pending()}
+            fallback={t('loadError.retrying', {}, { defaultValue: 'Retrying…' })}
+          >
+            <ResolveNode node={local.retryLabel}>
+              {(label, hasLabel) => (
+                <Show
+                  when={hasLabel()}
+                  fallback={t('loadError.retry', {}, { defaultValue: 'Retry' })}
+                >
+                  {label()}
+                </Show>
+              )}
+            </ResolveNode>
+          </Show>
+        </Button>
+      </Show>
     </div>
   )
 }
