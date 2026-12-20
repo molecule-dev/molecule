@@ -1,5 +1,11 @@
 # @molecule/app-settings-panel-svelte
 
+## 3.6.0
+
+### Minor Changes
+
+- Render settings sections as bordered cards with optional collapsible headers and summaries, stack device rename/revoke actions cleanly, and add breathing room above inline section errors.
+
 ## 3.5.1
 
 ### Patch Changes

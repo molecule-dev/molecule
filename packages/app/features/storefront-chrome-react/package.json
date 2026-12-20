@@ -43,8 +43,8 @@
   },
   "devDependencies": {
     "@molecule/app-react": "5.0.5",
-    "@molecule/app-ui": "1.22.0",
-    "@molecule/app-ui-react": "4.18.0",
+    "@molecule/app-ui": "1.23.0",
+    "@molecule/app-ui-react": "4.19.0",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
     "@types/node": "26.6.5",

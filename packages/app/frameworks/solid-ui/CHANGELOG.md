@@ -1,5 +1,11 @@
 # @molecule/app-ui-solid
 
+## 1.16.0
+
+### Minor Changes
+
+- Add `offset` positioning prop to `Dropdown`, streamline `LoadErrorBanner` into a compact inline row that merges `className`, and add a dedicated `title` header to the `UserMenu` drawer.
+
 ## 1.15.0
 
 ### Minor Changes

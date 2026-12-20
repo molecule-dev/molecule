@@ -1,5 +1,11 @@
 # @molecule/app-ui-tailwind
 
+## 1.8.2
+
+### Patch Changes
+
+- Add semantic dark-mode Quill editor styling, restore pointer cursors on interactive controls, align line-variant tab underlines flush with their rail, and tighten button and dialog header layout.
+
 ## 1.8.1
 
 ### Patch Changes

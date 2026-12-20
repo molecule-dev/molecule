@@ -1,5 +1,11 @@
 # @molecule/app-ui-react
 
+## 4.19.0
+
+### Minor Changes
+
+- Add `offset` positioning prop to `Dropdown`, streamline `LoadErrorBanner` into a compact inline row that merges `className`, and add a dedicated `title` header to the `UserMenu` drawer.
+
 ## 4.18.0
 
 ### Minor Changes

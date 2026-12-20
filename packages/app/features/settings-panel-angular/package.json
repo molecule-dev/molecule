@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-settings-panel-angular",
-  "version": "4.5.1",
+  "version": "4.6.0",
   "description": "Composable settings panel — a SettingsContainer + family of section sub-components (Account, Auth, Notifications, Billing, Devices, ThisDevice, LogOutDelete). Apps compose via content projection, picking which sections to include and what order.",
   "homepage": "https://www.molecule.dev/packages/app-settings-panel-angular",
   "type": "module",
@@ -79,8 +79,8 @@
     "@molecule/app-i18n": "1.4.1",
     "@molecule/app-icons": "1.0.5",
     "@molecule/app-push": "1.3.0",
-    "@molecule/app-ui": "1.22.0",
-    "@molecule/app-ui-angular": "1.16.0",
+    "@molecule/app-ui": "1.23.0",
+    "@molecule/app-ui-angular": "1.17.0",
     "@molecule/app-utilities": "1.2.0",
     "@types/node": "26.6.5",
     "jsdom": "31.0.1",
