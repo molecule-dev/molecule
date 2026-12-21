@@ -1,6 +1,6 @@
 /**
  * LIVE integration tests against the real Anthropic Messages API
- * (`claude-opus-5-5`, this adapter's own default model).
+ * (`claude-opus-5-6`, this adapter's own default model).
  *
  * These make real, billable vendor calls (short prompts, small `maxTokens`).
  * They run ONLY through `vitest.live.config.ts` (`npm run test:live`) with
@@ -21,11 +21,12 @@ import { createProvider } from '../provider.js'
 
 const KEY_VAR = 'ANTHROPIC_API_KEY'
 // The adapter's own default model (src/provider.ts).
-const MODEL = 'claude-opus-5-5'
-// opus-5-5 400-rejects tool_choice `any`/`tool` (ai-models catalog, probed
-// live 2026-09-23), so the ONE check that forces a tool call pins the cheapest
-// model documented to still accept forced choice (haiku-5-5, verified
-// 2026-10-08) — the assertion stays on the adapter's tool-event pipeline.
+const MODEL = 'claude-opus-5-6'
+// opus-5-6 400-rejects tool_choice `any`/`tool`, as opus-5-5 did (ai-models
+// catalog, probed live 2026-12-21), so the ONE check that forces a tool call
+// pins the cheapest model documented to still accept forced choice
+// (haiku-5-5, verified 2026-10-08) — the assertion stays on the adapter's
+// tool-event pipeline.
 const FORCED_TOOL_CHOICE_MODEL = 'claude-haiku-5-5'
 // Anthropic's server tools take a VERSIONED wire type (the `ServerTool` docs
 // in @molecule/api-ai; `webSearchToolType` in ai-models), not the bare
@@ -118,7 +119,7 @@ function errorsOf(events: ChatEvent[]): ErrorEvent[] {
   return events.filter((event): event is ErrorEvent => event.type === 'error')
 }
 
-describe('Anthropic live API (claude-opus-5-5)', () => {
+describe('Anthropic live API (claude-opus-5-6)', () => {
   it('a. streaming text: text events, one final done, and usage with positive counts', async () => {
     const provider = createProvider({ apiKey, baseUrl: BASE_URL })
     const { events } = await timedCollect(
@@ -414,5 +415,72 @@ describe('Anthropic live API (claude-opus-5-5)', () => {
       if (reply.toUpperCase().includes('PINEAPPLE')) break
     }
     expect(reply.toUpperCase()).toContain('PINEAPPLE')
+  })
+
+  it('j. tool round-trip: a tool_use replayed without a thinking block, beside a tool_result, is answered', async () => {
+    // Synthase's executor loop, second request: the assistant turn comes back
+    // as its tool_use blocks only (this adapter replays no thinking blocks) and
+    // the tool's output follows as a tool_result. Claude Opus 5.6 binds thinking
+    // blocks to their conversation by default, so this is the shape that rule
+    // could have refused (it does not: probed live 2026-12-21, as on Opus 5.5).
+    // The model is asked for the call under `auto` — it rejects a forced one.
+    const provider = createProvider({ apiKey, baseUrl: BASE_URL })
+    const base = {
+      model: MODEL,
+      system: 'You are a coding assistant. Use a tool whenever one answers the request.',
+      tools: [
+        {
+          name: 'add',
+          description: 'Add two integers and return their sum.',
+          parameters: {
+            type: 'object',
+            properties: { a: { type: 'number' }, b: { type: 'number' } },
+            required: ['a', 'b'],
+          },
+        },
+      ],
+      thinking: { type: 'enabled' as const, budgetTokens: 16_000, effort: 'medium' },
+      stream: true as const,
+      maxTokens: 4096,
+    }
+    const user = {
+      role: 'user' as const,
+      content: 'Use the add tool to add 2 and 3, then answer with one short sentence.',
+    }
+    let use: Extract<ChatEvent, { type: 'tool_use' }> | undefined
+    for (let attempt = 1; attempt <= 3 && !use; attempt++) {
+      const { events } = await timedCollect(
+        `j tool call (attempt ${attempt})`,
+        provider.chat({ ...base, messages: [user] }),
+      )
+      expect(errorsOf(events)).toEqual([])
+      use = events.find(
+        (event): event is Extract<ChatEvent, { type: 'tool_use' }> => event.type === 'tool_use',
+      )
+    }
+    expect(use, 'the model made no tool call in three attempts').toBeDefined()
+    const { events } = await timedCollect(
+      'j tool round-trip',
+      provider.chat({
+        ...base,
+        messages: [
+          user,
+          {
+            role: 'assistant',
+            content: [{ type: 'tool_use', id: use!.id, name: use!.name, input: use!.input }],
+          },
+          {
+            role: 'user',
+            content: [{ type: 'tool_result', tool_use_id: use!.id, content: '5' }],
+          },
+        ],
+      }),
+    )
+    // The second request must be ACCEPTED — no error event of any kind — and
+    // answered with visible text.
+    expect(errorsOf(events)).toEqual([])
+    expect(textOf(events).length).toBeGreaterThan(0)
+    expect(doneOf(events)).toBeDefined()
+    console.info(`[anthropic-live] j reply: ${JSON.stringify(textOf(events))}`)
   })
 })

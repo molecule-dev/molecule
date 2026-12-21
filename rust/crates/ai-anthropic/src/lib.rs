@@ -40,7 +40,9 @@ impl Default for Options {
     fn default() -> Self {
         Self {
             base_url: "https://api.anthropic.com".to_owned(),
-            model: "claude-opus-5-5".to_owned(),
+            // The TypeScript bond's default (@molecule/api-ai-anthropic): the current
+            // Opus in the ai-models catalog. The two literals move in the same change.
+            model: "claude-opus-5-6".to_owned(),
             max_tokens: 4_096,
             timeout: Duration::from_secs(300),
         }

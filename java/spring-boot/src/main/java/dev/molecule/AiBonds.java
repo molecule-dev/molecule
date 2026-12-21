@@ -80,6 +80,11 @@ public final class AiBonds implements Ai.Provider {
     model =
         switch (name) {
           case "openai" -> env.getProperty("OPENAI_MODEL", "gpt-6-luna");
+          // The default follows the PUBLISHED @molecule/api-ai-anthropic at the version
+          // java/reference pins (reference/package.json), not the workspace source: AiTest
+          // replays a model-less request against that package, so a default ahead of the pin
+          // fails molecule CI and with it the Release that would publish the new one
+          // (claude-opus-5-6, 2026-12-21). A new default moves in together with that pin.
           case "anthropic" -> env.getProperty("ANTHROPIC_MODEL", "claude-opus-5-5");
           case "alibaba" -> env.getProperty("DASHSCOPE_MODEL", "qwen4-max");
           case "deepseek" -> env.getProperty("DEEPSEEK_MODEL", "deepseek-flash");

@@ -239,6 +239,33 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   the Anthropic bond replays no thinking blocks, so no Synthase request
  *   carries one. Every other cataloged Anthropic price on the pricing page is
  *   unchanged.)
+ *   (verified 2026-12-21 — ADDED claude-opus-5-6, released that day and
+ *   listed "Active (latest)" on /docs/en/models/opus-5-6/overview, superseding
+ *   claude-opus-5-5 and repointing claude-opus-5 and claude-opus-4-8/4-7/4-6
+ *   one hop. Model page + pricing page: $4/$20 per MTok — the same prices as
+ *   Opus 5.5 — 5m cache write $5 (1.25×), 1h write $8, cache hits $0.20
+ *   (0.05× input, footnote 2), web search $10/1k, full 1M context at standard
+ *   pricing. 1M ctx / 128K out, text + image input, reliable knowledge cutoff
+ *   Oct 2026. Effort page: all five levels, default MEDIUM. NO fast mode on the
+ *   Claude API: the fast-mode table prices Opus 5.6 at $8/$40 "on Claude Models
+ *   on Google Cloud (Anthropic managed)", and the availability table lists it
+ *   under the two Google Cloud hosts only — not under Claude API, where Opus
+ *   5.5 is listed. Anthropic's Models API, read live the same day: effort low /
+ *   medium / high / xhigh / max, adaptive thinking only ("enabled", "disabled"
+ *   and "between_tools" all unsupported), image + PDF input, web search + code
+ *   execution server tools, 1,000,000 in / 128,000 out. Messages API, probed
+ *   live the same day: tool_choice any and tool both 400 `tool_choice: type
+ *   "tool" and "any" are not supported for this model.` (rejectsForcedToolChoice),
+ *   temperature 400 "`temperature` is deprecated for this model."
+ *   (rejectsTemperature), `speed: "fast"` 400 "'claude-opus-5-6' does not
+ *   support the `speed` parameter", and "disabled" / a thinking budget both
+ *   400 — Synthase sends none of those. New on this model: a request needs
+ *   30-day data retention (a 400 otherwise) — the platform's account is served
+ *   — and thinking blocks are bound to their conversation by default, which
+ *   never reaches Synthase: the Anthropic bond replays none, and the tool
+ *   loop's second request (a tool_use replayed beside a tool_result) is
+ *   served, as on opus-5-5. Every other cataloged Anthropic price on the
+ *   pricing page is unchanged.)
  * - OpenAI: https://developers.openai.com/api/docs/pricing (GPT-5.6 family GA
  *   2026-07-09; REPRICED 2026-07-30: -luna cut 80% to $0.20/$1.20, -terra cut
  *   20% to $2/$12, -sol unchanged $5/$30; cache read 0.1× input; gpt-5.5/
@@ -1191,6 +1218,61 @@ export const MODELS: readonly ModelDefinition[] = [
     supersededBy: 'claude-fable-5-2',
   },
   {
+    id: 'claude-opus-5-6',
+    provider: 'anthropic',
+    // temperature / top_p / top_k → 400 "`temperature` is deprecated for this
+    // model", even at the default value (migration guide "Sampling parameters
+    // return an error"; probed live 2026-12-21); callers omit it
+    // (request-shape.ts temperatureParam).
+    rejectsTemperature: true,
+    label: 'Claude Opus 5.6',
+    description: 'Anthropic Opus flagship — long-running agentic coding & knowledge work',
+    // Forced tool use (tool_choice any/tool) → 400 `tool_choice: type "tool" and
+    // "any" are not supported for this model.` (migration guide, probed live
+    // 2026-12-21), as on opus-5-5. Discovery and starting-point selection send
+    // `auto` for it instead (request-shape.ts).
+    rejectsForcedToolChoice: true,
+    contextWindow: 1_000_000,
+    maxOutputTokens: 128_000,
+    supportsThinking: true,
+    thinkingBudgetTokens: 16_000,
+    thinkingConfigurable: true,
+    supportedEffortLevels: ['low', 'medium', 'high', 'xhigh', 'max'],
+    defaultEffortLevel: 'medium',
+    // Adaptive thinking is ALWAYS ON: "disabled", "between_tools" and a thinking
+    // budget all 400 at every effort level — effort is the only depth control.
+    // All five levels; the API default is MEDIUM, as on opus-5-5, though a level
+    // is not the same amount of thinking on both (effort page + what's-new
+    // page, verified 2026-12-21). NO fast mode on the Claude API: the fast-mode
+    // page lists Opus 5.6 on its Google Cloud hosts only, and `speed: "fast"`
+    // answers 400 "'claude-opus-5-6' does not support the `speed` parameter"
+    // (probed live 2026-12-21) — hence no fastPricing here, unlike opus-5-5.
+    // Thinking blocks are bound to their conversation by default here: a replayed
+    // block after an edited prefix 400s. That never reaches Synthase — the
+    // Anthropic bond replays no thinking blocks — and the tool loop's second
+    // request (the assistant's tool_use replayed beside a tool_result) is
+    // served (probed live 2026-12-21, same as on opus-5-5).
+    supportsVision: true,
+    supportsPromptCaching: true,
+    supportsTools: true,
+    webSearchToolType: 'web_search_20260209',
+    webSearchPricePer1k: 10,
+    // Same server-tool versions as the rest of the 4.6+ Anthropic fleet. Not
+    // currently sent by Synthase beyond webSearchToolType.
+    codeExecutionToolType: 'code_execution_20260521',
+    webFetchToolType: 'web_fetch_20260209',
+    inputPricePerMTok: 4,
+    outputPricePerMTok: 20,
+    // Same prices as opus-5-5: cache hits are 0.05× input = $0.20 (pricing page
+    // footnote 2, shared with Opus 5.5 / Sonnet 5.6 / Sonnet 5.5); 5m cache
+    // write is the usual 1.25× $5 (1h write $8, not modeled). The full 1M
+    // context is billed at standard pricing — no long-context band.
+    cacheReadPricePerMTok: 0.2,
+    cacheWritePricePerMTok: 5,
+    // Reliable knowledge cutoff Oct 2026 (model page "Specifications").
+    knowledgeCutoff: '2026-10-01',
+  },
+  {
     id: 'claude-opus-5-5',
     provider: 'anthropic',
     // temperature → 400 "`temperature` is deprecated for this model" (probed
@@ -1241,6 +1323,11 @@ export const MODELS: readonly ModelDefinition[] = [
     cacheWritePricePerMTok: 5,
     // Reliable knowledge cutoff Jun 2026 (model page "Specifications").
     knowledgeCutoff: '2026-06-01',
+    // Superseded by claude-opus-5-6 (released 2026-12-21, same Opus tier, same
+    // $4/$20); Anthropic's overview page now lists Opus 5.5 as "Legacy". Still
+    // served and priceable, just not OFFERED.
+    deprecatedAt: '2026-12-21',
+    supersededBy: 'claude-opus-5-6',
   },
   {
     id: 'claude-opus-5',
@@ -1292,10 +1379,11 @@ export const MODELS: readonly ModelDefinition[] = [
     // Not published at verification time — best-effort estimate (≥ Opus 4.8's).
     knowledgeCutoff: '2026-01-01',
     // Superseded by claude-opus-5-5 (released 2026-09-22, same Opus tier,
-    // cheaper at $4/$20); Anthropic now lists opus-5 under "Legacy models
-    // (still available)". Still served and priceable, just not OFFERED.
+    // cheaper at $4/$20), now pointed one hop forward at claude-opus-5-6
+    // (2026-12-21); Anthropic lists opus-5 below the latest models on its
+    // overview page. Still served and priceable, just not OFFERED.
     deprecatedAt: '2026-09-22',
-    supersededBy: 'claude-opus-5-5',
+    supersededBy: 'claude-opus-5-6',
   },
   {
     id: 'claude-opus-4-8',
@@ -1334,9 +1422,9 @@ export const MODELS: readonly ModelDefinition[] = [
     // Superseded by claude-opus-5 (same price, same tier); still served upstream
     // and the recommended refusal-fallback target, so it stays priceable and
     // callable by id — it is just not OFFERED, since opus-5 is a drop-in.
-    // `supersededBy` names the CURRENT selectable Opus (opus-5-5, one hop).
+    // `supersededBy` names the CURRENT selectable Opus (opus-5-6, one hop).
     deprecatedAt: '2026-07-28',
-    supersededBy: 'claude-opus-5-5',
+    supersededBy: 'claude-opus-5-6',
   },
   {
     id: 'claude-sonnet-5-6',
@@ -1523,10 +1611,10 @@ export const MODELS: readonly ModelDefinition[] = [
     // still Active upstream (deprecations page 2026-08-06: retires no sooner
     // than 2027-04-16). NO fast mode — speed:"fast" on 4.7 returns an error
     // (pricing page, fast-mode section). `supersededBy` names the CURRENT
-    // selectable Opus (opus-5-5), not the also-superseded 4.8 / 5, so a saved
-    // selection resolves forward in one hop.
+    // selectable Opus (opus-5-6), not the also-superseded 4.8 / 5 / 5.5, so a
+    // saved selection resolves forward in one hop.
     deprecatedAt: '2026-05-28',
-    supersededBy: 'claude-opus-5-5',
+    supersededBy: 'claude-opus-5-6',
   },
   {
     id: 'claude-opus-4-6',
@@ -1559,9 +1647,10 @@ export const MODELS: readonly ModelDefinition[] = [
     cacheReadPricePerMTok: 0.5,
     cacheWritePricePerMTok: 6.25,
     knowledgeCutoff: '2025-05-01',
-    // Superseded by the current Opus (opus-5-5) — kept priceable, not offered.
+    // Superseded by the current Opus (opus-5-6, one hop) — kept priceable, not
+    // offered.
     deprecatedAt: '2026-06-16',
-    supersededBy: 'claude-opus-5-5',
+    supersededBy: 'claude-opus-5-6',
   },
   {
     id: 'claude-sonnet-4-6',

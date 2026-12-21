@@ -471,4 +471,17 @@ describe('resolvePiModel', () => {
       access: { keyEnv: 'GEMINI_API_KEY', host: 'generativelanguage.googleapis.com' },
     })
   })
+
+  it('maps the Anthropic models released after pi 1.0.0 to the anthropic provider', () => {
+    // Catalog ids that are also the native id on Anthropic's own API, so each
+    // row passes the id through unchanged; without a row the runtime refuses
+    // the id (Opus 5.6 from its catalog add on 2026-12-21).
+    for (const id of ['claude-haiku-5-5', 'claude-sonnet-5-6', 'claude-opus-5-6']) {
+      expect(resolvePiModel(id, DEFAULT_MODEL_MAP, PI_PROVIDERS), id).toMatchObject({
+        provider: 'anthropic',
+        model: id,
+        access: { keyEnv: 'ANTHROPIC_API_KEY', host: 'api.anthropic.com' },
+      })
+    }
+  })
 })

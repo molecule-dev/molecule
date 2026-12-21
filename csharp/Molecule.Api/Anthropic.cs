@@ -84,6 +84,11 @@ public sealed class Anthropic : IChatProvider
       throw new InvalidOperationException("ANTHROPIC_API_KEY is not set. Add it to your environment to use the Anthropic Claude AI provider.");
     }
     var baseUrl = string.IsNullOrEmpty(customBase) ? "https://api.anthropic.com" : customBase;
+    // The default follows the PUBLISHED @molecule/api-ai-anthropic at the version csharp/reference
+    // pins (reference/package.json), not the workspace source: AnthropicTests replays a model-less
+    // request against that package, so a default ahead of the pin fails molecule CI and with it
+    // the Release that would publish the new one (claude-opus-5-6, 2026-12-21). A new default
+    // moves in together with that pin.
     var defaultModel = options?.DefaultModel ?? "claude-opus-5-5";
     var maxTokens = options?.MaxTokens ?? 4096;
     return (apiKey, baseUrl.TrimEnd('/'), defaultModel, maxTokens);

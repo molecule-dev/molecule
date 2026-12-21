@@ -143,6 +143,36 @@ fn provider(url: String) -> Anthropic {
 }
 
 #[tokio::test]
+async fn anthropic_names_the_current_opus_when_the_caller_gives_no_model() {
+    // The TypeScript bond's default: the current Opus in the ai-models catalog.
+    // The workspace gate (verify-model-defaults.mjs) refuses a default the
+    // catalog has superseded, so the two literals move together
+    // (opus-5-5 → opus-5-6 on 2026-12-21).
+    assert_eq!(Options::default().model, "claude-opus-5-6");
+    let (url, mut observed, server) = serve().await;
+    let api = provider(url);
+    let mut request = Chat::default();
+    request.messages.push(message("rust default-model prompt"));
+    let events = api
+        .chat(request)
+        .map(|event| event.unwrap())
+        .collect::<Vec<_>>()
+        .await;
+    // The fixture answers the first send with an overload, so the retry repeats it.
+    let first = observed.try_recv().unwrap();
+    assert_eq!(observed.try_recv().unwrap(), first);
+    assert_eq!(first.0["model"], "claude-opus-5-6");
+    assert!(first.1.is_none());
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, Event::Text { content } if content == "rust answer"))
+    );
+    assert!(matches!(events.last(), Some(Event::Done { .. })));
+    server.abort();
+}
+
+#[tokio::test]
 async fn anthropic_streaming_preserves_request_shape_usage_and_tool_blocks() {
     let (url, mut observed, server) = serve().await;
     let api = provider(url);

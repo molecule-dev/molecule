@@ -1380,10 +1380,11 @@ describe('supersededBy', () => {
     const expected: Record<string, string> = {
       'claude-fable-5-1': 'claude-fable-5-2',
       'claude-fable-5': 'claude-fable-5-2',
-      'claude-opus-5': 'claude-opus-5-5',
-      'claude-opus-4-8': 'claude-opus-5-5',
-      'claude-opus-4-7': 'claude-opus-5-5',
-      'claude-opus-4-6': 'claude-opus-5-5',
+      'claude-opus-5-5': 'claude-opus-5-6',
+      'claude-opus-5': 'claude-opus-5-6',
+      'claude-opus-4-8': 'claude-opus-5-6',
+      'claude-opus-4-7': 'claude-opus-5-6',
+      'claude-opus-4-6': 'claude-opus-5-6',
       'claude-sonnet-5-5': 'claude-sonnet-5-6',
       'claude-sonnet-5': 'claude-sonnet-5-6',
       'claude-sonnet-4-6': 'claude-sonnet-5-6',
@@ -1431,7 +1432,8 @@ describe('resolveSelectableModelId', () => {
   it('forwards a superseded id to its successor', () => {
     expect(resolveSelectableModelId('qwen3.7-max')).toBe('qwen4-max')
     expect(resolveSelectableModelId('qwen3.8-max')).toBe('qwen4-max')
-    expect(resolveSelectableModelId('claude-opus-4-6')).toBe('claude-opus-5-5')
+    expect(resolveSelectableModelId('claude-opus-4-6')).toBe('claude-opus-5-6')
+    expect(resolveSelectableModelId('claude-opus-5-5')).toBe('claude-opus-5-6')
     expect(resolveSelectableModelId('claude-fable-5-1')).toBe('claude-fable-5-2')
     expect(resolveSelectableModelId('gemini-4-argon')).toBe('gemini-4-carbon')
     expect(resolveSelectableModelId('gpt-6.2-astra')).toBe('gpt-6.3-astra')
@@ -1491,6 +1493,66 @@ describe('resolveSelectableModelId', () => {
     expect(getModel('claude-sonnet-5-5')!.deprecatedAt).toBe('2026-12-21')
     // Sonnet 4.6 keeps its own, higher list price ($3/$15).
     expect(getModel('claude-sonnet-4-6')!.inputPricePerMTok).toBe(3)
+  })
+
+  it('carries claude-opus-5-6 with verified pricing, effort levels, and request flags', () => {
+    // Anthropic's model page, pricing page, effort page, fast-mode page and
+    // migration guide (2026-12-21), read again live through its Models API and
+    // the Messages API: all five effort levels, adaptive thinking only, image
+    // input, web search; a forced tool choice and a temperature both refused.
+    const opus = getModel('claude-opus-5-6')
+    expect(opus).toMatchObject({
+      id: 'claude-opus-5-6',
+      provider: 'anthropic',
+      contextWindow: 1_000_000,
+      maxOutputTokens: 128_000,
+      supportsThinking: true,
+      supportedEffortLevels: ['low', 'medium', 'high', 'xhigh', 'max'],
+      // The API default, as on Opus 5.5.
+      defaultEffortLevel: 'medium',
+      rejectsTemperature: true,
+      rejectsForcedToolChoice: true,
+      supportsVision: true,
+      supportsPromptCaching: true,
+      supportsTools: true,
+      webSearchToolType: 'web_search_20260209',
+      webSearchPricePer1k: 10,
+      inputPricePerMTok: 4,
+      outputPricePerMTok: 20,
+      // Cache hits are 0.05× input here, not the fleet's 0.1×.
+      cacheReadPricePerMTok: 0.2,
+      cacheWritePricePerMTok: 5,
+      knowledgeCutoff: '2026-10-01',
+    })
+    // A native-effort model: no budget map (budget_tokens 400s on it), no
+    // long-context band, and NO fast mode on the Claude API — `speed: "fast"`
+    // is refused for this id, where Opus 5.5 carries a fast card.
+    expect(opus!.effortBudgetTokens).toBeUndefined()
+    expect(opus!.fastPricing).toBeUndefined()
+    expect(opus!.longContextPricing).toBeUndefined()
+    expect(opus!.deprecatedAt).toBeUndefined()
+    expect(opus!.supersededBy).toBeUndefined()
+    expect(isSelectableModel(opus!)).toBe(true)
+    expect(MODEL_IDS.has('claude-opus-5-6')).toBe(true)
+  })
+
+  it('resolves the Claude Opus line to claude-opus-5-6 in one hop', () => {
+    // Anthropic released Opus 5.6 on 2026-12-21; it succeeds Opus 5.5, which
+    // had succeeded Opus 5 and Opus 4.6–4.8. Every older id names the
+    // SELECTABLE model, never another superseded one, and each stays
+    // resolvable by id with its own prices.
+    expect(resolveSelectableModelId('claude-opus-5-5')).toBe('claude-opus-5-6')
+    expect(resolveSelectableModelId('claude-opus-5')).toBe('claude-opus-5-6')
+    expect(resolveSelectableModelId('claude-opus-4-8')).toBe('claude-opus-5-6')
+    expect(resolveSelectableModelId('claude-opus-4-7')).toBe('claude-opus-5-6')
+    expect(resolveSelectableModelId('claude-opus-4-6')).toBe('claude-opus-5-6')
+    expect(isSelectableModel(getModel('claude-opus-5-5')!)).toBe(false)
+    expect(getModel('claude-opus-5-5')!.deprecatedAt).toBe('2026-12-21')
+    // Opus 5.5 keeps its own price card and fast mode.
+    expect(getModel('claude-opus-5-5')!.inputPricePerMTok).toBe(4)
+    expect(getModel('claude-opus-5-5')!.fastPricing).toBeDefined()
+    // The older Opus generations keep their own, higher list price ($5/$25).
+    expect(getModel('claude-opus-4-6')!.inputPricePerMTok).toBe(5)
   })
 
   it('carries gemini-helium with verified pricing, effort levels, and request flags', () => {

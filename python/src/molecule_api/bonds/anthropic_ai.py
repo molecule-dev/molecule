@@ -322,7 +322,9 @@ class AnthropicAI(ChatHttp):
         *,
         api_key: str | None = None,
         base_url: str | None = None,
-        default_model: str = "claude-opus-5-5",
+        # The TypeScript bond's default (@molecule/api-ai-anthropic): the current
+        # Opus in the ai-models catalog. Move both in the same change.
+        default_model: str = "claude-opus-5-6",
         max_tokens: int = 4096,
         timeout_ms: float = 300_000,
         on_rate_limit: AiRateLimitCallback | None = None,

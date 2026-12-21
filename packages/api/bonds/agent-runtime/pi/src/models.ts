@@ -58,9 +58,10 @@ export const DEFAULT_MODEL_MAP: Readonly<Record<string, string>> = {
   // can resolve the id without Pi fuzzy-matching a bare string.
   'claude-haiku-5-5': 'anthropic/claude-haiku-5-5',
   'claude-haiku-4-5-20251001': 'anthropic/claude-haiku-4-5-20251001',
-  // Released 2026-12-21, after pi 1.0.0's bundled catalog; passthrough row
+  // Released 2026-12-21, after pi 1.0.0's bundled catalog; passthrough rows
   // (see the claude-haiku-5-5 note above).
   'claude-sonnet-5-6': 'anthropic/claude-sonnet-5-6',
+  'claude-opus-5-6': 'anthropic/claude-opus-5-6',
   'gpt-6-astra': 'openai/gpt-6-astra',
   'gpt-6.1-sol': 'openai/gpt-6.1-sol',
   // Released after pi 1.0.0's bundled catalog; passthrough row (see

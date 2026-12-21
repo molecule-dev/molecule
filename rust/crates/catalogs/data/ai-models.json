@@ -108,6 +108,39 @@
     "supersededBy": "claude-fable-5-2"
   },
   {
+    "id": "claude-opus-5-6",
+    "provider": "anthropic",
+    "rejectsTemperature": true,
+    "label": "Claude Opus 5.6",
+    "description": "Anthropic Opus flagship — long-running agentic coding & knowledge work",
+    "rejectsForcedToolChoice": true,
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "supportsThinking": true,
+    "thinkingBudgetTokens": 16000,
+    "thinkingConfigurable": true,
+    "supportedEffortLevels": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "defaultEffortLevel": "medium",
+    "supportsVision": true,
+    "supportsPromptCaching": true,
+    "supportsTools": true,
+    "webSearchToolType": "web_search_20260209",
+    "webSearchPricePer1k": 10,
+    "codeExecutionToolType": "code_execution_20260521",
+    "webFetchToolType": "web_fetch_20260209",
+    "inputPricePerMTok": 4,
+    "outputPricePerMTok": 20,
+    "cacheReadPricePerMTok": 0.2,
+    "cacheWritePricePerMTok": 5,
+    "knowledgeCutoff": "2026-10-01"
+  },
+  {
     "id": "claude-opus-5-5",
     "provider": "anthropic",
     "rejectsTemperature": true,
@@ -144,7 +177,9 @@
     "outputPricePerMTok": 20,
     "cacheReadPricePerMTok": 0.2,
     "cacheWritePricePerMTok": 5,
-    "knowledgeCutoff": "2026-06-01"
+    "knowledgeCutoff": "2026-06-01",
+    "deprecatedAt": "2026-12-21",
+    "supersededBy": "claude-opus-5-6"
   },
   {
     "id": "claude-opus-5",
@@ -184,7 +219,7 @@
     "cacheWritePricePerMTok": 6.25,
     "knowledgeCutoff": "2026-01-01",
     "deprecatedAt": "2026-09-22",
-    "supersededBy": "claude-opus-5-5"
+    "supersededBy": "claude-opus-5-6"
   },
   {
     "id": "claude-opus-4-8",
@@ -218,7 +253,7 @@
     "cacheWritePricePerMTok": 6.25,
     "knowledgeCutoff": "2026-01-01",
     "deprecatedAt": "2026-07-28",
-    "supersededBy": "claude-opus-5-5"
+    "supersededBy": "claude-opus-5-6"
   },
   {
     "id": "claude-sonnet-5-6",
@@ -354,7 +389,7 @@
     "cacheWritePricePerMTok": 6.25,
     "knowledgeCutoff": "2026-01-01",
     "deprecatedAt": "2026-05-28",
-    "supersededBy": "claude-opus-5-5"
+    "supersededBy": "claude-opus-5-6"
   },
   {
     "id": "claude-opus-4-6",
@@ -386,7 +421,7 @@
     "cacheWritePricePerMTok": 6.25,
     "knowledgeCutoff": "2025-05-01",
     "deprecatedAt": "2026-06-16",
-    "supersededBy": "claude-opus-5-5"
+    "supersededBy": "claude-opus-5-6"
   },
   {
     "id": "claude-sonnet-4-6",

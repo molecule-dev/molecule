@@ -5,7 +5,9 @@ defmodule Molecule.AI.Anthropic do
   alias Molecule.AI.Transport
 
   @default_base_url "https://api.anthropic.com"
-  @default_model "claude-opus-5-5"
+  # The TypeScript bond's default (@molecule/api-ai-anthropic): the current Opus
+  # in the ai-models catalog. The two literals move in the same change.
+  @default_model "claude-opus-5-6"
 
   @doc "Sanitizes arbitrary tool call IDs to Anthropic's `[a-zA-Z0-9_-]+` grammar using FNV-1a 32-bit suffix."
   def to_anthropic_tool_id(id) when is_binary(id) do

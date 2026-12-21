@@ -167,7 +167,11 @@ class AnthropicAIProvider implements AIProvider {
 
   constructor(config: AnthropicConfig = {}) {
     this.apiKey = config.apiKey ?? process.env.ANTHROPIC_API_KEY ?? ''
-    this.defaultModel = config.defaultModel ?? 'claude-opus-5-5'
+    // The current Opus in the ai-models catalog: a caller that names no model
+    // gets the newest generation. Moved with each Opus supersession (opus-5 →
+    // opus-5-5 on 2026-09-23, opus-5-5 → opus-5-6 on 2026-12-21), here and in
+    // every port's own default.
+    this.defaultModel = config.defaultModel ?? 'claude-opus-5-6'
     this.maxTokens = config.maxTokens ?? 4096
     this.baseUrl = config.baseUrl ?? process.env.ANTHROPIC_BASE_URL ?? 'https://api.anthropic.com'
     this.onRateLimit = config.onRateLimit

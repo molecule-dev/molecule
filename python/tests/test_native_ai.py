@@ -13,7 +13,11 @@ from uuid import uuid4
 
 import pytest
 
-from molecule_api.bonds.anthropic_ai import AnthropicAI, anthropic_tool_id
+from molecule_api.bonds.anthropic_ai import (
+    AnthropicAI,
+    anthropic_body,
+    anthropic_tool_id,
+)
 from molecule_api.bonds.gemini_ai import GoogleAI, gemini_body
 
 
@@ -442,6 +446,28 @@ def test_gemini_default_model_and_thinking_allow_list(monkeypatch):
         "thinkingConfig": {"includeThoughts": True, "thinkingLevel": "minimal"}
     }
     assert "generationConfig" not in gemini_body(params, "gemini-2.0-flash")
+
+
+def test_anthropic_default_model(monkeypatch):
+    # No model is passed, so this is the port's default: the current Opus, the
+    # same id the TypeScript bond defaults to. The workspace gate
+    # (verify-model-defaults.mjs) refuses a default the catalog has superseded,
+    # so the two literals move together (opus-5-5 → opus-5-6 on 2026-12-21).
+    # The current Opus takes adaptive thinking and effort only — never a budget.
+    monkeypatch.delenv("ANTHROPIC_BASE_URL", raising=False)
+    provider = AnthropicAI(base_url="https://anthropic.invalid", api_key="ak")
+    params = {
+        "messages": [{"role": "user", "content": "hi"}],
+        "thinking": {"type": "enabled", "budgetTokens": 16000, "effort": "medium"},
+    }
+    assert provider._model == "claude-opus-5-6"
+    body = anthropic_body(params, "claude-opus-5-6", 64, stream=False)
+    assert body["model"] == "claude-opus-5-6"
+    assert body["thinking"] == {"type": "adaptive"}
+    assert body["output_config"] == {"effort": "medium"}
+    # A model the caller names is sent in place of the default.
+    named = anthropic_body(params, "claude-python-fixture", 64, stream=False)
+    assert named["model"] == "claude-python-fixture"
 
 
 async def test_anthropic_native_stream_cache_flags_and_tool_ids(native_receiver):

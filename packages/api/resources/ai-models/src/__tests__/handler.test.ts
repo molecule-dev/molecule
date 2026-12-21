@@ -92,7 +92,9 @@ describe('list handler', () => {
       (m) => m.provider === 'anthropic' && !m.disabled && !m.supersededBy,
     ).length
     expect(models.length).toBe(anthropicCount)
-    expect(models.some((m) => m.id === 'claude-opus-5-5')).toBe(true)
+    expect(models.some((m) => m.id === 'claude-opus-5-6')).toBe(true)
+    // Opus 5.5 was superseded by Opus 5.6 on 2026-12-21: priceable, never listed.
+    expect(models.some((m) => m.id === 'claude-opus-5-5')).toBe(false)
     expect(models.some((m) => m.id === 'claude-opus-5')).toBe(false)
     expect(models.some((m) => m.id === 'claude-opus-4-8')).toBe(false)
   })

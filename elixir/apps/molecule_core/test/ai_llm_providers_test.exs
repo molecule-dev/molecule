@@ -112,6 +112,9 @@ defmodule Molecule.AiLlmProvidersTest do
       |> Enum.to_list()
 
     assert_received {:req, "/v1/messages", _, headers, body}
+    # No model is passed, so this is the port's default: the current Opus, the
+    # same id the TypeScript bond defaults to (opus-5-5 → opus-5-6 on 2026-12-21).
+    assert body["model"] == "claude-opus-5-6"
     assert {"anthropic-beta", "interleaved-thinking-2025-05-14"} in headers
     assert body["thinking"] == %{"type" => "enabled", "budget_tokens" => 2048}
     assert body["system"] == "sys"

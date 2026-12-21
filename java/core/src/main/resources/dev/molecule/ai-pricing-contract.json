@@ -700,16 +700,20 @@
       "replacement": "claude-fable-5-2"
     },
     {
+      "id": "claude-opus-5-6",
+      "replacement": "claude-opus-5-6"
+    },
+    {
       "id": "claude-opus-5-5",
-      "replacement": "claude-opus-5-5"
+      "replacement": "claude-opus-5-6"
     },
     {
       "id": "claude-opus-5",
-      "replacement": "claude-opus-5-5"
+      "replacement": "claude-opus-5-6"
     },
     {
       "id": "claude-opus-4-8",
-      "replacement": "claude-opus-5-5"
+      "replacement": "claude-opus-5-6"
     },
     {
       "id": "claude-sonnet-5-6",
@@ -725,11 +729,11 @@
     },
     {
       "id": "claude-opus-4-7",
-      "replacement": "claude-opus-5-5"
+      "replacement": "claude-opus-5-6"
     },
     {
       "id": "claude-opus-4-6",
-      "replacement": "claude-opus-5-5"
+      "replacement": "claude-opus-5-6"
     },
     {
       "id": "claude-sonnet-4-6",

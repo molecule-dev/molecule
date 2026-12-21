@@ -53,7 +53,9 @@ func New(cfg Config) (*Provider, error) {
 		cfg.BaseURL = "https://api.anthropic.com"
 	}
 	if cfg.Model == "" {
-		cfg.Model = "claude-opus-5-5"
+		// The TypeScript bond's default (@molecule/api-ai-anthropic): the current
+		// Opus in the ai-models catalog. Move both in the same change.
+		cfg.Model = "claude-opus-5-6"
 	}
 	address, err := url.Parse(cfg.BaseURL)
 	if err != nil || address.Hostname() == "" || address.User != nil || address.RawQuery != "" || address.ForceQuery || address.Fragment != "" ||

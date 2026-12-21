@@ -951,6 +951,45 @@ describe('AnthropicAIProvider — error sanitization and timeout', () => {
   })
 
   // =========================================================================
+  // Default model
+  // =========================================================================
+
+  describe('default model', () => {
+    const emptyStreamResponse = () => ({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      body: {
+        getReader: () => ({
+          read: vi.fn().mockResolvedValue({ done: true, value: undefined }),
+          releaseLock: vi.fn(),
+        }),
+      },
+    })
+
+    /** The parsed body of the single upstream request this helper provokes. */
+    async function sentBody(extra: Record<string, unknown>): Promise<Record<string, unknown>> {
+      mockFetch.mockResolvedValue(emptyStreamResponse())
+      await collectEvents(provider.chat({ ...minimalParams, ...extra }))
+      return JSON.parse((mockFetch.mock.calls[0] as [string, RequestInit])[1].body as string)
+    }
+
+    it('names the current Opus (claude-opus-5-6) when the caller gives no model', async () => {
+      // The workspace gate (verify-model-defaults.mjs, check A) refuses a
+      // default the catalog has superseded, so this literal moves with each
+      // Opus release: opus-5 → opus-5-5 (2026-09-23), opus-5-5 → opus-5-6
+      // (2026-12-21). Every port's own default moves with it in the same commit.
+      const body = await sentBody({})
+      expect(body.model).toBe('claude-opus-5-6')
+    })
+
+    it('sends the model the caller names instead of the default', async () => {
+      const body = await sentBody({ model: 'claude-haiku-5-5' })
+      expect(body.model).toBe('claude-haiku-5-5')
+    })
+  })
+
+  // =========================================================================
   // Fast mode (speed: 'fast')
   // =========================================================================
 
