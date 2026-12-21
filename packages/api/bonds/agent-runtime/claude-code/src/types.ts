@@ -21,7 +21,8 @@ export interface ClaudeCodeRuntimeConfig extends AgentRunConfig {
   /**
    * Model id passed to the CLI when a spec names none. This is a CATALOG id
    * (`claude-sonnet-5-5`); the runtime maps catalog ids to the CLI's model
-   * argument. Default `claude-sonnet-5-5`.
+   * argument. Default `claude-sonnet-5-5`, which moves only together with
+   * `cliPackage`'s pin (see the default in `provider.ts`).
    */
   defaultModel?: string
   /**

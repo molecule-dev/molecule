@@ -830,12 +830,16 @@
       "replacement": "claude-opus-5-5"
     },
     {
+      "id": "claude-sonnet-5-6",
+      "replacement": "claude-sonnet-5-6"
+    },
+    {
       "id": "claude-sonnet-5-5",
-      "replacement": "claude-sonnet-5-5"
+      "replacement": "claude-sonnet-5-6"
     },
     {
       "id": "claude-sonnet-5",
-      "replacement": "claude-sonnet-5-5"
+      "replacement": "claude-sonnet-5-6"
     },
     {
       "id": "claude-opus-4-7",
@@ -847,7 +851,7 @@
     },
     {
       "id": "claude-sonnet-4-6",
-      "replacement": "claude-sonnet-5-5"
+      "replacement": "claude-sonnet-5-6"
     },
     {
       "id": "claude-haiku-5-5",

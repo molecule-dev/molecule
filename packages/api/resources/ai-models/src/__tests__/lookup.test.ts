@@ -1384,8 +1384,9 @@ describe('supersededBy', () => {
       'claude-opus-4-8': 'claude-opus-5-5',
       'claude-opus-4-7': 'claude-opus-5-5',
       'claude-opus-4-6': 'claude-opus-5-5',
-      'claude-sonnet-5': 'claude-sonnet-5-5',
-      'claude-sonnet-4-6': 'claude-sonnet-5-5',
+      'claude-sonnet-5-5': 'claude-sonnet-5-6',
+      'claude-sonnet-5': 'claude-sonnet-5-6',
+      'claude-sonnet-4-6': 'claude-sonnet-5-6',
       'claude-haiku-4-5-20251001': 'claude-haiku-5-5',
       'gpt-6.2-astra': 'gpt-6.3-astra',
       'gpt-6-astra': 'gpt-6.3-astra',
@@ -1435,6 +1436,61 @@ describe('resolveSelectableModelId', () => {
     expect(resolveSelectableModelId('gemini-4-argon')).toBe('gemini-4-carbon')
     expect(resolveSelectableModelId('gpt-6.2-astra')).toBe('gpt-6.3-astra')
     expect(resolveSelectableModelId('gpt-6-astra')).toBe('gpt-6.3-astra')
+    expect(resolveSelectableModelId('claude-sonnet-5-5')).toBe('claude-sonnet-5-6')
+    expect(resolveSelectableModelId('claude-sonnet-4-6')).toBe('claude-sonnet-5-6')
+  })
+
+  it('carries claude-sonnet-5-6 with verified pricing, effort levels, and request flags', () => {
+    // Anthropic's model page, pricing page, effort page and migration guide
+    // (2026-12-21), read again live through its Models API: all five effort
+    // levels, adaptive thinking only, image input, web search.
+    const sonnet = getModel('claude-sonnet-5-6')
+    expect(sonnet).toMatchObject({
+      id: 'claude-sonnet-5-6',
+      provider: 'anthropic',
+      contextWindow: 1_000_000,
+      maxOutputTokens: 128_000,
+      supportsThinking: true,
+      supportedEffortLevels: ['low', 'medium', 'high', 'xhigh', 'max'],
+      // The API default: one level below Sonnet 5.5's `high`.
+      defaultEffortLevel: 'medium',
+      rejectsTemperature: true,
+      rejectsForcedToolChoice: true,
+      supportsVision: true,
+      supportsPromptCaching: true,
+      supportsTools: true,
+      webSearchToolType: 'web_search_20260209',
+      webSearchPricePer1k: 10,
+      inputPricePerMTok: 2,
+      outputPricePerMTok: 10,
+      // Cache hits are 0.05× input here, not the fleet's 0.1×.
+      cacheReadPricePerMTok: 0.1,
+      cacheWritePricePerMTok: 2.5,
+      knowledgeCutoff: '2026-10-01',
+    })
+    // A native-effort model: no budget map (budget_tokens 400s on it), and
+    // no fast mode or long-context band on the pricing page.
+    expect(sonnet!.effortBudgetTokens).toBeUndefined()
+    expect(sonnet!.fastPricing).toBeUndefined()
+    expect(sonnet!.longContextPricing).toBeUndefined()
+    expect(sonnet!.deprecatedAt).toBeUndefined()
+    expect(sonnet!.supersededBy).toBeUndefined()
+    expect(isSelectableModel(sonnet!)).toBe(true)
+    expect(MODEL_IDS.has('claude-sonnet-5-6')).toBe(true)
+  })
+
+  it('resolves the Claude Sonnet line to claude-sonnet-5-6 in one hop', () => {
+    // Anthropic released Sonnet 5.6 on 2026-12-21; it succeeds Sonnet 5.5,
+    // which had succeeded Sonnet 5 and Sonnet 4.6. Every older id names the
+    // SELECTABLE model, never another superseded one, and each stays
+    // resolvable by id with its own prices.
+    expect(resolveSelectableModelId('claude-sonnet-5-5')).toBe('claude-sonnet-5-6')
+    expect(resolveSelectableModelId('claude-sonnet-5')).toBe('claude-sonnet-5-6')
+    expect(resolveSelectableModelId('claude-sonnet-4-6')).toBe('claude-sonnet-5-6')
+    expect(isSelectableModel(getModel('claude-sonnet-5-5')!)).toBe(false)
+    expect(getModel('claude-sonnet-5-5')!.deprecatedAt).toBe('2026-12-21')
+    // Sonnet 4.6 keeps its own, higher list price ($3/$15).
+    expect(getModel('claude-sonnet-4-6')!.inputPricePerMTok).toBe(3)
   })
 
   it('carries gemini-helium with verified pricing, effort levels, and request flags', () => {
@@ -1537,7 +1593,7 @@ describe('resolveSelectableModelId', () => {
   })
 
   it('returns a selectable id unchanged', () => {
-    expect(resolveSelectableModelId('claude-sonnet-5-5')).toBe('claude-sonnet-5-5')
+    expect(resolveSelectableModelId('claude-sonnet-5-6')).toBe('claude-sonnet-5-6')
   })
 
   it('returns undefined for unknown and disabled ids', () => {

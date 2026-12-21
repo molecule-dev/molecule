@@ -218,6 +218,27 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   default high. Forced tool_choice (any/tool) and sampling params
  *   (temperature/top_p/top_k) return 400 (rejectsForcedToolChoice +
  *   rejectsTemperature).)
+ *   (verified 2026-12-21 — ADDED claude-sonnet-5-6, released that day and
+ *   listed "Active (latest)" on /docs/en/models/sonnet-5-6/overview,
+ *   superseding claude-sonnet-5-5 and repointing claude-sonnet-5 and
+ *   claude-sonnet-4-6 one hop. Model page + pricing page: $2/$10 per MTok, 5m
+ *   cache write $2.50 (1.25×), 1h write $4, cache hits $0.10 (0.05× input,
+ *   footnote 2 — the Opus 5.6 / Opus 5.5 / Sonnet 5.5 exception), web search
+ *   $10/1k, full 1M context at standard pricing, no fast mode (the fast-mode
+ *   table lists Fable 5.2, Opus 5.6, Opus 5.5 and Opus 5 only). 1M ctx / 128K
+ *   out, text + image input, reliable knowledge cutoff Oct 2026. Effort page:
+ *   all five levels, default MEDIUM — one level below sonnet-5-5's high.
+ *   Anthropic's Models API, read live the same day: effort low / medium / high
+ *   / xhigh / max, adaptive thinking only (a budget, "disabled" and
+ *   "between_tools" all unsupported), image + PDF input, web search + code
+ *   execution server tools. Migration guide: temperature/top_p/top_k return
+ *   400 (rejectsTemperature) and tool_choice any/tool returns 400
+ *   (rejectsForcedToolChoice); thinking cannot be turned off — Synthase sends
+ *   none of those. Not modeled: thinking blocks are bound to their
+ *   conversation by default (a replayed block after an edited prefix 400s);
+ *   the Anthropic bond replays no thinking blocks, so no Synthase request
+ *   carries one. Every other cataloged Anthropic price on the pricing page is
+ *   unchanged.)
  * - OpenAI: https://developers.openai.com/api/docs/pricing (GPT-5.6 family GA
  *   2026-07-09; REPRICED 2026-07-30: -luna cut 80% to $0.20/$1.20, -terra cut
  *   20% to $2/$12, -sol unchanged $5/$30; cache read 0.1× input; gpt-5.5/
@@ -1318,6 +1339,57 @@ export const MODELS: readonly ModelDefinition[] = [
     supersededBy: 'claude-opus-5-5',
   },
   {
+    id: 'claude-sonnet-5-6',
+    provider: 'anthropic',
+    // temperature / top_p / top_k → 400, even at their default values
+    // (migration guide "Sampling parameters return an error", verified
+    // 2026-12-21); callers omit it (request-shape.ts temperatureParam).
+    rejectsTemperature: true,
+    label: 'Claude Sonnet 5.6',
+    description: 'Fast & capable — the best mix of speed and intelligence at Sonnet cost',
+    // Forced tool use (tool_choice any/tool) → 400 `tool_choice: type "tool" and
+    // "any" are not supported for this model.` (migration guide, verified
+    // 2026-12-21), as on sonnet-5-5. Discovery and starting-point selection
+    // send `auto` for it instead (request-shape.ts).
+    rejectsForcedToolChoice: true,
+    contextWindow: 1_000_000,
+    maxOutputTokens: 128_000,
+    supportsThinking: true,
+    thinkingBudgetTokens: 16_000,
+    thinkingConfigurable: true,
+    supportedEffortLevels: ['low', 'medium', 'high', 'xhigh', 'max'],
+    defaultEffortLevel: 'medium',
+    // Adaptive thinking is ALWAYS ON: "disabled" and "between_tools" both 400
+    // at every effort level, and so does a thinking budget — effort is the only
+    // depth control. All five levels; the API default is MEDIUM, one level
+    // below sonnet-5-5's high, and the levels are recalibrated against it
+    // (effort page + what's-new page, verified 2026-12-21). A response can
+    // open with a thinking block, which the bond streams as `thinking` events.
+    // No fast mode on this model (pricing page, fast-mode table). Thinking
+    // blocks are bound to their conversation by default here — a replayed
+    // block after an edited prefix 400s — which never reaches Synthase: the
+    // Anthropic bond replays no thinking blocks.
+    supportsVision: true,
+    supportsPromptCaching: true,
+    supportsTools: true,
+    webSearchToolType: 'web_search_20260209',
+    webSearchPricePer1k: 10,
+    // Same server-tool versions as the rest of the 4.6+ Anthropic fleet. Not
+    // currently sent by Synthase beyond webSearchToolType.
+    codeExecutionToolType: 'code_execution_20260521',
+    webFetchToolType: 'web_fetch_20260209',
+    inputPricePerMTok: 2,
+    outputPricePerMTok: 10,
+    // Cache hits are 0.05× input = $0.10 (pricing page footnote 2, shared with
+    // Opus 5.6 / 5.5 and Sonnet 5.5, verified 2026-12-21); 5m cache write is
+    // the usual 1.25× $2.50 (1h write $4, not modeled). The full 1M context is
+    // billed at standard pricing — no long-context band.
+    cacheReadPricePerMTok: 0.1,
+    cacheWritePricePerMTok: 2.5,
+    // Reliable knowledge cutoff Oct 2026 (model page "Specifications").
+    knowledgeCutoff: '2026-10-01',
+  },
+  {
     id: 'claude-sonnet-5-5',
     provider: 'anthropic',
     // Setting temperature/top_p/top_k to a non-default value → 400 (model
@@ -1361,6 +1433,10 @@ export const MODELS: readonly ModelDefinition[] = [
     cacheWritePricePerMTok: 2.5,
     // Reliable knowledge cutoff Jun 2026 (model page "Specifications").
     knowledgeCutoff: '2026-06-01',
+    // Superseded by claude-sonnet-5-6 (released 2026-12-21, same Sonnet tier,
+    // same $2/$10). Still served and priceable, just not OFFERED.
+    deprecatedAt: '2026-12-21',
+    supersededBy: 'claude-sonnet-5-6',
   },
   {
     id: 'claude-sonnet-5',
@@ -1401,10 +1477,11 @@ export const MODELS: readonly ModelDefinition[] = [
     cacheWritePricePerMTok: 2.5,
     knowledgeCutoff: '2026-01-01',
     // Superseded by claude-sonnet-5-5 (released 2026-09-28, same Sonnet tier,
-    // same $2/$10); Anthropic now lists sonnet-5 under "Legacy models (still
-    // available)". Still served and priceable, just not OFFERED.
+    // same $2/$10), now pointed one hop forward at claude-sonnet-5-6
+    // (2026-12-21); Anthropic lists sonnet-5 below the latest models on its
+    // overview page. Still served and priceable, just not OFFERED.
     deprecatedAt: '2026-09-28',
-    supersededBy: 'claude-sonnet-5-5',
+    supersededBy: 'claude-sonnet-5-6',
   },
   {
     id: 'claude-opus-4-7',
@@ -1518,10 +1595,10 @@ export const MODELS: readonly ModelDefinition[] = [
     cacheReadPricePerMTok: 0.3,
     cacheWritePricePerMTok: 3.75,
     knowledgeCutoff: '2025-08-01',
-    // Superseded by the current Sonnet (sonnet-5-5, one hop) — kept
+    // Superseded by the current Sonnet (sonnet-5-6, one hop) — kept
     // priceable, not offered.
     deprecatedAt: '2026-07-07',
-    supersededBy: 'claude-sonnet-5-5',
+    supersededBy: 'claude-sonnet-5-6',
   },
   {
     id: 'claude-haiku-5-5',

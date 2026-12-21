@@ -177,6 +177,14 @@ export class PiAgentRuntime implements AgentRuntimeProvider {
     this.defaults = {
       timeoutMs: config.timeoutMs ?? 600_000,
       cliPackage: config.cliPackage ?? DEFAULT_PI_CLI_PACKAGE,
+      // TIED TO THE PIN ABOVE: Pi keeps its own model table. 1.0.0 predates
+      // claude-sonnet-5-6 (released 2026-12-21, which supersedes 5.5 in the
+      // catalog) and runs that id as a custom model — it sends no thinking
+      // level and prices the turn as Opus (one real turn through this build,
+      // 2026-12-21). The catalog row is in DEFAULT_MODEL_MAP, so a spec that
+      // names the id still runs it. Move this default in the same change that
+      // bumps the pin to a build that knows the model, after sending a turn
+      // through that build.
       defaultModel: config.defaultModel ?? 'claude-sonnet-5-5',
       setupSlackMs: config.setupSlackMs ?? 240_000,
       approveProjectFiles: config.approveProjectFiles ?? false,

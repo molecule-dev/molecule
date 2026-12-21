@@ -180,6 +180,13 @@ export class ClaudeCodeAgentRuntime implements AgentRuntimeProvider {
       // NO working CLI — lifecycle scripts stay enabled and the version is
       // pinned instead. Bump deliberately, after verifying the release.
       cliPackage: config.cliPackage ?? '@anthropic-ai/claude-code@2.1.289',
+      // TIED TO THE PIN ABOVE: the CLI keeps its own model table. 2.1.289
+      // predates claude-sonnet-5-6 (released 2026-12-21, which supersedes 5.5 in
+      // the catalog) and runs that id as `unrecognized_model` — a 200K context
+      // window and 32K max output instead of 1M and 128K (one real turn through
+      // this build, 2026-12-21). A spec that names the id still runs it. Move
+      // this default in the same change that bumps the pin to a build that knows
+      // the model, after sending a turn through that build.
       defaultModel: config.defaultModel ?? 'claude-sonnet-5-5',
       setupSlackMs: config.setupSlackMs ?? 240_000,
     }

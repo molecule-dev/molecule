@@ -30,7 +30,8 @@ export interface PiRuntimeConfig extends AgentRunConfig {
   /**
    * Model used when a spec names none. A catalog id (`claude-sonnet-5-5`) found
    * in the model map, or a fully qualified Pi `provider/id`. Default
-   * `claude-sonnet-5-5`.
+   * `claude-sonnet-5-5`, which moves only together with `cliPackage`'s pin (see
+   * the default in `provider.ts`).
    */
   defaultModel?: string
   /**
