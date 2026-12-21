@@ -189,7 +189,9 @@ class AiTest {
             (req, body) -> {
               assertEquals(
                   "contract-only", req.headers().firstValue("x-goog-api-key").orElse(null));
-              assertTrue(req.uri().toString().contains(":generateContent"));
+              // No model is passed, so the request names the port's default: gemini-helium, the
+              // @molecule/api-ai-google bond's default. gemini-2.5-pro is retired (404).
+              assertTrue(req.uri().toString().contains("/models/gemini-helium:generateContent"));
               var json =
                   """
                   {

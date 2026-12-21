@@ -92,8 +92,11 @@ public final class AiBonds implements Ai.Provider {
           case "moonshot" -> env.getProperty("MOONSHOT_MODEL", "kimi-k3.1-pro-highspeed");
           case "minimax" -> env.getProperty("MINIMAX_MODEL", "minimax-m4");
           case "zhipu" -> env.getProperty("ZHIPU_MODEL", "glm-5.4");
+          // The @molecule/api-ai-google bond's default. Java kept gemini-2.5-pro when the bond and
+          // its other ports moved on 2026-12-18, and Google has since retired that model: a
+          // model-less request answered 404 (checked 2026-12-21).
           case "google" ->
-              env.getProperty("GOOGLE_AI_MODEL", env.getProperty("GEMINI_MODEL", "gemini-2.5-pro"));
+              env.getProperty("GOOGLE_AI_MODEL", env.getProperty("GEMINI_MODEL", "gemini-helium"));
           case "local" -> env.getProperty("LOCAL_AI_MODEL", "llama3.1");
           default -> throw new IllegalArgumentException("Unknown AI provider");
         };
