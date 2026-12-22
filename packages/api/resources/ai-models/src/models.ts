@@ -581,6 +581,35 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   1.25x your service tier's base input rate". The page does not say whether
  *   that covers gemini-helium, and the Google bond reports no cache-write
  *   tokens, so no entry here meters it — re-verify when it takes effect.)
+ *   (verified 2026-12-22 on https://aistudio.google.com/docs/pricing,
+ *   /docs/models/gemini-3.5-flash, /docs/models/gemini-3.6-flash,
+ *   /docs/deprecations, /docs/changelog and /docs/whats-new-gemini-3.6, and
+ *   live on generateContent: gemini-3.5-flash's output rate corrected from
+ *   $9.00 to $7.50. models.dev moved that id to $1.50/$7.50 and the gate
+ *   filed the output as drift. Google no longer publishes ANY rate for
+ *   gemini-3.5-flash — /docs/pricing has no section for it and its model page
+ *   has no pricing table. That page opens "Deprecated: Gemini 3.5 Flash
+ *   (`gemini-3.5-flash`) is deprecated and has been replaced by Gemini 3.6
+ *   Flash (`gemini-3.6-flash`). It is no longer available to select in Google
+ *   AI Studio, and API requests to `gemini-3.5-flash` are automatically
+ *   routed to `gemini-3.6-flash`."; the 2026-10-08 changelog entry and
+ *   /docs/deprecations (shutdown "N/A" — "the endpoint is not shutting down
+ *   and automatically routes API requests to `gemini-3.6-flash`") say the
+ *   same; /docs/whats-new-gemini-3.6 lists "Gemini 3.5 Flash" beside
+ *   `gemini-3.6-flash` in its migration table and says of 3.6 Flash
+ *   "Reduced pricing: Lower output token costs than 3.5 Flash". Live, a
+ *   generateContent request sent to `gemini-3.5-flash` answered 200 with
+ *   `modelVersion: gemini-3.6-flash`, the same as the identical request sent
+ *   to `gemini-3.6-flash`. So a request to this id bills on the 3.6-flash
+ *   card — list $1.50/$7.50, cache read $0.15 — and the entry now carries
+ *   it, in place of the $9.00 output rate 3.5 Flash had as its own model
+ *   (the 2026-12-01 read kept that as the last published rate). The
+ *   3.6-flash promo ("$0.75 through December 31, 2026. $1.50 starting
+ *   January 1, 2027." / "$3.75 … $7.50" / "$0.075 … $0.15") is billed at
+ *   list here, as on 3.6- and 3.8-flash. Every other cataloged Google rate
+ *   re-read unchanged: carbon $4/$20, $0.20; neon $3/$15, $0.15; hydrogen
+ *   and helium $1.50/$7.50, $0.075; 3.1-pro-preview $2/$12, $0.20 up to 200K
+ *   prompts; search grounding $14/1k after the shared 5,000/month.)
  * - xAI: https://docs.x.ai/developers/models + /developers/grok-4-7 +
  *   /developers/model-capabilities/text/reasoning (re-read 2026-09-30:
  *   grok-4.7 flagship: $2/$6, cached $0.50, 500K ctx, ≥200K prompts bill 2× —
@@ -2861,8 +2890,16 @@ export const MODELS: readonly ModelDefinition[] = [
     webSearchPricePer1k: 14,
     codeExecutionToolType: 'code_execution',
     webFetchToolType: 'url_context',
+    // Google publishes NO rate for this id any more: every request to it is
+    // served by gemini-3.6-flash (verified 2026-12-22 — see the Sources
+    // block), so the entry carries that model's LIST card, $1.50/$7.50 with
+    // cache read $0.15. 3.6-flash's launch promo ($0.75/$3.75, cache read
+    // $0.075 through 2026-12-31) is billed here at list, the same
+    // never-under-charge policy as the gemini-3.6-flash entry above. The
+    // output rate was $9.00 until 2026-12-22: 3.5 Flash's own card, which
+    // Google took down when it routed the id.
     inputPricePerMTok: 1.5,
-    outputPricePerMTok: 9,
+    outputPricePerMTok: 7.5,
     // Gemini context cache: read $0.15/M (0.1× input), no write premium
     // (storage billed separately per hour — not modeled).
     cacheReadPricePerMTok: 0.15,

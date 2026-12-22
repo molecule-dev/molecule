@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import type { ModelTokenRates } from '../lookup.js'
 import {
   effectiveBaseRates,
   effectiveLongContextPricing,
@@ -20,6 +21,24 @@ import {
   withEffectivePricing,
 } from '../lookup.js'
 import { MODELS } from '../models.js'
+import type { ModelDefinition } from '../types.js'
+
+/**
+ * Names of the per-MTok rates two models bill differently, read through
+ * `modelRegionRates` — the call metering makes — at one instant.
+ *
+ * @param a - One model.
+ * @param b - The other model.
+ * @param at - The instant to price at.
+ * @returns The rate fields whose values differ, e.g. `['outputPricePerMTok']`.
+ */
+function differingRates(a: ModelDefinition, b: ModelDefinition, at: Date): string[] {
+  const left = modelRegionRates(a, undefined, at)
+  const right = modelRegionRates(b, undefined, at)
+  return (Object.keys(left) as (keyof ModelTokenRates)[]).filter(
+    (field) => left[field] !== right[field],
+  )
+}
 
 /**
  * Assert a peak window's `daysOfWeekUtc` is a set of distinct UTC weekday
@@ -344,6 +363,51 @@ describe('pricing integrity (spend accounting)', () => {
         `${model.id} cache write must be >= input price`,
       ).toBeGreaterThanOrEqual(model.inputPricePerMTok)
     }
+  })
+
+  // Google serves these retired ids on another model: /docs/deprecations says
+  // the endpoint "automatically routes API requests to" the replacement (read
+  // 2026-12-22), so a request to the old id bills on THAT model's card.
+  // gemini-3.5-flash kept its own $9.00 output rate for months after Google
+  // took that card down and routed the id to gemini-3.6-flash ($7.50), so
+  // metering over-charged a fifth on every output token. Add a row when that
+  // page gains a routing.
+  const ROUTED_TO_ANOTHER_CATALOGED_MODEL: ReadonlyArray<readonly [string, string]> = [
+    ['gemini-3.5-flash', 'gemini-3.6-flash'],
+    ['gemini-3.7-flash', 'gemini-3.8-flash'],
+    ['gemini-4-argon', 'gemini-4-carbon'],
+  ]
+
+  it("an id its provider routes to another model bills on that model's card", () => {
+    const at = new Date('2026-12-22T00:00:00Z')
+    for (const [routedId, servedId] of ROUTED_TO_ANOTHER_CATALOGED_MODEL) {
+      const routed = getModel(routedId)
+      const served = getModel(servedId)
+      // Both ids must be entries the catalog carries: a row naming one it
+      // does not would compare nothing.
+      expect(routed, routedId).toBeDefined()
+      expect(served, servedId).toBeDefined()
+      expect(
+        differingRates(routed!, served!, at),
+        `${routedId} must bill what ${servedId} bills`,
+      ).toEqual([])
+    }
+  })
+
+  it('the routed-card check fails on the stale card it repaired', () => {
+    const at = new Date('2026-12-22T00:00:00Z')
+    const served = getModel('gemini-3.6-flash')!
+    // gemini-3.5-flash as the catalog carried it until 2026-12-22: 3.5 Flash's
+    // own output rate, on the model 3.6 Flash serves.
+    const stale = { ...served, id: 'gemini-3.5-flash', outputPricePerMTok: 9 }
+    expect(differingRates(stale, served, at)).toEqual(['outputPricePerMTok'])
+    // And two Google models that are not a routing pair do bill differently.
+    expect(differingRates(getModel('gemini-4-carbon')!, getModel('gemini-4-neon')!, at)).toEqual([
+      'inputPricePerMTok',
+      'outputPricePerMTok',
+      'cacheReadPricePerMTok',
+      'cacheWritePricePerMTok',
+    ])
   })
 
   it('peakPricing (when declared) has well-formed windows and weekday lists', () => {

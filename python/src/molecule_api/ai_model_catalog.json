@@ -1285,7 +1285,7 @@
     "codeExecutionToolType": "code_execution",
     "webFetchToolType": "url_context",
     "inputPricePerMTok": 1.5,
-    "outputPricePerMTok": 9,
+    "outputPricePerMTok": 7.5,
     "cacheReadPricePerMTok": 0.15,
     "cacheWritePricePerMTok": 1.5,
     "knowledgeCutoff": "2025-01-01",
