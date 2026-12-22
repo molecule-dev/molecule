@@ -141,7 +141,7 @@ export const createProvider = (config: BullMQCronConfig): CronProvider => {
       // Redis flag every tick so a pause issued on a different worker
       // process is honored here too (the trap this fixes: other workers
       // kept executing a 'paused' job because the flag was process-local).
-      const client = await queue.client
+      const client = await queue.getBackend().client
       const paused = await client.get(pauseKey(queueName, jobName))
       if (paused) {
         record.status = 'paused'
@@ -263,7 +263,7 @@ export const createProvider = (config: BullMQCronConfig): CronProvider => {
       // Clear any pause flag too — job names are reused as ids, so a
       // dangling flag would otherwise make a future schedule() call under
       // the same name start silently paused.
-      const client = await queue.client
+      const client = await queue.getBackend().client
       await client.del(pauseKey(queueName, jobId))
 
       handlers.delete(jobId)
@@ -272,7 +272,7 @@ export const createProvider = (config: BullMQCronConfig): CronProvider => {
     async list(): Promise<CronJob[]> {
       return Promise.all(
         Array.from(handlers, async ([id, record]) => {
-          const client = await queue.client
+          const client = await queue.getBackend().client
           const [paused, scheduler] = await Promise.all([
             client.get(pauseKey(queueName, id)),
             queue.getJobScheduler(id),
@@ -298,7 +298,7 @@ export const createProvider = (config: BullMQCronConfig): CronProvider => {
       }
       // Written to Redis (not just the local record) so every worker
       // process sharing this queue skips the job's ticks, not only this one.
-      const client = await queue.client
+      const client = await queue.getBackend().client
       await client.set(pauseKey(queueName, jobId), '1')
       record.status = 'paused'
     },
@@ -308,7 +308,7 @@ export const createProvider = (config: BullMQCronConfig): CronProvider => {
       if (!record) {
         throw new Error(`Cron job not found: ${jobId}`)
       }
-      const client = await queue.client
+      const client = await queue.getBackend().client
       await client.del(pauseKey(queueName, jobId))
       record.status = 'active'
     },

@@ -9,15 +9,6 @@
   ],
   "accepted": [
     {
-      "package": "zod 3.25.76 (via @jimp/plugin-* -> jimp 1.6.1)",
-      "advisories": [
-        "GHSA-mrhx-c7xc-m3w5"
-      ],
-      "severity": "high",
-      "expires": "2026-12-21",
-      "reason": "Uncontrolled resource consumption in zod array validation (advisory published 2026-10 — it went red mid-release on the 2026-10-23 dependency wave). NO fix on the installed line: the advisory range is zod <4.6.6 with the fix in 4.6.6+, and jimp 1.6.1 (latest) declares zod ^3.23.8 in every @jimp/plugin-* package — zod 3.25.76 is the newest 3.x and has no patched release, so npm's only remediation is a jimp downgrade to 0.22.12 (2023). MITIGATED BY REACHABILITY: every @jimp plugin uses zod ONLY for developer-supplied OPTIONS schemas (verified in @jimp/plugin-crop dist/esm/index.js: CropOptionsSchema z.object({x,y,w,h numbers}, tolerance 0..1, booleans)) — zod never touches image bytes or anything an end user controls, and the DoS requires a huge unconstrained ARRAY inside the validated object, which only the calling app could construct. Our own direct zod pin is 4.6.7 (patched). Residual risk: a future jimp release validating image-derived data with zod would re-expose it; the gate goes red again at expiry so the decision gets remade. RE-CHECKED 2026-11-21 at expiry: jimp 1.6.1 is still the latest (npm modified 2026-04-07) and every @jimp/plugin-* still declares zod ^3.23.8; zod 3.25.76 is still the newest 3.x, and the advisory (updated 2026-10-23, not withdrawn) still fixes only in 4.6.6. The vector is an unconstrained ARRAY schema: the only one in any @jimp plugin is the convolution kernel (@jimp/plugin-color ConvolutionMatrixSchema), and @molecule/api-image-jimp never calls convolution or any color action. It builds every resize/crop/cover options object itself from numbers, and no molecule-dev or template package depends on it. Re-check at expiry for a jimp release on zod 4 (or a patched zod 3.x backport), bump, and drop this entry."
-    },
-    {
       "package": "glob <=14.0.5 (via mjml -> js-beautify/mjml-cli, vite-plugin-pwa -> workbox-build, @vue/test-utils -> js-beautify, expo/react-native/rimraf/test-exclude)",
       "advisories": [
         "GHSA-3g3m-2fjr-6pw4",
@@ -57,6 +48,24 @@
       "severity": "moderate",
       "expires": "2026-12-24",
       "reason": "Three moderate css-what advisories (CSS delimiter injection and deeply nested selector stack overflow, fixed only in css-what 8.1.0, with no 6.x or 7.x backport). Checked 2026-12-10: no transitive consumer has an npm release accepting css-what 8.x — svgo 4.1.0 (latest) requires css-what ^7.0.0 and css-select ^6.0.0, cheerio 1.2.0 / cheerio-select 2.1.0 (latest) require css-what ^6.1.0 and css-select ^5.1.0, mjml 5.4.1 (latest) pins htmlnano 3.3.1 / cheerio ^1.2.0, and react-native-svg 15.16.2 (latest) still requires css-select ^5.1.0. MITIGATED BY REACHABILITY: @molecule/api-templating-mjml compiles developer-authored MJML email templates (not untrusted user CSS selectors) and is unused by molecule-dev; @molecule/app-ui-nativewind only registers react-native-svg Svg/SvgXml with NativeWind cssInterop for static bundled icons and logos. Residual risk: an app passing untrusted user-authored CSS/SVG strings into mjml or SvgXml. Re-check at expiry for svgo/cheerio-select/react-native-svg releases on css-select 7 / css-what 8.1+, bump, and drop this entry."
+    },
+    {
+      "package": "parse5 7.3.0 (via mjml@5.4.1 -> cheerio@1.2.0 / juice@11.1.1 -> cheerio@1.0.0; dev: vite-plugin-solid -> babel-preset-solid -> babel-plugin-jsx-dom-expressions@0.40.14)",
+      "advisories": [
+        "GHSA-wp8c-jm64-5g84"
+      ],
+      "severity": "high",
+      "expires": "2027-01-05",
+      "reason": "Uncaught RangeError DoS in parse5 7.0.0–8.1.0 Preprocessor#_processSurrogate on consecutive low surrogates (fixed in parse5 8.1.1, advisory updated 2026-12-21). Our direct parse5 pin (@molecule/api-utilities-validation) and jsdom@31.0.1 (@molecule/api-web-content-readability) already resolve parse5 8.1.1. Checked 2026-12-22: no transitive consumer has a stable npm release accepting parse5 8.x (an ESM-only major requiring domhandler 6 in parse5-htmlparser2-tree-adapter 8) — cheerio 1.2.0 (latest) requires parse5 ^7.3.0 and domhandler ^5.0.3, juice 11.1.1 pins cheerio 1.0.0, mjml 5.4.1 (latest stable) depends on both, and babel-plugin-jsx-dom-expressions 0.40.14 (latest stable) loads parse5 ^7.1.2 via CommonJS require(). MITIGATED BY REACHABILITY: babel-plugin-jsx-dom-expressions is dev-only (compiles developer-authored Solid JSX at build time, absent from `npm ls parse5 --omit=dev`); @molecule/api-templating-mjml compiles developer-authored MJML email templates and is unused by molecule-dev. Residual risk: an app interpolating raw unvalidated untrusted input containing consecutive low surrogates into mjml2html. Re-check at expiry for cheerio/mjml/babel-plugin-jsx-dom-expressions releases on parse5 8.1.1+, bump, and drop this entry."
+    },
+    {
+      "package": "plist 3.1.1 (via expo-constants@17.1.8 -> @expo/config -> @expo/config-plugins -> xcode@3.0.1 -> simple-plist@1.3.1; dev: expo@53.0.27)",
+      "advisories": [
+        "GHSA-rwwr-mcmf-whxp"
+      ],
+      "severity": "high",
+      "expires": "2027-01-05",
+      "reason": "Uncontrolled recursion DoS in plist <5.0.1 binary property-list parser (parseBinary, fixed in 5.0.1, advisory updated 2026-12-21). Checked 2026-12-22: no upstream fix exists on the consumer chain — simple-plist 1.3.1 (latest) declares plist ^3.0.5, xcode 4.0.0 (latest) still depends on simple-plist ^1.3.1, and even expo 58.1.4 / @expo/config-plugins 58.0.14 still depend on xcode ^4.0.0; plist 5+ is an ESM-only major incompatible with simple-plist's CommonJS require(). UNREACHABLE AS USED (two independent mitigations): (1) verified in simple-plist/dist/parse.js that simple-plist calls plist.parse() ONLY for XML plists starting with '<' and delegates binary plists (byte 98/'b') to bplist-parser, never invoking plist's binary parser; (2) verified in expo-constants@17.1.8 that @expo/config is imported only by its Xcode build-phase script (scripts/build/getAppConfig.js), never at mobile runtime (build/Constants.js), and expo is dev-only in @molecule/app-http and @molecule/app-video-expo. Residual risk: none for binary plists while simple-plist routes binary buffers to bplist-parser. Re-check at expiry for simple-plist/xcode/expo-constants releases dropping plist <5.0.1, bump, and drop this entry."
     }
   ]
 }

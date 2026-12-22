@@ -43,7 +43,7 @@
     "@types/node": "26.6.5",
     "@types/pg": "8.23.1",
     "better-sqlite3": "13.0.3",
-    "mysql2": "3.24.6",
+    "mysql2": "3.27.0",
     "pg": "8.23.1",
     "typescript": "6.0.3",
     "vitest": "4.1.12"

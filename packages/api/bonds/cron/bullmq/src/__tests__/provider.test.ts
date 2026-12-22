@@ -38,7 +38,7 @@ interface MockQueueInstance {
   close: ReturnType<typeof vi.fn>
   on: ReturnType<typeof vi.fn>
   store: Map<string, string>
-  client: Promise<MockRedisClient>
+  getBackend: () => { client: Promise<MockRedisClient> }
   /** The options object passed to `new Queue(name, opts)` — carries `connection`. */
   opts: { connection?: CapturedConnection }
 }
@@ -59,12 +59,12 @@ vi.mock('bullmq', () => {
     close = vi.fn().mockResolvedValue(undefined)
     on = vi.fn()
     store = new Map<string, string>()
-    client: Promise<MockRedisClient>
+    private readonly backendClient: Promise<MockRedisClient>
     opts: { connection?: CapturedConnection }
 
     constructor(_name: string, opts: { connection?: CapturedConnection }) {
       this.opts = opts
-      this.client = Promise.resolve({
+      this.backendClient = Promise.resolve({
         get: vi.fn(async (key: string) => this.store.get(key) ?? null),
         set: vi.fn(async (key: string, value: string) => {
           this.store.set(key, String(value))
@@ -79,6 +79,10 @@ vi.mock('bullmq', () => {
         }),
       })
       queueInstances.push(this)
+    }
+
+    getBackend(): { client: Promise<MockRedisClient> } {
+      return { client: this.backendClient }
     }
   }
 
@@ -102,6 +106,7 @@ vi.mock('bullmq', () => {
   return { Queue: MockQueue, Worker: MockWorker }
 })
 
+import type * as BullMQ from 'bullmq'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { CronProvider } from '@molecule/api-cron'
@@ -576,6 +581,25 @@ describe('bullmq cron provider', () => {
       expect(p.pause).toBeInstanceOf(Function)
       expect(p.resume).toBeInstanceOf(Function)
       expect(p.runNow).toBeInstanceOf(Function)
+    })
+
+    it('matches real bullmq v6 Queue backend client contract', async () => {
+      const actual = await vi.importActual<typeof BullMQ>('bullmq')
+      const realQueue = new actual.Queue('molecule-contract-check', {
+        connection: {
+          host: '127.0.0.1',
+          port: 6379,
+          lazyConnect: true,
+          maxRetriesPerRequest: 1,
+          enableOfflineQueue: false,
+        },
+      })
+      try {
+        expect(typeof realQueue.getBackend).toBe('function')
+        expect('client' in realQueue.getBackend()).toBe(true)
+      } finally {
+        await realQueue.close()
+      }
     })
   })
 })

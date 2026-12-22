@@ -92,7 +92,7 @@
     "handlebars": "4.7.10",
     "happy-dom": "21.0.4",
     "husky": "9.1.7",
-    "jimp": "1.6.1",
+    "jimp": "2.3.1",
     "jsdom": "31.0.1",
     "miniflare": "4.20260730.0",
     "mjml": "5.4.1",
@@ -149,9 +149,6 @@
     },
     "xcode": {
       "uuid": "14.0.3"
-    },
-    "bullmq": {
-      "semver": "7.8.6"
     },
     "serialize-javascript": "7.1.4"
   },

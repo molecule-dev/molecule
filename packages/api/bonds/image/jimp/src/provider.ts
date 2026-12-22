@@ -5,7 +5,7 @@
  * dependencies. Supports resize, crop, format conversion, thumbnailing,
  * optimization, rotation, flip, and flop.
  *
- * Note: Jimp natively supports JPEG, PNG, BMP, TIFF, and GIF. Jimp 1.x ships NO
+ * Note: Jimp natively supports JPEG, PNG, BMP, TIFF, and GIF. Jimp ships NO
  * WebP or AVIF codec, so requesting either format — as OUTPUT (`convert`/`optimize`)
  * or as INPUT (any decode) — fails early with an actionable error pointing at the
  * `@molecule/api-image-sharp` sibling, never an opaque mid-pipeline throw. Read
@@ -34,7 +34,7 @@ type JimpSupportedMime = 'image/jpeg' | 'image/png' | 'image/gif' | 'image/tiff'
 
 /**
  * The `ImageFormat`s this bond can actually decode AND encode. Deliberately
- * EXCLUDES `webp` and `avif`: Jimp 1.x ships no codec for either, so this bond
+ * EXCLUDES `webp` and `avif`: Jimp ships no codec for either, so this bond
  * must not advertise formats it cannot produce — use `@molecule/api-image-sharp`
  * when those are required. Callers can read this to feature-detect before
  * requesting a conversion.

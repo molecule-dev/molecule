@@ -21,7 +21,7 @@
  * @remarks
  * A single resize dimension preserves the source aspect ratio. Passing both
  * width and height gives the exact requested dimensions.
- * - **WebP and AVIF are NOT supported** — Jimp 1.x ships no codec for either.
+ * - **WebP and AVIF are NOT supported** — Jimp ships no codec for either.
  *   The core `ImageFormat` union includes them, but this bond does not advertise
  *   them: `getSupportedFormats()` returns only `jpeg, png, gif, tiff`. Requesting
  *   `webp`/`avif` as OUTPUT (`convert`/`optimize`) or as INPUT (any decode) fails

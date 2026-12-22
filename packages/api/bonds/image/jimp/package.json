@@ -29,7 +29,7 @@
   ],
   "license": "Apache-2.0",
   "dependencies": {
-    "jimp": "1.6.1"
+    "jimp": "2.3.1"
   },
   "peerDependencies": {
     "@molecule/api-image": "^1.0.1"
