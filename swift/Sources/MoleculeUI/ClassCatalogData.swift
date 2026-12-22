@@ -15,11 +15,11 @@ enum ClassCatalogData {
         "avatarImage": "aspect-square h-full w-full object-cover",
         "avatarFallback": "flex h-full w-full items-center justify-center rounded-full bg-surface-secondary text-foreground-secondary",
         "dialogOverlay": "fixed inset-0 z-[9998] bg-overlay pointer-events-none",
-        "dialogHeader": "flex-shrink-0 flex items-center justify-between px-6 py-2",
+        "dialogHeader": "flex-shrink-0 flex items-center justify-between px-6 pt-4 pb-2",
         "dialogFooter": "flex-shrink-0 flex flex-col-reverse px-6 py-4 border-t border-border sm:flex-row sm:justify-end sm:space-x-2",
         "dialogTitle": "text-xl font-semibold leading-tight tracking-tight",
         "dialogDescription": "text-sm text-foreground-secondary",
-        "dialogClose": "flex-shrink-0 ml-4 -mr-4 p-1.5 cursor-pointer text-foreground-secondary hover:text-foreground transition-colors focus:outline-none",
+        "dialogClose": "flex-shrink-0 ml-4 -mr-2 p-1.5 cursor-pointer text-foreground-secondary hover:text-foreground transition-colors focus:outline-none",
         "dialogCloseFloating": "absolute right-3 top-3 z-10 p-1.5 cursor-pointer text-foreground-secondary hover:text-foreground transition-colors focus:outline-none",
         "dialogWrapper": "fixed inset-0 z-[9999] flex items-center justify-center px-4 py-10 backdrop-blur-[2px]",
         "dialogBody": "flex-1 min-h-0 overflow-y-auto px-6 py-6",
@@ -45,7 +45,7 @@ enum ClassCatalogData {
         "toastClose": "absolute right-2 top-2 rounded-md p-1 text-foreground/50 opacity-0 transition-opacity hover:text-foreground focus:opacity-100 focus:outline-none focus:ring-2 group-hover:opacity-100",
         "toastAction": "inline-flex h-8 shrink-0 items-center justify-center rounded-md border bg-transparent px-3 text-sm font-medium transition-colors hover:bg-surface-secondary focus:outline-none focus:ring-2 disabled:pointer-events-none disabled:opacity-50",
         "accordionRoot": "w-full",
-        "accordionItem": "border-b",
+        "accordionItem": "border-b border-border",
         "accordionContent": "overflow-hidden text-sm transition-all data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down",
         "accordionContentInner": "pb-4 pt-0",
         "paginationRoot": "mx-auto flex w-full justify-center",
@@ -78,7 +78,7 @@ enum ClassCatalogData {
         "forgotPasswordLink": "border-0 p-0 m-0 bg-transparent text-foreground-secondary text-[12px] cursor-pointer hover:text-primary",
         "floatingInputWrapper": "relative inline-block align-middle w-full",
         "floatingInput": "peer placeholder:opacity-0",
-        "floatingLabel": "absolute top-[1px] left-[1px] right-[1px] pt-[4px] px-[6px] pb-[1px] text-[11px] font-medium leading-none tracking-[0.04em] uppercase whitespace-nowrap truncate text-foreground-secondary pointer-events-none transition-colors duration-250 ease-in-out peer-hover:text-foreground peer-hover:bg-input-background peer-focus:text-primary peer-focus:bg-input-background peer-disabled:opacity-50",
+        "floatingLabel": "absolute top-[1px] left-[1px] right-[1px] pt-[4px] px-[6px] pb-[1px] bg-input-background text-[11px] font-medium leading-none tracking-[0.04em] uppercase whitespace-nowrap truncate text-foreground-secondary pointer-events-none transition-colors duration-250 ease-in-out peer-hover:text-foreground peer-hover:bg-input-background peer-focus:text-primary peer-focus:bg-input-background peer-disabled:opacity-50",
         "logoText": "text-[26px] leading-[26px] tracking-[-1px]",
         "logoIcon": "text-primary",
         "headerFixed": "top-0 left-0 right-0 w-full",
@@ -452,11 +452,11 @@ enum ClassCatalogData {
         "avatarImage": "aspect-square h-full w-full object-cover",
         "avatarFallback": "flex h-full w-full items-center justify-center rounded-full bg-surface-secondary text-foreground-secondary",
         "dialogOverlay": "absolute inset-0 bg-black/50",
-        "dialogHeader": "flex-shrink-0 flex items-center justify-between px-6 py-2",
+        "dialogHeader": "flex-shrink-0 flex items-center justify-between px-6 pt-4 pb-2",
         "dialogFooter": "flex-shrink-0 flex flex-col-reverse px-6 py-4 border-t border-border sm:flex-row sm:justify-end sm:gap-x-2",
         "dialogTitle": "text-xl font-semibold leading-tight tracking-tight",
         "dialogDescription": "text-sm text-foreground-secondary",
-        "dialogClose": "flex-shrink-0 ml-4 -mr-4 p-1.5 cursor-pointer text-foreground-secondary hover:text-foreground transition-colors focus:outline-none",
+        "dialogClose": "flex-shrink-0 ml-4 -mr-2 p-1.5 cursor-pointer text-foreground-secondary hover:text-foreground transition-colors focus:outline-none",
         "dialogCloseFloating": "absolute right-3 top-3 z-10 p-1.5 cursor-pointer text-foreground-secondary hover:text-foreground transition-colors focus:outline-none",
         "dialogWrapper": "absolute inset-0 items-center justify-center",
         "dialogBody": "flex-1 min-h-0 overflow-y-auto px-6 py-6",
@@ -482,7 +482,7 @@ enum ClassCatalogData {
         "toastClose": "absolute right-2 top-2 rounded-md p-1 text-foreground/50 active:text-foreground",
         "toastAction": "inline-flex h-8 shrink-0 items-center justify-center rounded-md border bg-transparent px-3 text-sm font-medium transition-colors hover:bg-surface-secondary focus:outline-none focus:ring-2 disabled:pointer-events-none disabled:opacity-50 border-foreground",
         "accordionRoot": "w-full",
-        "accordionItem": "border-b border-foreground",
+        "accordionItem": "border-b border-border",
         "accordionContent": "overflow-hidden text-sm transition-all data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down",
         "accordionContentInner": "pb-4 pt-0",
         "paginationRoot": "mx-auto flex w-full justify-center",
@@ -515,7 +515,7 @@ enum ClassCatalogData {
         "forgotPasswordLink": "border-0 p-0 m-0 bg-transparent text-foreground-secondary text-[12px] cursor-pointer hover:text-primary",
         "floatingInputWrapper": "relative inline-block align-middle w-full",
         "floatingInput": "placeholder:opacity-0",
-        "floatingLabel": "absolute top-[1px] left-[1px] right-[1px] pt-[4px] px-[6px] pb-[1px] text-[11px] font-medium leading-none tracking-[0.04em] uppercase whitespace-nowrap truncate text-foreground-secondary pointer-events-none transition-colors duration-250 ease-in-out",
+        "floatingLabel": "absolute top-[1px] left-[1px] right-[1px] pt-[4px] px-[6px] pb-[1px] bg-input-background text-[11px] font-medium leading-none tracking-[0.04em] uppercase whitespace-nowrap truncate text-foreground-secondary pointer-events-none transition-colors duration-250 ease-in-out",
         "logoText": "text-[26px] leading-[26px] tracking-[-1px]",
         "logoIcon": "text-primary",
         "headerFixed": "absolute top-0 left-0 right-0 z-50",
@@ -1103,13 +1103,13 @@ enum ClassCatalogData {
           "compounds": []
         },
         "accordionTrigger": {
-          "base": "flex flex-1 items-center justify-between py-4 font-medium transition-all hover:underline [&[data-state=open]>svg]:rotate-180",
+          "base": "flex flex-1 cursor-pointer items-center justify-between py-4 font-medium transition-all hover:underline [&[data-state=open]>svg]:rotate-180",
           "variants": [
             {
               "name": "variant",
               "choices": {
                 "default": "",
-                "bordered": "px-4 first:rounded-t-lg last:rounded-b-lg border-x border-t last:border-b"
+                "bordered": "px-4 first:rounded-t-lg last:rounded-b-lg border-x border-t last:border-b border-border"
               }
             }
           ],
@@ -1195,7 +1195,7 @@ enum ClassCatalogData {
           "compounds": []
         },
         "button": {
-          "base": "inline-flex items-center justify-center gap-1 rounded-[3px] text-[15px] font-normal cursor-pointer transition-all duration-250 ease-in-out focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50",
+          "base": "inline-flex items-center justify-center gap-1 rounded-[3px] text-[15px] leading-normal font-normal cursor-pointer transition-all duration-250 ease-in-out focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50",
           "variants": [
             {
               "name": "variant",
@@ -1245,7 +1245,7 @@ enum ClassCatalogData {
           "compounds": []
         },
         "checkbox": {
-          "base": "peer h-4 w-4 shrink-0 rounded border shadow transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
+          "base": "peer h-4 w-4 shrink-0 cursor-pointer rounded border shadow transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
           "variants": [
             {
               "name": "variant",
@@ -1280,7 +1280,7 @@ enum ClassCatalogData {
           "compounds": []
         },
         "fieldLabelInside": {
-          "base": "absolute top-[1px] left-[1px] right-[1px] font-medium leading-none tracking-[0.04em] uppercase whitespace-nowrap truncate pointer-events-none transition-colors duration-250 ease-in-out peer-hover:bg-input-background peer-focus:bg-input-background peer-disabled:opacity-50",
+          "base": "absolute top-[1px] left-[1px] right-[1px] bg-input-background font-medium leading-none tracking-[0.04em] uppercase whitespace-nowrap truncate pointer-events-none transition-colors duration-250 ease-in-out peer-hover:bg-input-background peer-focus:bg-input-background peer-disabled:opacity-50",
           "variants": [
             {
               "name": "size",
@@ -1313,7 +1313,7 @@ enum ClassCatalogData {
           "compounds": []
         },
         "input": {
-          "base": "peer block w-full border border-transparent border-b-[rgba(170,170,170,0.33)] bg-transparent rounded-[1px] px-[6px] font-inherit text-foreground transition-all duration-250 ease-in-out file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-foreground-secondary/70 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+          "base": "peer block w-full border border-transparent border-b-[rgba(170,170,170,0.33)] bg-input-background rounded-[1px] px-[6px] font-inherit text-foreground transition-all duration-250 ease-in-out file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-foreground-secondary/70 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
           "variants": [
             {
               "name": "variant",
@@ -1375,7 +1375,7 @@ enum ClassCatalogData {
           "compounds": []
         },
         "paginationItem": {
-          "base": "inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
+          "base": "inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
           "variants": [
             {
               "name": "variant",
@@ -1400,7 +1400,7 @@ enum ClassCatalogData {
           "compounds": []
         },
         "radio": {
-          "base": "aspect-square h-4 w-4 rounded-full border shadow transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
+          "base": "aspect-square h-4 w-4 cursor-pointer rounded-full border shadow transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
           "variants": [
             {
               "name": "variant",
@@ -1416,7 +1416,7 @@ enum ClassCatalogData {
           "compounds": []
         },
         "select": {
-          "base": "peer block w-full border border-transparent border-b-[rgba(170,170,170,0.33)] bg-transparent rounded-[1px] px-[6px] font-inherit text-foreground transition-all duration-250 ease-in-out focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+          "base": "peer block w-full cursor-pointer border border-transparent border-b-[rgba(170,170,170,0.33)] bg-input-background rounded-[1px] px-[6px] font-inherit text-foreground transition-all duration-250 ease-in-out focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
           "variants": [
             {
               "name": "variant",
@@ -1451,9 +1451,9 @@ enum ClassCatalogData {
             {
               "name": "align",
               "choices": {
-                "left": "text-left",
-                "center": "text-center",
-                "right": "text-right"
+                "left": "text-left [text-align-last:left]",
+                "center": "text-center [text-align-last:center]",
+                "right": "text-right [text-align-last:right]"
               }
             }
           ],
@@ -1505,12 +1505,12 @@ enum ClassCatalogData {
             {
               "name": "color",
               "choices": {
-                "primary": "data-[state=checked]:bg-primary data-[state=unchecked]:bg-foreground/20 focus-visible:ring-primary",
-                "secondary": "data-[state=checked]:bg-secondary data-[state=unchecked]:bg-foreground/20 focus-visible:ring-secondary",
-                "success": "data-[state=checked]:bg-success data-[state=unchecked]:bg-foreground/20 focus-visible:ring-success",
-                "warning": "data-[state=checked]:bg-warning data-[state=unchecked]:bg-foreground/20 focus-visible:ring-warning",
-                "error": "data-[state=checked]:bg-error data-[state=unchecked]:bg-foreground/20 focus-visible:ring-error",
-                "info": "data-[state=checked]:bg-info data-[state=unchecked]:bg-foreground/20 focus-visible:ring-info"
+                "primary": "data-[state=checked]:bg-primary data-[state=unchecked]:bg-foreground/45 focus-visible:ring-primary",
+                "secondary": "data-[state=checked]:bg-secondary data-[state=unchecked]:bg-foreground/45 focus-visible:ring-secondary",
+                "success": "data-[state=checked]:bg-success data-[state=unchecked]:bg-foreground/45 focus-visible:ring-success",
+                "warning": "data-[state=checked]:bg-warning data-[state=unchecked]:bg-foreground/45 focus-visible:ring-warning",
+                "error": "data-[state=checked]:bg-error data-[state=unchecked]:bg-foreground/45 focus-visible:ring-error",
+                "info": "data-[state=checked]:bg-info data-[state=unchecked]:bg-foreground/45 focus-visible:ring-info"
               }
             },
             {
@@ -1569,7 +1569,7 @@ enum ClassCatalogData {
             {
               "name": "variant",
               "choices": {
-                "line": "w-full gap-6 border-b border-border",
+                "line": "w-full items-stretch gap-6 border-b border-border",
                 "enclosed": "justify-center rounded-md bg-surface-secondary p-1",
                 "soft-rounded": "gap-1 rounded-full bg-surface-secondary p-1",
                 "solid-rounded": "gap-1 rounded-full bg-surface-secondary p-1"
@@ -1596,7 +1596,7 @@ enum ClassCatalogData {
             {
               "name": "variant",
               "choices": {
-                "line": "border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:text-primary",
+                "line": "-mb-px border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:text-primary",
                 "enclosed": "rounded-sm data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm",
                 "soft-rounded": "rounded-full data-[state=active]:bg-primary/10 data-[state=active]:text-primary",
                 "solid-rounded": "rounded-full data-[state=active]:bg-primary data-[state=active]:text-on-primary"
@@ -1618,7 +1618,7 @@ enum ClassCatalogData {
           "compounds": []
         },
         "textarea": {
-          "base": "peer block min-h-[150px] w-full border border-transparent border-b-[rgba(170,170,170,0.33)] bg-transparent rounded-[1px] px-[6px] font-inherit text-foreground transition-all duration-250 ease-in-out placeholder:text-foreground-secondary/70 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+          "base": "peer block min-h-[150px] w-full border border-transparent border-b-[rgba(170,170,170,0.33)] bg-input-background rounded-[1px] px-[6px] font-inherit text-foreground transition-all duration-250 ease-in-out placeholder:text-foreground-secondary/70 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
           "variants": [
             {
               "name": "variant",
