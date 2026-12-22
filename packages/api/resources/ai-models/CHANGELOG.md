@@ -1,5 +1,12 @@
 # @molecule/api-resource-ai-models
 
+## 1.33.0
+
+### Minor Changes
+
+- Adds claude-sonnet-5-6 ($2/$10); supersedes claude-sonnet-5-5.
+- Adds claude-opus-5-6 ($4/$20); supersedes claude-opus-5-5.
+
 ## 1.32.0
 
 ### Minor Changes

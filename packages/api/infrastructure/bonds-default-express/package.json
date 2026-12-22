@@ -46,7 +46,7 @@
   },
   "devDependencies": {
     "@molecule/api-ai": "1.6.3",
-    "@molecule/api-ai-anthropic": "1.3.11",
+    "@molecule/api-ai-anthropic": "1.3.12",
     "@molecule/api-ai-embeddings": "1.1.1",
     "@molecule/api-ai-embeddings-openai": "1.0.7",
     "@molecule/api-ai-openai": "1.5.5",
@@ -115,7 +115,7 @@
     "@molecule/api-push-notifications-web-push": "1.2.1",
     "@molecule/api-queue": "1.1.2",
     "@molecule/api-queue-memory": "1.0.6",
-    "@molecule/api-queue-redis": "1.1.4",
+    "@molecule/api-queue-redis": "1.1.5",
     "@molecule/api-rate-limit": "1.2.0",
     "@molecule/api-rate-limit-memory": "1.2.0",
     "@molecule/api-realtime": "1.2.0",

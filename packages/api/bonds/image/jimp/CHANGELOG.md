@@ -1,5 +1,11 @@
 # @molecule/api-image-jimp
 
+## 1.0.5
+
+### Patch Changes
+
+- Upgrade `jimp` to 2.3.1 so transitive `zod` resolves to 4.6.7+ (resolving GHSA-mrhx-c7xc-m3w5).
+
 ## 1.0.4
 
 ### Patch Changes

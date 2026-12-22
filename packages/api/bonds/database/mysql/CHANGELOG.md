@@ -1,5 +1,11 @@
 # @molecule/api-database-mysql
 
+## 1.6.1
+
+### Patch Changes
+
+- Upgrade `mysql2` to 3.27.0 to address GHSA-f763-mv98-7rv9.
+
 ## 1.6.0
 
 ### Minor Changes

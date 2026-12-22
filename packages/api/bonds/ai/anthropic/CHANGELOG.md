@@ -1,5 +1,11 @@
 # @molecule/api-ai-anthropic
 
+## 1.3.12
+
+### Patch Changes
+
+- Defaults to claude-opus-5-6 when no model is configured.
+
 ## 1.3.11
 
 ### Patch Changes

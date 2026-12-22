@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-cron-bullmq",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "BullMQ distributed cron scheduling provider for molecule.dev",
   "type": "module",
   "main": "dist/index.js",

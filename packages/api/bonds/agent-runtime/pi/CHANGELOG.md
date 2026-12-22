@@ -1,5 +1,12 @@
 # @molecule/api-agent-runtime-pi
 
+## 1.0.16
+
+### Patch Changes
+
+- Adds a Pi runtime model mapping for claude-sonnet-5-6.
+- Adds a Pi runtime model mapping for claude-opus-5-6.
+
 ## 1.0.15
 
 ### Patch Changes

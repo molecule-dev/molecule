@@ -1,5 +1,11 @@
 # @molecule/api-agent-runtime-claude-code
 
+## 1.1.6
+
+### Patch Changes
+
+- Documents that the default model is tied to the pinned Claude Code CLI version.
+
 ## 1.1.5
 
 ### Patch Changes

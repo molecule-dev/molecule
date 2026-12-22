@@ -134,7 +134,7 @@
     "@molecule/api-agent-runtime-claude-code": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-runtime/claude-code",
-      "version": "1.1.5",
+      "version": "1.1.6",
       "sourceSha256": "f0c0aa33e639740e475661bc25a57116294810a17f140d93f859cdc1107f045c",
       "dependencies": [
         "@molecule/api-agent-run",
@@ -154,7 +154,7 @@
     "@molecule/api-agent-runtime-pi": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-runtime/pi",
-      "version": "1.0.15",
+      "version": "1.0.16",
       "sourceSha256": "36588cceebb5d9b4486143541c19c156f886f44554f0261b25355cb818a3cce5",
       "dependencies": [
         "@molecule/api-agent-run",
@@ -504,7 +504,7 @@
     "@molecule/api-ai-anthropic": {
       "group": "bonds",
       "source": "packages/api/bonds/ai/anthropic",
-      "version": "1.3.11",
+      "version": "1.3.12",
       "sourceSha256": "a4c1563e2ce6606e25f8dda9078a7c6889945253a9264a360446993db75ec285",
       "dependencies": [
         "@molecule/api-ai",
@@ -3235,8 +3235,8 @@
     "@molecule/api-cron-bullmq": {
       "group": "bonds",
       "source": "packages/api/bonds/cron/bullmq",
-      "version": "1.0.4",
-      "sourceSha256": "99b115b35447b1359ec03c1e6c93d251f783e30c32cabacd4131f700e252e1c4",
+      "version": "1.0.5",
+      "sourceSha256": "bde0077653686405287c7525f8ee1ee821a665b09b309ffdbe0ea09c9544fcd4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-cron"],
       "status": "verified",
       "evidence": [
@@ -3411,7 +3411,7 @@
     "@molecule/api-database-mysql": {
       "group": "bonds",
       "source": "packages/api/bonds/database/mysql",
-      "version": "1.6.0",
+      "version": "1.6.1",
       "sourceSha256": "0bcfa2ddb844b379381881b3394743fbcb566772145baa86797c648f8d203cec",
       "dependencies": [
         "@molecule/api-analytics",
@@ -5153,8 +5153,8 @@
     "@molecule/api-image-jimp": {
       "group": "bonds",
       "source": "packages/api/bonds/image/jimp",
-      "version": "1.0.4",
-      "sourceSha256": "e0397c94949d3d5449928c9c1805b5b2a0e66ee3155cc8eb92b310e7aadf2a18",
+      "version": "1.0.5",
+      "sourceSha256": "0b5ded5b342188365383712ffcd35eb308aaf5e54334742006d4cfac40e1b7e9",
       "dependencies": ["@molecule/api-image"],
       "status": "verified",
       "evidence": [
@@ -8589,7 +8589,7 @@
     "@molecule/api-queue-redis": {
       "group": "bonds",
       "source": "packages/api/bonds/queue/redis",
-      "version": "1.1.4",
+      "version": "1.1.5",
       "sourceSha256": "c1ad4097ef32cc780f689f4a291c0f148072cc5f0d46ed133d5fcc32a41f5857",
       "dependencies": ["@molecule/api-bond", "@molecule/api-queue", "@molecule/api-secrets"],
       "status": "verified",
@@ -9076,7 +9076,7 @@
     "@molecule/api-resource-ai-models": {
       "group": "resources",
       "source": "packages/api/resources/ai-models",
-      "version": "1.32.0",
+      "version": "1.33.0",
       "sourceSha256": "6b9f38e0de9a5ac06ef56318572800b915ed617c54b5b4b3ba51567780bd7207",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-resource"],
       "status": "verified",

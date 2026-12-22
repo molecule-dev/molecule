@@ -1,5 +1,11 @@
 # @molecule/app-ui-tailwind
 
+## 1.8.3
+
+### Patch Changes
+
+- Avoid duplicate `leading-normal` class on button sizes.
+
 ## 1.8.2
 
 ### Patch Changes
