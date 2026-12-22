@@ -356,7 +356,7 @@ export function renderChatTestsStrip(ctx: ChatCtx): VNodeChild {
                           },
                         },
                         [
-                          h('span', { class: cm.textSize('xs'), style: { whiteSpace: 'nowrap' } }, [
+                          h('span', { class: cm.textSize('sm'), style: { whiteSpace: 'nowrap' } }, [
                             commitState?.status === 'committing'
                               ? t('ide.chat.committing', undefined, {
                                   defaultValue: 'Committing...',

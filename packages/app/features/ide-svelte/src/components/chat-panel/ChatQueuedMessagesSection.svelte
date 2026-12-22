@@ -127,7 +127,7 @@
               class={ctx.env.cm.cn(ctx.env.cm.surface, ctx.env.cm.textSize('sm'))}
               style={`width: 100%; min-height: 52px; padding: 6px 8px; border: 1px solid ${
                 ctx.env.isLight ? '#d1d9e0' : 'rgba(255,255,255,0.1)'
-              }; border-radius: 6px; resize: vertical; color: inherit; font-family: inherit`}
+              }; border-radius: 3px; resize: vertical; color: inherit; font-family: inherit`}
             ></textarea>
             <div style="display: flex; gap: 6px; justify-content: flex-end">
               <!-- A Cancel/Save pair side by side: the dismissive one is
@@ -175,7 +175,7 @@
                 ctx.env.isCoarse ? 32 : 22
               }px; height: ${
                 ctx.env.isCoarse ? 32 : 22
-              }px; flex-shrink: 0; border: none; border-radius: 4px; color: inherit; opacity: 0.5; cursor: pointer; padding: 0; transition: opacity 100ms, background 100ms; background: none`}
+              }px; flex-shrink: 0; border: none; border-radius: 3px; color: inherit; opacity: 0.5; cursor: pointer; padding: 0; transition: opacity 100ms, background 100ms; background: none`}
               onmouseenter={(event) => {
                 event.currentTarget.style.opacity = '1'
                 event.currentTarget.style.background = 'rgba(128,128,128,0.15)'
@@ -196,7 +196,7 @@
                 ctx.env.isCoarse ? 32 : 22
               }px; height: ${
                 ctx.env.isCoarse ? 32 : 22
-              }px; flex-shrink: 0; border: none; border-radius: 4px; color: var(--mol-color-error, #dc2626); opacity: 0.6; cursor: pointer; padding: 0; transition: opacity 100ms, background 100ms; background: none`}
+              }px; flex-shrink: 0; border: none; border-radius: 3px; color: var(--mol-color-error, #dc2626); opacity: 0.6; cursor: pointer; padding: 0; transition: opacity 100ms, background 100ms; background: none`}
               onmouseenter={(event) => {
                 event.currentTarget.style.opacity = '1'
                 event.currentTarget.style.background =
@@ -219,7 +219,7 @@
                   ctx.env.isCoarse ? 32 : 22
                 }px; height: ${
                   ctx.env.isCoarse ? 32 : 22
-                }px; flex-shrink: 0; border: none; border-radius: 4px; color: var(--mol-color-success, #16a34a); opacity: 0.7; cursor: pointer; padding: 0; transition: opacity 100ms, background 100ms; background: none`}
+                }px; flex-shrink: 0; border: none; border-radius: 3px; color: var(--mol-color-success, #16a34a); opacity: 0.7; cursor: pointer; padding: 0; transition: opacity 100ms, background 100ms; background: none`}
                 onmouseenter={(event) => {
                   event.currentTarget.style.opacity = '1'
                   event.currentTarget.style.background =

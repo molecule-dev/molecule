@@ -140,7 +140,7 @@ export const TestStatusBar = defineComponent({
                   },
                 },
                 [
-                  h('span', { class: cm.textSize('xs'), style: { whiteSpace: 'nowrap' } }, [
+                  h('span', { class: cm.textSize('sm'), style: { whiteSpace: 'nowrap' } }, [
                     t('ide.testsBar.stop', undefined, { defaultValue: 'Stop' }),
                   ]),
                 ],

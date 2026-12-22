@@ -69,7 +69,7 @@ const DISMISS_STYLE: Record<string, string> = {
   'justify-content': 'center',
   width: '18px',
   height: '18px',
-  'border-radius': '4px',
+  'border-radius': '3px',
   border: 'none',
   background: 'transparent',
   color: 'inherit',
@@ -140,7 +140,7 @@ export function RelevantSkillSuggestion(props: RelevantSkillSuggestionProps): JS
         gap: '8px',
         margin: '6px 10px 0px',
         padding: '5px 8px',
-        'border-radius': '6px',
+        'border-radius': '3px',
         // Tint follows the active theme's primary color (light/dark + per-app
         // brand) via color-mix on the theme token — never a hardcoded color; the
         // hex is only the CSS-var fallback (the TipCard convention).

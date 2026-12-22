@@ -353,7 +353,7 @@ export class EditorPanel implements DoCheck, AfterViewInit, OnDestroy {
       backgroundColor: 'var(--color-surface, #151515)',
       color: 'inherit',
       border: '1px solid rgba(128, 128, 128, 0.15)',
-      borderRadius: 6,
+      borderRadius: 3,
       overflow: 'hidden',
       backdropFilter: 'blur(8px)',
       boxShadow: '0 2px 8px rgba(0, 0, 0, 0.3)',

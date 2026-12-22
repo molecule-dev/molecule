@@ -210,10 +210,10 @@
   /** The copy field's inline style — React's `fieldStyle`, per property. */
   const fieldStyle = $derived.by((): Record<string, string> => ({
     width: '100%',
-    padding: '6px 8px',
-    'border-radius': '4px',
-    border: `1px solid ${$mode === 'light' ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 255, 255, 0.12)'}`,
-    background: 'transparent',
+    padding: '8px 10px',
+    'border-radius': '3px',
+    border: `1px solid var(--color-border-secondary, ${$mode === 'light' ? 'rgba(0,0,0,0.16)' : 'rgba(255,255,255,0.16)'})`,
+    background: 'var(--mol-input-bg, var(--color-input-background, transparent))',
     color: 'inherit',
     outline: 'none',
     // ≥16px on phones/touch so iOS Safari doesn't zoom the page on focus.
@@ -279,7 +279,7 @@
           </button>
         </div>
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
-          <span class={cm.cn(cm.textMuted, cm.textSize('xs'))} style="line-height: 1.4">
+          <span class={cm.cn(cm.textMuted, cm.textSize('sm'))} style="line-height: 1.4">
             {shareGrantsText(t, link.role)}
           </span>
           {#if canRevoke && link.id}

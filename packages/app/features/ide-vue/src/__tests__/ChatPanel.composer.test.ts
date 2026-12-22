@@ -182,7 +182,7 @@ describe('ChatPanel composer — the uncontrolled textarea and its container', (
     expect(composer.getAttribute('role')).toBe('presentation')
     expect(composer.hasAttribute('data-mol-viewer')).toBe(false)
     expect(composer.hasAttribute('hidden')).toBe(false)
-    expect(composer.style.borderRadius).toBe(asDom('border-radius', '8px 8px 0 0'))
+    expect(composer.style.borderRadius).toBe(asDom('border-radius', '3px 3px 0 0'))
     expect(composer.style.padding).toBe('8px 10px')
     expect(composer.style.cursor).toBe('text')
 

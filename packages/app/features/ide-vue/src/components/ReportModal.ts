@@ -146,15 +146,13 @@ export const ReportModal = defineComponent({
     const isNarrow = useNarrowViewport()
     const isCoarse = useCoarsePointer()
 
-    const border = computed(() =>
-      isLight.value ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 255, 255, 0.12)',
-    )
+    const border = computed(() => (isLight.value ? 'rgba(0,0,0,0.16)' : 'rgba(255,255,255,0.16)'))
     const fieldStyle = computed<Record<string, string>>(() => ({
       width: '100%',
-      padding: '6px 8px',
-      borderRadius: '4px',
-      border: `1px solid ${border.value}`,
-      background: 'transparent',
+      padding: '8px 10px',
+      borderRadius: '3px',
+      border: `1px solid var(--color-border-secondary, ${border.value})`,
+      background: 'var(--mol-input-bg, var(--color-input-background, transparent))',
       color: 'inherit',
       outline: 'none',
       // ≥16px on phones/touch so iOS Safari doesn't zoom the page on focus.
@@ -195,7 +193,6 @@ export const ReportModal = defineComponent({
           open: true,
           onClose: props.onClose,
           title: t('ide.chat.report.heading', undefined, { defaultValue: 'Report a bug' }),
-          showCloseButton: false,
           className: cm.cn(cm.textSize('sm'), props.className),
           'data-mol-id': 'report-modal',
           initialFocus: titleTarget,
@@ -345,7 +342,7 @@ export const ReportModal = defineComponent({
               'div',
               {
                 'data-mol-id': 'report-diagnostics-note',
-                class: cm.cn(cm.textMuted, cm.textSize('xs')),
+                class: cm.cn(cm.textMuted, cm.textSize('sm')),
                 style: { marginTop: '12px', lineHeight: '1.4' },
               },
               [

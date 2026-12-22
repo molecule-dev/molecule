@@ -456,7 +456,7 @@ const STYLES = {
     cursor: 'pointer',
   }),
   /** The fenced block's container. */
-  codeBlock: styleText({ borderRadius: '6px', marginBottom: '10px', overflow: 'hidden' }),
+  codeBlock: styleText({ borderRadius: '3px', marginBottom: '10px', overflow: 'hidden' }),
   /** The fenced block's header strip. */
   codeHeader: styleText({
     display: 'flex',

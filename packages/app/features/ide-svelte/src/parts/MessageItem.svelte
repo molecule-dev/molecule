@@ -169,7 +169,7 @@
       ? `1px solid ${NOTICE_TONE.gold.accent}`
       : '1px solid var(--mol-chat-accent-border, var(--mol-color-primary, #3060c0))'
     const shadow = isTeamNote ? `box-shadow: inset 3px 0 0 0 ${NOTICE_TONE.gold.accent};` : ''
-    return `border-radius: 4px; padding: 10px 10px 10px 12px; border: ${border}; ${shadow}`
+    return `border-radius: 3px; padding: 10px 10px 10px 12px; border: ${border}; ${shadow}`
   })
   const rowStyle = $derived(
     `display: flex; align-items: flex-start; gap: 10px; min-width: 0px; ${rowChrome}`,
@@ -301,7 +301,7 @@
     }
   }
   const chipStyle = $derived(
-    `display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 5px; border: 1px solid ${borderClr}; background: ${
+    `display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 3px; border: 1px solid ${borderClr}; background: ${
       isLight ? '#fff' : 'rgba(255,255,255,0.08)'
     }; color: ${isLight ? '#57606a' : '#848d97'}; font-size: 11px; font-weight: 600; flex-shrink: 0; font-family: "SF Mono", Menlo, Consolas, monospace`,
   )
@@ -544,7 +544,7 @@
               {@const compaction = splitCompaction(textContent)}
               <div
                 class={cm.textSize('sm')}
-                style="padding: 10px 16px; margin-bottom: {TIMELINE_ITEM_GAP}px; background: rgba(64, 112, 224, 0.1); border: 1px solid rgba(64, 112, 224, 0.25); border-radius: 8px; color: var(--mol-color-text-secondary, #aaa); text-align: center; line-height: 1.5"
+                style="padding: 10px 16px; margin-bottom: {TIMELINE_ITEM_GAP}px; background: rgba(64, 112, 224, 0.1); border: 1px solid rgba(64, 112, 224, 0.25); border-radius: 3px; color: var(--mol-color-text-secondary, #aaa); text-align: center; line-height: 1.5"
               >
                 <MarkdownContent text={compaction.headline} isStreaming={false} />
                 {#if compaction.summary}
@@ -570,7 +570,7 @@
                           ? 'rgba(64,112,224,0.05)'
                           : 'rgba(64,112,224,0.08)'
                       }}
-                      style="cursor: pointer; text-align: center; list-style: none; padding: 3px 0px; border-radius: 0 0 8px 8px; background: {isLight
+                      style="cursor: pointer; text-align: center; list-style: none; padding: 3px 0px; border-radius: 0 0 3px 3px; background: {isLight
                         ? 'rgba(64,112,224,0.05)'
                         : 'rgba(64,112,224,0.08)'}; transition: background 100ms"
                     >
@@ -709,7 +709,7 @@
 
       {#if showLoopLimit}
         <div
-          style="margin-top: 8px; border-radius: 8px; border: 1px solid {borderClr}; background: {isLight
+          style="margin-top: 8px; border-radius: 3px; border: 1px solid {borderClr}; background: {isLight
             ? '#f6f8fa'
             : 'rgba(255,255,255,0.04)'}; overflow: hidden"
         >

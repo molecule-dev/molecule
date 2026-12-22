@@ -120,7 +120,7 @@ export function ChatModelPickerHeader(props: ChatModelPickerHeaderProps): JSX.El
           }}
           class={cm.cn(cm.surfaceSecondary, cm.borderAll, cm.textSize('xs'))}
           style={{
-            'border-radius': '6px',
+            'border-radius': '3px',
             // Extra right padding clears the native dropdown arrow so the
             // selected label never runs underneath it.
             padding: '2px 20px 2px 8px',
@@ -172,7 +172,7 @@ export function ChatModelPickerHeader(props: ChatModelPickerHeaderProps): JSX.El
           }
           class={cm.cn(cm.surfaceSecondary, cm.borderAll, cm.textSize('xs'))}
           style={{
-            'border-radius': '6px',
+            'border-radius': '3px',
             // Extra right padding clears the native dropdown arrow so the
             // selected label never runs underneath it.
             padding: '2px 20px 2px 8px',
@@ -230,7 +230,7 @@ export function ChatModelPickerHeader(props: ChatModelPickerHeaderProps): JSX.El
               display: 'inline-flex',
               'align-items': 'center',
               'justify-content': 'center',
-              'border-radius': '6px',
+              'border-radius': '3px',
               padding: '0px',
               color: 'inherit',
               cursor: 'pointer',

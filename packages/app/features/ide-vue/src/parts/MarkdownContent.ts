@@ -484,7 +484,7 @@ const MarkdownCodeBlock = defineComponent({
         'div',
         {
           class: cm.surfaceSecondary,
-          style: { borderRadius: '6px', marginBottom: '10px', overflow: 'hidden' },
+          style: { borderRadius: '3px', marginBottom: '10px', overflow: 'hidden' },
         },
         [
           h(

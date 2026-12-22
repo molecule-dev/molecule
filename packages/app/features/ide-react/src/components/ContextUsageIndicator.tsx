@@ -164,18 +164,33 @@ function ContextUsageView({
           placement="top-end"
           automationId="chat-context-tooltip"
           style={{
+            display: open ? 'none' : undefined,
             width: 312,
             maxWidth: 'calc(100vw - 32px)',
             whiteSpace: 'normal',
             padding: 0,
-            borderRadius: 10,
+            borderRadius: 3,
             boxShadow: '0 12px 32px rgba(0, 0, 0, 0.28)',
           }}
           content={
             <div
-              style={{ display: 'flex', flexDirection: 'column' }}
+              role="button"
+              tabIndex={0}
+              data-mol-id="chat-context-tooltip-card"
+              style={{ display: 'flex', flexDirection: 'column', cursor: 'pointer' }}
               onMouseEnter={() => setPreview(true)}
               onMouseLeave={() => setPreview(false)}
+              onClick={() => {
+                setPreview(false)
+                setOpen(true)
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault()
+                  setPreview(false)
+                  setOpen(true)
+                }
+              }}
             >
               <div style={{ padding: '12px 14px 10px' }}>{renderContextSummary(false)}</div>
               <div
@@ -296,7 +311,7 @@ function ContextUsageView({
             data-mol-id="chat-context-overview"
             style={{
               border: '1px solid rgba(128,128,128,0.2)',
-              borderRadius: '8px',
+              borderRadius: '3px',
               overflow: 'hidden',
             }}
           >
@@ -373,7 +388,7 @@ function ContextUsageView({
               data-mol-id="chat-context-composition"
               style={{
                 border: '1px solid rgba(128,128,128,0.2)',
-                borderRadius: '8px',
+                borderRadius: '3px',
                 padding: '12px 14px',
                 display: 'flex',
                 flexDirection: 'column',
@@ -617,7 +632,7 @@ function ContextUsageView({
                   style={{
                     margin: 0,
                     padding: '6px 10px',
-                    borderRadius: '6px',
+                    borderRadius: '3px',
                     border: '1px solid rgba(227,179,65,0.32)',
                     background: 'rgba(227,179,65,0.08)',
                     lineHeight: 1.45,
@@ -637,7 +652,7 @@ function ContextUsageView({
               style={{
                 margin: 0,
                 border: '1px solid rgba(128,128,128,0.2)',
-                borderRadius: '8px',
+                borderRadius: '3px',
                 padding: '12px 14px',
                 display: 'flex',
                 flexDirection: 'column',
@@ -741,7 +756,7 @@ function ContextUsageView({
               data-mol-id="chat-context-compactions"
               style={{
                 border: '1px solid rgba(128,128,128,0.2)',
-                borderRadius: '8px',
+                borderRadius: '3px',
                 overflow: 'hidden',
               }}
             >

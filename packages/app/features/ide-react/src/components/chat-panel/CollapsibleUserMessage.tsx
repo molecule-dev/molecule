@@ -93,7 +93,7 @@ export function CollapsibleUserMessage({
             margin: '2px 0 0',
             background: 'transparent',
             border: 'none',
-            borderRadius: '0 0 4px 4px',
+            borderRadius: '0 0 3px 3px',
             cursor: 'pointer',
             color: 'inherit',
             transition: 'background 100ms',

@@ -560,7 +560,7 @@ export function TestsCard({
               style={{
                 margin: 0,
                 padding: '6px 8px',
-                borderRadius: 4,
+                borderRadius: 3,
                 border: `1px solid ${rowBorder}`,
                 whiteSpace: 'pre-wrap',
                 wordBreak: 'break-word',
@@ -949,7 +949,7 @@ function TestsCardRow({
           style={{
             margin: '4px 0 0',
             padding: '6px 8px',
-            borderRadius: 4,
+            borderRadius: 3,
             border: `1px solid ${rowBorder}`,
             whiteSpace: 'pre-wrap',
             wordBreak: 'break-word',

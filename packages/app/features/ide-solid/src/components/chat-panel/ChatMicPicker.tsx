@@ -323,7 +323,7 @@ export function ChatMicPicker(props: ChatMicPickerProps): JSX.Element {
             left: '0px',
             right: '0px',
             'margin-bottom': '0px',
-            'border-radius': '6px 6px 0 0',
+            'border-radius': '3px 3px 0 0',
             'z-index': 100,
             'box-shadow': '0 -4px 16px rgba(0,0,0,0.25)',
             display: 'flex',

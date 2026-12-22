@@ -89,6 +89,7 @@ export function PlanCard({
             data-mol-id="task-list-open-plan"
             className={cm.cn(
               cm.button({ variant: 'ghost', color: 'primary', size: 'xs' }),
+              cm.textSize('sm'),
               cm.touchTargetCompact,
             )}
             onClick={() => onOpenPlan()}

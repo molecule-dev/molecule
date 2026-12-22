@@ -219,7 +219,7 @@
   const containerStyle = $derived(
     embedded
       ? 'padding: 10px 12px'
-      : `padding: ${card.padding}; border-radius: 8px; margin-bottom: 16px; border: ${card.border}; background: ${card.background}`,
+      : `padding: ${card.padding}; border-radius: ${card.borderRadius}px; margin-bottom: 16px; border: ${card.border}; background: ${card.background}`,
   )
   const disabledReason = $derived(
     !canRun
@@ -617,7 +617,7 @@
               <pre
                 data-mol-id={`tests-card-failure-${item.id}`}
                 class={cm.textSize('xs')}
-                style={`margin: 4px 0px 0px; padding: 6px 8px; border-radius: 4px; border: 1px solid ${rowBorder}; white-space: pre-wrap; word-break: break-word; max-height: 200px; overflow: auto; font-family: var(--mol-font-mono, monospace)`}>{result.output}</pre>
+                style={`margin: 4px 0px 0px; padding: 6px 8px; border-radius: 3px; border: 1px solid ${rowBorder}; white-space: pre-wrap; word-break: break-word; max-height: 200px; overflow: auto; font-family: var(--mol-font-mono, monospace)`}>{result.output}</pre>
             {/if}
           </div>
         {/each}
@@ -644,7 +644,7 @@
           bind:this={outputEl}
           data-mol-id="tests-card-output"
           class={cm.textSize('xs')}
-          style={`margin: 0px; padding: 6px 8px; border-radius: 4px; border: 1px solid ${rowBorder}; white-space: pre-wrap; word-break: break-word; max-height: 200px; overflow: auto; font-family: var(--mol-font-mono, monospace)`}>{run.output.join(
+          style={`margin: 0px; padding: 6px 8px; border-radius: 3px; border: 1px solid ${rowBorder}; white-space: pre-wrap; word-break: break-word; max-height: 200px; overflow: auto; font-family: var(--mol-font-mono, monospace)`}>{run.output.join(
             '\n',
           )}</pre>
       {/if}

@@ -93,34 +93,61 @@ export function ShareModal(props: ShareModalProps): JSX.Element {
     <Modal
       open
       onClose={props.onClose}
+      size="lg"
       title={t('ide.chat.share.heading', undefined, { defaultValue: 'Share project' })}
-      showCloseButton={false}
       initialFocus={doneTarget}
       className={cm.cn(cm.textSize('sm'), props.className)}
       data-mol-id="share-modal"
     >
       {props.showLinks !== false && (
-        <>
-          <div class={cm.textMuted} style={{ 'margin-bottom': '12px', 'line-height': '1.4' }}>
-            {offeredRoles().length > 1
-              ? t('ide.chat.share.subheading', undefined, {
-                  defaultValue:
-                    'Create a public link. Anyone with the link gets the role you choose — a viewer link is read-only.',
-                })
-              : shareSubheading(t, offeredRoles()[0]!)}
+        <section
+          style={{
+            border: '1px solid var(--color-border)',
+            'border-radius': '3px',
+            overflow: 'hidden',
+            background: 'var(--mol-section-bg, transparent)',
+          }}
+        >
+          <div
+            style={{
+              padding: '8px 14px',
+              background: 'var(--mol-section-header-bg, var(--color-surface))',
+              'border-bottom': '1px solid var(--color-border)',
+              'font-weight': '600',
+              'font-size': '14px',
+            }}
+          >
+            {t('ide.chat.share.linkLabel', undefined, { defaultValue: 'Public link' })}
           </div>
+          <div
+            style={{
+              padding: '12px 14px',
+              display: 'flex',
+              'flex-direction': 'column',
+              gap: '10px',
+            }}
+          >
+            <div class={cm.textMuted} style={{ 'line-height': '1.45' }}>
+              {offeredRoles().length > 1
+                ? t('ide.chat.share.subheading', undefined, {
+                    defaultValue:
+                      'Create a public link. Anyone with the link gets the role you choose — a viewer link is read-only.',
+                  })
+                : shareSubheading(t, offeredRoles()[0]!)}
+            </div>
 
-          <ShareLinkManager
-            projectId={props.projectId}
-            roles={offeredRoles()}
-            initialRole={props.initialRole}
-            canManage={props.canManage}
-            canCreate={canCreate()}
-            canRevoke={canRevoke()}
-            onCreated={props.onCreated}
-            refreshSignal={props.refreshSignal}
-          />
-        </>
+            <ShareLinkManager
+              projectId={props.projectId}
+              roles={offeredRoles()}
+              initialRole={props.initialRole}
+              canManage={props.canManage}
+              canCreate={canCreate()}
+              canRevoke={canRevoke()}
+              onCreated={props.onCreated}
+              refreshSignal={props.refreshSignal}
+            />
+          </div>
+        </section>
       )}
 
       {props.children}
@@ -131,6 +158,8 @@ export function ShareModal(props: ShareModalProps): JSX.Element {
           'justify-content': 'flex-end',
           gap: '8px',
           'margin-top': '16px',
+          'padding-top': '12px',
+          'border-top': '1px solid var(--color-border)',
         }}
       >
         <button

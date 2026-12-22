@@ -70,7 +70,7 @@ function tileStyle(size: number): Record<string, string | number> {
   return {
     width: `${size}px`,
     height: `${size}px`,
-    borderRadius: '6px',
+    borderRadius: '3px',
     background:
       'color-mix(in srgb, var(--mol-color-primary, #6366f1) 18%, var(--mol-color-surface, #f4f4f4))',
   }
@@ -211,7 +211,7 @@ export const UserAvatar = defineComponent({
             padding: '0px',
             margin: '0px',
             background: 'transparent',
-            borderRadius: '6px',
+            borderRadius: '3px',
             display: 'inline-flex',
             flexShrink: '0',
             cursor: 'pointer',

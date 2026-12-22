@@ -87,7 +87,7 @@ export function renderChatInputContainer(ctx: ChatCtx): VNodeChild {
         // the panel's bottom edge. Discovery rounds ALL FOUR corners (the centered
         // card is rounded on every side). The composer's gradient-ring `::before`
         // follows this via `border-radius: inherit`.
-        borderRadius: props.discovery ? '8px' : '8px 8px 0 0',
+        borderRadius: props.discovery ? '3px' : '3px 3px 0 0',
         padding: '8px 10px',
         cursor: 'text',
         // With the work tray open above, the composer is drawn OVER the tray's

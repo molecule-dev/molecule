@@ -149,7 +149,7 @@
       // hit box (the floor for these dense inline rows).
       `width: ${$isCoarse ? 32 : 20}px`,
       `height: ${$isCoarse ? 32 : 20}px`,
-      'border-radius: 4px',
+      'border-radius: 3px',
       'flex-shrink: 0',
       `cursor: ${reverting ? 'wait' : 'pointer'}`,
       'transition: opacity 100ms, background 100ms',
@@ -159,7 +159,7 @@
 
   /** The expanded file list's panel. */
   const fileListStyle =
-    'margin-left: 14px; margin-top: 4px; margin-bottom: 4px; border-radius: 4px; overflow-x: auto; padding: 6px 10px'
+    'margin-left: 14px; margin-top: 4px; margin-bottom: 4px; border-radius: 3px; overflow-x: auto; padding: 6px 10px'
 
   /** The file list's monospace body. */
   const fileListBodyStyle = `font-family: ${MONO_FONT}; font-size: 11px; line-height: 1.6`

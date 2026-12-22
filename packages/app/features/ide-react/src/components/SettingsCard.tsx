@@ -134,7 +134,7 @@ export function SettingsCard({
                   style={{
                     fontSize: 11,
                     padding: '0 6px',
-                    borderRadius: 4,
+                    borderRadius: 3,
                     background: isLight ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.08)',
                   }}
                 >

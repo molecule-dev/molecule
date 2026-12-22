@@ -207,7 +207,7 @@ describe('the composer unit', () => {
     expect(box.getAttribute('role')).toBe('presentation')
     expect(box.hasAttribute('hidden')).toBe(false)
     expect(box.hasAttribute('data-mol-viewer')).toBe(false)
-    expect(box.style.borderRadius).toBe(asDom('border-radius', '8px 8px 0 0'))
+    expect(box.style.borderRadius).toBe(asDom('border-radius', '3px 3px 0 0'))
     expect(box.style.padding).toBe('8px 10px')
     expect(box.style.cursor).toBe('text')
     expect(box.style.position).toBe('')
@@ -302,6 +302,6 @@ describe('the composer unit', () => {
   it('rounds all four corners during discovery', () => {
     mountPanel({ hideConversationMenu: true })
 
-    expect(composer().style.borderRadius).toBe('8px')
+    expect(composer().style.borderRadius).toBe('3px')
   })
 })

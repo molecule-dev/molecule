@@ -56,7 +56,7 @@ export function ChatAttachmentChips(props: ChatAttachmentChipsProps): JSX.Elemen
                   display: 'inline-flex',
                   'align-items': 'center',
                   gap: '4px',
-                  'border-radius': '4px',
+                  'border-radius': '3px',
                   padding: '2px 6px',
                 })}
               >

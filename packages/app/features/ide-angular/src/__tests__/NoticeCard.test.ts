@@ -260,13 +260,13 @@ describe('NoticeCard', () => {
     expect(container.querySelectorAll('[data-mol-id="chat-notice-card"]')).toHaveLength(1)
 
     expect(root.getAttribute('data-tone')).toBe('gold')
-    expect(root.className).toBe(getClassMap().textSize('xs'))
+    expect(root.className).toBe(getClassMap().textSize('sm'))
     expect(styleOf(root, 'display')).toBe('flex')
     expect(styleOf(root, 'align-items')).toBe('flex-start')
     expect(styleOf(root, 'gap')).toBe(css('gap', '10px'))
     expect(styleOf(root, 'margin-bottom')).toBe(css('margin-bottom', `${TIMELINE_ITEM_GAP}px`))
     expect(styleOf(root, 'padding')).toBe(css('padding', '10px 12px'))
-    expect(styleOf(root, 'border-radius')).toBe(css('border-radius', '8px'))
+    expect(styleOf(root, 'border-radius')).toBe(css('border-radius', '3px'))
     expect(styleOf(root, 'line-height')).toBe('1.5')
     expect(styleOf(root, 'border')).toBe(
       css('border', `1px solid color-mix(in srgb, ${accent} 40%, transparent)`),
@@ -428,7 +428,7 @@ describe('NoticeCard', () => {
     expect(styleOf(code, 'font-family')).toBe(css('font-family', CHAT_CARD_CODE_STYLE.fontFamily))
     expect(styleOf(code, 'font-size')).toBe(css('font-size', CHAT_CARD_CODE_STYLE.fontSize))
     expect(styleOf(code, 'padding')).toBe(css('padding', CHAT_CARD_CODE_STYLE.padding))
-    expect(styleOf(code, 'border-radius')).toBe(css('border-radius', '4px'))
+    expect(styleOf(code, 'border-radius')).toBe(css('border-radius', '3px'))
     expect(styleOf(code, 'background')).toBe(css('background', CHAT_CARD_CODE_STYLE.background))
     expect(styleOf(code, 'border')).toBe(css('border', CHAT_CARD_CODE_STYLE.border))
     expect(styleOf(code, 'white-space')).toBe('nowrap')

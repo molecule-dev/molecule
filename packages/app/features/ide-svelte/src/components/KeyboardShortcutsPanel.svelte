@@ -50,7 +50,7 @@
    * @returns The style attribute text.
    */
   function badgeStyle(light: boolean): string {
-    return `display: inline-block; padding: 2px 6px; font-size: 11px; font-family: var(--mol-font-sans, system-ui, sans-serif); line-height: 16px; border-radius: 4px; border: 1px solid ${
+    return `display: inline-block; padding: 2px 6px; font-size: 11px; font-family: var(--mol-font-sans, system-ui, sans-serif); line-height: 16px; border-radius: 3px; border: 1px solid ${
       light ? 'rgba(0,0,0,0.15)' : 'rgba(255,255,255,0.15)'
     }; background: ${light ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.08)'}; color: var(--mol-color-text, currentColor); min-width: 20px; text-align: center`
   }
@@ -167,7 +167,7 @@
       aria-label={t('ide.shortcuts.close', undefined, { defaultValue: 'Close' })}
       title={t('ide.shortcuts.close', undefined, { defaultValue: 'Close' })}
       class={cm.cn(cm.touchTarget, cm.shrink0)}
-      style="display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 4px; border: medium; background: transparent; color: inherit; cursor: pointer; opacity: 0.6; transition: opacity 100ms, background 100ms"
+      style="display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 3px; border: medium; background: transparent; color: inherit; cursor: pointer; opacity: 0.6; transition: opacity 100ms, background 100ms"
       onmouseenter={(e) => {
         e.currentTarget.style.opacity = '1'
         e.currentTarget.style.background = 'rgba(128,128,128,0.2)'

@@ -152,7 +152,7 @@ export const AutoCommitBadge = defineComponent({
           },
         },
         [
-          h('span', { class: cm.textSize('xs'), style: { whiteSpace: 'nowrap' } }, [
+          h('span', { class: cm.textSize('sm'), style: { whiteSpace: 'nowrap' } }, [
             showCountdown ? countdownLabel : commitLabel,
           ]),
         ],

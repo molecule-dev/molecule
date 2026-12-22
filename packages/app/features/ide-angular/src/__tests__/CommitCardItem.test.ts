@@ -407,7 +407,7 @@ describe('CommitCardItem', () => {
     expect(styleOf(detail, 'margin-left')).toBe(css('margin-left', '14px'))
     expect(styleOf(detail, 'margin-top')).toBe(css('margin-top', '4px'))
     expect(styleOf(detail, 'margin-bottom')).toBe(css('margin-bottom', '4px'))
-    expect(styleOf(detail, 'border-radius')).toBe(css('border-radius', '4px'))
+    expect(styleOf(detail, 'border-radius')).toBe(css('border-radius', '3px'))
     expect(styleOf(detail, 'overflow-x')).toBe('auto')
     expect(styleOf(detail, 'padding')).toBe(css('padding', '6px 10px'))
 

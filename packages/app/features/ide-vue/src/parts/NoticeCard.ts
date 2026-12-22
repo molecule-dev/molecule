@@ -261,7 +261,7 @@ export const NoticeCard = defineComponent({
         {
           'data-mol-id': 'chat-notice-card',
           'data-tone': props.tone,
-          class: cm.textSize('xs'),
+          class: cm.textSize('sm'),
           style: cardStyle,
         },
         [

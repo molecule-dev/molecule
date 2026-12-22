@@ -50,7 +50,7 @@ export function ChatDragOverlay(props: ChatDragOverlayProps): JSX.Element {
           'justify-content': 'center',
           background: 'rgba(64,112,224,0.2)',
           border: '2px dashed rgba(64,112,224,0.5)',
-          'border-radius': '6px',
+          'border-radius': '3px',
           'pointer-events': 'none',
         })}
       >
@@ -58,7 +58,7 @@ export function ChatDragOverlay(props: ChatDragOverlayProps): JSX.Element {
           class={cm.textSize('sm')}
           style={styleOf({
             padding: '12px 24px',
-            'border-radius': '8px',
+            'border-radius': '3px',
             'font-weight': 600,
             background:
               ctx.env.themeMode() === 'dark' ? 'rgba(255,255,255,0.9)' : 'rgba(0,0,0,0.75)',

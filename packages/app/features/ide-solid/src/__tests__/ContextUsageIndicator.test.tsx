@@ -329,6 +329,19 @@ describe('context usage details', () => {
     expect(dialog()).toBeTruthy()
   })
 
+  it('opens the details modal when clicking the hover tooltip card itself', async () => {
+    await mount()
+    hover(button())
+    await flush()
+    const tip = tooltip() as HTMLElement
+    const card = tip.querySelector<HTMLElement>('[data-mol-id="chat-context-tooltip-card"]')!
+    expect(card).toBeTruthy()
+    expect(card.style.cursor).toBe('pointer')
+    card.click()
+    await flush()
+    expect(dialog()).toBeTruthy()
+  })
+
   it('does not reveal the percentage or fetch on mouse-driven focus restoration', async () => {
     await mount({ projectId: 'p' })
     const trigger = button()

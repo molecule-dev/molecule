@@ -69,10 +69,10 @@ export function WorkCard(props: WorkCardProps): JSX.Element {
     'flex-shrink': '0',
     position: 'relative',
     'box-sizing': 'border-box',
-    // Tucked 8px under the composer, which is drawn on top of it.
-    'margin-bottom': '-8px',
-    'padding-bottom': '8px',
-    'border-radius': '8px 8px 0 0',
+    // Tucked 3px under the composer, which is drawn on top of it (matching 3px top radius).
+    'margin-bottom': '-3px',
+    'padding-bottom': '3px',
+    'border-radius': '3px 3px 0 0',
     border: `1px solid ${mode() === 'light' ? '#d0d7de' : '#3d444d'}`,
     'border-bottom': 'none',
     background: mode() === 'light' ? '#f6f8fa' : 'rgba(255,255,255,0.04)',
@@ -86,7 +86,7 @@ export function WorkCard(props: WorkCardProps): JSX.Element {
             'flex-wrap': 'wrap',
             'align-items': 'center',
             gap: '6px',
-            padding: '6px 10px',
+            padding: '6px',
           }}
         >
           {props.children}

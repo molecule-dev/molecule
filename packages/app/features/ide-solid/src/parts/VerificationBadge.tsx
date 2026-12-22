@@ -156,7 +156,7 @@ export function VerificationBadge(props: VerificationBadgeProps): JSX.Element {
   /** The failure card's chrome — size, severity-tinted border and fill. */
   const cardStyle = (): Record<string, string> => ({
     margin: '4px 0',
-    'border-radius': '6px',
+    'border-radius': '3px',
     border: `1px solid ${borderColor()}`,
     background: bgColor(),
     overflow: 'hidden',

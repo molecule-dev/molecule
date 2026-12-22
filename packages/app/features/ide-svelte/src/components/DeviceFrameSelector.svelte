@@ -276,7 +276,7 @@
       tabindex="-1"
       onkeydown={onMenuKeyDown}
       class={cm.cn(cm.surface, cm.borderAll, cm.shadowLifted, cm.textSize('xs'))}
-      style="position: absolute; top: 100%; right: 0px; margin-top: 4px; min-width: 168px; padding: 4px; border-radius: 8px; display: flex; flex-direction: column; gap: 2px; z-index: 30"
+      style="position: absolute; top: 100%; right: 0px; margin-top: 4px; min-width: 168px; padding: 4px; border-radius: 3px; display: flex; flex-direction: column; gap: 2px; z-index: 30"
     >
       {#each DEVICE_FRAMES as frame, index (frame)}
         {@const isCurrent = frame === current}
@@ -297,7 +297,7 @@
           style:padding="6px 8px"
           style:text-align="left"
           style:border="none"
-          style:border-radius="6px"
+          style:border-radius="3px"
           style:color="inherit"
           style:cursor="pointer"
           style:font="inherit"
@@ -342,7 +342,7 @@
           style:padding="6px 8px"
           style:text-align="left"
           style:border="none"
-          style:border-radius="6px"
+          style:border-radius="3px"
           style:color="inherit"
           style:cursor="pointer"
           style:font="inherit"

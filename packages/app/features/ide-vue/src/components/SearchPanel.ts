@@ -280,7 +280,7 @@ const FileResultGroup = defineComponent({
                     style: {
                       fontSize: '10px',
                       padding: '1px 5px',
-                      borderRadius: '8px',
+                      borderRadius: '3px',
                       background: props.isLight ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.1)',
                       flexShrink: '0',
                     },

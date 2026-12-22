@@ -30,7 +30,7 @@ const ROOT_STYLE = styleText({
   justifyContent: 'center',
   background: 'rgba(64,112,224,0.2)',
   border: '2px dashed rgba(64,112,224,0.5)',
-  borderRadius: '6px',
+  borderRadius: '3px',
   pointerEvents: 'none',
 })
 
@@ -85,7 +85,7 @@ export class ChatDragOverlay {
     const dark = this.state.env.themeMode() === 'dark'
     return styleText({
       padding: '12px 24px',
-      borderRadius: '8px',
+      borderRadius: '3px',
       fontWeight: 600,
       background: dark ? 'rgba(255,255,255,0.9)' : 'rgba(0,0,0,0.75)',
       color: dark ? '#1a1a1a' : '#fff',

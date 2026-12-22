@@ -300,7 +300,7 @@ export const CommitCardItem = defineComponent({
                 'align-self': 'flex-start',
                 width: isCoarse.value ? '32px' : '20px',
                 height: isCoarse.value ? '32px' : '20px',
-                'border-radius': '4px',
+                'border-radius': '3px',
                 'flex-shrink': '0',
                 cursor: reverting.value ? 'wait' : 'pointer',
                 opacity: reverting.value
@@ -344,7 +344,7 @@ export const CommitCardItem = defineComponent({
                   'margin-left': '14px',
                   'margin-top': '4px',
                   'margin-bottom': '4px',
-                  'border-radius': '4px',
+                  'border-radius': '3px',
                   'overflow-x': 'auto',
                   padding: '6px 10px',
                 },

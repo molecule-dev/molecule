@@ -57,7 +57,7 @@ import { isAllowedLinkHref } from './markdown-content.component.js'
     // Shared card chrome: subtle primary tint + a uniform 1px border on all
     // sides, plus the chat timeline's bottom-margin rhythm.
     '[style.padding]': 'chrome().padding',
-    '[style.border-radius]': '"8px"',
+    '[style.border-radius]': 'borderRadiusText()',
     '[style.border]': 'chrome().border',
     '[style.background]': 'chrome().background',
     '[style.margin-bottom]': '"16px"',
@@ -156,6 +156,14 @@ export class HelpCard {
    */
   protected chrome(): ReturnType<typeof chatCardStyle> {
     return chatCardStyle()
+  }
+
+  /**
+   * The card's corner radius, as React's numeric value wrote it.
+   * @returns The radius in pixels.
+   */
+  protected borderRadiusText(): string {
+    return `${this.chrome().borderRadius}px`
   }
 
   /**

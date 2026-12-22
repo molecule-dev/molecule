@@ -85,7 +85,7 @@ export function RelevantSkillSuggestion({
         gap: 8,
         margin: '6px 10px 0',
         padding: '5px 8px',
-        borderRadius: 6,
+        borderRadius: 3,
         // Tint follows the active theme's primary color (light/dark + per-app brand)
         // via color-mix on the theme token — never a hardcoded color; the hex is only
         // the CSS-var fallback (the established TipCard convention).
@@ -184,7 +184,7 @@ export function RelevantSkillSuggestion({
           justifyContent: 'center',
           width: 18,
           height: 18,
-          borderRadius: 4,
+          borderRadius: 3,
           border: 'none',
           background: 'transparent',
           color: 'inherit',

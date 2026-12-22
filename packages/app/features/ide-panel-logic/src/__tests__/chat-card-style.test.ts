@@ -23,7 +23,7 @@ describe('chat card style', () => {
   it('is one padding, one radius and a 1px frame on all sides', () => {
     expect(chatCardStyle('var(--accent)')).toEqual({
       padding: '10px 12px',
-      borderRadius: 8,
+      borderRadius: 3,
       border: '1px solid color-mix(in srgb, var(--accent) 40%, transparent)',
       background: 'color-mix(in srgb, var(--accent) 10%, transparent)',
     })

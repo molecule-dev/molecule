@@ -132,7 +132,7 @@ function SpawnAgentCard({
       style={{
         marginBottom: '8px',
         marginTop: '8px',
-        borderRadius: '8px',
+        borderRadius: '3px',
         border: `1px solid ${borderClr}`,
         background: isLight ? '#f6f8fa' : 'rgba(255,255,255,0.04)',
         overflow: 'hidden',
@@ -395,7 +395,7 @@ function AskUserCard({
       style={{
         marginBottom: '8px',
         marginTop: '8px',
-        borderRadius: '8px',
+        borderRadius: '3px',
         border: `1px solid ${borderClr}`,
         background: isLight ? '#f6f8fa' : 'rgba(255,255,255,0.04)',
         overflow: 'hidden',
@@ -685,7 +685,7 @@ function AskUserCard({
                           justifyContent: 'center',
                           width: 22,
                           height: 22,
-                          borderRadius: multi ? '6px' : '5px',
+                          borderRadius: '3px',
                           border: `1px solid ${isSelected ? (isLight ? '#93c5fd' : '#3b82f6') : borderClr}`,
                           background: isSelected
                             ? isLight
@@ -2083,7 +2083,7 @@ export const ToolCallCard = memo(function ToolCallCard({
                     border: 'none',
                     background: 'transparent',
                     color: 'inherit',
-                    borderRadius: 4,
+                    borderRadius: 3,
                     flexShrink: 0,
                     // Nudge up 1px: the 13px glyph sat slightly below the text's
                     // optical center of the compact 20px box (moot at 32px).
@@ -2243,7 +2243,7 @@ export const ToolCallCard = memo(function ToolCallCard({
             marginLeft: '14px',
             marginTop: '4px',
             marginBottom: '4px',
-            borderRadius: '4px',
+            borderRadius: '3px',
             overflowX: 'auto',
           }}
         >

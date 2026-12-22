@@ -55,7 +55,7 @@
    * the TipCard dismiss it stacks with.
    */
   const DISMISS_STYLE =
-    'display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 4px; border: none; color: inherit; cursor: pointer; opacity: 0.6; transition: opacity 100ms, background 100ms; background: transparent'
+    'display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 3px; border: none; color: inherit; cursor: pointer; opacity: 0.6; transition: opacity 100ms, background 100ms; background: transparent'
 
   /**
    * Brightens the dismiss mark while the pointer is over it (React's
@@ -107,7 +107,7 @@
 <div
   data-mol-id="relevant-skill-suggestion"
   class={cm.cn(cm.textSize('xs'))}
-  style="display: flex; align-items: center; gap: 8px; margin: 6px 10px 0px; padding: 5px 8px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--mol-color-primary, #6366f1) 26%, transparent); background: color-mix(in srgb, var(--mol-color-primary, #6366f1) 7%, transparent)"
+  style="display: flex; align-items: center; gap: 8px; margin: 6px 10px 0px; padding: 5px 8px; border-radius: 3px; border: 1px solid color-mix(in srgb, var(--mol-color-primary, #6366f1) 26%, transparent); background: color-mix(in srgb, var(--mol-color-primary, #6366f1) 7%, transparent)"
 >
   <Tooltip content={tooltip} placement="top">
     <Icon

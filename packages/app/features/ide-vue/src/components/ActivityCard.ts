@@ -43,8 +43,8 @@ import { Icon } from './Icon.js'
  * @returns The card container's inline style object.
  */
 function cardStyle(): Record<string, string> {
-  const { padding, border, background } = chatCardStyle()
-  return { padding, borderRadius: '8px', border, background }
+  const { padding, borderRadius, border, background } = chatCardStyle()
+  return { padding, borderRadius: `${borderRadius}px`, border, background }
 }
 
 /** Props for {@link ActivityCard} — the React prop names, React's own contract. */

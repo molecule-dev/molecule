@@ -50,7 +50,7 @@ const CHIP_STYLE = styleText({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '4px',
-  borderRadius: '4px',
+  borderRadius: '3px',
   padding: '2px 6px',
 })
 

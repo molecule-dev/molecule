@@ -114,7 +114,7 @@ export class ChatModelPicker {
       left: 0,
       right: 0,
       marginBottom: 0,
-      borderRadius: '10px 10px 0 0',
+      borderRadius: '3px 3px 0 0',
       zIndex: 100,
       boxShadow: '0 -8px 24px rgba(0,0,0,0.28)',
       display: 'flex',

@@ -578,8 +578,8 @@ export class SkillsCard implements OnChanges, OnInit {
  * @returns The card container's style bag.
  */
 function chatCardStyleAngular(): Record<string, string | number> {
-  const { padding, border, background } = chatCardStyle()
-  return { padding, borderRadius: 8, border, background }
+  const { padding, borderRadius, border, background } = chatCardStyle()
+  return { padding, borderRadius, border, background }
 }
 
 /** The static style texts. */

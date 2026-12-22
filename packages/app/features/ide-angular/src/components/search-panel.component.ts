@@ -615,7 +615,7 @@ export class SearchPanel implements OnInit, OnChanges, OnDestroy {
     return styleText({
       fontSize: 10,
       padding: '1px 5px',
-      borderRadius: 8,
+      borderRadius: 3,
       background: this.isLight() ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.1)',
       flexShrink: 0,
     })

@@ -64,7 +64,7 @@ const STYLES = {
     background: 'transparent',
     // React writes `none`; the CSSOM records it as `medium`.
     border: 'medium',
-    borderRadius: '0 0 4px 4px',
+    borderRadius: '0 0 3px 3px',
     cursor: 'pointer',
     color: 'inherit',
     transition: 'background 100ms',

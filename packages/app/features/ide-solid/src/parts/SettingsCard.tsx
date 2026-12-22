@@ -168,7 +168,7 @@ export function SettingsCard(props: SettingsCardProps): JSX.Element {
                     style={{
                       'font-size': '11px',
                       padding: '0px 6px',
-                      'border-radius': '4px',
+                      'border-radius': '3px',
                       background: valueBg(),
                     }}
                   >

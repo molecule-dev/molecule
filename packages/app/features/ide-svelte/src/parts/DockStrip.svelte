@@ -153,6 +153,7 @@
     cm.touchTargetCompact,
   )
   const labelClasses = cm.cn(cm.textMuted, cm.textSize('xs'))
+  const trayLabelClasses = cm.cn(cm.textMuted, cm.textSize('sm'))
 
   // The tray's open section, read from the tray's $state object so a change
   // re-renders this strip.
@@ -270,7 +271,7 @@
           </svg>
         {:else}
           <span
-            class={labelClasses}
+            class={trayLabelClasses}
             style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis"
           >
             {#if given(chipLabel)}
@@ -306,7 +307,7 @@
     <BodyPortal target={tray.detailEl}
       ><PresentWhileContent
         data-mol-id={`${molId}-detail`}
-        style="border-top: 1px solid rgba(128,128,128,0.18); padding: 6px 10px 10px"
+        style="border-top: 1px solid rgba(128,128,128,0.18); padding: 6px"
       >
         {#if given(detailActions)}
           <PresentWhileContent

@@ -99,7 +99,7 @@ export function chatCardStyle(
 ): ChatCardStyle {
   return {
     padding: '10px 12px',
-    borderRadius: 8,
+    borderRadius: 3,
     border: `1px solid ${chatCardBorder(accent, borderPct)}`,
     background: chatCardBg(accent),
   }

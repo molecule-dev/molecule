@@ -152,12 +152,12 @@ export class NoticeCard {
   })
 
   /**
-   * The host's class list (the shared xs text size).
+   * The host's class list (the shared sm text size).
    *
    * @returns The class string.
    */
   protected rootClass(): string {
-    return this.cm.textSize('xs')
+    return this.cm.textSize('sm')
   }
 
   /**

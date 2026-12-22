@@ -300,7 +300,7 @@ function renderTimelineErrorBanner(ctx: ChatCtx): VNodeChild {
           gap: '8px',
           marginBottom: '8px',
           ...chatCardStyle(accent),
-          borderRadius: '8px',
+          borderRadius: `${chatCardStyle(accent).borderRadius}px`,
           lineHeight: '1.5',
         },
       },
@@ -331,7 +331,7 @@ function renderTimelineErrorBanner(ctx: ChatCtx): VNodeChild {
         cm.bgErrorSubtle,
         cm.textError,
       ),
-      style: { borderRadius: '6px' },
+      style: { borderRadius: '3px' },
     },
     error,
   )

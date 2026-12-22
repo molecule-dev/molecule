@@ -844,7 +844,7 @@ function SubagentCard(props: { card: ToolCallCardProps; t: Translate }): JSX.Ele
       style={styleOf({
         'margin-bottom': '8px',
         'margin-top': '8px',
-        'border-radius': '8px',
+        'border-radius': '3px',
         border: `1px solid ${borderClr()}`,
         background: isLight() ? '#f6f8fa' : 'rgba(255,255,255,0.04)',
         overflow: 'hidden',
@@ -1258,7 +1258,7 @@ function AskUserCard(props: { card: ToolCallCardProps; t: Translate }): JSX.Elem
         style={styleOf({
           'margin-bottom': '8px',
           'margin-top': '8px',
-          'border-radius': '8px',
+          'border-radius': '3px',
           border: `1px solid ${borderClr()}`,
           background: isLight() ? '#f6f8fa' : 'rgba(255,255,255,0.04)',
           overflow: 'hidden',
@@ -1547,7 +1547,7 @@ function AskUserCard(props: { card: ToolCallCardProps; t: Translate }): JSX.Elem
                             'justify-content': 'center',
                             width: '22px',
                             height: '22px',
-                            'border-radius': multi() ? '6px' : '5px',
+                            'border-radius': '3px',
                             border: `1px solid ${
                               isSelected() ? (isLight() ? '#93c5fd' : '#3b82f6') : borderClr()
                             }`,
@@ -2171,7 +2171,7 @@ function ToolCallRow(props: { card: ToolCallCardProps; t: Translate }): JSX.Elem
                     border: 'none',
                     background: 'transparent',
                     color: 'inherit',
-                    'border-radius': '4px',
+                    'border-radius': '3px',
                     'flex-shrink': '0',
                     // Nudge up 1px: the 13px glyph sat slightly below the text's
                     // optical center of the compact 20px box (moot at 32px).
@@ -2334,7 +2334,7 @@ function ToolCallRow(props: { card: ToolCallCardProps; t: Translate }): JSX.Elem
             'margin-left': '14px',
             'margin-top': '4px',
             'margin-bottom': '4px',
-            'border-radius': '4px',
+            'border-radius': '3px',
             'overflow-x': 'auto',
           })}
         >

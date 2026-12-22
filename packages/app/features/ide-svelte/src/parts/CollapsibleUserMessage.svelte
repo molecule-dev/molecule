@@ -69,7 +69,7 @@
       onmouseleave={(event) => {
         event.currentTarget.style.background = 'transparent'
       }}
-      style="display: flex; align-items: center; justify-content: center; width: 100%; padding: 2px 0; margin: 2px 0 0; background: transparent; border: none; border-radius: 0 0 4px 4px; cursor: pointer; color: inherit; transition: background 100ms"
+      style="display: flex; align-items: center; justify-content: center; width: 100%; padding: 2px 0; margin: 2px 0 0; background: transparent; border: none; border-radius: 0 0 3px 3px; cursor: pointer; color: inherit; transition: background 100ms"
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"

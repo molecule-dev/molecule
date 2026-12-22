@@ -329,6 +329,7 @@ export const DockStrip = defineComponent({
       cm.cn(cm.button({ variant: 'ghost', color: 'secondary', size: 'xs' }), cm.touchTargetCompact),
     )
     const labelClasses = computed(() => cm.cn(cm.textMuted, cm.textSize('xs')))
+    const chipLabelClasses = computed(() => cm.cn(cm.textMuted, cm.textSize('sm')))
 
     // Names the overlay disclosure button through `aria-labelledby`; taken once, as React's
     // `useId()` is stable across renders.
@@ -495,7 +496,7 @@ export const DockStrip = defineComponent({
                             h(
                               'span',
                               {
-                                class: labelClasses.value,
+                                class: chipLabelClasses.value,
                                 style: {
                                   whiteSpace: 'nowrap',
                                   overflow: 'hidden',
@@ -545,7 +546,7 @@ export const DockStrip = defineComponent({
                     'data-mol-id': `${props.molId}-detail`,
                     style: {
                       borderTop: '1px solid rgba(128,128,128,0.18)',
-                      padding: '6px 10px 10px',
+                      padding: '6px',
                     },
                   },
                   [

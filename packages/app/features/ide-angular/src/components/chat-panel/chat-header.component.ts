@@ -284,7 +284,7 @@ export class ChatHeader implements OnChanges, AfterViewInit {
       maxHeight: this.isNarrow() ? 'min(50dvh, 420px)' : '280px',
       overflowY: 'auto',
       scrollbarWidth: 'thin',
-      borderRadius: '0 0 6px 6px',
+      borderRadius: '0 0 3px 3px',
       boxShadow: '0 6px 20px rgba(0,0,0,0.3)',
     })
   }
@@ -496,7 +496,7 @@ const STYLES = {
     padding: '6px 6px 6px 0',
     textAlign: 'left',
     overflow: 'hidden',
-    borderRadius: '4px',
+    borderRadius: '3px',
   }),
   /** The trigger label's truncation. */
   label: styleText({

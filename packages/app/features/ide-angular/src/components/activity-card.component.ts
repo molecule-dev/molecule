@@ -78,7 +78,7 @@ export interface ActivityCardProps {
     '[style.gap]': '"8px"',
     '[style.margin-bottom]': '"16px"',
     '[style.padding]': 'chrome().padding',
-    '[style.border-radius]': '"8px"',
+    '[style.border-radius]': 'borderRadiusText()',
     '[style.border]': 'chrome().border',
     '[style.background]': 'chrome().background',
     '[style.min-height]': 'touchTarget()',
@@ -173,8 +173,16 @@ export class ActivityCard {
    * object; the per-property bindings carry each value).
    * @returns The chrome's style values.
    */
-  protected chrome(): { padding: string; border: string; background: string } {
+  protected chrome(): ReturnType<typeof chatCardStyle> {
     return chatCardStyle()
+  }
+
+  /**
+   * The card's corner radius, as React's numeric value wrote it.
+   * @returns The radius in pixels.
+   */
+  protected borderRadiusText(): string {
+    return `${this.chrome().borderRadius}px`
   }
 
   /**

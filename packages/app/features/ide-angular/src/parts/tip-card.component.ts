@@ -51,7 +51,7 @@ const CODE_STYLE = styleText({
   fontFamily: 'var(--mol-font-mono, monospace)',
   fontSize: '0.92em',
   padding: '1px 5px',
-  borderRadius: 4,
+  borderRadius: 3,
   // The rgba values spell their spaces: this text lands as a `style`
   // ATTRIBUTE, and the attribute parse keeps the literal text where React's
   // property-by-property writes come out normalized with them.
@@ -82,7 +82,7 @@ const CODE_STYLE = styleText({
     // sides. One source of truth with the other chat info cards
     // (chat-card-style).
     '[style.padding]': 'chrome().padding',
-    '[style.border-radius]': '"8px"',
+    '[style.border-radius]': 'borderRadiusText()',
     '[style.border]': 'chrome().border',
     '[style.background]': 'chrome().background',
     '[style.line-height]': '"1.5"',
@@ -90,7 +90,7 @@ const CODE_STYLE = styleText({
   // prettier-ignore
   template: `<svg mol-icon [name]="iconName()" [size]="iconSize" aria-hidden="true" [style.flex-shrink]="'0'" [style.margin-top]="'1px'" [style.color]="iconColor()"></svg>
     <span [style.flex]="'1'">@for (part of parts(); track $index) {@if (isToken(part)) {<code [attr.style]="codeStyle">{{ part }}</code>} @else {<span>{{ part }}</span>}}</span>
-    <button type="button" data-mol-id="chat-tip-dismiss" (click)="fireDismiss($event)" (mouseenter)="onMouseEnter($event)" (mouseleave)="onMouseLeave($event)" [class]="dismissClass()" [attr.aria-label]="dismissLabel()" [attr.title]="dismissLabel()" [style.display]="'inline-flex'" [style.align-items]="'center'" [style.justify-content]="'center'" [style.width]="'18px'" [style.height]="'18px'" [style.border-radius]="'4px'" [style.border]="'none'" [style.color]="'inherit'" [style.cursor]="'pointer'" [style.opacity]="'0.6'" [style.transition]="'opacity 100ms, background 100ms'" [style.background]="'transparent'"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>`,
+    <button type="button" data-mol-id="chat-tip-dismiss" (click)="fireDismiss($event)" (mouseenter)="onMouseEnter($event)" (mouseleave)="onMouseLeave($event)" [class]="dismissClass()" [attr.aria-label]="dismissLabel()" [attr.title]="dismissLabel()" [style.display]="'inline-flex'" [style.align-items]="'center'" [style.justify-content]="'center'" [style.width]="'18px'" [style.height]="'18px'" [style.border-radius]="'3px'" [style.border]="'none'" [style.color]="'inherit'" [style.cursor]="'pointer'" [style.opacity]="'0.6'" [style.transition]="'opacity 100ms, background 100ms'" [style.background]="'transparent'"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>`,
 })
 export class TipCard {
   /** The (already-localized) tip text. */
@@ -132,7 +132,7 @@ export class TipCard {
    * @returns The resolved class string.
    */
   protected rootClass(): string {
-    return this.cm.cn(this.cm.textSize('xs'), this.cm.textMuted)
+    return this.cm.cn(this.cm.textSize('sm'), this.cm.textMuted)
   }
 
   /**
@@ -149,8 +149,16 @@ export class TipCard {
    * into its style object; the per-property bindings carry each value).
    * @returns The chrome's style values.
    */
-  protected chrome(): { padding: string; border: string; background: string } {
+  protected chrome(): ReturnType<typeof chatCardStyle> {
     return chatCardStyle(this.accent)
+  }
+
+  /**
+   * The card's corner radius, as React's numeric value wrote it.
+   * @returns The radius in pixels.
+   */
+  protected borderRadiusText(): string {
+    return `${this.chrome().borderRadius}px`
   }
 
   /**

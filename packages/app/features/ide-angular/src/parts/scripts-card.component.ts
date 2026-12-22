@@ -737,7 +737,7 @@ export class ScriptsCard implements OnChanges {
     return styleText({
       margin: 0,
       padding: '6px 8px',
-      borderRadius: 4,
+      borderRadius: 3,
       border: `1px solid ${this.rowBorder()}`,
       whiteSpace: 'pre-wrap',
       wordBreak: 'break-word',

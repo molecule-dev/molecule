@@ -138,7 +138,7 @@
 <div
   data-mol-id="chat-notice-card"
   data-tone={tone}
-  class={cm.textSize('xs')}
+  class={cm.textSize('sm')}
   use:styleText={cardStyle}
 >
   <Icon name={glyph} size={CHAT_CARD_ICON_SIZE} aria-hidden="true" style={iconStyle} />

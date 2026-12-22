@@ -70,15 +70,18 @@ function crossedBoundary(element: HTMLElement, event: MouseEvent): boolean {
   return !element.contains(event.relatedTarget as Node)
 }
 
-/** The tooltip box's inline style, fixed for every case (React's literal). */
-const TOOLTIP_STYLE = {
-  width: '312px',
-  'max-width': 'calc(100vw - 32px)',
-  'white-space': 'normal',
-  padding: '0px',
-  'border-radius': '10px',
-  'box-shadow': '0 12px 32px rgba(0, 0, 0, 0.28)',
-} as const
+/** The tooltip box's inline style, hiding while the details modal is open. */
+function tooltipStyle(open: boolean): Record<string, string> {
+  return {
+    ...(open ? { display: 'none' } : {}),
+    width: '312px',
+    'max-width': 'calc(100vw - 32px)',
+    'white-space': 'normal',
+    padding: '0px',
+    'border-radius': '3px',
+    'box-shadow': '0 12px 32px rgba(0, 0, 0, 0.28)',
+  }
+}
 
 /**
  * The stateful view for one conversation: owns the hover preview and the
@@ -233,12 +236,26 @@ function ContextUsageView(props: ContextUsageIndicatorProps): JSX.Element {
     locale()
     return (
       <div
-        style={{ display: 'flex', 'flex-direction': 'column' }}
+        role="button"
+        tabindex={0}
+        data-mol-id="chat-context-tooltip-card"
+        style={{ display: 'flex', 'flex-direction': 'column', cursor: 'pointer' }}
         onMouseOver={(event: MouseEvent) => {
           if (crossedBoundary(event.currentTarget as HTMLElement, event)) setPreview(true)
         }}
         onMouseOut={(event: MouseEvent) => {
           if (crossedBoundary(event.currentTarget as HTMLElement, event)) setPreview(false)
+        }}
+        onClick={() => {
+          setPreview(false)
+          setOpen(true)
+        }}
+        onKeyDown={(event: KeyboardEvent) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault()
+            setPreview(false)
+            setOpen(true)
+          }
         }}
       >
         <div style={{ padding: '12px 14px 10px' }}>{contextSummary(false)}</div>
@@ -291,7 +308,7 @@ function ContextUsageView(props: ContextUsageIndicatorProps): JSX.Element {
     <Tooltip
       placement="top-end"
       automationId="chat-context-tooltip"
-      style={TOOLTIP_STYLE}
+      style={tooltipStyle(open())}
       content={tooltipContent()}
     >
       <button
@@ -351,7 +368,7 @@ function ContextUsageView(props: ContextUsageIndicatorProps): JSX.Element {
         data-mol-id="chat-context-composition"
         style={{
           border: '1px solid rgba(128,128,128,0.2)',
-          'border-radius': '8px',
+          'border-radius': '3px',
           padding: '12px 14px',
           display: 'flex',
           'flex-direction': 'column',
@@ -581,7 +598,7 @@ function ContextUsageView(props: ContextUsageIndicatorProps): JSX.Element {
             style={{
               margin: '0px',
               padding: '6px 10px',
-              'border-radius': '6px',
+              'border-radius': '3px',
               border: '1px solid rgba(227,179,65,0.32)',
               background: 'rgba(227,179,65,0.08)',
               'line-height': '1.45',
@@ -608,7 +625,7 @@ function ContextUsageView(props: ContextUsageIndicatorProps): JSX.Element {
         style={{
           margin: '0px',
           border: '1px solid rgba(128,128,128,0.2)',
-          'border-radius': '8px',
+          'border-radius': '3px',
           padding: '12px 14px',
           display: 'flex',
           'flex-direction': 'column',
@@ -718,7 +735,7 @@ function ContextUsageView(props: ContextUsageIndicatorProps): JSX.Element {
         data-mol-id="chat-context-compactions"
         style={{
           border: '1px solid rgba(128,128,128,0.2)',
-          'border-radius': '8px',
+          'border-radius': '3px',
           overflow: 'hidden',
         }}
       >
@@ -787,7 +804,7 @@ function ContextUsageView(props: ContextUsageIndicatorProps): JSX.Element {
         data-mol-id="chat-context-overview"
         style={{
           border: '1px solid rgba(128,128,128,0.2)',
-          'border-radius': '8px',
+          'border-radius': '3px',
           overflow: 'hidden',
         }}
       >

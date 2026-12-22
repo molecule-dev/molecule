@@ -137,8 +137,8 @@ export const ShareModal = defineComponent({
         {
           open: true,
           onClose: props.onClose,
+          size: 'lg',
           title: t('ide.chat.share.heading', undefined, { defaultValue: 'Share project' }),
-          showCloseButton: false,
           initialFocus: doneTarget,
           className: cm.cn(cm.textSize('sm'), props.className),
           'data-mol-id': 'share-modal',
@@ -146,30 +146,63 @@ export const ShareModal = defineComponent({
         {
           default: () => [
             props.showLinks
-              ? [
-                  h(
-                    'div',
-                    { class: cm.textMuted, style: { marginBottom: '12px', lineHeight: '1.4' } },
-                    [
-                      offeredRoles.length > 1
-                        ? t('ide.chat.share.subheading', undefined, {
-                            defaultValue:
-                              'Create a public link. Anyone with the link gets the role you choose — a viewer link is read-only.',
-                          })
-                        : shareSubheading(t, offeredRoles[0]!),
-                    ],
-                  ),
-                  h(ShareLinkManager, {
-                    projectId: props.projectId,
-                    roles: offeredRoles,
-                    initialRole: props.initialRole,
-                    canManage: props.canManage,
-                    canCreate,
-                    canRevoke,
-                    onCreated: props.onCreated,
-                    refreshSignal: props.refreshSignal,
-                  }),
-                ]
+              ? h(
+                  'section',
+                  {
+                    style: {
+                      border: '1px solid var(--color-border)',
+                      borderRadius: '3px',
+                      overflow: 'hidden',
+                      background: 'var(--mol-section-bg, transparent)',
+                    },
+                  },
+                  [
+                    h(
+                      'div',
+                      {
+                        style: {
+                          padding: '8px 14px',
+                          background: 'var(--mol-section-header-bg, var(--color-surface))',
+                          borderBottom: '1px solid var(--color-border)',
+                          fontWeight: '600',
+                          fontSize: '14px',
+                        },
+                      },
+                      [t('ide.chat.share.linkLabel', undefined, { defaultValue: 'Public link' })],
+                    ),
+                    h(
+                      'div',
+                      {
+                        style: {
+                          padding: '12px 14px',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '10px',
+                        },
+                      },
+                      [
+                        h('div', { class: cm.textMuted, style: { lineHeight: '1.45' } }, [
+                          offeredRoles.length > 1
+                            ? t('ide.chat.share.subheading', undefined, {
+                                defaultValue:
+                                  'Create a public link. Anyone with the link gets the role you choose — a viewer link is read-only.',
+                              })
+                            : shareSubheading(t, offeredRoles[0]!),
+                        ]),
+                        h(ShareLinkManager, {
+                          projectId: props.projectId,
+                          roles: offeredRoles,
+                          initialRole: props.initialRole,
+                          canManage: props.canManage,
+                          canCreate,
+                          canRevoke,
+                          onCreated: props.onCreated,
+                          refreshSignal: props.refreshSignal,
+                        }),
+                      ],
+                    ),
+                  ],
+                )
               : null,
             slots.default?.() ?? props.children,
             h(
@@ -180,6 +213,8 @@ export const ShareModal = defineComponent({
                   justifyContent: 'flex-end',
                   gap: '8px',
                   marginTop: '16px',
+                  paddingTop: '12px',
+                  borderTop: '1px solid var(--color-border)',
                 },
               },
               [

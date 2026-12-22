@@ -96,7 +96,7 @@ export interface ReportModalProps {
   ],
   hostDirectives: [MolPlacement],
   // prettier-ignore
-  template: `<mol-modal [open]="true" [title]="t('ide.chat.report.heading', undefined, { defaultValue: 'Report a bug' })" [showCloseButton]="false" [initialFocus]="titleTarget" [className]="cm.cn(cm.textSize('sm'), className)" (close)="onClose()" data-mol-id="report-modal">
+  template: `<mol-modal [open]="true" [title]="t('ide.chat.report.heading', undefined, { defaultValue: 'Report a bug' })" [initialFocus]="titleTarget" [className]="cm.cn(cm.textSize('sm'), className)" (close)="onClose()" data-mol-id="report-modal">
     <div [class]="cm.textMuted" [attr.style]="s.subheading">{{ subheadingText() }}</div>
     <div [attr.style]="s.fields">
       <label [attr.style]="s.fieldLabel">
@@ -119,7 +119,7 @@ export interface ReportModalProps {
         <div [class]="cm.textError" [attr.style]="s.error">{{ message }}</div>
       }
     </div>
-    <div data-mol-id="report-diagnostics-note" [class]="cm.cn(cm.textMuted, cm.textSize('xs'))" [attr.style]="s.diagnostics">{{ t('ide.chat.report.diagnosticsNote', undefined, { defaultValue: 'Your app version, browser, and screen size are attached to help us debug.' }) }}</div>
+    <div data-mol-id="report-diagnostics-note" [class]="cm.cn(cm.textMuted, cm.textSize('sm'))" [attr.style]="s.diagnostics">{{ t('ide.chat.report.diagnosticsNote', undefined, { defaultValue: 'Your app version, browser, and screen size are attached to help us debug.' }) }}</div>
     <div [attr.style]="s.footer">
       <button type="button" data-mol-id="report-cancel" (click)="cancel($event)" [class]="cm.cn(cm.button({ variant: 'ghost', size: 'sm' }), cm.touchTargetCompact)">{{ t('common.cancel', undefined, { defaultValue: 'Cancel' }) }}</button>
       <button type="button" data-mol-id="report-submit" (click)="submit()" [disabled]="!isFormValid() || submitting()" [class]="cm.cn(cm.button({ variant: 'solid', color: 'primary', size: 'sm' }), cm.touchTargetCompact)">{{ submitting() ? t('ide.chat.report.submitting', undefined, { defaultValue: 'Submitting…' }) : t('ide.chat.report.submit', undefined, { defaultValue: 'Submit report' }) }}</button>
@@ -250,7 +250,7 @@ export class ReportModal implements OnInit {
    * @returns The border value.
    */
   protected border(): string {
-    return this.mode() === 'light' ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 255, 255, 0.12)'
+    return this.mode() === 'light' ? 'rgba(0,0,0,0.16)' : 'rgba(255,255,255,0.16)'
   }
 
   /**
@@ -262,10 +262,10 @@ export class ReportModal implements OnInit {
     const grow = this.isNarrow() || this.isCoarse()
     return styleText({
       width: '100%',
-      padding: '6px 8px',
-      borderRadius: 4,
-      border: `1px solid ${this.border()}`,
-      background: 'transparent',
+      padding: '8px 10px',
+      borderRadius: 3,
+      border: `1px solid var(--color-border-secondary, ${this.border()})`,
+      background: 'var(--mol-input-bg, var(--color-input-background, transparent))',
       color: 'inherit',
       outline: 'none',
       fontSize: grow ? 16 : undefined,
@@ -279,10 +279,10 @@ export class ReportModal implements OnInit {
   protected textareaStyle(): string | null {
     return styleText({
       width: '100%',
-      padding: '6px 8px',
-      borderRadius: 4,
-      border: `1px solid ${this.border()}`,
-      background: 'transparent',
+      padding: '8px 10px',
+      borderRadius: 3,
+      border: `1px solid var(--color-border-secondary, ${this.border()})`,
+      background: 'var(--mol-input-bg, var(--color-input-background, transparent))',
       color: 'inherit',
       outline: 'none',
       fontSize: this.isNarrow() || this.isCoarse() ? 16 : undefined,

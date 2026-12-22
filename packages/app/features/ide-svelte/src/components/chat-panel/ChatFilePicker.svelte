@@ -34,7 +34,7 @@
   {@const openTabSet = new Set((ctx.props.openTabs ?? []).map(normalizeTabPath))}
   <div
     class={ctx.env.cm.cn(ctx.env.cm.surface, ctx.env.cm.borderAll)}
-    style="position: absolute; bottom: 100%; left: 0; right: 0; margin-bottom: 0; border-radius: 6px 6px 0 0; overflow: hidden; z-index: 100; box-shadow: 0 -4px 16px rgba(0,0,0,0.25); max-height: {ctx
+    style="position: absolute; bottom: 100%; left: 0; right: 0; margin-bottom: 0; border-radius: 3px 3px 0 0; overflow: hidden; z-index: 100; box-shadow: 0 -4px 16px rgba(0,0,0,0.25); max-height: {ctx
       .env.popupMaxHeight}; overflow-y: auto"
   >
     {#each ctx.pickers.filteredEntries as entry, idx (entry.name)}

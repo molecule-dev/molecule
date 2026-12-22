@@ -287,7 +287,7 @@
 
     {#if visible}
       <div
-        style="position: absolute; bottom: 12px; right: 16px; padding: 6px 12px; font-size: 13px; line-height: 22px; background-color: var(--color-surface, #151515); color: inherit; border: 1px solid rgba(128, 128, 128, 0.15); border-radius: 6px; overflow: hidden; backdrop-filter: blur(8px); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); z-index: 1000; pointer-events: none; transform: {animatingIn
+        style="position: absolute; bottom: 12px; right: 16px; padding: 6px 12px; font-size: 13px; line-height: 22px; background-color: var(--color-surface, #151515); color: inherit; border: 1px solid rgba(128, 128, 128, 0.15); border-radius: 3px; overflow: hidden; backdrop-filter: blur(8px); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); z-index: 1000; pointer-events: none; transform: {animatingIn
           ? 'translateY(0)'
           : 'translateY(8px)'}; opacity: {animatingIn
           ? 1

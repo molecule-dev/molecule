@@ -359,7 +359,7 @@ export function DockStrip({
                 ) : (
                   <>
                     <span
-                      className={cm.cn(cm.textMuted, cm.textSize('xs'))}
+                      className={cm.cn(cm.textMuted, cm.textSize('sm'))}
                       style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
                     >
                       {chipLabel ?? label}
@@ -400,7 +400,7 @@ export function DockStrip({
                 data-mol-id={`${molId}-detail`}
                 style={{
                   borderTop: '1px solid rgba(128,128,128,0.18)',
-                  padding: '6px 10px 10px',
+                  padding: 6,
                 }}
               >
                 {detailActions !== undefined ? (

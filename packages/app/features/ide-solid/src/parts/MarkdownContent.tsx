@@ -463,7 +463,7 @@ function MarkdownCodeBlock(props: { lang: string; content: string }): JSX.Elemen
   return (
     <div
       class={cm.surfaceSecondary}
-      style={{ 'border-radius': '6px', 'margin-bottom': '10px', overflow: 'hidden' }}
+      style={{ 'border-radius': '3px', 'margin-bottom': '10px', overflow: 'hidden' }}
     >
       {/* Header: language label + copy button */}
       <div

@@ -209,7 +209,7 @@
   const containerStyle = $derived(
     embedded
       ? 'padding: 10px 12px'
-      : `padding: ${chatCardStyle().padding}; border-radius: 8px; border: ${
+      : `padding: ${chatCardStyle().padding}; border-radius: ${chatCardStyle().borderRadius}px; border: ${
           chatCardStyle().border
         }; background: ${chatCardStyle().background}; margin-bottom: 16px`,
   )

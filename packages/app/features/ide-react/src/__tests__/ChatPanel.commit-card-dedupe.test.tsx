@@ -529,10 +529,10 @@ describe('ChatPanel combined commit action', () => {
       expect(bar.style.gap).toBe('')
       expect(Array.from(bar.children)).toEqual([action, toggle])
 
-      // Text uses the same `cm.textSize('xs')` class as the other buttons in the work bar.
+      // Text uses the same `cm.textSize('sm')` class as the other buttons in the work bar.
       const labelSpan = action.querySelector('span')
       expect(labelSpan).not.toBeNull()
-      expect(labelSpan!.classList.contains(classMap.textSize('xs'))).toBe(true)
+      expect(labelSpan!.classList.contains(classMap.textSize('sm'))).toBe(true)
 
       // Both halves wear the same semantic button recipe and square their shared inner seam.
       const expectedTokens = classMap

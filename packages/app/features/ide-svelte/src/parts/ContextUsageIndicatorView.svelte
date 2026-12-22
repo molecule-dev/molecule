@@ -234,11 +234,12 @@
     placement="top-end"
     automationId="chat-context-tooltip"
     style={{
+      display: open ? 'none' : undefined,
       width: 312,
       maxWidth: 'calc(100vw - 32px)',
       whiteSpace: 'normal',
       padding: 0,
-      borderRadius: 10,
+      borderRadius: 3,
       boxShadow: '0 12px 32px rgba(0, 0, 0, 0.28)',
     }}
   >
@@ -279,11 +280,21 @@
       </svg>
     </button>
     {#snippet content()}
-      <!-- svelte-ignore a11y_no_static_element_interactions, a11y_mouse_events_have_key_events -->
+      <!-- svelte-ignore a11y_mouse_events_have_key_events -->
       <div
-        style="display: flex; flex-direction: column"
+        role="button"
+        tabindex={0}
+        data-mol-id="chat-context-tooltip-card"
+        style="display: flex; flex-direction: column; cursor: pointer"
         onmouseover={onContentOver}
         onmouseout={onContentOut}
+        onclick={openModal}
+        onkeydown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault()
+            openModal()
+          }
+        }}
       >
         <div style="padding: 12px 14px 10px">
           {@render contextSummary(false)}
@@ -325,7 +336,7 @@
   <div style="display: flex; flex-direction: column; gap: 14px">
     <section
       data-mol-id="chat-context-overview"
-      style="border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 8px; overflow: hidden"
+      style="border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 3px; overflow: hidden"
     >
       <div style="padding: 14px 16px">
         {@render contextSummary(true)}
@@ -384,7 +395,7 @@
     {#if usage.composition}
       <section
         data-mol-id="chat-context-composition"
-        style="border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px"
+        style="border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 3px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px"
       >
         <div
           style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap"
@@ -527,7 +538,7 @@
         {#if usage.composition.unknownTokenItems > 0 || usage.composition.serializationFailures > 0}
           <p
             class={cm.cn(cm.textMuted, cm.textSize('xs'))}
-            style="margin: 0px; padding: 6px 10px; border-radius: 6px; border: 1px solid rgba(227, 179, 65, 0.32); background: rgba(227, 179, 65, 0.08); line-height: 1.45"
+            style="margin: 0px; padding: 6px 10px; border-radius: 3px; border: 1px solid rgba(227, 179, 65, 0.32); background: rgba(227, 179, 65, 0.08); line-height: 1.45"
           >
             {t('ide.chat.context.unknown', undefined, {
               defaultValue:
@@ -540,7 +551,7 @@
     {#if chart}
       <figure
         data-mol-id="chat-context-history"
-        style="margin: 0px; border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px"
+        style="margin: 0px; border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 3px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px"
       >
         <figcaption
           style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px"
@@ -629,7 +640,7 @@
     {#if compactions.length > 0}
       <details
         data-mol-id="chat-context-compactions"
-        style="border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 8px; overflow: hidden"
+        style="border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 3px; overflow: hidden"
       >
         <summary
           class={cm.cn(cm.fontWeight('medium'), cm.textSize('xs'))}

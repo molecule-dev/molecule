@@ -269,7 +269,7 @@ const STYLES = {
     marginLeft: '14px',
     marginTop: '4px',
     marginBottom: '4px',
-    borderRadius: '4px',
+    borderRadius: '3px',
     overflowX: 'auto',
   }),
   /** One section of the expanded detail. */
@@ -725,7 +725,7 @@ export class ToolCallCard {
       return styleText({
         marginBottom: '8px',
         marginTop: '8px',
-        borderRadius: '8px',
+        borderRadius: '3px',
         border: `1px solid ${this.borderColour()}`,
         background: this.isLight() ? COLOURS.lightSurface : 'rgba(255, 255, 255, 0.04)',
         overflow: 'hidden',
@@ -972,7 +972,7 @@ export class ToolCallCard {
       border: 'none',
       background: 'transparent',
       color: 'inherit',
-      borderRadius: '4px',
+      borderRadius: '3px',
       flexShrink: 0,
       position: 'relative',
       top: coarse ? 0 : '-1px',
@@ -2353,14 +2353,13 @@ export class ToolCallCard {
    */
   protected badgeStyle(option: AskUserOption, _index: number): string | null {
     const selected = this.isOptionSelected(option.label)
-    const multi = this.askMulti()
     return styleText({
       display: 'inline-flex',
       alignItems: 'center',
       justifyContent: 'center',
       width: '22px',
       height: '22px',
-      borderRadius: multi ? '6px' : '5px',
+      borderRadius: '3px',
       border: `1px solid ${
         selected
           ? this.isLight()

@@ -107,7 +107,7 @@ const VIEWER_NOTICE_ICON_STYLE = styleText({
 const VIEWER_NOTICE_TEXT_STYLE = styleText({ flex: 1 })
 
 /** The plain error line's only inline style. */
-const ERROR_STYLE = styleText({ borderRadius: '6px' })
+const ERROR_STYLE = styleText({ borderRadius: '3px' })
 
 /** The `/help` card's host-supplied upgrade section. */
 type HelpUpgradeSection = NonNullable<

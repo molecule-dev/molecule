@@ -116,7 +116,7 @@
   </div>
 {:else}
   <div
-    style={`margin: 4px 0px; border-radius: 6px; border: 1px solid ${borderColor}; background: ${bgColor}; overflow: hidden`}
+    style={`margin: 4px 0px; border-radius: 3px; border: 1px solid ${borderColor}; background: ${bgColor}; overflow: hidden`}
   >
     <button
       type="button"

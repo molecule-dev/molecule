@@ -121,7 +121,7 @@ export function TestStatusBar(props: TestStatusBarProps): JSX.Element {
               props.onStop?.()
             }}
           >
-            <span class={cm.textSize('xs')} style={{ 'white-space': 'nowrap' }}>
+            <span class={cm.textSize('sm')} style={{ 'white-space': 'nowrap' }}>
               {t('ide.testsBar.stop', undefined, { defaultValue: 'Stop' })}
             </span>
           </button>

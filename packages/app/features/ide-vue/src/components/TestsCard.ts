@@ -192,8 +192,8 @@ function statusLabel(t: UseTranslationResult['t'], status: TestStatus): string {
  * @returns The card container's inline style object.
  */
 function cardStyle(): Record<string, string> {
-  const { padding, border, background } = chatCardStyle()
-  return { padding, borderRadius: '8px', border, background }
+  const { padding, borderRadius, border, background } = chatCardStyle()
+  return { padding, borderRadius: `${borderRadius}px`, border, background }
 }
 
 /**
@@ -691,7 +691,7 @@ export const TestsCard = defineComponent({
                         style: {
                           margin: '0',
                           padding: '6px 8px',
-                          borderRadius: '4px',
+                          borderRadius: '3px',
                           border: `1px solid ${rowBorder.value}`,
                           whiteSpace: 'pre-wrap',
                           wordBreak: 'break-word',
@@ -1147,7 +1147,7 @@ const TestsCardRow = defineComponent({
                   style: {
                     margin: '4px 0 0',
                     padding: '6px 8px',
-                    borderRadius: '4px',
+                    borderRadius: '3px',
                     border: `1px solid ${props.rowBorder}`,
                     whiteSpace: 'pre-wrap',
                     wordBreak: 'break-word',

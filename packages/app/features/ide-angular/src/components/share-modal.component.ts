@@ -100,10 +100,15 @@ export interface ShareModalProps {
   ],
   hostDirectives: [MolPlacement],
   // prettier-ignore
-  template: `<mol-modal [open]="true" [title]="t('ide.chat.share.heading', undefined, { defaultValue: 'Share project' })" [showCloseButton]="false" [initialFocus]="doneTarget" [className]="cm.cn(cm.textSize('sm'), className)" (close)="onClose()" data-mol-id="share-modal">
+  template: `<mol-modal [open]="true" [size]="'lg'" [title]="t('ide.chat.share.heading', undefined, { defaultValue: 'Share project' })" [initialFocus]="doneTarget" [className]="cm.cn(cm.textSize('sm'), className)" (close)="onClose()" data-mol-id="share-modal">
     @if (linksShown()) {
-      <div [class]="cm.textMuted" [attr.style]="s.subheading">{{ subheadingText() }}</div>
-      <div mol-share-link-manager [projectId]="projectId" [roles]="offeredRoles()" [initialRole]="initialRole" [canManage]="canManage" [canCreate]="canCreateAllowed()" [canRevoke]="canRevokeAllowed()" [onCreated]="onCreated" [refreshSignal]="refreshSignal"></div>
+      <section [attr.style]="s.section">
+        <div [attr.style]="s.sectionHeader">{{ t('ide.chat.share.linkLabel', undefined, { defaultValue: 'Public link' }) }}</div>
+        <div [attr.style]="s.sectionBody">
+          <div [class]="cm.textMuted" [attr.style]="s.subheading">{{ subheadingText() }}</div>
+          <div mol-share-link-manager [projectId]="projectId" [roles]="offeredRoles()" [initialRole]="initialRole" [canManage]="canManage" [canCreate]="canCreateAllowed()" [canRevoke]="canRevokeAllowed()" [onCreated]="onCreated" [refreshSignal]="refreshSignal"></div>
+        </div>
+      </section>
     }
     <ng-content />
     <div [attr.style]="s.footer">
@@ -236,8 +241,37 @@ export class ShareModal {
  * free).
  */
 const STYLES = {
+  /** The Public link section card. */
+  section: styleText({
+    border: '1px solid var(--color-border)',
+    borderRadius: 3,
+    overflow: 'hidden',
+    background: 'var(--mol-section-bg, transparent)',
+  }),
+  /** The Public link section header. */
+  sectionHeader: styleText({
+    padding: '8px 14px',
+    background: 'var(--mol-section-header-bg, var(--color-surface))',
+    borderBottom: '1px solid var(--color-border)',
+    fontWeight: 600,
+    fontSize: 14,
+  }),
+  /** The Public link section body. */
+  sectionBody: styleText({
+    padding: '12px 14px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 10,
+  }),
   /** The muted subheading. */
-  subheading: styleText({ marginBottom: 12, lineHeight: 1.4 }),
+  subheading: styleText({ lineHeight: 1.45 }),
   /** The footer's actions row. */
-  footer: styleText({ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }),
+  footer: styleText({
+    display: 'flex',
+    justifyContent: 'flex-end',
+    gap: 8,
+    marginTop: 16,
+    paddingTop: 12,
+    borderTop: '1px solid var(--color-border)',
+  }),
 } as const

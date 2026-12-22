@@ -377,7 +377,7 @@
                       defaultValue: 'Processing region',
                     })}
                     class={ctx.env.cm.cn(ctx.env.cm.surface, ctx.env.cm.borderAll)}
-                    style="position: fixed; top: {regionMenu.top}px; right: {regionMenu.right}px; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 130; display: flex; flex-direction: column; min-width: 112px; padding: 2px"
+                    style="position: fixed; top: {regionMenu.top}px; right: {regionMenu.right}px; border-radius: 3px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 130; display: flex; flex-direction: column; min-width: 112px; padding: 2px"
                   >
                     {#each row.regionPill.options as r (r)}
                       {@const active = r === row.regionPill.region}
@@ -412,7 +412,7 @@
                             : 'transparent'
                         }}
                         class={active ? ctx.env.cm.fontWeight('medium') : undefined}
-                        use:styleText={`display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 4px; cursor: ${
+                        use:styleText={`display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 3px; cursor: ${
                           active ? 'default' : 'pointer'
                         }; font-size: 11px; white-space: nowrap; background: ${
                           active

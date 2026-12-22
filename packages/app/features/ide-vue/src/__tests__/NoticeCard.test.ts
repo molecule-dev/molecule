@@ -100,14 +100,14 @@ describe('NoticeCard — the shared tone-accented notice treatment', () => {
 
     expect(card.getAttribute('data-mol-id')).toBe('chat-notice-card')
     expect(card.getAttribute('data-tone')).toBe('upgrade')
-    expect(classesOf(card)).toEqual(cm.textSize('xs').split(/\s+/))
+    expect(classesOf(card)).toEqual(cm.textSize('sm').split(/\s+/))
     // React's style: layout + the shared card chrome, all on the ONE root.
     expect(card.style.display).toBe('flex')
     expect(card.style.alignItems).toBe('flex-start')
     expect(card.style.gap).toBe('10px')
     expect(card.style.marginBottom).toBe(`${TIMELINE_ITEM_GAP}px`)
     expect(card.style.padding).toBe('10px 12px')
-    expect(card.style.borderRadius).toBe('8px')
+    expect(card.style.borderRadius).toBe('3px')
     expect(card.style.lineHeight).toBe('1.5')
     expect(card.style.border).toContain('color-mix')
     expect(card.style.border).toContain(accent)

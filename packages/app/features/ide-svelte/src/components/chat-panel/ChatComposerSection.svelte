@@ -123,7 +123,7 @@
   role="presentation"
   data-mol-viewer={ctx.props.canEdit === false ? '' : undefined}
   style={`border-radius: ${
-    ctx.props.discovery ? '8px' : '8px 8px 0 0'
+    ctx.props.discovery ? '3px' : '3px 3px 0 0'
   }; padding: 8px 10px; cursor: text;${
     ctx.timeline.workVisible ? ' position: relative; z-index: 1;' : ''
   }${ctx.props.canEdit === false ? ` border: 1px solid ${NOTICE_TONE.gold.accent};` : ''}`}

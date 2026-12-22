@@ -1381,7 +1381,7 @@ export class FileExplorer implements OnChanges, OnInit, AfterViewChecked, OnDest
     badge.textContent =
       paths.size === 1 ? (node.path.split('/').pop() ?? '') : `${paths.size} items`
     badge.style.cssText =
-      'padding:4px 8px;background:#2a6fc9;color:#fff;border-radius:4px;font-size:12px;position:absolute;top:-1000px'
+      'padding:4px 8px;background:#2a6fc9;color:#fff;border-radius:3px;font-size:12px;position:absolute;top:-1000px'
     document.body.appendChild(badge)
     e.dataTransfer?.setDragImage(badge, 0, 0)
     requestAnimationFrame(() => {

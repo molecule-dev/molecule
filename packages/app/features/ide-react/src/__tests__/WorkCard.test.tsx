@@ -203,7 +203,7 @@ describe('WorkCard', () => {
       expect(onOpen).toHaveBeenCalledTimes(2)
       if (state === 'running') {
         const stopBtn = container.querySelector('[data-mol-id="tests-bar-stop"]')!
-        expect(stopBtn.querySelector('span')?.classList.contains(classMap.textSize('xs'))).toBe(
+        expect(stopBtn.querySelector('span')?.classList.contains(classMap.textSize('sm'))).toBe(
           true,
         )
         fireEvent.click(stopBtn)
@@ -212,4 +212,26 @@ describe('WorkCard', () => {
       }
     },
   )
+
+  it('uses symmetric 6px padding, 3px top radius, and uniform sm font size on work tray chips', () => {
+    const { container } = render(
+      <I18nProvider provider={createSimpleI18nProvider('en')}>
+        <ThemeProvider provider={buildThemeProvider()}>
+          <WorkCard>
+            <PlanCard todos={[{ content: 'Step 1', status: 'in_progress' }]} />
+          </WorkCard>
+        </ThemeProvider>
+      </I18nProvider>,
+    )
+    const card = container.querySelector<HTMLElement>('[data-mol-id="work-card"]')!
+    expect(card.style.borderRadius).toMatch(/^3px 3px 0(px)? 0(px)?$/)
+    expect(card.style.marginBottom).toBe('-3px')
+    expect(card.style.paddingBottom).toBe('3px')
+    const chipRow = card.firstElementChild as HTMLElement
+    expect(chipRow.style.padding).toBe('6px')
+    const chipLabel = Array.from(
+      container.querySelectorAll('[data-mol-id="task-list-toggle"] span'),
+    ).find((el) => el.textContent?.includes('Plan'))!
+    expect(chipLabel.classList.contains(classMap.textSize('sm'))).toBe(true)
+  })
 })

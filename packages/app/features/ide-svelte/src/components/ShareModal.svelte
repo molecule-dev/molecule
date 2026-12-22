@@ -68,37 +68,51 @@
 <Modal
   open
   {onClose}
+  size="lg"
   title={t('ide.chat.share.heading', undefined, { defaultValue: 'Share project' })}
-  showCloseButton={false}
   initialFocus={doneTarget}
   className={cm.cn(cm.textSize('sm'), className)}
   data-mol-id="share-modal"
 >
   {#if linksShown}
-    <div class={cm.textMuted} style="margin-bottom: 12px; line-height: 1.4">
-      {offeredRoles.length > 1
-        ? t('ide.chat.share.subheading', undefined, {
-            defaultValue:
-              'Create a public link. Anyone with the link gets the role you choose — a viewer link is read-only.',
-          })
-        : shareSubheading(t, offeredRoles[0]!)}
-    </div>
+    <section
+      style="border: 1px solid var(--color-border); border-radius: 3px; overflow: hidden; background: var(--mol-section-bg, transparent)"
+    >
+      <div
+        style="padding: 8px 14px; border-bottom: 1px solid var(--color-border); font-weight: 600; font-size: 14px"
+        style:background="var(--mol-section-header-bg, var(--color-surface))"
+      >
+        {t('ide.chat.share.linkLabel', undefined, { defaultValue: 'Public link' })}
+      </div>
+      <div style="padding: 12px 14px; display: flex; flex-direction: column; gap: 10px">
+        <div class={cm.textMuted} style="line-height: 1.45">
+          {offeredRoles.length > 1
+            ? t('ide.chat.share.subheading', undefined, {
+                defaultValue:
+                  'Create a public link. Anyone with the link gets the role you choose — a viewer link is read-only.',
+              })
+            : shareSubheading(t, offeredRoles[0]!)}
+        </div>
 
-    <ShareLinkManager
-      {projectId}
-      roles={offeredRoles}
-      {initialRole}
-      {canManage}
-      canCreate={createAllowed}
-      canRevoke={revokeAllowed}
-      {onCreated}
-      {refreshSignal}
-    />
+        <ShareLinkManager
+          {projectId}
+          roles={offeredRoles}
+          {initialRole}
+          {canManage}
+          canCreate={createAllowed}
+          canRevoke={revokeAllowed}
+          {onCreated}
+          {refreshSignal}
+        />
+      </div>
+    </section>
   {/if}
 
   {#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}
 
-  <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px">
+  <div
+    style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--color-border)"
+  >
     <button
       type="button"
       data-mol-id="share-close"

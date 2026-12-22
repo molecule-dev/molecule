@@ -232,7 +232,7 @@ const STYLES = {
     marginBottom: `${TIMELINE_ITEM_GAP}px`,
     background: 'rgba(64, 112, 224, 0.1)',
     border: '1px solid rgba(64, 112, 224, 0.25)',
-    borderRadius: '8px',
+    borderRadius: '3px',
     color: 'var(--mol-color-text-secondary, #aaa)',
     textAlign: 'center',
     lineHeight: '1.5',
@@ -505,7 +505,7 @@ export class MessageItem {
     const teamNote = this.isTeamNote()
     return styleText({
       ...layout,
-      borderRadius: '4px',
+      borderRadius: '3px',
       padding: '10px 10px 10px 12px',
       border: teamNote
         ? `1px solid ${cssColor(NOTICE_TONE.gold.accent)}`
@@ -852,7 +852,7 @@ export class MessageItem {
       textAlign: 'center',
       listStyle: 'none',
       padding: '3px 0px',
-      borderRadius: '0 0 8px 8px',
+      borderRadius: '0 0 3px 3px',
       background: this.isLight() ? 'rgba(64, 112, 224, 0.05)' : 'rgba(64, 112, 224, 0.08)',
       transition: 'background 100ms',
     })
@@ -916,7 +916,7 @@ export class MessageItem {
   protected loopCardStyle(): string | null {
     return styleText({
       marginTop: '8px',
-      borderRadius: '8px',
+      borderRadius: '3px',
       border: `1px solid ${this.borderColor()}`,
       background: this.isLight() ? 'rgb(246, 248, 250)' : 'rgba(255, 255, 255, 0.04)',
       overflow: 'hidden',
@@ -989,7 +989,7 @@ export class MessageItem {
       justifyContent: 'center',
       width: '22px',
       height: '22px',
-      borderRadius: '5px',
+      borderRadius: '3px',
       border: `1px solid ${this.borderColor()}`,
       background: this.isLight() ? 'rgb(255, 255, 255)' : 'rgba(255, 255, 255, 0.08)',
       color: this.isLight() ? 'rgb(87, 96, 106)' : 'rgb(132, 141, 151)',

@@ -130,13 +130,13 @@ export function ShareLinkManager({
     [],
   )
 
-  const border = isLight ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.12)'
+  const border = isLight ? 'rgba(0,0,0,0.16)' : 'rgba(255,255,255,0.16)'
   const fieldStyle = {
     width: '100%',
-    padding: '6px 8px',
-    borderRadius: 4,
-    border: `1px solid ${border}`,
-    background: 'transparent',
+    padding: '8px 10px',
+    borderRadius: 3,
+    border: `1px solid var(--color-border-secondary, ${border})`,
+    background: 'var(--mol-input-bg, var(--color-input-background, transparent))',
     color: 'inherit',
     outline: 'none',
     // ≥16px on phones/touch so iOS Safari doesn't zoom the page on focus.
@@ -303,7 +303,7 @@ export function ShareLinkManager({
                 }}
               >
                 <span
-                  className={cm.cn(cm.textMuted, cm.textSize('xs'))}
+                  className={cm.cn(cm.textMuted, cm.textSize('sm'))}
                   style={{ lineHeight: 1.4 }}
                 >
                   {shareGrantsText(t, link.role)}

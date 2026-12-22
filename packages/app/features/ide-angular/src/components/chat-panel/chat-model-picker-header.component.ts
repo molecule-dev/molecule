@@ -63,7 +63,7 @@ const LABEL_STYLE = styleText({ flexShrink: 0, fontWeight: 500 })
 
 /** A select's inline style (identical for both selects). */
 const SELECT_STYLE = styleText({
-  borderRadius: 6,
+  borderRadius: 3,
   padding: '2px 20px 2px 8px',
   color: 'inherit',
   cursor: 'pointer',
@@ -81,7 +81,7 @@ const DIRECTION_STYLE = styleText({
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
-  borderRadius: 6,
+  borderRadius: 3,
   padding: 0,
   color: 'inherit',
   cursor: 'pointer',

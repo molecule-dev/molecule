@@ -130,7 +130,7 @@ export interface ShareLinkManagerProps {
         <button type="button" data-mol-id="share-link-copy" (click)="copy(link)" [class]="copyClass()" [attr.title]="t('ide.chat.share.copy', undefined, { defaultValue: 'Copy link' })" [attr.aria-label]="t('ide.chat.share.copy', undefined, { defaultValue: 'Copy link' })" style="display: inline-flex; align-items: center; gap: 6px; height: auto"><svg mol-icon [name]="copied(link) ? 'check' : 'copy'" [size]="14" aria-hidden="true"></svg>{{ copied(link) ? t('ide.chat.share.copied', undefined, { defaultValue: 'Copied' }) : t('ide.chat.share.copyShort', undefined, { defaultValue: 'Copy' }) }}</button>
       </div>
       <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
-        <span [class]="cm.cn(cm.textMuted, cm.textSize('xs'))" style="line-height: 1.4">{{ grantsText(link.role) }}</span>
+        <span [class]="cm.cn(cm.textMuted, cm.textSize('sm'))" style="line-height: 1.4">{{ grantsText(link.role) }}</span>
         @if (canRevokeAllowed() && link.id) {
           <button type="button" [attr.data-mol-id]="'share-link-revoke-' + link.id" (click)="revoke(link.id!)" [disabled]="revokingId() === link.id" [class]="revokeClass()">{{ revokingId() === link.id ? t('ide.chat.share.revoking', undefined, { defaultValue: 'Revoking…' }) : t('ide.chat.share.revoke', undefined, { defaultValue: 'Revoke' }) }}</button>
         }
@@ -378,10 +378,10 @@ export class ShareLinkManager implements OnChanges, OnInit, OnDestroy {
   protected selectStyle(): string | null {
     return styleText({
       width: '100%',
-      padding: '6px 8px',
-      borderRadius: 4,
-      border: `1px solid ${this.border()}`,
-      background: 'transparent',
+      padding: '8px 10px',
+      borderRadius: 3,
+      border: `1px solid var(--color-border-secondary, ${this.border()})`,
+      background: 'var(--mol-input-bg, var(--color-input-background, transparent))',
       color: 'inherit',
       outline: 'none',
       fontSize: this.isNarrow() || this.isCoarse() ? 16 : undefined,
@@ -396,10 +396,10 @@ export class ShareLinkManager implements OnChanges, OnInit, OnDestroy {
   protected inputStyle(): string | null {
     return styleText({
       width: '100%',
-      padding: '6px 8px',
-      borderRadius: 4,
-      border: `1px solid ${this.border()}`,
-      background: 'transparent',
+      padding: '8px 10px',
+      borderRadius: 3,
+      border: `1px solid var(--color-border-secondary, ${this.border()})`,
+      background: 'var(--mol-input-bg, var(--color-input-background, transparent))',
       color: 'inherit',
       outline: 'none',
       fontSize: this.isNarrow() || this.isCoarse() ? 16 : undefined,
@@ -415,7 +415,7 @@ export class ShareLinkManager implements OnChanges, OnInit, OnDestroy {
    * @returns The border colour.
    */
   private border(): string {
-    return this.mode() === 'light' ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 255, 255, 0.12)'
+    return this.mode() === 'light' ? 'rgba(0,0,0,0.16)' : 'rgba(255,255,255,0.16)'
   }
 
   /**

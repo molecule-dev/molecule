@@ -307,11 +307,32 @@ describe('WorkCard', () => {
       await flush()
       expect(onOpen).toHaveBeenCalledTimes(2)
       if (state === 'running') {
-        ;(document.querySelector('[data-mol-id="tests-bar-stop"]') as HTMLElement).click()
+        const stopBtn = document.querySelector<HTMLElement>('[data-mol-id="tests-bar-stop"]')!
+        expect(stopBtn.querySelector('span')?.classList.contains(classMap.textSize('sm'))).toBe(
+          true,
+        )
+        stopBtn.click()
         await flush()
         expect(onStop).toHaveBeenCalledTimes(1)
         expect(onOpen).toHaveBeenCalledTimes(2)
       }
     },
   )
+
+  it('uses symmetric 6px padding, 3px top radius, and uniform sm font size on work tray chips', async () => {
+    await mountHost(FrameHost, {
+      todos: [{ content: 'Step 1', status: 'in_progress' }],
+      tasks: [],
+    })
+    const card = document.querySelector<HTMLElement>('[data-mol-id="work-card"]')!
+    expect(card.style.borderRadius).toMatch(/^3px 3px 0(px)? 0(px)?$/)
+    expect(card.style.marginBottom).toBe('-3px')
+    expect(card.style.paddingBottom).toBe('3px')
+    const chipRow = card.firstElementChild as HTMLElement
+    expect(chipRow.style.padding).toBe('6px')
+    const chipLabel = Array.from(
+      document.querySelectorAll('[data-mol-id="task-list-toggle"] span'),
+    ).find((el) => el.textContent?.includes('Plan'))!
+    expect(chipLabel.classList.contains(classMap.textSize('sm'))).toBe(true)
+  })
 })

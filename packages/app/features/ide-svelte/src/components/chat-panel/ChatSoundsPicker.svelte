@@ -39,7 +39,7 @@
     : ctx.env.t('ide.chat.soundMode.mixed', undefined, { defaultValue: 'mixed' })}
   <div
     class={ctx.env.cm.cn(ctx.env.cm.surface, ctx.env.cm.borderAll)}
-    style="position: absolute; bottom: 100%; left: 0; right: 0; margin-bottom: 0; border-radius: 6px 6px 0 0; z-index: 100; box-shadow: 0 -4px 16px rgba(0,0,0,0.25); display: flex; flex-direction: column; max-height: {ctx
+    style="position: absolute; bottom: 100%; left: 0; right: 0; margin-bottom: 0; border-radius: 3px 3px 0 0; z-index: 100; box-shadow: 0 -4px 16px rgba(0,0,0,0.25); display: flex; flex-direction: column; max-height: {ctx
       .env.popupMaxHeight}"
   >
     <div

@@ -93,8 +93,8 @@ const SKILLS_BUTTON_STYLE: Record<string, string> = {
  * @returns The chrome's inline style fields.
  */
 function cardChrome(accent: string): Record<string, string> {
-  const { padding, border, background } = chatCardStyle(accent)
-  return { padding, 'border-radius': '8px', border, background }
+  const { padding, borderRadius, border, background } = chatCardStyle(accent)
+  return { padding, 'border-radius': `${borderRadius}px`, border, background }
 }
 
 /**
@@ -445,7 +445,7 @@ function TimelineErrorBanner(props: { ctx: ChatInnerCtx }): JSX.Element {
                 cm.bgErrorSubtle,
                 cm.textError,
               )}
-              style={{ 'border-radius': '6px' }}
+              style={{ 'border-radius': '3px' }}
             >
               {error()}
             </div>

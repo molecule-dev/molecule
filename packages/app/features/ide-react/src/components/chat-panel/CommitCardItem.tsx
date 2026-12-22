@@ -235,7 +235,7 @@ export function CommitCardItem({
                 // gets a 32px hit box (the floor for these dense inline rows).
                 width: isCoarse ? 32 : 20,
                 height: isCoarse ? 32 : 20,
-                borderRadius: 4,
+                borderRadius: 3,
                 flexShrink: 0,
                 cursor: isReverting ? 'wait' : 'pointer',
                 opacity: isReverting ? 0.3 : isHovered || isCoarse || isRevertHovered ? 0.6 : 0,
@@ -267,7 +267,7 @@ export function CommitCardItem({
               marginLeft: '14px',
               marginTop: '4px',
               marginBottom: '4px',
-              borderRadius: '4px',
+              borderRadius: '3px',
               overflowX: 'auto',
               padding: '6px 10px',
             }}

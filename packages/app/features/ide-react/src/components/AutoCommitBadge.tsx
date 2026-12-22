@@ -134,7 +134,7 @@ export function AutoCommitBadge({
         fontVariantNumeric: 'tabular-nums',
       }}
     >
-      <span className={cm.textSize('xs')} style={{ whiteSpace: 'nowrap' }}>
+      <span className={cm.textSize('sm')} style={{ whiteSpace: 'nowrap' }}>
         {showCountdown ? countdownLabel : commitLabel}
       </span>
     </button>

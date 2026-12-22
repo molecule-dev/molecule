@@ -32,7 +32,7 @@ const TIP_CODE_STYLE: Record<string, string> = {
   fontFamily: 'var(--mol-font-mono, monospace)',
   fontSize: '0.92em',
   padding: '1px 5px',
-  borderRadius: '4px',
+  borderRadius: '3px',
   background: 'rgba(128,128,128,0.16)',
   border: '1px solid rgba(128,128,128,0.18)',
   whiteSpace: 'nowrap',
@@ -55,7 +55,7 @@ const DISMISS_STYLE: Record<string, string> = {
   justifyContent: 'center',
   width: '18px',
   height: '18px',
-  borderRadius: '4px',
+  borderRadius: '3px',
   border: 'none',
   background: 'transparent',
   color: 'inherit',
@@ -154,7 +154,7 @@ export const TipCard = defineComponent({
         'div',
         {
           'data-mol-id': 'chat-tip-card',
-          class: cm.cn(cm.textSize('xs'), cm.textMuted),
+          class: cm.cn(cm.textSize('sm'), cm.textMuted),
           style: {
             display: 'flex',
             alignItems: 'flex-start',
@@ -231,6 +231,6 @@ export const TipCard = defineComponent({
  * @returns The container's inline style fields.
  */
 function cardStyle(accent: string | undefined): Record<string, string> {
-  const { padding, border, background } = chatCardStyle(accent)
-  return { padding, borderRadius: '8px', border, background }
+  const { padding, borderRadius, border, background } = chatCardStyle(accent)
+  return { padding, borderRadius: `${borderRadius}px`, border, background }
 }

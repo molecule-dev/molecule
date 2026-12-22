@@ -445,7 +445,7 @@
     {#if seg.type === 'code'}
       <div
         class={cm.surfaceSecondary}
-        style="border-radius: 6px; margin-bottom: 10px; overflow: hidden"
+        style="border-radius: 3px; margin-bottom: 10px; overflow: hidden"
       >
         <div
           style="align-items: center; border-bottom: 1px solid rgba(128, 128, 128, 0.15); display: flex; font-size: 11px; justify-content: space-between; opacity: 0.75; padding: 3px 10px"

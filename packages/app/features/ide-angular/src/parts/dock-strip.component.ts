@@ -398,7 +398,7 @@ const s = {
   /** The open detail's inset in the tray. */
   detailPortal: styleText({
     borderTop: '1px solid rgba(128,128,128,0.18)',
-    padding: '6px 10px 10px',
+    padding: 6,
   }),
   /** The detail's secondary actions row. */
   detailActions: styleText({ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }),
@@ -413,10 +413,16 @@ const rowClasses = (): string => {
   )
 }
 
-/** The label span's classes: muted, at the strip's `xs` scale. */
+/** The standalone label span's classes: muted, at the strip's `xs` scale. */
 const labelClasses = (): string => {
   const cm = getClassMap()
   return cm.cn(cm.textMuted, cm.textSize('xs'))
+}
+
+/** The tray chip label span's classes: muted, at the tray's `sm` scale. */
+const chipLabelClasses = (): string => {
+  const cm = getClassMap()
+  return cm.cn(cm.textMuted, cm.textSize('sm'))
 }
 
 /** The standalone row's classes: its chrome plus the containing block for the overlay button. */
@@ -580,7 +586,7 @@ class DockStripChip implements DoCheck {
    * @returns The ClassMap classes.
    */
   protected labelClasses(): string {
-    return labelClasses()
+    return chipLabelClasses()
   }
 
   /**

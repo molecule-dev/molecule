@@ -74,7 +74,7 @@ export function renderChatCommandMenu(ctx: ChatCtx): VNodeChild {
         left: '0px',
         right: '0px',
         marginBottom: '0px',
-        borderRadius: '10px 10px 0 0',
+        borderRadius: '3px 3px 0 0',
         zIndex: '100',
         boxShadow: '0 -8px 24px rgba(0,0,0,0.28)',
         display: 'flex',

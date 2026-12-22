@@ -1106,7 +1106,7 @@ export const ToolCallCard = defineComponent({
             style: {
               marginBottom: '8px',
               marginTop: '8px',
-              borderRadius: '8px',
+              borderRadius: '3px',
               border: `1px solid ${borderClr}`,
               background: light ? '#f6f8fa' : 'rgba(255,255,255,0.04)',
               overflow: 'hidden',
@@ -1467,7 +1467,7 @@ export const ToolCallCard = defineComponent({
             style: {
               marginBottom: '8px',
               marginTop: '8px',
-              borderRadius: '8px',
+              borderRadius: '3px',
               border: `1px solid ${borderClr}`,
               background: light ? '#f6f8fa' : 'rgba(255,255,255,0.04)',
               overflow: 'hidden',
@@ -1782,7 +1782,7 @@ export const ToolCallCard = defineComponent({
                                       justifyContent: 'center',
                                       width: '22px',
                                       height: '22px',
-                                      borderRadius: multi ? '6px' : '5px',
+                                      borderRadius: '3px',
                                       border: `1px solid ${
                                         isSelected ? (light ? '#93c5fd' : '#3b82f6') : borderClr
                                       }`,
@@ -2294,7 +2294,7 @@ export const ToolCallCard = defineComponent({
                               border: 'none',
                               background: 'transparent',
                               color: 'inherit',
-                              borderRadius: '4px',
+                              borderRadius: '3px',
                               flexShrink: 0,
                               // Nudge up 1px: the 13px glyph sat slightly below the
                               // text's optical center of the compact 20px box (moot at
@@ -2487,7 +2487,7 @@ export const ToolCallCard = defineComponent({
                   marginLeft: '14px',
                   marginTop: '4px',
                   marginBottom: '4px',
-                  borderRadius: '4px',
+                  borderRadius: '3px',
                   overflowX: 'auto',
                 },
               },

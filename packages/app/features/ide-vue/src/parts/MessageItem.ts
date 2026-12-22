@@ -296,7 +296,7 @@ export const CollapsibleUserMessage = defineComponent({
                   margin: '2px 0 0',
                   background: 'transparent',
                   border: 'none',
-                  'border-radius': '0 0 4px 4px',
+                  'border-radius': '0 0 3px 3px',
                   cursor: 'pointer',
                   color: 'inherit',
                   transition: 'background 100ms',
@@ -567,7 +567,7 @@ export const MessageItem = defineComponent({
      * @returns The inline style entries for the card.
      */
     const userChrome = (): Record<string, string> => ({
-      'border-radius': '4px',
+      'border-radius': '3px',
       'padding-left': '12px',
       'padding-top': '10px',
       'padding-bottom': '10px',
@@ -833,7 +833,7 @@ export const MessageItem = defineComponent({
             'margin-bottom': `${TIMELINE_ITEM_GAP}px`,
             background: 'rgba(64,112,224,0.10)',
             border: '1px solid rgba(64,112,224,0.25)',
-            'border-radius': '8px',
+            'border-radius': '3px',
             color: 'var(--mol-color-text-secondary, #aaa)',
             'text-align': 'center',
             'line-height': '1.5',
@@ -875,7 +875,7 @@ export const MessageItem = defineComponent({
                         'text-align': 'center',
                         'list-style': 'none',
                         padding: '3px 0',
-                        'border-radius': '0 0 8px 8px',
+                        'border-radius': '0 0 3px 3px',
                         background: isLight() ? 'rgba(64,112,224,0.05)' : 'rgba(64,112,224,0.08)',
                         transition: 'background 100ms',
                       },
@@ -1067,7 +1067,7 @@ export const MessageItem = defineComponent({
         {
           style: {
             'margin-top': '8px',
-            'border-radius': '8px',
+            'border-radius': '3px',
             border: `1px solid ${borderClr()}`,
             background: isLight() ? '#f6f8fa' : 'rgba(255,255,255,0.04)',
             overflow: 'hidden',
@@ -1134,7 +1134,7 @@ export const MessageItem = defineComponent({
                       'justify-content': 'center',
                       width: '22px',
                       height: '22px',
-                      'border-radius': '5px',
+                      'border-radius': '3px',
                       border: `1px solid ${borderClr()}`,
                       background: isLight() ? '#fff' : 'rgba(255,255,255,0.08)',
                       color: isLight() ? '#57606a' : '#848d97',

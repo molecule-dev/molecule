@@ -47,7 +47,7 @@ describe('chat UI constants', () => {
       fontFamily: 'var(--mol-font-mono, monospace)',
       fontSize: '0.92em',
       padding: '1px 5px',
-      borderRadius: 4,
+      borderRadius: 3,
       background: 'rgba(128,128,128,0.16)',
       border: '1px solid rgba(128,128,128,0.18)',
       whiteSpace: 'nowrap',

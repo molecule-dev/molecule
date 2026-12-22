@@ -91,14 +91,14 @@ const s = {
       background: isLight ? SURFACE.light : SURFACE.dark,
       borderColor: `${isLight ? EDGE.light : EDGE.dark} ${isLight ? EDGE.light : EDGE.dark} currentcolor`,
       borderImage: 'none',
-      borderRadius: '8px 8px 0 0',
+      borderRadius: '3px 3px 0 0',
       borderStyle: 'solid solid none',
       borderWidth: '1px 1px medium',
       boxSizing: 'border-box',
       flexShrink: 0,
-      // Tucked 8px under the composer, which is drawn on top of it.
-      marginBottom: -8,
-      paddingBottom: 8,
+      // Tucked 3px under the composer, which is drawn on top of it (matching 3px top radius).
+      marginBottom: -3,
+      paddingBottom: 3,
       position: 'relative',
     }),
   /** The chip row. */
@@ -107,7 +107,7 @@ const s = {
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: 6,
-    padding: '6px 10px',
+    padding: 6,
   }),
   /** The open section's detail, scrolled when tall. */
   detail: styleText({ maxHeight: 220, overflowY: 'auto' }),

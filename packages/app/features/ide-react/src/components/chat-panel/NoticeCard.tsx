@@ -116,7 +116,7 @@ export function NoticeCard({
     <div
       data-mol-id="chat-notice-card"
       data-tone={tone}
-      className={cm.textSize('xs')}
+      className={cm.textSize('sm')}
       style={{
         display: 'flex',
         alignItems: 'flex-start',

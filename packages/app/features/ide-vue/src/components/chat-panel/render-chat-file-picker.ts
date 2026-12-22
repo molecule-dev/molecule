@@ -57,7 +57,7 @@ export function renderChatFilePicker(ctx: ChatCtx): VNodeChild {
         left: '0px',
         right: '0px',
         marginBottom: '0px',
-        borderRadius: '6px 6px 0 0',
+        borderRadius: '3px 3px 0 0',
         overflow: 'hidden',
         zIndex: '100',
         boxShadow: '0 -4px 16px rgba(0,0,0,0.25)',

@@ -134,7 +134,7 @@ export function AutoCommitBadge(props: AutoCommitBadgeProps): JSX.Element {
           title={showCountdown() && !props.label ? commitLabel() : undefined}
           style={style()}
         >
-          <span class={cm.textSize('xs')} style={{ 'white-space': 'nowrap' }}>
+          <span class={cm.textSize('sm')} style={{ 'white-space': 'nowrap' }}>
             {showCountdown() ? countdownLabel() : commitLabel()}
           </span>
         </button>

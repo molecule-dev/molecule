@@ -79,13 +79,13 @@ export function ReportModal({
   const isCoarse = useCoarsePointer()
 
   const valid = isReportFormValid(form)
-  const border = isLight ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.12)'
+  const border = isLight ? 'rgba(0,0,0,0.16)' : 'rgba(255,255,255,0.16)'
   const fieldStyle = {
     width: '100%',
-    padding: '6px 8px',
-    borderRadius: 4,
-    border: `1px solid ${border}`,
-    background: 'transparent',
+    padding: '8px 10px',
+    borderRadius: 3,
+    border: `1px solid var(--color-border-secondary, ${border})`,
+    background: 'var(--mol-input-bg, var(--color-input-background, transparent))',
     color: 'inherit',
     outline: 'none',
     // ≥16px on phones/touch so iOS Safari doesn't zoom the page on focus.
@@ -123,7 +123,6 @@ export function ReportModal({
       onClose={onClose}
       title={t('ide.chat.report.heading', undefined, { defaultValue: 'Report a bug' })}
       initialFocus={titleRef}
-      showCloseButton={false}
       className={cm.cn(cm.textSize('sm'), className)}
       data-mol-id="report-modal"
     >
@@ -215,7 +214,7 @@ export function ReportModal({
 
       <div
         data-mol-id="report-diagnostics-note"
-        className={cm.cn(cm.textMuted, cm.textSize('xs'))}
+        className={cm.cn(cm.textMuted, cm.textSize('sm'))}
         style={{ marginTop: 12, lineHeight: 1.4 }}
       >
         {t('ide.chat.report.diagnosticsNote', undefined, {

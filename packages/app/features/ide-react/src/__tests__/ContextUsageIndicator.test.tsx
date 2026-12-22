@@ -204,6 +204,18 @@ describe('context usage details', () => {
     expect(screen.getByRole('dialog')).toBeTruthy()
   })
 
+  it('opens the details modal when clicking the hover tooltip card itself', () => {
+    render(<ContextUsageIndicator usage={usage} />)
+    const button = screen.getByRole('button', { name: /Context usage/ })
+    fireEvent.mouseEnter(button)
+    const tooltip = screen.getByRole('tooltip')
+    const card = tooltip.querySelector<HTMLElement>('[data-mol-id="chat-context-tooltip-card"]')!
+    expect(card).toBeTruthy()
+    expect(card.style.cursor).toBe('pointer')
+    fireEvent.click(card)
+    expect(screen.getByRole('dialog')).toBeTruthy()
+  })
+
   it('does not reveal the percentage or fetch on mouse-driven focus restoration', () => {
     render(<ContextUsageIndicator usage={usage} projectId="p" />)
     const button = screen.getByRole('button', { name: /Context usage/ })

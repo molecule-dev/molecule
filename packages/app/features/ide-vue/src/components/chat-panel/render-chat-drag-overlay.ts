@@ -38,7 +38,7 @@ export function renderChatDragOverlay(ctx: ChatCtx): VNodeChild {
         justifyContent: 'center',
         background: 'rgba(64,112,224,0.2)',
         border: '2px dashed rgba(64,112,224,0.5)',
-        borderRadius: '6px',
+        borderRadius: '3px',
         pointerEvents: 'none',
       },
     },
@@ -49,7 +49,7 @@ export function renderChatDragOverlay(ctx: ChatCtx): VNodeChild {
           class: cm.textSize('sm'),
           style: {
             padding: '12px 24px',
-            borderRadius: '8px',
+            borderRadius: '3px',
             fontWeight: '600',
             background: themeMode === 'dark' ? 'rgba(255,255,255,0.9)' : 'rgba(0,0,0,0.75)',
             color: themeMode === 'dark' ? '#1a1a1a' : '#fff',

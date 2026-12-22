@@ -100,10 +100,10 @@ export function WorkCard({ children }: { children: ReactNode }): JSX.Element {
           flexShrink: 0,
           position: 'relative',
           boxSizing: 'border-box',
-          // Tucked 8px under the composer, which is drawn on top of it.
-          marginBottom: -8,
-          paddingBottom: 8,
-          borderRadius: '8px 8px 0 0',
+          // Tucked 3px under the composer, which is drawn on top of it (matching 3px top radius).
+          marginBottom: -3,
+          paddingBottom: 3,
+          borderRadius: '3px 3px 0 0',
           border: `1px solid ${border}`,
           borderBottom: 'none',
           background: isLight ? '#f6f8fa' : 'rgba(255,255,255,0.04)',
@@ -115,7 +115,7 @@ export function WorkCard({ children }: { children: ReactNode }): JSX.Element {
             flexWrap: 'wrap',
             alignItems: 'center',
             gap: 6,
-            padding: '6px 10px',
+            padding: 6,
           }}
         >
           {children}

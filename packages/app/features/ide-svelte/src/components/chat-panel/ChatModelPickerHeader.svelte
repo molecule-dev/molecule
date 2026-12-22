@@ -62,7 +62,7 @@
         ctx.env.cm.borderAll,
         ctx.env.cm.textSize('xs'),
       )}
-      style="border-radius: 6px; padding: 2px 20px 2px 8px; color: inherit; cursor: pointer; height: 26px; box-sizing: border-box; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis"
+      style="border-radius: 3px; padding: 2px 20px 2px 8px; color: inherit; cursor: pointer; height: 26px; box-sizing: border-box; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis"
     >
       {#each ctx.pickers.pickerModeOptions as o (o.value)}
         <option value={o.value}>{o.label}</option>
@@ -89,7 +89,7 @@
         ctx.env.cm.borderAll,
         ctx.env.cm.textSize('xs'),
       )}
-      style="border-radius: 6px; padding: 2px 20px 2px 8px; color: inherit; cursor: pointer; height: 26px; box-sizing: border-box; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis"
+      style="border-radius: 3px; padding: 2px 20px 2px 8px; color: inherit; cursor: pointer; height: 26px; box-sizing: border-box; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis"
     >
       <option value="name">
         {ctx.env.t('ide.chat.models.colName', undefined, { defaultValue: 'Model' })}
@@ -133,7 +133,7 @@
           ctx.env.cm.borderAll,
           ctx.env.cm.textMuted,
         )}
-        style="display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; padding: 0; color: inherit; cursor: pointer; height: 26px; width: 26px; flex-shrink: 0; box-sizing: border-box"
+        style="display: inline-flex; align-items: center; justify-content: center; border-radius: 3px; padding: 0; color: inherit; cursor: pointer; height: 26px; width: 26px; flex-shrink: 0; box-sizing: border-box"
       >
         <Icon
           name={ctx.pickers.modelSort.direction === 'asc' ? 'chevron-up' : 'chevron-down'}

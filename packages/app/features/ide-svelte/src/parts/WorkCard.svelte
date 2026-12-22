@@ -55,9 +55,9 @@
 
 <div
   data-mol-id="work-card"
-  style={`flex-shrink: 0; position: relative; box-sizing: border-box; margin-bottom: -8px; padding-bottom: 8px; border-radius: 8px 8px 0 0; border: 1px solid ${isLight ? '#d0d7de' : '#3d444d'}; border-bottom: none; background: ${isLight ? '#f6f8fa' : 'rgba(255,255,255,0.04)'}`}
+  style={`flex-shrink: 0; position: relative; box-sizing: border-box; margin-bottom: -3px; padding-bottom: 3px; border-radius: 3px 3px 0 0; border: 1px solid ${isLight ? '#d0d7de' : '#3d444d'}; border-bottom: none; background: ${isLight ? '#f6f8fa' : 'rgba(255,255,255,0.04)'}`}
 >
-  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 10px">
+  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px">
     {#if children}{@render children?.()}{/if}
   </div>
   <div bind:this={tray.detailEl} style="max-height: 220px; overflow-y: auto"></div>

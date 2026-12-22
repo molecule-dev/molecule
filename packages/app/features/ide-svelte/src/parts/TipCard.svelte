@@ -52,7 +52,7 @@
    * #10).
    */
   const TIP_CODE_STYLE =
-    'font-family: var(--mol-font-mono, monospace); font-size: 0.92em; padding: 1px 5px; border-radius: 4px; background: rgba(128,128,128,0.16); border: 1px solid rgba(128,128,128,0.18); white-space: nowrap'
+    'font-family: var(--mol-font-mono, monospace); font-size: 0.92em; padding: 1px 5px; border-radius: 3px; background: rgba(128,128,128,0.16); border: 1px solid rgba(128,128,128,0.18); white-space: nowrap'
 
   /**
    * The dismiss mark's inline style: the IDE's shared icon-only ✕ dismiss
@@ -60,7 +60,7 @@
    * compact 36px floor these dense cards use.
    */
   const DISMISS_STYLE =
-    'display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 4px; border: none; color: inherit; cursor: pointer; opacity: 0.6; transition: opacity 100ms, background 100ms; background: transparent'
+    'display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 3px; border: none; color: inherit; cursor: pointer; opacity: 0.6; transition: opacity 100ms, background 100ms; background: transparent'
 
   /**
    * Whether one split segment is a command / `@file` token (React's
@@ -137,7 +137,7 @@
   })
 </script>
 
-<div data-mol-id="chat-tip-card" class={cm.cn(cm.textSize('xs'), cm.textMuted)} style={rootStyle}>
+<div data-mol-id="chat-tip-card" class={cm.cn(cm.textSize('sm'), cm.textMuted)} style={rootStyle}>
   <Icon
     name={icon ?? 'lightbulb'}
     size={CHAT_CARD_ICON_SIZE}

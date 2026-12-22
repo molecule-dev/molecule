@@ -115,7 +115,7 @@ export function TestStatusBar({
               onStop()
             }}
           >
-            <span className={cm.textSize('xs')} style={{ whiteSpace: 'nowrap' }}>
+            <span className={cm.textSize('sm')} style={{ whiteSpace: 'nowrap' }}>
               {t('ide.testsBar.stop', undefined, { defaultValue: 'Stop' })}
             </span>
           </button>

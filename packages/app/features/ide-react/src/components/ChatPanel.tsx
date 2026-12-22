@@ -5293,7 +5293,7 @@ function ChatInner({
             justifyContent: 'center',
             background: 'rgba(64,112,224,0.2)',
             border: '2px dashed rgba(64,112,224,0.5)',
-            borderRadius: '6px',
+            borderRadius: '3px',
             pointerEvents: 'none',
           }}
         >
@@ -5301,7 +5301,7 @@ function ChatInner({
             className={cm.textSize('sm')}
             style={{
               padding: '12px 24px',
-              borderRadius: '8px',
+              borderRadius: '3px',
               fontWeight: 600,
               background: themeMode === 'dark' ? 'rgba(255,255,255,0.9)' : 'rgba(0,0,0,0.75)',
               color: themeMode === 'dark' ? '#1a1a1a' : '#fff',
@@ -5661,7 +5661,7 @@ function ChatInner({
                 cm.bgErrorSubtle,
                 cm.textError,
               )}
-              style={{ borderRadius: '6px' }}
+              style={{ borderRadius: '3px' }}
             >
               {error}
             </div>
@@ -5909,7 +5909,7 @@ function ChatInner({
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '4px',
-                    borderRadius: '4px',
+                    borderRadius: '3px',
                     padding: '2px 6px',
                   }}
                 >
@@ -6001,7 +6001,7 @@ function ChatInner({
                   left: 0,
                   right: 0,
                   marginBottom: 0,
-                  borderRadius: '10px 10px 0 0',
+                  borderRadius: '3px 3px 0 0',
                   zIndex: 100,
                   boxShadow: '0 -8px 24px rgba(0,0,0,0.28)',
                   display: 'flex',
@@ -6195,7 +6195,7 @@ function ChatInner({
               left: 0,
               right: 0,
               marginBottom: 0,
-              borderRadius: '6px 6px 0 0',
+              borderRadius: '3px 3px 0 0',
               zIndex: 100,
               boxShadow: '0 -4px 16px rgba(0,0,0,0.25)',
               display: 'flex',
@@ -6405,7 +6405,7 @@ function ChatInner({
                 left: 0,
                 right: 0,
                 marginBottom: 0,
-                borderRadius: '10px 10px 0 0',
+                borderRadius: '3px 3px 0 0',
                 zIndex: 100,
                 boxShadow: '0 -8px 24px rgba(0,0,0,0.28)',
                 display: 'flex',
@@ -6476,7 +6476,7 @@ function ChatInner({
                     }}
                     className={cm.cn(cm.surfaceSecondary, cm.borderAll, cm.textSize('xs'))}
                     webStyle={{
-                      borderRadius: 6,
+                      borderRadius: 3,
                       // Extra right padding clears the native dropdown arrow so
                       // the selected label never runs underneath it.
                       padding: '2px 20px 2px 8px',
@@ -6525,7 +6525,7 @@ function ChatInner({
                     }}
                     className={cm.cn(cm.surfaceSecondary, cm.borderAll, cm.textSize('xs'))}
                     webStyle={{
-                      borderRadius: 6,
+                      borderRadius: 3,
                       // Extra right padding clears the native dropdown arrow so
                       // the selected label never runs underneath it.
                       padding: '2px 20px 2px 8px',
@@ -6564,7 +6564,7 @@ function ChatInner({
                         display: 'inline-flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        borderRadius: 6,
+                        borderRadius: 3,
                         padding: 0,
                         color: 'inherit',
                         cursor: 'pointer',
@@ -7082,7 +7082,7 @@ function ChatInner({
                                           position: 'fixed',
                                           top: regionMenu.top,
                                           right: regionMenu.right,
-                                          borderRadius: 6,
+                                          borderRadius: 3,
                                           boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
                                           zIndex: 130,
                                           display: 'flex',
@@ -7137,7 +7137,7 @@ function ChatInner({
                                                 alignItems: 'center',
                                                 gap: 6,
                                                 padding: '4px 8px',
-                                                borderRadius: 4,
+                                                borderRadius: 3,
                                                 cursor: active ? 'default' : 'pointer',
                                                 fontSize: '11px',
                                                 whiteSpace: 'nowrap',
@@ -7276,7 +7276,7 @@ function ChatInner({
               left: 0,
               right: 0,
               marginBottom: 0,
-              borderRadius: '6px 6px 0 0',
+              borderRadius: '3px 3px 0 0',
               zIndex: 100,
               boxShadow: '0 -4px 16px rgba(0,0,0,0.25)',
               display: 'flex',
@@ -7331,7 +7331,7 @@ function ChatInner({
                   }}
                   className={cm.cn(cm.surfaceSecondary, cm.borderAll, cm.textSize('xs'))}
                   webStyle={{
-                    borderRadius: 4,
+                    borderRadius: 3,
                     // Extra right padding clears the native dropdown arrow so
                     // the selected label never runs underneath it.
                     padding: '2px 18px 2px 6px',
@@ -7469,7 +7469,7 @@ function ChatInner({
               left: 0,
               right: 0,
               marginBottom: 0,
-              borderRadius: '6px 6px 0 0',
+              borderRadius: '3px 3px 0 0',
               zIndex: 100,
               boxShadow: '0 -4px 16px rgba(0,0,0,0.25)',
               display: 'flex',
@@ -7809,7 +7809,7 @@ function ChatInner({
                   left: 0,
                   right: 0,
                   marginBottom: 0,
-                  borderRadius: '6px 6px 0 0',
+                  borderRadius: '3px 3px 0 0',
                   overflow: 'hidden',
                   zIndex: 100,
                   boxShadow: '0 -4px 16px rgba(0,0,0,0.25)',
@@ -7956,7 +7956,7 @@ function ChatInner({
                           minHeight: '52px',
                           padding: '6px 8px',
                           border: `1px solid ${isLight ? '#d1d9e0' : 'rgba(255,255,255,0.1)'}`,
-                          borderRadius: '6px',
+                          borderRadius: '3px',
                           resize: 'vertical',
                           color: 'inherit',
                           fontFamily: 'inherit',
@@ -8031,7 +8031,7 @@ function ChatInner({
                           height: isCoarse ? 32 : 22,
                           flexShrink: 0,
                           border: 'none',
-                          borderRadius: 4,
+                          borderRadius: 3,
                           background: 'none',
                           color: 'inherit',
                           opacity: 0.5,
@@ -8063,7 +8063,7 @@ function ChatInner({
                           height: isCoarse ? 32 : 22,
                           flexShrink: 0,
                           border: 'none',
-                          borderRadius: 4,
+                          borderRadius: 3,
                           background: 'none',
                           // Theme ERROR token, not a per-theme literal — the token
                           // already resolves per theme.
@@ -8103,7 +8103,7 @@ function ChatInner({
                             height: isCoarse ? 32 : 22,
                             flexShrink: 0,
                             border: 'none',
-                            borderRadius: 4,
+                            borderRadius: 3,
                             background: 'none',
                             // Theme SUCCESS token, not a per-theme literal.
                             color: 'var(--mol-color-success, #16a34a)',
@@ -8270,7 +8270,7 @@ function ChatInner({
                                 }}
                               >
                                 <span
-                                  className={cm.textSize('xs')}
+                                  className={cm.textSize('sm')}
                                   style={{ whiteSpace: 'nowrap' }}
                                 >
                                   {commitState?.status === 'committing'
@@ -8474,7 +8474,7 @@ function ChatInner({
             // the panel's bottom edge. Discovery rounds ALL FOUR corners (the centered
             // card is rounded on every side). The composer's gradient-ring `::before`
             // follows this via `border-radius: inherit`.
-            borderRadius: discovery ? 8 : '8px 8px 0 0',
+            borderRadius: discovery ? 3 : '3px 3px 0 0',
             padding: '8px 10px',
             cursor: 'text',
             // With the work tray open above, the composer is drawn OVER the tray's
@@ -9360,7 +9360,7 @@ function ProjectChatPanel({
               padding: '6px 6px 6px 0',
               textAlign: 'left',
               overflow: 'hidden',
-              borderRadius: '4px',
+              borderRadius: '3px',
             }}
           >
             <svg
@@ -9474,7 +9474,7 @@ function ProjectChatPanel({
                 maxHeight: isNarrow ? 'min(50dvh, 420px)' : '280px',
                 overflowY: 'auto',
                 scrollbarWidth: 'thin',
-                borderRadius: '0 0 6px 6px',
+                borderRadius: '0 0 3px 3px',
                 boxShadow: '0 6px 20px rgba(0,0,0,0.3)',
               }}
             >

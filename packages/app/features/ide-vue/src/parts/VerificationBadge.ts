@@ -197,7 +197,7 @@ export const VerificationBadge = defineComponent({
         {
           style: {
             margin: '4px 0',
-            'border-radius': '6px',
+            'border-radius': '3px',
             border: `1px solid ${borderColor()}`,
             background: bgColor(),
             overflow: 'hidden',

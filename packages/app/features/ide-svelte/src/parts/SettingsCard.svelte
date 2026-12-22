@@ -152,7 +152,7 @@
             <span class={cm.fontWeight('medium')}>{label(setting)}</span>
             <span
               class={cm.textMuted}
-              style="background: {valueBg}; border-radius: 4px; font-size: 11px; padding: 0px 6px"
+              style="background: {valueBg}; border-radius: 3px; font-size: 11px; padding: 0px 6px"
             >
               {setting.value}
             </span>

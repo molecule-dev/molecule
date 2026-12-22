@@ -221,7 +221,7 @@ export class UserAvatar {
     return styleText({
       width: this.size,
       height: this.size,
-      borderRadius: 6,
+      borderRadius: 3,
       objectFit: 'cover',
       flexShrink: 0,
       background: TILE_BACKGROUND,
@@ -236,7 +236,7 @@ export class UserAvatar {
     return styleText({
       width: this.size,
       height: this.size,
-      borderRadius: 6,
+      borderRadius: 3,
       display: 'inline-flex',
       alignItems: 'center',
       justifyContent: 'center',
@@ -281,7 +281,7 @@ export class UserAvatar {
     return styleText({
       padding: 0,
       margin: 0,
-      borderRadius: 6,
+      borderRadius: 3,
       display: 'inline-flex',
       flexShrink: 0,
       cursor: 'pointer',

@@ -103,7 +103,7 @@ const pathStyle = (): Style => ({
 const countBadgeStyle = (isLight: boolean): Style => ({
   'font-size': '10px',
   padding: '1px 5px',
-  'border-radius': '8px',
+  'border-radius': '3px',
   background: isLight ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.1)',
   'flex-shrink': '0',
 })

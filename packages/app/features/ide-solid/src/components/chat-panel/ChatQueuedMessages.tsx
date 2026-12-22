@@ -181,7 +181,7 @@ function QueuedRowSummary(props: QueuedRowProps): JSX.Element {
           height: ctx.env.isCoarse() ? '32px' : '22px',
           'flex-shrink': '0',
           border: 'none',
-          'border-radius': '4px',
+          'border-radius': '3px',
           background: 'none',
           color: 'inherit',
           opacity: '0.5',
@@ -213,7 +213,7 @@ function QueuedRowSummary(props: QueuedRowProps): JSX.Element {
           height: ctx.env.isCoarse() ? '32px' : '22px',
           'flex-shrink': '0',
           border: 'none',
-          'border-radius': '4px',
+          'border-radius': '3px',
           background: 'none',
           // Theme ERROR token, not a per-theme literal — the token already
           // resolves per theme.
@@ -253,7 +253,7 @@ function QueuedRowSummary(props: QueuedRowProps): JSX.Element {
             height: ctx.env.isCoarse() ? '32px' : '22px',
             'flex-shrink': '0',
             border: 'none',
-            'border-radius': '4px',
+            'border-radius': '3px',
             background: 'none',
             // Theme SUCCESS token, not a per-theme literal.
             color: 'var(--mol-color-success, #16a34a)',
@@ -338,7 +338,7 @@ function QueuedRowEditor(props: QueuedRowProps): JSX.Element {
           'min-height': '52px',
           padding: '6px 8px',
           border: `1px solid ${ctx.env.isLight() ? '#d1d9e0' : 'rgba(255,255,255,0.1)'}`,
-          'border-radius': '6px',
+          'border-radius': '3px',
           resize: 'vertical',
           color: 'inherit',
           'font-family': 'inherit',

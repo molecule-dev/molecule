@@ -100,7 +100,11 @@
       : (todos.find((todo) => todo.status === 'pending')?.content ?? label),
   )
   const openPlanBtnClasses = $derived(
-    cm.cn(cm.button({ variant: 'ghost', color: 'primary', size: 'xs' }), cm.touchTargetCompact),
+    cm.cn(
+      cm.button({ variant: 'ghost', color: 'primary', size: 'xs' }),
+      cm.textSize('sm'),
+      cm.touchTargetCompact,
+    ),
   )
   const openPlanLabel = $derived(
     t('ide.chat.planReview.openPlan', undefined, { defaultValue: 'Open plan' }),

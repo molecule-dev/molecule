@@ -53,7 +53,7 @@ const STYLES = {
   title: 'font-size: 14px; font-weight: 600',
   /** The close ✕'s static style; hover tints it through the DOM, not here. */
   close:
-    'display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 4px; border: medium; background: transparent; color: inherit; cursor: pointer; opacity: 0.6; transition: opacity 100ms, background 100ms',
+    'display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 3px; border: medium; background: transparent; color: inherit; cursor: pointer; opacity: 0.6; transition: opacity 100ms, background 100ms',
   /** The shortcut list. */
   list: 'flex: 1 1 0%; overflow: auto; padding: 8px 0px',
   /** A category header. */
@@ -253,8 +253,8 @@ export class KeyboardShortcutsPanel {
    */
   protected badgeStyle(): string | null {
     return this.mode() === 'light'
-      ? 'display: inline-block; padding: 2px 6px; font-size: 11px; font-family: var(--mol-font-sans, system-ui, sans-serif); line-height: 16px; border-radius: 4px; border: 1px solid rgba(0, 0, 0, 0.15); background: rgba(0, 0, 0, 0.05); color: var(--mol-color-text, currentColor); min-width: 20px; text-align: center'
-      : 'display: inline-block; padding: 2px 6px; font-size: 11px; font-family: var(--mol-font-sans, system-ui, sans-serif); line-height: 16px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.15); background: rgba(255, 255, 255, 0.08); color: var(--mol-color-text, currentColor); min-width: 20px; text-align: center'
+      ? 'display: inline-block; padding: 2px 6px; font-size: 11px; font-family: var(--mol-font-sans, system-ui, sans-serif); line-height: 16px; border-radius: 3px; border: 1px solid rgba(0, 0, 0, 0.15); background: rgba(0, 0, 0, 0.05); color: var(--mol-color-text, currentColor); min-width: 20px; text-align: center'
+      : 'display: inline-block; padding: 2px 6px; font-size: 11px; font-family: var(--mol-font-sans, system-ui, sans-serif); line-height: 16px; border-radius: 3px; border: 1px solid rgba(255, 255, 255, 0.15); background: rgba(255, 255, 255, 0.08); color: var(--mol-color-text, currentColor); min-width: 20px; text-align: center'
   }
 
   /**

@@ -263,7 +263,7 @@ export const MessageItem = memo(function MessageItem(props: MessageItemProps): J
             ...(isAutomatic
               ? chatCardStyle(AUTO_SENT_ACCENT)
               : {
-                  borderRadius: '4px',
+                  borderRadius: '3px',
                   paddingLeft: '12px',
                   paddingTop: '10px',
                   paddingBottom: '10px',
@@ -532,7 +532,7 @@ export const MessageItem = memo(function MessageItem(props: MessageItemProps): J
                         marginBottom: TIMELINE_ITEM_GAP,
                         background: 'rgba(64,112,224,0.10)',
                         border: '1px solid rgba(64,112,224,0.25)',
-                        borderRadius: 8,
+                        borderRadius: 3,
                         color: 'var(--mol-color-text-secondary, #aaa)',
                         textAlign: 'center',
                         lineHeight: 1.5,
@@ -568,7 +568,7 @@ export const MessageItem = memo(function MessageItem(props: MessageItemProps): J
                               textAlign: 'center',
                               listStyle: 'none',
                               padding: '3px 0',
-                              borderRadius: '0 0 8px 8px',
+                              borderRadius: '0 0 3px 3px',
                               background: isLight
                                 ? 'rgba(64,112,224,0.05)'
                                 : 'rgba(64,112,224,0.08)',
@@ -791,7 +791,7 @@ export const MessageItem = memo(function MessageItem(props: MessageItemProps): J
                 <div
                   style={{
                     marginTop: '8px',
-                    borderRadius: '8px',
+                    borderRadius: '3px',
                     border: `1px solid ${borderClr}`,
                     background: isLight ? '#f6f8fa' : 'rgba(255,255,255,0.04)',
                     overflow: 'hidden',
@@ -849,7 +849,7 @@ export const MessageItem = memo(function MessageItem(props: MessageItemProps): J
                           justifyContent: 'center',
                           width: 22,
                           height: 22,
-                          borderRadius: '5px',
+                          borderRadius: '3px',
                           border: `1px solid ${borderClr}`,
                           background: isLight ? '#fff' : 'rgba(255,255,255,0.08)',
                           color: isLight ? '#57606a' : '#848d97',

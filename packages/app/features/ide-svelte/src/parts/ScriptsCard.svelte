@@ -311,7 +311,7 @@
   class={cm.textSize('xs')}
   style={embedded
     ? 'padding: 10px 12px'
-    : `padding: ${card.padding}; border-radius: 8px; margin-bottom: 16px; border: ${card.border}; background: ${card.background}`}
+    : `padding: ${card.padding}; border-radius: ${card.borderRadius}px; margin-bottom: 16px; border: ${card.border}; background: ${card.background}`}
 >
   <div
     style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px"
@@ -597,7 +597,7 @@
             {#if formatRunOutput(result)}
               <pre
                 class={cm.textSize('xs')}
-                style={`margin: 0px; padding: 6px 8px; border-radius: 4px; border: 1px solid ${rowBorder}; white-space: pre-wrap; word-break: break-word; max-height: 200px; overflow: auto; font-family: var(--mol-font-mono, monospace)`}>{formatRunOutput(
+                style={`margin: 0px; padding: 6px 8px; border-radius: 3px; border: 1px solid ${rowBorder}; white-space: pre-wrap; word-break: break-word; max-height: 200px; overflow: auto; font-family: var(--mol-font-mono, monospace)`}>{formatRunOutput(
                   result,
                 )}</pre>
             {:else}

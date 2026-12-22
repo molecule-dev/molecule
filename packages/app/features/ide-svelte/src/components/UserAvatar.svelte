@@ -60,7 +60,7 @@
   const initial = $derived(trimmedName.charAt(0).toUpperCase())
   // The tile crop/tint the ClassMap can't express, at the case's own size.
   const tileStyle = $derived(
-    `width: ${size}px; height: ${size}px; border-radius: 6px; background: ${TILE_BACKGROUND}`,
+    `width: ${size}px; height: ${size}px; border-radius: 3px; background: ${TILE_BACKGROUND}`,
   )
   const glyphSize = $derived(Math.round(size * 0.6))
   // The 1px border is always present (transparent at rest) so hovering never
@@ -69,7 +69,7 @@
   // jsdom's style parser drops `background: transparent` when a longhand
   // declaration follows it. The normalizer sorts declarations anyway.
   const buttonStyle = $derived(
-    `padding: 0px; margin: 0px; border-radius: 6px; display: inline-flex; flex-shrink: 0; cursor: pointer; line-height: 0; box-sizing: border-box; transition: box-shadow 100ms; background: transparent; border: ${
+    `padding: 0px; margin: 0px; border-radius: 3px; display: inline-flex; flex-shrink: 0; cursor: pointer; line-height: 0; box-sizing: border-box; transition: box-shadow 100ms; background: transparent; border: ${
       hover ? '1px solid var(--mol-color-primary, #6366f1)' : '1px solid transparent'
     }`,
   )

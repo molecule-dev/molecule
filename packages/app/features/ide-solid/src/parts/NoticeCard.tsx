@@ -169,7 +169,7 @@ export function NoticeCard(props: NoticeCardProps): JSX.Element {
    * @returns The card container's inline style fields.
    */
   const cardStyle = (): Record<string, string> => {
-    const { padding, border, background } = chatCardStyle(accent())
+    const { padding, border, background, borderRadius } = chatCardStyle(accent())
     return {
       display: 'flex',
       'align-items': 'flex-start',
@@ -178,7 +178,7 @@ export function NoticeCard(props: NoticeCardProps): JSX.Element {
       padding,
       border,
       background,
-      'border-radius': '8px',
+      'border-radius': `${borderRadius}px`,
       'line-height': '1.5',
     }
   }
@@ -187,7 +187,7 @@ export function NoticeCard(props: NoticeCardProps): JSX.Element {
     <div
       data-mol-id="chat-notice-card"
       data-tone={props.tone}
-      class={cm.textSize('xs')}
+      class={cm.textSize('sm')}
       style={cardStyle()}
     >
       <Icon

@@ -141,6 +141,7 @@ export function PlanCard(props: PlanCardProps): JSX.Element {
               data-mol-id="task-list-open-plan"
               class={cm.cn(
                 cm.button({ variant: 'ghost', color: 'primary', size: 'xs' }),
+                cm.textSize('sm'),
                 cm.touchTargetCompact,
               )}
               onClick={() => props.onOpenPlan?.()}

@@ -160,7 +160,7 @@ const s = {
     }
   </div>
 }
-<ng-template #commitActionsTpl>@if (autoCommitBadge()) {<div mol-auto-commit-badge [state]="autoCommit()" [label]="commitFileCountLabel()" [disabled]="autoCommitHeld()" [onCommitNow]="commitNow" [inline]="true" [split]="true"></div>} @else {<button type="button" data-mol-id="chat-commit-button" [attr.disabled]="commitBusy() ? '' : null" [class]="commitButtonClass()" [attr.style]="s.commitSplit" (click)="commitClick($event)"><span [class]="cm.textSize('xs')" [attr.style]="s.commitLabel">{{ commitButtonText() }}</span></button>}</ng-template>`,
+<ng-template #commitActionsTpl>@if (autoCommitBadge()) {<div mol-auto-commit-badge [state]="autoCommit()" [label]="commitFileCountLabel()" [disabled]="autoCommitHeld()" [onCommitNow]="commitNow" [inline]="true" [split]="true"></div>} @else {<button type="button" data-mol-id="chat-commit-button" [attr.disabled]="commitBusy() ? '' : null" [class]="commitButtonClass()" [attr.style]="s.commitSplit" (click)="commitClick($event)"><span [class]="cm.textSize('sm')" [attr.style]="s.commitLabel">{{ commitButtonText() }}</span></button>}</ng-template>`,
 })
 export class ChatTestsStrip implements OnDestroy {
   /** The shared state, read for the env, the props and the injected slices. */

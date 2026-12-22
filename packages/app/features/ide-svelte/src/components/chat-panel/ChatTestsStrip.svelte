@@ -219,7 +219,7 @@
             )}
             style="border-top-right-radius: 0px; border-bottom-right-radius: 0px; border-right-width: 0px"
           >
-            <span class={ctx.env.cm.textSize('xs')} style="white-space: nowrap">
+            <span class={ctx.env.cm.textSize('sm')} style="white-space: nowrap">
               {commitState?.status === 'committing'
                 ? ctx.env.t('ide.chat.committing', undefined, {
                     defaultValue: 'Committing...',

@@ -191,7 +191,7 @@
     title={titleText(t, state, disabled, label) ?? undefined}
     style={styleText(inline, split)}
   >
-    <span class={cm.textSize('xs')} style="white-space: nowrap">
+    <span class={cm.textSize('sm')} style="white-space: nowrap">
       {showCountdown(state, disabled) ? countdownLabel(t, state, label) : commitLabel(t, label)}
     </span>
   </button>

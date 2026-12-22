@@ -112,7 +112,7 @@ export function UserAvatar(props: UserAvatarProps): JSX.Element {
           style={{
             width: `${size}px`,
             height: `${size}px`,
-            'border-radius': '6px',
+            'border-radius': '3px',
             'object-fit': 'cover',
             'flex-shrink': '0',
             background: TILE_BACKGROUND,
@@ -133,7 +133,7 @@ export function UserAvatar(props: UserAvatarProps): JSX.Element {
         style={{
           width: `${size}px`,
           height: `${size}px`,
-          'border-radius': '6px',
+          'border-radius': '3px',
           display: 'inline-flex',
           'align-items': 'center',
           'justify-content': 'center',
@@ -205,7 +205,7 @@ export function UserAvatar(props: UserAvatarProps): JSX.Element {
             style={{
               padding: '0px',
               margin: '0px',
-              'border-radius': '6px',
+              'border-radius': '3px',
               display: 'inline-flex',
               'flex-shrink': '0',
               cursor: 'pointer',

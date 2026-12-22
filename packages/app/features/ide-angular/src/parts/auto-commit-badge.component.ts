@@ -97,7 +97,7 @@ const STYLES = {
   inputs: ['state', 'onCommitNow', 'disabled', 'inline', 'split', 'label'],
   hostDirectives: [MolPlacement],
   // prettier-ignore
-  template: `@if (enabled()) {<button #root type="button" data-mol-id="chat-autocommit-badge" [attr.disabled]="disabled ? '' : null" [class]="badgeClass()" (click)="onClick($event)" [attr.aria-label]="ariaLabel()" [attr.title]="titleText()" [attr.style]="styleTextValue()"><span [class]="cm.textSize('xs')" [attr.style]="s.label">{{ buttonText() }}</span></button>}`,
+  template: `@if (enabled()) {<button #root type="button" data-mol-id="chat-autocommit-badge" [attr.disabled]="disabled ? '' : null" [class]="badgeClass()" (click)="onClick($event)" [attr.aria-label]="ariaLabel()" [attr.title]="titleText()" [attr.style]="styleTextValue()"><span [class]="cm.textSize('sm')" [attr.style]="s.label">{{ buttonText() }}</span></button>}`,
 })
 export class AutoCommitBadge {
   /** The button React renders (or nothing when auto-commit is off). */

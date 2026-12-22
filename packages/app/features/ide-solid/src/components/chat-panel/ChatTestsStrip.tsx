@@ -109,7 +109,7 @@ export function ChatTestsStrip(props: ChatTestsStripProps): JSX.Element {
         'border-right-width': '0px',
       }}
     >
-      <span class={cm.textSize('xs')} style={{ 'white-space': 'nowrap' }}>
+      <span class={cm.textSize('sm')} style={{ 'white-space': 'nowrap' }}>
         {ctx.git.commitState()?.status === 'committing'
           ? t('ide.chat.committing', undefined, { defaultValue: 'Committing...' })
           : ctx.git.commitState()?.status === 'committed'

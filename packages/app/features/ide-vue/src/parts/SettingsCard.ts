@@ -155,7 +155,7 @@ export const SettingsCard = defineComponent({
                       style: {
                         fontSize: '11px',
                         padding: '0 6px',
-                        borderRadius: '4px',
+                        borderRadius: '3px',
                         background: valueBg,
                       },
                     },
@@ -255,7 +255,16 @@ export const SettingsCard = defineComponent({
           class: cm.textSize('xs'),
           style: props.embedded
             ? { padding: '10px 12px' }
-            : { ...chatCardStyle(), borderRadius: '8px', marginBottom: '16px' },
+            : (() => {
+                const { padding, borderRadius, border, background } = chatCardStyle()
+                return {
+                  padding,
+                  borderRadius: `${borderRadius}px`,
+                  border,
+                  background,
+                  marginBottom: '16px',
+                }
+              })(),
         },
         [
           !props.embedded ? heading() : null,

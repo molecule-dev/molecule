@@ -271,6 +271,7 @@ export class PlanCard {
   protected openPlanBtnClasses(): string {
     return this.cm.cn(
       this.cm.button({ variant: 'ghost', color: 'primary', size: 'xs' }),
+      this.cm.textSize('sm'),
       this.cm.touchTargetCompact,
     )
   }

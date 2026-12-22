@@ -23,7 +23,7 @@
   {@const effortPicker = ctx.composer.effortPicker}
   <div
     class={ctx.env.cm.cn(ctx.env.cm.surface, ctx.env.cm.borderAll)}
-    style="position: absolute; bottom: 100%; left: 0; right: 0; margin-bottom: 0; border-radius: 6px 6px 0 0; z-index: 100; box-shadow: 0 -4px 16px rgba(0,0,0,0.25); display: flex; flex-direction: column; max-height: {ctx
+    style="position: absolute; bottom: 100%; left: 0; right: 0; margin-bottom: 0; border-radius: 3px 3px 0 0; z-index: 100; box-shadow: 0 -4px 16px rgba(0,0,0,0.25); display: flex; flex-direction: column; max-height: {ctx
       .env.popupMaxHeight}"
   >
     <div
@@ -59,7 +59,7 @@
             ctx.env.cm.borderAll,
             ctx.env.cm.textSize('xs'),
           )}
-          style="border-radius: 4px; padding: 2px 18px 2px 6px; color: inherit; cursor: pointer; height: 24px; box-sizing: border-box; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis"
+          style="border-radius: 3px; padding: 2px 18px 2px 6px; color: inherit; cursor: pointer; height: 24px; box-sizing: border-box; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis"
         >
           {#each ctx.pickers.effortPickerModeOptions as option (option.value)}
             <option value={option.value}>{option.label}</option>

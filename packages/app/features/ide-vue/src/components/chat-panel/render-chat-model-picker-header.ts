@@ -84,7 +84,7 @@ export function renderChatModelPickerHeader(ctx: ChatCtx): VNodeChild {
               },
               class: cm.cn(cm.surfaceSecondary, cm.borderAll, cm.textSize('xs')),
               style: {
-                borderRadius: '6px',
+                borderRadius: '3px',
                 // Extra right padding clears the native dropdown arrow so the
                 // selected label never runs underneath it.
                 padding: '2px 20px 2px 8px',
@@ -140,7 +140,7 @@ export function renderChatModelPickerHeader(ctx: ChatCtx): VNodeChild {
               },
               class: cm.cn(cm.surfaceSecondary, cm.borderAll, cm.textSize('xs')),
               style: {
-                borderRadius: '6px',
+                borderRadius: '3px',
                 // Extra right padding clears the native dropdown arrow so the
                 // selected label never runs underneath it.
                 padding: '2px 20px 2px 8px',
@@ -212,7 +212,7 @@ export function renderChatModelPickerHeader(ctx: ChatCtx): VNodeChild {
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    borderRadius: '6px',
+                    borderRadius: '3px',
                     padding: '0',
                     color: 'inherit',
                     cursor: 'pointer',

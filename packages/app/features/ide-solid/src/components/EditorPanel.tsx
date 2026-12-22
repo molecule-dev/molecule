@@ -345,7 +345,7 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
               'background-color': 'var(--color-surface, #151515)',
               color: 'inherit',
               border: '1px solid rgba(128, 128, 128, 0.15)',
-              'border-radius': '6px',
+              'border-radius': '3px',
               overflow: 'hidden',
               'backdrop-filter': 'blur(8px)',
               'box-shadow': '0 2px 8px rgba(0, 0, 0, 0.3)',

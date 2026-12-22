@@ -531,7 +531,7 @@ describe('ChatPanel combined commit action', () => {
 
       const labelSpan = action.querySelector('span')
       expect(labelSpan).not.toBeNull()
-      expect(labelSpan!.classList.contains(classMap.textSize('xs'))).toBe(true)
+      expect(labelSpan!.classList.contains(classMap.textSize('sm'))).toBe(true)
 
       const expectedTokens = classMap
         .button({ variant: 'solid', color, size: 'xs' })

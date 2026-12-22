@@ -102,7 +102,7 @@ export interface TestStatusBarProps {
 <ng-template #labelTpl><span data-mol-id="tests-bar-label">{{ labelText() }}</span></ng-template>
 <ng-template #hintTpl><span data-mol-id="tests-bar-current">{{ '· ' + hintText() }}</span></ng-template>
 <ng-template #iconTpl><span mol-dock-strip-status-mark [state]="markState()" [size]="14"></span></ng-template>
-<ng-template #actionsTpl><button type="button" data-mol-id="tests-bar-stop" [class]="stopClasses()" (click)="stopClick($event)"><span [class]="cm.textSize('xs')" [attr.style]="'white-space: nowrap'">{{ stopLabel() }}</span></button></ng-template>`,
+<ng-template #actionsTpl><button type="button" data-mol-id="tests-bar-stop" [class]="stopClasses()" (click)="stopClick($event)"><span [class]="cm.textSize('sm')" [attr.style]="'white-space: nowrap'">{{ stopLabel() }}</span></button></ng-template>`,
 })
 export class TestStatusBar {
   /** The component's own host element, which React does not render. */

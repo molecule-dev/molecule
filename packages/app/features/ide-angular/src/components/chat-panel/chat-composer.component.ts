@@ -176,7 +176,7 @@ export class ChatComposerSection implements AfterViewInit {
   protected rootStyle(): StyleObject {
     const props = this.state.props()
     return {
-      borderRadius: props.discovery ? '8px' : '8px 8px 0 0',
+      borderRadius: props.discovery ? '3px' : '3px 3px 0 0',
       padding: '8px 10px',
       cursor: 'text',
       ...(this.timeline.workVisible() ? { position: 'relative', zIndex: 1 } : {}),

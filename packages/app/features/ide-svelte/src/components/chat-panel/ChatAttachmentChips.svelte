@@ -23,7 +23,7 @@
       {@const name = f.path ? f.path.split('/').pop() : f.filename}
       <span
         class={ctx.env.cm.cn(ctx.env.cm.surfaceSecondary, ctx.env.cm.textSize('xs'))}
-        style="display: inline-flex; align-items: center; gap: 4px; border-radius: 4px; padding: 2px 6px"
+        style="display: inline-flex; align-items: center; gap: 4px; border-radius: 3px; padding: 2px 6px"
       >
         {#if f.previewUrl}
           <img

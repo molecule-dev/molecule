@@ -54,7 +54,7 @@ const MODE_GROUP_STYLE = styleText({
 
 /** The mode select's inline style. */
 const SELECT_STYLE = styleText({
-  borderRadius: 4,
+  borderRadius: 3,
   padding: '2px 18px 2px 6px',
   color: 'inherit',
   cursor: 'pointer',
@@ -238,7 +238,7 @@ export class ChatEffortPicker {
       left: 0,
       right: 0,
       marginBottom: 0,
-      borderRadius: '6px 6px 0 0',
+      borderRadius: '3px 3px 0 0',
       zIndex: 100,
       boxShadow: '0 -4px 16px rgba(0,0,0,0.25)',
       display: 'flex',

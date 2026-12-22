@@ -101,7 +101,7 @@ export function UserAvatar({
       style={{
         width: size,
         height: size,
-        borderRadius: 6,
+        borderRadius: 3,
         objectFit: 'cover',
         flexShrink: 0,
         background:
@@ -124,7 +124,7 @@ export function UserAvatar({
       style={{
         width: size,
         height: size,
-        borderRadius: 6,
+        borderRadius: 3,
         display: 'inline-flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -184,7 +184,7 @@ export function UserAvatar({
         padding: 0,
         margin: 0,
         background: 'transparent',
-        borderRadius: 6,
+        borderRadius: 3,
         display: 'inline-flex',
         flexShrink: 0,
         cursor: 'pointer',

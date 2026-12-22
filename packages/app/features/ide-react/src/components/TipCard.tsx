@@ -23,7 +23,7 @@ const TIP_CODE_STYLE: CSSProperties = {
   fontFamily: 'var(--mol-font-mono, monospace)',
   fontSize: '0.92em',
   padding: '1px 5px',
-  borderRadius: 4,
+  borderRadius: 3,
   background: 'rgba(128,128,128,0.16)',
   border: '1px solid rgba(128,128,128,0.18)',
   whiteSpace: 'nowrap',
@@ -75,7 +75,7 @@ export function TipCard({
   return (
     <div
       data-mol-id="chat-tip-card"
-      className={cm.cn(cm.textSize('xs'), cm.textMuted)}
+      className={cm.cn(cm.textSize('sm'), cm.textMuted)}
       style={{
         display: 'flex',
         alignItems: 'flex-start',
@@ -117,7 +117,7 @@ export function TipCard({
           justifyContent: 'center',
           width: 18,
           height: 18,
-          borderRadius: 4,
+          borderRadius: 3,
           border: 'none',
           background: 'transparent',
           color: 'inherit',

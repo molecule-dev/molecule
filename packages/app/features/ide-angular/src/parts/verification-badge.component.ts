@@ -215,7 +215,7 @@ export class VerificationBadge {
   protected failedCardStyle(): string | null {
     return styleText({
       margin: '4px 0px',
-      borderRadius: 6,
+      borderRadius: 3,
       border: `1px solid ${this.borderColor()}`,
       background: this.bgColor(),
       overflow: 'hidden',

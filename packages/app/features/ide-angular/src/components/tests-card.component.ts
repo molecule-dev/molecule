@@ -609,7 +609,7 @@ class TestsCardRow {
     return styleText({
       margin: '4px 0px 0px',
       padding: '6px 8px',
-      borderRadius: 4,
+      borderRadius: 3,
       border: `1px solid ${this.rowBorder}`,
       whiteSpace: 'pre-wrap',
       wordBreak: 'break-word',
@@ -1168,7 +1168,7 @@ export class TestsCard implements OnInit {
     return styleText({
       margin: 0,
       padding: '6px 8px',
-      borderRadius: 4,
+      borderRadius: 3,
       border: `1px solid ${this.rowBorder()}`,
       whiteSpace: 'pre-wrap',
       wordBreak: 'break-word',

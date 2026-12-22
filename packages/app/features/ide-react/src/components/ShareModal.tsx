@@ -99,39 +99,68 @@ export function ShareModal({
     <Modal
       open
       onClose={onClose}
+      size="lg"
       title={t('ide.chat.share.heading', undefined, { defaultValue: 'Share project' })}
-      showCloseButton={false}
       initialFocus={done}
       className={cm.cn(cm.textSize('sm'), className)}
       data-mol-id="share-modal"
     >
       {showLinks && (
-        <>
-          <div className={cm.textMuted} style={{ marginBottom: 12, lineHeight: 1.4 }}>
-            {offeredRoles.length > 1
-              ? t('ide.chat.share.subheading', undefined, {
-                  defaultValue:
-                    'Create a public link. Anyone with the link gets the role you choose — a viewer link is read-only.',
-                })
-              : shareSubheading(t, offeredRoles[0])}
+        <section
+          style={{
+            border: '1px solid var(--color-border)',
+            borderRadius: 3,
+            overflow: 'hidden',
+            background: 'var(--mol-section-bg, transparent)',
+          }}
+        >
+          <div
+            style={{
+              padding: '8px 14px',
+              background: 'var(--mol-section-header-bg, var(--color-surface))',
+              borderBottom: '1px solid var(--color-border)',
+              fontWeight: 600,
+              fontSize: 14,
+            }}
+          >
+            {t('ide.chat.share.linkLabel', undefined, { defaultValue: 'Public link' })}
           </div>
+          <div style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className={cm.textMuted} style={{ lineHeight: 1.45 }}>
+              {offeredRoles.length > 1
+                ? t('ide.chat.share.subheading', undefined, {
+                    defaultValue:
+                      'Create a public link. Anyone with the link gets the role you choose — a viewer link is read-only.',
+                  })
+                : shareSubheading(t, offeredRoles[0])}
+            </div>
 
-          <ShareLinkManager
-            projectId={projectId}
-            roles={offeredRoles}
-            initialRole={initialRole}
-            canManage={canManage}
-            canCreate={canCreate}
-            canRevoke={canRevoke}
-            onCreated={onCreated}
-            refreshSignal={refreshSignal}
-          />
-        </>
+            <ShareLinkManager
+              projectId={projectId}
+              roles={offeredRoles}
+              initialRole={initialRole}
+              canManage={canManage}
+              canCreate={canCreate}
+              canRevoke={canRevoke}
+              onCreated={onCreated}
+              refreshSignal={refreshSignal}
+            />
+          </div>
+        </section>
       )}
 
       {children}
 
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'flex-end',
+          gap: 8,
+          marginTop: 16,
+          paddingTop: 12,
+          borderTop: '1px solid var(--color-border)',
+        }}
+      >
         <button
           type="button"
           data-mol-id="share-close"

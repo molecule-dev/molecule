@@ -158,7 +158,7 @@ export function ChatConversationHeader(props: ChatConversationHeaderProps): JSX.
           padding: '6px 6px 6px 0',
           'text-align': 'left',
           overflow: 'hidden',
-          'border-radius': '4px',
+          'border-radius': '3px',
         }}
       >
         <svg
@@ -272,7 +272,7 @@ export function ChatConversationHeader(props: ChatConversationHeaderProps): JSX.
             'max-height': ctx.isNarrow() ? 'min(50dvh, 420px)' : '280px',
             'overflow-y': 'auto',
             'scrollbar-width': 'thin',
-            'border-radius': '0 0 6px 6px',
+            'border-radius': '0 0 3px 3px',
             'box-shadow': '0 6px 20px rgba(0,0,0,0.3)',
           }}
         >

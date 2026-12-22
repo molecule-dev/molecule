@@ -229,7 +229,7 @@ const ContextUsageView = defineComponent({
               style: {
                 margin: '0px',
                 border: '1px solid rgba(128,128,128,0.2)',
-                'border-radius': '8px',
+                'border-radius': '3px',
                 padding: '12px 14px',
                 display: 'flex',
                 'flex-direction': 'column',
@@ -362,7 +362,7 @@ const ContextUsageView = defineComponent({
                 'data-mol-id': 'chat-context-compactions',
                 style: {
                   border: '1px solid rgba(128,128,128,0.2)',
-                  'border-radius': '8px',
+                  'border-radius': '3px',
                   overflow: 'hidden',
                 },
               },
@@ -428,7 +428,7 @@ const ContextUsageView = defineComponent({
               'data-mol-id': 'chat-context-composition',
               style: {
                 border: '1px solid rgba(128,128,128,0.2)',
-                'border-radius': '8px',
+                'border-radius': '3px',
                 padding: '12px 14px',
                 display: 'flex',
                 'flex-direction': 'column',
@@ -750,7 +750,7 @@ const ContextUsageView = defineComponent({
                       style: {
                         margin: '0px',
                         padding: '6px 10px',
-                        'border-radius': '6px',
+                        'border-radius': '3px',
                         border: '1px solid rgba(227,179,65,0.32)',
                         background: 'rgba(227,179,65,0.08)',
                         'line-height': '1.45',
@@ -798,17 +798,21 @@ const ContextUsageView = defineComponent({
                 placement: 'top-end',
                 automationId: 'chat-context-tooltip',
                 style: {
+                  ...(open.value ? { display: 'none' } : {}),
                   width: '312px',
                   'max-width': 'calc(100vw - 32px)',
                   'white-space': 'normal',
                   padding: '0px',
-                  'border-radius': '10px',
+                  'border-radius': '3px',
                   'box-shadow': '0 12px 32px rgba(0, 0, 0, 0.28)',
                 },
                 content: h(
                   'div',
                   {
-                    style: { display: 'flex', 'flex-direction': 'column' },
+                    role: 'button',
+                    tabindex: 0,
+                    'data-mol-id': 'chat-context-tooltip-card',
+                    style: { display: 'flex', 'flex-direction': 'column', cursor: 'pointer' },
                     onMouseover: (event: MouseEvent) => {
                       if (crossedBoundary(event.currentTarget as HTMLElement, event))
                         preview.value = true
@@ -816,6 +820,17 @@ const ContextUsageView = defineComponent({
                     onMouseout: (event: MouseEvent) => {
                       if (crossedBoundary(event.currentTarget as HTMLElement, event))
                         preview.value = false
+                    },
+                    onClick: () => {
+                      preview.value = false
+                      open.value = true
+                    },
+                    onKeydown: (event: KeyboardEvent) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault()
+                        preview.value = false
+                        open.value = true
+                      }
                     },
                   },
                   [
@@ -969,7 +984,7 @@ const ContextUsageView = defineComponent({
                   'data-mol-id': 'chat-context-overview',
                   style: {
                     border: '1px solid rgba(128,128,128,0.2)',
-                    'border-radius': '8px',
+                    'border-radius': '3px',
                     overflow: 'hidden',
                   },
                 },

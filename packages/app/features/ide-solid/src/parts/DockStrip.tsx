@@ -355,7 +355,7 @@ export function DockStrip(props: DockStripProps): JSX.Element {
                   ) : (
                     <>
                       <span
-                        class={labelClasses}
+                        class={cm.cn(cm.textMuted, cm.textSize('sm'))}
                         style={{
                           'white-space': 'nowrap',
                           overflow: 'hidden',
@@ -445,7 +445,7 @@ export function DockStrip(props: DockStripProps): JSX.Element {
             data-mol-id={`${props.molId}-detail`}
             style={{
               'border-top': '1px solid rgba(128,128,128,0.18)',
-              padding: '6px 10px 10px',
+              padding: '6px',
             }}
           >
             {rendersNode(detailActions()) ? (

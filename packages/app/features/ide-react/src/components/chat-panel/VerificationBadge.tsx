@@ -126,7 +126,7 @@ export function VerificationBadge({
     <div
       style={{
         margin: '4px 0',
-        borderRadius: 6,
+        borderRadius: 3,
         border: `1px solid ${borderColor}`,
         background: bgColor,
         overflow: 'hidden',

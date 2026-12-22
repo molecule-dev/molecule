@@ -590,7 +590,7 @@
   const undoStyle = $derived(
     `display: inline-flex; align-items: center; justify-content: center; width: ${
       coarse ? 32 : 20
-    }px; height: ${coarse ? 32 : 20}px; padding: 0; border: none; background: transparent; color: inherit; border-radius: 4px; flex-shrink: 0; position: relative; top: ${
+    }px; height: ${coarse ? 32 : 20}px; padding: 0; border: none; background: transparent; color: inherit; border-radius: 3px; flex-shrink: 0; position: relative; top: ${
       coarse ? 0 : '-1px'
     }; cursor: ${isReverting ? 'wait' : 'pointer'}; opacity: ${undoOpacity}; transition: opacity 100ms, background 100ms`,
   )
@@ -1076,7 +1076,7 @@
   <div
     class={cm.cn(className) || undefined}
     data-mol-id="subagent-card"
-    use:styleText={`margin-bottom: 8px; margin-top: 8px; border-radius: 8px; border: 1px solid ${
+    use:styleText={`margin-bottom: 8px; margin-top: 8px; border-radius: 3px; border: 1px solid ${
       subagent.borderClr
     }; background: ${light ? '#f6f8fa' : 'rgba(255,255,255,0.04)'}; overflow: hidden`}
   >
@@ -1238,7 +1238,7 @@
   {#if askInput.question}
     <div
       class={cm.cn(className) || undefined}
-      use:styleText={`margin-bottom: 8px; margin-top: 8px; border-radius: 8px; border: 1px solid ${questionBorder}; background: ${
+      use:styleText={`margin-bottom: 8px; margin-top: 8px; border-radius: 3px; border: 1px solid ${questionBorder}; background: ${
         light ? '#f6f8fa' : 'rgba(255,255,255,0.04)'
       }; overflow: hidden`}
     >
@@ -1396,9 +1396,7 @@
                   >
                     <!-- Letter badge (checkbox-style when multi-select). -->
                     <span
-                      use:styleText={`display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: ${
-                        multi ? '6px' : '5px'
-                      }; border: 1px solid ${
+                      use:styleText={`display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 3px; border: 1px solid ${
                         isSelected ? (light ? '#93c5fd' : '#3b82f6') : questionBorder
                       }; background: ${
                         isSelected
@@ -1765,7 +1763,7 @@
     {#if expanded && hasDetails}
       <div
         class={cm.surfaceSecondary}
-        use:styleText={'margin-left: 14px; margin-top: 4px; margin-bottom: 4px; border-radius: 4px; overflow-x: auto'}
+        use:styleText={'margin-left: 14px; margin-top: 4px; margin-bottom: 4px; border-radius: 3px; overflow-x: auto'}
       >
         {#if showInOut}
           {#if hasInContent}

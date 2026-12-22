@@ -87,7 +87,7 @@ describe('NoticeCard', () => {
     expect(card.style.gap).toBe('10px')
     expect(card.style.marginBottom).toBe('16px')
     expect(card.style.padding).toBe('10px 12px')
-    expect(card.style.borderRadius).toBe('8px')
+    expect(card.style.borderRadius).toBe('3px')
     expect(card.style.lineHeight).toBe('1.5')
     // The accent icon leads the card at the shared size.
     const icon = card.querySelector('svg') as SVGElement
@@ -198,7 +198,7 @@ describe('NoticeCard', () => {
     const code = card.querySelector('code') as HTMLElement
     expect(code.textContent).toBe('/run')
     expect(code.style.fontFamily).toBe('var(--mol-font-mono, monospace)')
-    expect(code.style.borderRadius).toBe('4px')
+    expect(code.style.borderRadius).toBe('3px')
 
     // A card-body segment always opens an allowed link in a new tab — even a
     // same-origin route, because the segment is inline prose.

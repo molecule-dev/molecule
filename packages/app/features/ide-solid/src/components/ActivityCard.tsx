@@ -97,14 +97,14 @@ export function ActivityCard(props: ActivityCardProps): JSX.Element {
    * @returns The style object.
    */
   const rootStyle = (): Record<string, string> => {
-    const { padding, border, background } = chatCardStyle()
+    const { padding, borderRadius, border, background } = chatCardStyle()
     return {
       display: 'flex',
       'align-items': 'center',
       gap: '8px',
       'margin-bottom': '16px',
       padding,
-      'border-radius': '8px',
+      'border-radius': `${borderRadius}px`,
       border,
       background,
       // Touch: the whole card is the tap target — 44px standalone-control floor.

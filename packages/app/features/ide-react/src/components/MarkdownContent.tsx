@@ -382,7 +382,7 @@ function CodeBlock({ lang, content }: { lang: string; content: string }): JSX.El
   return (
     <div
       className={cm.surfaceSecondary}
-      style={{ borderRadius: '6px', marginBottom: '10px', overflow: 'hidden' }}
+      style={{ borderRadius: '3px', marginBottom: '10px', overflow: 'hidden' }}
     >
       {/* Header: language label + copy button */}
       <div

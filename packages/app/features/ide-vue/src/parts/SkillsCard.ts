@@ -138,8 +138,8 @@ function syncValueAttr(vnode: VNode): void {
  * @returns The card container's inline style.
  */
 function cardStyle(): Record<string, string> {
-  const { padding, border, background } = chatCardStyle()
-  return { padding, borderRadius: '8px', border, background }
+  const { padding, borderRadius, border, background } = chatCardStyle()
+  return { padding, borderRadius: `${borderRadius}px`, border, background }
 }
 
 /**

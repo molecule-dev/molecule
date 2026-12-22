@@ -91,8 +91,8 @@ function syncValueAttr(vnode: VNode): void {
  * @returns The card container's inline style object.
  */
 function cardStyle(): Record<string, string> {
-  const { padding, border, background } = chatCardStyle()
-  return { padding, borderRadius: '8px', border, background }
+  const { padding, borderRadius, border, background } = chatCardStyle()
+  return { padding, borderRadius: `${borderRadius}px`, border, background }
 }
 
 /**
@@ -709,7 +709,7 @@ export const ScriptsCard = defineComponent({
                                     style: {
                                       margin: '0px',
                                       padding: '6px 8px',
-                                      borderRadius: '4px',
+                                      borderRadius: '3px',
                                       border: `1px solid ${rowBorder.value}`,
                                       whiteSpace: 'pre-wrap',
                                       wordBreak: 'break-word',

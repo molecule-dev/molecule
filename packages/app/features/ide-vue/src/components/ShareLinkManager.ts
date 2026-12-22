@@ -293,13 +293,13 @@ export const ShareLinkManager = defineComponent({
      * @returns The style object.
      */
     const fieldStyle = (): Record<string, string> => {
-      const border = mode.value === 'light' ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 255, 255, 0.12)'
+      const border = mode.value === 'light' ? 'rgba(0,0,0,0.16)' : 'rgba(255,255,255,0.16)'
       return {
         width: '100%',
-        padding: '6px 8px',
-        borderRadius: '4px',
-        border: `1px solid ${border}`,
-        background: 'transparent',
+        padding: '8px 10px',
+        borderRadius: '3px',
+        border: `1px solid var(--color-border-secondary, ${border})`,
+        background: 'var(--mol-input-bg, var(--color-input-background, transparent))',
         color: 'inherit',
         outline: 'none',
         // ≥16px on phones/touch so iOS Safari doesn't zoom the page on focus.
@@ -404,7 +404,7 @@ export const ShareLinkManager = defineComponent({
                 h(
                   'span',
                   {
-                    class: cm.cn(cm.textMuted, cm.textSize('xs')),
+                    class: cm.cn(cm.textMuted, cm.textSize('sm')),
                     style: { lineHeight: '1.4' },
                   },
                   [shareGrantsText(t, link.role)],

@@ -234,7 +234,7 @@ export class SettingsCard {
     return styleText({
       fontSize: 11,
       padding: '0px 6px',
-      borderRadius: 4,
+      borderRadius: 3,
       background: this.valueBg(),
     })
   }

@@ -339,7 +339,7 @@
         ctx.env.cm.bgErrorSubtle,
         ctx.env.cm.textError,
       )}
-      use:styleText={'border-radius: 6px'}
+      use:styleText={'border-radius: 3px'}
     >
       {error}
     </div>

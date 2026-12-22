@@ -94,13 +94,13 @@ export function ReportModal(props: ReportModalProps): JSX.Element {
   const isNarrow = useNarrowViewport()
   const isCoarse = useCoarsePointer()
 
-  const border = (): string => (isLight() ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 255, 255, 0.12)')
+  const border = (): string => (isLight() ? 'rgba(0,0,0,0.16)' : 'rgba(255,255,255,0.16)')
   const fieldStyle = (): JSX.CSSProperties => ({
     width: '100%',
-    padding: '6px 8px',
-    'border-radius': '4px',
-    border: `1px solid ${border()}`,
-    background: 'transparent',
+    padding: '8px 10px',
+    'border-radius': '3px',
+    border: `1px solid var(--color-border-secondary, ${border()})`,
+    background: 'var(--mol-input-bg, var(--color-input-background, transparent))',
     color: 'inherit',
     outline: 'none',
     // ≥16px on phones/touch so iOS Safari doesn't zoom the page on focus.
@@ -148,7 +148,6 @@ export function ReportModal(props: ReportModalProps): JSX.Element {
       open
       onClose={props.onClose}
       title={t('ide.chat.report.heading', undefined, { defaultValue: 'Report a bug' })}
-      showCloseButton={false}
       className={cm.cn(cm.textSize('sm'), props.className)}
       data-mol-id="report-modal"
       initialFocus={titleTarget}
@@ -251,7 +250,7 @@ export function ReportModal(props: ReportModalProps): JSX.Element {
 
       <div
         data-mol-id="report-diagnostics-note"
-        class={cm.cn(cm.textMuted, cm.textSize('xs'))}
+        class={cm.cn(cm.textMuted, cm.textSize('sm'))}
         style={{ 'margin-top': '12px', 'line-height': '1.4' }}
       >
         {t('ide.chat.report.diagnosticsNote', undefined, {

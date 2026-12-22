@@ -63,7 +63,7 @@
     class={ctx.cm.cn(ctx.cm.textSize('xs'), ctx.cm.textMuted)}
     onmouseenter={(event) => setTitleOpacity(event.currentTarget, '1')}
     onmouseleave={(event) => setTitleOpacity(event.currentTarget, '0.7')}
-    style="flex: 1; display: flex; align-items: center; gap: 4px; background: none; border: none; cursor: pointer; color: inherit; padding: 6px 6px 6px 0; text-align: left; overflow: hidden; border-radius: 4px"
+    style="flex: 1; display: flex; align-items: center; gap: 4px; background: none; border: none; cursor: pointer; color: inherit; padding: 6px 6px 6px 0; text-align: left; overflow: hidden; border-radius: 3px"
   >
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -151,7 +151,7 @@
       class={ctx.cm.cn(ctx.cm.surface, ctx.cm.borderAll)}
       style={`position: absolute; top: 100%; left: 0; right: 0; z-index: 100; max-height: ${
         ctx.isNarrow ? 'min(50dvh, 420px)' : '280px'
-      }; overflow-y: auto; scrollbar-width: thin; border-radius: 0 0 6px 6px; box-shadow: 0 6px 20px rgba(0,0,0,0.3)`}
+      }; overflow-y: auto; scrollbar-width: thin; border-radius: 0 0 3px 3px; box-shadow: 0 6px 20px rgba(0,0,0,0.3)`}
     >
       <!-- Search -->
       <div

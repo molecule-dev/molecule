@@ -681,7 +681,7 @@
             </span>
             <span
               style:background={isLight ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.1)'}
-              style:border-radius="8px"
+              style:border-radius="3px"
               style:flex-shrink="0"
               style:font-size="10px"
               style:padding="1px 5px"

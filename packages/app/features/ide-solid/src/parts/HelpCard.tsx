@@ -59,8 +59,8 @@ export interface HelpCardProps {
  * @returns The container's inline style fields.
  */
 function cardStyle(): Record<string, string> {
-  const { padding, border, background } = chatCardStyle()
-  return { padding, 'border-radius': '8px', border, background }
+  const { padding, borderRadius, border, background } = chatCardStyle()
+  return { padding, 'border-radius': `${borderRadius}px`, border, background }
 }
 
 /**

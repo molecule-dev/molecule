@@ -290,7 +290,7 @@ export function CommitCardItem(props: CommitCardItemProps): JSX.Element {
                 // gets a 32px hit box (the floor for these dense inline rows).
                 width: isCoarse() ? '32px' : '20px',
                 height: isCoarse() ? '32px' : '20px',
-                'border-radius': '4px',
+                'border-radius': '3px',
                 'flex-shrink': '0',
                 cursor: isReverting() ? 'wait' : 'pointer',
                 opacity: isReverting()
@@ -329,7 +329,7 @@ export function CommitCardItem(props: CommitCardItemProps): JSX.Element {
               'margin-left': '14px',
               'margin-top': '4px',
               'margin-bottom': '4px',
-              'border-radius': '4px',
+              'border-radius': '3px',
               'overflow-x': 'auto',
               padding: '6px 10px',
             }}
