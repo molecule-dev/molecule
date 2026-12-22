@@ -1,5 +1,13 @@
 # @molecule/app-ide-solid
 
+## 1.6.1
+
+### Patch Changes
+
+- Align IDE chat cards, composer tray, modals, and clickable context tooltip with crisp 3px corners, symmetric tray padding, and uniform label sizing.
+- Updated dependencies
+  - @molecule/app-ide-panel-logic@1.10.1
+
 ## 1.6.0
 
 ### Minor Changes

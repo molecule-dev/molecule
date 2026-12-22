@@ -1,5 +1,13 @@
 # @molecule/app-ide-svelte
 
+## 2.5.1
+
+### Patch Changes
+
+- Align IDE chat cards, composer tray, modals, and clickable context tooltip with crisp 3px corners, symmetric tray padding, and uniform label sizing.
+- Updated dependencies
+  - @molecule/app-ide-panel-logic@1.10.1
+
 ## 2.5.0
 
 ### Minor Changes

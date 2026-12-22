@@ -10197,7 +10197,7 @@
     "@molecule/app-framework-conformance": {
       "group": "frameworks",
       "source": "packages/app/frameworks/conformance",
-      "sourceSha256": "0c59f58bd12b366efc2de5a22f7a6930bcf75d938c0775c55238694c5f7abe2d",
+      "sourceSha256": "9908c9266a16fa8913d93b782f53e283c69acf5ca77ecbfde84c56ad2825c0da",
       "version": "0.0.0",
       "status": "partial",
       "implementation": [
@@ -11351,8 +11351,8 @@
     "@molecule/app-ide-angular": {
       "group": "features",
       "source": "packages/app/features/ide-angular",
-      "sourceSha256": "acf624ada55b01c6606a970593c1bbf6706806d6aa982a5981bf158482a60f68",
-      "version": "1.6.0",
+      "sourceSha256": "3179cfa368dc2d158c983150788aa357d858dbddbd7f27a69a55ffb740646555",
+      "version": "1.6.1",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/IdeWorkspace.kt",
@@ -11397,8 +11397,8 @@
     "@molecule/app-ide-panel-logic": {
       "group": "features",
       "source": "packages/app/features/ide-panel-logic",
-      "sourceSha256": "c9c8e2f3a6c6170819ed44084cb1b9e7bca01effdffa681750ebdc32ff6533ab",
-      "version": "1.10.0",
+      "sourceSha256": "a172a192cd6df6cc3445ee3972d723c68b45018cc36e9244d7b28c599cc079a1",
+      "version": "1.10.1",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/IdePanelLogic.kt"
@@ -11421,8 +11421,8 @@
     "@molecule/app-ide-react": {
       "group": "features",
       "source": "packages/app/features/ide-react",
-      "sourceSha256": "99cf20ba4bfd1f0b95c0f1efe0630407ced248dd33348892391c976629630edb",
-      "version": "4.9.0",
+      "sourceSha256": "a3ae228dd1e7c026fb8b072ce73cbbfa4663e44a4c9b3b8ad8aca10b81811564",
+      "version": "4.9.1",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/IdeWorkspace.kt",
@@ -11443,8 +11443,8 @@
     "@molecule/app-ide-solid": {
       "group": "features",
       "source": "packages/app/features/ide-solid",
-      "sourceSha256": "a86f593a9e40aada445205ef62f42aa9eb320338488077f2114104b83127f140",
-      "version": "1.6.0",
+      "sourceSha256": "d2b9e19038b79691ac39d91d549695e29542456f6592ca986ba4ee936b3c1382",
+      "version": "1.6.1",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/IdeWorkspace.kt",
@@ -11465,8 +11465,8 @@
     "@molecule/app-ide-svelte": {
       "group": "features",
       "source": "packages/app/features/ide-svelte",
-      "sourceSha256": "409c50dab9d41e4cd8cae91ba1eebaeb886cd49bdf22649df71a5725ea9d5ce7",
-      "version": "2.5.0",
+      "sourceSha256": "5590a062460bf5b74796a7aec783ef7c2b108ec283656709118e3b0536f324ad",
+      "version": "2.5.1",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/IdeWorkspace.kt",
@@ -11487,8 +11487,8 @@
     "@molecule/app-ide-vue": {
       "group": "features",
       "source": "packages/app/features/ide-vue",
-      "sourceSha256": "51cb095a6041491ed12d80898158d960dab0926236e8add03f686a84031f0ded",
-      "version": "1.6.0",
+      "sourceSha256": "bf496f48364d4497d9574d34b22c7a9aa7edf50f8b052b2b64f5ba7dc1c2014f",
+      "version": "1.6.1",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/IdeWorkspace.kt",
