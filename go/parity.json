@@ -9190,7 +9190,7 @@
     "@molecule/api-cron-bullmq": {
       "group": "bonds",
       "source": "packages/api/bonds/cron/bullmq",
-      "sourceSha256": "99b115b35447b1359ec03c1e6c93d251f783e30c32cabacd4131f700e252e1c4",
+      "sourceSha256": "bde0077653686405287c7525f8ee1ee821a665b09b309ffdbe0ea09c9544fcd4",
       "version": "1.0.4",
       "dependencies": [
         "@molecule/api-bond",
@@ -15912,7 +15912,7 @@
     "@molecule/api-image-jimp": {
       "group": "bonds",
       "source": "packages/api/bonds/image/jimp",
-      "sourceSha256": "e0397c94949d3d5449928c9c1805b5b2a0e66ee3155cc8eb92b310e7aadf2a18",
+      "sourceSha256": "0b5ded5b342188365383712ffcd35eb308aaf5e54334742006d4cfac40e1b7e9",
       "version": "1.0.4",
       "dependencies": [
         "@molecule/api-image"

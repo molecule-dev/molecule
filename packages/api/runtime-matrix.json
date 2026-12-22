@@ -3407,6 +3407,9 @@
         ],
         "externalImports": [
           "bullmq"
+        ],
+        "otherDeclaredDependencies": [
+          "ioredis"
         ]
       }
     },
@@ -8763,6 +8766,9 @@
         ],
         "dynamicImports": [
           "packages/api/bonds/queue/redis/src/lifecycle.ts"
+        ],
+        "otherDeclaredDependencies": [
+          "ioredis"
         ]
       }
     },
