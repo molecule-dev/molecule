@@ -30,6 +30,11 @@ coverage
 .DS_Store
 .env*
 .vscode
+# Python bytecode written beside the parity scripts (go/scripts/parity.py
+# imports browser_evidence.py). The workspace root and molecule-dev ignore
+# the same two patterns.
+__pycache__/
+*.pyc
 
 # logs
 *.log
