@@ -5514,6 +5514,16 @@ function ChatInner({
                     // unhandled variant rather than mis-rendering it as a plain card.
                     if (item.card.variant !== undefined) return null
 
+                    // Optional interactive custom element supplied by a host-registered
+                    // custom-event factory (`ChatEventCard.customNode`).
+                    if (item.card.customNode != null) {
+                      return (
+                        <div key={item.card.id} style={{ marginBottom: TIMELINE_ITEM_GAP }}>
+                          {item.card.customNode as ReactNode}
+                        </div>
+                      )
+                    }
+
                     // ── Unified tip / notice card ────────────────────────────────────────────
                     // EVERY host notice (upgrade, sign-up, model-intro, pre-alpha, saved-script,
                     // build-degraded) renders through ONE structure so they look consistent: an

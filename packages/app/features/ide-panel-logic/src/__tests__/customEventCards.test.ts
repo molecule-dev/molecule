@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { cardEventToSystemCard } from '../components/chat-card-event-utilities.js'
 import { getCustomEventCardFactory, registerCustomEventCard } from '../customEventCards.js'
 
 describe('customEventCards registry', () => {
@@ -77,5 +78,30 @@ describe('customEventCards registry', () => {
       registerCustomEventCard('guest_reminder', () => null)
       expect(getCustomEventCardFactory('guest_reminder')!({ message: 'x' })).toBeNull()
     })
+  })
+
+  it('forwards customNode through cardEventToSystemCard for interactive inline cards', () => {
+    const sentinel = { kind: 'interactive-node' }
+    registerCustomEventCard('test_custom_node', () => ({
+      text: 'fallback text',
+      tone: 'info',
+      customNode: sentinel,
+    }))
+    const systemCard = cardEventToSystemCard(
+      { kind: 'custom', name: 'test_custom_node', data: { k: 'v' } },
+      'card-1',
+      1234,
+      {
+        t: (_key, _vals, opts) => opts?.defaultValue ?? '',
+        models: [],
+        getFactory: getCustomEventCardFactory,
+        logger: { error: () => {} },
+      },
+    )
+    expect(systemCard).not.toBeNull()
+    expect(systemCard!.variant).toBeUndefined()
+    if (systemCard && systemCard.variant === undefined) {
+      expect(systemCard.customNode).toBe(sentinel)
+    }
   })
 })

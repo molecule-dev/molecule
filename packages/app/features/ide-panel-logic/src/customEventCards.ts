@@ -126,6 +126,12 @@ export interface ChatEventCard {
    * decides; the shared package never infers criticality from a card's tone or copy.
    */
   critical?: boolean
+  /**
+   * Optional framework-specific interactive element (e.g. a ReactNode) rendered
+   * directly inside the chat timeline in place of the standard notice box.
+   * Non-interactive renderers fall back to `text` / `content` / `action`.
+   */
+  customNode?: unknown
 }
 
 /**

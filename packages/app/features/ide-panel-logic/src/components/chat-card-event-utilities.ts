@@ -175,6 +175,8 @@ export interface PlainSystemCard extends SystemCardBase {
   coversLimitType?: string
   /** A critical event — keeps its timestamp with timestamps off. See {@link ChatEventCard.critical}. */
   critical?: boolean
+  /** Optional interactive element rendered inline in place of the notice box. See {@link ChatEventCard.customNode}. */
+  customNode?: unknown
 }
 
 /** The `/help` high-level guide card. `text` carries the `buildHelpText` fallback. */
@@ -494,6 +496,7 @@ export function cardEventToSystemCard(
         ...(card.content ? { content: card.content } : {}),
         ...(card.coversLimitType ? { coversLimitType: card.coversLimitType } : {}),
         ...(card.critical ? { critical: true } : {}),
+        ...(card.customNode != null ? { customNode: card.customNode } : {}),
         timestamp,
       }
     }
