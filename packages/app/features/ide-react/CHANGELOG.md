@@ -1,5 +1,13 @@
 # @molecule/app-ide-react
 
+## 4.9.3
+
+### Patch Changes
+
+- Format `check`, `run_tests`, `list_api_routes`, and `send_api_request` tool call cards with descriptive labels and outcomes, and render work-tray controls in a single unified left-aligned wrapping row without redundant file-count captions.
+- Updated dependencies
+  - @molecule/app-ide-panel-logic@1.10.2
+
 ## 4.9.2
 
 ### Patch Changes
