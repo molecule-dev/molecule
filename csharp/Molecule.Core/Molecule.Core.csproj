@@ -25,6 +25,6 @@
     <PackageReference Include="Cronos" Version="0.13.0" />
     <PackageReference Include="Handlebars.Net" Version="2.5.0" />
     <PackageReference Include="Sentry" Version="7.1.0" />
-    <PackageReference Include="YamlDotNet" Version="18.1.1" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 </Project>
