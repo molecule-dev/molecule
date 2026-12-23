@@ -41,6 +41,47 @@
   const isLight = $derived($mode === 'light')
   const border = $derived(isLight ? '#d0d7de' : '#3d444d')
 
+  let chipsEl = $state<HTMLElement | null>(null)
+
+  $effect(() => {
+    const el = chipsEl
+    if (!el) return
+    const syncFade = (): void => {
+      const canLeft = el.scrollLeft > 1
+      const canRight = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+      const mask =
+        canLeft && canRight
+          ? 'linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent)'
+          : canLeft
+            ? 'linear-gradient(to right, transparent, #000 14px, #000)'
+            : canRight
+              ? 'linear-gradient(to right, #000, #000 calc(100% - 14px), transparent)'
+              : ''
+      el.style.maskImage = mask
+      el.style.webkitMaskImage = mask
+    }
+    const onWheel = (e: WheelEvent): void => {
+      if (el.scrollWidth <= el.clientWidth) return
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        el.scrollLeft += e.deltaY
+        e.preventDefault()
+      }
+    }
+    syncFade()
+    el.addEventListener('scroll', syncFade, { passive: true })
+    el.addEventListener('wheel', onWheel, { passive: false })
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncFade) : null
+    ro?.observe(el)
+    const mo = typeof MutationObserver !== 'undefined' ? new MutationObserver(syncFade) : null
+    mo?.observe(el, { childList: true, subtree: true, characterData: true })
+    return () => {
+      el.removeEventListener('scroll', syncFade)
+      el.removeEventListener('wheel', onWheel)
+      ro?.disconnect()
+      mo?.disconnect()
+    }
+  })
+
   // The tray's shared state: which section is open, and where the open strip
   // draws its detail. One `$state` object, so a change re-renders
   // every strip in it.
@@ -59,8 +100,9 @@
   style={`flex-shrink: 0; position: relative; box-sizing: border-box; margin-bottom: -3px; padding-bottom: 3px; border-radius: 3px 3px 0 0; border: 1px solid ${border}; border-bottom: none; background: ${isLight ? '#f6f8fa' : 'rgba(255,255,255,0.04)'}`}
 >
   <div
+    bind:this={chipsEl}
     data-mol-id="work-card-chips"
-    style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px"
+    style="display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; padding: 6px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none"
   >
     {#if children}{@render children?.()}{/if}
   </div>

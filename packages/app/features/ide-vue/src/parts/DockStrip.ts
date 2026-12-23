@@ -378,6 +378,7 @@ export const DockStrip = defineComponent({
               style: {
                 display: 'inline-flex',
                 alignItems: 'center',
+                flexShrink: '0',
                 ...(splitColor ? {} : { gap: '6px' }),
                 maxWidth: '100%',
                 ...(props.align === 'end' ? { marginLeft: 'auto' } : {}),

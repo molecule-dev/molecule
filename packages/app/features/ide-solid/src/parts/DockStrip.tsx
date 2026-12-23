@@ -305,6 +305,7 @@ export function DockStrip(props: DockStripProps): JSX.Element {
           style={{
             display: 'inline-flex',
             'align-items': 'center',
+            'flex-shrink': '0',
             ...(props.splitColor ? {} : { gap: '6px' }),
             'max-width': '100%',
             ...(props.align === 'end' ? { 'margin-left': 'auto' } : {}),

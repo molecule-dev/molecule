@@ -1,7 +1,7 @@
 {
  "renders children inline outside a ChatPanel": {
   "snapshots": [
-   "<span data-mol-id=\"chat-work-tray-item\" style=\"align-items: center; column-gap: 6px; display: inline-flex; row-gap: 6px\">\n<button type=\"button\">\n3 updates\n</button>\n</span>\n@route /"
+   "<span data-mol-id=\"chat-work-tray-item\" style=\"align-items: center; column-gap: 6px; display: inline-flex; flex-shrink: 0; row-gap: 6px\">\n<button type=\"button\">\n3 updates\n</button>\n</span>\n@route /"
   ],
   "calls": [
    {
@@ -16,7 +16,7 @@
  },
  "forwards className to the item wrapper": {
   "snapshots": [
-   "<span class=\"c796c8e42\" data-mol-id=\"chat-work-tray-item\" style=\"align-items: center; column-gap: 6px; display: inline-flex; row-gap: 6px\">\n<button type=\"button\">\n1 security update\n</button>\n</span>\n@route /"
+   "<span class=\"c796c8e42\" data-mol-id=\"chat-work-tray-item\" style=\"align-items: center; column-gap: 6px; display: inline-flex; flex-shrink: 0; row-gap: 6px\">\n<button type=\"button\">\n1 security update\n</button>\n</span>\n@route /"
   ],
   "calls": [
    {
@@ -31,8 +31,8 @@
  },
  "renders children inline outside a ChatPanel, then a locale switch": {
   "snapshots": [
-   "<span data-mol-id=\"chat-work-tray-item\" style=\"align-items: center; column-gap: 6px; display: inline-flex; row-gap: 6px\">\n<button type=\"button\">\n3 updates\n</button>\n</span>\n@route /",
-   "<span data-mol-id=\"chat-work-tray-item\" style=\"align-items: center; column-gap: 6px; display: inline-flex; row-gap: 6px\">\n<button type=\"button\">\n3 updates\n</button>\n</span>\n@route /"
+   "<span data-mol-id=\"chat-work-tray-item\" style=\"align-items: center; column-gap: 6px; display: inline-flex; flex-shrink: 0; row-gap: 6px\">\n<button type=\"button\">\n3 updates\n</button>\n</span>\n@route /",
+   "<span data-mol-id=\"chat-work-tray-item\" style=\"align-items: center; column-gap: 6px; display: inline-flex; flex-shrink: 0; row-gap: 6px\">\n<button type=\"button\">\n3 updates\n</button>\n</span>\n@route /"
   ],
   "calls": [
    {
@@ -55,10 +55,10 @@
  },
  "renders children inline outside a ChatPanel, then children emptied and refilled": {
   "snapshots": [
-   "<span data-mol-id=\"chat-work-tray-item\" style=\"align-items: center; column-gap: 6px; display: inline-flex; row-gap: 6px\">\n<button type=\"button\">\n3 updates\n</button>\n</span>\n@route /",
-   "<span data-mol-id=\"chat-work-tray-item\" style=\"align-items: center; column-gap: 6px; display: inline-flex; row-gap: 6px\">\n</span>\n@route /",
-   "<span data-mol-id=\"chat-work-tray-item\" style=\"align-items: center; column-gap: 6px; display: inline-flex; row-gap: 6px\">\n</span>\n@route /",
-   "<span data-mol-id=\"chat-work-tray-item\" style=\"align-items: center; column-gap: 6px; display: inline-flex; row-gap: 6px\">\n<button type=\"button\">\n3 updates\n</button>\n</span>\n@route /"
+   "<span data-mol-id=\"chat-work-tray-item\" style=\"align-items: center; column-gap: 6px; display: inline-flex; flex-shrink: 0; row-gap: 6px\">\n<button type=\"button\">\n3 updates\n</button>\n</span>\n@route /",
+   "<span data-mol-id=\"chat-work-tray-item\" style=\"align-items: center; column-gap: 6px; display: inline-flex; flex-shrink: 0; row-gap: 6px\">\n</span>\n@route /",
+   "<span data-mol-id=\"chat-work-tray-item\" style=\"align-items: center; column-gap: 6px; display: inline-flex; flex-shrink: 0; row-gap: 6px\">\n</span>\n@route /",
+   "<span data-mol-id=\"chat-work-tray-item\" style=\"align-items: center; column-gap: 6px; display: inline-flex; flex-shrink: 0; row-gap: 6px\">\n<button type=\"button\">\n3 updates\n</button>\n</span>\n@route /"
   ],
   "calls": [
    {
@@ -73,8 +73,8 @@
  },
  "renders children inline outside a ChatPanel, with a stateful children": {
   "snapshots": [
-   "<span data-mol-id=\"chat-work-tray-item\" style=\"align-items: center; column-gap: 6px; display: inline-flex; row-gap: 6px\">\n<button type=\"button\">\n3 updates\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</span>\n@route /\n@lifetime children created=1 disposed=0",
-   "<span data-mol-id=\"chat-work-tray-item\" style=\"align-items: center; column-gap: 6px; display: inline-flex; row-gap: 6px\">\n<button type=\"button\">\n3 updates\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</span>\n@route /\n@lifetime children created=1 disposed=0"
+   "<span data-mol-id=\"chat-work-tray-item\" style=\"align-items: center; column-gap: 6px; display: inline-flex; flex-shrink: 0; row-gap: 6px\">\n<button type=\"button\">\n3 updates\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</span>\n@route /\n@lifetime children created=1 disposed=0",
+   "<span data-mol-id=\"chat-work-tray-item\" style=\"align-items: center; column-gap: 6px; display: inline-flex; flex-shrink: 0; row-gap: 6px\">\n<button type=\"button\">\n3 updates\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</span>\n@route /\n@lifetime children created=1 disposed=0"
   ],
   "calls": [
    {
@@ -89,8 +89,8 @@
  },
  "forwards className to the item wrapper, with a stateful children": {
   "snapshots": [
-   "<span class=\"c796c8e42\" data-mol-id=\"chat-work-tray-item\" style=\"align-items: center; column-gap: 6px; display: inline-flex; row-gap: 6px\">\n<button type=\"button\">\n1 security update\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</span>\n@route /\n@lifetime children created=1 disposed=0",
-   "<span class=\"c796c8e42\" data-mol-id=\"chat-work-tray-item\" style=\"align-items: center; column-gap: 6px; display: inline-flex; row-gap: 6px\">\n<button type=\"button\">\n1 security update\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</span>\n@route /\n@lifetime children created=1 disposed=0"
+   "<span class=\"c796c8e42\" data-mol-id=\"chat-work-tray-item\" style=\"align-items: center; column-gap: 6px; display: inline-flex; flex-shrink: 0; row-gap: 6px\">\n<button type=\"button\">\n1 security update\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</span>\n@route /\n@lifetime children created=1 disposed=0",
+   "<span class=\"c796c8e42\" data-mol-id=\"chat-work-tray-item\" style=\"align-items: center; column-gap: 6px; display: inline-flex; flex-shrink: 0; row-gap: 6px\">\n<button type=\"button\">\n1 security update\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</span>\n@route /\n@lifetime children created=1 disposed=0"
   ],
   "calls": [
    {
@@ -105,9 +105,9 @@
  },
  "renders children inline outside a ChatPanel, then a locale switch, with a stateful children": {
   "snapshots": [
-   "<span data-mol-id=\"chat-work-tray-item\" style=\"align-items: center; column-gap: 6px; display: inline-flex; row-gap: 6px\">\n<button type=\"button\">\n3 updates\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</span>\n@route /\n@lifetime children created=1 disposed=0",
-   "<span data-mol-id=\"chat-work-tray-item\" style=\"align-items: center; column-gap: 6px; display: inline-flex; row-gap: 6px\">\n<button type=\"button\">\n3 updates\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</span>\n@route /\n@lifetime children created=1 disposed=0",
-   "<span data-mol-id=\"chat-work-tray-item\" style=\"align-items: center; column-gap: 6px; display: inline-flex; row-gap: 6px\">\n<button type=\"button\">\n3 updates\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</span>\n@route /\n@lifetime children created=1 disposed=0"
+   "<span data-mol-id=\"chat-work-tray-item\" style=\"align-items: center; column-gap: 6px; display: inline-flex; flex-shrink: 0; row-gap: 6px\">\n<button type=\"button\">\n3 updates\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</span>\n@route /\n@lifetime children created=1 disposed=0",
+   "<span data-mol-id=\"chat-work-tray-item\" style=\"align-items: center; column-gap: 6px; display: inline-flex; flex-shrink: 0; row-gap: 6px\">\n<button type=\"button\">\n3 updates\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</span>\n@route /\n@lifetime children created=1 disposed=0",
+   "<span data-mol-id=\"chat-work-tray-item\" style=\"align-items: center; column-gap: 6px; display: inline-flex; flex-shrink: 0; row-gap: 6px\">\n<button type=\"button\">\n3 updates\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</span>\n@route /\n@lifetime children created=1 disposed=0"
   ],
   "calls": [
    {

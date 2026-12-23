@@ -47,7 +47,7 @@ export function ChatWorkTrayItem(props: ChatWorkTrayItemProps = {}): JSX.Element
     <span
       data-mol-id="chat-work-tray-item"
       class={cm.cn(props.className) || undefined}
-      style={{ display: 'inline-flex', 'align-items': 'center', gap: '6px' }}
+      style={{ display: 'inline-flex', 'align-items': 'center', gap: '6px', 'flex-shrink': '0' }}
     >
       {props.children}
     </span>

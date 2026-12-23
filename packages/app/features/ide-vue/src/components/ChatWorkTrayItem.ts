@@ -60,7 +60,7 @@ export const ChatWorkTrayItem = defineComponent({
         {
           'data-mol-id': 'chat-work-tray-item',
           class: cm.cn(props.className) || undefined,
-          style: { display: 'inline-flex', alignItems: 'center', gap: '6px' },
+          style: { display: 'inline-flex', alignItems: 'center', gap: '6px', flexShrink: '0' },
         },
         content(slots.default, props.children),
       )

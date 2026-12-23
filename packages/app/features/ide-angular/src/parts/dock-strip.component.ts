@@ -340,6 +340,7 @@ const s = {
     styleText({
       display: 'inline-flex',
       alignItems: 'center',
+      flexShrink: 0,
       ...(split ? {} : { gap: 6 }),
       maxWidth: '100%',
       ...(align === 'end' ? { marginLeft: 'auto' } : {}),

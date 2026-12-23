@@ -255,6 +255,7 @@ export function DockStrip({
           style={{
             display: 'inline-flex',
             alignItems: 'center',
+            flexShrink: 0,
             ...(splitColor ? {} : { gap: 6 }),
             maxWidth: '100%',
             ...(align === 'end' ? { marginLeft: 'auto' } : {}),

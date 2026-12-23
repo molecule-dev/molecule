@@ -18,7 +18,12 @@ import { styleText } from '@molecule/app-ui-angular'
 import { ChatWorkTrayContext } from '../parts/work-card.component.js'
 
 /** Inline layout matching React's `ChatWorkTrayItem` span wrapper. */
-const ITEM_STYLE = styleText({ display: 'inline-flex', alignItems: 'center', gap: 6 })
+const ITEM_STYLE = styleText({
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 6,
+  flexShrink: 0,
+})
 
 /** Props for {@link ChatWorkTrayItem}. */
 export interface ChatWorkTrayItemProps {

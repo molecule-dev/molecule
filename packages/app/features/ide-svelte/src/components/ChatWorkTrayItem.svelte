@@ -38,7 +38,7 @@
   <span
     data-mol-id="chat-work-tray-item"
     class={cm.cn(className) || undefined}
-    style="display: inline-flex; align-items: center; gap: 6px"
+    style="display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0"
     >{#if typeof children === 'function'}{@render children?.()}{:else if children !== undefined && children !== null}{children}{/if}</span
   >
 {/snippet}

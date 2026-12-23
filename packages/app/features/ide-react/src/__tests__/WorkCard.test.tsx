@@ -235,7 +235,7 @@ describe('WorkCard', () => {
     expect(chipLabel.classList.contains(classMap.textSize('sm'))).toBe(true)
   })
 
-  it('renders all work tray controls in one unified left-aligned wrapping row with no divider row', () => {
+  it('renders all work tray controls in one unified non-wrapping row with no divider row', () => {
     const { container } = render(
       <I18nProvider provider={createSimpleI18nProvider('en')}>
         <ThemeProvider provider={buildThemeProvider()}>
@@ -250,7 +250,9 @@ describe('WorkCard', () => {
     const chipsRow = container.querySelector<HTMLElement>('[data-mol-id="work-card-chips"]')!
     expect(chipsRow).not.toBeNull()
     expect(chipsRow.style.display).toBe('flex')
-    expect(chipsRow.style.flexWrap).toBe('wrap')
+    expect(chipsRow.style.flexWrap).toBe('nowrap')
+    expect(chipsRow.style.overflowX).toBe('auto')
+    expect(chipsRow.style.overflowY).toBe('hidden')
     expect(chipsRow.style.gap).toBe('6px')
     expect(chipsRow.style.padding).toBe('6px')
     expect(container.querySelector('[data-mol-id="work-card-action-row"]')).toBeNull()

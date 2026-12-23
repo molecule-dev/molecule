@@ -210,7 +210,7 @@
   <div
     data-mol-id={molId}
     {...rootProps}
-    style={`display: inline-flex; align-items: center;${splitColor ? '' : ' gap: 6px;'} max-width: 100%${align === 'end' ? '; margin-left: auto' : ''}`}
+    style={`display: inline-flex; align-items: center; flex-shrink: 0;${splitColor ? '' : ' gap: 6px;'} max-width: 100%${align === 'end' ? '; margin-left: auto' : ''}`}
   >
     {#if splitColor}
       {#if actions != null}

@@ -19,7 +19,7 @@
  */
 
 import type { Accessor, JSX } from 'solid-js'
-import { createContext, createSignal } from 'solid-js'
+import { createContext, createEffect, createSignal, onCleanup } from 'solid-js'
 
 import { useThemeMode } from '@molecule/app-solid'
 
@@ -47,17 +47,71 @@ export interface WorkCardProps {
 }
 
 /**
- * Renders the composer work tray as one cohesive left-aligned wrapping row of
- * chips and controls with symmetric 6px spacing, plus a shared detail drawer
- * underneath when a strip is expanded.
+ * Translates vertical mouse-wheel scrolling into horizontal scrolling and
+ * applies a subtle edge fade mask whenever the single-row chip strip overflows
+ * horizontally, preventing vertical wrapping flicker.
+ *
+ * @param el - The `work-card-chips` scroll container.
+ * @returns Cleanup callback removing listeners and observers.
+ */
+function attachHorizontalTrayScroll(el: HTMLElement): () => void {
+  const syncFade = (): void => {
+    const canLeft = el.scrollLeft > 1
+    const canRight = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+    const mask =
+      canLeft && canRight
+        ? 'linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent)'
+        : canLeft
+          ? 'linear-gradient(to right, transparent, #000 14px, #000)'
+          : canRight
+            ? 'linear-gradient(to right, #000, #000 calc(100% - 14px), transparent)'
+            : ''
+    el.style.maskImage = mask
+    el.style.webkitMaskImage = mask
+  }
+  const onWheel = (e: WheelEvent): void => {
+    if (el.scrollWidth <= el.clientWidth) return
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      el.scrollLeft += e.deltaY
+      e.preventDefault()
+    }
+  }
+  syncFade()
+  el.addEventListener('scroll', syncFade, { passive: true })
+  el.addEventListener('wheel', onWheel, { passive: false })
+  const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncFade) : null
+  ro?.observe(el)
+  const mo = typeof MutationObserver !== 'undefined' ? new MutationObserver(syncFade) : null
+  mo?.observe(el, { childList: true, subtree: true, characterData: true })
+  return () => {
+    el.removeEventListener('scroll', syncFade)
+    el.removeEventListener('wheel', onWheel)
+    ro?.disconnect()
+    mo?.disconnect()
+  }
+}
+
+/**
+ * Renders the composer work tray as one cohesive single-line horizontal row of
+ * chips and controls with symmetric 6px spacing (horizontally scrollable without
+ * vertical wrapping flicker), plus a shared detail drawer underneath when a strip
+ * is expanded.
  *
  * @param props - See {@link WorkCardProps}.
  * @returns The work tray element.
  */
 export function WorkCard(props: WorkCardProps): JSX.Element {
   const mode = useThemeMode()
+  const [chipsEl, setChipsEl] = createSignal<HTMLElement | null>(null)
   const [detailEl, setDetailEl] = createSignal<HTMLElement | null>(null)
   const [openId, setOpenId] = createSignal<string | null>(null)
+
+  createEffect(() => {
+    const el = chipsEl()
+    if (!el) return
+    onCleanup(attachHorizontalTrayScroll(el))
+  })
+
   const value = {
     detailEl,
     openId,
@@ -89,13 +143,17 @@ export function WorkCard(props: WorkCardProps): JSX.Element {
     <WorkTrayContext.Provider value={value}>
       <div data-mol-id="work-card" style={frameStyle()}>
         <div
+          ref={setChipsEl}
           data-mol-id="work-card-chips"
           style={{
             display: 'flex',
-            'flex-wrap': 'wrap',
+            'flex-wrap': 'nowrap',
             'align-items': 'center',
             gap: '6px',
             padding: '6px',
+            'overflow-x': 'auto',
+            'overflow-y': 'hidden',
+            'scrollbar-width': 'none',
           }}
         >
           {props.children}

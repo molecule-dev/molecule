@@ -32,6 +32,7 @@ import {
   ElementRef,
   inject,
   InjectionToken,
+  type OnDestroy,
   type Signal,
   signal,
   type WritableSignal,
@@ -107,13 +108,16 @@ const s = {
       paddingBottom: 3,
       position: 'relative',
     }),
-  /** The unified left-aligned wrapping row of work-tray chips and controls. */
+  /** The unified single-row horizontally scrollable strip of work-tray chips and controls. */
   chips: styleText({
     display: 'flex',
-    flexWrap: 'wrap',
+    flexWrap: 'nowrap',
     alignItems: 'center',
     gap: 6,
     padding: 6,
+    overflowX: 'auto',
+    overflowY: 'hidden',
+    scrollbarWidth: 'none',
   }),
   /** The open section's detail, scrolled when tall. */
   detail: styleText({ maxHeight: 220, overflowY: 'auto' }),
@@ -184,7 +188,7 @@ function providedTray(): TrayState {
   // prettier-ignore
   template: `<div data-mol-id="work-card-chips" [attr.style]="s.chips"><ng-content /></div><div mol-tray-detail [attr.style]="s.detail"></div>`,
 })
-export class WorkCard {
+export class WorkCard implements OnDestroy {
   /** The tray's inline styles. */
   protected readonly s = s
 
@@ -200,6 +204,9 @@ export class WorkCard {
   /** Marks for check when a publish lands, so the strips re-read. */
   private readonly changeDetector = inject(ChangeDetectorRef)
 
+  /** Teardown callback for the horizontal wheel/fade listeners on the chip row. */
+  private cleanupChipsScroll: (() => void) | null = null
+
   /**
    * Publishes the detail element once the view exists, and re-checks afterwards
    * so a publish that lands after a strip's check still reaches it (Angular
@@ -210,6 +217,49 @@ export class WorkCard {
    */
   ngAfterViewInit(): void {
     this.publishTrayElements()
+    const chips = this.hostEl.querySelector<HTMLElement>(':scope > [data-mol-id="work-card-chips"]')
+    if (chips) {
+      const syncFade = (): void => {
+        const canLeft = chips.scrollLeft > 1
+        const canRight = chips.scrollLeft + chips.clientWidth < chips.scrollWidth - 1
+        const mask =
+          canLeft && canRight
+            ? 'linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent)'
+            : canLeft
+              ? 'linear-gradient(to right, transparent, #000 14px, #000)'
+              : canRight
+                ? 'linear-gradient(to right, #000, #000 calc(100% - 14px), transparent)'
+                : ''
+        chips.style.maskImage = mask
+        chips.style.webkitMaskImage = mask
+      }
+      const onWheel = (e: WheelEvent): void => {
+        if (chips.scrollWidth <= chips.clientWidth) return
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+          chips.scrollLeft += e.deltaY
+          e.preventDefault()
+        }
+      }
+      syncFade()
+      chips.addEventListener('scroll', syncFade, { passive: true })
+      chips.addEventListener('wheel', onWheel, { passive: false })
+      const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncFade) : null
+      ro?.observe(chips)
+      const mo = typeof MutationObserver !== 'undefined' ? new MutationObserver(syncFade) : null
+      mo?.observe(chips, { childList: true, subtree: true, characterData: true })
+      this.cleanupChipsScroll = () => {
+        chips.removeEventListener('scroll', syncFade)
+        chips.removeEventListener('wheel', onWheel)
+        ro?.disconnect()
+        mo?.disconnect()
+      }
+    }
+  }
+
+  /** Detaches scroll/wheel observers when the tray unmounts. */
+  ngOnDestroy(): void {
+    this.cleanupChipsScroll?.()
+    this.cleanupChipsScroll = null
   }
 
   /** Publishes again on every check, until the element is in place. */
