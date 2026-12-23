@@ -256,6 +256,38 @@ export function toolLabel(t: TranslateFunction, name: string, input: unknown): s
       const compact = (url ?? '').replace(/^https?:\/\//, '').replace(/\/$/, '')
       return `${method}${code(truncate(compact))}`
     }
+    case 'send_api_request': {
+      const method = (str(inp.method) ?? 'GET').toUpperCase()
+      return `${method}${code(truncate(path ?? ''))}`
+    }
+    case 'list_api_routes':
+      return `${t('ide.tool.list', undefined, { defaultValue: 'List' })}${code('API routes')}`
+    case 'check': {
+      // `check` runs typecheck, lint, and build (often called with `{}`). Spell out
+      // what is being checked so the card never renders as a vague bare "Check".
+      const steps = Array.isArray(inp.steps)
+        ? inp.steps.filter((s): s is string => typeof s === 'string' && s.trim() !== '')
+        : []
+      const workspace = str(inp.workspace)?.trim()
+      const scope = steps.length > 0 ? steps.join(', ') : 'typecheck, lint, build'
+      const detail = workspace ? `${workspace}: ${scope}` : scope
+      return `${t('ide.tests.run', undefined, { defaultValue: 'Run' })}${code(detail)}`
+    }
+    case 'run_tests': {
+      const files = Array.isArray(inp.files)
+        ? inp.files.filter((f): f is string => typeof f === 'string' && f.trim() !== '')
+        : []
+      if (files.length > 0) {
+        const named = files
+          .slice(0, MAX_LABEL_FILES)
+          .map((f) => code(basename(f)).trim())
+          .filter(Boolean)
+        const more = files.length - named.length
+        return `${t('ide.tests.run', undefined, { defaultValue: 'Run' })}${named.length ? ` ${named.join(', ')}` : ''}${more > 0 ? ` ${t('ide.tool.readMore', { count: more }, { defaultValue: '+{{count}} more' })}` : ''}`
+      }
+      const kind = str(inp.kind)?.trim()
+      return `${t('ide.tests.run', undefined, { defaultValue: 'Run' })}${code(kind ? `${kind} tests` : 'tests')}`
+    }
     case 'navigate_preview':
       return `${t('ide.tool.goTo', undefined, { defaultValue: 'Go to' })}${code(str(inp.path) ?? '')}`
     case 'open_file':
@@ -580,7 +612,8 @@ export function toolSummary(
     case 'delete_file':
       return ''
     case 'web_fetch':
-    case 'sandbox_fetch': {
+    case 'sandbox_fetch':
+    case 'send_api_request': {
       const status_ = (out as { status?: number })?.status
       if (status_ == null) return ''
       if (status_ >= 200 && status_ < 300) return ''
@@ -590,6 +623,39 @@ export function toolSummary(
         return t('ide.toolCall.statusFailed', undefined, { defaultValue: 'Failed' })
       if (status_ >= 500)
         return t('ide.toolCall.statusServerError', undefined, { defaultValue: 'Server error' })
+      return ''
+    }
+    case 'check': {
+      const checkOut = out as { ok?: boolean; report?: unknown } | undefined
+      const report = typeof checkOut?.report === 'string' ? checkOut.report : ''
+      const passedMatch = report.match(/\b(\d+)\s+passed\b/i)
+      const failedMatch = report.match(/\b(\d+)\s+failed\b/i)
+      if (checkOut?.ok === false) {
+        const failCount = failedMatch ? Number(failedMatch[1]) : 0
+        return failCount > 0
+          ? t('ide.tests.failedCount', { count: failCount }, { defaultValue: '{{count}} failed' })
+          : t('ide.toolCall.statusFailed', undefined, { defaultValue: 'Failed' })
+      }
+      if (checkOut?.ok === true) {
+        const passCount = passedMatch ? Number(passedMatch[1]) : 0
+        return passCount > 0
+          ? t('ide.tests.passedCount', { count: passCount }, { defaultValue: '{{count}} passed' })
+          : t('ide.chat.verificationPassed', undefined, { defaultValue: 'Checks passed' })
+      }
+      return ''
+    }
+    case 'run_tests': {
+      const testOut = out as
+        | { passed?: number; failed?: number; totals?: { passed?: number; failed?: number } }
+        | undefined
+      const failed = testOut?.totals?.failed ?? testOut?.failed ?? 0
+      const passed = testOut?.totals?.passed ?? testOut?.passed ?? 0
+      if (failed > 0) {
+        return t('ide.tests.failedCount', { count: failed }, { defaultValue: '{{count}} failed' })
+      }
+      if (passed > 0) {
+        return t('ide.tests.passedCount', { count: passed }, { defaultValue: '{{count}} passed' })
+      }
       return ''
     }
     case 'navigate_preview':

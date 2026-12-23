@@ -95,14 +95,6 @@ const s = {
   commitLabel: styleText({ whiteSpace: 'nowrap' }),
   /** Inline portal host inside `WorkCard` for `<span mol-chat-work-tray-item>` children. */
   workTrayHost: styleText({ display: 'contents' }),
-  /** Quiet uncommitted-file summary shown opposite Commit when `WorkCard` stacks. */
-  actionSummary: styleText({
-    whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    display: 'block',
-    paddingLeft: 4,
-  }),
 } as const
 
 /**
@@ -124,7 +116,7 @@ const s = {
   hostDirectives: [MolPlacement],
   // prettier-ignore
   template: `@if (workVisible()) {
-  <div mol-work-card [action]="hasCommitAction() ? commitStripTpl : null" [actionSummary]="hasCommitAction() ? commitSummaryTpl : null">
+  <div mol-work-card>
     <div mol-plan-card [todos]="plan()" [live]="planLive()" [awaitingUser]="planAwaiting()" [planPath]="activePlan()" [onOpenPlan]="openPlanHandler()"></div>
     <div mol-background-tasks-strip [tasks]="backgroundTasks()"></div>
     @if (showTests()) {
@@ -139,32 +131,35 @@ const s = {
       }
     }
     @if (hasWorkTrayExtra()) {<span #workTrayHost [attr.style]="s.workTrayHost"></span>}
+    @if (showFiles()) {
+      @if (pendingFiles(); as files) {
+        <div mol-dock-strip [molId]="'chat-commit-bar'" [toggleMolId]="'chat-commit-toggle'" [expanded]="commitBarExpanded()" [onToggle]="toggleCommitBar" [hideLabel]="true" [splitColor]="autoCommitBadge() ? 'success' : 'primary'" [label]="showChangedFilesLabel()" [actions]="commitActionsTpl">
+          <div [attr.style]="s.list">
+            @for (file of files; track file.path) {
+              <div [class]="cm.textMuted" [attr.style]="s.rowWrap">
+                <button type="button" [attr.style]="rowStyle()" (click)="openDiff(file.path)" (mouseenter)="rowEnter($event)" (mouseleave)="rowLeave($event)">
+                  <span [attr.style]="s.path">{{ file.path }}</span>
+                  @if (file.additions || file.deletions) {
+                    <span [attr.style]="s.counts">
+                      @if (file.additions) {<span [attr.style]="s.added">+{{ file.additions }}</span>}
+                      @if (file.additions && file.deletions) {{{ ' ' }}}
+                      @if (file.deletions) {<span [attr.style]="s.deleted">-{{ file.deletions }}</span>}
+                    </span>
+                  }
+                </button>
+                @if (hasFileRevert()) {
+                  <button type="button" [attr.title]="revertFileLabel()" (click)="revertFile($event, file)" (mouseenter)="revertEnter($event)" (mouseleave)="revertLeave($event)" [attr.style]="revertStyle()">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="12" height="12" fill="currentColor"><path d="M1.22 6.28a.749.749 0 0 1 0-1.06l3.5-3.5a.749.749 0 1 1 1.06 1.06L3.561 5h7.188l.001.007L10.749 5c.058 0 .116.007.171.019A4.501 4.501 0 0 1 10.5 14H8.796a.75.75 0 0 1 0-1.5H10.5a3 3 0 1 0 0-6H3.561L5.78 8.72a.749.749 0 1 1-1.06 1.06l-3.5-3.5Z"></path></svg>
+                  </button>
+                }
+              </div>
+            }
+          </div>
+        </div>
+      }
+    }
   </div>
 }
-<ng-template #commitSummaryTpl><span [class]="actionSummaryClass()" [attr.style]="s.actionSummary">{{ uncommittedFileCountLabel() }}</span></ng-template>
-<ng-template #commitStripTpl>@if (pendingFiles(); as files) {<div mol-dock-strip [molId]="'chat-commit-bar'" [toggleMolId]="'chat-commit-toggle'" [expanded]="commitBarExpanded()" [onToggle]="toggleCommitBar" [hideLabel]="true" [align]="'end'" [splitColor]="autoCommitBadge() ? 'success' : 'primary'" [label]="showChangedFilesLabel()" [actions]="commitActionsTpl">
-        <div [attr.style]="s.list">
-          @for (file of files; track file.path) {
-            <div [class]="cm.textMuted" [attr.style]="s.rowWrap">
-              <button type="button" [attr.style]="rowStyle()" (click)="openDiff(file.path)" (mouseenter)="rowEnter($event)" (mouseleave)="rowLeave($event)">
-                <span [attr.style]="s.path">{{ file.path }}</span>
-                @if (file.additions || file.deletions) {
-                  <span [attr.style]="s.counts">
-                    @if (file.additions) {<span [attr.style]="s.added">+{{ file.additions }}</span>}
-                    @if (file.additions && file.deletions) {{{ ' ' }}}
-                    @if (file.deletions) {<span [attr.style]="s.deleted">-{{ file.deletions }}</span>}
-                  </span>
-                }
-              </button>
-              @if (hasFileRevert()) {
-                <button type="button" [attr.title]="revertFileLabel()" (click)="revertFile($event, file)" (mouseenter)="revertEnter($event)" (mouseleave)="revertLeave($event)" [attr.style]="revertStyle()">
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="12" height="12" fill="currentColor"><path d="M1.22 6.28a.749.749 0 0 1 0-1.06l3.5-3.5a.749.749 0 1 1 1.06 1.06L3.561 5h7.188l.001.007L10.749 5c.058 0 .116.007.171.019A4.501 4.501 0 0 1 10.5 14H8.796a.75.75 0 0 1 0-1.5H10.5a3 3 0 1 0 0-6H3.561L5.78 8.72a.749.749 0 1 1-1.06 1.06l-3.5-3.5Z"></path></svg>
-                </button>
-              }
-            </div>
-          }
-        </div>
-      </div>}</ng-template>
 <ng-template #commitActionsTpl>@if (autoCommitBadge()) {<div mol-auto-commit-badge [state]="autoCommit()" [label]="commitFileCountLabel()" [disabled]="autoCommitHeld()" [onCommitNow]="commitNow" [inline]="true" [split]="true"></div>} @else {<button type="button" data-mol-id="chat-commit-button" [attr.disabled]="commitBusy() ? '' : null" [class]="commitButtonClass()" [attr.style]="s.commitSplit" (click)="commitClick($event)"><span [class]="cm.textSize('sm')" [attr.style]="s.commitLabel">{{ commitButtonText() }}</span></button>}</ng-template>`,
 })
 export class ChatTestsStrip implements OnDestroy {
@@ -325,31 +320,6 @@ export class ChatTestsStrip implements OnDestroy {
   /** The agent's display name, for a run the agent started. */
   protected agentName(): string | undefined {
     return this.state.props().agentName
-  }
-
-  /** Whether the commit split-button and its summary occupy `WorkCard`'s action slot. */
-  protected hasCommitAction(): boolean {
-    return this.showFiles() && this.git.pendingFiles() != null
-  }
-
-  /** Classes for the quiet uncommitted-file summary in a stacked `WorkCard`. */
-  protected actionSummaryClass(): string {
-    return this.cm.cn(this.cm.textSize('sm'), this.cm.textMuted)
-  }
-
-  /** Quiet uncommitted-file count shown opposite Commit when `WorkCard` stacks. */
-  protected uncommittedFileCountLabel(): string {
-    void this.state.env.locale()
-    const count = this.git.pendingFiles()?.length ?? 0
-    return this.state.env.t(
-      'ide.chat.uncommittedFileCount',
-      { count },
-      {
-        count,
-        defaultValue: '{{count}} uncommitted files',
-        defaultValue_one: '{{count}} uncommitted file',
-      },
-    )
   }
 
   /** The uncommitted files, or null before the first status arrives. */

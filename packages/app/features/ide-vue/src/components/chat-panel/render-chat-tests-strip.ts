@@ -245,192 +245,153 @@ export function renderChatTestsStrip(ctx: ChatCtx): VNodeChild {
   const testsList = ctx.tests.testsList.value
   const nativeTests = ctx.props.nativeTests
 
-  return h(
-    WorkCard,
-    {
-      actionSummary:
-        showFiles && pendingFiles != null
-          ? h(
-              'span',
-              {
-                class: cm.cn(cm.textSize('sm'), cm.textMuted),
-                style: {
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  display: 'block',
-                  paddingLeft: '4px',
-                },
+  return h(WorkCard, null, {
+    default: () => [
+      // The plan and the background commands (a detached command outlives its
+      // tool call, so its own card goes green while it still runs).
+      h(PlanCard, {
+        todos: ctx.timeline.plan.value,
+        live: ctx.timeline.planLive.value,
+        awaitingUser: ctx.timeline.planAwaiting.value,
+        planPath: ctx.chat.activePlan.value,
+        onOpenPlan:
+          ctx.chat.activePlan.value && ctx.props.onFileOpen
+            ? () => ctx.props.onFileOpen?.(ctx.chat.activePlan.value!)
+            : undefined,
+      }),
+      h(BackgroundTasksStrip, { tasks: ctx.chat.backgroundTasks.value }),
+      showTests
+        ? nativeTests
+          ? nativeTests.renderStatus(() => {
+              ctx.tests.openTestsBrowser('')
+            })
+          : h(TestStatusBar, {
+              run: testsRun,
+              agentName: ctx.props.agentName,
+              tests: testsList,
+              onOpen: () => {
+                ctx.tests.openTestsBrowser('')
               },
-              [
-                t(
-                  'ide.chat.uncommittedFileCount',
-                  { count: pendingFiles.length },
-                  {
-                    count: pendingFiles.length,
-                    defaultValue: '{{count}} uncommitted files',
-                    defaultValue_one: '{{count}} uncommitted file',
-                  },
-                ),
-              ],
-            )
-          : undefined,
+              onStop: testsRun.running && !testsRun.external ? ctx.tests.cancelTestsRun : undefined,
+            })
+        : null,
+      ctx.props.hasWorkTrayExtra
+        ? h('span', {
+            ref: (el: unknown) => {
+              ctx.props.onWorkTrayEl?.(el instanceof HTMLElement ? el : null)
+            },
+            style: { display: 'contents' },
+          })
+        : null,
       // Commit bar — anchored above the textarea. Hidden entirely for a
       // read-only VIEWER: committing/reverting is editor work, so the bar is a
       // dead control for them.
-      action:
-        showFiles && pendingFiles != null
-          ? (() => {
-              const showAutoCommitBadge =
-                isAutoCommitEnabled(autoCommit) &&
-                commitState?.status !== 'committing' &&
-                commitState?.status !== 'committed'
-              return h(
-                DockStrip,
-                {
-                  molId: 'chat-commit-bar',
-                  toggleMolId: 'chat-commit-toggle',
-                  expanded: commitBarExpanded,
-                  onToggle: () => {
-                    ctx.git.setCommitBarExpanded((expanded) => !expanded)
-                  },
-                  hideLabel: true,
-                  align: 'end',
-                  splitColor: showAutoCommitBadge ? 'success' : 'primary',
-                  label: t('ide.chat.showChangedFiles', undefined, {
-                    defaultValue: 'Show changed files',
-                  }),
-                  actions: showAutoCommitBadge
-                    ? h(AutoCommitBadge, {
-                        state: autoCommit,
-                        label: t(
-                          'ide.chat.commitFileCount',
-                          { count: pendingFiles.length },
-                          {
-                            count: pendingFiles.length,
-                            defaultValue: 'Commit {{count}} files',
-                            defaultValue_one: 'Commit {{count}} file',
-                          },
-                        ),
-                        disabled: autoCommitHeld,
-                        onCommitNow: () => {
-                          // Pause the countdown before committing so a due auto-fire
-                          // doesn't race the manual commit onto a freshly clean tree
-                          // (which would drop a noisy "No changes to commit" card).
-                          ctx.autoCommit.dispatchAutoCommit({ type: 'fired' })
-                          void ctx.git.handleCommit()
+      showFiles && pendingFiles != null
+        ? (() => {
+            const showAutoCommitBadge =
+              isAutoCommitEnabled(autoCommit) &&
+              commitState?.status !== 'committing' &&
+              commitState?.status !== 'committed'
+            return h(
+              DockStrip,
+              {
+                molId: 'chat-commit-bar',
+                toggleMolId: 'chat-commit-toggle',
+                expanded: commitBarExpanded,
+                onToggle: () => {
+                  ctx.git.setCommitBarExpanded((expanded) => !expanded)
+                },
+                hideLabel: true,
+                splitColor: showAutoCommitBadge ? 'success' : 'primary',
+                label: t('ide.chat.showChangedFiles', undefined, {
+                  defaultValue: 'Show changed files',
+                }),
+                actions: showAutoCommitBadge
+                  ? h(AutoCommitBadge, {
+                      state: autoCommit,
+                      label: t(
+                        'ide.chat.commitFileCount',
+                        { count: pendingFiles.length },
+                        {
+                          count: pendingFiles.length,
+                          defaultValue: 'Commit {{count}} files',
+                          defaultValue_one: 'Commit {{count}} file',
                         },
-                        inline: true,
-                        split: true,
-                      })
-                    : (() => {
-                        const commitBusy =
-                          commitState?.status === 'committing' ||
-                          commitState?.status === 'committed' ||
-                          autoCommitHeld
-                        return h(
-                          'button',
-                          {
-                            /* mol-bespoke-button: split commit button left half — keeps cm.button() chrome and only squares the inner seam facing the attached disclosure toggle */
-                            type: 'button',
-                            'data-mol-id': 'chat-commit-button',
-                            onClick: (event: MouseEvent) => {
-                              event.stopPropagation()
-                              if (commitBusy) return
-                              void ctx.git.handleCommit()
-                            },
-                            disabled: commitBusy,
-                            class: cm.cn(
-                              cm.button({ variant: 'solid', color: 'primary', size: 'xs' }),
-                              cm.touchTargetCompact,
-                            ),
-                            style: {
-                              borderTopRightRadius: '0px',
-                              borderBottomRightRadius: '0px',
-                              borderRightWidth: '0px',
-                            },
+                      ),
+                      disabled: autoCommitHeld,
+                      onCommitNow: () => {
+                        // Pause the countdown before committing so a due auto-fire
+                        // doesn't race the manual commit onto a freshly clean tree
+                        // (which would drop a noisy "No changes to commit" card).
+                        ctx.autoCommit.dispatchAutoCommit({ type: 'fired' })
+                        void ctx.git.handleCommit()
+                      },
+                      inline: true,
+                      split: true,
+                    })
+                  : (() => {
+                      const commitBusy =
+                        commitState?.status === 'committing' ||
+                        commitState?.status === 'committed' ||
+                        autoCommitHeld
+                      return h(
+                        'button',
+                        {
+                          /* mol-bespoke-button: split commit button left half — keeps cm.button() chrome and only squares the inner seam facing the attached disclosure toggle */
+                          type: 'button',
+                          'data-mol-id': 'chat-commit-button',
+                          onClick: (event: MouseEvent) => {
+                            event.stopPropagation()
+                            if (commitBusy) return
+                            void ctx.git.handleCommit()
                           },
-                          [
-                            h(
-                              'span',
-                              { class: cm.textSize('sm'), style: { whiteSpace: 'nowrap' } },
-                              [
-                                commitState?.status === 'committing'
-                                  ? t('ide.chat.committing', undefined, {
-                                      defaultValue: 'Committing...',
-                                    })
-                                  : commitState?.status === 'committed'
-                                    ? t('ide.chat.committed', undefined, {
-                                        defaultValue: 'Committed',
-                                      })
-                                    : t(
-                                        'ide.chat.commitFileCount',
-                                        { count: pendingFiles.length },
-                                        {
-                                          count: pendingFiles.length,
-                                          defaultValue: 'Commit {{count}} files',
-                                          defaultValue_one: 'Commit {{count}} file',
-                                        },
-                                      ),
-                              ],
-                            ),
-                          ],
-                        )
-                      })(),
-                },
-                {
-                  default: () => [
-                    h(
-                      'div',
-                      { style: { maxHeight: '200px', overflowY: 'auto' } },
-                      pendingFiles.map((file) => renderPendingFileRow(ctx, file)),
-                    ),
-                  ],
-                },
-              )
-            })()
-          : undefined,
-    },
-    {
-      default: () => [
-        // The plan and the background commands (a detached command outlives its
-        // tool call, so its own card goes green while it still runs).
-        h(PlanCard, {
-          todos: ctx.timeline.plan.value,
-          live: ctx.timeline.planLive.value,
-          awaitingUser: ctx.timeline.planAwaiting.value,
-          planPath: ctx.chat.activePlan.value,
-          onOpenPlan:
-            ctx.chat.activePlan.value && ctx.props.onFileOpen
-              ? () => ctx.props.onFileOpen?.(ctx.chat.activePlan.value!)
-              : undefined,
-        }),
-        h(BackgroundTasksStrip, { tasks: ctx.chat.backgroundTasks.value }),
-        showTests
-          ? nativeTests
-            ? nativeTests.renderStatus(() => {
-                ctx.tests.openTestsBrowser('')
-              })
-            : h(TestStatusBar, {
-                run: testsRun,
-                agentName: ctx.props.agentName,
-                tests: testsList,
-                onOpen: () => {
-                  ctx.tests.openTestsBrowser('')
-                },
-                onStop:
-                  testsRun.running && !testsRun.external ? ctx.tests.cancelTestsRun : undefined,
-              })
-          : null,
-        ctx.props.hasWorkTrayExtra
-          ? h('span', {
-              ref: (el: unknown) => {
-                ctx.props.onWorkTrayEl?.(el instanceof HTMLElement ? el : null)
+                          disabled: commitBusy,
+                          class: cm.cn(
+                            cm.button({ variant: 'solid', color: 'primary', size: 'xs' }),
+                            cm.touchTargetCompact,
+                          ),
+                          style: {
+                            borderTopRightRadius: '0px',
+                            borderBottomRightRadius: '0px',
+                            borderRightWidth: '0px',
+                          },
+                        },
+                        [
+                          h('span', { class: cm.textSize('sm'), style: { whiteSpace: 'nowrap' } }, [
+                            commitState?.status === 'committing'
+                              ? t('ide.chat.committing', undefined, {
+                                  defaultValue: 'Committing...',
+                                })
+                              : commitState?.status === 'committed'
+                                ? t('ide.chat.committed', undefined, {
+                                    defaultValue: 'Committed',
+                                  })
+                                : t(
+                                    'ide.chat.commitFileCount',
+                                    { count: pendingFiles.length },
+                                    {
+                                      count: pendingFiles.length,
+                                      defaultValue: 'Commit {{count}} files',
+                                      defaultValue_one: 'Commit {{count}} file',
+                                    },
+                                  ),
+                          ]),
+                        ],
+                      )
+                    })(),
               },
-              style: { display: 'contents' },
-            })
-          : null,
-      ],
-    },
-  )
+              {
+                default: () => [
+                  h(
+                    'div',
+                    { style: { maxHeight: '200px', overflowY: 'auto' } },
+                    pendingFiles.map((file) => renderPendingFileRow(ctx, file)),
+                  ),
+                ],
+              },
+            )
+          })()
+        : null,
+    ],
+  })
 }

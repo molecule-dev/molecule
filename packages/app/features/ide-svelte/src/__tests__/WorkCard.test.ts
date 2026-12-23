@@ -236,66 +236,22 @@ describe('WorkCard', () => {
     expect(chipLabel.classList.contains(classMap.textSize('sm'))).toBe(true)
   })
 
-  it('keeps chips and action on one row when they fit, and stacks into two balanced rows when narrow', async () => {
-    const protoClientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
-    const protoRect = HTMLElement.prototype.getBoundingClientRect
-    let width = 480
-    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
-      configurable: true,
-      get() {
-        return (this as HTMLElement).getAttribute('data-mol-id') === 'work-card' ? width : 120
-      },
-    })
-    HTMLElement.prototype.getBoundingClientRect = function () {
-      const id = (this as HTMLElement).getAttribute('data-mol-id')
-      const w = id === 'work-card-action' ? 150 : 120
-      return {
-        x: 0,
-        y: 0,
-        top: 0,
-        left: 0,
-        right: w,
-        bottom: 26,
-        width: w,
-        height: 26,
-        toJSON: () => ({}),
-      }
-    }
+  it('renders all work tray controls in one unified left-aligned wrapping row with no divider row', () => {
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    instance = mount(WorkCardHost, {
+      target,
+      props: { theme, mode: 'unified' },
+    }) as Record<string, unknown>
+    flushSync()
 
-    try {
-      const target = document.createElement('div')
-      document.body.appendChild(target)
-      const mounted = mount(WorkCardHost, {
-        target,
-        props: { theme, mode: 'stacking' },
-      }) as Record<string, unknown> & { setChips: (next: string[]) => void }
-      instance = mounted
-      flushSync()
-
-      // Wide (480px): 246px chips + 150px action fits on one row.
-      expect(
-        target.querySelector('[data-mol-id="work-card"]')?.getAttribute('data-stacked'),
-      ).toBeNull()
-      expect(target.querySelector('[data-mol-id="work-card-action-row"]')).toBeNull()
-
-      // Narrow (320px): chips + action overflow one row -> stacks cleanly with summary opposite Commit.
-      width = 320
-      mounted.setChips(['Chip A', 'Chip B', 'Chip C'])
-      flushSync()
-      await vi.waitFor(() => {
-        expect(
-          target.querySelector('[data-mol-id="work-card"]')?.getAttribute('data-stacked'),
-        ).toBe('true')
-      })
-      const actionRow = target.querySelector('[data-mol-id="work-card-action-row"]')
-      expect(actionRow).not.toBeNull()
-      expect(actionRow?.textContent).toContain('2 uncommitted files')
-      expect(actionRow?.textContent).toContain('Commit 2 files')
-    } finally {
-      if (protoClientWidth) {
-        Object.defineProperty(HTMLElement.prototype, 'clientWidth', protoClientWidth)
-      }
-      HTMLElement.prototype.getBoundingClientRect = protoRect
-    }
+    const chipsRow = target.querySelector<HTMLElement>('[data-mol-id="work-card-chips"]')!
+    expect(chipsRow).not.toBeNull()
+    expect(chipsRow.style.display).toBe('flex')
+    expect(chipsRow.style.flexWrap).toBe('wrap')
+    expect(chipsRow.style.gap).toBe('6px')
+    expect(chipsRow.style.padding).toBe('6px')
+    expect(target.querySelector('[data-mol-id="work-card-action-row"]')).toBeNull()
+    expect(target.querySelectorAll('button')).toHaveLength(3)
   })
 })

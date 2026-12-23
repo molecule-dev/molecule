@@ -306,57 +306,7 @@ export function ChatTestsStrip(props: ChatTestsStripProps): JSX.Element {
 
   return (
     <Show when={ctx.timeline.workVisible()}>
-      <WorkCard
-        actionSummary={
-          <Show when={pendingFilesForBar()}>
-            {(files) => (
-              <span
-                class={cm.cn(cm.textSize('sm'), cm.textMuted)}
-                style={{
-                  'white-space': 'nowrap',
-                  overflow: 'hidden',
-                  'text-overflow': 'ellipsis',
-                  display: 'block',
-                  'padding-left': '4px',
-                }}
-              >
-                {t(
-                  'ide.chat.uncommittedFileCount',
-                  { count: files().length },
-                  {
-                    count: files().length,
-                    defaultValue: '{{count}} uncommitted files',
-                    defaultValue_one: '{{count}} uncommitted file',
-                  },
-                )}
-              </span>
-            )}
-          </Show>
-        }
-        action={
-          /* Commit bar — anchored above the textarea, hidden entirely for a
-             read-only viewer (committing is editor work). */
-          <Show when={pendingFilesForBar()}>
-            {(files) => (
-              <DockStrip
-                molId="chat-commit-bar"
-                toggleMolId="chat-commit-toggle"
-                expanded={ctx.git.commitBarExpanded()}
-                onToggle={() => ctx.git.setCommitBarExpanded((value) => !value)}
-                hideLabel
-                align="end"
-                splitColor={autoCommitBadgeShown() ? 'success' : 'primary'}
-                label={t('ide.chat.showChangedFiles', undefined, {
-                  defaultValue: 'Show changed files',
-                })}
-                actions={renderActions(files)}
-              >
-                {renderFileList(files)}
-              </DockStrip>
-            )}
-          </Show>
-        }
-      >
+      <WorkCard>
         {/* The plan and the background commands (a detached command outlives its
             tool call, so its own card goes green while it still runs). */}
         <PlanCard
@@ -393,6 +343,26 @@ export function ChatTestsStrip(props: ChatTestsStripProps): JSX.Element {
         </Show>
         <Show when={ctx.props.hasWorkTrayExtra}>
           <WorkTraySlot onEl={ctx.props.onWorkTrayEl} />
+        </Show>
+        {/* Commit bar — anchored above the textarea, hidden entirely for a
+            read-only viewer (committing is editor work). */}
+        <Show when={pendingFilesForBar()}>
+          {(files) => (
+            <DockStrip
+              molId="chat-commit-bar"
+              toggleMolId="chat-commit-toggle"
+              expanded={ctx.git.commitBarExpanded()}
+              onToggle={() => ctx.git.setCommitBarExpanded((value) => !value)}
+              hideLabel
+              splitColor={autoCommitBadgeShown() ? 'success' : 'primary'}
+              label={t('ide.chat.showChangedFiles', undefined, {
+                defaultValue: 'Show changed files',
+              })}
+              actions={renderActions(files)}
+            >
+              {renderFileList(files)}
+            </DockStrip>
+          )}
         </Show>
       </WorkCard>
     </Show>

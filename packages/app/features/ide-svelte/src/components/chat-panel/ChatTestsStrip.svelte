@@ -148,23 +148,6 @@
   }
 </script>
 
-{#snippet commitActionSummary()}
-  <span
-    class={ctx.env.cm.cn(ctx.env.cm.textSize('sm'), ctx.env.cm.textMuted)}
-    style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; padding-left: 4px"
-  >
-    {ctx.env.t(
-      'ide.chat.uncommittedFileCount',
-      { count: pendingCount },
-      {
-        count: pendingCount,
-        defaultValue: '{{count}} uncommitted files',
-        defaultValue_one: '{{count}} uncommitted file',
-      },
-    )}
-  </span>
-{/snippet}
-
 {#snippet commitActions()}
   {#if showAutoCommitBadge}
     <AutoCommitBadge
@@ -226,93 +209,8 @@
   {/if}
 {/snippet}
 
-{#snippet commitActionStrip()}
-  <DockStrip
-    molId="chat-commit-bar"
-    toggleMolId="chat-commit-toggle"
-    expanded={commitBarExpanded}
-    onToggle={() => ctx.git.setCommitBarExpanded((expanded) => !expanded)}
-    hideLabel
-    align="end"
-    splitColor={showAutoCommitBadge ? 'success' : 'primary'}
-    label={ctx.env.t('ide.chat.showChangedFiles', undefined, {
-      defaultValue: 'Show changed files',
-    })}
-    actions={commitActions}
-  >
-    <div style="max-height: 200px; overflow-y: auto">
-      {#each filesToShow as f (f.path)}
-        <div style={rowContainerStyle} class={ctx.env.cm.textMuted}>
-          <button
-            type="button"
-            onclick={() => onFileDiff?.(f.path)}
-            onmouseenter={(e) => {
-              // Theme PRIMARY token, not a literal blue — the row sits in the
-              // same bar as the commit button, which is primary.
-              e.currentTarget.style.color = 'var(--mol-color-primary, #4070e0)'
-            }}
-            onmouseleave={(e) => {
-              e.currentTarget.style.color = ''
-            }}
-            style={rowStyle(ctx.env.isCoarse, onFileDiff != null)}
-            style:background="none"
-          >
-            <span style="overflow: hidden; text-overflow: ellipsis">{f.path}</span>
-            {#if f.additions || f.deletions}
-              <span style="margin-left: auto; flex-shrink: 0; font-size: 10px; opacity: 0.8">
-                {#if f.additions}<span style="color: #3fb950">+{f.additions}</span
-                  >{/if}{#if f.additions && f.deletions}{f.additions && f.deletions
-                    ? ' '
-                    : ''}{/if}{#if f.deletions}<span style="color: #f85149">-{f.deletions}</span
-                  >{/if}
-              </span>
-            {/if}
-          </button>
-          {#if onFileRevert}
-            <button
-              type="button"
-              title={ctx.env.t('ide.chat.revertFile', undefined, {
-                defaultValue: 'Revert to last commit',
-              })}
-              onclick={(e) => {
-                e.stopPropagation()
-                revertFile(f)
-              }}
-              onmouseenter={(e) => {
-                e.currentTarget.style.background = 'rgba(128,128,128,0.2)'
-                e.currentTarget.style.opacity = '1'
-              }}
-              onmouseleave={(e) => {
-                e.currentTarget.style.background = 'transparent'
-                e.currentTarget.style.opacity = '0.5'
-              }}
-              style={revertStyle(ctx.env.isCoarse)}
-              style:background="transparent"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 16 16"
-                width="12"
-                height="12"
-                fill="currentColor"
-              >
-                <path
-                  d="M1.22 6.28a.749.749 0 0 1 0-1.06l3.5-3.5a.749.749 0 1 1 1.06 1.06L3.561 5h7.188l.001.007L10.749 5c.058 0 .116.007.171.019A4.501 4.501 0 0 1 10.5 14H8.796a.75.75 0 0 1 0-1.5H10.5a3 3 0 1 0 0-6H3.561L5.78 8.72a.749.749 0 1 1-1.06 1.06l-3.5-3.5Z"
-                />
-              </svg>
-            </button>
-          {/if}
-        </div>
-      {/each}
-    </div>
-  </DockStrip>
-{/snippet}
-
 {#if workVisible}
-  <WorkCard
-    actionSummary={showFiles && pendingFiles != null ? commitActionSummary : undefined}
-    action={showFiles && pendingFiles != null ? commitActionStrip : undefined}
-  >
+  <WorkCard>
     <!-- The plan and the background commands (a detached command outlives its
          tool call, so its own card goes green while it still runs). -->
     <PlanCard
@@ -340,6 +238,86 @@
     {/if}
     {#if ctx.props.hasWorkTrayExtra}
       <span bind:this={workTraySpan} style="display: contents"></span>
+    {/if}
+    {#if showFiles && pendingFiles != null}
+      <DockStrip
+        molId="chat-commit-bar"
+        toggleMolId="chat-commit-toggle"
+        expanded={commitBarExpanded}
+        onToggle={() => ctx.git.setCommitBarExpanded((expanded) => !expanded)}
+        hideLabel
+        splitColor={showAutoCommitBadge ? 'success' : 'primary'}
+        label={ctx.env.t('ide.chat.showChangedFiles', undefined, {
+          defaultValue: 'Show changed files',
+        })}
+        actions={commitActions}
+      >
+        <div style="max-height: 200px; overflow-y: auto">
+          {#each filesToShow as f (f.path)}
+            <div style={rowContainerStyle} class={ctx.env.cm.textMuted}>
+              <button
+                type="button"
+                onclick={() => onFileDiff?.(f.path)}
+                onmouseenter={(e) => {
+                  // Theme PRIMARY token, not a literal blue — the row sits in the
+                  // same bar as the commit button, which is primary.
+                  e.currentTarget.style.color = 'var(--mol-color-primary, #4070e0)'
+                }}
+                onmouseleave={(e) => {
+                  e.currentTarget.style.color = ''
+                }}
+                style={rowStyle(ctx.env.isCoarse, onFileDiff != null)}
+                style:background="none"
+              >
+                <span style="overflow: hidden; text-overflow: ellipsis">{f.path}</span>
+                {#if f.additions || f.deletions}
+                  <span style="margin-left: auto; flex-shrink: 0; font-size: 10px; opacity: 0.8">
+                    {#if f.additions}<span style="color: #3fb950">+{f.additions}</span
+                      >{/if}{#if f.additions && f.deletions}{f.additions && f.deletions
+                        ? ' '
+                        : ''}{/if}{#if f.deletions}<span style="color: #f85149">-{f.deletions}</span
+                      >{/if}
+                  </span>
+                {/if}
+              </button>
+              {#if onFileRevert}
+                <button
+                  type="button"
+                  title={ctx.env.t('ide.chat.revertFile', undefined, {
+                    defaultValue: 'Revert to last commit',
+                  })}
+                  onclick={(e) => {
+                    e.stopPropagation()
+                    revertFile(f)
+                  }}
+                  onmouseenter={(e) => {
+                    e.currentTarget.style.background = 'rgba(128,128,128,0.2)'
+                    e.currentTarget.style.opacity = '1'
+                  }}
+                  onmouseleave={(e) => {
+                    e.currentTarget.style.background = 'transparent'
+                    e.currentTarget.style.opacity = '0.5'
+                  }}
+                  style={revertStyle(ctx.env.isCoarse)}
+                  style:background="transparent"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 16 16"
+                    width="12"
+                    height="12"
+                    fill="currentColor"
+                  >
+                    <path
+                      d="M1.22 6.28a.749.749 0 0 1 0-1.06l3.5-3.5a.749.749 0 1 1 1.06 1.06L3.561 5h7.188l.001.007L10.749 5c.058 0 .116.007.171.019A4.501 4.501 0 0 1 10.5 14H8.796a.75.75 0 0 1 0-1.5H10.5a3 3 0 1 0 0-6H3.561L5.78 8.72a.749.749 0 1 1-1.06 1.06l-3.5-3.5Z"
+                    />
+                  </svg>
+                </button>
+              {/if}
+            </div>
+          {/each}
+        </div>
+      </DockStrip>
     {/if}
   </WorkCard>
 {/if}

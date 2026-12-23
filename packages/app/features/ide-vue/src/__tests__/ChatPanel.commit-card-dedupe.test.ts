@@ -553,7 +553,7 @@ describe('ChatPanel combined commit action', () => {
     [0, 'chat-commit-button', 'primary'],
     [30, 'chat-autocommit-badge', 'success'],
   ] as const)(
-    'right-aligns the commit split button, places the arrow inside it, and sizes label text consistently (cadence=%s)',
+    'keeps the commit split button inline in the unified work tray, places the arrow inside it, and sizes label text consistently (cadence=%s)',
     async (cadence, actionMolId, color) => {
       autoCommitSeconds = cadence
       pendingPaths = ['src/Login.tsx', 'src/Profile.tsx']
@@ -566,7 +566,7 @@ describe('ChatPanel combined commit action', () => {
       const bar = container.querySelector<HTMLElement>('[data-mol-id="chat-commit-bar"]')!
       const toggle = bar.querySelector<HTMLButtonElement>('[data-mol-id="chat-commit-toggle"]')!
 
-      expect(bar.style.marginLeft).toBe('auto')
+      expect(bar.style.marginLeft).toBe('')
       expect(bar.style.gap).toBe('')
       expect(Array.from(bar.children)).toEqual([action, toggle])
 

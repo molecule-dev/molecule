@@ -259,6 +259,33 @@ describe('toolLabel', () => {
     expect(toolLabel(t, 'navigate_preview', {})).toBe('Go to')
   })
 
+  it('labels check with concrete steps instead of a vague bare Check', () => {
+    expect(toolLabel(t, 'check', {})).toBe('Run `typecheck, lint, build`')
+    expect(toolLabel(t, 'check', { steps: ['typecheck', 'build'], workspace: 'api' })).toBe(
+      'Run `api: typecheck, build`',
+    )
+    expect(
+      toolSummary(t, 'check', { ok: true, report: 'check: PASSED — 4 passed, 2 skipped (33.4s)' }),
+    ).toBe('4 passed')
+    expect(toolSummary(t, 'check', { ok: false, report: 'check: FAILED — 2 failed' })).toBe(
+      '2 failed',
+    )
+  })
+
+  it('labels run_tests, list_api_routes, and send_api_request clearly', () => {
+    expect(toolLabel(t, 'run_tests', { files: ['api/src/__tests__/todos.test.ts'] })).toBe(
+      'Run `todos.test.ts`',
+    )
+    expect(toolLabel(t, 'run_tests', { kind: 'e2e' })).toBe('Run `e2e tests`')
+    expect(toolSummary(t, 'run_tests', { totals: { passed: 14, failed: 0 } })).toBe('14 passed')
+    expect(toolSummary(t, 'run_tests', { totals: { passed: 10, failed: 2 } })).toBe('2 failed')
+    expect(toolLabel(t, 'list_api_routes', {})).toBe('List `API routes`')
+    expect(toolLabel(t, 'send_api_request', { method: 'post', path: '/api/todos' })).toBe(
+      'POST `/api/todos`',
+    )
+    expect(toolSummary(t, 'send_api_request', { status: 404 })).toBe('Not found')
+  })
+
   it('labels open_file with basename', () => {
     expect(toolLabel(t, 'open_file', { path: 'app/src/pages/Dashboard.tsx' })).toBe(
       'Open `Dashboard.tsx`',

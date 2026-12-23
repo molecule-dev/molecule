@@ -26,19 +26,14 @@
  * @module
  */
 
-import { NgTemplateOutlet } from '@angular/common'
 import {
-  afterEveryRender,
   ChangeDetectorRef,
   Component,
-  DestroyRef,
   ElementRef,
   inject,
   InjectionToken,
-  Injector,
   type Signal,
   signal,
-  TemplateRef,
   type WritableSignal,
 } from '@angular/core'
 
@@ -83,48 +78,10 @@ const EDGE = {
   dark: 'rgb(61, 68, 77)',
 } as const
 
-/** The stacked action row's top hairline divider, per theme mode. */
-const DIVIDER = {
-  /** Light: subtle hairline separating the chips row from the action row. */
-  light: 'rgba(208, 215, 222, 0.75)',
-  /** Dark: subtle hairline separating the chips row from the action row. */
-  dark: 'rgba(61, 68, 77, 0.75)',
-} as const
-
-/**
- * Collect visible chip elements, flattening `display: contents` portal wrappers.
- *
- * @param container - The chips row container element.
- * @returns Visible chip elements inside the container.
- */
-function collectVisibleChips(container: HTMLElement): HTMLElement[] {
-  const out: HTMLElement[] = []
-  for (const child of Array.from(container.children)) {
-    if (!(child instanceof HTMLElement)) continue
-    if (child.style.display === 'contents') {
-      out.push(...collectVisibleChips(child))
-      continue
-    }
-    if (child.getBoundingClientRect().width > 0) {
-      out.push(child)
-    }
-  }
-  return out
-}
-
 /** Props for {@link WorkCard}. */
 export interface WorkCardProps {
-  /** Status chips (plan, background tasks, tests, package updates, etc.). */
+  /** Status chips and work-tray controls (plan, background tasks, tests, updates, commit). */
   children?: unknown
-  /**
-   * Optional primary action strip (the Commit split-button). Sits right-aligned
-   * on the same row while everything fits cleanly, and drops into a dedicated
-   * hairline-separated footer strip when the tray would otherwise wrap into a
-   * jagged staircase.
-   */
-  action?: TemplateRef<unknown> | string | null
-  /** Quiet left-hand summary shown opposite `action` when the tray stacks into two rows. */
-  actionSummary?: TemplateRef<unknown> | string | null
 }
 
 /** The tray's inline styles, serialized the way React writes them. */
@@ -150,63 +107,14 @@ const s = {
       paddingBottom: 3,
       position: 'relative',
     }),
-  /** The chip row when no primary action is present. */
-  header: styleText({
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: '4px 6px',
-    padding: 6,
-  }),
-  /** The single-row wrapper when chips and action fit on one row. */
-  singleRow: styleText({
-    display: 'flex',
-    flexWrap: 'nowrap',
-    alignItems: 'center',
-    gap: 6,
-    padding: 6,
-  }),
-  /** The chips group inside the single-row layout. */
-  singleRowChips: styleText({
+  /** The unified left-aligned wrapping row of work-tray chips and controls. */
+  chips: styleText({
     display: 'flex',
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: 6,
-    minWidth: 0,
+    padding: 6,
   }),
-  /** The action wrapper inside the single-row layout. */
-  singleRowActionWrap: styleText({
-    marginLeft: 'auto',
-    flexShrink: 0,
-    display: 'inline-flex',
-  }),
-  /** The chips row when stacked above the action footer strip. */
-  stackedChips: styleText({
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: '4px 6px',
-    padding: '5px 6px',
-  }),
-  /**
-   * The hairline-separated footer strip when stacked.
-   *
-   * @param isLight - Light theme.
-   * @returns The `style` attribute text.
-   */
-  actionRow: (isLight: boolean): string | null =>
-    styleText({
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 8,
-      padding: '5px 6px',
-      borderTop: `1px solid ${isLight ? DIVIDER.light : DIVIDER.dark}`,
-    }),
-  /** The summary slot opposite the action when stacked. */
-  actionSummaryWrap: styleText({ minWidth: 0, flex: 1 }),
-  /** The action wrapper inside the stacked footer strip. */
-  stackedActionWrap: styleText({ flexShrink: 0, display: 'inline-flex' }),
   /** The open section's detail, scrolled when tall. */
   detail: styleText({ maxHeight: 220, overflowY: 'auto' }),
 } as const
@@ -238,14 +146,13 @@ function providedTray(): TrayState {
 }
 
 /**
- * The work tray frame, keeping chips and primary action on one row when they
- * fit and stacking cleanly into two hairline-separated rows when narrow.
+ * The work tray frame, rendering one cohesive left-aligned wrapping row of
+ * chips and controls with symmetric 6px spacing, plus a shared detail drawer
+ * underneath when a strip is expanded.
  */
 @Component({
   selector: 'div[mol-work-card]',
   standalone: true,
-  imports: [NgTemplateOutlet],
-  inputs: ['action', 'actionSummary'],
   providers: [
     {
       provide: TrayStateToken,
@@ -272,27 +179,14 @@ function providedTray(): TrayState {
   ],
   host: {
     'data-mol-id': 'work-card',
-    '[attr.data-stacked]': "stacked() ? 'true' : null",
     '[attr.style]': 'rootStyle()',
   },
   // prettier-ignore
-  template: `<ng-template #chipsTpl><ng-content /></ng-template>@if (action) {@if (stacked()) {<div mol-tray-chips data-mol-id="work-card-chips" [attr.style]="s.stackedChips"><ng-container [ngTemplateOutlet]="chipsTpl" /></div><div data-mol-id="work-card-action-row" [attr.style]="actionRowStyle()"><div [attr.style]="s.actionSummaryWrap">@if (actionSummary; as summary) {@if (isTpl(summary)) {<ng-container [ngTemplateOutlet]="summary" [ngTemplateOutletInjector]="injector" />} @else {{{ summary }}}}</div><div mol-tray-action [attr.style]="s.stackedActionWrap">@if (isTpl(action)) {<ng-container [ngTemplateOutlet]="action" [ngTemplateOutletInjector]="injector" />} @else {{{ action }}}</div></div>} @else {<div [attr.style]="s.singleRow"><div mol-tray-chips data-mol-id="work-card-chips" [attr.style]="s.singleRowChips"><ng-container [ngTemplateOutlet]="chipsTpl" /></div><div mol-tray-action [attr.style]="s.singleRowActionWrap">@if (isTpl(action)) {<ng-container [ngTemplateOutlet]="action" [ngTemplateOutletInjector]="injector" />} @else {{{ action }}}</div></div>}} @else {<div mol-tray-header [attr.style]="s.header"><ng-container [ngTemplateOutlet]="chipsTpl" /></div>}<div mol-tray-detail [attr.style]="s.detail"></div>`,
+  template: `<div data-mol-id="work-card-chips" [attr.style]="s.chips"><ng-content /></div><div mol-tray-detail [attr.style]="s.detail"></div>`,
 })
 export class WorkCard {
-  /** Optional primary action strip (the Commit split-button). */
-  action?: TemplateRef<unknown> | string | null
-
-  /** Quiet left-hand summary shown opposite `action` when stacked. */
-  actionSummary?: TemplateRef<unknown> | string | null
-
   /** The tray's inline styles. */
   protected readonly s = s
-
-  /** Whether the chips and primary action have stacked into two rows. */
-  protected readonly stacked = signal(false)
-
-  /** Element injector forwarded to `action`/`actionSummary` templates so `DockStrip` injects `WorkTrayContext`. */
-  protected readonly injector = inject(Injector)
 
   /** The tray state the strips read. */
   private readonly tray = providedTray()
@@ -303,30 +197,16 @@ export class WorkCard {
   /** The frame element (React's root div). */
   private readonly hostEl = inject(ElementRef).nativeElement as HTMLElement
 
-  /** Marks for check when a publish or layout flip lands, so the strips re-read. */
+  /** Marks for check when a publish lands, so the strips re-read. */
   private readonly changeDetector = inject(ChangeDetectorRef)
-
-  /** Active `ResizeObserver` watching the frame, chips row and action wrapper. */
-  private resizeObserver: ResizeObserver | null = null
-
-  /** Last observed chips container element. */
-  private observedChipsEl: HTMLElement | null = null
-
-  /** Last observed action wrapper element. */
-  private observedActionEl: HTMLElement | null = null
-
-  constructor() {
-    afterEveryRender(() => this.syncLayout())
-    inject(DestroyRef).onDestroy(() => this.disconnectObserver())
-  }
 
   /**
    * Publishes the detail element once the view exists, and re-checks afterwards
    * so a publish that lands after a strip's check still reaches it (Angular
    * checks this component and its projected strips in one pass, and the
    * strips read the signals in their own checks). The template marks the
-   * chip row and the detail element with `mol-*` attributes the conformance normalizer drops, the
-   * way the strip's own detail holder is found.
+   * detail element with a `mol-*` attribute the conformance normalizer drops,
+   * the way the strip's own detail holder is found.
    */
   ngAfterViewInit(): void {
     this.publishTrayElements()
@@ -346,24 +226,6 @@ export class WorkCard {
   }
 
   /**
-   * The stacked action row's border and layout for the current theme mode.
-   * @returns The `style` attribute text.
-   */
-  protected actionRowStyle(): string | null {
-    return s.actionRow(this.mode() === 'light')
-  }
-
-  /**
-   * Whether an input holds a template rather than plain text.
-   *
-   * @param value - The input.
-   * @returns True when it renders through a template.
-   */
-  protected isTpl(value: unknown): value is TemplateRef<unknown> {
-    return value instanceof TemplateRef
-  }
-
-  /**
    * Puts the detail element where the strips read it. The
    * first publish that actually lands marks the shared parent view for check,
    * so the strips' next check runs in this render cycle; setting a signal to
@@ -374,86 +236,5 @@ export class WorkCard {
     if (!detail || this.tray.detailEl() === detail) return
     this.tray.detailEl.set(detail)
     this.changeDetector.markForCheck()
-  }
-
-  /** Syncs the `ResizeObserver` targets and evaluates whether the tray must stack. */
-  private syncLayout(): void {
-    if (!this.action) {
-      this.disconnectObserver()
-      if (this.stacked()) {
-        this.stacked.set(false)
-        this.changeDetector.markForCheck()
-      }
-      return
-    }
-    const chipsEl = this.hostEl.querySelector<HTMLElement>('[mol-tray-chips]')
-    const actionEl = this.hostEl.querySelector<HTMLElement>('[mol-tray-action]')
-    if (!chipsEl || !actionEl) return
-
-    this.evaluateStacked(chipsEl, actionEl)
-
-    if (typeof ResizeObserver === 'undefined') return
-    if (
-      !this.resizeObserver ||
-      this.observedChipsEl !== chipsEl ||
-      this.observedActionEl !== actionEl
-    ) {
-      this.disconnectObserver()
-      this.observedChipsEl = chipsEl
-      this.observedActionEl = actionEl
-      this.resizeObserver = new ResizeObserver(() => {
-        const currentChips = this.hostEl.querySelector<HTMLElement>('[mol-tray-chips]')
-        const currentAction = this.hostEl.querySelector<HTMLElement>('[mol-tray-action]')
-        if (currentChips && currentAction) this.evaluateStacked(currentChips, currentAction)
-      })
-      this.resizeObserver.observe(this.hostEl)
-      this.resizeObserver.observe(chipsEl)
-      this.resizeObserver.observe(actionEl)
-    }
-  }
-
-  /**
-   * Measures the chips and primary action against the frame width and updates
-   * `stacked` when the single-row layout would overflow.
-   *
-   * @param chipsEl - The chips container.
-   * @param actionEl - The action wrapper.
-   */
-  private evaluateStacked(chipsEl: HTMLElement, actionEl: HTMLElement): void {
-    const available = this.hostEl.clientWidth - 12 // 6px horizontal padding each side
-    if (available <= 0) {
-      if (this.stacked()) {
-        this.stacked.set(false)
-        this.changeDetector.markForCheck()
-      }
-      return
-    }
-    const chipChildren = collectVisibleChips(chipsEl)
-    if (chipChildren.length === 0) {
-      if (this.stacked()) {
-        this.stacked.set(false)
-        this.changeDetector.markForCheck()
-      }
-      return
-    }
-    const chipsWidth =
-      chipChildren.reduce((sum, el) => sum + el.getBoundingClientRect().width, 0) +
-      Math.max(0, chipChildren.length - 1) * 6
-    const actionWidth = actionEl.getBoundingClientRect().width
-    const needsStack = chipsWidth + 8 + actionWidth > available
-    if (this.stacked() !== needsStack) {
-      this.stacked.set(needsStack)
-      this.changeDetector.markForCheck()
-    }
-  }
-
-  /** Disconnects the active `ResizeObserver`, if any. */
-  private disconnectObserver(): void {
-    if (this.resizeObserver) {
-      this.resizeObserver.disconnect()
-      this.resizeObserver = null
-    }
-    this.observedChipsEl = null
-    this.observedActionEl = null
   }
 }
