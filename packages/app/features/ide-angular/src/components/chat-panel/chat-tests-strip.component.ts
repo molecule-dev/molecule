@@ -95,6 +95,14 @@ const s = {
   commitLabel: styleText({ whiteSpace: 'nowrap' }),
   /** Inline portal host inside `WorkCard` for `<span mol-chat-work-tray-item>` children. */
   workTrayHost: styleText({ display: 'contents' }),
+  /** Quiet uncommitted-file summary shown opposite Commit when `WorkCard` stacks. */
+  actionSummary: styleText({
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    display: 'block',
+    paddingLeft: 4,
+  }),
 } as const
 
 /**
@@ -116,7 +124,7 @@ const s = {
   hostDirectives: [MolPlacement],
   // prettier-ignore
   template: `@if (workVisible()) {
-  <div mol-work-card>
+  <div mol-work-card [action]="hasCommitAction() ? commitStripTpl : null" [actionSummary]="hasCommitAction() ? commitSummaryTpl : null">
     <div mol-plan-card [todos]="plan()" [live]="planLive()" [awaitingUser]="planAwaiting()" [planPath]="activePlan()" [onOpenPlan]="openPlanHandler()"></div>
     <div mol-background-tasks-strip [tasks]="backgroundTasks()"></div>
     @if (showTests()) {
@@ -131,9 +139,10 @@ const s = {
       }
     }
     @if (hasWorkTrayExtra()) {<span #workTrayHost [attr.style]="s.workTrayHost"></span>}
-    @if (showFiles()) {
-      @if (pendingFiles(); as files) {
-      <div mol-dock-strip [molId]="'chat-commit-bar'" [toggleMolId]="'chat-commit-toggle'" [expanded]="commitBarExpanded()" [onToggle]="toggleCommitBar" [hideLabel]="true" [align]="'end'" [splitColor]="autoCommitBadge() ? 'success' : 'primary'" [label]="showChangedFilesLabel()" [actions]="commitActionsTpl">
+  </div>
+}
+<ng-template #commitSummaryTpl><span [class]="actionSummaryClass()" [attr.style]="s.actionSummary">{{ uncommittedFileCountLabel() }}</span></ng-template>
+<ng-template #commitStripTpl>@if (pendingFiles(); as files) {<div mol-dock-strip [molId]="'chat-commit-bar'" [toggleMolId]="'chat-commit-toggle'" [expanded]="commitBarExpanded()" [onToggle]="toggleCommitBar" [hideLabel]="true" [align]="'end'" [splitColor]="autoCommitBadge() ? 'success' : 'primary'" [label]="showChangedFilesLabel()" [actions]="commitActionsTpl">
         <div [attr.style]="s.list">
           @for (file of files; track file.path) {
             <div [class]="cm.textMuted" [attr.style]="s.rowWrap">
@@ -155,11 +164,7 @@ const s = {
             </div>
           }
         </div>
-      </div>
-      }
-    }
-  </div>
-}
+      </div>}</ng-template>
 <ng-template #commitActionsTpl>@if (autoCommitBadge()) {<div mol-auto-commit-badge [state]="autoCommit()" [label]="commitFileCountLabel()" [disabled]="autoCommitHeld()" [onCommitNow]="commitNow" [inline]="true" [split]="true"></div>} @else {<button type="button" data-mol-id="chat-commit-button" [attr.disabled]="commitBusy() ? '' : null" [class]="commitButtonClass()" [attr.style]="s.commitSplit" (click)="commitClick($event)"><span [class]="cm.textSize('sm')" [attr.style]="s.commitLabel">{{ commitButtonText() }}</span></button>}</ng-template>`,
 })
 export class ChatTestsStrip implements OnDestroy {
@@ -320,6 +325,31 @@ export class ChatTestsStrip implements OnDestroy {
   /** The agent's display name, for a run the agent started. */
   protected agentName(): string | undefined {
     return this.state.props().agentName
+  }
+
+  /** Whether the commit split-button and its summary occupy `WorkCard`'s action slot. */
+  protected hasCommitAction(): boolean {
+    return this.showFiles() && this.git.pendingFiles() != null
+  }
+
+  /** Classes for the quiet uncommitted-file summary in a stacked `WorkCard`. */
+  protected actionSummaryClass(): string {
+    return this.cm.cn(this.cm.textSize('sm'), this.cm.textMuted)
+  }
+
+  /** Quiet uncommitted-file count shown opposite Commit when `WorkCard` stacks. */
+  protected uncommittedFileCountLabel(): string {
+    void this.state.env.locale()
+    const count = this.git.pendingFiles()?.length ?? 0
+    return this.state.env.t(
+      'ide.chat.uncommittedFileCount',
+      { count },
+      {
+        count,
+        defaultValue: '{{count}} uncommitted files',
+        defaultValue_one: '{{count}} uncommitted file',
+      },
+    )
   }
 
   /** The uncommitted files, or null before the first status arrives. */

@@ -234,4 +234,90 @@ describe('WorkCard', () => {
     ).find((el) => el.textContent?.includes('Plan'))!
     expect(chipLabel.classList.contains(classMap.textSize('sm'))).toBe(true)
   })
+
+  it('keeps chips and action on one row when they fit, and stacks into two balanced rows when narrow', () => {
+    const protoClientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
+    const protoRect = HTMLElement.prototype.getBoundingClientRect
+    let width = 480
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+      configurable: true,
+      get() {
+        return (this as HTMLElement).getAttribute('data-mol-id') === 'work-card' ? width : 120
+      },
+    })
+    HTMLElement.prototype.getBoundingClientRect = function () {
+      const id = (this as HTMLElement).getAttribute('data-mol-id')
+      const w = id === 'work-card-action' ? 150 : 120
+      return {
+        x: 0,
+        y: 0,
+        top: 0,
+        left: 0,
+        right: w,
+        bottom: 26,
+        width: w,
+        height: 26,
+        toJSON: () => ({}),
+      }
+    }
+
+    try {
+      const tree = (
+        <I18nProvider provider={createSimpleI18nProvider('en')}>
+          <ThemeProvider provider={buildThemeProvider()}>
+            <WorkCard
+              actionSummary={<span>2 uncommitted files</span>}
+              action={
+                <div data-mol-id="work-card-action">
+                  <button type="button">Commit 2 files</button>
+                </div>
+              }
+            >
+              <button type="button">Chip A</button>
+              <button type="button">Chip B</button>
+            </WorkCard>
+          </ThemeProvider>
+        </I18nProvider>
+      )
+      const { container, rerender } = render(tree)
+      // Wide (480px): 246px chips + 150px action fits on one row.
+      expect(
+        container.querySelector('[data-mol-id="work-card"]')?.getAttribute('data-stacked'),
+      ).toBeNull()
+      expect(container.querySelector('[data-mol-id="work-card-action-row"]')).toBeNull()
+
+      // Narrow (320px): chips + action overflow one row -> stacks cleanly with summary opposite Commit.
+      width = 320
+      rerender(
+        <I18nProvider provider={createSimpleI18nProvider('en')}>
+          <ThemeProvider provider={buildThemeProvider()}>
+            <WorkCard
+              actionSummary={<span>2 uncommitted files</span>}
+              action={
+                <div data-mol-id="work-card-action">
+                  <button type="button">Commit 2 files</button>
+                </div>
+              }
+            >
+              <button type="button">Chip A</button>
+              <button type="button">Chip B</button>
+              <button type="button">Chip C</button>
+            </WorkCard>
+          </ThemeProvider>
+        </I18nProvider>,
+      )
+      expect(
+        container.querySelector('[data-mol-id="work-card"]')?.getAttribute('data-stacked'),
+      ).toBe('true')
+      const actionRow = container.querySelector('[data-mol-id="work-card-action-row"]')
+      expect(actionRow).not.toBeNull()
+      expect(actionRow?.textContent).toContain('2 uncommitted files')
+      expect(actionRow?.textContent).toContain('Commit 2 files')
+    } finally {
+      if (protoClientWidth) {
+        Object.defineProperty(HTMLElement.prototype, 'clientWidth', protoClientWidth)
+      }
+      HTMLElement.prototype.getBoundingClientRect = protoRect
+    }
+  })
 })

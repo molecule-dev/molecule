@@ -116,8 +116,10 @@ export function createChatAutoCommit(ctx: ChatCtx): ChatAutoCommitSlice {
       dispatchAutoCommit({ type: 'tick' })
       return
     }
-    void ctx.commands.executeCommand('commit')
     dispatchAutoCommit({ type: 'fired' })
+    const pending = ctx.git?.pendingFiles.value
+    if (!pending || pending.length === 0) return
+    void ctx.git.handleCommit({ automatic: true })
   }
 
   return {

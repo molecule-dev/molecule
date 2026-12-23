@@ -15,7 +15,7 @@
 
 import '@molecule/app-framework-conformance/ui/setup'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp, defineComponent, h, nextTick, type VNodeChild } from 'vue'
+import { createApp, defineComponent, h, nextTick, ref, type VNodeChild } from 'vue'
 
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
 import type { TestItem, TestsRunState } from '@molecule/app-ide-panel-logic'
@@ -253,5 +253,87 @@ describe('WorkCard', () => {
       document.querySelectorAll('[data-mol-id="task-list-toggle"] span'),
     ).find((el) => el.textContent?.includes('Plan'))!
     expect(chipLabel.classList.contains(classMap.textSize('sm'))).toBe(true)
+  })
+
+  it('keeps chips and action on one row when they fit, and stacks into two balanced rows when narrow', async () => {
+    const protoClientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
+    const protoRect = HTMLElement.prototype.getBoundingClientRect
+    let width = 480
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+      configurable: true,
+      get() {
+        return (this as HTMLElement).getAttribute('data-mol-id') === 'work-card' ? width : 120
+      },
+    })
+    HTMLElement.prototype.getBoundingClientRect = function () {
+      const id = (this as HTMLElement).getAttribute('data-mol-id')
+      const w = id === 'work-card-action' ? 150 : 120
+      return {
+        x: 0,
+        y: 0,
+        top: 0,
+        left: 0,
+        right: w,
+        bottom: 26,
+        width: w,
+        height: 26,
+        toJSON: () => ({}),
+      }
+    }
+
+    try {
+      const chipCount = ref(2)
+      mount(
+        () =>
+          h(
+            WorkCard,
+            {
+              actionSummary: h('span', '2 uncommitted files'),
+              action: h('div', { 'data-mol-id': 'work-card-action' }, [
+                h('button', { type: 'button' }, 'Commit 2 files'),
+              ]),
+            },
+            {
+              default: () =>
+                chipCount.value === 2
+                  ? [
+                      h('button', { type: 'button' }, 'Chip A'),
+                      h('button', { type: 'button' }, 'Chip B'),
+                    ]
+                  : [
+                      h('button', { type: 'button' }, 'Chip A'),
+                      h('button', { type: 'button' }, 'Chip B'),
+                      h('button', { type: 'button' }, 'Chip C'),
+                    ],
+            },
+          ),
+        { theme: true },
+      )
+      await nextTick()
+      await nextTick()
+      // Wide (480px): 246px chips + 150px action fits on one row.
+      expect(
+        document.querySelector('[data-mol-id="work-card"]')?.getAttribute('data-stacked'),
+      ).toBeNull()
+      expect(document.querySelector('[data-mol-id="work-card-action-row"]')).toBeNull()
+
+      // Narrow (320px): chips + action overflow one row -> stacks cleanly with summary opposite Commit.
+      width = 320
+      chipCount.value = 3
+      await nextTick()
+      await nextTick()
+      expect(
+        document.querySelector('[data-mol-id="work-card"]')?.getAttribute('data-stacked'),
+      ).toBe('true')
+      const actionRow = document.querySelector('[data-mol-id="work-card-action-row"]')
+      expect(actionRow).not.toBeNull()
+      expect(actionRow?.textContent).toContain('2 uncommitted files')
+      expect(actionRow?.textContent).toContain('Commit 2 files')
+    } finally {
+      if (protoClientWidth) {
+        Object.defineProperty(HTMLElement.prototype, 'clientWidth', protoClientWidth)
+      }
+      HTMLElement.prototype.getBoundingClientRect = protoRect
+    }
   })
 })

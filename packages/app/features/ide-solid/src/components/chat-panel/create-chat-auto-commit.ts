@@ -159,8 +159,10 @@ export function createChatAutoCommit(ctx: ChatInnerCtx): ChatAutoCommitSlice {
                   dispatchAutoCommit({ type: 'tick' })
                   return
                 }
-                void ctx.commands.executeCommand('commit')
                 dispatchAutoCommit({ type: 'fired' })
+                const files = ctx.git.pendingFiles()
+                if (!files || files.length === 0) return
+                void ctx.git.handleCommit({ automatic: true })
               }, 1000)
               onCleanup(() => clearInterval(id))
             },

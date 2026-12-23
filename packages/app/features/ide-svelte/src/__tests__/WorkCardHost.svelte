@@ -32,7 +32,7 @@
   }: {
     theme: ThemeProvider
     /** What to render: the strip alone, the tray around it, or the full frame. */
-    mode?: 'strip' | 'tray' | 'action' | 'frame' | 'bar'
+    mode?: 'strip' | 'tray' | 'action' | 'frame' | 'bar' | 'stacking'
     /** Give the standalone strip the action button React's first case passes. */
     withAction?: boolean
     /** The strip's recorded toggle. */
@@ -53,13 +53,40 @@
 
   // svelte-ignore state_referenced_locally
   setThemeContext(theme)
+
+  let chipLabels = $state<string[]>(['Chip A', 'Chip B'])
+
+  /**
+   * Updates the chip labels rendered in `stacking` mode (React's `rerender`).
+   *
+   * @param next - The chip labels to display.
+   */
+  export function setChips(next: string[]): void {
+    chipLabels = next
+  }
 </script>
 
 {#snippet commitAction()}
   <button type="button">Commit 2 files</button>
 {/snippet}
 
-{#if mode === 'frame'}
+{#snippet stackingSummary()}
+  <span>2 uncommitted files</span>
+{/snippet}
+
+{#snippet stackingAction()}
+  <div data-mol-id="work-card-action">
+    <button type="button">Commit 2 files</button>
+  </div>
+{/snippet}
+
+{#if mode === 'stacking'}
+  <WorkCard actionSummary={stackingSummary} action={stackingAction}>
+    {#each chipLabels as chip (chip)}
+      <button type="button">{chip}</button>
+    {/each}
+  </WorkCard>
+{:else if mode === 'frame'}
   <WorkCard>
     <PlanCard {todos} />
     <BackgroundTasksStrip {tasks} />

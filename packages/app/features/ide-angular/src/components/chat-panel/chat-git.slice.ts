@@ -18,6 +18,7 @@ import { computed, DestroyRef, inject, Injectable, Injector, signal } from '@ang
 import type { CommitCard } from '@molecule/app-ide-panel-logic/panels'
 import { getLogger } from '@molecule/app-logger'
 
+import { ChatAutoCommit } from './chat-auto-commit.slice.js'
 import { ChatChat } from './chat-chat.slice.js'
 import { ChatInnerState, registerChatEffect } from './chat-inner-state.js'
 import type { ChatSetState } from './chat-popups.slice.js'
@@ -71,7 +72,7 @@ export interface ChatGitSlice {
   /** Writes a file back and refreshes the git status. */
   readonly handleFileRevert: (path: string, content: string) => Promise<void>
   /** Commits the working tree. */
-  readonly handleCommit: () => Promise<void>
+  readonly handleCommit: (opts?: { automatic?: boolean }) => Promise<void>
   /** Reverts a commit by hash; returns the new commit's hash on success. */
   readonly handleRevertCommit: (hash: string) => Promise<string | undefined>
 }
@@ -142,6 +143,9 @@ export class ChatGit implements ChatGitSlice {
    */
   private gitRefreshDestroyed = false
 
+  /** Guards against concurrent re-entry into `handleCommit`. */
+  private commitInFlight = false
+
   /** The debounced fetch, exposed to the chat slice's file-change wrapper. */
   private readonly debouncedFetchPendingFiles = (): void => {
     if (this.gitFetchTimerRef) clearTimeout(this.gitFetchTimerRef)
@@ -178,8 +182,15 @@ export class ChatGit implements ChatGitSlice {
           !this.gitRefreshDestroyed &&
           scope === this.gitScopeRef.current &&
           request === this.gitStatusRequestRef.current
-        )
-          this.pendingFiles.set(res.data.files.length > 0 ? res.data.files : null)
+        ) {
+          const next = res.data.files.length > 0 ? res.data.files : null
+          this.pendingFiles.set(next)
+          if (!next) {
+            // Clean tree — disarm any pending auto-commit countdown so a trailing
+            // tick never fires a doomed "No changes to commit." request.
+            this.state.slice(ChatAutoCommit).dispatchAutoCommit({ type: 'fired' })
+          }
+        }
       })
       .catch((error: unknown) => {
         // Transient: the bar re-fetches on every turn boundary and file change.
@@ -309,8 +320,14 @@ export class ChatGit implements ChatGitSlice {
     this.refreshGitStatus()
   }
 
-  /** Commits the working tree. */
-  async handleCommit(): Promise<void> {
+  /**
+   * Commits the working tree.
+   *
+   * @param opts - Optional commit flags (`automatic: true` silences no-op clean-tree cards).
+   */
+  async handleCommit(opts?: { automatic?: boolean }): Promise<void> {
+    if (this.commitInFlight) return
+    this.commitInFlight = true
     const t = this.state.env.t
     const http = this.state.env.http
     const projectId = this.projectId()
@@ -334,6 +351,7 @@ export class ChatGit implements ChatGitSlice {
       if (scope !== this.gitScopeRef.current) return
       if (result.data.committed) {
         this.gitStatusRequestRef.current++
+        this.state.slice(ChatAutoCommit).dispatchAutoCommit({ type: 'fired' })
         const msg =
           result.data.message ?? t('ide.chat.committed', undefined, { defaultValue: 'Committed' })
         this.commitState.set({ status: 'committed', message: msg })
@@ -359,15 +377,22 @@ export class ChatGit implements ChatGitSlice {
       } else {
         this.commitCards.update((prev) => prev.filter((card) => card.id !== cardId))
         this.commitState.set(null)
-        this.state.slice(ChatSystemCards).addSystemCard(
-          result.data.message === 'No changes to commit'
-            ? t('ide.chat.commitNoChanges', undefined, { defaultValue: 'No changes to commit.' })
-            : result.data.message === 'A build is in progress'
-              ? t('ide.chat.commitBuildInProgress', undefined, {
-                  defaultValue: 'Wait for the build to finish before creating a Git commit.',
-                })
-              : t('ide.chat.commitError', undefined, { defaultValue: 'Failed to commit changes.' }),
-        )
+        // An automatic countdown racing a manual/remote commit onto a freshly
+        // clean tree must stay quiet rather than dropping a noisy "No changes
+        // to commit." card right under the real commit card.
+        if (!(opts?.automatic && result.data.message === 'No changes to commit')) {
+          this.state.slice(ChatSystemCards).addSystemCard(
+            result.data.message === 'No changes to commit'
+              ? t('ide.chat.commitNoChanges', undefined, { defaultValue: 'No changes to commit.' })
+              : result.data.message === 'A build is in progress'
+                ? t('ide.chat.commitBuildInProgress', undefined, {
+                    defaultValue: 'Wait for the build to finish before creating a Git commit.',
+                  })
+                : t('ide.chat.commitError', undefined, {
+                    defaultValue: 'Failed to commit changes.',
+                  }),
+          )
+        }
         void this.fetchPendingFiles()
         this.state.props().onCommit?.()
       }
@@ -389,6 +414,8 @@ export class ChatGit implements ChatGitSlice {
       setTimeout(() => {
         if (scope === this.gitScopeRef.current) this.commitState.set(null)
       }, 3000)
+    } finally {
+      this.commitInFlight = false
     }
   }
 

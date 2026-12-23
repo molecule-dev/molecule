@@ -12,10 +12,10 @@
  * follow-up freezes the countdown, so a commit only ever fires once the agent
  * and the user are actually finished.
  *
- * React's `executeCommandRef` (region 4) is kept current with the latest command
- * dispatcher; here the tick reads `ctx.commands.executeCommand` at call time,
- * which is the same "latest committed version" the ref holds, so no separate
- * wiring step is needed.
+ * React's `handleCommitRef` is kept current with the latest commit handler; here
+ * the tick reads `ctx.git.pendingFiles` and `ctx.git.handleCommit` at call time,
+ * which is the same latest state the ref holds, so no separate wiring step is
+ * needed.
  *
  * @module
  */
@@ -119,10 +119,10 @@ export function createChatAutoCommit(ctx: ChatContext): ChatAutoCommitSlice {
       dispatchAutoCommit({ type: 'tick' })
       return
     }
-    // React's `executeCommandRef.current?.('commit')`: the latest committed
-    // dispatcher, read at call time.
-    void ctx.commands.executeCommand('commit')
     dispatchAutoCommit({ type: 'fired' })
+    const pending = ctx.git.pendingFiles
+    if (!pending || pending.length === 0) return
+    void ctx.git.handleCommit({ automatic: true })
   }
 
   return {

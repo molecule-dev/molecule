@@ -22,7 +22,7 @@ import { getLogger } from '@molecule/app-logger'
 
 import { ChatAutoFix } from './chat-auto-fix.slice.js'
 import { ChatChat } from './chat-chat.slice.js'
-import { ChatCommands } from './chat-commands.slice.js'
+import { ChatGit } from './chat-git.slice.js'
 import { ChatInnerState, registerChatEffect } from './chat-inner-state.js'
 import type { ChatSetState } from './chat-popups.slice.js'
 
@@ -149,8 +149,10 @@ export class ChatAutoCommit implements ChatAutoCommitSlice {
       this.dispatchAutoCommit({ type: 'tick' })
       return
     }
-    void this.state.slice(ChatCommands).executeCommand('commit')
     this.dispatchAutoCommit({ type: 'fired' })
+    const pending = this.state.slice(ChatGit).pendingFiles()
+    if (!pending || pending.length === 0) return
+    void this.state.slice(ChatGit).handleCommit({ automatic: true })
   }
 
   /** React's `#effect chat:auto-commit:<n>` ledger, registered at its positions. */

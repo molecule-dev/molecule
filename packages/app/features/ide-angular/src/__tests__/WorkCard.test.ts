@@ -111,6 +111,11 @@ const BarHost = makeHost(
   [WorkCard, TestStatusBar],
 )
 
+const ActionHost = makeHost(
+  `<ng-template #actionSummaryTpl><span>2 uncommitted files</span></ng-template><ng-template #actionTpl><div data-mol-id="work-card-action"><button type="button">Commit 2 files</button></div></ng-template><div mol-work-card [actionSummary]="actionSummaryTpl" [action]="actionTpl"><button type="button">Chip A</button><button type="button">Chip B</button>@if (p['thirdChip']) {<button type="button">Chip C</button>}</div>`,
+  [WorkCard],
+)
+
 /** The mount alive right now, if any. */
 let current: {
   appRef: ApplicationRef
@@ -334,5 +339,60 @@ describe('WorkCard', () => {
       document.querySelectorAll('[data-mol-id="task-list-toggle"] span'),
     ).find((el) => el.textContent?.includes('Plan'))!
     expect(chipLabel.classList.contains(classMap.textSize('sm'))).toBe(true)
+  })
+
+  it('keeps chips and action on one row when they fit, and stacks into two balanced rows when narrow', async () => {
+    const protoClientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
+    const protoRect = HTMLElement.prototype.getBoundingClientRect
+    let width = 480
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+      configurable: true,
+      get() {
+        return (this as HTMLElement).getAttribute('data-mol-id') === 'work-card' ? width : 120
+      },
+    })
+    HTMLElement.prototype.getBoundingClientRect = function (): DOMRect {
+      const id = (this as HTMLElement).getAttribute('data-mol-id')
+      const w = id === 'work-card-action' ? 150 : 120
+      return {
+        x: 0,
+        y: 0,
+        top: 0,
+        left: 0,
+        right: w,
+        bottom: 26,
+        width: w,
+        height: 26,
+        toJSON: () => ({}),
+      }
+    }
+
+    try {
+      await mountHost(ActionHost, { thirdChip: false })
+      // Wide (480px): 246px chips + 150px action fits on one row.
+      expect(
+        document.querySelector('[data-mol-id="work-card"]')?.getAttribute('data-stacked'),
+      ).toBeNull()
+      expect(document.querySelector('[data-mol-id="work-card-action-row"]')).toBeNull()
+
+      // Narrow (320px): chips + action overflow one row -> stacks cleanly with summary opposite Commit.
+      width = 320
+      current!.ref.instance.p = { thirdChip: true }
+      current!.ref.changeDetectorRef.markForCheck()
+      current!.appRef.tick()
+      await flush()
+      expect(
+        document.querySelector('[data-mol-id="work-card"]')?.getAttribute('data-stacked'),
+      ).toBe('true')
+      const actionRow = document.querySelector('[data-mol-id="work-card-action-row"]')
+      expect(actionRow).not.toBeNull()
+      expect(actionRow?.textContent).toContain('2 uncommitted files')
+      expect(actionRow?.textContent).toContain('Commit 2 files')
+    } finally {
+      if (protoClientWidth) {
+        Object.defineProperty(HTMLElement.prototype, 'clientWidth', protoClientWidth)
+      }
+      HTMLElement.prototype.getBoundingClientRect = protoRect
+    }
   })
 })

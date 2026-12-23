@@ -523,6 +523,32 @@ describe('ChatPanel combined commit action', () => {
     await vi.waitFor(() => expect(commitRequest).toHaveBeenCalledTimes(1))
   })
 
+  it('never fires a second commit or drops "No changes to commit." when a post-commit gitStatusTick arrives on a clean tree', async () => {
+    autoCommitSeconds = 1
+    pendingPaths = ['package.json', 'package-lock.json']
+    const container = panel({ gitStatusTick: 0 })
+    await vi.waitFor(() => {
+      expect(container.querySelector('[data-mol-id="chat-autocommit-badge"]')?.textContent).toBe(
+        'Commit 2 files',
+      )
+    })
+
+    // User clicks Commit -> server commits and tree becomes clean.
+    pendingPaths = []
+    container.querySelector<HTMLElement>('[data-mol-id="chat-autocommit-badge"]')?.click()
+    await vi.waitFor(() => expect(commitRequest).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(commitCards(container)).toHaveLength(1))
+
+    // A trailing gitStatusTick (e.g. collaboration git broadcast) arrives after the commit.
+    commitOutcome = 'clean'
+    if (mounted) mounted.props.gitStatusTick = 1
+    await new Promise((resolve) => setTimeout(resolve, 1400))
+
+    // Auto-commit must NOT fire a redundant /commit or emit a noisy "No changes to commit." card.
+    expect(commitRequest).toHaveBeenCalledTimes(1)
+    expect(container.textContent).not.toContain('No changes to commit.')
+  })
+
   it.each([
     [0, 'chat-commit-button', 'primary'],
     [30, 'chat-autocommit-badge', 'success'],

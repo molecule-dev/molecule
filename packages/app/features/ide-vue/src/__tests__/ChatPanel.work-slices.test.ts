@@ -433,8 +433,10 @@ describe('chat:auto-commit', () => {
     remote: ReturnType<typeof ref<boolean>>
     /** The verification auto-fix countdown, or `null`. */
     countdown: ReturnType<typeof ref<AutoFixCountdown | null>>
-    /** The commit-command spy the slice calls. */
-    execute: ReturnType<typeof vi.fn>
+    /** The commit handler spy the slice calls. */
+    handleCommit: ReturnType<typeof vi.fn>
+    /** The pending uncommitted files. */
+    pendingFiles: ReturnType<typeof ref<{ path: string; status: string }[] | null>>
   }
 
   /**
@@ -454,7 +456,10 @@ describe('chat:auto-commit', () => {
       loading: ref(false),
       remote: ref(false),
       countdown: ref<AutoFixCountdown | null>(null),
-      execute: vi.fn(async () => {}),
+      handleCommit: vi.fn(async () => {}),
+      pendingFiles: ref<{ path: string; status: string }[] | null>([
+        { path: 'src/a.ts', status: 'M' },
+      ]),
     }
     let slice!: ChatAutoCommitSlice
     const harness = mountHarness(recordingHttp(requests), props, (ctx) => {
@@ -465,9 +470,13 @@ describe('chat:auto-commit', () => {
       ctx.autoFix = {
         autoFixCountdown: computed(() => refs.countdown.value),
       } as ChatCtx['autoFix']
+      ctx.git = {
+        pendingFiles: refs.pendingFiles,
+        handleCommit: refs.handleCommit,
+      } as ChatCtx['git']
       ctx.commands = {
         allCommands: computed(() => []),
-        executeCommand: refs.execute,
+        executeCommand: vi.fn(async () => {}),
       } as ChatCtx['commands']
       slice = createChatAutoCommit(ctx)
       slice.effects[1]()
@@ -550,10 +559,10 @@ describe('chat:auto-commit', () => {
     await vi.advanceTimersByTimeAsync(1_000)
     expect(slice.autoCommit.value.remaining).toBe(2)
     await vi.advanceTimersByTimeAsync(2_000)
-    expect(refs.execute).toHaveBeenCalledWith('commit')
+    expect(refs.handleCommit).toHaveBeenCalledWith({ automatic: true })
     expect(slice.autoCommit.value.remaining).toBeNull()
     await vi.advanceTimersByTimeAsync(5_000)
-    expect(refs.execute).toHaveBeenCalledTimes(1)
+    expect(refs.handleCommit).toHaveBeenCalledTimes(1)
   })
 
   it('holds the countdown while a turn streams and fires once it finishes', async () => {
@@ -563,12 +572,12 @@ describe('chat:auto-commit', () => {
     slice.dispatchAutoCommit({ type: 'set', seconds: 1 })
     await nextTick()
     await vi.advanceTimersByTimeAsync(3_000)
-    expect(refs.execute).not.toHaveBeenCalled()
+    expect(refs.handleCommit).not.toHaveBeenCalled()
     expect(slice.autoCommit.value.remaining).toBe(1)
     refs.loading.value = false
     await nextTick()
     await vi.advanceTimersByTimeAsync(1_000)
-    expect(refs.execute).toHaveBeenCalledTimes(1)
+    expect(refs.handleCommit).toHaveBeenCalledTimes(1)
   })
 
   it('holds the countdown while an auto-fix follow-up is pending', async () => {
@@ -584,11 +593,11 @@ describe('chat:auto-commit', () => {
     slice.dispatchAutoCommit({ type: 'set', seconds: 1 })
     await nextTick()
     await vi.advanceTimersByTimeAsync(3_000)
-    expect(refs.execute).not.toHaveBeenCalled()
+    expect(refs.handleCommit).not.toHaveBeenCalled()
     refs.countdown.value = null
     await nextTick()
     await vi.advanceTimersByTimeAsync(1_000)
-    expect(refs.execute).toHaveBeenCalledTimes(1)
+    expect(refs.handleCommit).toHaveBeenCalledTimes(1)
   })
 
   it('stops the countdown on unmount', async () => {
@@ -598,7 +607,7 @@ describe('chat:auto-commit', () => {
     await nextTick()
     dropLastHarness()?.unmount()
     await vi.advanceTimersByTimeAsync(5_000)
-    expect(refs.execute).not.toHaveBeenCalled()
+    expect(refs.handleCommit).not.toHaveBeenCalled()
   })
 
   it('keeps the armed cadence when the PATCH is refused', async () => {

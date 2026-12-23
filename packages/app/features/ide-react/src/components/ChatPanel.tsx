@@ -2347,8 +2347,15 @@ function ChatInner({
         `/projects/${projectId}/git-status`,
       )
       .then((res) => {
-        if (scope === gitScopeRef.current && request === gitStatusRequestRef.current)
-          setPendingFiles(res.data.files.length > 0 ? res.data.files : null)
+        if (scope === gitScopeRef.current && request === gitStatusRequestRef.current) {
+          const next = res.data.files.length > 0 ? res.data.files : null
+          setPendingFiles(next)
+          if (!next) {
+            // Clean tree — disarm any pending auto-commit countdown so a trailing
+            // tick never fires a doomed "No changes to commit." request.
+            dispatchAutoCommit({ type: 'fired' })
+          }
+        }
       })
       .catch((error) => {
         // Transient: the bar re-fetches on every turn boundary and file change.
@@ -2429,6 +2436,7 @@ function ChatInner({
   const autoCommitArmed = isAutoCommitArmed(autoCommit)
   const autoCommitHeld = isLoading || isRemoteStreaming || autoFixCountdown !== null
   const executeCommandRef = useRef<((id: string) => unknown) | null>(null)
+  const handleCommitRef = useRef<((opts?: { automatic?: boolean }) => Promise<void>) | null>(null)
   // One second of the countdown has passed. The last second fires /commit and pauses the
   // countdown until the next file change; a viewer's countdown runs out and stays there.
   const onAutoCommitSecond = useEffectEvent(() => {
@@ -2437,8 +2445,9 @@ function ChatInner({
       dispatchAutoCommit({ type: 'tick' })
       return
     }
-    void executeCommandRef.current?.('commit')
     dispatchAutoCommit({ type: 'fired' })
+    if (!pendingFiles || pendingFiles.length === 0) return
+    void handleCommitRef.current?.({ automatic: true })
   })
   // #effect chat:auto-commit:3
   useEffect(() => {
@@ -2695,84 +2704,103 @@ function ChatInner({
 
   // #region chat:git
   // ── Commit ─────────────────────────────────────────────────────────────────
-  const handleCommit = useCallback(async () => {
-    const scope = gitScopeRef.current
-    // An older status response must not restore a pre-commit count.
-    gitStatusRequestRef.current++
-    setCommitState({ status: 'committing' })
-    const cardId = `commit-${Date.now()}`
-    setCommitCards((prev) => [
-      ...prev,
-      { id: cardId, message: '', files: [], timestamp: Date.now(), status: 'running' },
-    ])
-    try {
-      const result = await http.post<{
-        ok: boolean
-        committed: boolean
-        message?: string
-        files?: string[]
-        hash?: string
-      }>(`/projects/${projectId}/commit`)
-      if (scope !== gitScopeRef.current) return
-      if (result.data.committed) {
-        gitStatusRequestRef.current++
-        const msg =
-          result.data.message ?? t('ide.chat.committed', undefined, { defaultValue: 'Committed' })
-        setCommitState({ status: 'committed', message: msg })
-        setPendingFiles(null)
-        setCommitBarExpanded(false)
+  const commitInFlightRef = useRef(false)
+  const handleCommit = useCallback(
+    async (opts?: { automatic?: boolean }) => {
+      if (commitInFlightRef.current) return
+      commitInFlightRef.current = true
+      const scope = gitScopeRef.current
+      // An older status response must not restore a pre-commit count.
+      gitStatusRequestRef.current++
+      setCommitState({ status: 'committing' })
+      const cardId = `commit-${Date.now()}`
+      setCommitCards((prev) => [
+        ...prev,
+        { id: cardId, message: '', files: [], timestamp: Date.now(), status: 'running' },
+      ])
+      try {
+        const result = await http.post<{
+          ok: boolean
+          committed: boolean
+          message?: string
+          files?: string[]
+          hash?: string
+        }>(`/projects/${projectId}/commit`)
+        if (scope !== gitScopeRef.current) return
+        if (result.data.committed) {
+          gitStatusRequestRef.current++
+          dispatchAutoCommit({ type: 'fired' })
+          const msg =
+            result.data.message ?? t('ide.chat.committed', undefined, { defaultValue: 'Committed' })
+          setCommitState({ status: 'committed', message: msg })
+          setPendingFiles(null)
+          setCommitBarExpanded(false)
+          setCommitCards((prev) =>
+            prev.map((c) =>
+              c.id === cardId
+                ? {
+                    ...c,
+                    message: msg,
+                    files: result.data.files ?? [],
+                    status: 'done' as const,
+                    hash: result.data.hash,
+                  }
+                : c,
+            ),
+          )
+          onCommit?.()
+          setTimeout(() => {
+            if (scope === gitScopeRef.current) setCommitState(null)
+          }, 3000)
+        } else {
+          setCommitCards((prev) => prev.filter((c) => c.id !== cardId))
+          setCommitState(null)
+          // An automatic countdown racing a manual/remote commit onto a freshly
+          // clean tree must stay quiet rather than dropping a noisy "No changes
+          // to commit." card right under the real commit card.
+          if (!(opts?.automatic && result.data.message === 'No changes to commit')) {
+            addSystemCard(
+              result.data.message === 'No changes to commit'
+                ? t('ide.chat.commitNoChanges', undefined, {
+                    defaultValue: 'No changes to commit.',
+                  })
+                : result.data.message === 'A build is in progress'
+                  ? t('ide.chat.commitBuildInProgress', undefined, {
+                      defaultValue: 'Wait for the build to finish before creating a Git commit.',
+                    })
+                  : t('ide.chat.commitError', undefined, {
+                      defaultValue: 'Failed to commit changes.',
+                    }),
+            )
+          }
+          void fetchPendingFiles()
+          onCommit?.()
+        }
+      } catch (error) {
+        if (scope !== gitScopeRef.current) return
+        logger.warn('Commit request failed', { error })
         setCommitCards((prev) =>
           prev.map((c) =>
             c.id === cardId
               ? {
                   ...c,
-                  message: msg,
-                  files: result.data.files ?? [],
-                  status: 'done' as const,
-                  hash: result.data.hash,
+                  status: 'error' as const,
+                  message: t('ide.chat.commitFailed', undefined, { defaultValue: 'Commit failed' }),
                 }
               : c,
           ),
         )
-        onCommit?.()
+        setCommitState({ status: 'error' })
         setTimeout(() => {
           if (scope === gitScopeRef.current) setCommitState(null)
         }, 3000)
-      } else {
-        setCommitCards((prev) => prev.filter((c) => c.id !== cardId))
-        setCommitState(null)
-        addSystemCard(
-          result.data.message === 'No changes to commit'
-            ? t('ide.chat.commitNoChanges', undefined, { defaultValue: 'No changes to commit.' })
-            : result.data.message === 'A build is in progress'
-              ? t('ide.chat.commitBuildInProgress', undefined, {
-                  defaultValue: 'Wait for the build to finish before creating a Git commit.',
-                })
-              : t('ide.chat.commitError', undefined, { defaultValue: 'Failed to commit changes.' }),
-        )
-        void fetchPendingFiles()
-        onCommit?.()
+      } finally {
+        commitInFlightRef.current = false
       }
-    } catch (error) {
-      if (scope !== gitScopeRef.current) return
-      logger.warn('Commit request failed', { error })
-      setCommitCards((prev) =>
-        prev.map((c) =>
-          c.id === cardId
-            ? {
-                ...c,
-                status: 'error' as const,
-                message: t('ide.chat.commitFailed', undefined, { defaultValue: 'Commit failed' }),
-              }
-            : c,
-        ),
-      )
-      setCommitState({ status: 'error' })
-      setTimeout(() => {
-        if (scope === gitScopeRef.current) setCommitState(null)
-      }, 3000)
-    }
-  }, [http, projectId, onCommit, addSystemCard, fetchPendingFiles, t])
+    },
+    [http, projectId, onCommit, addSystemCard, fetchPendingFiles, t],
+  )
+  useCommittedRef(handleCommitRef, handleCommit)
 
   // ── Revert commit ────────────────────────────────────────────────────────
   /** Reverts a commit by hash. Returns the new revert commit's hash on success. */
@@ -8157,7 +8185,301 @@ function ChatInner({
             it to account for, and it appears on its own as soon as discovery
             finds the first spec. */}
         {workVisible && (
-          <WorkCard>
+          <WorkCard
+            actionSummary={
+              showFiles && pendingFiles != null ? (
+                <span
+                  className={cm.cn(cm.textSize('sm'), cm.textMuted)}
+                  style={{
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    display: 'block',
+                    paddingLeft: 4,
+                  }}
+                >
+                  {t(
+                    'ide.chat.uncommittedFileCount',
+                    { count: pendingFiles.length },
+                    {
+                      count: pendingFiles.length,
+                      defaultValue: '{{count}} uncommitted files',
+                      defaultValue_one: '{{count}} uncommitted file',
+                    },
+                  )}
+                </span>
+              ) : undefined
+            }
+            action={
+              showFiles && pendingFiles != null
+                ? (() => {
+                    const showAutoCommitBadge =
+                      isAutoCommitEnabled(autoCommit) &&
+                      commitState?.status !== 'committing' &&
+                      commitState?.status !== 'committed'
+                    return (
+                      <DockStrip
+                        molId="chat-commit-bar"
+                        toggleMolId="chat-commit-toggle"
+                        expanded={commitBarExpanded}
+                        onToggle={() => setCommitBarExpanded((v) => !v)}
+                        hideLabel
+                        align="end"
+                        splitColor={showAutoCommitBadge ? 'success' : 'primary'}
+                        label={t('ide.chat.showChangedFiles', undefined, {
+                          defaultValue: 'Show changed files',
+                        })}
+                        actions={
+                          <>
+                            {/* When auto-commit is enabled, the GREEN commit button occupies this
+                  slot (P3-15): a labeled "Commit" (click = commit now) that morphs
+                  into the live "Auto-commit in Ns" countdown for the debounce's
+                  final seconds. The blue button remains for auto-commit-off and for
+                  the committing/committed status states. BOTH are disabled while the
+                  agent is working (`autoCommitHeld`): the files bar updates live, but
+                  committing mid-turn would stage a half-written tree and race the
+                  chat stream's own conversation writes — so the commit waits until
+                  the turn finishes. */}
+                            {showAutoCommitBadge ? (
+                              <AutoCommitBadge
+                                state={autoCommit}
+                                label={t(
+                                  'ide.chat.commitFileCount',
+                                  { count: pendingFiles.length },
+                                  {
+                                    count: pendingFiles.length,
+                                    defaultValue: 'Commit {{count}} files',
+                                    defaultValue_one: 'Commit {{count}} file',
+                                  },
+                                )}
+                                disabled={autoCommitHeld}
+                                onCommitNow={() => {
+                                  // Pause the countdown before committing so a due auto-fire
+                                  // doesn't race the manual commit onto a freshly clean tree
+                                  // (which would drop a noisy "No changes to commit" card).
+                                  dispatchAutoCommit({ type: 'fired' })
+                                  void handleCommit()
+                                }}
+                                inline
+                                split
+                              />
+                            ) : (
+                              (() => {
+                                const commitBusy =
+                                  commitState?.status === 'committing' ||
+                                  commitState?.status === 'committed' ||
+                                  autoCommitHeld
+                                return (
+                                  <button
+                                    /* mol-bespoke-button: split commit button left half — keeps cm.button() chrome and only squares the inner seam facing the attached disclosure toggle */
+                                    type="button"
+                                    data-mol-id="chat-commit-button"
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      if (commitBusy) return
+                                      void handleCommit()
+                                    }}
+                                    disabled={commitBusy}
+                                    // The SAME design-system button as the tests bar's action
+                                    // one strip above (and as the green AutoCommitBadge that
+                                    // replaces this one when auto-commit is on) — only the
+                                    // semantic colour differs. The CVA owns hover/active/focus
+                                    // and the disabled look, so there is nothing to hand-roll.
+                                    className={cm.cn(
+                                      cm.button({ variant: 'solid', color: 'primary', size: 'xs' }),
+                                      cm.touchTargetCompact,
+                                    )}
+                                    style={{
+                                      borderTopRightRadius: 0,
+                                      borderBottomRightRadius: 0,
+                                      borderRightWidth: 0,
+                                    }}
+                                  >
+                                    <span
+                                      className={cm.textSize('sm')}
+                                      style={{ whiteSpace: 'nowrap' }}
+                                    >
+                                      {commitState?.status === 'committing'
+                                        ? t('ide.chat.committing', undefined, {
+                                            defaultValue: 'Committing...',
+                                          })
+                                        : commitState?.status === 'committed'
+                                          ? t('ide.chat.committed', undefined, {
+                                              defaultValue: 'Committed',
+                                            })
+                                          : t(
+                                              'ide.chat.commitFileCount',
+                                              { count: pendingFiles.length },
+                                              {
+                                                count: pendingFiles.length,
+                                                defaultValue: 'Commit {{count}} files',
+                                                defaultValue_one: 'Commit {{count}} file',
+                                              },
+                                            )}
+                                    </span>
+                                  </button>
+                                )
+                              })()
+                            )}
+                          </>
+                        }
+                      >
+                        <div style={{ maxHeight: 200, overflowY: 'auto' }}>
+                          {pendingFiles.map((f) => (
+                            <div
+                              key={f.path}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 6,
+                                fontFamily: "'SF Mono', 'Fira Code', monospace",
+                                fontSize: 11,
+                                width: '100%',
+                                minWidth: 0,
+                              }}
+                              className={cm.textMuted}
+                            >
+                              <button
+                                /* mol-bespoke-button: pending file row — dense monospace row that opens a diff, one of a list */
+                                type="button"
+                                onClick={() => onFileDiff?.(f.path)}
+                                onMouseEnter={(e) => {
+                                  // Theme PRIMARY token, not a literal blue — the row sits in
+                                  // the same bar as the commit button, which is now primary.
+                                  e.currentTarget.style.color = 'var(--mol-color-primary, #4070e0)'
+                                }}
+                                onMouseLeave={(e) => {
+                                  e.currentTarget.style.color = ''
+                                }}
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: 6,
+                                  flex: 1,
+                                  minWidth: 0,
+                                  background: 'none',
+                                  border: 'none',
+                                  padding: '1px 0',
+                                  // Touch: ~15px rows are untappable — 32px is the floor for
+                                  // these dense file rows.
+                                  ...(isCoarse ? { minHeight: 32 } : {}),
+                                  cursor: onFileDiff ? 'pointer' : 'default',
+                                  font: 'inherit',
+                                  color: 'inherit',
+                                  opacity: 0.7,
+                                  textAlign: 'left',
+                                  overflow: 'hidden',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                  {f.path}
+                                </span>
+                                {(!!f.additions || !!f.deletions) && (
+                                  <span
+                                    style={{
+                                      marginLeft: 'auto',
+                                      flexShrink: 0,
+                                      fontSize: 10,
+                                      opacity: 0.8,
+                                    }}
+                                  >
+                                    {!!f.additions && (
+                                      <span style={{ color: '#3fb950' }}>+{f.additions}</span>
+                                    )}
+                                    {!!f.additions && !!f.deletions && ' '}
+                                    {!!f.deletions && (
+                                      <span style={{ color: '#f85149' }}>-{f.deletions}</span>
+                                    )}
+                                  </span>
+                                )}
+                              </button>
+                              {onFileRevert && (
+                                <button
+                                  /* mol-bespoke-button: icon-only per-file revert affordance — 18px (32px coarse) hit box beside a dense file row */
+                                  type="button"
+                                  title={t('ide.chat.revertFile', undefined, {
+                                    defaultValue: 'Revert to last commit',
+                                  })}
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    // Revert file to last committed state (handles modified, new, and deleted files)
+                                    http
+                                      .post(`/projects/${projectId}/git-revert`, { path: f.path })
+                                      .then(() => {
+                                        refreshGitStatus()
+                                        // Refresh editor if the file is open — fetch fresh content for modified/restored,
+                                        // or close if it was a new file that got deleted
+                                        if (f.status === 'untracked' || f.status === 'added') {
+                                          onFileDeleted?.(f.path)
+                                        } else {
+                                          // Re-fetch file content from sandbox to update editor
+                                          http
+                                            .get<{ content: string }>(
+                                              `/projects/${projectId}/files/${f.path}`,
+                                            )
+                                            .then((res) => onFileChange?.(f.path, res.data.content))
+                                            .catch((error) => {
+                                              logger.warn(
+                                                `chat-panel: refreshing open file "${f.path}" after revert failed; editor shows pre-revert content`,
+                                                { error },
+                                              )
+                                            })
+                                        }
+                                      })
+                                      .catch((error) => {
+                                        logger.warn(
+                                          `chat-panel: git revert of "${f.path}" failed; file list unchanged`,
+                                          { error },
+                                        )
+                                      })
+                                  }}
+                                  onMouseEnter={(e) => {
+                                    e.currentTarget.style.background = 'rgba(128,128,128,0.2)'
+                                    e.currentTarget.style.opacity = '1'
+                                  }}
+                                  onMouseLeave={(e) => {
+                                    e.currentTarget.style.background = 'transparent'
+                                    e.currentTarget.style.opacity = '0.5'
+                                  }}
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    // Touch: 32px hit box (dense-row floor); glyph unchanged.
+                                    width: isCoarse ? 32 : 18,
+                                    height: isCoarse ? 32 : 18,
+                                    padding: 0,
+                                    border: 'none',
+                                    background: 'transparent',
+                                    color: 'inherit',
+                                    borderRadius: 3,
+                                    flexShrink: 0,
+                                    cursor: 'pointer',
+                                    opacity: 0.5,
+                                    transition: 'opacity 100ms, background 100ms',
+                                  }}
+                                >
+                                  <svg
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    viewBox="0 0 16 16"
+                                    width="12"
+                                    height="12"
+                                    fill="currentColor"
+                                  >
+                                    <path d="M1.22 6.28a.749.749 0 0 1 0-1.06l3.5-3.5a.749.749 0 1 1 1.06 1.06L3.561 5h7.188l.001.007L10.749 5c.058 0 .116.007.171.019A4.501 4.501 0 0 1 10.5 14H8.796a.75.75 0 0 1 0-1.5H10.5a3 3 0 1 0 0-6H3.561L5.78 8.72a.749.749 0 1 1-1.06 1.06l-3.5-3.5Z" />
+                                  </svg>
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </DockStrip>
+                    )
+                  })()
+                : undefined
+            }
+          >
             {/* The plan and the background commands (a detached command outlives
                 its tool call, so its own card goes green while it still runs). */}
             <PlanCard
@@ -8181,276 +8503,6 @@ function ChatInner({
                 />
               ))}
             {hasWorkTrayExtra && <span ref={onWorkTrayEl} style={{ display: 'contents' }} />}
-            {/* Commit bar — anchored above the textarea (hidden when a popup menu is open).
-            Hidden entirely for a read-only VIEWER: committing/reverting is editor work,
-            so the bar is a dead control for them. */}
-            {showFiles &&
-              pendingFiles != null &&
-              (() => {
-                const showAutoCommitBadge =
-                  isAutoCommitEnabled(autoCommit) &&
-                  commitState?.status !== 'committing' &&
-                  commitState?.status !== 'committed'
-                return (
-                  <DockStrip
-                    molId="chat-commit-bar"
-                    toggleMolId="chat-commit-toggle"
-                    expanded={commitBarExpanded}
-                    onToggle={() => setCommitBarExpanded((v) => !v)}
-                    hideLabel
-                    align="end"
-                    splitColor={showAutoCommitBadge ? 'success' : 'primary'}
-                    label={t('ide.chat.showChangedFiles', undefined, {
-                      defaultValue: 'Show changed files',
-                    })}
-                    actions={
-                      <>
-                        {/* When auto-commit is enabled, the GREEN commit button occupies this
-                  slot (P3-15): a labeled "Commit" (click = commit now) that morphs
-                  into the live "Auto-commit in Ns" countdown for the debounce's
-                  final seconds. The blue button remains for auto-commit-off and for
-                  the committing/committed status states. BOTH are disabled while the
-                  agent is working (`autoCommitHeld`): the files bar updates live, but
-                  committing mid-turn would stage a half-written tree and race the
-                  chat stream's own conversation writes — so the commit waits until
-                  the turn finishes. */}
-                        {showAutoCommitBadge ? (
-                          <AutoCommitBadge
-                            state={autoCommit}
-                            label={t(
-                              'ide.chat.commitFileCount',
-                              { count: pendingFiles.length },
-                              {
-                                count: pendingFiles.length,
-                                defaultValue: 'Commit {{count}} files',
-                                defaultValue_one: 'Commit {{count}} file',
-                              },
-                            )}
-                            disabled={autoCommitHeld}
-                            onCommitNow={() => {
-                              // Pause the countdown before committing so a due auto-fire
-                              // doesn't race the manual commit onto a freshly clean tree
-                              // (which would drop a noisy "No changes to commit" card).
-                              dispatchAutoCommit({ type: 'fired' })
-                              void handleCommit()
-                            }}
-                            inline
-                            split
-                          />
-                        ) : (
-                          (() => {
-                            const commitBusy =
-                              commitState?.status === 'committing' ||
-                              commitState?.status === 'committed' ||
-                              autoCommitHeld
-                            return (
-                              <button
-                                /* mol-bespoke-button: split commit button left half — keeps cm.button() chrome and only squares the inner seam facing the attached disclosure toggle */
-                                type="button"
-                                data-mol-id="chat-commit-button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  if (commitBusy) return
-                                  handleCommit()
-                                }}
-                                disabled={commitBusy}
-                                // The SAME design-system button as the tests bar's action
-                                // one strip above (and as the green AutoCommitBadge that
-                                // replaces this one when auto-commit is on) — only the
-                                // semantic colour differs. The CVA owns hover/active/focus
-                                // and the disabled look, so there is nothing to hand-roll.
-                                className={cm.cn(
-                                  cm.button({ variant: 'solid', color: 'primary', size: 'xs' }),
-                                  cm.touchTargetCompact,
-                                )}
-                                style={{
-                                  borderTopRightRadius: 0,
-                                  borderBottomRightRadius: 0,
-                                  borderRightWidth: 0,
-                                }}
-                              >
-                                <span
-                                  className={cm.textSize('sm')}
-                                  style={{ whiteSpace: 'nowrap' }}
-                                >
-                                  {commitState?.status === 'committing'
-                                    ? t('ide.chat.committing', undefined, {
-                                        defaultValue: 'Committing...',
-                                      })
-                                    : commitState?.status === 'committed'
-                                      ? t('ide.chat.committed', undefined, {
-                                          defaultValue: 'Committed',
-                                        })
-                                      : t(
-                                          'ide.chat.commitFileCount',
-                                          { count: pendingFiles.length },
-                                          {
-                                            count: pendingFiles.length,
-                                            defaultValue: 'Commit {{count}} files',
-                                            defaultValue_one: 'Commit {{count}} file',
-                                          },
-                                        )}
-                                </span>
-                              </button>
-                            )
-                          })()
-                        )}
-                      </>
-                    }
-                  >
-                    <div style={{ maxHeight: 200, overflowY: 'auto' }}>
-                      {pendingFiles.map((f) => (
-                        <div
-                          key={f.path}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 6,
-                            fontFamily: "'SF Mono', 'Fira Code', monospace",
-                            fontSize: 11,
-                            width: '100%',
-                            minWidth: 0,
-                          }}
-                          className={cm.textMuted}
-                        >
-                          <button
-                            /* mol-bespoke-button: pending file row — dense monospace row that opens a diff, one of a list */
-                            type="button"
-                            onClick={() => onFileDiff?.(f.path)}
-                            onMouseEnter={(e) => {
-                              // Theme PRIMARY token, not a literal blue — the row sits in
-                              // the same bar as the commit button, which is now primary.
-                              e.currentTarget.style.color = 'var(--mol-color-primary, #4070e0)'
-                            }}
-                            onMouseLeave={(e) => {
-                              e.currentTarget.style.color = ''
-                            }}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: 6,
-                              flex: 1,
-                              minWidth: 0,
-                              background: 'none',
-                              border: 'none',
-                              padding: '1px 0',
-                              // Touch: ~15px rows are untappable — 32px is the floor for
-                              // these dense file rows.
-                              ...(isCoarse ? { minHeight: 32 } : {}),
-                              cursor: onFileDiff ? 'pointer' : 'default',
-                              font: 'inherit',
-                              color: 'inherit',
-                              opacity: 0.7,
-                              textAlign: 'left',
-                              overflow: 'hidden',
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                              {f.path}
-                            </span>
-                            {(!!f.additions || !!f.deletions) && (
-                              <span
-                                style={{
-                                  marginLeft: 'auto',
-                                  flexShrink: 0,
-                                  fontSize: 10,
-                                  opacity: 0.8,
-                                }}
-                              >
-                                {!!f.additions && (
-                                  <span style={{ color: '#3fb950' }}>+{f.additions}</span>
-                                )}
-                                {!!f.additions && !!f.deletions && ' '}
-                                {!!f.deletions && (
-                                  <span style={{ color: '#f85149' }}>-{f.deletions}</span>
-                                )}
-                              </span>
-                            )}
-                          </button>
-                          {onFileRevert && (
-                            <button
-                              /* mol-bespoke-button: icon-only per-file revert affordance — 18px (32px coarse) hit box beside a dense file row */
-                              type="button"
-                              title={t('ide.chat.revertFile', undefined, {
-                                defaultValue: 'Revert to last commit',
-                              })}
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                // Revert file to last committed state (handles modified, new, and deleted files)
-                                http
-                                  .post(`/projects/${projectId}/git-revert`, { path: f.path })
-                                  .then(() => {
-                                    refreshGitStatus()
-                                    // Refresh editor if the file is open — fetch fresh content for modified/restored,
-                                    // or close if it was a new file that got deleted
-                                    if (f.status === 'untracked' || f.status === 'added') {
-                                      onFileDeleted?.(f.path)
-                                    } else {
-                                      // Re-fetch file content from sandbox to update editor
-                                      http
-                                        .get<{ content: string }>(
-                                          `/projects/${projectId}/files/${f.path}`,
-                                        )
-                                        .then((res) => onFileChange?.(f.path, res.data.content))
-                                        .catch((error) => {
-                                          logger.warn(
-                                            `chat-panel: refreshing open file "${f.path}" after revert failed; editor shows pre-revert content`,
-                                            { error },
-                                          )
-                                        })
-                                    }
-                                  })
-                                  .catch((error) => {
-                                    logger.warn(
-                                      `chat-panel: git revert of "${f.path}" failed; file list unchanged`,
-                                      { error },
-                                    )
-                                  })
-                              }}
-                              onMouseEnter={(e) => {
-                                e.currentTarget.style.background = 'rgba(128,128,128,0.2)'
-                                e.currentTarget.style.opacity = '1'
-                              }}
-                              onMouseLeave={(e) => {
-                                e.currentTarget.style.background = 'transparent'
-                                e.currentTarget.style.opacity = '0.5'
-                              }}
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                // Touch: 32px hit box (dense-row floor); glyph unchanged.
-                                width: isCoarse ? 32 : 18,
-                                height: isCoarse ? 32 : 18,
-                                padding: 0,
-                                border: 'none',
-                                background: 'transparent',
-                                color: 'inherit',
-                                borderRadius: 3,
-                                flexShrink: 0,
-                                cursor: 'pointer',
-                                opacity: 0.5,
-                                transition: 'opacity 100ms, background 100ms',
-                              }}
-                            >
-                              <svg
-                                xmlns="http://www.w3.org/2000/svg"
-                                viewBox="0 0 16 16"
-                                width="12"
-                                height="12"
-                                fill="currentColor"
-                              >
-                                <path d="M1.22 6.28a.749.749 0 0 1 0-1.06l3.5-3.5a.749.749 0 1 1 1.06 1.06L3.561 5h7.188l.001.007L10.749 5c.058 0 .116.007.171.019A4.501 4.501 0 0 1 10.5 14H8.796a.75.75 0 0 1 0-1.5H10.5a3 3 0 1 0 0-6H3.561L5.78 8.72a.749.749 0 1 1-1.06 1.06l-3.5-3.5Z" />
-                              </svg>
-                            </button>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </DockStrip>
-                )
-              })()}
           </WorkCard>
         )}
 

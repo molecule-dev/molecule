@@ -65,7 +65,7 @@ export interface ChatGitSlice {
   /** Sets the commit cards. */
   readonly setCommitCards: SetState<CommitCard[]>
   /** Commits the working tree. */
-  readonly handleCommit: () => Promise<void>
+  readonly handleCommit: (opts?: { automatic?: boolean }) => Promise<void>
   /** The uncommitted files, or `null` before the first status arrives. */
   readonly pendingFiles: Ref<PendingFile[] | null>
   /** Reverts a commit by hash; returns the new commit's hash on success. */
@@ -147,8 +147,15 @@ export function createChatGit(ctx: ChatCtx): ChatGitSlice {
         `/projects/${ctx.props.projectId}/git-status`,
       )
       .then((res) => {
-        if (scope === gitScopeRef.current && request === gitStatusRequestRef.current)
-          pendingFiles.value = res.data.files.length > 0 ? res.data.files : null
+        if (scope === gitScopeRef.current && request === gitStatusRequestRef.current) {
+          const next = res.data.files.length > 0 ? res.data.files : null
+          pendingFiles.value = next
+          if (!next) {
+            // Clean tree — disarm any pending auto-commit countdown so a trailing
+            // tick never fires a doomed "No changes to commit." request.
+            ctx.autoCommit?.dispatchAutoCommit({ type: 'fired' })
+          }
+        }
       })
       .catch((error: unknown) => {
         // Transient: the bar re-fetches on every turn boundary and file change.
@@ -205,15 +212,20 @@ export function createChatGit(ctx: ChatCtx): ChatGitSlice {
     refreshGitStatus()
   }
 
+  const commitInFlightRef: MutableRef<boolean> = { current: false }
+
   /**
    * Commits the working tree, tracking the in-flight status and its timeline
    * card: the running card, the success that clears the bar, or one of the
    * refusals (a clean tree, a build in progress, anything else) and the
    * network failure that marks the card failed.
    *
+   * @param opts - Optional commit options (e.g. `{ automatic: true }` for auto-commit).
    * @returns A promise settled once the request was handled.
    */
-  const handleCommit = async (): Promise<void> => {
+  const handleCommit = async (opts?: { automatic?: boolean }): Promise<void> => {
+    if (commitInFlightRef.current) return
+    commitInFlightRef.current = true
     const scope = gitScopeRef.current
     // An older status response must not restore a pre-commit count.
     gitStatusRequestRef.current++
@@ -234,6 +246,7 @@ export function createChatGit(ctx: ChatCtx): ChatGitSlice {
       if (scope !== gitScopeRef.current) return
       if (result.data.committed) {
         gitStatusRequestRef.current++
+        ctx.autoCommit?.dispatchAutoCommit({ type: 'fired' })
         const message =
           result.data.message ??
           ctx.env.t('ide.chat.committed', undefined, { defaultValue: 'Committed' })
@@ -258,19 +271,24 @@ export function createChatGit(ctx: ChatCtx): ChatGitSlice {
       } else {
         commitCards.value = commitCards.value.filter((card) => card.id !== cardId)
         commitState.value = null
-        ctx.systemCards.addSystemCard(
-          result.data.message === 'No changes to commit'
-            ? ctx.env.t('ide.chat.commitNoChanges', undefined, {
-                defaultValue: 'No changes to commit.',
-              })
-            : result.data.message === 'A build is in progress'
-              ? ctx.env.t('ide.chat.commitBuildInProgress', undefined, {
-                  defaultValue: 'Wait for the build to finish before creating a Git commit.',
+        // An automatic countdown racing a manual/remote commit onto a freshly
+        // clean tree must stay quiet rather than dropping a noisy "No changes
+        // to commit." card right under the real commit card.
+        if (!(opts?.automatic && result.data.message === 'No changes to commit')) {
+          ctx.systemCards.addSystemCard(
+            result.data.message === 'No changes to commit'
+              ? ctx.env.t('ide.chat.commitNoChanges', undefined, {
+                  defaultValue: 'No changes to commit.',
                 })
-              : ctx.env.t('ide.chat.commitError', undefined, {
-                  defaultValue: 'Failed to commit changes.',
-                }),
-        )
+              : result.data.message === 'A build is in progress'
+                ? ctx.env.t('ide.chat.commitBuildInProgress', undefined, {
+                    defaultValue: 'Wait for the build to finish before creating a Git commit.',
+                  })
+                : ctx.env.t('ide.chat.commitError', undefined, {
+                    defaultValue: 'Failed to commit changes.',
+                  }),
+          )
+        }
         void fetchPendingFiles()
         ctx.props.onCommit?.()
       }
@@ -292,6 +310,8 @@ export function createChatGit(ctx: ChatCtx): ChatGitSlice {
       setTimeout(() => {
         if (scope === gitScopeRef.current) commitState.value = null
       }, 3000)
+    } finally {
+      commitInFlightRef.current = false
     }
   }
 
