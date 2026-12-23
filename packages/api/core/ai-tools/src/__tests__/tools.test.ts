@@ -5364,6 +5364,44 @@ describe('wait_for_task on a task that is still running', () => {
     expect(r.note.match(/has been running/g) ?? []).toHaveLength(1)
     expect(repeatedClause(r.note)).toBeNull()
   })
+
+  it('omits Playwright failure-grep notes on non-test background commands and advises reporting progress instead of polling after 5 minutes', async () => {
+    const slice = 'messages: batch 14 | read 14000 | 61 rows/s\n'
+    const tools = buildTools(runningBackend(slice, 4_096))
+    const execTool = tools.find((t) => t.name === 'exec_command')!
+    const waitTool = tools.find((t) => t.name === 'wait_for_task')!
+
+    const started = (await execTool.execute({
+      command: 'npx tsx src/scripts/migrate-v1.ts --dry-run',
+      run_in_background: true,
+    })) as { taskId: string }
+
+    // Short wait (< 5 min): no Playwright `✘` grep or "code under test" boilerplate.
+    const shortRes = (await waitTool.execute({
+      taskId: started.taskId,
+      timeout: 50,
+    })) as { status: string; note: string }
+    expect(shortRes.status).toBe('running')
+    expect(shortRes.note).not.toContain("grep -n '✘'")
+    expect(shortRes.note).not.toContain('code under test')
+    expect(shortRes.note).toContain('Call wait_for_task again')
+
+    // Simulated >5-minute run: advise reporting progress to the user instead of polling in a loop.
+    const realNow = Date.now
+    Date.now = () => realNow() + 6 * 60_000
+    try {
+      const longRes = (await waitTool.execute({
+        taskId: started.taskId,
+        timeout: 50,
+      })) as { status: string; note: string }
+      expect(longRes.status).toBe('running')
+      expect(longRes.note).toContain('over 5 minutes')
+      expect(longRes.note).toContain('Instead of polling in a loop')
+      expect(longRes.note).not.toContain("grep -n '✘'")
+    } finally {
+      Date.now = realNow
+    }
+  })
 })
 
 describe('wait_for_task task controls', () => {

@@ -56,6 +56,25 @@ import {
 } from './server-command.js'
 import { leadingSleepPeek } from './sleep-peek.js'
 
+/** Threshold after which a slow non-test background command advises handing progress back instead of polling in a loop. */
+const NON_TEST_LONG_RUN_MS = 5 * 60_000
+
+/** Matches commands that invoke a test runner / suite (Playwright, Vitest, Jest, etc.). */
+const TEST_SUITE_COMMAND_RE =
+  /\b(?:playwright|vitest|jest|mocha|cypress|ava|tap|pytest|phpunit|rspec|go\s+test|cargo\s+test|npm\s+(?:run\s+)?test(?::[a-z0-9_-]+)?|yarn\s+test|pnpm\s+test|run-tests)\b/i
+
+/**
+ * Return true when a background command is not a test runner invocation.
+ *
+ * @param command - The background command text.
+ * @returns True when the command is non-empty and does not invoke a known test runner.
+ */
+function isNonTestBackgroundCommand(command?: string): boolean {
+  return (
+    typeof command === 'string' && command.trim().length > 0 && !TEST_SUITE_COMMAND_RE.test(command)
+  )
+}
+
 /** Hosts can retain their script-write fallback when an older package lacks this hook. */
 export const supportsBackgroundScriptPreparation = true
 
@@ -4482,6 +4501,28 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
         const sliceField = soFar.trim() ? { outputSoFar: sanitizeOutput(soFar) } : {}
         // Report observed mid-run diagnostics without changing the requested task lifecycle.
         const midRun = midRunNote ? ` ${midRunNote}` : ''
+        const nonTestCommand = isNonTestBackgroundCommand(started?.command)
+        const taskStart = taskStartedAt(taskId)
+        const elapsedSinceStart =
+          taskStart !== null ? Math.max(0, Date.now() - taskStart) : waitedBefore + waitedMs
+
+        if (nonTestCommand) {
+          if (stillWriting && waitedBefore + waitedMs >= stuckAfterMs()) {
+            waitedByTask.set(taskId, 0)
+          }
+          const longRunningNote =
+            elapsedSinceStart >= NON_TEST_LONG_RUN_MS
+              ? ` This background command has been running for over 5 minutes and is still making progress. Instead of polling in a loop, report the current progress and log path (${readLog}) to the user and ask whether to keep waiting, limit or sample the run, or stop it.`
+              : ` Call wait_for_task again to keep waiting, or read ${readLog} for full output.`
+          return {
+            taskId,
+            status: 'running',
+            waitedMs,
+            ...sliceField,
+            note: `${progress}${longRunningNote}${midRun}`,
+          }
+        }
+
         if (stillWriting && waitedBefore + waitedMs >= stuckAfterMs()) {
           waitedByTask.set(taskId, 0)
           return {
