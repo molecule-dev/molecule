@@ -131,7 +131,7 @@
     "devalue": "5.9.4",
     "proxy-addr": "2.0.8",
     "fast-copy": "4.1.2",
-    "postcss-selector-parser": "7.1.6",
+    "postcss-selector-parser": "7.2.1",
     "source-map-js": "1.2.2",
     "@types/retry": "0.12.5",
     "fast-uri": "3.1.9",

@@ -66,6 +66,20 @@
       "severity": "high",
       "expires": "2027-01-05",
       "reason": "Uncontrolled recursion DoS in plist <5.0.1 binary property-list parser (parseBinary, fixed in 5.0.1, advisory updated 2026-12-21). Checked 2026-12-22: no upstream fix exists on the consumer chain — simple-plist 1.3.1 (latest) declares plist ^3.0.5, xcode 4.0.0 (latest) still depends on simple-plist ^1.3.1, and even expo 58.1.4 / @expo/config-plugins 58.0.14 still depend on xcode ^4.0.0; plist 5+ is an ESM-only major incompatible with simple-plist's CommonJS require(). UNREACHABLE AS USED (two independent mitigations): (1) verified in simple-plist/dist/parse.js that simple-plist calls plist.parse() ONLY for XML plists starting with '<' and delegates binary plists (byte 98/'b') to bplist-parser, never invoking plist's binary parser; (2) verified in expo-constants@17.1.8 that @expo/config is imported only by its Xcode build-phase script (scripts/build/getAppConfig.js), never at mobile runtime (build/Constants.js), and expo is dev-only in @molecule/app-http and @molecule/app-video-expo. Residual risk: none for binary plists while simple-plist routes binary buffers to bplist-parser. Re-check at expiry for simple-plist/xcode/expo-constants releases dropping plist <5.0.1, bump, and drop this entry."
+    },
+    {
+      "package": "domutils <=4.0.2 (via mailparser -> html-to-text -> htmlparser2@10.1.0; mjml@5.4.1 -> cheerio@1.2.0 / htmlnano@3.3.1 / juice@11.1.1 / svgo@4.1.0 -> css-select@5/6; react-native-svg@15.11.2 -> css-select@5.2.2)",
+      "advisories": [
+        "GHSA-42h4-gpjh-8xhf",
+        "GHSA-qx47-vpjg-465w",
+        "GHSA-f3vc-4w2g-4762",
+        "GHSA-5pwf-qwq7-cwxj",
+        "GHSA-pvqx-4ghw-x6gp",
+        "GHSA-67qx-9g9r-35qr"
+      ],
+      "severity": "high",
+      "expires": "2027-01-06",
+      "reason": "Six domutils <=4.0.2 DoS advisories (deeply nested/wide DOM CPU/stack exhaustion in removeSubsets/find/findAll/findOne/existsOne/getElementById/compareDocumentPosition/textContent and nested feed amplification in getFeed, fixed in domutils 4.1.0+). Checked 2026-12-23: domutils 4.x is an ESM-only major (same breaking family as css-what 8.x and parse5 8.x) and no transitive consumer in the dependency chain accepts domutils >=4.1.0 — mailparser 3.15.9 (latest) pins htmlparser2 10.1.0 and html-to-text 10.0.1 (domutils ^3.2.2), cheerio 1.2.0 (latest) requires domutils ^3.2.2 and htmlparser2 ^10.1.0, mjml 5.4.1 (latest) depends on cheerio 1.2.0 / htmlnano 3.3.1 / juice 11.1.1, svgo 4.1.0 (latest) requires css-select ^6.0.0 (domutils ^3.2.2), and react-native-svg 15.16.2 (latest) requires css-select ^5.1.0 (domutils ^3.2.2). MITIGATED BY REACHABILITY: (1) verified in html-to-text/lib/html-to-text.{cjs,mjs} that html-to-text calls only htmlparser2.parseDocument() and never invokes domutils traversal, text-extraction, or getFeed helpers; (2) @molecule/api-templating-mjml compiles developer-authored MJML templates (unused by molecule-dev); (3) @molecule/app-ui-nativewind renders static bundled SVG icons/logos. Residual risk: an app passing untrusted deeply nested HTML/SVG directly into mjml2html or SvgXml. Re-check at expiry for mailparser/cheerio/mjml/svgo/react-native-svg releases on domutils 4.1+, bump, and drop this entry."
     }
   ]
 }
