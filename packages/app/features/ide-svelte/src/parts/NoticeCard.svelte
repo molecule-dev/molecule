@@ -79,7 +79,8 @@
   const preWrapStyle = 'white-space: pre-wrap'
 
   /** The action row's layout. */
-  const actionRowStyle = 'display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px'
+  const actionRowStyle =
+    'display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 8px'
 
   /**
    * Whether an href leaves this host (opens in a new tab): an absolute http(s)

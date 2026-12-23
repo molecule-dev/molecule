@@ -81,7 +81,7 @@ export function renderCardSegment(seg: ChatEventCardSegment, key: number): React
 
 /**
  * The single shared notice-card treatment: a matched-weight accent {@link Icon},
- * an optional composable body (or plain text), and a left-aligned row of
+ * an optional composable body (or plain text), and a right-aligned row of
  * design-system action buttons (`cm.button`, `sm`) whose semantic colour comes
  * from the action or, failing that, the tone. EVERY inline notice renders through this — the system
  * tip/notice cards AND the resource-limit / upgrade banners (see
@@ -139,7 +139,15 @@ export function NoticeCard({
           <span style={multiLine ? { whiteSpace: 'pre-wrap' } : undefined}>{text}</span>
         )}
         {!content && actions.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'flex-end',
+              gap: 8,
+              marginTop: 8,
+            }}
+          >
             {actions.map((act, i) => {
               // EVERY action is a REAL design-system button (`cm.button`, sm) so the
               // same CTA looks identical wherever the app shows it (auth page,

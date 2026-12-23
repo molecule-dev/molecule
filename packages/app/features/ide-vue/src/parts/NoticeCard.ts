@@ -209,7 +209,15 @@ export const NoticeCard = defineComponent({
         !props.content && actions.length > 0
           ? h(
               'div',
-              { style: { display: 'flex', 'flex-wrap': 'wrap', gap: '8px', 'margin-top': '8px' } },
+              {
+                style: {
+                  display: 'flex',
+                  'flex-wrap': 'wrap',
+                  'justify-content': 'flex-end',
+                  gap: '8px',
+                  'margin-top': '8px',
+                },
+              },
               actions.map((action, i) => {
                 const className = cm.cn(
                   cm.button({

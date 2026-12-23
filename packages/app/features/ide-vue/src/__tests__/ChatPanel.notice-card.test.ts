@@ -165,6 +165,7 @@ describe('ChatPanel unified notice cards', () => {
     expect(upgradeBtn.style.boxShadow).toBe('')
     expect(upgradeBtn.style.borderRadius).toBe('')
     expect(upgradeBtn.style.fontSize).toBe('')
+    expect((upgradeBtn.parentElement as HTMLElement).style.justifyContent).toBe('flex-end')
 
     // The inline-content (gold) card renders its mid-sentence link, not a button row.
     const gold = container.querySelector('[data-tone="gold"]') as HTMLElement

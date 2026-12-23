@@ -147,6 +147,7 @@ export class NoticeCard {
   protected readonly actionRowStyle = styleText({
     display: 'flex',
     flexWrap: 'wrap',
+    justifyContent: 'flex-end',
     gap: 8,
     marginTop: 8,
   })

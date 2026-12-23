@@ -208,7 +208,15 @@ export function NoticeCard(props: NoticeCardProps): JSX.Element {
           {(segments) => <For each={segments()}>{(segment) => renderCardSegment(segment)}</For>}
         </Show>
         <Show when={!props.content && actions().length > 0}>
-          <div style={{ display: 'flex', 'flex-wrap': 'wrap', gap: '8px', 'margin-top': '8px' }}>
+          <div
+            style={{
+              display: 'flex',
+              'flex-wrap': 'wrap',
+              'justify-content': 'flex-end',
+              gap: '8px',
+              'margin-top': '8px',
+            }}
+          >
             <For each={actions()}>
               {(action) => {
                 // EVERY action is a REAL design-system button (`cm.button`, sm) so
