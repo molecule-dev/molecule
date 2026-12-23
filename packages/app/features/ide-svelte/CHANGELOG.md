@@ -1,5 +1,11 @@
 # @molecule/app-ide-svelte
 
+## 2.5.4
+
+### Patch Changes
+
+- Keep the composer work tray on a single horizontally scrollable row with non-shrinking chips so dynamic chip updates no longer cause wrapping flicker.
+
 ## 2.5.3
 
 ### Patch Changes
