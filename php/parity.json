@@ -5946,8 +5946,8 @@
     "@molecule/api-http-axios": {
       "group": "bonds",
       "source": "packages/api/bonds/http/axios",
-      "version": "1.0.6",
-      "digest": "ebde3d967293f57544a01bbfaf00a0bd1365e343bffb2ba9e3e925c5936da572",
+      "version": "1.0.7",
+      "digest": "7ebdd2c6b85aa6fc16b2baa1e8da4834e262beb3e20562baadd2f47819c003cb",
       "dependencies": [
         "@molecule/api-http"
       ],
@@ -10651,8 +10651,8 @@
     "@molecule/api-resource-ai-models": {
       "group": "resources",
       "source": "packages/api/resources/ai-models",
-      "version": "1.33.0",
-      "digest": "8c294cb58a05c41abe61ca9b465ca447946af24267985b3e5dda01850faf8de7",
+      "version": "1.33.1",
+      "digest": "f30032df10fb2e9b20c368be187accea2d4774dc9a6ebac30df40c2c3d2e9852",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n",

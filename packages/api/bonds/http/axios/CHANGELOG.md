@@ -1,5 +1,11 @@
 # @molecule/api-http-axios
 
+## 1.0.7
+
+### Patch Changes
+
+- Update `axios` to 1.23.0 to address GHSA-6746-99mh-37fc.
+
 ## 1.0.6
 
 ### Patch Changes

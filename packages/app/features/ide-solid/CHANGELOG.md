@@ -1,5 +1,11 @@
 # @molecule/app-ide-solid
 
+## 1.6.2
+
+### Patch Changes
+
+- Stack the chat work tray into two balanced rows when chips overflow, and prevent auto-commit from firing or showing "No changes to commit." on an already-clean tree.
+
 ## 1.6.1
 
 ### Patch Changes

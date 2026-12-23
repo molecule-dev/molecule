@@ -186,7 +186,7 @@
     "@molecule/app-icons-molecule": "1.0.3",
     "@molecule/app-ide": "1.1.0",
     "@molecule/app-ide-panel-logic": "1.10.1",
-    "@molecule/app-ide-react": "4.9.1",
+    "@molecule/app-ide-react": "4.9.2",
     "@molecule/app-image-gallery-editor-react": "5.2.0",
     "@molecule/app-image-gallery-react": "4.2.0",
     "@molecule/app-inbox-row-react": "4.3.0",

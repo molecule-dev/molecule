@@ -2010,8 +2010,8 @@
   "@molecule/api-http-axios": {
     "group": "bonds",
     "source": "packages/api/bonds/http/axios",
-    "version": "1.0.6",
-    "sha256": "80766ddc506563f969157b5569ec64ba4aca2b8733ec7cbe18ccd5c01e04908b",
+    "version": "1.0.7",
+    "sha256": "0d92e2a0355fab9e407cce82268710fcd774832e9a632cd5d67dcc4fe080620d",
     "dependencies": ["@molecule/api-http"],
     "status": "verified"
   },
@@ -5809,8 +5809,8 @@
   "@molecule/api-resource-ai-models": {
     "group": "resources",
     "source": "packages/api/resources/ai-models",
-    "version": "1.33.0",
-    "sha256": "034e54453fa0dcaf5d32a190062b587521cf464190a2fd5a896cf5068f247204",
+    "version": "1.33.1",
+    "sha256": "0fae71227b6a84e99c75a30ec686209ac3805775609be300aab508a977e8b7fb",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-resource"],
     "status": "verified"
   },

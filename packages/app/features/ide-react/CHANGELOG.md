@@ -1,5 +1,11 @@
 # @molecule/app-ide-react
 
+## 4.9.2
+
+### Patch Changes
+
+- Stack the chat work tray into two balanced rows when chips overflow, and prevent auto-commit from firing or showing "No changes to commit." on an already-clean tree.
+
 ## 4.9.1
 
 ### Patch Changes

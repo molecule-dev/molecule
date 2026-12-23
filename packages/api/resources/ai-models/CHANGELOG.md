@@ -1,5 +1,11 @@
 # @molecule/api-resource-ai-models
 
+## 1.33.1
+
+### Patch Changes
+
+- Corrects the output price of gemini-3.5-flash to $7.50 per MTok: Google serves that model as Gemini 3.6 Flash and bills its rates.
+
 ## 1.33.0
 
 ### Minor Changes

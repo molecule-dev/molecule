@@ -4804,7 +4804,7 @@
     "@molecule/api-http-axios": {
       "group": "bonds",
       "source": "packages/api/bonds/http/axios",
-      "version": "1.0.6",
+      "version": "1.0.7",
       "dependencies": ["@molecule/api-http"],
       "status": "verified",
       "evidence": [
@@ -8681,7 +8681,7 @@
     "@molecule/api-resource-ai-models": {
       "group": "resources",
       "source": "packages/api/resources/ai-models",
-      "version": "1.33.0",
+      "version": "1.33.1",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-resource"],
       "status": "verified",
       "evidence": [
