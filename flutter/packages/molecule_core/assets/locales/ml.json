@@ -2151,7 +2151,19 @@
     "ide.chat.share.subheading.owner": "പൊതു ലിങ്ക് സൃഷ്ടിക്കുക. ലിങ്ക് ഉള്ള ആരും {{role}}-ആയി പ്രവർത്തിക്കാം.",
     "ide.chat.expandMessage": "കൂടുതൽ കാണിക്കുക",
     "ide.chat.collapseMessage": "കുറച്ച് കാണിക്കുക",
-    "ide.chat.newConversation": "പുതിയ സംഭാഷണം"
+    "ide.chat.newConversation": "പുതിയ സംഭാഷണം",
+    "ide.chat.autoCheckPaused": "യാന്ത്രിക പരിശോധന താൽക്കാലികമായി നിർത്തി",
+    "ide.chat.autoCheckCountdown": "{{seconds}} സെക്കൻഡിനുള്ളിൽ കോഡ് പരിശോധിക്കുന്നു...",
+    "ide.chat.autoCheckRunning": "കോഡ് പരിശോധിക്കുന്നു (ലിന്റ്, ടൈപ്പ് ചെക്ക്)...",
+    "ide.chat.autoCheckNow": "ഇപ്പോൾ പരിശോധിക്കുക",
+    "ide.chat.autoCheck.immediate": "ഓട്ടോ-ചെക്ക് ഡിലേ 0 സെക്കൻഡായി സജ്ജീകരിച്ചിരിക്കുന്നു: എഡിറ്റുകൾക്ക് ശേഷം ലിന്റും ടൈപ്പ്ചെക്കും ഉടൻ പ്രവർത്തിക്കും.",
+    "ide.chat.autoCheck.enabled": "എഡിറ്റുകൾക്ക് ശേഷം യാന്ത്രിക പരിശോധനാ കാലതാമസം {{seconds}} സെക്കൻഡായി സജ്ജീകരിച്ചു.\nഉടനെ പ്രവർത്തിപ്പിക്കാൻ 0-ആയി സജ്ജമാക്കുക.",
+    "ide.chat.settings.autoCheckEvery": "{{seconds}} സെക്കൻഡുകൾക്ക് ശേഷം",
+    "ide.chat.settings.autoCheckImmediate": "ഉടനടി",
+    "ide.chat.cmd.autocheck.desc": "പ്രതികരണത്തിനു ശേഷമുള്ള ലിന്റും ടൈപ്പ് ചെക്ക് കാലതാമസവും സെക്കൻഡുകളിൽ സജ്ജമാക്കുക (0 = ഉടനടി)",
+    "ide.chat.settings.autoCheck.label": "യാന്ത്രിക പരിശോധനാ കാലതാമസം",
+    "ide.chat.settings.autoCheck.desc": "{{agentName}} എഡിറ്റിംഗ് പൂർത്തിയാക്കിയ ശേഷം ലിന്റ്, ടൈപ്പ്ചെക്ക് എന്നിവ പ്രവർത്തിപ്പിക്കുന്നതിന് മുമ്പ് ഒരു നിശ്ചിത എണ്ണം സെക്കൻഡുകൾ കാത്തിരിക്കുക (ഡിഫോൾട്ട് 15s; 0 = ഉടനടി). പരിശോധനകൾ വിജയിക്കുന്നതുവരെ ഓട്ടോ-കമ്മിറ്റ് കാത്തിരിക്കുന്നു.",
+    "ide.chat.autoCheck.usage": "Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate)."
   },
   "@molecule/app-locales-image-gallery": {
     "imageGallery.alt.fallback": "ചിത്രം {{number}}",

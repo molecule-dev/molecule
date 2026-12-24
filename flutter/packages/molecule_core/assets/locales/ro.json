@@ -2153,7 +2153,19 @@
     "ide.chat.share.subheading.owner": "Creează un link public. Oricine are linkul poate acționa ca {{role}}.",
     "ide.chat.expandMessage": "Arată mai mult",
     "ide.chat.collapseMessage": "Arată mai puțin",
-    "ide.chat.newConversation": "Conversație nouă"
+    "ide.chat.newConversation": "Conversație nouă",
+    "ide.chat.autoCheckPaused": "Verificarea automată a fost întreruptă",
+    "ide.chat.autoCheckCountdown": "Se verifică codul în {{seconds}} s...",
+    "ide.chat.autoCheckRunning": "Verificare cod (lint și typecheck)...",
+    "ide.chat.autoCheckNow": "Verifică acum",
+    "ide.chat.autoCheck.immediate": "Întârzierea autoverificării este setată la 0s: lint și typecheck vor rula imediat după modificări.",
+    "ide.chat.autoCheck.enabled": "Întârzierea verificării automate a fost setată la {{seconds}} s după modificări.\nSetați la 0 pentru a rula imediat.",
+    "ide.chat.settings.autoCheckEvery": "După {{seconds}} secunde",
+    "ide.chat.settings.autoCheckImmediate": "Imediat",
+    "ide.chat.cmd.autocheck.desc": "Setează întârzierea în secunde pentru verificarea tipului și a lint-ului post-răspuns (0 = imediat)",
+    "ide.chat.settings.autoCheck.label": "Întârziere la verificarea automată",
+    "ide.chat.settings.autoCheck.desc": "Așteptați un număr stabilit de secunde după ce {{agentName}} termină editarea înainte de a rula lint și typecheck (implicit 15s; 0 = imediat). Validarea automată așteaptă până când verificările sunt finalizate cu succes.",
+    "ide.chat.autoCheck.usage": "Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate)."
   },
   "@molecule/app-locales-image-gallery": {
     "imageGallery.alt.fallback": "Imagine {{number}}",

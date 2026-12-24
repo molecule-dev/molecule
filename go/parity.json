@@ -3787,7 +3787,7 @@
     "@molecule/api-ai-tools": {
       "group": "core",
       "source": "packages/api/core/ai-tools",
-      "sourceSha256": "be1eca4f79b5c3b71912ab02f71403583468d94f52fd4c0c68e7296b0dcdcd9d",
+      "sourceSha256": "62d6a736bd366fda7f74027dc528326cec24f28332296eae1db85e73e8973c63",
       "version": "2.2.5",
       "dependencies": [
         "@molecule/api-ai"
