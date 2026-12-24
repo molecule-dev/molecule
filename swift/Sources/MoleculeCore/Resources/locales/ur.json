@@ -2151,7 +2151,19 @@
     "ide.chat.share.subheading.owner": "عوامی لنک بنائیں۔ لنک والا کوئی بھی {{role}} کے طور پر کام کر سکتا ہے۔",
     "ide.chat.expandMessage": "مزید دکھائیں",
     "ide.chat.collapseMessage": "کم دکھائیں",
-    "ide.chat.newConversation": "نئی گفتگو"
+    "ide.chat.newConversation": "نئی گفتگو",
+    "ide.chat.autoCheckPaused": "خودکار جانچ روک دی گئی۔",
+    "ide.chat.autoCheckCountdown": "{{seconds}} سیکنڈ میں کوڈ چیک کیا جا رہا ہے...",
+    "ide.chat.autoCheckRunning": "کوڈ چیک کیا جا رہا ہے (لنٹ اور ٹائپ چیک)...",
+    "ide.chat.autoCheckNow": "ابھی چیک کریں۔",
+    "ide.chat.autoCheck.immediate": "آٹو چیک میں تاخیر 0s پر سیٹ کی گئی: لنٹ اور ٹائپ چیک ترمیم کے فوراً بعد چلیں گے۔",
+    "ide.chat.autoCheck.enabled": "ترمیم کے بعد ازخود چیک کی تاخیر کو {{seconds}} s پر سیٹ کر دیا گیا۔\nفوری طور پر چلانے کے لیے 0 پر سیٹ کریں۔",
+    "ide.chat.settings.autoCheckEvery": "{{seconds}} سیکنڈ کے بعد",
+    "ide.chat.settings.autoCheckImmediate": "فوری",
+    "ide.chat.cmd.autocheck.desc": "پوسٹ رسپانس لنٹ اور ٹائپ چیک کی تاخیر کو سیکنڈوں میں سیٹ کریں (0 = فوری)",
+    "ide.chat.settings.autoCheck.label": "آٹو چیک میں تاخیر",
+    "ide.chat.settings.autoCheck.desc": "لنٹ اور ٹائپ چیک چلانے سے پہلے {{agentName}} ترمیم مکمل کرنے کے بعد سیکنڈوں کی ایک مقررہ تعداد کا انتظار کریں (پہلے سے طے شدہ 15s؛ 0 = فوری)۔ چیک کامیاب ہونے تک آٹو کمٹ انتظار کرتا ہے۔",
+    "ide.chat.autoCheck.usage": "Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate)."
   },
   "@molecule/app-locales-image-gallery": {
     "imageGallery.alt.fallback": "تصویر {{number}}",

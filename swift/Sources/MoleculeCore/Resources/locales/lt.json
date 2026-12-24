@@ -2153,7 +2153,19 @@
     "ide.chat.share.subheading.owner": "Sukurti viešą nuorodą. Bet kas su nuoroda gali veikti kaip {{role}}.",
     "ide.chat.expandMessage": "Rodyti daugiau",
     "ide.chat.collapseMessage": "Rodyti mažiau",
-    "ide.chat.newConversation": "Naujas pokalbis"
+    "ide.chat.newConversation": "Naujas pokalbis",
+    "ide.chat.autoCheckPaused": "Automatinis patikrinimas pristabdytas",
+    "ide.chat.autoCheckCountdown": "Kodas tikrinamas po {{seconds}} s...",
+    "ide.chat.autoCheckRunning": "Tikrinamas kodas (lint ir typecheck)...",
+    "ide.chat.autoCheckNow": "Patikrinkite dabar",
+    "ide.chat.autoCheck.immediate": "Automatinio patikrinimo delsa nustatyta į 0 s: „lint“ ir „typecheck“ bus atliekami iš karto po redagavimo.",
+    "ide.chat.autoCheck.enabled": "Automatinio patikrinimo uždelsimas nustatytas į {{seconds}} s po redagavimo.\nNustatykite reikšmę 0, kad paleistumėte nedelsiant.",
+    "ide.chat.settings.autoCheckEvery": "Po {{seconds}} s",
+    "ide.chat.settings.autoCheckImmediate": "Nedelsiant",
+    "ide.chat.cmd.autocheck.desc": "Nustatyti atsakymo pliūpsnio ir tipo patikrinimo vėlavimą sekundėmis (0 = nedelsiant)",
+    "ide.chat.settings.autoCheck.label": "Automatinio patikrinimo delsa",
+    "ide.chat.settings.autoCheck.desc": "Palaukite nustatytą sekundžių skaičių, kai {{agentName}} baigs redagavimą, prieš paleisdami „lint“ ir „typecheck“ (numatytoji reikšmė – 15 sek.; 0 = nedelsiant). Automatinio patvirtinimo funkcija laukia, kol patikrinimai bus sėkmingi.",
+    "ide.chat.autoCheck.usage": "Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate)."
   },
   "@molecule/app-locales-image-gallery": {
     "imageGallery.alt.fallback": "Vaizdas {{number}}",

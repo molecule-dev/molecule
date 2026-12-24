@@ -2151,7 +2151,19 @@
     "ide.chat.share.subheading.owner": "Ṣẹ̀dá ìjápọ̀ ti gbogbo ènìyàn. Ẹni kíìkan tí ó ní ìjápọ̀ lè ṣiṣẹ́ bí {{role}}.",
     "ide.chat.expandMessage": "Ṣàfihàn síi",
     "ide.chat.collapseMessage": "Ṣàfihàn díẹ̀",
-    "ide.chat.newConversation": "Ìjíròrò tuntun"
+    "ide.chat.newConversation": "Ìjíròrò tuntun",
+    "ide.chat.autoCheckPaused": "A ti daduro ayẹwo-alaifọwọkan",
+    "ide.chat.autoCheckCountdown": "Ṣíṣàyẹ̀wò kódì ní {{seconds}} s...",
+    "ide.chat.autoCheckRunning": "Ṣíṣàyẹ̀wò kódì (lint àti typecheck)...",
+    "ide.chat.autoCheckNow": "Ṣàyẹ̀wò nísinsìnyí",
+    "ide.chat.autoCheck.immediate": "A ti ṣètò ìdádúró àyẹ̀wò aláifọwọ́ṣe sí 0s: lint àti typecheck yóò ṣiṣẹ́ lẹ́sẹ̀kẹsẹ̀ lẹ́yìn àtúnṣe.",
+    "ide.chat.autoCheck.enabled": "A ti ṣètò ìdádúró àyẹ̀wò aláifọwọ́ṣe sí {{seconds}} lẹ́yìn àtúnṣe.\nṢeto si 0 lati ṣiṣẹ lẹsẹkẹsẹ.",
+    "ide.chat.settings.autoCheckEvery": "Lẹ́yìn {{seconds}} s",
+    "ide.chat.settings.autoCheckImmediate": "Lẹ́sẹ̀kẹsẹ̀",
+    "ide.chat.cmd.autocheck.desc": "Ṣètò ìfàsẹ́yìn-ìdáhùn àti ìdádúró ìṣàyẹ̀wò ní ìṣẹ́jú-àáyá (0 = lẹ́sẹ̀kẹsẹ̀)",
+    "ide.chat.settings.autoCheck.label": "Idaduro ayẹwo-laifọwọyi",
+    "ide.chat.settings.autoCheck.desc": "Dúró fún iye ìṣẹ́jú díẹ̀ lẹ́yìn tí {{agentName}} bá parí àtúnṣe kí ó tó bẹ̀rẹ̀ sí ṣiṣẹ́ lint àti typecheck (àìfọwọ́kọ 15s; 0 = lẹ́sẹ̀kẹsẹ̀). Ìdáhùn-láìfọwọ́kọ dúró títí àwọn àyẹ̀wò yóò fi yọrí sí rere.",
+    "ide.chat.autoCheck.usage": "Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate)."
   },
   "@molecule/app-locales-image-gallery": {
     "imageGallery.alt.fallback": "Àwòrán {{number}}",

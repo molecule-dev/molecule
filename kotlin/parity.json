@@ -10197,7 +10197,7 @@
     "@molecule/app-framework-conformance": {
       "group": "frameworks",
       "source": "packages/app/frameworks/conformance",
-      "sourceSha256": "9908c9266a16fa8913d93b782f53e283c69acf5ca77ecbfde84c56ad2825c0da",
+      "sourceSha256": "60f41bfee94ce9a9f5f3a82d19da4be95b896163807783353e7677007478b8dd",
       "version": "0.0.0",
       "status": "partial",
       "implementation": [
@@ -11061,8 +11061,8 @@
     "@molecule/app-http-axios": {
       "group": "bonds",
       "source": "packages/app/bonds/http/axios",
-      "sourceSha256": "d5d6134876f4b921f408cf498acb211e3728fee3dbad2b9ebfd5ead3afabb7da",
-      "version": "1.4.0",
+      "sourceSha256": "c70db8d9e108b3b55fc5d64285fed47ca826b93551408a078145924f39531a0a",
+      "version": "1.4.1",
       "status": "verified",
       "implementation": [
         "src/commonMain/kotlin/BondsFilesHttpI18n.kt"
@@ -11351,8 +11351,8 @@
     "@molecule/app-ide-angular": {
       "group": "features",
       "source": "packages/app/features/ide-angular",
-      "sourceSha256": "3179cfa368dc2d158c983150788aa357d858dbddbd7f27a69a55ffb740646555",
-      "version": "1.6.1",
+      "sourceSha256": "caf7b64bd3be7f8950d2cc021d14cac87a1cc5b8266192dec797955ca044ca77",
+      "version": "1.7.0",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/IdeWorkspace.kt",
@@ -11397,8 +11397,8 @@
     "@molecule/app-ide-panel-logic": {
       "group": "features",
       "source": "packages/app/features/ide-panel-logic",
-      "sourceSha256": "a172a192cd6df6cc3445ee3972d723c68b45018cc36e9244d7b28c599cc079a1",
-      "version": "1.10.1",
+      "sourceSha256": "2da1d5e392da0b215a8e8b060296c0fe97607b98b7d47df06bcf07a0007bde8d",
+      "version": "1.12.0",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/IdePanelLogic.kt"
@@ -11421,8 +11421,8 @@
     "@molecule/app-ide-react": {
       "group": "features",
       "source": "packages/app/features/ide-react",
-      "sourceSha256": "a3ae228dd1e7c026fb8b072ce73cbbfa4663e44a4c9b3b8ad8aca10b81811564",
-      "version": "4.9.1",
+      "sourceSha256": "bee5b619281df3c534cbd4abc878fa0b934276c5052292cfd46cd3a9679d68fd",
+      "version": "4.11.0",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/IdeWorkspace.kt",
@@ -11443,8 +11443,8 @@
     "@molecule/app-ide-solid": {
       "group": "features",
       "source": "packages/app/features/ide-solid",
-      "sourceSha256": "d2b9e19038b79691ac39d91d549695e29542456f6592ca986ba4ee936b3c1382",
-      "version": "1.6.1",
+      "sourceSha256": "512eff4896bff99fcd2847911159d17a7e2deb203bb4b70a1b4e7764067cd189",
+      "version": "1.7.0",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/IdeWorkspace.kt",
@@ -11465,8 +11465,8 @@
     "@molecule/app-ide-svelte": {
       "group": "features",
       "source": "packages/app/features/ide-svelte",
-      "sourceSha256": "5590a062460bf5b74796a7aec783ef7c2b108ec283656709118e3b0536f324ad",
-      "version": "2.5.1",
+      "sourceSha256": "f7b1d2801d8432567c6ea7af24956bb57f2705ba784eac3a5dcb9ea7ef99aca1",
+      "version": "2.6.0",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/IdeWorkspace.kt",
@@ -11487,8 +11487,8 @@
     "@molecule/app-ide-vue": {
       "group": "features",
       "source": "packages/app/features/ide-vue",
-      "sourceSha256": "bf496f48364d4497d9574d34b22c7a9aa7edf50f8b052b2b64f5ba7dc1c2014f",
-      "version": "1.6.1",
+      "sourceSha256": "2a16407588c7777800bb1433ec364a8d80d4af69dbbe61898ebb9828437524d5",
+      "version": "1.7.0",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/IdeWorkspace.kt",
@@ -14876,8 +14876,8 @@
     "@molecule/app-locales-ide": {
       "group": "locales",
       "source": "packages/app/locales/ide",
-      "sourceSha256": "2e6d515f4bcbdd1bb882d1ebbdce9b4476091352820307046cc333bf306270d9",
-      "version": "1.13.0",
+      "sourceSha256": "fdfe6cb4ae17a1879b4f473d2d880a8c2e57ab8fc60c88b58ff57f8a09ab2596",
+      "version": "1.14.0",
       "status": "verified",
       "implementation": [
         "src/commonMain/kotlin/Theme.kt"

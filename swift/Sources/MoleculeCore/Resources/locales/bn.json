@@ -2151,7 +2151,19 @@
     "ide.chat.share.subheading.owner": "পাবলিক লিঙ্ক তৈরি করুন। লিঙ্ক থাকা যে কেউ {{role}} হিসেবে কাজ করতে পারে।",
     "ide.chat.expandMessage": "আরও দেখান",
     "ide.chat.collapseMessage": "কম দেখান",
-    "ide.chat.newConversation": "নতুন কথোপকথন"
+    "ide.chat.newConversation": "নতুন কথোপকথন",
+    "ide.chat.autoCheckPaused": "স্বয়ংক্রিয়-যাচাই স্থগিত করা হয়েছে",
+    "ide.chat.autoCheckCountdown": "{{seconds}} এর মধ্যে কোড পরীক্ষা করা হচ্ছে...",
+    "ide.chat.autoCheckRunning": "কোড পরীক্ষা করা হচ্ছে (লিন্ট এবং টাইপচেক)...",
+    "ide.chat.autoCheckNow": "এখন যাচাই করুন",
+    "ide.chat.autoCheck.immediate": "স্বয়ংক্রিয়-যাচাই বিলম্ব ০ সেকেন্ডে সেট করা হয়েছে: সম্পাদনার পরপরই লিন্ট এবং টাইপচেক চলবে।",
+    "ide.chat.autoCheck.enabled": "সম্পাদনার পর স্বয়ংক্রিয়ভাবে যাচাইয়ের বিলম্ব {{seconds}} সেকেন্ডে সেট করা হয়েছে।\nঅবিলম্বে চালানোর জন্য ০ সেট করুন।",
+    "ide.chat.settings.autoCheckEvery": "{{seconds}} সেকেন্ড পরে",
+    "ide.chat.settings.autoCheckImmediate": "অবিলম্বে",
+    "ide.chat.cmd.autocheck.desc": "প্রতিক্রিয়ার পরবর্তী লিন্ট এবং টাইপচেকের বিলম্ব সেকেন্ডে নির্ধারণ করুন (০ = তাৎক্ষণিক)",
+    "ide.chat.settings.autoCheck.label": "স্বয়ংক্রিয়-চেক বিলম্ব",
+    "ide.chat.settings.autoCheck.desc": "{{agentName}} সম্পাদনা শেষ করার পর লিন্ট এবং টাইপচেক চালানোর আগে একটি নির্দিষ্ট সংখ্যক সেকেন্ড অপেক্ষা করুন (ডিফল্ট ১৫ সেকেন্ড; ০ = তাৎক্ষণিক)। অটো-কমিট চেক সফল না হওয়া পর্যন্ত অপেক্ষা করে।",
+    "ide.chat.autoCheck.usage": "Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate)."
   },
   "@molecule/app-locales-image-gallery": {
     "imageGallery.alt.fallback": "ছবি {{number}}",

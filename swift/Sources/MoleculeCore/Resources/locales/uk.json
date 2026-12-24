@@ -2155,7 +2155,19 @@
     "ide.chat.share.subheading.owner": "Створіть публічне посилання. Будь-хто з посиланням може діяти як {{role}}.",
     "ide.chat.expandMessage": "Показати більше",
     "ide.chat.collapseMessage": "Показати менше",
-    "ide.chat.newConversation": "Нова розмова"
+    "ide.chat.newConversation": "Нова розмова",
+    "ide.chat.autoCheckPaused": "Автоматичну перевірку призупинено",
+    "ide.chat.autoCheckCountdown": "Перевірка коду через {{seconds}} с...",
+    "ide.chat.autoCheckRunning": "Перевірка коду (lint та typecheck)...",
+    "ide.chat.autoCheckNow": "Перевірте зараз",
+    "ide.chat.autoCheck.immediate": "Затримку автоматичної перевірки встановлено на 0 с: lint та typecheck запускатимуться одразу після редагування.",
+    "ide.chat.autoCheck.enabled": "Затримку автоматичної перевірки встановлено на {{seconds}} с після редагування.\nВстановіть значення 0 для негайного запуску.",
+    "ide.chat.settings.autoCheckEvery": "Через {{seconds}} с",
+    "ide.chat.settings.autoCheckImmediate": "Негайно",
+    "ide.chat.cmd.autocheck.desc": "Встановити затримку lint після відповіді та перевірки типу в секундах (0 = негайно)",
+    "ide.chat.settings.autoCheck.label": "Затримка автоматичної перевірки",
+    "ide.chat.settings.autoCheck.desc": "Зачекайте певну кількість секунд після того, як {{agentName}} завершить редагування, перш ніж запускати lint та typecheck (за замовчуванням 15 секунд; 0 = негайно). Autocommit очікує успішного завершення перевірок.",
+    "ide.chat.autoCheck.usage": "Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate)."
   },
   "@molecule/app-locales-image-gallery": {
     "imageGallery.alt.fallback": "Зображення {{number}}",

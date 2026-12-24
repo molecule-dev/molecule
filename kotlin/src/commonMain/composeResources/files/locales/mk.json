@@ -2151,7 +2151,19 @@
     "ide.chat.share.subheading.owner": "Создади јавна врска. Секој со врската може да дејствува како {{role}}.",
     "ide.chat.expandMessage": "Прикажи повеќе",
     "ide.chat.collapseMessage": "Прикажи помалку",
-    "ide.chat.newConversation": "Нов разговор"
+    "ide.chat.newConversation": "Нов разговор",
+    "ide.chat.autoCheckPaused": "Автоматската проверка е паузирана",
+    "ide.chat.autoCheckCountdown": "Проверка на кодот за {{seconds}} секунди...",
+    "ide.chat.autoCheckRunning": "Проверка на кодот (lint и проверка на тип)...",
+    "ide.chat.autoCheckNow": "Проверете сега",
+    "ide.chat.autoCheck.immediate": "Доцнењето за автоматска проверка е поставено на 0-ти: lint и typecheck ќе се извршат веднаш по уредувањата.",
+    "ide.chat.autoCheck.enabled": "Доцнењето за автоматска проверка е поставено на {{seconds}} секунди по уредувањата.\nПоставете на 0 за да се изврши веднаш.",
+    "ide.chat.settings.autoCheckEvery": "По {{seconds}} с",
+    "ide.chat.settings.autoCheckImmediate": "Веднаш",
+    "ide.chat.cmd.autocheck.desc": "Постави доцнење по одговорот и проверка на тип во секунди (0 = веднаш)",
+    "ide.chat.settings.autoCheck.label": "Доцнење при автоматска проверка",
+    "ide.chat.settings.autoCheck.desc": "Почекајте одреден број секунди откако {{agentName}} ќе заврши со уредување пред да извршите lint и typecheck (стандардно 15 секунди; 0 = веднаш). Автоматското извршување чека додека проверките не бидат успешни.",
+    "ide.chat.autoCheck.usage": "Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate)."
   },
   "@molecule/app-locales-image-gallery": {
     "imageGallery.alt.fallback": "Слика {{number}}",

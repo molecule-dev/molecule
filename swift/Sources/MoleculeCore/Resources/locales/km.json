@@ -2151,7 +2151,19 @@
     "ide.chat.share.subheading.owner": "បង្កើតតំណសាធារណៈ។ អ្នកណាម្នាក់ដែលមានតំណ អាចធ្វើសកម្មភាពជា {{role}}។",
     "ide.chat.expandMessage": "បង្ហាញបន្ថែម",
     "ide.chat.collapseMessage": "បង្ហាញតិចជាង",
-    "ide.chat.newConversation": "ការសន្ទនាថ្មី"
+    "ide.chat.newConversation": "ការសន្ទនាថ្មី",
+    "ide.chat.autoCheckPaused": "ការត្រួតពិនិត្យដោយស្វ័យប្រវត្តិត្រូវបានផ្អាក",
+    "ide.chat.autoCheckCountdown": "កំពុងពិនិត្យលេខកូដក្នុងរយៈពេល {{seconds}} វិនាទី...",
+    "ide.chat.autoCheckRunning": "កំពុងពិនិត្យមើលលេខកូដ (សរសៃ និង ការពិនិត្យវាយអក្សរ)...",
+    "ide.chat.autoCheckNow": "ពិនិត្យមើលឥឡូវនេះ",
+    "ide.chat.autoCheck.immediate": "ការពន្យាពេលពិនិត្យដោយស្វ័យប្រវត្តិត្រូវបានកំណត់ទៅ 0 វិនាទី៖ lint និង typecheck នឹងដំណើរការភ្លាមៗបន្ទាប់ពីការកែសម្រួល។",
+    "ide.chat.autoCheck.enabled": "ការពន្យាពេលពិនិត្យដោយស្វ័យប្រវត្តិត្រូវបានកំណត់ទៅ {{seconds}} វិនាទី បន្ទាប់ពីការកែសម្រួល។\nកំណត់ទៅ ០ ដើម្បីដំណើរការភ្លាមៗ។",
+    "ide.chat.settings.autoCheckEvery": "បន្ទាប់ពី {{seconds}} វិនាទី",
+    "ide.chat.settings.autoCheckImmediate": "ភ្លាមៗ",
+    "ide.chat.cmd.autocheck.desc": "កំណត់ការពន្យាពេលនៃការវិភាគ និងការពិនិត្យវាយអក្សរក្រោយការឆ្លើយតបជាវិនាទី (០ = ភ្លាមៗ)",
+    "ide.chat.settings.autoCheck.label": "ការពន្យារពេលពិនិត្យដោយស្វ័យប្រវត្តិ",
+    "ide.chat.settings.autoCheck.desc": "រង់ចាំចំនួនវិនាទីដែលបានកំណត់បន្ទាប់ពី {{agentName}} បញ្ចប់ការកែសម្រួល មុនពេលដំណើរការ lint និង typecheck (លំនាំដើម 15s; 0 = immediate)។ ការប្តេជ្ញាចិត្តដោយស្វ័យប្រវត្តិរង់ចាំរហូតដល់ការត្រួតពិនិត្យទទួលបានជោគជ័យ។",
+    "ide.chat.autoCheck.usage": "Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate)."
   },
   "@molecule/app-locales-image-gallery": {
     "imageGallery.alt.fallback": "រូបភាព {{number}}",

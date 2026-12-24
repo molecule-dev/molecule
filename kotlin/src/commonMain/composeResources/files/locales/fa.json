@@ -2151,7 +2151,19 @@
     "ide.chat.share.subheading.owner": "یک پیوند عمومی بسازید. هر کس با پیوند می‌تواند به‌عنوان {{role}} عمل کند.",
     "ide.chat.expandMessage": "نمایش بیشتر",
     "ide.chat.collapseMessage": "نمایش کمتر",
-    "ide.chat.newConversation": "گفتگوی جدید"
+    "ide.chat.newConversation": "گفتگوی جدید",
+    "ide.chat.autoCheckPaused": "بررسی خودکار متوقف شد",
+    "ide.chat.autoCheckCountdown": "بررسی کد در {{seconds}} ثانیه...",
+    "ide.chat.autoCheckRunning": "بررسی کد (بررسی خط و نوع)...",
+    "ide.chat.autoCheckNow": "الان بررسی کنید",
+    "ide.chat.autoCheck.immediate": "تأخیر بررسی خودکار روی ۰ ثانیه تنظیم شده است: lint و typecheck بلافاصله پس از ویرایش‌ها اجرا می‌شوند.",
+    "ide.chat.autoCheck.enabled": "تأخیر بررسی خودکار پس از ویرایش‌ها روی {{seconds}} ثانیه تنظیم شد.\nبرای اجرای فوری، روی ۰ تنظیم کنید.",
+    "ide.chat.settings.autoCheckEvery": "بعد از {{seconds}} ثانیه",
+    "ide.chat.settings.autoCheckImmediate": "فوری",
+    "ide.chat.cmd.autocheck.desc": "تنظیم تأخیر پس از پاسخ، lint و بررسی نوع را بر حسب ثانیه تنظیم کنید (0 = فوری)",
+    "ide.chat.settings.autoCheck.label": "تأخیر بررسی خودکار",
+    "ide.chat.settings.autoCheck.desc": "پس از اتمام ویرایش {{agentName}}، قبل از اجرای lint و typecheck، چند ثانیه صبر کنید (پیش‌فرض ۱۵ ثانیه؛ ۰ = فوری). تایید خودکار تا زمان موفقیت‌آمیز بودن بررسی‌ها منتظر می‌ماند.",
+    "ide.chat.autoCheck.usage": "Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate)."
   },
   "@molecule/app-locales-image-gallery": {
     "imageGallery.alt.fallback": "تصویر {{number}}",

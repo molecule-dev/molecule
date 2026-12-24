@@ -2151,7 +2151,19 @@
     "ide.chat.share.subheading.owner": "Tạo liên kết công khai. Bất kỳ ai có liên kết đều có thể hành động với vai trò {{role}}.",
     "ide.chat.expandMessage": "Hiển thị thêm",
     "ide.chat.collapseMessage": "Hiển thị ít hơn",
-    "ide.chat.newConversation": "Cuộc trò chuyện mới"
+    "ide.chat.newConversation": "Cuộc trò chuyện mới",
+    "ide.chat.autoCheckPaused": "Kiểm tra tự động tạm dừng",
+    "ide.chat.autoCheckCountdown": "Đang kiểm tra mã trong {{seconds}} giây...",
+    "ide.chat.autoCheckRunning": "Kiểm tra mã (lint và typecheck)...",
+    "ide.chat.autoCheckNow": "Kiểm tra ngay",
+    "ide.chat.autoCheck.immediate": "Thời gian trễ kiểm tra tự động được đặt thành 0 giây: kiểm tra cú pháp và kiểm tra kiểu sẽ chạy ngay lập tức sau khi chỉnh sửa.",
+    "ide.chat.autoCheck.enabled": "Thời gian trễ tự động kiểm tra được đặt thành {{seconds}} sau khi chỉnh sửa.\nĐặt thành 0 để chạy ngay lập tức.",
+    "ide.chat.settings.autoCheckEvery": "Sau {{seconds}} giây",
+    "ide.chat.settings.autoCheckImmediate": "Ngay lập tức",
+    "ide.chat.cmd.autocheck.desc": "Đặt độ trễ kiểm tra cú pháp và kiểu dữ liệu sau khi phản hồi tính bằng giây (0 = ngay lập tức)",
+    "ide.chat.settings.autoCheck.label": "Độ trễ kiểm tra tự động",
+    "ide.chat.settings.autoCheck.desc": "Chờ một số giây nhất định sau khi {{agentName}} hoàn tất chỉnh sửa trước khi chạy lint và typecheck (mặc định là 15 giây; 0 = ngay lập tức). Tự động commit sẽ chờ cho đến khi các kiểm tra thành công.",
+    "ide.chat.autoCheck.usage": "Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate)."
   },
   "@molecule/app-locales-image-gallery": {
     "imageGallery.alt.fallback": "Hình ảnh {{number}}",

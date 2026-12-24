@@ -2151,7 +2151,19 @@
     "ide.chat.share.subheading.owner": "Crea unha ligazón pública. Calquera coa ligazón pode actuar como {{role}}.",
     "ide.chat.expandMessage": "Mostrar máis",
     "ide.chat.collapseMessage": "Mostrar menos",
-    "ide.chat.newConversation": "Nova conversa"
+    "ide.chat.newConversation": "Nova conversa",
+    "ide.chat.autoCheckPaused": "Comprobación automática en pausa",
+    "ide.chat.autoCheckCountdown": "Comprobando o código en {{seconds}} s...",
+    "ide.chat.autoCheckRunning": "Comprobando o código (lint e typecheck)...",
+    "ide.chat.autoCheckNow": "Consultar agora",
+    "ide.chat.autoCheck.immediate": "Atraso de comprobación automática definido en 0 s: lint e typecheck executaranse inmediatamente despois das edicións.",
+    "ide.chat.autoCheck.enabled": "O retardo da comprobación automática está definido en {{seconds}} s despois das edicións.\nDefinir en 0 para executar inmediatamente.",
+    "ide.chat.settings.autoCheckEvery": "Despois de {{seconds}} s",
+    "ide.chat.settings.autoCheckImmediate": "Inmediato",
+    "ide.chat.cmd.autocheck.desc": "Definir o atraso de lint e comprobación de tipo post-resposta en segundos (0 = inmediato)",
+    "ide.chat.settings.autoCheck.label": "Atraso de comprobación automática",
+    "ide.chat.settings.autoCheck.desc": "Agarde un número determinado de segundos despois de que {{agentName}} remate a edición antes de executar lint e typecheck (predeterminado 15 s; 0 = inmediato). A confirmación automática agarda ata que as comprobacións se realicen correctamente.",
+    "ide.chat.autoCheck.usage": "Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate)."
   },
   "@molecule/app-locales-image-gallery": {
     "imageGallery.alt.fallback": "Imaxe {{number}}",

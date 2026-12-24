@@ -2151,7 +2151,19 @@
     "ide.chat.share.subheading.owner": "Buat tautan publik. Siapa pun dengan tautan dapat bertindak sebagai {{role}}.",
     "ide.chat.expandMessage": "Tampilkan lebih banyak",
     "ide.chat.collapseMessage": "Tampilkan lebih sedikit",
-    "ide.chat.newConversation": "Percakapan baru"
+    "ide.chat.newConversation": "Percakapan baru",
+    "ide.chat.autoCheckPaused": "Pemeriksaan otomatis dijeda",
+    "ide.chat.autoCheckCountdown": "Memeriksa kode dalam {{seconds}} detik...",
+    "ide.chat.autoCheckRunning": "Memeriksa kode (lint dan typecheck)...",
+    "ide.chat.autoCheckNow": "Periksa sekarang",
+    "ide.chat.autoCheck.immediate": "Penundaan pemeriksaan otomatis diatur ke 0 detik: lint dan pemeriksaan tipe akan berjalan segera setelah pengeditan.",
+    "ide.chat.autoCheck.enabled": "Penundaan pemeriksaan otomatis diatur ke {{seconds}} s setelah pengeditan.\nAtur ke 0 untuk dijalankan segera.",
+    "ide.chat.settings.autoCheckEvery": "Setelah {{seconds}} s",
+    "ide.chat.settings.autoCheckImmediate": "Segera",
+    "ide.chat.cmd.autocheck.desc": "Atur penundaan pemeriksaan tipe dan lint pasca-respons dalam detik (0 = langsung)",
+    "ide.chat.settings.autoCheck.label": "Penundaan pemeriksaan otomatis",
+    "ide.chat.settings.autoCheck.desc": "Tunggu sejumlah detik setelah {{agentName}} selesai mengedit sebelum menjalankan lint dan typecheck (default 15 detik; 0 = langsung). Auto-commit menunggu hingga pemeriksaan berhasil.",
+    "ide.chat.autoCheck.usage": "Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate)."
   },
   "@molecule/app-locales-image-gallery": {
     "imageGallery.alt.fallback": "Gambar {{number}}",
