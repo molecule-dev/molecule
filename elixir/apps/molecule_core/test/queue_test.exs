@@ -39,6 +39,7 @@ defmodule Molecule.QueueTest do
     alias Molecule.Queue.RabbitMQ
     pid = start_supervised!({RabbitMQ, url: "amqp://guest:guest@127.0.0.1:5672"})
     Queue.set_provider(RabbitMQ, pid)
+    wait_for_recovery(pid, 100)
     assert :ok = RabbitMQ.ping(pid)
     name = "recover-" <> Ecto.UUID.generate()
     q = Queue.create_queue(name, message_retention_seconds: 45)
