@@ -58,6 +58,8 @@ export interface ChatGitSlice {
   readonly setCommitCards: ChatSetState<CommitCard[]>
   /** Bumps the git-status refresh tick. */
   readonly refreshGitStatus: () => void
+  /** Reads the project's uncommitted files once. */
+  readonly fetchPendingFiles: (projectId?: string) => Promise<void>
   /** Wraps the host's file revert and refreshes git status. */
   readonly handleFileRevert: (path: string, content: string) => Promise<void>
   /** Commits the pending files. */
@@ -229,6 +231,7 @@ export function createChatGit(ctx: ChatContext): ChatGitSlice {
     },
     setCommitCards,
     refreshGitStatus,
+    fetchPendingFiles,
     async handleFileRevert(path: string, content: string): Promise<void> {
       // Undo/redo writes the file back through the host, then settles the bar.
       await ctx.props.onFileRevert?.(path, content)

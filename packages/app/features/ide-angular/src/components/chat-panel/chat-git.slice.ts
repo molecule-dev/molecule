@@ -69,6 +69,8 @@ export interface ChatGitSlice {
   readonly setCommitCards: ChatSetState<CommitCard[]>
   /** Re-fetches the git status. */
   readonly refreshGitStatus: () => void
+  /** Fetches the working tree's uncommitted files immediately. */
+  readonly fetchPendingFiles: () => Promise<void>
   /** Writes a file back and refreshes the git status. */
   readonly handleFileRevert: (path: string, content: string) => Promise<void>
   /** Commits the working tree. */
@@ -167,7 +169,7 @@ export class ChatGit implements ChatGitSlice {
    *
    * @returns A promise that settles once the fetch is handled.
    */
-  private fetchPendingFiles(): Promise<void> {
+  fetchPendingFiles(): Promise<void> {
     // A destroyed panel has no bar to update, and React's effect cleanup drops
     // its pending request; a late answer must not log into a later mount.
     if (this.gitRefreshDestroyed) return Promise.resolve()

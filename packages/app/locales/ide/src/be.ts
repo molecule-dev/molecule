@@ -969,4 +969,8 @@ export const be: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Паказаць больш',
   'ide.chat.collapseMessage': 'Паказаць менш',
   'ide.chat.newConversation': 'Новая размова',
+  'ide.chat.autoCheckPaused': 'Аўтаматычная праверка прыпынена',
+  'ide.chat.autoCheckCountdown': 'Праверка кода праз {{seconds}} с...',
+  'ide.chat.autoCheckRunning': 'Праверка кода (lint і typecheck)...',
+  'ide.chat.autoCheckNow': 'Праверце зараз',
 }

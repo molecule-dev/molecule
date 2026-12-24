@@ -23,6 +23,7 @@ import {
   mergeContextHistory,
   playTone,
   type SoundsConfig,
+  type StreamEvent,
   streamEventEffects,
 } from '@molecule/app-ide-panel-logic/panels'
 
@@ -37,7 +38,7 @@ export interface ChatStreamSlice {
   /** True only while applying a teammate's broadcast event. */
   readonly applyingPushedRef: MutableRef<boolean>
   /** Handles one stream event from the session (or a pushed frame). */
-  readonly handleStreamEvent: (event: ChatStreamEvent) => void
+  readonly handleStreamEvent: (event: ChatStreamEvent | StreamEvent) => void
 
   /** React's mount I/O for the region: none — it declares three refs. */
   mount(): void
@@ -63,21 +64,38 @@ export function createChatStream(ctx: ChatContext): ChatStreamSlice {
    *
    * @param event - The stream event the session (or a pushed frame) reported.
    */
-  const handleStreamEvent = (event: ChatStreamEvent): void => {
+  const handleStreamEvent = (event: ChatStreamEvent | StreamEvent): void => {
     const applyingPushed = applyingPushedRef.current
+    // Deferred post-turn verification: arm the client countdown so the user
+    // can keep chatting without waiting for lint/typecheck.
+    if (event.type === 'verification_pending' && !applyingPushed && ctx.props.canEdit !== false) {
+      const pending = event as StreamEvent
+      ctx.autoFix.dispatchAutoCheck({
+        type: 'arm',
+        changedPaths: Array.isArray(pending.changedPaths) ? (pending.changedPaths as string[]) : [],
+        integrationMode: pending.integrationMode === true,
+        conversationId:
+          typeof pending.conversationId === 'string' ? pending.conversationId : undefined,
+      })
+    }
     // Capture verification errors to trigger countdown after the stream ends —
     // SENDER-ONLY: a pushed frame from a teammate's turn must not arm this
     // client's auto-fix (the sender's client owns the follow-up; two clients
     // arming it would double-send the fix).
     // Also drop any deferred preview error — verification's countdown handles it.
     if (event.type === 'verification_result' && event.status === 'error') {
-      if (!applyingPushed && event.output) ctx.autoFix.deferredPendingRef.current = null
+      const resultEvent = event as StreamEvent
+      if (!applyingPushed && resultEvent.output) ctx.autoFix.deferredPendingRef.current = null
       ctx.autoFix.dispatchAutoFix({
         type: 'verificationResult',
         status: 'error',
-        output: event.output,
-        categories: event.categories ?? [],
-        changedPaths: event.changedPaths ?? [],
+        output: typeof resultEvent.output === 'string' ? resultEvent.output : undefined,
+        categories: Array.isArray(resultEvent.categories)
+          ? (resultEvent.categories as string[])
+          : [],
+        changedPaths: Array.isArray(resultEvent.changedPaths)
+          ? (resultEvent.changedPaths as string[])
+          : [],
         applyingPushed,
       })
     }

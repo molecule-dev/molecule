@@ -78,6 +78,8 @@ export interface ChatGitSlice {
   readonly commitState: Ref<CommitState | null>
   /** Re-fetches the git status. */
   readonly refreshGitStatus: () => void
+  /** Fetches the working tree's pending files immediately. */
+  readonly fetchPendingFiles: () => Promise<void>
   /** The region's effects, in React's order. */
   readonly effects: {
     /** `#effect chat:git:1`. */
@@ -351,6 +353,7 @@ export function createChatGit(ctx: ChatCtx): ChatGitSlice {
     setCommitBarExpanded,
     commitState,
     refreshGitStatus,
+    fetchPendingFiles,
     effects: {
       1: () => {
         // React's layout effect: end the scope on mount, and on every project

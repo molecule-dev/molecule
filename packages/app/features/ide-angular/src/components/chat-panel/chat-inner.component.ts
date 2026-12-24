@@ -32,6 +32,8 @@ import { styleText } from '@molecule/app-ui-angular'
 
 import { ChatActivity } from './chat-activity.slice.js'
 import { ChatAttachments } from './chat-attachments.slice.js'
+import { ChatAutoCheck } from './chat-auto-check.slice.js'
+import { ChatAutoCheckBanner } from './chat-auto-check-banner.component.js'
 import { ChatAutoCommit } from './chat-auto-commit.slice.js'
 import { ChatAutoFix } from './chat-auto-fix.slice.js'
 import { ChatAutoFixBanner } from './chat-auto-fix-banner.component.js'
@@ -95,6 +97,7 @@ const ROOT_STYLE = styleText({
   selector: 'div[mol-chat-inner]',
   standalone: true,
   imports: [
+    ChatAutoCheckBanner,
     ChatAutoFixBanner,
     ChatDragOverlay,
     ChatInputArea,
@@ -109,6 +112,7 @@ const ROOT_STYLE = styleText({
     ChatStream,
     ChatContextUsage,
     ChatAutoFix,
+    ChatAutoCheck,
     ChatAutoCommit,
     ChatChat,
     ChatGit,
@@ -218,7 +222,7 @@ const ROOT_STYLE = styleText({
     '(drop)': 'attachments.handleDrop($event)',
   },
   // prettier-ignore
-  template: `<div mol-chat-drag-overlay></div><div mol-chat-messages></div><div mol-chat-auto-fix-banner></div><div mol-chat-retry-banner></div><div mol-chat-input-area></div><div mol-chat-report-modal></div><div mol-chat-share-modal></div>`,
+  template: `<div mol-chat-drag-overlay></div><div mol-chat-messages></div><div mol-chat-auto-check-banner></div><div mol-chat-auto-fix-banner></div><div mol-chat-retry-banner></div><div mol-chat-input-area></div><div mol-chat-report-modal></div><div mol-chat-share-modal></div>`,
 })
 export class ChatInner implements OnChanges, AfterViewInit {
   /** The project the conversation belongs to (React's `projectId`). */
@@ -431,6 +435,7 @@ export class ChatInner implements OnChanges, AfterViewInit {
   private readonly stream = inject(ChatStream)
   private readonly contextUsage = inject(ChatContextUsage)
   private readonly autoFix = inject(ChatAutoFix)
+  private readonly autoCheck = inject(ChatAutoCheck)
   private readonly autoCommit = inject(ChatAutoCommit)
   private readonly chat = inject(ChatChat)
   private readonly git = inject(ChatGit)
@@ -535,6 +540,10 @@ export class ChatInner implements OnChanges, AfterViewInit {
     this.git.effects[3]()
     this.git.effects[4]()
 
+    this.autoCheck.effects[1]()
+    this.autoCheck.effects[2]()
+    this.autoCheck.effects[3]()
+
     this.autoCommit.effects[2]()
     this.autoCommit.effects[3]()
 
@@ -590,6 +599,7 @@ export class ChatInner implements OnChanges, AfterViewInit {
     this.prefs.mount()
     this.tests.mount()
     this.models.mount()
+    this.autoCheck.mount()
     this.autoCommit.mount()
     this.queuedEdit.mount()
     this.scroll.mount()

@@ -954,4 +954,8 @@ export const ar: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'عرض المزيد',
   'ide.chat.collapseMessage': 'عرض أقل',
   'ide.chat.newConversation': 'محادثة جديدة',
+  'ide.chat.autoCheckPaused': 'تم إيقاف الفحص التلقائي مؤقتًا',
+  'ide.chat.autoCheckCountdown': 'جارٍ فحص الكود خلال {{seconds}} ثانية...',
+  'ide.chat.autoCheckRunning': 'فحص الكود (التحقق من الأخطاء البرمجية والتحقق من النوع)...',
+  'ide.chat.autoCheckNow': 'تحقق الآن',
 }

@@ -962,4 +962,8 @@ export const kn: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'ಇನ್ನಷ್ಟು ತೋರಿಸಿ',
   'ide.chat.collapseMessage': 'ಕಡಿಮೆ ತೋರಿಸಿ',
   'ide.chat.newConversation': 'ಹೊಸ ಸಂಭಾಷಣೆ',
+  'ide.chat.autoCheckPaused': 'ಸ್ವಯಂ ಪರಿಶೀಲನೆಯನ್ನು ವಿರಾಮಗೊಳಿಸಲಾಗಿದೆ',
+  'ide.chat.autoCheckCountdown': '{{seconds}} ಸೆಕೆಂಡುಗಳಲ್ಲಿ ಕೋಡ್ ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ...',
+  'ide.chat.autoCheckRunning': 'ಕೋಡ್ ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ (ಲಿಂಟ್ ಮತ್ತು ಟೈಪ್ ಚೆಕ್)...',
+  'ide.chat.autoCheckNow': 'ಈಗಲೇ ಪರಿಶೀಲಿಸಿ',
 }

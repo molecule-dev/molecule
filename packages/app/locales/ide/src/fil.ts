@@ -981,4 +981,8 @@ export const fil: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Ipakita ang higit pa',
   'ide.chat.collapseMessage': 'Ipakita ang mas kaunti',
   'ide.chat.newConversation': 'Bagong pag-uusap',
+  'ide.chat.autoCheckPaused': 'Nahinto ang awtomatikong pagsuri',
+  'ide.chat.autoCheckCountdown': 'Sinusuri ang code sa loob ng {{seconds}} segundo...',
+  'ide.chat.autoCheckRunning': 'Sinusuri ang code (lint at typecheck)...',
+  'ide.chat.autoCheckNow': 'Tingnan ngayon',
 }

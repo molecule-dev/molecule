@@ -978,4 +978,8 @@ export const zu: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Bonisa okwengeziwe',
   'ide.chat.collapseMessage': 'Bonisa okuncane',
   'ide.chat.newConversation': 'Ingxoxo entsha',
+  'ide.chat.autoCheckPaused': 'Ukuhlola okuzenzakalelayo kumisiwe okwesikhashana',
+  'ide.chat.autoCheckCountdown': 'Ihlola ikhodi ngemizuzwana engu {{seconds}}...',
+  'ide.chat.autoCheckRunning': 'Ikhodi yokuhlola (i-lint kanye ne-typecheck)...',
+  'ide.chat.autoCheckNow': 'Hlola manje',
 }

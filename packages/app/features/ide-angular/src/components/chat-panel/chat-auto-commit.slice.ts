@@ -18,8 +18,10 @@ import { computed, DestroyRef, inject, Injectable, Injector, signal } from '@ang
 
 import type { AutoCommitAction, AutoCommitState } from '@molecule/app-ide-panel-logic'
 import { autoCommitReducer, isAutoCommitArmed } from '@molecule/app-ide-panel-logic'
+import { isAutoCheckActive } from '@molecule/app-ide-panel-logic/panels'
 import { getLogger } from '@molecule/app-logger'
 
+import { ChatAutoCheck } from './chat-auto-check.slice.js'
 import { ChatAutoFix } from './chat-auto-fix.slice.js'
 import { ChatChat } from './chat-chat.slice.js'
 import { ChatGit } from './chat-git.slice.js'
@@ -101,14 +103,16 @@ export class ChatAutoCommit implements ChatAutoCommitSlice {
 
   /**
    * Whether auto-commit must hold: a local turn is streaming, a teammate's
-   * remote turn is streaming, or an auto-fix follow-up is pending.
+   * remote turn is streaming, an auto-fix follow-up is pending, or deferred
+   * auto-check is active.
    */
   readonly autoCommitHeld = computed(() => {
     const chat = this.state.slice(ChatChat)
     return (
       chat.isLoading() ||
       chat.isRemoteStreaming() ||
-      this.state.slice(ChatAutoFix).autoFixCountdown() !== null
+      this.state.slice(ChatAutoFix).autoFixCountdown() !== null ||
+      isAutoCheckActive(this.state.slice(ChatAutoCheck).autoCheck())
     )
   })
 

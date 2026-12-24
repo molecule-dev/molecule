@@ -151,7 +151,11 @@ function ProjectChatPanel(props: ChatPanelProps): JSX.Element {
   const baseEndpoint = (): string => props.endpoint ?? `/projects/${props.projectId}/chat`
   const chatEndpoint = createMemo(() => {
     const conversationId = activeConversationId()
-    return conversationId ? `${baseEndpoint()}?conversationId=${conversationId}` : baseEndpoint()
+    const withConv = conversationId
+      ? `${baseEndpoint()}?conversationId=${conversationId}`
+      : baseEndpoint()
+    if (!props.deferVerification) return withConv
+    return `${withConv}${withConv.includes('?') ? '&' : '?'}deferVerification=1`
   })
 
   const fetchConversations = async (): Promise<void> => {

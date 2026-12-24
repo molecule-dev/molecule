@@ -24,6 +24,7 @@ import {
   autoCommitReducer,
   isAutoCommitArmed,
 } from '@molecule/app-ide-panel-logic'
+import { isAutoCheckActive } from '@molecule/app-ide-panel-logic/panels'
 
 import type { ChatInnerCtx, MutableRef, SliceEffects } from './context.js'
 
@@ -75,10 +76,13 @@ export function createChatAutoCommit(ctx: ChatInnerCtx): ChatAutoCommitSlice {
 
   /**
    * Whether the countdown is frozen: a local turn streaming, a teammate's remote
-   * turn, or a pending verification auto-fix follow-up.
+   * turn, a pending verification auto-fix follow-up, or an active deferred auto-check.
    */
   const autoCommitHeld: Accessor<boolean> = () =>
-    ctx.chat.isLoading() || ctx.chat.isRemoteStreaming() || ctx.autoFix.autoFixCountdown() !== null
+    ctx.chat.isLoading() ||
+    ctx.chat.isRemoteStreaming() ||
+    ctx.autoFix.autoFixCountdown() !== null ||
+    isAutoCheckActive(ctx.autoCheck.autoCheck())
 
   return {
     autoCommit,

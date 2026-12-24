@@ -25,6 +25,7 @@ import {
   type AutoCommitState,
   isAutoCommitArmed,
 } from '@molecule/app-ide-panel-logic'
+import { isAutoCheckActive } from '@molecule/app-ide-panel-logic/panels'
 import { getLogger } from '@molecule/app-logger'
 
 import type { ChatCtx, ChatEffect, MutableRef, SetState } from './context.js'
@@ -102,7 +103,8 @@ export function createChatAutoCommit(ctx: ChatCtx): ChatAutoCommitSlice {
     () =>
       ctx.chat.isLoading.value ||
       ctx.chat.isRemoteStreaming.value ||
-      ctx.autoFix.autoFixCountdown.value !== null,
+      ctx.autoFix.autoFixCountdown.value !== null ||
+      (ctx.autoCheck ? isAutoCheckActive(ctx.autoCheck.autoCheck.value) : false),
   )
 
   /**

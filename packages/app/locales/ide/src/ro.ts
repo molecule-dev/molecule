@@ -973,4 +973,8 @@ export const ro: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Arată mai mult',
   'ide.chat.collapseMessage': 'Arată mai puțin',
   'ide.chat.newConversation': 'Conversație nouă',
+  'ide.chat.autoCheckPaused': 'Verificarea automată a fost întreruptă',
+  'ide.chat.autoCheckCountdown': 'Se verifică codul în {{seconds}} s...',
+  'ide.chat.autoCheckRunning': 'Verificare cod (lint și typecheck)...',
+  'ide.chat.autoCheckNow': 'Verifică acum',
 }

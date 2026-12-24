@@ -118,7 +118,9 @@ import type {
   TipCardEntry,
 } from '@molecule/app-ide-panel-logic/panels'
 import {
+  AUTO_CHECK_IDLE,
   AUTO_FIX_IDLE,
+  autoCheckReducer,
   autoFixCountdownReducer,
   availableModelRegions,
   buildChatTimeline,
@@ -156,6 +158,7 @@ import {
   formatTokenTotal,
   getTestsBarVisible,
   initialUndoneToolCallIds,
+  isAutoCheckActive,
   isModelPickerInput,
   isModeModelLocked,
   isRegistryCommandId,
@@ -190,6 +193,7 @@ import {
   playTone,
   rankFileMentionEntries,
   recentUserText,
+  resolveAutoCheckSeconds,
   resolveEffortArg,
   resolveModelQuery,
   resolveRemovedModelFallback,
@@ -614,6 +618,14 @@ function ChatInner({
   // (autoFixCountdownReducer in @molecule/app-ide-panel-logic).
   const [autoFixState, dispatchAutoFix] = useReducer(autoFixCountdownReducer, AUTO_FIX_IDLE)
   const autoFixCountdown = autoFixState.countdown
+  // Deferred post-response auto-check countdown (auto-lint + typecheck).
+  const [autoCheck, dispatchAutoCheck] = useReducer(autoCheckReducer, AUTO_CHECK_IDLE)
+  const autoCheckAbortRef = useRef<AbortController | null>(null)
+  const cancelAutoCheck = useCallback(() => {
+    autoCheckAbortRef.current?.abort()
+    autoCheckAbortRef.current = null
+    dispatchAutoCheck({ type: 'cancel' })
+  }, [])
   const autoFixIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   // Deferred pending message — stores auto-fix messages (preview errors, stuck)
@@ -664,6 +676,17 @@ function ChatInner({
   const handleStreamEvent = useCallback(
     (event: { type: string; usage?: Partial<ContextUsage>; [key: string]: unknown }) => {
       const applyingPushed = applyingPushedRef.current
+      // Deferred post-turn verification: arm the client countdown so the user
+      // can keep chatting without waiting for lint/typecheck.
+      if (event.type === 'verification_pending' && !applyingPushed && canEdit !== false) {
+        dispatchAutoCheck({
+          type: 'arm',
+          changedPaths: Array.isArray(event.changedPaths) ? (event.changedPaths as string[]) : [],
+          integrationMode: event.integrationMode === true,
+          conversationId:
+            typeof event.conversationId === 'string' ? event.conversationId : undefined,
+        })
+      }
       // Capture verification errors to trigger countdown after stream ends —
       // SENDER-ONLY: a pushed frame from a teammate's turn must not arm this
       // client's auto-fix (the sender's client owns the follow-up; two clients
@@ -752,7 +775,7 @@ function ChatInner({
       // reload identically, with no client-side "last shown" heuristic. The raw `mode` event
       // still drives the phase STATE (useChat's setMode); it just no longer spawns a card.
     },
-    [notifyReadyToBuild, forwardClientAction, notifyTurnComplete],
+    [canEdit, notifyReadyToBuild, forwardClientAction, notifyTurnComplete],
   )
   // #endregion chat:stream
 
@@ -803,9 +826,10 @@ function ChatInner({
     }
   }, [autoFixPaused, autoFixSecondsLeft])
 
-  // Auto-pause countdown when user starts typing
+  // Auto-pause countdowns when user starts typing
   const handleAutoFixPauseOnInput = useCallback(() => {
     dispatchAutoFix({ type: 'pause' })
+    dispatchAutoCheck({ type: 'pause' })
   }, [])
   // #endregion chat:auto-fix
 
@@ -2098,6 +2122,8 @@ function ChatInner({
           dispatchAutoCommit({ type: 'hydrate', seconds: savedAutoCommit })
         }
         setAutoCommitLoaded(true)
+        const savedAutoCheck = resolveAutoCheckSeconds(s?.autoCheckSeconds)
+        dispatchAutoCheck({ type: 'hydrate', seconds: savedAutoCheck })
       })
       .catch((error) => {
         // Settings load failed: leave auto-commit off for this session — we
@@ -2433,8 +2459,99 @@ function ChatInner({
   // (autoFixCountdown) — so a commit only ever fires once the agent and the
   // user are actually finished: the quiet period runs after the LATER of the
   // last file change and the turn's end, never mid-turn.
+  // #region chat:auto-check
+  // Cancel any pending or running deferred check as soon as a new turn starts,
+  // so sending a follow-up message never waits on background lint/typecheck.
+  useEffect(() => {
+    if (!isLoading) return
+    cancelAutoCheck()
+  }, [isLoading, cancelAutoCheck])
+
+  // Cleanup any in-flight deferred verify on unmount.
+  useEffect(
+    () => () => {
+      autoCheckAbortRef.current?.abort()
+      autoCheckAbortRef.current = null
+    },
+    [],
+  )
+
+  const onAutoCheckSecond = useEffectEvent(() => {
+    if (autoCheck.status !== 'counting' || autoCheck.paused || isLoading || isRemoteStreaming)
+      return
+    dispatchAutoCheck({ type: 'tick' })
+  })
+
+  useEffect(() => {
+    if (autoCheck.status !== 'counting' || autoCheck.paused || isLoading || isRemoteStreaming)
+      return
+    const id = setInterval(onAutoCheckSecond, 1000)
+    return () => clearInterval(id)
+  }, [autoCheck.status, autoCheck.paused, isLoading, isRemoteStreaming])
+
+  const runDeferredVerify = useEffectEvent(
+    async (paths: string[], integrationMode: boolean, convId?: string) => {
+      autoCheckAbortRef.current?.abort()
+      const controller = new AbortController()
+      autoCheckAbortRef.current = controller
+      try {
+        const res = await http.post<{
+          status: 'ok' | 'error' | 'skipped'
+          output?: string
+          categories?: string[]
+          changedPaths?: string[]
+        }>(
+          `/projects/${projectId}/verify`,
+          {
+            changedPaths: paths,
+            integrationMode,
+            ...(convId ? { conversationId: convId } : {}),
+          },
+          { signal: controller.signal },
+        )
+        if (controller.signal.aborted) return
+        autoCheckAbortRef.current = null
+        dispatchAutoCheck({ type: 'done' })
+        if (res.data.status === 'error' && res.data.output) {
+          dispatchAutoFix({
+            type: 'verificationResult',
+            status: 'error',
+            output: res.data.output,
+            categories: res.data.categories ?? [],
+            changedPaths: res.data.changedPaths ?? paths,
+            applyingPushed: false,
+          })
+          dispatchAutoFix({ type: 'done' })
+        } else if (res.data.status === 'ok') {
+          dispatchAutoFix({ type: 'verificationResult', status: 'ok', applyingPushed: false })
+          void fetchPendingFiles()
+        }
+      } catch (_error) {
+        if (controller.signal.aborted) return
+        autoCheckAbortRef.current = null
+        dispatchAutoCheck({ type: 'done' })
+      }
+    },
+  )
+
+  useEffect(() => {
+    if (autoCheck.status !== 'running') return
+    void runDeferredVerify(
+      autoCheck.changedPaths,
+      autoCheck.integrationMode,
+      autoCheck.conversationId,
+    )
+  }, [
+    autoCheck.status,
+    autoCheck.changedPaths,
+    autoCheck.integrationMode,
+    autoCheck.conversationId,
+  ])
+  // #endregion chat:auto-check
+
   const autoCommitArmed = isAutoCommitArmed(autoCommit)
-  const autoCommitHeld = isLoading || isRemoteStreaming || autoFixCountdown !== null
+  const autoCommitHeld =
+    isLoading || isRemoteStreaming || autoFixCountdown !== null || isAutoCheckActive(autoCheck)
   const executeCommandRef = useRef<((id: string) => unknown) | null>(null)
   const handleCommitRef = useRef<((opts?: { automatic?: boolean }) => Promise<void>) | null>(null)
   // One second of the countdown has passed. The last second fires /commit and pauses the
@@ -5776,6 +5893,95 @@ function ChatInner({
         <div ref={messagesEndRef} />
       </div>
 
+      {/* ── Auto-check countdown / running banner ── */}
+      {(autoCheck.status === 'counting' || autoCheck.status === 'running') && (
+        <div
+          data-mol-id="chat-autocheck-banner"
+          className={cm.cn(cm.shrink0, cm.borderT)}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '6px 12px',
+            fontSize: 12,
+            background: 'rgba(59,130,246,0.06)',
+          }}
+        >
+          <Icon
+            name="check-circle"
+            size={14}
+            aria-hidden="true"
+            style={{ flexShrink: 0, color: 'var(--color-primary, #3b82f6)' }}
+          />
+          <span style={{ flex: 1, opacity: 0.85 }}>
+            {autoCheck.status === 'running'
+              ? t('ide.chat.autoCheckRunning', undefined, {
+                  defaultValue: 'Checking code (lint and typecheck)...',
+                })
+              : autoCheck.paused
+                ? t('ide.chat.autoCheckPaused', undefined, {
+                    defaultValue: 'Auto-check paused',
+                  })
+                : t(
+                    'ide.chat.autoCheckCountdown',
+                    { seconds: autoCheck.remaining ?? 0 },
+                    { defaultValue: 'Checking code in {{seconds}}s...' },
+                  )}
+          </span>
+          {autoCheck.status === 'counting' && (
+            <>
+              <button
+                type="button"
+                data-mol-id="chat-autocheck-now"
+                onClick={() => dispatchAutoCheck({ type: 'start' })}
+                className={cm.cn(
+                  cm.button({ variant: 'solid', color: 'primary', size: 'xs' }),
+                  cm.touchTargetCompact,
+                )}
+              >
+                {t('ide.chat.autoCheckNow', undefined, { defaultValue: 'Check now' })}
+              </button>
+              {autoCheck.paused ? (
+                <button
+                  type="button"
+                  data-mol-id="chat-autocheck-resume"
+                  onClick={() => dispatchAutoCheck({ type: 'resume' })}
+                  className={cm.cn(
+                    cm.button({ variant: 'solid', color: 'primary', size: 'xs' }),
+                    cm.touchTargetCompact,
+                  )}
+                >
+                  {t('ide.chat.autoFixResume', undefined, { defaultValue: 'Resume' })}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  data-mol-id="chat-autocheck-pause"
+                  onClick={() => dispatchAutoCheck({ type: 'pause' })}
+                  className={cm.cn(
+                    cm.button({ variant: 'solid', color: 'warning', size: 'xs' }),
+                    cm.touchTargetCompact,
+                  )}
+                >
+                  {t('ide.chat.autoFixPause', undefined, { defaultValue: 'Pause' })}
+                </button>
+              )}
+            </>
+          )}
+          <button
+            type="button"
+            data-mol-id="chat-autocheck-cancel"
+            onClick={cancelAutoCheck}
+            className={cm.cn(
+              cm.button({ variant: 'solid', color: 'secondary', size: 'xs' }),
+              cm.touchTargetCompact,
+            )}
+          >
+            {t('ide.chat.autoFixCancel', undefined, { defaultValue: 'Cancel' })}
+          </button>
+        </div>
+      )}
+
       {/* ── Auto-fix countdown banner ── */}
       {autoFixCountdown && (
         <div
@@ -9101,6 +9307,7 @@ function ProjectChatPanel({
   children,
   projectId,
   endpoint,
+  deferVerification,
   initialMessage,
   onInitialMessageSent,
   activeFile,
@@ -9247,9 +9454,13 @@ function ProjectChatPanel({
   const effectiveReportSignal = controlledReportSignal ?? internalOpenReportSignal
   const effectiveShareSignal = controlledShareSignal ?? internalOpenShareSignal
 
-  const chatEndpoint = activeConversationId
-    ? `${baseEndpoint}?conversationId=${activeConversationId}`
-    : baseEndpoint
+  const chatEndpoint = (() => {
+    const withConv = activeConversationId
+      ? `${baseEndpoint}?conversationId=${activeConversationId}`
+      : baseEndpoint
+    if (!deferVerification) return withConv
+    return `${withConv}${withConv.includes('?') ? '&' : '?'}deferVerification=1`
+  })()
 
   const fetchConversations = useCallback(async () => {
     try {

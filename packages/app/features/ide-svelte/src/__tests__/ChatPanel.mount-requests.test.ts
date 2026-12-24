@@ -33,6 +33,7 @@ import { setClassMap } from '@molecule/app-ui'
 import { classMap } from '@molecule/app-ui-tailwind'
 
 import type { ChatAutoCommitSlice } from '../components/chat-panel/chat-auto-commit.svelte.js'
+import { createChatAutoFix } from '../components/chat-panel/chat-auto-fix.svelte.js'
 import { createChatContextUsage } from '../components/chat-panel/chat-context-usage.svelte.js'
 import { createChatModels } from '../components/chat-panel/chat-models.svelte.js'
 import { createChatPrefs } from '../components/chat-panel/chat-prefs.svelte.js'
@@ -640,6 +641,7 @@ describe('project settings hydration', () => {
    * @returns The installed auto-commit fake.
    */
   function fillModelsContext(ctx: ChatContext, autoCommit: FakeAutoCommit): FakeAutoCommit {
+    ctx.autoFix = createChatAutoFix(ctx)
     ctx.autoCommit = autoCommit.slice
     ctx.skills = createChatSkills(ctx)
     const stream = fakeStream()
@@ -728,6 +730,7 @@ describe('project settings hydration', () => {
     let models: ReturnType<typeof createChatModels> | null = null
     let skills!: ChatSkillsSlice
     mountSlice(http, {}, (ctx) => {
+      ctx.autoFix = createChatAutoFix(ctx)
       ctx.autoCommit = fakeAutoCommit().slice
       ctx.systemCards = fakeSystemCards()
       const soundsStream = fakeStream()

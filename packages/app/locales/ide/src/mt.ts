@@ -968,4 +968,8 @@ export const mt: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Uri aktar',
   'ide.chat.collapseMessage': 'Uri inqas',
   'ide.chat.newConversation': 'Konversazzjoni ġdida',
+  'ide.chat.autoCheckPaused': 'Il-verifika awtomatika waqfet',
+  'ide.chat.autoCheckCountdown': 'Qed niċċekkja l-kodiċi fi {{seconds}} s...',
+  'ide.chat.autoCheckRunning': 'Qed niċċekkja l-kodiċi (lint u typecheck)...',
+  'ide.chat.autoCheckNow': 'Iċċekkja issa',
 }

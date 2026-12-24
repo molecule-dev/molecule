@@ -939,4 +939,8 @@ export const ko: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': '더 보기',
   'ide.chat.collapseMessage': '간단히 보기',
   'ide.chat.newConversation': '새 대화',
+  'ide.chat.autoCheckPaused': '자동 확인이 일시 중지되었습니다',
+  'ide.chat.autoCheckCountdown': '코드 검사 중 {{seconds}} 초 소요...',
+  'ide.chat.autoCheckRunning': '코드 검사(린트 및 타입체크)...',
+  'ide.chat.autoCheckNow': '지금 확인하세요',
 }

@@ -944,4 +944,8 @@ export const ig: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Gosi karịa',
   'ide.chat.collapseMessage': 'Gosi ntakịrị',
   'ide.chat.newConversation': 'Mkparịta ụka ọhụrụ',
+  'ide.chat.autoCheckPaused': 'Akwụsịtụla nlele akpaghị aka',
+  'ide.chat.autoCheckCountdown': "Na-elele koodu n'ime {{seconds}} s...",
+  'ide.chat.autoCheckRunning': 'Koodu nlele (lint na typecheck)...',
+  'ide.chat.autoCheckNow': 'Lelee ugbu a',
 }

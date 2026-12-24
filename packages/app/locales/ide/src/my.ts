@@ -979,4 +979,8 @@ export const my: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'ပိုမိုပြပါ',
   'ide.chat.collapseMessage': 'လျှော့ပြပါ',
   'ide.chat.newConversation': 'စကားပြောခန်းအသစ်',
+  'ide.chat.autoCheckPaused': 'အလိုအလျောက်စစ်ဆေးခြင်းကို ခေတ္တရပ်ထားသည်',
+  'ide.chat.autoCheckCountdown': 'ကုဒ်ကို {{seconds}} စက္ကန့်အတွင်း စစ်ဆေးနေသည်...',
+  'ide.chat.autoCheckRunning': 'ကုဒ်ကို စစ်ဆေးခြင်း (အမွေးအမှင်နှင့် စာစီစာရိုက်ခြင်း)...',
+  'ide.chat.autoCheckNow': 'ယခုစစ်ဆေးပါ',
 }

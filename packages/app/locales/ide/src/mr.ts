@@ -947,4 +947,8 @@ export const mr: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'अधिक दाखवा',
   'ide.chat.collapseMessage': 'कमी दाखवा',
   'ide.chat.newConversation': 'नवीन संभाषण',
+  'ide.chat.autoCheckPaused': 'स्वयंचलित तपासणी थांबवली',
+  'ide.chat.autoCheckCountdown': '{{seconds}} मध्ये कोड तपासत आहे...',
+  'ide.chat.autoCheckRunning': 'कोड तपासत आहे (लिंट आणि टाइपचेक)...',
+  'ide.chat.autoCheckNow': 'आता तपासा',
 }

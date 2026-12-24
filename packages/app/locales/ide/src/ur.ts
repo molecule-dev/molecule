@@ -947,4 +947,8 @@ export const ur: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'مزید دکھائیں',
   'ide.chat.collapseMessage': 'کم دکھائیں',
   'ide.chat.newConversation': 'نئی گفتگو',
+  'ide.chat.autoCheckPaused': 'خودکار جانچ روک دی گئی۔',
+  'ide.chat.autoCheckCountdown': '{{seconds}} سیکنڈ میں کوڈ چیک کیا جا رہا ہے...',
+  'ide.chat.autoCheckRunning': 'کوڈ چیک کیا جا رہا ہے (لنٹ اور ٹائپ چیک)...',
+  'ide.chat.autoCheckNow': 'ابھی چیک کریں۔',
 }

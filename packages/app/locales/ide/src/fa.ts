@@ -949,4 +949,8 @@ export const fa: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'نمایش بیشتر',
   'ide.chat.collapseMessage': 'نمایش کمتر',
   'ide.chat.newConversation': 'گفتگوی جدید',
+  'ide.chat.autoCheckPaused': 'بررسی خودکار متوقف شد',
+  'ide.chat.autoCheckCountdown': 'بررسی کد در {{seconds}} ثانیه...',
+  'ide.chat.autoCheckRunning': 'بررسی کد (بررسی خط و نوع)...',
+  'ide.chat.autoCheckNow': 'الان بررسی کنید',
 }

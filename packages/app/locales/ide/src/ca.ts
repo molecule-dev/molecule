@@ -968,4 +968,8 @@ export const ca: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': "Mostra'n més",
   'ide.chat.collapseMessage': "Mostra'n menys",
   'ide.chat.newConversation': 'Nova conversa',
+  'ide.chat.autoCheckPaused': 'Comprovació automàtica en pausa',
+  'ide.chat.autoCheckCountdown': "S'està comprovant el codi en {{seconds}} s...",
+  'ide.chat.autoCheckRunning': 'Comprovació del codi (lint i typecheck)...',
+  'ide.chat.autoCheckNow': 'Comprova ara',
 }

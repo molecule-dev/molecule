@@ -966,4 +966,8 @@ export const bg: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Покажи повече',
   'ide.chat.collapseMessage': 'Покажи по-малко',
   'ide.chat.newConversation': 'Нов разговор',
+  'ide.chat.autoCheckPaused': 'Автоматичната проверка е поставена на пауза',
+  'ide.chat.autoCheckCountdown': 'Проверка на кода след {{seconds}} сек...',
+  'ide.chat.autoCheckRunning': 'Проверка на кода (lint и typecheck)...',
+  'ide.chat.autoCheckNow': 'Проверете сега',
 }

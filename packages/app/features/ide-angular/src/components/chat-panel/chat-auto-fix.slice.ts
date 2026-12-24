@@ -29,6 +29,7 @@ import type {
 } from '@molecule/app-ide-panel-logic/panels'
 import { AUTO_FIX_IDLE, autoFixCountdownReducer } from '@molecule/app-ide-panel-logic/panels'
 
+import { ChatAutoCheck } from './chat-auto-check.slice.js'
 import type { ChatSendMessage } from './chat-inner-state.js'
 import { ChatInnerState, registerChatEffect } from './chat-inner-state.js'
 
@@ -131,9 +132,10 @@ export class ChatAutoFix implements ChatAutoFixSlice {
     this.autoFixState.update((state) => autoFixCountdownReducer(state, action))
   }
 
-  /** Pauses the countdown when the user starts typing (React's callback). */
+  /** Pauses the countdowns when the user starts typing (React's callback). */
   readonly handleAutoFixPauseOnInput = (): void => {
     this.dispatchAutoFix({ type: 'pause' })
+    this.injector.get(ChatAutoCheck, null)?.dispatchAutoCheck({ type: 'pause' })
   }
 
   /** Clears the ticking interval, if one is running. */

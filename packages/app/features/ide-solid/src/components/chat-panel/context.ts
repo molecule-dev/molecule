@@ -44,6 +44,7 @@ import type { getClassMap } from '@molecule/app-ui'
 import type { ChatItemErrorInfo } from '../../parts/ChatItemBoundary.jsx'
 import type { ChatActivitySlice } from './create-chat-activity.js'
 import type { ChatAttachmentsSlice } from './create-chat-attachments.js'
+import type { ChatAutoCheckSlice } from './create-chat-auto-check.js'
 import type { ChatAutoCommitSlice } from './create-chat-auto-commit.js'
 import type { ChatAutoFixSlice } from './create-chat-auto-fix.js'
 import type { ChatAutoSendSlice } from './create-chat-auto-send.js'
@@ -154,6 +155,12 @@ export interface ChatPanelProps {
   projectId: string
   /** The chat endpoint; defaults to `/projects/:id/chat`. */
   endpoint?: string
+  /**
+   * When true, asks the chat endpoint to defer post-turn auto-lint/typecheck
+   * verification (`deferVerification=1`) so the response finishes immediately
+   * and runs verification after the client's countdown delay.
+   */
+  deferVerification?: boolean
   /** If provided, auto-send this message once on mount. */
   initialMessage?: string
   /** Called after the initial message has been sent. */
@@ -465,6 +472,8 @@ export interface ChatInnerCtx {
   contextUsage: ChatContextUsageSlice
   /** The verification auto-fix countdown and its deferred sends. */
   autoFix: ChatAutoFixSlice
+  /** The deferred post-response auto-check countdown and verify runner. */
+  autoCheck: ChatAutoCheckSlice
   /** The auto-commit reducer and its persistence. */
   autoCommit: ChatAutoCommitSlice
   /** The chat session (`useChat`) and its panel-level callbacks. */

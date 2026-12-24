@@ -35,6 +35,7 @@ import {
   mergeSoundsConfig,
   MODEL_CATALOG_STALE_MS,
   parseChatProjectSettings,
+  resolveAutoCheckSeconds,
   resolveRemovedModelFallback,
 } from '@molecule/app-ide-panel-logic/panels'
 import { getLogger } from '@molecule/app-logger'
@@ -473,6 +474,8 @@ export function createChatModels(ctx: ChatContext): ChatModelsSlice {
                 ctx.autoCommit.dispatchAutoCommit({ type: 'hydrate', seconds: savedAutoCommit })
               }
               ctx.autoCommit.setAutoCommitLoaded(true)
+              const savedAutoCheck = resolveAutoCheckSeconds(s?.autoCheckSeconds)
+              ctx.autoFix.dispatchAutoCheck({ type: 'hydrate', seconds: savedAutoCheck })
             })
             .catch((error) => {
               // Settings load failed: leave auto-commit off for this session —

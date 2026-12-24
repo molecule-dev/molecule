@@ -963,4 +963,8 @@ export const mn: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Илүү их харуулах',
   'ide.chat.collapseMessage': 'Бага харуулах',
   'ide.chat.newConversation': 'Шинэ яриа',
+  'ide.chat.autoCheckPaused': 'Автомат шалгалтыг түр зогсоосон',
+  'ide.chat.autoCheckCountdown': 'Кодыг {{seconds}} секундын дараа шалгаж байна...',
+  'ide.chat.autoCheckRunning': 'Кодыг шалгаж байна (хэвлэмэл болон бичвэр шалгах)...',
+  'ide.chat.autoCheckNow': 'Одоо шалгана уу',
 }

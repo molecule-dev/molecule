@@ -937,4 +937,8 @@ export const gu: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'વધુ બતાવો',
   'ide.chat.collapseMessage': 'ઓછું બતાવો',
   'ide.chat.newConversation': 'નવી વાતચીત',
+  'ide.chat.autoCheckPaused': 'સ્વતઃ-તપાસ થોભાવવામાં આવી',
+  'ide.chat.autoCheckCountdown': '{{seconds}} સેકન્ડમાં કોડ ચેક કરી રહ્યા છીએ...',
+  'ide.chat.autoCheckRunning': 'કોડ ચેક કરી રહ્યા છીએ (લિન્ટ અને ટાઇપચેક)...',
+  'ide.chat.autoCheckNow': 'હમણાં તપાસો',
 }

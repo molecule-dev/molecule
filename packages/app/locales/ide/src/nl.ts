@@ -970,4 +970,8 @@ export const nl: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Meer tonen',
   'ide.chat.collapseMessage': 'Minder tonen',
   'ide.chat.newConversation': 'Nieuw gesprek',
+  'ide.chat.autoCheckPaused': 'Automatische controle gepauzeerd',
+  'ide.chat.autoCheckCountdown': 'Code controleren over {{seconds}} s...',
+  'ide.chat.autoCheckRunning': 'Code controleren (lint en typecheck)...',
+  'ide.chat.autoCheckNow': 'Controleer nu',
 }

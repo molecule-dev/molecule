@@ -83,6 +83,12 @@ export type ChatPanelProps = Omit<
   children?: unknown
   /** The chat endpoint; defaults to `/projects/:id/chat`. */
   endpoint?: string
+  /**
+   * When true, asks the chat endpoint to defer post-turn auto-lint/typecheck
+   * verification (`deferVerification=1`) so the response finishes immediately
+   * and runs verification after the client's countdown delay.
+   */
+  deferVerification?: boolean
   /** Hide the conversation-selector header. */
   hideConversationMenu?: boolean
   /** Whether to render the built-in conversation header (defaults to `true`). */
@@ -145,6 +151,7 @@ export type ChatPanelProps = Omit<
   inputs: [
     'projectId',
     'endpoint',
+    'deferVerification',
     'initialMessage',
     'onInitialMessageSent',
     'activeFile',
@@ -226,6 +233,13 @@ export class ChatPanel implements OnInit, OnChanges, AfterViewInit {
 
   /** The chat endpoint; defaults to `/projects/:id/chat`. */
   endpoint?: string
+
+  /**
+   * When true, asks the chat endpoint to defer post-turn auto-lint/typecheck
+   * verification (`deferVerification=1`) so the response finishes immediately
+   * and runs verification after the client's countdown delay.
+   */
+  deferVerification?: boolean
 
   /** Auto-send this message once on mount. */
   initialMessage?: string
@@ -661,7 +675,9 @@ export class ChatPanel implements OnInit, OnChanges, AfterViewInit {
   protected chatEndpoint(): string {
     const base = this.endpoint ?? `/projects/${this.projectId}/chat`
     const id = this.activeConversationId()
-    return id ? `${base}?conversationId=${id}` : base
+    const withConv = id ? `${base}?conversationId=${id}` : base
+    if (!this.deferVerification) return withConv
+    return `${withConv}${withConv.includes('?') ? '&' : '?'}deferVerification=1`
   }
 
   /**

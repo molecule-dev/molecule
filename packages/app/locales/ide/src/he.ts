@@ -923,4 +923,8 @@ export const he: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'הצג עוד',
   'ide.chat.collapseMessage': 'הצג פחות',
   'ide.chat.newConversation': 'שיחה חדשה',
+  'ide.chat.autoCheckPaused': 'בדיקה אוטומטית הושהתה',
+  'ide.chat.autoCheckCountdown': 'בודק קוד בעוד {{seconds}} שניות...',
+  'ide.chat.autoCheckRunning': 'בדיקת קוד (לינט ובדיקת סוג)...',
+  'ide.chat.autoCheckNow': 'בדוק עכשיו',
 }

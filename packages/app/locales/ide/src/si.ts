@@ -951,4 +951,8 @@ export const si: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'තව පෙන්වන්න',
   'ide.chat.collapseMessage': 'අඩුවෙන් පෙන්වන්න',
   'ide.chat.newConversation': 'නව සංවාදය',
+  'ide.chat.autoCheckPaused': 'ස්වයංක්‍රීය පරීක්ෂාව විරාම කරන ලදී',
+  'ide.chat.autoCheckCountdown': 'තත්පර {{seconds}} කින් කේතය පරීක්ෂා කරමින්...',
+  'ide.chat.autoCheckRunning': 'කේතය පරීක්ෂා කරමින් (ලින්ට් සහ ටයිප්චෙක්)...',
+  'ide.chat.autoCheckNow': 'දැන් පරීක්ෂා කරන්න',
 }

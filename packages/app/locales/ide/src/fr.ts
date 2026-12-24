@@ -985,4 +985,8 @@ export const fr: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Afficher plus',
   'ide.chat.collapseMessage': 'Afficher moins',
   'ide.chat.newConversation': 'Nouvelle conversation',
+  'ide.chat.autoCheckPaused': 'Vérification automatique suspendue',
+  'ide.chat.autoCheckCountdown': 'Vérification du code dans {{seconds}} s...',
+  'ide.chat.autoCheckRunning': 'Vérification du code (lint et typecheck)...',
+  'ide.chat.autoCheckNow': 'Vérifiez maintenant',
 }

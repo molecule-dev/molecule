@@ -903,4 +903,8 @@ export const am: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'ተጨማሪ አሳይ',
   'ide.chat.collapseMessage': 'ያነሰ አሳይ',
   'ide.chat.newConversation': 'አዲስ ውይይት',
+  'ide.chat.autoCheckPaused': 'ራስ-ሰር ፍተሻ ለአፍታ ቆሟል',
+  'ide.chat.autoCheckCountdown': 'ኮዱን በ {{seconds}} ውስጥ በማረጋገጥ ላይ...',
+  'ide.chat.autoCheckRunning': 'ኮድን በማጣራት ላይ (ሊንት እና ታይፕቼክ)...',
+  'ide.chat.autoCheckNow': 'አሁን ያረጋግጡ',
 }

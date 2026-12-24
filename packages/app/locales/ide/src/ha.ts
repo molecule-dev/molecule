@@ -966,4 +966,8 @@ export const ha: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Nuna ƙari',
   'ide.chat.collapseMessage': 'Nuna kaɗan',
   'ide.chat.newConversation': 'Sabuwar tattaunawa',
+  'ide.chat.autoCheckPaused': 'An dakatar da duba ta atomatik',
+  'ide.chat.autoCheckCountdown': 'Ana duba lambar a cikin {{seconds}} s...',
+  'ide.chat.autoCheckRunning': 'Lambar dubawa (lint da typecheck)...',
+  'ide.chat.autoCheckNow': 'Duba yanzu',
 }

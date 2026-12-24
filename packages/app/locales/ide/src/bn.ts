@@ -960,4 +960,8 @@ export const bn: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'আরও দেখান',
   'ide.chat.collapseMessage': 'কম দেখান',
   'ide.chat.newConversation': 'নতুন কথোপকথন',
+  'ide.chat.autoCheckPaused': 'স্বয়ংক্রিয়-যাচাই স্থগিত করা হয়েছে',
+  'ide.chat.autoCheckCountdown': '{{seconds}} এর মধ্যে কোড পরীক্ষা করা হচ্ছে...',
+  'ide.chat.autoCheckRunning': 'কোড পরীক্ষা করা হচ্ছে (লিন্ট এবং টাইপচেক)...',
+  'ide.chat.autoCheckNow': 'এখন যাচাই করুন',
 }

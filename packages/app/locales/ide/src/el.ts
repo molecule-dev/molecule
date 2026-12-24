@@ -989,4 +989,8 @@ export const el: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Εμφάνιση περισσότερων',
   'ide.chat.collapseMessage': 'Εμφάνιση λιγότερων',
   'ide.chat.newConversation': 'Νέα συνομιλία',
+  'ide.chat.autoCheckPaused': 'Ο αυτόματος έλεγχος τέθηκε σε παύση',
+  'ide.chat.autoCheckCountdown': 'Έλεγχος κώδικα σε {{seconds}} δευτ...',
+  'ide.chat.autoCheckRunning': 'Έλεγχος κώδικα (lint και typecheck)...',
+  'ide.chat.autoCheckNow': 'Ελέγξτε τώρα',
 }

@@ -26,6 +26,7 @@ import { defineComponent, h, type PropType, type VNodeChild } from 'vue'
 import { DEFAULT_AGENT_NAME, DEFAULT_PRODUCT_NAME } from '@molecule/app-ai-chat'
 
 import type { ChatCtx, ChatInnerProps } from './context.js'
+import { renderChatAutoCheckBanner } from './render-chat-auto-check-banner.js'
 import { renderChatAutoFixBanner } from './render-chat-auto-fix-banner.js'
 import { renderChatDragOverlay } from './render-chat-drag-overlay.js'
 import { renderChatInputArea } from './render-chat-input-area.js'
@@ -35,6 +36,7 @@ import { renderChatRetryBanner } from './render-chat-retry-banner.js'
 import { renderChatShareModal } from './render-chat-share-modal.js'
 import { createChatActivity } from './use-chat-activity.js'
 import { createChatAttachments } from './use-chat-attachments.js'
+import { createChatAutoCheck } from './use-chat-auto-check.js'
 import { createChatAutoCommit } from './use-chat-auto-commit.js'
 import { createChatAutoFix } from './use-chat-auto-fix.js'
 import { createChatAutoSend } from './use-chat-auto-send.js'
@@ -306,6 +308,9 @@ export const ChatInner = defineComponent({
     ctx.autoFix = createChatAutoFix(ctx)
     ctx.autoFix.effects[1]()
 
+    // ── chat:auto-check (state) ────────────────────────────────────────────
+    ctx.autoCheck = createChatAutoCheck(ctx)
+
     // ── chat:stream (region 2 of 2) ────────────────────────────────────────
     // (the region declares the stream branch handlers; the slice already exists)
 
@@ -412,6 +417,12 @@ export const ChatInner = defineComponent({
     ctx.git.effects[2]()
     ctx.git.effects[3]()
     ctx.git.effects[4]()
+
+    // ── chat:auto-check (effects) ──────────────────────────────────────────
+    ctx.autoCheck.effects[1]()
+    ctx.autoCheck.effects[2]()
+    ctx.autoCheck.effects[3]()
+    ctx.autoCheck.effects[4]()
 
     // ── chat:auto-commit (region 3 of 4) ───────────────────────────────────
     ctx.autoCommit.effects[2]()
@@ -528,6 +539,7 @@ export const ChatInner = defineComponent({
         [
           renderChatDragOverlay(ctx),
           renderChatMessages(ctx),
+          renderChatAutoCheckBanner(ctx),
           renderChatAutoFixBanner(ctx),
           renderChatRetryBanner(ctx),
           renderChatInputArea(ctx),

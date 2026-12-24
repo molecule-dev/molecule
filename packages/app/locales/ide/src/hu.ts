@@ -966,4 +966,8 @@ export const hu: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Több megjelenítése',
   'ide.chat.collapseMessage': 'Kevesebb megjelenítése',
   'ide.chat.newConversation': 'Új beszélgetés',
+  'ide.chat.autoCheckPaused': 'Automatikus ellenőrzés szünetel',
+  'ide.chat.autoCheckCountdown': 'Kód ellenőrzése {{seconds}} s múlva...',
+  'ide.chat.autoCheckRunning': 'Kód ellenőrzése (lint és typecheck)...',
+  'ide.chat.autoCheckNow': 'Ellenőrizd most',
 }

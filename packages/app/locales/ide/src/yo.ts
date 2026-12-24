@@ -977,4 +977,8 @@ export const yo: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': '\u1E62\u00E0fih\u00E0n s\u00EDi',
   'ide.chat.collapseMessage': '\u1E62\u00E0fih\u00E0n d\u00ED\u1EB9\u0300',
   'ide.chat.newConversation': '\u00CCj\u00EDr\u00F2r\u00F2 tuntun',
+  'ide.chat.autoCheckPaused': 'A ti daduro ayẹwo-alaifọwọkan',
+  'ide.chat.autoCheckCountdown': 'Ṣíṣàyẹ̀wò kódì ní {{seconds}} s...',
+  'ide.chat.autoCheckRunning': 'Ṣíṣàyẹ̀wò kódì (lint àti typecheck)...',
+  'ide.chat.autoCheckNow': 'Ṣàyẹ̀wò nísinsìnyí',
 }

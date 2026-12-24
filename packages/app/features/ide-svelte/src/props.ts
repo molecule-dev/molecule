@@ -147,6 +147,12 @@ export interface ChatPanelProps {
   projectId?: string
   /** The chat endpoint; defaults to `/projects/:id/chat`. */
   endpoint?: string
+  /**
+   * When true, asks the chat endpoint to defer post-turn auto-lint/typecheck
+   * verification (`deferVerification=1`) so the response finishes immediately
+   * and runs verification after the client's countdown delay.
+   */
+  deferVerification?: boolean
   /** Auto-sends this message once on mount (a prompt handed over from the landing page). */
   initialMessage?: string
   /** Called after the initial message has been sent. */

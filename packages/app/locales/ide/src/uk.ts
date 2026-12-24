@@ -970,4 +970,8 @@ export const uk: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Показати більше',
   'ide.chat.collapseMessage': 'Показати менше',
   'ide.chat.newConversation': 'Нова розмова',
+  'ide.chat.autoCheckPaused': 'Автоматичну перевірку призупинено',
+  'ide.chat.autoCheckCountdown': 'Перевірка коду через {{seconds}} с...',
+  'ide.chat.autoCheckRunning': 'Перевірка коду (lint та typecheck)...',
+  'ide.chat.autoCheckNow': 'Перевірте зараз',
 }

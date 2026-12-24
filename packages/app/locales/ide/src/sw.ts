@@ -963,4 +963,8 @@ export const sw: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Onyesha zaidi',
   'ide.chat.collapseMessage': 'Onyesha kidogo',
   'ide.chat.newConversation': 'Mazungumzo mapya',
+  'ide.chat.autoCheckPaused': 'Ukaguzi wa kiotomatiki umesitishwa',
+  'ide.chat.autoCheckCountdown': 'Inaangalia msimbo katika {{seconds}}...',
+  'ide.chat.autoCheckRunning': 'Msimbo wa kuangalia (kichupo cha rangi na uchapaji)...',
+  'ide.chat.autoCheckNow': 'Angalia sasa',
 }

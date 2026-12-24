@@ -955,4 +955,8 @@ export const ja: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'もっと見る',
   'ide.chat.collapseMessage': '表示を減らす',
   'ide.chat.newConversation': '新しい会話',
+  'ide.chat.autoCheckPaused': '自動チェックが一時停止されました',
+  'ide.chat.autoCheckCountdown': 'コードの確認を{{seconds}}秒で行っています...',
+  'ide.chat.autoCheckRunning': 'コードチェック（リンティングと型チェック）中...',
+  'ide.chat.autoCheckNow': '今すぐチェック',
 }

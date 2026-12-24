@@ -942,4 +942,8 @@ export const lo: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'ສະແດງເພີ່ມເຕີມ',
   'ide.chat.collapseMessage': 'ສະແດງໜ້ອຍລົງ',
   'ide.chat.newConversation': 'ການສົນທະນາໃໝ່',
+  'ide.chat.autoCheckPaused': 'ຢຸດການກວດສອບອັດຕະໂນມັດຊົ່ວຄາວແລ້ວ',
+  'ide.chat.autoCheckCountdown': 'ກຳລັງກວດສອບລະຫັດໃນອີກ {{seconds}} ວິນາທີ...',
+  'ide.chat.autoCheckRunning': 'ກຳລັງກວດສອບລະຫັດ (ເສັ້ນຂົນ ແລະ ກວດສອບຕົວພິມ)...',
+  'ide.chat.autoCheckNow': 'ກວດສອບດຽວນີ້',
 }

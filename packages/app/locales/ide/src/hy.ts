@@ -968,4 +968,8 @@ export const hy: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Ցուցադրել ավելին',
   'ide.chat.collapseMessage': 'Ցուցադրել ավելի քիչ',
   'ide.chat.newConversation': 'Նոր զրույց',
+  'ide.chat.autoCheckPaused': 'Ավտոմատ ստուգումը դադարեցված է',
+  'ide.chat.autoCheckCountdown': 'Կոդը ստուգվում է {{seconds}} վայրկյանում...',
+  'ide.chat.autoCheckRunning': 'Կոդի ստուգում (lint և typecheck)...',
+  'ide.chat.autoCheckNow': 'Ստուգեք հիմա',
 }

@@ -29,6 +29,7 @@ import {
   type AutoCommitState,
   isAutoCommitArmed,
 } from '@molecule/app-ide-panel-logic'
+import { isAutoCheckActive } from '@molecule/app-ide-panel-logic/panels'
 import { getLogger } from '@molecule/app-logger'
 
 import type { ChatSetState } from './chat-popups.svelte.js'
@@ -106,7 +107,10 @@ export function createChatAutoCommit(ctx: ChatContext): ChatAutoCommitSlice {
    * @returns True while the countdown must stay frozen.
    */
   const readHeld = (): boolean =>
-    ctx.chat.isLoading || ctx.chat.isRemoteStreaming || ctx.autoFix.autoFixCountdown !== null
+    ctx.chat.isLoading ||
+    ctx.chat.isRemoteStreaming ||
+    ctx.autoFix.autoFixCountdown !== null ||
+    isAutoCheckActive(ctx.autoFix.autoCheck)
 
   /**
    * One second of the countdown has passed. The last second fires `/commit`

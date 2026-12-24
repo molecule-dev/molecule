@@ -14,9 +14,8 @@
  * @module
  */
 
-import type { ChatStreamEvent } from '@molecule/app-ai-chat'
 import type { Activity } from '@molecule/app-ide-panel-logic'
-import type { SoundsConfig } from '@molecule/app-ide-panel-logic/panels'
+import type { SoundsConfig, StreamEvent } from '@molecule/app-ide-panel-logic/panels'
 import {
   DEFAULT_SOUNDS_CONFIG,
   mergeContextHistory,
@@ -35,7 +34,7 @@ export interface ChatStreamSlice {
   /** True only while applying a teammate's broadcast event. */
   applyingPushedRef: MutableRef<boolean>
   /** Handles one stream event from the session (or a pushed frame). */
-  handleStreamEvent: (event: ChatStreamEvent) => void
+  handleStreamEvent: (event: StreamEvent) => void
   /** The slice's effects, by ledger position (this slice has none). */
   effects: SliceEffects
 }
@@ -59,21 +58,38 @@ export function createChatStream(ctx: ChatInnerCtx): ChatStreamSlice {
    * ends, then applies every other effect the event produces, in order.
    * @param event - The stream event the session (or a pushed frame) reported.
    */
-  const handleStreamEvent = (event: ChatStreamEvent): void => {
+  const handleStreamEvent = (event: StreamEvent): void => {
     const applyingPushed = applyingPushedRef.current
-    // Capture verification errors to trigger countdown after stream ends —
+    // Deferred post-turn verification: arm the client countdown so the user
+    // can keep chatting without waiting for lint/typecheck.
+    if (event.type === 'verification_pending' && !applyingPushed && ctx.props.canEdit !== false) {
+      ctx.autoCheck.dispatchAutoCheck({
+        type: 'arm',
+        changedPaths: Array.isArray(event.changedPaths)
+          ? event.changedPaths.filter((p): p is string => typeof p === 'string')
+          : [],
+        integrationMode: event.integrationMode === true,
+        conversationId: typeof event.conversationId === 'string' ? event.conversationId : undefined,
+      })
+    }
+    // Capture verification errors to trigger countdown after stream ends -
     // SENDER-ONLY: a pushed frame from a teammate's turn must not arm this
     // client's auto-fix (the sender's client owns the follow-up; two clients
     // arming it would double-send the fix).
-    // Also drop any deferred preview error — verification's countdown handles it.
+    // Also drop any deferred preview error - verification's countdown handles it.
     if (event.type === 'verification_result' && event.status === 'error') {
-      if (!applyingPushed && event.output) ctx.autoFix.deferredPendingRef.current = null
+      const output = typeof event.output === 'string' ? event.output : undefined
+      if (!applyingPushed && output) ctx.autoFix.deferredPendingRef.current = null
       ctx.autoFix.dispatchAutoFix({
         type: 'verificationResult',
         status: 'error',
-        output: event.output,
-        categories: event.categories ?? [],
-        changedPaths: event.changedPaths ?? [],
+        output,
+        categories: Array.isArray(event.categories)
+          ? event.categories.filter((c): c is string => typeof c === 'string')
+          : [],
+        changedPaths: Array.isArray(event.changedPaths)
+          ? event.changedPaths.filter((p): p is string => typeof p === 'string')
+          : [],
         applyingPushed,
       })
     }

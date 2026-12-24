@@ -958,4 +958,8 @@ export const az: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Daha çox göstər',
   'ide.chat.collapseMessage': 'Daha az göstər',
   'ide.chat.newConversation': 'Yeni söhbət',
+  'ide.chat.autoCheckPaused': 'Avtomatik yoxlama dayandırıldı',
+  'ide.chat.autoCheckCountdown': 'Kod {{seconds}} saniyə sonra yoxlanılır...',
+  'ide.chat.autoCheckRunning': 'Kod yoxlanılır (lint və typecheck)...',
+  'ide.chat.autoCheckNow': 'İndi yoxlayın',
 }

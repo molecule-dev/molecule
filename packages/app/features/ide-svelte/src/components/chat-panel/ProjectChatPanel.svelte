@@ -81,9 +81,13 @@
   const effectiveReportSignal = $derived(props.openReportSignal ?? internalOpenReportSignal)
   const effectiveShareSignal = $derived(props.openShareSignal ?? internalOpenShareSignal)
   const baseEndpoint = $derived(props.endpoint ?? `/projects/${props.projectId}/chat`)
-  const chatEndpoint = $derived(
-    activeConversationId ? `${baseEndpoint}?conversationId=${activeConversationId}` : baseEndpoint,
-  )
+  const chatEndpoint = $derived.by(() => {
+    const withConv = activeConversationId
+      ? `${baseEndpoint}?conversationId=${activeConversationId}`
+      : baseEndpoint
+    if (!props.deferVerification) return withConv
+    return `${withConv}${withConv.includes('?') ? '&' : '?'}deferVerification=1`
+  })
   const shareAllowed = $derived(props.canShare ?? props.canEdit !== false)
   const renderConversationHeader = $derived(props.renderConversationHeader ?? true)
   const hideConversationMenu = $derived(props.hideConversationMenu ?? false)

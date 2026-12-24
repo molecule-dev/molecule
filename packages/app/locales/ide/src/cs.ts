@@ -954,4 +954,8 @@ export const cs: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Zobrazit více',
   'ide.chat.collapseMessage': 'Zobrazit méně',
   'ide.chat.newConversation': 'Nová konverzace',
+  'ide.chat.autoCheckPaused': 'Automatická kontrola pozastavena',
+  'ide.chat.autoCheckCountdown': 'Kontrola kódu za {{seconds}} s...',
+  'ide.chat.autoCheckRunning': 'Kontrola kódu (lint a typecheck)...',
+  'ide.chat.autoCheckNow': 'Zkontrolovat nyní',
 }

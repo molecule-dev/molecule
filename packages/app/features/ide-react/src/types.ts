@@ -42,6 +42,12 @@ export interface ChatPanelProps {
   children?: ReactNode
   projectId?: string
   endpoint?: string
+  /**
+   * When true, asks the chat endpoint to defer post-turn auto-lint/typecheck
+   * verification (`deferVerification=1`) so the response finishes immediately
+   * and runs verification after the client's countdown delay.
+   */
+  deferVerification?: boolean
   /** If provided, auto-send this message once on mount (e.g., prompt from landing page). */
   initialMessage?: string
   /** Called after the initial message has been sent — used to clear router state. */

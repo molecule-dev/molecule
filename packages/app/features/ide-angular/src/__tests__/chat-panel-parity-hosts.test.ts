@@ -37,6 +37,7 @@ import { getClassMap, setClassMap } from '@molecule/app-ui'
 import { classMap } from '@molecule/app-ui-tailwind'
 
 import { ChatAttachmentChips } from '../components/chat-panel/chat-attachment-chips.component.js'
+import { ChatAutoCheckBanner } from '../components/chat-panel/chat-auto-check-banner.component.js'
 import { ChatAutoFixBanner } from '../components/chat-panel/chat-auto-fix-banner.component.js'
 import { ChatCommandMenu } from '../components/chat-panel/chat-command-menu.component.js'
 import { ChatDragOverlay } from '../components/chat-panel/chat-drag-overlay.component.js'
@@ -207,6 +208,34 @@ describe("chat-panel sections render React's elements with no host or capture el
     files.set([])
     mounted.tick()
     expectChildren(mounted.container, 0)
+  })
+
+  it("ChatAutoCheckBanner renders React's elements with no host or capture element of its own", async () => {
+    const { AUTO_CHECK_IDLE } = await import('@molecule/app-ide-panel-logic/panels')
+    const { ChatAutoCheck } = await import('../components/chat-panel/chat-auto-check.slice.js')
+    const autoCheck = signal({ ...AUTO_CHECK_IDLE })
+    mounted = await mountBetween(ChatAutoCheckBanner, 'mol-chat-auto-check-banner', [
+      {
+        provide: ChatAutoCheck,
+        useValue: {
+          autoCheck,
+          dispatchAutoCheck: (): void => {},
+          cancelAutoCheck: (): void => {},
+        },
+      },
+    ])
+    expectChildren(mounted.container, 0)
+    autoCheck.set({
+      ...AUTO_CHECK_IDLE,
+      status: 'counting',
+      remaining: 5,
+      changedPaths: ['src/app.ts'],
+    })
+    mounted.tick()
+    expectChildren(mounted.container, 1)
+    expect(elementChildren(mounted.container)[1]?.getAttribute('data-mol-id')).toBe(
+      'chat-autocheck-banner',
+    )
   })
 
   it("ChatAutoFixBanner renders React's elements with no host or capture element of its own", async () => {

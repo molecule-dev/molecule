@@ -982,4 +982,8 @@ export const ga: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Taispeáin níos mó',
   'ide.chat.collapseMessage': 'Taispeáin níos lú',
   'ide.chat.newConversation': 'Comhrá nua',
+  'ide.chat.autoCheckPaused': 'Seiceáil uathoibríoch ar sos',
+  'ide.chat.autoCheckCountdown': 'Ag seiceáil an chóid i gceann {{seconds}} s...',
+  'ide.chat.autoCheckRunning': 'Ag seiceáil cód (lint agus typecheck)...',
+  'ide.chat.autoCheckNow': 'Seiceáil anois',
 }

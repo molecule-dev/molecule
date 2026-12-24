@@ -65,6 +65,12 @@ export const ChatPanel = defineComponent({
     projectId: String,
     /** The chat endpoint; defaults to `/projects/:id/chat`. */
     endpoint: { type: String, default: undefined },
+    /**
+     * When true, asks the chat endpoint to defer post-turn auto-lint/typecheck
+     * verification (`deferVerification=1`) so the response finishes immediately
+     * and runs verification after the client's countdown delay.
+     */
+    deferVerification: { type: Boolean as PropType<boolean | undefined>, default: undefined },
     /** A message to auto-send once on mount. */
     initialMessage: { type: String, default: undefined },
     /** Called after the initial message was dispatched. */

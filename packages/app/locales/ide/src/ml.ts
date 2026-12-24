@@ -971,4 +971,8 @@ export const ml: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'കൂടുതൽ കാണിക്കുക',
   'ide.chat.collapseMessage': 'കുറച്ച് കാണിക്കുക',
   'ide.chat.newConversation': 'പുതിയ സംഭാഷണം',
+  'ide.chat.autoCheckPaused': 'യാന്ത്രിക പരിശോധന താൽക്കാലികമായി നിർത്തി',
+  'ide.chat.autoCheckCountdown': '{{seconds}} സെക്കൻഡിനുള്ളിൽ കോഡ് പരിശോധിക്കുന്നു...',
+  'ide.chat.autoCheckRunning': 'കോഡ് പരിശോധിക്കുന്നു (ലിന്റ്, ടൈപ്പ് ചെക്ക്)...',
+  'ide.chat.autoCheckNow': 'ഇപ്പോൾ പരിശോധിക്കുക',
 }

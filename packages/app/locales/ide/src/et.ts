@@ -959,4 +959,8 @@ export const et: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Kuva rohkem',
   'ide.chat.collapseMessage': 'Kuva vähem',
   'ide.chat.newConversation': 'Uus vestlus',
+  'ide.chat.autoCheckPaused': 'Automaatne kontroll on peatatud',
+  'ide.chat.autoCheckCountdown': 'Koodi kontrollimine {{seconds}} sekundi pärast...',
+  'ide.chat.autoCheckRunning': 'Koodi kontrollimine (lint ja Typecheck)...',
+  'ide.chat.autoCheckNow': 'Kontrolli kohe',
 }

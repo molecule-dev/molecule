@@ -946,4 +946,8 @@ export const af: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Wys meer',
   'ide.chat.collapseMessage': 'Wys minder',
   'ide.chat.newConversation': 'Nuwe gesprek',
+  'ide.chat.autoCheckPaused': 'Outomatiese kontrole onderbreek',
+  'ide.chat.autoCheckCountdown': 'Kontroleer kode in {{seconds}} s...',
+  'ide.chat.autoCheckRunning': 'Kontroleer kode (lint en tipekontrole)...',
+  'ide.chat.autoCheckNow': 'Kontroleer nou',
 }

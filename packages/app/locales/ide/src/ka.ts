@@ -959,4 +959,8 @@ export const ka: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'მეტის ჩვენება',
   'ide.chat.collapseMessage': 'ნაკლების ჩვენება',
   'ide.chat.newConversation': 'ახალი საუბარი',
+  'ide.chat.autoCheckPaused': 'ავტომატური შემოწმება შეჩერებულია',
+  'ide.chat.autoCheckCountdown': 'კოდის შემოწმება {{seconds}} წამში...',
+  'ide.chat.autoCheckRunning': 'კოდის შემოწმება (lint და typecheck)...',
+  'ide.chat.autoCheckNow': 'შეამოწმეთ ახლავე',
 }

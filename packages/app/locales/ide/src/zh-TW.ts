@@ -902,4 +902,8 @@ export const zhTW: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': '顯示更多',
   'ide.chat.collapseMessage': '顯示更少',
   'ide.chat.newConversation': '新對話',
+  'ide.chat.autoCheckPaused': '自動檢查已暫停',
+  'ide.chat.autoCheckCountdown': '程式碼檢查耗時{{seconds}}秒...',
+  'ide.chat.autoCheckRunning': '檢查程式碼（lint 和 typecheck）…',
+  'ide.chat.autoCheckNow': '立即查看',
 }

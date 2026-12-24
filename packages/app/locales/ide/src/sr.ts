@@ -954,4 +954,8 @@ export const sr: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Прикажи више',
   'ide.chat.collapseMessage': 'Прикажи мање',
   'ide.chat.newConversation': 'Нови разговор',
+  'ide.chat.autoCheckPaused': 'Аутоматска провера је паузирана',
+  'ide.chat.autoCheckCountdown': 'Провера кода за {{seconds}} s...',
+  'ide.chat.autoCheckRunning': 'Провера кода (lint и typecheck)...',
+  'ide.chat.autoCheckNow': 'Провери сада',
 }

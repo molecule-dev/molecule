@@ -963,4 +963,8 @@ export const tr: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Daha fazla göster',
   'ide.chat.collapseMessage': 'Daha az göster',
   'ide.chat.newConversation': 'Yeni konuşma',
+  'ide.chat.autoCheckPaused': 'Otomatik kontrol duraklatıldı',
+  'ide.chat.autoCheckCountdown': 'Kod kontrolü {{seconds}} içinde tamamlanıyor...',
+  'ide.chat.autoCheckRunning': 'Kod kontrolü (lint ve tip kontrolü)...',
+  'ide.chat.autoCheckNow': 'Şimdi kontrol edin',
 }

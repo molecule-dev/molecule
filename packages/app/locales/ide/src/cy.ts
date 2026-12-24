@@ -966,4 +966,8 @@ export const cy: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Dangos mwy',
   'ide.chat.collapseMessage': 'Dangos llai',
   'ide.chat.newConversation': 'Sgwrs newydd',
+  'ide.chat.autoCheckPaused': "Gwirio awtomatig wedi'i oedi",
+  'ide.chat.autoCheckCountdown': "Gwirio'r cod mewn {{seconds}} eiliad...",
+  'ide.chat.autoCheckRunning': 'Gwirio cod (lint a mathcheck)...',
+  'ide.chat.autoCheckNow': 'Gwiriwch nawr',
 }

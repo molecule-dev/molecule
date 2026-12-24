@@ -963,4 +963,8 @@ export const fi: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Näytä lisää',
   'ide.chat.collapseMessage': 'Näytä vähemmän',
   'ide.chat.newConversation': 'Uusi keskustelu',
+  'ide.chat.autoCheckPaused': 'Automaattinen tarkistus keskeytetty',
+  'ide.chat.autoCheckCountdown': 'Tarkistetaan koodia {{seconds}} sekunnin kuluttua...',
+  'ide.chat.autoCheckRunning': 'Tarkistetaan koodia (lint ja typecheck)...',
+  'ide.chat.autoCheckNow': 'Tarkista nyt',
 }

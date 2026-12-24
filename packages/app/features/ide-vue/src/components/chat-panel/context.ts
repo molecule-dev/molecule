@@ -37,6 +37,7 @@ import type { useHttpClient, UseTranslationResult } from '@molecule/app-vue'
 import type { ChatItemErrorInfo } from '../../parts/ChatItemBoundary.js'
 import type { ChatActivitySlice } from './use-chat-activity.js'
 import type { ChatAttachmentsSlice } from './use-chat-attachments.js'
+import type { ChatAutoCheckSlice } from './use-chat-auto-check.js'
 import type { ChatAutoCommitSlice } from './use-chat-auto-commit.js'
 import type { ChatAutoFixSlice } from './use-chat-auto-fix.js'
 import type { ChatAutoSendSlice } from './use-chat-auto-send.js'
@@ -318,6 +319,8 @@ export interface ChatCtx {
   contextUsage: ChatContextUsageSlice
   /** `chat:auto-fix` — the verification auto-fix countdown and deferred messages. */
   autoFix: ChatAutoFixSlice
+  /** `chat:auto-check`: deferred post-response auto-check countdown (auto-lint and typecheck). */
+  autoCheck: ChatAutoCheckSlice
   /** `chat:auto-commit` — the auto-commit reducer and its persistence. */
   autoCommit: ChatAutoCommitSlice
   /** `chat:chat` — the `useChat` session controls and their panel-level wrappers. */
@@ -423,6 +426,12 @@ export interface ChatPanelProps {
   projectId?: string
   /** The chat endpoint; defaults to `/projects/:id/chat`. */
   endpoint?: string
+  /**
+   * When true, asks the chat endpoint to defer post-turn auto-lint/typecheck
+   * verification (`deferVerification=1`) so the response finishes immediately
+   * and runs verification after the client's countdown delay.
+   */
+  deferVerification?: boolean
   /** A message to auto-send once on mount. */
   initialMessage?: string
   /** Called after the initial message was dispatched. */

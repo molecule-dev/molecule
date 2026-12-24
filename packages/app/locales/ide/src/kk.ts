@@ -965,4 +965,8 @@ export const kk: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Көбірек көрсету',
   'ide.chat.collapseMessage': 'Азыраак көрсету',
   'ide.chat.newConversation': 'Жаңа әңгіме',
+  'ide.chat.autoCheckPaused': 'Автоматты тексеру кідіртілді',
+  'ide.chat.autoCheckCountdown': 'Код {{seconds}} секундтан кейін тексерілуде...',
+  'ide.chat.autoCheckRunning': 'Код тексерілуде (lint және typecheck)...',
+  'ide.chat.autoCheckNow': 'Қазір тексеріңіз',
 }

@@ -34,6 +34,7 @@ import {
   streamEventEffects,
 } from '@molecule/app-ide-panel-logic/panels'
 
+import { ChatAutoCheck } from './chat-auto-check.slice.js'
 import { ChatAutoFix } from './chat-auto-fix.slice.js'
 import { ChatContextUsage } from './chat-context-usage.slice.js'
 import { ChatInnerState } from './chat-inner-state.js'
@@ -95,6 +96,20 @@ export class ChatStream implements ChatStreamSlice {
    */
   readonly handleStreamEvent = (event: ChatStreamEventLike): void => {
     const applyingPushed = this.applyingPushedRef.current
+    // Deferred post-turn verification: arm the client countdown so the user
+    // can keep chatting without waiting for lint/typecheck.
+    if (
+      event.type === 'verification_pending' &&
+      !applyingPushed &&
+      this.state.props().canEdit !== false
+    ) {
+      this.state.slice(ChatAutoCheck).dispatchAutoCheck({
+        type: 'arm',
+        changedPaths: Array.isArray(event.changedPaths) ? (event.changedPaths as string[]) : [],
+        integrationMode: event.integrationMode === true,
+        conversationId: typeof event.conversationId === 'string' ? event.conversationId : undefined,
+      })
+    }
     const autoFix = this.state.slice(ChatAutoFix)
     // Capture verification errors to trigger countdown after stream ends —
     // SENDER-ONLY: a pushed frame from a teammate's turn must not arm this

@@ -969,4 +969,8 @@ export const sq: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Shfaq më shumë',
   'ide.chat.collapseMessage': 'Shfaq më pak',
   'ide.chat.newConversation': 'Bisedë e re',
+  'ide.chat.autoCheckPaused': 'Kontrolli automatik u ndërpre',
+  'ide.chat.autoCheckCountdown': 'Duke kontrolluar kodin në {{seconds}} s...',
+  'ide.chat.autoCheckRunning': 'Duke kontrolluar kodin (lint dhe typecheck)...',
+  'ide.chat.autoCheckNow': 'Kontrollo tani',
 }

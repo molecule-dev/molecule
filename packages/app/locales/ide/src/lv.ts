@@ -959,4 +959,8 @@ export const lv: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Rādīt vairāk',
   'ide.chat.collapseMessage': 'Rādīt mazāk',
   'ide.chat.newConversation': 'Jauna saruna',
+  'ide.chat.autoCheckPaused': 'Automātiskā pārbaude ir apturēta',
+  'ide.chat.autoCheckCountdown': 'Koda pārbaude pēc {{seconds}} s...',
+  'ide.chat.autoCheckRunning': 'Koda pārbaude (lint un typecheck)...',
+  'ide.chat.autoCheckNow': 'Pārbaudiet tūlīt',
 }

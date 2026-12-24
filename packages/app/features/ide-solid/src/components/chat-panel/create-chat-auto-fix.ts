@@ -109,9 +109,10 @@ export function createChatAutoFix(ctx: ChatInnerCtx): ChatAutoFixSlice {
     deferredPendingSuppressRef,
     deferredPendingUserInitiatedRef,
     sendMessageRef,
-    // Auto-pause countdown when user starts typing
+    // Auto-pause countdowns when user starts typing
     handleAutoFixPauseOnInput: () => {
       dispatchAutoFix({ type: 'pause' })
+      ctx.autoCheck.dispatchAutoCheck({ type: 'pause' })
     },
     effects: {
       // #effect chat:auto-fix:1 — clear the countdown interval on unmount.

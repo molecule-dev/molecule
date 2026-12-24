@@ -967,4 +967,8 @@ export const uz: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': "Ko'proq ko'rsatish",
   'ide.chat.collapseMessage': "Kamroq ko'rsatish",
   'ide.chat.newConversation': 'Yangi suhbat',
+  'ide.chat.autoCheckPaused': "Avtomatik tekshirish to'xtatildi",
+  'ide.chat.autoCheckCountdown': 'Kod {{seconds}} soniyadan keyin tekshirilmoqda...',
+  'ide.chat.autoCheckRunning': 'Kod tekshirilmoqda (lint va typecheck)...',
+  'ide.chat.autoCheckNow': 'Hozir tekshiring',
 }

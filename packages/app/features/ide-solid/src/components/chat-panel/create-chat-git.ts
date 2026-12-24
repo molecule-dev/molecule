@@ -51,6 +51,8 @@ export interface ChatGitSlice {
   setCommitCards: Setter<CommitCard[]>
   /** Bumps the git-status refresh tick. */
   refreshGitStatus: () => void
+  /** Fetches the project's uncommitted files immediately. */
+  fetchPendingFiles: () => Promise<void>
   /** Coalesces rapid file writes into one git-status fetch. */
   debouncedFetchPendingFiles: () => void
   /** Wraps the host's file revert and refreshes git status. */
@@ -325,6 +327,7 @@ export function createChatGit(ctx: ChatInnerCtx): ChatGitSlice {
     commitCards,
     setCommitCards,
     refreshGitStatus,
+    fetchPendingFiles,
     debouncedFetchPendingFiles,
     handleFileRevert,
     handleCommit,

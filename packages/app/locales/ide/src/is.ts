@@ -948,4 +948,8 @@ export const is: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Sýna meira',
   'ide.chat.collapseMessage': 'Sýna minna',
   'ide.chat.newConversation': 'Nýtt samtal',
+  'ide.chat.autoCheckPaused': 'Sjálfvirk athugun í biðstöðu',
+  'ide.chat.autoCheckCountdown': 'Athuga kóða eftir {{seconds}} sekúndur...',
+  'ide.chat.autoCheckRunning': 'Athuga kóða (lint og typecheck)...',
+  'ide.chat.autoCheckNow': 'Athugaðu núna',
 }

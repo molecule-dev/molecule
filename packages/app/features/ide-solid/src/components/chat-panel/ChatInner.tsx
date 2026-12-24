@@ -14,6 +14,7 @@
 import type { JSX } from 'solid-js'
 
 import { BackgroundTaskCommandsProvider } from '../../context/background-task-commands.js'
+import { ChatAutoCheckBanner } from './ChatAutoCheckBanner.jsx'
 import { ChatAutoFixBanner } from './ChatAutoFixBanner.jsx'
 import { ChatDragOverlay } from './ChatDragOverlay.jsx'
 import { ChatInputArea } from './ChatInputArea.jsx'
@@ -24,6 +25,7 @@ import { ChatShareModal } from './ChatShareModal.jsx'
 import type { ChatInnerCtx, ChatInnerProps } from './context.js'
 import { type ChatActivitySlice, createChatActivity } from './create-chat-activity.js'
 import { type ChatAttachmentsSlice, createChatAttachments } from './create-chat-attachments.js'
+import { type ChatAutoCheckSlice, createChatAutoCheck } from './create-chat-auto-check.js'
 import { type ChatAutoCommitSlice, createChatAutoCommit } from './create-chat-auto-commit.js'
 import { type ChatAutoFixSlice, createChatAutoFix } from './create-chat-auto-fix.js'
 import { type ChatAutoSendSlice, createChatAutoSend } from './create-chat-auto-send.js'
@@ -78,6 +80,8 @@ class ChatInnerCtxState implements ChatInnerCtx {
   declare contextUsage: ChatContextUsageSlice
   /** The verification auto-fix countdown. */
   declare autoFix: ChatAutoFixSlice
+  /** The deferred post-response auto-check countdown. */
+  declare autoCheck: ChatAutoCheckSlice
   /** The auto-commit reducer. */
   declare autoCommit: ChatAutoCommitSlice
   /** The chat session. */
@@ -166,6 +170,7 @@ function buildChatInnerCtx(props: ChatInnerProps): ChatInnerCtx {
   ctx.stream = createChatStream(ctx)
   ctx.contextUsage = createChatContextUsage(ctx)
   ctx.autoFix = createChatAutoFix(ctx)
+  ctx.autoCheck = createChatAutoCheck(ctx)
   ctx.autoCommit = createChatAutoCommit(ctx)
   ctx.chat = createChatChat(ctx)
   ctx.git = createChatGit(ctx)
@@ -236,6 +241,10 @@ function buildChatInnerCtx(props: ChatInnerProps): ChatInnerCtx {
   ctx.git.effects[3]()
   ctx.git.effects[4]()
   ctx.autoCommit.effects[2]()
+  ctx.autoCheck.effects[1]()
+  ctx.autoCheck.effects[2]()
+  ctx.autoCheck.effects[3]()
+  ctx.autoCheck.effects[4]()
   ctx.autoCommit.effects[3]()
   ctx.testsBar.effects[1]()
   ctx.scroll.effects[3]()
@@ -284,6 +293,7 @@ export function ChatInner(props: ChatInnerProps): JSX.Element {
       >
         <ChatDragOverlay ctx={ctx} />
         <ChatMessages ctx={ctx} />
+        <ChatAutoCheckBanner ctx={ctx} />
         <ChatAutoFixBanner ctx={ctx} />
         <ChatRetryBanner ctx={ctx} />
         <ChatInputArea ctx={ctx} />

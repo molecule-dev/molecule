@@ -956,4 +956,8 @@ export const km: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'បង្ហាញបន្ថែម',
   'ide.chat.collapseMessage': 'បង្ហាញតិចជាង',
   'ide.chat.newConversation': 'ការសន្ទនាថ្មី',
+  'ide.chat.autoCheckPaused': 'ការត្រួតពិនិត្យដោយស្វ័យប្រវត្តិត្រូវបានផ្អាក',
+  'ide.chat.autoCheckCountdown': 'កំពុងពិនិត្យលេខកូដក្នុងរយៈពេល {{seconds}} វិនាទី...',
+  'ide.chat.autoCheckRunning': 'កំពុងពិនិត្យមើលលេខកូដ (សរសៃ និង ការពិនិត្យវាយអក្សរ)...',
+  'ide.chat.autoCheckNow': 'ពិនិត្យមើលឥឡូវនេះ',
 }

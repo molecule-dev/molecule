@@ -126,11 +126,13 @@ export function createChatHeader(ctx: ChatPanelCtx): ChatHeaderSlice {
   const settingsSignal = computed(() => props.openSettingsSignal ?? internalSettingsSignal.value)
   const reportSignal = computed(() => props.openReportSignal ?? internalReportSignal.value)
   const shareSignal = computed(() => props.openShareSignal ?? internalShareSignal.value)
-  const chatEndpoint = computed(() =>
-    activeConversationId.value
+  const chatEndpoint = computed(() => {
+    const withConv = activeConversationId.value
       ? `${env.baseEndpoint.value}?conversationId=${activeConversationId.value}`
-      : env.baseEndpoint.value,
-  )
+      : env.baseEndpoint.value
+    if (!props.deferVerification) return withConv
+    return `${withConv}${withConv.includes('?') ? '&' : '?'}deferVerification=1`
+  })
 
   /** Fetches the project's conversations (non-critical: display only). */
   async function fetchConversations(): Promise<void> {

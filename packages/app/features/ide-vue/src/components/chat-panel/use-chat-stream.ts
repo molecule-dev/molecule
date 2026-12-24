@@ -59,6 +59,16 @@ export function createChatStream(ctx: ChatCtx): ChatStreamSlice {
    */
   const handleStreamEvent = (event: ChatStreamEventLike): void => {
     const applyingPushed = applyingPushedRef.current
+    // Deferred post-turn verification: arm the client countdown so the user
+    // can keep chatting without waiting for lint/typecheck.
+    if (event.type === 'verification_pending' && !applyingPushed && ctx.props.canEdit !== false) {
+      ctx.autoCheck?.dispatchAutoCheck({
+        type: 'arm',
+        changedPaths: Array.isArray(event.changedPaths) ? (event.changedPaths as string[]) : [],
+        integrationMode: event.integrationMode === true,
+        conversationId: typeof event.conversationId === 'string' ? event.conversationId : undefined,
+      })
+    }
     // Capture verification errors to trigger countdown after stream ends —
     // SENDER-ONLY: a pushed frame from a teammate's turn must not arm this
     // client's auto-fix. Also drop any deferred preview error — verification's

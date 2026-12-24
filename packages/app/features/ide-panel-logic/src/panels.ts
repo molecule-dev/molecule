@@ -10,6 +10,7 @@
  */
 
 export * from './chatTimelineOrdering.js'
+export * from './components/chat-autocheck-utilities.js'
 export * from './components/chat-card-event-utilities.js'
 export * from './components/chat-commands.js'
 export * from './components/chat-commit-utilities.js'

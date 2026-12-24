@@ -951,4 +951,8 @@ export const da: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Vis mere',
   'ide.chat.collapseMessage': 'Vis mindre',
   'ide.chat.newConversation': 'Ny samtale',
+  'ide.chat.autoCheckPaused': 'Automatisk kontrol sat på pause',
+  'ide.chat.autoCheckCountdown': 'Tjekker kode om {{seconds}} s...',
+  'ide.chat.autoCheckRunning': 'Tjekker kode (lint og typecheck)...',
+  'ide.chat.autoCheckNow': 'Tjek nu',
 }

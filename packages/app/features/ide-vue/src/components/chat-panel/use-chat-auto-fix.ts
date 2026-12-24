@@ -126,9 +126,10 @@ export function createChatAutoFix(ctx: ChatCtx): ChatAutoFixSlice {
     deferredPendingUserInitiatedRef,
     sendMessageRef,
     autoFixPaused,
-    // Auto-pause countdown when the user starts typing.
+    // Auto-pause countdowns when the user starts typing.
     handleAutoFixPauseOnInput: () => {
       dispatchAutoFix({ type: 'pause' })
+      ctx.autoCheck?.dispatchAutoCheck({ type: 'pause' })
     },
     effects: {
       1: () => {

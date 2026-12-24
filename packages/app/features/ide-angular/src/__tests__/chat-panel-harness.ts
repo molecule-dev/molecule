@@ -144,6 +144,7 @@ const ChatPanelHost = Component({
   template: `<div mol-chat-panel
     [projectId]="p['projectId']"
     [endpoint]="p['endpoint']"
+    [deferVerification]="p['deferVerification']"
     [conversationId]="p['conversationId']"
     [renderConversationHeader]="p['renderConversationHeader']"
     [hideConversationMenu]="p['hideConversationMenu']"

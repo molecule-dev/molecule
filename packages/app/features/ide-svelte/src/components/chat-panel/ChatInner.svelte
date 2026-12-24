@@ -48,6 +48,7 @@
   import { createChatTips } from './chat-tips.svelte.js'
   import { createChatUndo } from './chat-undo.svelte.js'
   import { createChatVoice } from './chat-voice.svelte.js'
+  import ChatAutoCheckBanner from './ChatAutoCheckBanner.svelte'
   import ChatAutoFixBanner from './ChatAutoFixBanner.svelte'
   import ChatDragOverlay from './ChatDragOverlay.svelte'
   import ChatInputArea from './ChatInputArea.svelte'
@@ -175,6 +176,10 @@
   ctx.git.effects[2]()
   ctx.git.effects[3]()
   ctx.git.effects[4]()
+  ctx.autoFix.effects[3]()
+  ctx.autoFix.effects[4]()
+  ctx.autoFix.effects[5]()
+  ctx.autoFix.effects[6]()
   ctx.autoCommit.effects[2]()
   ctx.autoCommit.effects[3]()
 
@@ -254,6 +259,7 @@
 >
   <ChatDragOverlay {ctx} />
   <ChatMessages {ctx} />
+  <ChatAutoCheckBanner {ctx} />
   <ChatAutoFixBanner {ctx} />
   <ChatRetryBanner {ctx} />
   <ChatInputArea {ctx} />

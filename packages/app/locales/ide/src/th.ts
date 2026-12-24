@@ -945,4 +945,8 @@ export const th: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'แสดงเพิ่มเติม',
   'ide.chat.collapseMessage': 'แสดงน้อยลง',
   'ide.chat.newConversation': 'บทสนทนาใหม่',
+  'ide.chat.autoCheckPaused': 'การตรวจสอบอัตโนมัติหยุดชั่วคราว',
+  'ide.chat.autoCheckCountdown': 'กำลังตรวจสอบโค้ดใน {{seconds}} วินาที...',
+  'ide.chat.autoCheckRunning': 'ตรวจสอบโค้ด (lint และ typecheck)...',
+  'ide.chat.autoCheckNow': 'ตรวจสอบเลยตอนนี้',
 }

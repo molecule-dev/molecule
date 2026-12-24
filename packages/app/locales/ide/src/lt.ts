@@ -969,4 +969,8 @@ export const lt: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Rodyti daugiau',
   'ide.chat.collapseMessage': 'Rodyti mažiau',
   'ide.chat.newConversation': 'Naujas pokalbis',
+  'ide.chat.autoCheckPaused': 'Automatinis patikrinimas pristabdytas',
+  'ide.chat.autoCheckCountdown': 'Kodas tikrinamas po {{seconds}} s...',
+  'ide.chat.autoCheckRunning': 'Tikrinamas kodas (lint ir typecheck)...',
+  'ide.chat.autoCheckNow': 'Patikrinkite dabar',
 }

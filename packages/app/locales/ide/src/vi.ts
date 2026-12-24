@@ -966,4 +966,8 @@ export const vi: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Hiển thị thêm',
   'ide.chat.collapseMessage': 'Hiển thị ít hơn',
   'ide.chat.newConversation': 'Cuộc trò chuyện mới',
+  'ide.chat.autoCheckPaused': 'Kiểm tra tự động tạm dừng',
+  'ide.chat.autoCheckCountdown': 'Đang kiểm tra mã trong {{seconds}} giây...',
+  'ide.chat.autoCheckRunning': 'Kiểm tra mã (lint và typecheck)...',
+  'ide.chat.autoCheckNow': 'Kiểm tra ngay',
 }

@@ -963,4 +963,8 @@ export const eu: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Erakutsi gehiago',
   'ide.chat.collapseMessage': 'Erakutsi gutxiago',
   'ide.chat.newConversation': 'Elkarrizketa berria',
+  'ide.chat.autoCheckPaused': 'Auto-egiaztapena pausatuta',
+  'ide.chat.autoCheckCountdown': 'Kodea egiaztatzen {{seconds}} s barru...',
+  'ide.chat.autoCheckRunning': 'Kodea egiaztatzen (lint eta typecheck)...',
+  'ide.chat.autoCheckNow': 'Begiratu orain',
 }

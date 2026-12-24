@@ -962,4 +962,8 @@ export const te: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'మరిన్ని చూపించు',
   'ide.chat.collapseMessage': 'తక్కువ చూపించు',
   'ide.chat.newConversation': 'కొత్త సంభాషణ',
+  'ide.chat.autoCheckPaused': 'ఆటో-చెక్ పాజ్ చేయబడింది',
+  'ide.chat.autoCheckCountdown': '{{seconds}} కోడ్‌ను తనిఖీ చేస్తోంది...',
+  'ide.chat.autoCheckRunning': 'కోడ్‌ను తనిఖీ చేయడం (లింట్ మరియు టైప్‌చెక్)...',
+  'ide.chat.autoCheckNow': 'ఇప్పుడే తనిఖీ చేయండి',
 }

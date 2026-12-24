@@ -961,4 +961,8 @@ export const ms: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'Tunjukkan lebih banyak',
   'ide.chat.collapseMessage': 'Tunjukkan kurang',
   'ide.chat.newConversation': 'Perbualan baharu',
+  'ide.chat.autoCheckPaused': 'Semakan automatik dijeda',
+  'ide.chat.autoCheckCountdown': 'Memeriksa kod dalam {{seconds}} saat...',
+  'ide.chat.autoCheckRunning': 'Memeriksa kod (lint dan typecheck)...',
+  'ide.chat.autoCheckNow': 'Semak sekarang',
 }

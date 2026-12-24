@@ -980,4 +980,8 @@ export const ta: Partial<IdeTranslations> = {
   'ide.chat.expandMessage': 'மேலும் காட்டு',
   'ide.chat.collapseMessage': 'குறைவாகக் காட்டு',
   'ide.chat.newConversation': 'புதிய உரையாடல்',
+  'ide.chat.autoCheckPaused': 'தானியங்கு சரிபார்ப்பு இடைநிறுத்தப்பட்டது',
+  'ide.chat.autoCheckCountdown': 'குறியீட்டை {{seconds}} சரிபார்க்கிறது...',
+  'ide.chat.autoCheckRunning': 'குறியீட்டைச் சரிபார்த்தல் (லிண்ட் மற்றும் டைப்செக்)...',
+  'ide.chat.autoCheckNow': 'இப்போது சரிபார்க்கவும்',
 }
