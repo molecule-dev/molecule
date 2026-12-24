@@ -1,5 +1,13 @@
 # @molecule/app-ide-vue
 
+## 1.6.5
+
+### Patch Changes
+
+- Right-align bottom action buttons on chat notice cards across all IDE framework packages.
+- Updated dependencies
+  - @molecule/app-ide-panel-logic@1.11.0
+
 ## 1.6.4
 
 ### Patch Changes

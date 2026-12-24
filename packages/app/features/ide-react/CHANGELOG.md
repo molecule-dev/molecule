@@ -1,5 +1,17 @@
 # @molecule/app-ide-react
 
+## 4.10.0
+
+### Minor Changes
+
+- Allow registered custom chat event cards to supply an optional inline `customNode` element rendered directly in the chat timeline.
+
+### Patch Changes
+
+- Right-align bottom action buttons on chat notice cards across all IDE framework packages.
+- Updated dependencies
+  - @molecule/app-ide-panel-logic@1.11.0
+
 ## 4.9.4
 
 ### Patch Changes

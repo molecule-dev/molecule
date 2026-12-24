@@ -135,7 +135,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/agent-runtime/claude-code",
     "version": "1.1.6",
-    "sha256": "5e6fa9c24c7b7d181b8c8c4826d0fde702679b43698887abb2422d7e137f0827",
+    "sha256": "9b7f81989155730bbf74f25f133d4f3a88e173bfbca1c154b5939809301e41b6",
     "dependencies": [
       "@molecule/api-agent-run",
       "@molecule/api-ai-tools",
@@ -147,7 +147,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/agent-runtime/pi",
     "version": "1.0.16",
-    "sha256": "dcafd8d3cdd7146b613967ac92e053500c455d0f2022610258bf5237883fa8f5",
+    "sha256": "8ea2738885bf14e5111ed18f58c1e242712317e2f6d2f34ef584a76793a2338b",
     "dependencies": [
       "@molecule/api-agent-run",
       "@molecule/api-ai-tools",
@@ -4147,8 +4147,8 @@
   "@molecule/api-ai-tools": {
     "group": "core",
     "source": "packages/api/core/ai-tools",
-    "version": "2.2.4",
-    "sha256": "27deee139c0783c93e26bc7f46d57441e7b41b9c82e4650bae326fa68060cc5b",
+    "version": "2.2.5",
+    "sha256": "10a309bc51a21d2d99b998d301bf66ca359b9911b40eb6a8f2c28511dc862260",
     "dependencies": ["@molecule/api-ai"],
     "status": "verified"
   },

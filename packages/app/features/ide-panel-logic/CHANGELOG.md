@@ -1,5 +1,11 @@
 # @molecule/app-ide-panel-logic
 
+## 1.11.0
+
+### Minor Changes
+
+- Allow registered custom chat event cards to supply an optional inline `customNode` element rendered directly in the chat timeline.
+
 ## 1.10.2
 
 ### Patch Changes

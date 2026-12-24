@@ -1,5 +1,13 @@
 # @molecule/app-ide-svelte
 
+## 2.5.5
+
+### Patch Changes
+
+- Right-align bottom action buttons on chat notice cards across all IDE framework packages.
+- Updated dependencies
+  - @molecule/app-ide-panel-logic@1.11.0
+
 ## 2.5.4
 
 ### Patch Changes

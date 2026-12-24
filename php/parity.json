@@ -161,7 +161,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-runtime/claude-code",
       "version": "1.1.6",
-      "digest": "392e794b0c847694a18b4733df529724a01023c82d88b27ef34946eb7a862c1c",
+      "digest": "cf5a597773c55ca8825d6652384c603cce7d5cdfddbc82f6ee1cdfa9c1720925",
       "dependencies": [
         "@molecule/api-agent-run",
         "@molecule/api-ai-tools",
@@ -184,7 +184,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-runtime/pi",
       "version": "1.0.16",
-      "digest": "64845f4aaebb2da6f100b68dd7ec79f3bed3854f1b1a1eb460574e621f41bec5",
+      "digest": "17f5eb4c54fb2b923393d024dfb4298258631a4a66ef174046651c2584beec79",
       "dependencies": [
         "@molecule/api-agent-run",
         "@molecule/api-ai-tools",
@@ -1846,8 +1846,8 @@
     "@molecule/api-ai-tools": {
       "group": "core",
       "source": "packages/api/core/ai-tools",
-      "version": "2.2.4",
-      "digest": "5880572038021c8b1931722292fc7d557e50cbc4a7f70c17f38c1dd656d6c25e",
+      "version": "2.2.5",
+      "digest": "fea49fb697a4b3197c87c28d5e558a9e8a2969b8dff15b49e3b4d351b1df6f57",
       "dependencies": [
         "@molecule/api-ai"
       ],

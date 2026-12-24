@@ -1518,7 +1518,7 @@
     "@molecule/api-ai-tools": {
       "group": "core",
       "source": "packages/api/core/ai-tools",
-      "version": "2.2.4",
+      "version": "2.2.5",
       "dependencies": ["@molecule/api-ai"],
       "status": "verified",
       "evidence": [
