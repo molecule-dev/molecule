@@ -429,6 +429,79 @@ export async function taskStopCommand(backend: ExecutionBackend, taskId: string)
  */
 const TASK_END_LOOK_MS = 3_000
 
+/** How often a wait checks sandbox root disk space for low-disk warning / auto-halt. */
+const TASK_DISK_LOOK_MS = 20_000
+
+/** Warn the executor in `wait_for_task` when root disk usage reaches this percent. */
+const TASK_DISK_WARN_PERCENT = 85
+
+/** Warn the executor in `wait_for_task` when root disk free space drops to or below this MB. */
+const TASK_DISK_WARN_FREE_MB = 2048
+
+/** Automatically halt a running background task when root disk usage reaches this percent. */
+const TASK_DISK_HALT_PERCENT = 92
+
+/** Automatically halt a running background task when root disk free space drops to or below this MB. */
+const TASK_DISK_HALT_FREE_MB = 512
+
+/** Root filesystem headroom reported by `df -Pk /`. */
+interface TaskRootDiskFacts {
+  totalMB: number
+  usedMB: number
+  freeMB: number
+  usedPercent: number
+}
+
+/**
+ * Best-effort probe of sandbox root disk headroom (`df -Pk /`). Returns `null` when unavailable.
+ */
+async function readTaskRootDisk(backend: ExecutionBackend): Promise<TaskRootDiskFacts | null> {
+  try {
+    const r = await backend.run(`df -Pk / 2>/dev/null | awk 'NR==2{print $2, $3, $4}'`, {
+      timeout: 5_000,
+    })
+    const parts = String(r?.stdout ?? '')
+      .trim()
+      .split(/\s+/)
+    if (parts.length < 3 || !parts.slice(0, 3).every((p) => /^\d+$/.test(p))) return null
+    const totalKb = Number(parts[0])
+    const usedKb = Number(parts[1])
+    const freeKb = Number(parts[2])
+    if (!Number.isFinite(totalKb) || totalKb <= 0) return null
+    const effectiveTotalKb = usedKb + freeKb
+    const usedPercent =
+      effectiveTotalKb > 0
+        ? Math.min(100, Math.max(0, Math.round((usedKb / effectiveTotalKb) * 100)))
+        : 100
+    return {
+      totalMB: Math.round(totalKb / 1024),
+      usedMB: Math.round(usedKb / 1024),
+      freeMB: Math.round(freeKb / 1024),
+      usedPercent,
+    }
+  } catch (_error) {
+    return null
+  }
+}
+
+/** Whether a root disk reading crossed the auto-halt threshold before hitting ENOSPC. */
+function isTaskDiskCritical(disk: TaskRootDiskFacts): boolean {
+  return disk.usedPercent >= TASK_DISK_HALT_PERCENT || disk.freeMB <= TASK_DISK_HALT_FREE_MB
+}
+
+/** Format a low-disk warning suffix for a running task, or empty string when headroom is healthy. */
+function taskDiskWarningSuffix(disk: TaskRootDiskFacts | null): string {
+  if (!disk) return ''
+  if (disk.usedPercent >= TASK_DISK_WARN_PERCENT || disk.freeMB <= TASK_DISK_WARN_FREE_MB) {
+    return (
+      ` Warning: sandbox root disk is ${disk.usedPercent}% full ` +
+      `(${disk.freeMB} MB free of ${disk.totalMB} MB). This task will be stopped automatically ` +
+      `if disk usage reaches ${TASK_DISK_HALT_PERCENT}%.`
+    )
+  }
+  return ''
+}
+
 /** A normal task poll; shorter state probes cannot establish log growth during their wait. */
 const TASK_POLL_MS = 2_000
 
@@ -4246,7 +4319,50 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
       let midRunNote: string | null = null
       let lastCauseLookAt = startedAt - repeatingCauseLookMs()
       let lastEndLookAt = startedAt - TASK_END_LOOK_MS
+      let lastDiskLookAt = startedAt - TASK_DISK_LOOK_MS
+      let latestDisk: TaskRootDiskFacts | null = null
       let endedWithoutCode = false
+      const haltForLowDisk = async (
+        disk: TaskRootDiskFacts,
+      ): Promise<{
+        taskId: string
+        status: 'stopped'
+        haltedReason: 'low_disk'
+        waitedMs: number
+        disk: TaskRootDiskFacts
+        outputSoFar?: string
+        note: string
+      }> => {
+        const stopCmd = await taskStopCommand(backend, taskId)
+        await backend.run(stopCmd, { timeout: 10_000 }).catch((_error: unknown) => {
+          // Best-effort process stop; still return the low-disk halt verdict to the caller.
+          return undefined
+        })
+        const own = outputFileByTask.get(taskId)
+        let haltedSoFar = ''
+        try {
+          const r = await backend.run(runningOutputSliceCommand(log, own), { timeout: 5_000 })
+          haltedSoFar = r.stdout ?? ''
+        } catch (_error) {
+          // Best-effort tail capture on auto-halt.
+        }
+        const haltMs = Date.now() - startedAt
+        waitedByTask.set(taskId, waitedBefore + haltMs)
+        return {
+          taskId,
+          status: 'stopped',
+          haltedReason: 'low_disk',
+          waitedMs: haltMs,
+          disk,
+          ...(haltedSoFar.trim() ? { outputSoFar: sanitizeOutput(haltedSoFar) } : {}),
+          note:
+            `Stopped background task ${taskId} automatically because the sandbox root disk reached ` +
+            `${disk.usedPercent}% full (${disk.freeMB} MB free of ${disk.totalMB} MB) before hitting ENOSPC. ` +
+            `Do not restart the same full write or import inside this dev sandbox. Free space or trim the dataset ` +
+            `(for example, sample in dev or run full bulk imports against a deployed database with sufficient storage). ` +
+            `Log path: ${readLog}.`,
+        }
+      }
       let exitCode = await readExit()
       while (exitCode === null && Date.now() - startedAt < budgetMs) {
         await new Promise((r) =>
@@ -4267,6 +4383,18 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
             exitCode = state.exitCode
             endedWithoutCode = state.exitCode === null
             break
+          }
+        }
+        if (Date.now() - lastDiskLookAt >= TASK_DISK_LOOK_MS) {
+          lastDiskLookAt = Date.now()
+          const probedDisk = await readTaskRootDisk(backend)
+          if (probedDisk) {
+            latestDisk = probedDisk
+            if (isTaskDiskCritical(probedDisk)) {
+              exitCode = await readExit()
+              if (exitCode !== null) break
+              return await haltForLowDisk(probedDisk)
+            }
           }
         }
         if (Date.now() - lastCauseLookAt < repeatingCauseLookMs()) continue
@@ -4456,6 +4584,19 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
       // result is read below from its own output. Only a task still alive (or a sandbox that
       // could not answer) reaches the running/stuck answers.
       if (exitCode === null && !endedWithoutCode) {
+        if (!latestDisk) {
+          latestDisk = await readTaskRootDisk(backend)
+        }
+        if (latestDisk && isTaskDiskCritical(latestDisk)) {
+          exitCode = await readExit()
+          if (exitCode === null) {
+            return await haltForLowDisk(latestDisk)
+          }
+        }
+      }
+      if (exitCode === null && !endedWithoutCode) {
+        const diskField = latestDisk ? { disk: latestDisk } : {}
+        const diskWarning = taskDiskWarningSuffix(latestDisk)
         const grownTo = await logBytes()
         const lastSize = logBytesByTask.get(taskId)
         if (grownTo !== null) logBytesByTask.set(taskId, grownTo)
@@ -4526,8 +4667,9 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
             taskId,
             status: 'running',
             waitedMs,
+            ...diskField,
             ...sliceField,
-            note: `${progress}${longRunningNote}${midRun}`,
+            note: `${progress}${longRunningNote}${diskWarning}${midRun}`,
           }
         }
 
@@ -4537,12 +4679,13 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
             taskId,
             status: 'running',
             waitedMs,
+            ...diskField,
             ...sliceField,
             note:
               `${progress}` +
-              ` Call wait_for_task again to keep waiting — it returns the moment the ` +
+              ` Call wait_for_task again to keep waiting. It returns the moment the ` +
               `command ends and reports the failures as they appear.` +
-              `${midRun}`,
+              `${diskWarning}${midRun}`,
           }
         }
 
@@ -4550,6 +4693,7 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
           taskId,
           status: 'running',
           waitedMs,
+          ...diskField,
           ...sliceField,
           // No "Still running after Ns" lead here either: the clauses already say
           // how long it has been running, and the lead said it a second time in
@@ -4582,7 +4726,7 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
               (started !== undefined && suiteCommandTarget(started.command) !== 'local'
                 ? `Meanwhile fix what it has already named: this run tests the deployed build, so editing app/src or api/src now does not change what it tests — fix the causes it has already named while it walks, run nothing against the app until it ends, then deploy once.`
                 : `Meanwhile do work that leaves the code under test alone (read the failures so far, plan the fixes): editing app/src or api/src now changes the code the run is testing, and its result no longer counts.`)) +
-            `${midRun}`,
+            `${diskWarning}${midRun}`,
         }
       }
       let output: string

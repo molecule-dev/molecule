@@ -4073,6 +4073,72 @@ cd /workspace/.mol-scratch/realworld-e2e && npx playwright test --config playwri
     expect(r.note).toContain('wait_for_task again')
   })
 
+  it('reports root disk headroom and warns when disk crosses 85% while running', async () => {
+    const backend = backendWith({})
+    backend.run = vi.fn(async (cmd: string) => {
+      if (cmd.includes('df -Pk /')) {
+        // 20 GB total, 17.4 GB used, 2.6 GB free -> 87% used
+        return {
+          stdout: `${20 * 1024 * 1024} ${Math.round(17.4 * 1024 * 1024)} ${Math.round(2.6 * 1024 * 1024)}\n`,
+          stderr: '',
+          exitCode: 0,
+        }
+      }
+      if (cmd.includes('MOL_TASK_STATE')) {
+        return { stdout: 'MOL_TASK_STATE alive\nMOL_TASK_EXIT unknown\n', stderr: '', exitCode: 0 }
+      }
+      return { stdout: '', stderr: '', exitCode: 0 }
+    })
+    const wait = buildTools(backend).find((t) => t.name === 'wait_for_task')!
+    const r = (await wait.execute({ taskId: id, timeout: 25 })) as {
+      status?: string
+      disk?: { totalMB: number; usedMB: number; freeMB: number; usedPercent: number }
+      note?: string
+    }
+    expect(r.status).toBe('running')
+    expect(r.disk).toEqual({ totalMB: 20480, usedMB: 17818, freeMB: 2662, usedPercent: 87 })
+    expect(r.note).toContain('87% full')
+    expect(r.note).toContain('stopped automatically if disk usage reaches 92%')
+  })
+
+  it('halts a running background task automatically when root disk crosses 92%', async () => {
+    const backend = backendWith({})
+    const ran: string[] = []
+    backend.run = vi.fn(async (cmd: string) => {
+      ran.push(cmd)
+      if (cmd.includes('df -Pk /')) {
+        // 20 GB total, 18.8 GB used, 1.2 GB free -> 94% used
+        return {
+          stdout: `${20 * 1024 * 1024} ${Math.round(18.8 * 1024 * 1024)} ${Math.round(1.2 * 1024 * 1024)}\n`,
+          stderr: '',
+          exitCode: 0,
+        }
+      }
+      if (cmd.includes('MOL_STOP_SCRIPT')) {
+        return { stdout: 'MOL_STOP_SCRIPT\n', stderr: '', exitCode: 0 }
+      }
+      if (cmd.includes('MOL_TASK_STATE')) {
+        return { stdout: 'MOL_TASK_STATE alive\nMOL_TASK_EXIT unknown\n', stderr: '', exitCode: 0 }
+      }
+      return { stdout: 'migrated 80000 rows\n', stderr: '', exitCode: 0 }
+    })
+    const wait = buildTools(backend).find((t) => t.name === 'wait_for_task')!
+    const r = (await wait.execute({ taskId: id, timeout: 25 })) as {
+      status?: string
+      haltedReason?: string
+      disk?: { usedPercent: number; freeMB: number }
+      outputSoFar?: string
+      note?: string
+    }
+    expect(r.status).toBe('stopped')
+    expect(r.haltedReason).toBe('low_disk')
+    expect(r.disk?.usedPercent).toBe(94)
+    expect(r.outputSoFar).toContain('migrated 80000 rows')
+    expect(r.note).toContain('Stopped background task')
+    expect(r.note).toContain('94% full')
+    expect(ran.some((c) => c === `sh /tmp/${id}.stop`)).toBe(true)
+  })
+
   it('refuses an id it did not mint — the id names files under /tmp', async () => {
     const wait = buildTools(backendWith({})).find((t) => t.name === 'wait_for_task')!
     const r = (await wait.execute({ taskId: '../etc/passwd' })) as { error: string }
