@@ -210,10 +210,10 @@
           "prompt": 100,
           "effectiveRegion": "us",
           "rates": {
-            "inputPricePerMTok": 0.2,
-            "outputPricePerMTok": 0.6,
-            "cacheReadPricePerMTok": 0.006,
-            "cacheWritePricePerMTok": 0.2
+            "inputPricePerMTok": 0.098,
+            "outputPricePerMTok": 0.294,
+            "cacheReadPricePerMTok": 0.00294,
+            "cacheWritePricePerMTok": 0.098
           },
           "multiplier": 1
         },
@@ -222,10 +222,10 @@
           "prompt": 101,
           "effectiveRegion": "us",
           "rates": {
-            "inputPricePerMTok": 0.2,
-            "outputPricePerMTok": 0.6,
-            "cacheReadPricePerMTok": 0.006,
-            "cacheWritePricePerMTok": 0.2
+            "inputPricePerMTok": 0.098,
+            "outputPricePerMTok": 0.294,
+            "cacheReadPricePerMTok": 0.00294,
+            "cacheWritePricePerMTok": 0.098
           },
           "multiplier": 1
         },
@@ -235,10 +235,10 @@
           "prompt": 101,
           "effectiveRegion": "us",
           "rates": {
-            "inputPricePerMTok": 0.2,
-            "outputPricePerMTok": 0.6,
-            "cacheReadPricePerMTok": 0.006,
-            "cacheWritePricePerMTok": 0.2
+            "inputPricePerMTok": 0.098,
+            "outputPricePerMTok": 0.294,
+            "cacheReadPricePerMTok": 0.00294,
+            "cacheWritePricePerMTok": 0.098
           },
           "multiplier": 1
         },
@@ -248,10 +248,10 @@
           "prompt": 1000,
           "effectiveRegion": "us",
           "rates": {
-            "inputPricePerMTok": 0.2,
-            "outputPricePerMTok": 0.6,
-            "cacheReadPricePerMTok": 0.006,
-            "cacheWritePricePerMTok": 0.2
+            "inputPricePerMTok": 0.098,
+            "outputPricePerMTok": 0.294,
+            "cacheReadPricePerMTok": 0.00294,
+            "cacheWritePricePerMTok": 0.098
           },
           "multiplier": 1
         },
@@ -261,10 +261,10 @@
           "prompt": 1000,
           "effectiveRegion": "us",
           "rates": {
-            "inputPricePerMTok": 0.2,
-            "outputPricePerMTok": 0.6,
-            "cacheReadPricePerMTok": 0.006,
-            "cacheWritePricePerMTok": 0.2
+            "inputPricePerMTok": 0.098,
+            "outputPricePerMTok": 0.294,
+            "cacheReadPricePerMTok": 0.00294,
+            "cacheWritePricePerMTok": 0.098
           },
           "multiplier": 1
         }
@@ -279,10 +279,10 @@
           "prompt": 100,
           "effectiveRegion": "us",
           "rates": {
-            "inputPricePerMTok": 0.44,
-            "outputPricePerMTok": 1.32,
-            "cacheReadPricePerMTok": 0.014,
-            "cacheWritePricePerMTok": 0.44
+            "inputPricePerMTok": 0.2156,
+            "outputPricePerMTok": 0.6468,
+            "cacheReadPricePerMTok": 0.00686,
+            "cacheWritePricePerMTok": 0.2156
           },
           "multiplier": 1
         },
@@ -291,10 +291,10 @@
           "prompt": 101,
           "effectiveRegion": "us",
           "rates": {
-            "inputPricePerMTok": 0.44,
-            "outputPricePerMTok": 1.32,
-            "cacheReadPricePerMTok": 0.014,
-            "cacheWritePricePerMTok": 0.44
+            "inputPricePerMTok": 0.2156,
+            "outputPricePerMTok": 0.6468,
+            "cacheReadPricePerMTok": 0.00686,
+            "cacheWritePricePerMTok": 0.2156
           },
           "multiplier": 1
         },
@@ -304,10 +304,10 @@
           "prompt": 101,
           "effectiveRegion": "us",
           "rates": {
-            "inputPricePerMTok": 0.44,
-            "outputPricePerMTok": 1.32,
-            "cacheReadPricePerMTok": 0.014,
-            "cacheWritePricePerMTok": 0.44
+            "inputPricePerMTok": 0.2156,
+            "outputPricePerMTok": 0.6468,
+            "cacheReadPricePerMTok": 0.00686,
+            "cacheWritePricePerMTok": 0.2156
           },
           "multiplier": 1
         },
@@ -317,10 +317,10 @@
           "prompt": 1000,
           "effectiveRegion": "us",
           "rates": {
-            "inputPricePerMTok": 0.44,
-            "outputPricePerMTok": 1.32,
-            "cacheReadPricePerMTok": 0.014,
-            "cacheWritePricePerMTok": 0.44
+            "inputPricePerMTok": 0.2156,
+            "outputPricePerMTok": 0.6468,
+            "cacheReadPricePerMTok": 0.00686,
+            "cacheWritePricePerMTok": 0.2156
           },
           "multiplier": 1
         },
@@ -330,10 +330,10 @@
           "prompt": 1000,
           "effectiveRegion": "us",
           "rates": {
-            "inputPricePerMTok": 0.44,
-            "outputPricePerMTok": 1.32,
-            "cacheReadPricePerMTok": 0.014,
-            "cacheWritePricePerMTok": 0.44
+            "inputPricePerMTok": 0.2156,
+            "outputPricePerMTok": 0.6468,
+            "cacheReadPricePerMTok": 0.00686,
+            "cacheWritePricePerMTok": 0.2156
           },
           "multiplier": 1
         }
@@ -1176,10 +1176,10 @@
           "prompt": 100,
           "effectiveRegion": "us",
           "rates": {
-            "inputPricePerMTok": 0.75,
-            "outputPricePerMTok": 2.4,
-            "cacheReadPricePerMTok": 0.14,
-            "cacheWritePricePerMTok": 0.75
+            "inputPricePerMTok": 0.5625,
+            "outputPricePerMTok": 1.8,
+            "cacheReadPricePerMTok": 0.105,
+            "cacheWritePricePerMTok": 0.5625
           },
           "multiplier": 1
         },
@@ -1188,10 +1188,10 @@
           "prompt": 101,
           "effectiveRegion": "us",
           "rates": {
-            "inputPricePerMTok": 0.75,
-            "outputPricePerMTok": 2.4,
-            "cacheReadPricePerMTok": 0.14,
-            "cacheWritePricePerMTok": 0.75
+            "inputPricePerMTok": 0.5625,
+            "outputPricePerMTok": 1.8,
+            "cacheReadPricePerMTok": 0.105,
+            "cacheWritePricePerMTok": 0.5625
           },
           "multiplier": 1
         },
@@ -1201,10 +1201,10 @@
           "prompt": 101,
           "effectiveRegion": "us",
           "rates": {
-            "inputPricePerMTok": 0.75,
-            "outputPricePerMTok": 2.4,
-            "cacheReadPricePerMTok": 0.14,
-            "cacheWritePricePerMTok": 0.75
+            "inputPricePerMTok": 0.5625,
+            "outputPricePerMTok": 1.8,
+            "cacheReadPricePerMTok": 0.105,
+            "cacheWritePricePerMTok": 0.5625
           },
           "multiplier": 1
         },
@@ -1214,10 +1214,10 @@
           "prompt": 1000,
           "effectiveRegion": "us",
           "rates": {
-            "inputPricePerMTok": 0.75,
-            "outputPricePerMTok": 2.4,
-            "cacheReadPricePerMTok": 0.14,
-            "cacheWritePricePerMTok": 0.75
+            "inputPricePerMTok": 0.5625,
+            "outputPricePerMTok": 1.8,
+            "cacheReadPricePerMTok": 0.105,
+            "cacheWritePricePerMTok": 0.5625
           },
           "multiplier": 1
         },
@@ -1227,10 +1227,10 @@
           "prompt": 1000,
           "effectiveRegion": "us",
           "rates": {
-            "inputPricePerMTok": 0.75,
-            "outputPricePerMTok": 2.4,
-            "cacheReadPricePerMTok": 0.14,
-            "cacheWritePricePerMTok": 0.75
+            "inputPricePerMTok": 0.5625,
+            "outputPricePerMTok": 1.8,
+            "cacheReadPricePerMTok": 0.105,
+            "cacheWritePricePerMTok": 0.5625
           },
           "multiplier": 1
         }

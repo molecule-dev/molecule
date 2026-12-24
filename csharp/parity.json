@@ -9077,7 +9077,7 @@
       "group": "resources",
       "source": "packages/api/resources/ai-models",
       "version": "1.33.1",
-      "sourceSha256": "55d1f773522312528345c4f2edcc066bfaf2e2277b5aa7dd925ab025ff087db1",
+      "sourceSha256": "6967dbd350f2b0f13244cde176157bc3d094f05ef19cd12dfbc9e67370319add",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-resource"],
       "status": "verified",
       "evidence": [

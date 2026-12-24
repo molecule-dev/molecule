@@ -1815,10 +1815,11 @@ describe('default processing region', () => {
         'deepseek-flash',
         ['us', 'cn'],
         {
-          inputPricePerMTok: 0.2,
-          outputPricePerMTok: 0.6,
-          cacheReadPricePerMTok: 0.006,
-          cacheWritePricePerMTok: 0.2,
+          // DeepInfra's card since 2026-12-24 (was 0.2 / 0.6 / 0.006).
+          inputPricePerMTok: 0.098,
+          outputPricePerMTok: 0.294,
+          cacheReadPricePerMTok: 0.00294,
+          cacheWritePricePerMTok: 0.098,
         },
         {
           inputPricePerMTok: 0.15,
@@ -2123,21 +2124,29 @@ describe('free-tier cost eligibility (cheaper models than free-tier default)', (
     expect(isFreeTierEligible(base!, 'us')).toBe(true)
     expect(isFreeTierEligible(base!, 'cn')).toBe(true)
 
-    for (const id of [
-      'qwen4-35b-a3b',
-      'gpt-6-luna',
-      'claude-haiku-5-5',
-      'mistral-5-nano',
-      'qwen3.8-flash',
-      'deepseek-v4-flash',
-    ]) {
+    for (const id of ['qwen4-35b-a3b']) {
       const m = getModel(id)!
       expect(m, id).toBeDefined()
       expect(modelBlendedCost(m), id).toBeLessThan(ceiling)
       expect(isFreeTierEligible(m), id).toBe(true)
     }
 
-    for (const id of ['minimax-m3.1-flash', 'glm-5.3-flash', 'gpt-6.2-sol', 'claude-opus-5-5']) {
+    // 2026-12-24: DeepInfra cut the free default's US card to 49%
+    // ($0.20/$0.60/$0.006 → $0.098/$0.294/$0.00294), which halved the
+    // ceiling, so gpt-6-luna, claude-haiku-5-5, mistral-5-nano, qwen3.8-flash
+    // and deepseek-v4-flash are no longer strictly cheaper than it. They stay
+    // listed on the paid side so a future reprice moves them deliberately.
+    for (const id of [
+      'gpt-6-luna',
+      'claude-haiku-5-5',
+      'mistral-5-nano',
+      'qwen3.8-flash',
+      'deepseek-v4-flash',
+      'minimax-m3.1-flash',
+      'glm-5.3-flash',
+      'gpt-6.2-sol',
+      'claude-opus-5-5',
+    ]) {
       const m = getModel(id)!
       expect(m, id).toBeDefined()
       expect(modelBlendedCost(m), id).toBeGreaterThan(ceiling)

@@ -636,9 +636,21 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   https://paper.people.com.cn/rmrb/pc/content/202611/06/content_30189674.html
  *   (see CHINA_PUBLIC_HOLIDAYS)
  * - DeepSeek: https://api-docs.deepseek.com/quick_start/pricing +
- *   /updates/ (2026-12-15: `deepseek-flash`'s US re-host moved to the
+ *   /updates/ (re-verified 2026-12-24 on the US host's own cards,
+ *   api.deepinfra.com/models/deepseek-ai/DeepSeek-V4.1-Flash-1214 and
+ *   deepseek-ai/DeepSeek-V4-Flash-Vision-Exp: DeepInfra CUT both to 49% of
+ *   the cards read on 2026-12-15 and 2026-11-23. Flash-1214 went from
+ *   cents_per_input_token 0.00002 / output 0.00006 to 0.0000098 / 0.0000294
+ *   ($0.098/$0.294/MTok, cache read 0.03× = $0.00294); Vision-Exp from
+ *   0.000044 / 0.000132 to 0.00002156 / 0.00006468 ($0.2156/$0.6468/MTok,
+ *   cache read 0.03181818× = $0.00686). Both now read `discount: null` (on
+ *   2026-12-17 Flash-1214 still listed the higher card beside
+ *   `discount: 0.51`), with no cache-write premium and neither deprecated
+ *   nor replaced, so both `regionPricing.us` rows moved to the new cards.
+ *   The native CN cards were not re-read today and are unchanged.
+ *   Earlier, 2026-12-15: `deepseek-flash`'s US re-host moved to the
  *   `DeepSeek-V4.1-Flash-1214` snapshot — owner ✅ — no price moved. Verified
- *   today on the providers' own surfaces. DeepSeek's pricing card (still an
+ *   that day on the providers' own surfaces. DeepSeek's pricing card (still an
  *   SPA; read in the route's JS chunk): MODEL VERSION is now
  *   `DeepSeek-V4.1-Flash-1214` for `deepseek-flash` (`DeepSeek-V4-Pro-0813`
  *   for `deepseek-v4-pro`), and footnote (1) says the retired names'
@@ -1074,6 +1086,15 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   `zai-glm-5-4` for `glm-5.4` as default `['eu', 'cn']`, and `zai-glm-5-3-flash`
  *   for `glm-5.3-flash` as `['us', 'eu', 'cn']`, billed at 1.1× Mistral list
  *   rates verified on docs.mistral.ai/models/zai-glm-5-4 and zai-glm-5-3-flash).)
+ *   (re-verified 2026-12-24 on the US host's own card,
+ *   api.deepinfra.com/models/zai-org/GLM-5.2: DeepInfra CUT it 25%, from
+ *   $0.75/$2.40 to cents_per_input_token 0.00005625 ($0.5625/MTok) and
+ *   cents_per_output_token 0.00018 ($1.80/MTok), cache read
+ *   0.18666667 × input = $0.105/MTok (was $0.14); `discount: null`, not
+ *   deprecated, no `replaced_by`. The card also lists explicit cache-write
+ *   multipliers (1.25× for 5m, 2× for 1h), which the bond never requests. So
+ *   glm-5.2's `regionPricing.us` moved. Z.ai's own pricing page was not
+ *   re-read today.)
  * - Mistral: https://docs.mistral.ai/inference/pricing/ +
  *   /models/mistral-large-4-0 + /models/mistral-5-flash + /models/mistral-5-nano +
  *   /inference/regional-inference + /inference/conversations/reasoning
@@ -3489,16 +3510,27 @@ export const MODELS: readonly ModelDefinition[] = [
     // `-1017` from 2026-11-12 and the undated `deepseek-ai/DeepSeek-V4.1-Flash`
     // before that; molecule-dev region-model-maps.ts) has been offered since
     // 2026-09-14. Native CN stays selectable as the second region.
-    // Re-verified live 2026-12-17 on api.deepinfra.com/models and a real
-    // completion call: undiscounted list card is unchanged ($0.20/$0.60, cache
-    // read 3% = $0.006, no cache-write premium), automatic prefix caching hits
-    // cleanly, and DeepInfra currently applies an open-ended 51% discount
-    // (`discount: 0.51`, `discount_ends_at: null` → $0.098/$0.294/$0.00294).
-    // Metering keeps the undiscounted list card below (never-under-charge
-    // promo policy, matching OpenAI/Google promos).
+    // US = DeepInfra, verified 2026-12-24 on api.deepinfra.com/models/
+    // deepseek-ai/DeepSeek-V4.1-Flash-1214 (the list endpoint and the model's
+    // public page carry the same block): cents_per_input_token 0.0000098
+    // ($0.098/MTok), cents_per_output_token 0.0000294 ($0.294/MTok),
+    // rate_per_input_token_cached 0.03 (= $0.00294/MTok), no cache-write
+    // premium, `discount: null`, not deprecated, no `replaced_by`.
+    // Until 2026-12-17 this id listed $0.20/$0.60/$0.006 beside an open-ended
+    // 51% discount (`discount: 0.51`, `discount_ends_at: null`), and metering
+    // kept that undiscounted list card under the never-under-charge promo
+    // policy. Those discounted rates are now the card's own rates with no
+    // discount flag, so the lower card is what the host publishes and bills.
+    // (Caching, verified live 2026-12-17 with a real completion call:
+    // automatic prefix caching hits cleanly.)
+    // This entry is the free-tier default, and `isFreeTierEligible` compares
+    // every other model against this card's blended cost, so the cut lowers
+    // the free tier's ceiling from $0.001362 to about $0.000667 per
+    // representative turn: qwen4-35b-a3b stays the one other model the free
+    // tier may select.
     regions: ['us', 'cn'],
     regionPricing: {
-      us: { inputPricePerMTok: 0.2, outputPricePerMTok: 0.6, cacheReadPricePerMTok: 0.006 },
+      us: { inputPricePerMTok: 0.098, outputPricePerMTok: 0.294, cacheReadPricePerMTok: 0.00294 },
     },
     // Same peak windows as the family — the V4.1 card footnote is verbatim the
     // 2026-08-31 sentence: 01:00-04:00 and 06:00-10:00 UTC, Mon-Fri, ×2.
@@ -3565,15 +3597,20 @@ export const MODELS: readonly ModelDefinition[] = [
     cacheReadPricePerMTok: 0.003,
     cacheWritePricePerMTok: 0.15,
     regions: ['us'],
-    // DeepInfra's live card, read 2026-11-23: cents_per_input_token 0.000044
-    // ($0.44/MTok), cents_per_output_token 0.000132 ($1.32/MTok),
-    // rate_per_input_token_cached 0.03181818 × input = $0.014/MTok, no
-    // cache-write premium (omitted → the region input rate). NB: like every
+    // US = DeepInfra, verified 2026-12-24 on api.deepinfra.com/models/
+    // deepseek-ai/DeepSeek-V4-Flash-Vision-Exp (the list endpoint carries the
+    // same block): cents_per_input_token 0.00002156 ($0.2156/MTok),
+    // cents_per_output_token 0.00006468 ($0.6468/MTok),
+    // rate_per_input_token_cached 0.03181818 × input = $0.00686/MTok, no
+    // cache-write premium (omitted → the region input rate), `discount: null`,
+    // not deprecated, no `replaced_by`. DeepInfra CUT the card to 49% of the
+    // one read 2026-11-23 (0.000044 / 0.000132 → $0.44/$1.32, cache read
+    // $0.014), the same cut deepseek-flash's deployment took. NB: like every
     // DeepInfra deployment, cached-token usage is not reported in responses
     // (see glm-5.3-flash), so the cacheRead rate is informational — metering
     // bills full input there.
     regionPricing: {
-      us: { inputPricePerMTok: 0.44, outputPricePerMTok: 1.32, cacheReadPricePerMTok: 0.014 },
+      us: { inputPricePerMTok: 0.2156, outputPricePerMTok: 0.6468, cacheReadPricePerMTok: 0.00686 },
     },
     // Not published for the retired variant — best-effort family estimate.
     knowledgeCutoff: '2025-07-01',
@@ -4855,8 +4892,17 @@ export const MODELS: readonly ModelDefinition[] = [
     // no prompt_tokens_details) — the us cacheRead rate below is informational
     // only; metering always bills full input there. Native z.ai reports and
     // discounts cached tokens correctly.
+    // US = DeepInfra, verified 2026-12-24 on api.deepinfra.com/models/
+    // zai-org/GLM-5.2 (the list endpoint carries the same block):
+    // cents_per_input_token 0.00005625 ($0.5625/MTok), cents_per_output_token
+    // 0.00018 ($1.80/MTok), rate_per_input_token_cached 0.18666667 × input =
+    // $0.105/MTok, `discount: null`, not deprecated, no `replaced_by`. Was
+    // $0.75/$2.40/$0.14: DeepInfra cut the card 25%. The card also lists
+    // explicit cache-write multipliers (1.25× for 5m, 2× for 1h); the zhipu
+    // bond sends no explicit cache control, so none applies and this row keeps
+    // omitting cacheWritePricePerMTok (→ the region input rate).
     regionPricing: {
-      us: { inputPricePerMTok: 0.75, outputPricePerMTok: 2.4, cacheReadPricePerMTok: 0.14 },
+      us: { inputPricePerMTok: 0.5625, outputPricePerMTok: 1.8, cacheReadPricePerMTok: 0.105 },
     },
     // Not published by Z.ai — best-effort estimate.
     knowledgeCutoff: '2025-06-01',

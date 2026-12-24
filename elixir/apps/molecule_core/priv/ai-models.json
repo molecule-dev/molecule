@@ -1505,9 +1505,9 @@
     "regions": ["us", "cn"],
     "regionPricing": {
       "us": {
-        "inputPricePerMTok": 0.2,
-        "outputPricePerMTok": 0.6,
-        "cacheReadPricePerMTok": 0.006
+        "inputPricePerMTok": 0.098,
+        "outputPricePerMTok": 0.294,
+        "cacheReadPricePerMTok": 0.00294
       }
     },
     "peakPricing": {
@@ -1617,9 +1617,9 @@
     "regions": ["us"],
     "regionPricing": {
       "us": {
-        "inputPricePerMTok": 0.44,
-        "outputPricePerMTok": 1.32,
-        "cacheReadPricePerMTok": 0.014
+        "inputPricePerMTok": 0.2156,
+        "outputPricePerMTok": 0.6468,
+        "cacheReadPricePerMTok": 0.00686
       }
     },
     "knowledgeCutoff": "2025-07-01",
@@ -2253,9 +2253,9 @@
     "regions": ["us", "cn"],
     "regionPricing": {
       "us": {
-        "inputPricePerMTok": 0.75,
-        "outputPricePerMTok": 2.4,
-        "cacheReadPricePerMTok": 0.14
+        "inputPricePerMTok": 0.5625,
+        "outputPricePerMTok": 1.8,
+        "cacheReadPricePerMTok": 0.105
       }
     },
     "knowledgeCutoff": "2025-06-01",
