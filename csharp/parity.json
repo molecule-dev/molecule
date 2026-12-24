@@ -1532,8 +1532,8 @@
     "@molecule/api-ai-tools": {
       "group": "core",
       "source": "packages/api/core/ai-tools",
-      "version": "2.2.5",
-      "sourceSha256": "be1eca4f79b5c3b71912ab02f71403583468d94f52fd4c0c68e7296b0dcdcd9d",
+      "version": "2.2.6",
+      "sourceSha256": "62d6a736bd366fda7f74027dc528326cec24f28332296eae1db85e73e8973c63",
       "dependencies": ["@molecule/api-ai"],
       "status": "verified",
       "evidence": [
@@ -9076,7 +9076,7 @@
     "@molecule/api-resource-ai-models": {
       "group": "resources",
       "source": "packages/api/resources/ai-models",
-      "version": "1.33.1",
+      "version": "1.33.2",
       "sourceSha256": "6967dbd350f2b0f13244cde176157bc3d094f05ef19cd12dfbc9e67370319add",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-resource"],
       "status": "verified",

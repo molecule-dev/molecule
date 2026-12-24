@@ -1518,7 +1518,7 @@
     "@molecule/api-ai-tools": {
       "group": "core",
       "source": "packages/api/core/ai-tools",
-      "version": "2.2.5",
+      "version": "2.2.6",
       "dependencies": ["@molecule/api-ai"],
       "status": "verified",
       "evidence": [
@@ -8681,7 +8681,7 @@
     "@molecule/api-resource-ai-models": {
       "group": "resources",
       "source": "packages/api/resources/ai-models",
-      "version": "1.33.1",
+      "version": "1.33.2",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-resource"],
       "status": "verified",
       "evidence": [

@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-ai-tools",
-  "version": "2.2.5",
+  "version": "2.2.6",
   "description": "Shared AI agent tools with backend abstraction for sandbox and local execution",
   "type": "module",
   "main": "dist/index.js",

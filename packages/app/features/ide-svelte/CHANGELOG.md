@@ -1,5 +1,16 @@
 # @molecule/app-ide-svelte
 
+## 2.6.0
+
+### Minor Changes
+
+- Add a configurable 15s `/autocheck` post-response lint/typecheck countdown (`autoCheckReducer`, `parseAutoCheckCommand`, `deferVerification`), make auto-commit countdowns cancelable, and hold auto-commit until verification checks succeed.
+
+### Patch Changes
+
+- Updated dependencies
+  - @molecule/app-ide-panel-logic@1.12.0
+
 ## 2.5.5
 
 ### Patch Changes

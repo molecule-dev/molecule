@@ -1,5 +1,12 @@
 # @molecule/api-ai-tools
 
+## 2.2.6
+
+### Patch Changes
+
+- Preserve explicit environment-variable presence status tokens (such as `missing` and `set`) during secret redaction and direct blocked environment-dump commands to `get_ide_state`.
+- Report root disk headroom in wait_for_task and warn or halt background tasks when disk usage crosses critical thresholds
+
 ## 2.2.5
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @molecule/app-locales-ide
 
+## 1.14.0
+
+### Minor Changes
+
+- Add a configurable 15s `/autocheck` post-response lint/typecheck countdown (`autoCheckReducer`, `parseAutoCheckCommand`, `deferVerification`), make auto-commit countdowns cancelable, and hold auto-commit until verification checks succeed.
+
 ## 1.13.0
 
 ### Minor Changes

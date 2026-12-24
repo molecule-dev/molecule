@@ -3788,7 +3788,7 @@
       "group": "core",
       "source": "packages/api/core/ai-tools",
       "sourceSha256": "62d6a736bd366fda7f74027dc528326cec24f28332296eae1db85e73e8973c63",
-      "version": "2.2.5",
+      "version": "2.2.6",
       "dependencies": [
         "@molecule/api-ai"
       ],
@@ -27002,7 +27002,7 @@
       "group": "resources",
       "source": "packages/api/resources/ai-models",
       "sourceSha256": "6967dbd350f2b0f13244cde176157bc3d094f05ef19cd12dfbc9e67370319add",
-      "version": "1.33.1",
+      "version": "1.33.2",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n",
