@@ -281,7 +281,7 @@ fn query_value(cell: Cell, code: Option<u32>) -> Value {
         Cell::Text(value) => match code {
             Some(8) => value
                 .parse::<f64>()
-                .map_or_else(|_| Value::String(value), |number| json!(number)),
+                .map_or(Value::String(value), |number| json!(number)),
             Some(10) => Value::String(format!("{value}T00:00:00.000Z")),
             Some(12) => Value::String(iso_datetime(value)),
             _ => Value::String(value),
