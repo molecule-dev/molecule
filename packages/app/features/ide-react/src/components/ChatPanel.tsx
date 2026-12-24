@@ -5985,27 +5985,10 @@ function ChatInner({
       </div>
 
       {/* ── Auto-check countdown / running banner ── */}
-      {(autoCheck.status === 'counting' || autoCheck.status === 'running') && (
-        <div
-          data-mol-id="chat-autocheck-banner"
-          className={cm.cn(cm.shrink0, cm.borderT)}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            padding: '6px 12px',
-            fontSize: 12,
-            background: 'rgba(59,130,246,0.06)',
-          }}
-        >
-          <Icon
-            name="check-circle"
-            size={14}
-            aria-hidden="true"
-            style={{ flexShrink: 0, color: 'var(--color-primary, #3b82f6)' }}
-          />
-          <span style={{ flex: 1, opacity: 0.85 }}>
-            {autoCheck.status === 'running'
+      {(autoCheck.status === 'counting' || autoCheck.status === 'running') &&
+        (() => {
+          const autoCheckLabel =
+            autoCheck.status === 'running'
               ? t('ide.chat.autoCheckRunning', undefined, {
                   defaultValue: 'Checking code (lint and typecheck)...',
                 })
@@ -6017,61 +6000,101 @@ function ChatInner({
                     'ide.chat.autoCheckCountdown',
                     { seconds: autoCheck.remaining ?? 0 },
                     { defaultValue: 'Checking code in {{seconds}}s...' },
+                  )
+          const btnStyle = { flexShrink: 0, whiteSpace: 'nowrap' as const }
+          return (
+            <div
+              data-mol-id="chat-autocheck-banner"
+              className={cm.cn(cm.shrink0, cm.borderT)}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                flexWrap: 'nowrap',
+                gap: 6,
+                padding: '6px 12px',
+                fontSize: 12,
+                minWidth: 0,
+                overflow: 'hidden',
+                background: 'rgba(59,130,246,0.06)',
+              }}
+            >
+              <Icon
+                name="check-circle"
+                size={14}
+                aria-hidden="true"
+                style={{ flexShrink: 0, color: 'var(--color-primary, #3b82f6)' }}
+              />
+              <span
+                title={autoCheckLabel}
+                style={{
+                  flex: '1 1 0%',
+                  minWidth: 0,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  opacity: 0.85,
+                }}
+              >
+                {autoCheckLabel}
+              </span>
+              {autoCheck.status === 'counting' && (
+                <>
+                  <button
+                    type="button"
+                    data-mol-id="chat-autocheck-now"
+                    onClick={() => dispatchAutoCheck({ type: 'start' })}
+                    className={cm.cn(
+                      cm.button({ variant: 'solid', color: 'primary', size: 'xs' }),
+                      cm.touchTargetCompact,
+                    )}
+                    style={btnStyle}
+                  >
+                    {t('ide.chat.autoCheckNow', undefined, { defaultValue: 'Check now' })}
+                  </button>
+                  {autoCheck.paused ? (
+                    <button
+                      type="button"
+                      data-mol-id="chat-autocheck-resume"
+                      onClick={() => dispatchAutoCheck({ type: 'resume' })}
+                      className={cm.cn(
+                        cm.button({ variant: 'solid', color: 'primary', size: 'xs' }),
+                        cm.touchTargetCompact,
+                      )}
+                      style={btnStyle}
+                    >
+                      {t('ide.chat.autoFixResume', undefined, { defaultValue: 'Resume' })}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      data-mol-id="chat-autocheck-pause"
+                      onClick={() => dispatchAutoCheck({ type: 'pause' })}
+                      className={cm.cn(
+                        cm.button({ variant: 'solid', color: 'warning', size: 'xs' }),
+                        cm.touchTargetCompact,
+                      )}
+                      style={btnStyle}
+                    >
+                      {t('ide.chat.autoFixPause', undefined, { defaultValue: 'Pause' })}
+                    </button>
                   )}
-          </span>
-          {autoCheck.status === 'counting' && (
-            <>
+                </>
+              )}
               <button
                 type="button"
-                data-mol-id="chat-autocheck-now"
-                onClick={() => dispatchAutoCheck({ type: 'start' })}
+                data-mol-id="chat-autocheck-cancel"
+                onClick={cancelAutoCheck}
                 className={cm.cn(
-                  cm.button({ variant: 'solid', color: 'primary', size: 'xs' }),
+                  cm.button({ variant: 'solid', color: 'secondary', size: 'xs' }),
                   cm.touchTargetCompact,
                 )}
+                style={btnStyle}
               >
-                {t('ide.chat.autoCheckNow', undefined, { defaultValue: 'Check now' })}
+                {t('ide.chat.autoFixCancel', undefined, { defaultValue: 'Cancel' })}
               </button>
-              {autoCheck.paused ? (
-                <button
-                  type="button"
-                  data-mol-id="chat-autocheck-resume"
-                  onClick={() => dispatchAutoCheck({ type: 'resume' })}
-                  className={cm.cn(
-                    cm.button({ variant: 'solid', color: 'primary', size: 'xs' }),
-                    cm.touchTargetCompact,
-                  )}
-                >
-                  {t('ide.chat.autoFixResume', undefined, { defaultValue: 'Resume' })}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  data-mol-id="chat-autocheck-pause"
-                  onClick={() => dispatchAutoCheck({ type: 'pause' })}
-                  className={cm.cn(
-                    cm.button({ variant: 'solid', color: 'warning', size: 'xs' }),
-                    cm.touchTargetCompact,
-                  )}
-                >
-                  {t('ide.chat.autoFixPause', undefined, { defaultValue: 'Pause' })}
-                </button>
-              )}
-            </>
-          )}
-          <button
-            type="button"
-            data-mol-id="chat-autocheck-cancel"
-            onClick={cancelAutoCheck}
-            className={cm.cn(
-              cm.button({ variant: 'solid', color: 'secondary', size: 'xs' }),
-              cm.touchTargetCompact,
-            )}
-          >
-            {t('ide.chat.autoFixCancel', undefined, { defaultValue: 'Cancel' })}
-          </button>
-        </div>
-      )}
+            </div>
+          )
+        })()}
 
       {/* ── Auto-fix countdown banner ── */}
       {autoFixCountdown && (

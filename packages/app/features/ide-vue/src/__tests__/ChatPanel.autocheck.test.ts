@@ -200,6 +200,10 @@ describe('ChatPanel deferred auto-check', () => {
 
     const banner = mounted.container.querySelector<HTMLElement>(BANNER)
     expect(banner, 'auto-check banner must render').not.toBeNull()
+    expect(banner?.style.flexWrap).toBe('nowrap')
+    const labelSpan = banner?.querySelector<HTMLElement>('span')
+    expect(labelSpan?.style.whiteSpace).toBe('nowrap')
+    expect(labelSpan?.style.textOverflow).toBe('ellipsis')
     expect(banner?.textContent).toContain('Checking code in 2s...')
     expect(banner?.textContent).not.toContain('\u2014')
 

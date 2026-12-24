@@ -24,9 +24,12 @@ import { ChatInnerState } from './chat-inner-state.js'
 const ROOT_STYLE = styleText({
   display: 'flex',
   alignItems: 'center',
-  gap: 8,
+  flexWrap: 'nowrap',
+  gap: 6,
   padding: '6px 12px',
   fontSize: 12,
+  minWidth: 0,
+  overflow: 'hidden',
   background: 'rgba(59,130,246,0.06)',
 })
 
@@ -34,7 +37,17 @@ const ROOT_STYLE = styleText({
 const ICON_STYLE = styleText({ flexShrink: 0, color: 'var(--color-primary, #3b82f6)' })
 
 /** The status label's inline style. */
-const LABEL_STYLE = styleText({ flex: 1, opacity: 0.85 })
+const LABEL_STYLE = styleText({
+  flex: '1 1 0%',
+  minWidth: 0,
+  whiteSpace: 'nowrap',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  opacity: 0.85,
+})
+
+/** Inline style keeping compact banner action buttons on a single line. */
+const BUTTON_STYLE = styleText({ flexShrink: 0, whiteSpace: 'nowrap' })
 
 /**
  * Compact banner shown while deferred post-response verification is counting
@@ -50,7 +63,7 @@ const LABEL_STYLE = styleText({ flex: 1, opacity: 0.85 })
     '[attr.style]': 'rootStyle',
   },
   // prettier-ignore
-  template: `@if (!closed()) {<svg mol-icon [name]="'check-circle'" [size]="iconSize" aria-hidden="true" [attr.style]="iconStyle"></svg><span [attr.style]="labelStyle">{{ label(autoCheck()) }}</span>@if (autoCheck().status === 'counting') {<button type="button" data-mol-id="chat-autocheck-now" (click)="checkNow()" [attr.class]="primaryClass">{{ checkNowText() }}</button>@if (autoCheck().paused) {<button type="button" data-mol-id="chat-autocheck-resume" (click)="resume()" [attr.class]="primaryClass">{{ resumeText() }}</button>} @else {<button type="button" data-mol-id="chat-autocheck-pause" (click)="pause()" [attr.class]="pauseClass">{{ pauseText() }}</button>}}<button type="button" data-mol-id="chat-autocheck-cancel" (click)="cancel()" [attr.class]="cancelClass">{{ cancelText() }}</button>}`,
+  template: `@if (!closed()) {<svg mol-icon [name]="'check-circle'" [size]="iconSize" aria-hidden="true" [attr.style]="iconStyle"></svg><span [attr.title]="label(autoCheck())" [attr.style]="labelStyle">{{ label(autoCheck()) }}</span>@if (autoCheck().status === 'counting') {<button type="button" data-mol-id="chat-autocheck-now" (click)="checkNow()" [attr.class]="primaryClass" [attr.style]="buttonStyle">{{ checkNowText() }}</button>@if (autoCheck().paused) {<button type="button" data-mol-id="chat-autocheck-resume" (click)="resume()" [attr.class]="primaryClass" [attr.style]="buttonStyle">{{ resumeText() }}</button>} @else {<button type="button" data-mol-id="chat-autocheck-pause" (click)="pause()" [attr.class]="pauseClass" [attr.style]="buttonStyle">{{ pauseText() }}</button>}}<button type="button" data-mol-id="chat-autocheck-cancel" (click)="cancel()" [attr.class]="cancelClass" [attr.style]="buttonStyle">{{ cancelText() }}</button>}`,
 })
 export class ChatAutoCheckBanner {
   /** The shared state, read for the env (the ClassMap and the translator). */
@@ -76,6 +89,9 @@ export class ChatAutoCheckBanner {
 
   /** The label's inline style. */
   protected readonly labelStyle: string | null = LABEL_STYLE
+
+  /** The compact action buttons' inline style. */
+  protected readonly buttonStyle: string | null = BUTTON_STYLE
 
   /** The check-circle icon's size (React's `size={14}`). */
   protected readonly iconSize = 14

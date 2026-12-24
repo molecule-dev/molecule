@@ -30,6 +30,22 @@ export function ChatAutoCheckBanner(props: ChatAutoCheckBannerProps): JSX.Elemen
   const cm = ctx.env.cm
   const t = ctx.env.t
 
+  const label = (): string =>
+    ctx.autoCheck.autoCheck().status === 'running'
+      ? t('ide.chat.autoCheckRunning', undefined, {
+          defaultValue: 'Checking code (lint and typecheck)...',
+        })
+      : ctx.autoCheck.autoCheck().paused
+        ? t('ide.chat.autoCheckPaused', undefined, {
+            defaultValue: 'Auto-check paused',
+          })
+        : t(
+            'ide.chat.autoCheckCountdown',
+            { seconds: ctx.autoCheck.autoCheck().remaining ?? 0 },
+            { defaultValue: 'Checking code in {{seconds}}s...' },
+          )
+  const btnStyle = { 'flex-shrink': '0', 'white-space': 'nowrap' as const }
+
   return (
     <Show when={isAutoCheckActive(ctx.autoCheck.autoCheck())}>
       <div
@@ -38,9 +54,12 @@ export function ChatAutoCheckBanner(props: ChatAutoCheckBannerProps): JSX.Elemen
         style={{
           display: 'flex',
           'align-items': 'center',
-          gap: '8px',
+          'flex-wrap': 'nowrap',
+          gap: '6px',
           padding: '6px 12px',
           'font-size': '12px',
+          'min-width': '0',
+          overflow: 'hidden',
           background: 'rgba(59, 130, 246, 0.06)',
         }}
       >
@@ -50,20 +69,18 @@ export function ChatAutoCheckBanner(props: ChatAutoCheckBannerProps): JSX.Elemen
           aria-hidden="true"
           style={{ 'flex-shrink': '0', color: 'var(--color-primary, #3b82f6)' }}
         />
-        <span style={{ flex: '1 1 0%', opacity: '0.85' }}>
-          {ctx.autoCheck.autoCheck().status === 'running'
-            ? t('ide.chat.autoCheckRunning', undefined, {
-                defaultValue: 'Checking code (lint and typecheck)...',
-              })
-            : ctx.autoCheck.autoCheck().paused
-              ? t('ide.chat.autoCheckPaused', undefined, {
-                  defaultValue: 'Auto-check paused',
-                })
-              : t(
-                  'ide.chat.autoCheckCountdown',
-                  { seconds: ctx.autoCheck.autoCheck().remaining ?? 0 },
-                  { defaultValue: 'Checking code in {{seconds}}s...' },
-                )}
+        <span
+          title={label()}
+          style={{
+            flex: '1 1 0%',
+            'min-width': '0',
+            'white-space': 'nowrap',
+            overflow: 'hidden',
+            'text-overflow': 'ellipsis',
+            opacity: '0.85',
+          }}
+        >
+          {label()}
         </span>
         <Show when={ctx.autoCheck.autoCheck().status === 'counting'}>
           <button
@@ -76,6 +93,7 @@ export function ChatAutoCheckBanner(props: ChatAutoCheckBannerProps): JSX.Elemen
               cm.button({ variant: 'solid', color: 'primary', size: 'xs' }),
               cm.touchTargetCompact,
             )}
+            style={btnStyle}
           >
             {t('ide.chat.autoCheckNow', undefined, { defaultValue: 'Check now' })}
           </button>
@@ -92,6 +110,7 @@ export function ChatAutoCheckBanner(props: ChatAutoCheckBannerProps): JSX.Elemen
                   cm.button({ variant: 'solid', color: 'warning', size: 'xs' }),
                   cm.touchTargetCompact,
                 )}
+                style={btnStyle}
               >
                 {t('ide.chat.autoFixPause', undefined, { defaultValue: 'Pause' })}
               </button>
@@ -107,6 +126,7 @@ export function ChatAutoCheckBanner(props: ChatAutoCheckBannerProps): JSX.Elemen
                 cm.button({ variant: 'solid', color: 'primary', size: 'xs' }),
                 cm.touchTargetCompact,
               )}
+              style={btnStyle}
             >
               {t('ide.chat.autoFixResume', undefined, { defaultValue: 'Resume' })}
             </button>
@@ -122,6 +142,7 @@ export function ChatAutoCheckBanner(props: ChatAutoCheckBannerProps): JSX.Elemen
             cm.button({ variant: 'solid', color: 'secondary', size: 'xs' }),
             cm.touchTargetCompact,
           )}
+          style={btnStyle}
         >
           {t('ide.chat.autoFixCancel', undefined, { defaultValue: 'Cancel' })}
         </button>

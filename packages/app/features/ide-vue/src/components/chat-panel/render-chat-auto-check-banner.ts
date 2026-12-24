@@ -40,6 +40,7 @@ export function renderChatAutoCheckBanner(ctx: ChatCtx): VNodeChild {
             { defaultValue: 'Checking code in {{seconds}}s...' },
           )
 
+  const btnStyle = { flexShrink: '0', whiteSpace: 'nowrap' }
   const countingButtons: VNodeChild[] =
     state.status === 'counting'
       ? [
@@ -55,6 +56,7 @@ export function renderChatAutoCheckBanner(ctx: ChatCtx): VNodeChild {
                 cm.button({ variant: 'solid', color: 'primary', size: 'xs' }),
                 cm.touchTargetCompact,
               ),
+              style: btnStyle,
             },
             [t('ide.chat.autoCheckNow', undefined, { defaultValue: 'Check now' })],
           ),
@@ -71,6 +73,7 @@ export function renderChatAutoCheckBanner(ctx: ChatCtx): VNodeChild {
                     cm.button({ variant: 'solid', color: 'primary', size: 'xs' }),
                     cm.touchTargetCompact,
                   ),
+                  style: btnStyle,
                 },
                 [t('ide.chat.autoFixResume', undefined, { defaultValue: 'Resume' })],
               )
@@ -86,6 +89,7 @@ export function renderChatAutoCheckBanner(ctx: ChatCtx): VNodeChild {
                     cm.button({ variant: 'solid', color: 'warning', size: 'xs' }),
                     cm.touchTargetCompact,
                   ),
+                  style: btnStyle,
                 },
                 [t('ide.chat.autoFixPause', undefined, { defaultValue: 'Pause' })],
               ),
@@ -100,9 +104,12 @@ export function renderChatAutoCheckBanner(ctx: ChatCtx): VNodeChild {
       style: {
         display: 'flex',
         alignItems: 'center',
-        gap: '8px',
+        flexWrap: 'nowrap',
+        gap: '6px',
         padding: '6px 12px',
         fontSize: '12px',
+        minWidth: '0',
+        overflow: 'hidden',
         background: 'rgba(59,130,246,0.06)',
       },
     },
@@ -113,7 +120,21 @@ export function renderChatAutoCheckBanner(ctx: ChatCtx): VNodeChild {
         'aria-hidden': 'true',
         style: { flexShrink: '0', color: 'var(--color-primary, #3b82f6)' },
       }),
-      h('span', { style: { flex: '1', opacity: '0.85' } }, [label]),
+      h(
+        'span',
+        {
+          title: label,
+          style: {
+            flex: '1 1 0%',
+            minWidth: '0',
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            opacity: '0.85',
+          },
+        },
+        [label],
+      ),
       ...countingButtons,
       h(
         'button',
@@ -125,6 +146,7 @@ export function renderChatAutoCheckBanner(ctx: ChatCtx): VNodeChild {
             cm.button({ variant: 'solid', color: 'secondary', size: 'xs' }),
             cm.touchTargetCompact,
           ),
+          style: btnStyle,
         },
         [t('ide.chat.autoFixCancel', undefined, { defaultValue: 'Cancel' })],
       ),
