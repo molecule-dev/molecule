@@ -142,6 +142,54 @@ const NON_SECRET_VALUES = new Set([
 ])
 
 /**
+ * Explicit presence/boolean status sentinels printed by shell/script checks like
+ * `echo "$v=missing"` or `echo "$v=set"`. Never real credentials, and rewriting
+ * `V1_DATABASE_URL=missing` to `V1_DATABASE_URL=[REDACTED]` actively misleads the
+ * model into thinking an absent env var is set.
+ */
+const PRESENCE_STATUS_VALUES = new Set([
+  'set',
+  'unset',
+  'missing',
+  'absent',
+  'present',
+  'empty',
+  'none',
+  'null',
+  'undefined',
+  'true',
+  'false',
+  'yes',
+  'no',
+  'ok',
+  'configured',
+  'not_set',
+  'not set',
+  'not_configured',
+  'not configured',
+  '(set)',
+  '(unset)',
+  '(missing)',
+  '(absent)',
+  '(empty)',
+])
+
+/**
+ * Replacer for `KEY=value` env assignments: masks real values while preserving
+ * explicit presence-check status words ({@link PRESENCE_STATUS_VALUES}).
+ */
+const envAssignmentReplacer = (match: string, prefix: string, rawValue: string): string => {
+  const trimmed = rawValue.trim()
+  const unquoted =
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+      ? trimmed.slice(1, -1).trim()
+      : trimmed
+  if (PRESENCE_STATUS_VALUES.has(unquoted.toLowerCase())) return match
+  return `${prefix}=[REDACTED]`
+}
+
+/**
  * Replacer for the JSON-style keyword patterns: masks the quoted value unless it is a
  * known non-secret UI token ({@link NON_SECRET_VALUES}).
  *
@@ -180,7 +228,7 @@ const jsonValueReplacer =
  */
 export function redactSecrets(s: string): string {
   return s
-    .replace(SECRET_KEY_PATTERN, '$1=[REDACTED]')
+    .replace(SECRET_KEY_PATTERN, envAssignmentReplacer)
     .replace(SECRET_JSON_DQ, jsonValueReplacer('"'))
     .replace(SECRET_JSON_SQ, jsonValueReplacer("'"))
 }
@@ -207,7 +255,7 @@ export function redactSecrets(s: string): string {
  * @returns A redacted copy that preserves ordinary code verbatim.
  */
 export function redactSecretsInCode(s: string): string {
-  return s.replace(SECRET_ENV_ASSIGNMENT, '$1=[REDACTED]')
+  return s.replace(SECRET_ENV_ASSIGNMENT, envAssignmentReplacer)
 }
 
 /**
@@ -1929,11 +1977,11 @@ export function checkBlockedCommand(command: string): string | null {
   const envDumpSteer =
     ' Nothing in this command ran — none of its other parts either, so run those again ' +
     'without the dump.' +
-    ' You do NOT need to dump it: the managed service values (DATABASE_URL, etc.) are already ' +
-    'in the process environment — read them IN CODE via process.env / your config loader, or ' +
-    "check the project's provisioned env file to see WHICH services exist. Printing them only " +
-    'leaks secrets into the transcript. To check whether ONE variable is set without printing ' +
-    'it: `test -n "$NAME" && echo set || echo missing`.'
+    ' You do NOT need to dump it: call `get_ide_state` (it returns `envVarNames`, the complete ' +
+    'list of configured env var names) or read the configured variable list in project-context. ' +
+    'The values themselves are already in `process.env` — read them IN CODE via `process.env` / ' +
+    'your config loader. Printing them only leaks secrets into the transcript. To check whether ' +
+    'ONE variable is set without printing it: `test -n "$NAME" && echo "$NAME=set" || echo "$NAME=missing"`.'
   const statements = executedCommands(command)
   if (
     statements.some(

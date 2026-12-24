@@ -183,6 +183,18 @@ describe('redactSecrets', () => {
     expect(out).not.toContain('postgres://leak')
   })
 
+  it('preserves presence-check status words like missing/set while still redacting real secret values', () => {
+    const out = redactSecrets(
+      'DATABASE_URL=set\nV1_DATABASE_URL=missing\nENCRYPTION_KEY=absent\nAPI_KEY=not set\nLIVE_SECRET=super-secret-value-123',
+    )
+    expect(out).toBe(
+      'DATABASE_URL=set\nV1_DATABASE_URL=missing\nENCRYPTION_KEY=absent\nAPI_KEY=not set\nLIVE_SECRET=[REDACTED]',
+    )
+    expect(redactSecretsInCode('V1_DATABASE_URL=missing\nDATABASE_URL=set')).toBe(
+      'V1_DATABASE_URL=missing\nDATABASE_URL=set',
+    )
+  })
+
   it('never eats a JSX expression container, at either grade', () => {
     // `auth={authClient}` → `auth=[REDACTED]` broke JSX outright. An env value never
     // opens with `{` or `<`, so both grades refuse those.
