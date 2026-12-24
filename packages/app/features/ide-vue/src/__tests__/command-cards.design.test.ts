@@ -139,6 +139,7 @@ const SETTINGS_VALUES: SettingsDisplayValues = {
   effort: 'b',
   maxLoops: '3',
   autoFix: 'on',
+  autoCheck: 'After 15s',
   autoCommit: 'off',
   hooks: 'on',
   autoApproveCommands: 'off',

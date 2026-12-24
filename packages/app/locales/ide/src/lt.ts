@@ -973,4 +973,17 @@ export const lt: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Kodas tikrinamas po {{seconds}} s...',
   'ide.chat.autoCheckRunning': 'Tikrinamas kodas (lint ir typecheck)...',
   'ide.chat.autoCheckNow': 'Patikrinkite dabar',
+  'ide.chat.autoCheck.immediate':
+    'Automatinio patikrinimo delsa nustatyta į 0 s: „lint“ ir „typecheck“ bus atliekami iš karto po redagavimo.',
+  'ide.chat.autoCheck.enabled':
+    'Automatinio patikrinimo uždelsimas nustatytas į {{seconds}} s po redagavimo.\nNustatykite reikšmę 0, kad paleistumėte nedelsiant.',
+  'ide.chat.settings.autoCheckEvery': 'Po {{seconds}} s',
+  'ide.chat.settings.autoCheckImmediate': 'Nedelsiant',
+  'ide.chat.cmd.autocheck.desc':
+    'Nustatyti atsakymo pliūpsnio ir tipo patikrinimo vėlavimą sekundėmis (0 = nedelsiant)',
+  'ide.chat.settings.autoCheck.label': 'Automatinio patikrinimo delsa',
+  'ide.chat.settings.autoCheck.desc':
+    'Palaukite nustatytą sekundžių skaičių, kai {{agentName}} baigs redagavimą, prieš paleisdami „lint“ ir „typecheck“ (numatytoji reikšmė – 15 sek.; 0 = nedelsiant). Automatinio patvirtinimo funkcija laukia, kol patikrinimai bus sėkmingi.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

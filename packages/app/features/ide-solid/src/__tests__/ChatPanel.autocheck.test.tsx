@@ -628,4 +628,310 @@ describe('ChatPanel deferred auto-check countdown', () => {
       })
     },
   )
+
+  it('handles /autocheck command, prefill, debounced PATCH persistence, modelSelectionSignal re-hydration, and /settings display', async () => {
+    const patches: Array<{ url: string; data: unknown }> = []
+    let serverAutoCheckSeconds = 15
+
+    const provider: ChatProvider = {
+      name: 'stub',
+      sendMessage: async () => {},
+      abort: () => {},
+      clearHistory: async () => {},
+      loadHistory: async () => [],
+    }
+    const reject = (): Promise<never> => Promise.reject(new Error('http disabled in test'))
+    const http: HttpClient = {
+      baseURL: '',
+      defaultHeaders: {},
+      request: reject,
+      get: async (url) => {
+        if (url === `/projects/${PROJECT_ID}`) {
+          return responseOf({ settings: { autoCheckSeconds: serverAutoCheckSeconds } })
+        }
+        return reject()
+      },
+      post: reject,
+      put: reject,
+      patch: async (url, data) => {
+        patches.push({ url, data })
+        return responseOf({})
+      },
+      delete: reject,
+      addRequestInterceptor: () => () => {},
+      addResponseInterceptor: () => () => {},
+      addErrorInterceptor: () => () => {},
+      setAuthToken: () => {},
+      getAuthToken: () => null,
+      onAuthError: () => () => {},
+    }
+
+    const [modelSignal, setModelSignal] = createSignal(0)
+    mounted.dispose?.()
+    document.body.innerHTML = ''
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    mounted.dispose = render(
+      () => (
+        <ThemeContext.Provider value={buildThemeProvider()}>
+          <HttpContext.Provider value={http}>
+            <ChatContext.Provider value={provider}>
+              <ChatPanel projectId={PROJECT_ID} modelSelectionSignal={modelSignal()} />
+            </ChatContext.Provider>
+          </HttpContext.Provider>
+        </ThemeContext.Provider>
+      ),
+      host,
+    )
+    const container = host.ownerDocument.body
+
+    await vi.waitFor(() => {
+      expect(container.querySelector('[data-mol-chat-input]')).not.toBeNull()
+    })
+
+    // Open /settings to verify hydrated autoCheck row and its edit prefill.
+    submitText(container, '/settings')
+    await vi.waitFor(() => {
+      const row = container.querySelector('[data-mol-id="setting-row-autoCheck"]')
+      expect(row?.textContent).toContain('After 15s')
+    })
+
+    // Clicking the autoCheck Edit button prefills '/autocheck '.
+    container.querySelector<HTMLButtonElement>('[data-mol-id="setting-edit-autoCheck"]')?.click()
+    const input = container.querySelector<HTMLTextAreaElement>('[data-mol-chat-input]')!
+    expect(input.value).toBe('/autocheck ')
+
+    // Submitting bare '/autocheck ' (trailing space closes command menu) prints usage without patching.
+    submitText(container, '/autocheck ')
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain('Usage: /autocheck <seconds>')
+    })
+
+    // Selecting '/autocheck' from the command menu also prefills '/autocheck '.
+    submitText(container, '/autocheck')
+    expect(input.value).toBe('/autocheck ')
+
+    // /autocheck 20 updates delay, shows confirmation card, and debounce-PATCHes.
+    submitText(container, '/autocheck 20')
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain('Auto-check delay set to 20s after edits.')
+    })
+    await vi.waitFor(
+      () => {
+        expect(patches).toContainEqual({
+          url: `/projects/${PROJECT_ID}`,
+          data: { settings: { autoCheckSeconds: 20 } },
+        })
+      },
+      { timeout: 2000 },
+    )
+
+    // /autocheck 0 sets immediate mode, updates /settings to Immediate, and PATCHes 0.
+    submitText(container, '/autocheck 0')
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain(
+        'Auto-check delay set to 0s: lint and typecheck will run immediately after edits.',
+      )
+    })
+    await vi.waitFor(
+      () => {
+        expect(patches).toContainEqual({
+          url: `/projects/${PROJECT_ID}`,
+          data: { settings: { autoCheckSeconds: 0 } },
+        })
+      },
+      { timeout: 2000 },
+    )
+
+    submitText(container, '/settings')
+    await vi.waitFor(() => {
+      const row = container.querySelector('[data-mol-id="setting-row-autoCheck"]')
+      expect(row?.textContent).toContain('Immediate')
+    })
+
+    // modelSelectionSignal re-hydrates autoCheckSeconds without emitting a redundant PATCH.
+    const patchCountBeforeSignal = patches.length
+    serverAutoCheckSeconds = 9
+    setModelSignal(1)
+    await vi.waitFor(() => {
+      const row = container.querySelector('[data-mol-id="setting-row-autoCheck"]')
+      expect(row?.textContent).toContain('After 9s')
+    })
+    await new Promise((resolve) => setTimeout(resolve, 650))
+    expect(patches.length).toBe(patchCountBeforeSignal)
+  })
+
+  it(
+    'gates auto-commit on verification success and renders a cancelable auto-commit button when armed',
+    { timeout: 15_000 },
+    async () => {
+      const commitSpy = vi.fn<
+        (url: string, data?: unknown, config?: RequestConfig) => Promise<HttpResponse<never>>
+      >(async () => responseOf({ ok: true, committed: true, message: 'auto', files: ['a.ts'] }))
+      let verifyResponse: { status: 'ok' | 'error' | 'skipped'; output?: string } = {
+        status: 'error',
+        output: 'Lint failed',
+      }
+      let nextTurnEvents: ChatStreamEvent[] = []
+
+      const provider: ChatProvider = {
+        name: 'stub',
+        sendMessage: async (_msg, _config, onEvent) => {
+          await new Promise((resolve) => setTimeout(resolve, 0))
+          for (const ev of nextTurnEvents) {
+            onEvent(ev)
+          }
+          onEvent({ type: 'done' })
+        },
+        abort: () => {},
+        clearHistory: async () => {},
+        loadHistory: async () => [],
+      }
+
+      const reject = (): Promise<never> => Promise.reject(new Error('http disabled in test'))
+      const http: HttpClient = {
+        baseURL: '',
+        defaultHeaders: {},
+        request: reject,
+        get: async (url) => {
+          if (url === `/projects/${PROJECT_ID}`) {
+            return responseOf({ settings: { autoCommitSeconds: 2, autoCheckSeconds: 5 } })
+          }
+          if (url === `/projects/${PROJECT_ID}/git-status`) {
+            return responseOf({ files: [{ path: 'a.ts', status: 'M' }] })
+          }
+          return reject()
+        },
+        post: async (url, data, config) => {
+          if (url === `/projects/${PROJECT_ID}/verify`) return responseOf(verifyResponse)
+          return commitSpy(url, data, config)
+        },
+        put: reject,
+        patch: async () => responseOf({}),
+        delete: reject,
+        addRequestInterceptor: () => () => {},
+        addResponseInterceptor: () => () => {},
+        addErrorInterceptor: () => () => {},
+        setAuthToken: () => {},
+        getAuthToken: () => null,
+        onAuthError: () => () => {},
+      }
+
+      const [tick, setTick] = createSignal(0)
+      mounted.dispose?.()
+      document.body.innerHTML = ''
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      mounted.dispose = render(
+        () => (
+          <ThemeContext.Provider value={buildThemeProvider()}>
+            <HttpContext.Provider value={http}>
+              <ChatContext.Provider value={provider}>
+                <ChatPanel projectId={PROJECT_ID} deferVerification gitStatusTick={tick()} />
+              </ChatContext.Provider>
+            </HttpContext.Provider>
+          </ThemeContext.Provider>
+        ),
+        host,
+      )
+      const container = host.ownerDocument.body
+
+      await vi.waitFor(() => {
+        expect(container.querySelector('[data-mol-chat-input]')).not.toBeNull()
+      })
+
+      // 1. Arm auto-commit via gitStatusTick, then cancel auto-check -> cancels auto-commit too.
+      nextTurnEvents = [
+        {
+          type: 'verification_pending',
+          changedPaths: ['a.ts'],
+          integrationMode: false,
+        } as unknown as ChatStreamEvent,
+      ]
+      submitText(container, 'turn 1')
+      await vi.waitFor(() => {
+        expect(container.querySelector('[data-mol-id="chat-autocheck-banner"]')).not.toBeNull()
+      })
+      setTick(1)
+      await vi.waitFor(() => {
+        expect(container.querySelector('[data-mol-id="chat-autocommit-badge"]')).not.toBeNull()
+      })
+      // Cancel button must NOT appear while autoCommitHeld (auto-check is active).
+      expect(container.querySelector('[data-mol-id="chat-autocommit-cancel"]')).toBeNull()
+
+      container.querySelector<HTMLButtonElement>('[data-mol-id="chat-autocheck-cancel"]')?.click()
+      await vi.waitFor(() => {
+        expect(container.querySelector('[data-mol-id="chat-autocheck-banner"]')).toBeNull()
+      })
+      // Cancelling auto-check cancelled auto-commit, so cancel button stays absent and commit never fires.
+      expect(container.querySelector('[data-mol-id="chat-autocommit-cancel"]')).toBeNull()
+      await new Promise((resolve) => setTimeout(resolve, 2300))
+      expect(commitSpy).not.toHaveBeenCalled()
+
+      // 2. /verify returns error -> auto-commit stays cancelled (not armed).
+      verifyResponse = { status: 'error', output: 'Lint failed' }
+      submitText(container, 'turn 2')
+      const checkNow1 = await vi.waitFor(() => {
+        const btn = container.querySelector<HTMLButtonElement>('[data-mol-id="chat-autocheck-now"]')
+        expect(btn).not.toBeNull()
+        return btn as HTMLButtonElement
+      })
+      checkNow1.click()
+      await vi.waitFor(() => {
+        expect(container.querySelector('[data-mol-id="chat-autofix-cancel"]')).not.toBeNull()
+      })
+      // Cancel auto-fix so it doesn't hold auto-commit; auto-commit was already cancelled.
+      container.querySelector<HTMLButtonElement>('[data-mol-id="chat-autofix-cancel"]')?.click()
+      expect(container.querySelector('[data-mol-id="chat-autocommit-cancel"]')).toBeNull()
+
+      // 3. /verify returns skipped -> resets (arms) auto-commit, showing cancel button; clicking Cancel disarms without committing.
+      verifyResponse = { status: 'skipped' }
+      submitText(container, 'turn 3')
+      const checkNow2 = await vi.waitFor(() => {
+        const btn = container.querySelector<HTMLButtonElement>('[data-mol-id="chat-autocheck-now"]')
+        expect(btn).not.toBeNull()
+        return btn as HTMLButtonElement
+      })
+      checkNow2.click()
+
+      const cancelAutoCommitBtn = await vi.waitFor(() => {
+        const btn = container.querySelector<HTMLButtonElement>(
+          '[data-mol-id="chat-autocommit-cancel"]',
+        )
+        expect(btn).not.toBeNull()
+        return btn as HTMLButtonElement
+      })
+      expect(cancelAutoCommitBtn.getAttribute('aria-label')).toBe('Cancel auto-commit')
+      expect(cancelAutoCommitBtn.textContent).toBe('Cancel')
+      cancelAutoCommitBtn.click()
+
+      await vi.waitFor(() => {
+        expect(container.querySelector('[data-mol-id="chat-autocommit-cancel"]')).toBeNull()
+      })
+      await new Promise((resolve) => setTimeout(resolve, 2300))
+      expect(commitSpy).not.toHaveBeenCalled()
+
+      // 4. Stream verification_result error cancels auto-commit; verification_result ok arms it and commits.
+      nextTurnEvents = [
+        {
+          type: 'verification_result',
+          status: 'ok',
+        } as unknown as ChatStreamEvent,
+      ]
+      submitText(container, 'turn 4')
+      await vi.waitFor(() => {
+        expect(container.querySelector('[data-mol-id="chat-autocommit-cancel"]')).not.toBeNull()
+      })
+      await vi.waitFor(
+        () => {
+          expect(commitSpy).toHaveBeenCalledWith(
+            `/projects/${PROJECT_ID}/commit`,
+            undefined,
+            undefined,
+          )
+        },
+        { timeout: 5000 },
+      )
+    },
+  )
 })

@@ -986,4 +986,17 @@ export const ga: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Ag seiceáil an chóid i gceann {{seconds}} s...',
   'ide.chat.autoCheckRunning': 'Ag seiceáil cód (lint agus typecheck)...',
   'ide.chat.autoCheckNow': 'Seiceáil anois',
+  'ide.chat.autoCheck.immediate':
+    'Moill uathsheiceála socraithe go 0s: rithfidh lint agus typecheck díreach i ndiaidh eagarthóireachta.',
+  'ide.chat.autoCheck.enabled':
+    'Moill uathsheiceála socraithe go {{seconds}} s tar éis eagarthóireachtaí.\nSocraigh go 0 le rith láithreach.',
+  'ide.chat.settings.autoCheckEvery': 'Tar éis {{seconds}} s',
+  'ide.chat.settings.autoCheckImmediate': 'Láithreach',
+  'ide.chat.cmd.autocheck.desc':
+    'Socraigh moill lint agus seiceála cineáil iar-fhreagartha i soicindí (0 = láithreach)',
+  'ide.chat.settings.autoCheck.label': 'Moill ar sheiceáil uathoibríoch',
+  'ide.chat.settings.autoCheck.desc':
+    'Fan líon socraithe soicind tar éis {{agentName}} an eagarthóireacht a chríochnú sula ritheann tú lint agus typecheck (réamhshocrú 15s; 0 = láithreach). Fanann an auto-thiomnadh go dtí go n-éiríonn leis na seiceálacha.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

@@ -39,6 +39,7 @@
 import type { InterpolationValues, TranslateFunction } from '@molecule/app-i18n'
 
 import type { CommandId } from './command-metadata.js'
+import { DEFAULT_AUTO_CHECK_SECONDS } from './components/chat-autocheck-utilities.js'
 import { DEFAULT_AUTO_COMMIT_SECONDS } from './components/chat-autocommit-utilities.js'
 
 /** Stable ids for each user-controllable setting (also the i18n key suffix). */
@@ -52,6 +53,7 @@ export type SettingKey =
   | 'effort'
   | 'maxLoops'
   | 'autoFix'
+  | 'autoCheck'
   | 'autoCommit'
   | 'hooks'
   | 'autoApproveCommands'
@@ -161,6 +163,12 @@ export const SETTINGS: readonly SettingMeta[] = [
     editCommand: 'autofix',
   },
   {
+    id: 'autoCheck',
+    label: 'Auto-check delay',
+    description: `Wait a set number of seconds after {{agentName}} finishes editing before running lint and typecheck (default ${DEFAULT_AUTO_CHECK_SECONDS}s; 0 = immediate). Auto-commit waits until checks succeed.`,
+    editCommand: 'autocheck',
+  },
+  {
     id: 'autoCommit',
     label: 'Auto-commit',
     description: `Automatically commit your work a set number of seconds after the last file change — on by default (${DEFAULT_AUTO_COMMIT_SECONDS}s; 0 = off), and it waits until {{agentName}} finishes its turn before committing. Each change restarts the countdown, then it pauses after committing so a clean tree is never re-committed.`,
@@ -238,6 +246,10 @@ export function settingLabel(t: TranslateFunction, id: SettingKey): string {
       })
     case 'autoFix':
       return t('ide.chat.settings.autoFix.label', undefined, { defaultValue: 'Auto-fix' })
+    case 'autoCheck':
+      return t('ide.chat.settings.autoCheck.label', undefined, {
+        defaultValue: 'Auto-check delay',
+      })
     case 'autoCommit':
       return t('ide.chat.settings.autoCommit.label', undefined, { defaultValue: 'Auto-commit' })
     case 'hooks':
@@ -313,6 +325,11 @@ export function settingDescription(
       return t('ide.chat.settings.autoFix.desc', values, {
         defaultValue:
           'After AI edits, re-run type-check and lint and feed any errors back so {{agentName}} fixes them.',
+      })
+    case 'autoCheck':
+      return t('ide.chat.settings.autoCheck.desc', values, {
+        defaultValue:
+          'Wait a set number of seconds after {{agentName}} finishes editing before running lint and typecheck (default 15s; 0 = immediate). Auto-commit waits until checks succeed.',
       })
     case 'autoCommit':
       // Literal, not built from DEFAULT_AUTO_COMMIT_SECONDS: a translation

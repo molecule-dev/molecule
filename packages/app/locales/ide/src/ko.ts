@@ -943,4 +943,17 @@ export const ko: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': '코드 검사 중 {{seconds}} 초 소요...',
   'ide.chat.autoCheckRunning': '코드 검사(린트 및 타입체크)...',
   'ide.chat.autoCheckNow': '지금 확인하세요',
+  'ide.chat.autoCheck.immediate':
+    '자동 검사 지연 시간을 0초로 설정했습니다. 따라서 린트 및 타입 검사가 편집 직후에 실행됩니다.',
+  'ide.chat.autoCheck.enabled':
+    '편집 후 자동 확인 지연 시간이 {{seconds}} 초로 설정되었습니다.\n0으로 설정하면 즉시 실행됩니다.',
+  'ide.chat.settings.autoCheckEvery': '{{seconds}} 초 후에',
+  'ide.chat.settings.autoCheckImmediate': '즉각적인',
+  'ide.chat.cmd.autocheck.desc':
+    '응답 후 린트 및 타입 검사 지연 시간을 초 단위로 설정합니다(0 = 즉시).',
+  'ide.chat.settings.autoCheck.label': '자동 확인 지연',
+  'ide.chat.settings.autoCheck.desc':
+    '{{agentName}}이 편집을 완료한 후 설정된 시간(초) 동안 기다린 후 린트 및 타입 검사를 실행합니다(기본값 15초, 0초는 즉시 실행). 자동 커밋은 검사가 성공할 때까지 기다립니다.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

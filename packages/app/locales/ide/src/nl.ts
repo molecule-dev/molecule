@@ -974,4 +974,17 @@ export const nl: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Code controleren over {{seconds}} s...',
   'ide.chat.autoCheckRunning': 'Code controleren (lint en typecheck)...',
   'ide.chat.autoCheckNow': 'Controleer nu',
+  'ide.chat.autoCheck.immediate':
+    'Automatische controlevertraging ingesteld op 0 seconden: lint en typecheck worden direct na bewerkingen uitgevoerd.',
+  'ide.chat.autoCheck.enabled':
+    'De vertraging voor automatische controle is ingesteld op {{seconds}} s na bewerkingen.\nStel de waarde in op 0 om direct te starten.',
+  'ide.chat.settings.autoCheckEvery': 'Na {{seconds}} s',
+  'ide.chat.settings.autoCheckImmediate': 'Onmiddellijk',
+  'ide.chat.cmd.autocheck.desc':
+    'Stel de vertraging in seconden in voor lint- en typecheck na het antwoord (0 = direct).',
+  'ide.chat.settings.autoCheck.label': 'Automatische controlevertraging',
+  'ide.chat.settings.autoCheck.desc':
+    'Wacht een vast aantal seconden nadat {{agentName}} klaar is met bewerken voordat lint en typecheck worden uitgevoerd (standaard 15s; 0 = direct). Auto-commit wacht totdat de controles succesvol zijn.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

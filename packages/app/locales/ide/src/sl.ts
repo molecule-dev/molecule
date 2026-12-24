@@ -966,4 +966,17 @@ export const sl: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Preverjanje kode čez {{seconds}} s ...',
   'ide.chat.autoCheckRunning': 'Preverjanje kode (lint in typecheck) ...',
   'ide.chat.autoCheckNow': 'Preveri zdaj',
+  'ide.chat.autoCheck.immediate':
+    'Zakasnitev samodejnega preverjanja nastavljena na 0 s: lint in typecheck se bosta zagnala takoj po urejanju.',
+  'ide.chat.autoCheck.enabled':
+    'Zakasnitev samodejnega preverjanja je nastavljena na {{seconds}} s po urejanju.\nZa takojšen zagon nastavite na 0.',
+  'ide.chat.settings.autoCheckEvery': 'Po {{seconds}} s',
+  'ide.chat.settings.autoCheckImmediate': 'Takojšnje',
+  'ide.chat.cmd.autocheck.desc':
+    'Nastavi zakasnitev lint-a po odgovoru in preverjanja tipa v sekundah (0 = takoj)',
+  'ide.chat.settings.autoCheck.label': 'Zakasnitev samodejnega preverjanja',
+  'ide.chat.settings.autoCheck.desc':
+    'Počakajte določeno število sekund, ko {{agentName}} konča z urejanjem, preden zaženete lint in typecheck (privzeto 15 s; 0 = takoj). Samodejna potrditev (autocommit) čaka, da so preverjanja uspešna.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

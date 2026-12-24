@@ -43,6 +43,7 @@ const sampleValues: SettingsDisplayValues = {
   effort: 'Balanced (M)',
   maxLoops: '100',
   autoFix: 'On',
+  autoCheck: 'After 15s',
   autoCommit: 'Every 60s',
   hooks: 'In project settings',
   autoApproveCommands: 'Off',
@@ -69,6 +70,7 @@ describe('buildSettingsList', () => {
       'effort',
       'maxLoops',
       'autoFix',
+      'autoCheck',
       'autoCommit',
       'hooks',
       'autoApproveCommands',
@@ -89,6 +91,7 @@ describe('buildSettingsList', () => {
       effort: 'effort',
       maxLoops: 'maxloops',
       autoFix: 'autofix',
+      autoCheck: 'autocheck',
       autoCommit: 'autocommit',
       // Hooks are configured in a file, not via a slash command — a command-less
       // row (SettingsCard omits its Edit affordance).
@@ -203,6 +206,7 @@ describe('the settings view is derived from the shared SETTINGS metadata (SYN11 
       'maxloops',
       'effort',
       'autofix',
+      'autocheck',
       'autocommit',
       'sounds',
       'timestamps',

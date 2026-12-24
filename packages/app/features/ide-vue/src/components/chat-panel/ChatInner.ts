@@ -397,6 +397,7 @@ export const ChatInner = defineComponent({
 
     // ── chat:auto-commit (region 2 of 4) ───────────────────────────────────
     ctx.autoCommit.effects[1]()
+    ctx.autoCheck.effects[5]()
 
     // ── chat:models (region 2 of 2) ────────────────────────────────────────
     ctx.models.effects[4]()

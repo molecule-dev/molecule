@@ -966,4 +966,17 @@ export const kn: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': '{{seconds}} ಸೆಕೆಂಡುಗಳಲ್ಲಿ ಕೋಡ್ ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ...',
   'ide.chat.autoCheckRunning': 'ಕೋಡ್ ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ (ಲಿಂಟ್ ಮತ್ತು ಟೈಪ್ ಚೆಕ್)...',
   'ide.chat.autoCheckNow': 'ಈಗಲೇ ಪರಿಶೀಲಿಸಿ',
+  'ide.chat.autoCheck.immediate':
+    'ಸ್ವಯಂ-ಪರಿಶೀಲನೆ ವಿಳಂಬವನ್ನು 0 ಸೆ ಗೆ ಹೊಂದಿಸಲಾಗಿದೆ: ಸಂಪಾದನೆಗಳ ನಂತರ ಲಿಂಟ್ ಮತ್ತು ಟೈಪ್‌ಚೆಕ್ ತಕ್ಷಣವೇ ರನ್ ಆಗುತ್ತದೆ.',
+  'ide.chat.autoCheck.enabled':
+    'ಸಂಪಾದನೆಗಳ ನಂತರ ಸ್ವಯಂ-ಪರಿಶೀಲನಾ ವಿಳಂಬವನ್ನು {{seconds}} ಸೆಕೆಂಡುಗಳಿಗೆ ಹೊಂದಿಸಲಾಗಿದೆ.\nತಕ್ಷಣ ಚಲಾಯಿಸಲು 0 ಗೆ ಹೊಂದಿಸಿ.',
+  'ide.chat.settings.autoCheckEvery': '{{seconds}} ಸೆಕೆಂಡುಗಳ ನಂತರ',
+  'ide.chat.settings.autoCheckImmediate': 'ತಕ್ಷಣ',
+  'ide.chat.cmd.autocheck.desc':
+    'ಪ್ರತಿಕ್ರಿಯೆಯ ನಂತರದ ಲಿಂಟ್ ಮತ್ತು ಟೈಪ್‌ಚೆಕ್ ವಿಳಂಬವನ್ನು ಸೆಕೆಂಡುಗಳಲ್ಲಿ ಹೊಂದಿಸಿ (0 = ತಕ್ಷಣ)',
+  'ide.chat.settings.autoCheck.label': 'ಸ್ವಯಂ ಪರಿಶೀಲನೆ ವಿಳಂಬ',
+  'ide.chat.settings.autoCheck.desc':
+    '{{agentName}} ಸಂಪಾದನೆಯನ್ನು ಮುಗಿಸಿದ ನಂತರ ಲಿಂಟ್ ಮತ್ತು ಟೈಪ್‌ಚೆಕ್ ಅನ್ನು ಚಲಾಯಿಸುವ ಮೊದಲು ಕೆಲವು ಸೆಕೆಂಡುಗಳ ಕಾಲ ಕಾಯಿರಿ (ಡೀಫಾಲ್ಟ್ 15s; 0 = ತಕ್ಷಣ). ಪರಿಶೀಲನೆಗಳು ಯಶಸ್ವಿಯಾಗುವವರೆಗೆ ಸ್ವಯಂ-ಕಮಿಟ್ ಕಾಯುತ್ತದೆ.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

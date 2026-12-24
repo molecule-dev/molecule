@@ -971,4 +971,17 @@ export const uz: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Kod {{seconds}} soniyadan keyin tekshirilmoqda...',
   'ide.chat.autoCheckRunning': 'Kod tekshirilmoqda (lint va typecheck)...',
   'ide.chat.autoCheckNow': 'Hozir tekshiring',
+  'ide.chat.autoCheck.immediate':
+    "Avtomatik tekshirish kechikishi 0 soniyaga o'rnatildi: lint va typecheck tahrirlardan so'ng darhol ishga tushadi.",
+  'ide.chat.autoCheck.enabled':
+    "Tahrirlardan keyin avtomatik tekshirish kechikishi {{seconds}} soniyaga o'rnatildi.\nDarhol ishga tushirish uchun 0 ga sozlang.",
+  'ide.chat.settings.autoCheckEvery': '{{seconds}} soniyadan keyin',
+  'ide.chat.settings.autoCheckImmediate': 'Darhol',
+  'ide.chat.cmd.autocheck.desc':
+    "Javobdan keyingi lint va typecheck kechikishini soniyalarda o'rnating (0 = darhol)",
+  'ide.chat.settings.autoCheck.label': 'Avtomatik tekshirish kechikishi',
+  'ide.chat.settings.autoCheck.desc':
+    "{{agentName}} tahrirlashni tugatgandan so'ng, lint va typecheck (standart 15 soniya; 0 = immediate) ni ishga tushirishdan oldin belgilangan soniyalar sonini kuting. Avtomatik topshirish tekshiruvlar muvaffaqiyatli bo'lguncha kutadi.",
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

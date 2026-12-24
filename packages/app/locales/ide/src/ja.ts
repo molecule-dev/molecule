@@ -959,4 +959,17 @@ export const ja: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'コードの確認を{{seconds}}秒で行っています...',
   'ide.chat.autoCheckRunning': 'コードチェック（リンティングと型チェック）中...',
   'ide.chat.autoCheckNow': '今すぐチェック',
+  'ide.chat.autoCheck.immediate':
+    '自動チェックの遅延を0秒に設定：編集後すぐにリンティングとタイプチェックが実行されます。',
+  'ide.chat.autoCheck.enabled':
+    '編集後、自動チェックの遅延時間を{{seconds}}秒に設定します。\n0に設定するとすぐに実行されます。',
+  'ide.chat.settings.autoCheckEvery': '{{seconds}}秒後',
+  'ide.chat.settings.autoCheckImmediate': 'すぐに',
+  'ide.chat.cmd.autocheck.desc':
+    'レスポンス後のリンティングと型チェックの遅延時間を秒単位で設定します（0＝即時）。',
+  'ide.chat.settings.autoCheck.label': '自動チェックの遅延',
+  'ide.chat.settings.autoCheck.desc':
+    '{{agentName}}編集を完了してから、指定された秒数だけ待機してから、lint と typecheck を実行します (デフォルトは 15 秒、0 = 即時)。自動コミットは、チェックが成功するまで待機します。',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

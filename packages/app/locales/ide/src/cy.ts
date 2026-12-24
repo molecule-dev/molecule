@@ -970,4 +970,17 @@ export const cy: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': "Gwirio'r cod mewn {{seconds}} eiliad...",
   'ide.chat.autoCheckRunning': 'Gwirio cod (lint a mathcheck)...',
   'ide.chat.autoCheckNow': 'Gwiriwch nawr',
+  'ide.chat.autoCheck.immediate':
+    "Oedi gwirio awtomatig wedi'i osod i 0e: bydd lint a typecheck yn rhedeg yn syth ar ôl golygiadau.",
+  'ide.chat.autoCheck.enabled':
+    "Oedi gwirio awtomatig wedi'i osod i {{seconds}} eiliad ar ôl golygiadau.\nGosodwch i 0 i redeg ar unwaith.",
+  'ide.chat.settings.autoCheckEvery': 'Ar ôl {{seconds}} eiliad',
+  'ide.chat.settings.autoCheckImmediate': 'Ar unwaith',
+  'ide.chat.cmd.autocheck.desc':
+    'Gosod oedi lint a gwirio teip ar ôl ymateb mewn eiliadau (0 = ar unwaith)',
+  'ide.chat.settings.autoCheck.label': 'Oedi gwirio awtomatig',
+  'ide.chat.settings.autoCheck.desc':
+    "Arhoswch nifer penodol o eiliadau ar ôl i {{agentName}} orffen golygu cyn rhedeg lint a typecheck (diofyn 15 eiliad; 0 = ar unwaith). Mae awto-ymrwymo yn aros nes bod y gwiriadau'n llwyddo.",
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

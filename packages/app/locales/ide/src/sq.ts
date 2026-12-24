@@ -973,4 +973,17 @@ export const sq: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Duke kontrolluar kodin në {{seconds}} s...',
   'ide.chat.autoCheckRunning': 'Duke kontrolluar kodin (lint dhe typecheck)...',
   'ide.chat.autoCheckNow': 'Kontrollo tani',
+  'ide.chat.autoCheck.immediate':
+    'Vonesa e kontrollit automatik është vendosur në 0: lint dhe typecheck do të ekzekutohen menjëherë pas redaktimeve.',
+  'ide.chat.autoCheck.enabled':
+    'Vonesa e kontrollit automatik është vendosur në {{seconds}} s pas ndryshimeve.\nVendoseni në 0 për të ekzekutuar menjëherë.',
+  'ide.chat.settings.autoCheckEvery': 'Pas {{seconds}} s',
+  'ide.chat.settings.autoCheckImmediate': 'I menjëhershëm',
+  'ide.chat.cmd.autocheck.desc':
+    'Cakto vonesën e kontrollit të tipit dhe lintit pas përgjigjes në sekonda (0 = i menjëhershëm)',
+  'ide.chat.settings.autoCheck.label': 'Vonesa e kontrollit automatik',
+  'ide.chat.settings.autoCheck.desc':
+    'Prit një numër të caktuar sekondash pasi {{agentName}} të përfundojë redaktimin përpara se të ekzekutosh lint dhe typecheck (parazgjedhja 15 sekonda; 0 = i menjëhershëm). Auto-commit pret derisa kontrollet të kenë sukses.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

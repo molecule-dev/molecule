@@ -906,4 +906,15 @@ export const zh: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': '代码检查耗时{{seconds}}秒...',
   'ide.chat.autoCheckRunning': '检查代码（lint 和 typecheck）……',
   'ide.chat.autoCheckNow': '立即查看',
+  'ide.chat.autoCheck.immediate': '自动检查延迟设置为 0 秒：编辑后将立即运行代码检查和类型检查。',
+  'ide.chat.autoCheck.enabled': '编辑后自动检查延迟设置为{{seconds}}秒。\n设置为 0 可立即运行。',
+  'ide.chat.settings.autoCheckEvery': '经过{{seconds}}秒',
+  'ide.chat.settings.autoCheckImmediate': '即时',
+  'ide.chat.cmd.autocheck.desc':
+    '设置响应后代码检查和类型检查的延迟时间（以秒为单位，0 = 立即执行）',
+  'ide.chat.settings.autoCheck.label': '自动检查延迟',
+  'ide.chat.settings.autoCheck.desc':
+    '在{{agentName}}完成编辑后，等待指定秒数再运行代码检查和类型检查（默认 15 秒；0 表示立即执行）。自动提交会等待检查成功。',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

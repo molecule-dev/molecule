@@ -958,4 +958,17 @@ export const ar: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'جارٍ فحص الكود خلال {{seconds}} ثانية...',
   'ide.chat.autoCheckRunning': 'فحص الكود (التحقق من الأخطاء البرمجية والتحقق من النوع)...',
   'ide.chat.autoCheckNow': 'تحقق الآن',
+  'ide.chat.autoCheck.immediate':
+    'تم ضبط تأخير الفحص التلقائي على 0 ثانية: سيتم تشغيل فحص الأخطاء وفحص النوع فورًا بعد التعديلات.',
+  'ide.chat.autoCheck.enabled':
+    'تم ضبط تأخير الفحص التلقائي على {{seconds}} ثانية بعد التعديلات.\nاضبط القيمة على 0 لتشغيل البرنامج فوراً.',
+  'ide.chat.settings.autoCheckEvery': 'بعد {{seconds}} ثانية',
+  'ide.chat.settings.autoCheckImmediate': 'مباشر',
+  'ide.chat.cmd.autocheck.desc':
+    'اضبط تأخير التحقق من الأخطاء والأنواع بعد الاستجابة بالثواني (0 = فوري)',
+  'ide.chat.settings.autoCheck.label': 'تأخير الفحص التلقائي',
+  'ide.chat.settings.autoCheck.desc':
+    'انتظر عددًا محددًا من الثواني بعد انتهاء {{agentName}} من التحرير قبل تشغيل فحص الأخطاء البرمجية وفحص النوع (الافتراضي 15 ثانية؛ 0 = فوري). ينتظر التثبيت التلقائي حتى تنجح عمليات الفحص.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

@@ -966,4 +966,17 @@ export const te: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': '{{seconds}} కోడ్‌ను తనిఖీ చేస్తోంది...',
   'ide.chat.autoCheckRunning': 'కోడ్‌ను తనిఖీ చేయడం (లింట్ మరియు టైప్‌చెక్)...',
   'ide.chat.autoCheckNow': 'ఇప్పుడే తనిఖీ చేయండి',
+  'ide.chat.autoCheck.immediate':
+    'ఆటో-చెక్ ఆలస్యం 0 సెకన్లకు సెట్ చేయబడింది: సవరణల తర్వాత వెంటనే లింట్ మరియు టైప్‌చెక్ అమలు అవుతాయి.',
+  'ide.chat.autoCheck.enabled':
+    'సవరణల తర్వాత ఆటో-చెక్ ఆలస్యం {{seconds}} సెకన్లకు సెట్ చేయబడింది.\nవెంటనే అమలు చేయడానికి 0కి సెట్ చేయండి.',
+  'ide.chat.settings.autoCheckEvery': '{{seconds}} తర్వాత',
+  'ide.chat.settings.autoCheckImmediate': 'తక్షణమే',
+  'ide.chat.cmd.autocheck.desc':
+    'ప్రతిస్పందన తర్వాత లింట్ మరియు టైప్‌చెక్ ఆలస్యాన్ని సెకన్లలో సెట్ చేయండి (0 = తక్షణమే)',
+  'ide.chat.settings.autoCheck.label': 'ఆటో-చెక్ ఆలస్యం',
+  'ide.chat.settings.autoCheck.desc':
+    '{{agentName}} ఎడిటింగ్ పూర్తి చేసిన తర్వాత లింట్ మరియు టైప్‌చెక్ అమలు చేయడానికి ముందు నిర్దిష్ట సంఖ్యలో సెకన్ల పాటు వేచి ఉండండి (డిఫాల్ట్ 15 సెకన్లు; 0 = తక్షణమే). తనిఖీలు విజయవంతమయ్యే వరకు ఆటో-కమిట్ వేచి ఉంటుంది.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

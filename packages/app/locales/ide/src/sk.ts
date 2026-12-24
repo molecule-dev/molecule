@@ -965,4 +965,17 @@ export const sk: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Kontrola kódu o {{seconds}} s...',
   'ide.chat.autoCheckRunning': 'Kontrola kódu (lint a typecheck)...',
   'ide.chat.autoCheckNow': 'Skontrolovať teraz',
+  'ide.chat.autoCheck.immediate':
+    'Oneskorenie automatickej kontroly nastavené na 0 s: lint a typecheck sa spustia ihneď po úpravách.',
+  'ide.chat.autoCheck.enabled':
+    'Oneskorenie automatickej kontroly nastavené na {{seconds}} s po úpravách.\nPre okamžité spustenie nastavte na 0.',
+  'ide.chat.settings.autoCheckEvery': 'Po {{seconds}} s',
+  'ide.chat.settings.autoCheckImmediate': 'Okamžité',
+  'ide.chat.cmd.autocheck.desc':
+    'Nastaviť oneskorenie lintu a kontroly typu po odpovedi v sekundách (0 = okamžite)',
+  'ide.chat.settings.autoCheck.label': 'Oneskorenie automatickej kontroly',
+  'ide.chat.settings.autoCheck.desc':
+    'Po dokončení úprav zo strany {{agentName}} počkajte stanovený počet sekúnd pred spustením lint a typecheck (predvolene 15 s; 0 = okamžite). Autocommit čaká, kým kontroly neprebehnú úspešne.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

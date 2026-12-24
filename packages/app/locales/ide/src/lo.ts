@@ -946,4 +946,17 @@ export const lo: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'ກຳລັງກວດສອບລະຫັດໃນອີກ {{seconds}} ວິນາທີ...',
   'ide.chat.autoCheckRunning': 'ກຳລັງກວດສອບລະຫັດ (ເສັ້ນຂົນ ແລະ ກວດສອບຕົວພິມ)...',
   'ide.chat.autoCheckNow': 'ກວດສອບດຽວນີ້',
+  'ide.chat.autoCheck.immediate':
+    'ຕັ້ງການຊັກຊ້າການກວດສອບອັດຕະໂນມັດເປັນ 0 ວິນາທີ: ການກວດສອບເສັ້ນດ່າງ ແລະ ການກວດສອບປະເພດຈະເຮັດວຽກທັນທີຫຼັງຈາກການແກ້ໄຂ.',
+  'ide.chat.autoCheck.enabled':
+    'ການຊັກຊ້າການກວດສອບອັດຕະໂນມັດຖືກຕັ້ງເປັນ {{seconds}} ວິນາທີຫຼັງຈາກການແກ້ໄຂ.\nຕັ້ງເປັນ 0 ເພື່ອເປີດໃຊ້ທັນທີ.',
+  'ide.chat.settings.autoCheckEvery': 'ຫຼັງຈາກ {{seconds}} ວິ',
+  'ide.chat.settings.autoCheckImmediate': 'ທັນທີ',
+  'ide.chat.cmd.autocheck.desc':
+    'ຕັ້ງຄ່າການຊັກຊ້າຂອງຂໍ້ມູນຫຼັງການຕອບສະໜອງ ແລະ ການກວດສອບປະເພດເປັນວິນາທີ (0 = ທັນທີ)',
+  'ide.chat.settings.autoCheck.label': 'ການຊັກຊ້າການກວດສອບອັດຕະໂນມັດ',
+  'ide.chat.settings.autoCheck.desc':
+    'ລໍຖ້າຈຳນວນວິນາທີທີ່ກຳນົດໄວ້ຫຼັງຈາກ {{agentName}} ແກ້ໄຂສຳເລັດກ່ອນທີ່ຈະໃຊ້ lint ແລະ typecheck (ຄ່າເລີ່ມຕົ້ນ 15 ວິນາທີ; 0 = ທັນທີ). ການສົ່ງຂໍ້ມູນອັດຕະໂນມັດຈະລໍຖ້າຈົນກວ່າການກວດສອບຈະສຳເລັດ.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

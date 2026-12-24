@@ -40,6 +40,8 @@ export interface ChatChatSlice {
   messages: Accessor<ChatMessage[]>
   /** True while this client's own send or resume streams. */
   isLoading: Accessor<boolean>
+  /** Raw `state().isLoading` read from the session state signal without subscribing to `isLoading`. */
+  sessionLoading: Accessor<boolean>
   /** True while a backend turn streams that this client does not own. */
   isRemoteStreaming: Accessor<boolean>
   /** The error to show, or null. */
@@ -245,6 +247,7 @@ export function createChatChat(ctx: ChatInnerCtx): ChatChatSlice {
   return {
     messages,
     isLoading,
+    sessionLoading: () => state().isLoading,
     isRemoteStreaming: () => state().isRemoteStreaming,
     error: () => state().error,
     errorMeta: () => state().errorMeta,

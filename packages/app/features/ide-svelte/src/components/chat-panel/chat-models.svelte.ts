@@ -475,7 +475,9 @@ export function createChatModels(ctx: ChatContext): ChatModelsSlice {
               }
               ctx.autoCommit.setAutoCommitLoaded(true)
               const savedAutoCheck = resolveAutoCheckSeconds(s?.autoCheckSeconds)
+              ctx.autoFix.autoCheckPersistedRef.current = savedAutoCheck
               ctx.autoFix.dispatchAutoCheck({ type: 'hydrate', seconds: savedAutoCheck })
+              ctx.autoFix.setAutoCheckLoaded(true)
             })
             .catch((error) => {
               // Settings load failed: leave auto-commit off for this session —
@@ -488,6 +490,7 @@ export function createChatModels(ctx: ChatContext): ChatModelsSlice {
               )
               ctx.autoCommit.autoCommitPersistedRef.current = 0
               ctx.autoCommit.setAutoCommitLoaded(true)
+              ctx.autoFix.setAutoCheckLoaded(true)
             })
         })
       },
@@ -525,6 +528,11 @@ export function createChatModels(ctx: ChatContext): ChatModelsSlice {
               if (parsed.autoFix !== undefined) setAutoFixEnabled(parsed.autoFix)
               if (parsed.autoApproveCommands !== undefined) {
                 setAutoApproveCommandsEnabled(parsed.autoApproveCommands)
+              }
+              if (s && 'autoCheckSeconds' in s) {
+                const nextAutoCheck = resolveAutoCheckSeconds(s.autoCheckSeconds)
+                ctx.autoFix.autoCheckPersistedRef.current = nextAutoCheck
+                ctx.autoFix.dispatchAutoCheck({ type: 'hydrate', seconds: nextAutoCheck })
               }
             })
             .catch((error) => {

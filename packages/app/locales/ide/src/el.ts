@@ -993,4 +993,17 @@ export const el: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Έλεγχος κώδικα σε {{seconds}} δευτ...',
   'ide.chat.autoCheckRunning': 'Έλεγχος κώδικα (lint και typecheck)...',
   'ide.chat.autoCheckNow': 'Ελέγξτε τώρα',
+  'ide.chat.autoCheck.immediate':
+    'Η καθυστέρηση αυτόματου ελέγχου έχει οριστεί σε 0: οι λειτουργίες lint και typecheck θα εκτελούνται αμέσως μετά τις επεξεργασίες.',
+  'ide.chat.autoCheck.enabled':
+    'Η καθυστέρηση αυτόματου ελέγχου έχει οριστεί σε {{seconds}} δευτερόλεπτα μετά τις επεξεργασίες.\nΟρίστε την τιμή στο 0 για άμεση εκτέλεση.',
+  'ide.chat.settings.autoCheckEvery': 'Μετά από {{seconds}} δευτ.',
+  'ide.chat.settings.autoCheckImmediate': 'Αμεσος',
+  'ide.chat.cmd.autocheck.desc':
+    'Ορισμός καθυστέρησης μετά την απόκριση και ελέγχου τύπου σε δευτερόλεπτα (0 = άμεση)',
+  'ide.chat.settings.autoCheck.label': 'Καθυστέρηση αυτόματου ελέγχου',
+  'ide.chat.settings.autoCheck.desc':
+    'Περιμένετε έναν καθορισμένο αριθμό δευτερολέπτων αφού {{agentName}} ολοκληρώσει την επεξεργασία πριν εκτελέσετε τις λειτουργίες lint και typecheck (προεπιλογή 15 δευτερόλεπτα; 0 = άμεση). Η αυτόματη ολοκλήρωση περιμένει μέχρι να επιτύχουν οι έλεγχοι.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

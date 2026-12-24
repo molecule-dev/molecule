@@ -941,4 +941,17 @@ export const gu: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': '{{seconds}} સેકન્ડમાં કોડ ચેક કરી રહ્યા છીએ...',
   'ide.chat.autoCheckRunning': 'કોડ ચેક કરી રહ્યા છીએ (લિન્ટ અને ટાઇપચેક)...',
   'ide.chat.autoCheckNow': 'હમણાં તપાસો',
+  'ide.chat.autoCheck.immediate':
+    'ઓટો-ચેક વિલંબ 0s પર સેટ કરેલ છે: લિન્ટ અને ટાઇપચેક સંપાદન પછી તરત જ ચાલશે.',
+  'ide.chat.autoCheck.enabled':
+    'સંપાદન પછી સ્વતઃ-તપાસ વિલંબ {{seconds}} s પર સેટ કરેલ છે.\nતરત જ ચલાવવા માટે 0 પર સેટ કરો.',
+  'ide.chat.settings.autoCheckEvery': '{{seconds}} સેકન્ડ પછી',
+  'ide.chat.settings.autoCheckImmediate': 'તાત્કાલિક',
+  'ide.chat.cmd.autocheck.desc':
+    'પોસ્ટ-રિસ્પોન્સ લિન્ટ અને ટાઇપચેક વિલંબને સેકન્ડમાં સેટ કરો (0 = તાત્કાલિક)',
+  'ide.chat.settings.autoCheck.label': 'સ્વતઃ-તપાસમાં વિલંબ',
+  'ide.chat.settings.autoCheck.desc':
+    '{{agentName}} લિન્ટ અને ટાઇપચેક (ડિફોલ્ટ 15s; 0 = તાત્કાલિક) ચલાવતા પહેલા સંપાદન પૂર્ણ થાય તે પછી ચોક્કસ સેકન્ડ રાહ જુઓ. ઓટો-કમિટ ચેક સફળ થાય ત્યાં સુધી રાહ જુએ છે.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

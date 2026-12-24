@@ -973,4 +973,17 @@ export const be: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Праверка кода праз {{seconds}} с...',
   'ide.chat.autoCheckRunning': 'Праверка кода (lint і typecheck)...',
   'ide.chat.autoCheckNow': 'Праверце зараз',
+  'ide.chat.autoCheck.immediate':
+    'Затрымка аўтаматычнай праверкі ўстаноўлена на 0 секунд: lint і typecheck будуць запускацца адразу пасля рэдагавання.',
+  'ide.chat.autoCheck.enabled':
+    'Затрымка аўтаматычнай праверкі пасля рэдагавання ўстаноўлена на {{seconds}} с.\nУсталюйце 0 для неадкладнага запуску.',
+  'ide.chat.settings.autoCheckEvery': 'Праз {{seconds}} с',
+  'ide.chat.settings.autoCheckImmediate': 'Неадкладна',
+  'ide.chat.cmd.autocheck.desc':
+    'Устанавіць затрымку пасляадказнай лінт-праверкі і праверкі тыпу ў секундах (0 = неадкладна)',
+  'ide.chat.settings.autoCheck.label': 'Затрымка аўтаматычнай праверкі',
+  'ide.chat.settings.autoCheck.desc':
+    'Пасля завяршэння рэдагавання {{agentName}} чакайце пэўную колькасць секунд перад запускам lint і typecheck (па змаўчанні 15 секунд; 0 = неадкладна). Autocommit чакае паспяховых праверак.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

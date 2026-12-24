@@ -44,6 +44,7 @@ const SAMPLE_SETTINGS: SettingsDisplayValues = {
   effort: 'Balanced (M)',
   maxLoops: '100',
   autoFix: 'On',
+  autoCheck: 'After 15s',
   autoCommit: 'Every 60s',
   hooks: 'In project settings',
   autoApproveCommands: 'Off',

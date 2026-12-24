@@ -962,4 +962,17 @@ export const az: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Kod {{seconds}} saniyə sonra yoxlanılır...',
   'ide.chat.autoCheckRunning': 'Kod yoxlanılır (lint və typecheck)...',
   'ide.chat.autoCheckNow': 'İndi yoxlayın',
+  'ide.chat.autoCheck.immediate':
+    'Avtomatik yoxlama gecikməsi 0 saniyə olaraq təyin edildi: lint və typecheck redaktələrdən dərhal sonra işləyəcək.',
+  'ide.chat.autoCheck.enabled':
+    'Redaktələrdən sonra avtomatik yoxlama gecikməsi {{seconds}} saniyə olaraq təyin edildi.\nDərhal işə salmaq üçün 0-a təyin edin.',
+  'ide.chat.settings.autoCheckEvery': '{{seconds}} saniyədən sonra',
+  'ide.chat.settings.autoCheckImmediate': 'Dərhal',
+  'ide.chat.cmd.autocheck.desc':
+    'Cavab sonrası lint və tip yoxlama gecikməsini saniyələrlə təyin edin (0 = dərhal)',
+  'ide.chat.settings.autoCheck.label': 'Avtomatik yoxlama gecikməsi',
+  'ide.chat.settings.autoCheck.desc':
+    '{{agentName}} redaktəni bitirdikdən sonra lint və typecheck (standart 15s; 0 = ani) işə salmadan əvvəl müəyyən sayda saniyə gözləyin. Avtomatik commit yoxlamaların uğurlu olmasını gözləyir.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

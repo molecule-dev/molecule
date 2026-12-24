@@ -963,4 +963,17 @@ export const ka: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'კოდის შემოწმება {{seconds}} წამში...',
   'ide.chat.autoCheckRunning': 'კოდის შემოწმება (lint და typecheck)...',
   'ide.chat.autoCheckNow': 'შეამოწმეთ ახლავე',
+  'ide.chat.autoCheck.immediate':
+    'ავტომატური შემოწმების დაყოვნება დაყენებულია 0-ზე: lint და typecheck შესრულდება რედაქტირებისთანავე.',
+  'ide.chat.autoCheck.enabled':
+    'რედაქტირების შემდეგ ავტომატური შემოწმების დაყოვნება დაყენებულია {{seconds}} წმ-ზე.\nდაუყოვნებლივ გასაშვებად დააყენეთ 0-ზე.',
+  'ide.chat.settings.autoCheckEvery': '{{seconds}} წამის შემდეგ',
+  'ide.chat.settings.autoCheckImmediate': 'დაუყოვნებლივი',
+  'ide.chat.cmd.autocheck.desc':
+    'პასუხის შემდგომი ლინტისა და ტიპის შემოწმების დაყოვნების წამებში დაყენება (0 = დაუყოვნებლივი)',
+  'ide.chat.settings.autoCheck.label': 'ავტომატური შემოწმების დაგვიანება',
+  'ide.chat.settings.autoCheck.desc':
+    '{{agentName}}-ის რედაქტირების დასრულების შემდეგ დაელოდეთ გარკვეული რაოდენობის წამს, სანამ lint-სა და typecheck-ს გაუშვებთ (ნაგულისხმევი 15 წმ; 0 = დაუყოვნებლივ). ავტომატური დაფიქსირება დაელოდება შემოწმების წარმატებით დასრულებას.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

@@ -126,6 +126,13 @@ export const en: IdeTranslations = {
   'ide.chat.autoCheckCountdown': 'Checking code in {{seconds}}s...',
   'ide.chat.autoCheckRunning': 'Checking code (lint and typecheck)...',
   'ide.chat.autoCheckNow': 'Check now',
+  // keep-english: command help: its argument names are typed syntax a machine translation rewrites
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
+  'ide.chat.autoCheck.immediate':
+    'Auto-check delay set to 0s: lint and typecheck will run immediately after edits.',
+  'ide.chat.autoCheck.enabled':
+    'Auto-check delay set to {{seconds}}s after edits.\nSet to 0 to run immediately.',
   'ide.chat.autoFixPaused': 'Auto-fix paused',
   'ide.chat.autoFixCountdown': 'Auto-fixing in {{seconds}}s...',
   'ide.chat.autoFixPause': 'Pause',
@@ -704,6 +711,8 @@ export const en: IdeTranslations = {
   'ide.chat.settings.effortValue': 'plan: {{plan}} · execute: {{execute}}',
   'ide.chat.settings.effortFixed': 'fixed',
   'ide.chat.settings.effort.label': 'Reasoning effort',
+  'ide.chat.settings.autoCheckEvery': 'After {{seconds}}s',
+  'ide.chat.settings.autoCheckImmediate': 'Immediate',
   'ide.chat.settings.autoCommitEvery': 'Every {{seconds}}s',
   'ide.chat.settings.hooksValue': 'In project settings',
   // Share modal (/share).
@@ -924,6 +933,8 @@ export const en: IdeTranslations = {
   'ide.chat.cmd.undo.desc': "Revert last AI turn's file changes",
   'ide.chat.cmd.scripts.desc': 'Browse & run saved scripts and built-in actions',
   'ide.chat.cmd.run.desc': 'Run a saved script or built-in by name',
+  'ide.chat.cmd.autocheck.desc':
+    'Set post-response lint and typecheck delay in seconds (0 = immediate)',
   'ide.chat.cmd.autocommit.desc': 'Auto-commit N seconds after the last file change (0 cancels)',
   'ide.chat.cmd.autofix.desc': 'Toggle auto-fix after AI file changes',
   'ide.chat.cmd.autoapprove.desc':
@@ -957,6 +968,7 @@ export const en: IdeTranslations = {
   'ide.chat.settings.mode.label': 'Mode',
   'ide.chat.settings.maxLoops.label': 'Max tool iterations',
   'ide.chat.settings.autoFix.label': 'Auto-fix',
+  'ide.chat.settings.autoCheck.label': 'Auto-check delay',
   'ide.chat.settings.autoCommit.label': 'Auto-commit',
   'ide.chat.settings.hooks.label': 'Hooks',
   'ide.chat.settings.autoApproveCommands.label': 'Auto-approve commands',
@@ -978,6 +990,8 @@ export const en: IdeTranslations = {
     'Upper bound on the tool calls {{agentName}} runs in one turn before it pauses for you.',
   'ide.chat.settings.autoFix.desc':
     'After AI edits, re-run type-check and lint and feed any errors back so {{agentName}} fixes them.',
+  'ide.chat.settings.autoCheck.desc':
+    'Wait a set number of seconds after {{agentName}} finishes editing before running lint and typecheck (default 15s; 0 = immediate). Auto-commit waits until checks succeed.',
   'ide.chat.settings.autoCommit.desc':
     'Automatically commit your work a set number of seconds after the last file change — on by default (5s; 0 = off), and it waits until {{agentName}} finishes its turn before committing. Each change restarts the countdown, then it pauses after committing so a clean tree is never re-committed.',
   'ide.chat.settings.hooks.desc':

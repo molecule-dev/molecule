@@ -967,4 +967,17 @@ export const mn: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Кодыг {{seconds}} секундын дараа шалгаж байна...',
   'ide.chat.autoCheckRunning': 'Кодыг шалгаж байна (хэвлэмэл болон бичвэр шалгах)...',
   'ide.chat.autoCheckNow': 'Одоо шалгана уу',
+  'ide.chat.autoCheck.immediate':
+    'Автоматаар шалгах саатлыг 0 секундээр тохируулсан: засвар хийсний дараа шууд lint болон typecheck ажиллана.',
+  'ide.chat.autoCheck.enabled':
+    'Засвар хийсний дараа автоматаар шалгах саатлыг {{seconds}} секунд болгож тохируулсан.\nШууд ажиллуулахын тулд 0 болгож тохируулна уу.',
+  'ide.chat.settings.autoCheckEvery': '{{seconds}} секундын дараа',
+  'ide.chat.settings.autoCheckImmediate': 'Шууд',
+  'ide.chat.cmd.autocheck.desc':
+    'Хариултын дараах хээ болон бичгийн шалгалтын саатлыг секундээр тохируулах (0 = шууд)',
+  'ide.chat.settings.autoCheck.label': 'Автоматаар шалгах саатал',
+  'ide.chat.settings.autoCheck.desc':
+    '{{agentName}} засварлаж дууссаны дараа lint болон typecheck (анхдагч 15s; 0 = шууд) ажиллуулахаасаа өмнө тодорхой тооны секунд хүлээнэ үү. Автоматаар коммит нь шалгалт амжилттай болтол хүлээнэ.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

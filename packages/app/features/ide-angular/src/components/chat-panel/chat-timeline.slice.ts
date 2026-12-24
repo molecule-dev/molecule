@@ -59,6 +59,7 @@ import { getLogger } from '@molecule/app-logger'
 
 import { backgroundTaskCommands } from '../../context/background-task-commands.js'
 import { ChatActivity } from './chat-activity.slice.js'
+import { ChatAutoCheck } from './chat-auto-check.slice.js'
 import { ChatAutoCommit } from './chat-auto-commit.slice.js'
 import { ChatChat } from './chat-chat.slice.js'
 import { ChatComposer } from './chat-composer.slice.js'
@@ -258,6 +259,7 @@ export class ChatTimeline implements ChatTimelineSlice {
     const models = this.state.slice(ChatModels)
     const sounds = this.state.slice(ChatSounds)
     const prefs = this.state.slice(ChatPrefs)
+    const autoCheck = this.state.slice(ChatAutoCheck)
     const autoCommit = this.state.slice(ChatAutoCommit)
     const chat = this.state.slice(ChatChat)
     const soundsSummary = summarizeSounds(sounds.soundsConfig())
@@ -332,6 +334,16 @@ export class ChatTimeline implements ChatTimelineSlice {
       autoFix: models.autoFixEnabled()
         ? t('ide.chat.settings.on', undefined, { defaultValue: 'On' })
         : t('ide.chat.settings.off', undefined, { defaultValue: 'Off' }),
+      autoCheck:
+        autoCheck.autoCheck().delaySeconds > 0
+          ? t(
+              'ide.chat.settings.autoCheckEvery',
+              { seconds: autoCheck.autoCheck().delaySeconds },
+              { defaultValue: 'After {{seconds}}s' },
+            )
+          : t('ide.chat.settings.autoCheckImmediate', undefined, {
+              defaultValue: 'Immediate',
+            }),
       autoCommit: isAutoCommitEnabled(autoCommit.autoCommit())
         ? t(
             'ide.chat.settings.autoCommitEvery',

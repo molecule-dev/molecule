@@ -951,4 +951,17 @@ export const ne: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': '{{seconds}} सेकेन्डमा कोड जाँच गर्दै...',
   'ide.chat.autoCheckRunning': 'कोड जाँच गर्दै (लिन्ट र टाइपचेक)...',
   'ide.chat.autoCheckNow': 'अहिले नै जाँच गर्नुहोस्',
+  'ide.chat.autoCheck.immediate':
+    'स्वत: जाँच ढिलाइ ० सेकेन्डमा सेट गरिएको छ: सम्पादन पछि लिन्ट र टाइपचेक तुरुन्तै चल्नेछन्।',
+  'ide.chat.autoCheck.enabled':
+    'सम्पादन पछि स्वतः-जाँच ढिलाइ {{seconds}} सेकेन्डमा सेट गरियो।\nतुरुन्तै चलाउन ० मा सेट गर्नुहोस्।',
+  'ide.chat.settings.autoCheckEvery': '{{seconds}} सेकेन्ड पछि',
+  'ide.chat.settings.autoCheckImmediate': 'तत्काल',
+  'ide.chat.cmd.autocheck.desc':
+    'पोस्ट-रेस्पोन्स लिन्ट र टाइपचेक ढिलाइ सेकेन्डमा सेट गर्नुहोस् (० = तत्काल)',
+  'ide.chat.settings.autoCheck.label': 'स्वतः जाँच ढिलाइ',
+  'ide.chat.settings.autoCheck.desc':
+    '{{agentName}} ले सम्पादन समाप्त गरेपछि lint र typechenc चलाउनु अघि निश्चित सेकेन्ड पर्खनुहोस् (पूर्वनिर्धारित १५ सेकेन्ड; ० = तत्काल)। जाँच सफल नभएसम्म स्वत: कमिट पर्खन्छ।',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

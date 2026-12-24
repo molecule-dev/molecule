@@ -160,6 +160,7 @@
   ctx.models.effects[3]()
 
   ctx.autoCommit.effects[1]()
+  ctx.autoFix.effects[7]()
 
   ctx.models.effects[4]()
 

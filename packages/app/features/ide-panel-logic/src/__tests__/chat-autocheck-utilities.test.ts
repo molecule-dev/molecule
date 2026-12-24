@@ -5,11 +5,25 @@ import {
   autoCheckReducer,
   DEFAULT_AUTO_CHECK_SECONDS,
   isAutoCheckActive,
+  parseAutoCheckCommand,
   resolveAutoCheckSeconds,
 } from '../components/chat-autocheck-utilities.js'
 
+describe('parseAutoCheckCommand', () => {
+  it('parses /autocheck with and without seconds', () => {
+    expect(parseAutoCheckCommand('/autocheck')).toEqual({ seconds: null })
+    expect(parseAutoCheckCommand('  /AutoCheck  ')).toEqual({ seconds: null })
+    expect(parseAutoCheckCommand('/autocheck 15')).toEqual({ seconds: 15 })
+    expect(parseAutoCheckCommand('/autocheck 0')).toEqual({ seconds: 0 })
+    expect(parseAutoCheckCommand('/autocheckx')).toBeNull()
+    expect(parseAutoCheckCommand('/autocheck -5')).toBeNull()
+    expect(parseAutoCheckCommand('autocheck 15')).toBeNull()
+  })
+})
+
 describe('resolveAutoCheckSeconds', () => {
-  it('defaults to DEFAULT_AUTO_CHECK_SECONDS when unset and honors explicit 0', () => {
+  it('defaults to 15s (DEFAULT_AUTO_CHECK_SECONDS) when unset and honors explicit 0', () => {
+    expect(DEFAULT_AUTO_CHECK_SECONDS).toBe(15)
     expect(resolveAutoCheckSeconds(undefined)).toBe(DEFAULT_AUTO_CHECK_SECONDS)
     expect(resolveAutoCheckSeconds(null)).toBe(DEFAULT_AUTO_CHECK_SECONDS)
     expect(resolveAutoCheckSeconds(Number.NaN)).toBe(DEFAULT_AUTO_CHECK_SECONDS)

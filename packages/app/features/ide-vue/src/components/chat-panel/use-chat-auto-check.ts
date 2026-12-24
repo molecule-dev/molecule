@@ -18,8 +18,11 @@ import {
   autoCheckReducer,
   type AutoCheckState,
 } from '@molecule/app-ide-panel-logic/panels'
+import { getLogger } from '@molecule/app-logger'
 
-import type { ChatCtx, ChatEffect, MutableRef } from './context.js'
+import type { ChatCtx, ChatEffect, MutableRef, SetState } from './context.js'
+
+const logger = getLogger('chat-panel')
 
 /** What the `chat:auto-check` slice exposes. */
 export interface ChatAutoCheckSlice {
@@ -27,6 +30,10 @@ export interface ChatAutoCheckSlice {
   readonly autoCheck: Ref<AutoCheckState>
   /** Dispatches one auto-check reducer action. */
   readonly dispatchAutoCheck: (action: AutoCheckAction) => void
+  /** The delay last read from / written to the project, in seconds. */
+  readonly autoCheckPersistedRef: MutableRef<number>
+  /** Records that the persisted auto-check delay was read. */
+  readonly setAutoCheckLoaded: SetState<boolean>
   /** Cancels any active countdown and aborts an in-flight verify request. */
   readonly cancelAutoCheck: () => void
   /** The region's effects, in React's order. */
@@ -39,6 +46,8 @@ export interface ChatAutoCheckSlice {
     readonly 3: ChatEffect
     /** `#effect chat:auto-check:4`: runs deferred verify when status is `running`. */
     readonly 4: ChatEffect
+    /** `#effect chat:auto-check:5`: debounced persistence of `autoCheckSeconds`. */
+    readonly 5: ChatEffect
   }
 }
 
@@ -50,6 +59,14 @@ export interface ChatAutoCheckSlice {
  */
 export function createChatAutoCheck(ctx: ChatCtx): ChatAutoCheckSlice {
   const autoCheck = ref<AutoCheckState>(AUTO_CHECK_IDLE)
+  const autoCheckLoaded = ref(false)
+  const setAutoCheckLoaded: SetState<boolean> = (value) => {
+    autoCheckLoaded.value = typeof value === 'function' ? value(autoCheckLoaded.value) : value
+  }
+  const autoCheckPersistedRef: MutableRef<number> = { current: AUTO_CHECK_IDLE.delaySeconds }
+  const autoCheckPatchTimerRef: MutableRef<ReturnType<typeof setTimeout> | null> = {
+    current: null,
+  }
   const autoCheckAbortRef: MutableRef<AbortController | null> = { current: null }
 
   /**
@@ -66,6 +83,8 @@ export function createChatAutoCheck(ctx: ChatCtx): ChatAutoCheckSlice {
     autoCheckAbortRef.current?.abort()
     autoCheckAbortRef.current = null
     dispatchAutoCheck({ type: 'cancel' })
+    // Never auto-commit unchecked code after cancelling auto-check.
+    ctx.autoCommit?.dispatchAutoCommit({ type: 'cancel' })
   }
 
   /** One second of the countdown has passed. */
@@ -118,6 +137,7 @@ export function createChatAutoCheck(ctx: ChatCtx): ChatAutoCheckSlice {
       autoCheckAbortRef.current = null
       dispatchAutoCheck({ type: 'done' })
       if (res.data.status === 'error' && res.data.output) {
+        ctx.autoCommit?.dispatchAutoCommit({ type: 'cancel' })
         ctx.autoFix.dispatchAutoFix({
           type: 'verificationResult',
           status: 'error',
@@ -127,24 +147,33 @@ export function createChatAutoCheck(ctx: ChatCtx): ChatAutoCheckSlice {
           applyingPushed: false,
         })
         ctx.autoFix.dispatchAutoFix({ type: 'done' })
-      } else if (res.data.status === 'ok') {
+      } else if (res.data.status === 'ok' || res.data.status === 'skipped') {
         ctx.autoFix.dispatchAutoFix({
           type: 'verificationResult',
           status: 'ok',
           applyingPushed: false,
         })
         void ctx.git?.fetchPendingFiles()
+        // Checks succeeded: now arm and start the auto-commit countdown.
+        if (ctx.props.canEdit !== false) {
+          ctx.autoCommit?.dispatchAutoCommit({ type: 'reset' })
+        }
+      } else {
+        ctx.autoCommit?.dispatchAutoCommit({ type: 'cancel' })
       }
     } catch (_error) {
       if (controller.signal.aborted) return
       autoCheckAbortRef.current = null
       dispatchAutoCheck({ type: 'done' })
+      ctx.autoCommit?.dispatchAutoCommit({ type: 'cancel' })
     }
   }
 
   return {
     autoCheck,
     dispatchAutoCheck,
+    autoCheckPersistedRef,
+    setAutoCheckLoaded,
     cancelAutoCheck,
     effects: {
       1: () => {
@@ -227,6 +256,44 @@ export function createChatAutoCheck(ctx: ChatCtx): ChatAutoCheckSlice {
             () => autoCheck.value.conversationId,
           ],
           trigger,
+          { flush: 'post' },
+        )
+      },
+      5: () => {
+        // Persist the auto-check delay (debounced) so it survives a reload/reconnect.
+        // Gated until the settings load resolves, never for a viewer, and
+        // skipping the value that load just hydrated.
+        watch(
+          [
+            () => autoCheck.value.delaySeconds,
+            autoCheckLoaded,
+            () => ctx.env.http,
+            () => ctx.props.projectId,
+            () => ctx.props.canEdit,
+          ],
+          (_changes, _previous, onCleanup) => {
+            onCleanup(() => {
+              if (autoCheckPatchTimerRef.current) {
+                clearTimeout(autoCheckPatchTimerRef.current)
+                autoCheckPatchTimerRef.current = null
+              }
+            })
+            if (!autoCheckLoaded.value) return
+            if (ctx.props.canEdit === false) return
+            const seconds = autoCheck.value.delaySeconds
+            if (autoCheckPersistedRef.current === seconds) return
+            autoCheckPatchTimerRef.current = setTimeout(() => {
+              autoCheckPatchTimerRef.current = null
+              autoCheckPersistedRef.current = seconds
+              ctx.env.http
+                .patch(`/projects/${ctx.props.projectId}`, {
+                  settings: { autoCheckSeconds: seconds },
+                })
+                .catch((error: unknown) => {
+                  logger.warn('Failed to persist auto-check delay to server', { error })
+                })
+            }, 500)
+          },
           { flush: 'post' },
         )
       },

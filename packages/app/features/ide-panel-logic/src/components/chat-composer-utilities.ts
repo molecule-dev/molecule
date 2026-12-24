@@ -17,6 +17,7 @@ import type { AppModelDefinition } from '@molecule/app-ai-models'
 
 import type { CommandDef } from '../command-metadata.js'
 import { COMMANDS, matchesSideChannelCommand } from '../command-metadata.js'
+import { parseAutoCheckCommand } from './chat-autocheck-utilities.js'
 import { parseAutoCommitCommand } from './chat-autocommit-utilities.js'
 import type {
   CommandMenu,
@@ -337,6 +338,8 @@ export type ComposerSubmitRoute =
   | { kind: 'report'; title: string }
   /** `/share [role]` — opens the share-link modal at the requested role. */
   | { kind: 'share'; command: ShareCommand }
+  /** `/autocheck <seconds>` — sets the post-response auto-check delay (0 = immediate). */
+  | { kind: 'autocheck'; seconds: number | null }
   /** `/autocommit <seconds>` — arms or cancels the auto-commit countdown. */
   | { kind: 'autocommit'; seconds: number | null }
   /** `/model --plan|--execute|--commit|--compact` — opens the scoped picker. */
@@ -459,6 +462,10 @@ export function routeComposerSubmit(
   // plainly instead of opening a modal whose every request 403s.
   const shareMatch = parseShareCommand(trimmed)
   if (shareMatch) return { kind: 'share', command: shareMatch }
+
+  // Handle /autocheck <seconds> locally — sets the post-response lint/typecheck delay.
+  const autoCheckMatch = parseAutoCheckCommand(trimmed)
+  if (autoCheckMatch) return { kind: 'autocheck', seconds: autoCheckMatch.seconds }
 
   // Handle /autocommit <seconds> locally — arms/cancels the countdown that
   // auto-fires the existing /commit path N seconds after the last file change.

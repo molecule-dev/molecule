@@ -223,6 +223,17 @@ describe('autoCommitReducer — fired (commit dispatched)', () => {
   it('is a no-op when disabled', () => {
     expect(autoCommitReducer(AUTO_COMMIT_DISABLED, { type: 'fired' })).toEqual(AUTO_COMMIT_DISABLED)
   })
+
+  it('cancel disarms an active countdown while preserving the configured cadence', () => {
+    const counting: AutoCommitState = { intervalSeconds: 15, remaining: 3 }
+    expect(autoCommitReducer(counting, { type: 'cancel' })).toEqual({
+      intervalSeconds: 15,
+      remaining: null,
+    })
+    expect(autoCommitReducer(AUTO_COMMIT_DISABLED, { type: 'cancel' })).toEqual(
+      AUTO_COMMIT_DISABLED,
+    )
+  })
 })
 
 describe('full debounce cycle', () => {

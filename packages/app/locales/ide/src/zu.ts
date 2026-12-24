@@ -982,4 +982,17 @@ export const zu: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Ihlola ikhodi ngemizuzwana engu {{seconds}}...',
   'ide.chat.autoCheckRunning': 'Ikhodi yokuhlola (i-lint kanye ne-typecheck)...',
   'ide.chat.autoCheckNow': 'Hlola manje',
+  'ide.chat.autoCheck.immediate':
+    'Ukulibaziseka kokuhlola okuzenzakalelayo kusethwe ku-0s: i-lint kanye ne-typecheck kuzosebenza ngokushesha ngemva kokuhlelwa.',
+  'ide.chat.autoCheck.enabled':
+    'Hlola ngokuzenzakalelayo ukubambezeleka kusethwe ku- {{seconds}} s ngemva kokuhlelwa.\nSetha ku-0 ukuze usebenze ngokushesha.',
+  'ide.chat.settings.autoCheckEvery': 'Ngemva {{seconds}}',
+  'ide.chat.settings.autoCheckImmediate': 'Ngokushesha',
+  'ide.chat.cmd.autocheck.desc':
+    'Setha i-lint yangemuva kokuphendula bese uthayipha ukubambezeleka ngemizuzwana (0 = ngokushesha)',
+  'ide.chat.settings.autoCheck.label': 'Hlola ngokuzenzakalela ukubambezeleka',
+  'ide.chat.settings.autoCheck.desc':
+    'Linda inani elibekiwe lemizuzwana ngemuva kokuthi {{agentName}} iqede ukuhlela ngaphambi kokusebenzisa i-lint kanye ne-typecheck (okuzenzakalelayo okungu-15s; 0 = ngokushesha). Ukuzibophezela okuzenzakalelayo kulinda kuze kube yilapho ukuhlola kuphumelele.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

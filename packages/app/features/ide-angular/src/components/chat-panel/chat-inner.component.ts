@@ -527,6 +527,7 @@ export class ChatInner implements OnChanges, AfterViewInit {
     this.models.effects[3]()
 
     this.autoCommit.effects[1]()
+    this.autoCheck.effects[1]()
 
     this.models.effects[4]()
 
@@ -540,9 +541,9 @@ export class ChatInner implements OnChanges, AfterViewInit {
     this.git.effects[3]()
     this.git.effects[4]()
 
-    this.autoCheck.effects[1]()
     this.autoCheck.effects[2]()
     this.autoCheck.effects[3]()
+    this.autoCheck.effects[4]()
 
     this.autoCommit.effects[2]()
     this.autoCommit.effects[3]()

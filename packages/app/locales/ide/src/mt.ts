@@ -972,4 +972,17 @@ export const mt: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Qed niċċekkja l-kodiċi fi {{seconds}} s...',
   'ide.chat.autoCheckRunning': 'Qed niċċekkja l-kodiċi (lint u typecheck)...',
   'ide.chat.autoCheckNow': 'Iċċekkja issa',
+  'ide.chat.autoCheck.immediate':
+    'Dewmien tal-verifika awtomatika ssettjat għal 0s: lint u typecheck se jaħdmu immedjatament wara l-editjar.',
+  'ide.chat.autoCheck.enabled':
+    'Id-dewmien tal-verifika awtomatika huwa ssettjat għal {{seconds}} s wara l-modifiki.\nIssettja għal 0 biex taħdem immedjatament.',
+  'ide.chat.settings.autoCheckEvery': 'Wara {{seconds}} sekonda',
+  'ide.chat.settings.autoCheckImmediate': 'Immedjat',
+  'ide.chat.cmd.autocheck.desc':
+    "Issettja d-dewmien tal-lint u tat-typecheck wara r-rispons f'sekondi (0 = immedjat)",
+  'ide.chat.settings.autoCheck.label': 'Dewmien tal-verifika awtomatika',
+  'ide.chat.settings.autoCheck.desc':
+    "Stenna numru stabbilit ta' sekondi wara {{agentName}} itemm l-editjar qabel ma jħaddem lint u typecheck (default 15s; 0 = immedjat). L-awto-commit jistenna sakemm il-verifiki jirnexxu.",
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

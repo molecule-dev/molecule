@@ -970,4 +970,17 @@ export const hu: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Kód ellenőrzése {{seconds}} s múlva...',
   'ide.chat.autoCheckRunning': 'Kód ellenőrzése (lint és typecheck)...',
   'ide.chat.autoCheckNow': 'Ellenőrizd most',
+  'ide.chat.autoCheck.immediate':
+    'Az automatikus ellenőrzés késleltetése 0 másodpercre van állítva: a lint és a Typecheck a szerkesztések után azonnal lefut.',
+  'ide.chat.autoCheck.enabled':
+    'Az automatikus ellenőrzés késleltetése {{seconds}} másodpercre van állítva a szerkesztések után.\nAzonnali futtatáshoz állítsd 0-ra.',
+  'ide.chat.settings.autoCheckEvery': '{{seconds}} mp után',
+  'ide.chat.settings.autoCheckImmediate': 'Azonnali',
+  'ide.chat.cmd.autocheck.desc':
+    'Válasz utáni lint és typecheck késleltetés beállítása másodpercben (0 = azonnal)',
+  'ide.chat.settings.autoCheck.label': 'Automatikus ellenőrzés késleltetése',
+  'ide.chat.settings.autoCheck.desc':
+    'Várjon egy beállított számú másodpercet {{agentName}} szerkesztésének befejezése után, mielőtt lefuttatná a lint és a typecheck függvényeket (alapértelmezett: 15 másodperc; 0 = azonnali). Az automatikus véglegesítés a sikeres ellenőrzésekig vár.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

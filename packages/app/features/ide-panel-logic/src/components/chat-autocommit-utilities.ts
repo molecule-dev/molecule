@@ -66,6 +66,7 @@ export type AutoCommitAction =
   | { type: 'reset' }
   | { type: 'tick' }
   | { type: 'fired' }
+  | { type: 'cancel' }
 
 /** The disabled (off) countdown state — the reducer's initial value. */
 export const AUTO_COMMIT_DISABLED: AutoCommitState = { intervalSeconds: 0, remaining: null }
@@ -156,7 +157,8 @@ export function autoCommitReducer(
       if (state.remaining === null || state.remaining === 0) return state
       return { intervalSeconds: state.intervalSeconds, remaining: Math.max(0, state.remaining - 1) }
     case 'fired':
-      // Commit dispatched: pause (don't re-fire on a clean tree) until the next
+    case 'cancel':
+      // Commit dispatched or cancelled: pause (don't fire) until the next
       // file change re-arms via `reset`. Keep the configured cadence.
       if (state.intervalSeconds <= 0) return state
       return { intervalSeconds: state.intervalSeconds, remaining: null }

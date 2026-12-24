@@ -77,6 +77,8 @@ export function createChatStream(ctx: ChatContext): ChatStreamSlice {
         conversationId:
           typeof pending.conversationId === 'string' ? pending.conversationId : undefined,
       })
+      // Auto-commit must not start until linting and typechecks succeed.
+      ctx.autoCommit?.dispatchAutoCommit({ type: 'cancel' })
     }
     // Capture verification errors to trigger countdown after the stream ends —
     // SENDER-ONLY: a pushed frame from a teammate's turn must not arm this
@@ -86,6 +88,7 @@ export function createChatStream(ctx: ChatContext): ChatStreamSlice {
     if (event.type === 'verification_result' && event.status === 'error') {
       const resultEvent = event as StreamEvent
       if (!applyingPushed && resultEvent.output) ctx.autoFix.deferredPendingRef.current = null
+      ctx.autoCommit?.dispatchAutoCommit({ type: 'cancel' })
       ctx.autoFix.dispatchAutoFix({
         type: 'verificationResult',
         status: 'error',
@@ -102,6 +105,9 @@ export function createChatStream(ctx: ChatContext): ChatStreamSlice {
     // Clear pending verification if a new verification comes back clean.
     if (event.type === 'verification_result' && event.status === 'ok') {
       ctx.autoFix.dispatchAutoFix({ type: 'verificationResult', status: 'ok', applyingPushed })
+      if (!applyingPushed && ctx.props.canEdit !== false) {
+        ctx.autoCommit?.dispatchAutoCommit({ type: 'reset' })
+      }
     }
     // When the stream ends, start the countdown if verification errors are pending.
     if (event.type === 'done') {

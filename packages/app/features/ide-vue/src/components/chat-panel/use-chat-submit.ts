@@ -180,6 +180,37 @@ export function createChatSubmit(ctx: ChatCtx): ChatSubmitSlice {
           ctx.popups.setShareModal({ role: route.command.role })
         }
         return
+      case 'autocheck':
+        ctx.composer.setInputValue('')
+        if (route.seconds === null) {
+          ctx.systemCards.addSystemCard(
+            ctx.env.t('ide.chat.autoCheck.usage', undefined, {
+              defaultValue:
+                'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
+            }),
+          )
+        } else if (route.seconds <= 0) {
+          ctx.autoCheck.dispatchAutoCheck({ type: 'set', seconds: 0 })
+          ctx.systemCards.addSystemCard(
+            ctx.env.t('ide.chat.autoCheck.immediate', undefined, {
+              defaultValue:
+                'Auto-check delay set to 0s: lint and typecheck will run immediately after edits.',
+            }),
+          )
+        } else {
+          ctx.autoCheck.dispatchAutoCheck({ type: 'set', seconds: route.seconds })
+          ctx.systemCards.addSystemCard(
+            ctx.env.t(
+              'ide.chat.autoCheck.enabled',
+              { seconds: route.seconds },
+              {
+                defaultValue:
+                  'Auto-check delay set to {{seconds}}s after edits.\nSet to 0 to run immediately.',
+              },
+            ),
+          )
+        }
+        return
       case 'autocommit':
         ctx.composer.setInputValue('')
         if (route.seconds === null) {

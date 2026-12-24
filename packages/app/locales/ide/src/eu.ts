@@ -967,4 +967,17 @@ export const eu: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Kodea egiaztatzen {{seconds}} s barru...',
   'ide.chat.autoCheckRunning': 'Kodea egiaztatzen (lint eta typecheck)...',
   'ide.chat.autoCheckNow': 'Begiratu orain',
+  'ide.chat.autoCheck.immediate':
+    'Auto-egiaztapenaren atzerapena 0 segundotan ezarrita: lint eta typecheck edizioen ondoren berehala exekutatuko dira.',
+  'ide.chat.autoCheck.enabled':
+    'Automatikoki egiaztatzeko atzerapena {{seconds}} segundotan ezarri da edizioen ondoren.\nBerehala exekutatzeko, ezarri 0ra.',
+  'ide.chat.settings.autoCheckEvery': '{{seconds}} segundoren ondoren',
+  'ide.chat.settings.autoCheckImmediate': 'Berehala',
+  'ide.chat.cmd.autocheck.desc':
+    'Ezarri erantzun osteko lint eta typecheck atzerapena segundotan (0 = berehalakoa)',
+  'ide.chat.settings.autoCheck.label': 'Egiaztapen automatikoaren atzerapena',
+  'ide.chat.settings.autoCheck.desc':
+    '{{agentName}}-k editatzen amaitu ondoren, itxaron segundo kopuru bat lint eta typecheck exekutatu aurretik (lehenetsia 15s; 0 = berehalakoa). Auto-konfirmazioak egiaztapenak arrakastatsuak izan arte itxaroten du.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

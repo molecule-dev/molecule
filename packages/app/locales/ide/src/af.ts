@@ -950,4 +950,17 @@ export const af: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Kontroleer kode in {{seconds}} s...',
   'ide.chat.autoCheckRunning': 'Kontroleer kode (lint en tipekontrole)...',
   'ide.chat.autoCheckNow': 'Kontroleer nou',
+  'ide.chat.autoCheck.immediate':
+    'Outomatiese kontrolevertraging gestel op 0s: lint en tipekontrole sal onmiddellik na wysigings loop.',
+  'ide.chat.autoCheck.enabled':
+    'Outomatiese kontrolevertraging gestel op {{seconds}} s na wysigings.\nStel op 0 om onmiddellik te loop.',
+  'ide.chat.settings.autoCheckEvery': 'Na {{seconds}} s',
+  'ide.chat.settings.autoCheckImmediate': 'Onmiddellike',
+  'ide.chat.cmd.autocheck.desc':
+    'Stel na-respons lint en tipekontrole vertraging in sekondes (0 = onmiddellik)',
+  'ide.chat.settings.autoCheck.label': 'Outomatiese kontrolevertraging',
+  'ide.chat.settings.autoCheck.desc':
+    "Wag 'n vasgestelde aantal sekondes nadat {{agentName}} klaar gewysig het voordat lint en typecheck uitgevoer word (standaard 15s; 0 = onmiddellik). Outomatiese toewyding wag totdat kontroles slaag.",
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

@@ -973,4 +973,17 @@ export const pt: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Verificando o código em {{seconds}} s...',
   'ide.chat.autoCheckRunning': 'Verificação de código (lint e typecheck)...',
   'ide.chat.autoCheckNow': 'Confira agora',
+  'ide.chat.autoCheck.immediate':
+    'Atraso na verificação automática definido como 0s: a verificação de sintaxe e a verificação de tipos serão executadas imediatamente após as edições.',
+  'ide.chat.autoCheck.enabled':
+    'O atraso da verificação automática está definido para {{seconds}} s após as edições.\nDefina como 0 para executar imediatamente.',
+  'ide.chat.settings.autoCheckEvery': 'Após {{seconds}} s',
+  'ide.chat.settings.autoCheckImmediate': 'Imediato',
+  'ide.chat.cmd.autocheck.desc':
+    'Defina o atraso da verificação de tipo e da análise lint pós-resposta em segundos (0 = imediato)',
+  'ide.chat.settings.autoCheck.label': 'atraso na verificação automática',
+  'ide.chat.settings.autoCheck.desc':
+    'Aguarde um determinado número de segundos após {{agentName}} terminar a edição antes de executar a verificação de sintaxe e tipo (padrão: 15s; 0 = imediato). O commit automático aguarda até que as verificações sejam bem-sucedidas.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

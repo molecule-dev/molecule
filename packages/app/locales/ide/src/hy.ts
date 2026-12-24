@@ -972,4 +972,17 @@ export const hy: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Կոդը ստուգվում է {{seconds}} վայրկյանում...',
   'ide.chat.autoCheckRunning': 'Կոդի ստուգում (lint և typecheck)...',
   'ide.chat.autoCheckNow': 'Ստուգեք հիմա',
+  'ide.chat.autoCheck.immediate':
+    'Ավտոմատ ստուգման ուշացումը սահմանված է 0-ի. lint-ը և typecheck-ը կգործարկվեն խմբագրումներից անմիջապես հետո։',
+  'ide.chat.autoCheck.enabled':
+    'Ավտոմատ ստուգման ուշացումը սահմանվել է {{seconds}} վայրկյան խմբագրումներից հետո։\nԱնմիջապես գործարկելու համար դրեք 0-ի վրա։',
+  'ide.chat.settings.autoCheckEvery': '{{seconds}} վրկ հետո',
+  'ide.chat.settings.autoCheckImmediate': 'Անհապաղ',
+  'ide.chat.cmd.autocheck.desc':
+    'Սահմանել պատասխանից հետո lint-ի և typecheck-ի ուշացումը վայրկյաններով (0 = անհապաղ)',
+  'ide.chat.settings.autoCheck.label': 'Ավտոմատ ստուգման ուշացում',
+  'ide.chat.settings.autoCheck.desc':
+    'Սպասեք որոշակի քանակությամբ վայրկյաններ, երբ {{agentName}} ավարտի խմբագրումը, նախքան lint-ը և typecheck-ը գործարկելը (նախնական 15 վայրկյան; 0 = անհապաղ): Ավտոմատ հաստատումը սպասում է մինչև ստուգումները հաջողվեն:',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

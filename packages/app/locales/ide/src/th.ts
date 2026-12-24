@@ -949,4 +949,17 @@ export const th: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'กำลังตรวจสอบโค้ดใน {{seconds}} วินาที...',
   'ide.chat.autoCheckRunning': 'ตรวจสอบโค้ด (lint และ typecheck)...',
   'ide.chat.autoCheckNow': 'ตรวจสอบเลยตอนนี้',
+  'ide.chat.autoCheck.immediate':
+    'ตั้งค่าหน่วงเวลาตรวจสอบอัตโนมัติเป็น 0 วินาที: การตรวจสอบไวยากรณ์และการตรวจสอบประเภทคำจะทำงานทันทีหลังจากแก้ไขเสร็จ',
+  'ide.chat.autoCheck.enabled':
+    'ตั้งค่าหน่วงเวลาตรวจสอบอัตโนมัติเป็น {{seconds}} วินาทีหลังจากการแก้ไข\nตั้งค่าเป็น 0 เพื่อเรียกใช้งานทันที',
+  'ide.chat.settings.autoCheckEvery': 'หลังจาก {{seconds}} วินาที',
+  'ide.chat.settings.autoCheckImmediate': 'ทันที',
+  'ide.chat.cmd.autocheck.desc':
+    'ตั้งค่าความล่าช้าในการตรวจสอบไวยากรณ์และตรวจแก้คำผิดหลังการตอบกลับเป็นวินาที (0 = ทันที)',
+  'ide.chat.settings.autoCheck.label': 'ความล่าช้าในการตรวจสอบอัตโนมัติ',
+  'ide.chat.settings.autoCheck.desc':
+    'รอเป็นเวลาที่กำหนดหลังจากที่ {{agentName}} แก้ไขเสร็จแล้วก่อนที่จะเรียกใช้การตรวจสอบไวยากรณ์และการตรวจสอบประเภท (ค่าเริ่มต้น 15 วินาที; 0 = ทันที) การยืนยันอัตโนมัติจะรอจนกว่าการตรวจสอบจะสำเร็จ',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

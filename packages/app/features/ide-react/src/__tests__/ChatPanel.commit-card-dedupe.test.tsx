@@ -254,7 +254,10 @@ afterEach(() => {
 })
 
 /** The real panel, including its portalled work tray and existing commit handler. */
-function panel(props: Partial<Parameters<typeof ChatPanel>[0]> = {}): ReactElement {
+function panel(
+  props: Partial<Parameters<typeof ChatPanel>[0]> = {},
+  httpClient: HttpClient = buildHttpClient(),
+): ReactElement {
   // Both catalogs ride along so plural keys resolve their `key_one`/`key_other`
   // forms in whichever locale is active — production always has the locale bond
   // loaded, and the assertions assert that real (catalog) English, not the
@@ -267,7 +270,7 @@ function panel(props: Partial<Parameters<typeof ChatPanel>[0]> = {}): ReactEleme
   return (
     <I18nProvider provider={i18n}>
       <ThemeProvider provider={buildThemeProvider()}>
-        <HttpProvider client={buildHttpClient()}>
+        <HttpProvider client={httpClient}>
           <ChatContextProvider provider={buildChatProvider(() => {})}>
             <ChatPanel projectId="proj-commit" {...props} />
           </ChatContextProvider>
@@ -500,11 +503,34 @@ describe('ChatPanel combined commit action', () => {
     })
     rerender(panel({ gitStatusTick: 1 }))
     await waitFor(() => {
-      const bar = container.querySelector('[data-mol-id="chat-commit-bar"]')!
-      expect(bar.textContent).toMatch(/^Commit 2 files in [123]s$/)
+      const badge = container.querySelector('[data-mol-id="chat-autocommit-badge"]')!
+      expect(badge.textContent).toMatch(/^Commit 2 files in [123]s$/)
+      expect(container.querySelector('[data-mol-id="chat-autocommit-cancel"]')).not.toBeNull()
     })
     fireEvent.click(container.querySelector('[data-mol-id="chat-autocommit-badge"]')!)
     await waitFor(() => expect(commitRequest).toHaveBeenCalledTimes(1))
+  })
+
+  it('cancels an armed auto-commit countdown when Cancel is clicked without firing a commit', async () => {
+    autoCommitSeconds = 2
+    pendingPaths = ['src/Login.tsx']
+    const http = buildHttpClient()
+    const { container, rerender } = render(panel({ gitStatusTick: 0 }, http))
+    await waitFor(() => {
+      expect(container.querySelector('[data-mol-id="chat-autocommit-badge"]')?.textContent).toBe(
+        'Commit 1 file',
+      )
+    })
+    rerender(panel({ gitStatusTick: 1 }, http))
+    await waitFor(() => {
+      expect(container.querySelector('[data-mol-id="chat-autocommit-cancel"]')).not.toBeNull()
+    })
+    fireEvent.click(container.querySelector('[data-mol-id="chat-autocommit-cancel"]')!)
+    await waitFor(() => {
+      expect(container.querySelector('[data-mol-id="chat-autocommit-cancel"]')).toBeNull()
+    })
+    await new Promise((resolve) => setTimeout(resolve, 2300))
+    expect(commitRequest).not.toHaveBeenCalled()
   })
 
   it('never fires a second commit or drops "No changes to commit." when a post-commit gitStatusTick arrives on a clean tree', async () => {

@@ -8,4 +8,4 @@
 '@molecule/app-locales-ide': minor
 ---
 
-Add a configurable post-response auto-check delay countdown (`autoCheckReducer` and `deferVerification` chat option) so users can continue chatting immediately while auto-lint and typecheck wait in a cancelable countdown.
+Add a configurable 15s `/autocheck` post-response lint/typecheck countdown (`autoCheckReducer`, `parseAutoCheckCommand`, `deferVerification`), make auto-commit countdowns cancelable, and hold auto-commit until verification checks succeed.

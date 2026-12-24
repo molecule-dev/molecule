@@ -963,4 +963,17 @@ export const et: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Koodi kontrollimine {{seconds}} sekundi pärast...',
   'ide.chat.autoCheckRunning': 'Koodi kontrollimine (lint ja Typecheck)...',
   'ide.chat.autoCheckNow': 'Kontrolli kohe',
+  'ide.chat.autoCheck.immediate':
+    'Automaatse kontrolli viivitus on seatud väärtusele 0: lint ja Typecheck käivituvad kohe pärast redigeerimist.',
+  'ide.chat.autoCheck.enabled':
+    'Automaatse kontrolli viivitus pärast redigeerimist on seatud {{seconds}} sekundile.\nKoheseks käivitamiseks määrake väärtuseks 0.',
+  'ide.chat.settings.autoCheckEvery': 'Pärast {{seconds}} sekundit',
+  'ide.chat.settings.autoCheckImmediate': 'Kohene',
+  'ide.chat.cmd.autocheck.desc':
+    'Määra vastusejärgse lint- ja Typecheck-viivitus sekundites (0 = kohene)',
+  'ide.chat.settings.autoCheck.label': 'Automaatse kontrolli viivitus',
+  'ide.chat.settings.autoCheck.desc':
+    'Pärast seda, kui {{agentName}} on redigeerimise lõpetanud, oodake enne lint ja Typechecki käivitamist määratud arv sekundeid (vaikimisi 15 sekundit; 0 = kohene). Automaatne kinnitamine ootab, kuni kontrollid õnnestuvad.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

@@ -963,4 +963,17 @@ export const lv: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Koda pārbaude pēc {{seconds}} s...',
   'ide.chat.autoCheckRunning': 'Koda pārbaude (lint un typecheck)...',
   'ide.chat.autoCheckNow': 'Pārbaudiet tūlīt',
+  'ide.chat.autoCheck.immediate':
+    'Automātiskās pārbaudes aizkave ir iestatīta uz 0 s: lint un TypeCheck tiks palaisti tūlīt pēc rediģēšanas.',
+  'ide.chat.autoCheck.enabled':
+    'Automātiskās pārbaudes aizkave iestatīta uz {{seconds}} s pēc rediģēšanas.\nIestatiet uz 0, lai palaistu nekavējoties.',
+  'ide.chat.settings.autoCheckEvery': 'Pēc {{seconds}} s',
+  'ide.chat.settings.autoCheckImmediate': 'Tūlītēja',
+  'ide.chat.cmd.autocheck.desc':
+    'Iestatiet pēcatbildes aizkavi sekundēs (0 = tūlītēja) un tipa pārbaudes aizkavi',
+  'ide.chat.settings.autoCheck.label': 'Automātiskās pārbaudes aizkave',
+  'ide.chat.settings.autoCheck.desc':
+    'Pēc tam, kad {{agentName}} ir pabeidzis rediģēšanu, jāpagaida noteikts sekunžu skaits, pirms tiek palaistas komandas “lint” un “typecheck” (pēc noklusējuma 15 s; 0 = tūlītēja). Automātiskā apstiprināšana gaida, līdz pārbaudes ir veiksmīgas.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

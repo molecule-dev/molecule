@@ -232,6 +232,7 @@ function buildChatInnerCtx(props: ChatInnerProps): ChatInnerCtx {
   ctx.models.effects[2]()
   ctx.models.effects[3]()
   ctx.autoCommit.effects[1]()
+  ctx.autoCheck.effects[5]()
   ctx.models.effects[4]()
   ctx.queuedEdit.effects[1]()
   ctx.scroll.effects[1]()

@@ -637,6 +637,21 @@ describe('routeComposerSubmit', () => {
     })
   })
 
+  it('routes the /autocheck forms', () => {
+    expect(routeComposerSubmit('/autocheck', submitState())).toEqual({
+      kind: 'autocheck',
+      seconds: null,
+    })
+    expect(routeComposerSubmit('/autocheck 15', submitState())).toEqual({
+      kind: 'autocheck',
+      seconds: 15,
+    })
+    expect(routeComposerSubmit('/autocheck 0', submitState())).toEqual({
+      kind: 'autocheck',
+      seconds: 0,
+    })
+  })
+
   it('routes the /autocommit forms', () => {
     expect(routeComposerSubmit('/autocommit', submitState())).toEqual({
       kind: 'autocommit',

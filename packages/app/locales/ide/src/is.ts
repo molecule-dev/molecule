@@ -952,4 +952,17 @@ export const is: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Athuga kóða eftir {{seconds}} sekúndur...',
   'ide.chat.autoCheckRunning': 'Athuga kóða (lint og typecheck)...',
   'ide.chat.autoCheckNow': 'Athugaðu núna',
+  'ide.chat.autoCheck.immediate':
+    'Seinkun sjálfvirkrar eftirlits stillt á 0 sekúndur: lint og typecheck munu keyra strax eftir breytingar.',
+  'ide.chat.autoCheck.enabled':
+    'Seinkun sjálfvirkrar eftirlits stillt á {{seconds}} sekúndur eftir breytingar.\nStilltu á 0 til að keyra strax.',
+  'ide.chat.settings.autoCheckEvery': 'Eftir {{seconds}} sekúndur',
+  'ide.chat.settings.autoCheckImmediate': 'Tafarlaust',
+  'ide.chat.cmd.autocheck.desc':
+    'Stilla línt eftir svar og töf á leturprófun í sekúndum (0 = strax)',
+  'ide.chat.settings.autoCheck.label': 'Seinkun á sjálfvirkri athugun',
+  'ide.chat.settings.autoCheck.desc':
+    'Bíddu í ákveðinn fjölda sekúndna eftir að {{agentName}} lýkur breytingum áður en lint og typecheck eru keyrð (sjálfgefið 15 sekúndur; 0 = strax). Sjálfvirk staðfesting bíður þar til athuganir takast.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

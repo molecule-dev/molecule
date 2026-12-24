@@ -948,4 +948,16 @@ export const ig: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': "Na-elele koodu n'ime {{seconds}} s...",
   'ide.chat.autoCheckRunning': 'Koodu nlele (lint na typecheck)...',
   'ide.chat.autoCheckNow': 'Lelee ugbu a',
+  'ide.chat.autoCheck.immediate':
+    'A na-ahazi oge nlele akpaaka ka ọ bụrụ 0s: lint na typecheck ga-agba ọsọ ozugbo emechara mgbanwe.',
+  'ide.chat.autoCheck.enabled':
+    'A na-ahazi oge nlele akpaka ka ọ bụrụ {{seconds}} s mgbe emechara mgbanwe.\nDebe ya na 0 ka ọ rụọ ọrụ ozugbo.',
+  'ide.chat.settings.autoCheckEvery': 'Mgbe {{seconds}} s gachara',
+  'ide.chat.settings.autoCheckImmediate': 'Ozugbo',
+  'ide.chat.cmd.autocheck.desc': 'Tọọ lint na typecheck nkwụsịtụ na sekọnd (0 = ozugbo)',
+  'ide.chat.settings.autoCheck.label': 'Nkwụsịtụ nlele akpaghị aka',
+  'ide.chat.settings.autoCheck.desc':
+    'Chere obere oge ka {{agentName}} rụchara ọrụ idezi tupu ị na-agba lint na typecheck (15s ndabara; 0 = ozugbo). Na-eche ruo mgbe nlele ga-aga nke ọma.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

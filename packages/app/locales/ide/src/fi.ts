@@ -967,4 +967,17 @@ export const fi: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Tarkistetaan koodia {{seconds}} sekunnin kuluttua...',
   'ide.chat.autoCheckRunning': 'Tarkistetaan koodia (lint ja typecheck)...',
   'ide.chat.autoCheckNow': 'Tarkista nyt',
+  'ide.chat.autoCheck.immediate':
+    'Automaattisen tarkistuksen viiveeksi on asetettu 0 sekuntia: nukkaantuminen ja tyypin tarkistus suoritetaan heti muokkausten jälkeen.',
+  'ide.chat.autoCheck.enabled':
+    'Automaattisen tarkistuksen viiveeksi asetettu {{seconds}} sekuntia muokkausten jälkeen.\nAseta arvoksi 0, jos haluat suorittaa toiminnon välittömästi.',
+  'ide.chat.settings.autoCheckEvery': '{{seconds}} sekunnin kuluttua',
+  'ide.chat.settings.autoCheckImmediate': 'Välitön',
+  'ide.chat.cmd.autocheck.desc':
+    'Aseta vastauksen jälkeinen nukkautumisen ja tyyppitarkistuksen viive sekunneissa (0 = välitön)',
+  'ide.chat.settings.autoCheck.label': 'Automaattisen tarkistuksen viive',
+  'ide.chat.settings.autoCheck.desc':
+    'Odota tietty määrä sekunteja sen jälkeen, kun {{agentName}} on lopettanut muokkauksen, ennen kuin suoritat lint- ja typecheck-tarkistukset (oletusarvo 15 sekuntia; 0 = välitön). Automaattinen vahvistus odottaa, kunnes tarkistukset onnistuvat.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

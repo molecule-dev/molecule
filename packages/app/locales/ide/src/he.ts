@@ -561,7 +561,7 @@ export const he: Partial<IdeTranslations> = {
   'ide.chat.settings.modelDefaultNamed': 'ברירת מחדל ({{model}})',
   'ide.chat.settings.effortValue': 'תכנון: {{plan}} · ביצוע: {{execute}}',
   'ide.resizeHandle.label': 'שינוי גודל של פאנלים',
-  'ide.chat.settings.autoCommitEvery': 'כל {{seconds}} שניות',
+  'ide.chat.settings.autoCommitEvery': 'כל-{{seconds}} שניות',
   'ide.chat.settings.hooksValue': 'בהגדרות הפרויקט',
   'ide.chat.skills.new': 'מיומנות חדשה',
   'ide.chat.skills.newTitle': 'צור מיומנות חדשה לפרויקט',
@@ -927,4 +927,16 @@ export const he: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'בודק קוד בעוד {{seconds}} שניות...',
   'ide.chat.autoCheckRunning': 'בדיקת קוד (לינט ובדיקת סוג)...',
   'ide.chat.autoCheckNow': 'בדוק עכשיו',
+  'ide.chat.autoCheck.immediate':
+    'השהיית בדיקה אוטומטית הוגדרה ל-0s: lint ו-typecheck יפעלו מיד לאחר העריכה.',
+  'ide.chat.autoCheck.enabled':
+    'השהיית בדיקה אוטומטית הוגדרה ל-{{seconds}} שניות לאחר עריכות.\nהגדר ל-0 כדי לפעול באופן מיידי.',
+  'ide.chat.settings.autoCheckEvery': 'לאחר {{seconds}} שניות',
+  'ide.chat.settings.autoCheckImmediate': 'מִיָדִי',
+  'ide.chat.cmd.autocheck.desc': 'הגדר את השהיית ה-lint וה-typecheck לאחר תגובה בשניות (0 = מיידי)',
+  'ide.chat.settings.autoCheck.label': 'עיכוב בדיקה אוטומטית',
+  'ide.chat.settings.autoCheck.desc':
+    'המתן מספר מוגדר של שניות לאחר ש-{{agentName}} מסיים עריכה לפני הפעלת lint ו-typecheck (ברירת מחדל 15 שניות; 0 = מיידי). Auto-commit ממתין עד להצלחה של הבדיקות.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

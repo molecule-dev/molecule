@@ -970,4 +970,17 @@ export const bg: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Проверка на кода след {{seconds}} сек...',
   'ide.chat.autoCheckRunning': 'Проверка на кода (lint и typecheck)...',
   'ide.chat.autoCheckNow': 'Проверете сега',
+  'ide.chat.autoCheck.immediate':
+    'Закъснението за автоматична проверка е зададено на 0s: lint и typecheck ще се изпълняват веднага след редакции.',
+  'ide.chat.autoCheck.enabled':
+    'Забавянето на автоматичната проверка е зададено на {{seconds}} s след редакции.\nЗадайте на 0, за да се стартира незабавно.',
+  'ide.chat.settings.autoCheckEvery': 'След {{seconds}} сек.',
+  'ide.chat.settings.autoCheckImmediate': 'Незабавно',
+  'ide.chat.cmd.autocheck.desc':
+    'Задаване на забавяне за lint след отговор и проверка на типа в секунди (0 = незабавно)',
+  'ide.chat.settings.autoCheck.label': 'Закъснение при автоматична проверка',
+  'ide.chat.settings.autoCheck.desc':
+    'Изчакайте зададен брой секунди, след като {{agentName}} завърши редактирането, преди да изпълните lint и typecheck (по подразбиране 15s; 0 = незабавно). Auto-commit изчаква, докато проверките завършат успешно.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

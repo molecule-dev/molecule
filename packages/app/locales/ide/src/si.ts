@@ -955,4 +955,17 @@ export const si: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'තත්පර {{seconds}} කින් කේතය පරීක්ෂා කරමින්...',
   'ide.chat.autoCheckRunning': 'කේතය පරීක්ෂා කරමින් (ලින්ට් සහ ටයිප්චෙක්)...',
   'ide.chat.autoCheckNow': 'දැන් පරීක්ෂා කරන්න',
+  'ide.chat.autoCheck.immediate':
+    'ස්වයංක්‍රීය පරීක්‍ෂා ප්‍රමාදය තත්පර 0 ලෙස සකසා ඇත: සංස්කරණය කිරීමෙන් පසු ලින්ට් සහ ටයිප්චෙක් වහාම ක්‍රියාත්මක වේ.',
+  'ide.chat.autoCheck.enabled':
+    'සංස්කරණයන්ගෙන් පසු ස්වයංක්‍රීය පරීක්ෂා ප්‍රමාදය තත්පර {{seconds}} කට සකසා ඇත.\nවහාම ක්‍රියාත්මක වීමට 0 ලෙස සකසන්න.',
+  'ide.chat.settings.autoCheckEvery': 'තත්පර {{seconds}} කට පසු',
+  'ide.chat.settings.autoCheckImmediate': 'වහාම',
+  'ide.chat.cmd.autocheck.desc':
+    'ප්‍රතිචාරයෙන් පසු ලින්ට් සහ ටයිප් චෙක් ප්‍රමාදය තත්පර වලින් සකසන්න (0 = ක්ෂණික)',
+  'ide.chat.settings.autoCheck.label': 'ස්වයංක්‍රීය පරීක්ෂා ප්‍රමාදය',
+  'ide.chat.settings.autoCheck.desc':
+    '{{agentName}} සංස්කරණය අවසන් කිරීමෙන් පසු ලින්ට් සහ ටයිප්චෙක් ධාවනය කිරීමට පෙර තත්පර කිහිපයක් රැඳී සිටින්න (පෙරනිමි 15s; 0 = ක්ෂණික). පරීක්ෂාවන් සාර්ථක වන තෙක් ස්වයංක්‍රීය-කැමිට් රැඳී සිටියි.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

@@ -159,6 +159,7 @@ const SETTINGS_VALUES: SettingsDisplayValues = {
   mode: 'Execute',
   effort: 'b',
   maxLoops: '3',
+  autoCheck: 'After 15s',
   autoCommit: 'off',
   autoFix: 'on',
   hooks: 'In project settings',

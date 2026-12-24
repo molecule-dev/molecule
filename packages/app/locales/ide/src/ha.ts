@@ -970,4 +970,17 @@ export const ha: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Ana duba lambar a cikin {{seconds}} s...',
   'ide.chat.autoCheckRunning': 'Lambar dubawa (lint da typecheck)...',
   'ide.chat.autoCheckNow': 'Duba yanzu',
+  'ide.chat.autoCheck.immediate':
+    'An saita jinkirin duba ta atomatik zuwa 0s: lint da typecheck za su gudana nan da nan bayan an gyara su.',
+  'ide.chat.autoCheck.enabled':
+    'An saita jinkirin duba ta atomatik zuwa {{seconds}} s bayan gyare-gyare.\nSaita zuwa 0 don gudana nan take.',
+  'ide.chat.settings.autoCheckEvery': 'Bayan {{seconds}} s',
+  'ide.chat.settings.autoCheckImmediate': 'Nan take',
+  'ide.chat.cmd.autocheck.desc':
+    "Saita layin bayan amsawa da jinkirin duba nau'in a cikin daƙiƙa (0 = nan take)",
+  'ide.chat.settings.autoCheck.label': 'Jinkirin duba ta atomatik',
+  'ide.chat.settings.autoCheck.desc':
+    'Jira daƙiƙa kaɗan bayan {{agentName}} ya gama gyarawa kafin gudanar da lint da typecheck (tsoho 15s; 0 = nan take). Yi aiki ta atomatik yana jira har sai an yi nasarar duba.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

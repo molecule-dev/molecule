@@ -967,4 +967,17 @@ export const sw: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Inaangalia msimbo katika {{seconds}}...',
   'ide.chat.autoCheckRunning': 'Msimbo wa kuangalia (kichupo cha rangi na uchapaji)...',
   'ide.chat.autoCheckNow': 'Angalia sasa',
+  'ide.chat.autoCheck.immediate':
+    'Ucheleweshaji wa kuangalia kiotomatiki umewekwa kuwa 0s: lint na typecheck vitaendeshwa mara baada ya mabadiliko.',
+  'ide.chat.autoCheck.enabled':
+    'Kuangalia kiotomatiki kuchelewa kumewekwa kuwa {{seconds}} baada ya kuhaririwa.\nWeka hadi 0 ili iendeshwe mara moja.',
+  'ide.chat.settings.autoCheckEvery': 'Baada ya {{seconds}}',
+  'ide.chat.settings.autoCheckImmediate': 'Papo hapo',
+  'ide.chat.cmd.autocheck.desc':
+    'Weka alama ya kuashiria baada ya majibu na ucheleweshaji wa kiapa kwa sekunde (0 = mara moja)',
+  'ide.chat.settings.autoCheck.label': 'Angalia kiotomatiki kuchelewa',
+  'ide.chat.settings.autoCheck.desc':
+    'Subiri idadi iliyowekwa ya sekunde baada ya {{agentName}} kumaliza kuhariri kabla ya kuendesha lint na typecheck (sekunde 15 chaguo-msingi; 0 = mara moja). Kujitoa kiotomatiki husubiri hadi ukaguzi ufaulu.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

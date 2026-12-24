@@ -989,4 +989,17 @@ export const fr: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Vérification du code dans {{seconds}} s...',
   'ide.chat.autoCheckRunning': 'Vérification du code (lint et typecheck)...',
   'ide.chat.autoCheckNow': 'Vérifiez maintenant',
+  'ide.chat.autoCheck.immediate':
+    'Délai de vérification automatique fixé à 0 s : lint et typecheck s’exécuteront immédiatement après les modifications.',
+  'ide.chat.autoCheck.enabled':
+    'Délai de vérification automatique fixé à {{seconds}} s après les modifications.\nRéglez la valeur à 0 pour une exécution immédiate.',
+  'ide.chat.settings.autoCheckEvery': 'Après {{seconds}} s',
+  'ide.chat.settings.autoCheckImmediate': 'Immédiat',
+  'ide.chat.cmd.autocheck.desc':
+    'Définir le délai de vérification de type et de traitement du code après la réponse en secondes (0 = immédiat)',
+  'ide.chat.settings.autoCheck.label': 'Délai de vérification automatique',
+  'ide.chat.settings.autoCheck.desc':
+    "Attendez un nombre de secondes défini après la fin de la modification {{agentName}} avant d'exécuter l'analyse statique et la vérification des types (15 s par défaut ; 0 = immédiat). La validation automatique attend la réussite des vérifications.",
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

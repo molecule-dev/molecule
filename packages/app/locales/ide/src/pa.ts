@@ -951,4 +951,17 @@ export const pa: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': '{{seconds}} ਸਕਿੰਟ ਵਿੱਚ ਕੋਡ ਦੀ ਜਾਂਚ ਕੀਤੀ ਜਾ ਰਹੀ ਹੈ...',
   'ide.chat.autoCheckRunning': 'ਕੋਡ ਦੀ ਜਾਂਚ ਕੀਤੀ ਜਾ ਰਹੀ ਹੈ (ਲਿੰਟ ਅਤੇ ਟਾਈਪਚੈੱਕ)...',
   'ide.chat.autoCheckNow': 'ਹੁਣੇ ਜਾਂਚ ਕਰੋ',
+  'ide.chat.autoCheck.immediate':
+    "ਆਟੋ-ਚੈੱਕ ਦੇਰੀ 0s 'ਤੇ ਸੈੱਟ ਕੀਤੀ ਗਈ ਹੈ: ਲਿੰਟ ਅਤੇ ਟਾਈਪਚੈੱਕ ਸੰਪਾਦਨਾਂ ਤੋਂ ਤੁਰੰਤ ਬਾਅਦ ਚੱਲਣਗੇ।",
+  'ide.chat.autoCheck.enabled':
+    "ਸੰਪਾਦਨਾਂ ਤੋਂ ਬਾਅਦ ਆਟੋ-ਚੈੱਕ ਦੇਰੀ ਨੂੰ {{seconds}} ਸਕਿੰਟ 'ਤੇ ਸੈੱਟ ਕੀਤਾ ਗਿਆ।\nਤੁਰੰਤ ਚਲਾਉਣ ਲਈ 0 ਤੇ ਸੈੱਟ ਕਰੋ।",
+  'ide.chat.settings.autoCheckEvery': '{{seconds}} ਸਕਿੰਟ ਬਾਅਦ',
+  'ide.chat.settings.autoCheckImmediate': 'ਤੁਰੰਤ',
+  'ide.chat.cmd.autocheck.desc':
+    'ਪੋਸਟ-ਰਿਸਪਾਂਸ ਲਿੰਟ ਅਤੇ ਟਾਈਪਚੈੱਕ ਦੇਰੀ ਨੂੰ ਸਕਿੰਟਾਂ ਵਿੱਚ ਸੈੱਟ ਕਰੋ (0 = ਤੁਰੰਤ)',
+  'ide.chat.settings.autoCheck.label': 'ਆਟੋ-ਚੈੱਕ ਦੇਰੀ',
+  'ide.chat.settings.autoCheck.desc':
+    '{{agentName}} ਦੁਆਰਾ ਲਿੰਟ ਅਤੇ ਟਾਈਪਚੈੱਕ (ਡਿਫਾਲਟ 15s; 0 = ਤੁਰੰਤ) ਚਲਾਉਣ ਤੋਂ ਪਹਿਲਾਂ ਸੰਪਾਦਨ ਪੂਰਾ ਕਰਨ ਤੋਂ ਬਾਅਦ ਇੱਕ ਨਿਸ਼ਚਿਤ ਗਿਣਤੀ ਦੇ ਸਕਿੰਟਾਂ ਦੀ ਉਡੀਕ ਕਰੋ। ਆਟੋ-ਕਮਿਟ ਜਾਂਚਾਂ ਦੇ ਸਫਲ ਹੋਣ ਤੱਕ ਉਡੀਕ ਕਰਦਾ ਹੈ।',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

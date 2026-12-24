@@ -168,6 +168,9 @@ export function createChatCommands(ctx: ChatCtx): ChatCommandsSlice {
         mode: ctx.chat.liveModelMode.value,
         text: '',
       })
+    } else if (id === 'autocheck') {
+      // Prefill so the user types the delay (seconds); 0 runs immediately.
+      ctx.input.setInputAndCursorEnd('/autocheck ')
     } else if (id === 'autocommit') {
       // Prefill so the user types the cadence (seconds); 0 cancels.
       ctx.input.setInputAndCursorEnd('/autocommit ')

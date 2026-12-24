@@ -14,7 +14,7 @@
 import type { JSX } from 'solid-js'
 import { createMemo, onCleanup, Show } from 'solid-js'
 
-import { isAutoCommitEnabled } from '@molecule/app-ide-panel-logic'
+import { isAutoCommitArmed, isAutoCommitEnabled } from '@molecule/app-ide-panel-logic'
 
 import { AutoCommitBadge } from '../../parts/AutoCommitBadge.jsx'
 import { BackgroundTasksStrip } from '../../parts/BackgroundTasksStrip.jsx'
@@ -78,14 +78,14 @@ export function ChatTestsStrip(props: ChatTestsStripProps): JSX.Element {
   }
 
   /** Whether the green auto-commit badge occupies the action slot. */
-  const autoCommitBadgeShown = (): boolean => {
+  const autoCommitBadgeShown = createMemo<boolean>(() => {
     const status = ctx.git.commitState()?.status
     return (
       isAutoCommitEnabled(ctx.autoCommit.autoCommit()) &&
       status !== 'committing' &&
       status !== 'committed'
     )
-  }
+  })
 
   /** The plain blue commit button the action slot shows when auto-commit is off. */
   const renderCommitButton = (files: () => PendingFileEntry[]): JSX.Element => (
@@ -122,19 +122,45 @@ export function ChatTestsStrip(props: ChatTestsStripProps): JSX.Element {
   /** The strip's right-hand action slot. */
   const renderActions = (files: () => PendingFileEntry[]): JSX.Element =>
     autoCommitBadgeShown() ? (
-      <AutoCommitBadge
-        state={ctx.autoCommit.autoCommit()}
-        label={commitFileLabel(files().length)}
-        disabled={ctx.autoCommit.autoCommitHeld()}
-        onCommitNow={() => {
-          // Pause the countdown before committing so a due auto-fire does not
-          // race the manual commit onto a freshly clean tree.
-          ctx.autoCommit.dispatchAutoCommit({ type: 'fired' })
-          void ctx.git.handleCommit()
-        }}
-        inline
-        split
-      />
+      <>
+        <Show
+          when={!ctx.autoCommit.autoCommitHeld() && isAutoCommitArmed(ctx.autoCommit.autoCommit())}
+        >
+          <button
+            type="button"
+            data-mol-id="chat-autocommit-cancel"
+            onClick={(event) => {
+              event.stopPropagation()
+              ctx.autoCommit.dispatchAutoCommit({ type: 'cancel' })
+            }}
+            aria-label={t('ide.chat.autoCommit.cancel', undefined, {
+              defaultValue: 'Cancel auto-commit',
+            })}
+            class={cm.cn(
+              cm.button({ variant: 'solid', color: 'secondary', size: 'xs' }),
+              cm.touchTargetCompact,
+            )}
+            style={{ 'margin-right': '6px' }}
+          >
+            {t('ide.chat.autoFixCancel', undefined, {
+              defaultValue: 'Cancel',
+            })}
+          </button>
+        </Show>
+        <AutoCommitBadge
+          state={ctx.autoCommit.autoCommit()}
+          label={commitFileLabel(files().length)}
+          disabled={ctx.autoCommit.autoCommitHeld()}
+          onCommitNow={() => {
+            // Pause the countdown before committing so a due auto-fire does not
+            // race the manual commit onto a freshly clean tree.
+            ctx.autoCommit.dispatchAutoCommit({ type: 'fired' })
+            void ctx.git.handleCommit()
+          }}
+          inline
+          split
+        />
+      </>
     ) : (
       renderCommitButton(files)
     )

@@ -22,7 +22,7 @@
  * @module
  */
 
-import { inject, Injectable } from '@angular/core'
+import { inject, Injectable, Injector } from '@angular/core'
 
 import type { ContextUsage } from '@molecule/app-ai-chat'
 import type { Activity } from '@molecule/app-ide-panel-logic'
@@ -35,6 +35,7 @@ import {
 } from '@molecule/app-ide-panel-logic/panels'
 
 import { ChatAutoCheck } from './chat-auto-check.slice.js'
+import { ChatAutoCommit } from './chat-auto-commit.slice.js'
 import { ChatAutoFix } from './chat-auto-fix.slice.js'
 import { ChatContextUsage } from './chat-context-usage.slice.js'
 import { ChatInnerState } from './chat-inner-state.js'
@@ -70,6 +71,9 @@ export class ChatStream implements ChatStreamSlice {
   /** The shared state, read for the host callbacks the effects call. */
   private readonly state = inject(ChatInnerState)
 
+  /** Resolves optional sibling slices (auto-check, auto-commit) at call time. */
+  private readonly injector = inject(Injector)
+
   /** Set while a pushed (teammate) event is being applied (React's ref, initial `false`). */
   readonly applyingPushedRef: { current: boolean } = { current: false }
 
@@ -96,19 +100,19 @@ export class ChatStream implements ChatStreamSlice {
    */
   readonly handleStreamEvent = (event: ChatStreamEventLike): void => {
     const applyingPushed = this.applyingPushedRef.current
+    const canEdit = this.state.props().canEdit
+    const autoCommit = this.injector.get(ChatAutoCommit, null)
     // Deferred post-turn verification: arm the client countdown so the user
     // can keep chatting without waiting for lint/typecheck.
-    if (
-      event.type === 'verification_pending' &&
-      !applyingPushed &&
-      this.state.props().canEdit !== false
-    ) {
-      this.state.slice(ChatAutoCheck).dispatchAutoCheck({
+    if (event.type === 'verification_pending' && !applyingPushed && canEdit !== false) {
+      this.injector.get(ChatAutoCheck, null)?.dispatchAutoCheck({
         type: 'arm',
         changedPaths: Array.isArray(event.changedPaths) ? (event.changedPaths as string[]) : [],
         integrationMode: event.integrationMode === true,
         conversationId: typeof event.conversationId === 'string' ? event.conversationId : undefined,
       })
+      // Auto-commit must not start until linting and typechecks succeed.
+      autoCommit?.dispatchAutoCommit({ type: 'cancel' })
     }
     const autoFix = this.state.slice(ChatAutoFix)
     // Capture verification errors to trigger countdown after stream ends —
@@ -118,6 +122,7 @@ export class ChatStream implements ChatStreamSlice {
     // Also drop any deferred preview error — verification's countdown handles it.
     if (event.type === 'verification_result' && event.status === 'error') {
       if (!applyingPushed && event.output) autoFix.deferredPendingRef.current = null
+      autoCommit?.dispatchAutoCommit({ type: 'cancel' })
       autoFix.dispatchAutoFix({
         type: 'verificationResult',
         status: 'error',
@@ -130,6 +135,9 @@ export class ChatStream implements ChatStreamSlice {
     // Clear pending verification if a new verification comes back clean
     if (event.type === 'verification_result' && event.status === 'ok') {
       autoFix.dispatchAutoFix({ type: 'verificationResult', status: 'ok', applyingPushed })
+      if (!applyingPushed && canEdit !== false) {
+        autoCommit?.dispatchAutoCommit({ type: 'reset' })
+      }
     }
     // When stream ends, start countdown if there are pending verification errors
     if (event.type === 'done') {

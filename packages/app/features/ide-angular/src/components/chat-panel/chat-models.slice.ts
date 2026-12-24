@@ -481,10 +481,11 @@ export class ChatModels implements ChatModelsSlice {
           autoCommit.dispatchAutoCommit({ type: 'hydrate', seconds: savedAutoCommit })
         }
         autoCommit.setAutoCommitLoaded(true)
+        const autoCheck = this.state.slice(ChatAutoCheck)
         const savedAutoCheck = resolveAutoCheckSeconds(s?.['autoCheckSeconds'])
-        this.state
-          .slice(ChatAutoCheck)
-          .dispatchAutoCheck({ type: 'hydrate', seconds: savedAutoCheck })
+        autoCheck.autoCheckPersistedRef.current = savedAutoCheck
+        autoCheck.dispatchAutoCheck({ type: 'hydrate', seconds: savedAutoCheck })
+        autoCheck.setAutoCheckLoaded(true)
       })
       .catch((error: unknown) => {
         // Settings load failed: leave auto-commit off for this session — we
@@ -496,6 +497,7 @@ export class ChatModels implements ChatModelsSlice {
         const autoCommit = this.state.slice(ChatAutoCommit)
         autoCommit.autoCommitPersistedRef.current = 0
         autoCommit.setAutoCommitLoaded(true)
+        this.state.slice(ChatAutoCheck).setAutoCheckLoaded(true)
       })
   }
 
@@ -529,6 +531,12 @@ export class ChatModels implements ChatModelsSlice {
         if (parsed.autoFix !== undefined) this.setAutoFixEnabled(parsed.autoFix)
         if (parsed.autoApproveCommands !== undefined) {
           this.setAutoApproveCommandsEnabled(parsed.autoApproveCommands)
+        }
+        if (s && 'autoCheckSeconds' in s) {
+          const autoCheck = this.state.slice(ChatAutoCheck)
+          const nextAutoCheck = resolveAutoCheckSeconds(s['autoCheckSeconds'])
+          autoCheck.autoCheckPersistedRef.current = nextAutoCheck
+          autoCheck.dispatchAutoCheck({ type: 'hydrate', seconds: nextAutoCheck })
         }
       })
       .catch((error: unknown) => {

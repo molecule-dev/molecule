@@ -620,11 +620,16 @@ function ChatInner({
   const autoFixCountdown = autoFixState.countdown
   // Deferred post-response auto-check countdown (auto-lint + typecheck).
   const [autoCheck, dispatchAutoCheck] = useReducer(autoCheckReducer, AUTO_CHECK_IDLE)
+  const [autoCheckLoaded, setAutoCheckLoaded] = useState(false)
+  const autoCheckPersistedRef = useRef<number>(AUTO_CHECK_IDLE.delaySeconds)
+  const autoCheckPatchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const autoCheckAbortRef = useRef<AbortController | null>(null)
   const cancelAutoCheck = useCallback(() => {
     autoCheckAbortRef.current?.abort()
     autoCheckAbortRef.current = null
     dispatchAutoCheck({ type: 'cancel' })
+    // Never auto-commit unchecked code after cancelling auto-check.
+    dispatchAutoCommit({ type: 'cancel' })
   }, [])
   const autoFixIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
@@ -686,6 +691,8 @@ function ChatInner({
           conversationId:
             typeof event.conversationId === 'string' ? event.conversationId : undefined,
         })
+        // Auto-commit must not start until linting and typechecks succeed.
+        dispatchAutoCommit({ type: 'cancel' })
       }
       // Capture verification errors to trigger countdown after stream ends —
       // SENDER-ONLY: a pushed frame from a teammate's turn must not arm this
@@ -694,6 +701,7 @@ function ChatInner({
       // Also drop any deferred preview error — verification's countdown handles it.
       if (event.type === 'verification_result' && event.status === 'error') {
         if (!applyingPushed && event.output) deferredPendingRef.current = null
+        dispatchAutoCommit({ type: 'cancel' })
         dispatchAutoFix({
           type: 'verificationResult',
           status: 'error',
@@ -706,6 +714,9 @@ function ChatInner({
       // Clear pending verification if a new verification comes back clean
       if (event.type === 'verification_result' && event.status === 'ok') {
         dispatchAutoFix({ type: 'verificationResult', status: 'ok', applyingPushed })
+        if (!applyingPushed && canEdit !== false) {
+          dispatchAutoCommit({ type: 'reset' })
+        }
       }
       // When stream ends, start countdown if there are pending verification errors
       if (event.type === 'done') {
@@ -2123,7 +2134,9 @@ function ChatInner({
         }
         setAutoCommitLoaded(true)
         const savedAutoCheck = resolveAutoCheckSeconds(s?.autoCheckSeconds)
+        autoCheckPersistedRef.current = savedAutoCheck
         dispatchAutoCheck({ type: 'hydrate', seconds: savedAutoCheck })
+        setAutoCheckLoaded(true)
       })
       .catch((error) => {
         // Settings load failed: leave auto-commit off for this session — we
@@ -2136,6 +2149,7 @@ function ChatInner({
         })
         autoCommitPersistedRef.current = 0
         setAutoCommitLoaded(true)
+        setAutoCheckLoaded(true)
       })
   }, [http, projectId])
 
@@ -2172,6 +2186,11 @@ function ChatInner({
         if (parsed.autoFix !== undefined) setAutoFixEnabled(parsed.autoFix)
         if (parsed.autoApproveCommands !== undefined) {
           setAutoApproveCommandsEnabled(parsed.autoApproveCommands)
+        }
+        if (s && 'autoCheckSeconds' in s) {
+          const nextAutoCheck = resolveAutoCheckSeconds(s.autoCheckSeconds)
+          autoCheckPersistedRef.current = nextAutoCheck
+          dispatchAutoCheck({ type: 'hydrate', seconds: nextAutoCheck })
         }
       })
       .catch((error) => {
@@ -2210,6 +2229,26 @@ function ChatInner({
       if (autoCommitPatchTimerRef.current) clearTimeout(autoCommitPatchTimerRef.current)
     }
   }, [autoCommit.intervalSeconds, autoCommitLoaded, http, projectId, canEdit])
+
+  useEffect(() => {
+    if (!autoCheckLoaded) return
+    if (canEdit === false) return
+    const seconds = autoCheck.delaySeconds
+    if (autoCheckPersistedRef.current === seconds) return
+    if (autoCheckPatchTimerRef.current) clearTimeout(autoCheckPatchTimerRef.current)
+    autoCheckPatchTimerRef.current = setTimeout(() => {
+      autoCheckPatchTimerRef.current = null
+      autoCheckPersistedRef.current = seconds
+      http
+        .patch(`/projects/${projectId}`, { settings: { autoCheckSeconds: seconds } })
+        .catch((error) => {
+          logger.warn('Failed to persist auto-check delay to server', { error })
+        })
+    }, 500)
+    return () => {
+      if (autoCheckPatchTimerRef.current) clearTimeout(autoCheckPatchTimerRef.current)
+    }
+  }, [autoCheck.delaySeconds, autoCheckLoaded, http, projectId, canEdit])
   // #endregion chat:auto-commit
 
   // #region chat:models
@@ -2513,6 +2552,7 @@ function ChatInner({
         autoCheckAbortRef.current = null
         dispatchAutoCheck({ type: 'done' })
         if (res.data.status === 'error' && res.data.output) {
+          dispatchAutoCommit({ type: 'cancel' })
           dispatchAutoFix({
             type: 'verificationResult',
             status: 'error',
@@ -2522,14 +2562,21 @@ function ChatInner({
             applyingPushed: false,
           })
           dispatchAutoFix({ type: 'done' })
-        } else if (res.data.status === 'ok') {
+        } else if (res.data.status === 'ok' || res.data.status === 'skipped') {
           dispatchAutoFix({ type: 'verificationResult', status: 'ok', applyingPushed: false })
           void fetchPendingFiles()
+          // Checks succeeded: now arm and start the auto-commit countdown.
+          if (canEdit !== false) {
+            dispatchAutoCommit({ type: 'reset' })
+          }
+        } else {
+          dispatchAutoCommit({ type: 'cancel' })
         }
       } catch (_error) {
         if (controller.signal.aborted) return
         autoCheckAbortRef.current = null
         dispatchAutoCheck({ type: 'done' })
+        dispatchAutoCommit({ type: 'cancel' })
       }
     },
   )
@@ -3768,6 +3815,9 @@ function ChatInner({
         // conversation mode; its mode dropdown re-scopes in place.
         setInputValue('')
         setEffortPicker({ selectedIdx: -1, mode: liveModelMode, text: '' })
+      } else if (id === 'autocheck') {
+        // Prefill so the user types the delay (seconds); 0 runs immediately.
+        setInputAndCursorEnd('/autocheck ')
       } else if (id === 'autocommit') {
         // Prefill so the user types the cadence (seconds); 0 cancels.
         setInputAndCursorEnd('/autocommit ')
@@ -4274,6 +4324,37 @@ function ChatInner({
           )
         } else {
           setShareModal({ role: route.command.role })
+        }
+        return
+      case 'autocheck':
+        setInputValue('')
+        if (route.seconds === null) {
+          addSystemCard(
+            t('ide.chat.autoCheck.usage', undefined, {
+              defaultValue:
+                'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
+            }),
+          )
+        } else if (route.seconds <= 0) {
+          dispatchAutoCheck({ type: 'set', seconds: 0 })
+          addSystemCard(
+            t('ide.chat.autoCheck.immediate', undefined, {
+              defaultValue:
+                'Auto-check delay set to 0s: lint and typecheck will run immediately after edits.',
+            }),
+          )
+        } else {
+          dispatchAutoCheck({ type: 'set', seconds: route.seconds })
+          addSystemCard(
+            t(
+              'ide.chat.autoCheck.enabled',
+              { seconds: route.seconds },
+              {
+                defaultValue:
+                  'Auto-check delay set to {{seconds}}s after edits.\nSet to 0 to run immediately.',
+              },
+            ),
+          )
         }
         return
       case 'autocommit':
@@ -5247,6 +5328,16 @@ function ChatInner({
       autoFix: autoFixEnabled
         ? t('ide.chat.settings.on', undefined, { defaultValue: 'On' })
         : t('ide.chat.settings.off', undefined, { defaultValue: 'Off' }),
+      autoCheck:
+        autoCheck.delaySeconds > 0
+          ? t(
+              'ide.chat.settings.autoCheckEvery',
+              { seconds: autoCheck.delaySeconds },
+              { defaultValue: 'After {{seconds}}s' },
+            )
+          : t('ide.chat.settings.autoCheckImmediate', undefined, {
+              defaultValue: 'Immediate',
+            }),
       autoCommit: isAutoCommitEnabled(autoCommit)
         ? t(
             'ide.chat.settings.autoCommitEvery',
@@ -8455,28 +8546,52 @@ function ChatInner({
                   chat stream's own conversation writes — so the commit waits until
                   the turn finishes. */}
                         {showAutoCommitBadge ? (
-                          <AutoCommitBadge
-                            state={autoCommit}
-                            label={t(
-                              'ide.chat.commitFileCount',
-                              { count: pendingFiles.length },
-                              {
-                                count: pendingFiles.length,
-                                defaultValue: 'Commit {{count}} files',
-                                defaultValue_one: 'Commit {{count}} file',
-                              },
+                          <>
+                            {!autoCommitHeld && isAutoCommitArmed(autoCommit) && (
+                              <button
+                                type="button"
+                                data-mol-id="chat-autocommit-cancel"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  dispatchAutoCommit({ type: 'cancel' })
+                                }}
+                                aria-label={t('ide.chat.autoCommit.cancel', undefined, {
+                                  defaultValue: 'Cancel auto-commit',
+                                })}
+                                className={cm.cn(
+                                  cm.button({ variant: 'solid', color: 'secondary', size: 'xs' }),
+                                  cm.touchTargetCompact,
+                                )}
+                                style={{ marginRight: 6 }}
+                              >
+                                {t('ide.chat.autoFixCancel', undefined, {
+                                  defaultValue: 'Cancel',
+                                })}
+                              </button>
                             )}
-                            disabled={autoCommitHeld}
-                            onCommitNow={() => {
-                              // Pause the countdown before committing so a due auto-fire
-                              // doesn't race the manual commit onto a freshly clean tree
-                              // (which would drop a noisy "No changes to commit" card).
-                              dispatchAutoCommit({ type: 'fired' })
-                              void handleCommit()
-                            }}
-                            inline
-                            split
-                          />
+                            <AutoCommitBadge
+                              state={autoCommit}
+                              label={t(
+                                'ide.chat.commitFileCount',
+                                { count: pendingFiles.length },
+                                {
+                                  count: pendingFiles.length,
+                                  defaultValue: 'Commit {{count}} files',
+                                  defaultValue_one: 'Commit {{count}} file',
+                                },
+                              )}
+                              disabled={autoCommitHeld}
+                              onCommitNow={() => {
+                                // Pause the countdown before committing so a due auto-fire
+                                // doesn't race the manual commit onto a freshly clean tree
+                                // (which would drop a noisy "No changes to commit" card).
+                                dispatchAutoCommit({ type: 'fired' })
+                                void handleCommit()
+                              }}
+                              inline
+                              split
+                            />
+                          </>
                         ) : (
                           (() => {
                             const commitBusy =

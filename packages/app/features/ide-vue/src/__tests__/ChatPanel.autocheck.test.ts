@@ -39,6 +39,7 @@ const BTN_NOW = '[data-mol-id="chat-autocheck-now"]'
 const BTN_PAUSE = '[data-mol-id="chat-autocheck-pause"]'
 const BTN_RESUME = '[data-mol-id="chat-autocheck-resume"]'
 const BTN_CANCEL = '[data-mol-id="chat-autocheck-cancel"]'
+const BTN_AUTOCOMMIT_CANCEL = '[data-mol-id="chat-autocommit-cancel"]'
 const AUTOFIX_PAUSE = '[data-mol-id="chat-autofix-pause"]'
 
 let mounted: PanelMount | null = null
@@ -514,5 +515,300 @@ describe('ChatPanel deferred auto-check', () => {
     } as unknown as ChatStreamEvent)
     await nextTick()
     expect(mounted.container.querySelector(BANNER)).toBeNull()
+  })
+
+  it('supports /autocheck command, debounced persistence, /settings display, menu prefill, and modelSelectionSignal re-hydration', async () => {
+    vi.useFakeTimers()
+
+    const patches: { url: string; data: unknown }[] = []
+    let currentSettings: Record<string, unknown> = { autoCheckSeconds: 5 }
+    const base = buildRejectingHttpClient()
+    const http: HttpClient = {
+      ...base,
+      get: async (url: string): Promise<HttpResponse<never>> => {
+        if (url === `/projects/${PROJECT_ID}`) {
+          return responseOf({ settings: currentSettings })
+        }
+        return base.get(url)
+      },
+      patch: async (url: string, data?: unknown): Promise<HttpResponse<never>> => {
+        patches.push({ url, data })
+        return responseOf({})
+      },
+    }
+
+    const provider: ChatProvider = {
+      name: 'stub',
+      sendMessage: async (): Promise<void> => {},
+      abort: (): void => {},
+      clearHistory: async (): Promise<void> => {},
+      loadHistory: async (): Promise<ChatMessage[]> => [],
+    }
+
+    mounted = mountPanel({
+      http,
+      chat: provider,
+      projectId: PROJECT_ID,
+      props: { modelSelectionSignal: 0 },
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    await nextTick()
+    // Hydrated value is not echoed back as a PATCH.
+    await vi.advanceTimersByTimeAsync(600)
+    expect(patches).toHaveLength(0)
+
+    // Typing /autocheck + Enter picks it from the command menu and prefills '/autocheck '.
+    submit(mounted.container, '/autocheck')
+    await nextTick()
+    const input = mounted.container.querySelector<HTMLTextAreaElement>('[data-mol-chat-input]')
+    expect(input?.value).toBe('/autocheck ')
+
+    // Submitting bare '/autocheck ' prints usage without patching.
+    submit(mounted.container, '/autocheck ')
+    await nextTick()
+    expect(mounted.container.textContent).toContain('Usage: /autocheck <seconds>')
+    await vi.advanceTimersByTimeAsync(600)
+    expect(patches).toHaveLength(0)
+
+    // /autocheck 15 updates state, shows enabled card, and debounce-PATCHes settings.
+    submit(mounted.container, '/autocheck 15')
+    await nextTick()
+    expect(mounted.container.textContent).toContain('Auto-check delay set to 15s after edits.')
+    await vi.advanceTimersByTimeAsync(500)
+    await nextTick()
+    expect(patches).toEqual([
+      { url: `/projects/${PROJECT_ID}`, data: { settings: { autoCheckSeconds: 15 } } },
+    ])
+
+    // /settings shows After 15s, and clicking Edit prefills `/autocheck `.
+    const settingsBtn = mounted.container.querySelector<HTMLElement>(
+      '[data-mol-id="chat-settings-button"]',
+    )
+    expect(settingsBtn).not.toBeNull()
+    settingsBtn?.click()
+    await nextTick()
+    await nextTick()
+    const autoCheckRow = document.body.querySelector<HTMLElement>(
+      '[data-mol-id="setting-row-autoCheck"]',
+    )
+    expect(autoCheckRow?.textContent).toContain('After 15s')
+
+    const editBtn = document.body.querySelector<HTMLElement>(
+      '[data-mol-id="setting-edit-autoCheck"]',
+    )
+    expect(editBtn).not.toBeNull()
+    editBtn?.click()
+    await nextTick()
+    expect(input?.value).toBe('/autocheck ')
+
+    // /autocheck 0 switches to immediate and patches 0.
+    submit(mounted.container, '/autocheck 0')
+    await nextTick()
+    expect(mounted.container.textContent).toContain('Auto-check delay set to 0s')
+    await vi.advanceTimersByTimeAsync(500)
+    await nextTick()
+    expect(patches).toHaveLength(2)
+    expect(patches[1]).toEqual({
+      url: `/projects/${PROJECT_ID}`,
+      data: { settings: { autoCheckSeconds: 0 } },
+    })
+
+    // Re-open /settings to confirm Immediate display.
+    settingsBtn?.click()
+    await nextTick()
+    await nextTick()
+    expect(
+      document.body.querySelector('[data-mol-id="setting-row-autoCheck"]')?.textContent,
+    ).toContain('Immediate')
+
+    // modelSelectionSignal re-hydrates autoCheckSeconds without echoing a PATCH.
+    currentSettings = { autoCheckSeconds: 20 }
+    mounted.props.modelSelectionSignal = 1
+    await vi.advanceTimersByTimeAsync(0)
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(600)
+    await nextTick()
+    expect(patches).toHaveLength(2)
+    expect(
+      document.body.querySelector('[data-mol-id="setting-row-autoCheck"]')?.textContent,
+    ).toContain('After 20s')
+  })
+
+  it('cancels auto-commit on auto-check cancel, verify error, and verification_result error; arms on ok/skipped and supports cancel button', async () => {
+    vi.useFakeTimers()
+
+    let commitCalls = 0
+    let verifyMode: 'error' | 'skipped' | 'throw' = 'error'
+    let streamScenario: 'pending' | 'vr-error' | 'vr-ok' = 'pending'
+
+    const provider: ChatProvider = {
+      name: 'stub',
+      sendMessage: async (_message, _config, onEvent): Promise<void> => {
+        if (streamScenario === 'pending') {
+          onEvent({
+            type: 'verification_pending',
+            changedPaths: ['src/x.ts'],
+          } as unknown as ChatStreamEvent)
+        } else if (streamScenario === 'vr-error') {
+          onEvent({
+            type: 'verification_result',
+            status: 'error',
+            output: 'lint failed',
+            categories: ['lint'],
+            changedPaths: ['src/x.ts'],
+          } as unknown as ChatStreamEvent)
+        } else {
+          onEvent({
+            type: 'verification_result',
+            status: 'ok',
+          } as unknown as ChatStreamEvent)
+        }
+        onEvent({ type: 'done' })
+      },
+      abort: (): void => {},
+      clearHistory: async (): Promise<void> => {},
+      loadHistory: async (): Promise<ChatMessage[]> => [],
+    }
+
+    const base = buildRejectingHttpClient()
+    const http: HttpClient = {
+      ...base,
+      get: async (url: string): Promise<HttpResponse<never>> => {
+        if (url === `/projects/${PROJECT_ID}`) {
+          return responseOf({ settings: { autoCheckSeconds: 2, autoCommitSeconds: 3 } })
+        }
+        if (url === `/projects/${PROJECT_ID}/git-status`) {
+          return responseOf({ files: [{ path: 'src/x.ts', status: 'M' }] })
+        }
+        return base.get(url)
+      },
+      post: async (url: string): Promise<HttpResponse<never>> => {
+        if (url === `/projects/${PROJECT_ID}/verify`) {
+          if (verifyMode === 'throw') {
+            throw new Error('network down')
+          }
+          if (verifyMode === 'error') {
+            return responseOf({
+              status: 'error',
+              output: 'type error',
+              categories: ['type'],
+              changedPaths: ['src/x.ts'],
+            })
+          }
+          return responseOf({ status: 'skipped' })
+        }
+        if (url === `/projects/${PROJECT_ID}/commit`) {
+          commitCalls += 1
+          return responseOf({ ok: true, committed: true, message: 'auto', files: ['src/x.ts'] })
+        }
+        return base.post(url)
+      },
+    }
+
+    mounted = mountPanel({
+      http,
+      chat: provider,
+      projectId: PROJECT_ID,
+      props: { deferVerification: true, gitStatusTick: 0 },
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    await nextTick()
+
+    // 1. Arm auto-commit via gitStatusTick, then verification_pending cancels it; cancelling auto-check never commits.
+    mounted.props.gitStatusTick = 1
+    await vi.advanceTimersByTimeAsync(0)
+    await nextTick()
+    expect(mounted.container.querySelector(BTN_AUTOCOMMIT_CANCEL)).not.toBeNull()
+
+    streamScenario = 'pending'
+    submit(mounted.container, 'edit 1')
+    await vi.advanceTimersByTimeAsync(0)
+    await nextTick()
+    // Auto-check banner is active and auto-commit cancel button is hidden.
+    expect(mounted.container.querySelector(BANNER)).not.toBeNull()
+    expect(mounted.container.querySelector(BTN_AUTOCOMMIT_CANCEL)).toBeNull()
+
+    // Cancel auto-check: auto-commit stays cancelled even after waiting past cadence.
+    await click(mounted.container, BTN_CANCEL)
+    await vi.advanceTimersByTimeAsync(5000)
+    await nextTick()
+    expect(commitCalls).toBe(0)
+    expect(mounted.container.querySelector(BTN_AUTOCOMMIT_CANCEL)).toBeNull()
+
+    // 2. Verify returning 'error' cancels auto-commit.
+    verifyMode = 'error'
+    submit(mounted.container, 'edit 2')
+    await vi.advanceTimersByTimeAsync(0)
+    await nextTick()
+    await click(mounted.container, BTN_NOW)
+    await vi.advanceTimersByTimeAsync(0)
+    await nextTick()
+    // Dismiss auto-fix countdown so autoCommitHeld clears, confirming auto-commit itself was cancelled.
+    const autoFixCancel = mounted.container.querySelector<HTMLElement>(
+      '[data-mol-id="chat-autofix-cancel"]',
+    )
+    autoFixCancel?.click()
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(5000)
+    await nextTick()
+    expect(commitCalls).toBe(0)
+
+    // 3. Verify throwing an error cancels auto-commit.
+    verifyMode = 'throw'
+    submit(mounted.container, 'edit 3')
+    await vi.advanceTimersByTimeAsync(0)
+    await nextTick()
+    await click(mounted.container, BTN_NOW)
+    await vi.advanceTimersByTimeAsync(0)
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(5000)
+    await nextTick()
+    expect(commitCalls).toBe(0)
+
+    // 4. Verify returning 'skipped' arms auto-commit, showing the cancel button, and clicking cancel aborts the commit.
+    verifyMode = 'skipped'
+    submit(mounted.container, 'edit 4')
+    await vi.advanceTimersByTimeAsync(0)
+    await nextTick()
+    await click(mounted.container, BTN_NOW)
+    await vi.advanceTimersByTimeAsync(0)
+    await nextTick()
+
+    const cancelAutoCommitBtn =
+      mounted.container.querySelector<HTMLButtonElement>(BTN_AUTOCOMMIT_CANCEL)
+    expect(cancelAutoCommitBtn, 'cancel auto-commit button must render when armed').not.toBeNull()
+    expect(cancelAutoCommitBtn?.getAttribute('aria-label')).toBe('Cancel auto-commit')
+    expect(cancelAutoCommitBtn?.textContent).toBe('Cancel')
+
+    cancelAutoCommitBtn?.click()
+    await nextTick()
+    expect(mounted.container.querySelector(BTN_AUTOCOMMIT_CANCEL)).toBeNull()
+    await vi.advanceTimersByTimeAsync(5000)
+    await nextTick()
+    expect(commitCalls).toBe(0)
+
+    // 5. verification_result error cancels auto-commit, while verification_result ok arms and commits.
+    mounted.props.gitStatusTick = 2
+    await nextTick()
+    expect(mounted.container.querySelector(BTN_AUTOCOMMIT_CANCEL)).not.toBeNull()
+
+    streamScenario = 'vr-error'
+    submit(mounted.container, 'edit 5')
+    await vi.advanceTimersByTimeAsync(0)
+    await nextTick()
+    mounted.container.querySelector<HTMLElement>('[data-mol-id="chat-autofix-cancel"]')?.click()
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(5000)
+    await nextTick()
+    expect(commitCalls).toBe(0)
+
+    streamScenario = 'vr-ok'
+    submit(mounted.container, 'edit 6')
+    await vi.advanceTimersByTimeAsync(0)
+    await nextTick()
+    expect(mounted.container.querySelector(BTN_AUTOCOMMIT_CANCEL)).not.toBeNull()
+    await vi.advanceTimersByTimeAsync(3000)
+    await nextTick()
+    expect(commitCalls).toBe(1)
   })
 })

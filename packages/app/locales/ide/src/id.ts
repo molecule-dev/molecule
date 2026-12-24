@@ -965,4 +965,17 @@ export const id: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Memeriksa kode dalam {{seconds}} detik...',
   'ide.chat.autoCheckRunning': 'Memeriksa kode (lint dan typecheck)...',
   'ide.chat.autoCheckNow': 'Periksa sekarang',
+  'ide.chat.autoCheck.immediate':
+    'Penundaan pemeriksaan otomatis diatur ke 0 detik: lint dan pemeriksaan tipe akan berjalan segera setelah pengeditan.',
+  'ide.chat.autoCheck.enabled':
+    'Penundaan pemeriksaan otomatis diatur ke {{seconds}} s setelah pengeditan.\nAtur ke 0 untuk dijalankan segera.',
+  'ide.chat.settings.autoCheckEvery': 'Setelah {{seconds}} s',
+  'ide.chat.settings.autoCheckImmediate': 'Segera',
+  'ide.chat.cmd.autocheck.desc':
+    'Atur penundaan pemeriksaan tipe dan lint pasca-respons dalam detik (0 = langsung)',
+  'ide.chat.settings.autoCheck.label': 'Penundaan pemeriksaan otomatis',
+  'ide.chat.settings.autoCheck.desc':
+    'Tunggu sejumlah detik setelah {{agentName}} selesai mengedit sebelum menjalankan lint dan typecheck (default 15 detik; 0 = langsung). Auto-commit menunggu hingga pemeriksaan berhasil.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

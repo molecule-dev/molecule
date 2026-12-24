@@ -22,7 +22,7 @@
 
 import { h, type VNodeChild } from 'vue'
 
-import { isAutoCommitEnabled } from '@molecule/app-ide-panel-logic'
+import { isAutoCommitArmed, isAutoCommitEnabled } from '@molecule/app-ide-panel-logic'
 import { getLogger } from '@molecule/app-logger'
 
 import { AutoCommitBadge } from '../../parts/AutoCommitBadge.js'
@@ -307,28 +307,58 @@ export function renderChatTestsStrip(ctx: ChatCtx): VNodeChild {
                   defaultValue: 'Show changed files',
                 }),
                 actions: showAutoCommitBadge
-                  ? h(AutoCommitBadge, {
-                      state: autoCommit,
-                      label: t(
-                        'ide.chat.commitFileCount',
-                        { count: pendingFiles.length },
-                        {
-                          count: pendingFiles.length,
-                          defaultValue: 'Commit {{count}} files',
-                          defaultValue_one: 'Commit {{count}} file',
+                  ? [
+                      ...(!autoCommitHeld && isAutoCommitArmed(autoCommit)
+                        ? [
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                'data-mol-id': 'chat-autocommit-cancel',
+                                onClick: (event: MouseEvent) => {
+                                  event.stopPropagation()
+                                  ctx.autoCommit.dispatchAutoCommit({ type: 'cancel' })
+                                },
+                                'aria-label': t('ide.chat.autoCommit.cancel', undefined, {
+                                  defaultValue: 'Cancel auto-commit',
+                                }),
+                                class: cm.cn(
+                                  cm.button({ variant: 'solid', color: 'secondary', size: 'xs' }),
+                                  cm.touchTargetCompact,
+                                ),
+                                style: { marginRight: '6px' },
+                              },
+                              [
+                                t('ide.chat.autoFixCancel', undefined, {
+                                  defaultValue: 'Cancel',
+                                }),
+                              ],
+                            ),
+                          ]
+                        : []),
+                      h(AutoCommitBadge, {
+                        state: autoCommit,
+                        label: t(
+                          'ide.chat.commitFileCount',
+                          { count: pendingFiles.length },
+                          {
+                            count: pendingFiles.length,
+                            defaultValue: 'Commit {{count}} files',
+                            defaultValue_one: 'Commit {{count}} file',
+                          },
+                        ),
+                        disabled: autoCommitHeld,
+                        onCommitNow: () => {
+                          // Pause the countdown before committing so a due auto-fire
+                          // doesn't race the manual commit onto a freshly clean tree
+                          // (which would drop a noisy "No changes to commit" card).
+                          ctx.autoCommit.dispatchAutoCommit({ type: 'fired' })
+                          void ctx.git.handleCommit()
                         },
-                      ),
-                      disabled: autoCommitHeld,
-                      onCommitNow: () => {
-                        // Pause the countdown before committing so a due auto-fire
-                        // doesn't race the manual commit onto a freshly clean tree
-                        // (which would drop a noisy "No changes to commit" card).
-                        ctx.autoCommit.dispatchAutoCommit({ type: 'fired' })
-                        void ctx.git.handleCommit()
-                      },
-                      inline: true,
-                      split: true,
-                    })
+                        inline: true,
+                        split: true,
+                      }),
+                    ]
                   : (() => {
                       const commitBusy =
                         commitState?.status === 'committing' ||

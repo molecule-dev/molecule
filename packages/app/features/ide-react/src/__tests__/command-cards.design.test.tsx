@@ -240,6 +240,7 @@ const CARDS: { name: string; element: () => ReactElement; actions: boolean }[] =
           effort: 'b',
           maxLoops: '3',
           autoCommit: 'off',
+          autoCheck: 'After 15s',
           autoFix: 'on',
           sounds: 'on',
           timestamps: 'off',

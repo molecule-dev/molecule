@@ -496,16 +496,35 @@ describe('ChatPanel combined commit action', () => {
     mounted?.setProps({ gitStatusTick: 1 })
     await vi.waitFor(
       () => {
-        const bar = container.querySelector('[data-mol-id="chat-commit-bar"]')
-        // Svelte's compiled template keeps a whitespace node between the chip's
-        // disclosure control and its action (JSX emits none); the counted label
-        // itself must be exact.
-        expect(bar?.textContent?.trim()).toMatch(/^Commit 2 files in [123]s$/)
+        const badge = container.querySelector('[data-mol-id="chat-autocommit-badge"]')
+        expect(badge?.textContent?.trim()).toMatch(/^Commit 2 files in [123]s$/)
+        expect(container.querySelector('[data-mol-id="chat-autocommit-cancel"]')).not.toBeNull()
       },
       { timeout: 3000 },
     )
     container.querySelector<HTMLElement>('[data-mol-id="chat-autocommit-badge"]')?.click()
     await vi.waitFor(() => expect(commitRequest).toHaveBeenCalledTimes(1))
+  })
+
+  it('cancels an armed auto-commit countdown when Cancel is clicked without firing a commit', async () => {
+    autoCommitSeconds = 2
+    pendingPaths = ['src/Login.tsx']
+    const container = panel({ gitStatusTick: 0 })
+    await vi.waitFor(() => {
+      expect(container.querySelector('[data-mol-id="chat-autocommit-badge"]')?.textContent).toBe(
+        'Commit 1 file',
+      )
+    })
+    mounted?.setProps({ gitStatusTick: 1 })
+    await vi.waitFor(() => {
+      expect(container.querySelector('[data-mol-id="chat-autocommit-cancel"]')).not.toBeNull()
+    })
+    container.querySelector<HTMLElement>('[data-mol-id="chat-autocommit-cancel"]')?.click()
+    await vi.waitFor(() => {
+      expect(container.querySelector('[data-mol-id="chat-autocommit-cancel"]')).toBeNull()
+    })
+    await new Promise((resolve) => setTimeout(resolve, 2300))
+    expect(commitRequest).not.toHaveBeenCalled()
   })
 
   it('never fires a second commit or drops "No changes to commit." when a post-commit gitStatusTick arrives on a clean tree', async () => {

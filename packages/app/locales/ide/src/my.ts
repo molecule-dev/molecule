@@ -983,4 +983,17 @@ export const my: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'ကုဒ်ကို {{seconds}} စက္ကန့်အတွင်း စစ်ဆေးနေသည်...',
   'ide.chat.autoCheckRunning': 'ကုဒ်ကို စစ်ဆေးခြင်း (အမွေးအမှင်နှင့် စာစီစာရိုက်ခြင်း)...',
   'ide.chat.autoCheckNow': 'ယခုစစ်ဆေးပါ',
+  'ide.chat.autoCheck.immediate':
+    'အလိုအလျောက်စစ်ဆေးခြင်း နှောင့်နှေးမှုကို 0s ဟု သတ်မှတ်ထားသည်- lint နှင့် typecheck တို့သည် တည်းဖြတ်ပြီးသည်နှင့် ချက်ချင်းအလုပ်လုပ်ပါမည်။',
+  'ide.chat.autoCheck.enabled':
+    'တည်းဖြတ်မှုများပြုလုပ်ပြီးနောက် အလိုအလျောက်စစ်ဆေးခြင်း နှောင့်နှေးမှုကို {{seconds}} စက္ကန့် သတ်မှတ်ထားသည်။\nချက်ချင်းလည်ပတ်ရန် 0 သို့သတ်မှတ်ပါ။',
+  'ide.chat.settings.autoCheckEvery': '{{seconds}} စက္ကန့်အကြာတွင်',
+  'ide.chat.settings.autoCheckImmediate': 'ချက်ချင်း',
+  'ide.chat.cmd.autocheck.desc':
+    'တုံ့ပြန်မှုပြီးနောက် lint နှင့် typecheck နှောင့်နှေးမှုကို စက္ကန့်အလိုက် သတ်မှတ်ပါ (0 = ချက်ချင်း)',
+  'ide.chat.settings.autoCheck.label': 'အလိုအလျောက်စစ်ဆေးခြင်း နှောင့်နှေးခြင်း',
+  'ide.chat.settings.autoCheck.desc':
+    'lint နှင့် typecheck ကို မလုပ်ဆောင်မီ {{agentName}} တည်းဖြတ်ပြီးသည်နှင့် သတ်မှတ်ထားသော စက္ကန့်အရေအတွက်ကို စောင့်ပါ (ပုံသေ ၁၅ စက္ကန့်; ၀ = ချက်ချင်း)။ အလိုအလျောက် commit သည် စစ်ဆေးမှုအောင်မြင်သည်အထိ စောင့်ပါသည်။',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

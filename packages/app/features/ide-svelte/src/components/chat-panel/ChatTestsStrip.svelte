@@ -21,7 +21,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
 
-  import { isAutoCommitEnabled } from '@molecule/app-ide-panel-logic'
+  import { isAutoCommitArmed, isAutoCommitEnabled } from '@molecule/app-ide-panel-logic'
   import { getLogger } from '@molecule/app-logger'
 
   import AutoCommitBadge from '../../parts/AutoCommitBadge.svelte'
@@ -150,6 +150,28 @@
 
 {#snippet commitActions()}
   {#if showAutoCommitBadge}
+    {#if !autoCommitHeld && isAutoCommitArmed(autoCommit)}
+      <button
+        type="button"
+        data-mol-id="chat-autocommit-cancel"
+        onclick={(e) => {
+          e.stopPropagation()
+          ctx.autoCommit.dispatchAutoCommit({ type: 'cancel' })
+        }}
+        aria-label={ctx.env.t('ide.chat.autoCommit.cancel', undefined, {
+          defaultValue: 'Cancel auto-commit',
+        })}
+        class={ctx.env.cm.cn(
+          ctx.env.cm.button({ variant: 'solid', color: 'secondary', size: 'xs' }),
+          ctx.env.cm.touchTargetCompact,
+        )}
+        style="margin-right: 6px"
+      >
+        {ctx.env.t('ide.chat.autoFixCancel', undefined, {
+          defaultValue: 'Cancel',
+        })}
+      </button>
+    {/if}
     <AutoCommitBadge
       state={autoCommit}
       label={ctx.env.t(

@@ -967,4 +967,17 @@ export const tr: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Kod kontrolü {{seconds}} içinde tamamlanıyor...',
   'ide.chat.autoCheckRunning': 'Kod kontrolü (lint ve tip kontrolü)...',
   'ide.chat.autoCheckNow': 'Şimdi kontrol edin',
+  'ide.chat.autoCheck.immediate':
+    'Otomatik kontrol gecikmesi 0 saniyeye ayarlandı: düzenlemelerden hemen sonra kod denetimi ve tip denetimi çalışacaktır.',
+  'ide.chat.autoCheck.enabled':
+    'Düzenlemelerden sonra otomatik kontrol gecikmesi {{seconds}} saniye olarak ayarlandı.\nHemen çalıştırmak için 0 olarak ayarlayın.',
+  'ide.chat.settings.autoCheckEvery': '{{seconds}} sonra',
+  'ide.chat.settings.autoCheckImmediate': 'Hemen',
+  'ide.chat.cmd.autocheck.desc':
+    'Yanıt sonrası kod denetimi ve tür kontrolü gecikmesini saniye cinsinden ayarlayın (0 = anında)',
+  'ide.chat.settings.autoCheck.label': 'Otomatik kontrol gecikmesi',
+  'ide.chat.settings.autoCheck.desc':
+    '{{agentName}} düzenlemeyi bitirdikten sonra lint ve tip denetimini çalıştırmadan önce belirli sayıda saniye bekleyin (varsayılan 15 saniye; 0 = hemen). Otomatik kaydetme, kontroller başarılı olana kadar bekler.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

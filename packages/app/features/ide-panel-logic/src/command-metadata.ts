@@ -169,6 +169,13 @@ export const COMMANDS = [
     usage: '/run <name> [--option value]',
   },
   {
+    id: 'autocheck',
+    label: '/autocheck',
+    description: 'Set post-response lint and typecheck delay in seconds (0 = immediate)',
+    category: 'code',
+    usage: '/autocheck <seconds>',
+  },
+  {
     id: 'autocommit',
     label: '/autocommit',
     description: 'Auto-commit N seconds after the last file change (0 cancels)',
@@ -448,6 +455,10 @@ export function commandDescription(
     case 'run':
       return t('ide.chat.cmd.run.desc', values, {
         defaultValue: 'Run a saved script or built-in by name',
+      })
+    case 'autocheck':
+      return t('ide.chat.cmd.autocheck.desc', values, {
+        defaultValue: 'Set post-response lint and typecheck delay in seconds (0 = immediate)',
       })
     case 'autocommit':
       return t('ide.chat.cmd.autocommit.desc', values, {

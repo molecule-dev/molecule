@@ -20,7 +20,7 @@
  */
 
 /** Default delay in seconds before running post-response auto-lint/typecheck. */
-export const DEFAULT_AUTO_CHECK_SECONDS = 5
+export const DEFAULT_AUTO_CHECK_SECONDS = 15
 
 /** State of the post-response auto-check countdown and in-flight run. */
 export interface AutoCheckState {
@@ -57,7 +57,7 @@ export type AutoCheckAction =
   | { type: 'done' }
   | { type: 'cancel' }
 
-/** Initial idle state (default 5s delay). */
+/** Initial idle state (default 15s delay). */
 export const AUTO_CHECK_IDLE: AutoCheckState = {
   delaySeconds: DEFAULT_AUTO_CHECK_SECONDS,
   status: 'idle',
@@ -177,4 +177,22 @@ export function autoCheckReducer(state: AutoCheckState, action: AutoCheckAction)
  */
 export function isAutoCheckActive(state: AutoCheckState): boolean {
   return state.status !== 'idle'
+}
+
+/**
+ * Parses an `/autocheck [seconds]` command.
+ *
+ * Returns `{ seconds: null }` when `/autocheck` is typed with no argument (the
+ * caller shows usage/current state), `{ seconds: n }` for a non-negative integer
+ * argument (`0` runs immediately without a delay), or `null` when the input is
+ * not the command.
+ *
+ * @param input - The raw chat input.
+ * @returns The parsed command, or `null` when it is not `/autocheck`.
+ */
+export function parseAutoCheckCommand(input: string): { seconds: number | null } | null {
+  const match = input.trim().match(/^\/autocheck(?:\s+(\d+))?$/i)
+  if (!match) return null
+  if (match[1] === undefined) return { seconds: null }
+  return { seconds: Number(match[1]) }
 }

@@ -985,4 +985,17 @@ export const fil: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Sinusuri ang code sa loob ng {{seconds}} segundo...',
   'ide.chat.autoCheckRunning': 'Sinusuri ang code (lint at typecheck)...',
   'ide.chat.autoCheckNow': 'Tingnan ngayon',
+  'ide.chat.autoCheck.immediate':
+    'Nakatakda sa 0s ang auto-check delay: tatakbo kaagad ang lint at typecheck pagkatapos ng mga pag-edit.',
+  'ide.chat.autoCheck.enabled':
+    'Nakatakda ang pagkaantala ng awtomatikong pagsuri sa {{seconds}} segundo pagkatapos ng mga pag-edit.\nItakda sa 0 para tumakbo agad.',
+  'ide.chat.settings.autoCheckEvery': 'Pagkatapos ng {{seconds}} segundo',
+  'ide.chat.settings.autoCheckImmediate': 'Agad',
+  'ide.chat.cmd.autocheck.desc':
+    'Itakda ang post-response lint at typecheck delay sa mga segundo (0 = agarang)',
+  'ide.chat.settings.autoCheck.label': 'Pagkaantala ng awtomatikong pagsusuri',
+  'ide.chat.settings.autoCheck.desc':
+    'Maghintay ng ilang segundo pagkatapos makumpleto {{agentName}} ang pag-edit bago patakbuhin ang lint at typecheck (default na 15s; 0 = immediate). Maghihintay ang auto-commit hanggang sa magtagumpay ang mga pagsusuri.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

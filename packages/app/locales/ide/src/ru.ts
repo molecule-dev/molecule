@@ -978,4 +978,17 @@ export const ru: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Проверка кода за {{seconds}} с...',
   'ide.chat.autoCheckRunning': 'Проверка кода (линтинг и проверка типов)...',
   'ide.chat.autoCheckNow': 'Проверьте сейчас',
+  'ide.chat.autoCheck.immediate':
+    'Задержка автоматической проверки установлена на 0 секунд: проверка синтаксиса и проверка типов будут запускаться сразу после внесения изменений.',
+  'ide.chat.autoCheck.enabled':
+    'Задержка автоматической проверки устанавливается на {{seconds}} секунд после внесения изменений.\nУстановите значение 0 для немедленного запуска.',
+  'ide.chat.settings.autoCheckEvery': 'Через {{seconds}} с',
+  'ide.chat.settings.autoCheckImmediate': 'Немедленный',
+  'ide.chat.cmd.autocheck.desc':
+    'Установите задержку проверки синтаксиса и типов после ответа в секундах (0 = немедленно).',
+  'ide.chat.settings.autoCheck.label': 'Задержка автоматической проверки',
+  'ide.chat.settings.autoCheck.desc':
+    'Подождите заданное количество секунд после завершения редактирования {{agentName}}, прежде чем запускать проверку синтаксиса и проверку типов (по умолчанию 15 секунд; 0 = немедленно). Автоматическая фиксация транзакций ожидает успешного завершения проверок.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

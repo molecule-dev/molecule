@@ -40,7 +40,7 @@ import {
 } from '@molecule/app-angular'
 import type { AutoCommitState, TestItem } from '@molecule/app-ide-panel-logic'
 import type { TestsRunState } from '@molecule/app-ide-panel-logic'
-import { isAutoCommitEnabled } from '@molecule/app-ide-panel-logic'
+import { isAutoCommitArmed, isAutoCommitEnabled } from '@molecule/app-ide-panel-logic'
 import { getLogger } from '@molecule/app-logger'
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
@@ -93,6 +93,8 @@ const s = {
   }),
   /** Single-line label span inside the commit button. */
   commitLabel: styleText({ whiteSpace: 'nowrap' }),
+  /** Margin separating the cancel auto-commit button from the badge. */
+  autoCommitCancel: styleText({ marginRight: 6 }),
   /** Inline portal host inside `WorkCard` for `<span mol-chat-work-tray-item>` children. */
   workTrayHost: styleText({ display: 'contents' }),
 } as const
@@ -160,7 +162,7 @@ const s = {
     }
   </div>
 }
-<ng-template #commitActionsTpl>@if (autoCommitBadge()) {<div mol-auto-commit-badge [state]="autoCommit()" [label]="commitFileCountLabel()" [disabled]="autoCommitHeld()" [onCommitNow]="commitNow" [inline]="true" [split]="true"></div>} @else {<button type="button" data-mol-id="chat-commit-button" [attr.disabled]="commitBusy() ? '' : null" [class]="commitButtonClass()" [attr.style]="s.commitSplit" (click)="commitClick($event)"><span [class]="cm.textSize('sm')" [attr.style]="s.commitLabel">{{ commitButtonText() }}</span></button>}</ng-template>`,
+<ng-template #commitActionsTpl>@if (autoCommitBadge()) {@if (showAutoCommitCancel()) {<button type="button" data-mol-id="chat-autocommit-cancel" [attr.aria-label]="autoCommitCancelAriaLabel()" [class]="autoCommitCancelClass()" [attr.style]="s.autoCommitCancel" (click)="cancelAutoCommit($event)">{{ autoCommitCancelText() }}</button>}<div mol-auto-commit-badge [state]="autoCommit()" [label]="commitFileCountLabel()" [disabled]="autoCommitHeld()" [onCommitNow]="commitNow" [inline]="true" [split]="true"></div>} @else {<button type="button" data-mol-id="chat-commit-button" [attr.disabled]="commitBusy() ? '' : null" [class]="commitButtonClass()" [attr.style]="s.commitSplit" (click)="commitClick($event)"><span [class]="cm.textSize('sm')" [attr.style]="s.commitLabel">{{ commitButtonText() }}</span></button>}</ng-template>`,
 })
 export class ChatTestsStrip implements OnDestroy {
   /** The shared state, read for the env, the props and the injected slices. */
@@ -417,6 +419,51 @@ export class ChatTestsStrip implements OnDestroy {
       return this.state.env.t('ide.chat.committed', undefined, { defaultValue: 'Committed' })
     }
     return this.commitFileCountLabel()
+  }
+
+  /**
+   * Whether the cancel auto-commit button shows beside the green badge:
+   * visible only when auto-commit is actively counting down and not held.
+   */
+  protected showAutoCommitCancel(): boolean {
+    return (
+      !this.autoCommitSlice.autoCommitHeld() && isAutoCommitArmed(this.autoCommitSlice.autoCommit())
+    )
+  }
+
+  /** The cancel auto-commit button's classes: secondary `xs` button. */
+  protected autoCommitCancelClass(): string {
+    return this.cm.cn(
+      this.cm.button({ variant: 'solid', color: 'secondary', size: 'xs' }),
+      this.cm.touchTargetCompact,
+    )
+  }
+
+  /** Accessible label for the cancel auto-commit button. */
+  protected autoCommitCancelAriaLabel(): string {
+    void this.state.env.locale()
+    return this.state.env.t('ide.chat.autoCommit.cancel', undefined, {
+      defaultValue: 'Cancel auto-commit',
+    })
+  }
+
+  /** Visible label for the cancel auto-commit button. */
+  protected autoCommitCancelText(): string {
+    void this.state.env.locale()
+    return this.state.env.t('ide.chat.autoFixCancel', undefined, {
+      defaultValue: 'Cancel',
+    })
+  }
+
+  /**
+   * Cancels the active auto-commit countdown without bubbling to the commit
+   * bar's disclosure toggle.
+   *
+   * @param event - The click event.
+   */
+  protected cancelAutoCommit(event: MouseEvent): void {
+    event.stopPropagation()
+    this.autoCommitSlice.dispatchAutoCommit({ type: 'cancel' })
   }
 
   /** Commits now from the green badge, pausing the countdown first. */

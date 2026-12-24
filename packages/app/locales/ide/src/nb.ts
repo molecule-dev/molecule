@@ -951,4 +951,17 @@ export const nb: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Sjekker koden om {{seconds}} s...',
   'ide.chat.autoCheckRunning': 'Sjekker kode (lint og typecheck)...',
   'ide.chat.autoCheckNow': 'Sjekk nå',
+  'ide.chat.autoCheck.immediate':
+    'Forsinkelse for automatisk sjekk satt til 0 sekunder: lint og typecheck kjøres umiddelbart etter redigeringer.',
+  'ide.chat.autoCheck.enabled':
+    'Forsinkelse for automatisk sjekk er satt til {{seconds}} s etter redigeringer.\nSett til 0 for å kjøre umiddelbart.',
+  'ide.chat.settings.autoCheckEvery': 'Etter {{seconds}} sekunder',
+  'ide.chat.settings.autoCheckImmediate': 'Umiddelbar',
+  'ide.chat.cmd.autocheck.desc':
+    'Angi forsinkelse for lint og typesjekk etter respons i sekunder (0 = umiddelbar)',
+  'ide.chat.settings.autoCheck.label': 'Forsinkelse av automatisk sjekk',
+  'ide.chat.settings.autoCheck.desc':
+    'Vent et angitt antall sekunder etter at {{agentName}} er ferdig med redigeringen før du kjører lint og typecheck (standard 15 sekunder; 0 = umiddelbar). Autocommit venter til kontrollene er fullført.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

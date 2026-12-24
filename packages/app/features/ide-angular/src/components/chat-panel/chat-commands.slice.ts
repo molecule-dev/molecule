@@ -214,6 +214,9 @@ export class ChatCommands implements ChatCommandsSlice {
         mode: this.state.slice(ChatChat).liveModelMode(),
         text: '',
       })
+    } else if (id === 'autocheck') {
+      // Prefill so the user types the delay (seconds); 0 runs immediately.
+      this.state.slice(ChatInput).setInputAndCursorEnd('/autocheck ')
     } else if (id === 'autocommit') {
       // Prefill so the user types the cadence (seconds); 0 cancels.
       this.state.slice(ChatInput).setInputAndCursorEnd('/autocommit ')

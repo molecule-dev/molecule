@@ -302,6 +302,16 @@ export function createChatTimeline(ctx: ChatInnerCtx): ChatTimelineSlice {
       autoFix: ctx.models.autoFixEnabled()
         ? t('ide.chat.settings.on', undefined, { defaultValue: 'On' })
         : t('ide.chat.settings.off', undefined, { defaultValue: 'Off' }),
+      autoCheck:
+        ctx.autoCheck.autoCheck().delaySeconds > 0
+          ? t(
+              'ide.chat.settings.autoCheckEvery',
+              { seconds: ctx.autoCheck.autoCheck().delaySeconds },
+              { defaultValue: 'After {{seconds}}s' },
+            )
+          : t('ide.chat.settings.autoCheckImmediate', undefined, {
+              defaultValue: 'Immediate',
+            }),
       autoCommit: isAutoCommitEnabled(ctx.autoCommit.autoCommit())
         ? t(
             'ide.chat.settings.autoCommitEvery',

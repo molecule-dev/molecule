@@ -907,4 +907,16 @@ export const am: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'ኮዱን በ {{seconds}} ውስጥ በማረጋገጥ ላይ...',
   'ide.chat.autoCheckRunning': 'ኮድን በማጣራት ላይ (ሊንት እና ታይፕቼክ)...',
   'ide.chat.autoCheckNow': 'አሁን ያረጋግጡ',
+  'ide.chat.autoCheck.immediate':
+    'የራስ-ሰር የቼክ መዘግየት ወደ 0ዎች ተቀናብሯል፡- ሊንት እና የአይነት ቼክ ማስተካከያዎች ከተደረጉ በኋላ ወዲያውኑ ይሰራሉ።',
+  'ide.chat.autoCheck.enabled':
+    'በራስ-ሰር የማረጋገጫ መዘግየት ማስተካከያዎች ከተደረጉ በኋላ ወደ {{seconds}} ሴ ተቀናብሯል።\nወዲያውኑ ለማስኬድ ወደ 0 ያቀናብሩ።',
+  'ide.chat.settings.autoCheckEvery': 'ከ {{seconds}} ሰ በኋላ',
+  'ide.chat.settings.autoCheckImmediate': 'ወዲያውኑ',
+  'ide.chat.cmd.autocheck.desc': 'የድህረ-ምላሽ ሊንት እና የአይነት ቼክ መዘግየት በሰከንዶች ውስጥ ያዘጋጁ (0 = ወዲያውኑ)',
+  'ide.chat.settings.autoCheck.label': 'የራስ-ሰር ፍተሻ መዘግየት',
+  'ide.chat.settings.autoCheck.desc':
+    '{{agentName}} አርትዖቱን ከጨረሰ በኋላ የተወሰነ የሰከንዶች ብዛት ይጠብቁ እና የአይነት ቼክ (ነባሪ 15ዎች፤ 0 = ወዲያውኑ)። በራስ-ሰር መስማማት ፍተሻዎቹ እስኪሳኩ ድረስ ይጠብቃል።',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

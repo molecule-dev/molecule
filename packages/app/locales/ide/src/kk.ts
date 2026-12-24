@@ -969,4 +969,17 @@ export const kk: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Код {{seconds}} секундтан кейін тексерілуде...',
   'ide.chat.autoCheckRunning': 'Код тексерілуде (lint және typecheck)...',
   'ide.chat.autoCheckNow': 'Қазір тексеріңіз',
+  'ide.chat.autoCheck.immediate':
+    'Автоматты тексеру кідірісі 0 секундқа орнатылды: lint және typecheck өңдеулерден кейін бірден іске қосылады.',
+  'ide.chat.autoCheck.enabled':
+    'Өзгертулерден кейін автоматты тексеру кідірісі {{seconds}} с-қа орнатылды.\nДереу іске қосу үшін 0-ге орнатыңыз.',
+  'ide.chat.settings.autoCheckEvery': '{{seconds}} секундтан кейін',
+  'ide.chat.settings.autoCheckImmediate': 'Дереу',
+  'ide.chat.cmd.autocheck.desc':
+    'Жауаптан кейінгі линт пен теру кідірісін секундпен орнатыңыз (0 = дереу)',
+  'ide.chat.settings.autoCheck.label': 'Автоматты тексерудің кідірісі',
+  'ide.chat.settings.autoCheck.desc':
+    '{{agentName}} өңдеуді аяқтағаннан кейін lint және typecheck (әдепкі 15s; 0 = immediate) функцияларын іске қоспас бұрын белгілі бір секунд күтіңіз. Автоматты түрде қосу тексерулер сәтті аяқталғанша күтеді.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

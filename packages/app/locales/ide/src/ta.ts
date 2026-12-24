@@ -984,4 +984,17 @@ export const ta: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'குறியீட்டை {{seconds}} சரிபார்க்கிறது...',
   'ide.chat.autoCheckRunning': 'குறியீட்டைச் சரிபார்த்தல் (லிண்ட் மற்றும் டைப்செக்)...',
   'ide.chat.autoCheckNow': 'இப்போது சரிபார்க்கவும்',
+  'ide.chat.autoCheck.immediate':
+    'தானியங்கு சரிபார்ப்பு தாமதம் 0 வினாடிகளாக அமைக்கப்பட்டுள்ளது: திருத்தங்கள் செய்த உடனேயே lint மற்றும் typecheck இயங்கும்.',
+  'ide.chat.autoCheck.enabled':
+    'திருத்தங்களுக்குப் பிறகு தானியங்கு சரிபார்ப்பு தாமதம் {{seconds}} என அமைக்கப்பட்டுள்ளது.\nஉடனடியாக இயக்க 0 என அமைக்கவும்.',
+  'ide.chat.settings.autoCheckEvery': '{{seconds}} க்குப் பிறகு',
+  'ide.chat.settings.autoCheckImmediate': 'உடனடி',
+  'ide.chat.cmd.autocheck.desc':
+    'பதிலுக்குப் பிந்தைய சரிபார்ப்பு மற்றும் வகைச் சரிபார்ப்பு தாமதத்தை வினாடிகளில் அமைக்கவும் (0 = உடனடி)',
+  'ide.chat.settings.autoCheck.label': 'தானியங்கு சரிபார்ப்பு தாமதம்',
+  'ide.chat.settings.autoCheck.desc':
+    '{{agentName}} திருத்தி முடித்த பிறகு, lint மற்றும் typecheck-ஐ இயக்குவதற்கு முன் குறிப்பிட்ட எண்ணிக்கையிலான வினாடிகள் காத்திருக்கவும் (இயல்புநிலை 15 வி; 0 = உடனடியாக). சோதனைகள் வெற்றி பெறும் வரை தானியங்கு-உறுதிப்படுத்தல் (Auto-commit) காத்திருக்கும்.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

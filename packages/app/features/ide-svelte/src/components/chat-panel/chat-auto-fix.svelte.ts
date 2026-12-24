@@ -28,8 +28,13 @@ import {
   autoFixCountdownReducer,
   type AutoFixState,
 } from '@molecule/app-ide-panel-logic/panels'
+import { getLogger } from '@molecule/app-logger'
 
+import type { ChatSetState } from './chat-popups.svelte.js'
 import type { ChatContext, ChatSendMessage, MutableRef } from './context.svelte.js'
+
+/** The package logger (the same channel the rest of the panel logs on). */
+const logger = getLogger('chat-panel')
 
 /** The identifiers other slices and sections read from the `chat:auto-fix` slice. */
 export interface ChatAutoFixSlice {
@@ -41,6 +46,10 @@ export interface ChatAutoFixSlice {
   readonly autoCheck: AutoCheckState
   /** Hydrates, arms, ticks, pauses, resumes, starts, completes or cancels auto-check. */
   readonly dispatchAutoCheck: (action: AutoCheckAction) => void
+  /** Marks the persisted auto-check delay as loaded (the PATCH is gated on it). */
+  readonly setAutoCheckLoaded: ChatSetState<boolean>
+  /** The auto-check delay last persisted (or hydrated) to the server. */
+  readonly autoCheckPersistedRef: MutableRef<number>
   /** Cancels any pending or running deferred auto-check and aborts its request. */
   readonly cancelAutoCheck: () => void
   /** The message deferred until the running turn ends. */
@@ -65,6 +74,7 @@ export interface ChatAutoFixSlice {
     4: () => void
     5: () => void
     6: () => void
+    7: () => void
   }
 }
 
@@ -79,6 +89,14 @@ export function createChatAutoFix(ctx: ChatContext): ChatAutoFixSlice {
   let autoFixState = $state.raw<AutoFixState>(AUTO_FIX_IDLE)
   /** Deferred post-response auto-check countdown (auto-lint + typecheck). */
   let autoCheck = $state.raw<AutoCheckState>(AUTO_CHECK_IDLE)
+  /** Gates the persistence PATCH until the initial project settings load settles. */
+  let autoCheckLoaded = $state(false)
+  /** The auto-check delay believed to be persisted on the server. */
+  const autoCheckPersistedRef: MutableRef<number> = { current: AUTO_CHECK_IDLE.delaySeconds }
+  /** Pending debounced PATCH timer for `settings.autoCheckSeconds`. */
+  const autoCheckPatchTimerRef: MutableRef<ReturnType<typeof setTimeout> | null> = {
+    current: null,
+  }
   /** In-flight deferred verify abort controller, or null when idle. */
   const autoCheckAbortRef: MutableRef<AbortController | null> = { current: null }
   /** React's `autoFixIntervalRef` — the one-second ticker, or null when idle. */
@@ -110,11 +128,18 @@ export function createChatAutoFix(ctx: ChatContext): ChatAutoFixSlice {
     autoCheck = autoCheckReducer(autoCheck, action)
   }
 
+  /** Sets whether the persisted auto-check delay has finished loading. */
+  const setAutoCheckLoaded: ChatSetState<boolean> = (value) => {
+    autoCheckLoaded = typeof value === 'function' ? value(autoCheckLoaded) : value
+  }
+
   /** Cancels any pending or running deferred check and aborts its request. */
   const cancelAutoCheck = (): void => {
     autoCheckAbortRef.current?.abort()
     autoCheckAbortRef.current = null
     dispatchAutoCheck({ type: 'cancel' })
+    // Never auto-commit unchecked code after cancelling auto-check.
+    ctx.autoCommit?.dispatchAutoCommit({ type: 'cancel' })
   }
 
   // React's two effect-2 dependencies, as derived cells: a derived re-notifies
@@ -201,6 +226,7 @@ export function createChatAutoFix(ctx: ChatContext): ChatAutoFixSlice {
       autoCheckAbortRef.current = null
       dispatchAutoCheck({ type: 'done' })
       if (res.data.status === 'error' && res.data.output) {
+        ctx.autoCommit?.dispatchAutoCommit({ type: 'cancel' })
         dispatchAutoFix({
           type: 'verificationResult',
           status: 'error',
@@ -210,14 +236,21 @@ export function createChatAutoFix(ctx: ChatContext): ChatAutoFixSlice {
           applyingPushed: false,
         })
         dispatchAutoFix({ type: 'done' })
-      } else if (res.data.status === 'ok') {
+      } else if (res.data.status === 'ok' || res.data.status === 'skipped') {
         dispatchAutoFix({ type: 'verificationResult', status: 'ok', applyingPushed: false })
         void ctx.git.fetchPendingFiles()
+        // Checks succeeded: now arm and start the auto-commit countdown.
+        if (ctx.props.canEdit !== false) {
+          ctx.autoCommit?.dispatchAutoCommit({ type: 'reset' })
+        }
+      } else {
+        ctx.autoCommit?.dispatchAutoCommit({ type: 'cancel' })
       }
     } catch (_error) {
       if (controller.signal.aborted) return
       autoCheckAbortRef.current = null
       dispatchAutoCheck({ type: 'done' })
+      ctx.autoCommit?.dispatchAutoCommit({ type: 'cancel' })
     }
   }
 
@@ -230,6 +263,8 @@ export function createChatAutoFix(ctx: ChatContext): ChatAutoFixSlice {
       return autoCheck
     },
     dispatchAutoCheck,
+    setAutoCheckLoaded,
+    autoCheckPersistedRef,
     cancelAutoCheck,
     deferredPendingRef,
     deferredPendingSuppressRef,
@@ -305,6 +340,32 @@ export function createChatAutoFix(ctx: ChatContext): ChatAutoFixSlice {
           untrack(() => {
             void runDeferredVerify(changedPaths, integrationMode, conversationId)
           })
+        })
+      },
+      7: (): void => {
+        // Persist the auto-check delay (debounced) so it survives a reload/reconnect.
+        $effect(() => {
+          const loaded = autoCheckLoaded
+          const canEdit = ctx.props.canEdit
+          const seconds = autoCheck.delaySeconds
+          const projectId = ctx.props.projectId
+          const http = ctx.env.http
+          if (!loaded) return
+          if (canEdit === false) return
+          if (autoCheckPersistedRef.current === seconds) return
+          if (autoCheckPatchTimerRef.current) clearTimeout(autoCheckPatchTimerRef.current)
+          autoCheckPatchTimerRef.current = setTimeout(() => {
+            autoCheckPatchTimerRef.current = null
+            autoCheckPersistedRef.current = seconds
+            http
+              .patch(`/projects/${projectId}`, { settings: { autoCheckSeconds: seconds } })
+              .catch((error) => {
+                logger.warn('Failed to persist auto-check delay to server', { error })
+              })
+          }, 500)
+          return () => {
+            if (autoCheckPatchTimerRef.current) clearTimeout(autoCheckPatchTimerRef.current)
+          }
         })
       },
     },

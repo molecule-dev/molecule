@@ -982,4 +982,17 @@ export const it: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Controllo del codice in {{seconds}} s...',
   'ide.chat.autoCheckRunning': 'Controllo del codice (lint e typecheck)...',
   'ide.chat.autoCheckNow': 'Controlla ora',
+  'ide.chat.autoCheck.immediate':
+    'Ritardo di controllo automatico impostato a 0 secondi: il controllo logico e il controllo dei tipi verranno eseguiti immediatamente dopo le modifiche.',
+  'ide.chat.autoCheck.enabled':
+    'Ritardo di controllo automatico impostato a {{seconds}} secondi dopo le modifiche.\nImpostare su 0 per eseguire immediatamente.',
+  'ide.chat.settings.autoCheckEvery': 'Dopo {{seconds}} s',
+  'ide.chat.settings.autoCheckImmediate': 'Immediato',
+  'ide.chat.cmd.autocheck.desc':
+    'Imposta il ritardo in secondi per il controllo del tipo e la verifica della correttezza dei testi dopo la risposta (0 = immediato)',
+  'ide.chat.settings.autoCheck.label': 'Ritardo del controllo automatico',
+  'ide.chat.settings.autoCheck.desc':
+    'Attendi un numero predefinito di secondi dopo che {{agentName}} ha terminato la modifica prima di eseguire lint e typecheck (impostazione predefinita 15 secondi; 0 = immediato). Il commit automatico attende fino al completamento dei controlli.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

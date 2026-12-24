@@ -991,4 +991,17 @@ export const de: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': 'Codeprüfung in {{seconds}} s...',
   'ide.chat.autoCheckRunning': 'Codeprüfung (Lint und Typecheck)...',
   'ide.chat.autoCheckNow': 'Jetzt prüfen',
+  'ide.chat.autoCheck.immediate':
+    'Automatische Prüfverzögerung auf 0s eingestellt: Lint- und Typprüfung werden unmittelbar nach den Änderungen ausgeführt.',
+  'ide.chat.autoCheck.enabled':
+    'Automatische Überprüfungsverzögerung nach Änderungen auf {{seconds}} Sekunden eingestellt.\nAuf 0 setzen, um sofort zu starten.',
+  'ide.chat.settings.autoCheckEvery': 'Nach {{seconds}} Sekunden',
+  'ide.chat.settings.autoCheckImmediate': 'Sofort',
+  'ide.chat.cmd.autocheck.desc':
+    'Verzögerung für Lint- und Typüberprüfung nach der Antwort in Sekunden festlegen (0 = sofort)',
+  'ide.chat.settings.autoCheck.label': 'Verzögerung der automatischen Überprüfung',
+  'ide.chat.settings.autoCheck.desc':
+    'Nach Abschluss der Bearbeitung durch {{agentName}} wird eine festgelegte Anzahl von Sekunden gewartet, bevor Lint- und Typüberprüfungen ausgeführt werden (Standard: 15 Sekunden; 0 = sofort). Die automatische Commit-Funktion wartet, bis die Prüfungen erfolgreich waren.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

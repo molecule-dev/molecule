@@ -564,11 +564,39 @@ describe('ChatPanel combined commit action', () => {
       if (mounted) mounted.props['gitStatusTick'] = 1
       mounted?.tick()
       await vi.waitFor(() => {
-        const bar = container.querySelector('[data-mol-id="chat-commit-bar"]')
-        expect(bar?.textContent).toMatch(/^Commit 2 files in [123]s$/)
+        const badge = container.querySelector('[data-mol-id="chat-autocommit-badge"]')
+        expect(badge?.textContent).toMatch(/^Commit 2 files in [123]s$/)
+        expect(container.querySelector('[data-mol-id="chat-autocommit-cancel"]')).not.toBeNull()
       })
       container.querySelector<HTMLElement>('[data-mol-id="chat-autocommit-badge"]')?.click()
       await vi.waitFor(() => expect(commitRequest).toHaveBeenCalledTimes(1))
+    },
+  )
+
+  it(
+    'cancels an armed auto-commit countdown when Cancel is clicked without firing a commit',
+    { timeout: PANEL_TEST_TIMEOUT_MS },
+    async () => {
+      autoCommitSeconds = 2
+      pendingPaths = ['src/Login.tsx']
+      const container = await panel({ gitStatusTick: 0 })
+      await vi.waitFor(() => {
+        expect(container.querySelector('[data-mol-id="chat-autocommit-badge"]')?.textContent).toBe(
+          'Commit 1 file',
+        )
+      })
+      if (mounted) mounted.props['gitStatusTick'] = 1
+      mounted?.tick()
+      await vi.waitFor(() => {
+        expect(container.querySelector('[data-mol-id="chat-autocommit-cancel"]')).not.toBeNull()
+      })
+      container.querySelector<HTMLElement>('[data-mol-id="chat-autocommit-cancel"]')?.click()
+      mounted?.tick()
+      await vi.waitFor(() => {
+        expect(container.querySelector('[data-mol-id="chat-autocommit-cancel"]')).toBeNull()
+      })
+      await new Promise((resolve) => setTimeout(resolve, 2300))
+      expect(commitRequest).not.toHaveBeenCalled()
     },
   )
 

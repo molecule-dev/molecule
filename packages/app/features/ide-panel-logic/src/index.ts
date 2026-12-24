@@ -33,6 +33,7 @@
 
 export * from './command-metadata.js'
 export * from './components/activity-utilities.js'
+export * from './components/chat-autocheck-utilities.js'
 export * from './components/chat-autocommit-utilities.js'
 export * from './components/chat-card-style.js'
 export * from './components/chat-format-utilities.js'

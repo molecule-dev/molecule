@@ -951,4 +951,17 @@ export const mr: Partial<IdeTranslations> = {
   'ide.chat.autoCheckCountdown': '{{seconds}} मध्ये कोड तपासत आहे...',
   'ide.chat.autoCheckRunning': 'कोड तपासत आहे (लिंट आणि टाइपचेक)...',
   'ide.chat.autoCheckNow': 'आता तपासा',
+  'ide.chat.autoCheck.immediate':
+    'ऑटो-चेक विलंब 0s वर सेट केला आहे: संपादनानंतर लिंट आणि टाइपचेक लगेच चालतील.',
+  'ide.chat.autoCheck.enabled':
+    'संपादनानंतर स्वयंचलित तपासणीचा विलंब {{seconds}} सेकंदांवर सेट केला आहे.\nतात्काळ चालवण्यासाठी 0 वर सेट करा.',
+  'ide.chat.settings.autoCheckEvery': '{{seconds}} सेकंदांनंतर',
+  'ide.chat.settings.autoCheckImmediate': 'तात्काळ',
+  'ide.chat.cmd.autocheck.desc':
+    'प्रतिसादानंतरच्या लिंट आणि टाइपचेकचा विलंब सेकंदांमध्ये सेट करा (0 = तात्काळ)',
+  'ide.chat.settings.autoCheck.label': 'स्वयंचलित तपासणी विलंब',
+  'ide.chat.settings.autoCheck.desc':
+    '{{agentName}} चे संपादन पूर्ण झाल्यावर लिंट आणि टाइपचेक चालवण्यापूर्वी काही सेकंद थांबा (डीफॉल्ट १५ सेकंद; ० = तात्काळ). तपासण्या यशस्वी होईपर्यंत ऑटो-कमिट थांबते.',
+  'ide.chat.autoCheck.usage':
+    'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
 }

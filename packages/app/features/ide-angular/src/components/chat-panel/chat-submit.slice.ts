@@ -35,6 +35,7 @@ import {
   setTestsBarVisible,
 } from '@molecule/app-ide-panel-logic/panels'
 
+import { ChatAutoCheck } from './chat-auto-check.slice.js'
 import { ChatAutoCommit } from './chat-auto-commit.slice.js'
 import { ChatChat } from './chat-chat.slice.js'
 import { ChatCommands } from './chat-commands.slice.js'
@@ -95,6 +96,7 @@ export class ChatSubmit implements ChatSubmitSlice {
     const scripts = this.state.slice(ChatScripts)
     const models = this.state.slice(ChatModels)
     const modelActions = this.state.slice(ChatModelActions)
+    const autoCheck = this.state.slice(ChatAutoCheck)
     const autoCommit = this.state.slice(ChatAutoCommit)
     const input = this.state.slice(ChatInput)
     const t = env.t
@@ -222,6 +224,37 @@ export class ChatSubmit implements ChatSubmitSlice {
           )
         } else {
           popups.setShareModal({ role: route.command.role })
+        }
+        return
+      case 'autocheck':
+        composer.setInputValue('')
+        if (route.seconds === null) {
+          systemCards.addSystemCard(
+            t('ide.chat.autoCheck.usage', undefined, {
+              defaultValue:
+                'Usage: /autocheck <seconds> (wait N seconds after edits before running lint and typecheck; 0 = immediate).',
+            }),
+          )
+        } else if (route.seconds <= 0) {
+          autoCheck.dispatchAutoCheck({ type: 'set', seconds: 0 })
+          systemCards.addSystemCard(
+            t('ide.chat.autoCheck.immediate', undefined, {
+              defaultValue:
+                'Auto-check delay set to 0s: lint and typecheck will run immediately after edits.',
+            }),
+          )
+        } else {
+          autoCheck.dispatchAutoCheck({ type: 'set', seconds: route.seconds })
+          systemCards.addSystemCard(
+            t(
+              'ide.chat.autoCheck.enabled',
+              { seconds: route.seconds },
+              {
+                defaultValue:
+                  'Auto-check delay set to {{seconds}}s after edits.\nSet to 0 to run immediately.',
+              },
+            ),
+          )
         }
         return
       case 'autocommit':
