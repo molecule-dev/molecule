@@ -174,10 +174,10 @@ impl TtsAudioFormat {
     }
 }
 
-impl TryFrom<&str> for TtsAudioFormat {
-    type Error = HttpError;
+impl core::str::FromStr for TtsAudioFormat {
+    type Err = HttpError;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value {
             "mp3" => Ok(Self::Mp3),
             "opus" => Ok(Self::Opus),
@@ -187,6 +187,14 @@ impl TryFrom<&str> for TtsAudioFormat {
             "pcm" => Ok(Self::Pcm),
             _ => Err(HttpError::InvalidRequest),
         }
+    }
+}
+
+impl TryFrom<&str> for TtsAudioFormat {
+    type Error = HttpError;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        value.parse()
     }
 }
 
