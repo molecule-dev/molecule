@@ -1847,7 +1847,7 @@
       "group": "core",
       "source": "packages/api/core/ai-tools",
       "version": "2.2.5",
-      "digest": "fea49fb697a4b3197c87c28d5e558a9e8a2969b8dff15b49e3b4d351b1df6f57",
+      "digest": "4cfaa4afdb22009464dfa8aacdf65e9259191d39d3db08099e94a9c9105143b9",
       "dependencies": [
         "@molecule/api-ai"
       ],
