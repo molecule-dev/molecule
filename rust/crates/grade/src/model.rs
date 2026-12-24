@@ -77,7 +77,7 @@ pub fn resolve_letter(percent: f64, scale: &GradeScale) -> Option<&str> {
 
 pub fn to_percent(score_points: f64, max_points: f64) -> Option<f64> {
     (score_points.is_finite() && max_points.is_finite() && max_points > 0.0)
-        .then(|| (score_points / max_points) * 100.0)
+        .then_some((score_points / max_points) * 100.0)
 }
 
 #[derive(Clone, Default, Deserialize)]

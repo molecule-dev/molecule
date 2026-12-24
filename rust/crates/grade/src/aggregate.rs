@@ -89,7 +89,7 @@ pub fn transcript(grades: &[Grade], scale: Option<&GradeScale>) -> Option<(Trans
         Transcript {
             user_id,
             lines,
-            gpa: (course_count > 0).then(|| total / course_count as f64),
+            gpa: (course_count > 0).then_some(total / course_count as f64),
         },
         course_count,
     ))
