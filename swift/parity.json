@@ -9873,7 +9873,7 @@
     "@molecule/app-framework-conformance": {
       "group": "frameworks",
       "source": "packages/app/frameworks/conformance",
-      "sourceSha256": "60f41bfee94ce9a9f5f3a82d19da4be95b896163807783353e7677007478b8dd",
+      "sourceSha256": "63faff246700ff06957581a1942dbbb8b93a754c1fbeb6bf2f798cf58b85edaf",
       "version": "0.0.0",
       "status": "partial",
       "implementation": [
