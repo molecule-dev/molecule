@@ -63,6 +63,9 @@ const NON_TEST_LONG_RUN_MS = 5 * 60_000
 const TEST_SUITE_COMMAND_RE =
   /\b(?:playwright|vitest|jest|mocha|cypress|ava|tap|pytest|phpunit|rspec|go\s+test|cargo\s+test|npm\s+(?:run\s+)?test(?::[a-z0-9_-]+)?|yarn\s+test|pnpm\s+test|run-tests)\b/i
 
+/** Matches test-runner output signals in a background log (for wrapper-launched test suites). */
+const TEST_RUNNER_LOG_RE = /[✘✗]|^[ \t]*Running \d+ tests?\b/m
+
 /**
  * Return true when a background command is not a test runner invocation.
  *
@@ -4501,7 +4504,12 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
         const sliceField = soFar.trim() ? { outputSoFar: sanitizeOutput(soFar) } : {}
         // Report observed mid-run diagnostics without changing the requested task lifecycle.
         const midRun = midRunNote ? ` ${midRunNote}` : ''
-        const nonTestCommand = isNonTestBackgroundCommand(started?.command)
+        const hasTestRunnerSignals =
+          inlineFailuresByTask.has(taskId) ||
+          Boolean(midRunNote) ||
+          TEST_RUNNER_LOG_RE.test(soFar) ||
+          FINISHED_TALLY.test(soFar)
+        const nonTestCommand = isNonTestBackgroundCommand(started?.command) && !hasTestRunnerSignals
         const taskStart = taskStartedAt(taskId)
         const elapsedSinceStart =
           taskStart !== null ? Math.max(0, Date.now() - taskStart) : waitedBefore + waitedMs

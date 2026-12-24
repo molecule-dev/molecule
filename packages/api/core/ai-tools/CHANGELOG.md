@@ -5,6 +5,7 @@
 ### Patch Changes
 
 - Avoid Playwright test-runner guidance on non-test background commands in `wait_for_task` and advise reporting progress instead of tight-loop polling after 5 minutes.
+- Keep test-runner wait notes active when a wrapper script launches a test suite and emits test-runner output signals.
 
 ## 2.2.4
 
