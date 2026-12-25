@@ -311,9 +311,22 @@ public actor NeedleVoiceRuntime: LocalVoiceRuntime {
     }
     weights = bytes
   }
-  private func argument<T>(_ string: String?, _ body: (UnsafePointer<CChar>?) -> T) -> T {
+  private static func argument<T>(_ string: String?, _ body: (UnsafePointer<CChar>?) -> T) -> T {
     guard let string, !string.isEmpty else { return body(nil) }
     return string.withCString(body)
+  }
+  private static func invoke(
+    _ recognize: Transcribe, samples: [Float], language: String?, keywords: String,
+    timestamps: Int32, output: inout [CChar], capacity: Int32
+  ) -> Int32 {
+    samples.withUnsafeBufferPointer { audio -> Int32 in
+      guard let data = audio.baseAddress else { return -1 }
+      return argument(language) { lang in
+        argument(keywords) { terms in
+          recognize(data, Int32(samples.count), lang, terms, timestamps, &output, capacity)
+        }
+      }
+    }
   }
   public func transcribe(_ frame: VoicePCM, request: VoiceRequest) async throws
     -> VoiceRecognitionResult
@@ -327,16 +340,9 @@ public actor NeedleVoiceRuntime: LocalVoiceRuntime {
     }
     let capacity: Int32 = 1 << 20
     var output = [CChar](repeating: 0, count: Int(capacity))
-    let status = samples.withUnsafeBufferPointer { audio -> Int32 in
-      guard let data = audio.baseAddress else { return -1 }
-      return argument(request.language) { language in
-        argument(keywords) { terms in
-          recognize(
-            data, Int32(samples.count), language, terms, request.wordTimestamps ? 1 : 0, &output,
-            capacity)
-        }
-      }
-    }
+    let status = Self.invoke(
+      recognize, samples: samples, language: request.language, keywords: keywords,
+      timestamps: request.wordTimestamps ? 1 : 0, output: &output, capacity: capacity)
     guard status >= 0, let end = output.firstIndex(of: 0), end > 0 else {
       throw VoiceFailure.transcription
     }

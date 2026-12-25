@@ -29,8 +29,7 @@
  *
  * // Discriminated union: every AI span carries a non-empty prompt and model.
  * export type ProvenanceSpan =
- *   | { text: string; origin: 'human' }
- *   | { text: string; origin: 'ai'; prompt: string; model: string }
+ *   { text: string; origin: 'human' } | { text: string; origin: 'ai'; prompt: string; model: string }
  *
  * // What /<slug>/provenance.json holds.
  * export interface Provenance {

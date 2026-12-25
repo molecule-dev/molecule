@@ -27,7 +27,7 @@
  * @example
  * ```typescript
  * // provenance.ts — runs in Node at build time (a build script or a Vite plugin), never in the page.
- * import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+ * import { mkdirSync, writeFileSync } from 'node:fs'
  * import { dirname } from 'node:path'
  *
  * import { setProvider as setTranscriptReader } from '@molecule/api-agent-transcript'
@@ -41,10 +41,9 @@
  * setTranscriptReader(anyTranscript) // reads every supported harness, plus plain Markdown chats
  * setAttribution(wordOverlap)
  *
- * // Discriminated union: every AI span requires a non-empty prompt and model.
+ * // Discriminated union: every AI span carries a non-empty prompt and model.
  * export type ProvenanceSpan =
- *   | { text: string; origin: 'human' }
- *   | { text: string; origin: 'ai'; prompt: string; model: string }
+ *   { text: string; origin: 'human' } | { text: string; origin: 'ai'; prompt: string; model: string }
  *
  * // What /<slug>/provenance.json holds.
  * export interface Provenance {
@@ -55,9 +54,9 @@
  *   spans: ProvenanceSpan[]
  * }
  *
- * // Attribute one post from its markdown blocks and its EXPLICITLY DECLARED transcript files.
- * // readTranscriptFiles() enforces realpath directory containment, rejects traversal/duplicates,
- * // and fails loudly if any declared transcript is missing or unrecognized.
+ * // Attribute one post from its parsed content blocks and its EXPLICITLY DECLARED transcript files.
+ * // readTranscriptFiles() enforces symlink-safe realpath containment and fails loudly if any
+ * // declared transcript file is missing or unrecognized.
  * export function postProvenance(
  *   blocks: string[],
  *   transcriptDir: string,
@@ -87,11 +86,6 @@
  * export function writeProvenance(outFile: string, provenance: Provenance): void {
  *   mkdirSync(dirname(outFile), { recursive: true })
  *   writeFileSync(outFile, `${JSON.stringify(provenance, null, 2)}\n`)
- * }
- *
- * // Read blocks from the same Markdown AST/tokenizer that renders the page so links and lists stay intact.
- * export function loadBody(markdownFile: string): string {
- *   return readFileSync(markdownFile, 'utf8').replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '')
  * }
  * ```
  *

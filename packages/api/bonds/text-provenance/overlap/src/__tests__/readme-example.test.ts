@@ -10,7 +10,7 @@ import { join } from 'node:path'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { markdownBlocks, postProvenance, writeProvenance } from './readme-example.js'
+import { postProvenance, writeProvenance } from './readme-example.js'
 
 /** The code inside the first `@example` fence of a file's module JSDoc, `*` gutters removed. */
 function moduleExample(file: string): string {
@@ -52,36 +52,12 @@ const CLOSING = 'That is the whole habit, and it has never once let me down.'
 const PROMPT =
   'Reply with a markdown heading "## Why logs first", then two short paragraphs about reading logs before code, one with bold words, then a bullet list of two items. Do not use any tools.'
 
-const POST = [
-  '---',
-  'title: Why logs first',
-  'date: 2026-09-20',
-  'description: Read the log before the code.',
-  '---',
-  '',
-  LEAD,
-  '',
-  '## Why logs first',
-  '',
-  AI_ONE,
-  '',
-  AI_TWO,
-  '',
-  AI_LIST,
-  '',
-  CODE,
-  '',
-  CLOSING,
-  '',
-].join('\n')
+const POST_BLOCKS = [LEAD, '## Why logs first', AI_ONE, AI_TWO, AI_LIST, CODE, CLOSING]
 
 describe('running it on a post with a real Claude Code export', () => {
   let root: string
   beforeAll(() => {
     root = mkdtempSync(join(tmpdir(), 'provenance-example-'))
-    mkdirSync(join(root, 'posts'))
-    writeFileSync(join(root, 'posts/logs.md'), POST)
-    writeFileSync(join(root, 'posts/notes.md'), `---\ntitle: Notes\n---\n\n${LEAD}\n\n${CLOSING}\n`)
     mkdirSync(join(root, 'transcripts/logs/archive'), { recursive: true })
     copyFileSync(
       join(__dirname, 'fixtures/claude-code-export.txt'),
@@ -91,20 +67,10 @@ describe('running it on a post with a real Claude Code export', () => {
   })
   afterAll(() => rmSync(root, { recursive: true, force: true }))
 
-  it('splits the body into blocks, front matter dropped, a fence with a blank line kept whole', () => {
-    expect(markdownBlocks(POST)).toEqual([
-      LEAD,
-      '## Why logs first',
-      AI_ONE,
-      AI_TWO,
-      AI_LIST,
-      CODE,
-      CLOSING,
-    ])
-  })
-
   it('marks the AI paragraphs with the prompt as typed and the model, and the rest human', () => {
-    const map = postProvenance(join(root, 'posts/logs.md'), join(root, 'transcripts/logs'))
+    const map = postProvenance(POST_BLOCKS, join(root, 'transcripts/logs'), [
+      'claude-code-export.txt',
+    ])
     expect(map.spans.map((s) => s.origin)).toEqual([
       'human', // the person's lead
       'human', // the heading: its words are in the person's prompt
@@ -128,7 +94,7 @@ describe('running it on a post with a real Claude Code export', () => {
     const out = join(root, 'dist/logs/provenance.json')
     writeProvenance(
       out,
-      postProvenance(join(root, 'posts/logs.md'), join(root, 'transcripts/logs')),
+      postProvenance(POST_BLOCKS, join(root, 'transcripts/logs'), ['claude-code-export.txt']),
     )
     const written = JSON.parse(readFileSync(out, 'utf8'))
     expect(written.spans).toHaveLength(7)
@@ -136,12 +102,21 @@ describe('running it on a post with a real Claude Code export', () => {
     expect(Object.keys(written)).toEqual(['aiShare', 'words', 'aiWords', 'prompts', 'spans'])
   })
 
-  it('reads a post with no transcript folder as 100% human, with no prompt or model keys', () => {
-    const map = postProvenance(join(root, 'posts/notes.md'), join(root, 'transcripts/notes'))
+  it('reads a post with no declared transcripts as 100% human, with no prompt or model keys', () => {
+    const map = postProvenance([LEAD, CLOSING], join(root, 'transcripts/notes'), [])
     expect(map).toMatchObject({ aiShare: 0, aiWords: 0, prompts: [] })
     expect(map.spans).toEqual([
       { text: LEAD, origin: 'human' },
       { text: CLOSING, origin: 'human' },
     ])
+  })
+
+  it('rejects missing or unrecognized declared transcript files loudly', () => {
+    expect(() =>
+      postProvenance(POST_BLOCKS, join(root, 'transcripts/logs'), ['README.md']),
+    ).toThrow()
+    expect(() =>
+      postProvenance(POST_BLOCKS, join(root, 'transcripts/logs'), ['../escape.txt']),
+    ).toThrow()
   })
 })
