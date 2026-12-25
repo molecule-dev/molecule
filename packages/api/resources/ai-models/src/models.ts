@@ -1036,6 +1036,24 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   key answers 401 invalid_api_key on dashscope-intl (Singapore), for this
  *   id and for qwen3.8-flash alike. api.deepinfra.com/models/list carries no
  *   Macaron or MindLab model, so there is no US re-host.)
+ *   (verified 2026-12-25 on https://www.alibabacloud.com/help/en/model-studio/
+ *   macaron-v1-1-venti-max-by-mindlab and /model-pricing, both "Last Updated:
+ *   Dec 25, 2026": DECLINED mindlab/macaron-v1.1-venti-max on the same
+ *   evidence as venti-ultra. Its model page and the pricing page's MindLab
+ *   table print ONE card, Singapore / International scope: $4/$20, cache hit
+ *   $0.20, explicit cache creation $0.20, explicit cache hit $0.20. Context
+ *   1,048,576; max output 131,072, the same in thinking mode; text, image and
+ *   video in; function calling supported; web search not supported. Alibaba
+ *   publishes no knowledge cutoff and no thinking or reasoning-effort
+ *   parameter for it, and it has no US (Virginia) or Global-scope row. Sent
+ *   through this bond to dashscope-us.aliyuncs.com with the platform's key: a
+ *   tool-less temperature-0 call, a chat turn with one function tool and a
+ *   forced tool call each answer HTTP 404 "Model not exist."
+ *   (model_not_found), while qwen4-35b-a3b answers 200 on all three from the
+ *   same key and host. The same key answers 401 invalid_api_key on
+ *   dashscope-intl for this id and for the control alike.
+ *   api.deepinfra.com/models/list (426 models) carries no Macaron or MindLab
+ *   model, so there is no US re-host.)
  * - Zhipu: https://docs.z.ai/guides/overview/pricing + docs.z.ai/guides/llm/
  *   glm-5.3 (verified 2026-08-26: glm-5.3 shipped 2026-08-14 and IS in the
  *   catalog — $1.40/$4.40, cached $0.26, i.e. glm-5.2's card unchanged, 1M ctx,
@@ -4284,8 +4302,8 @@ export const MODELS: readonly ModelDefinition[] = [
   //
   // Third-party models listed under Alibaba on models.dev that our Global-scope
   // Alibaba endpoint (dashscope-us.aliyuncs.com) does not serve (the first four
-  // probed live 2026-12-16 and venti-ultra on 2026-12-25, always HTTP 404
-  // "Model not exist." / model_not_found; MindLab models are Singapore
+  // probed live 2026-12-16, venti-ultra and venti-max on 2026-12-25, always
+  // HTTP 404 "Model not exist." / model_not_found; MindLab models are Singapore
   // International-only and our US/Global key returns 401 on dashscope-intl;
   // kimi-k3.1-pro-prime is absent from Alibaba's pricing page):
   // DO NOT ADD kimi-k3.1-pro-prime — 404 model_not_found on dashscope-us (2026-12-16)
@@ -4293,6 +4311,7 @@ export const MODELS: readonly ModelDefinition[] = [
   // DO NOT ADD mindlab/macaron-v1.1-venti — 404 model_not_found on dashscope-us; Singapore International-only (2026-12-16)
   // DO NOT ADD mindlab/macaron-v1.1-venti-pro — 404 model_not_found on dashscope-us; Singapore International-only (2026-12-16)
   // DO NOT ADD mindlab/macaron-v1.1-venti-ultra: 404 model_not_found on dashscope-us; Singapore International-only (2026-12-25)
+  // DO NOT ADD mindlab/macaron-v1.1-venti-max: 404 model_not_found on dashscope-us; Singapore International-only (2026-12-25)
   // ---------------------------------------------------------------------------
   // qwen4-35b-a3b (2026-12-04): open-weight 35B/3B sparse MoE with 1M context,
   // multimodal input (text+image+video), and hybrid thinking. Served natively

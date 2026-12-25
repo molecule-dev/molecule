@@ -27001,7 +27001,7 @@
     "@molecule/api-resource-ai-models": {
       "group": "resources",
       "source": "packages/api/resources/ai-models",
-      "sourceSha256": "35e2783155efe15a99097e0fdcbaba1adf7dbd5f457d1e94b2a92b4a7e4486cd",
+      "sourceSha256": "1cd16a54691f3b103486d8ff4ebbb89bfbe254fe2a22dc7b603c7c96be2d4550",
       "version": "1.33.2",
       "dependencies": [
         "@molecule/api-bond",
