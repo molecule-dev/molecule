@@ -39,7 +39,10 @@ describe('background progress', () => {
       />,
     )
     expect(container.textContent).toContain('1,024 characters produced')
-    expect(container.textContent).not.toContain('%')
+    // Exclude embedded SVG <style> rules (e.g. keyframe percentages) from visible text.
+    const visible = container.cloneNode(true) as HTMLElement
+    for (const styleEl of visible.querySelectorAll('style')) styleEl.remove()
+    expect(visible.textContent ?? '').not.toContain('%')
     fireEvent.click(screen.getByRole('button'))
     expect(container.textContent).toContain('1,024 characters produced')
     rerender(
