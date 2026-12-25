@@ -348,6 +348,19 @@ interface IdMap {
   keep: ReadonlySet<string>
   /** Radio group names (`<input type="radio" name>`), renumbered as `radio<n>`. */
   radios: Map<string, string>
+  /**
+   * Scoped CSS class/keyframe prefixes derived from generated element ids
+   * referenced in a `<style>` block (e.g. `mol-mark-spinner-_r_h_` → `id0`).
+   */
+  stylePrefixes: [string, string][]
+}
+
+const rewriteStylePrefixes = (text: string, prefixes: readonly [string, string][]): string => {
+  let result = text
+  for (const [prefix, token] of prefixes) {
+    result = result.replaceAll(`${prefix}-`, `${token}-`)
+  }
+  return result
 }
 
 const referenceToken = (ids: IdMap, id: string): string => {
@@ -394,11 +407,29 @@ const renderedChildren = (
 const collectIds = (root: Node, ids: IdMap): void => {
   const walker = (root.ownerDocument ?? (root as Document)).createTreeWalker(root, 1)
   let node: Node | null = walker.currentNode
+  const styleTexts: string[] = []
   while (node) {
     const el = node as Element
     const id = el.getAttribute?.('id')
     if (id && !ids.map.has(id)) ids.map.set(id, `#id${ids.next++}`)
+    if (el.tagName?.toLowerCase() === 'style' && el.textContent) {
+      styleTexts.push(el.textContent)
+    }
     node = walker.nextNode()
+  }
+  if (styleTexts.length > 0 && ids.map.size > 0) {
+    const combined = styleTexts.join('\n')
+    const seen = new Set<string>()
+    for (const [rawId, token] of ids.map) {
+      if (ids.keep.has(rawId)) continue
+      const prefix = rawId.replace(/[^a-zA-Z0-9_-]/g, '_')
+      if (!prefix || seen.has(prefix)) continue
+      if (combined.includes(`${prefix}-`)) {
+        seen.add(prefix)
+        ids.stylePrefixes.push([prefix, token.slice(1)])
+      }
+    }
+    ids.stylePrefixes.sort((a, b) => b[0].length - a[0].length)
   }
 }
 
@@ -528,7 +559,11 @@ const serializeChildren = (
         (leading || trailing || / {2}|[\t\r\n]/.test(child)) &&
         preservesWhitespace(parent))
     ) {
-      out.push(escapeText(child))
+      const normalized =
+        parent?.localName === 'style' && ids.stylePrefixes.length > 0
+          ? rewriteStylePrefixes(child, ids.stylePrefixes)
+          : child
+      out.push(escapeText(normalized))
       return
     }
     let text = child
@@ -553,7 +588,9 @@ const serializeElement = (
     if (isFrameworkArtifact(name)) continue
     let value = attr.value
     if (name === 'class') {
-      value = normalizeClass(value, hash)
+      const normalized =
+        ids.stylePrefixes.length > 0 ? rewriteStylePrefixes(value, ids.stylePrefixes) : value
+      value = normalizeClass(normalized, hash)
       if (!value) continue
     } else if (name === 'style') {
       value = normalizeStyle(el)
@@ -640,6 +677,7 @@ const serializeRoot = (root: Node, options: NormalizeOptions): string => {
     nextDangling: 0,
     keep: options.keepReferences ?? new Set(),
     radios: new Map(),
+    stylePrefixes: [],
   }
   collectIds(root, ids)
   const out: string[] = []

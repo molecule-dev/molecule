@@ -750,6 +750,32 @@ describe('normalizeDom id references', () => {
     expect(react).toContain('mask="url(#ref0)"')
     expect(react).not.toContain('url(##')
   })
+
+  it('renumbers scoped SVG style and class prefixes derived from generated gradient ids', () => {
+    const spinner = (gradientId: string): HTMLElement =>
+      container((root) => {
+        const prefix = gradientId.replace(/[^a-zA-Z0-9_-]/g, '_')
+        const svg = h('svg')
+        const style = h('style', [
+          `.${prefix}-spin{animation:${prefix}-spin 5s linear infinite}@keyframes ${prefix}-spin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}`,
+        ])
+        const defs = h('defs')
+        const grad = h('lineargradient')
+        grad.id = gradientId
+        defs.append(grad)
+        const group = h('g', [], `${prefix}-spin`)
+        group.setAttribute('stroke', `url(#${gradientId})`)
+        svg.append(style, defs, group)
+        root.append(svg)
+      })
+    expect(norm(spinner('mol-mark-spinner-_r_h_'))).toBe(norm(spinner('mol-mark-spinner-_r_qq_')))
+    expect(norm(spinner('mol-mark-spinner-_r_h_'))).toBe(norm(spinner('mol-mark-spinner-v-0')))
+    expect(norm(spinner('mol-mark-spinner-_r_h_'), { hashClasses: true })).toBe(
+      norm(spinner('mol-mark-spinner-_r_qq_'), { hashClasses: true }),
+    )
+    expect(norm(spinner('mol-mark-spinner-_r_h_'))).toContain('.id0-spin{animation:id0-spin')
+    expect(norm(spinner('mol-mark-spinner-_r_h_'))).toContain('class="id0-spin"')
+  })
 })
 
 describe('caseStrings', () => {
