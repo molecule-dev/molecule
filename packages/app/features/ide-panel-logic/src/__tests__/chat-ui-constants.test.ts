@@ -76,6 +76,7 @@ describe('chat UI constants', () => {
     expect(USER_ACCENT_STYLE).toContain('width: 3px;')
     expect(USER_ACCENT_STYLE).not.toContain('background-position')
     expect(USER_ACCENT_STYLE).not.toContain('-webkit-mask')
+    expect(USER_ACCENT_STYLE).not.toContain('--mol-decor-anim')
   })
 })
 

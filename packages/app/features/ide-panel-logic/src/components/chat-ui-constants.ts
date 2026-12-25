@@ -79,7 +79,6 @@ export const USER_ACCENT_STYLE = `
   background: var(--mol-chat-accent-gradient, linear-gradient(to bottom, color-mix(in srgb, var(--mol-color-primary, #3060c0) 85%, #fff), color-mix(in srgb, var(--mol-color-primary, #3060c0) 50%, #fff) 50%, color-mix(in srgb, var(--mol-color-primary, #3060c0) 85%, #fff)));
   will-change: transform;
   animation: mol-chat-accent-flow 6s ease-in-out infinite;
-  animation-play-state: var(--mol-decor-anim, running);
   pointer-events: none;
 }
 @keyframes mol-chat-accent-flow {

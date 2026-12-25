@@ -546,10 +546,18 @@ export function toolSummary(
   const hasError = typeof out === 'object' && out !== null && 'error' in out
 
   if (hasError) {
+    const outStatus = str((out as { status?: unknown }).status)?.toLowerCase()
+    if (outStatus === 'failed') {
+      return t('ide.toolCall.statusFailed', undefined, { defaultValue: 'Failed' })
+    }
+    // Match against the headline (first line) only so multi-line startup logs
+    // containing incidental notes like ".env not found. Continuing without it."
+    // never misclassify a failed deploy or command as "Not found".
     const msg = (str((out as { error: unknown }).error) ?? '').toLowerCase()
-    if (msg.includes('not found') || msg.includes('no such file'))
+    const headline = msg.split('\n')[0] ?? ''
+    if (headline.includes('not found') || headline.includes('no such file'))
       return t('ide.toolCall.statusNotFound', undefined, { defaultValue: 'Not found' })
-    if (msg.includes('permission') || msg.includes('access denied'))
+    if (headline.includes('permission') || headline.includes('access denied'))
       return t('ide.toolCall.statusPermissionDenied', undefined, {
         defaultValue: 'Permission denied',
       })

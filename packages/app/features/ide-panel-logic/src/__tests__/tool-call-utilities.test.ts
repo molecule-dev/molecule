@@ -397,6 +397,19 @@ describe('toolSummary', () => {
     expect(toolSummary(t, 'read_file', { error: 'Something went wrong' }, 'done')).toBe('Failed')
   })
 
+  it('returns Failed (not Not found) when a multi-line deploy failure mentions ".env not found"', () => {
+    const deployError = [
+      'Production instance failed to become healthy',
+      'Health probe /health: HTTP 502',
+      '.env not found. Continuing without it.',
+      'Error: AWS_S3_BUCKET is not set',
+    ].join('\n')
+    expect(toolSummary(t, 'wait_for_task', { status: 'failed', error: deployError }, 'done')).toBe(
+      'Failed',
+    )
+    expect(toolSummary(t, 'wait_for_task', { error: deployError }, 'done')).toBe('Failed')
+  })
+
   it('returns Unchanged for write_file with unchanged diff', () => {
     expect(toolSummary(t, 'write_file', { diff: { type: 'unchanged' } }, 'done')).toBe('Unchanged')
   })

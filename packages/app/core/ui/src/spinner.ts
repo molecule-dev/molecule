@@ -380,7 +380,8 @@ export function moleculeSpinnerMarkSvg(options: MoleculeSpinnerMarkOptions = {})
             opacityKeyframes(`${prefix}-g${i}`, atom.glint)
           : ''),
     ),
-    `@media (prefers-reduced-motion:reduce){.${prefix}-spin,.${prefix}-spin *{animation:none !important}}`,
+    `@keyframes ${prefix}-pulse{0%,100%{opacity:1}50%{opacity:.45}}`,
+    `@media (prefers-reduced-motion:reduce){.${prefix}-spin *{animation:none !important}.${prefix}-spin{animation:${prefix}-pulse 2.4s ease-in-out infinite !important}}`,
   ].join('')
 
   const groupStroke = gradient ? `url(#${gradientId})` : 'currentColor'

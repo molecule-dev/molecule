@@ -17,8 +17,9 @@ describe('moleculeSpinnerMarkSvg', () => {
     )
     expect(svg).toContain('43.4%{opacity:1')
     expect(svg).toContain('76.7%{opacity:1')
-    // Reduced-motion pause is embedded directly in the SVG stylesheet.
+    // Reduced-motion stops rotational/swap motion and keeps a gentle opacity pulse so active loading never looks frozen.
     expect(svg).toContain('@media (prefers-reduced-motion:reduce)')
+    expect(svg).toContain('-pulse 2.4s ease-in-out infinite !important')
   })
 
   it('references the given gradient id from every gradient consumer', () => {
