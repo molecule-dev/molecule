@@ -27,28 +27,24 @@
  * @example
  * ```typescript
  * // provenance.ts — runs in Node at build time (a build script or a Vite plugin), never in the page.
- * import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
- * import { dirname, join } from 'node:path'
+ * import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+ * import { dirname } from 'node:path'
  *
+ * import { setProvider as setTranscriptReader } from '@molecule/api-agent-transcript'
  * import {
- *   canReadTranscript,
- *   readTranscript,
- *   setProvider as setTranscriptReader,
- * } from '@molecule/api-agent-transcript'
- * import { provider as anyTranscript } from '@molecule/api-agent-transcript-autodetect'
+ *   provider as anyTranscript,
+ *   readTranscriptFiles,
+ * } from '@molecule/api-agent-transcript-autodetect'
  * import { attributeText, setProvider as setAttribution } from '@molecule/api-text-provenance'
  * import { provider as wordOverlap } from '@molecule/api-text-provenance-overlap'
  *
  * setTranscriptReader(anyTranscript) // reads every supported harness, plus plain Markdown chats
  * setAttribution(wordOverlap)
  *
- * // One block of the post, in page order. `prompt` and `model` are on every ai span.
- * export interface ProvenanceSpan {
- *   text: string // the block's markdown: a paragraph, heading, list or code block
- *   origin: 'human' | 'ai'
- *   prompt?: string // the person's message the AI was answering, as typed
- *   model?: string // the model that wrote it, as the transcript names it
- * }
+ * // Discriminated union: every AI span requires a non-empty prompt and model.
+ * export type ProvenanceSpan =
+ *   | { text: string; origin: 'human' }
+ *   | { text: string; origin: 'ai'; prompt: string; model: string }
  *
  * // What /<slug>/provenance.json holds.
  * export interface Provenance {
@@ -59,40 +55,19 @@
  *   spans: ProvenanceSpan[]
  * }
  *
- * // The post's top-level blocks: front matter dropped, split on blank lines, never inside a code fence.
- * export function markdownBlocks(markdown: string): string[] {
- *   const body = markdown.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '')
- *   const blocks: string[] = []
- *   let lines: string[] = []
- *   let inFence = false
- *   for (const line of body.split(/\r?\n/)) {
- *     if (/^\s*(`{3}|~{3})/.test(line)) inFence = !inFence
- *     if (!inFence && line.trim() === '') {
- *       if (lines.length > 0) blocks.push(lines.join('\n'))
- *       lines = []
- *     } else {
- *       lines.push(line)
- *     }
- *   }
- *   if (lines.length > 0) blocks.push(lines.join('\n'))
- *   return blocks
- * }
- *
- * // Attribute one post from its markdown file and the folder holding its transcript exports.
- * // A missing or empty folder is a 100% human post; files that are not transcripts are skipped.
- * export function postProvenance(markdownFile: string, transcriptDir: string): Provenance {
- *   const blocks = markdownBlocks(readFileSync(markdownFile, 'utf8'))
- *   const files = existsSync(transcriptDir)
- *     ? readdirSync(transcriptDir, { withFileTypes: true })
- *         .filter((entry) => entry.isFile())
- *         .map((entry) => entry.name)
- *         .sort()
- *     : []
- *   const sessions = files
- *     .map((name) => ({ text: readFileSync(join(transcriptDir, name), 'utf8'), fileName: name }))
- *     .filter((input) => canReadTranscript(input))
- *     .map((input) => readTranscript(input))
- *   const result = attributeText({ paragraphs: blocks, sessions })
+ * // Attribute one post from its markdown blocks and its EXPLICITLY DECLARED transcript files.
+ * // readTranscriptFiles() enforces realpath directory containment, rejects traversal/duplicates,
+ * // and fails loudly if any declared transcript is missing or unrecognized.
+ * export function postProvenance(
+ *   blocks: string[],
+ *   transcriptDir: string,
+ *   declaredFiles: readonly string[],
+ * ): Provenance {
+ *   const loaded = readTranscriptFiles(transcriptDir, declaredFiles)
+ *   const result = attributeText({
+ *     paragraphs: blocks,
+ *     sessions: loaded.map((f) => f.session),
+ *   })
  *   return {
  *     aiShare: result.aiShare,
  *     words: result.words,
@@ -100,9 +75,10 @@
  *     prompts: result.prompts,
  *     spans: result.paragraphs.map((p): ProvenanceSpan => {
  *       const text = blocks[p.index]
- *       return p.origin === 'ai'
- *         ? { text, origin: 'ai', prompt: p.prompt, model: p.model }
- *         : { text, origin: 'human' }
+ *       if (p.origin === 'ai' && p.prompt && p.model) {
+ *         return { text, origin: 'ai', prompt: p.prompt, model: p.model }
+ *       }
+ *       return { text, origin: 'human' }
  *     }),
  *   }
  * }
@@ -113,15 +89,18 @@
  *   writeFileSync(outFile, `${JSON.stringify(provenance, null, 2)}\n`)
  * }
  *
- * // In the build, for each PUBLISHED post (skip drafts), after the site's own build has written dist/:
- * // writeProvenance('dist/my-post/provenance.json', postProvenance('posts/my-post.md', 'transcripts/my-post'))
+ * // Read blocks from the same Markdown AST/tokenizer that renders the page so links and lists stay intact.
+ * export function loadBody(markdownFile: string): string {
+ *   return readFileSync(markdownFile, 'utf8').replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '')
+ * }
  * ```
  *
  * @remarks
- * - **Do NOT call `readTranscript` on every file in a folder.** A file no
- *   reader recognizes throws, naming the file and the readers tried — it is
- *   never read as an empty session. Filter with `canReadTranscript()` first,
- *   as the example does.
+ * - **Use `readTranscriptFiles(dir, declaredFiles)` for transcript files named
+ *   in front matter or config.** Never do an unchecked `join(dir, name)` (path
+ *   traversal), never sweep unlisted files with `readdirSync()` and publish
+ *   them silently, and never silently skip a missing or unrecognized declared
+ *   transcript (that misattributes AI prose as human).
  * - **Do NOT parse an export yourself or bond a single-format reader "to be
  *   safe".** This bond reads every format above; a user turn is already only
  *   what the person typed.
@@ -141,4 +120,5 @@
  */
 
 export * from './browser-guard.js'
+export * from './files.js'
 export * from './provider.js'

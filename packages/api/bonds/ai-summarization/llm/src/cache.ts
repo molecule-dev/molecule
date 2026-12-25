@@ -8,7 +8,7 @@
  */
 
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 import type {
@@ -86,7 +86,11 @@ export function createFileSummaryCache(file: string): SummaryCache {
     entries: () => ({ ...data }),
     save: () => {
       mkdirSync(dirname(file), { recursive: true })
-      writeFileSync(file, JSON.stringify({ version: 1, entries: data }, null, 2) + '\n')
+      const tmp = `${file}.${process.pid}.${Date.now()}.tmp`
+      writeFileSync(tmp, JSON.stringify({ version: 1, entries: data }, null, 2) + '\n', {
+        mode: 0o600,
+      })
+      renameSync(tmp, file)
     },
   }
 }
@@ -101,20 +105,31 @@ export function createFileSummaryCache(file: string): SummaryCache {
  * return `{ summary: '', withinCap: false, cached: false, key }` instead of
  * calling a provider.
  *
+ * Pass `strictCap: true` when an over-cap result must never be published:
+ * if `withinCap === false` after retries, `summary` is cleared to `''` so
+ * callers treat it as unavailable rather than publishing an over-cap or
+ * truncated sentence.
+ *
  * @param input - The summarize request.
- * @param options - The cache, optional provider override, and optional offline flag.
+ * @param options - The cache, optional provider override, offline flag, and strictCap flag.
  * @param options.cache - The cache to read and fill.
  * @param options.summarizer - A provider to use instead of the bonded one.
  * @param options.offline - Return cache hits only; never call a provider on miss.
+ * @param options.strictCap - Clear `summary` to `''` when `withinCap === false`.
  * @returns The result, with `cached: true` on a hit, `model` when known, and `key` for publishing.
  */
 export async function summarizeCached(
   input: SummarizeInput,
-  options: { cache: SummaryCache; summarizer?: AISummarizationProvider; offline?: boolean },
+  options: {
+    cache: SummaryCache
+    summarizer?: AISummarizationProvider
+    offline?: boolean
+    strictCap?: boolean
+  },
 ): Promise<SummarizeResult & { cached: boolean; key: string; model?: string }> {
   const key = summaryKey(input)
   const hit = options.cache.get(key)
-  if (hit) {
+  if (hit && (!options.strictCap || hit.withinCap !== false)) {
     return {
       summary: hit.summary,
       withinCap: hit.withinCap,
@@ -134,6 +149,15 @@ export async function summarizeCached(
       withinCap: result.withinCap,
       ...(model ? { model } : {}),
     })
+  } else if (options.strictCap) {
+    return {
+      ...result,
+      summary: '',
+      withinCap: false,
+      ...(model ? { model } : {}),
+      cached: false,
+      key,
+    }
   }
   return { ...result, ...(model ? { model } : {}), cached: false, key }
 }

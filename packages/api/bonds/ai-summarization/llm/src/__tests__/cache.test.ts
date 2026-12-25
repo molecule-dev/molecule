@@ -74,4 +74,26 @@ describe('summary cache', () => {
     )
     expect(miss).toMatchObject({ summary: '', withinCap: false, cached: false })
   })
+
+  it('clears over-cap summaries to empty string when strictCap is enabled', async () => {
+    const cache = createFileSummaryCache(file())
+    const summarizer: AISummarizationProvider = {
+      name: 'fake',
+      summarize: async () => ({
+        summary: 'A summary that ran over the requested word cap.',
+        withinCap: false,
+      }),
+    }
+    const r = await summarizeCached(
+      { text: 'long section text', maxWords: 5, model: 'deepseek-chat' },
+      { cache, summarizer, strictCap: true },
+    )
+    expect(r).toMatchObject({
+      summary: '',
+      withinCap: false,
+      cached: false,
+      model: 'deepseek-chat',
+    })
+    expect(cache.entries()).toEqual({})
+  })
 })

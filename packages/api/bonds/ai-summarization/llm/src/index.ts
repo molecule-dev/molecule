@@ -44,31 +44,34 @@
  * setSummarizer(summarization)
  *
  * const cache = createFileSummaryCache('.cache/summaries.json')
- * const rows: Record<string, string> = {}
+ * const rows: Record<string, { available: boolean; summary?: string; model?: string }> = {}
  * for (const section of sections) {
  *   if (countWords(section.prose) < 80) continue // too short to be worth a summary
  *   const r = await summarizeCached(
  *     { text: section.prose, format: 'tldr', maxWords: 25 },
- *     { cache },
+ *     { cache, strictCap: true },
  *   )
- *   rows[r.key] = r.summary // one complete sentence, ≤ 25 words
+ *   rows[r.key] =
+ *     r.withinCap !== false && r.summary
+ *       ? { available: true, summary: r.summary, ...(r.model ? { model: r.model } : {}) }
+ *       : { available: false }
  * }
  * cache.save()
  * // publish `rows` (e.g. write it next to the page as summaries.json)
  * ```
  *
  * @remarks
- * **A hard cap is enforced here, in code — do not rebuild it.** With `maxWords`
+ * **A hard cap is enforced here, in code — do not rebuild it and never
+ * truncate a summary by slicing words or clauses.** With `maxWords`
  * (and/or `sentences`, which defaults to 1 for `format: 'tldr'`) the provider
  * cleans the answer (drops "TL;DR:" labels, quotes, `<think>` blocks), keeps
  * whole sentences only, checks the cap and that the last word is not a
  * function word ("the", "and", "of"…), and asks the model again when it runs
  * long (`attempts`, default 3). It never slices a sentence and adds a full
- * stop. If every attempt runs long it returns the shortest complete sentence
- * with `withinCap: false`; `summarizeCached` does not store those, so the next
- * run retries. It throws only when the model returns no usable text at all, or
- * the AI provider fails — so "unavailable" is for a missing key or an
- * unreachable provider, never for a long answer.
+ * stop. If every attempt runs long it returns `withinCap: false` and
+ * `summarizeCached` does not store it; pass `strictCap: true` so `r.summary`
+ * is cleared to `''` and callers mark the row unavailable instead of
+ * publishing an over-cap sentence.
  *
  * Model quirks it already handles: it sends no `temperature` (several current
  * models reject it), and it asks for a large output budget, because a model
@@ -78,10 +81,10 @@
  * `summarizeCached` keys by a SHA-256 of the whitespace-normalized text plus
  * every option, so an unchanged text is never re-summarized; `summaryKey(input)`
  * gives the same key without calling the model. The cache is a plain JSON file
- * (`{ version: 1, entries: { key: { summary, withinCap?, model? } } }`); call
- * `save()` once at the end. Pass `{ cache, offline: true }` when no provider key
- * is configured so cached entries are still reused and only uncached sections
- * return `{ summary: '', withinCap: false }`. Always check
+ * written atomically (`0o600`, `{ version: 1, entries: { key: { summary, withinCap?, model? } } }`);
+ * call `save()` once at the end. Pass `{ cache, offline: true }` when no
+ * provider key is configured so cached entries are still reused and only
+ * uncached sections return `{ summary: '', withinCap: false }`. Always check
  * `result.withinCap !== false && result.summary` before publishing a summary as
  * available. Server-only (Node `fs`/`crypto`): run it in a build script or a server
  * route, never in client code — at build time, bond the `ai` provider inside
