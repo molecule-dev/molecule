@@ -3669,8 +3669,8 @@ jobs:
   swift-parity-macos:
     needs: changes
     if: ${{ github.event_name == 'schedule' || needs.changes.outputs.swift == 'true' }}
-    runs-on: macos-15-intel
-    timeout-minutes: 20
+    runs-on: macos-15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
