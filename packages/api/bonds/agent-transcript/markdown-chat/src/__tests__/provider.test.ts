@@ -59,4 +59,53 @@ describe('reading', () => {
     ])
     expect(s.turns.every((t) => t.files.length === 0 && t.model === undefined)).toBe(true)
   })
+
+  it('extracts model metadata from speaker lines, header metadata, and fenced diffs', () => {
+    const exported = [
+      '# Session export',
+      'Harness: Molecule IDE',
+      'Model: deepseek-chat',
+      'Date: 2026-12-20T10:00:00Z',
+      '',
+      '## User',
+      'Write the intro paragraph.',
+      '',
+      '## Assistant (claude-opus-4-6)',
+      'Here is the updated post.',
+      '',
+      '```diff',
+      '--- a/posts/intro.md',
+      '+++ b/posts/intro.md',
+      '@@ -1 +1,2 @@',
+      '+Written with provenance.',
+      '```',
+      '',
+      '## User',
+      'Now summarize.',
+      '',
+      '## Assistant',
+      'Short summary.',
+    ].join('\n')
+
+    expect(provider.detect({ text: exported })).toBe(true)
+    const s = provider.read({ text: exported, fileName: 'export.md' })
+    expect(s.harness).toBe('Molecule IDE')
+    expect(s.startedAt).toBe('2026-12-20T10:00:00Z')
+    expect(s.turns[1].model).toBe('claude-opus-4-6')
+    expect(s.turns[1].files).toEqual([
+      { path: 'posts/intro.md', kind: 'edit', text: 'Written with provenance.', complete: false },
+    ])
+    expect(s.turns[3].model).toBe('deepseek-chat')
+  })
+
+  it('supports bold and plain speaker markers carrying parenthesized models', () => {
+    const text = [
+      '**User:** Explain caching.',
+      '**Assistant (gpt-5.2):** Cache keys hash the normalized text.',
+    ].join('\n\n')
+    const s = provider.read({ text })
+    expect(s.model).toBe('gpt-5.2')
+    expect(s.turns[1].model).toBe('gpt-5.2')
+    expect(s.turns[1].text).toBe('Cache keys hash the normalized text.')
+  })
 })

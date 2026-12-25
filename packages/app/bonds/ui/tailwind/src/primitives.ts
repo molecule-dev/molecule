@@ -44,9 +44,23 @@ export const MOST_COUNT = 12
  * Whether the bundler calls this a development build. Vite fills `import.meta.env.DEV` in; a
  * bundler without it leaves the property out, and nothing is checked.
  */
-const bundler: ImportMeta & { readonly env?: { readonly DEV?: boolean } } = import.meta
 /** Read when a check needs it, so a test can switch it. */
-const isDevelopment = (): boolean => bundler.env?.DEV === true
+const isDevelopment = (): boolean => {
+  try {
+    if (typeof process !== 'undefined' && process.env && 'DEV' in process.env) {
+      const val: unknown = process.env.DEV
+      return val !== false && val !== 'false' && val !== '' && val !== '0' && val !== undefined
+    }
+    // Access `import.meta.env.DEV` directly (without aliasing `import.meta` or `?.` on `env`)
+    // so Vite 8's SSR module runner recognizes the static property access instead of throwing.
+    return (
+      (import.meta as ImportMeta & { readonly env: { readonly DEV?: boolean } }).env.DEV === true
+    )
+  } catch (_error) {
+    // Plain Node (outside Vite) has no `import.meta.env`.
+    return false
+  }
+}
 
 const isOptional = (spec: ArgSpec): spec is OptionalArg =>
   'optional' in spec && spec.optional === true

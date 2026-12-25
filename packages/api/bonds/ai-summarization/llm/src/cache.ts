@@ -22,6 +22,8 @@ import { requireProvider } from '@molecule/api-ai-summarization'
 export interface CachedSummary {
   summary: string
   withinCap?: boolean
+  /** The model id that produced this summary, when supplied in the request. */
+  model?: string
 }
 
 /** The cache: a key → summary map persisted to a JSON file. */
@@ -94,22 +96,44 @@ export function createFileSummaryCache(file: string): SummaryCache {
  * summarizes and stores the result. A summary that did not meet its caps
  * (`withinCap: false`) is returned but not stored, so the next run tries again.
  *
+ * Pass `offline: true` when no AI provider key is configured: cache hits still
+ * return the stored summary (never bypassing the cache offline), and misses
+ * return `{ summary: '', withinCap: false, cached: false, key }` instead of
+ * calling a provider.
+ *
  * @param input - The summarize request.
- * @param options - The cache, and optionally a provider (defaults to the bonded one).
+ * @param options - The cache, optional provider override, and optional offline flag.
  * @param options.cache - The cache to read and fill.
  * @param options.summarizer - A provider to use instead of the bonded one.
- * @returns The result, with `cached: true` on a hit and `key` for publishing.
+ * @param options.offline - Return cache hits only; never call a provider on miss.
+ * @returns The result, with `cached: true` on a hit, `model` when known, and `key` for publishing.
  */
 export async function summarizeCached(
   input: SummarizeInput,
-  options: { cache: SummaryCache; summarizer?: AISummarizationProvider },
-): Promise<SummarizeResult & { cached: boolean; key: string }> {
+  options: { cache: SummaryCache; summarizer?: AISummarizationProvider; offline?: boolean },
+): Promise<SummarizeResult & { cached: boolean; key: string; model?: string }> {
   const key = summaryKey(input)
   const hit = options.cache.get(key)
-  if (hit) return { ...hit, cached: true, key }
-  const result = await (options.summarizer ?? requireProvider()).summarize(input)
-  if (result.withinCap !== false && result.summary) {
-    options.cache.set(key, { summary: result.summary, withinCap: result.withinCap })
+  if (hit) {
+    return {
+      summary: hit.summary,
+      withinCap: hit.withinCap,
+      ...(hit.model ? { model: hit.model } : {}),
+      cached: true,
+      key,
+    }
   }
-  return { ...result, cached: false, key }
+  if (options.offline) {
+    return { summary: '', withinCap: false, cached: false, key }
+  }
+  const result = await (options.summarizer ?? requireProvider()).summarize(input)
+  const model = input.model
+  if (result.withinCap !== false && result.summary) {
+    options.cache.set(key, {
+      summary: result.summary,
+      withinCap: result.withinCap,
+      ...(model ? { model } : {}),
+    })
+  }
+  return { ...result, ...(model ? { model } : {}), cached: false, key }
 }

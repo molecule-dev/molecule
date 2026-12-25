@@ -698,8 +698,11 @@ export default tseslint.config(
     },
   },
   {
-    // The same measurement target, in a test of the React Native kit.
-    files: ['packages/app/frameworks/react-native-ui/src/__tests__/viewport.test.ts'],
+    // The same measurement target, in tests of the React Native kit and web measure helper.
+    files: [
+      'packages/app/frameworks/react-native-ui/src/__tests__/viewport.test.ts',
+      'packages/app/utilities/react-ui-kit-components/src/__tests__/measure.test.ts',
+    ],
     rules: {
       'molecule-local/no-raw-class-names': [
         'error',

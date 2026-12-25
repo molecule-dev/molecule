@@ -43,4 +43,35 @@ describe('summary cache', () => {
     expect(r.withinCap).toBe(false)
     expect(cache.entries()).toEqual({})
   })
+
+  it('persists model metadata in the cache and returns cache hits offline without a provider', async () => {
+    const f = file()
+    const summarize = vi.fn(async () => ({ summary: 'Cached summary.', withinCap: true }))
+    const summarizer: AISummarizationProvider = { name: 'fake', summarize }
+    const cache = createFileSummaryCache(f)
+
+    const live = await summarizeCached(
+      { text: 'some prose', maxWords: 25, model: 'deepseek-chat' },
+      { cache, summarizer },
+    )
+    expect(live).toMatchObject({
+      summary: 'Cached summary.',
+      model: 'deepseek-chat',
+      cached: false,
+    })
+    cache.save()
+
+    const reopened = createFileSummaryCache(f)
+    const hit = await summarizeCached(
+      { text: 'some prose', maxWords: 25, model: 'deepseek-chat' },
+      { cache: reopened, offline: true },
+    )
+    expect(hit).toMatchObject({ summary: 'Cached summary.', model: 'deepseek-chat', cached: true })
+
+    const miss = await summarizeCached(
+      { text: 'unseen prose', maxWords: 25, model: 'deepseek-chat' },
+      { cache: reopened, offline: true },
+    )
+    expect(miss).toMatchObject({ summary: '', withinCap: false, cached: false })
+  })
 })

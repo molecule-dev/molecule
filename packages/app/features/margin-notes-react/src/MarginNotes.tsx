@@ -209,10 +209,23 @@ export function MarginNotes(props: MarginNotesProps): JSX.Element {
                 const interactive = ids.length > 0
                 const togglePin = (): void =>
                   setPinnedBlock((p) => (p === block.id ? null : block.id))
+                const onBlockClick = (event: { target: EventTarget | null }): void => {
+                  const target =
+                    typeof Element !== 'undefined' && event.target instanceof Element
+                      ? event.target
+                      : null
+                  if (target?.closest('a, button, input, select, textarea, label, summary')) return
+                  if (typeof window !== 'undefined') {
+                    if (window.getSelection?.()?.toString()) return
+                    if (window.matchMedia?.('(min-width: 768px)')?.matches) return
+                  }
+                  togglePin()
+                }
                 return (
                   // The block stays plain prose (its own links stay links); a
                   // noted block carries a pin toggle, shown where the phone bar
-                  // is, with `aria-pressed` for the pinned state.
+                  // is, with `aria-pressed` for the pinned state. Tapping the
+                  // block directly on a phone toggles the same pin.
                   <Box
                     as="div"
                     key={block.id}
@@ -224,6 +237,7 @@ export function MarginNotes(props: MarginNotesProps): JSX.Element {
                     data-mol-id={`margin-notes-block-${block.id}`}
                     data-block-marked={block.marked ? 'true' : undefined}
                     data-block-pinned={pinnedBlock === block.id ? 'true' : undefined}
+                    onClick={interactive ? onBlockClick : undefined}
                     onMouseEnter={interactive ? () => setActiveBlock(block.id) : undefined}
                     onMouseLeave={interactive ? () => setActiveBlock(null) : undefined}
                     onFocus={interactive ? () => setActiveBlock(block.id) : undefined}

@@ -86,7 +86,7 @@ const textOf = (value: unknown): string | null =>
     'data-mol-id': 'margin-notes',
   },
   // prettier-ignore
-  template: `@if (hasNotes() && kindsCount() > 0) {<div [class]="sideSwitchesClasses()"><ng-container [ngTemplateOutlet]="switchesTpl" [ngTemplateOutletContext]="{ placement: 'side' }"></ng-container></div>}<div [class]="textClasses()">@for (row of rows(); track row.id) {<div [class]="rowClasses()" [attr.data-mol-id]="'margin-notes-row-' + row.id"><div [class]="cm().flex1" [style]="blockColumnStyle()">@for (block of row.blocks; track block.id) {<div [attr.id]="block.id" [attr.data-mol-id]="'margin-notes-block-' + block.id" [attr.data-block-marked]="block.marked ? 'true' : null" [attr.data-block-pinned]="pinnedBlock() === block.id ? 'true' : null" [molHover]="isInteractive(block)" (molHoverEnter)="activateBlock(block)" (molHoverLeave)="clearBlock()" (focusin)="activateBlock(block)" (focusout)="clearBlock()" [class]="blockClasses(block)">@if (block.marked) {<span [attr.role]="markNamed() ? 'img' : null" [attr.aria-label]="markNamed() ? markLabel : null" [attr.aria-hidden]="markNamed() ? null : 'true'" [attr.data-mol-id]="'margin-notes-mark-' + block.id" [class]="markClasses()" [style]="markStyle()"></span>}@if (templateOf(block.content); as contentTpl) {<ng-container [ngTemplateOutlet]="contentTpl"></ng-container>} @else if (textOf(block.content) !== null) {{{ textOf(block.content) }}}@if (isInteractive(block)) {<div [class]="pinRowClasses()"><button type="button" [attr.aria-pressed]="pinnedBlock() === block.id ? 'true' : 'false'" [attr.aria-label]="pinLabel()" [attr.data-mol-id]="'margin-notes-pin-' + block.id" (click)="togglePin(block.id)" [class]="pinButtonClasses()"><svg mol-icon-root [name]="'pin'" [size]="16" [ariaHidden]="'true'"></svg></button></div>}</div>}</div>@if (hasNotes()) {<div [class]="gutterClasses()" [style]="gutterStyle(row)" [attr.aria-label]="notesLabel()" role="complementary">@for (note of row.notes; track note.id) {<ng-container [ngTemplateOutlet]="noteTpl" [ngTemplateOutletContext]="{ note: note, where: 'gutter' }"></ng-container>}</div>}</div>}</div><ng-content></ng-content>@if (hasNotes()) {<div [class]="cm().hiddenFrom('md')" [style]="spacerStyle()" aria-hidden="true"></div><div [class]="barClasses()" [style]="barStyle()" data-mol-id="margin-notes-bar"><div role="region" aria-live="polite" [attr.aria-label]="panelLabel()" [style]="panelStyle()" data-mol-id="margin-notes-panel">@for (note of panelNotes(); track note.id) {<ng-container [ngTemplateOutlet]="noteTpl" [ngTemplateOutletContext]="{ note: note, where: 'panel' }"></ng-container>}@if (pinnedBlock()) {<button type="button" (click)="unpin()" [class]="dismissClasses()" data-mol-id="margin-notes-dismiss">{{ dismissLabel() }}</button>}</div><ng-container [ngTemplateOutlet]="switchesTpl" [ngTemplateOutletContext]="{ placement: 'bar' }"></ng-container></div>}<ng-template #switchesTpl let-placement="placement">@if (kindsCount() > 0) {<div role="group" [attr.aria-label]="togglesLabel()" [class]="switchesClasses(placement)" [attr.data-mol-id]="'margin-notes-switches-' + placement">@for (kind of kinds; track kind.id) {<mol-switch [label]="kind.label" [checked]="isKindShown(kind.id)" (change)="onSwitchChange(kind.id, $event)" [className]="placement === 'bar' ? cm().touchTarget : cm().touchTargetCompact" [attr.data-mol-id]="'margin-notes-switch-' + placement + '-' + kind.id"></mol-switch>}</div>}</ng-template><ng-template #noteTpl let-note="note" let-where="where"><aside [attr.hidden]="hiddenFor(note, where)" [attr.tabindex]="where === 'gutter' ? 0 : -1" [attr.data-note-kind]="note.kind" [attr.data-note-emphasis]="isEmphasised(note) ? 'true' : null" [attr.data-mol-id]="'margin-note-' + where + '-' + note.id" [molHover]="where === 'gutter'" (molHoverEnter)="activateNote(note, where)" (molHoverLeave)="clearNote()" (focusin)="activateNote(note, where)" (focusout)="clearNote()" [class]="noteClasses(note)">@if (templateOf(note.content); as noteTplContent) {<ng-container [ngTemplateOutlet]="noteTplContent"></ng-container>} @else if (textOf(note.content) !== null) {{{ textOf(note.content) }}}</aside></ng-template>`,
+  template: `@if (hasNotes() && kindsCount() > 0) {<div [class]="sideSwitchesClasses()"><ng-container [ngTemplateOutlet]="switchesTpl" [ngTemplateOutletContext]="{ placement: 'side' }"></ng-container></div>}<div [class]="textClasses()">@for (row of rows(); track row.id) {<div [class]="rowClasses()" [attr.data-mol-id]="'margin-notes-row-' + row.id"><div [class]="cm().flex1" [style]="blockColumnStyle()">@for (block of row.blocks; track block.id) {<div [attr.id]="block.id" [attr.data-mol-id]="'margin-notes-block-' + block.id" [attr.data-block-marked]="block.marked ? 'true' : null" [attr.data-block-pinned]="pinnedBlock() === block.id ? 'true' : null" [molHover]="isInteractive(block)" (molHoverEnter)="activateBlock(block)" (molHoverLeave)="clearBlock()" (click)="onBlockClick(block, $event)" (focusin)="activateBlock(block)" (focusout)="clearBlock()" [class]="blockClasses(block)">@if (block.marked) {<span [attr.role]="markNamed() ? 'img' : null" [attr.aria-label]="markNamed() ? markLabel : null" [attr.aria-hidden]="markNamed() ? null : 'true'" [attr.data-mol-id]="'margin-notes-mark-' + block.id" [class]="markClasses()" [style]="markStyle()"></span>}@if (templateOf(block.content); as contentTpl) {<ng-container [ngTemplateOutlet]="contentTpl"></ng-container>} @else if (textOf(block.content) !== null) {{{ textOf(block.content) }}}@if (isInteractive(block)) {<div [class]="pinRowClasses()"><button type="button" [attr.aria-pressed]="pinnedBlock() === block.id ? 'true' : 'false'" [attr.aria-label]="pinLabel()" [attr.data-mol-id]="'margin-notes-pin-' + block.id" (click)="togglePin(block.id)" [class]="pinButtonClasses()"><svg mol-icon-root [name]="'pin'" [size]="16" [ariaHidden]="'true'"></svg></button></div>}</div>}</div>@if (hasNotes()) {<div [class]="gutterClasses()" [style]="gutterStyle(row)" [attr.aria-label]="notesLabel()" role="complementary">@for (note of row.notes; track note.id) {<ng-container [ngTemplateOutlet]="noteTpl" [ngTemplateOutletContext]="{ note: note, where: 'gutter' }"></ng-container>}</div>}</div>}</div><ng-content></ng-content>@if (hasNotes()) {<div [class]="cm().hiddenFrom('md')" [style]="spacerStyle()" aria-hidden="true"></div><div [class]="barClasses()" [style]="barStyle()" data-mol-id="margin-notes-bar"><div role="region" aria-live="polite" [attr.aria-label]="panelLabel()" [style]="panelStyle()" data-mol-id="margin-notes-panel">@for (note of panelNotes(); track note.id) {<ng-container [ngTemplateOutlet]="noteTpl" [ngTemplateOutletContext]="{ note: note, where: 'panel' }"></ng-container>}@if (pinnedBlock()) {<button type="button" (click)="unpin()" [class]="dismissClasses()" data-mol-id="margin-notes-dismiss">{{ dismissLabel() }}</button>}</div><ng-container [ngTemplateOutlet]="switchesTpl" [ngTemplateOutletContext]="{ placement: 'bar' }"></ng-container></div>}<ng-template #switchesTpl let-placement="placement">@if (kindsCount() > 0) {<div role="group" [attr.aria-label]="togglesLabel()" [class]="switchesClasses(placement)" [attr.data-mol-id]="'margin-notes-switches-' + placement">@for (kind of kinds; track kind.id) {<mol-switch [label]="kind.label" [checked]="isKindShown(kind.id)" (change)="onSwitchChange(kind.id, $event)" [className]="placement === 'bar' ? cm().touchTarget : cm().touchTargetCompact" [attr.data-mol-id]="'margin-notes-switch-' + placement + '-' + kind.id"></mol-switch>}</div>}</ng-template><ng-template #noteTpl let-note="note" let-where="where"><aside [attr.hidden]="hiddenFor(note, where)" [attr.tabindex]="where === 'gutter' ? 0 : -1" [attr.data-note-kind]="note.kind" [attr.data-note-emphasis]="isEmphasised(note) ? 'true' : null" [attr.data-mol-id]="'margin-note-' + where + '-' + note.id" [molHover]="where === 'gutter'" (molHoverEnter)="activateNote(note, where)" (molHoverLeave)="clearNote()" (focusin)="activateNote(note, where)" (focusout)="clearNote()" [class]="noteClasses(note)">@if (templateOf(note.content); as noteTplContent) {<ng-container [ngTemplateOutlet]="noteTplContent"></ng-container>} @else if (textOf(note.content) !== null) {{{ textOf(note.content) }}}</aside></ng-template>`,
 })
 export class MarginNotes implements OnChanges, OnInit, AfterViewInit, OnDestroy {
   /** The text, in reading order. */
@@ -140,6 +140,8 @@ export class MarginNotes implements OnChanges, OnInit, AfterViewInit, OnDestroy 
   private frame = 0
   /** Whether the viewport was resized since the last read. */
   private resized = false
+  /** Set on destroy so pending font-ready callbacks do not fire after teardown. */
+  private destroyed = false
   /**
    * Each row's note offset with the document and the viewport size it was
    * measured for, by row id.
@@ -180,10 +182,16 @@ export class MarginNotes implements OnChanges, OnInit, AfterViewInit, OnDestroy 
     if (typeof window === 'undefined') return
     window.addEventListener('scroll', this.onScroll, { capture: true, passive: true })
     window.addEventListener('resize', this.onResize)
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (!this.destroyed) this.onResize()
+      })
+    }
   }
 
   /** Removes the listeners and the queued read. */
   ngOnDestroy(): void {
+    this.destroyed = true
     if (typeof window === 'undefined') return
     window.removeEventListener('scroll', this.onScroll, true)
     window.removeEventListener('resize', this.onResize)
@@ -430,8 +438,9 @@ export class MarginNotes implements OnChanges, OnInit, AfterViewInit, OnDestroy 
   }
 
   /**
-   * The section being read: the last noted row whose top is at or above the
-   * reading line, as React computes it from the row geometry.
+   * The section being read: the last row whose top is at or above the reading
+   * line (tracking unnoted rows when real layout exists so scrolling into an
+   * unnoted section clears the phone panel).
    * @returns The row id.
    */
   readingRow(): string | null {
@@ -439,12 +448,22 @@ export class MarginNotes implements OnChanges, OnInit, AfterViewInit, OnDestroy 
     void this.documentTick()
     if (!this.hasNotes() || typeof window === 'undefined') return this.firstWithNotes()
     const line = window.innerHeight * READING_LINE
-    let current: string | null = null
-    for (const row of this.rows()) {
+    const rows = this.rows()
+    let hasRealLayout = false
+    const rects = new Map<string, DOMRect>()
+    for (const row of rows) {
       const el = this.rowElement(row.id)
       if (!el) continue
-      if (el.getBoundingClientRect().top > line) break
-      if (row.noteIds.length > 0) current = row.id
+      const r = el.getBoundingClientRect()
+      rects.set(row.id, r)
+      if (r.top !== 0 || r.height > 0) hasRealLayout = true
+    }
+    let current: string | null = null
+    for (const row of rows) {
+      const r = rects.get(row.id)
+      if (!r) continue
+      if (r.top > line) break
+      if (hasRealLayout || row.noteIds.length > 0) current = row.id
     }
     return current ?? this.firstWithNotes()
   }
@@ -531,6 +550,24 @@ export class MarginNotes implements OnChanges, OnInit, AfterViewInit, OnDestroy 
     this.pinnedBlock.set(this.pinnedBlock() === id ? null : id)
   }
 
+  /**
+   * Toggles a block's pin when tapped directly on a phone, ignoring clicks on
+   * inner interactive elements, active text selections, and desktop viewports.
+   * @param block - The block.
+   * @param event - The click event.
+   */
+  onBlockClick(block: MarginNotesBlock, event: MouseEvent): void {
+    if (!this.isInteractive(block)) return
+    const target =
+      typeof Element !== 'undefined' && event.target instanceof Element ? event.target : null
+    if (target?.closest('a, button, input, select, textarea, label, summary')) return
+    if (typeof window !== 'undefined') {
+      if (window.getSelection?.()?.toString()) return
+      if (window.matchMedia?.('(min-width: 768px)')?.matches) return
+    }
+    this.togglePin(block.id)
+  }
+
   /** Clears the pin. */
   unpin(): void {
     this.pinnedBlock.set(null)
@@ -583,8 +620,30 @@ export class MarginNotes implements OnChanges, OnInit, AfterViewInit, OnDestroy 
     if (row.notes.length === 0 || !this.hasNotes()) return undefined
     const rowEl = this.rowElement(row.id)
     const blockEl = this.blockElement(row.blocks[0].id)
-    const first = blockEl?.firstElementChild ?? blockEl
-    if (!rowEl || !first) return undefined
+    if (!rowEl || !blockEl) return undefined
+    let first: HTMLElement = blockEl
+    for (let depth = 0; depth < 6; depth++) {
+      let next: HTMLElement | null = null
+      for (const child of Array.from(first.children)) {
+        if (!(child instanceof HTMLElement)) continue
+        if (
+          child.getAttribute('aria-hidden') === 'true' ||
+          child.getAttribute('data-mol-id')?.startsWith('margin-notes-mark-') ||
+          child.style.position === 'absolute'
+        )
+          continue
+        next = child
+        break
+      }
+      if (!next) break
+      const hasDirectText = Array.from(next.childNodes).some(
+        (n) => n.nodeType === 3 && (n.textContent ?? '').trim().length > 0,
+      )
+      first = next
+      if (hasDirectText || next.children.length === 0) break
+      const tag = next.tagName.toUpperCase()
+      if (tag !== 'DIV' && tag !== 'SPAN') break
+    }
     const top = first.getBoundingClientRect().top - rowEl.getBoundingClientRect().top
     const offset = Math.max(0, Math.round(top))
     return offset || undefined

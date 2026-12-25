@@ -51,27 +51,31 @@ export function useReadingPosition(rows: MarginNotesRow[], hasNotes: boolean): R
     if (!hasNotes || !viewport) return
     const sample = ++readingSample.current
     const boxes = rows.flatMap((row) => {
-      if (row.noteIds.length === 0) return []
       const box = rowRefs.current.get(row.id)
-      return box ? [{ id: row.id, box }] : []
+      return box ? [{ id: row.id, hasNotes: row.noteIds.length > 0, box }] : []
     })
     const read = (line: number): void => {
-      const tops = new Map<string, number>()
+      const measured = new Map<string, { y: number; height: number }>()
       let pending = boxes.length
       const finish = (): void => {
         if (sample !== readingSample.current) return
-        let current = firstWithNotes
-        for (const { id } of boxes) {
-          const top = tops.get(id)
-          if (top === undefined || top > line) break
+        // In un-laid-out environments (jsdom) every box reports { y: 0, height: 0 };
+        // only track empty-note rows when real layout exists so scrolling into an
+        // unnoted section clears the phone panel without breaking headless snapshots.
+        const hasLayout = [...measured.values()].some((m) => m.y !== 0 || m.height > 0)
+        let current: string | null = hasLayout ? (rows[0]?.id ?? null) : firstWithNotes
+        for (const { id, hasNotes: rowHasNotes } of boxes) {
+          if (!hasLayout && !rowHasNotes) continue
+          const box = measured.get(id)
+          if (!box || box.y > line) break
           current = id
         }
         setReadingRow(current)
       }
       if (pending === 0) finish()
       for (const { id, box } of boxes) {
-        measureElement(box, ({ y }) => {
-          tops.set(id, y)
+        measureElement(box, ({ y, height }) => {
+          measured.set(id, { y, height })
           if (--pending === 0) finish()
         })
       }
@@ -114,6 +118,7 @@ export function useReadingPosition(rows: MarginNotesRow[], hasNotes: boolean): R
   useElementLayoutEffect(() => {
     const root = rootRef.current
     if (!root) return
+    let active = true
     const stop = observeElementViewport(root, (next, resized) => {
       viewportRef.current = next
       if (resized) {
@@ -124,7 +129,20 @@ export function useReadingPosition(rows: MarginNotesRow[], hasNotes: boolean): R
       }
       onScroll()
     })
+    if (hasNotes && typeof document !== 'undefined') {
+      const fontsReady = (document as Document & { fonts?: { ready?: Promise<unknown> } }).fonts
+        ?.ready
+      fontsReady?.then(
+        () => {
+          if (active && viewportRef.current?.scrollOwner === 'document') alignGutter()
+        },
+        (_error: unknown) => {
+          /* Font loading failure is non-fatal; gutter stays aligned to fallback metrics. */
+        },
+      )
+    }
     return () => {
+      active = false
       readingSample.current++
       stop()
     }

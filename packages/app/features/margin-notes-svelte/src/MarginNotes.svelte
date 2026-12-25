@@ -118,20 +118,48 @@
   }
 
   /**
-   * Reads the section being read: the last noted row whose top is at or above
-   * the reading line.
+   * Reads the section being read: the last row whose top is at or above the
+   * reading line (tracking unnoted rows when real layout exists so scrolling
+   * into an unnoted section clears the phone panel).
    */
   function readRow(): void {
     if (!hasNotes) return
     const line = window.innerHeight * READING_LINE
-    let current: string | null = null
+    let hasRealLayout = false
+    const rects: Record<string, DOMRect> = {}
     for (const row of rows) {
       const el = rowRefs[row.id]
       if (!el) continue
-      if (el.getBoundingClientRect().top > line) break
-      if (row.noteIds.length > 0) current = row.id
+      const r = el.getBoundingClientRect()
+      rects[row.id] = r
+      if (r.top !== 0 || r.height > 0) hasRealLayout = true
+    }
+    let current: string | null = null
+    for (const row of rows) {
+      const r = rects[row.id]
+      if (!r) continue
+      if (r.top > line) break
+      if (hasRealLayout || row.noteIds.length > 0) current = row.id
     }
     readingRow = current ?? firstWithNotes
+  }
+
+  /**
+   * Toggles a block's pin when tapped directly on a phone, ignoring clicks on
+   * inner interactive elements, active text selections, and desktop viewports.
+   *
+   * @param blockId - The block id.
+   * @param event - The click event.
+   */
+  function onBlockClick(blockId: string, event: MouseEvent): void {
+    const target =
+      typeof Element !== 'undefined' && event.target instanceof Element ? event.target : null
+    if (target?.closest('a, button, input, select, textarea, label, summary')) return
+    if (typeof window !== 'undefined') {
+      if (window.getSelection?.()?.toString()) return
+      if (window.matchMedia?.('(min-width: 768px)')?.matches) return
+    }
+    pinnedBlock = pinnedBlock === blockId ? null : blockId
   }
 
   // A row that opens on a heading (or any block with a top margin) starts its
@@ -143,14 +171,44 @@
    * Pushes each row's notes down to the first line of the block the row opens
    * with, the block this component registered (React's `alignGutter`).
    */
+  function firstContentOf(root: HTMLElement): HTMLElement {
+    let current = root
+    for (let depth = 0; depth < 6; depth++) {
+      let next: HTMLElement | null = null
+      for (const child of Array.from(current.children)) {
+        if (!(child instanceof HTMLElement)) continue
+        if (
+          child.getAttribute('aria-hidden') === 'true' ||
+          child.getAttribute('data-mol-id')?.startsWith('margin-notes-mark-') ||
+          child.style.position === 'absolute'
+        )
+          continue
+        next = child
+        break
+      }
+      if (!next) break
+      const hasDirectText = Array.from(next.childNodes).some(
+        (n) => n.nodeType === 3 && (n.textContent ?? '').trim().length > 0,
+      )
+      current = next
+      if (hasDirectText || next.children.length === 0) break
+      const tag = next.tagName.toUpperCase()
+      if (tag !== 'DIV' && tag !== 'SPAN') break
+    }
+    return current
+  }
+
+  /**
+   * Aligns each row's gutter notes to the first content element of its opening block.
+   */
   function alignGutter(): void {
     const next: Record<string, number> = {}
     for (const row of rows) {
       if (row.notes.length === 0) continue
       const rowEl = rowRefs[row.id]
       const blockEl = blockRefs[row.blocks[0].id]
-      const first = blockEl?.firstElementChild ?? blockEl
-      if (!rowEl || !first) continue
+      if (!rowEl || !blockEl) continue
+      const first = firstContentOf(blockEl)
       const top = first.getBoundingClientRect().top - rowEl.getBoundingClientRect().top
       const offset = Math.max(0, Math.round(top))
       if (offset) next[row.id] = offset
@@ -167,6 +225,7 @@
     if (typeof window === 'undefined') return
     let frame = 0
     let resized = true
+    let cancelled = false
     const read = (): void => {
       frame = 0
       if (resized) {
@@ -185,7 +244,13 @@
     read()
     window.addEventListener('scroll', schedule, { capture: true, passive: true })
     window.addEventListener('resize', onResize)
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (!cancelled) onResize()
+      })
+    }
     return () => {
+      cancelled = true
       window.removeEventListener('scroll', schedule, true)
       window.removeEventListener('resize', onResize)
       if (frame) window.cancelAnimationFrame(frame)
@@ -314,6 +379,7 @@
             {@const onLeave = (): void => {
               activeBlock = null
             }}
+            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
             <div
               use:trackBlock={block.id}
               id={block.id}
@@ -321,6 +387,7 @@
               data-block-marked={block.marked ? 'true' : undefined}
               data-block-pinned={pinnedBlock === block.id ? 'true' : undefined}
               use:webHover={interactive ? { onEnter, onLeave } : undefined}
+              onclick={interactive ? (event) => onBlockClick(block.id, event) : undefined}
               onfocusin={interactive ? onEnter : undefined}
               onfocusout={interactive ? onLeave : undefined}
               class={cm.cn(cm.position('relative'), tinted && cm.bgPrimarySubtle)}

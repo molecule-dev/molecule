@@ -99,6 +99,25 @@ describe('attachMarginNotes', () => {
     expect($<HTMLElement>('[data-mn-dismiss]').hidden).toBe(true)
   })
 
+  it('renders optional barLabel on phone switches and aligns through nested wrapper divs', () => {
+    const custom = renderMarginNotes({
+      blocks: [
+        { id: 'w0', html: '<div><h2>Wrapped heading</h2></div>', noteIds: ['s0'], marked: true },
+      ],
+      notes: [{ id: 's0', kind: 'summary', label: 'TL;DR', html: '<p>Sum.</p>' }],
+      kinds: [{ id: 'summary', label: 'Summaries', barLabel: 'Summary', defaultOn: true }],
+    })
+    document.body.innerHTML = `<header>${custom.switchesHtml}</header>${custom.html}`
+    expect($('[data-mol-id="margin-notes-switch-side-summary"]').textContent).toBe('Summaries')
+    expect($('[data-mol-id="margin-notes-switch-bar-summary"]').textContent).toBe('Summary')
+    const row = $<HTMLElement>('[data-mn-row="w0"]')
+    const heading = $<HTMLElement>('h2')
+    row.getBoundingClientRect = () => ({ top: 10 }) as DOMRect
+    heading.getBoundingClientRect = () => ({ top: 70 }) as DOMRect
+    attachMarginNotes(document)
+    expect($<HTMLElement>('[data-mn-sticky]').style.getPropertyValue('--mn-offset')).toBe('60px')
+  })
+
   it('a tap that opens the panel over its paragraph scrolls the paragraph clear, so a second tap reaches it', async () => {
     // x426, 2026-09-29: a whole-brief prompt grew the panel over the paragraph
     // just tapped; the second tap landed on the panel and nothing let go.

@@ -185,14 +185,26 @@ export function attachMarginNotes(doc: Document = document): void {
 
     // A row that opens on a heading starts its text below the row's top; push
     // the notes down by the same distance so a note lines up with the first
-    // line it covers, not the margin above it.
+    // line it covers, not the margin above it. Descend through bare wrapper
+    // divs (e.g. rendered HTML containers) so the heading's real top is used.
     const align = (): void => {
       for (const row of rows) {
         const sticky = row.querySelector<HTMLElement>('[data-mn-sticky]')
         const first = row.querySelector<HTMLElement>('[data-mn-block]')
         if (!sticky || !first) continue
-        const target =
+        let target: HTMLElement =
           (first.querySelector(':scope > :not([data-mn-mark])') as HTMLElement | null) ?? first
+        for (let depth = 0; depth < 5; depth++) {
+          const tag = target.tagName.toUpperCase()
+          if (tag !== 'DIV' && tag !== 'SPAN') break
+          const hasDirectText = Array.from(target.childNodes).some(
+            (n) => n.nodeType === 3 && (n.textContent ?? '').trim().length > 0,
+          )
+          if (hasDirectText) break
+          const inner = target.querySelector<HTMLElement>(':scope > :not([data-mn-mark])')
+          if (!inner) break
+          target = inner
+        }
         const offset = Math.max(
           0,
           Math.round(target.getBoundingClientRect().top - row.getBoundingClientRect().top),

@@ -61,12 +61,13 @@ function renderSwitches(
     .map((kind) => {
       const on = shown.includes(kind.id)
       const k = escapeHtml(kind.id)
+      const visibleLabel = placement === 'bar' && kind.barLabel ? kind.barLabel : kind.label
       return (
         `<button type="button" role="switch" aria-checked="${on}" data-mn-switch data-mn-kind="${k}"` +
         ` data-mn-for="${escapeHtml(rootId)}" data-mol-id="margin-notes-switch-${placement}-${k}"` +
         ` style="--mn-note-accent: ${escapeHtml(accentOf(kinds, kind.id))}">` +
         `<span data-mn-track aria-hidden="true"><span data-mn-knob></span></span>` +
-        `<span data-mn-switch-label>${escapeHtml(kind.label)}</span></button>`
+        `<span data-mn-switch-label>${escapeHtml(visibleLabel)}</span></button>`
       )
     })
     .join('')

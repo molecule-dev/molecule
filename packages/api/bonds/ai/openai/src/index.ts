@@ -38,9 +38,13 @@
  * Set `quotaSemantics: 'openai'` when a proxy forwards those failures unchanged, or
  * `quotaSemantics: 'retryable'` to preserve retries on a native host with different semantics.
  *
- * **Missing `OPENAI_API_KEY` fails fast**: the provider throws naming the exact env var on
- * first use (the exported `provider` is a lazy proxy, so this fires on the first `chat()` call,
- * not at bond/module-load time) — it never silently sends an empty key.
+ * **Missing `OPENAI_API_KEY` fails fast on OpenAI's own API**: on the default endpoint
+ * (`https://api.openai.com`), the provider throws naming `OPENAI_API_KEY` on first use (the
+ * exported `provider` is a lazy proxy, so this fires on the first `chat()` call, not at
+ * bond/module-load time) and never silently sends an empty key. When a custom `baseUrl` is
+ * set (`config.baseUrl` or `OPENAI_BASE_URL`, e.g. `http://localhost:11434/v1` for local
+ * Ollama or LM Studio), `apiKey` is optional and the `Authorization` header is omitted when
+ * no key is configured.
  *
  * **Error message disambiguation**: a plain 400 that ISN'T a context-length error (bad param,
  * malformed tool schema) gets its own non-retryable message distinct from the generic

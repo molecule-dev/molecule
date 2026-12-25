@@ -31,8 +31,13 @@
  * - Only the style of the file's first marker splits turns, and markers
  *   inside fenced code blocks are ignored — so a `Model:` line in a reply
  *   does not break a chat written with `##` headings.
- * - A chat names no model, no times and no file writes; those fields stay
- *   empty. `harness` is `Markdown chat`.
+ * - Optional model annotations on speaker lines (`## Assistant (model-id)`,
+ *   `## Assistant · model-id`, `**Assistant (model-id):**`, `Assistant (model-id):`)
+ *   and top-of-file metadata (`Model:`, `Harness:`, `Date:` / `Started:` before
+ *   the first turn) populate `turn.model`, `session.model`, `session.harness`,
+ *   and `session.startedAt`. Fenced `diff` / `patch` blocks with `+++ <path>`
+ *   headers extract added lines into `turn.files`. Without those, `harness`
+ *   defaults to `Markdown chat` and `files` stays empty.
  *
  * @module
  */

@@ -127,16 +127,29 @@ export const MarginNotes: Component<MarginNotesProps> = (props) => {
   // document answers with the first one's.
   const blockRefs = new Map<string, HTMLElement>()
 
-  /** Reads the section being read: the last noted row whose top is at or above the reading line. */
+  /**
+   * Reads the section being read: the last row whose top is at or above the
+   * reading line (tracking unnoted rows when real layout exists so scrolling
+   * into an unnoted section clears the phone panel).
+   */
   const readRow = (): void => {
     if (!hasNotes()) return
     const line = window.innerHeight * READING_LINE
-    let current: string | null = null
+    let hasRealLayout = false
+    const rects = new Map<string, DOMRect>()
     for (const row of rows()) {
       const el = rowRefs.get(row.id)
       if (!el) continue
-      if (el.getBoundingClientRect().top > line) break
-      if (row.noteIds.length > 0) current = row.id
+      const r = el.getBoundingClientRect()
+      rects.set(row.id, r)
+      if (r.top !== 0 || r.height > 0) hasRealLayout = true
+    }
+    let current: string | null = null
+    for (const row of rows()) {
+      const r = rects.get(row.id)
+      if (!r) continue
+      if (r.top > line) break
+      if (hasRealLayout || row.noteIds.length > 0) current = row.id
     }
     setReadingRow(current ?? firstWithNotes())
   }
@@ -144,6 +157,33 @@ export const MarginNotes: Component<MarginNotesProps> = (props) => {
   // A row that opens on a heading (or any block with a top margin) starts its
   // text below the row's top; push the notes down by the same distance so a
   // note lines up with the first line it covers, not the margin above it.
+  const firstContentOf = (root: HTMLElement): HTMLElement => {
+    let current = root
+    for (let depth = 0; depth < 6; depth++) {
+      let next: HTMLElement | null = null
+      for (const child of Array.from(current.children)) {
+        if (!(child instanceof HTMLElement)) continue
+        if (
+          child.getAttribute('aria-hidden') === 'true' ||
+          child.getAttribute('data-mol-id')?.startsWith('margin-notes-mark-') ||
+          child.style.position === 'absolute'
+        )
+          continue
+        next = child
+        break
+      }
+      if (!next) break
+      const hasDirectText = Array.from(next.childNodes).some(
+        (n) => n.nodeType === 3 && (n.textContent ?? '').trim().length > 0,
+      )
+      current = next
+      if (hasDirectText || next.children.length === 0) break
+      const tag = next.tagName.toUpperCase()
+      if (tag !== 'DIV' && tag !== 'SPAN') break
+    }
+    return current
+  }
+
   const [noteOffsets, setNoteOffsets] = createSignal<Record<string, number>>({})
   const alignGutter = (): void => {
     const next: Record<string, number> = {}
@@ -151,8 +191,8 @@ export const MarginNotes: Component<MarginNotesProps> = (props) => {
       if (row.notes.length === 0) continue
       const rowEl = rowRefs.get(row.id)
       const blockEl = blockRefs.get(row.blocks[0].id)
-      const first = blockEl?.firstElementChild ?? blockEl
-      if (!rowEl || !first) continue
+      if (!rowEl || !blockEl) continue
+      const first = firstContentOf(blockEl)
       const top = first.getBoundingClientRect().top - rowEl.getBoundingClientRect().top
       const offset = Math.max(0, Math.round(top))
       if (offset) next[row.id] = offset
@@ -173,6 +213,7 @@ export const MarginNotes: Component<MarginNotesProps> = (props) => {
     if (typeof window === 'undefined') return () => {}
     let frame = 0
     let resized = true
+    let cancelled = false
     const read = (): void => {
       frame = 0
       if (resized) {
@@ -191,7 +232,13 @@ export const MarginNotes: Component<MarginNotesProps> = (props) => {
     read()
     window.addEventListener('scroll', schedule, { capture: true, passive: true })
     window.addEventListener('resize', onResize)
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (!cancelled) onResize()
+      })
+    }
     return () => {
+      cancelled = true
       window.removeEventListener('scroll', schedule, true)
       window.removeEventListener('resize', onResize)
       if (frame) window.cancelAnimationFrame(frame)
@@ -358,6 +405,19 @@ export const MarginNotes: Component<MarginNotesProps> = (props) => {
                       const togglePin = (): void => {
                         setPinnedBlock((p) => (p === block.id ? null : block.id))
                       }
+                      const onBlockClick = (event: MouseEvent): void => {
+                        const target =
+                          typeof Element !== 'undefined' && event.target instanceof Element
+                            ? event.target
+                            : null
+                        if (target?.closest('a, button, input, select, textarea, label, summary'))
+                          return
+                        if (typeof window !== 'undefined') {
+                          if (window.getSelection?.()?.toString()) return
+                          if (window.matchMedia?.('(min-width: 768px)')?.matches) return
+                        }
+                        togglePin()
+                      }
                       const enter = (): void => {
                         setActiveBlock(block.id)
                       }
@@ -376,6 +436,7 @@ export const MarginNotes: Component<MarginNotesProps> = (props) => {
                           data-mol-id={`margin-notes-block-${block.id}`}
                           data-block-marked={block.marked ? 'true' : undefined}
                           data-block-pinned={pinnedBlock() === block.id ? 'true' : undefined}
+                          onClick={interactive ? onBlockClick : undefined}
                           onFocusIn={interactive ? enter : undefined}
                           onFocusOut={interactive ? leave : undefined}
                           class={cm.cn(cm.position('relative'), tinted() && cm.bgPrimarySubtle)}

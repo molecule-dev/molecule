@@ -78,8 +78,12 @@
  * `summarizeCached` keys by a SHA-256 of the whitespace-normalized text plus
  * every option, so an unchanged text is never re-summarized; `summaryKey(input)`
  * gives the same key without calling the model. The cache is a plain JSON file
- * (`{ version: 1, entries: { key: { summary } } }`); call `save()` once at the
- * end. Server-only (Node `fs`/`crypto`): run it in a build script or a server
+ * (`{ version: 1, entries: { key: { summary, withinCap?, model? } } }`); call
+ * `save()` once at the end. Pass `{ cache, offline: true }` when no provider key
+ * is configured so cached entries are still reused and only uncached sections
+ * return `{ summary: '', withinCap: false }`. Always check
+ * `result.withinCap !== false && result.summary` before publishing a summary as
+ * available. Server-only (Node `fs`/`crypto`): run it in a build script or a server
  * route, never in client code — at build time, bond the `ai` provider inside
  * the script that summarizes, since a bundler's separate passes do not share
  * bonds set up elsewhere.

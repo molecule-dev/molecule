@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS "articles" (
   "body" TEXT NOT NULL,
   "tagList" TEXT NOT NULL DEFAULT '[]',
   "authorId" UUID NOT NULL,
-  "status" VARCHAR(20) NOT NULL DEFAULT 'draft' CHECK ("status" IN ('draft', 'published')),
+  "status" VARCHAR(20) NOT NULL DEFAULT 'published' CHECK ("status" IN ('draft', 'published')),
   "publishedAt" TIMESTAMPTZ,
   "metadata" TEXT NOT NULL DEFAULT '{}',
   "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now(),

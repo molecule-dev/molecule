@@ -37,6 +37,11 @@ export interface MarginNoteKind {
   id: string
   /** The switch's visible label, already translated (e.g. "Summaries"). */
   label: string
+  /**
+   * Optional shorter switch label for the phone bottom bar (e.g. "Summary"
+   * when desktop uses "Summaries"). Defaults to {@link label}.
+   */
+  barLabel?: string
   /** Whether this kind shows before the reader touches its switch. Default `true`. */
   defaultOn?: boolean
   /**

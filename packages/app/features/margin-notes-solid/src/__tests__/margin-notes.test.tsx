@@ -328,4 +328,81 @@ describe('<MarginNotes>', () => {
     expect(root.className).toContain('custom-margin-notes')
     expect(root.querySelector('[data-testid="margin-notes-footer"]')?.textContent).toBe('Endnotes')
   })
+
+  it('aligns gutter notes to an inner heading inside a marked block wrapper div', () => {
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    rect.mockImplementation(function (this: HTMLElement) {
+      if (this.tagName === 'H2') return new DOMRect(0, 72, 400, 32)
+      if (this.getAttribute('data-mol-id')?.startsWith('margin-notes-mark-'))
+        return new DOMRect(-14, 15, 6, 6)
+      return new DOMRect(0, 12, 400, 92)
+    })
+    try {
+      mountNotes({
+        blocks: [
+          {
+            id: 'b1',
+            marked: true,
+            noteIds: ['s1'],
+            content: () => <div innerHTML="<h2>Wrapped Heading</h2>" />,
+          },
+        ],
+        notes: [{ id: 's1', kind: 'summary', content: 'Side summary' }],
+        markLabel: 'Written with AI',
+      })
+      const gutter = document.querySelector<HTMLElement>('[role="complementary"]')
+      expect(gutter?.style.paddingTop).toBe('60px')
+    } finally {
+      rect.mockRestore()
+    }
+  })
+
+  it('tapping a noted block pins and unpins its notes on phone while ignoring inner links', () => {
+    const doc = makeDoc()
+    mountNotes({
+      blocks: [
+        {
+          id: 'p1',
+          content: () => (
+            <p>
+              AI paragraph with <a href="#ref">a link</a>.
+            </p>
+          ),
+          noteIds: ['s1', 'q1'],
+          marked: true,
+        },
+      ],
+      notes: doc.notes,
+      kinds: doc.kinds,
+    })
+    expect(document.querySelector('[data-mol-id="margin-note-panel-q1"]')).toBeNull()
+    click(document.querySelector('a') as HTMLElement)
+    expect(document.querySelector('[data-mol-id="margin-note-panel-q1"]')).toBeNull()
+    click(byMol('margin-notes-block-p1'))
+    expect(byMol('margin-note-panel-q1').hidden).toBe(false)
+    click(byMol('margin-notes-block-p1'))
+    expect(document.querySelector('[data-mol-id="margin-note-panel-q1"]')).toBeNull()
+  })
+
+  it('clears the phone panel when scrolling into a section with no notes', async () => {
+    const tops: Record<string, number> = { p1: 0, p4: 900 }
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    rect.mockImplementation(function (this: HTMLElement) {
+      const molId = this.getAttribute('data-mol-id') ?? ''
+      if (molId === 'margin-notes-row-p1') return new DOMRect(0, tops.p1, 390, 400)
+      if (molId === 'margin-notes-row-p4') return new DOMRect(0, tops.p4, 390, 400)
+      return new DOMRect(0, 0, 390, 800)
+    })
+    try {
+      mountNotes(makeDoc())
+      expect(byMol('margin-note-panel-s1').hidden).toBe(false)
+      tops.p1 = -800
+      tops.p4 = 100
+      window.dispatchEvent(new Event('scroll'))
+      await new Promise((r) => setTimeout(r, 40))
+      expect(document.querySelector('[data-mol-id="margin-note-panel-s1"]')).toBeNull()
+    } finally {
+      rect.mockRestore()
+    }
+  })
 })
