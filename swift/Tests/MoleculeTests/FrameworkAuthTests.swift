@@ -108,7 +108,7 @@ private struct FailureMessage: LocalizedError {
   let context: FrameworkContext
   let service: AccountService
   let client: FrameworkAuthClient
-  let theme = ThemeProvider()
+  let theme: ThemeProvider
   var snapshots: [Value] = []
   var fields: [String: String]?
   var messageCount: Int?
@@ -116,6 +116,7 @@ private struct FailureMessage: LocalizedError {
     _ renderer: FrameworkHooks.Renderer, initial: State = .init(.unauthenticated),
     missing: Bool = false
   ) async throws {
+    theme = ThemeProvider()
     let url = try XCTUnwrap(URL(string: "https://accounts.example/api"))
     context = try FrameworkContext(
       AppRuntime(baseURL: url, storage: MemoryStorage(), credentials: MemoryStorage()))

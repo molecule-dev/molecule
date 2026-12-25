@@ -37,7 +37,10 @@ private actor CaptureLog {
     }
     typealias Step = @MainActor (FrameworkHooks) async throws -> SocketValue
     func read(_ error: (any Error)?) -> Step {
-      { hooks in try await hooks.useI18nError(error).map(SocketValue.string) ?? .null }
+      { hooks in
+        let value = try await hooks.useI18nError(error)
+        return value.map(SocketValue.string) ?? .null
+      }
     }
     for name in names.sorted() {
       let capture = CaptureLog()

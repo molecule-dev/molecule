@@ -109,7 +109,7 @@ private struct ChatFake: FrameworkChatRouting, FrameworkChatNamed {
   let context: FrameworkContext
   let scope: FrameworkHooks
   let log = ChatLog()
-  let themes = ThemeProvider()
+  let themes: ThemeProvider
   private var snapshots = [SocketValue]()
   private var fields = [String: SocketValue]()
   private var minted = 0
@@ -117,6 +117,7 @@ private struct ChatFake: FrameworkChatRouting, FrameworkChatNamed {
   var showFrames = false
   var time = 0.0
   init(_ renderer: FrameworkHooks.Renderer) async throws {
+    themes = ThemeProvider()
     let url = try XCTUnwrap(URL(string: "https://chat.example.invalid/api"))
     let storage = MemoryStorage()
     context = try FrameworkContext(

@@ -30,7 +30,8 @@ def fetch(name, url, size, digest):
             target = Path(temp) / name
             subprocess.run(
                 ["curl", "-qfsSL", "--proto", "=https", "--proto-redir", "=https",
-                 "--retry", "3", "--max-filesize", str(size), "--max-time", "600",
+                 "--retry", "5", "--retry-all-errors", "--retry-delay", "3",
+                 "--max-filesize", str(size), "--max-time", "600",
                  url, "-o", str(target)],
                 check=True,
             )
