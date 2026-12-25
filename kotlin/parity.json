@@ -10197,7 +10197,7 @@
     "@molecule/app-framework-conformance": {
       "group": "frameworks",
       "source": "packages/app/frameworks/conformance",
-      "sourceSha256": "63faff246700ff06957581a1942dbbb8b93a754c1fbeb6bf2f798cf58b85edaf",
+      "sourceSha256": "ca2bd3202ec4d0bfd1d81738abaab58cd5d6f3b6c2e6037598f22a158d918e6d",
       "version": "0.0.0",
       "status": "partial",
       "implementation": [
@@ -11397,7 +11397,7 @@
     "@molecule/app-ide-panel-logic": {
       "group": "features",
       "source": "packages/app/features/ide-panel-logic",
-      "sourceSha256": "2da1d5e392da0b215a8e8b060296c0fe97607b98b7d47df06bcf07a0007bde8d",
+      "sourceSha256": "8ca1a45bbba9fea531070c54ed636196bb4bff9b5bd9195aad1bf5a9dfa37ac3",
       "version": "1.12.0",
       "status": "partial",
       "implementation": [
@@ -16936,7 +16936,7 @@
     "@molecule/app-margin-notes-angular": {
       "group": "features",
       "source": "packages/app/features/margin-notes-angular",
-      "sourceSha256": "c0ab4aadb32f4c63cf51ed80c8adda7929c5fbb8d7c5a7871b8b2bc1a3662d86",
+      "sourceSha256": "149b05e3d1d8081278b43844f56930d5c2291aa545f09664abe3e2aa3a56048e",
       "version": "1.4.0",
       "status": "partial",
       "implementation": [
@@ -16956,7 +16956,7 @@
     "@molecule/app-margin-notes-html": {
       "group": "features",
       "source": "packages/app/features/margin-notes-html",
-      "sourceSha256": "b257df51d677af5822c69c06bab384531a5989fc8558540d609fb8c3fcdaa8fb",
+      "sourceSha256": "d7176f76b56c055dddc8df635f64c8b1cfedca10ca7636fb48c7792f77435a13",
       "version": "1.0.11",
       "status": "verified",
       "implementation": [
@@ -16972,7 +16972,7 @@
     "@molecule/app-margin-notes-react": {
       "group": "features",
       "source": "packages/app/features/margin-notes-react",
-      "sourceSha256": "ebd181a19b0e9a9178fcdd57d0989352d0f12fb5a91033085a466658281f6cb3",
+      "sourceSha256": "14ee21634c77ca7e3a9edd36ecb260a3b4d3ace9e0ffc42a292650718f0a0caa",
       "version": "5.1.0",
       "status": "partial",
       "implementation": [
@@ -16992,7 +16992,7 @@
     "@molecule/app-margin-notes-solid": {
       "group": "features",
       "source": "packages/app/features/margin-notes-solid",
-      "sourceSha256": "32241a13a6c67357b1fe5de018e889c3b65fa2e2d654d62b4619dde8f2c3d658",
+      "sourceSha256": "edc575a0e6d33f3550281c5afd774de15692e1c47c1662cd5c2a7739df7e8087",
       "version": "1.4.0",
       "status": "partial",
       "implementation": [
@@ -17012,7 +17012,7 @@
     "@molecule/app-margin-notes-svelte": {
       "group": "features",
       "source": "packages/app/features/margin-notes-svelte",
-      "sourceSha256": "a62e04e0f287dd123cfccdb82803ff54385eb77c508dec456d10ffbec8b404f0",
+      "sourceSha256": "47613e86012685c67a6eed74271ab7e4249fca39aab83c9f3f923ae92f8f6d78",
       "version": "1.4.0",
       "status": "partial",
       "implementation": [
@@ -17032,7 +17032,7 @@
     "@molecule/app-margin-notes-vue": {
       "group": "features",
       "source": "packages/app/features/margin-notes-vue",
-      "sourceSha256": "d8de5adf14c9457baad03469c703b81db69fc7aa72df43fa92097fbd5216f16a",
+      "sourceSha256": "36a20fcb76b3336a508f136681892b46aea15624d9ca9250484cd2ca10c24099",
       "version": "1.4.0",
       "status": "partial",
       "implementation": [
@@ -21091,7 +21091,7 @@
     "@molecule/app-react-ui-kit-components": {
       "group": "utilities",
       "source": "packages/app/utilities/react-ui-kit-components",
-      "sourceSha256": "8a746e60d11998ebad0cbf33e9e6356ab5075d09fa441d2bb07bd324c51e61a1",
+      "sourceSha256": "a6ff4466b2d428f260e6dbabeea48e86307affc179740b2a68d6f4fe080ef104",
       "version": "1.3.1",
       "status": "partial",
       "implementation": [
@@ -25999,7 +25999,7 @@
     "@molecule/app-ui": {
       "group": "core",
       "source": "packages/app/core/ui",
-      "sourceSha256": "2341140e163f374053c25bf25b5f5d7c8b02cb69b95d4af97e316e8749f7421d",
+      "sourceSha256": "5bc2b1ddc04534597168e18b1b0f85a95b1c08ea8f11795f8d97f1a1be26252f",
       "version": "1.23.0",
       "status": "partial",
       "implementation": [
@@ -26169,7 +26169,7 @@
     "@molecule/app-ui-tailwind": {
       "group": "bonds",
       "source": "packages/app/bonds/ui/tailwind",
-      "sourceSha256": "506e9df5e9a1de3993a01e1ca727b6adc560b530fe03b17adad43bda162ef483",
+      "sourceSha256": "35a7cf8b11c9723b607cb95a05b58ef64a195d541abf40c2395d82d2b4a4ba11",
       "version": "1.8.3",
       "status": "partial",
       "implementation": [

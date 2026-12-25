@@ -227,11 +227,15 @@
       "path": "packages/api/bonds/agent-transcript/autodetect",
       "runtimes": {
         "node": "portable-candidate",
-        "bun": "portable-candidate",
-        "cloudflare-workers": "portable-candidate",
-        "deno": "portable-candidate"
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
       },
       "evidence": {
+        "nodeImports": [
+          "fs",
+          "path"
+        ],
         "moleculeImports": [
           "@molecule/api-agent-transcript-aider",
           "@molecule/api-agent-transcript-claude-code",
@@ -1434,6 +1438,9 @@
           "crypto",
           "fs",
           "path"
+        ],
+        "globals": [
+          "process"
         ],
         "moleculeImports": [
           "@molecule/api-ai",
