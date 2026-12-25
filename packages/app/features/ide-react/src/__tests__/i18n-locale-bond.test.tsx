@@ -294,10 +294,12 @@ describe('IDE chat/activity i18n debt closed (cross-cutting-i18n, final wave)', 
     const { container } = render(<StreamingIndicator />)
     const status = container.querySelector('[role="status"]') as HTMLElement
     expect(status, 'streaming indicator did not render').not.toBeNull()
-    expect(status.textContent).toBe(fr['ide.chat.streaming.thinking'])
+    const labelEl = status.children[1] as HTMLElement | undefined
+    expect(labelEl, 'streaming indicator label did not render').toBeDefined()
+    expect(labelEl!.textContent).toBe(fr['ide.chat.streaming.thinking'])
     expect(status.getAttribute('aria-label')).toBe(fr['ide.chat.streaming.thinking'])
     // The pre-fix bug: with the key absent, the English "Synthesizing..." rendered.
-    expect(status.textContent).not.toBe('Synthesizing...')
+    expect(labelEl!.textContent).not.toBe('Synthesizing...')
   })
 
   it('translates the human chat/help/report copy (not stuck on the English default)', () => {
