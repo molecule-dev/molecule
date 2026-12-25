@@ -1,5 +1,12 @@
 # @molecule/app-ide-react
 
+## 4.11.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @molecule/app-ide-panel-logic@1.12.1
+
 ## 4.11.0
 
 ### Minor Changes

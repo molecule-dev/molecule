@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-margin-notes-react",
-  "version": "5.1.0",
+  "version": "5.2.0",
   "description": "Long-form reading layout with notes beside each paragraph: aligned notes column, margin marks, two-way hover, switchable note kinds, and a phone bar that follows the reader",
   "homepage": "https://www.molecule.dev/packages/app-margin-notes-react",
   "type": "module",
@@ -46,8 +46,8 @@
     "@molecule/app-markdown": "1.1.0",
     "@molecule/app-markdown-marked": "1.1.0",
     "@molecule/app-react": "5.0.5",
-    "@molecule/app-ui": "1.23.0",
-    "@molecule/app-ui-react": "4.19.0",
+    "@molecule/app-ui": "1.23.1",
+    "@molecule/app-ui-react": "4.19.1",
     "@testing-library/react": "16.3.3",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",

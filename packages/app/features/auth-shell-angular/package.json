@@ -65,7 +65,7 @@
     "@molecule/app-icons": "1.0.5",
     "@molecule/app-logger": "1.1.1",
     "@molecule/app-storage": "1.1.1",
-    "@molecule/app-ui": "1.23.0",
+    "@molecule/app-ui": "1.23.1",
     "@molecule/app-ui-angular": "1.17.0",
     "@types/node": "26.6.5",
     "jsdom": "31.0.1",

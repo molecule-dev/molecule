@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-margin-notes-vue",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Long-form reading layout with notes beside each paragraph: aligned notes column, margin marks, two-way hover, switchable note kinds, and a phone bar that follows the reader",
   "homepage": "https://www.molecule.dev/packages/app-margin-notes-vue",
   "type": "module",
@@ -56,8 +56,8 @@
     "@molecule/app-icons": "1.0.5",
     "@molecule/app-markdown": "1.1.0",
     "@molecule/app-markdown-marked": "1.1.0",
-    "@molecule/app-ui": "1.23.0",
-    "@molecule/app-ui-tailwind": "1.8.3",
+    "@molecule/app-ui": "1.23.1",
+    "@molecule/app-ui-tailwind": "1.8.4",
     "@molecule/app-ui-vue": "1.15.0",
     "@molecule/app-vue": "4.0.5",
     "@types/node": "26.6.5",

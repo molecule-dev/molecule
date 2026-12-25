@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-ide-angular",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "description": "Angular IDE components for molecule.dev workspace",
   "homepage": "https://www.molecule.dev/packages/app-ide-angular",
   "type": "module",
@@ -50,7 +50,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@molecule/app-ide-panel-logic": "1.12.0",
+    "@molecule/app-ide-panel-logic": "1.12.1",
     "material-file-icons": "2.4.0"
   },
   "peerDependencies": {
@@ -95,9 +95,9 @@
     "@molecule/app-locales-ide": "1.14.0",
     "@molecule/app-logger": "1.1.1",
     "@molecule/app-storage": "1.1.1",
-    "@molecule/app-ui": "1.23.0",
+    "@molecule/app-ui": "1.23.1",
     "@molecule/app-ui-angular": "1.17.0",
-    "@molecule/app-ui-tailwind": "1.8.3",
+    "@molecule/app-ui-tailwind": "1.8.4",
     "@testing-library/dom": "10.4.2",
     "@types/node": "26.6.5",
     "jsdom": "31.0.1",

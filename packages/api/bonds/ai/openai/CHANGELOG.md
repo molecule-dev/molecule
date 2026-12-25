@@ -1,5 +1,11 @@
 # @molecule/api-ai-openai
 
+## 1.5.6
+
+### Patch Changes
+
+- Persist model metadata and add offline cache-only support to summarizeCached, and document keyless custom baseUrl support in the OpenAI bond.
+
 ## 1.5.5
 
 ### Patch Changes

@@ -11503,7 +11503,7 @@
       "group": "features",
       "source": "packages/app/features/ide-angular",
       "sourceSha256": "caf7b64bd3be7f8950d2cc021d14cac87a1cc5b8266192dec797955ca044ca77",
-      "version": "1.7.0",
+      "version": "1.7.1",
       "status": "partial",
       "implementation": [
         "Sources/MoleculeFeatures/WorkspaceIDE.swift",
@@ -11711,7 +11711,7 @@
       "group": "features",
       "source": "packages/app/features/ide-panel-logic",
       "sourceSha256": "8ca1a45bbba9fea531070c54ed636196bb4bff9b5bd9195aad1bf5a9dfa37ac3",
-      "version": "1.12.0",
+      "version": "1.12.1",
       "status": "partial",
       "implementation": [
         "Sources/MoleculeFeatures/WorkspaceIDE.swift",
@@ -11913,7 +11913,7 @@
       "group": "features",
       "source": "packages/app/features/ide-react",
       "sourceSha256": "bee5b619281df3c534cbd4abc878fa0b934276c5052292cfd46cd3a9679d68fd",
-      "version": "4.11.0",
+      "version": "4.11.1",
       "status": "partial",
       "implementation": [
         "Sources/MoleculeFeatures/WorkspaceIDE.swift",
@@ -12104,7 +12104,7 @@
       "group": "features",
       "source": "packages/app/features/ide-solid",
       "sourceSha256": "512eff4896bff99fcd2847911159d17a7e2deb203bb4b70a1b4e7764067cd189",
-      "version": "1.7.0",
+      "version": "1.7.1",
       "status": "partial",
       "implementation": [
         "Sources/MoleculeFeatures/WorkspaceIDE.swift",
@@ -12295,7 +12295,7 @@
       "group": "features",
       "source": "packages/app/features/ide-svelte",
       "sourceSha256": "f7b1d2801d8432567c6ea7af24956bb57f2705ba784eac3a5dcb9ea7ef99aca1",
-      "version": "2.6.0",
+      "version": "2.6.1",
       "status": "partial",
       "implementation": [
         "Sources/MoleculeFeatures/WorkspaceIDE.swift",
@@ -12486,7 +12486,7 @@
       "group": "features",
       "source": "packages/app/features/ide-vue",
       "sourceSha256": "2a16407588c7777800bb1433ec364a8d80d4af69dbbe61898ebb9828437524d5",
-      "version": "1.7.0",
+      "version": "1.7.1",
       "status": "partial",
       "implementation": [
         "Sources/MoleculeFeatures/WorkspaceIDE.swift",
@@ -18194,7 +18194,7 @@
       "group": "features",
       "source": "packages/app/features/margin-notes-angular",
       "sourceSha256": "149b05e3d1d8081278b43844f56930d5c2291aa545f09664abe3e2aa3a56048e",
-      "version": "1.4.0",
+      "version": "1.4.1",
       "status": "partial",
       "implementation": [
         "Sources/MoleculeFeatures/WorkspaceTools.swift"
@@ -18211,7 +18211,7 @@
       "group": "features",
       "source": "packages/app/features/margin-notes-html",
       "sourceSha256": "d7176f76b56c055dddc8df635f64c8b1cfedca10ca7636fb48c7792f77435a13",
-      "version": "1.0.11",
+      "version": "1.1.0",
       "status": "verified",
       "implementation": [
         "Sources/MoleculeFeatures/Spatial.swift"
@@ -18228,7 +18228,7 @@
       "group": "features",
       "source": "packages/app/features/margin-notes-react",
       "sourceSha256": "14ee21634c77ca7e3a9edd36ecb260a3b4d3ace9e0ffc42a292650718f0a0caa",
-      "version": "5.1.0",
+      "version": "5.2.0",
       "status": "partial",
       "implementation": [
         "Sources/MoleculeFeatures/WorkspaceTools.swift"
@@ -18245,7 +18245,7 @@
       "group": "features",
       "source": "packages/app/features/margin-notes-solid",
       "sourceSha256": "edc575a0e6d33f3550281c5afd774de15692e1c47c1662cd5c2a7739df7e8087",
-      "version": "1.4.0",
+      "version": "1.4.1",
       "status": "partial",
       "implementation": [
         "Sources/MoleculeFeatures/WorkspaceTools.swift"
@@ -18262,7 +18262,7 @@
       "group": "features",
       "source": "packages/app/features/margin-notes-svelte",
       "sourceSha256": "47613e86012685c67a6eed74271ab7e4249fca39aab83c9f3f923ae92f8f6d78",
-      "version": "1.4.0",
+      "version": "1.4.1",
       "status": "partial",
       "implementation": [
         "Sources/MoleculeFeatures/WorkspaceTools.swift"
@@ -18279,7 +18279,7 @@
       "group": "features",
       "source": "packages/app/features/margin-notes-vue",
       "sourceSha256": "36a20fcb76b3336a508f136681892b46aea15624d9ca9250484cd2ca10c24099",
-      "version": "1.4.0",
+      "version": "1.4.1",
       "status": "partial",
       "implementation": [
         "Sources/MoleculeFeatures/WorkspaceTools.swift"
@@ -22299,7 +22299,7 @@
       "group": "utilities",
       "source": "packages/app/utilities/react-ui-kit-components",
       "sourceSha256": "a6ff4466b2d428f260e6dbabeea48e86307affc179740b2a68d6f4fe080ef104",
-      "version": "1.3.1",
+      "version": "1.3.2",
       "status": "partial",
       "implementation": [
         "Sources/MoleculeUI/StyleAdapters.swift",
@@ -27637,7 +27637,7 @@
       "group": "core",
       "source": "packages/app/core/ui",
       "sourceSha256": "5bc2b1ddc04534597168e18b1b0f85a95b1c08ea8f11795f8d97f1a1be26252f",
-      "version": "1.23.0",
+      "version": "1.23.1",
       "status": "partial",
       "implementation": [
         "Sources/MoleculeUI/Controls.swift",
@@ -28159,7 +28159,7 @@
       "group": "frameworks",
       "source": "packages/app/frameworks/react-ui",
       "sourceSha256": "0228b9932a4a14509bb4c4fc8a73c6bbd39e8d8e650ef9d8429167bd398ab50e",
-      "version": "4.19.0",
+      "version": "4.19.1",
       "status": "partial",
       "implementation": [
         "Sources/MoleculeUI/StyleAdapters.swift",
@@ -28378,7 +28378,7 @@
       "group": "frameworks",
       "source": "packages/app/frameworks/react-native-ui",
       "sourceSha256": "4367d684ebb256152173b50560ca6e5950abca078a6db0fb8710c9b5ff74b423",
-      "version": "2.8.0",
+      "version": "2.8.1",
       "status": "partial",
       "implementation": [
         "Sources/MoleculeUI/StyleAdapters.swift",
@@ -29052,7 +29052,7 @@
       "group": "bonds",
       "source": "packages/app/bonds/ui/tailwind",
       "sourceSha256": "35a7cf8b11c9723b607cb95a05b58ef64a195d541abf40c2395d82d2b4a4ba11",
-      "version": "1.8.3",
+      "version": "1.8.4",
       "status": "partial",
       "implementation": [
         "Sources/MoleculeUI/StyleAdapters.swift",

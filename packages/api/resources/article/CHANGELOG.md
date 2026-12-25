@@ -1,5 +1,11 @@
 # @molecule/api-resource-article
 
+## 1.10.2
+
+### Patch Changes
+
+- Align articles.sql default status column to published to match articles_status.sql and createArticle.
+
 ## 1.10.1
 
 ### Patch Changes

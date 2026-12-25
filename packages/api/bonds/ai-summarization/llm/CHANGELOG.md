@@ -1,5 +1,11 @@
 # @molecule/api-ai-summarization-llm
 
+## 1.2.0
+
+### Minor Changes
+
+- Persist model metadata and add offline cache-only support to summarizeCached, and document keyless custom baseUrl support in the OpenAI bond.
+
 ## 1.1.4
 
 ### Patch Changes

@@ -208,8 +208,8 @@
     "@molecule/api-agent-transcript": {
       "group": "core",
       "source": "packages/api/core/agent-transcript",
-      "version": "1.0.2",
-      "digest": "8ddb047dc396d586d2d82976165b7ca3d161ef2dc3032605f0fa44d855963056",
+      "version": "1.0.3",
+      "digest": "2f04317cd197a76a4f4dd1650cb03562e661c1090e99ffd397d021008274471e",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n"
@@ -232,7 +232,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/aider",
       "version": "1.0.2",
-      "digest": "7b275d57e978b47d9f1f1f2a8da66151bbd47cddc0ce9fa7ec6d0968b576ab51",
+      "digest": "2a71e84bcb38bb80b118954550bbffbe028816a336c116a4e18770b1254af357",
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
@@ -252,8 +252,8 @@
     "@molecule/api-agent-transcript-autodetect": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/autodetect",
-      "version": "1.2.7",
-      "digest": "261d5aa6e317dfacdfab2e011825d91cabbc05fd9af78a4c40df9770e31cab28",
+      "version": "1.3.0",
+      "digest": "0d3fbf5c55294f7081227ecc47d7107e0227ac4773a4bf714af0728e5e3c3f89",
       "dependencies": [
         "@molecule/api-agent-transcript",
         "@molecule/api-agent-transcript-aider",
@@ -285,7 +285,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/claude-code",
       "version": "1.0.2",
-      "digest": "facf027209030c5073371be7ba1919e32a35d3d4b145820af5aa9d353b82e53d",
+      "digest": "84c54a26d493e0a1e52c0e4cf0b64c6cc6cc9da4cf7c26cf8b11ff7e2eaffcc6",
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
@@ -306,7 +306,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/cline",
       "version": "1.0.3",
-      "digest": "8afc73075adeb6098e21ca214f7d8da2a1f888343a28ec531dbc3769e276c58b",
+      "digest": "5e0c0c7184bd7c7e0e080540ee7822f58d1a51958f19c3a24d4c8ac3efc83b38",
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
@@ -327,7 +327,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/codex",
       "version": "1.0.2",
-      "digest": "4ed0cd42c59499c06c04fd4395744af5a8ef76500e422637fd13778714cdd4b8",
+      "digest": "f1b9b491e7aae517ba61b3edcd8d8ba8aa9342b6ce34cbb5bacd1bd7f7531f1c",
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
@@ -348,7 +348,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/copilot-chat",
       "version": "1.0.2",
-      "digest": "105ca4a0fde79cfcb07d3daca1c253ab07c9cef97b5589aefa2abb4ff7396e74",
+      "digest": "4a05103422499b3b1a94deb157f6f33f50d24d52102b92094a129be53d36b47d",
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
@@ -369,7 +369,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/cursor",
       "version": "1.0.2",
-      "digest": "dd88097033a24b4848811f57282142c1ec1bd433cc62dea6b247aa65df5f94db",
+      "digest": "e9a87b7044b8fb38b554f80ca522a8f589e2b6e674e24ef8d1e9091a5c58f9c0",
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
@@ -390,7 +390,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/gemini-cli",
       "version": "1.0.3",
-      "digest": "5030a2c4e9ba8d2a68354c8dfd0afa03425d19acc76d827c024a068b8419910b",
+      "digest": "fe5df095fd91f4a56b7b6dd4dcbbd8366542d56719c2a9e58978f9ecd48a0208",
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
@@ -410,8 +410,8 @@
     "@molecule/api-agent-transcript-markdown-chat": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/markdown-chat",
-      "version": "1.0.2",
-      "digest": "32a4359d5655947c48b6aa5a6ffd13b2abb50f63431e085e07f2782a4341b6c2",
+      "version": "1.1.0",
+      "digest": "18b9ba64e1d77df482e5635029b233f4b77acc4201da5ddfbda5c07dcf5f87f1",
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
@@ -432,7 +432,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/molecule-ide",
       "version": "1.0.2",
-      "digest": "53003b6806aa1f31ef945ac880a44483b6e91dbbb172dc330ff50118f241f081",
+      "digest": "8c5fcf3ac3ab4bbcd0134e2bcd065ce06c807dc0f0030031ae7a32d210af4310",
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
@@ -453,7 +453,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/opencode",
       "version": "1.0.2",
-      "digest": "5a52bfd6536ec9f20671e0471cb17710190ae659caa8ab56291c4c7951988570",
+      "digest": "05e6f888d60430e0ff1b0d7e1df2bc78eaed003c09838925558d60ec8799c014",
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
@@ -474,7 +474,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/pi",
       "version": "1.0.2",
-      "digest": "00c4cd89105b54c2ef5b09447c06c3d8832f458011b70db1eb775dbb6881976d",
+      "digest": "f7a645a0ea99b3549992ab2482f5ea3627a08b88f91d6a502042b034bcdf6d7c",
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
@@ -1416,8 +1416,8 @@
     "@molecule/api-ai-openai": {
       "group": "bonds",
       "source": "packages/api/bonds/ai/openai",
-      "version": "1.5.5",
-      "digest": "4abc65311358904ffee66c0c7156571b332b2569ba4536b3c8d4511e117e50b9",
+      "version": "1.5.6",
+      "digest": "8489510afb396002090b340742edc4ac2d51816cf0f31df3320d6aa99851145a",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-bond",
@@ -1801,8 +1801,8 @@
     "@molecule/api-ai-summarization-llm": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-summarization/llm",
-      "version": "1.1.4",
-      "digest": "821b120f10085f26ee0971afe4197fcdd62918567924e01c6be104325f5ffa38",
+      "version": "1.2.0",
+      "digest": "f59264a13c4864f7fd0a19ae20616a616f15d51e6c9bd25a99fcf6f14335d350",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-ai-summarization",
@@ -2725,7 +2725,7 @@
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-express",
       "version": "1.3.2",
-      "digest": "f93a97f3504a77fd2f6f0c8fc7c6b1227a8b6a3fffe157b582d1dc7310facd7b",
+      "digest": "cc766e1bca2a6dda2b880051b7465c06dd4d1b46f545e8414b5b980861b682ab",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-ai-anthropic",
@@ -10710,8 +10710,8 @@
     "@molecule/api-resource-article": {
       "group": "resources",
       "source": "packages/api/resources/article",
-      "version": "1.10.1",
-      "digest": "f02e28094d0467c6fce3e77ece3b9ca440cae53f5c65cc0bbb0c17cfe1d4ba8d",
+      "version": "1.10.2",
+      "digest": "c446aa00c3adc66e0d41a40e6ddc4233dd5004998554e2f592c456d7155d2a28",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -13090,8 +13090,8 @@
     "@molecule/api-text-provenance": {
       "group": "core",
       "source": "packages/api/core/text-provenance",
-      "version": "1.0.3",
-      "digest": "bbfdf3acd1e46e752d1e025cb898f20ded872b7c94bd13ebd35b89d413d795b3",
+      "version": "1.0.4",
+      "digest": "2e13a8ce57ff7ec7ce3d1358eee798baf873d52eb95363f67d5c639c844455b0",
       "dependencies": [
         "@molecule/api-agent-transcript",
         "@molecule/api-bond",
@@ -13115,7 +13115,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/text-provenance/overlap",
       "version": "1.0.2",
-      "digest": "1fa3b450f49661038d4c1f223f48a7707b688d82a271c178d24fba7006d09d4a",
+      "digest": "f95614943ca523732a8144a7398c803ecb6b191cb4dee59ebe5bb8ee646038ba",
       "dependencies": [
         "@molecule/api-agent-transcript",
         "@molecule/api-text-provenance"

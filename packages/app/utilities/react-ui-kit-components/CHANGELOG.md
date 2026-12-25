@@ -1,5 +1,11 @@
 # @molecule/app-react-ui-kit-components
 
+## 1.3.2
+
+### Patch Changes
+
+- Align margin notes to inner content headings past decorative marks and wrappers, clear empty-section phone panels and support block tap-to-pin in React, add optional barLabel in margin-notes-html, and avoid dynamic import.meta.env access in app-ui-tailwind SSR.
+
 ## 1.3.1
 
 ### Patch Changes

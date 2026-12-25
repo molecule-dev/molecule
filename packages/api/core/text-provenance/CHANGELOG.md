@@ -1,5 +1,11 @@
 # @molecule/api-text-provenance
 
+## 1.0.4
+
+### Patch Changes
+
+- Add realpath-contained readTranscriptFiles helper to autodetect, update transcript and provenance docs, and extract model metadata and diff writes in markdown-chat.
+
 ## 1.0.2
 
 ### Patch Changes

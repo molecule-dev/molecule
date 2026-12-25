@@ -1,5 +1,12 @@
 # @molecule/app-ide-solid
 
+## 1.7.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @molecule/app-ide-panel-logic@1.12.1
+
 ## 1.7.0
 
 ### Minor Changes
