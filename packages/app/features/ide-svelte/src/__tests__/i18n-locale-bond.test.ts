@@ -297,12 +297,15 @@ describe('IDE chat/activity i18n debt closed (cross-cutting-i18n, final wave)', 
     const status = container.querySelector('[role="status"]') as HTMLElement
     expect(status, 'streaming indicator did not render').not.toBeNull()
     // Svelte's compiled markup leaves an insignificant whitespace text node
-    // between the spinner and the label span; React's JSX does not. Trim that
-    // artifact — the rendered label itself must be the bonded French exactly.
-    expect(status.textContent?.trim()).toBe(fr['ide.chat.streaming.thinking'])
+    // between the spinner and the label span, and the SVG spinner carries an
+    // inline <style> block for GPU-composited keyframes.
+    const visible = status.cloneNode(true) as HTMLElement
+    for (const styleEl of visible.querySelectorAll('style')) styleEl.remove()
+    const statusText = (visible.textContent ?? '').trim()
+    expect(statusText).toBe(fr['ide.chat.streaming.thinking'])
     expect(status.getAttribute('aria-label')).toBe(fr['ide.chat.streaming.thinking'])
     // The pre-fix bug: with the key absent, the English "Synthesizing..." rendered.
-    expect(status.textContent!.trim()).not.toBe('Synthesizing...')
+    expect(statusText).not.toBe('Synthesizing...')
   })
 
   it('translates the human chat/help/report copy (not stuck on the English default)', () => {

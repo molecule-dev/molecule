@@ -86,7 +86,9 @@ describe('background progress', () => {
       },
     ])
     expect(container.textContent).toContain('1,024 characters produced')
-    expect(container.textContent).not.toContain('%')
+    const visible = container.cloneNode(true) as HTMLElement
+    for (const styleEl of visible.querySelectorAll('style')) styleEl.remove()
+    expect(visible.textContent ?? '').not.toContain('%')
     const button = container.querySelector('button')
     if (!button) throw new Error('missing disclosure button')
     button.click()

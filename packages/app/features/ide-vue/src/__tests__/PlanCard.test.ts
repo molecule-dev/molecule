@@ -167,7 +167,9 @@ describe('PlanCard in the work tray', () => {
     expect(container.textContent).toContain('Plan 1/3')
     expect(container.textContent).not.toContain('Ship it')
     await clickChip('Plan 1/3')
-    const text = container.textContent ?? ''
+    const visible = container.cloneNode(true) as HTMLElement
+    for (const styleEl of visible.querySelectorAll('style')) styleEl.remove()
+    const text = visible.textContent ?? ''
     for (const label of ['Write tests', 'Fix the card', 'Ship it']) expect(text).toContain(label)
     for (const glyph of ['✓', '◐', '○', '!']) expect(text).not.toContain(glyph)
   })
