@@ -115,104 +115,184 @@ const DEFAULT_COLORS: Required<MoleculeSpinnerColors> = {
   peach: 'var(--mol-spin-peach, #e0975a)',
 }
 
-const EASE = '0.42 0 0.58 1'
-const LIN = '0 0 1 1'
+const CSS_EASE = 'cubic-bezier(0.42,0,0.58,1)'
+
+/** Format a decimal keyTime (0..1) as a compact CSS percentage (e.g. `0.033` -> `3.3%`). */
+function pct(t: number): string {
+  const rounded = Math.round(t * 1000) / 10
+  return `${rounded}%`
+}
 
 /** Bond fade keyframes, one per phase, phase-locked to the swap they serve. */
 const BONDS = [
   {
-    // Center–Left — fades during Phase 1
+    // Center-Left: fades during Phase 1
     x1: 16.494,
     x2: 8.563,
     y1: 16,
     y2: 16,
-    values: '1;0;0;1;1',
-    keyTimes: '0;0.033;0.167;0.217;1',
-    keySplines: [EASE, LIN, EASE, LIN].join(';'),
+    stops: [
+      { t: 0, o: 1, ease: true },
+      { t: 0.033, o: 0, ease: false },
+      { t: 0.167, o: 0, ease: true },
+      { t: 0.217, o: 1, ease: false },
+      { t: 1, o: 1, ease: false },
+    ],
   },
   {
-    // Center–Bottom-right — fades during Phase 2
+    // Center-Bottom-right: fades during Phase 2
     x1: 20.959,
     x2: 24.924,
     y1: 18.579,
     y2: 25.446,
-    values: '1;1;0;0;1;1',
-    keyTimes: '0;0.333;0.367;0.500;0.550;1',
-    keySplines: [LIN, EASE, LIN, EASE, LIN].join(';'),
+    stops: [
+      { t: 0, o: 1, ease: false },
+      { t: 0.333, o: 1, ease: true },
+      { t: 0.367, o: 0, ease: false },
+      { t: 0.5, o: 0, ease: true },
+      { t: 0.55, o: 1, ease: false },
+      { t: 1, o: 1, ease: false },
+    ],
   },
   {
-    // Center–Top-right — fades during Phase 3
+    // Center-Top-right: fades during Phase 3
     x1: 20.959,
     x2: 24.924,
     y1: 13.422,
     y2: 6.555,
-    values: '1;1;0;0;1;1',
-    keyTimes: '0;0.667;0.700;0.833;0.883;1',
-    keySplines: [LIN, EASE, LIN, EASE, LIN].join(';'),
+    stops: [
+      { t: 0, o: 1, ease: false },
+      { t: 0.667, o: 1, ease: true },
+      { t: 0.7, o: 0, ease: false },
+      { t: 0.833, o: 0, ease: true },
+      { t: 0.883, o: 1, ease: false },
+      { t: 1, o: 1, ease: false },
+    ],
   },
 ] as const
 
 /**
- * Atom swap trajectories: cx/cy keyframe lists per atom, plus the glint pulse
- * for its gradient (LIGHT at rest, peach at each flight's midpoint — the same
- * anchors and easing the position animation uses, so the glint is frame-locked
- * to every swap). Atoms are visually identical, so the loop-boundary jump is
- * imperceptible.
+ * Atom swap trajectories expressed as CSS `transform: translate(dx, dy)`
+ * offsets relative to each atom's resting `(cx, cy)`, plus the swap-synced
+ * peach glint opacity pulse. Using CSS `transform` and `opacity` instead of
+ * SMIL `cx`/`cy` lets the browser composite the spinner on the GPU without
+ * re-tessellating SVG paths on the main thread every frame.
  */
 const ATOMS = [
   {
-    // Center → Left (Phase 1), holds
+    // Center -> Left (Phase 1), holds
     cx: 19.47,
     cy: 16,
-    cxValues: '19.47;19.47;5.587;5.587',
-    cyValues: null,
-    keyTimes: '0;0.033;0.167;1',
-    keySplines: [LIN, EASE, LIN].join(';'),
-    glintValues: [1, 1, 0, 1, 1], // indexes into [light, peach]
-    glintKeyTimes: '0;0.033;0.1;0.167;1',
-    glintSplines: [LIN, EASE, EASE, LIN].join(';'),
+    move: [
+      { t: 0, dx: 0, dy: 0, ease: false },
+      { t: 0.033, dx: 0, dy: 0, ease: true },
+      { t: 0.167, dx: -13.883, dy: 0, ease: false },
+      { t: 1, dx: -13.883, dy: 0, ease: false },
+    ],
+    glint: [
+      { t: 0, o: 0, ease: false },
+      { t: 0.033, o: 0, ease: true },
+      { t: 0.1, o: 1, ease: true },
+      { t: 0.167, o: 0, ease: false },
+      { t: 1, o: 0, ease: false },
+    ],
   },
   {
-    // Left → Center (Phase 1), Center → BR (Phase 2), holds
+    // Left -> Center (Phase 1), Center -> BR (Phase 2), holds
     cx: 5.587,
     cy: 16,
-    cxValues: '5.587;5.587;19.47;19.47;26.412;26.412',
-    cyValues: '16;16;16;16;28.023;28.023',
-    keyTimes: '0;0.033;0.167;0.367;0.500;1',
-    keySplines: [LIN, EASE, LIN, EASE, LIN].join(';'),
-    glintValues: [1, 1, 0, 1, 1, 0, 1, 1],
-    glintKeyTimes: '0;0.033;0.1;0.167;0.367;0.434;0.5;1',
-    glintSplines: [LIN, EASE, EASE, LIN, EASE, EASE, LIN].join(';'),
+    move: [
+      { t: 0, dx: 0, dy: 0, ease: false },
+      { t: 0.033, dx: 0, dy: 0, ease: true },
+      { t: 0.167, dx: 13.883, dy: 0, ease: false },
+      { t: 0.367, dx: 13.883, dy: 0, ease: true },
+      { t: 0.5, dx: 20.825, dy: 12.023, ease: false },
+      { t: 1, dx: 20.825, dy: 12.023, ease: false },
+    ],
+    glint: [
+      { t: 0, o: 0, ease: false },
+      { t: 0.033, o: 0, ease: true },
+      { t: 0.1, o: 1, ease: true },
+      { t: 0.167, o: 0, ease: false },
+      { t: 0.367, o: 0, ease: true },
+      { t: 0.434, o: 1, ease: true },
+      { t: 0.5, o: 0, ease: false },
+      { t: 1, o: 0, ease: false },
+    ],
   },
   {
-    // BR → Center (Phase 2), Center → TR (Phase 3), holds
+    // BR -> Center (Phase 2), Center -> TR (Phase 3), holds
     cx: 26.412,
     cy: 28.023,
-    cxValues: '26.412;26.412;19.47;19.47;26.412;26.412',
-    cyValues: '28.023;28.023;16;16;3.977;3.977',
-    keyTimes: '0;0.367;0.500;0.700;0.833;1',
-    keySplines: [LIN, EASE, LIN, EASE, LIN].join(';'),
-    glintValues: [1, 1, 0, 1, 1, 0, 1, 1],
-    glintKeyTimes: '0;0.367;0.434;0.5;0.7;0.767;0.833;1',
-    glintSplines: [LIN, EASE, EASE, LIN, EASE, EASE, LIN].join(';'),
+    move: [
+      { t: 0, dx: 0, dy: 0, ease: false },
+      { t: 0.367, dx: 0, dy: 0, ease: true },
+      { t: 0.5, dx: -6.942, dy: -12.023, ease: false },
+      { t: 0.7, dx: -6.942, dy: -12.023, ease: true },
+      { t: 0.833, dx: 0, dy: -24.046, ease: false },
+      { t: 1, dx: 0, dy: -24.046, ease: false },
+    ],
+    glint: [
+      { t: 0, o: 0, ease: false },
+      { t: 0.367, o: 0, ease: true },
+      { t: 0.434, o: 1, ease: true },
+      { t: 0.5, o: 0, ease: false },
+      { t: 0.7, o: 0, ease: true },
+      { t: 0.767, o: 1, ease: true },
+      { t: 0.833, o: 0, ease: false },
+      { t: 1, o: 0, ease: false },
+    ],
   },
   {
-    // TR → Center (Phase 3), holds
+    // TR -> Center (Phase 3), holds
     cx: 26.412,
     cy: 3.977,
-    cxValues: '26.412;26.412;19.47;19.47',
-    cyValues: '3.977;3.977;16;16',
-    keyTimes: '0;0.700;0.833;1',
-    keySplines: [LIN, EASE, LIN].join(';'),
-    glintValues: [1, 1, 0, 1, 1],
-    glintKeyTimes: '0;0.7;0.767;0.833;1',
-    glintSplines: [LIN, EASE, EASE, LIN].join(';'),
+    move: [
+      { t: 0, dx: 0, dy: 0, ease: false },
+      { t: 0.7, dx: 0, dy: 0, ease: true },
+      { t: 0.833, dx: -6.942, dy: 12.023, ease: false },
+      { t: 1, dx: -6.942, dy: 12.023, ease: false },
+    ],
+    glint: [
+      { t: 0, o: 0, ease: false },
+      { t: 0.7, o: 0, ease: true },
+      { t: 0.767, o: 1, ease: true },
+      { t: 0.833, o: 0, ease: false },
+      { t: 1, o: 0, ease: false },
+    ],
   },
 ] as const
 
+/** Builds a CSS `@keyframes` body for opacity stops (zero single quotes). */
+function opacityKeyframes(
+  name: string,
+  stops: ReadonlyArray<{ t: number; o: number; ease: boolean }>,
+): string {
+  const frames = stops
+    .map(
+      (s) => `${pct(s.t)}{opacity:${s.o}${s.ease ? `;animation-timing-function:${CSS_EASE}` : ''}}`,
+    )
+    .join('')
+  return `@keyframes ${name}{${frames}}`
+}
+
+/** Builds a CSS `@keyframes` body for SVG user-unit translate stops (zero single quotes). */
+function translateKeyframes(
+  name: string,
+  stops: ReadonlyArray<{ t: number; dx: number; dy: number; ease: boolean }>,
+): string {
+  const frames = stops
+    .map(
+      (s) =>
+        `${pct(s.t)}{transform:translate(${s.dx}px,${s.dy}px)${s.ease ? `;animation-timing-function:${CSS_EASE}` : ''}}`,
+    )
+    .join('')
+  return `@keyframes ${name}{${frames}}`
+}
+
 /**
- * Minimal attribute-value escaping for {@link MoleculeSpinnerMarkOptions.ariaLabel}
- * — the one option that can carry free text. Developer-supplied options
+ * Minimal attribute-value escaping for {@link MoleculeSpinnerMarkOptions.ariaLabel},
+ * the one option that can carry free text. Developer-supplied options
  * (`className`, `style`, `gradientId`, colors) are interpolated verbatim.
  */
 function escapeAttr(value: string): string {
@@ -224,8 +304,9 @@ function escapeAttr(value: string): string {
 }
 
 /**
- * The molecule spinner mark as a complete SVG element string (SMIL-animated,
- * framework-agnostic). See the module docblock for usage and gotchas.
+ * The molecule spinner mark as a complete SVG element string (CSS-composited
+ * `transform` + `opacity`, framework-agnostic, zero SMIL repaints). See the
+ * module docblock for usage and gotchas.
  *
  * @param options - Paint, timings, size, gradient id and a11y shape.
  * @returns A `<svg>…</svg>` markup string.
@@ -234,6 +315,7 @@ export function moleculeSpinnerMarkSvg(options: MoleculeSpinnerMarkOptions = {})
   const timings = { ...DEFAULT_TIMINGS, ...options.timings }
   const colors = { ...DEFAULT_COLORS, ...options.colors }
   const gradientId = options.gradientId ?? 'mol-spinner-gradient'
+  const prefix = gradientId.replace(/[^a-zA-Z0-9_-]/g, '_')
   const gradient = (options.paint ?? 'gradient') === 'gradient'
 
   const sizeAttrs =
@@ -250,18 +332,19 @@ export function moleculeSpinnerMarkSvg(options: MoleculeSpinnerMarkOptions = {})
       `<stop offset="0" stop-color="${colors.blue}"/>` +
       `<stop offset="0.5" stop-color="${colors.light}"/>` +
       `<stop offset="1" stop-color="${colors.blue}"/>` +
-      `<animateTransform attributeName="gradientTransform" type="translate" values="0 0; 32 0" dur="${timings.flow}" repeatCount="indefinite"/>` +
+      '</linearGradient>' +
+      // Half-period shifted bond gradient cross-faded via compositor opacity
+      // instead of SMIL gradientTransform (which repaints every frame on CPU).
+      `<linearGradient id="${gradientId}-f" gradientUnits="userSpaceOnUse" x1="0" y1="16" x2="32" y2="16" spreadMethod="repeat">` +
+      `<stop offset="0" stop-color="${colors.light}"/>` +
+      `<stop offset="0.5" stop-color="${colors.blue}"/>` +
+      `<stop offset="1" stop-color="${colors.light}"/>` +
       '</linearGradient>' +
       ATOMS.map(
-        (atom, i) =>
+        (_atom, i) =>
           // Two gradients per atom, composited as two stacked circles: an
-          // always-opaque light→blue BASE, and a peach HEAD→transparent-tail
-          // OVERLAY whose element opacity ignites with the swap. Never fade a
-          // stop of the base itself — a zero-opacity stop makes that arc
-          // segment semi-transparent and the background shows through the
-          // rim on light backgrounds (the 1.3.1 bug); overlaying keeps every
-          // edge opaque underneath. Element opacity animates numerically, so
-          // var() palette colors are safe here.
+          // always-opaque light->blue BASE, and a peach HEAD->transparent-tail
+          // OVERLAY whose element opacity ignites with the swap.
           `<linearGradient id="${gradientId}-a${i}" x1="0" y1="0" x2="1" y2="1">` +
           `<stop offset="0" stop-color="${colors.light}"/>` +
           `<stop offset="1" stop-color="${colors.blue}"/>` +
@@ -274,39 +357,61 @@ export function moleculeSpinnerMarkSvg(options: MoleculeSpinnerMarkOptions = {})
       '</defs>'
     : ''
 
+  const cssRules = [
+    `.${prefix}-spin{transform-origin:16px 16px;will-change:transform;animation:${prefix}-spin ${timings.spin} linear infinite}`,
+    `@keyframes ${prefix}-spin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}`,
+    ...(gradient
+      ? [
+          `.${prefix}-flow{animation:${prefix}-flow ${timings.flow} ease-in-out infinite}`,
+          `@keyframes ${prefix}-flow{0%,100%{opacity:0}50%{opacity:1}}`,
+        ]
+      : []),
+    ...BONDS.map(
+      (bond, i) =>
+        `.${prefix}-b${i}{animation:${prefix}-b${i} ${timings.dur} linear infinite}` +
+        opacityKeyframes(`${prefix}-b${i}`, bond.stops),
+    ),
+    ...ATOMS.map(
+      (atom, i) =>
+        `.${prefix}-m${i}{animation:${prefix}-m${i} ${timings.dur} linear infinite}` +
+        translateKeyframes(`${prefix}-m${i}`, atom.move) +
+        (gradient
+          ? `.${prefix}-g${i}{animation:${prefix}-g${i} ${timings.dur} linear infinite}` +
+            opacityKeyframes(`${prefix}-g${i}`, atom.glint)
+          : ''),
+    ),
+    `@media (prefers-reduced-motion:reduce){.${prefix}-spin,.${prefix}-spin *{animation:none !important}}`,
+  ].join('')
+
   const groupStroke = gradient ? `url(#${gradientId})` : 'currentColor'
 
-  const bonds = BONDS.map(
-    (bond) =>
-      `<line x1="${bond.x1}" x2="${bond.x2}" y1="${bond.y1}" y2="${bond.y2}">` +
-      `<animate attributeName="opacity" dur="${timings.dur}" repeatCount="indefinite" values="${bond.values}" keyTimes="${bond.keyTimes}" calcMode="spline" keySplines="${bond.keySplines}"/>` +
-      '</line>',
+  const bondLines = BONDS.map(
+    (bond, i) =>
+      `<line class="${prefix}-b${i}" x1="${bond.x1}" x2="${bond.x2}" y1="${bond.y1}" y2="${bond.y2}"/>`,
   ).join('')
 
+  const bonds = gradient
+    ? bondLines + `<g class="${prefix}-flow" stroke="url(#${gradientId}-f)">${bondLines}</g>`
+    : bondLines
+
   const atoms = ATOMS.map((atom, i) => {
-    // The swap motion, shared verbatim by the base and the glint overlay so
-    // the two circles travel as one.
-    const swapAnimates =
-      `<animate attributeName="cx" dur="${timings.dur}" repeatCount="indefinite" values="${atom.cxValues}" keyTimes="${atom.keyTimes}" calcMode="spline" keySplines="${atom.keySplines}"/>` +
-      (atom.cyValues
-        ? `<animate attributeName="cy" dur="${timings.dur}" repeatCount="indefinite" values="${atom.cyValues}" keyTimes="${atom.keyTimes}" calcMode="spline" keySplines="${atom.keySplines}"/>`
-        : '')
     if (!gradient) {
-      return `<circle cx="${atom.cx}" cy="${atom.cy}" r="2.976">${swapAnimates}</circle>`
+      return `<g class="${prefix}-m${i}"><circle cx="${atom.cx}" cy="${atom.cy}" r="2.976"/></g>`
     }
     return (
-      `<circle cx="${atom.cx}" cy="${atom.cy}" r="2.976" stroke="url(#${gradientId}-a${i})">${swapAnimates}</circle>` +
-      `<circle cx="${atom.cx}" cy="${atom.cy}" r="2.976" stroke="url(#${gradientId}-g${i})">${swapAnimates}` +
-      `<animate attributeName="opacity" dur="${timings.dur}" repeatCount="indefinite" values="${atom.glintValues.map((v) => (v ? 0 : 1)).join(';')}" keyTimes="${atom.glintKeyTimes}" calcMode="spline" keySplines="${atom.glintSplines}"/>` +
-      '</circle>'
+      `<g class="${prefix}-m${i}">` +
+      `<circle cx="${atom.cx}" cy="${atom.cy}" r="2.976" stroke="url(#${gradientId}-a${i})"/>` +
+      `<circle class="${prefix}-g${i}" cx="${atom.cx}" cy="${atom.cy}" r="2.976" stroke="url(#${gradientId}-g${i})"/>` +
+      '</g>'
     )
   }).join('')
 
   return (
     `<svg xmlns="http://www.w3.org/2000/svg"${sizeAttrs}${classAttrs}${styleAttr}` +
     ` viewBox="0 0 32 32"${a11yAttrs} focusable="false">` +
+    `<style>${cssRules}</style>` +
     defs +
-    `<g><animateTransform attributeName="transform" type="rotate" from="0 16 16" to="360 16 16" dur="${timings.spin}" repeatCount="indefinite"/>` +
+    `<g class="${prefix}-spin">` +
     `<g transform="matrix(.86229 0 0 .86229 -.78879 2.2034)" stroke="${groupStroke}" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10" stroke-width="2.4737" fill="none">` +
     bonds +
     atoms +

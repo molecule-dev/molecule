@@ -71,6 +71,11 @@ describe('chat UI constants', () => {
     expect(USER_ACCENT_STYLE).toContain('@media (prefers-reduced-motion: reduce)')
     expect(USER_ACCENT_STYLE).toContain('animation: mol-chat-accent-flow 6s ease-in-out infinite')
     expect(USER_ACCENT_STYLE).toContain('animation: none')
+    // Compositor-only transform on a 3px bar: never full-card mask + background-position repaint.
+    expect(USER_ACCENT_STYLE).toContain('translate3d(0, -66.6667%, 0)')
+    expect(USER_ACCENT_STYLE).toContain('width: 3px;')
+    expect(USER_ACCENT_STYLE).not.toContain('background-position')
+    expect(USER_ACCENT_STYLE).not.toContain('-webkit-mask')
   })
 })
 

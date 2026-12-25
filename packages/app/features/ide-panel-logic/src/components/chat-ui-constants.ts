@@ -60,33 +60,31 @@ export interface ChatCardLinkStyle {
 /**
  * User-message accent stripe. The left edge of a real user message draws a vertical,
  * multi-tone BLUE gradient swept gently up and down (the same smooth single-gradient
- * technique as the composer ring, but vertical + blue) — NOT a repeating barber-pole,
- * which read busy + janky. The host supplies the curated blues via
- * `--mol-chat-accent-gradient`; the fallback is a lightened primary so it stays blue +
- * never dark in any theme (the theme's primary-light/-dark tokens are actually a medium
- * + a dark blue with no light tone). It's a full-box gradient (so the sweep has room to
- * travel) clipped to a 3px LEFT band that follows the row's rounded corners. A
- * `::before` + its keyframe can't be expressed inline (and inline `animation` can't be
- * media-queried), so — like AutoCommitBadge — it is injected once and gated on the
- * existing `data-mol-id`; the auto-sent row keeps its solid success accent.
+ * technique as the composer ring, but vertical + blue), NOT a repeating barber-pole.
+ * The host supplies the curated blues via `--mol-chat-accent-gradient`; the fallback
+ * is a lightened primary so it stays blue + never dark in any theme. The card clips
+ * with `overflow: hidden` so the 3px-wide `::before` bar (height: 300%) slides purely
+ * on the GPU compositor via `transform: translate3d(...)` with zero per-frame repaint
+ * and zero mask shader.
  */
 export const USER_ACCENT_STYLE = `
-[data-mol-id="chat-user-message"] { position: relative; }
+[data-mol-id="chat-user-message"] { position: relative; overflow: hidden; }
 [data-mol-id="chat-user-message"]::before {
   content: '';
   position: absolute;
-  inset: 0;
-  border-radius: inherit;
+  left: 0;
+  top: 0;
+  width: 3px;
+  height: 300%;
   background: var(--mol-chat-accent-gradient, linear-gradient(to bottom, color-mix(in srgb, var(--mol-color-primary, #3060c0) 85%, #fff), color-mix(in srgb, var(--mol-color-primary, #3060c0) 50%, #fff) 50%, color-mix(in srgb, var(--mol-color-primary, #3060c0) 85%, #fff)));
-  background-size: 100% 300%;
+  will-change: transform;
   animation: mol-chat-accent-flow 6s ease-in-out infinite;
-  -webkit-mask: linear-gradient(to right, #000 3px, transparent 3px);
-  mask: linear-gradient(to right, #000 3px, transparent 3px);
+  animation-play-state: var(--mol-decor-anim, running);
   pointer-events: none;
 }
 @keyframes mol-chat-accent-flow {
-  0%, 100% { background-position: 50% 0%; }
-  50% { background-position: 50% 100%; }
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -66.6667%, 0); }
 }
 @media (prefers-reduced-motion: reduce) {
   [data-mol-id="chat-user-message"]::before { animation: none; }
