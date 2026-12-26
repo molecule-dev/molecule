@@ -1,5 +1,12 @@
 # @molecule/app-ui-vue
 
+## 1.15.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @molecule/app-overlay-dom@1.1.1
+
 ## 1.15.0
 
 ### Minor Changes

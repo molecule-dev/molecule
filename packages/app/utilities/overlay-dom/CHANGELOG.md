@@ -1,5 +1,11 @@
 # @molecule/app-overlay-dom
 
+## 1.1.1
+
+### Patch Changes
+
+- Automatically flip tooltips away from overlapping visible form inputs (`input`, `textarea`, `select`, `contenteditable`) whenever a clear side fits in the viewport.
+
 ## 1.1.0
 
 ### Minor Changes

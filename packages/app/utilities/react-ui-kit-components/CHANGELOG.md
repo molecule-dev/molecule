@@ -1,5 +1,13 @@
 # @molecule/app-react-ui-kit-components
 
+## 1.3.3
+
+### Patch Changes
+
+- Automatically flip tooltips away from overlapping visible form inputs (`input`, `textarea`, `select`, `contenteditable`) whenever a clear side fits in the viewport.
+- Updated dependencies
+  - @molecule/app-overlay-dom@1.1.1
+
 ## 1.3.2
 
 ### Patch Changes

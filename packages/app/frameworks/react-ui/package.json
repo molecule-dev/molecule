@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-ui-react",
-  "version": "4.19.1",
+  "version": "4.19.2",
   "description": "React UI primitive bundle for molecule.dev — Button, Modal, Tooltip, Toast, Alert, Card, Badge, Avatar, Tabs, Accordion, Dropdown, Select, Checkbox, Switch, Input, Table, Spinner, Skeleton, Progress and more. Import these primitives; do not rebuild them.",
   "type": "module",
   "sideEffects": false,
@@ -76,7 +76,7 @@
   },
   "dependencies": {
     "@molecule/app-pointer-events-dom": "1.3.0",
-    "@molecule/app-react-ui-kit-components": "1.3.2"
+    "@molecule/app-react-ui-kit-components": "1.3.3"
   },
   "peerDependencies": {
     "@molecule/app-filesystem": "^1.1.0",
@@ -93,7 +93,7 @@
     "@molecule/app-icons": "1.0.5",
     "@molecule/app-react": "5.0.5",
     "@molecule/app-routing": "1.5.3",
-    "@molecule/app-ui-react-native": "2.8.1",
+    "@molecule/app-ui-react-native": "2.8.2",
     "@testing-library/react": "16.3.3",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",

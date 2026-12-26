@@ -1,5 +1,12 @@
 # @molecule/api-resource-ai-models
 
+## 1.33.3
+
+### Patch Changes
+
+- Documents that mindlab/macaron-v1.1-venti-ultra is not in the catalog because Alibaba Model Studio serves it only in its Singapore (International) deployment scope.
+- Documents that mindlab/macaron-v1.1-venti-max is not in the catalog because Alibaba Model Studio serves it only in its Singapore (International) deployment scope.
+
 ## 1.33.2
 
 ### Patch Changes

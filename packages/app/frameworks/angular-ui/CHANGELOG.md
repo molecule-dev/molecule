@@ -1,5 +1,12 @@
 # @molecule/app-ui-angular
 
+## 1.17.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @molecule/app-overlay-dom@1.1.1
+
 ## 1.17.0
 
 ### Minor Changes

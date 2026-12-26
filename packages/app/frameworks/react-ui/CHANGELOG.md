@@ -1,5 +1,12 @@
 # @molecule/app-ui-react
 
+## 4.19.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @molecule/app-react-ui-kit-components@1.3.3
+
 ## 4.19.1
 
 ### Patch Changes

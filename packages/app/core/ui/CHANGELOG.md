@@ -1,5 +1,15 @@
 # @molecule/app-ui
 
+## 1.24.0
+
+### Minor Changes
+
+- Automatically flip tooltips away from overlapping visible form inputs (`input`, `textarea`, `select`, `contenteditable`) whenever a clear side fits in the viewport.
+
+### Patch Changes
+
+- Use a gentle opacity pulse for the spinner under reduced motion, drop software-GPU pausing on the transform-only chat accent stripe, and avoid misclassifying multi-line tool errors containing "not found" as Not found.
+
 ## 1.23.1
 
 ### Patch Changes

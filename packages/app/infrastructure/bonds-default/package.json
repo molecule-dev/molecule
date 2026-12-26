@@ -166,7 +166,7 @@
     "@molecule/app-storage-localstorage": "1.1.2",
     "@molecule/app-theme": "1.0.4",
     "@molecule/app-theme-css-variables": "1.0.8",
-    "@molecule/app-ui": "1.23.1",
+    "@molecule/app-ui": "1.24.0",
     "@molecule/app-ui-tailwind": "1.8.4",
     "@molecule/app-video": "2.0.1",
     "@molecule/app-video-hls": "1.0.4",
