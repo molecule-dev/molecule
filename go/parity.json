@@ -615,7 +615,7 @@
     "@molecule/api-agent-transcript-molecule-ide": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/molecule-ide",
-      "sourceSha256": "dca1f53a529ee7bbb409482574ea1cad5be2b41124d035ff7b3698622682a0d1",
+      "sourceSha256": "d80d7c6be516871cfcec5771e2042cf48fc86e36e69be1596ece07bb8d25ac4f",
       "version": "1.0.2",
       "dependencies": [
         "@molecule/api-agent-transcript"
