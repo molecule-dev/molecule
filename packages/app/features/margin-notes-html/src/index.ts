@@ -17,6 +17,7 @@
  * ```typescript
  * // A static-site build step: one post page, notes from provenance + summaries.
  * import {
+ *   escapeHtml,
  *   marginNotesCss,
  *   marginNotesScriptTag,
  *   renderMarginNotes,
@@ -28,7 +29,7 @@
  *
  * // spans: one per top-level markdown block, in page order (e.g. provenance.json).
  * // summaries: TL;DR text keyed by the index of the span that starts each section.
- * // renderBlock: your markdown renderer, one block → HTML.
+ * // renderBlock: your sanitized markdown renderer, one block → HTML.
  * export function postBody(
  *   spans: Span[],
  *   summaries: Record<number, string>,
@@ -41,7 +42,14 @@
  *     if (/^#{1,6}\s/.test(span.text) || i === 0) {
  *       // A new section: its summary covers every block until the next heading.
  *       summaryId = summaries[i] ? `summary-${i}` : undefined
- *       if (summaryId) notes.push({ id: summaryId, kind: 'summary', label: 'TL;DR', html: `<p>${summaries[i]}</p>` })
+ *       if (summaryId) {
+ *         notes.push({
+ *           id: summaryId,
+ *           kind: 'summary',
+ *           label: 'TL;DR',
+ *           html: `<p>${escapeHtml(summaries[i])}</p>`,
+ *         })
+ *       }
  *     }
  *     const noteIds = summaryId ? [summaryId] : []
  *     if (span.origin === 'ai' && span.prompt) {
@@ -49,7 +57,12 @@
  *       if (!id) {
  *         id = `prompt-${promptIds.size}`
  *         promptIds.set(span.prompt, id)
- *         notes.push({ id, kind: 'prompt', label: `Prompt · ${span.model ?? ''}`, html: `<p>${span.prompt}</p>` })
+ *         notes.push({
+ *           id,
+ *           kind: 'prompt',
+ *           label: `Prompt · ${span.model ?? ''}`,
+ *           html: `<p>${escapeHtml(span.prompt)}</p>`,
+ *         })
  *       }
  *       noteIds.push(id)
  *     }
@@ -59,8 +72,8 @@
  *     blocks,
  *     notes,
  *     kinds: [
- *       { id: 'summary', label: 'Summaries', defaultOn: true },
- *       { id: 'prompt', label: 'Prompts', defaultOn: false, panel: 'tap' },
+ *       { id: 'summary', label: 'Summaries', barLabel: 'Summary', defaultOn: true },
+ *       { id: 'prompt', label: 'Prompts', barLabel: 'Prompt', defaultOn: false, panel: 'tap' },
  *     ],
  *     markLabel: 'Written with AI',
  *   })

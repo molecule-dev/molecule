@@ -58,18 +58,24 @@
  *     paragraphs: blocks,
  *     sessions: loaded.map((f) => f.session),
  *   })
+ *   const spans = result.paragraphs.map((p): ProvenanceSpan => {
+ *     const text = blocks[p.index]
+ *     if (p.origin === 'ai') {
+ *       // Never silently downgrade unresolved AI attribution to human: fail loudly
+ *       // so missing prompt/model metadata in a transcript is fixed before publish.
+ *       if (!p.prompt || !p.model) {
+ *         throw new Error(`Unresolved AI provenance for block ${p.index}: missing prompt or model`)
+ *       }
+ *       return { text, origin: 'ai', prompt: p.prompt, model: p.model }
+ *     }
+ *     return { text, origin: 'human' }
+ *   })
  *   return {
  *     aiShare: result.aiShare,
  *     words: result.words,
  *     aiWords: result.aiWords,
  *     prompts: result.prompts,
- *     spans: result.paragraphs.map((p): ProvenanceSpan => {
- *       const text = blocks[p.index]
- *       if (p.origin === 'ai' && p.prompt && p.model) {
- *         return { text, origin: 'ai', prompt: p.prompt, model: p.model }
- *       }
- *       return { text, origin: 'human' }
- *     }),
+ *     spans,
  *   }
  * }
  *

@@ -8,13 +8,18 @@
  * @example
  * ```typescript
  * import { requireProvider, setProvider } from '@molecule/app-markdown'
- * import { provider } from '@molecule/app-markdown-marked'
+ * import { parseMarkdownBlocks, provider } from '@molecule/app-markdown-marked'
  *
  * setProvider(provider) // once, at startup (bonds.ts) — or in a build script
  *
  * const { html, toc } = requireProvider().render('## Hello\n\n| a | b |\n| - | - |\n| 1 | 2 |')
  * // html === '<h2 id="hello">Hello</h2>\n<table>…</table>'
  * // toc  === [{ id: 'hello', text: 'Hello', level: 2 }]
+ *
+ * // Single-parse canonical top-level blocks (articles, feeds, provenance, summaries):
+ * // handles irregular fences, indented code, nested lists, reference links, and footnotes.
+ * const doc = parseMarkdownBlocks('## Intro\n\nSee [docs][ref].\n\n[ref]: https://example.com')
+ * // doc.blocks => [{ id: 'intro', kind: 'heading', depth: 2, ... }, { id: 'block-1', kind: 'paragraph', ... }]
  * ```
  *
  * @remarks

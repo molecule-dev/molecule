@@ -260,4 +260,21 @@ describe('lazyPage types', () => {
     await act(async () => {})
     expect(headings()).toEqual(['saved'])
   })
+
+  it('preload() resolves the module up front so initial render commits without a fallback flash', async () => {
+    const page = pendingModule(Feed)
+    const FeedPage = lazyPage(page.load, { fallback: <Fallback /> })
+
+    const preloading = FeedPage.preload()
+    await page.arrive()
+    await preloading
+
+    await render(
+      <MemoryRouter initialEntries={['/']}>
+        <FeedPage />
+      </MemoryRouter>,
+    )
+    expect(fallbackRenders).toBe(0)
+    expect(headings()).toEqual(['Feed', 'First article', 'Second article'])
+  })
 })

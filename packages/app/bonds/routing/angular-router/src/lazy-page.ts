@@ -106,7 +106,7 @@ export interface LazyPageOptions {
 export function lazyPage<Page extends LazyLoadableComponent>(
   load: () => Promise<{ default: Page }>,
   options: LazyPageOptions = {},
-): Type<{ props: LazyPageProps<Page> }> {
+): Type<{ props: LazyPageProps<Page> }> & { preload(): Promise<void> } {
   // The page once its code has arrived. A page that mounts after its code loaded renders
   // the component on its first change detection instead of showing the fallback for a
   // frame on every visit after the first.
@@ -147,5 +147,9 @@ export function lazyPage<Page extends LazyLoadableComponent>(
       }
     },
   )
-  return LazyPage
+  return Object.assign(LazyPage, {
+    preload: async (): Promise<void> => {
+      await loadOnce()
+    },
+  })
 }

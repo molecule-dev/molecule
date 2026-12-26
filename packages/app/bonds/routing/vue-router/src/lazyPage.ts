@@ -83,10 +83,19 @@ type ComponentProps<C> = C extends (props: infer P, ...args: never[]) => unknown
 export function lazyPage<Page extends LazyLoadableComponent>(
   load: () => Promise<{ default: Page }>,
   options: LazyPageOptions = {},
-): DefineSetupFnComponent<ComponentProps<Page>> {
+): DefineSetupFnComponent<ComponentProps<Page>> & { preload(): Promise<void> } {
+  let loadedPage: Page | undefined
+  let loading: Promise<{ default: Page }> | undefined
+  const loadOnce = (): Promise<{ default: Page }> => {
+    loading ??= load().then((module) => {
+      loadedPage = module.default
+      return module
+    })
+    return loading
+  }
   const Loaded = defineAsyncComponent<Component>({
     // React's contract: `load` resolves to a module and the page is its `default`.
-    loader: () => load().then((module) => module.default),
+    loader: () => loadOnce().then((module) => module.default),
     suspensible: false,
     delay: 0,
     ...(options.fallback ? { loadingComponent: options.fallback } : {}),
@@ -102,11 +111,15 @@ export function lazyPage<Page extends LazyLoadableComponent>(
      * @returns The loaded page, or `fallback` while its code loads.
      */
     (_props, { attrs }): (() => VNode) => {
-      return (): VNode => h(Loaded, attrs)
+      return (): VNode => h(loadedPage ?? Loaded, attrs)
     },
     { name: 'LazyPage', inheritAttrs: false },
   )
   // An options component, not a bare function: Vue Router reads a function route record
   // as a lazy import loader (VUE_ROUTER_R0030).
-  return LazyPage
+  return Object.assign(LazyPage, {
+    preload: async (): Promise<void> => {
+      await loadOnce()
+    },
+  })
 }

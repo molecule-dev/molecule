@@ -244,6 +244,23 @@ describe('lazyPage', () => {
     expect(fallbackRenders).toBe(before)
   })
 
+  it('preload() resolves the module up front so initial render commits without a fallback flash', async () => {
+    const feed = pendingModule(Feed)
+    const article = pendingModule(Article)
+    const FeedPage = lazyPage(feed.load, { fallback: Fallback })
+    const ArticlePage = lazyPage(article.load, { fallback: Fallback })
+
+    const preloading = FeedPage.preload()
+    await feed.arrive({ settle: async () => Promise.resolve() } as Parameters<
+      typeof feed.arrive
+    >[0])
+    await preloading
+
+    await boot({ routes: routes(FeedPage, ArticlePage), initialPath: '/' })
+    expect(fallbackRenders).toBe(0)
+    expect(headings()).toEqual(['Feed', 'First article', 'Second article'])
+  })
+
   it('counterexample: React.lazy under one shared boundary keeps the previous page in the DOM', async () => {
     // The title keeps React's words. Angular's `React.lazy` is a route's `loadComponent`,
     // which the router awaits after guards and resolvers and before activating. Back has

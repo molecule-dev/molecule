@@ -24,6 +24,12 @@ export interface CachedSummary {
   withinCap?: boolean
   /** The model id that produced this summary, when supplied in the request. */
   model?: string
+  /**
+   * Model-agnostic content key (`summaryContentKey(input)`) so offline/keyless
+   * builds can reuse a validated cached summary without knowing which model
+   * originally generated it.
+   */
+  contentKey?: string
 }
 
 /** The cache: a key → summary map persisted to a JSON file. */
@@ -39,8 +45,40 @@ export interface SummaryCache {
 }
 
 /**
+ * Normalizes an optional model id so empty/whitespace strings behave identically
+ * to an omitted model.
+ *
+ * @param model - Optional model id.
+ * @returns Trimmed non-empty model id, or `undefined`.
+ */
+function normalizeModel(model: string | undefined): string | undefined {
+  const trimmed = model?.trim()
+  return trimmed ? trimmed : undefined
+}
+
+/**
+ * The model-agnostic content key for a request: a SHA-256 of the normalized
+ * text and every shape/cap option except `model`. Used for offline/keyless
+ * cache lookup when no provider/model is configured.
+ *
+ * @param input - The summarize request.
+ * @returns A 64-char hex key.
+ */
+export function summaryContentKey(input: SummarizeInput): string {
+  const basis = JSON.stringify([
+    input.text.replace(/\s+/g, ' ').trim(),
+    input.maxWords ?? null,
+    input.sentences ?? null,
+    input.maxLength ?? null,
+    input.format ?? null,
+    input.focus ?? null,
+  ])
+  return createHash('sha256').update(basis).digest('hex')
+}
+
+/**
  * The cache key for a request: a SHA-256 of the text (whitespace-normalized)
- * and every option that changes the answer.
+ * and every option that changes the answer, including `model` when supplied.
  *
  * @param input - The summarize request.
  * @returns A 64-char hex key.
@@ -53,7 +91,7 @@ export function summaryKey(input: SummarizeInput): string {
     input.maxLength ?? null,
     input.format ?? null,
     input.focus ?? null,
-    input.model ?? null,
+    normalizeModel(input.model) ?? null,
   ])
   return createHash('sha256').update(basis).digest('hex')
 }
@@ -127,9 +165,15 @@ export async function summarizeCached(
     strictCap?: boolean
   },
 ): Promise<SummarizeResult & { cached: boolean; key: string; model?: string }> {
-  const key = summaryKey(input)
+  const model = normalizeModel(input.model)
+  const normalizedInput = model === input.model ? input : { ...input, model }
+  const key = summaryKey(normalizedInput)
+  const contentKey = summaryContentKey(normalizedInput)
+  const isUsable = (entry: CachedSummary | undefined): entry is CachedSummary =>
+    Boolean(entry && entry.summary && (!options.strictCap || entry.withinCap !== false))
+
   const hit = options.cache.get(key)
-  if (hit && (!options.strictCap || hit.withinCap !== false)) {
+  if (isUsable(hit)) {
     return {
       summary: hit.summary,
       withinCap: hit.withinCap,
@@ -139,15 +183,57 @@ export async function summarizeCached(
     }
   }
   if (options.offline) {
+    // When running offline without a configured model (e.g. no API key in CI),
+    // look up a unique validated cached entry for the same content/options.
+    // Supports both entries with stored `contentKey` and legacy v1 entries
+    // whose key was computed with `entry.model`.
+    if (!model) {
+      const matches: Array<[string, CachedSummary]> = []
+      for (const [entryKey, entry] of Object.entries(options.cache.entries())) {
+        if (!isUsable(entry)) continue
+        const matchesContent =
+          entry.contentKey === contentKey ||
+          (entry.model !== undefined &&
+            summaryKey({ ...normalizedInput, model: entry.model }) === entryKey)
+        if (matchesContent) {
+          matches.push([entryKey, entry])
+        }
+      }
+      if (matches.length === 1) {
+        const [matchedKey, matched] = matches[0]!
+        return {
+          summary: matched.summary,
+          withinCap: matched.withinCap,
+          ...(matched.model ? { model: matched.model } : {}),
+          cached: true,
+          key: matchedKey,
+        }
+      }
+      // If multiple entries exist with identical summary text, reuse safely;
+      // reject genuinely conflicting multi-model entries as ambiguous.
+      if (matches.length > 1) {
+        const distinctSummaries = new Set(matches.map(([, m]) => m.summary))
+        if (distinctSummaries.size === 1) {
+          const [matchedKey, matched] = matches[0]!
+          return {
+            summary: matched.summary,
+            withinCap: matched.withinCap,
+            ...(matched.model ? { model: matched.model } : {}),
+            cached: true,
+            key: matchedKey,
+          }
+        }
+      }
+    }
     return { summary: '', withinCap: false, cached: false, key }
   }
-  const result = await (options.summarizer ?? requireProvider()).summarize(input)
-  const model = input.model
+  const result = await (options.summarizer ?? requireProvider()).summarize(normalizedInput)
   if (result.withinCap !== false && result.summary) {
     options.cache.set(key, {
       summary: result.summary,
       withinCap: result.withinCap,
       ...(model ? { model } : {}),
+      contentKey,
     })
   } else if (options.strictCap) {
     return {

@@ -36,6 +36,8 @@ const TOOL_CALL = /^([A-Z][A-Za-z]*)\((.*)\)\s*$/
 const RESULT = /^\s*⎿\s*(.*)$/
 const NUMBERED = /^\s{2,}(\d+) ?(.*)$/
 const MORE = /…\s*\+?\d+ lines?|ctrl\+o to expand/
+const COLLAPSED_ACTIVITY =
+  /^\s*(?:Made \d+|Read \d+|Wrote \d+|Updated \d+|Edited \d+|Deleted \d+|Created \d+|Searched \d+|Ran \d+|Listed \d+|Fetched \d+|Checked \d+|Bash\(|Read\(|Write\(|Edit\(|Update\(|Grep\(|Glob\(|⎿|✻)/
 
 /**
  * Whether a text looks like a Claude Code `/export`.
@@ -161,17 +163,24 @@ export function readExportText(text: string): AgentSession {
     if (!block) return
     if (block.kind === 'user') {
       const body: string[] = []
+      let sawBlank = false
       for (const l of block.body) {
-        // A user message is one contiguous run; the first blank line ends it (what follows, indented, is
-        // the harness's collapsed activity: "Made 1 edit", "Read 3 files").
-        if (!l.trim()) break
+        if (!l.trim()) {
+          sawBlank = true
+          body.push('')
+          continue
+        }
+        // After a blank line, collapsed harness activity ("Made 1 edit", "Read 3 files",
+        // "ctrl+o to expand", tool calls, status lines) ends the user's prompt.
+        // Ordinary prose paragraphs after a blank line stay part of the prompt.
+        if (sawBlank && (COLLAPSED_ACTIVITY.test(l) || MORE.test(l))) break
+        sawBlank = false
         body.push(l.replace(/^ {2}/, ''))
       }
+      while (body.length && !body[body.length - 1]!.trim()) body.pop()
       turns.push({
         role: 'user',
-        text: unwrap([block.first, ...body])
-          .replace(/\n\n/g, ' ')
-          .trim(),
+        text: unwrap([block.first, ...body]).trim(),
         files: [],
       })
       assistant = null

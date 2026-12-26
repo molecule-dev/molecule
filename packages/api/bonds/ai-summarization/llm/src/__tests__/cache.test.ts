@@ -68,11 +68,73 @@ describe('summary cache', () => {
     )
     expect(hit).toMatchObject({ summary: 'Cached summary.', model: 'deepseek-chat', cached: true })
 
+    // Offline builds without a configured API key or model (undefined or '') still reuse
+    // the cached summary and preserve the stored model attribution.
+    const offlineNoModel = await summarizeCached(
+      { text: 'some prose', maxWords: 25 },
+      { cache: reopened, offline: true },
+    )
+    expect(offlineNoModel).toMatchObject({
+      summary: 'Cached summary.',
+      model: 'deepseek-chat',
+      cached: true,
+    })
+
+    const offlineEmptyModel = await summarizeCached(
+      { text: 'some prose', maxWords: 25, model: '' },
+      { cache: reopened, offline: true },
+    )
+    expect(offlineEmptyModel).toMatchObject({
+      summary: 'Cached summary.',
+      model: 'deepseek-chat',
+      cached: true,
+    })
+
     const miss = await summarizeCached(
       { text: 'unseen prose', maxWords: 25, model: 'deepseek-chat' },
       { cache: reopened, offline: true },
     )
     expect(miss).toMatchObject({ summary: '', withinCap: false, cached: false })
+  })
+
+  it('rejects ambiguous multi-model cache entries when offline without a model', async () => {
+    const f = file()
+    const cache = createFileSummaryCache(f)
+    await summarizeCached(
+      { text: 'shared prose', maxWords: 25, model: 'model-a' },
+      {
+        cache,
+        summarizer: {
+          name: 'a',
+          summarize: async () => ({ summary: 'Summary A.', withinCap: true }),
+        },
+      },
+    )
+    await summarizeCached(
+      { text: 'shared prose', maxWords: 25, model: 'model-b' },
+      {
+        cache,
+        summarizer: {
+          name: 'b',
+          summarize: async () => ({ summary: 'Summary B.', withinCap: true }),
+        },
+      },
+    )
+    cache.save()
+
+    const reopened = createFileSummaryCache(f)
+    const ambiguous = await summarizeCached(
+      { text: 'shared prose', maxWords: 25 },
+      { cache: reopened, offline: true },
+    )
+    expect(ambiguous).toMatchObject({ summary: '', withinCap: false, cached: false })
+
+    // Naming a model explicitly still hits that model's exact cached entry.
+    const exact = await summarizeCached(
+      { text: 'shared prose', maxWords: 25, model: 'model-b' },
+      { cache: reopened, offline: true },
+    )
+    expect(exact).toMatchObject({ summary: 'Summary B.', model: 'model-b', cached: true })
   })
 
   it('clears over-cap summaries to empty string when strictCap is enabled', async () => {

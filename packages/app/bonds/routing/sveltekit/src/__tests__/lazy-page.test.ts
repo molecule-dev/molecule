@@ -143,6 +143,17 @@ describe('lazyPage', () => {
     expect(fallbackRenders()).toBe(before)
   })
 
+  it('preload() resolves the module up front so initial render commits without a fallback flash', async () => {
+    resetLazyPages()
+    arrivePage('feed')
+    container = document.createElement('div')
+    document.body.append(container)
+    kit = await startKit(documentUrl('/probe-lazy/feed'), container)
+    await idle()
+    expect(fallbackRenders()).toBe(0)
+    expect(headings()).toEqual(['Feed', 'First article', 'Second article'])
+  })
+
   it('counterexample: React.lazy under one shared boundary keeps the previous page in the DOM', async () => {
     await open('/probe-lazy/slow-feed', true)
     expect(headings()).toEqual(['Feed', 'First article', 'Second article'])

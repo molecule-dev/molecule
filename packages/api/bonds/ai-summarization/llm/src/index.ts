@@ -29,29 +29,40 @@
  * @example
  * ```typescript
  * // A one-sentence TL;DR with a HARD word cap, cached across builds — e.g. a
- * // build step that summarizes each long section of each page.
- * import { provider as anthropic } from '@molecule/api-ai-anthropic'
- * import { setProvider as setAI } from '@molecule/api-ai'
- * import { setProvider as setSummarizer } from '@molecule/api-ai-summarization'
+ * // build step that summarizes each long section of each page using a locally
+ * // constructed (injectable, non-global) provider so builds and tests never
+ * // depend on process-wide singletons.
+ * import { createProvider as createOpenai } from '@molecule/api-ai-openai'
  * import {
  *   countWords,
  *   createFileSummaryCache,
- *   provider as summarization,
+ *   createProvider as createSummarizer,
  *   summarizeCached,
  * } from '@molecule/api-ai-summarization-llm'
  *
- * setAI(anthropic)
- * setSummarizer(summarization)
+ * // Works with cloud keys or a keyless local OpenAI-compatible server (e.g. Ollama):
+ * //   baseUrl: process.env.OLLAMA_BASE_URL ?? 'http://localhost:11434/v1', apiKey: ''
+ * const apiKey = process.env.OPENAI_API_KEY?.trim()
+ * const baseUrl = process.env.OPENAI_BASE_URL?.trim()
+ * const model = process.env.SUMMARY_MODEL?.trim() || (apiKey ? 'gpt-4o-mini' : undefined)
+ * const online = Boolean(apiKey || baseUrl)
+ * const summarizer = online
+ *   ? createSummarizer({
+ *       aiProvider: createOpenai({ apiKey: apiKey ?? '', ...(baseUrl ? { baseUrl } : {}), defaultModel: model }),
+ *       model,
+ *     })
+ *   : undefined
  *
  * const cache = createFileSummaryCache('.cache/summaries.json')
  * const rows: Record<string, { available: boolean; summary?: string; model?: string }> = {}
  * for (const section of sections) {
  *   if (countWords(section.prose) < 80) continue // too short to be worth a summary
  *   const r = await summarizeCached(
- *     { text: section.prose, format: 'tldr', maxWords: 25 },
- *     { cache, strictCap: true },
+ *     { text: section.prose, format: 'tldr', maxWords: 25, ...(model ? { model } : {}) },
+ *     { cache, summarizer, offline: !online, strictCap: true },
  *   )
- *   rows[r.key] =
+ *   // Key published rows by section.id (not only r.key) if two sections can share text.
+ *   rows[section.id] =
  *     r.withinCap !== false && r.summary
  *       ? { available: true, summary: r.summary, ...(r.model ? { model: r.model } : {}) }
  *       : { available: false }

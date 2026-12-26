@@ -214,6 +214,27 @@ describe('lazyPage', () => {
     expect(fallbackRenders).toBe(before)
   })
 
+  it('preload() resolves the module up front so initial render commits without a fallback flash', async () => {
+    const feed = pendingModule(Feed)
+    const article = pendingModule(Article)
+    const FeedPage = lazyPage(feed.load, {
+      get fallback() {
+        return <Fallback />
+      },
+    })
+    const ArticlePage = lazyPage(article.load)
+
+    const preloading = FeedPage.preload()
+    await feed.arrive()
+    await preloading
+
+    const history = createSolidMemoryHistory(['/'])
+    mount(history, FeedPage, ArticlePage)
+    await settle()
+    expect(fallbackRenders).toBe(0)
+    expect(headings()).toEqual(['Feed', 'First article', 'Second article'])
+  })
+
   it('counterexample: React.lazy under one shared boundary keeps the previous page in the DOM', async () => {
     // The title keeps React's words. The body uses Solid's `lazy` under the shared
     // `<Suspense>` and Backs onto a route this document has not loaded: because the

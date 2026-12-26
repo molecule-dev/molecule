@@ -24,6 +24,7 @@ import {
   type RendererThis,
   type Token,
   type Tokens,
+  type TokensList,
 } from 'marked'
 import markedFootnote from 'marked-footnote'
 
@@ -361,14 +362,57 @@ function resolve(config: MarkedConfig, options: MarkdownOptions | undefined): Re
 }
 
 /**
- * Renders one markdown document with a fresh `Marked` instance, so per-call
- * options and the per-document table of contents never leak between calls.
- *
- * @param markdown - The markdown source.
- * @param opts - Resolved options.
- * @returns The HTML and the table of contents.
+ * Kind of a top-level Markdown block returned by {@link parseMarkdownBlocks}.
  */
-function renderDocument(markdown: string, opts: ResolvedOptions): RenderedMarkdown {
+export type MarkdownBlockKind =
+  | 'heading'
+  | 'paragraph'
+  | 'code'
+  | 'blockquote'
+  | 'list'
+  | 'table'
+  | 'hr'
+  | 'html'
+  | 'footnotes'
+  | 'other'
+
+/**
+ * One top-level block from a single Markdown parse, with both its sanitized
+ * HTML and its plain readable text so articles, feeds, provenance spans, and
+ * section summaries all derive from the exact same AST parse.
+ */
+export interface MarkdownBlock {
+  /** Stable block identifier (the heading's slug id, or `block-<index>`). */
+  id: string
+  /** Top-level block kind. */
+  kind: MarkdownBlockKind
+  /** Heading level (1–6), present when `kind === 'heading'`. */
+  depth?: number
+  /** Trimmed raw Markdown source of this block. */
+  markdown: string
+  /** Rendered (and sanitized when `sanitize !== false`) HTML of this block. */
+  html: string
+  /** Plain readable text extracted from the rendered HTML (decoded entities). */
+  text: string
+}
+
+/**
+ * Result of {@link parseMarkdownBlocks}: canonical top-level blocks plus the
+ * concatenated document HTML and table of contents from the same parse.
+ */
+export interface ParsedMarkdownBlocks extends RenderedMarkdown {
+  /** Top-level document blocks in document order (reference definitions excluded). */
+  blocks: MarkdownBlock[]
+}
+
+/**
+ * Creates a fresh `Marked` instance with all Molecule sanitization, heading-id,
+ * element-attribute, and GFM footnote extensions wired.
+ *
+ * @param opts - Resolved options.
+ * @returns The `Marked` instance and its per-document `toc` accumulator.
+ */
+function createMarkedInstance(opts: ResolvedOptions): { marked: Marked; toc: TocEntry[] } {
   const toc: TocEntry[] = []
   // One slugger per document: core's rule, or the configured `slugify` as the base, with the
   // same unique suffixes either way.
@@ -561,8 +605,124 @@ function renderDocument(markdown: string, opts: ResolvedOptions): RenderedMarkdo
   marked.use(markedFootnote())
   marked.use(footnoteRenderers)
 
+  return { marked, toc }
+}
+
+/**
+ * Renders one markdown document with a fresh `Marked` instance, so per-call
+ * options and the per-document table of contents never leak between calls.
+ *
+ * @param markdown - The markdown source.
+ * @param opts - Resolved options.
+ * @returns The HTML and the table of contents.
+ */
+function renderDocument(markdown: string, opts: ResolvedOptions): RenderedMarkdown {
+  const { marked, toc } = createMarkedInstance(opts)
   const html = marked.parse(markdown) as string
   return { html, toc }
+}
+
+const KNOWN_BLOCK_KINDS = new Set<MarkdownBlockKind>([
+  'heading',
+  'paragraph',
+  'code',
+  'blockquote',
+  'list',
+  'table',
+  'hr',
+  'html',
+  'footnotes',
+])
+
+/**
+ * Converts rendered block HTML to readable plain text, preserving image alt
+ * text and decoding HTML entities.
+ *
+ * @param html - Rendered HTML fragment.
+ * @returns Plain readable text.
+ */
+function plainTextFromHtml(html: string): string {
+  const withAlt = html.replace(IMAGE_TAG, '$1')
+  const stripped = withAlt.replace(/<[^>]*>/g, ' ')
+  return decodeEntities(stripped).replace(/\s+/g, ' ').trim()
+}
+
+/**
+ * Parses a Markdown document ONCE into canonical top-level blocks with
+ * sanitized HTML, plain text, heading ids, and full document `html` + `toc`.
+ *
+ * Reference link definitions (`[id]: url`) and footnote definitions stay
+ * resolved across every block because `tokens.links` is preserved during
+ * per-block rendering. Use this instead of blank-line string splitting so
+ * articles, feeds, provenance attribution, and section summaries always agree
+ * on block boundaries (including irregular fences, indented code, nested lists,
+ * reference links, and footnotes).
+ *
+ * @param markdown - The markdown source string.
+ * @param options - Optional rendering configuration (defaults to `sanitize: true`, `gfm: true`).
+ * @param config - Optional provider configuration (`headingIds`, `slugify`, defaults).
+ * @returns Canonical top-level blocks, full concatenated `html`, and `toc`.
+ */
+export function parseMarkdownBlocks(
+  markdown: string,
+  options?: MarkdownOptions,
+  config: MarkedConfig = {},
+): ParsedMarkdownBlocks {
+  checkElementAttributes(options?.elementAttributes)
+  if (options?.components !== undefined) {
+    throw new I18nError(
+      'markdown.components.unsupported',
+      {},
+      'The marked provider cannot use components, because it returns an HTML string. Use elementAttributes to add attributes.',
+    )
+  }
+  const opts = resolve(config, options)
+  const { marked, toc } = createMarkedInstance(opts)
+  const tokens = marked.lexer(String(markdown ?? ''))
+  if (marked.defaults.walkTokens) {
+    marked.walkTokens(tokens, marked.defaults.walkTokens)
+  }
+  // `marked-footnote` attaches the `footnotes` block token at index 0 during
+  // lexing and relies on `marked.parse`'s renderer/walk pass to emit it at the
+  // end of the document; preserve document order (content first, footnotes last)
+  // so concatenated block HTML matches `provider.render()` byte-for-byte.
+  const orderedTokens = [
+    ...tokens.filter((token) => token.type !== 'footnotes'),
+    ...tokens.filter((token) => token.type === 'footnotes'),
+  ]
+  const blocks: MarkdownBlock[] = []
+
+  for (const token of orderedTokens) {
+    if (token.type === 'space' || token.type === 'def') continue
+    const single: TokensList = Object.assign([token], { links: tokens.links })
+    const tocBefore = toc.length
+    const html = marked.parser(single)
+    if (!html.trim()) continue
+    const kind: MarkdownBlockKind = KNOWN_BLOCK_KINDS.has(token.type as MarkdownBlockKind)
+      ? (token.type as MarkdownBlockKind)
+      : 'other'
+    const depth =
+      token.type === 'heading' && typeof (token as Tokens.Heading).depth === 'number'
+        ? (token as Tokens.Heading).depth
+        : undefined
+    const headingId =
+      kind === 'heading' && toc.length > tocBefore ? toc[toc.length - 1]?.id : undefined
+    const id = headingId ?? `block-${blocks.length}`
+    blocks.push({
+      id,
+      kind,
+      ...(depth !== undefined ? { depth } : {}),
+      markdown: String(token.raw ?? '').trim(),
+      html,
+      text: plainTextFromHtml(html),
+    })
+  }
+
+  return {
+    blocks,
+    html: blocks.map((b) => b.html).join(''),
+    toc,
+  }
 }
 
 /**

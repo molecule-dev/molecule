@@ -82,6 +82,28 @@ describe('the /export text', () => {
     )
     expect(provider.read({ text }).turns[2].text).toMatch(/^Now use the Write tool/)
   })
+
+  it('preserves multi-paragraph user prompts across blank lines while still dropping collapsed activity', () => {
+    const text = [
+      ' ▐▛███▛█   Claude Code v2.1.281',
+      '▝▜██████▀  Haiku 4.5 · Claude Max',
+      '',
+      '❯ First paragraph of the prompt, wrapped',
+      '  across two lines.',
+      '',
+      '  Second paragraph with extra instructions',
+      '  that must not be truncated.',
+      '',
+      '  Made 1 edit (ctrl+o to expand)',
+      '',
+      '● Done.',
+    ].join('\n')
+    const parsed = provider.read({ text })
+    expect(parsed.turns[0]).toMatchObject({
+      role: 'user',
+      text: 'First paragraph of the prompt, wrapped across two lines.\n\nSecond paragraph with extra instructions that must not be truncated.',
+    })
+  })
 })
 
 describe('the session log', () => {

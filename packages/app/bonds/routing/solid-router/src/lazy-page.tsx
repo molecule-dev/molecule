@@ -32,9 +32,11 @@ type LazyPageProps<Page> = Page extends (props: infer Props) => JSX.Element
  *
  * @template Page - The page component.
  */
-type LazyPageComponent<Page extends LazyLoadableComponent> = (
+type LazyPageComponent<Page extends LazyLoadableComponent> = ((
   props: LazyPageProps<Page>,
-) => JSX.Element
+) => JSX.Element) & {
+  preload(): Promise<void>
+}
 
 /** Options for {@link lazyPage}. */
 export interface LazyPageOptions {
@@ -112,6 +114,9 @@ export function lazyPage<Page extends LazyLoadableComponent>(
         {loadedPage === undefined ? <LazyLoaded {...props} /> : createComponent(loadedPage, props)}
       </Suspense>
     )
+  }
+  LazyPage.preload = async (): Promise<void> => {
+    await loadOnce()
   }
   return LazyPage
 }

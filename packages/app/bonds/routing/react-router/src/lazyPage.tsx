@@ -62,11 +62,47 @@ export interface LazyPageOptions {
  * )
  * ```
  */
+/** Component returned by {@link lazyPage}, with a `.preload()` hook for hydration. */
+type LazyPageComponent<Page extends LazyLoadableComponent> = ComponentType<
+  NonNullable<ComponentProps<Page>>
+> & {
+  /**
+   * Loads the page module ahead of time. Once resolved, rendering the component
+   * mounts the resolved page synchronously without hitting the Suspense fallback,
+   * preventing a blank flash when hydrating prerendered HTML.
+   */
+  preload(): Promise<void>
+}
+
+/**
+ * Load a route's page on demand, inside a Suspense boundary that belongs to the page.
+ *
+ * Use it instead of `React.lazy` for every page a `<Route>` renders. Navigating to a
+ * page whose code has not loaded yet then replaces the previous page at once: the
+ * previous page unmounts and the new page's own boundary shows `fallback` until its
+ * code arrives. Call `Page.preload()` before `hydrateRoot()` on a prerendered page so
+ * hydration mounts the resolved page synchronously without a Suspense fallback flash.
+ *
+ * @param load - Loads the page module, as for `React.lazy`.
+ * @param options - Optional `fallback` shown in the page's area while its code loads.
+ * @returns A route component carrying `.preload()` to resolve the chunk ahead of render.
+ */
 export function lazyPage<Page extends LazyLoadableComponent>(
   load: () => Promise<{ default: Page }>,
   options: LazyPageOptions = {},
-): ComponentType<NonNullable<ComponentProps<Page>>> {
-  const Loaded = lazy(load)
+): LazyPageComponent<Page> {
+  let resolved: Page | null = null
+  let pending: Promise<{ default: Page }> | null = null
+  const loadOnce = (): Promise<{ default: Page }> => {
+    if (!pending) {
+      pending = load().then((mod) => {
+        resolved = mod.default
+        return mod
+      })
+    }
+    return pending
+  }
+  const Loaded = lazy(loadOnce)
   const fallback = options.fallback ?? null
   /**
    * The page inside its own Suspense boundary.
@@ -75,11 +111,18 @@ export function lazyPage<Page extends LazyLoadableComponent>(
    * @returns The page, or `fallback` while its code loads.
    */
   function LazyPage(props: NonNullable<ComponentProps<Page>>): JSX.Element {
+    if (resolved) {
+      const Resolved = resolved
+      return <Resolved {...props} />
+    }
     return (
       <Suspense fallback={fallback}>
         <Loaded {...props} />
       </Suspense>
     )
+  }
+  LazyPage.preload = async (): Promise<void> => {
+    await loadOnce()
   }
   return LazyPage
 }
