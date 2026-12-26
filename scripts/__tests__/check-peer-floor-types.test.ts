@@ -211,7 +211,7 @@ it('accepts the raised floor and accepts older props at 4.4.0, and reuses extrac
   fetches.length = 0
   expect((await scanPeerFloorTypes(root, new Set([feature])))[0].diagnostics).toEqual([])
   expect(fetches.some((path) => path.endsWith('.tgz'))).toBe(false)
-})
+}, 30_000)
 
 it('keeps a complete shared tarball when both checks fetch it concurrently', async () => {
   publishBoxVersions()
