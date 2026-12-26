@@ -125,7 +125,7 @@ export function readConversation(text: string): AgentSession {
       current = null
       turns.push({ role: 'user', text: content, timestamp: m.timestamp, files: [] })
     } else if (m.role === 'assistant') {
-      if (!current) {
+      if (!current || (m.model && current.model && current.model !== m.model)) {
         current = { role: 'assistant', text: '', timestamp: m.timestamp, model: m.model, files: [] }
         turns.push(current)
       }

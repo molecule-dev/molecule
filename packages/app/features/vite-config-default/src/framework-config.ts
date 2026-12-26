@@ -1339,6 +1339,11 @@ export function createFrameworkViteConfig(
     },
     build: {
       outDir: 'dist',
+      // A full-stack SPA shell (UI framework, router, i18n, and Molecule UI/query primitives)
+      // lands around 600-700 kB uncompressed (~180 kB gzipped) before route-level splitting.
+      // Raise Vite's 500 kB warning default so fresh scaffolds build cleanly without spurious
+      // chunk-size warnings.
+      chunkSizeWarningLimit: 1000,
       // Never ship public production sourcemaps by default (avoids exposing raw client source
       // via dist/*.map); set VITE_SOURCEMAP=true to opt in during debugging.
       sourcemap: process.env.VITE_SOURCEMAP === 'true',

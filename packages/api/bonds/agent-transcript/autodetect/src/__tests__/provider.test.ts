@@ -23,6 +23,7 @@ describe('the bundled reader', () => {
       ['codex', 'export-v0.156.1.md', 'codex'],
       ['codex', 'rollout-v0.156.1.jsonl', 'codex'],
       ['molecule-ide', 'conversation.json', 'molecule-ide'],
+      ['molecule-ide', 'export.md', 'molecule-ide'],
       ['gemini-cli', 'session-2026-09-29T10-00-a1b2c3d4.jsonl', 'gemini-cli'],
       ['cline', 'cline-ui_messages.json', 'cline'],
       ['opencode', 'opencode-export.json', 'opencode'],
