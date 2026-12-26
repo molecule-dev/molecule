@@ -193,11 +193,29 @@ export function createCSSVariablesThemeProvider(config: CSSVariablesThemeConfig)
     }
   }
 
-  // Nothing persisted: follow the OS preference when asked to (browser only).
-  if (!restored && systemDefault && typeof matchMedia === 'function') {
-    const mode = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-    const found = themes.find((t) => t.mode === mode)
-    if (found) currentTheme = found
+  // Nothing persisted: follow the OS preference when asked to (browser only),
+  // and keep following live OS preference changes until the user pins a choice.
+  let userPinned = restored
+  if (systemDefault && typeof matchMedia === 'function') {
+    const media = matchMedia('(prefers-color-scheme: dark)')
+    if (!userPinned) {
+      const mode = media.matches ? 'dark' : 'light'
+      const found = themes.find((t) => t.mode === mode)
+      if (found) currentTheme = found
+    }
+    if (typeof media.addEventListener === 'function') {
+      media.addEventListener('change', (event) => {
+        if (userPinned) return
+        const mode = event.matches ? 'dark' : 'light'
+        const found = themes.find((t) => t.mode === mode)
+        if (!found || found === currentTheme) return
+        currentTheme = found
+        if (applyToDocument) {
+          applyThemeToDocument(themes, currentTheme, prefix)
+        }
+        listeners.forEach((fn) => fn(currentTheme))
+      })
+    }
   }
 
   // Apply initial theme
@@ -214,6 +232,7 @@ export function createCSSVariablesThemeProvider(config: CSSVariablesThemeConfig)
       const newTheme = typeof theme === 'string' ? themes.find((t) => t.name === theme) : theme
       if (!newTheme) return
 
+      userPinned = true
       currentTheme = newTheme
 
       if (applyToDocument) {

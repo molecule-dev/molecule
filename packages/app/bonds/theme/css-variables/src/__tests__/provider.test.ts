@@ -583,4 +583,40 @@ describe('systemDefault + getServerTheme', () => {
     expect(provider.getTheme().name).toBe('light')
     expect(provider.getServerTheme?.().name).toBe('light')
   })
+
+  it('follows live OS color-scheme changes until the user pins an explicit choice', () => {
+    vi.stubGlobal('document', makeDocumentStub())
+    let onChange: ((event: { matches: boolean }) => void) | undefined
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({
+        matches: false,
+        addEventListener: vi.fn((event: string, cb: (e: { matches: boolean }) => void) => {
+          if (event === 'change') onChange = cb
+        }),
+      })),
+    )
+    const setItem = vi.fn()
+    const provider = createCSSVariablesThemeProvider({
+      themes: [lightTheme, darkTheme],
+      defaultTheme: 'light',
+      systemDefault: true,
+      persistKey: 'k',
+      storage: { getItem: () => null, setItem },
+    })
+    const cb = vi.fn()
+    provider.subscribe(cb)
+    expect(provider.getTheme().name).toBe('light')
+
+    onChange?.({ matches: true })
+    expect(provider.getTheme().name).toBe('dark')
+    expect(cb).toHaveBeenCalledWith(darkTheme)
+    expect(setItem).not.toHaveBeenCalled()
+
+    // Once the user pins a choice, further OS changes do not override it.
+    provider.setTheme('light')
+    expect(setItem).toHaveBeenCalledWith('k', 'light')
+    onChange?.({ matches: true })
+    expect(provider.getTheme().name).toBe('light')
+  })
 })
