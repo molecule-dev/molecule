@@ -1,5 +1,11 @@
 # @molecule/app-theme-css-variables
 
+## 1.0.9
+
+### Patch Changes
+
+- Follow live `prefers-color-scheme` changes when `systemDefault` is enabled until the user selects a theme explicitly.
+
 ## 1.0.8
 
 ### Patch Changes

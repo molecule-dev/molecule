@@ -31,7 +31,7 @@
   "devDependencies": {
     "@molecule/app-storage": "1.1.1",
     "@molecule/app-theme": "1.0.4",
-    "@molecule/app-theme-css-variables": "1.0.8",
+    "@molecule/app-theme-css-variables": "1.0.9",
     "@molecule/app-ui-nativewind": "1.7.3",
     "@molecule/app-ui-tailwind": "1.8.4",
     "@types/node": "26.6.5",

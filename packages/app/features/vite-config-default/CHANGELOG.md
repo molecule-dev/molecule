@@ -1,5 +1,11 @@
 # @molecule/app-vite-config-default
 
+## 1.14.2
+
+### Patch Changes
+
+- Raise default Vite `build.chunkSizeWarningLimit` to 1000 kB so standard full-stack app shells build without spurious 500 kB chunk warnings.
+
 ## 1.14.1
 
 ### Patch Changes

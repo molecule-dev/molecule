@@ -1,5 +1,11 @@
 # @molecule/app-margin-notes-html
 
+## 1.2.0
+
+### Minor Changes
+
+- Add optional `groupKey` and `merge` identity controls on `MarginNote` so distinct sections with identical note HTML stay separate when needed.
+
 ## 1.1.1
 
 ### Patch Changes

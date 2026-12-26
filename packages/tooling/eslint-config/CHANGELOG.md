@@ -1,5 +1,12 @@
 # @molecule/eslint-config
 
+## 2.0.1
+
+### Patch Changes
+
+- Skip `molecule-resources/prefer-generated-client` in test files so mocked fetch route checks in unit tests are not flagged.
+- Upgrade `typescript-eslint` to `8.77.0` to resolve transitive `minimatch` security advisories in scaffolded projects.
+
 ## 2.0.0
 
 ### Major Changes
