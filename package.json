@@ -109,7 +109,7 @@
     "svelte2tsx": "0.7.63",
     "tailwindcss": "4.3.3",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.72.0",
+    "typescript-eslint": "8.77.0",
     "vitest": "4.1.12",
     "zod": "4.6.7"
   },

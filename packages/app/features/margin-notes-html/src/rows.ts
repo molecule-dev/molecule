@@ -91,7 +91,11 @@ export function mergeRepeatedNotes(
   notes: MarginNote[] = [],
 ): MarginNotesBlock[] {
   const byId = new Map(notes.map((n) => [n.id, n]))
-  const content = (n: MarginNote): string => `${n.kind}\u0000${n.label ?? ''}\u0000${n.html.trim()}`
+  const content = (n: MarginNote): string => {
+    if (n.merge === false) return `id\u0000${n.id}`
+    const group = n.groupKey !== undefined ? `\u0000group:${n.groupKey}` : ''
+    return `${n.kind}\u0000${n.label ?? ''}\u0000${n.html.trim()}${group}`
+  }
   // Content → id of the note the PREVIOUS block showed for it.
   let previous = new Map<string, string>()
   return blocks.map((block) => {

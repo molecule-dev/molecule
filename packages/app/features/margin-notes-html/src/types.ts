@@ -29,6 +29,18 @@ export interface MarginNote {
   label?: string
   /** The note's HTML. Trusted: it is inserted as is. */
   html: string
+  /**
+   * Optional identity key for consecutive-note deduplication. Notes with
+   * different `groupKey` values stay separate even when their `kind`, `label`,
+   * and `html` match (for example, distinct sections carrying the same fallback
+   * message). Omit to group by `(kind, label, html)`.
+   */
+  groupKey?: string
+  /**
+   * Set `false` to prevent merging this note with an identical note on an
+   * adjacent block. Default `true`.
+   */
+  merge?: boolean
 }
 
 /** A kind of note the reader can show or hide with a switch. */

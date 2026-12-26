@@ -48,6 +48,34 @@ describe('mergeRepeatedNotes', () => {
     const blocks = [block('a', ['p1']), block('b', ['s1'])]
     expect(mergeRepeatedNotes(blocks, notes).map((b) => b.noteIds)).toEqual([['p1'], ['s1']])
   })
+
+  it('keeps consecutive identical notes separate when merge is false or groupKey differs', () => {
+    const distinctGroup: MarginNote[] = [
+      { id: 's1', kind: 'summary', html: '<p>Unavailable</p>', groupKey: 'sec-1' },
+      { id: 's2', kind: 'summary', html: '<p>Unavailable</p>', groupKey: 'sec-2' },
+    ]
+    expect(
+      mergeRepeatedNotes([block('a', ['s1']), block('b', ['s2'])], distinctGroup).map(
+        (b) => b.noteIds,
+      ),
+    ).toEqual([['s1'], ['s2']])
+
+    const sameGroup: MarginNote[] = [
+      { id: 's1', kind: 'summary', html: '<p>Unavailable</p>', groupKey: 'sec-1' },
+      { id: 's2', kind: 'summary', html: '<p>Unavailable</p>', groupKey: 'sec-1' },
+    ]
+    expect(
+      mergeRepeatedNotes([block('a', ['s1']), block('b', ['s2'])], sameGroup).map((b) => b.noteIds),
+    ).toEqual([['s1'], ['s1']])
+
+    const noMerge: MarginNote[] = [
+      { id: 's1', kind: 'summary', html: '<p>Unavailable</p>', merge: false },
+      { id: 's2', kind: 'summary', html: '<p>Unavailable</p>', merge: false },
+    ]
+    expect(
+      mergeRepeatedNotes([block('a', ['s1']), block('b', ['s2'])], noMerge).map((b) => b.noteIds),
+    ).toEqual([['s1'], ['s2']])
+  })
 })
 
 describe('buildRows', () => {
