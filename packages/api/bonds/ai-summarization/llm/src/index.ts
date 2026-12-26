@@ -93,7 +93,9 @@
  * every option, so an unchanged text is never re-summarized; `summaryKey(input)`
  * gives the same key without calling the model. The cache is a plain JSON file
  * written atomically (`0o600`, `{ version: 1, entries: { key: { summary, withinCap?, model? } } }`);
- * call `save()` once at the end. Pass `{ cache, offline: true }` when no
+ * call `save()` once at the end. Commit the cache file rather than git-ignoring
+ * it so clean clones and keyless offline builds or tests reproduce identical
+ * summaries without network calls. Pass `{ cache, offline: true }` when no
  * provider key is configured so cached entries are still reused and only
  * uncached sections return `{ summary: '', withinCap: false }`. Always check
  * `result.withinCap !== false && result.summary` before publishing a summary as

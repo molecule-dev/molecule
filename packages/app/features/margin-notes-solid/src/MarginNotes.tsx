@@ -367,7 +367,7 @@ export const MarginNotes: Component<MarginNotesProps> = (props) => {
         ...props.style,
         ...props.webStyle,
         maxWidth: hasNotes()
-          ? `calc(${props.measure ?? '38rem'} + ${props.gutterWidth ?? '18rem'} + 4rem)`
+          ? `calc(${props.measure ?? '38rem'} + ${props.gutterWidth ?? '18rem'} + 2rem)`
           : (props.measure ?? '38rem'),
       },
       ' ',
@@ -379,6 +379,7 @@ export const MarginNotes: Component<MarginNotesProps> = (props) => {
       class={cm.cn(cm.mxAuto, cm.w('full'), props.className)}
       style={containerStyle()}
       data-mol-id="margin-notes"
+      data-has-notes={hasNotes() ? 'true' : 'false'}
     >
       <Show when={hasNotes() && kinds().length > 0}>
         <div class={cm.cn(cm.hiddenBelow('md'), cm.sp('mb', 6))}>{switches('side')}</div>

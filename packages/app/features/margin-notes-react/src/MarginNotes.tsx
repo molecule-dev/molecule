@@ -176,9 +176,10 @@ export function MarginNotes(props: MarginNotesProps): JSX.Element {
       style={device ? { height: deviceHeight, flexShrink: 1, ...style } : style}
       webStyle={{
         ...webStyle,
-        maxWidth: hasNotes ? `calc(${measure} + ${gutterWidth} + 4rem)` : measure,
+        maxWidth: hasNotes ? `calc(${measure} + ${gutterWidth} + 2rem)` : measure,
       }}
       data-mol-id="margin-notes"
+      data-has-notes={hasNotes ? 'true' : 'false'}
     >
       {hasNotes && kinds.length > 0 && (
         <Box as="div" className={cm.cn(cm.hiddenBelow('md'), cm.sp('mb', 6))}>

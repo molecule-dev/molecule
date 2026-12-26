@@ -289,7 +289,7 @@
       {
         ...style,
         ...webStyle,
-        maxWidth: hasNotes ? `calc(${measure} + ${gutterWidth} + 4rem)` : measure,
+        maxWidth: hasNotes ? `calc(${measure} + ${gutterWidth} + 2rem)` : measure,
       },
       ' ',
     ),
@@ -357,6 +357,7 @@
   class={cm.cn(cm.mxAuto, cm.w('full'), className)}
   style={containerStyle}
   data-mol-id="margin-notes"
+  data-has-notes={hasNotes ? 'true' : 'false'}
 >
   {#if hasNotes && kinds.length > 0}
     <div class={cm.cn(cm.hiddenBelow('md'), cm.sp('mb', 6))}>{@render switches('side')}</div>

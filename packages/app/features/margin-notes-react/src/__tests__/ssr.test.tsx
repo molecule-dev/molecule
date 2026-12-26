@@ -21,6 +21,8 @@ describe('server-rendered HTML (no JavaScript)', () => {
     expect(tagOf(html, 'margin-note-gutter-s1')).not.toMatch(/\shidden=""/)
     expect(tagOf(html, 'margin-note-gutter-q1')).toMatch(/\shidden=""/)
     // the switches say the same thing as the notes
+    expect(tagOf(html, 'margin-notes')).toMatch(/data-has-notes="true"/)
+    expect(tagOf(html, 'margin-notes')).toMatch(/max-width:calc\(38rem \+ 18rem \+ 2rem\)/)
     expect(tagOf(html, 'margin-notes-switch-side-summary')).toMatch(/aria-checked="true"/)
     expect(tagOf(html, 'margin-notes-switch-side-prompt')).toMatch(/aria-checked="false"/)
   })
@@ -46,6 +48,7 @@ describe('server-rendered HTML (no JavaScript)', () => {
     expect(html).not.toMatch(/role="complementary"/)
     expect(html).not.toMatch(/margin-notes-bar/)
     expect(tagOf(html, 'margin-notes')).toMatch(/max-width:38rem/)
+    expect(tagOf(html, 'margin-notes')).toMatch(/data-has-notes="false"/)
   })
 
   it('draws the mark on marked blocks only', () => {

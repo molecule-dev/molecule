@@ -6,9 +6,9 @@
  *
  * | Harness | Files |
  * |---|---|
- * | Claude Code | `/export` text, session `.jsonl` |
- * | Codex CLI | Markdown export, rollout `.jsonl` |
- * | Molecule IDE | stored conversation JSON |
+ * | Claude Code | `/export` text (`.txt` / `.md`), session `.jsonl` |
+ * | Codex CLI | Markdown export (`.md`), rollout `.jsonl` |
+ * | Molecule IDE | Markdown export (`.md`), stored conversation JSON |
  * | Gemini CLI | session `.jsonl` / `.json`, `/chat save` checkpoint |
  * | Cline / Roo Code | a task's `ui_messages.json` |
  * | OpenCode | `opencode export` JSON |
