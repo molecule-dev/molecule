@@ -60,3 +60,39 @@ it('clamps to the same rectangle when its origin is scrolled', () => {
   )
   expect(position).toEqual({ left: 208, top: 148, placement: 'top' })
 })
+
+it('flips to the opposite side when the preferred side overlaps an avoided input box', () => {
+  const inputAbove = { x: 40, y: 60, width: 160, height: 32 }
+  const position = calculateOverlayPosition(anchor, surface, viewport, {
+    ...geometry,
+    placement: 'top',
+    collision: 'shift',
+    avoid: [inputAbove],
+  })
+  expect(position).toEqual({ left: 105, top: 128, placement: 'bottom' })
+})
+
+it('falls back to a perpendicular side when inputs sit both above and below the trigger', () => {
+  const inputAbove = { x: 40, y: 60, width: 160, height: 32 }
+  const inputBelow = { x: 40, y: 124, width: 160, height: 32 }
+  const position = calculateOverlayPosition(anchor, surface, viewport, {
+    ...geometry,
+    placement: 'top',
+    collision: 'shift',
+    avoid: [inputAbove, inputBelow],
+  })
+  expect(position).toEqual({ left: 148, top: 105, placement: 'right' })
+})
+
+it('never pushes a tooltip off-screen to avoid an obstacle', () => {
+  const inputAbove = { x: 40, y: 170, width: 160, height: 32 }
+  const nearBottomAnchor = { x: 100, y: 210, width: 40, height: 20 }
+  const position = calculateOverlayPosition(nearBottomAnchor, surface, viewport, {
+    ...geometry,
+    placement: 'top',
+    collision: 'shift',
+    avoid: [inputAbove],
+  })
+  // Bottom would overflow the 240px viewport; right fits cleanly without overlap.
+  expect(position).toEqual({ left: 148, top: 215, placement: 'right' })
+})

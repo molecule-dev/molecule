@@ -46,3 +46,37 @@ it('uses an anchor’s document scroll, client viewport and untransformed HTML w
     frame.remove()
   }
 })
+
+it('flips measureTooltipPosition away from an overlapping form input', () => {
+  const frame = document.createElement('iframe')
+  document.body.append(frame)
+  try {
+    const doc = frame.contentDocument
+    const view = frame.contentWindow
+    if (!doc || !view) throw new Error('Expected an iframe window')
+    const input = doc.createElement('input')
+    const button = doc.createElement('button')
+    const tooltip = doc.createElement('div')
+    doc.body.append(input, button, tooltip)
+    Object.defineProperties(doc.documentElement, {
+      clientWidth: { value: 400 },
+      clientHeight: { value: 400 },
+    })
+    Object.defineProperties(view, {
+      scrollX: { value: 0 },
+      scrollY: { value: 0 },
+    })
+    vi.spyOn(input, 'getBoundingClientRect').mockReturnValue(new DOMRect(40, 80, 260, 32))
+    vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(new DOMRect(120, 120, 80, 28))
+    vi.spyOn(tooltip, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 160, 28))
+
+    // Preferred 'top' would land at y=84..112 (right over the input at y=80..112), so it flips to 'bottom'.
+    expect(measureTooltipPosition(button, tooltip, 'top')).toEqual({
+      top: 156,
+      left: 80,
+      placement: 'bottom',
+    })
+  } finally {
+    frame.remove()
+  }
+})

@@ -16,6 +16,7 @@ import { createPortal } from 'react-dom'
 import {
   domElement,
   measureOverlayPosition,
+  measureTooltipPosition,
   OverlayLayer as DomOverlayLayer,
   readOverlayAnchorWidth,
 } from '@molecule/app-overlay-dom'
@@ -76,6 +77,8 @@ class Registration {
   }
 
   readonly document = (): Document | undefined => this.portalDocument
+
+  readonly kind = (): OverlayLayerOptions['kind'] => this.options.kind
 
   /** Applies each commit while keeping a still-open layer's original stack position. */
   update(
@@ -197,6 +200,7 @@ export const useHistoryPop: OverlayPlatform['useHistoryPop'] = (onPop, target) =
 
 /** Measures a Tooltip before paint and defers Dropdown coordinates to its next frame. */
 export const useAnchoredPosition: OverlayPlatform['useAnchoredPosition'] = ({
+  layer,
   open,
   anchor,
   surface,
@@ -225,14 +229,17 @@ export const useAnchoredPosition: OverlayPlatform['useAnchoredPosition'] = ({
     const panel = domElement(surface)
     const view = trigger?.ownerDocument.defaultView
     if (!open || !trigger || !panel || !surface || !view) return
+    const isTooltip = registrations.get(layer)?.kind() === 'tooltip'
     const measure = (): void => {
-      const position = measureOverlayPosition(trigger, panel, {
-        placement,
-        align,
-        offset,
-        padding,
-        collision,
-      })
+      const position = isTooltip
+        ? measureTooltipPosition(trigger, panel, placement)
+        : measureOverlayPosition(trigger, panel, {
+            placement,
+            align,
+            offset,
+            padding,
+            collision,
+          })
       setSample({ surface, position: { ...position, ready: true } })
     }
     if (timing === 'layout') {
@@ -241,7 +248,19 @@ export const useAnchoredPosition: OverlayPlatform['useAnchoredPosition'] = ({
     }
     const frame = view.requestAnimationFrame(measure)
     return () => view.cancelAnimationFrame(frame)
-  }, [open, anchor, surface, placement, align, offset, padding, collision, timing, contentKey])
+  }, [
+    layer,
+    open,
+    anchor,
+    surface,
+    placement,
+    align,
+    offset,
+    padding,
+    collision,
+    timing,
+    contentKey,
+  ])
   return open && sample && sample.surface === surface
     ? { ...sample.position, anchorWidth }
     : { top: 0, left: 0, placement, ready: false, anchorWidth }

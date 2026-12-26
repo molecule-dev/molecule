@@ -3,7 +3,7 @@
  * @module
  */
 
-import type { ElementHandle } from './elements.js'
+import type { ElementBox, ElementHandle } from './elements.js'
 import type { TooltipPlacement } from './types.js'
 
 /** A mounted element that a layer can use for focus or ownership. */
@@ -46,4 +46,6 @@ export interface OverlayAnchorGeometry {
   offset: number
   padding: number
   collision: 'none' | 'shift' | 'flip-shift'
+  /** Optional rects (in the same coordinate space) the surface should avoid overlapping. */
+  avoid?: readonly ElementBox[]
 }
