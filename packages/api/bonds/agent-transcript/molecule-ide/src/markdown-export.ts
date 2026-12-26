@@ -26,7 +26,7 @@ import type { AgentFileWrite, AgentSession, AgentTurn } from '@molecule/api-agen
 /** Messages the platform sends on its own; they are not user prompts. */
 const PLATFORM_MESSAGE = /^\s*\[(auto-continue|project-context)\]/
 
-const TITLE = /^#\s+Molecule IDE conversation\b/i
+const TITLE = /^#\s+Molecule IDE (?:conversation|transcript|chat|session)\b/i
 const MODEL_TAG =
   '(?:\\s*(?:\\(([^()\\n]+)\\)|\\[([^\\[\\]\\n]+)\\]|(?:·|—|–|\\|| - )\\s*([A-Za-z0-9][A-Za-z0-9._:/-]*)))?'
 const SECTION_HEADING = new RegExp(`^##\\s+(User|Assistant|Activity)${MODEL_TAG}\\s*:?\\s*$`, 'i')

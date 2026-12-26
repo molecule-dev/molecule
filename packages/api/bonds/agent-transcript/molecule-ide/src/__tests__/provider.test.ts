@@ -129,6 +129,11 @@ describe('markdown export', () => {
 
   it('detects Molecule IDE Markdown exports and refuses other Markdown documents', () => {
     expect(provider.detect({ text: md, fileName: 'molecule.md' })).toBe(true)
+    expect(
+      provider.detect({
+        text: '# Molecule IDE Transcript\n\n**Model:** gpt-6.2-sol\n\n## User\nHi\n\n## Assistant\nHello',
+      }),
+    ).toBe(true)
     expect(provider.detect({ text: '# Molecule IDE conversation\n\nNo turns here.' })).toBe(false)
     expect(
       provider.detect({ text: '# Codex conversation\n\n## User\nHi\n\n## Assistant\nHello' }),
