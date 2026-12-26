@@ -1,5 +1,11 @@
 # @molecule/api-ai-summarization-llm
 
+## 1.3.1
+
+### Patch Changes
+
+- Match MarginNotes container width gap (2rem) to its flex gap, expose data-has-notes on the root element, and clarify Markdown transcript export and committed summary cache usage in package documentation.
+
 ## 1.3.0
 
 ### Minor Changes

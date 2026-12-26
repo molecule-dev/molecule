@@ -252,8 +252,8 @@
     "@molecule/api-agent-transcript-autodetect": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/autodetect",
-      "version": "1.3.1",
-      "digest": "03d49ac80c02959bd0dedba6291f96df945da43fec5942925e305a93cd07eb85",
+      "version": "1.3.2",
+      "digest": "d26a490782f3960f3834e87f871a6aeb4114fd7f3c5315ea46d890a703f3111a",
       "dependencies": [
         "@molecule/api-agent-transcript",
         "@molecule/api-agent-transcript-aider",
@@ -1801,8 +1801,8 @@
     "@molecule/api-ai-summarization-llm": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-summarization/llm",
-      "version": "1.3.0",
-      "digest": "78f7c5055c6bdfccc192fef0f63d36170c72a92ff10f9786f2dece88834496e5",
+      "version": "1.3.1",
+      "digest": "4da1fc354227bb98e68c68369c636c54c89eb8f4d04ea3f7d03444a42d2753a0",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-ai-summarization",
@@ -13115,7 +13115,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/text-provenance/overlap",
       "version": "1.0.3",
-      "digest": "96fc30dc902e60f7ba1bfb897258bad565a78e69a8e1edd11ba1dae48b23874d",
+      "digest": "596d7c1402110d5eef5df9998a7deb5c0b5ed143747cc089105ea2b479e0cb27",
       "dependencies": [
         "@molecule/api-agent-transcript",
         "@molecule/api-text-provenance"

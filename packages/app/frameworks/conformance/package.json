@@ -210,7 +210,7 @@
     "@molecule/app-logger": "1.1.1",
     "@molecule/app-loyalty-tier-badge-react": "4.2.0",
     "@molecule/app-map-drawing-react": "4.2.0",
-    "@molecule/app-margin-notes-react": "5.2.0",
+    "@molecule/app-margin-notes-react": "5.2.1",
     "@molecule/app-medication-row-react": "4.2.0",
     "@molecule/app-message-bubble-react": "4.2.0",
     "@molecule/app-message-preview-react": "4.3.0",
