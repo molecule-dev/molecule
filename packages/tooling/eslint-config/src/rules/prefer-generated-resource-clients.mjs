@@ -242,7 +242,14 @@ export function generatedResourceClientConfig(registrations, configUrl, apiBase)
   return [
     {
       basePath: dirname(fileURLToPath(configUrl)),
-      ignores: ['eslint.config.*', 'eslint-rules/**', 'src/resources/**'],
+      ignores: [
+        'eslint.config.*',
+        'eslint-rules/**',
+        'src/resources/**',
+        '**/__tests__/**',
+        '**/*.test.*',
+        '**/*.spec.*',
+      ],
       plugins: { 'molecule-resources': { rules: { 'prefer-generated-client': rule } } },
       rules: {
         'molecule-resources/prefer-generated-client': ['error', { registrations, apiBase }],

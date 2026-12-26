@@ -61,7 +61,11 @@ export const resourceTables = [
     tables: ['bookmarks'],
     services: { bookmarks: ['addBookmark', 'removeBookmark'] },
   },
-  { package: '@molecule/api-resource-cart', tables: ['carts', 'cart_items'], services: {} },
+  {
+    package: '@molecule/api-resource-cart',
+    tables: ['coupons', 'carts', 'cart_items'],
+    services: {},
+  },
   {
     package: '@molecule/api-resource-comment',
     tables: ['comment_numbers', 'comments'],
@@ -144,7 +148,11 @@ export const resourceTables = [
     services: {},
   },
   { package: '@molecule/api-resource-payment', tables: ['payments'], services: {} },
-  { package: '@molecule/api-resource-payment-method', tables: ['payment_methods'], services: {} },
+  {
+    package: '@molecule/api-resource-payment-method',
+    tables: ['payment_method_customers', 'payment_methods'],
+    services: {},
+  },
   {
     package: '@molecule/api-resource-product',
     tables: ['products', 'product_variants'],

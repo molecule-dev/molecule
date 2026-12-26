@@ -90,13 +90,19 @@ describe('generated resource clients', () => {
     )
   })
 
-  it('installs the client rule once the client exists', async () => {
+  it('installs the client rule once the client exists, excluding unit tests', async () => {
     const app = await project(
       reactApp,
       { 'src/resources/task.ts': 'export {}\n' },
       { generatedResourceClients: [registration] },
     )
     expect(await app.severity('molecule-resources/prefer-generated-client', 'src/App.tsx')).toBe(2)
+    expect(
+      await app.severity(
+        'molecule-resources/prefer-generated-client',
+        'src/__tests__/app.test.tsx',
+      ),
+    ).toBeUndefined()
     expect(
       await (
         await project(reactApp)
