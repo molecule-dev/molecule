@@ -243,17 +243,23 @@ describe('published-file changeset pre-commit gate', () => {
     expect((await run(root)).status).toBe(1)
   })
 
-  it('refuses when npm cannot say whether the version is published', async () => {
-    const root = fixture()
-    npm.down = true
-    versioned(root)
-    stage(root, 'packages/a/src/index.ts', 'export const a = 2\n')
-    stage(root, 'packages/a/CHANGELOG.md', withLine('1.0.1', 'Fix a.'))
-    const result = await run(root)
-    expect(result.status).toBe(1)
-    expect(result.stderr).toContain('npm could not say whether @molecule/a@1.0.1 is published')
-    expect(result.stderr).toContain('npx changeset')
-  })
+  // Spawns git + node + npm against a 503 mock registry where npm's built-in retry backoff
+  // takes ~2.5-3s on loaded CI runners.
+  it(
+    'refuses when npm cannot say whether the version is published',
+    { timeout: 15_000 },
+    async () => {
+      const root = fixture()
+      npm.down = true
+      versioned(root)
+      stage(root, 'packages/a/src/index.ts', 'export const a = 2\n')
+      stage(root, 'packages/a/CHANGELOG.md', withLine('1.0.1', 'Fix a.'))
+      const result = await run(root)
+      expect(result.status).toBe(1)
+      expect(result.stderr).toContain('npm could not say whether @molecule/a@1.0.1 is published')
+      expect(result.stderr).toContain('npx changeset')
+    },
+  )
 
   it('asks npm nothing when a changeset covers every change', async () => {
     const root = fixture()
