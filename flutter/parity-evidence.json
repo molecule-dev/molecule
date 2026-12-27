@@ -16879,7 +16879,7 @@
         "case": "HTML margin notes merge repeated content and separate tap-only notes without losing section references"
       }
     ],
-    "sourceSha256": "821ccc579e7651af1eb9ee47e4fd8a1bd6ecf1d301d6aebad5fa9e1b0170236d",
+    "sourceSha256": "4a75b3a8fec209815eaa0a61b91b2598fa08f8b1b4b36adbb49d7a14430eea52",
     "browserEvidence": [
       {
         "path": "packages/molecule_ui/test/margin_chrome.dart",

@@ -88,10 +88,11 @@
  * @module
  * @example
  * ```typescript
+ * import { randomUUID } from 'node:crypto'
  * import { createArticle, listArticles } from '@molecule/api-resource-article'
  *
  * // Mounted by mlcl inject: POST/GET /articles, GET/PUT/DELETE /articles/:slug, /articles/tags.
- * await createArticle('author-id', {
+ * await createArticle(randomUUID(), {
  *   title: 'Release Notes',
  *   body: 'Article markdown body.',
  *   tagList: ['updates'],

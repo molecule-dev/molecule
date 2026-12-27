@@ -83,6 +83,32 @@ describe('the Markdown export', () => {
     expect(parsed.turns).toHaveLength(3)
     expect(parsed.turns[1].model).toBe('gpt-6.2-sol')
     expect(parsed.turns[2].model).toBe('gpt-6.3-astra')
+
+    // Preserve ordinary headings like `## User (account owner)` inside prose and never promote
+    // a single tagged turn's model to session metadata when another assistant turn is untagged.
+    const mixedAttribution = [
+      '# Codex conversation',
+      '',
+      '## User',
+      '',
+      'Explain roles.',
+      '',
+      '## Assistant (gpt-6.2-sol)',
+      '',
+      '## User (account owner)',
+      '',
+      'Account owners manage billing.',
+      '',
+      '## Assistant',
+      '',
+      'Untagged follow-up.',
+    ].join('\n')
+    const mixed = provider.read({ text: mixedAttribution })
+    expect(mixed.model).toBeUndefined()
+    expect(mixed.turns).toHaveLength(3)
+    expect(mixed.turns[1].text).toContain('## User (account owner)')
+    expect(mixed.turns[1].model).toBe('gpt-6.2-sol')
+    expect(mixed.turns[2].model).toBeUndefined()
   })
 })
 

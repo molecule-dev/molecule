@@ -163,15 +163,17 @@ export function attachMarginNotes(doc: Document = document): void {
     })
 
     // Phone: the section being read is the last row whose top has passed the
-    // reading line inside the unobscured viewport above the bottom bar —
+    // reading line inside the stable viewport above the bottom switch strip —
     // measured from positions each time (driven by IntersectionObserver plus
     // scroll/resize), so partial scrolling, bottom-of-page short sections, and
-    // deep jumps all land on the section the reader is looking at.
+    // deep jumps all land on the section the reader is looking at without
+    // oscillating when the active note changes the open panel's height.
+    const barStrip = bar?.querySelector<HTMLElement>('[data-mn-switches="bar"]') ?? null
     let frame = 0
     const read = (): void => {
       frame = 0
-      const barTop = bar ? bar.getBoundingClientRect().top : 0
-      const viewH = barTop > 0 ? Math.min(win.innerHeight, barTop) : win.innerHeight
+      const stripH = barStrip ? barStrip.getBoundingClientRect().height : 0
+      const viewH = Math.max(120, win.innerHeight - stripH)
       const line = viewH * READING_LINE
       let current: HTMLElement | null = rows[0] ?? null
       for (const row of rows) {

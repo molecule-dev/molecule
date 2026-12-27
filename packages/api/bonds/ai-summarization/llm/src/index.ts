@@ -16,12 +16,18 @@
  * } from '@molecule/api-ai-summarization-llm'
  *
  * const apiKey = process.env.OPENAI_API_KEY?.trim()
- * const summarizer = apiKey ? createSummarizer({ aiProvider: createOpenai({ apiKey }) }) : undefined
+ * const baseUrl = process.env.OPENAI_BASE_URL?.trim()
+ * const online = Boolean(apiKey || baseUrl)
+ * const summarizer = online
+ *   ? createSummarizer({
+ *       aiProvider: createOpenai({ apiKey: apiKey ?? '', ...(baseUrl ? { baseUrl } : {}) }),
+ *     })
+ *   : undefined
  * const cache = createFileSummaryCache('.cache/summaries.json')
  * const text = 'Long section prose to summarize.'
  * const res = await summarizeCached(
  *   { text, format: 'tldr', maxWords: 25 },
- *   { cache, summarizer, offline: !apiKey, strictCap: true },
+ *   { cache, summarizer, offline: !online, strictCap: true },
  * )
  * cache.save()
  * ```

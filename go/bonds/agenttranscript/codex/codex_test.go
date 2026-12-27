@@ -106,4 +106,28 @@ func TestCodexPatchAndMixedModelTurns(t *testing.T) {
 		got.Turns[2].Text != "follow up" || got.Turns[3].Model != "go-model-2" {
 		t.Fatal("torn records, injected text, or model transitions changed the session")
 	}
+
+	mdMixed := strings.Join([]string{
+		"# Codex conversation",
+		"",
+		"## User",
+		"",
+		"Explain roles.",
+		"",
+		"## Assistant (gpt-6.2-sol)",
+		"",
+		"## User (account owner)",
+		"",
+		"Account owners manage billing.",
+		"",
+		"## Assistant",
+		"",
+		"Untagged follow-up.",
+	}, "\n")
+	parsed, err := (Reader{}).Read(agenttranscript.Input{Text: mdMixed})
+	if err != nil || parsed.Model != "" || len(parsed.Turns) != 3 ||
+		!strings.Contains(parsed.Turns[1].Text, "## User (account owner)") ||
+		parsed.Turns[1].Model != "gpt-6.2-sol" || parsed.Turns[2].Model != "" {
+		t.Fatalf("unexpected markdown attribution parity result: %+v err=%v", parsed, err)
+	}
 }

@@ -19629,7 +19629,7 @@
     "@molecule/app-margin-notes-html": {
       "group": "features",
       "source": "packages/app/features/margin-notes-html",
-      "sourceSha256": "821ccc579e7651af1eb9ee47e4fd8a1bd6ecf1d301d6aebad5fa9e1b0170236d",
+      "sourceSha256": "4a75b3a8fec209815eaa0a61b91b2598fa08f8b1b4b36adbb49d7a14430eea52",
       "version": "1.2.1",
       "status": "verified",
       "browserEvidence": [

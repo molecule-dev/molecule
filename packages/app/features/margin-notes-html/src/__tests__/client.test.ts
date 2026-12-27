@@ -229,7 +229,7 @@ describe('the phone bar reserves its space at the end of the page', () => {
     vi.unstubAllGlobals()
   })
 
-  it('tracks the unobscured viewport above the bottom bar and reacts to IntersectionObserver', async () => {
+  it('tracks the stable viewport above the bottom switch strip without oscillating on tall notes', async () => {
     let ioCallback: (() => void) | undefined
     const observedRows: Element[] = []
     vi.stubGlobal(
@@ -244,21 +244,28 @@ describe('the phone bar reserves its space at the end of the page', () => {
         disconnect(): void {}
       },
     )
-    vi.stubGlobal('innerHeight', 844)
+    vi.stubGlobal('innerHeight', 800)
     const bar = document.querySelector('[data-mn-bar]') as HTMLElement
-    bar.getBoundingClientRect = () => new DOMRect(0, 600, 390, 244)
+    const strip = document.querySelector('[data-mn-switches="bar"]') as HTMLElement
+    strip.getBoundingClientRect = () => new DOMRect(0, 760, 390, 40)
+    // Simulate a panel whose height grows dramatically when s1 is selected (top 760 -> 560).
+    bar.getBoundingClientRect = () =>
+      panelVisible().includes('s1') ? new DOMRect(0, 560, 390, 240) : new DOMRect(0, 760, 390, 40)
     const rows = [...document.querySelectorAll<HTMLElement>('[data-mn-row]')]
     rows[0]!.getBoundingClientRect = () => new DOMRect(0, -140, 390, 380)
-    rows[1]!.getBoundingClientRect = () => new DOMRect(0, 240, 390, 400)
-    rows[2]!.getBoundingClientRect = () => new DOMRect(0, 640, 390, 200)
+    rows[1]!.getBoundingClientRect = () => new DOMRect(0, 280, 390, 400)
+    rows[2]!.getBoundingClientRect = () => new DOMRect(0, 680, 390, 200)
 
     attachMarginNotes(document)
     expect(observedRows.length).toBe(rows.length)
-    // Reading line is 600 * 0.35 = 210px (not 844 * 0.35 = 295px), so row 1 at 240px does not hijack row 0.
+    // Stable reading line is (800 - 40) * 0.35 = 266px, so row 1 at 280px stays on row 0.
     expect(panelVisible()).toEqual(['s0'])
 
-    // Scrolling row 1 past 210px switches the panel when IntersectionObserver fires.
-    rows[1]!.getBoundingClientRect = () => new DOMRect(0, 180, 390, 400)
+    // Scroll row 1 to 230px (between 196px and 266px). Repeated reads must stay on s1, never oscillate to s0.
+    rows[1]!.getBoundingClientRect = () => new DOMRect(0, 230, 390, 400)
+    ioCallback?.()
+    await new Promise((r) => setTimeout(r, 20))
+    expect(panelVisible()).toEqual(['s1'])
     ioCallback?.()
     await new Promise((r) => setTimeout(r, 20))
     expect(panelVisible()).toEqual(['s1'])
