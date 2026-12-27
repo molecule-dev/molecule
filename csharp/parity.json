@@ -11225,7 +11225,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/text-provenance/overlap",
       "version": "1.1.0",
-      "sourceSha256": "611f479f0228a6d4f15b75997f0e7b6b9b20a271c53845a1620858a65d406330",
+      "sourceSha256": "f787de73da6184d4ed51c711ef7c925d30d5b3d79db3f230c429662f692cf1b0",
       "dependencies": ["@molecule/api-agent-transcript", "@molecule/api-text-provenance"],
       "status": "verified",
       "evidence": [

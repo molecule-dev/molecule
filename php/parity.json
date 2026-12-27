@@ -13115,7 +13115,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/text-provenance/overlap",
       "version": "1.1.0",
-      "digest": "95615d8cef09213a53ffd2802f62cb9721c3a74cdfdae609e376282d8541ae55",
+      "digest": "2315288f266f6d6e97763590352b4726b0e405d95ff977c4868a6a43eb372f1d",
       "dependencies": [
         "@molecule/api-agent-transcript",
         "@molecule/api-text-provenance"
