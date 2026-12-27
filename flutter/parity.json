@@ -11433,7 +11433,7 @@
     "@molecule/app-footer-vue": {
       "group": "features",
       "source": "packages/app/features/footer-vue",
-      "sourceSha256": "1a03654f5209c62e40cfc79762ae27ee7fb479e2566373b453ace64b0a0cc38f",
+      "sourceSha256": "07beea3ef04f3e1cdf6240d57f4b77fd4d329b2bda9ce87e2b913079e0ebe9ad",
       "version": "1.5.0",
       "status": "partial",
       "implementation": [
@@ -11573,7 +11573,7 @@
     "@molecule/app-framework-conformance": {
       "group": "frameworks",
       "source": "packages/app/frameworks/conformance",
-      "sourceSha256": "ed92c7fdc67d82c5de0b3842beb55ba88f9f689bc515355fe3a725c2aaa2d92e",
+      "sourceSha256": "3c1af93d1d843ebb3d176125960e18aa87ee204b3a3d1065b775bd831c662e9d",
       "version": "0.0.0",
       "status": "partial",
       "implementation": [
@@ -12389,7 +12389,7 @@
     "@molecule/app-header-react": {
       "group": "features",
       "source": "packages/app/features/header-react",
-      "sourceSha256": "9cb8dd50e693170ee960b06efcedb1fc4ddfe3419be3dea54d856b2e50af5392",
+      "sourceSha256": "db0c8a3c47850d4a3dbe2841dbb17749b4a906e38c25e50c8645a561d047c8c8",
       "version": "4.5.0",
       "status": "partial",
       "implementation": [
@@ -19605,8 +19605,8 @@
     "@molecule/app-margin-notes-angular": {
       "group": "features",
       "source": "packages/app/features/margin-notes-angular",
-      "sourceSha256": "ea71596971358e3486d96ef7407e58c39f0acaf764be41dd810749c7bd460a0a",
-      "version": "1.4.2",
+      "sourceSha256": "4f4920f19c085eb266dd7cacc4418b7990054b759762a0ce9dcae8d92dc128ed",
+      "version": "1.4.3",
       "status": "partial",
       "implementation": [
         "packages/molecule_ui/lib/src/margin_notes.dart"
@@ -19629,8 +19629,8 @@
     "@molecule/app-margin-notes-html": {
       "group": "features",
       "source": "packages/app/features/margin-notes-html",
-      "sourceSha256": "1a570985b1288d6e9dc3b6d00e5eb1a7c4a5e715b65df8778fe3858306e76d93",
-      "version": "1.3.1",
+      "sourceSha256": "9f0c0138771f2dfe67a73e94b9b1d45811d409ab31f84c44f7bd9650984a999b",
+      "version": "1.3.2",
       "status": "verified",
       "browserEvidence": [
         {
@@ -19657,8 +19657,8 @@
     "@molecule/app-margin-notes-react": {
       "group": "features",
       "source": "packages/app/features/margin-notes-react",
-      "sourceSha256": "1730f8d02b09e59b35205090a1e2fa81fb94b7b5029335ef79a6ceeccb7b4bc9",
-      "version": "5.2.2",
+      "sourceSha256": "99895bedc5bd37bb2ee1a181b388bd33ee32e8b13d15d4bdd2f49f681974a20d",
+      "version": "5.2.3",
       "status": "partial",
       "implementation": [
         "packages/molecule_ui/lib/src/margin_notes.dart"
@@ -19681,8 +19681,8 @@
     "@molecule/app-margin-notes-solid": {
       "group": "features",
       "source": "packages/app/features/margin-notes-solid",
-      "sourceSha256": "aa2f9ad0978df3f38217ed55ed09ea093a6390915438ee243131c2ff0e6f37c5",
-      "version": "1.4.2",
+      "sourceSha256": "a9112ee966da3f57ace4565841c860532abed7dfe4f5e866827aab831cbe6da1",
+      "version": "1.4.3",
       "status": "partial",
       "implementation": [
         "packages/molecule_ui/lib/src/margin_notes.dart"
@@ -19705,8 +19705,8 @@
     "@molecule/app-margin-notes-svelte": {
       "group": "features",
       "source": "packages/app/features/margin-notes-svelte",
-      "sourceSha256": "9d340a83fc9be7874a54ec1b21ca3e5d1573dc085178bd324181abc4b220aa4b",
-      "version": "1.4.2",
+      "sourceSha256": "336cc570435be04ba36c5a84ea2d54ccf03dedc74c742944b8850c01f974edec",
+      "version": "1.4.3",
       "status": "partial",
       "implementation": [
         "packages/molecule_ui/lib/src/margin_notes.dart"
@@ -19729,8 +19729,8 @@
     "@molecule/app-margin-notes-vue": {
       "group": "features",
       "source": "packages/app/features/margin-notes-vue",
-      "sourceSha256": "98ff10dfbb16db9e1c2bc1626812c5328d5863d3eef8cc8601a0024522b37a3c",
-      "version": "1.4.2",
+      "sourceSha256": "d6c03a7a728646c82fa7943bf6c1f0294d64f9af72ce221e0639ac9042914b3a",
+      "version": "1.4.3",
       "status": "partial",
       "implementation": [
         "packages/molecule_ui/lib/src/margin_notes.dart"
@@ -19790,8 +19790,8 @@
     "@molecule/app-markdown-marked": {
       "group": "bonds",
       "source": "packages/app/bonds/markdown/marked",
-      "sourceSha256": "16848168dad551000209e7957281d5e37f9425be8aba51eb512d3276514430ed",
-      "version": "1.2.0",
+      "sourceSha256": "85a8264a4cd47e5d78a0f2f90af115b77cfa9815a2789484100eeded0cec0579",
+      "version": "1.3.0",
       "status": "verified",
       "browserEvidence": [
         {
@@ -19837,8 +19837,8 @@
     "@molecule/app-markdown-react-markdown": {
       "group": "bonds",
       "source": "packages/app/bonds/markdown/react-markdown",
-      "sourceSha256": "55efa671c00f6247cd0f56d2e579fe2661aebe95b2aa4015d72de135fdb35cec",
-      "version": "2.1.2",
+      "sourceSha256": "818d4e8ba0bc6820a766809b3060f038a502d9e034e3d67b80ed3266debfb457",
+      "version": "2.2.0",
       "status": "verified",
       "implementation": [
         "packages/molecule_features/lib/src/markdown.dart",
@@ -24570,8 +24570,8 @@
     "@molecule/app-react-ui-kit-components": {
       "group": "utilities",
       "source": "packages/app/utilities/react-ui-kit-components",
-      "sourceSha256": "7cf0966a39d8bef6b0d26491c87f79db1342baed2045690f34fe6fa53eb054e8",
-      "version": "1.3.3",
+      "sourceSha256": "900e64223f69f9e6431e9894abb10045e9afe403240bf0dc56ec832621ababd1",
+      "version": "1.3.4",
       "status": "partial",
       "implementation": [
         "packages/molecule_core/lib/src/ui_core.dart",
@@ -26893,7 +26893,7 @@
     "@molecule/app-shell-layout-react": {
       "group": "features",
       "source": "packages/app/features/shell-layout-react",
-      "sourceSha256": "dd3e1fac3c6ae0c1f79d1b7902505ea0fcb7fb68761fa54e028e2b67d3bbaf8c",
+      "sourceSha256": "644a11dffff34ab17bf6d9e4ed012239fa216b71e8a9f3928e88d8d99878a123",
       "version": "4.1.1",
       "status": "verified",
       "implementation": [
@@ -29848,7 +29848,7 @@
     "@molecule/app-tag-input-react": {
       "group": "features",
       "source": "packages/app/features/tag-input-react",
-      "sourceSha256": "117478ce6cb8feb925749f86dc79f4188c25fa23f3e095ccb9ce6cfe7ad7ca05",
+      "sourceSha256": "32c82096527216279acf3d49bd1ea8d106d7f3864887d210c3c443623b3f8a73",
       "version": "5.2.2",
       "status": "partial",
       "implementation": [
@@ -31102,8 +31102,8 @@
     "@molecule/app-ui": {
       "group": "core",
       "source": "packages/app/core/ui",
-      "sourceSha256": "a5317162c9bbc2efa9bd9603343ee9aa32778e224a1c6386ba6da99365ba1e9e",
-      "version": "1.24.0",
+      "sourceSha256": "4a4f02288e867bd3d085d5ede75696648c716e4068cb60c07fda180cee0c40ea",
+      "version": "1.25.0",
       "status": "partial",
       "implementation": [
         "packages/molecule_ui/lib/src/transient.dart",
@@ -31294,8 +31294,8 @@
     "@molecule/app-ui-angular": {
       "group": "frameworks",
       "source": "packages/app/frameworks/angular-ui",
-      "sourceSha256": "e50463ef9c358454d1e9e615a3c8e822726bce4c2e7d88b40caa1d8df18bf512",
-      "version": "1.17.2",
+      "sourceSha256": "1d8266e20b9aa4847388281f1911cef5006c347c371437380c1ebf5712e61d87",
+      "version": "1.17.3",
       "status": "partial",
       "implementation": [
         "packages/molecule_core/lib/src/ui_core.dart",
@@ -31413,7 +31413,7 @@
     "@molecule/app-ui-nativewind": {
       "group": "bonds",
       "source": "packages/app/bonds/ui/nativewind",
-      "sourceSha256": "374877d3060df2c944afe409714595aa92aebdc779a31a78ff0521cc9ad4cec9",
+      "sourceSha256": "abde1fc05aa169f2edcb86bbb0688583c57af03d7b673dcd8c7ea2669e43b6ef",
       "version": "1.7.3",
       "status": "partial",
       "implementation": [
@@ -31436,8 +31436,8 @@
     "@molecule/app-ui-react": {
       "group": "frameworks",
       "source": "packages/app/frameworks/react-ui",
-      "sourceSha256": "dacfc749416785667479c64e96af6fad1edfb671cbc38336a660dfef6c28e84c",
-      "version": "4.19.3",
+      "sourceSha256": "936839bc63dd1438a277c4dafd56ee2fc594e41784769dcccef896d548376022",
+      "version": "4.19.4",
       "status": "partial",
       "implementation": [
         "packages/molecule_core/lib/src/ui_core.dart",
@@ -31555,8 +31555,8 @@
     "@molecule/app-ui-react-native": {
       "group": "frameworks",
       "source": "packages/app/frameworks/react-native-ui",
-      "sourceSha256": "4367d684ebb256152173b50560ca6e5950abca078a6db0fb8710c9b5ff74b423",
-      "version": "2.8.2",
+      "sourceSha256": "e7fd3deff23a81a041ca810ac8f88beb84c2e11ad669c37695bd655826394684",
+      "version": "2.8.3",
       "status": "partial",
       "implementation": [
         "packages/molecule_core/lib/src/ui_core.dart",
@@ -31695,8 +31695,8 @@
     "@molecule/app-ui-solid": {
       "group": "frameworks",
       "source": "packages/app/frameworks/solid-ui",
-      "sourceSha256": "312cc96b0699f64f7bd8b05079630d70d78f53a732763fc4dfb8b34137358685",
-      "version": "1.16.2",
+      "sourceSha256": "502cc0649dbebad045dd3f4389a0951ccb51e723645fc810c7276be9abd10378",
+      "version": "1.16.3",
       "status": "partial",
       "implementation": [
         "packages/molecule_core/lib/src/ui_core.dart",
@@ -31814,8 +31814,8 @@
     "@molecule/app-ui-svelte": {
       "group": "frameworks",
       "source": "packages/app/frameworks/svelte-ui",
-      "sourceSha256": "6bbe2c157564e25bd0d9f345c0231524ed17a57682c5f2b7a7463920fdb8156c",
-      "version": "1.16.2",
+      "sourceSha256": "972ebbb5b14e979aa79c630f4d517e23658d3f0952de27f6082a72dbc3fe737a",
+      "version": "1.16.3",
       "status": "partial",
       "implementation": [
         "packages/molecule_core/lib/src/ui_core.dart",
@@ -31933,8 +31933,8 @@
     "@molecule/app-ui-tailwind": {
       "group": "bonds",
       "source": "packages/app/bonds/ui/tailwind",
-      "sourceSha256": "ac56ef287255d10ea1c05ab17a42f521a2d9ad54785e000a7c6628a8589f06ad",
-      "version": "1.8.5",
+      "sourceSha256": "89c42b2d71d3aed18b7b500405b4fc0fe7ef905f8e4c7772dee7c66e0d0c1699",
+      "version": "1.9.0",
       "status": "partial",
       "implementation": [
         "packages/molecule_core/lib/src/color_tokens.dart",
@@ -31988,8 +31988,8 @@
     "@molecule/app-ui-vue": {
       "group": "frameworks",
       "source": "packages/app/frameworks/vue-ui",
-      "sourceSha256": "7af77d14891f90ae43a0f088b0094528646121ba41ebbc3f83098ce058096834",
-      "version": "1.15.2",
+      "sourceSha256": "749669ee6b385e09830af66a9e9d498b23e49b26d51b64622238b90b7a150be8",
+      "version": "1.15.3",
       "status": "partial",
       "implementation": [
         "packages/molecule_core/lib/src/ui_core.dart",
@@ -32641,8 +32641,8 @@
     "@molecule/app-vite-config-default": {
       "group": "features",
       "source": "packages/app/features/vite-config-default",
-      "sourceSha256": "58fc56e8deafca32c912de5aa049e40ca6fdb205c16dca0bcd741fc07e792023",
-      "version": "1.14.2",
+      "sourceSha256": "54f2c18d6b1878193cb8906cb62dfa45c7f499da7f5e3826a3fd73d29773a937",
+      "version": "1.14.3",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/web_build_config.dart",
