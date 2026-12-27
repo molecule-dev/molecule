@@ -110,6 +110,36 @@ describe('the Markdown export', () => {
     expect(mixed.turns[1].model).toBe('gpt-6.2-sol')
     expect(mixed.turns[2].model).toBeUndefined()
   })
+
+  it('preserves user-authored Markdown horizontal rules and subheadings across turns', () => {
+    const withRules = [
+      '# Codex conversation',
+      '',
+      'Model: gpt-6.2-sol',
+      '',
+      '## User',
+      '',
+      'Keep this divider:',
+      '',
+      '---',
+      '',
+      '## Section detail',
+      '',
+      'Second paragraph after rule.',
+      '',
+      '## Assistant',
+      '',
+      'First reply block.',
+      '',
+      '---',
+      '',
+      'Second reply block.',
+    ].join('\n')
+    const parsed = provider.read({ text: withRules })
+    expect(parsed.turns).toHaveLength(2)
+    expect(parsed.turns[0].text).toContain('---\n\n## Section detail')
+    expect(parsed.turns[1].text).toContain('First reply block.\n\n---\n\nSecond reply block.')
+  })
 })
 
 describe('the rollout', () => {

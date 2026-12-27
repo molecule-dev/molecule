@@ -60,7 +60,7 @@ afterEach(() => {
 interface BannerVariants {
   message?: string
   detail?: string
-  onRetry?: () => void | Promise<void>
+  onRetry?: () => void | Promise<unknown>
   retryMolId?: string
   'data-mol-id'?: string
 }
@@ -145,6 +145,27 @@ describe('LoadErrorBanner', () => {
       expect((within(document.body).getByText('Retry') as HTMLButtonElement).disabled).toBe(false),
     )
     ;(within(document.body).getByText('Retry') as HTMLButtonElement).click()
+    expect(onRetry).toHaveBeenCalledTimes(2)
+  })
+
+  it('accepts non-void promise retries and re-arms after a synchronous throw', async () => {
+    let calls = 0
+    const onRetry = vi.fn((): Promise<{ status: string }> => {
+      calls++
+      if (calls === 1) throw new Error('sync boom')
+      return Promise.resolve({ status: 'ok' })
+    })
+    mountBanner({ onRetry })
+    within(document.body).getByText('Retry').click()
+    await nextTick()
+    await waitFor(() =>
+      expect((within(document.body).getByText('Retry') as HTMLButtonElement).disabled).toBe(false),
+    )
+    ;(within(document.body).getByText('Retry') as HTMLButtonElement).click()
+    await nextTick()
+    await waitFor(() =>
+      expect((within(document.body).getByText('Retry') as HTMLButtonElement).disabled).toBe(false),
+    )
     expect(onRetry).toHaveBeenCalledTimes(2)
   })
 

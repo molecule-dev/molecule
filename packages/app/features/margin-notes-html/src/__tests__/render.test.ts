@@ -91,14 +91,38 @@ describe('renderMarginNotes', () => {
     expect(rows[0].querySelectorAll('[data-mn-block]')).toHaveLength(4)
   })
 
-  it('the phone panel starts on the lead section, with only the kinds that follow and are on', () => {
-    const doc = parse(renderMarginNotes(post).html)
+  it('renders every canonical referenced note once (no panel duplicate) and omits unreferenced or merged aliases', () => {
+    const { html } = renderMarginNotes({
+      ...post,
+      blocks: [...post.blocks, { id: 'b4', html: '<p>Repeat prompt.</p>', noteIds: ['p0-dup'] }],
+      notes: [
+        ...post.notes!,
+        { id: 'p0-dup', kind: 'prompt', label: 'Prompt · model-x', html: '<p>write it</p>' },
+        { id: 'orphan', kind: 'summary', label: 'Unused', html: '<p>never referenced</p>' },
+      ],
+    })
+    const doc = parse(html)
     const panel = doc.querySelector('[data-mn-panel]')!
-    const visible = [...panel.querySelectorAll('[data-mn-note]:not([hidden])')].map((n) =>
-      n.getAttribute('data-mn-note'),
+    // SSR panel is empty (enhancement target only): zero duplicated note elements.
+    expect(panel.querySelectorAll('[data-mn-note]')).toHaveLength(0)
+    expect(panel.hasAttribute('data-mn-open')).toBe(false)
+    // Each canonical referenced note exists exactly once in the entire document.
+    for (const id of ['s0', 's1', 'p0']) {
+      expect(doc.querySelectorAll(`[data-mn-note="${id}"]`)).toHaveLength(1)
+      expect(doc.querySelector(`#margin-notes-note-${id}`)).not.toBeNull()
+    }
+    // Unreferenced orphan notes are never emitted.
+    expect(doc.querySelector('[data-mn-note="orphan"]')).toBeNull()
+  })
+
+  it('keeps no-JS phone reading readable inline while hiding the interactive bar', async () => {
+    const { marginNotesCss } = await import('../styles.js')
+    expect(marginNotesCss).toMatch(
+      /@media \(max-width: 767\.98px\)[\s\S]*\[data-mn-root\]:not\(\[data-mn-attached\]\) \[data-mn-gutter\][\s\S]*display:\s*block/,
     )
-    expect(visible).toEqual(['s0'])
-    expect(panel.hasAttribute('data-mn-open')).toBe(true)
+    expect(marginNotesCss).toMatch(
+      /@media \(max-width: 767\.98px\)[\s\S]*\[data-mn-root\]:not\(\[data-mn-attached\]\) \[data-mn-bar\]\s*\{\s*display:\s*none;/,
+    )
   })
 
   it('a page with no notes has no gutter, no bar and no switches', () => {

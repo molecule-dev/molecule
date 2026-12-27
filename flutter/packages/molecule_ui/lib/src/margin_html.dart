@@ -24,11 +24,13 @@ class HtmlBlock {
     this.body, {
     this.noteIds = const [],
     this.marked = false,
+    this.section,
   });
   final String id;
   final NoteContent body;
   final List<String> noteIds;
   final bool marked;
+  final String? section;
 }
 
 class HtmlNote {
@@ -39,9 +41,10 @@ class HtmlNote {
 }
 
 class _Row {
-  _Row(this.id, this.opening);
+  _Row(this.id, this.opening, this.section);
   final String id;
   final Set<String> opening;
+  final String? section;
   final ids = <String>{};
   final notes = <HtmlNote>[];
   final blocks = StringBuffer();
@@ -100,12 +103,12 @@ RenderedMarginNotes renderMarginNotes(
     return '$output</div>';
   }
 
-  String note(HtmlNote n, String where, bool hide) {
+  String note(HtmlNote n, String rowId, bool hide) {
     final label = (n.label ?? '').isEmpty
         ? ''
         : '<p data-mn-note-label>${esc(n.label!)}</p>';
     final key = esc(n.id);
-    return '<aside data-mn-note="$key" data-mn-kind="${esc(n.kind)}" data-mn-where="$where"${where == "gutter" ? ' tabindex="0"' : ''}${hide ? ' hidden' : ''} data-mol-id="margin-note-$where-$key" style="--mn-note-accent: ${accent(n.kind)}">$label<div data-mn-note-body>${n.body.html}</div></aside>';
+    return '<aside id="$root-note-$key" data-mn-note="$key" data-mn-kind="${esc(n.kind)}" data-mn-where="gutter" data-mn-home="${esc(rowId)}" tabindex="0"${hide ? ' hidden' : ''} data-mol-id="margin-note-gutter-$key" style="--mn-note-accent: ${accent(n.kind)}">$label<div data-mn-note-body>${n.body.html}</div></aside>';
   }
 
   final rows = <_Row>[], placed = <String>{};
@@ -121,13 +124,20 @@ RenderedMarginNotes renderMarginNotes(
       ids.add(canonical);
     }
     previous = current;
-    final opening = rows.lastOrNull?.opening;
-    if (opening == null ||
-        !((opening.length == ids.length && opening.containsAll(ids)) ||
-            ids.any(
-              (key) => opening.contains(key) && !tap.contains(byId[key]!.kind),
-            )))
-      rows.add(_Row(block.id, ids));
+    final last = rows.lastOrNull;
+    final hasSection = block.section != null;
+    final sameRow = hasSection
+        ? last != null && last.section == block.section
+        : last != null &&
+            last.section == null &&
+            ((last.opening.length == ids.length &&
+                    last.opening.containsAll(ids)) ||
+                ids.any(
+                  (key) =>
+                      last.opening.contains(key) &&
+                      !tap.contains(byId[key]!.kind),
+                ));
+    if (!sameRow) rows.add(_Row(block.id, ids, block.section));
     final row = rows.last;
     row.ids.addAll(ids);
     for (final key in ids) {
@@ -151,15 +161,17 @@ RenderedMarginNotes renderMarginNotes(
     '<div data-mn-root id="$root"${has ? ' data-mn-has-notes' : ''} data-mn-kinds="${esc(kinds.map((k) => k.id).join(' '))}" data-mn-tap-kinds="${esc(tap.join(' '))}" data-mol-id="margin-notes"><div data-mn-rows>',
   );
   for (final row in rows) {
+    final secAttr =
+        row.section == null ? '' : ' data-mn-section="${esc(row.section!)}"';
     out.write(
-      '<div data-mn-row="${esc(row.id)}" data-mn-row-notes="${esc(row.ids.join(' '))}" data-mol-id="margin-notes-row-${esc(row.id)}"><div data-mn-prose>${row.blocks}</div>',
+      '<div data-mn-row="${esc(row.id)}"$secAttr data-mn-row-notes="${esc(row.ids.join(' '))}" data-mol-id="margin-notes-row-${esc(row.id)}"><div data-mn-prose>${row.blocks}</div>',
     );
     if (has) {
       out.write(
         '<div data-mn-gutter role="complementary" aria-label="${esc(t('marginNotes.aria.notes', defaultValue: 'Notes'))}"><div data-mn-sticky>',
       );
       for (final n in row.notes) {
-        out.write(note(n, 'gutter', hidden.contains(n.kind)));
+        out.write(note(n, row.id, hidden.contains(n.kind)));
       }
       out.write('</div></div>');
     }
@@ -167,17 +179,8 @@ RenderedMarginNotes renderMarginNotes(
   }
   out.write('</div>');
   if (has) {
-    final initial = rows.first.ids
-        .where((key) => !hidden.contains(byId[key]!.kind))
-        .toSet();
     out.write(
-      '<div data-mn-bar data-mol-id="margin-notes-bar"><div data-mn-panel role="region" aria-live="polite" aria-label="${esc(t('marginNotes.aria.panel', defaultValue: 'Notes for this section'))}"${initial.isEmpty ? '' : ' data-mn-open'} data-mol-id="margin-notes-panel">',
-    );
-    for (final n in notes) {
-      out.write(note(n, 'panel', !initial.contains(n.id)));
-    }
-    out.write(
-      '<button type="button" data-mn-dismiss hidden data-mol-id="margin-notes-dismiss">${esc(t('marginNotes.dismiss', defaultValue: 'Hide notes'))}</button></div>${switches('bar')}</div>',
+      '<div data-mn-bar data-mol-id="margin-notes-bar"><div data-mn-panel role="region" aria-live="polite" aria-label="${esc(t('marginNotes.aria.panel', defaultValue: 'Notes for this section'))}" data-mol-id="margin-notes-panel"><button type="button" data-mn-dismiss hidden data-mol-id="margin-notes-dismiss">${esc(t('marginNotes.dismiss', defaultValue: 'Hide notes'))}</button></div>${switches('bar')}</div>',
     );
   }
   return (

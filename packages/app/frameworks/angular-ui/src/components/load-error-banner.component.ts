@@ -41,7 +41,7 @@ export interface LoadErrorBannerProps {
   /** Secondary line under the message. */
   detail?: string | number | TemplateRef<unknown>
   /** Called when Retry is clicked; a returned promise keeps the button pending. */
-  onRetry?: () => void | Promise<void>
+  onRetry?: () => void | Promise<unknown>
   /** Retry-button label. */
   retryLabel?: string | number | TemplateRef<unknown>
   /** `data-mol-id` for the retry button (default `load-error-retry`). */
@@ -282,7 +282,15 @@ export class LoadErrorBanner implements AfterViewChecked {
   handleRetry(): void {
     if (!this.onRetry || this.pending()) return
     this.pending.set(true)
-    void Promise.resolve(this.onRetry())
+    let result: unknown
+    try {
+      result = this.onRetry()
+    } catch (_error) {
+      // Synchronous failure keeps the banner mounted; clear pending so the user can retry.
+      this.pending.set(false)
+      return
+    }
+    void Promise.resolve(result)
       .catch((_error: unknown) => undefined)
       .finally(() => this.pending.set(false))
   }

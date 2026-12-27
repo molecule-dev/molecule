@@ -2,16 +2,15 @@
  * Long-form reading layout with notes beside each paragraph, as plain HTML —
  * for static sites and server-rendered pages that have no React.
  *
- * `renderMarginNotes()` turns your blocks (paragraphs, headings) and notes
- * (summaries, prompts, citations…) into HTML: on a wide screen a prose column
- * with a narrower notes column beside it, each note lined up with the block it
- * covers and sticky while its section scrolls past; on a phone a bar fixed to
- * the bottom with the switches and a panel that shows the notes for the
- * section being read. `marginNotesCss` styles it and `marginNotesScript` makes
- * it interactive (switches, two-way hover, the phone panel following the
- * reader, tap to pin). Defaults are in the HTML, so the page reads correctly
- * with no JavaScript. The same layout for React apps is
- * `@molecule/app-margin-notes-react`.
+ * `renderMarginNotes()` renders each canonical referenced note ONCE in the HTML
+ * (zero duplicate DOM nodes): on desktop a prose column with a sticky gutter
+ * column beside it, each note lined up with its section; on phones without JS
+ * each section's default-on notes read inline beneath its prose; with
+ * `marginNotesScript`, a fixed bottom bar moves the active section's single
+ * note element(s) into the panel and restores them to their original gutter
+ * positions on resize or dismissal. Pass `section` on blocks for explicit
+ * section boundaries (including empty sections). `marginNotesCss` styles it.
+ * For React apps, use `@molecule/app-margin-notes-react`.
  *
  * @example
  * ```typescript
@@ -23,7 +22,9 @@
  * } from '@molecule/app-margin-notes-html'
  *
  * const { html, switchesHtml } = renderMarginNotes({
- *   blocks: [{ id: 'b0', html: '<p>Prose.</p>', noteIds: ['s0', 'p0'], marked: true }],
+ *   blocks: [
+ *     { id: 'b0', section: 'intro', html: '<p>Prose.</p>', noteIds: ['s0', 'p0'], marked: true },
+ *   ],
  *   notes: [
  *     { id: 's0', kind: 'summary', label: 'TL;DR', html: escapeHtml('Summary.'), groupKey: 's0' },
  *     { id: 'p0', kind: 'prompt', label: 'Prompt', html: '<p>Prompt.</p>', merge: false },
@@ -111,6 +112,15 @@
  * ```
  *
  * @remarks
+ * - **Single-node guarantee (do NOT wrap or rewrite the HTML):** every
+ *   canonical referenced note renders ONCE in the DOM (never duplicated into
+ *   the bottom panel). On phones, `marginNotesScript` moves that exact element
+ *   into `[data-mn-panel]` when active and restores it to its original gutter
+ *   slot on resize or dismissal. Never parse/rewrite `renderMarginNotes()`
+ *   output or inject synthetic scroll-anchor elements into prose.
+ * - **Explicit section boundaries:** pass `section: '<id>'` on blocks to group
+ *   a section into one row (even sections with no notes) without creating dummy
+ *   notes.
  * - **Do NOT hand-build any of it** — no grid of your own, no hover, scroll or
  *   IntersectionObserver script, no margin dots, no bottom bar, no switch
  *   markup or toggle state. `renderMarginNotes` + `marginNotesCss` +

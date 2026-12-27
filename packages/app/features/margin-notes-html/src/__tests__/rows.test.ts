@@ -150,4 +150,36 @@ describe('buildRows', () => {
     expect(rows).toHaveLength(1)
     expect(rows[0].blocks.map((b) => b.id)).toEqual(['a', 'b'])
   })
+
+  it('respects explicit section boundaries including empty sections and sections sharing a note', () => {
+    const summary: MarginNote = { id: 's0', kind: 'summary', html: '<p>Lead</p>' }
+    const sharedPrompt = prompt('p0', 'Shared prompt')
+    const blocks: MarginNotesBlock[] = [
+      { id: 'h0', section: 'sec-0', html: '<h2>Intro</h2>', noteIds: ['s0'] },
+      { id: 'b0', section: 'sec-0', html: '<p>Body</p>', noteIds: ['s0', 'p0'] },
+      { id: 'h1', section: 'sec-1', html: '<h2>Empty</h2>' },
+      { id: 'b1', section: 'sec-1', html: '<p>No notes</p>' },
+      { id: 'h2', section: 'sec-2', html: '<h2>Plain</h2>' },
+      { id: 'b2', section: 'sec-2', html: '<p>Shared prompt</p>', noteIds: ['p0'] },
+    ]
+    const rows = buildRows(
+      blocks,
+      [summary, sharedPrompt],
+      [
+        { id: 'summary', label: 'Summaries' },
+        { id: 'prompt', label: 'Prompts', panel: 'tap' },
+      ],
+    )
+    expect(
+      rows.map((r) => ({ id: r.id, section: r.section, blocks: r.blocks.map((b) => b.id) })),
+    ).toEqual([
+      { id: 'h0', section: 'sec-0', blocks: ['h0', 'b0'] },
+      { id: 'h1', section: 'sec-1', blocks: ['h1', 'b1'] },
+      { id: 'h2', section: 'sec-2', blocks: ['h2', 'b2'] },
+    ])
+    expect(rows[0].notes.map((n) => n.id)).toEqual(['s0', 'p0'])
+    expect(rows[1].notes).toEqual([])
+    expect(rows[2].notes).toEqual([])
+    expect(rows[2].noteIds).toEqual(['p0'])
+  })
 })

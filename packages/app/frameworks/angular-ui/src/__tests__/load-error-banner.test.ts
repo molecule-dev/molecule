@@ -122,7 +122,7 @@ const RetryHost = Component({
 })(
   class RetryHostComponent {
     /** The retry callback (React's `onRetry`). */
-    onRetry?: () => void | Promise<void>
+    onRetry?: () => void | Promise<unknown>
     /** The retry button's mol id. */
     retryMolId = 'load-error-retry'
   },
@@ -256,6 +256,30 @@ describe('LoadErrorBanner', () => {
     fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck()
     expect(() => fixture.componentRef.injector.get(ApplicationRef).tick()).not.toThrow()
     expect(retry?.textContent?.replace(/\s/g, '')).toBe('ac')
+  })
+
+  it('accepts non-void promise retries and re-arms after a synchronous throw', async () => {
+    let calls = 0
+    const onRetry = vi.fn((): Promise<{ status: string }> => {
+      calls++
+      if (calls === 1) throw new Error('sync boom')
+      return Promise.resolve({ status: 'ok' })
+    })
+    const fixture = render(RetryHost, (instance) => {
+      instance.onRetry = onRetry
+    })
+    fixture.detectChanges()
+    fireEvent.click(within(document.body).getByText('Retry'))
+    await vi.waitFor(() => {
+      fixture.detectChanges()
+      expect((within(document.body).getByText('Retry') as HTMLButtonElement).disabled).toBe(false)
+    })
+    fireEvent.click(within(document.body).getByText('Retry'))
+    await vi.waitFor(() => {
+      fixture.detectChanges()
+      expect((within(document.body).getByText('Retry') as HTMLButtonElement).disabled).toBe(false)
+    })
+    expect(onRetry).toHaveBeenCalledTimes(2)
   })
 
   it('retry button carries retryMolId (default and custom)', () => {

@@ -48,9 +48,13 @@ export function buildRows(
   for (const block of blocks) {
     const ids = known(block.noteIds)
     const k = key(ids)
+    const hasExplicitSection = block.section !== undefined
     const stillCovered =
       current !== null && ids.some((id) => opening.includes(id) && extendsRow(id))
-    if (current && (k === currentKey || stillCovered)) {
+    const sameRow = hasExplicitSection
+      ? current !== null && current.section === block.section
+      : current !== null && current.section === undefined && (k === currentKey || stillCovered)
+    if (current && sameRow) {
       current.blocks.push(block)
       for (const id of ids) {
         if (!current.noteIds.includes(id)) current.noteIds.push(id)
@@ -60,7 +64,13 @@ export function buildRows(
       }
       continue
     }
-    current = { id: block.id, blocks: [block], notes: [], noteIds: [...ids] }
+    current = {
+      id: block.id,
+      ...(hasExplicitSection ? { section: block.section } : {}),
+      blocks: [block],
+      notes: [],
+      noteIds: [...ids],
+    }
     currentKey = k
     opening = ids
     for (const id of ids) {

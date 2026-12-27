@@ -142,6 +142,22 @@ describe('LoadErrorBanner', () => {
     expect(onRetry).toHaveBeenCalledTimes(2)
   })
 
+  it('accepts non-void promise retries and re-arms after a synchronous throw', async () => {
+    let calls = 0
+    const onRetry = vi.fn((): Promise<{ status: string }> => {
+      calls++
+      if (calls === 1) throw new Error('sync boom')
+      return Promise.resolve({ status: 'ok' })
+    })
+    mount({ onRetry })
+    const view = within(document.body)
+    fireEvent.click(view.getByText('Retry'))
+    await waitFor(() => expect((view.getByText('Retry') as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(view.getByText('Retry'))
+    await waitFor(() => expect((view.getByText('Retry') as HTMLButtonElement).disabled).toBe(false))
+    expect(onRetry).toHaveBeenCalledTimes(2)
+  })
+
   it('retry button carries retryMolId (default and custom)', () => {
     mount({ onRetry: () => {} })
     expect(document.body.querySelector('[data-mol-id="load-error-retry"]')).toBeTruthy()

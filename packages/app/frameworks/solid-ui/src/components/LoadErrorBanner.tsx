@@ -33,7 +33,7 @@ export interface LoadErrorBannerProps extends Omit<JSX.HTMLAttributes<HTMLDivEle
    * button is disabled and shows "Retrying…". Omit for a display-only
    * banner.
    */
-  onRetry?: () => void | Promise<void>
+  onRetry?: () => void | Promise<unknown>
   /** Retry-button label. Falls back to a localized "Retry". */
   retryLabel?: JSX.Element
   /** `data-mol-id` for the retry button (default `load-error-retry`). */
@@ -78,10 +78,17 @@ export const LoadErrorBanner: Component<LoadErrorBannerProps> = (props) => {
     const onRetry = local.onRetry
     if (!onRetry || pending()) return
     setPending(true)
-    // A rejected retry means "still failing": the caller owns that error and
-    // keeps showing the banner, so ignoring it here only stops it becoming an
-    // unhandled rejection.
-    void Promise.resolve(onRetry())
+    // A rejected or synchronously throwing retry means "still failing": the
+    // caller owns that error and keeps showing the banner.
+    let result: unknown
+    try {
+      result = onRetry()
+    } catch (_error) {
+      // Synchronous failure keeps the banner mounted; clear pending so the user can retry.
+      setPending(false)
+      return
+    }
+    void Promise.resolve(result)
       .catch((_error: unknown) => undefined)
       .finally(() => setPending(false))
   }

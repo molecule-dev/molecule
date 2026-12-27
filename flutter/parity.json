@@ -19629,7 +19629,7 @@
     "@molecule/app-margin-notes-html": {
       "group": "features",
       "source": "packages/app/features/margin-notes-html",
-      "sourceSha256": "4a75b3a8fec209815eaa0a61b91b2598fa08f8b1b4b36adbb49d7a14430eea52",
+      "sourceSha256": "f08de5a37900a58a7bc4691011089f56ead6d9b8c032a307781cdc811e391edc",
       "version": "1.2.1",
       "status": "verified",
       "browserEvidence": [
@@ -31294,7 +31294,7 @@
     "@molecule/app-ui-angular": {
       "group": "frameworks",
       "source": "packages/app/frameworks/angular-ui",
-      "sourceSha256": "c197bf808ebc3ffb8b5c0801a1d9c0980106a86723dd614117e075fab7942707",
+      "sourceSha256": "e50463ef9c358454d1e9e615a3c8e822726bce4c2e7d88b40caa1d8df18bf512",
       "version": "1.17.1",
       "status": "partial",
       "implementation": [
@@ -31436,7 +31436,7 @@
     "@molecule/app-ui-react": {
       "group": "frameworks",
       "source": "packages/app/frameworks/react-ui",
-      "sourceSha256": "0228b9932a4a14509bb4c4fc8a73c6bbd39e8d8e650ef9d8429167bd398ab50e",
+      "sourceSha256": "dacfc749416785667479c64e96af6fad1edfb671cbc38336a660dfef6c28e84c",
       "version": "4.19.2",
       "status": "partial",
       "implementation": [
@@ -31695,7 +31695,7 @@
     "@molecule/app-ui-solid": {
       "group": "frameworks",
       "source": "packages/app/frameworks/solid-ui",
-      "sourceSha256": "eb259005bcfe72ac2f64968dcf457fb584f11f7d4b9a151a2953afc4068fe8dc",
+      "sourceSha256": "312cc96b0699f64f7bd8b05079630d70d78f53a732763fc4dfb8b34137358685",
       "version": "1.16.1",
       "status": "partial",
       "implementation": [
@@ -31814,7 +31814,7 @@
     "@molecule/app-ui-svelte": {
       "group": "frameworks",
       "source": "packages/app/frameworks/svelte-ui",
-      "sourceSha256": "686a873da05b6ca2a77f0e0e5161ffcce29b500190c0d0c2d5c6eb9a35717e04",
+      "sourceSha256": "6bbe2c157564e25bd0d9f345c0231524ed17a57682c5f2b7a7463920fdb8156c",
       "version": "1.16.1",
       "status": "partial",
       "implementation": [
@@ -31988,7 +31988,7 @@
     "@molecule/app-ui-vue": {
       "group": "frameworks",
       "source": "packages/app/frameworks/vue-ui",
-      "sourceSha256": "41565012d2b64ee3be01dc3a2cb6f5e04d4ac5b7e3fcb22247501d276975cdd8",
+      "sourceSha256": "7af77d14891f90ae43a0f088b0094528646121ba41ebbc3f83098ce058096834",
       "version": "1.15.1",
       "status": "partial",
       "implementation": [

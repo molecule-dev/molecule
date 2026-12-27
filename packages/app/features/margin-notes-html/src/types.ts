@@ -14,6 +14,13 @@ export interface MarginNotesBlock {
    * the prose itself (e.g. "written with AI"). Unmarked blocks carry none.
    */
   marked?: boolean
+  /**
+   * Optional explicit section identifier. Consecutive blocks with the same
+   * `section` stay in one layout row (even when the section has no notes or
+   * starts with an unnoted heading), and changing `section` always starts a
+   * new row so notes never bleed across section boundaries.
+   */
+  section?: string
 }
 
 /** A note shown beside the block(s) it belongs to. */
@@ -112,6 +119,8 @@ export interface RenderedMarginNotes {
 export interface MarginNotesRow {
   /** The row's key: the id of its first block. */
   id: string
+  /** Explicit section identifier when the row's blocks declare `section`. */
+  section?: string
   /** The blocks in this row, in order. */
   blocks: MarginNotesBlock[]
   /** Notes shown beside this row — each note appears in exactly one row, its first. */

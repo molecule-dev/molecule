@@ -152,9 +152,20 @@ export const marginNotesCss = `
 [data-mn-dismiss][hidden] { display: none; }
 @media (max-width: 767.98px) {
   [data-mn-root] { font-size: var(--mn-prose-size-phone); }
-  /* The bar is fixed to the viewport, so it covers the END OF THE PAGE, not just
-     the article: reserve its height after everything the page shows. */
-  html:has([data-mn-root][data-mn-has-notes] [data-mn-bar]) body::after {
+  /* Without JavaScript: show each section's default-on notes inline beneath its
+     prose and hide the interactive bottom bar so every canonical note remains
+     readable once on phones. */
+  [data-mn-root]:not([data-mn-attached]) [data-mn-gutter] {
+    display: block; margin: 0.75rem 0 1.25rem;
+  }
+  [data-mn-root]:not([data-mn-attached]) [data-mn-sticky] {
+    position: static; margin-top: 0;
+  }
+  [data-mn-root]:not([data-mn-attached]) [data-mn-bar] { display: none; }
+  /* Once enhanced: the bar is fixed to the viewport, so it covers the END OF
+     THE PAGE, not just the article: reserve its height after everything the
+     page shows. */
+  html:has([data-mn-root][data-mn-has-notes][data-mn-attached] [data-mn-bar]) body::after {
     content: ''; display: block; height: var(--mn-bar-space, 9rem);
   }
 }

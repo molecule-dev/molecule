@@ -58,9 +58,10 @@ void main() {
     );
     expect(
       output.html,
-      contains('data-mn-kind="tip" data-mn-where="gutter" tabindex="0" hidden'),
+      contains('data-mn-kind="tip" data-mn-where="gutter" data-mn-home="one" tabindex="0" hidden'),
     );
     expect(output.html, isNot(contains('margin-note-gutter-b')));
+    expect(output.html, isNot(contains('data-mn-where="panel"')));
     expect(output.html, contains('data-mn-panel'));
     expect(output.html, contains('aria-live="polite"'));
     expect(

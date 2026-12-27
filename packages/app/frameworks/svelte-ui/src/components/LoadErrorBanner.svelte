@@ -55,10 +55,17 @@
   const handleRetry = (): void => {
     if (!onRetry || pending) return
     pending = true
-    // A rejected retry means "still failing": the caller owns that error and
-    // keeps showing the banner, so ignoring it here only stops it becoming an
-    // unhandled rejection.
-    void Promise.resolve(onRetry())
+    // A rejected or synchronously throwing retry means "still failing": the
+    // caller owns that error and keeps showing the banner.
+    let result: unknown
+    try {
+      result = onRetry()
+    } catch (_error) {
+      // Synchronous failure keeps the banner mounted; clear pending so the user can retry.
+      pending = false
+      return
+    }
+    void Promise.resolve(result)
       .catch((_error: unknown) => undefined)
       .finally(() => (pending = false))
   }

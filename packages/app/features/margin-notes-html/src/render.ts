@@ -78,25 +78,34 @@ function renderSwitches(
 }
 
 /**
- * Renders one note.
+ * Renders one canonical note element.
+ *
+ * Each referenced note is emitted once in its owning row's gutter; on phone
+ * viewports {@link attachMarginNotes} moves that single element into the bottom
+ * panel while active and restores it to its original gutter position on desktop
+ * or dismissal.
  *
  * @param note - The note.
  * @param kinds - The switchable kinds (for its accent).
- * @param where - The gutter (desktop) or the phone panel.
+ * @param rootId - The escaped layout root id.
+ * @param rowId - The owning row id.
  * @param hidden - Whether it starts hidden.
  * @returns The note's HTML.
  */
 function renderNote(
   note: MarginNote,
   kinds: MarginNoteKind[],
-  where: 'gutter' | 'panel',
+  rootId: string,
+  rowId: string,
   hidden: boolean,
 ): string {
   const label = note.label ? `<p data-mn-note-label>${escapeHtml(note.label)}</p>` : ''
+  const noteId = escapeHtml(note.id)
   return (
-    `<aside data-mn-note="${escapeHtml(note.id)}" data-mn-kind="${escapeHtml(note.kind)}" data-mn-where="${where}"` +
-    `${where === 'gutter' ? ' tabindex="0"' : ''}${hidden ? ' hidden' : ''}` +
-    ` data-mol-id="margin-note-${where}-${escapeHtml(note.id)}"` +
+    `<aside id="${rootId}-note-${noteId}" data-mn-note="${noteId}"` +
+    ` data-mn-kind="${escapeHtml(note.kind)}" data-mn-where="gutter"` +
+    ` data-mn-home="${escapeHtml(rowId)}" tabindex="0"${hidden ? ' hidden' : ''}` +
+    ` data-mol-id="margin-note-gutter-${noteId}"` +
     ` style="--mn-note-accent: ${escapeHtml(accentOf(kinds, note.kind))}">` +
     `${label}<div data-mn-note-body>${note.html}</div></aside>`
   )
@@ -105,14 +114,14 @@ function renderNote(
 /**
  * Renders a long-form text with notes beside each paragraph, as HTML.
  *
- * Desktop: the prose column and, beside it, a narrower notes column; each
- * note lines up with the block(s) it belongs to, appears once, and stays in
- * view while its section scrolls past. Phone: the notes column disappears and
- * a bar fixed to the bottom carries the switches and a panel with the notes
- * for the section being read. Every default — which kinds show, which surface
- * a width gets — is in the HTML and the CSS, so the page is right before any
- * script runs; {@link marginNotesScript} adds the switches, hover, and the
- * phone panel's following.
+ * Every canonical referenced note renders once in the HTML (no duplicate panel
+ * copy). Desktop: the prose column and, beside it, a narrower notes column;
+ * each note lines up with the block(s) it belongs to and stays in view while
+ * its section scrolls past. Phone without JS: each section's default-on notes
+ * read cleanly inline beneath its prose. Phone with {@link marginNotesScript}:
+ * a fixed bottom bar holds the switches and moves the active section's single
+ * note element(s) into the panel, restoring them to their gutter homes on
+ * resize or dismissal.
  *
  * @param options - See {@link RenderMarginNotesOptions}.
  * @returns The layout, the desktop switches to place, and whether it has notes.
@@ -120,7 +129,8 @@ function renderNote(
 export function renderMarginNotes(options: RenderMarginNotesOptions): RenderedMarginNotes {
   const { blocks, notes = [], kinds = [], markLabel, id = 'margin-notes' } = options
   const rows = buildRows(blocks, notes, kinds)
-  const hasNotes = rows.some((r) => r.notes.length > 0)
+  const placedIds = new Set(rows.flatMap((r) => r.notes.map((n) => n.id)))
+  const hasNotes = placedIds.size > 0
   const shown = defaultShownKinds(kinds)
   const switchable = new Set(kinds.map((k) => k.id))
   const isShown = (note: MarginNote): boolean =>
@@ -136,7 +146,7 @@ export function renderMarginNotes(options: RenderMarginNotesOptions): RenderedMa
   const renderRow = (row: MarginNotesRow): string => {
     const blocksHtml = row.blocks
       .map((block) => {
-        const ids = (block.noteIds ?? []).filter((nid) => notes.some((n) => n.id === nid))
+        const ids = [...new Set(block.noteIds ?? [])].filter((nid) => placedIds.has(nid))
         const interactive = ids.length > 0
         const mark = block.marked
           ? `<span data-mn-mark${markAttrs}` +
@@ -150,37 +160,31 @@ export function renderMarginNotes(options: RenderMarginNotesOptions): RenderedMa
         )
       })
       .join('')
+    const rowNoteIds = row.noteIds.filter((nid) => placedIds.has(nid))
     const gutter = hasNotes
       ? `<div data-mn-gutter role="complementary" aria-label="${escapeHtml(
           t('marginNotes.aria.notes', undefined, { defaultValue: 'Notes' }),
         )}"><div data-mn-sticky>${row.notes
-          .map((n) => renderNote(n, kinds, 'gutter', !isShown(n)))
+          .map((n) => renderNote(n, kinds, rootId, row.id, !isShown(n)))
           .join('')}</div></div>`
       : ''
+    const sectionAttr =
+      row.section !== undefined ? ` data-mn-section="${escapeHtml(row.section)}"` : ''
     return (
-      `<div data-mn-row="${escapeHtml(row.id)}" data-mn-row-notes="${escapeHtml(row.noteIds.join(' '))}"` +
+      `<div data-mn-row="${escapeHtml(row.id)}"${sectionAttr} data-mn-row-notes="${escapeHtml(rowNoteIds.join(' '))}"` +
       ` data-mol-id="margin-notes-row-${escapeHtml(row.id)}"><div data-mn-prose>${blocksHtml}</div>${gutter}</div>`
     )
   }
 
   let bar = ''
   if (hasNotes) {
-    // Before any script: the panel shows the first row's section notes, per the switches.
-    const first = rows[0]
-    const initial = new Set(
-      (first?.noteIds ?? []).filter((nid) => {
-        const n = notes.find((x) => x.id === nid)
-        return !!n && isShown(n) && (!tapOnly.has(n.kind) || shown.includes(n.kind))
-      }),
-    )
-    const panelNotes = notes.map((n) => renderNote(n, kinds, 'panel', !initial.has(n.id))).join('')
     const dismiss = escapeHtml(t('marginNotes.dismiss', undefined, { defaultValue: 'Hide notes' }))
     bar =
       `<div data-mn-bar data-mol-id="margin-notes-bar">` +
       `<div data-mn-panel role="region" aria-live="polite" aria-label="${escapeHtml(
         t('marginNotes.aria.panel', undefined, { defaultValue: 'Notes for this section' }),
-      )}"${initial.size > 0 ? ' data-mn-open' : ''} data-mol-id="margin-notes-panel">` +
-      `${panelNotes}<button type="button" data-mn-dismiss hidden data-mol-id="margin-notes-dismiss">${dismiss}</button></div>` +
+      )}" data-mol-id="margin-notes-panel">` +
+      `<button type="button" data-mn-dismiss hidden data-mol-id="margin-notes-dismiss">${dismiss}</button></div>` +
       `${renderSwitches(kinds, shown, id, 'bar')}</div>`
   }
 

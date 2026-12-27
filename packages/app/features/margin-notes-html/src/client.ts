@@ -30,44 +30,118 @@ export function attachMarginNotes(doc: Document = document): void {
       const first = switches.find((s) => s.getAttribute('data-mn-kind') === kind)
       if (!first || first.getAttribute('aria-checked') === 'true') shown.add(kind)
     }
-    const gutterNotes = Array.from(root.querySelectorAll<HTMLElement>('[data-mn-where="gutter"]'))
-    const panelNotes = Array.from(root.querySelectorAll<HTMLElement>('[data-mn-where="panel"]'))
-    const panelById = new Map(panelNotes.map((n) => [n.getAttribute('data-mn-note') ?? '', n]))
+
+    const allNotes = Array.from(root.querySelectorAll<HTMLElement>('[data-mn-note]'))
+    const noteById = new Map<string, HTMLElement>()
+    const homeStickyById = new Map<string, HTMLElement>()
+    const homeOrderBySticky = new Map<HTMLElement, HTMLElement[]>()
+    for (const note of allNotes) {
+      const id = note.getAttribute('data-mn-note') ?? ''
+      if (!id || noteById.has(id)) continue
+      noteById.set(id, note)
+      const sticky = note.closest<HTMLElement>('[data-mn-sticky]')
+      if (sticky) {
+        homeStickyById.set(id, sticky)
+        const list = homeOrderBySticky.get(sticky)
+        if (list) list.push(note)
+        else homeOrderBySticky.set(sticky, [note])
+      }
+    }
+
     const blocks = Array.from(root.querySelectorAll<HTMLElement>('[data-mn-block][data-mn-notes]'))
     const rows = Array.from(root.querySelectorAll<HTMLElement>('[data-mn-row]'))
     const panel = root.querySelector<HTMLElement>('[data-mn-panel]')
     const bar = root.querySelector<HTMLElement>('[data-mn-bar]')
     const dismiss = root.querySelector<HTMLElement>('[data-mn-dismiss]')
-    const kindOf = (id: string): string => panelById.get(id)?.getAttribute('data-mn-kind') ?? ''
+    const kindOf = (id: string): string => noteById.get(id)?.getAttribute('data-mn-kind') ?? ''
     const isShown = (kind: string): boolean => !kinds.includes(kind) || shown.has(kind)
+    const mq = typeof win.matchMedia === 'function' ? win.matchMedia('(max-width: 767.98px)') : null
+    const isPhone = (): boolean =>
+      (typeof win.innerWidth === 'number' && win.innerWidth > 0 && win.innerWidth < 768) ||
+      Boolean(mq?.matches)
+
     let pinned: HTMLElement | null = null
     let reading: HTMLElement | null = rows[0] ?? null
 
-    const render = (): void => {
-      for (const note of gutterNotes)
-        note.hidden = !isShown(note.getAttribute('data-mn-kind') ?? '')
-      for (const sw of switches) {
-        sw.setAttribute('aria-checked', String(shown.has(sw.getAttribute('data-mn-kind') ?? '')))
+    const hoveredBlocks = new Set<HTMLElement>()
+    const focusedBlocks = new Set<HTMLElement>()
+    const hoveredNotes = new Set<HTMLElement>()
+    const focusedNotes = new Set<HTMLElement>()
+
+    const syncEmphasis = (): void => {
+      const active = new Set<string>()
+      for (const b of hoveredBlocks) {
+        for (const id of words(b.getAttribute('data-mn-notes'))) active.add(id)
       }
-      const ids = pinned
-        ? words(pinned.getAttribute('data-mn-notes'))
-        : words(reading?.getAttribute('data-mn-row-notes') ?? '').filter(
-            // A tap kind follows the reader too once its switch is ON: turning
-            // the switch on must show something (x183, 2026-09-26: on a phone
-            // "Prompt" on showed nothing until a paragraph was tapped).
-            (id) => !tapKinds.has(kindOf(id)) || shown.has(kindOf(id)),
-          )
-      const visible = new Set(
-        ids.filter((id) => {
-          const kind = kindOf(id)
-          return isShown(kind) || (pinned !== null && tapKinds.has(kind))
-        }),
-      )
-      for (const [id, note] of panelById) note.hidden = !visible.has(id)
-      if (panel) panel.toggleAttribute('data-mn-open', visible.size > 0)
-      if (dismiss) dismiss.hidden = pinned === null
-      for (const b of blocks) b.toggleAttribute('data-mn-pinned', b === pinned)
-      reserve()
+      for (const b of focusedBlocks) {
+        for (const id of words(b.getAttribute('data-mn-notes'))) active.add(id)
+      }
+      for (const note of noteById.values()) {
+        const id = note.getAttribute('data-mn-note') ?? ''
+        note.toggleAttribute(
+          'data-mn-emphasis',
+          note.getAttribute('data-mn-where') === 'gutter' && active.has(id),
+        )
+      }
+    }
+
+    const syncTint = (): void => {
+      const tintByBlock = new Map<HTMLElement, string>()
+      for (const note of new Set([...hoveredNotes, ...focusedNotes])) {
+        if (note.getAttribute('data-mn-where') !== 'gutter' || note.hidden) continue
+        const id = note.getAttribute('data-mn-note') ?? ''
+        const accent = note.style.getPropertyValue('--mn-note-accent')
+        for (const block of blocks) {
+          if (words(block.getAttribute('data-mn-notes')).includes(id)) {
+            tintByBlock.set(block, accent)
+          }
+        }
+      }
+      for (const block of blocks) {
+        const accent = tintByBlock.get(block)
+        block.toggleAttribute('data-mn-tint', accent !== undefined)
+        if (accent) block.style.setProperty('--mn-tint-color', accent)
+        else block.style.removeProperty('--mn-tint-color')
+      }
+    }
+
+    const preserveFocus = (note: HTMLElement, move: () => void): void => {
+      const active = doc.activeElement
+      const focusedEl =
+        active && typeof (active as HTMLElement).focus === 'function' && note.contains(active)
+          ? (active as HTMLElement)
+          : null
+      move()
+      if (focusedEl && !note.hidden && focusedEl.isConnected && doc.activeElement !== focusedEl) {
+        try {
+          focusedEl.focus({ preventScroll: true })
+        } catch (_error) {
+          // Older browsers reject options objects on focus(); fall back to plain focus.
+          focusedEl.focus()
+        }
+      }
+    }
+
+    const restoreToGutter = (note: HTMLElement): void => {
+      const id = note.getAttribute('data-mn-note') ?? ''
+      const sticky = homeStickyById.get(id)
+      note.setAttribute('data-mn-where', 'gutter')
+      note.setAttribute('tabindex', '0')
+      note.setAttribute('data-mol-id', `margin-note-gutter-${id}`)
+      note.hidden = !isShown(note.getAttribute('data-mn-kind') ?? '')
+      if (!sticky || note.parentElement === sticky) return
+      preserveFocus(note, () => {
+        const order = homeOrderBySticky.get(sticky) ?? []
+        const idx = order.indexOf(note)
+        let before: HTMLElement | null = null
+        for (let i = idx + 1; i < order.length; i++) {
+          if (order[i]!.parentElement === sticky) {
+            before = order[i]!
+            break
+          }
+        }
+        sticky.insertBefore(note, before)
+      })
     }
 
     // Room at the end of the PAGE for the bar and its open panel, so nothing
@@ -82,13 +156,92 @@ export function attachMarginNotes(doc: Document = document): void {
       new win.ResizeObserver(reserve).observe(bar)
     bar?.addEventListener('transitionend', reserve)
 
+    const render = (): void => {
+      const phone = isPhone()
+      for (const sw of switches) {
+        sw.setAttribute('aria-checked', String(shown.has(sw.getAttribute('data-mn-kind') ?? '')))
+      }
+      if (!phone) {
+        pinned = null
+        for (const note of noteById.values()) restoreToGutter(note)
+        if (panel) panel.removeAttribute('data-mn-open')
+        if (dismiss) dismiss.hidden = true
+        for (const b of blocks) b.removeAttribute('data-mn-pinned')
+        syncEmphasis()
+        syncTint()
+        reserve()
+        return
+      }
+
+      const ids = pinned
+        ? words(pinned.getAttribute('data-mn-notes'))
+        : words(reading?.getAttribute('data-mn-row-notes') ?? '').filter(
+            // A tap kind follows the reader too once its switch is ON: turning
+            // the switch on must show something (x183, 2026-09-26: on a phone
+            // "Prompt" on showed nothing until a paragraph was tapped).
+            (id) => !tapKinds.has(kindOf(id)) || shown.has(kindOf(id)),
+          )
+      const visibleOrder: string[] = []
+      const visibleSet = new Set<string>()
+      for (const id of ids) {
+        if (visibleSet.has(id) || !noteById.has(id)) continue
+        const kind = kindOf(id)
+        if (isShown(kind) || (pinned !== null && tapKinds.has(kind))) {
+          visibleSet.add(id)
+          visibleOrder.push(id)
+        }
+      }
+
+      for (const [id, note] of noteById) {
+        if (!visibleSet.has(id)) restoreToGutter(note)
+      }
+
+      if (panel) {
+        const desired = visibleOrder
+          .map((id) => noteById.get(id))
+          .filter((n): n is HTMLElement => Boolean(n))
+        const currentInPanel = Array.from(panel.children).filter((el): el is HTMLElement =>
+          el.hasAttribute('data-mn-note'),
+        )
+        const samePanelOrder =
+          currentInPanel.length === desired.length &&
+          currentInPanel.every((el, idx) => el === desired[idx])
+        if (!samePanelOrder) {
+          let cursor: ChildNode | null = dismiss
+          for (let i = desired.length - 1; i >= 0; i--) {
+            const note = desired[i]!
+            if (note.nextSibling !== cursor || note.parentElement !== panel) {
+              preserveFocus(note, () => {
+                panel.insertBefore(note, cursor)
+              })
+            }
+            cursor = note
+          }
+        }
+        for (const note of desired) {
+          const id = note.getAttribute('data-mn-note') ?? ''
+          note.setAttribute('data-mn-where', 'panel')
+          note.setAttribute('tabindex', '-1')
+          note.setAttribute('data-mol-id', `margin-note-panel-${id}`)
+          note.hidden = false
+        }
+        panel.toggleAttribute('data-mn-open', desired.length > 0)
+      }
+
+      if (dismiss) dismiss.hidden = pinned === null
+      for (const b of blocks) b.toggleAttribute('data-mn-pinned', b === pinned)
+      syncEmphasis()
+      syncTint()
+      reserve()
+    }
+
     // A pinned block stays where the reader can tap it again: the panel opens
     // over the lower part of the screen, and a long note (a whole prompt) once
     // grew it over the paragraph just tapped, so the second tap hit the panel
     // and the prompt could not be dismissed (x426, 2026-09-29). Measured after
     // the panel's height transition, and only if the block ended up under the bar.
     const reveal = (block: HTMLElement): void => {
-      if (!bar) return
+      if (!bar || !isPhone()) return
       win.setTimeout(() => {
         if (pinned !== block) return
         const barTop = bar.getBoundingClientRect().top
@@ -108,28 +261,35 @@ export function attachMarginNotes(doc: Document = document): void {
     }
 
     // The two-way relationship: a block emphasises its notes; a note tints its blocks.
-    const setEmphasis = (ids: string[], on: boolean): void => {
-      for (const note of gutterNotes) {
-        if (ids.includes(note.getAttribute('data-mn-note') ?? '')) {
-          note.toggleAttribute('data-mn-emphasis', on)
-        }
-      }
-    }
+    // Hover and keyboard focus are tracked independently so moving the pointer
+    // never clears an active focus state.
     for (const block of blocks) {
-      const ids = words(block.getAttribute('data-mn-notes'))
-      const enter = (): void => setEmphasis(ids, true)
-      const leave = (): void => setEmphasis(ids, false)
-      block.addEventListener('mouseenter', enter)
-      block.addEventListener('mouseleave', leave)
-      block.addEventListener('focus', enter)
-      block.addEventListener('blur', leave)
+      block.addEventListener('mouseenter', () => {
+        hoveredBlocks.add(block)
+        syncEmphasis()
+      })
+      block.addEventListener('mouseleave', () => {
+        hoveredBlocks.delete(block)
+        syncEmphasis()
+      })
+      block.addEventListener('focus', () => {
+        focusedBlocks.add(block)
+        syncEmphasis()
+      })
+      block.addEventListener('blur', () => {
+        focusedBlocks.delete(block)
+        syncEmphasis()
+      })
       block.addEventListener('click', (event) => {
+        if (!isPhone()) return
         if ((event.target as Element | null)?.closest('a, button, input, select, textarea')) return
+        if (win.getSelection?.()?.toString()) return
         pinned = pinned === block ? null : block
         render()
         if (pinned === block) reveal(block)
       })
       block.addEventListener('keydown', (event) => {
+        if (!isPhone()) return
         if (event.key !== 'Enter' && event.key !== ' ') return
         if (event.altKey || event.ctrlKey || event.metaKey) return
         if (
@@ -140,22 +300,26 @@ export function attachMarginNotes(doc: Document = document): void {
         event.preventDefault()
         pinned = pinned === block ? null : block
         render()
+        if (pinned === block) reveal(block)
       })
     }
-    for (const note of gutterNotes) {
-      const id = note.getAttribute('data-mn-note') ?? ''
-      const tint = (on: boolean): void => {
-        const accent = note.style.getPropertyValue('--mn-note-accent')
-        for (const block of blocks) {
-          if (!words(block.getAttribute('data-mn-notes')).includes(id)) continue
-          block.toggleAttribute('data-mn-tint', on)
-          if (on && accent) block.style.setProperty('--mn-tint-color', accent)
-        }
-      }
-      note.addEventListener('mouseenter', () => tint(true))
-      note.addEventListener('mouseleave', () => tint(false))
-      note.addEventListener('focus', () => tint(true))
-      note.addEventListener('blur', () => tint(false))
+    for (const note of noteById.values()) {
+      note.addEventListener('mouseenter', () => {
+        hoveredNotes.add(note)
+        syncTint()
+      })
+      note.addEventListener('mouseleave', () => {
+        hoveredNotes.delete(note)
+        syncTint()
+      })
+      note.addEventListener('focus', () => {
+        focusedNotes.add(note)
+        syncTint()
+      })
+      note.addEventListener('blur', () => {
+        focusedNotes.delete(note)
+        syncTint()
+      })
     }
     dismiss?.addEventListener('click', () => {
       pinned = null
@@ -163,18 +327,33 @@ export function attachMarginNotes(doc: Document = document): void {
     })
 
     // Phone: the section being read is the last row whose top has passed the
-    // reading line inside the stable viewport above the bottom switch strip —
-    // measured from positions each time (driven by IntersectionObserver plus
-    // scroll/resize), so partial scrolling, bottom-of-page short sections, and
-    // deep jumps all land on the section the reader is looking at without
-    // oscillating when the active note changes the open panel's height.
+    // reading line inside the visible viewport between any sticky header
+    // (`--mn-sticky-top`) and the stable bottom switch strip — measured from
+    // existing row positions (no synthetic prose anchors), so partial scrolling,
+    // bottom-of-page short sections, empty sections, and deep jumps all land on
+    // the section the reader is looking at without oscillating when the open
+    // panel changes height.
     const barStrip = bar?.querySelector<HTMLElement>('[data-mn-switches="bar"]') ?? null
+    const headerOffset = (): number => {
+      if (typeof win.getComputedStyle !== 'function') return 0
+      const raw = win.getComputedStyle(root).getPropertyValue('--mn-sticky-top').trim()
+      if (!raw) return 0
+      let px = 0
+      if (raw.endsWith('px')) px = parseFloat(raw)
+      else if (raw.endsWith('rem')) {
+        const base = parseFloat(win.getComputedStyle(doc.documentElement).fontSize) || 16
+        px = parseFloat(raw) * base
+      }
+      if (!Number.isFinite(px) || px <= 0) return 0
+      return Math.min(px, win.innerHeight * 0.45)
+    }
     let frame = 0
     const read = (): void => {
       frame = 0
+      const topPad = headerOffset()
       const stripH = barStrip ? barStrip.getBoundingClientRect().height : 0
-      const viewH = Math.max(120, win.innerHeight - stripH)
-      const line = viewH * READING_LINE
+      const viewBottom = Math.max(topPad + 120, win.innerHeight - stripH)
+      const line = topPad + (viewBottom - topPad) * READING_LINE
       let current: HTMLElement | null = rows[0] ?? null
       for (const row of rows) {
         if (row.getBoundingClientRect().top > line) break
@@ -188,7 +367,7 @@ export function attachMarginNotes(doc: Document = document): void {
       ) {
         for (let i = rows.length - 1; i >= 0; i--) {
           const r = rows[i]!.getBoundingClientRect()
-          if (r.top < viewH) {
+          if (r.top < viewBottom) {
             current = rows[i]!
             break
           }
@@ -239,11 +418,14 @@ export function attachMarginNotes(doc: Document = document): void {
       }
     }
 
-    win.addEventListener('scroll', schedule, { passive: true })
-    win.addEventListener('resize', () => {
+    const onViewportChange = (): void => {
+      render()
       schedule()
       align()
-    })
+    }
+    mq?.addEventListener?.('change', onViewportChange)
+    win.addEventListener('scroll', schedule, { passive: true })
+    win.addEventListener('resize', onViewportChange)
     align()
     ;(doc as Document & { fonts?: { ready?: Promise<unknown> } }).fonts?.ready?.then(align, align)
     read()

@@ -27,19 +27,24 @@ void main() {
     final side = find('[data-mn-switches="side"] button'),
         bar = find('[data-mn-switches="bar"] button'),
         block = find('#one'),
-        note = find('[data-mn-where="panel"]');
+        note = find('[data-mn-note="n"]');
+    expect(doc.querySelectorAll('[data-mn-note="n"]').length, 1);
     expect(find('[data-mn-root]').hasAttribute('data-mn-attached'), isTrue);
     expect(note.hasAttribute('hidden'), isTrue);
     side.click();
     expect(bar.getAttribute('aria-checked'), 'true');
     expect(note.hasAttribute('hidden'), isFalse);
+    expect(note.getAttribute('data-mn-where'), 'panel');
     bar.click();
     expect(side.getAttribute('aria-checked'), 'false');
+    expect(note.hasAttribute('hidden'), isTrue);
     block.click();
     expect(block.hasAttribute('data-mn-pinned'), isTrue);
     expect(note.hasAttribute('hidden'), isFalse);
+    expect(note.getAttribute('data-mn-where'), 'panel');
     find('[data-mn-dismiss]').click();
     expect(note.hasAttribute('hidden'), isTrue);
+    expect(note.getAttribute('data-mn-where'), 'gutter');
     expect(block.hasAttribute('data-mn-pinned'), isFalse);
   });
 }

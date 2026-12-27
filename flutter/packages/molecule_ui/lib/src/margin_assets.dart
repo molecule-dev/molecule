@@ -134,9 +134,20 @@ const marginNotesStyleTag = r'''<style data-mn-style>
 [data-mn-dismiss][hidden] { display: none; }
 @media (max-width: 767.98px) {
   [data-mn-root] { font-size: var(--mn-prose-size-phone); }
-  /* The bar is fixed to the viewport, so it covers the END OF THE PAGE, not just
-     the article: reserve its height after everything the page shows. */
-  html:has([data-mn-root][data-mn-has-notes] [data-mn-bar]) body::after {
+  /* Without JavaScript: show each section's default-on notes inline beneath its
+     prose and hide the interactive bottom bar so every canonical note remains
+     readable once on phones. */
+  [data-mn-root]:not([data-mn-attached]) [data-mn-gutter] {
+    display: block; margin: 0.75rem 0 1.25rem;
+  }
+  [data-mn-root]:not([data-mn-attached]) [data-mn-sticky] {
+    position: static; margin-top: 0;
+  }
+  [data-mn-root]:not([data-mn-attached]) [data-mn-bar] { display: none; }
+  /* Once enhanced: the bar is fixed to the viewport, so it covers the END OF
+     THE PAGE, not just the article: reserve its height after everything the
+     page shows. */
+  html:has([data-mn-root][data-mn-has-notes][data-mn-attached] [data-mn-bar]) body::after {
     content: ''; display: block; height: var(--mn-bar-space, 9rem);
   }
 }
@@ -174,44 +185,118 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
       const first = switches.find((s) => s.getAttribute('data-mn-kind') === kind)
       if (!first || first.getAttribute('aria-checked') === 'true') shown.add(kind)
     }
-    const gutterNotes = Array.from(root.querySelectorAll             ('[data-mn-where="gutter"]'))
-    const panelNotes = Array.from(root.querySelectorAll             ('[data-mn-where="panel"]'))
-    const panelById = new Map(panelNotes.map((n) => [n.getAttribute('data-mn-note') ?? '', n]))
+
+    const allNotes = Array.from(root.querySelectorAll             ('[data-mn-note]'))
+    const noteById = new Map                     ()
+    const homeStickyById = new Map                     ()
+    const homeOrderBySticky = new Map                            ()
+    for (const note of allNotes) {
+      const id = note.getAttribute('data-mn-note') ?? ''
+      if (!id || noteById.has(id)) continue
+      noteById.set(id, note)
+      const sticky = note.closest             ('[data-mn-sticky]')
+      if (sticky) {
+        homeStickyById.set(id, sticky)
+        const list = homeOrderBySticky.get(sticky)
+        if (list) list.push(note)
+        else homeOrderBySticky.set(sticky, [note])
+      }
+    }
+
     const blocks = Array.from(root.querySelectorAll             ('[data-mn-block][data-mn-notes]'))
     const rows = Array.from(root.querySelectorAll             ('[data-mn-row]'))
     const panel = root.querySelector             ('[data-mn-panel]')
     const bar = root.querySelector             ('[data-mn-bar]')
     const dismiss = root.querySelector             ('[data-mn-dismiss]')
-    const kindOf = (id        )         => panelById.get(id)?.getAttribute('data-mn-kind') ?? ''
+    const kindOf = (id        )         => noteById.get(id)?.getAttribute('data-mn-kind') ?? ''
     const isShown = (kind        )          => !kinds.includes(kind) || shown.has(kind)
+    const mq = typeof win.matchMedia === 'function' ? win.matchMedia('(max-width: 767.98px)') : null
+    const isPhone = ()          =>
+      (typeof win.innerWidth === 'number' && win.innerWidth > 0 && win.innerWidth < 768) ||
+      Boolean(mq?.matches)
+
     let pinned                     = null
     let reading                     = rows[0] ?? null
 
-    const render = ()       => {
-      for (const note of gutterNotes)
-        note.hidden = !isShown(note.getAttribute('data-mn-kind') ?? '')
-      for (const sw of switches) {
-        sw.setAttribute('aria-checked', String(shown.has(sw.getAttribute('data-mn-kind') ?? '')))
+    const hoveredBlocks = new Set             ()
+    const focusedBlocks = new Set             ()
+    const hoveredNotes = new Set             ()
+    const focusedNotes = new Set             ()
+
+    const syncEmphasis = ()       => {
+      const active = new Set        ()
+      for (const b of hoveredBlocks) {
+        for (const id of words(b.getAttribute('data-mn-notes'))) active.add(id)
       }
-      const ids = pinned
-        ? words(pinned.getAttribute('data-mn-notes'))
-        : words(reading?.getAttribute('data-mn-row-notes') ?? '').filter(
-            // A tap kind follows the reader too once its switch is ON: turning
-            // the switch on must show something (x183, 2026-09-26: on a phone
-            // "Prompt" on showed nothing until a paragraph was tapped).
-            (id) => !tapKinds.has(kindOf(id)) || shown.has(kindOf(id)),
-          )
-      const visible = new Set(
-        ids.filter((id) => {
-          const kind = kindOf(id)
-          return isShown(kind) || (pinned !== null && tapKinds.has(kind))
-        }),
-      )
-      for (const [id, note] of panelById) note.hidden = !visible.has(id)
-      if (panel) panel.toggleAttribute('data-mn-open', visible.size > 0)
-      if (dismiss) dismiss.hidden = pinned === null
-      for (const b of blocks) b.toggleAttribute('data-mn-pinned', b === pinned)
-      reserve()
+      for (const b of focusedBlocks) {
+        for (const id of words(b.getAttribute('data-mn-notes'))) active.add(id)
+      }
+      for (const note of noteById.values()) {
+        const id = note.getAttribute('data-mn-note') ?? ''
+        note.toggleAttribute(
+          'data-mn-emphasis',
+          note.getAttribute('data-mn-where') === 'gutter' && active.has(id),
+        )
+      }
+    }
+
+    const syncTint = ()       => {
+      const tintByBlock = new Map                     ()
+      for (const note of new Set([...hoveredNotes, ...focusedNotes])) {
+        if (note.getAttribute('data-mn-where') !== 'gutter' || note.hidden) continue
+        const id = note.getAttribute('data-mn-note') ?? ''
+        const accent = note.style.getPropertyValue('--mn-note-accent')
+        for (const block of blocks) {
+          if (words(block.getAttribute('data-mn-notes')).includes(id)) {
+            tintByBlock.set(block, accent)
+          }
+        }
+      }
+      for (const block of blocks) {
+        const accent = tintByBlock.get(block)
+        block.toggleAttribute('data-mn-tint', accent !== undefined)
+        if (accent) block.style.setProperty('--mn-tint-color', accent)
+        else block.style.removeProperty('--mn-tint-color')
+      }
+    }
+
+    const preserveFocus = (note             , move            )       => {
+      const active = doc.activeElement
+      const focusedEl =
+        active && typeof (active               ).focus === 'function' && note.contains(active)
+          ? (active               )
+          : null
+      move()
+      if (focusedEl && !note.hidden && focusedEl.isConnected && doc.activeElement !== focusedEl) {
+        try {
+          focusedEl.focus({ preventScroll: true })
+        } catch (_error) {
+          // Older browsers reject options objects on focus(); fall back to plain focus.
+          focusedEl.focus()
+        }
+      }
+    }
+
+    const restoreToGutter = (note             )       => {
+      const id = note.getAttribute('data-mn-note') ?? ''
+      const sticky = homeStickyById.get(id)
+      note.setAttribute('data-mn-where', 'gutter')
+      note.setAttribute('tabindex', '0')
+      note.setAttribute('data-mol-id', `margin-note-gutter-${id}`)
+      note.hidden = !isShown(note.getAttribute('data-mn-kind') ?? '')
+      if (!sticky || note.parentElement === sticky) return
+      preserveFocus(note, () => {
+        const order = homeOrderBySticky.get(sticky) ?? []
+        const idx = order.indexOf(note)
+        let before                     = null
+        for (let i = idx + 1; i < order.length; i++) {
+          if (order[i] .parentElement === sticky) {
+            before = order[i]
+            break
+          }
+        }
+        sticky.insertBefore(note, before)
+      })
     }
 
     // Room at the end of the PAGE for the bar and its open panel, so nothing
@@ -226,13 +311,92 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
       new win.ResizeObserver(reserve).observe(bar)
     bar?.addEventListener('transitionend', reserve)
 
+    const render = ()       => {
+      const phone = isPhone()
+      for (const sw of switches) {
+        sw.setAttribute('aria-checked', String(shown.has(sw.getAttribute('data-mn-kind') ?? '')))
+      }
+      if (!phone) {
+        pinned = null
+        for (const note of noteById.values()) restoreToGutter(note)
+        if (panel) panel.removeAttribute('data-mn-open')
+        if (dismiss) dismiss.hidden = true
+        for (const b of blocks) b.removeAttribute('data-mn-pinned')
+        syncEmphasis()
+        syncTint()
+        reserve()
+        return
+      }
+
+      const ids = pinned
+        ? words(pinned.getAttribute('data-mn-notes'))
+        : words(reading?.getAttribute('data-mn-row-notes') ?? '').filter(
+            // A tap kind follows the reader too once its switch is ON: turning
+            // the switch on must show something (x183, 2026-09-26: on a phone
+            // "Prompt" on showed nothing until a paragraph was tapped).
+            (id) => !tapKinds.has(kindOf(id)) || shown.has(kindOf(id)),
+          )
+      const visibleOrder           = []
+      const visibleSet = new Set        ()
+      for (const id of ids) {
+        if (visibleSet.has(id) || !noteById.has(id)) continue
+        const kind = kindOf(id)
+        if (isShown(kind) || (pinned !== null && tapKinds.has(kind))) {
+          visibleSet.add(id)
+          visibleOrder.push(id)
+        }
+      }
+
+      for (const [id, note] of noteById) {
+        if (!visibleSet.has(id)) restoreToGutter(note)
+      }
+
+      if (panel) {
+        const desired = visibleOrder
+          .map((id) => noteById.get(id))
+          .filter((n)                   => Boolean(n))
+        const currentInPanel = Array.from(panel.children).filter((el)                    =>
+          el.hasAttribute('data-mn-note'),
+        )
+        const samePanelOrder =
+          currentInPanel.length === desired.length &&
+          currentInPanel.every((el, idx) => el === desired[idx])
+        if (!samePanelOrder) {
+          let cursor                   = dismiss
+          for (let i = desired.length - 1; i >= 0; i--) {
+            const note = desired[i]
+            if (note.nextSibling !== cursor || note.parentElement !== panel) {
+              preserveFocus(note, () => {
+                panel.insertBefore(note, cursor)
+              })
+            }
+            cursor = note
+          }
+        }
+        for (const note of desired) {
+          const id = note.getAttribute('data-mn-note') ?? ''
+          note.setAttribute('data-mn-where', 'panel')
+          note.setAttribute('tabindex', '-1')
+          note.setAttribute('data-mol-id', `margin-note-panel-${id}`)
+          note.hidden = false
+        }
+        panel.toggleAttribute('data-mn-open', desired.length > 0)
+      }
+
+      if (dismiss) dismiss.hidden = pinned === null
+      for (const b of blocks) b.toggleAttribute('data-mn-pinned', b === pinned)
+      syncEmphasis()
+      syncTint()
+      reserve()
+    }
+
     // A pinned block stays where the reader can tap it again: the panel opens
     // over the lower part of the screen, and a long note (a whole prompt) once
     // grew it over the paragraph just tapped, so the second tap hit the panel
     // and the prompt could not be dismissed (x426, 2026-09-29). Measured after
     // the panel's height transition, and only if the block ended up under the bar.
     const reveal = (block             )       => {
-      if (!bar) return
+      if (!bar || !isPhone()) return
       win.setTimeout(() => {
         if (pinned !== block) return
         const barTop = bar.getBoundingClientRect().top
@@ -252,28 +416,35 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
     }
 
     // The two-way relationship: a block emphasises its notes; a note tints its blocks.
-    const setEmphasis = (ids          , on         )       => {
-      for (const note of gutterNotes) {
-        if (ids.includes(note.getAttribute('data-mn-note') ?? '')) {
-          note.toggleAttribute('data-mn-emphasis', on)
-        }
-      }
-    }
+    // Hover and keyboard focus are tracked independently so moving the pointer
+    // never clears an active focus state.
     for (const block of blocks) {
-      const ids = words(block.getAttribute('data-mn-notes'))
-      const enter = ()       => setEmphasis(ids, true)
-      const leave = ()       => setEmphasis(ids, false)
-      block.addEventListener('mouseenter', enter)
-      block.addEventListener('mouseleave', leave)
-      block.addEventListener('focus', enter)
-      block.addEventListener('blur', leave)
+      block.addEventListener('mouseenter', () => {
+        hoveredBlocks.add(block)
+        syncEmphasis()
+      })
+      block.addEventListener('mouseleave', () => {
+        hoveredBlocks.delete(block)
+        syncEmphasis()
+      })
+      block.addEventListener('focus', () => {
+        focusedBlocks.add(block)
+        syncEmphasis()
+      })
+      block.addEventListener('blur', () => {
+        focusedBlocks.delete(block)
+        syncEmphasis()
+      })
       block.addEventListener('click', (event) => {
+        if (!isPhone()) return
         if ((event.target                  )?.closest('a, button, input, select, textarea')) return
+        if (win.getSelection?.()?.toString()) return
         pinned = pinned === block ? null : block
         render()
         if (pinned === block) reveal(block)
       })
       block.addEventListener('keydown', (event) => {
+        if (!isPhone()) return
         if (event.key !== 'Enter' && event.key !== ' ') return
         if (event.altKey || event.ctrlKey || event.metaKey) return
         if (
@@ -284,22 +455,26 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
         event.preventDefault()
         pinned = pinned === block ? null : block
         render()
+        if (pinned === block) reveal(block)
       })
     }
-    for (const note of gutterNotes) {
-      const id = note.getAttribute('data-mn-note') ?? ''
-      const tint = (on         )       => {
-        const accent = note.style.getPropertyValue('--mn-note-accent')
-        for (const block of blocks) {
-          if (!words(block.getAttribute('data-mn-notes')).includes(id)) continue
-          block.toggleAttribute('data-mn-tint', on)
-          if (on && accent) block.style.setProperty('--mn-tint-color', accent)
-        }
-      }
-      note.addEventListener('mouseenter', () => tint(true))
-      note.addEventListener('mouseleave', () => tint(false))
-      note.addEventListener('focus', () => tint(true))
-      note.addEventListener('blur', () => tint(false))
+    for (const note of noteById.values()) {
+      note.addEventListener('mouseenter', () => {
+        hoveredNotes.add(note)
+        syncTint()
+      })
+      note.addEventListener('mouseleave', () => {
+        hoveredNotes.delete(note)
+        syncTint()
+      })
+      note.addEventListener('focus', () => {
+        focusedNotes.add(note)
+        syncTint()
+      })
+      note.addEventListener('blur', () => {
+        focusedNotes.delete(note)
+        syncTint()
+      })
     }
     dismiss?.addEventListener('click', () => {
       pinned = null
@@ -307,18 +482,33 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
     })
 
     // Phone: the section being read is the last row whose top has passed the
-    // reading line inside the stable viewport above the bottom switch strip —
-    // measured from positions each time (driven by IntersectionObserver plus
-    // scroll/resize), so partial scrolling, bottom-of-page short sections, and
-    // deep jumps all land on the section the reader is looking at without
-    // oscillating when the active note changes the open panel's height.
+    // reading line inside the visible viewport between any sticky header
+    // (`--mn-sticky-top`) and the stable bottom switch strip — measured from
+    // existing row positions (no synthetic prose anchors), so partial scrolling,
+    // bottom-of-page short sections, empty sections, and deep jumps all land on
+    // the section the reader is looking at without oscillating when the open
+    // panel changes height.
     const barStrip = bar?.querySelector             ('[data-mn-switches="bar"]') ?? null
+    const headerOffset = ()         => {
+      if (typeof win.getComputedStyle !== 'function') return 0
+      const raw = win.getComputedStyle(root).getPropertyValue('--mn-sticky-top').trim()
+      if (!raw) return 0
+      let px = 0
+      if (raw.endsWith('px')) px = parseFloat(raw)
+      else if (raw.endsWith('rem')) {
+        const base = parseFloat(win.getComputedStyle(doc.documentElement).fontSize) || 16
+        px = parseFloat(raw) * base
+      }
+      if (!Number.isFinite(px) || px <= 0) return 0
+      return Math.min(px, win.innerHeight * 0.45)
+    }
     let frame = 0
     const read = ()       => {
       frame = 0
+      const topPad = headerOffset()
       const stripH = barStrip ? barStrip.getBoundingClientRect().height : 0
-      const viewH = Math.max(120, win.innerHeight - stripH)
-      const line = viewH * READING_LINE
+      const viewBottom = Math.max(topPad + 120, win.innerHeight - stripH)
+      const line = topPad + (viewBottom - topPad) * READING_LINE
       let current                     = rows[0] ?? null
       for (const row of rows) {
         if (row.getBoundingClientRect().top > line) break
@@ -332,7 +522,7 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
       ) {
         for (let i = rows.length - 1; i >= 0; i--) {
           const r = rows[i] .getBoundingClientRect()
-          if (r.top < viewH) {
+          if (r.top < viewBottom) {
             current = rows[i]
             break
           }
@@ -383,11 +573,14 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
       }
     }
 
-    win.addEventListener('scroll', schedule, { passive: true })
-    win.addEventListener('resize', () => {
+    const onViewportChange = ()       => {
+      render()
       schedule()
       align()
-    })
+    }
+    mq?.addEventListener?.('change', onViewportChange)
+    win.addEventListener('scroll', schedule, { passive: true })
+    win.addEventListener('resize', onViewportChange)
     align()
     ;(doc                                                       ).fonts?.ready?.then(align, align)
     read()

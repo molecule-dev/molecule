@@ -884,7 +884,7 @@ export interface LoadErrorBannerProps {
   /** Secondary line under the message (status code, hint). */
   detail?: Snippet | string
   /** Called when Retry is clicked; while pending the button is disabled. */
-  onRetry?: () => void | Promise<void>
+  onRetry?: () => void | Promise<unknown>
   /** Retry-button label. */
   retryLabel?: Snippet | string
   /** data-mol-id for the retry button. */

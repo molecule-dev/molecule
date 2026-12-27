@@ -24,11 +24,22 @@ const layout = renderMarginNotes({
 const $ = <T extends Element = HTMLElement>(sel: string): T =>
   document.querySelector(sel) as unknown as T
 const panelVisible = (): string[] =>
-  [...document.querySelectorAll('[data-mn-where="panel"]:not([hidden])')].map(
+  [...document.querySelectorAll('[data-mn-panel] [data-mn-note]:not([hidden])')].map(
     (n) => n.getAttribute('data-mn-note') ?? '',
   )
 const flushFrames = async (): Promise<void> => {
   await new Promise((r) => setTimeout(r, 30))
+}
+
+/** Stubs viewport width and `matchMedia` for desktop (>= 768) or phone (< 768). */
+function setViewportWidth(width: number): void {
+  vi.stubGlobal('innerWidth', width)
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('max-width') ? width < 768 : width >= 768,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }))
 }
 
 /** Rows' tops as the page would lay them out, scrolled by `y`. */
@@ -42,10 +53,53 @@ function layoutRows(y: number): void {
 
 describe('attachMarginNotes', () => {
   beforeEach(() => {
+    vi.unstubAllGlobals()
     document.body.innerHTML = `<header>${layout.switchesHtml}</header>${layout.html}`
     vi.stubGlobal('innerHeight', 800)
+    setViewportWidth(1280)
     layoutRows(0)
     attachMarginNotes(document)
+  })
+
+  it('maintains exactly one DOM element per canonical note and moves it between gutter and panel on resize', () => {
+    const s0Before = $<HTMLElement>('[data-mn-note="s0"]')
+    const s1Before = $<HTMLElement>('[data-mn-note="s1"]')
+    const p0Before = $<HTMLElement>('[data-mn-note="p0"]')
+    expect(document.querySelectorAll('[data-mn-note="s0"]')).toHaveLength(1)
+    expect(document.querySelectorAll('[data-mn-note="s1"]')).toHaveLength(1)
+    expect(document.querySelectorAll('[data-mn-note="p0"]')).toHaveLength(1)
+    expect(s0Before.getAttribute('data-mn-where')).toBe('gutter')
+    expect(panelVisible()).toEqual([])
+
+    // Resize to phone: s0 moves (same node reference!) into the panel.
+    setViewportWidth(390)
+    window.dispatchEvent(new Event('resize'))
+    expect(document.querySelectorAll('[data-mn-note="s0"]')).toHaveLength(1)
+    expect($<HTMLElement>('[data-mn-note="s0"]')).toBe(s0Before)
+    expect(s0Before.getAttribute('data-mn-where')).toBe('panel')
+    expect(s0Before.getAttribute('data-mol-id')).toBe('margin-note-panel-s0')
+    expect(panelVisible()).toEqual(['s0'])
+
+    // Pin b2 (moves s1 and p0 into panel, restores s0 to gutter).
+    $('#b2').click()
+    expect(panelVisible()).toEqual(['s1', 'p0'])
+    expect($<HTMLElement>('[data-mn-note="s1"]')).toBe(s1Before)
+    expect($<HTMLElement>('[data-mn-note="p0"]')).toBe(p0Before)
+    expect(s0Before.getAttribute('data-mn-where')).toBe('gutter')
+
+    // Resize back to desktop: s1 and p0 return to their original sticky slot in exact order.
+    setViewportWidth(1280)
+    window.dispatchEvent(new Event('resize'))
+    expect(panelVisible()).toEqual([])
+    const stickyIds = [
+      ...$('[data-mn-row="b1"] [data-mn-sticky]').querySelectorAll('[data-mn-note]'),
+    ].map((n) => n.getAttribute('data-mn-note'))
+    expect(stickyIds).toEqual(['s1', 'p0'])
+    expect(s1Before.getAttribute('data-mn-where')).toBe('gutter')
+    expect(p0Before.getAttribute('data-mn-where')).toBe('gutter')
+    expect(p0Before.hidden).toBe(true)
+    expect(document.querySelectorAll('[data-mn-note="s1"]')).toHaveLength(1)
+    expect(document.querySelectorAll('[data-mn-note="p0"]')).toHaveLength(1)
   })
 
   it('a switch shows and hides its kind everywhere and keeps both switch sets in step', () => {
@@ -62,22 +116,31 @@ describe('attachMarginNotes', () => {
     expect(sidePrompt.getAttribute('aria-checked')).toBe('false')
   })
 
-  it('hovering a block emphasises its notes; hovering a note tints its blocks', () => {
+  it('hovering and keyboard-focusing blocks/notes stay independent', () => {
+    $('#b2').dispatchEvent(new Event('focus'))
     $('#b2').dispatchEvent(new MouseEvent('mouseenter'))
-    expect($('[data-mn-where="gutter"][data-mn-note="s1"]').hasAttribute('data-mn-emphasis')).toBe(
-      true,
-    )
+    expect($('[data-mn-note="s1"]').hasAttribute('data-mn-emphasis')).toBe(true)
+    // Pointer leaving must not clear keyboard focus emphasis.
     $('#b2').dispatchEvent(new MouseEvent('mouseleave'))
-    expect($('[data-mn-where="gutter"][data-mn-note="s1"]').hasAttribute('data-mn-emphasis')).toBe(
-      false,
-    )
-    $('[data-mn-where="gutter"][data-mn-note="s1"]').dispatchEvent(new MouseEvent('mouseenter'))
+    expect($('[data-mn-note="s1"]').hasAttribute('data-mn-emphasis')).toBe(true)
+    $('#b2').dispatchEvent(new Event('blur'))
+    expect($('[data-mn-note="s1"]').hasAttribute('data-mn-emphasis')).toBe(false)
+
+    const noteS1 = $('[data-mn-note="s1"]')
+    noteS1.dispatchEvent(new Event('focus'))
+    noteS1.dispatchEvent(new MouseEvent('mouseenter'))
     expect($('#b1').hasAttribute('data-mn-tint')).toBe(true)
     expect($('#b2').hasAttribute('data-mn-tint')).toBe(true)
     expect($('#b0').hasAttribute('data-mn-tint')).toBe(false)
+    noteS1.dispatchEvent(new MouseEvent('mouseleave'))
+    expect($('#b1').hasAttribute('data-mn-tint')).toBe(true)
+    noteS1.dispatchEvent(new Event('blur'))
+    expect($('#b1').hasAttribute('data-mn-tint')).toBe(false)
   })
 
   it('the phone panel follows the section being read, and closes in a section with nothing', async () => {
+    setViewportWidth(390)
+    window.dispatchEvent(new Event('resize'))
     expect(panelVisible()).toEqual(['s0'])
     layoutRows(900) // b1's top has passed the reading line
     window.dispatchEvent(new Event('scroll'))
@@ -91,6 +154,8 @@ describe('attachMarginNotes', () => {
   })
 
   it('a tap on an AI paragraph shows its prompt even while prompts are off; a second tap lets go', () => {
+    setViewportWidth(390)
+    window.dispatchEvent(new Event('resize'))
     $('#b2').click()
     expect(panelVisible()).toEqual(expect.arrayContaining(['s1', 'p0']))
     expect($<HTMLElement>('[data-mn-dismiss]').hidden).toBe(false)
@@ -121,6 +186,8 @@ describe('attachMarginNotes', () => {
   it('a tap that opens the panel over its paragraph scrolls the paragraph clear, so a second tap reaches it', async () => {
     // x426, 2026-09-29: a whole-brief prompt grew the panel over the paragraph
     // just tapped; the second tap landed on the panel and nothing let go.
+    setViewportWidth(390)
+    window.dispatchEvent(new Event('resize'))
     const bar = $('[data-mn-bar]')
     bar.getBoundingClientRect = () => ({ top: 500 }) as DOMRect
     $('#b2').getBoundingClientRect = () => ({ top: 470, height: 60 }) as DOMRect
@@ -140,6 +207,8 @@ describe('attachMarginNotes', () => {
   })
 
   it('a tap kind switched ON follows the reader on a phone, without a tap', async () => {
+    setViewportWidth(390)
+    window.dispatchEvent(new Event('resize'))
     layoutRows(900) // reading section one, which has an AI paragraph
     window.dispatchEvent(new Event('scroll'))
     await flushFrames()
@@ -164,6 +233,8 @@ describe('attachMarginNotes', () => {
   })
 
   it('ignores Enter and Space dispatched from interactive descendants inside a block', () => {
+    setViewportWidth(390)
+    window.dispatchEvent(new Event('resize'))
     const block = $('#b2')
     const link = document.createElement('a')
     link.href = 'https://example.com'
@@ -190,9 +261,11 @@ describe('attachMarginNotes', () => {
 
 describe('the phone bar reserves its space at the end of the page', () => {
   beforeEach(() => {
+    vi.unstubAllGlobals()
     document.documentElement.style.removeProperty('--mn-bar-space')
     document.body.innerHTML = `<main>${layout.html}</main><footer>© footer</footer>`
     vi.stubGlobal('innerHeight', 800)
+    setViewportWidth(390)
     layoutRows(0)
   })
 
