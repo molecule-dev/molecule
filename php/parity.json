@@ -11667,7 +11667,7 @@
       "group": "resources",
       "source": "packages/api/resources/user",
       "version": "1.15.2",
-      "digest": "51d6b1c0ee95b9fa1bc4cc17094b3f717ee4576a7631323e5d3310d54d9d62fe",
+      "digest": "14728d834677d27c111c967e249d4c9ff40f319856c5c7e033180ee408d37f95",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",

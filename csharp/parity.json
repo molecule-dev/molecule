@@ -9980,7 +9980,7 @@
       "group": "resources",
       "source": "packages/api/resources/user",
       "version": "1.15.2",
-      "sourceSha256": "42a129061e63ae9e4e92d07e4e97683ddd01e53c18c84191ac2911cf0a8ec450",
+      "sourceSha256": "5182fc0dc83cf3ae840efe21282581beb9e85f9e3fa796a301b6bd37bd9e58c9",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",

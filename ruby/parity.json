@@ -6402,7 +6402,7 @@
     "group": "resources",
     "source": "packages/api/resources/user",
     "version": "1.15.2",
-    "sha256": "0f81436f2e4fcefbee7c13aef78b953d887fc9620e8e2ec4e503d5834b9850d5",
+    "sha256": "b241c0990728ed39697b3edba4689e52ad7139eccd784ff66b0e9da9e949059e",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-config",
