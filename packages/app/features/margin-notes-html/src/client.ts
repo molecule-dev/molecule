@@ -163,16 +163,34 @@ export function attachMarginNotes(doc: Document = document): void {
     })
 
     // Phone: the section being read is the last row whose top has passed the
-    // reading line — measured from positions each time, so a jump to the end
-    // lands on the last section, not on the last one an event happened to see.
+    // reading line inside the unobscured viewport above the bottom bar —
+    // measured from positions each time (driven by IntersectionObserver plus
+    // scroll/resize), so partial scrolling, bottom-of-page short sections, and
+    // deep jumps all land on the section the reader is looking at.
     let frame = 0
     const read = (): void => {
       frame = 0
-      const line = win.innerHeight * READING_LINE
+      const barTop = bar ? bar.getBoundingClientRect().top : 0
+      const viewH = barTop > 0 ? Math.min(win.innerHeight, barTop) : win.innerHeight
+      const line = viewH * READING_LINE
       let current: HTMLElement | null = rows[0] ?? null
       for (const row of rows) {
         if (row.getBoundingClientRect().top > line) break
         current = row
+      }
+      const docEl = doc.documentElement
+      if (
+        rows.length > 0 &&
+        docEl.scrollHeight > win.innerHeight &&
+        win.scrollY + win.innerHeight >= docEl.scrollHeight - 2
+      ) {
+        for (let i = rows.length - 1; i >= 0; i--) {
+          const r = rows[i]!.getBoundingClientRect()
+          if (r.top < viewH) {
+            current = rows[i]!
+            break
+          }
+        }
       }
       if (current !== reading) {
         reading = current
@@ -181,6 +199,12 @@ export function attachMarginNotes(doc: Document = document): void {
     }
     const schedule = (): void => {
       if (!frame) frame = win.requestAnimationFrame(read)
+    }
+    if (rows.length > 0 && typeof win.IntersectionObserver === 'function') {
+      const observer = new win.IntersectionObserver(schedule, {
+        rootMargin: '0px 0px -25% 0px',
+      })
+      for (const row of rows) observer.observe(row)
     }
 
     // A row that opens on a heading starts its text below the row's top; push

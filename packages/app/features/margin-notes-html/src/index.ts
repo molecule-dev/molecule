@@ -15,20 +15,25 @@
  *
  * @example
  * ```typescript
- * import { escapeHtml, marginNotesCss, marginNotesScriptTag, renderMarginNotes } from '@molecule/app-margin-notes-html'
+ * import {
+ *   escapeHtml,
+ *   marginNotesCss,
+ *   marginNotesScriptTag,
+ *   renderMarginNotes,
+ * } from '@molecule/app-margin-notes-html'
  *
  * const { html, switchesHtml } = renderMarginNotes({
- *   blocks: [{ id: 'b0', html: '<p>Draft prose.</p>', noteIds: ['s0', 'p0'], marked: true }],
+ *   blocks: [{ id: 'b0', html: '<p>Prose.</p>', noteIds: ['s0', 'p0'], marked: true }],
  *   notes: [
- *     { id: 's0', kind: 'summary', label: 'TL;DR', html: `<p>${escapeHtml('Short summary.')}</p>`, groupKey: 'sec-0' },
- *     { id: 'p0', kind: 'prompt', label: 'Prompt', html: `<p>${escapeHtml('Draft intro.')}</p>`, merge: false },
+ *     { id: 's0', kind: 'summary', label: 'TL;DR', html: escapeHtml('Summary.'), groupKey: 's0' },
+ *     { id: 'p0', kind: 'prompt', label: 'Prompt', html: '<p>Prompt.</p>', merge: false },
  *   ],
  *   kinds: [
- *     { id: 'summary', label: 'Summaries', barLabel: 'Summary', defaultOn: true },
- *     { id: 'prompt', label: 'Prompts', barLabel: 'Prompt', defaultOn: false, panel: 'tap' },
+ *     { id: 'summary', label: 'Summaries', defaultOn: true },
+ *     { id: 'prompt', label: 'Prompts', defaultOn: false, panel: 'tap' },
  *   ],
  * })
- * // Include marginNotesCss before site.css and marginNotesScriptTag() before </body>.
+ * const doc = `${switchesHtml}${html}<style>${marginNotesCss}</style>${marginNotesScriptTag()}`
  * ```
  *
  * @example

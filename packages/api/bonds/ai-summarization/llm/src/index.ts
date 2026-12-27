@@ -18,8 +18,9 @@
  * const apiKey = process.env.OPENAI_API_KEY?.trim()
  * const summarizer = apiKey ? createSummarizer({ aiProvider: createOpenai({ apiKey }) }) : undefined
  * const cache = createFileSummaryCache('.cache/summaries.json')
+ * const text = 'Long section prose to summarize.'
  * const res = await summarizeCached(
- *   { text: sectionProse, format: 'tldr', maxWords: 25 },
+ *   { text, format: 'tldr', maxWords: 25 },
  *   { cache, summarizer, offline: !apiKey, strictCap: true },
  * )
  * cache.save()

@@ -228,4 +228,57 @@ describe('the phone bar reserves its space at the end of the page', () => {
     expect(document.documentElement.style.getPropertyValue('--mn-bar-space')).toBe('316px')
     vi.unstubAllGlobals()
   })
+
+  it('tracks the unobscured viewport above the bottom bar and reacts to IntersectionObserver', async () => {
+    let ioCallback: (() => void) | undefined
+    const observedRows: Element[] = []
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(cb: () => void) {
+          ioCallback = cb
+        }
+        observe(el: Element): void {
+          observedRows.push(el)
+        }
+        disconnect(): void {}
+      },
+    )
+    vi.stubGlobal('innerHeight', 844)
+    const bar = document.querySelector('[data-mn-bar]') as HTMLElement
+    bar.getBoundingClientRect = () => new DOMRect(0, 600, 390, 244)
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-mn-row]')]
+    rows[0]!.getBoundingClientRect = () => new DOMRect(0, -140, 390, 380)
+    rows[1]!.getBoundingClientRect = () => new DOMRect(0, 240, 390, 400)
+    rows[2]!.getBoundingClientRect = () => new DOMRect(0, 640, 390, 200)
+
+    attachMarginNotes(document)
+    expect(observedRows.length).toBe(rows.length)
+    // Reading line is 600 * 0.35 = 210px (not 844 * 0.35 = 295px), so row 1 at 240px does not hijack row 0.
+    expect(panelVisible()).toEqual(['s0'])
+
+    // Scrolling row 1 past 210px switches the panel when IntersectionObserver fires.
+    rows[1]!.getBoundingClientRect = () => new DOMRect(0, 180, 390, 400)
+    ioCallback?.()
+    await new Promise((r) => setTimeout(r, 20))
+    expect(panelVisible()).toEqual(['s1'])
+    vi.unstubAllGlobals()
+  })
+
+  it('selects a short final section when scrolled to the bottom of the page', async () => {
+    vi.stubGlobal('innerHeight', 800)
+    vi.stubGlobal('scrollY', 400)
+    Object.defineProperty(document.documentElement, 'scrollHeight', {
+      configurable: true,
+      value: 1200,
+    })
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-mn-row]')]
+    rows[0]!.getBoundingClientRect = () => new DOMRect(0, -400, 390, 500)
+    rows[1]!.getBoundingClientRect = () => new DOMRect(0, 100, 390, 450)
+    rows[2]!.getBoundingClientRect = () => new DOMRect(0, 550, 390, 180)
+    attachMarginNotes(document)
+    // Row 2 is below the 280px reading line (at 550px), yet visible at page bottom.
+    expect(panelVisible()).toEqual([])
+    vi.unstubAllGlobals()
+  })
 })

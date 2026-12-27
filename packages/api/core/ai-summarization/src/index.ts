@@ -9,22 +9,18 @@
  *
  * @example
  * ```typescript
- * import { provider as anthropic } from '@molecule/api-ai-anthropic'
+ * import { provider as openai } from '@molecule/api-ai-openai'
  * import { requireProvider } from '@molecule/api-ai-summarization'
  * import { provider } from '@molecule/api-ai-summarization-llm'
  * import { bond } from '@molecule/api-bond'
  *
- * // Wire the AI chat provider the default composes, then bond the summarizer.
- * bond('ai', anthropic)
+ * // Wire any @molecule/api-ai-* chat provider, then bond the summarizer.
+ * bond('ai', openai)
  * bond('ai-summarization', provider)
  *
  * // Use anywhere after startup.
- * const { summary, usage } = await requireProvider().summarize({
- *   text: longArticle,
- *   format: 'bullets',
- *   maxLength: 60,
- *   focus: 'the financial impact',
- * })
+ * const text = 'Long article text to summarize.'
+ * const { summary } = await requireProvider().summarize({ text, format: 'tldr', maxWords: 25 })
  * ```
  *
  * @remarks

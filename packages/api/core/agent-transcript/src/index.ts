@@ -7,7 +7,7 @@
  * implement. Readers, one per real export format: `@molecule/api-agent-transcript-claude-code`
  * (the `/export` text and the session `.jsonl`), `-codex` (the Markdown export
  * and the rollout `.jsonl`), `-molecule-ide` (a Molecule IDE conversation's
- * JSON). `@molecule/api-agent-transcript-autodetect` bundles all three and
+ * JSON or Markdown export). `@molecule/api-agent-transcript-autodetect` bundles all three and
  * picks the one that recognizes each file — bond that.
  *
  * The example is what most apps want transcripts for: read a post's folder of
