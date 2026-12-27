@@ -1,5 +1,11 @@
 # @molecule/app-markdown-marked
 
+## 1.3.1
+
+### Patch Changes
+
+- Reserve unique generated block and piece identifiers across headings, fallback blocks, and nested pieces in `parseMarkdownBlocks`.
+
 ## 1.3.0
 
 ### Minor Changes

@@ -1,5 +1,11 @@
 # @molecule/api-resource-user
 
+## 1.15.2
+
+### Patch Changes
+
+- Document exact limits, defaults, return shapes, and runtime contracts in module-level JSDoc.
+
 ## 1.15.1
 
 ### Patch Changes

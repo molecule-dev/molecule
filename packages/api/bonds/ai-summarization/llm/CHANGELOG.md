@@ -1,5 +1,11 @@
 # @molecule/api-ai-summarization-llm
 
+## 1.4.1
+
+### Patch Changes
+
+- Revalidate cached and custom-provider summaries under `strictCap` and recognize common non-Latin terminal sentence punctuation.
+
 ## 1.4.0
 
 ### Minor Changes

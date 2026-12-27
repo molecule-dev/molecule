@@ -1,5 +1,13 @@
 # @molecule/api-agent-transcript-autodetect
 
+## 1.3.8
+
+### Patch Changes
+
+- Document exact limits, defaults, return shapes, and runtime contracts in module-level JSDoc.
+- Updated dependencies
+  - @molecule/api-agent-transcript-codex@1.1.4
+
 ## 1.3.7
 
 ### Patch Changes

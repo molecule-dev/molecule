@@ -1,5 +1,11 @@
 # @molecule/api-text-provenance-overlap
 
+## 1.1.3
+
+### Patch Changes
+
+- Document exact limits, defaults, return shapes, and runtime contracts in module-level JSDoc.
+
 ## 1.1.2
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @molecule/api-resource-comment
 
+## 1.7.3
+
+### Patch Changes
+
+- Document exact limits, defaults, return shapes, and runtime contracts in module-level JSDoc.
+
 ## 1.7.2
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @molecule/app-shell-layout-react
 
+## 4.1.2
+
+### Patch Changes
+
+- Expand module JSDoc with exact component props, slot defaults, layout behavior, and keyboard contracts.
+
 ## 4.1.1
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @molecule/api-sitemap-xml
 
+## 1.1.1
+
+### Patch Changes
+
+- Reject invalid dates and timezone-less datetime strings in `toRFC822` instead of emitting `"Invalid Date"` or host-local timestamps.
+
 ## 1.1.0
 
 ### Minor Changes

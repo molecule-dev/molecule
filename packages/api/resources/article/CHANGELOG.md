@@ -1,5 +1,11 @@
 # @molecule/api-resource-article
 
+## 1.11.1
+
+### Patch Changes
+
+- Measure `articleMetadataSchema` byte limits in serialized UTF-8 bytes rather than UTF-16 code units.
+
 ## 1.11.0
 
 ### Minor Changes

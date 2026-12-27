@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-sitemap-xml",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "XML sitemap, RSS, and Atom feed provider for molecule.dev",
   "type": "module",
   "main": "dist/index.js",

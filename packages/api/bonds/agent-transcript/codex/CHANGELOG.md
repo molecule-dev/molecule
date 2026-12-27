@@ -1,5 +1,11 @@
 # @molecule/api-agent-transcript-codex
 
+## 1.1.4
+
+### Patch Changes
+
+- Parse standalone `*** Begin Patch` and `*** End Patch` delimiter lines so literal patch markers inside added lines do not truncate patches.
+
 ## 1.1.3
 
 ### Patch Changes

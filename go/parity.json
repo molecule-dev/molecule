@@ -392,7 +392,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/autodetect",
       "sourceSha256": "d9e816a9d41016688d869ebd41c87885127f174e9da7f57b7d11a0ee85449406",
-      "version": "1.3.7",
+      "version": "1.3.8",
       "dependencies": [
         "@molecule/api-agent-transcript",
         "@molecule/api-agent-transcript-aider",
@@ -488,7 +488,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/codex",
       "sourceSha256": "ec058e954efe1a7ca92c31dde03cc38619919f060531317f951d7b0179a1114d",
-      "version": "1.1.3",
+      "version": "1.1.4",
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
@@ -1560,7 +1560,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai/deepseek",
       "sourceSha256": "b85969585c42d175e3ceff5c7e716722b47ac01fec6207345443a48eb4749e5f",
-      "version": "1.2.6",
+      "version": "1.2.7",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-bond",
@@ -2912,7 +2912,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai/openai",
       "sourceSha256": "b4210a99245534d8864a38ee692412dc9141a4612535dcbdcc645c5e18934717",
-      "version": "1.5.6",
+      "version": "1.5.7",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-bond",
@@ -3685,7 +3685,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai-summarization/llm",
       "sourceSha256": "182d6ffefb65d10598ae3ed353264004a50021915de251117e2e8f1a3d6734e9",
-      "version": "1.4.0",
+      "version": "1.4.1",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-ai-summarization",
@@ -3788,7 +3788,7 @@
       "group": "core",
       "source": "packages/api/core/ai-tools",
       "sourceSha256": "bb0a4b7353ecc0b5de019154297130e15d525d202f1648f2ad313b265b8dcfd1",
-      "version": "2.2.6",
+      "version": "2.3.0",
       "dependencies": [
         "@molecule/api-ai"
       ],
@@ -27144,7 +27144,7 @@
       "group": "resources",
       "source": "packages/api/resources/article",
       "sourceSha256": "37ad9462bb6803798ff75380e7f70971f357d7a43051fd46053af1410a444d60",
-      "version": "1.11.0",
+      "version": "1.11.1",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -27641,7 +27641,7 @@
       "group": "resources",
       "source": "packages/api/resources/comment",
       "sourceSha256": "7ddbc2a685b5f59f2cfe7f4afab811231ba6d37da148aa8cbb2e5a05198be0af",
-      "version": "1.7.2",
+      "version": "1.7.3",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -31351,7 +31351,7 @@
       "group": "resources",
       "source": "packages/api/resources/user",
       "sourceSha256": "42a129061e63ae9e4e92d07e4e97683ddd01e53c18c84191ac2911cf0a8ec450",
-      "version": "1.15.1",
+      "version": "1.15.2",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -34838,7 +34838,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/sitemap/xml",
       "sourceSha256": "5d108146c392b6e7cfa77413ba5b2b6416745d46d02882c8f5747965057f9ae4",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "dependencies": [
         "@molecule/api-sitemap"
       ],
@@ -36064,7 +36064,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/text-provenance/overlap",
       "sourceSha256": "b9cff9128ab541b57e70089a750c6c94ed42dce571b16508f2364af4f1bd73f3",
-      "version": "1.1.2",
+      "version": "1.1.3",
       "dependencies": [
         "@molecule/api-agent-transcript",
         "@molecule/api-text-provenance"

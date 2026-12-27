@@ -1,5 +1,11 @@
 # @molecule/app-margin-notes-html
 
+## 1.4.0
+
+### Minor Changes
+
+- Support `targetsInHtml` inner-element note targets (`marginNotesTargetAttrs`), anchor-based IntersectionObserver phone section tracking, row-preserving phone tap pinning, unified tap/Escape/button dismissal, and mandatory stylesheet documentation
+
 ## 1.3.2
 
 ### Patch Changes

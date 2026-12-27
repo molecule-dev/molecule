@@ -12390,7 +12390,7 @@
       "group": "features",
       "source": "packages/app/features/header-react",
       "sourceSha256": "db0c8a3c47850d4a3dbe2841dbb17749b4a906e38c25e50c8645a561d047c8c8",
-      "version": "4.5.0",
+      "version": "4.5.1",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/shell.dart",
@@ -19630,7 +19630,7 @@
       "group": "features",
       "source": "packages/app/features/margin-notes-html",
       "sourceSha256": "9f0c0138771f2dfe67a73e94b9b1d45811d409ab31f84c44f7bd9650984a999b",
-      "version": "1.3.2",
+      "version": "1.4.0",
       "status": "verified",
       "browserEvidence": [
         {
@@ -19791,7 +19791,7 @@
       "group": "bonds",
       "source": "packages/app/bonds/markdown/marked",
       "sourceSha256": "85a8264a4cd47e5d78a0f2f90af115b77cfa9815a2789484100eeded0cec0579",
-      "version": "1.3.0",
+      "version": "1.3.1",
       "status": "verified",
       "browserEvidence": [
         {
@@ -26894,7 +26894,7 @@
       "group": "features",
       "source": "packages/app/features/shell-layout-react",
       "sourceSha256": "644a11dffff34ab17bf6d9e4ed012239fa216b71e8a9f3928e88d8d99878a123",
-      "version": "4.1.1",
+      "version": "4.1.2",
       "status": "verified",
       "implementation": [
         "packages/molecule_ui/lib/src/layouts.dart"
@@ -29849,7 +29849,7 @@
       "group": "features",
       "source": "packages/app/features/tag-input-react",
       "sourceSha256": "32c82096527216279acf3d49bd1ea8d106d7f3864887d210c3c443623b3f8a73",
-      "version": "5.2.2",
+      "version": "5.2.3",
       "status": "partial",
       "implementation": [
         "packages/molecule_ui/lib/src/editing.dart"

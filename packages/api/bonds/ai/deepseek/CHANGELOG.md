@@ -1,5 +1,11 @@
 # @molecule/api-ai-deepseek
 
+## 1.2.7
+
+### Patch Changes
+
+- Include provider response metadata (`model`, `responseId`, `traceId`) on non-streaming `done` events.
+
 ## 1.2.6
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @molecule/api-ai-tools
 
+## 2.3.0
+
+### Minor Changes
+
+- Add typed multi-file `write_files` and `edit_files` tools (`createMultiFileTools` and `multiFileTools` option) with same-path serialization, barrier support, strict validation, and wrapper-preserving delegation.
+
 ## 2.2.6
 
 ### Patch Changes

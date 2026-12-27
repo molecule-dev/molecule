@@ -1,5 +1,11 @@
 # @molecule/api-ai-openai
 
+## 1.5.7
+
+### Patch Changes
+
+- Include provider response metadata (`model`, `responseId`, `traceId`) on non-streaming `done` events.
+
 ## 1.5.6
 
 ### Patch Changes

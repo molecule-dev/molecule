@@ -1,5 +1,11 @@
 # @molecule/app-header-react
 
+## 4.5.1
+
+### Patch Changes
+
+- Expand module JSDoc with exact component props, slot defaults, layout behavior, and keyboard contracts.
+
 ## 4.5.0
 
 ### Minor Changes

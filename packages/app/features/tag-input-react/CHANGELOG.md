@@ -1,5 +1,11 @@
 # @molecule/app-tag-input-react
 
+## 5.2.3
+
+### Patch Changes
+
+- Expand module JSDoc with exact component props, slot defaults, layout behavior, and keyboard contracts.
+
 ## 5.2.2
 
 ### Patch Changes

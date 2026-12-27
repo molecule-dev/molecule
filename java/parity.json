@@ -196,7 +196,7 @@
     "@molecule/api-agent-transcript-autodetect": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/autodetect",
-      "version": "1.3.7",
+      "version": "1.3.8",
       "dependencies": [
         "@molecule/api-agent-transcript",
         "@molecule/api-agent-transcript-aider",
@@ -254,7 +254,7 @@
     "@molecule/api-agent-transcript-codex": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/codex",
-      "version": "1.1.3",
+      "version": "1.1.4",
       "dependencies": ["@molecule/api-agent-transcript"],
       "status": "verified",
       "evidence": [
@@ -687,7 +687,7 @@
     "@molecule/api-ai-deepseek": {
       "group": "bonds",
       "source": "packages/api/bonds/ai/deepseek",
-      "version": "1.2.6",
+      "version": "1.2.7",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-bond",
@@ -1151,7 +1151,7 @@
     "@molecule/api-ai-openai": {
       "group": "bonds",
       "source": "packages/api/bonds/ai/openai",
-      "version": "1.5.6",
+      "version": "1.5.7",
       "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-secrets"],
       "status": "verified",
       "evidence": [
@@ -1477,7 +1477,7 @@
     "@molecule/api-ai-summarization-llm": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-summarization/llm",
-      "version": "1.4.0",
+      "version": "1.4.1",
       "dependencies": ["@molecule/api-ai", "@molecule/api-ai-summarization", "@molecule/api-i18n"],
       "status": "verified",
       "evidence": [
@@ -1518,7 +1518,7 @@
     "@molecule/api-ai-tools": {
       "group": "core",
       "source": "packages/api/core/ai-tools",
-      "version": "2.2.6",
+      "version": "2.3.0",
       "dependencies": ["@molecule/api-ai"],
       "status": "verified",
       "evidence": [
@@ -8716,7 +8716,7 @@
     "@molecule/api-resource-article": {
       "group": "resources",
       "source": "packages/api/resources/article",
-      "version": "1.11.0",
+      "version": "1.11.1",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -8818,7 +8818,7 @@
     "@molecule/api-resource-comment": {
       "group": "resources",
       "source": "packages/api/resources/comment",
-      "version": "1.7.2",
+      "version": "1.7.3",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -9583,7 +9583,7 @@
     "@molecule/api-resource-user": {
       "group": "resources",
       "source": "packages/api/resources/user",
-      "version": "1.15.1",
+      "version": "1.15.2",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -10260,7 +10260,7 @@
     "@molecule/api-sitemap-xml": {
       "group": "bonds",
       "source": "packages/api/bonds/sitemap/xml",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "dependencies": ["@molecule/api-sitemap"],
       "status": "verified",
       "evidence": [
@@ -10719,7 +10719,7 @@
     "@molecule/api-text-provenance-overlap": {
       "group": "bonds",
       "source": "packages/api/bonds/text-provenance/overlap",
-      "version": "1.1.2",
+      "version": "1.1.3",
       "dependencies": ["@molecule/api-agent-transcript", "@molecule/api-text-provenance"],
       "status": "verified",
       "evidence": [
