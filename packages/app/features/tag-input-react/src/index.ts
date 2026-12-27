@@ -25,7 +25,7 @@
  *   const [tags, setTags] = useState<string[]>(['react'])
  *   return (
  *     <>
- *       <TagInput value={tags} onChange={setTags} maxTags={10} />
+ *       <TagInput value={tags} onChange={setTags} maxTags={10} aria-label="Tags" />
  *       <TagChip onRemove={() => setTags(tags.filter((t) => t !== 'react'))}>react</TagChip>
  *     </>
  *   )

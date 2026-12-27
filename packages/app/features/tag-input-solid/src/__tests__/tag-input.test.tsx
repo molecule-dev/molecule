@@ -118,6 +118,21 @@ describe('TagInput', () => {
     expect(markup).toContain('ti-cls')
   })
 
+  it('forwards id, aria-label, and aria-labelledby onto the text input', () => {
+    const markup = renderMarkup(() => (
+      <TagInput
+        value={[]}
+        onChange={() => {}}
+        id="post-tags"
+        aria-label="Post tags"
+        aria-labelledby="tags-heading"
+      />
+    ))
+    expect(markup).toMatch(/<input[^>]*id="post-tags"/)
+    expect(markup).toMatch(/<input[^>]*aria-label="Post tags"/)
+    expect(markup).toMatch(/<input[^>]*aria-labelledby="tags-heading"/)
+  })
+
   it('applies classNames to root, input, and chips', () => {
     const markup = renderMarkup(() => (
       <TagInput

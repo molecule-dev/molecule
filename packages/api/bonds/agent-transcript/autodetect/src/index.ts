@@ -26,6 +26,21 @@
  *
  * @example
  * ```typescript
+ * import { readTranscript, setProvider } from '@molecule/api-agent-transcript'
+ * import {
+ *   provider as anyTranscript,
+ *   readTranscriptFiles,
+ * } from '@molecule/api-agent-transcript-autodetect'
+ *
+ * setProvider(anyTranscript)
+ *
+ * const session = readTranscript({ text: '## User\nHi\n\n## Assistant\nHello\n', fileName: 'chat.md' })
+ * const loaded = readTranscriptFiles('/path/to/transcripts', ['session.jsonl'])
+ * console.log(session.turns.length, loaded.length)
+ * ```
+ *
+ * @example
+ * ```typescript
  * // provenance.ts — runs in Node at build time (a build script or a Vite plugin), never in the page.
  * import { mkdirSync, writeFileSync } from 'node:fs'
  * import { dirname } from 'node:path'

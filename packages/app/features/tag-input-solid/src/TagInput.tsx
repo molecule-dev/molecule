@@ -79,6 +79,9 @@ export const TagInput: Component<TagInputProps> = (props) => {
       </For>
       <input
         type="text"
+        id={props.id}
+        aria-label={props['aria-label']}
+        aria-labelledby={props['aria-labelledby']}
         ref={(el) => {
           field = el
         }}

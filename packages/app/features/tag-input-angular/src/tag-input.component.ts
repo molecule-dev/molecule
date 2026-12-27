@@ -41,10 +41,13 @@ import { useTagInput } from './use-tag-input.js'
     'className',
     'classNames',
     'renderTag',
+    'id',
+    { name: 'ariaLabel', alias: 'aria-label' },
+    { name: 'ariaLabelledBy', alias: 'aria-labelledby' },
   ],
   host: { '[class]': 'classes()' },
   // prettier-ignore
-  template: `@for (tag of value; track tag + '-' + $index) {@if (renderTag) {<ng-container [ngTemplateOutlet]="renderTag" [ngTemplateOutletContext]="tagContext(tag, $index)"></ng-container>}@else {<span mol-tag-chip [onRemove]="remover($index)" [className]="classNames?.chip">{{ tag }}</span>}}<input type="text" [value]="input.draft()" [attr.value]="input.draft()" (input)="handleInput($event)" (keydown)="handleKeyDown($event)" (focusout)="handleBlur()" [attr.placeholder]="placeholderText()" [class]="inputClasses()" /><ng-content></ng-content>`,
+  template: `@for (tag of value; track tag + '-' + $index) {@if (renderTag) {<ng-container [ngTemplateOutlet]="renderTag" [ngTemplateOutletContext]="tagContext(tag, $index)"></ng-container>}@else {<span mol-tag-chip [onRemove]="remover($index)" [className]="classNames?.chip">{{ tag }}</span>}}<input type="text" [attr.id]="id ?? null" [attr.aria-label]="ariaLabel ?? null" [attr.aria-labelledby]="ariaLabelledBy ?? null" [value]="input.draft()" [attr.value]="input.draft()" (input)="handleInput($event)" (keydown)="handleKeyDown($event)" (focusout)="handleBlur()" [attr.placeholder]="placeholderText()" [class]="inputClasses()" /><ng-content></ng-content>`,
 })
 export class TagInput {
   /** Controlled list of tag values. */
@@ -72,6 +75,12 @@ export class TagInput {
   }>
   /** Additional content rendered inside the tag input container, projected as default content. */
   children?: unknown
+  /** HTML id forwarded to the underlying text input for `<Label htmlFor={id}>` association. */
+  id?: string
+  /** Accessible label forwarded to the underlying text input. */
+  ariaLabel?: string
+  /** Accessible labelled-by ID reference forwarded to the underlying text input. */
+  ariaLabelledBy?: string
 
   /** The translation service (i18n provider). */
   readonly i18n = useTranslation()

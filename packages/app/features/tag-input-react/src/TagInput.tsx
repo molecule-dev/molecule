@@ -40,6 +40,12 @@ export interface TagInputProps {
   renderTag?: (tag: string, index: number, remove: () => void) => ReactNode
   /** Additional content rendered inside the tag input container after the text field. */
   children?: ReactNode
+  /** HTML id forwarded to the underlying text input for `<Label htmlFor={id}>` association. */
+  id?: string
+  /** Accessible label forwarded to the underlying text input. */
+  'aria-label'?: string
+  /** Accessible labelled-by ID reference forwarded to the underlying text input. */
+  'aria-labelledby'?: string
 }
 
 /**
@@ -66,6 +72,9 @@ export function TagInput({
   classNames,
   renderTag,
   children,
+  id,
+  'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledBy,
 }: TagInputProps): JSX.Element {
   const cm = getClassMap()
   const { t } = useTranslation()
@@ -93,6 +102,9 @@ export function TagInput({
       <TextField
         as="input"
         type="text"
+        id={id}
+        aria-label={ariaLabel}
+        aria-labelledby={ariaLabelledBy}
         {...fieldProps}
         placeholder={placeholder ?? t('tagInput.placeholder', {}, { defaultValue: 'Add a tag…' })}
         className={cm.cn(cm.flex1, cm.input(), classNames?.input)}

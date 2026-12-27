@@ -266,12 +266,14 @@ class TagInput extends StatefulWidget {
     required this.onChanged,
     this.controller,
     this.placeholder,
+    this.semanticsLabel,
     this.normalize = normalizeTag,
     this.maxTags,
   });
   final List<String> value;
   final ValueChanged<List<String>> onChanged;
   final String? placeholder;
+  final String? semanticsLabel;
   final TagNormalizer normalize;
   final int? maxTags;
   final TagController? controller;
@@ -349,15 +351,18 @@ class _TagInputState extends State<TagInput> {
       Focus(
         canRequestFocus: false,
         onKeyEvent: _key,
-        child: TextField(
-          controller: _field,
-          focusNode: _focus,
-          onEditingComplete: _commit,
-          onSubmitted: (_) => _commit(),
-          decoration: InputDecoration(
-            hintText:
-                widget.placeholder ??
-                t('tagInput.placeholder', defaultValue: 'Add a tag…'),
+        child: Semantics(
+          label: widget.semanticsLabel,
+          child: TextField(
+            controller: _field,
+            focusNode: _focus,
+            onEditingComplete: _commit,
+            onSubmitted: (_) => _commit(),
+            decoration: InputDecoration(
+              hintText:
+                  widget.placeholder ??
+                  t('tagInput.placeholder', defaultValue: 'Add a tag…'),
+            ),
           ),
         ),
       ),

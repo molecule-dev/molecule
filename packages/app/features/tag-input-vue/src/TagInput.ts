@@ -47,6 +47,9 @@ export const TagInput = defineComponent({
     classNames: Object as PropType<TagInputClassNames>,
     renderTag: Function as PropType<(tag: string, index: number, remove: () => void) => VNodeChild>,
     children: null,
+    id: String,
+    ariaLabel: String,
+    ariaLabelledby: String,
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -90,6 +93,9 @@ export const TagInput = defineComponent({
           ),
           h('input', {
             type: 'text',
+            ...(props.id ? { id: props.id } : {}),
+            ...(props.ariaLabel ? { 'aria-label': props.ariaLabel } : {}),
+            ...(props.ariaLabelledby ? { 'aria-labelledby': props.ariaLabelledby } : {}),
             value: draft.value,
             onInput: inputProps.value.onChange,
             onKeydown: inputProps.value.onKeyDown,

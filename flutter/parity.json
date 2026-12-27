@@ -19657,7 +19657,7 @@
     "@molecule/app-margin-notes-react": {
       "group": "features",
       "source": "packages/app/features/margin-notes-react",
-      "sourceSha256": "331922707f1a983e18907cbc53a9e9abf38475490fd87360c366a6f80ad45ede",
+      "sourceSha256": "ab4b9fa7f11ebd11573c368bf38d48824e40a63d96e6904af514cc2dd0c833c8",
       "version": "5.2.1",
       "status": "partial",
       "implementation": [
@@ -29828,7 +29828,7 @@
     "@molecule/app-tag-input-angular": {
       "group": "features",
       "source": "packages/app/features/tag-input-angular",
-      "sourceSha256": "e113ef9cfcb8385e3b81ce35bf68e1f642828cd8ecaebc93dffd3e327eafc7b2",
+      "sourceSha256": "837f7248a037d93313c7d0ccbad532e35d82fc0d07254d19630fd26f8caa47b4",
       "version": "1.4.0",
       "status": "partial",
       "implementation": [
@@ -29848,7 +29848,7 @@
     "@molecule/app-tag-input-react": {
       "group": "features",
       "source": "packages/app/features/tag-input-react",
-      "sourceSha256": "4a0259f070c8a6a85fbe7738e0bd0cbc8e7f395048c9c2b2578b8f8c14ee676f",
+      "sourceSha256": "f44b6967810cb70cc9df83490c3a665857d9f0d66d9c3156a1cbf959b845600d",
       "version": "5.2.0",
       "status": "partial",
       "implementation": [
@@ -29868,7 +29868,7 @@
     "@molecule/app-tag-input-solid": {
       "group": "features",
       "source": "packages/app/features/tag-input-solid",
-      "sourceSha256": "e0e2682f236bfc78d6b263c150b34206730e619ca713181570c0d0c3263f6043",
+      "sourceSha256": "29082b3a912e2bc4d194e592beb3ad1006a608ec1296571546c48251b06e5667",
       "version": "1.4.0",
       "status": "partial",
       "implementation": [
@@ -29888,7 +29888,7 @@
     "@molecule/app-tag-input-svelte": {
       "group": "features",
       "source": "packages/app/features/tag-input-svelte",
-      "sourceSha256": "0c385aaa908cb86490452e45a9752e8c6eccb46bfeb9d56b4b53d3a487ffd725",
+      "sourceSha256": "a537ddf98d9db8bc403a52f2c559dce3188587d9fab27d8d430d11f7e3eef004",
       "version": "1.4.0",
       "status": "partial",
       "implementation": [
@@ -29908,7 +29908,7 @@
     "@molecule/app-tag-input-vue": {
       "group": "features",
       "source": "packages/app/features/tag-input-vue",
-      "sourceSha256": "9b4250807ec5f173df5c9967c17001931a0a688c5882839a631088a0af03f6fb",
+      "sourceSha256": "62b08c0038d6f287bc6ae857daf9f9dde5c8bcdfa1a0e9897f61329599be5864",
       "version": "1.4.0",
       "status": "partial",
       "implementation": [

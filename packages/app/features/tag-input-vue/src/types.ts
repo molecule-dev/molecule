@@ -80,6 +80,12 @@ export interface TagInputProps {
   renderTag?: (tag: string, index: number, remove: () => void) => VNodeChild
   /** Additional content rendered inside the tag input container after the text field (or the default slot). */
   children?: VNodeChild
+  /** HTML id forwarded to the underlying text input for `<Label htmlFor={id}>` association. */
+  id?: string
+  /** Accessible label forwarded to the underlying text input. */
+  'aria-label'?: string
+  /** Accessible labelled-by ID reference forwarded to the underlying text input. */
+  'aria-labelledby'?: string
 }
 
 /** Options for {@link useTagInput}. */

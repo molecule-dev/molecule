@@ -22,6 +22,9 @@
     classNames,
     renderTag,
     children,
+    id,
+    'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledBy,
   }: TagInputProps = $props()
 
   const cm = $derived(getClassMap())
@@ -70,6 +73,9 @@
   <input
     bind:this={field}
     type="text"
+    {id}
+    aria-label={ariaLabel}
+    aria-labelledby={ariaLabelledBy}
     value={$draft}
     oninput={$inputProps.onChange}
     onkeydown={$inputProps.onKeyDown}

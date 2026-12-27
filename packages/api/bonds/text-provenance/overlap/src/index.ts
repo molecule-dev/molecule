@@ -12,6 +12,27 @@
  *
  * @example
  * ```typescript
+ * import { setProvider as setTranscriptReader } from '@molecule/api-agent-transcript'
+ * import {
+ *   provider as anyTranscript,
+ *   readTranscriptFiles,
+ * } from '@molecule/api-agent-transcript-autodetect'
+ * import { attributeText, setProvider as setAttribution } from '@molecule/api-text-provenance'
+ * import { provider as wordOverlap } from '@molecule/api-text-provenance-overlap'
+ *
+ * setTranscriptReader(anyTranscript)
+ * setAttribution(wordOverlap)
+ *
+ * const loaded = readTranscriptFiles('/path/to/transcripts', ['session.jsonl'])
+ * const result = attributeText({
+ *   paragraphs: ['First paragraph.', 'Second paragraph drafted by AI.'],
+ *   sessions: loaded.map((f) => f.session),
+ * })
+ * console.log(result.aiShare, result.paragraphs)
+ * ```
+ *
+ * @example
+ * ```typescript
  * // provenance.ts — runs in Node at build time (a build script or a Vite plugin), never in the page.
  * import { mkdirSync, writeFileSync } from 'node:fs'
  * import { dirname } from 'node:path'

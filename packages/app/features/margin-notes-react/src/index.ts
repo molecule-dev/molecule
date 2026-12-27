@@ -24,6 +24,31 @@
  *
  * @example
  * ```tsx
+ * import { MarginNotes } from '@molecule/app-margin-notes-react'
+ *
+ * export function AnnotatedEssay() {
+ *   return (
+ *     <MarginNotes
+ *       blocks={[
+ *         { id: 'b0', content: <p>Intro paragraph.</p>, noteIds: ['n0'] },
+ *         { id: 'b1', content: <p>AI-assisted paragraph.</p>, noteIds: ['n1'], marked: true },
+ *       ]}
+ *       notes={[
+ *         { id: 'n0', kind: 'summary', content: <p>Section TL;DR.</p> },
+ *         { id: 'n1', kind: 'prompt', content: <p>Prompt that drafted this paragraph.</p> },
+ *       ]}
+ *       kinds={[
+ *         { id: 'summary', label: 'Summaries', defaultOn: true },
+ *         { id: 'prompt', label: 'Prompts', defaultOn: false, panel: 'tap' },
+ *       ]}
+ *       markLabel="Written with AI"
+ *     />
+ *   )
+ * }
+ * ```
+ *
+ * @example
+ * ```tsx
  * // PostBody.tsx — a post's body with notes beside it, rendered from the post's provenance.json
  * // (written at build time by @molecule/api-text-provenance) and its section summaries.
  * import type { JSX } from 'react'
