@@ -344,6 +344,19 @@ describe('ai-summarization-llm provider', () => {
       expect(firstSentences('no ending here', 1)).toBe('')
       expect(meetsCap('It works for e.g. blogs.', 25)).toBe(true)
       expect(meetsCap('It stops at the', 25)).toBe(false)
+
+      // Common non-Latin terminal punctuation (built via code points for encoding safety).
+      const cjkStop = String.fromCodePoint(0x3002)
+      const fullwidthBang = String.fromCodePoint(0xff01)
+      const devanagariDanda = String.fromCodePoint(0x0964)
+      const arabicQuestion = String.fromCodePoint(0x061f)
+      expect(firstSentences(`Summary one${cjkStop} Summary two${cjkStop}`, 1)).toBe(
+        `Summary one${cjkStop}`,
+      )
+      expect(meetsCap(`Summary one${cjkStop}`, 10)).toBe(true)
+      expect(meetsCap(`Alert${fullwidthBang}`, 10)).toBe(true)
+      expect(meetsCap(`Line${devanagariDanda}`, 10)).toBe(true)
+      expect(meetsCap(`Query${arabicQuestion}`, 10)).toBe(true)
     })
   })
 

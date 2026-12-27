@@ -123,9 +123,20 @@ describe('toRFC822', () => {
     expect(out.endsWith('GMT')).toBe(true)
   })
 
-  it('parses string inputs into Dates before formatting', () => {
+  it('parses string inputs with explicit timezones and date-only UTC strings', () => {
     const out = toRFC822('2026-05-13T10:00:00Z')
     expect(out).toContain('13 May 2026')
+    expect(toRFC822('2026-05-13')).toBe('Wed, 13 May 2026 00:00:00 GMT')
+    expect(toRFC822('2026-05-13T10:00:00+02:00')).toBe('Wed, 13 May 2026 08:00:00 GMT')
+    expect(toRFC822('Wed, 13 May 2026 10:00:00 GMT')).toBe('Wed, 13 May 2026 10:00:00 GMT')
+  })
+
+  it('rejects invalid Dates, unparseable strings, and timezone-less datetime strings', () => {
+    expect(() => toRFC822(new Date('not-a-date'))).toThrow(RangeError)
+    expect(() => toRFC822('')).toThrow(RangeError)
+    expect(() => toRFC822('not-a-date')).toThrow(RangeError)
+    expect(() => toRFC822('2026-05-13T10:00:00')).toThrow(RangeError)
+    expect(() => toRFC822('2026-05-13 10:00:00')).toThrow(RangeError)
   })
 })
 

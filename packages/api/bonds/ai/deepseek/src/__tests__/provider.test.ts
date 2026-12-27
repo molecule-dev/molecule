@@ -2612,4 +2612,52 @@ describe('chat() — server-side web search', () => {
     expect(errors).toEqual([])
     expect(events.at(-1)).toMatchObject({ type: 'done', usage: { webSearchRequests: 2 } })
   })
+
+  it('reports provider metadata (actual model, responseId, traceId) on non-streaming done events', async () => {
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValueOnce(
+      jsonResponse(
+        200,
+        {
+          id: 'chatcmpl-ds-nonstream-1',
+          model: 'deepseek-chat-v4-snapshot',
+          choices: [{ message: { content: 'Concise summary.' }, finish_reason: 'stop' }],
+          usage: { prompt_tokens: 15, completion_tokens: 5 },
+        },
+        { 'x-ds-trace-id': 'ds-trace-99' },
+      ),
+    )
+    const events = await drain(
+      createProvider({ apiKey: 'k' }).chat({
+        messages: [{ role: 'user', content: 'summarize' }],
+        stream: false,
+      }),
+    )
+    expect(events.at(-1)).toMatchObject({
+      type: 'done',
+      provider: {
+        model: 'deepseek-chat-v4-snapshot',
+        responseId: 'chatcmpl-ds-nonstream-1',
+        traceId: 'ds-trace-99',
+      },
+    })
+
+    // Falls back to the resolved requested model when upstream omits `data.model`.
+    fetch.mockResolvedValueOnce(
+      jsonResponse(200, {
+        choices: [{ message: { content: 'Fallback model.' }, finish_reason: 'stop' }],
+        usage: { prompt_tokens: 5, completion_tokens: 3 },
+      }),
+    )
+    const fallbackEvents = await drain(
+      createProvider({ apiKey: 'k', defaultModel: 'deepseek-chat' }).chat({
+        messages: [{ role: 'user', content: 'summarize' }],
+        stream: false,
+      }),
+    )
+    expect(fallbackEvents.at(-1)).toMatchObject({
+      type: 'done',
+      provider: { model: 'deepseek-chat' },
+    })
+  })
 })

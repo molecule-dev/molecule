@@ -1,6 +1,6 @@
-import { mkdtempSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 import { describe, expect, it, vi } from 'vitest'
 
@@ -299,5 +299,64 @@ describe('summary cache', () => {
     recovered.save()
     expect(statSync(f).mtimeMs).toBeGreaterThan(beforeMtime)
     expect(JSON.parse(readFileSync(f, 'utf8'))).toEqual({ version: 1, entries: {} })
+  })
+
+  it('revalidates legacy/unvalidated cache entries and custom-provider outputs under strictCap', async () => {
+    const f = file()
+    const key = summaryKey({ text: 'article body', format: 'tldr', maxWords: 5 })
+    // Legacy cache entry omits withinCap and exceeds maxWords (6 words > 5).
+    mkdirSync(dirname(f), { recursive: true })
+    writeFileSync(
+      f,
+      JSON.stringify({
+        version: 1,
+        entries: {
+          [key]: { summary: 'One two three four five six.', model: 'legacy-model' },
+        },
+      }),
+      'utf8',
+    )
+    const cache = createFileSummaryCache(f)
+
+    // Offline strictCap must reject the over-cap legacy cache entry.
+    const offlineRejected = await summarizeCached(
+      { text: 'article body', format: 'tldr', maxWords: 5 },
+      { cache, offline: true, strictCap: true },
+    )
+    expect(offlineRejected).toMatchObject({ summary: '', withinCap: false, cached: false })
+
+    // A custom provider returning an over-cap summary without setting withinCap: false
+    // must also be rejected under strictCap and never cached.
+    const overCapCustom: AISummarizationProvider = {
+      name: 'custom',
+      summarize: async () => ({
+        summary: 'One two three four five six seven.',
+        model: 'custom-v1',
+      }),
+    }
+    const rejectedCustom = await summarizeCached(
+      { text: 'article body', format: 'tldr', maxWords: 5 },
+      { cache, summarizer: overCapCustom, strictCap: true },
+    )
+    expect(rejectedCustom).toMatchObject({
+      summary: '',
+      withinCap: false,
+      cached: false,
+      model: 'custom-v1',
+    })
+
+    // A legacy cache entry omitting withinCap that DOES satisfy maxWords/sentences is admitted.
+    const validKey = summaryKey({ text: 'short body', format: 'tldr', maxWords: 5 })
+    cache.set(validKey, { summary: 'Short valid summary.', model: 'legacy-ok' })
+    const acceptedLegacy = await summarizeCached(
+      { text: 'short body', format: 'tldr', maxWords: 5 },
+      { cache, offline: true, strictCap: true },
+    )
+    expect(acceptedLegacy).toMatchObject({
+      summary: 'Short valid summary.',
+      withinCap: true,
+      cached: true,
+      model: 'legacy-ok',
+    })
   })
 })

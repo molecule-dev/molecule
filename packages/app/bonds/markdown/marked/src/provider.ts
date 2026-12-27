@@ -877,6 +877,44 @@ function collectNestedPieces(
 }
 
 /**
+ * Reserves `preferred` when unused, otherwise appends a numeric suffix until unique.
+ *
+ * @param preferred - Candidate identifier.
+ * @param usedIds - Already claimed identifiers across blocks and pieces.
+ * @returns A unique identifier registered in `usedIds`.
+ */
+function reserveUniqueId(preferred: string, usedIds: Set<string>): string {
+  if (!usedIds.has(preferred)) {
+    usedIds.add(preferred)
+    return preferred
+  }
+  let suffix = 2
+  while (usedIds.has(`${preferred}-${suffix}`)) {
+    suffix++
+  }
+  const unique = `${preferred}-${suffix}`
+  usedIds.add(unique)
+  return unique
+}
+
+/**
+ * Reserves the first unused `block-<index>` identifier starting at `startIndex`.
+ *
+ * @param startIndex - Initial block index.
+ * @param usedIds - Already claimed identifiers across headings, blocks, and pieces.
+ * @returns A unique `block-<n>` identifier registered in `usedIds`.
+ */
+function reserveGeneratedBlockId(startIndex: number, usedIds: Set<string>): string {
+  let index = startIndex
+  while (usedIds.has(`block-${index}`)) {
+    index++
+  }
+  const id = `block-${index}`
+  usedIds.add(id)
+  return id
+}
+
+/**
  * Extracts annotatable pieces for one top-level block from `marked`'s token tree.
  *
  * @param token - Top-level token.
@@ -888,6 +926,7 @@ function collectNestedPieces(
  * @param capture - Render-time HTML capture maps.
  * @param marked - Configured `Marked` instance.
  * @param links - Shared reference link definitions.
+ * @param usedIds - Already claimed identifiers across headings, blocks, and pieces.
  * @returns Ordered list of pieces for the block.
  */
 function extractBlockPieces(
@@ -900,6 +939,7 @@ function extractBlockPieces(
   capture: RenderCapture,
   marked: Marked,
   links: TokensList['links'],
+  usedIds: Set<string>,
 ): MarkdownBlockPiece[] {
   if (kind === 'blockquote' || kind === 'list' || kind === 'table') {
     const rawPieces: RawBlockPiece[] = []
@@ -936,7 +976,7 @@ function extractBlockPieces(
     }
     if (rawPieces.length > 0) {
       return rawPieces.map((piece, index) => ({
-        id: `${id}-p${index}`,
+        id: reserveUniqueId(`${id}-p${index}`, usedIds),
         ...piece,
       }))
     }
@@ -1003,6 +1043,15 @@ export function parseMarkdownBlocks(
     ...tokens.filter((token) => token.type === 'footnotes'),
   ]
   const blocks: MarkdownBlock[] = []
+  const renderedBlocks: Array<{
+    token: Token
+    kind: MarkdownBlockKind
+    depth?: number
+    headingId?: string
+    html: string
+    text: string
+    proseText: string
+  }> = []
 
   for (const token of orderedTokens) {
     if (token.type === 'space' || token.type === 'def') continue
@@ -1019,28 +1068,59 @@ export function parseMarkdownBlocks(
         : undefined
     const headingId =
       kind === 'heading' && toc.length > tocBefore ? toc[toc.length - 1]?.id : undefined
-    const id = headingId ?? `block-${blocks.length}`
     const text = plainTextFromHtml(html)
     const proseText = kind === 'code' ? '' : proseTextFromHtml(html)
-    const pieces = extractBlockPieces(
+    renderedBlocks.push({
       token,
-      id,
       kind,
+      ...(depth !== undefined ? { depth } : {}),
+      ...(headingId !== undefined ? { headingId } : {}),
       html,
       text,
       proseText,
+    })
+  }
+
+  // Reserve all TOC / heading IDs first so generated fallback IDs (`block-0`, `block-1`, ...)
+  // and nested piece IDs never collide with a heading slug such as `# Block 1` regardless of order.
+  const reservedHeadingIds = new Set<string>(toc.map((entry) => entry.id))
+  const usedIds = new Set<string>(reservedHeadingIds)
+  const claimedHeadingIds = new Set<string>()
+  const assignedIds = renderedBlocks.map((entry, index) => {
+    if (entry.headingId) {
+      if (!claimedHeadingIds.has(entry.headingId)) {
+        claimedHeadingIds.add(entry.headingId)
+        usedIds.add(entry.headingId)
+        return entry.headingId
+      }
+      return reserveUniqueId(entry.headingId, usedIds)
+    }
+    return reserveGeneratedBlockId(index, usedIds)
+  })
+
+  for (let index = 0; index < renderedBlocks.length; index++) {
+    const entry = renderedBlocks[index]!
+    const id = assignedIds[index]!
+    const pieces = extractBlockPieces(
+      entry.token,
+      id,
+      entry.kind,
+      entry.html,
+      entry.text,
+      entry.proseText,
       capture,
       marked,
       tokens.links,
+      usedIds,
     )
     blocks.push({
       id,
-      kind,
-      ...(depth !== undefined ? { depth } : {}),
-      markdown: String(token.raw ?? '').trim(),
-      html,
-      text,
-      proseText,
+      kind: entry.kind,
+      ...(entry.depth !== undefined ? { depth: entry.depth } : {}),
+      markdown: String(entry.token.raw ?? '').trim(),
+      html: entry.html,
+      text: entry.text,
+      proseText: entry.proseText,
       pieces,
     })
   }

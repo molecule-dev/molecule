@@ -423,4 +423,52 @@ describe('apply_patch', () => {
       { path: 'b.ts', kind: 'edit', text: 'new', complete: true },
     ])
   })
+
+  it('does not truncate multiline patches when an added line contains *** End Patch text', () => {
+    const trickyPatch = [
+      '*** Begin Patch',
+      '*** Add File: docs.md',
+      '+Intro line',
+      '+*** End Patch inline',
+      '+*** End Patch',
+      '+Trailing line after literal marker',
+      '*** Add File: second.md',
+      '+Second file body',
+      '*** End Patch',
+    ].join('\n')
+
+    expect(findPatches(trickyPatch)).toEqual([trickyPatch])
+    expect(writesOfPatch(trickyPatch)).toEqual([
+      {
+        path: 'docs.md',
+        kind: 'create',
+        text: 'Intro line\n*** End Patch inline\n*** End Patch\nTrailing line after literal marker',
+        complete: true,
+      },
+      { path: 'second.md', kind: 'create', text: 'Second file body', complete: true },
+    ])
+
+    const mdExport = [
+      '# Codex conversation',
+      '',
+      '## User',
+      'Document patch delimiters.',
+      '',
+      '## Assistant',
+      'Done.',
+      '',
+      '## Activity',
+      ...trickyPatch.split('\n').map((line) => `    ${line}`),
+    ].join('\n')
+    const parsed = provider.read({ text: mdExport })
+    expect(parsed.turns[1].files).toEqual([
+      {
+        path: 'docs.md',
+        kind: 'create',
+        text: 'Intro line\n*** End Patch inline\n*** End Patch\nTrailing line after literal marker',
+        complete: true,
+      },
+      { path: 'second.md', kind: 'create', text: 'Second file body', complete: true },
+    ])
+  })
 })

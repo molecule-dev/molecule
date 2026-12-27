@@ -152,7 +152,7 @@ function writesOfActivity(body: string[]): AgentFileWrite[] {
           .slice(i, end + 1)
           .map((l) => (indent && l.startsWith(indent) ? l.slice(indent.length) : l))
           .join('\n')
-        for (const patch of findPatches(block)) writes.push(...writesOfPatch(patch))
+        writes.push(...writesOfPatch(block))
         i = end
         continue
       }

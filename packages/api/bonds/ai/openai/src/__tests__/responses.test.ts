@@ -280,6 +280,11 @@ describe('Responses parsing', () => {
           cacheReadInputTokens: 30,
           cacheCreationInputTokens: 50,
         },
+        provider: expect.objectContaining({
+          endpoint: 'https://api.openai.com/v1/responses',
+          model: 'gpt-6-luna',
+          requestId: expect.any(String),
+        }),
       },
     ])
   })

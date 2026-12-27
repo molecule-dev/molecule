@@ -223,6 +223,18 @@ export function cleanSummary(raw: string): string {
 const NON_TERMINAL_ABBREVIATION =
   /(?:^|[\s(])(?:(?:[Ee]\.[Gg]|[Ii]\.[Ee]|[Vv][Ss])|(?:Dr|Mr|Mrs|Ms|Prof))\.$/
 
+/** Non-ASCII terminal sentence punctuation (CJK/Devanagari/Arabic) built via code points. */
+const EXTRA_TERMINAL_PUNCT = String.fromCodePoint(0x3002, 0xff01, 0xff1f, 0x0964, 0x061f)
+/** Non-ASCII closing quotes/brackets that may trail terminal punctuation. */
+const EXTRA_CLOSING_CHARS = String.fromCodePoint(0x201d, 0x2019, 0x300d, 0x300f, 0x3011, 0xff09)
+const TERMINAL_PUNCT_END_RE = new RegExp(
+  `[.!?${EXTRA_TERMINAL_PUNCT}]["')\\]${EXTRA_CLOSING_CHARS}]*$`,
+)
+const TRAILING_PUNCT_RE = new RegExp(`[.!?"')\\]${EXTRA_TERMINAL_PUNCT}${EXTRA_CLOSING_CHARS}]+$`)
+const FALLBACK_SENTENCE_SPLIT_RE = new RegExp(
+  `(?<=[.!?${EXTRA_TERMINAL_PUNCT}]["')\\]${EXTRA_CLOSING_CHARS}]*)\\s+(?=["'(${String.fromCodePoint(0x201c, 0x2018)}]?[A-Z0-9])`,
+)
+
 const sentenceSegmenter =
   typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function'
     ? new Intl.Segmenter('en', { granularity: 'sentence' })
@@ -239,7 +251,7 @@ const sentenceSegmenter =
 function segmentSentences(s: string): string[] {
   const rawParts = sentenceSegmenter
     ? Array.from(sentenceSegmenter.segment(s), (entry) => entry.segment)
-    : s.split(/(?<=[.!?]["')\]”’]*)\s+(?=["'(“‘]?[A-Z0-9])/)
+    : s.split(FALLBACK_SENTENCE_SPLIT_RE)
   const merged: string[] = []
   for (const part of rawParts) {
     const trimmed = part.trim()
@@ -268,7 +280,7 @@ export function firstSentences(s: string, n: number): string {
   // Only the leading run of complete sentences counts: a fragment ends it.
   const out: string[] = []
   for (const p of parts) {
-    if (!/[.!?]["')\]”’]*$/.test(p) || out.length === n) break
+    if (!TERMINAL_PUNCT_END_RE.test(p) || out.length === n) break
     out.push(p)
   }
   return out.join(' ')
@@ -283,13 +295,9 @@ export function firstSentences(s: string, n: number): string {
  * @returns `true` when the summary can be published as is.
  */
 export function meetsCap(s: string, maxWords?: number): boolean {
-  if (!s || !/[.!?]["')\]”’]*$/.test(s)) return false
+  if (!s || !TERMINAL_PUNCT_END_RE.test(s)) return false
   if (maxWords && countWords(s) > maxWords) return false
-  const last = s
-    .replace(/[.!?"')\]”’]+$/, '')
-    .split(/\s+/)
-    .pop()
-    ?.toLowerCase()
+  const last = s.replace(TRAILING_PUNCT_RE, '').split(/\s+/).pop()?.toLowerCase()
   return !!last && !FUNCTION_WORDS.has(last)
 }
 

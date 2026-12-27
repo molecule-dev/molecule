@@ -341,7 +341,14 @@ function parseArgs(args: string | undefined): unknown {
 export function* parseResponsesNonStreaming(
   data: Record<string, unknown>,
   model: string,
+  meta?: ProviderResponseMeta,
 ): Iterable<ChatEvent> {
+  if (meta) {
+    if (typeof data.id === 'string' && data.id) meta.responseId = data.id
+    const reportedModel =
+      typeof data.model === 'string' && data.model.trim() ? data.model.trim() : model
+    if (reportedModel) meta.model = reportedModel
+  }
   const output = (data.output as Array<Record<string, unknown>> | undefined) ?? []
   const replay = new ReplayItems(model)
   let webSearchCalls = 0
@@ -367,6 +374,7 @@ export function* parseResponsesNonStreaming(
   yield {
     type: 'done',
     usage: responsesUsage(data.usage as ResponsesUsage | undefined, webSearchCalls),
+    ...(meta ? { provider: meta } : {}),
   }
 }
 

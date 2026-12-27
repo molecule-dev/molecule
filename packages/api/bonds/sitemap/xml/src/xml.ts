@@ -75,14 +75,47 @@ export const toISODate = (date: string | Date): string => {
 }
 
 /**
- * Formats a Date or ISO string to RFC 822 date string (for RSS).
+ * Matches a datetime string that includes a time component (`T00:00` or `00:00`)
+ * along with an explicit timezone indicator (`Z`, `±HH:MM`, `±HHMM`, `GMT`, `UTC`,
+ * or standard RFC 822 timezone abbreviations).
+ */
+const TIME_COMPONENT_RE = /(?:T|\s)\d{1,2}:\d{2}/i
+const EXPLICIT_TIMEZONE_RE =
+  /(?:Z|[+-]\d{2}:?\d{2}|\b(?:GMT|UTC|UT|EST|EDT|CST|CDT|MST|MDT|PST|PDT)\b)\s*$/i
+
+/**
+ * Formats a Date or ISO/RFC 822 string to an RFC 822 date string (for RSS).
  *
- * @param date - A Date object or ISO 8601 string.
+ * Rejects invalid `Date` values, unparseable strings, and datetime strings that
+ * specify a time without an explicit timezone (which would otherwise depend on
+ * the host machine's local timezone). Date-only strings (`YYYY-MM-DD`) are
+ * interpreted as UTC midnight per ECMAScript and accepted.
+ *
+ * @param date - A valid `Date` object or date/datetime string with explicit timezone.
  * @returns An RFC 822 date string.
+ * @throws {RangeError} When `date` is invalid or omits a timezone on a datetime string.
  */
 export const toRFC822 = (date: string | Date): string => {
-  const d = date instanceof Date ? date : new Date(date)
-  return d.toUTCString()
+  if (date instanceof Date) {
+    if (Number.isNaN(date.getTime())) {
+      throw new RangeError('Invalid RSS date: Date instance is NaN')
+    }
+    return date.toUTCString()
+  }
+  const trimmed = String(date).trim()
+  if (!trimmed) {
+    throw new RangeError('Invalid RSS date: empty date string')
+  }
+  if (TIME_COMPONENT_RE.test(trimmed) && !EXPLICIT_TIMEZONE_RE.test(trimmed)) {
+    throw new RangeError(
+      `Ambiguous RSS datetime "${trimmed}": include an explicit timezone (e.g. Z, +00:00, or GMT)`,
+    )
+  }
+  const parsed = new Date(trimmed)
+  if (Number.isNaN(parsed.getTime())) {
+    throw new RangeError(`Invalid RSS date: "${trimmed}"`)
+  }
+  return parsed.toUTCString()
 }
 
 /**

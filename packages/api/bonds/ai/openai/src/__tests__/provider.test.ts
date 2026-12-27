@@ -500,7 +500,15 @@ describe('chat() — non-streaming response parsing', () => {
     }
     expect(events).toEqual([
       { type: 'text', content: 'Hello!' },
-      { type: 'done', usage: { inputTokens: 5, outputTokens: 2, cacheReadInputTokens: 0 } },
+      {
+        type: 'done',
+        usage: { inputTokens: 5, outputTokens: 2, cacheReadInputTokens: 0 },
+        provider: expect.objectContaining({
+          endpoint: 'https://api.openai.com/v1/chat/completions',
+          model: 'gpt-6-luna',
+          requestId: expect.any(String),
+        }),
+      },
     ])
   })
 
@@ -528,6 +536,11 @@ describe('chat() — non-streaming response parsing', () => {
     expect(events).toContainEqual({
       type: 'done',
       usage: { inputTokens: 2, outputTokens: 2, cacheReadInputTokens: 8 },
+      provider: expect.objectContaining({
+        endpoint: 'https://api.openai.com/v1/chat/completions',
+        model: 'gpt-6-luna',
+        requestId: expect.any(String),
+      }),
     })
   })
 
@@ -1867,5 +1880,56 @@ describe('chat() — transport hardening', () => {
     expect(events.map((e) => e.type)).toEqual(['thinking', 'text', 'done'])
     expect(events[0]).toEqual({ type: 'thinking', content: 'pondering...' })
     expect(events[1]).toEqual({ type: 'text', content: 'Final answer' })
+  })
+
+  it('reports provider metadata (actual model, responseId, traceId) on non-streaming done events for chat-completions and responses APIs', async () => {
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValueOnce(
+      jsonResponse(
+        200,
+        {
+          id: 'chatcmpl-oai-1',
+          model: 'gpt-6-luna-2026-12-01',
+          choices: [{ message: { content: 'Chat answer.' } }],
+          usage: { prompt_tokens: 10, completion_tokens: 4 },
+        },
+        { 'x-request-id': 'req-oai-1' },
+      ),
+    )
+    const chatProvider = createProvider({ apiKey: 'k', api: 'chat-completions' })
+    const chatEvents = await collectAll(chatProvider, { stream: false })
+    expect(chatEvents.at(-1)).toMatchObject({
+      type: 'done',
+      provider: {
+        model: 'gpt-6-luna-2026-12-01',
+        responseId: 'chatcmpl-oai-1',
+        traceId: 'req-oai-1',
+      },
+    })
+
+    fetch.mockResolvedValueOnce(
+      jsonResponse(
+        200,
+        {
+          id: 'resp-oai-2',
+          model: 'gpt-6-luna-2026-12-01',
+          output: [
+            { type: 'message', content: [{ type: 'output_text', text: 'Responses answer.' }] },
+          ],
+          usage: { input_tokens: 12, output_tokens: 5 },
+        },
+        { 'x-request-id': 'req-oai-2' },
+      ),
+    )
+    const responsesProvider = createProvider({ apiKey: 'k', api: 'responses' })
+    const responsesEvents = await collectAll(responsesProvider, { stream: false })
+    expect(responsesEvents.at(-1)).toMatchObject({
+      type: 'done',
+      provider: {
+        model: 'gpt-6-luna-2026-12-01',
+        responseId: 'resp-oai-2',
+        traceId: 'req-oai-2',
+      },
+    })
   })
 })

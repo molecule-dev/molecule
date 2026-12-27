@@ -105,11 +105,28 @@ describe('ARTICLE_LIMITS', () => {
       }).success,
     ).toBe(false)
 
-    const overhead = JSON.stringify({ data: '' }).length
+    const overhead = Buffer.byteLength(JSON.stringify({ data: '' }), 'utf8')
     const exactMetadata = { data: 'm'.repeat(ARTICLE_LIMITS.metadataMaxBytes - overhead) }
     const oversizedMetadata = { data: 'm'.repeat(ARTICLE_LIMITS.metadataMaxBytes - overhead + 1) }
     expect(articleMetadataSchema.safeParse(exactMetadata).success).toBe(true)
     expect(articleMetadataSchema.safeParse(oversizedMetadata).success).toBe(false)
+
+    // Multi-byte UTF-8 characters (3 bytes each) must be measured in UTF-8 bytes, not UTF-16 code units.
+    const euro = String.fromCodePoint(0x20ac)
+    const maxEuroChars = Math.floor((ARTICLE_LIMITS.metadataMaxBytes - overhead) / 3)
+    const exactUtf8Pad = ARTICLE_LIMITS.metadataMaxBytes - overhead - maxEuroChars * 3
+    const exactUtf8 = { data: euro.repeat(maxEuroChars) + 'a'.repeat(exactUtf8Pad) }
+    const oneByteOverUtf8 = { data: euro.repeat(maxEuroChars) + 'a'.repeat(exactUtf8Pad + 1) }
+    const sixThousandEuros = { label: euro.repeat(6_000) }
+    expect(Buffer.byteLength(JSON.stringify(exactUtf8), 'utf8')).toBe(
+      ARTICLE_LIMITS.metadataMaxBytes,
+    )
+    expect(Buffer.byteLength(JSON.stringify(oneByteOverUtf8), 'utf8')).toBe(
+      ARTICLE_LIMITS.metadataMaxBytes + 1,
+    )
+    expect(articleMetadataSchema.safeParse(exactUtf8).success).toBe(true)
+    expect(articleMetadataSchema.safeParse(oneByteOverUtf8).success).toBe(false)
+    expect(articleMetadataSchema.safeParse(sixThousandEuros).success).toBe(false)
   })
 })
 

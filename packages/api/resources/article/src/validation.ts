@@ -29,12 +29,15 @@ export const articleStatusSchema = z.enum(['draft', 'published'])
 /** Publication state filter for listing articles. */
 export const articleStatusFilterSchema = z.enum(['draft', 'published', 'all'])
 
-/** Optional custom JSON metadata object (e.g. `{ coverImageUrl }`), bounded to 16 KB serialized. */
+/** Optional custom JSON metadata object (e.g. `{ coverImageUrl }`), bounded to 16 KB serialized UTF-8. */
 export const articleMetadataSchema = z
   .record(z.string(), z.unknown())
-  .refine((value) => JSON.stringify(value).length <= ARTICLE_LIMITS.metadataMaxBytes, {
-    message: 'metadata must be at most 16 KB serialized',
-  })
+  .refine(
+    (value) => Buffer.byteLength(JSON.stringify(value), 'utf8') <= ARTICLE_LIMITS.metadataMaxBytes,
+    {
+      message: 'metadata must be at most 16 KB serialized',
+    },
+  )
 
 /**
  * Schema for creating an article.

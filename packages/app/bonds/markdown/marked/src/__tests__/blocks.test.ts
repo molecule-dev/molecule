@@ -313,4 +313,44 @@ describe('parseMarkdownBlocks', () => {
     ])
     expect(parsed.html).toBe(provider.render(md).html)
   })
+
+  it('reserves unique ids across headings, fallback blocks, and nested pieces when headings look like generated ids', () => {
+    const md = [
+      '# Block 1',
+      '',
+      'First paragraph after Block 1 heading.',
+      '',
+      '# Block 0',
+      '',
+      '> Quoted paragraph one.',
+      '>',
+      '> Quoted paragraph two.',
+      '',
+      '# Block 3 p0',
+    ].join('\n')
+
+    const parsed = parseMarkdownBlocks(md)
+    const allBlockIds = parsed.blocks.map((b) => b.id)
+    expect(new Set(allBlockIds).size).toBe(allBlockIds.length)
+    expect(allBlockIds[0]).toBe('block-1')
+    expect(allBlockIds[1]).not.toBe('block-1')
+
+    // Reverse order: paragraph first, then `# Block 0` heading — still zero collisions.
+    const reverseMd = ['Leading paragraph.', '', '# Block 0'].join('\n')
+    const reverseParsed = parseMarkdownBlocks(reverseMd)
+    const reverseIds = reverseParsed.blocks.map((b) => b.id)
+    expect(new Set(reverseIds).size).toBe(reverseIds.length)
+    expect(reverseIds[1]).toBe('block-0')
+    expect(reverseIds[0]).not.toBe('block-0')
+
+    // All nested piece ids across multi-piece blocks must not collide with any heading id or each other.
+    const multiPieceIds = parsed.blocks.flatMap((b) =>
+      b.pieces.length > 1 ? b.pieces.map((p) => p.id) : [],
+    )
+    const headingIds = new Set(parsed.toc.map((t) => t.id))
+    expect(new Set(multiPieceIds).size).toBe(multiPieceIds.length)
+    for (const pieceId of multiPieceIds) {
+      expect(headingIds.has(pieceId)).toBe(false)
+    }
+  })
 })

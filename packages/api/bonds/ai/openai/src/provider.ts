@@ -486,6 +486,12 @@ export class OpenaiAIProvider implements AIProvider {
       return
     }
 
+    // Whatever the transport exposes about this call — the handle a vendor
+    // investigation needs (captured for both streaming and non-streaming calls).
+    const traceId =
+      response!.headers.get('x-request-id') ?? response!.headers.get('request-id') ?? undefined
+    if (traceId) call.meta.traceId = traceId
+
     if (!useStream) {
       // A 2xx body that is not JSON (a proxy/WAF interstitial, a captive
       // portal) must yield the error event like every other failure — a raw
@@ -507,16 +513,10 @@ export class OpenaiAIProvider implements AIProvider {
         return
       }
       yield* isResponses
-        ? parseResponsesNonStreaming(data, model)
-        : this.parseNonStreamingResponse(data)
+        ? parseResponsesNonStreaming(data, model, call.meta)
+        : this.parseNonStreamingResponse(data, call, model)
       return
     }
-
-    // Whatever the transport exposes about this call — the handle a vendor
-    // investigation needs.
-    const traceId =
-      response!.headers.get('x-request-id') ?? response!.headers.get('request-id') ?? undefined
-    if (traceId) call.meta.traceId = traceId
 
     // A body that dies MID-STREAM (a connection reset, a proxy cut, the
     // transport's own timeout firing) rejects `reader.read()` and the raw
@@ -675,7 +675,17 @@ export class OpenaiAIProvider implements AIProvider {
    * @param data - The parsed JSON response body.
    * @yields {ChatEvent} Text, tool-use, and done events extracted from the response.
    */
-  private *parseNonStreamingResponse(data: Record<string, unknown>): Iterable<ChatEvent> {
+  private *parseNonStreamingResponse(
+    data: Record<string, unknown>,
+    call?: OpenaiCallContext,
+    requestedModel?: string,
+  ): Iterable<ChatEvent> {
+    if (call) {
+      if (typeof data.id === 'string' && data.id) call.meta.responseId = data.id
+      const reportedModel =
+        typeof data.model === 'string' && data.model.trim() ? data.model.trim() : requestedModel
+      if (reportedModel) call.meta.model = reportedModel
+    }
     const choices = data.choices as Array<Record<string, unknown>> | undefined
     const message = choices?.[0]?.message as Record<string, unknown> | undefined
     // Reasoning/thinking content (see the streaming path): a non-streamed
@@ -728,6 +738,7 @@ export class OpenaiAIProvider implements AIProvider {
         ...(typeof reasoning === 'number' ? { reasoningOutputTokens: reasoning } : {}),
         cacheReadInputTokens: cached,
       },
+      ...(call ? { provider: call.meta } : {}),
     }
   }
 

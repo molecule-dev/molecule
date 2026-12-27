@@ -782,7 +782,7 @@ class DeepseekAIProviderImpl implements AIProvider {
             }
             return
           }
-          yield* this.parseNonStreamingResponse(data)
+          yield* this.parseNonStreamingResponse(data, call, model)
           return
         }
 
@@ -1308,7 +1308,17 @@ class DeepseekAIProviderImpl implements AIProvider {
    * @param data - The raw API response data to parse.
    * @yields {ChatEvent} Chat events parsed from the response.
    */
-  private *parseNonStreamingResponse(data: Record<string, unknown>): Iterable<ChatEvent> {
+  private *parseNonStreamingResponse(
+    data: Record<string, unknown>,
+    call?: DeepseekCallContext,
+    requestedModel?: string,
+  ): Iterable<ChatEvent> {
+    if (call) {
+      if (typeof data.id === 'string' && data.id) call.meta.responseId = data.id
+      const reportedModel =
+        typeof data.model === 'string' && data.model.trim() ? data.model.trim() : requestedModel
+      if (reportedModel) call.meta.model = reportedModel
+    }
     const choices = data.choices as Array<Record<string, unknown>> | undefined
     const choice = choices?.[0]
     const message = choice?.message as Record<string, unknown> | undefined
@@ -1386,6 +1396,7 @@ class DeepseekAIProviderImpl implements AIProvider {
     yield {
       type: 'done',
       usage: this.parseUsage((data.usage ?? {}) as DeepseekUsage),
+      ...(call ? { provider: call.meta } : {}),
     }
   }
 

@@ -18,6 +18,31 @@ import type {
 } from '@molecule/api-ai-summarization'
 import { requireProvider } from '@molecule/api-ai-summarization'
 
+import { firstSentences, meetsCap } from './provider.js'
+
+/**
+ * Checks whether a summary satisfies the requested word and sentence caps.
+ *
+ * @param summary - Candidate summary text.
+ * @param input - Cap-relevant fields from the summarization request.
+ * @returns `true` when the summary satisfies every requested cap.
+ */
+function satisfiesSummaryCaps(
+  summary: string,
+  input: Pick<SummarizeInput, 'maxWords' | 'sentences' | 'format'>,
+): boolean {
+  const trimmed = summary.trim().replace(/\s+/g, ' ')
+  if (!trimmed) return false
+  const sentences = input.sentences ?? (input.format === 'tldr' ? 1 : undefined)
+  if (!input.maxWords && !sentences) return true
+  if (!meetsCap(trimmed, input.maxWords)) return false
+  if (sentences) {
+    const kept = firstSentences(trimmed, sentences)
+    if (!kept || kept !== trimmed) return false
+  }
+  return true
+}
+
 /** One cached summary. */
 export interface CachedSummary {
   summary: string
@@ -177,14 +202,18 @@ export async function summarizeCached(
   const normalizedInput = model === input.model ? input : { ...input, model }
   const key = summaryKey(normalizedInput)
   const contentKey = summaryContentKey(normalizedInput)
-  const isUsable = (entry: CachedSummary | undefined): entry is CachedSummary =>
-    Boolean(entry && entry.summary && (!options.strictCap || entry.withinCap !== false))
+  const isUsable = (entry: CachedSummary | undefined): entry is CachedSummary => {
+    if (!entry || !entry.summary) return false
+    if (!options.strictCap) return true
+    if (entry.withinCap === false) return false
+    return satisfiesSummaryCaps(entry.summary, normalizedInput)
+  }
 
   const hit = options.cache.get(key)
   if (isUsable(hit)) {
     return {
       summary: hit.summary,
-      withinCap: hit.withinCap,
+      withinCap: options.strictCap ? true : hit.withinCap,
       ...(hit.model ? { model: hit.model } : {}),
       cached: true,
       key,
@@ -242,10 +271,14 @@ export async function summarizeCached(
       : normalizedInput
   const result = await (options.summarizer ?? requireProvider()).summarize(summarizeInput)
   const effectiveModel = normalizeModel(result.model) ?? model
-  if (result.withinCap !== false && result.summary) {
+  const strictValid = !options.strictCap || satisfiesSummaryCaps(result.summary, normalizedInput)
+  const effectiveWithinCap = options.strictCap
+    ? result.withinCap !== false && strictValid
+    : result.withinCap
+  if (effectiveWithinCap !== false && result.summary) {
     options.cache.set(key, {
       summary: result.summary,
-      withinCap: result.withinCap,
+      withinCap: effectiveWithinCap,
       ...(effectiveModel ? { model: effectiveModel } : {}),
       contentKey,
     })
@@ -259,5 +292,11 @@ export async function summarizeCached(
       key,
     }
   }
-  return { ...result, ...(effectiveModel ? { model: effectiveModel } : {}), cached: false, key }
+  return {
+    ...result,
+    withinCap: effectiveWithinCap,
+    ...(effectiveModel ? { model: effectiveModel } : {}),
+    cached: false,
+    key,
+  }
 }
