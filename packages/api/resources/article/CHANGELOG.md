@@ -1,5 +1,11 @@
 # @molecule/api-resource-article
 
+## 1.11.0
+
+### Minor Changes
+
+- Export `ARTICLE_LIMITS` validation constants and the `ArticleListQuery` HTTP query DTO, and document built-in article tagging.
+
 ## 1.10.4
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @molecule/api-ai-summarization-llm
 
+## 1.4.0
+
+### Minor Changes
+
+- Report provider-resolved model provenance on summarization results and cache entries, segment sentences with `Intl.Segmenter`, and add `onCapFailure: 'empty'` (defaulted under `strictCap: true`) so unusable capped completions return empty results instead of throwing.
+
 ## 1.3.4
 
 ### Patch Changes

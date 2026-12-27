@@ -1,5 +1,11 @@
 # @molecule/api-text-provenance-overlap
 
+## 1.1.2
+
+### Patch Changes
+
+- Clarify unmatched, user-echoed, ambiguous, and word-count semantics in package documentation and verify the worked Quick Start attribution example with unit tests.
+
 ## 1.1.1
 
 ### Patch Changes

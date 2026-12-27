@@ -1,5 +1,11 @@
 # @molecule/api-sitemap-xml
 
+## 1.1.0
+
+### Minor Changes
+
+- Add optional `lastBuildDate` to `RSSFeed` and emit `<lastBuildDate>` in XML RSS output only when explicitly provided so feed generation stays deterministic.
+
 ## 1.0.1
 
 ### Patch Changes

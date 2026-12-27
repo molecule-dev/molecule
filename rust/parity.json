@@ -337,7 +337,7 @@
     "@molecule/api-agent-transcript-autodetect": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/autodetect",
-      "version": "1.3.6",
+      "version": "1.3.7",
       "dependencies": [
         "@molecule/api-agent-transcript",
         "@molecule/api-agent-transcript-aider",
@@ -426,7 +426,7 @@
     "@molecule/api-agent-transcript-codex": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/codex",
-      "version": "1.1.2",
+      "version": "1.1.3",
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
@@ -2818,7 +2818,7 @@
     "@molecule/api-ai-summarization": {
       "group": "core",
       "source": "packages/api/core/ai-summarization",
-      "version": "1.1.3",
+      "version": "1.2.0",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-bond",
@@ -2845,7 +2845,7 @@
     "@molecule/api-ai-summarization-llm": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-summarization/llm",
-      "version": "1.3.4",
+      "version": "1.4.0",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-ai-summarization",
@@ -19268,7 +19268,7 @@
     "@molecule/api-resource-article": {
       "group": "resources",
       "source": "packages/api/resources/article",
-      "version": "1.10.4",
+      "version": "1.11.0",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -23550,7 +23550,7 @@
     "@molecule/api-sitemap": {
       "group": "core",
       "source": "packages/api/core/sitemap",
-      "version": "1.0.4",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n"
@@ -23581,7 +23581,7 @@
     "@molecule/api-sitemap-xml": {
       "group": "bonds",
       "source": "packages/api/bonds/sitemap/xml",
-      "version": "1.0.3",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-sitemap"
       ],
@@ -24393,7 +24393,7 @@
     "@molecule/api-text-provenance-overlap": {
       "group": "bonds",
       "source": "packages/api/bonds/text-provenance/overlap",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "dependencies": [
         "@molecule/api-agent-transcript",
         "@molecule/api-text-provenance"

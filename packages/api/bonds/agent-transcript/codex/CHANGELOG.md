@@ -1,5 +1,11 @@
 # @molecule/api-agent-transcript-codex
 
+## 1.1.3
+
+### Patch Changes
+
+- Parse raw `*** Begin Patch` blocks inside Codex Markdown `## Activity` sections and strip trailing `---` turn separators cleanly.
+
 ## 1.1.2
 
 ### Patch Changes

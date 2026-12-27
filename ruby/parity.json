@@ -166,8 +166,8 @@
   "@molecule/api-agent-transcript-autodetect": {
     "group": "bonds",
     "source": "packages/api/bonds/agent-transcript/autodetect",
-    "version": "1.3.6",
-    "sha256": "e0ffd605e81cd682f717f60c39d933e4d5a0329e488a1f826d4c045615f7db21",
+    "version": "1.3.7",
+    "sha256": "efb9ac01b9c6b48a3e9fd925eb2b9ed6c2b21707b87f506ada03ad28774936db",
     "dependencies": [
       "@molecule/api-agent-transcript",
       "@molecule/api-agent-transcript-aider",
@@ -203,8 +203,8 @@
   "@molecule/api-agent-transcript-codex": {
     "group": "bonds",
     "source": "packages/api/bonds/agent-transcript/codex",
-    "version": "1.1.2",
-    "sha256": "ed25829b36ef968523e63bb39eb61a875efa31cb3489c35d4c68c544d11e4899",
+    "version": "1.1.3",
+    "sha256": "2d45831311073142871f1a63d423fc8c9510020698a6840c4d3005b974e2d9fa",
     "dependencies": ["@molecule/api-agent-transcript"],
     "status": "verified"
   },
@@ -560,8 +560,8 @@
   "@molecule/api-ai-summarization-llm": {
     "group": "bonds",
     "source": "packages/api/bonds/ai-summarization/llm",
-    "version": "1.3.4",
-    "sha256": "fc6726cc89c73ca2b6b9a1d159785146e4e4b1b69b40583c48a9ecbb4221e582",
+    "version": "1.4.0",
+    "sha256": "206ea5a1060d6a5f9cb7c1eacb5214b550047d7380ce0c689d12ebeaa0064b7b",
     "dependencies": ["@molecule/api-ai", "@molecule/api-ai-summarization", "@molecule/api-i18n"],
     "status": "verified"
   },
@@ -569,7 +569,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/ai-summarization/molecule",
     "version": "1.1.2",
-    "sha256": "984ff8922061bb6d76f4b30bbc2cc2869e150de5d6880529f4bcd5b7359855f4",
+    "sha256": "20d7c48451811535563b3df8990dafae6528a8f1ed64fde66dc4406dcdd6e468",
     "dependencies": ["@molecule/api-ai-summarization", "@molecule/api-secrets"],
     "status": "verified"
   },
@@ -3521,8 +3521,8 @@
   "@molecule/api-sitemap-xml": {
     "group": "bonds",
     "source": "packages/api/bonds/sitemap/xml",
-    "version": "1.0.3",
-    "sha256": "dcc628bee8a6cd2c2cb576eeba0a8779cf77febce4b79e47307966fdab6f9a01",
+    "version": "1.1.0",
+    "sha256": "74fb99d93f1155a4c004f950450ea9e0a9dd7f0348fc5e73fd6d5373263bcb44",
     "dependencies": ["@molecule/api-sitemap"],
     "status": "verified"
   },
@@ -3707,8 +3707,8 @@
   "@molecule/api-text-provenance-overlap": {
     "group": "bonds",
     "source": "packages/api/bonds/text-provenance/overlap",
-    "version": "1.1.1",
-    "sha256": "9b5399f8a5d82dd798e98edf6aa329e84974c716f8687e2ec4c29c18d2dc093f",
+    "version": "1.1.2",
+    "sha256": "e9afb55c14a12217711b5dadc063d2c4d18a482943bbb22fc0719a224f91189f",
     "dependencies": ["@molecule/api-agent-transcript", "@molecule/api-text-provenance"],
     "status": "verified"
   },
@@ -4139,8 +4139,8 @@
   "@molecule/api-ai-summarization": {
     "group": "core",
     "source": "packages/api/core/ai-summarization",
-    "version": "1.1.3",
-    "sha256": "922fe97c5f7cafc245552f3dd2a48343df723a11afa428e8da2e0779867a1a0b",
+    "version": "1.2.0",
+    "sha256": "5807268cd1e1b61bc58c7b88fae122f456073738b818584091d0c75ab125f75e",
     "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-i18n"],
     "status": "verified"
   },
@@ -4928,8 +4928,8 @@
   "@molecule/api-sitemap": {
     "group": "core",
     "source": "packages/api/core/sitemap",
-    "version": "1.0.4",
-    "sha256": "dbfe6251291eb620c53492a3e55e8816ef3d9c5398da2db0003521a0ec4cb638",
+    "version": "1.1.0",
+    "sha256": "4f3f78757c808322948fe2375662c61044bafc967c9ea7f555cbcdab6ab8f266",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
     "status": "verified"
   },
@@ -5830,8 +5830,8 @@
   "@molecule/api-resource-article": {
     "group": "resources",
     "source": "packages/api/resources/article",
-    "version": "1.10.4",
-    "sha256": "79ed716a78f5a54cd23c6ecebdf677029c3e09121cda7b8940253299817c6893",
+    "version": "1.11.0",
+    "sha256": "6fe942c3161a563cd4563d88e1268c4cd9800b8dbc1b05889954f22ee8a82e18",
     "dependencies": [
       "@molecule/api-database",
       "@molecule/api-i18n",

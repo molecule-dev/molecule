@@ -1,5 +1,12 @@
 # @molecule/api-agent-transcript-autodetect
 
+## 1.3.7
+
+### Patch Changes
+
+- Updated dependencies
+  - @molecule/api-agent-transcript-codex@1.1.3
+
 ## 1.3.6
 
 ### Patch Changes

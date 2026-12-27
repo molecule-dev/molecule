@@ -1,5 +1,11 @@
 # @molecule/app-markdown-marked
 
+## 1.3.0
+
+### Minor Changes
+
+- Fix inline HTML tag spacing in `parseMarkdownBlocks()` plain text extraction and expose `proseText` (excluding `<pre>` code blocks) plus nested `pieces` directly from the token tree.
+
 ## 1.2.0
 
 ### Minor Changes
