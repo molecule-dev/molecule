@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -157,5 +157,39 @@ describe('summary cache', () => {
       model: 'deepseek-chat',
     })
     expect(cache.entries()).toEqual({})
+  })
+
+  it('skips rewriting the cache file when save() is called with unchanged entries and still writes on mutation or corruption', () => {
+    const f = file()
+    const cache = createFileSummaryCache(f)
+    cache.set('k1', { summary: 'One.', withinCap: true })
+    cache.save()
+
+    // Backdate mtime so a no-op save() is provably distinguished from a rewrite.
+    const past = new Date('2025-01-01T00:00:00Z')
+    utimesSync(f, past, past)
+    const beforeMtime = statSync(f).mtimeMs
+
+    // Calling save() without changes on the same instance or a freshly reopened cache is a no-op.
+    cache.save()
+    expect(statSync(f).mtimeMs).toBe(beforeMtime)
+
+    const reopened = createFileSummaryCache(f)
+    reopened.save()
+    expect(statSync(f).mtimeMs).toBe(beforeMtime)
+
+    // Mutating the cache writes atomically and updates the file.
+    reopened.set('k2', { summary: 'Two.', withinCap: true })
+    reopened.save()
+    expect(statSync(f).mtimeMs).toBeGreaterThan(beforeMtime)
+    expect(createFileSummaryCache(f).get('k2')?.summary).toBe('Two.')
+
+    // Corrupt cache files are still rewritten on save().
+    writeFileSync(f, '{not valid json', 'utf8')
+    utimesSync(f, past, past)
+    const recovered = createFileSummaryCache(f)
+    recovered.save()
+    expect(statSync(f).mtimeMs).toBeGreaterThan(beforeMtime)
+    expect(JSON.parse(readFileSync(f, 'utf8'))).toEqual({ version: 1, entries: {} })
   })
 })

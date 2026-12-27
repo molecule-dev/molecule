@@ -104,15 +104,19 @@ export function summaryKey(input: SummarizeInput): string {
  */
 export function createFileSummaryCache(file: string): SummaryCache {
   let data: Record<string, CachedSummary> = {}
+  let lastSavedJson: string | null = null
+  const serialize = (): string => JSON.stringify({ version: 1, entries: data }, null, 2) + '\n'
   if (existsSync(file)) {
     try {
       const parsed = JSON.parse(readFileSync(file, 'utf8')) as {
         entries?: Record<string, CachedSummary>
       }
       data = parsed.entries ?? {}
+      lastSavedJson = serialize()
     } catch (_error) {
       // A corrupt cache file is a cold cache: every text is summarized again and save() rewrites it.
       data = {}
+      lastSavedJson = null
     }
   }
   return {
@@ -123,12 +127,15 @@ export function createFileSummaryCache(file: string): SummaryCache {
     },
     entries: () => ({ ...data }),
     save: () => {
+      const serialized = serialize()
+      if (serialized === lastSavedJson && existsSync(file)) return
       mkdirSync(dirname(file), { recursive: true })
       const tmp = `${file}.${process.pid}.${Date.now()}.tmp`
-      writeFileSync(tmp, JSON.stringify({ version: 1, entries: data }, null, 2) + '\n', {
+      writeFileSync(tmp, serialized, {
         mode: 0o600,
       })
       renameSync(tmp, file)
+      lastSavedJson = serialized
     },
   }
 }
