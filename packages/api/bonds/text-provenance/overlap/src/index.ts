@@ -102,56 +102,61 @@
  * ```
  *
  * @remarks
+ * - **`attributeText` inputs (`AttributionInput` from `@molecule/api-text-provenance`):**
+ *   `attributeText({ paragraphs, sessions, options?: { minAiShare?: number } })`
+ *   (or `provider.attribute(input)` / `createProvider().attribute(input)`).
+ *   `paragraphs` is an ordered array of raw markdown or plain-text blocks (do not
+ *   strip or render markdown first). `sessions` is the `AgentSession[]` array from
+ *   `@molecule/api-agent-transcript` (passing `[]` marks every paragraph `'human'`
+ *   with `aiShare: 0`). `options.minAiShare` defaults to `0.5`.
+ * - **Output shape (`Attribution`, `ParagraphAttribution`, and projected `spans`):**
+ *   Returns `{ paragraphs, words, aiWords, aiShare, prompts }`.
+ *   Each item in `paragraphs` is `{ index, origin: 'human' | 'ai', words, aiWords, prompt?, model?, source?: { session, turn } }`.
+ *   Callers project `result.paragraphs` with `blocks[p.index]` into `spans` (as in
+ *   the example above) where each `'ai'` span carries `{ text, origin: 'ai', prompt, model }`
+ *   and each `'human'` span carries `{ text, origin: 'human' }`.
+ *   Top-level `result.words` sums every `p.words`, `result.aiWords` sums whole `p.words`
+ *   across paragraphs classified `origin === 'ai'`, `result.aiShare` is
+ *   `result.words ? result.aiWords / result.words : 0` (`0..1`), and `result.prompts`
+ *   is the deduplicated list of AI prompts in first-appearance order.
+ *   On an `'ai'` entry, `prompt` is the nearest preceding `user` turn's `text` in the
+ *   winning session and `model` is `turn.model ?? session.model` (either is `undefined`
+ *   when absent from the transcript).
+ * - **Matching semantics (`SHINGLE = 3`, `words`, `shingles`):**
+ *   `words(text)` normalizes Unicode NFKC, unwraps markdown links/images
+ *   (`!?[label](url)` -> `label`), strips `http(s)://` URLs, lowercases, and extracts
+ *   `/[\p{L}\p{N}]+/gu` tokens (letters and digits only), so markdown formatting and
+ *   terminal line wrapping match published prose.
+ *   Every 3-word shingle from assistant turns (`turn.text` plus `turn.files[].text`)
+ *   and user turns (`turn.text`) is indexed. A paragraph word counts toward
+ *   `paragraph.aiWords` only when covered by an assistant shingle and by ZERO user
+ *   shingles, so user-echoed headings or pasted prose stay `'human'` (`aiWords: 0`).
+ *   Paragraphs shorter than 3 words are `'ai'` only when the exact space-padded phrase
+ *   appears in an assistant text and in no user text.
+ *   A paragraph is `'ai'` when `paragraph.aiWords / paragraph.words >= minAiShare`
+ *   (default `0.5`) and at least one assistant turn voted; below threshold, it stays
+ *   `'human'` with its partial `paragraph.aiWords`, contributes `0` to top-level
+ *   `result.aiWords`, and omits `prompt`, `model`, and `source`. Lightly edited AI
+ *   paragraphs stay `'ai'` because changing one word breaks at most three shingles.
+ *   When multiple turns match, the turn with the most matching shingles wins; ties
+ *   break by latest `session` index, then latest `turn` index (later revision wins).
  * - **Do NOT write your own transcript parser, paragraph matcher or prompt
- *   pairing.** Bond the packages exactly as the example does, and install all
- *   four:
+ *   pairing.** Bond the packages as shown and install all four:
  *   `npm install @molecule/api-agent-transcript @molecule/api-agent-transcript-autodetect @molecule/api-text-provenance @molecule/api-text-provenance-overlap`.
  * - **Use `readTranscriptFiles(dir, declaredFiles)`** so front-matter filenames
  *   are realpath-contained, unlisted files are never published accidentally,
  *   and missing or unreadable declared transcripts fail loudly instead of
  *   silently turning AI prose into human prose.
- * - **Do NOT import these from page or client code.** They are server-only and
- *   throw in a browser bundle. Run the example at build time; the page reads
- *   its output (the file, or the spans handed to the prerender).
+ * - **Server-only:** do NOT import this package from page or client code; it throws
+ *   in a browser bundle. Run attribution at build time and hand `provenance.json` or
+ *   spans to the client/prerender.
  * - **Do NOT write into `dist/` before the site's own build:** Vite empties
  *   it. Write after the build, or emit the JSON from a Vite plugin:
  *   `this.emitFile({ type: 'asset', fileName: 'my-post/provenance.json', source: JSON.stringify(map) })`.
  * - **Do NOT look a span's prompt up in `prompts` by position.** Every `ai`
  *   span carries its own `prompt` and `model`; `prompts` is the distinct list,
- *   for the count ("from 3 prompts").
- * - `spans[i]` is block `i` of `markdownBlocks(file)`. Render the page from
- *   these same spans (see `@molecule/app-margin-notes-react`, whose example
- *   takes this file as its input) so the page and the map always agree.
- * - **Unmatched and user-echoed blocks:** a paragraph with no matching
- *   assistant sequences (or zero words) stays `human` with `aiWords: 0` and no
- *   `prompt`, `model`, or `source`. Any word covered by a sequence the person
- *   typed (a heading dictated in the prompt, or prose pasted into it and
- *   echoed by the assistant or written into a file) is excluded from
- *   `aiWords`, so user-echoed blocks stay `human`. That is intentional, not a
- *   miss.
- * - Compares words only (letters and digits, lowercase), so markdown in the
- *   session (`**bold**`, `## heading`, links) matches the rendered prose, and
- *   a Claude Code `/export`'s re-wrapped text matches too. Pass the markdown
- *   blocks as they are; do not strip or render them first.
- * - **Ambiguous and partial overlap:** changing a word breaks at most three
- *   sequences, so a lightly edited AI paragraph stays `ai`. When overlap falls
- *   below `minAiShare` (default `0.5`), the paragraph stays `human` with its
- *   partial `paragraph.aiWords` reported, contributes `0` to top-level
- *   `result.aiWords`, and carries no `prompt`, `model`, or `source`. When
- *   several assistant turns wrote the same words (a draft, then a revision),
- *   the turn with the most matching sequences wins, and the later session or
- *   turn breaks ties.
- * - A paragraph shorter than three words is `ai` only when the whole phrase
- *   appears in an assistant text and in no user text.
- * - **Word-count and share semantics:** `paragraph.aiWords` counts matched
- *   assistant-only words inside that paragraph (which may be non-zero on a
- *   below-threshold `human` paragraph, or smaller than `paragraph.words` on a
- *   lightly edited `ai` paragraph). Top-level `result.aiWords` sums whole
- *   `p.words` across all paragraphs classified `origin === 'ai'`, and
- *   `result.aiShare = result.words ? result.aiWords / result.words : 0`.
- *   An AI paragraph carries `prompt` (nearest preceding user turn) and `model`
- *   (`turn.model ?? session.model`), either of which is `undefined` if the
- *   source transcript omits them.
+ *   for counts ("from 3 prompts"). `spans[i]` corresponds to block `i` of
+ *   `markdownBlocks(file)`.
  *
  * @module
  */

@@ -154,6 +154,14 @@ export interface ToolBuildConfig {
   /** Which tools to exclude. Applied after include. */
   exclude?: string[]
 
+  /**
+   * Include the typed multi-file `write_files` and `edit_files` tools composed over
+   * `write_file` and `edit_file`. Hosts that wrap `write_file` / `edit_file` externally
+   * should keep this false (default) and call `createMultiFileTools` over their wrapped
+   * tools instead so no wrapper is bypassed.
+   */
+  multiFileTools?: boolean
+
   /** Whether to validate paths stay within projectRoot. Default: true. */
   pathGuards?: boolean
 

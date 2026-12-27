@@ -42,12 +42,18 @@ function setViewportWidth(width: number): void {
   }))
 }
 
-/** Rows' tops as the page would lay them out, scrolled by `y`. */
+/** Rows' tops (and their heading/prose anchors) as the page would lay them out, scrolled by `y`. */
 function layoutRows(y: number): void {
   const tops: Record<string, number> = { b0: 0, b1: 800, b2: 1000, b3: 1800 }
   for (const row of document.querySelectorAll<HTMLElement>('[data-mn-row]')) {
     const top = tops[row.getAttribute('data-mn-row') ?? ''] - y
-    row.getBoundingClientRect = () => ({ top }) as DOMRect
+    const rect = () => ({ top, height: 40 }) as DOMRect
+    row.getBoundingClientRect = rect
+    const anchor =
+      row.querySelector<HTMLElement>(
+        '[data-mn-prose] > [data-mn-block]:first-child > :is(h1,h2,h3,h4,h5,h6)',
+      ) ?? row.querySelector<HTMLElement>('[data-mn-prose]')
+    if (anchor) anchor.getBoundingClientRect = rect
   }
 }
 
@@ -198,11 +204,15 @@ describe('attachMarginNotes', () => {
     expect(scrollBy).toHaveBeenCalledWith(0, 470 + 60 - 500 + 16)
     // Already clear of the bar: the page stays where the reader left it.
     $('#b2').click()
-    $('#b0').getBoundingClientRect = () => ({ top: 100, height: 60 }) as DOMRect
+    $('#b2').getBoundingClientRect = () => ({ top: 100, height: 60 }) as DOMRect
     scrollBy.mockClear()
-    $('#b0').click()
+    $('#b2').click()
     await new Promise((r) => setTimeout(r, 300))
     expect(scrollBy).not.toHaveBeenCalled()
+    // A summary-only block (no tap-kind notes) is not pinned when tap kinds exist.
+    $('#b2').click()
+    $('#b0').click()
+    expect($('#b0').hasAttribute('data-mn-pinned')).toBe(false)
     vi.unstubAllGlobals()
   })
 
@@ -257,6 +267,98 @@ describe('attachMarginNotes', () => {
     expect(spaceEvent.defaultPrevented).toBe(false)
     expect(block.hasAttribute('data-mn-pinned')).toBe(false)
   })
+
+  it('supports targetsInHtml inner targets, keeps row follow-notes when pinning a prompt-only target, supports tap-dismiss when prompt switch is ON, and dismisses on Escape', async () => {
+    const composite = renderMarginNotes({
+      blocks: [
+        { id: 'h0', section: 'sec-0', html: '<h2>Intro</h2>', noteIds: ['s0'] },
+        {
+          id: 'q1',
+          section: 'sec-1',
+          targetsInHtml: true,
+          noteIds: ['s1', 'p1'],
+          html:
+            '<blockquote>' +
+            '<p>Human quote.</p>' +
+            '<p id="ai-piece" data-mn-target data-mn-marked data-mn-notes="p1" tabindex="0">AI quote.</p>' +
+            '</blockquote>',
+        },
+      ],
+      notes: [
+        { id: 's0', kind: 'summary', label: 'TL;DR', html: '<p>Intro sum.</p>' },
+        { id: 's1', kind: 'summary', label: 'TL;DR', html: '<p>Quote sum.</p>' },
+        { id: 'p1', kind: 'prompt', label: 'Prompt', html: '<p>Write quote.</p>' },
+      ],
+      kinds: [
+        { id: 'summary', label: 'Summaries', defaultOn: true },
+        { id: 'prompt', label: 'Prompts', defaultOn: false, panel: 'tap' },
+      ],
+    })
+    document.body.innerHTML = `<header>${composite.switchesHtml}</header>${composite.html}`
+    vi.stubGlobal('innerHeight', 800)
+    setViewportWidth(1280)
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-mn-row]')]
+    rows[0]!.getBoundingClientRect = () => ({ top: 0 }) as DOMRect
+    rows[1]!.getBoundingClientRect = () => ({ top: 800 }) as DOMRect
+    attachMarginNotes(document)
+
+    // Desktop: focusing the prompt-only inner target emphasizes ONLY p1, not s1.
+    const aiPiece = $('#ai-piece')
+    aiPiece.dispatchEvent(new Event('focus'))
+    expect($('[data-mn-note="p1"]').hasAttribute('data-mn-emphasis')).toBe(true)
+    expect($('[data-mn-note="s1"]').hasAttribute('data-mn-emphasis')).toBe(false)
+    aiPiece.dispatchEvent(new Event('blur'))
+
+    // Phone: tapping prompt-only inner target shows BOTH row summary s1 AND prompt p1.
+    setViewportWidth(390)
+    window.dispatchEvent(new Event('resize'))
+    aiPiece.click()
+    expect(panelVisible()).toEqual(['s1', 'p1'])
+    expect(aiPiece.hasAttribute('data-mn-pinned')).toBe(true)
+
+    // Scrolling into sec-1 (which contains aiPiece) keeps aiPiece pinned.
+    rows[0]!.getBoundingClientRect = () => ({ top: -700 }) as DOMRect
+    rows[0]!.querySelector<HTMLElement>('h2')!.getBoundingClientRect = () =>
+      ({ top: -700 }) as DOMRect
+    rows[1]!.getBoundingClientRect = () => ({ top: -10 }) as DOMRect
+    rows[1]!.querySelector<HTMLElement>('[data-mn-prose]')!.getBoundingClientRect = () =>
+      ({ top: -10 }) as DOMRect
+    window.dispatchEvent(new Event('scroll'))
+    await flushFrames()
+    expect(aiPiece.hasAttribute('data-mn-pinned')).toBe(true)
+    expect(panelVisible()).toEqual(['s1', 'p1'])
+
+    // Escape clears pinned state.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(aiPiece.hasAttribute('data-mn-pinned')).toBe(false)
+    expect(panelVisible()).toEqual(['s1'])
+
+    // With Prompts switch ON, tapping once pins and tapping again (or Escape / Hide notes) dismisses p1 in this section.
+    $('[data-mn-switches="bar"] [data-mn-kind="prompt"]').click()
+    expect(panelVisible()).toEqual(['s1', 'p1'])
+    aiPiece.click()
+    expect(aiPiece.hasAttribute('data-mn-pinned')).toBe(true)
+    aiPiece.click()
+    expect(aiPiece.hasAttribute('data-mn-pinned')).toBe(false)
+    expect(panelVisible()).toEqual(['s1'])
+
+    // Dismiss via Escape while Prompts switch is ON also suppresses p1 instead of re-opening it.
+    aiPiece.click()
+    expect(panelVisible()).toEqual(['s1', 'p1'])
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(aiPiece.hasAttribute('data-mn-pinned')).toBe(false)
+    expect(panelVisible()).toEqual(['s1'])
+
+    // Scrolling to another section clears dismissed state.
+    rows[0]!.getBoundingClientRect = () => ({ top: 0 }) as DOMRect
+    rows[0]!.querySelector<HTMLElement>('h2')!.getBoundingClientRect = () => ({ top: 0 }) as DOMRect
+    rows[1]!.getBoundingClientRect = () => ({ top: 800 }) as DOMRect
+    rows[1]!.querySelector<HTMLElement>('[data-mn-prose]')!.getBoundingClientRect = () =>
+      ({ top: 800 }) as DOMRect
+    window.dispatchEvent(new Event('scroll'))
+    await flushFrames()
+    expect(panelVisible()).toEqual(['s0'])
+  })
 })
 
 describe('the phone bar reserves its space at the end of the page', () => {
@@ -302,46 +404,86 @@ describe('the phone bar reserves its space at the end of the page', () => {
     vi.unstubAllGlobals()
   })
 
-  it('tracks the stable viewport above the bottom switch strip without oscillating on tall notes', async () => {
-    let ioCallback: (() => void) | undefined
-    const observedRows: Element[] = []
+  it('tracks visible heading/prose anchors via IntersectionObserver clipped by sticky header and switch strip without panel-height oscillation', async () => {
+    const ioInstances: Array<{
+      cb: (
+        entries: Array<{ target: Element; isIntersecting: boolean; intersectionRatio: number }>,
+      ) => void
+      options?: IntersectionObserverInit
+      observed: Element[]
+      disconnected: boolean
+    }> = []
     vi.stubGlobal(
       'IntersectionObserver',
       class {
-        constructor(cb: () => void) {
-          ioCallback = cb
+        entry: (typeof ioInstances)[number]
+        constructor(
+          cb: (
+            entries: Array<{ target: Element; isIntersecting: boolean; intersectionRatio: number }>,
+          ) => void,
+          options?: IntersectionObserverInit,
+        ) {
+          this.entry = { cb, options, observed: [], disconnected: false }
+          ioInstances.push(this.entry)
         }
         observe(el: Element): void {
-          observedRows.push(el)
+          this.entry.observed.push(el)
         }
-        disconnect(): void {}
+        disconnect(): void {
+          this.entry.disconnected = true
+        }
       },
     )
     vi.stubGlobal('innerHeight', 800)
+    const root = document.querySelector('[data-mn-root]') as HTMLElement
+    root.style.setProperty('--mn-sticky-top', '68px')
     const bar = document.querySelector('[data-mn-bar]') as HTMLElement
     const strip = document.querySelector('[data-mn-switches="bar"]') as HTMLElement
-    strip.getBoundingClientRect = () => new DOMRect(0, 760, 390, 40)
-    // Simulate a panel whose height grows dramatically when s1 is selected (top 760 -> 560).
+    strip.getBoundingClientRect = () => new DOMRect(0, 748, 390, 52)
+    // Simulate a panel whose height grows dramatically when s1 is selected (top 748 -> 520).
     bar.getBoundingClientRect = () =>
-      panelVisible().includes('s1') ? new DOMRect(0, 560, 390, 240) : new DOMRect(0, 760, 390, 40)
+      panelVisible().includes('s1') ? new DOMRect(0, 520, 390, 280) : new DOMRect(0, 748, 390, 52)
     const rows = [...document.querySelectorAll<HTMLElement>('[data-mn-row]')]
-    rows[0]!.getBoundingClientRect = () => new DOMRect(0, -140, 390, 380)
-    rows[1]!.getBoundingClientRect = () => new DOMRect(0, 280, 390, 400)
-    rows[2]!.getBoundingClientRect = () => new DOMRect(0, 680, 390, 200)
+    const anchor0 = rows[0]!.querySelector('[data-mn-prose]')!
+    const anchor1 = rows[1]!.querySelector('h2')!
+    const anchor2 = rows[2]!.querySelector('h2')!
+    ;(anchor0 as HTMLElement).getBoundingClientRect = () => new DOMRect(0, 0, 390, 380)
+    ;(anchor1 as HTMLElement).getBoundingClientRect = () => new DOMRect(0, 800, 390, 40)
+    ;(anchor2 as HTMLElement).getBoundingClientRect = () => new DOMRect(0, 1600, 390, 40)
 
     attachMarginNotes(document)
-    expect(observedRows.length).toBe(rows.length)
-    // Stable reading line is (800 - 40) * 0.35 = 266px, so row 1 at 280px stays on row 0.
+    expect(ioInstances).toHaveLength(1)
+    expect(ioInstances[0]!.observed).toEqual([anchor0, anchor1, anchor2])
+    expect(ioInstances[0]!.options?.rootMargin).toBe('-68px 0px -52px 0px')
     expect(panelVisible()).toEqual(['s0'])
 
-    // Scroll row 1 to 230px (between 196px and 266px). Repeated reads must stay on s1, never oscillate to s0.
-    rows[1]!.getBoundingClientRect = () => new DOMRect(0, 230, 390, 400)
-    ioCallback?.()
-    await new Promise((r) => setTimeout(r, 20))
+    // Section 1 heading enters the visible reading area below sticky header and above switch strip.
+    ioInstances[0]!.cb([
+      { target: anchor0, isIntersecting: false, intersectionRatio: 0 },
+      { target: anchor1, isIntersecting: true, intersectionRatio: 1 },
+    ])
+    await flushFrames()
     expect(panelVisible()).toEqual(['s1'])
-    ioCallback?.()
-    await new Promise((r) => setTimeout(r, 20))
+
+    // Repeated observer ticks do not oscillate back to s0 when panel grows.
+    ioInstances[0]!.cb([{ target: anchor1, isIntersecting: true, intersectionRatio: 1 }])
+    await flushFrames()
     expect(panelVisible()).toEqual(['s1'])
+
+    // Deep jump where no anchor is intersecting falls back to last passed anchor (anchor2 -> empty section).
+    ;(anchor0 as HTMLElement).getBoundingClientRect = () => new DOMRect(0, -1700, 390, 380)
+    ;(anchor1 as HTMLElement).getBoundingClientRect = () => new DOMRect(0, -900, 390, 40)
+    ;(anchor2 as HTMLElement).getBoundingClientRect = () => new DOMRect(0, -100, 390, 40)
+    ioInstances[0]!.cb([{ target: anchor1, isIntersecting: false, intersectionRatio: 0 }])
+    await flushFrames()
+    expect(panelVisible()).toEqual([])
+
+    // Changing --mn-sticky-top on viewport resize rebuilds the observer with the new rootMargin.
+    root.style.setProperty('--mn-sticky-top', '44px')
+    window.dispatchEvent(new Event('resize'))
+    expect(ioInstances).toHaveLength(2)
+    expect(ioInstances[0]!.disconnected).toBe(true)
+    expect(ioInstances[1]!.options?.rootMargin).toBe('-44px 0px -52px 0px')
     vi.unstubAllGlobals()
   })
 
@@ -357,7 +499,7 @@ describe('the phone bar reserves its space at the end of the page', () => {
     rows[1]!.getBoundingClientRect = () => new DOMRect(0, 100, 390, 450)
     rows[2]!.getBoundingClientRect = () => new DOMRect(0, 550, 390, 180)
     attachMarginNotes(document)
-    // Row 2 is below the 280px reading line (at 550px), yet visible at page bottom.
+    // Row 2 is below the top of viewport (at 550px), yet visible at page bottom.
     expect(panelVisible()).toEqual([])
     vi.unstubAllGlobals()
   })

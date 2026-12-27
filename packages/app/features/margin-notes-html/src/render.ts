@@ -24,6 +24,42 @@ export function escapeHtml(s: string): string {
     .replace(/'/g, '&#39;')
 }
 
+/** Options for {@link marginNotesTargetAttrs}. */
+export interface MarginNotesTargetAttrsOptions {
+  /** Note IDs associated with this inner target element (must also appear in the owning block's `noteIds`). */
+  noteIds: readonly string[]
+  /** Draw the left margin mark on this inner target on desktop viewports. */
+  marked?: boolean
+  /**
+   * Optional accessible description for a marked inner target (for example,
+   * `"Written with AI"`). Emitted as `aria-description` so assistive technology
+   * receives the same meaning as `markLabel` without altering visible text.
+   */
+  markLabel?: string
+}
+
+/**
+ * Formats the `data-mn-*` HTML attributes for an interactive child element inside a
+ * block that sets `targetsInHtml: true` (for example, one `<p>` or `<li>` inside a
+ * composite `<blockquote>` or `<ul>`).
+ *
+ * @param options - Note links and optional margin-mark metadata.
+ * @returns An HTML attribute string suitable for embedding in an opening tag.
+ */
+export function marginNotesTargetAttrs(options: MarginNotesTargetAttrsOptions): string {
+  const ids = [...new Set(options.noteIds.map((id) => id.trim()).filter(Boolean))]
+  const parts: string[] = ['data-mn-target']
+  if (ids.length > 0) {
+    parts.push(`data-mn-notes="${escapeHtml(ids.join(' '))}"`, 'tabindex="0"')
+  }
+  if (options.marked) {
+    parts.push('data-mn-marked')
+    const label = options.markLabel?.trim()
+    if (label) parts.push(`aria-description="${escapeHtml(label)}"`)
+  }
+  return parts.join(' ')
+}
+
 /**
  * The accent colour of a kind: its own `accent`, else `--mn-accent-<n>` by position.
  *
@@ -147,15 +183,16 @@ export function renderMarginNotes(options: RenderMarginNotesOptions): RenderedMa
     const blocksHtml = row.blocks
       .map((block) => {
         const ids = [...new Set(block.noteIds ?? [])].filter((nid) => placedIds.has(nid))
-        const interactive = ids.length > 0
-        const mark = block.marked
+        const interactive = ids.length > 0 && !block.targetsInHtml
+        const markedOuter = Boolean(block.marked) && !block.targetsInHtml
+        const mark = markedOuter
           ? `<span data-mn-mark${markAttrs}` +
             ` data-mol-id="margin-notes-mark-${escapeHtml(block.id)}"></span>`
           : ''
         return (
           `<div data-mn-block id="${escapeHtml(block.id)}"` +
           `${interactive ? ` data-mn-notes="${escapeHtml(ids.join(' '))}" tabindex="0"` : ''}` +
-          `${block.marked ? ' data-mn-marked' : ''} data-mol-id="margin-notes-block-${escapeHtml(block.id)}">` +
+          `${markedOuter ? ' data-mn-marked' : ''} data-mol-id="margin-notes-block-${escapeHtml(block.id)}">` +
           `${mark}${block.html}</div>`
         )
       })

@@ -36,6 +36,7 @@ import {
 } from './inline-script.js'
 import { guardToolExecute, missingParamError, ToolInputError } from './input-normalizer.js'
 import { diffLineCount } from './line-diff.js'
+import { createMultiFileTools } from './multi-file-tools.js'
 import { pipelineExitCodeNote } from './pipeline-exit-note.js'
 import {
   commandWritesReportTo,
@@ -4948,6 +4949,42 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
         impl as (input: Record<string, unknown>) => Promise<unknown>,
       ),
     })
+  }
+
+  const wantWriteFiles =
+    !exclude?.includes('write_files') &&
+    (Boolean(config?.multiFileTools) || Boolean(include?.includes('write_files')))
+  const wantEditFiles =
+    !exclude?.includes('edit_files') &&
+    (Boolean(config?.multiFileTools) || Boolean(include?.includes('edit_files')))
+  if (wantWriteFiles || wantEditFiles) {
+    const wrappedWrite =
+      allTools.find((t) => t.name === 'write_file') ??
+      (wantWriteFiles
+        ? {
+            execute: guardToolExecute(
+              TOOL_SCHEMAS.write_file,
+              toolImpls.write_file as (input: Record<string, unknown>) => Promise<unknown>,
+            ),
+          }
+        : undefined)
+    const wrappedEdit =
+      allTools.find((t) => t.name === 'edit_file') ??
+      (wantEditFiles
+        ? {
+            execute: guardToolExecute(
+              TOOL_SCHEMAS.edit_file,
+              toolImpls.edit_file as (input: Record<string, unknown>) => Promise<unknown>,
+            ),
+          }
+        : undefined)
+    allTools.push(
+      ...createMultiFileTools({
+        ...(wantWriteFiles && wrappedWrite ? { writeFile: wrappedWrite } : {}),
+        ...(wantEditFiles && wrappedEdit ? { editFile: wrappedEdit } : {}),
+        projectRoot: root,
+      }),
+    )
   }
 
   return allTools

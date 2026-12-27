@@ -2,32 +2,32 @@
  * The `user` resource types, schema, and definition.
  *
  * **This package owns TWO tables, and the key that joins them is the user's own id.**
- * - `users` — {@link Props}: `id`, `username`, `name`, `email`, `emailVerified`, `avatar`,
+ * - `users` ({@link Props}): `id`, `username`, `name`, `email`, `emailVerified`, `avatar`,
  *   `bio`, `twoFactorEnabled`, the `oauth*` and `plan*` columns. **There is no password column
  *   here.**
- * - `usersSecrets` — {@link SecretProps}: `passwordHash`, `passwordResetToken` (and
+ * - `usersSecrets` ({@link SecretProps}): `passwordHash`, `passwordResetToken` (and
  *   `passwordResetTokenAt`), `twoFactorSecret` / `pendingTwoFactorSecret`, `lastTwoFactorTimeStep`.
  *
  * **Table setup:** `src/__setup__/users.sql` + `src/__setup__/usersSecrets.sql`; an mlcl-scaffolded API replays `__setup__/*.sql` on migrate.
  *
- * **`usersSecrets.id` IS the user's id — the value of `users.id`, never a fresh uuid.** The DDL
+ * **`usersSecrets.id` IS the user's id (the value of `users.id`, never a fresh uuid).** The DDL
  * declares it `PRIMARY KEY` with no foreign key, so nothing enforces the join: a row written
- * under another id is never found again — login answers "invalid credentials" while
+ * under another id is never found again, so login answers "invalid credentials" while
  * `GET /api/users/me` still answers 200.
  *
- * **Server code that creates accounts — a seed, a migration, a content author, a service
- * account — uses `provisionUser`, never hand-written rows.** `provisionUser({ name, tableName },
- * { props, password? })` validates the props with the resource schema (once, before the identity
- * lookup, so a schema `transform` decides the stored username/email), writes the `users` row and
- * its same-id `usersSecrets` row through the bonded providers — in one transaction where the
- * database supports one — and returns `{ status: 'created' | 'completed' | 'existing', id, props,
- * hasPassword }` with NO device, JWT or session. Omit `password` for a content-only author that
- * cannot log in (no `passwordHash` is written). It is idempotent by `username`/`email` and never
- * changes an existing account's credentials. Where the bond has no transactions (Cloudflare D1) a
- * credential-row failure leaves the user row and answers `{ status: 'partial', id, recovery }`;
- * finish it with `provisionUser(..., { props, completeId: id })` — a retry without `completeId`
- * answers `existing` and repairs nothing. **TRUSTED SERVER CALLERS ONLY:** it takes props
- * directly, so a public endpoint built on it is a mass-assignment hole.
+ * **Server code that creates accounts (seeds, migrations, content authors, service accounts)
+ * uses `provisionUser`, never hand-written rows.** `provisionUser({ name, tableName },
+ * { props, password?, completeId? })` validates `props` once with the resource schema (optional
+ * `schema?`, defaults to `propsSchema`) before lookup (requiring `username` or `email`), writes `users` and same-id `usersSecrets` atomically
+ * where supported, and returns one of five states with NO device, JWT or session:
+ * `{ status: 'created' | 'completed' | 'existing', id, props, hasPassword }`,
+ * `{ status: 'partial', reason: 'credentialsFailed', errorKey, error, id, recovery: { id, passwordRequired } }`
+ * (on non-transactional stores like D1; finish with `completeId: id`, because a retry without
+ * `completeId` answers `existing` and repairs nothing), or
+ * `{ status: 'failed', reason, errorKey, error, id? }`. Omit `password` for a content-only
+ * author that cannot log in (no `passwordHash` written). Idempotent by `username`/`email`; never
+ * overwrites an existing account's credentials. **TRUSTED SERVER CALLERS ONLY:** takes props
+ * directly, so mounting it on a public endpoint is a mass-assignment hole.
  *
  * **Your own sign-up and sign-in routes call
  * `createAccount({ username, email, password }, { req, res })` and {@link signIn}:** each
@@ -39,13 +39,13 @@
  *
  * **Token API (`Authorization: Token <jwt>`)? CONFIGURATION,
  * never a credentials table of your own** (`usersSecrets.passwordHash` is the store): set
- * `AUTH_SCHEME=Token` (or `verifyMiddleware({ scheme: 'Token' })`) — every route accepts it,
+ * `AUTH_SCHEME=Token` (or `verifyMiddleware({ scheme: 'Token' })`): every route accepts it,
  * `logIn`/`create` return `accessToken`, `GET /users/me` echoes it, and a password change
  * revokes every OTHER device but keeps the
  * caller's own session.
  *
- * **`handlers.*` return `{ statusCode, headers?, body }` and never write to `res`** — not through
- * `res.json`, not through `res.send`, not through `res.end`. The mounted routes apply that object
+ * **`handlers.*` return `{ statusCode, headers?, body }` and never write to `res`** (not through
+ * `res.json`, not through `res.send`, not through `res.end`). The mounted routes apply that object
  * for you (`createRequestHandler` does `res.set(headers)`, `res.status(statusCode)`,
  * `res.send(body)`); calling a handler directly is only correct if you apply the result yourself:
  *
@@ -57,6 +57,16 @@
  *
  * Monkey-patching `res.json` to re-shape a handler's answer intercepts nothing the handler
  * produces, so the request it was meant to answer is left unanswered and hangs.
+ *
+ * **Public profiles for a list (`getPublicProfiles`):** call
+ * `getPublicProfiles(ids, { tableName? })` once per page (defaults to `{ tableName: 'users' }`).
+ * Returns `Promise<Map<string, PublicProfile>>` keyed by canonical user `id`, where each value
+ * has the exact shape `{ id, username, name, bio, avatar }` (`string | null` for optional
+ * fields; never `email`, `plan*`, `oauth*`, or secrets). Deduplicates repeated ids in one
+ * database query, omits missing users, does no I/O for an empty array, and does not cache
+ * between calls. Importing this package also registers `getPublicProfiles` in the shared
+ * profile slot so sibling resources (`articles`, `comments`) hydrate public author objects
+ * automatically. Never serialize a full `users` row beside public content.
  *
  * **Generated full-stack apps:** mlcl derives the app-auth composition root from this API contract; keep that bond and use its shared HTTP client.
  * Header-only mounts discard a session inherited from a cookie-enabled mount before
@@ -81,16 +91,16 @@
  * registered account has the wrong password. Keep both routes on these shared
  * handlers so they use the same credential store.
  *
- * **Re-shaping a success answer (RealWorld's `{ user: { …, token } }`, say)? Read the token from
- * `result.body.accessToken` — it is in the BODY.** The `Authorization` response header carries
+ * **Re-shaping a success answer (RealWorld's `{ user: { ..., token } }`, say)? Read the token from
+ * `result.body.accessToken` (it is in the BODY).** The `Authorization` response header carries
  * the same token prefixed with the mount's scheme (`Bearer <token>`), so it is not the raw value
- * a client sends back. Type the result from the handler — do not cast `body` to `unknown`, which
- * hides the success branch — and narrow on the body's own keys:
+ * a client sends back. Type the result from the handler (do not cast `body` to `unknown`, which
+ * hides the success branch) and narrow on the body's own keys:
  *
  * ```typescript
  * const result = await handlers.logIn(resource)(req, res)
  * if (!('accessToken' in result.body)) {
- *   // 400/403/500 `{ error, errorKey }`, or 206 `{ twoFactorRequired: true }` — send as built.
+ *   // 400/403/500 `{ error, errorKey }`, or 206 `{ twoFactorRequired: true }`: send as built.
  *   res.status(result.statusCode).send(result.body)
  *   return
  * }
@@ -101,7 +111,7 @@
  *
  * **Constructing a handler: `schema` is optional.** Every factory accepts
  * `{ name, tableName, schema? }`. `schema` is a Zod object (anything exposing `safeParse`)
- * and only `handlers.create` / `handlers.logInOAuth` use it — both default to this package's
+ * and only `handlers.create` / `handlers.logInOAuth` use it; both default to this package's
  * `propsSchema`. `handlers.update` validates with its own update schema; login and the
  * read/write handlers never validate props. The smallest correct wiring, with every import
  * spelled out:
@@ -124,10 +134,10 @@
  * `TypeError: schema.safeParse is not a function`, and no row is written. Omit `schema`
  * instead of stubbing it.
  *
- * **Issuing a session yourself (the sequence is device, then session — two calls, and the first
+ * **Issuing a session yourself (the sequence is device, then session: two calls, and the first
  * RETURNS the id):** the middleware accepts both `Authorization: Bearer <jwt>` and
  * `Authorization: Token <jwt>` (RealWorld's scheme), but only for a token whose `deviceId` names
- * an ACTIVE row in `devices` — a JWT you `sign()` with an invented `deviceId` is answered 401 on
+ * an ACTIVE row in `devices`; a JWT you `sign()` with an invented `deviceId` is answered 401 on
  * every route.
  *
  * ```typescript
@@ -140,14 +150,14 @@
  * ```
  *
  * `get<DeviceService>('device')` is the typed accessor (never hand-type a
- * `get<{ createOrUpdate(): … }>('device')` generic: a wrong one still compiles and leaves the
- * field you invented — `device.id` — `undefined`), and `createOrUpdate` RESOLVES TO THE DEVICE ID
+ * `get<{ createOrUpdate(): ... }>('device')` generic: a wrong one still compiles and leaves the
+ * field you invented, `device.id`, `undefined`), and `createOrUpdate` RESOLVES TO THE DEVICE ID
  * STRING, not to a row. `set()` throws when `deviceId` is missing rather than mint a token every
  * later request answers 401.
  *
  * **Exact responses of the sign-up and sign-in handlers** (the body shapes the routes send;
  * a handler returns `{ statusCode, body }` and the mount applies it):
- * - `create` (`POST /api/users`, flat body `{ email, password, username?, name? }` — `username` is
+ * - `create` (`POST /api/users`, flat body `{ email, password, username?, name? }`; `username` is
  *   optional, trimmed and checked for uniqueness when provided): 201 `{ props, accessToken, user }`
  *   (`user` equals `props`, secret columns stripped); 400 `user.error.usernameInvalid` /
  *   `user.error.bodyNestedUnderUser` / `user.error.passwordRequired` /
@@ -163,40 +173,40 @@
  *
  * **A JWT you sign yourself is NOT a session.** `verifyMiddleware` accepts a token only when
  * the bonded `@molecule/api-jwt` provider verifies it AND its `deviceId` names an ACTIVE row
- * in `devices`; anything else — another secret or algorithm, or an invented/placeholder
- * `deviceId` — resolves NO session, so every route that requires sign-in answers 401. The
+ * in `devices`; anything else (another secret or algorithm, or an invented/placeholder
+ * `deviceId`) resolves NO session, so every route that requires sign-in answers 401. The
  * middleware never answers a request itself: one with no usable credential continues without
  * `res.locals.session`, a public route serves it, and a protected route answers 401 in the
  * app's own error shape (`getUserId(res)` is `null`). Mint sessions with `authorization.set()` after
  * `device.createOrUpdate()` (the sequence above) and mount `verifyMiddleware` once in front of
- * the routes — never hand-roll auth middleware or a second token scheme.
+ * the routes; never hand-roll auth middleware or a second token scheme.
  *
- * **Changing the EMAIL or the PASSWORD requires the CURRENT password — there is no opt-out.**
+ * **Changing the EMAIL or the PASSWORD requires the CURRENT password (there is no opt-out).**
  * `handlers.update` (`PATCH /users/:id`) takes profile fields; when the body changes (or
  * clears) `email` on an account that has a password, the SAME flat body must also carry that
- * account's `currentPassword`. Missing → 400 `user.error.currentPasswordRequired`; wrong → 403
+ * account's `currentPassword`. Missing gives 400 `user.error.currentPasswordRequired`; wrong gives 403
  * `user.error.currentPasswordIncorrect`. A real change resets `emailVerified` to `false`
  * server-side (the new address is unproven), and `emailVerified` is NEVER read from the body.
  * An OAuth-only account (no `passwordHash`) has no password to present, so its provider-backed
  * session is the credential. `handlers.updatePassword` (`PATCH /users/:id/password`) requires
- * `newPassword` (8–1024 characters) and, on a password account, `currentPassword` as well —
- * same 400/403 codes; it answers 200 `{ success: true }`, clears any outstanding reset token,
+ * `newPassword` (8 to 1024 characters) and, on a password account, `currentPassword` as well
+ * (same 400/403 codes); it answers 200 `{ success: true }`, clears any outstanding reset token,
  * and revokes every OTHER device while the caller's own session keeps working.
  *
  * Do NOT work around either gate by storing, caching or replaying the user's password, by
  * sending an invented `currentPassword`, or by writing `email` around the handler with the
  * datastore: the password is the re-authentication factor that stops a hijacked session from
  * moving the account-recovery address. If a wire format (e.g. RealWorld's token-only
- * `PUT /user`) cannot collect the current password, that flow is simply unsupported as written
- * — have the client ask for it in a re-authentication step, or route sign-in and account
+ * `PUT /user`) cannot collect the current password, that flow is simply unsupported as written:
+ * have the client ask for it in a re-authentication step, or route sign-in and account
  * changes through the auth pages (`useAuth()`). There is no supported bypass to add.
  *
  * @remarks
- * The user record is split across TWO schemas — pick the right one or you leak credentials:
- * - **{@link Props} (`propsSchema`)** — SAFE, client-facing fields (username, name, email,
+ * The user record is split across TWO schemas (pick the right one or you leak credentials):
+ * - **{@link Props} (`propsSchema`)**: SAFE, client-facing fields (username, name, email,
  *   `emailVerified`, `twoFactorEnabled`, plan). This is what handlers return and what lives
  *   in the `users` table.
- * - **{@link SecretProps} (`secretPropsSchema`)** — SERVER-ONLY secrets: `passwordHash`, the
+ * - **{@link SecretProps} (`secretPropsSchema`)**: SERVER-ONLY secrets: `passwordHash`, the
  *   TOTP `twoFactorSecret` (and its pending-setup value). Stored in the SEPARATE `usersSecrets`
  *   table (keyed by `id` = the user's id) and NEVER serialized to the client. Note the pair
  *   `twoFactorEnabled` (safe boolean, in `Props`) vs `twoFactorSecret` (secret, in `SecretProps`).
@@ -204,17 +214,23 @@
  * When you extend the user, put a secret (token, hash, key, provider refresh token) in
  * `SecretProps`; put a display field in `Props`. **Never add a secret to `Props`, never
  * return a secrets-table value in a response or log, and never `res.json(userRow)` a raw DB
- * row** — return `Props`.
+ * row**: return `Props`.
  *
- * Auth is ALREADY wired globally (the router's `verifyMiddleware` → `res.locals.session`),
+ * **Idempotent seed provisioning (`provisionUser`) failure reasons:** when `status === 'failed'`,
+ * switch on `reason` (`'identityRequired' | 'invalidUsername' | 'invalidPassword' | 'lookupFailed' | 'conflict' | 'invalidProps' | 'userNotCreated' | 'credentialsFailed' | 'completeTargetMissing' | 'completeIdentityMismatch' | 'completeNotOwned'`).
+ * Supplied passwords follow the signup bounds (`8..1024` characters) and are hashed before any
+ * write. When `completeId` finishes a `partial` result, credential writes use compare-and-swap
+ * so a concurrent completion or password reset is never overwritten (reporting `'existing'` instead).
+ *
+ * Auth is ALREADY wired globally (the router's `verifyMiddleware` sets `res.locals.session`),
  * so a handler reads the current user with `getUserId(res)` and does NOT add per-route auth
  * middleware (see the `auth` skill). Scope every custom user query by the authenticated id.
  * The session cookie does not authenticate a write that another site started
  * (`Sec-Fetch-Site: same-site`/`cross-site`); an app whose frontend is on another origin lists
  * it in `APP_ORIGIN` (comma-separated) or `verifyMiddleware({ trustedOrigins })`.
  *
- * **A different wire format** (RealWorld's `{ user: { … } }`): the route handlers read a
- * FLAT body (`req.body.username`, `req.body.password`) and are not a wire-format adapter —
+ * **A different wire format** (RealWorld's `{ user: { ... } }`): the route handlers read a
+ * FLAT body (`req.body.username`, `req.body.password`) and are not a wire-format adapter:
  * signup's nested `user` body is answered 400 `user.error.bodyNestedUnderUser`, and
  * login's nested credentials answer 400 `user.error.credentialsNested`. Unwrap the envelope
  * before calling a handler. A username keeps exactly what was
@@ -226,15 +242,15 @@
  * defaults to header-only authentication and does not write session cookies. Pass
  * `allowCookieSession: true` explicitly to use cookies with a custom scheme.
  * With cookie sessions enabled, the `token` cookie that login sets IS a session,
- * and `authorization.set()` writes it on every sign-in — so a client that keeps a cookie
+ * and `authorization.set()` writes it on every sign-in, so a client that keeps a cookie
  * jar (an HTTP test runner, `curl -b`) stays signed in on a request that sends no
  * `Authorization` header, and gets 200 on the step the suite calls "no auth". Mount
  * `verifyMiddleware({ allowCookieSession: false })` for an API whose clients send the
- * header: that ONE option turns the cookie off in BOTH directions — the middleware no
- * longer resolves a session from it (nor keeps one an earlier, laxer mount resolved), and
- * `set()` stops writing `token` / `sessionId` / `mol_auth`, so even the sign-in response
+ * header: that ONE option turns the cookie off in BOTH directions (the middleware no
+ * longer resolves a session from it or keeps one an earlier, laxer mount resolved, and
+ * `set()` stops writing `token` / `sessionId` / `mol_auth`), so even the sign-in response
  * carries the `Authorization` header alone and the jar never fills. Set it on the mount in
- * front of the routes that sign users in — the scaffold's `api/src/App/router.ts` — and
+ * front of the routes that sign users in (the scaffold's `api/src/App/router.ts`) and
  * check for a SECOND one: a request can pass several mounts (`api/src/server.ts`'s
  * `preApiRouter` runs before `App/router.ts` and covers all of `/api`), the last one it
  * passes sets the policy both halves read, and a laxer mount later in the chain cannot
@@ -244,7 +260,7 @@
  * layer: `AUTH_SCHEME=Token` in the API's env, or `verifyMiddleware({ scheme: 'Token',
  * allowCookieSession: false })` at the mount, makes every covered route accept
  * `Authorization: Token <jwt>` (`Bearer` stays accepted too) and labels the sign-in response
- * header with that scheme. The token is already in the body — `handlers.logIn` and
+ * header with that scheme. The token is already in the body: `handlers.logIn` and
  * `handlers.create` return `{ props, accessToken, user }`, and `GET /users/me` adds
  * `accessToken` when the request authenticated with the header (never for a cookie-resolved
  * session: that token must stay unreadable to JavaScript).
@@ -262,7 +278,7 @@
  *
  * **Revoking a session yourself:** the middleware caches "this device exists" for 10 s per
  * process, so a hand-written logout that deletes the `devices` row keeps authorizing that
- * token until the cache expires — a check right after logout still answers 200. Call
+ * token until the cache expires (a check right after logout still answers 200). Call
  * `invalidateDeviceExistsCache(deviceId)` (or `invalidateAllDeviceExistsCache()`) after the
  * delete; the built-in log-out route already does. A delete through the device service
  * (`get<DeviceService>('device')?.delete(deviceId)`) or its `DELETE /devices/:id` route evicts
@@ -275,33 +291,33 @@
  * `createBrowserStorageAdapter()` retains its token across reloads. Keep that
  * choice in the shared auth configuration, rather than adding another token store.
  *
- * **Client-facing endpoints** (mounted under the app's `/api` prefix → `/api/users/...`).
- * The auth CLIENT (`useAuth()` → `login` / `register` / `logout` / `refresh`) already wraps
- * login / signup / logout — do NOT hand-roll those against the raw routes. The rest have NO
- * client method; call them with raw `http.*`. Use these EXACT paths — a weak model guesses
- * `/api/auth/*` or `/api/user` (singular), and neither exists:
- * - `POST   /api/users/forgot-password` — request a reset email (body `{ email }`) · `POST
- *   /api/users/reset-password` — confirm with the emailed token (body `{ token, password }`).
+ * **Client-facing endpoints** (mounted under the app's `/api` prefix as `/api/users/...`).
+ * The auth CLIENT (`useAuth()` providing `login` / `register` / `logout` / `refresh`) already wraps
+ * login / signup / logout; do NOT hand-roll those against the raw routes. The rest have NO
+ * client method; call them with raw `http.*`. Use these EXACT paths (a weak model guesses
+ * `/api/auth/*` or `/api/user` singular, and neither exists):
+ * - `POST   /api/users/forgot-password`: request a reset email (body `{ email }`); `POST
+ *   /api/users/reset-password`: confirm with the emailed token (body `{ token, password }`).
  *   A scaffold mounts these two (`emailsRouter`) only with an email provider; mounted without
  *   one, forgot-password answers 501 `user.error.passwordResetUnavailable`
- * - `PATCH  /api/users/:id` — update profile fields (name, username, email, bio); NOT `PUT /api/user`
- * - `PATCH  /api/users/:id/password` — change password · `DELETE /api/users/:id` — delete account
- * - `PATCH  /api/users/:id/plan` — update the subscription plan (a paid plan with no
+ * - `PATCH  /api/users/:id`: update profile fields (name, username, email, bio); NOT `PUT /api/user`
+ * - `PATCH  /api/users/:id/password`: change password; `DELETE /api/users/:id`: delete account
+ * - `PATCH  /api/users/:id/plan`: update the subscription plan (a paid plan with no
  *   existing subscription answers 201 `{ checkoutUrl }`; send the browser there). This and
  *   the two payment routes below come with a payments provider (`paymentsRouter`), and
  *   `POST /api/users/:id/verify-two-factor` with a two-factor provider (`twoFactorRouter`)
- * - `POST   /api/users/:id/verify-payment/:provider` — confirm a purchase server-side
+ * - `POST   /api/users/:id/verify-payment/:provider`: confirm a purchase server-side
  *   (body/query `subscriptionId`); the provider returns the buyer to the APP's
- *   `/plan-updated?provider=…&sessionId=…`, and THAT page calls this from the app
+ *   `/plan-updated?provider=...&sessionId=...`, and THAT page calls this from the app
  *   origin so the session cookie applies. A hosted checkout must never redirect
  *   straight to this route on a separate API host: the top-level navigation carries
  *   no credentials, so it answers 401 and the paid plan is never granted.
- * - `POST   /api/users/:id/billing-portal/:provider` — open the provider's hosted
+ * - `POST   /api/users/:id/billing-portal/:provider`: open the provider's hosted
  *   billing portal (update card, invoices, cancel); responds `{ url }`, optional body
  *   `{ returnPath }` to come back to a specific app page. 404 `user.payment.noBillingAccount`
  *   when the user has no customer record yet
- * - `GET    /api/users/me` — the current user `{ props, user }` (session restore), 401 when signed
- *   out · `GET /api/users/:id` — read one
+ * - `GET    /api/users/me`: the current user `{ props, user }` (session restore), 401 when signed
+ *   out; `GET /api/users/:id`: read one
  * The full, authoritative route list is the `routes` export (see `routes.ts`).
  *
  * **Account deletion with comments.** If the application installs
@@ -315,14 +331,14 @@
  * @example
  * ```ts
  * // The routes it mounts (under /api) answer:
- * //   POST /users, POST /users/log-in → { props, accessToken, user }; bad credentials → 403, not 401
- * //   GET /users/me → { props, user }; signed out → 401
+ * //   POST /users, POST /users/log-in -> { props, accessToken, user }; bad credentials -> 403, not 401
+ * //   GET /users/me -> { props, user }; signed out -> 401
  *
  * // Extend safely: a display field in Props, a secret in SecretProps.
- * //   propsSchema:       { …, timezone: z.string().optional() }           // safe → client
- * //   secretPropsSchema: { …, passwordResetToken: z.string().optional() } // server-only, usersSecrets
+ * //   propsSchema:       { ..., timezone: z.string().optional() }           // safe -> client
+ * //   secretPropsSchema: { ..., passwordResetToken: z.string().optional() } // server-only, usersSecrets
  *
- * // A custom handler returns SAFE props — never the secrets row.
+ * // A custom handler returns SAFE props (never the secrets row).
  * router.get('/me/timezone', async (req, res) => {
  *   const userId = getUserId(res)
  *   if (!userId) return res.status(401).json({ error: 'Authentication required.' })
@@ -332,13 +348,13 @@
  * ```
  *
  * @e2e
- * Integration checklist — drive the real UI (live preview, no mocks), adapt
- * each item to this app's actual screens/flows, and check every box off one
- * by one. A box you can't check is an integration bug to fix — not a skip:
+ * Integration checklist (drive the real UI against the live preview with no mocks,
+ * adapt each item to this app's actual screens/flows, and check every box off one
+ * by one; a box you can't check is an integration bug to fix, not a skip):
  * - [ ] A new user can sign up with email + password and lands authenticated (the
  *   UI reflects the signed-in user, e.g. their name/menu appears).
  * - [ ] Any flow that emails a link/code (signup verification, password reset)
- *   round-trips: the sandbox CAPTURES the message instead of sending — read it
+ *   round-trips: the sandbox CAPTURES the message instead of sending. Read it
  *   with the `read_activity` tool (filter type 'email') and follow the link/code
  *   in its payload; never mock the flow or modify production code to expose it.
  * - [ ] Logging out and logging back in with the same credentials reaches the same
@@ -348,14 +364,8 @@
  *   API uses its configured storage adapter.
  * - [ ] A wrong password shows a visible error and does NOT authenticate.
  * - [ ] Authenticated-only screens are unreachable when logged out (redirect to
- *   login or an explicit denial — never a blank page).
+ *   login or an explicit denial, never a blank page).
  * - [ ] A profile/account edit (e.g. display name) persists across a reload.
- *
- * **Public profiles for a list:** call `getPublicProfiles(userIds)` once for the page,
- * then join its map by canonical id. It reads only public display columns in one query,
- * deduplicates repeated ids, omits missing users and does no I/O for an empty page.
- * Never serialize a complete account row beside public content: email, OAuth and plan fields
- * are not public profile data. A renamed users table uses `getPublicProfiles(ids, { tableName })`.
  *
  * @module
  */

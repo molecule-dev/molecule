@@ -110,6 +110,7 @@ export function mergeRepeatedNotes(
   let previous = new Map<string, string>()
   return blocks.map((block) => {
     const current = new Map<string, string>()
+    const remapped = new Map<string, string>()
     let changed = false
     const noteIds = (block.noteIds ?? []).map((id) => {
       const note = byId.get(id)
@@ -117,12 +118,34 @@ export function mergeRepeatedNotes(
       const key = content(note)
       const first = previous.get(key)
       const use = first ?? id
-      if (use !== id) changed = true
+      if (use !== id) {
+        changed = true
+        remapped.set(id, use)
+      }
       if (!current.has(key)) current.set(key, use)
       return use
     })
     previous = current
-    return changed ? { ...block, noteIds: [...new Set(noteIds)] } : block
+    if (!changed) return block
+    // Keep embedded data-mn-notes attributes in sync when targetsInHtml blocks remap merged IDs.
+    const html =
+      block.targetsInHtml && remapped.size > 0
+        ? block.html.replace(
+            /\bdata-mn-notes=(["'])([^"']*)\1/g,
+            (_m, quote: string, val: string) => {
+              const updated = [
+                ...new Set(
+                  val
+                    .split(/\s+/)
+                    .filter(Boolean)
+                    .map((tok) => remapped.get(tok) ?? tok),
+                ),
+              ].join(' ')
+              return `data-mn-notes=${quote}${updated}${quote}`
+            },
+          )
+        : block.html
+    return { ...block, html, noteIds: [...new Set(noteIds)] }
   })
 }
 

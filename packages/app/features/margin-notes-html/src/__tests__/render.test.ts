@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { escapeHtml, renderMarginNotes } from '../render.js'
+import { escapeHtml, marginNotesTargetAttrs, renderMarginNotes } from '../render.js'
 import type { MarginNoteKind, RenderMarginNotesOptions } from '../types.js'
 
 const kinds: MarginNoteKind[] = [
@@ -157,6 +157,58 @@ describe('renderMarginNotes', () => {
     expect(accent('s0')).not.toBe(accent('p0'))
     expect(html).toContain('&lt;b&gt;&amp;')
     expect(escapeHtml(`"'<>&`)).toBe('&quot;&#39;&lt;&gt;&amp;')
+  })
+
+  it('supports targetsInHtml for composite blocks without duplicating wrapper tabindex or margin mark', () => {
+    const { html, hasNotes } = renderMarginNotes({
+      blocks: [
+        {
+          id: 'quote-1',
+          section: 'sec-1',
+          targetsInHtml: true,
+          marked: true,
+          noteIds: ['s1', 'p0'],
+          html:
+            '<blockquote>' +
+            '<p>Human line.</p>' +
+            '<p id="inner-ai" data-mn-target data-mn-marked data-mn-notes="p0" tabindex="0">AI line.</p>' +
+            '</blockquote>',
+        },
+      ],
+      notes: [
+        { id: 's1', kind: 'summary', label: 'TL;DR', html: '<p>Section summary.</p>' },
+        { id: 'p0', kind: 'prompt', label: 'Prompt', html: '<p>Prompt text.</p>' },
+      ],
+      kinds,
+      markLabel: 'Written with AI',
+    })
+    expect(hasNotes).toBe(true)
+    const doc = parse(html)
+    const wrapper = doc.querySelector('#quote-1')
+    expect(wrapper?.hasAttribute('data-mn-notes')).toBe(false)
+    expect(wrapper?.hasAttribute('tabindex')).toBe(false)
+    expect(wrapper?.hasAttribute('data-mn-marked')).toBe(false)
+    expect(wrapper?.querySelector('[data-mn-mark]')).toBeNull()
+    expect(doc.querySelector('#inner-ai')?.getAttribute('data-mn-notes')).toBe('p0')
+    expect(doc.querySelector('[data-mn-row="quote-1"]')?.getAttribute('data-mn-row-notes')).toBe(
+      's1 p0',
+    )
+    expect(doc.querySelector('[data-mn-note="s1"]')).not.toBeNull()
+    expect(doc.querySelector('[data-mn-note="p0"]')).not.toBeNull()
+  })
+
+  it('formats accessible inner-target attributes with marginNotesTargetAttrs', () => {
+    const attrs = marginNotesTargetAttrs({
+      noteIds: ['p0', 'p0'],
+      marked: true,
+      markLabel: 'Written with "AI"',
+    })
+    expect(attrs).toBe(
+      'data-mn-target data-mn-notes="p0" tabindex="0" data-mn-marked aria-description="Written with &quot;AI&quot;"',
+    )
+    expect(marginNotesTargetAttrs({ noteIds: ['p0'] })).toBe(
+      'data-mn-target data-mn-notes="p0" tabindex="0"',
+    )
   })
 })
 

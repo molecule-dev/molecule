@@ -45,12 +45,12 @@ export const marginNotesCss = `
 }
 [data-mn-root][data-mn-has-notes] { max-width: calc(var(--mn-measure) + var(--mn-gap) + var(--mn-gutter)); }
 [data-mn-rows] > [data-mn-row]:first-child [data-mn-block]:first-child > :first-child { margin-top: 0; }
-[data-mn-block] { position: relative; border-radius: 0.25rem; transition: background-color 0.15s; }
-[data-mn-block][data-mn-notes] { cursor: pointer; }
-[data-mn-block][data-mn-tint] {
+[data-mn-block], [data-mn-target] { position: relative; border-radius: 0.25rem; transition: background-color 0.15s; }
+[data-mn-block][data-mn-notes], [data-mn-target][data-mn-notes] { cursor: pointer; }
+[data-mn-block][data-mn-tint], [data-mn-target][data-mn-tint] {
   background: color-mix(in srgb, var(--mn-tint-color, var(--mn-accent-1)) 10%, transparent);
 }
-[data-mn-block][data-mn-notes]:focus-visible { outline: 2px solid var(--mn-accent-1); outline-offset: 2px; }
+[data-mn-block][data-mn-notes]:focus-visible, [data-mn-target][data-mn-notes]:focus-visible { outline: 2px solid var(--mn-accent-1); outline-offset: 2px; }
 [data-mn-mark] {
   position: absolute; left: -0.9rem; top: 0.75em;
   width: 6px; height: 6px; border-radius: 50%;
@@ -177,11 +177,17 @@ export const marginNotesCss = `
   }
   [data-mn-gutter] { display: block; }
   [data-mn-mark] { display: block; }
+  [data-mn-target][data-mn-marked]::before {
+    content: '';
+    position: absolute; left: -0.9rem; top: 0.75em;
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--mn-accent-1); pointer-events: none;
+  }
   [data-mn-switches="side"] { display: flex; }
   [data-mn-bar] { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-mn-panel], [data-mn-knob], [data-mn-track], [data-mn-note], [data-mn-block] { transition: none; }
+  [data-mn-panel], [data-mn-knob], [data-mn-track], [data-mn-note], [data-mn-block], [data-mn-target] { transition: none; }
 }
 `
 

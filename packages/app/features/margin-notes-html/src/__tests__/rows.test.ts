@@ -76,6 +76,23 @@ describe('mergeRepeatedNotes', () => {
       mergeRepeatedNotes([block('a', ['s1']), block('b', ['s2'])], noMerge).map((b) => b.noteIds),
     ).toEqual([['s1'], ['s2']])
   })
+
+  it('remaps embedded data-mn-notes IDs inside targetsInHtml blocks when consecutive notes merge', () => {
+    const notes = [prompt('p1', 'Same prompt'), prompt('p2', 'Same prompt')]
+    const blocks: MarginNotesBlock[] = [
+      { id: 'a', html: '<p>first</p>', noteIds: ['p1'] },
+      {
+        id: 'b',
+        targetsInHtml: true,
+        noteIds: ['p2'],
+        html: '<blockquote><p data-mn-target data-mn-notes="p2" tabindex="0">second</p></blockquote>',
+      },
+    ]
+    const merged = mergeRepeatedNotes(blocks, notes)
+    expect(merged[1]!.noteIds).toEqual(['p1'])
+    expect(merged[1]!.html).toContain('data-mn-notes="p1"')
+    expect(merged[1]!.html).not.toContain('data-mn-notes="p2"')
+  })
 })
 
 describe('buildRows', () => {

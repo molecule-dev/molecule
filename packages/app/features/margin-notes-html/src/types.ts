@@ -15,6 +15,15 @@ export interface MarginNotesBlock {
    */
   marked?: boolean
   /**
+   * When `true`, `html` already carries its own interactive target elements
+   * (for example, individual `<p>` or `<li>` pieces inside a composite
+   * blockquote or list with `data-mn-target data-mn-notes="..." tabindex="0"`
+   * and optional `data-mn-marked`). The outer wrapper still groups the row and
+   * places `noteIds` in the gutter without duplicating focusable attributes or
+   * a wrapper-level margin mark.
+   */
+  targetsInHtml?: boolean
+  /**
    * Optional explicit section identifier. Consecutive blocks with the same
    * `section` stay in one layout row (even when the section has no notes or
    * starts with an unnoted heading), and changing `section` always starts a
@@ -103,7 +112,13 @@ export interface RenderMarginNotesOptions {
 
 /** What {@link renderMarginNotes} returns. */
 export interface RenderedMarginNotes {
-  /** The layout: prose, gutter, and the phone bar (with its own switches). */
+  /**
+   * The layout: prose, gutter, and the phone bar (with its own switches).
+   * Always include {@link marginNotesCss} / {@link marginNotesStyleTag} on
+   * every page rendering this HTML (even when `hasNotes` is `false`) so prose
+   * sizing, line height, and reading measure stay identical across annotated
+   * and note-free pages.
+   */
   html: string
   /**
    * The desktop switches, for you to place (e.g. centred under the title).
@@ -111,7 +126,11 @@ export interface RenderedMarginNotes {
    * bar's switches replace them.
    */
   switchesHtml: string
-  /** Whether any block has a note (when `false`, `html` is plain centred prose). */
+  /**
+   * Whether any block has a note (when `false`, `html` is plain centred prose
+   * and you may omit {@link marginNotesScriptTag}, while still loading
+   * {@link marginNotesCss}).
+   */
   hasNotes: boolean
 }
 

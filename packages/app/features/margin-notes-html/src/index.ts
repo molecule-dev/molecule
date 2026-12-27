@@ -18,10 +18,11 @@
  *   escapeHtml,
  *   marginNotesCss,
  *   marginNotesScriptTag,
+ *   marginNotesStyleTag,
  *   renderMarginNotes,
  * } from '@molecule/app-margin-notes-html'
  *
- * const { html, switchesHtml } = renderMarginNotes({
+ * const layout = renderMarginNotes({
  *   blocks: [
  *     { id: 'b0', section: 'intro', html: '<p>Prose.</p>', noteIds: ['s0', 'p0'], marked: true },
  *   ],
@@ -34,7 +35,13 @@
  *     { id: 'prompt', label: 'Prompts', defaultOn: false, panel: 'tap' },
  *   ],
  * })
- * const doc = `${switchesHtml}${html}<style>${marginNotesCss}</style>${marginNotesScriptTag()}`
+ * // Always include marginNotesStyleTag() (or external marginNotesCss) on EVERY layout
+ * // page so annotated and note-free pages share one type scale; gate only the script on hasNotes.
+ * const headExtra = marginNotesStyleTag()
+ * const bodyEndExtra = layout.hasNotes ? marginNotesScriptTag() : ''
+ * const doc = `${headExtra}${layout.switchesHtml}${layout.html}${bodyEndExtra}`
+ * void marginNotesCss
+ * void doc
  * ```
  *
  * @example
@@ -121,6 +128,22 @@
  * - **Explicit section boundaries:** pass `section: '<id>'` on blocks to group
  *   a section into one row (even sections with no notes) without creating dummy
  *   notes.
+ * - **Mandatory stylesheet for every layout page (`hasNotes` gates only the script):**
+ *   every page rendered with `renderMarginNotes()` emits `[data-mn-root]`, whose prose
+ *   font size (`--mn-prose-size`), line height (`--mn-line-height`), and reading measure
+ *   (`--mn-measure`) come from `marginNotesCss`. Always include `marginNotesStyleTag()`
+ *   (or link an emitted stylesheet containing `marginNotesCss`) BEFORE your site CSS on
+ *   BOTH annotated and note-free pages. Gate only `marginNotesScriptTag()` on `layout.hasNotes`.
+ * - **Composite blocks with inner targets (`targetsInHtml: true`):** when one
+ *   block's HTML wraps multiple child elements with different note links (such
+ *   as mixed paragraphs inside a `<blockquote>` or items inside a `<ul>`), set
+ *   `targetsInHtml: true` on the block and stamp child elements with
+ *   `marginNotesTargetAttrs({ noteIds, marked, markLabel })` (emitting
+ *   `data-mn-target data-mn-notes="<ids>" tabindex="0"`, `data-mn-marked`, and
+ *   `aria-description` when `markLabel` is set). The outer block wrapper still
+ *   anchors the row and places `block.noteIds` in the gutter without duplicating
+ *   focusable attributes, and consecutive-note merging keeps embedded
+ *   `data-mn-notes` IDs synchronized automatically.
  * - **Do NOT hand-build any of it** — no grid of your own, no hover, scroll or
  *   IntersectionObserver script, no margin dots, no bottom bar, no switch
  *   markup or toggle state. `renderMarginNotes` + `marginNotesCss` +
@@ -180,10 +203,14 @@
  * - Synchronizes desktop `[data-mn-switches="side"]` and phone `[data-mn-switches="bar"]`
  *   `role="switch"` buttons (`aria-checked`) and tracks active kind visibility in memory
  *   for the current page session.
- * - Hovering or keyboard-focusing a `[data-mn-block]` highlights linked notes
- *   independently (`hover` and `focus` never clobber each other); clicking or
- *   tapping pins that block's notes (including `panel: 'tap'` kinds) and shows
- *   `[data-mn-dismiss]` ("Hide notes") and `Escape` dismissal.
+ * - Hovering or keyboard-focusing a `[data-mn-block]` or `[data-mn-target]`
+ *   highlights linked notes independently (`hover` and `focus` never clobber
+ *   each other); clicking or tapping pins that target's notes alongside its
+ *   section's active `follow` notes (even when `data-mn-notes` lists only its
+ *   `panel: 'tap'` note), supports second-tap dismissal even while a tap-kind
+ *   switch is ON, preserves the pinned note if `reveal()` scrolls inside the
+ *   same section, and supports `[data-mn-dismiss]` ("Hide notes") and `Escape`
+ *   dismissal.
  * - On viewports `< 768px`, moves each active section's single canonical
  *   `[data-mn-note]` element from its gutter slot into `[data-mn-panel]`
  *   (tracking scroll relative to `--mn-sticky-top`) and restores exact original
@@ -200,6 +227,7 @@
  *   | one switch (the button to click) | `margin-notes-switch-<placement>-<kind>` | `[data-mn-switch][data-mn-kind=<kind>]`, `aria-checked` |
  *   | a row | `margin-notes-row-<blockId>` | `[data-mn-row]` |
  *   | a block | `margin-notes-block-<blockId>` | `[data-mn-block]`, `[data-mn-notes]` |
+ *   | an inner target (`targetsInHtml`) | (caller element) | `[data-mn-target]`, `[data-mn-notes]`, `[data-mn-marked]` |
  *   | a note | `margin-note-<gutter\|panel>-<noteId>` | `[data-mn-note]`, `hidden` when off |
  *   | the phone bar / its panel | `margin-notes-bar` / `margin-notes-panel` | `[data-mn-open]` when showing notes |
  *   | "Hide notes" | `margin-notes-dismiss` | shown while a block is pinned |
