@@ -88,18 +88,15 @@
  * @module
  * @example
  * ```typescript
- * import { routes, requestHandlerMap } from '@molecule/api-resource-article'
+ * import { createArticle, listArticles } from '@molecule/api-resource-article'
  *
- * // Wire routes into your Express app via mlcl inject:
- * // POST   /articles                   create (signed in; optional status: 'draft' | 'published', default 'published')
- * // GET    /articles                   ?tag= &authorId= &favoritedBy= &status=published|draft|all &q= &limit= &offset=
- * // GET    /articles/feed              authors the signed-in user follows
- * // GET    /articles/tags              every tag in use, most-used first (?limit= caps it)
- * // GET    /articles/:slug
- * // PUT    /articles/:slug             author only; a new title gives a new slug
- * // DELETE /articles/:slug             author only
- * // POST   /articles/:slug/favorite    idempotent
- * // DELETE /articles/:slug/favorite    idempotent
+ * // Mounted by mlcl inject: POST/GET /articles, GET/PUT/DELETE /articles/:slug, /articles/tags.
+ * await createArticle('author-id', {
+ *   title: 'Release Notes',
+ *   body: 'Article markdown body.',
+ *   tagList: ['updates'],
+ * })
+ * await listArticles({ tag: 'updates', status: 'published', limit: 20 })
  * ```
  *
  * @example
