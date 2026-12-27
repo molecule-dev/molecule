@@ -1,5 +1,11 @@
 # @molecule/eslint-config
 
+## 2.0.2
+
+### Patch Changes
+
+- Expand standard browser and DOM globals for unbundled `public/**/*.js` scripts.
+
 ## 2.0.1
 
 ### Patch Changes

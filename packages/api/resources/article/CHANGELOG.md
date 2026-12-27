@@ -1,5 +1,11 @@
 # @molecule/api-resource-article
 
+## 1.10.3
+
+### Patch Changes
+
+- Replace the comment-only Quick Start with a concise runnable createArticle/listArticles example that compiles standalone and survives search formatting.
+
 ## 1.10.2
 
 ### Patch Changes

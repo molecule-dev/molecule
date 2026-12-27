@@ -1,5 +1,11 @@
 # @molecule/api-agent-transcript
 
+## 1.0.5
+
+### Patch Changes
+
+- Use IntersectionObserver and the unobscured viewport above the bottom bar for phone section tracking in margin-notes-html, and keep Quick Starts concise and standalone-compilable.
+
 ## 1.0.4
 
 ### Patch Changes

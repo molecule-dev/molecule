@@ -1,5 +1,12 @@
 # @molecule/api-ai-summarization-llm
 
+## 1.3.2
+
+### Patch Changes
+
+- Lead package docs with concise, runnable quick-start examples and update the Molecule IDE transcript package description to reflect Markdown support.
+- Use IntersectionObserver and the unobscured viewport above the bottom bar for phone section tracking in margin-notes-html, and keep Quick Starts concise and standalone-compilable.
+
 ## 1.3.1
 
 ### Patch Changes
