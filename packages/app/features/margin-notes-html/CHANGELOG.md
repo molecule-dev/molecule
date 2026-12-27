@@ -1,5 +1,15 @@
 # @molecule/app-margin-notes-html
 
+## 1.3.0
+
+### Minor Changes
+
+- Render each canonical margin note once and move it responsively between gutter and phone panel with explicit section support, accept non-void promise retries safely in LoadErrorBanner across all UI frameworks, and preserve Markdown horizontal rules in Codex transcript exports.
+
+### Patch Changes
+
+- Stabilize phone margin-notes reading anchor against panel height changes, tighten Codex Markdown role/model attribution with Go parity, expand browser globals for public scripts, and update article and summarization Quick Starts.
+
 ## 1.2.1
 
 ### Patch Changes

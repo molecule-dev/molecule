@@ -19630,7 +19630,7 @@
       "group": "features",
       "source": "packages/app/features/margin-notes-html",
       "sourceSha256": "f08de5a37900a58a7bc4691011089f56ead6d9b8c032a307781cdc811e391edc",
-      "version": "1.2.1",
+      "version": "1.3.0",
       "status": "verified",
       "browserEvidence": [
         {
@@ -19658,7 +19658,7 @@
       "group": "features",
       "source": "packages/app/features/margin-notes-react",
       "sourceSha256": "ab4b9fa7f11ebd11573c368bf38d48824e40a63d96e6904af514cc2dd0c833c8",
-      "version": "5.2.1",
+      "version": "5.2.2",
       "status": "partial",
       "implementation": [
         "packages/molecule_ui/lib/src/margin_notes.dart"
@@ -29829,7 +29829,7 @@
       "group": "features",
       "source": "packages/app/features/tag-input-angular",
       "sourceSha256": "837f7248a037d93313c7d0ccbad532e35d82fc0d07254d19630fd26f8caa47b4",
-      "version": "1.4.0",
+      "version": "1.4.1",
       "status": "partial",
       "implementation": [
         "packages/molecule_ui/lib/src/editing.dart"
@@ -29849,7 +29849,7 @@
       "group": "features",
       "source": "packages/app/features/tag-input-react",
       "sourceSha256": "f44b6967810cb70cc9df83490c3a665857d9f0d66d9c3156a1cbf959b845600d",
-      "version": "5.2.0",
+      "version": "5.2.1",
       "status": "partial",
       "implementation": [
         "packages/molecule_ui/lib/src/editing.dart"
@@ -29869,7 +29869,7 @@
       "group": "features",
       "source": "packages/app/features/tag-input-solid",
       "sourceSha256": "29082b3a912e2bc4d194e592beb3ad1006a608ec1296571546c48251b06e5667",
-      "version": "1.4.0",
+      "version": "1.4.1",
       "status": "partial",
       "implementation": [
         "packages/molecule_ui/lib/src/editing.dart"
@@ -29889,7 +29889,7 @@
       "group": "features",
       "source": "packages/app/features/tag-input-svelte",
       "sourceSha256": "a537ddf98d9db8bc403a52f2c559dce3188587d9fab27d8d430d11f7e3eef004",
-      "version": "1.4.0",
+      "version": "1.4.1",
       "status": "partial",
       "implementation": [
         "packages/molecule_ui/lib/src/editing.dart"
@@ -29909,7 +29909,7 @@
       "group": "features",
       "source": "packages/app/features/tag-input-vue",
       "sourceSha256": "62b08c0038d6f287bc6ae857daf9f9dde5c8bcdfa1a0e9897f61329599be5864",
-      "version": "1.4.0",
+      "version": "1.4.1",
       "status": "partial",
       "implementation": [
         "packages/molecule_ui/lib/src/editing.dart"
@@ -31295,7 +31295,7 @@
       "group": "frameworks",
       "source": "packages/app/frameworks/angular-ui",
       "sourceSha256": "e50463ef9c358454d1e9e615a3c8e822726bce4c2e7d88b40caa1d8df18bf512",
-      "version": "1.17.1",
+      "version": "1.17.2",
       "status": "partial",
       "implementation": [
         "packages/molecule_core/lib/src/ui_core.dart",
@@ -31437,7 +31437,7 @@
       "group": "frameworks",
       "source": "packages/app/frameworks/react-ui",
       "sourceSha256": "dacfc749416785667479c64e96af6fad1edfb671cbc38336a660dfef6c28e84c",
-      "version": "4.19.2",
+      "version": "4.19.3",
       "status": "partial",
       "implementation": [
         "packages/molecule_core/lib/src/ui_core.dart",
@@ -31696,7 +31696,7 @@
       "group": "frameworks",
       "source": "packages/app/frameworks/solid-ui",
       "sourceSha256": "312cc96b0699f64f7bd8b05079630d70d78f53a732763fc4dfb8b34137358685",
-      "version": "1.16.1",
+      "version": "1.16.2",
       "status": "partial",
       "implementation": [
         "packages/molecule_core/lib/src/ui_core.dart",
@@ -31815,7 +31815,7 @@
       "group": "frameworks",
       "source": "packages/app/frameworks/svelte-ui",
       "sourceSha256": "6bbe2c157564e25bd0d9f345c0231524ed17a57682c5f2b7a7463920fdb8156c",
-      "version": "1.16.1",
+      "version": "1.16.2",
       "status": "partial",
       "implementation": [
         "packages/molecule_core/lib/src/ui_core.dart",
@@ -31989,7 +31989,7 @@
       "group": "frameworks",
       "source": "packages/app/frameworks/vue-ui",
       "sourceSha256": "7af77d14891f90ae43a0f088b0094528646121ba41ebbc3f83098ce058096834",
-      "version": "1.15.1",
+      "version": "1.15.2",
       "status": "partial",
       "implementation": [
         "packages/molecule_core/lib/src/ui_core.dart",

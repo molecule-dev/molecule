@@ -1,5 +1,11 @@
 # @molecule/app-ui-svelte
 
+## 1.16.2
+
+### Patch Changes
+
+- Render each canonical margin note once and move it responsively between gutter and phone panel with explicit section support, accept non-void promise retries safely in LoadErrorBanner across all UI frameworks, and preserve Markdown horizontal rules in Codex transcript exports.
+
 ## 1.16.1
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @molecule/api-text-provenance
 
+## 1.0.6
+
+### Patch Changes
+
+- Forward id, aria-label, and aria-labelledby onto TagInput across all five UI frameworks and add concise runnable Quick Start examples for margin notes, agent transcripts, and text provenance packages.
+
 ## 1.0.5
 
 ### Patch Changes

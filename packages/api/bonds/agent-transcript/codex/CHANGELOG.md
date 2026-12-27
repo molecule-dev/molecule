@@ -1,5 +1,12 @@
 # @molecule/api-agent-transcript-codex
 
+## 1.1.1
+
+### Patch Changes
+
+- Stabilize phone margin-notes reading anchor against panel height changes, tighten Codex Markdown role/model attribution with Go parity, expand browser globals for public scripts, and update article and summarization Quick Starts.
+- Render each canonical margin note once and move it responsively between gutter and phone panel with explicit section support, accept non-void promise retries safely in LoadErrorBanner across all UI frameworks, and preserve Markdown horizontal rules in Codex transcript exports.
+
 ## 1.1.0
 
 ### Minor Changes

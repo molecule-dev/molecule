@@ -1,5 +1,11 @@
 # @molecule/api-resource-article
 
+## 1.10.4
+
+### Patch Changes
+
+- Stabilize phone margin-notes reading anchor against panel height changes, tighten Codex Markdown role/model attribution with Go parity, expand browser globals for public scripts, and update article and summarization Quick Starts.
+
 ## 1.10.3
 
 ### Patch Changes

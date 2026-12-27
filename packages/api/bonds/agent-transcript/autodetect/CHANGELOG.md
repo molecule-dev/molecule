@@ -1,5 +1,14 @@
 # @molecule/api-agent-transcript-autodetect
 
+## 1.3.5
+
+### Patch Changes
+
+- Forward id, aria-label, and aria-labelledby onto TagInput across all five UI frameworks and add concise runnable Quick Start examples for margin notes, agent transcripts, and text provenance packages.
+- Updated dependencies
+- Updated dependencies
+  - @molecule/api-agent-transcript-codex@1.1.1
+
 ## 1.3.4
 
 ### Patch Changes
