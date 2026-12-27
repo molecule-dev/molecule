@@ -12,23 +12,20 @@
  *
  * @example
  * ```typescript
- * import { readTranscript, setProvider as setTranscriptReader } from '@molecule/api-agent-transcript'
- * import { provider as anyTranscript } from '@molecule/api-agent-transcript-autodetect'
+ * import { readTranscript, setProvider as setReader } from '@molecule/api-agent-transcript'
+ * import { provider as autodetect } from '@molecule/api-agent-transcript-autodetect'
  * import { attributeText, setProvider as setAttribution } from '@molecule/api-text-provenance'
- * import { createProvider, provider as wordOverlap } from '@molecule/api-text-provenance-overlap'
+ * import { createProvider } from '@molecule/api-text-provenance-overlap'
  *
- * setTranscriptReader(anyTranscript)
- * setAttribution(createProvider() ?? wordOverlap)
+ * setReader(autodetect)
+ * setAttribution(createProvider())
  *
  * const session = readTranscript({
- *   text: '# Codex conversation\nModel: gpt-6.2-sol\n\n## User\nDraft the intro.\n\n## Assistant\nSecond paragraph drafted completely by AI.\n',
+ *   text: '## User\nDraft intro.\n\n## Assistant\nSecond paragraph drafted by AI.\n',
  *   fileName: 'session.md',
  * })
- * const result = attributeText({
- *   paragraphs: ['First paragraph written by hand.', 'Second paragraph drafted completely by AI.'],
- *   sessions: [session],
- * })
- * console.log(result.aiShare, result.aiWords, result.words)
+ * const res = attributeText({ paragraphs: ['Human intro.', 'Second paragraph drafted by AI.'], sessions: [session] })
+ * console.log(res.aiShare, res.aiWords, res.words)
  * ```
  *
  * @example
