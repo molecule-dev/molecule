@@ -3684,7 +3684,7 @@
     "@molecule/api-ai-summarization-llm": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-summarization/llm",
-      "sourceSha256": "092d5027e1e56a3c214692f3fabbfef422724b4bee3b55ffd23bfbf0e3205df7",
+      "sourceSha256": "8e4ed6c2ce79b510fb541e05aefb2e3410cc3e8857b4e17afb6e86582c4f5fe9",
       "version": "1.3.3",
       "dependencies": [
         "@molecule/api-ai",
