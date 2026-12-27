@@ -19657,7 +19657,7 @@
     "@molecule/app-margin-notes-react": {
       "group": "features",
       "source": "packages/app/features/margin-notes-react",
-      "sourceSha256": "ab4b9fa7f11ebd11573c368bf38d48824e40a63d96e6904af514cc2dd0c833c8",
+      "sourceSha256": "1730f8d02b09e59b35205090a1e2fa81fb94b7b5029335ef79a6ceeccb7b4bc9",
       "version": "5.2.2",
       "status": "partial",
       "implementation": [

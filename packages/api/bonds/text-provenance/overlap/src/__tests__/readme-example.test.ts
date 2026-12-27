@@ -12,16 +12,24 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { postProvenance, writeProvenance } from './readme-example.js'
 
-/** The code inside the first `@example` fence of a file's module JSDoc, `*` gutters removed. */
-function moduleExample(file: string): string {
+/** All `@example` code fences of a file's module JSDoc, `*` gutters removed. */
+function moduleExamples(file: string): string[] {
   const source = readFileSync(file, 'utf8')
   const doc = source.slice(source.indexOf('/**'), source.indexOf('*/'))
   const lines = doc.split('\n').map((line) => line.replace(/^\s*\* ?/, ''))
-  const start = lines.findIndex((line) => line.startsWith('@example'))
-  const open = lines.findIndex((line, i) => i > start && line.startsWith('```'))
-  const close = lines.findIndex((line, i) => i > open && line.startsWith('```'))
-  if (start < 0 || open < 0 || close < 0) throw new Error(`no @example fence in ${file}`)
-  return lines.slice(open + 1, close).join('\n')
+  const fences: string[] = []
+  let cursor = 0
+  while (cursor < lines.length) {
+    const start = lines.findIndex((line, i) => i >= cursor && line.startsWith('@example'))
+    if (start < 0) break
+    const open = lines.findIndex((line, i) => i > start && line.startsWith('```'))
+    const close = lines.findIndex((line, i) => i > open && line.startsWith('```'))
+    if (open < 0 || close < 0) break
+    fences.push(lines.slice(open + 1, close).join('\n'))
+    cursor = close + 1
+  }
+  if (fences.length === 0) throw new Error(`no @example fence in ${file}`)
+  return fences
 }
 
 const PACKAGES = join(__dirname, '../../../../../..')
@@ -33,8 +41,10 @@ describe('the README example', () => {
     ['@molecule/api-text-provenance', 'api/core/text-provenance'],
     ['@molecule/api-agent-transcript', 'api/core/agent-transcript'],
     ['@molecule/api-agent-transcript-autodetect', 'api/bonds/agent-transcript/autodetect'],
-  ])('is the module @example of %s, verbatim', (_name, dir) => {
-    expect(moduleExample(join(PACKAGES, dir, 'src/index.ts'))).toBe(EXAMPLE)
+  ])('is a module @example of %s, verbatim', (_name, dir) => {
+    const examples = moduleExamples(join(PACKAGES, dir, 'src/index.ts'))
+    expect(examples).toContain(EXAMPLE)
+    expect(examples[0].length).toBeLessThan(750)
   })
 })
 

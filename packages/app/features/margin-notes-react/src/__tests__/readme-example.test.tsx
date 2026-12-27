@@ -19,16 +19,24 @@ import { provider as marked } from '@molecule/app-markdown-marked'
 import { installStubClassMap, withI18n } from './helpers.js'
 import { PostBody, type PostProvenance, sectionStarts } from './readme-example.js'
 
-/** The code inside the first `@example` fence of a file's module JSDoc, `*` gutters removed. */
-function moduleExample(file: string): string {
+/** All `@example` code fences of a file's module JSDoc, `*` gutters removed. */
+function moduleExamples(file: string): string[] {
   const source = readFileSync(file, 'utf8')
   const doc = source.slice(source.indexOf('/**'), source.indexOf('*/'))
   const lines = doc.split('\n').map((line) => line.replace(/^\s*\* ?/, ''))
-  const start = lines.findIndex((line) => line.startsWith('@example'))
-  const open = lines.findIndex((line, i) => i > start && line.startsWith('```'))
-  const close = lines.findIndex((line, i) => i > open && line.startsWith('```'))
-  if (start < 0 || open < 0 || close < 0) throw new Error(`no @example fence in ${file}`)
-  return lines.slice(open + 1, close).join('\n')
+  const fences: string[] = []
+  let cursor = 0
+  while (cursor < lines.length) {
+    const start = lines.findIndex((line, i) => i >= cursor && line.startsWith('@example'))
+    if (start < 0) break
+    const open = lines.findIndex((line, i) => i > start && line.startsWith('```'))
+    const close = lines.findIndex((line, i) => i > open && line.startsWith('```'))
+    if (open < 0 || close < 0) break
+    fences.push(lines.slice(open + 1, close).join('\n'))
+    cursor = close + 1
+  }
+  if (fences.length === 0) throw new Error(`no @example fence in ${file}`)
+  return fences
 }
 
 /** The opening tag of the element carrying `data-mol-id="<id>"`. */
@@ -73,7 +81,9 @@ describe('the README example', () => {
 
   it('is the module @example of @molecule/app-margin-notes-react, verbatim', () => {
     const example = readFileSync(join(__dirname, 'readme-example.tsx'), 'utf8').trimEnd()
-    expect(moduleExample(join(__dirname, '../index.ts'))).toBe(example)
+    const examples = moduleExamples(join(__dirname, '../index.ts'))
+    expect(examples).toContain(example)
+    expect(examples[0].length).toBeLessThan(750)
   })
 
   it('starts sections at the lead and at each heading of the shallowest level', () => {

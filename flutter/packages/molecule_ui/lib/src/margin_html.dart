@@ -125,18 +125,21 @@ RenderedMarginNotes renderMarginNotes(
     }
     previous = current;
     final last = rows.lastOrNull;
-    final hasSection = block.section != null;
-    final sameRow = hasSection
-        ? last != null && last.section == block.section
-        : last != null &&
-            last.section == null &&
-            ((last.opening.length == ids.length &&
-                    last.opening.containsAll(ids)) ||
-                ids.any(
-                  (key) =>
-                      last.opening.contains(key) &&
-                      !tap.contains(byId[key]!.kind),
-                ));
+    final bool sameRow;
+    if (last == null) {
+      sameRow = false;
+    } else if (block.section != null) {
+      sameRow = last.section == block.section;
+    } else if (last.section != null) {
+      sameRow = false;
+    } else {
+      final opening = last.opening;
+      final exact = opening.length == ids.length && opening.containsAll(ids);
+      final shared = ids.any(
+        (key) => opening.contains(key) && !tap.contains(byId[key]!.kind),
+      );
+      sameRow = exact || shared;
+    }
     if (!sameRow) rows.add(_Row(block.id, ids, block.section));
     final row = rows.last;
     row.ids.addAll(ids);
@@ -161,8 +164,8 @@ RenderedMarginNotes renderMarginNotes(
     '<div data-mn-root id="$root"${has ? ' data-mn-has-notes' : ''} data-mn-kinds="${esc(kinds.map((k) => k.id).join(' '))}" data-mn-tap-kinds="${esc(tap.join(' '))}" data-mol-id="margin-notes"><div data-mn-rows>',
   );
   for (final row in rows) {
-    final secAttr =
-        row.section == null ? '' : ' data-mn-section="${esc(row.section!)}"';
+    final sec = row.section;
+    final secAttr = sec == null ? '' : ' data-mn-section="${esc(sec)}"';
     out.write(
       '<div data-mn-row="${esc(row.id)}"$secAttr data-mn-row-notes="${esc(row.ids.join(' '))}" data-mol-id="margin-notes-row-${esc(row.id)}"><div data-mn-prose>${row.blocks}</div>',
     );

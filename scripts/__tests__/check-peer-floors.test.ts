@@ -1847,4 +1847,38 @@ describe('the registry reads', () => {
       },
     )
   })
+
+  it('retries transient HTTP 503 responses from the npm registry', async () => {
+    let calls = 0
+    const server: Server = createServer((req, res) => {
+      if (req.url === '/@molecule%2fflaky') {
+        calls += 1
+        if (calls < 3) {
+          res.writeHead(503, { 'content-type': 'text/plain' }).end('Service Unavailable')
+          return
+        }
+        res
+          .writeHead(200, { 'content-type': 'application/vnd.npm.install-v1+json' })
+          .end(JSON.stringify({ versions: { '1.0.0': {} } }))
+        return
+      }
+      res.writeHead(404).end()
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const prevReg = process.env.npm_config_registry
+    const prevRetry = process.env.MOL_PEER_FLOOR_RETRY_MS
+    process.env.npm_config_registry = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`
+    process.env.MOL_PEER_FLOOR_RETRY_MS = '1'
+    try {
+      const versions = await fetchPublishedVersions(['@molecule/flaky'])
+      expect(versions).toEqual(new Map([['@molecule/flaky', ['1.0.0']]]))
+      expect(calls).toBe(3)
+    } finally {
+      if (prevReg === undefined) delete process.env.npm_config_registry
+      else process.env.npm_config_registry = prevReg
+      if (prevRetry === undefined) delete process.env.MOL_PEER_FLOOR_RETRY_MS
+      else process.env.MOL_PEER_FLOOR_RETRY_MS = prevRetry
+      await new Promise((resolve) => server.close(resolve))
+    }
+  })
 })

@@ -448,6 +448,40 @@ export function findFloorGaps(pkg, imports, workspaceVersions, exportsAt, publis
   return gaps
 }
 
+const RETRYABLE_REGISTRY_STATUSES = new Set([408, 429, 500, 502, 503, 504])
+
+/**
+ * Fetch an npm registry URL with bounded exponential backoff on transient HTTP
+ * status codes (408/429/5xx) and transient network errors.
+ *
+ * @param url - Registry URL to request.
+ * @param init - Optional fetch options.
+ * @param attempts - Maximum number of attempts before surfacing the failure.
+ * @returns The final `Response` (including 404 or non-retryable errors).
+ */
+async function fetchRegistryWithRetry(url, init, attempts = 4) {
+  let lastError
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      const response = await fetch(url, init)
+      if (!RETRYABLE_REGISTRY_STATUSES.has(response.status) || attempt === attempts - 1) {
+        return response
+      }
+      await response.body?.cancel?.().catch((_error) => {
+        // Ignore body cancellation failures before retrying a transient response.
+      })
+    } catch (error) {
+      lastError = error
+      if (attempt === attempts - 1) throw error
+    }
+    const baseMs = Number(process.env.MOL_PEER_FLOOR_RETRY_MS ?? 250)
+    if (baseMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, baseMs * 2 ** attempt))
+    }
+  }
+  throw lastError
+}
+
 /**
  * Read every version npm publishes of each package.
  *
@@ -463,7 +497,7 @@ export async function fetchPublishedVersions(names, concurrency = 16) {
       const name = queue.shift()
       const url = `${registry()}/${name.replace('/', '%2f')}`
       // The abbreviated document lists the versions without every manifest's readme.
-      const response = await fetch(url, {
+      const response = await fetchRegistryWithRetry(url, {
         headers: { accept: 'application/vnd.npm.install-v1+json' },
       })
       if (response.status === 404) {
@@ -495,7 +529,7 @@ export async function fetchPublishedManifests(names, concurrency = 16) {
       const name = queue.shift()
       const url = `${registry()}/${name.replace('/', '%2f')}`
       // The abbreviated document carries each version's peer fields.
-      const response = await fetch(url, {
+      const response = await fetchRegistryWithRetry(url, {
         headers: { accept: 'application/vnd.npm.install-v1+json' },
       })
       if (response.status === 404) {
@@ -863,7 +897,7 @@ async function fetchTarball(key) {
   const name = key.slice(0, at)
   const version = key.slice(at + 1)
   const url = `${registry()}/${name}/-/${name.split('/').pop()}-${version}.tgz`
-  const response = await fetch(url)
+  const response = await fetchRegistryWithRetry(url)
   if (!response.ok) throw new Error(`GET ${url} failed: ${response.status} ${response.statusText}`)
   mkdirSync(CACHE, { recursive: true })
   const staging = mkdtempSync(`${dir}.tmp-`)
