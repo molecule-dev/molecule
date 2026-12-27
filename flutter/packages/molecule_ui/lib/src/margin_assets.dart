@@ -27,12 +27,12 @@ const marginNotesStyleTag = r'''<style data-mn-style>
 }
 [data-mn-root][data-mn-has-notes] { max-width: calc(var(--mn-measure) + var(--mn-gap) + var(--mn-gutter)); }
 [data-mn-rows] > [data-mn-row]:first-child [data-mn-block]:first-child > :first-child { margin-top: 0; }
-[data-mn-block] { position: relative; border-radius: 0.25rem; transition: background-color 0.15s; }
-[data-mn-block][data-mn-notes] { cursor: pointer; }
-[data-mn-block][data-mn-tint] {
+[data-mn-block], [data-mn-target] { position: relative; border-radius: 0.25rem; transition: background-color 0.15s; }
+[data-mn-block][data-mn-notes], [data-mn-target][data-mn-notes] { cursor: pointer; }
+[data-mn-block][data-mn-tint], [data-mn-target][data-mn-tint] {
   background: color-mix(in srgb, var(--mn-tint-color, var(--mn-accent-1)) 10%, transparent);
 }
-[data-mn-block][data-mn-notes]:focus-visible { outline: 2px solid var(--mn-accent-1); outline-offset: 2px; }
+[data-mn-block][data-mn-notes]:focus-visible, [data-mn-target][data-mn-notes]:focus-visible { outline: 2px solid var(--mn-accent-1); outline-offset: 2px; }
 [data-mn-mark] {
   position: absolute; left: -0.9rem; top: 0.75em;
   width: 6px; height: 6px; border-radius: 50%;
@@ -159,17 +159,22 @@ const marginNotesStyleTag = r'''<style data-mn-style>
   }
   [data-mn-gutter] { display: block; }
   [data-mn-mark] { display: block; }
+  [data-mn-target][data-mn-marked]::before {
+    content: '';
+    position: absolute; left: -0.9rem; top: 0.75em;
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--mn-accent-1); pointer-events: none;
+  }
   [data-mn-switches="side"] { display: flex; }
   [data-mn-bar] { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-mn-panel], [data-mn-knob], [data-mn-track], [data-mn-note], [data-mn-block] { transition: none; }
+  [data-mn-panel], [data-mn-knob], [data-mn-track], [data-mn-note], [data-mn-block], [data-mn-target] { transition: none; }
 }
 </style>''';
 const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNotes(doc           = document)       {
   const win = doc.defaultView
   if (!win) return
-  const READING_LINE = 0.35
   const roots = Array.from(doc.querySelectorAll             ('[data-mn-root][data-mn-has-notes]'))
   for (const root of roots) {
     if (root.hasAttribute('data-mn-attached')) continue
@@ -203,7 +208,11 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
       }
     }
 
-    const blocks = Array.from(root.querySelectorAll             ('[data-mn-block][data-mn-notes]'))
+    const blocks = Array.from(
+      root.querySelectorAll             (
+        '[data-mn-block][data-mn-notes], [data-mn-target][data-mn-notes]',
+      ),
+    )
     const rows = Array.from(root.querySelectorAll             ('[data-mn-row]'))
     const panel = root.querySelector             ('[data-mn-panel]')
     const bar = root.querySelector             ('[data-mn-bar]')
@@ -216,6 +225,7 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
       Boolean(mq?.matches)
 
     let pinned                     = null
+    let dismissed = new Set        ()
     let reading                     = rows[0] ?? null
 
     const hoveredBlocks = new Set             ()
@@ -318,6 +328,7 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
       }
       if (!phone) {
         pinned = null
+        dismissed.clear()
         for (const note of noteById.values()) restoreToGutter(note)
         if (panel) panel.removeAttribute('data-mn-open')
         if (dismiss) dismiss.hidden = true
@@ -328,9 +339,14 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
         return
       }
 
+      const activeRow = pinned?.closest             ('[data-mn-row]') ?? reading
+      const rowNotes = words(activeRow?.getAttribute('data-mn-row-notes') ?? '')
       const ids = pinned
-        ? words(pinned.getAttribute('data-mn-notes'))
-        : words(reading?.getAttribute('data-mn-row-notes') ?? '').filter(
+        ? [
+            ...rowNotes.filter((id) => !tapKinds.has(kindOf(id))),
+            ...words(pinned.getAttribute('data-mn-notes')),
+          ]
+        : rowNotes.filter(
             // A tap kind follows the reader too once its switch is ON: turning
             // the switch on must show something (x183, 2026-09-26: on a phone
             // "Prompt" on showed nothing until a paragraph was tapped).
@@ -341,7 +357,7 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
       for (const id of ids) {
         if (visibleSet.has(id) || !noteById.has(id)) continue
         const kind = kindOf(id)
-        if (isShown(kind) || (pinned !== null && tapKinds.has(kind))) {
+        if ((isShown(kind) && !dismissed.has(id)) || (pinned !== null && tapKinds.has(kind))) {
           visibleSet.add(id)
           visibleOrder.push(id)
         }
@@ -409,10 +425,44 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
     for (const sw of switches) {
       sw.addEventListener('click', () => {
         const kind = sw.getAttribute('data-mn-kind') ?? ''
+        pinned = null
+        dismissed.clear()
         if (shown.has(kind)) shown.delete(kind)
         else shown.add(kind)
         render()
       })
+    }
+
+    const tapIdsOf = (block             )           =>
+      words(block.getAttribute('data-mn-notes')).filter((id) => tapKinds.has(kindOf(id)))
+
+    const dismissPinned = ()       => {
+      if (pinned === null) return
+      const activeTapIds = tapIdsOf(pinned).filter((id) => shown.has(kindOf(id)))
+      pinned = null
+      dismissed = new Set(activeTapIds)
+      render()
+    }
+
+    const setReadingRow = (next                    )       => {
+      if (next === reading) return
+      reading = next
+      if (pinned && !next?.contains(pinned)) pinned = null
+      dismissed.clear()
+      render()
+    }
+
+    const togglePinned = (block             )       => {
+      const tapIds = tapIdsOf(block)
+      if (tapKinds.size > 0 && tapIds.length === 0) return
+      if (pinned === block) {
+        dismissPinned()
+        return
+      }
+      pinned = block
+      dismissed.clear()
+      render()
+      reveal(block)
     }
 
     // The two-way relationship: a block emphasises its notes; a note tints its blocks.
@@ -439,9 +489,7 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
         if (!isPhone()) return
         if ((event.target                  )?.closest('a, button, input, select, textarea')) return
         if (win.getSelection?.()?.toString()) return
-        pinned = pinned === block ? null : block
-        render()
-        if (pinned === block) reveal(block)
+        togglePinned(block)
       })
       block.addEventListener('keydown', (event) => {
         if (!isPhone()) return
@@ -453,9 +501,7 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
         )
           return
         event.preventDefault()
-        pinned = pinned === block ? null : block
-        render()
-        if (pinned === block) reveal(block)
+        togglePinned(block)
       })
     }
     for (const note of noteById.values()) {
@@ -477,18 +523,25 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
       })
     }
     dismiss?.addEventListener('click', () => {
-      pinned = null
-      render()
+      dismissPinned()
     })
 
-    // Phone: the section being read is the last row whose top has passed the
-    // reading line inside the visible viewport between any sticky header
-    // (`--mn-sticky-top`) and the stable bottom switch strip — measured from
-    // existing row positions (no synthetic prose anchors), so partial scrolling,
-    // bottom-of-page short sections, empty sections, and deep jumps all land on
-    // the section the reader is looking at without oscillating when the open
-    // panel changes height.
+    // Phone: anchor each section by its first heading (or its prose container
+    // for a heading-free lead). Track visible anchors via IntersectionObserver
+    // clipped by the sticky header (`--mn-sticky-top`) and bottom switch strip
+    // (never the expanding panel), picking the first visible anchor in document
+    // order, with live-geometry fallback when a jump skips all anchors and
+    // bottom-of-page handling for short final sections.
     const barStrip = bar?.querySelector             ('[data-mn-switches="bar"]') ?? null
+    const anchors = rows.map((row) => {
+      const heading = row.querySelector             (
+        '[data-mn-prose] > [data-mn-block]:first-child > :is(h1,h2,h3,h4,h5,h6)',
+      )
+      return {
+        row,
+        anchor: heading ?? row.querySelector             ('[data-mn-prose]') ?? row,
+      }
+    })
     const headerOffset = ()         => {
       if (typeof win.getComputedStyle !== 'function') return 0
       const raw = win.getComputedStyle(root).getPropertyValue('--mn-sticky-top').trim()
@@ -502,24 +555,39 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
       if (!Number.isFinite(px) || px <= 0) return 0
       return Math.min(px, win.innerHeight * 0.45)
     }
+    const stripOffset = ()         => {
+      if (!barStrip) return 0
+      const h = barStrip.getBoundingClientRect().height
+      if (!Number.isFinite(h) || h <= 0) return 0
+      return Math.min(Math.round(h), Math.round(win.innerHeight * 0.35))
+    }
+    const intersecting = new Set         ()
+    let observer                              = null
+    let observedMargin = ''
     let frame = 0
+    const cleanupIfDetached = ()          => {
+      if (root.isConnected) return false
+      observer?.disconnect()
+      observer = null
+      win.removeEventListener('scroll', schedule)
+      win.removeEventListener('resize', onViewportChange)
+      mq?.removeEventListener?.('change', onViewportChange)
+      return true
+    }
     const read = ()       => {
       frame = 0
+      if (cleanupIfDetached() || !isPhone()) return
       const topPad = headerOffset()
-      const stripH = barStrip ? barStrip.getBoundingClientRect().height : 0
+      const stripH = stripOffset()
       const viewBottom = Math.max(topPad + 120, win.innerHeight - stripH)
-      const line = topPad + (viewBottom - topPad) * READING_LINE
-      let current                     = rows[0] ?? null
-      for (const row of rows) {
-        if (row.getBoundingClientRect().top > line) break
-        current = row
-      }
+      let current                     =
+        anchors.find(({ anchor }) => intersecting.has(anchor))?.row ?? null
       const docEl = doc.documentElement
-      if (
+      const atBottom =
         rows.length > 0 &&
         docEl.scrollHeight > win.innerHeight &&
         win.scrollY + win.innerHeight >= docEl.scrollHeight - 2
-      ) {
+      if (atBottom) {
         for (let i = rows.length - 1; i >= 0; i--) {
           const r = rows[i] .getBoundingClientRect()
           if (r.top < viewBottom) {
@@ -528,20 +596,68 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
           }
         }
       }
-      if (current !== reading) {
-        reading = current
-        if (!pinned) render()
+      if (!current) {
+        // Mirror IntersectionObserver when IO is unavailable or between frames:
+        // first anchor intersecting [topPad, viewBottom] in document order.
+        if (!observer) {
+          for (const { row, anchor } of anchors) {
+            const rect = anchor.getBoundingClientRect()
+            const top = Number.isFinite(rect.top) ? rect.top : row.getBoundingClientRect().top
+            const height = Number.isFinite(rect.height) && rect.height > 0 ? rect.height : 1
+            const bottom =
+              Number.isFinite(rect.bottom) && rect.bottom > top ? rect.bottom : top + height
+            if (bottom > topPad && top < viewBottom) {
+              current = row
+              break
+            }
+          }
+        }
+        // Deep jump where no anchor is visible: last anchor passed above topPad.
+        if (!current) {
+          const threshold = topPad + 1
+          for (const { row, anchor } of anchors) {
+            const rect = anchor.getBoundingClientRect()
+            const top = Number.isFinite(rect.top) ? rect.top : row.getBoundingClientRect().top
+            if (top > threshold) break
+            current = row
+          }
+        }
       }
+      current ??= rows[0] ?? null
+      setReadingRow(current)
     }
     const schedule = ()       => {
+      if (cleanupIfDetached()) return
       if (!frame) frame = win.requestAnimationFrame(read)
     }
-    if (rows.length > 0 && typeof win.IntersectionObserver === 'function') {
-      const observer = new win.IntersectionObserver(schedule, {
-        rootMargin: '0px 0px -25% 0px',
-      })
-      for (const row of rows) observer.observe(row)
+    const ensureObserver = ()       => {
+      if (
+        cleanupIfDetached() ||
+        anchors.length === 0 ||
+        typeof win.IntersectionObserver !== 'function'
+      )
+        return
+      const topPx = Math.round(headerOffset())
+      const bottomPx = stripOffset()
+      const margin = `${topPx > 0 ? `-${topPx}px` : '0px'} 0px ${bottomPx > 0 ? `-${bottomPx}px` : '0px'} 0px`
+      if (observer && margin === observedMargin) return
+      observer?.disconnect()
+      intersecting.clear()
+      observedMargin = margin
+      observer = new win.IntersectionObserver(
+        (entries) => {
+          if (cleanupIfDetached()) return
+          for (const entry of entries) {
+            if (entry.isIntersecting && entry.intersectionRatio > 0) intersecting.add(entry.target)
+            else intersecting.delete(entry.target)
+          }
+          schedule()
+        },
+        { rootMargin: margin },
+      )
+      for (const { anchor } of anchors) observer.observe(anchor)
     }
+    ensureObserver()
 
     // A row that opens on a heading starts its text below the row's top; push
     // the notes down by the same distance so a note lines up with the first
@@ -574,10 +690,21 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
     }
 
     const onViewportChange = ()       => {
+      if (cleanupIfDetached()) return
+      ensureObserver()
       render()
       schedule()
       align()
     }
+    const onDocKeydown = (event               )       => {
+      if (cleanupIfDetached()) {
+        doc.removeEventListener('keydown', onDocKeydown)
+        return
+      }
+      if (event.key !== 'Escape' || pinned === null) return
+      dismissPinned()
+    }
+    doc.addEventListener('keydown', onDocKeydown)
     mq?.addEventListener?.('change', onViewportChange)
     win.addEventListener('scroll', schedule, { passive: true })
     win.addEventListener('resize', onViewportChange)
