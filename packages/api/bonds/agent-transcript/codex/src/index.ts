@@ -18,11 +18,15 @@
  * ```
  *
  * @remarks
- * - **The Markdown export names no model and no times**; the rollout does
- *   (`turn_context.model`, per-line timestamps). Use the rollout when a
- *   per-paragraph model matters.
- * - Only the section headers `## User`, `## Assistant` and `## Activity` split
- *   the export; the assistant's own `##` headings stay part of its reply.
+ * - **Model and timestamp metadata:** standard `/export` Markdown omits model
+ *   and times, while rollout `.jsonl` carries `turn_context.model` and per-line
+ *   timestamps. When a Markdown export includes optional preamble lines
+ *   (`Model: ...`, `Started: ...`) or per-turn `## Assistant (<model>)`
+ *   headings, those values are extracted into `session.model`,
+ *   `session.startedAt`, and `turn.model` (turn heading overrides preamble).
+ * - Only the section headers `## User`, `## Assistant` (with optional model
+ *   tag) and `## Activity` outside fenced code blocks split the export; the
+ *   assistant's own `##` headings stay part of its reply.
  * - Dropped from user turns: the context Codex injects as whole-tag blocks
  *   (`<environment_context>`, `<user_instructions>` …) and developer messages.
  * - Files: an `Add` (export) / `*** Add File` (patch) is the whole file; an

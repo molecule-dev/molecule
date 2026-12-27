@@ -67,6 +67,12 @@
  *   `rehypePlugins`, `allowedElements`, and `disallowedElements` for
  *   provider-level customization at {@link createProvider} time. A config's
  *   own `rehypePlugins` run after this bond's.
+ * - **Subpath entries for smaller bundles:** import `<MarkdownContent />` from
+ *   `@molecule/app-markdown-react-markdown/component` (browser-only, skips
+ *   `react-dom/server`) or `@molecule/app-markdown-react-markdown/lazy`
+ *   (code-split `<Suspense>` wrapper that keeps `react-markdown` + `remark-gfm`
+ *   out of the initial entry chunk). The package root still exports the
+ *   synchronous `provider`, `createProvider`, and `MarkdownContent`.
  * - **Wire it** with `setProvider()` from `@molecule/app-markdown` or
  *   `bond('markdown', provider)` from `@molecule/app-bond` — both route through
  *   the shared registry; `requireProvider()` throws until one has run.

@@ -557,6 +557,50 @@ export const classMap = { cn: (...tokens) => (globalThis.__merger && tokens.incl
       await rm(root, { recursive: true, force: true })
     }
   })
+
+  it('ignores generated test-results, playwright-report, coverage, .cache, and staging dirs while still linting src/', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'molecule-eslint-ignores-'))
+    try {
+      await writeFile(join(root, 'package.json'), JSON.stringify({ name: 'tmp', type: 'module' }))
+      for (const dir of [
+        'test-results',
+        'playwright-report',
+        'coverage',
+        '.cache',
+        '.dist-staging-abc',
+        'src',
+      ]) {
+        await mkdir(join(root, dir), { recursive: true })
+      }
+      // Deliberate lint violation placed in every ignored dir AND in src/ (negative control).
+      const badCode = 'export function f() { try { return 1 } catch { return 2 } }\n'
+      await writeFile(join(root, 'test-results', 'trace.js'), badCode)
+      await writeFile(join(root, 'playwright-report', 'index.js'), badCode)
+      await writeFile(join(root, 'coverage', 'lcov.js'), badCode)
+      await writeFile(join(root, '.cache', 'cached.js'), badCode)
+      await writeFile(join(root, '.dist-staging-abc', 'out.js'), badCode)
+      await writeFile(join(root, 'src', 'bad.ts'), badCode)
+
+      const overrideConfig = await moleculeEslintConfig(
+        pathToFileURL(join(root, 'eslint.config.js')),
+      )
+      const eslint = new ESLint({ cwd: root, overrideConfigFile: true, overrideConfig })
+      const results = await eslint.lintFiles(['.'])
+      const files = results.map((r) => r.filePath)
+      expect(files.some((f) => f.includes('test-results'))).toBe(false)
+      expect(files.some((f) => f.includes('playwright-report'))).toBe(false)
+      expect(files.some((f) => f.includes('coverage'))).toBe(false)
+      expect(files.some((f) => f.includes('.cache'))).toBe(false)
+      expect(files.some((f) => f.includes('.dist-staging-abc'))).toBe(false)
+      // Negative control: real source violation is still reported.
+      const srcResult = results.find((r) => r.filePath.endsWith('src/bad.ts'))
+      expect(
+        srcResult?.messages.some((m) => m.ruleId === 'molecule-local/require-catch-binding'),
+      ).toBe(true)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
 })
 
 /**

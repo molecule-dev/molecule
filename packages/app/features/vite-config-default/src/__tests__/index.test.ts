@@ -298,4 +298,54 @@ describe('@molecule/app-vite-config-default', () => {
       expect(cfg.server!.watch).toBeUndefined()
     })
   })
+
+  describe('dev-server auto-open: headless-safe defaults with explicit overrides', () => {
+    const originalEnv = { ...process.env }
+    const BRANDING = { APP_NAME: 'TestApp', APP_DESCRIPTION: 'A test app', BRAND_COLOR: '#ff0000' }
+
+    beforeEach(() => {
+      delete process.env.VITE_OPEN
+      delete process.env.BROWSER
+      delete process.env.CI
+      delete process.env.VITE_HOST
+      delete process.env.DISPLAY
+      delete process.env.WAYLAND_DISPLAY
+    })
+
+    afterEach(() => {
+      process.env = { ...originalEnv }
+    })
+
+    it('disables auto-open in CI, in a sandbox, or on headless Linux without DISPLAY/WAYLAND_DISPLAY', () => {
+      process.env.CI = 'true'
+      expect(createDefaultViteConfig(BRANDING).server?.open).toBe(false)
+
+      delete process.env.CI
+      process.env.VITE_HOST = '0.0.0.0'
+      expect(createDefaultViteConfig(BRANDING).server?.open).toBe(false)
+
+      delete process.env.VITE_HOST
+      if (process.platform === 'linux') {
+        expect(createDefaultViteConfig(BRANDING).server?.open).toBe(false)
+      }
+    })
+
+    it('enables auto-open on a desktop session with DISPLAY unless VITE_OPEN=false or BROWSER=none', () => {
+      process.env.DISPLAY = ':0'
+      expect(createDefaultViteConfig(BRANDING).server?.open).toBe(true)
+
+      process.env.VITE_OPEN = 'false'
+      expect(createDefaultViteConfig(BRANDING).server?.open).toBe(false)
+
+      delete process.env.VITE_OPEN
+      process.env.BROWSER = 'none'
+      expect(createDefaultViteConfig(BRANDING).server?.open).toBe(false)
+    })
+
+    it('allows explicit VITE_OPEN=true to override headless defaults', () => {
+      process.env.CI = 'true'
+      process.env.VITE_OPEN = 'true'
+      expect(createDefaultViteConfig(BRANDING).server?.open).toBe(true)
+    })
+  })
 })

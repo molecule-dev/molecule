@@ -170,3 +170,12 @@ export const provider: TextProvenanceProvider = {
     return { paragraphs, words: total, aiWords: ai, aiShare: total ? ai / total : 0, prompts }
   },
 }
+
+/**
+ * Returns the word-overlap provenance provider (uniform factory alias matching other bonds).
+ *
+ * @returns The word-overlap {@link TextProvenanceProvider}.
+ */
+export function createProvider(): TextProvenanceProvider {
+  return provider
+}

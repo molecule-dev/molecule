@@ -24,9 +24,9 @@ import type {
   TocEntry,
 } from '@molecule/app-markdown'
 import { checkElementAttributes, createHeadingSlugger } from '@molecule/app-markdown'
-import { getClassMap, hasClassMap } from '@molecule/app-ui'
 
 import { buildRemarkRehypeOptions, footnoteSectionLabel } from './footnotes.js'
+import { buildComponents, remarkHardBreaks } from './helpers.js'
 import {
   rehypeElementAttributes,
   rehypeHeadingIdsAndToc,
@@ -37,88 +37,6 @@ import {
 import type { TreeNode } from './tree.js'
 import type { MarkdownPluginList, ReactMarkdownConfig } from './types.js'
 import { createUrlTransform } from './url.js'
-
-// ---------------------------------------------------------------------------
-// Remark plugins (self-contained — no extra dependencies)
-// ---------------------------------------------------------------------------
-
-/**
- * remark plugin that turns soft line breaks (`\n` inside a paragraph) into
- * hard `<br>` breaks. Splits each text node on `\n`, inserting `break` nodes —
- * this is what `options.breaks` enables. Runs after `remark-gfm`, so GFM block
- * structures (tables, lists) are already parsed and are left untouched.
- *
- * @returns A remark transformer.
- */
-function remarkHardBreaks(): (tree: TreeNode) => void {
-  const walk = (node: TreeNode): void => {
-    if (!Array.isArray(node.children)) {
-      return
-    }
-    const next: TreeNode[] = []
-    for (const child of node.children) {
-      if (child.type === 'text' && typeof child.value === 'string' && child.value.includes('\n')) {
-        const parts = child.value.split('\n')
-        parts.forEach((part, index) => {
-          if (index > 0) {
-            next.push({ type: 'break' })
-          }
-          if (part) {
-            next.push({ type: 'text', value: part })
-          }
-        })
-      } else {
-        walk(child)
-        next.push(child)
-      }
-    }
-    node.children = next
-  }
-  return (tree) => walk(tree)
-}
-
-// ---------------------------------------------------------------------------
-// Component overrides
-// ---------------------------------------------------------------------------
-
-/**
- * An anchor override that applies a `target` (and, for `_blank`, a safe
- * `rel`). Destructures react-markdown's `node` extra-prop out so it never
- * leaks into the DOM as a `node="[object Object]"` attribute.
- *
- * @param target - The link target to apply.
- * @returns A react-markdown anchor component.
- */
-function makeLinkComponent(target: '_blank' | '_self'): Components['a'] {
-  const rel = target === '_blank' ? 'noopener noreferrer' : undefined
-  const Anchor: Components['a'] = ({ node: _node, ...props }) => (
-    <a {...props} target={target} rel={rel} />
-  )
-  return Anchor
-}
-
-/**
- * Builds the merged `Components` map: the built-in link-target override (only
- * when a non-default target is requested), then the provider config overrides,
- * then per-call option overrides — later entries win.
- *
- * @param linkTarget - The anchor target.
- * @param configComponents - Provider-level component overrides.
- * @param optionComponents - Per-call component overrides (core options).
- * @returns The merged components map (or `undefined` when empty).
- */
-function buildComponents(
-  linkTarget: '_blank' | '_self',
-  configComponents: Components | undefined,
-  optionComponents: Components | undefined,
-): Components | undefined {
-  const merged: Components = {
-    ...(linkTarget === '_blank' ? { a: makeLinkComponent(linkTarget) } : {}),
-    ...configComponents,
-    ...optionComponents,
-  }
-  return Object.keys(merged).length > 0 ? merged : undefined
-}
 
 // ---------------------------------------------------------------------------
 // Rendering
@@ -305,60 +223,4 @@ export function createProvider(config: ReactMarkdownConfig = {}): MarkdownProvid
 /** Default react-markdown provider instance (GFM + URL sanitization on). */
 export const provider: MarkdownProvider = createProvider()
 
-/** Props for {@link MarkdownContent}, a safe React component that renders Markdown without `dangerouslySetInnerHTML`. */
-export interface MarkdownContentProps {
-  /** Raw Markdown source to render safely as React elements. */
-  markdown: string
-  /**
-   * The container's class list, usually one taken from `getClassMap()`. When left out, the
-   * container takes the ClassMap's `prose`, so the styling decides what long-form text looks like;
-   * with no ClassMap bonded it takes none.
-   */
-  className?: string
-  /** Enable GitHub Flavored Markdown (tables, task lists, strikethrough). Defaults to `true`. */
-  gfm?: boolean
-  /** Convert soft line breaks into `<br>`. Defaults to `false`. */
-  breaks?: boolean
-  /** Target attribute for rendered links (`_blank` adds `rel="noopener noreferrer"`). Defaults to `'_self'`. */
-  linkTarget?: '_blank' | '_self'
-}
-
-/**
- * Renders Markdown directly to safe React elements via `react-markdown` + `remark-gfm`
- * with strict URL sanitization and zero raw HTML execution (`rehype-raw` is never used).
- *
- * Prefer `<MarkdownContent markdown={body} />` in React apps over `render()` + `dangerouslySetInnerHTML`.
- *
- * @param props - Component props.
- * @returns A React element rendering the sanitized Markdown tree.
- */
-export function MarkdownContent({
-  markdown,
-  className,
-  gfm = true,
-  breaks = false,
-  linkTarget = '_self',
-}: MarkdownContentProps): React.JSX.Element {
-  const remarkPlugins: MarkdownPluginList = []
-  if (gfm) {
-    remarkPlugins.push(remarkGfm)
-  }
-  if (breaks) {
-    remarkPlugins.push(remarkHardBreaks)
-  }
-  const components = buildComponents(linkTarget, undefined, undefined)
-  // Long-form text looks the way the styling renders `prose`; a caller's class list replaces it,
-  // and with no ClassMap bonded there is no styling to ask.
-  const resolvedClassName = className ?? (hasClassMap() ? getClassMap().prose : undefined)
-  return (
-    <div className={resolvedClassName}>
-      <Markdown
-        remarkPlugins={remarkPlugins}
-        urlTransform={createUrlTransform(true)}
-        components={components}
-      >
-        {markdown}
-      </Markdown>
-    </div>
-  )
-}
+export { MarkdownContent, type MarkdownContentProps } from './component.js'

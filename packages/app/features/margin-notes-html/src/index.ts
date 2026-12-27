@@ -178,7 +178,8 @@
  * Include `marginNotesScriptTag()` once at the end of `<body>` (no custom JS
  * controller needed):
  * - Synchronizes desktop `[data-mn-switches="side"]` and phone `[data-mn-switches="bar"]`
- *   `role="switch"` buttons (`aria-checked`) and persists kind visibility.
+ *   `role="switch"` buttons (`aria-checked`) and tracks active kind visibility in memory
+ *   for the current page session.
  * - Hovering or keyboard-focusing a `[data-mn-block]` highlights linked notes
  *   independently (`hover` and `focus` never clobber each other); clicking or
  *   tapping pins that block's notes (including `panel: 'tap'` kinds) and shows

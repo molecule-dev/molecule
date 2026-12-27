@@ -1320,7 +1320,13 @@ export function createFrameworkViteConfig(
       port: parseInt(process.env.VITE_PORT || '3000'),
       host: serverHost,
       allowedHosts: serverAllowedHosts,
-      open: process.env.VITE_OPEN !== 'false' && process.env.BROWSER !== 'none',
+      open:
+        process.env.VITE_OPEN === 'true' ||
+        (process.env.VITE_OPEN !== 'false' &&
+          process.env.BROWSER !== 'none' &&
+          !process.env.CI &&
+          !inMoleculeSandbox &&
+          !(process.platform === 'linux' && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY)),
       headers: isolation,
       // Sandbox-only: `fs.strict: false` lets the dev server serve modules
       // through workspace symlinks that resolve outside the project root.

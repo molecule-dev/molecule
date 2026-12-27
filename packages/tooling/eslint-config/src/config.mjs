@@ -656,7 +656,24 @@ export async function moleculeEslintConfig(configUrl, { generatedResourceClients
     },
     {
       // A generated class map is a bond the scaffold writes into the app: class names are its job.
-      ignores: ['dist/', 'node_modules/', '.svelte-kit/', '**/generatedVisualClassMap.ts'],
+      // Ignore generated build, test, coverage, and cache directories so concurrent test runners
+      // (such as Playwright writing and clearing test-results/) cannot race eslint directory walks.
+      ignores: [
+        'dist/',
+        'node_modules/',
+        '.svelte-kit/',
+        'test-results/',
+        '**/test-results/**',
+        'playwright-report/',
+        '**/playwright-report/**',
+        'coverage/',
+        '**/coverage/**',
+        '.cache/',
+        '**/.cache/**',
+        '.dist-staging-*/',
+        '.dist-backup-*/',
+        '**/generatedVisualClassMap.ts',
+      ],
     },
   )
 }

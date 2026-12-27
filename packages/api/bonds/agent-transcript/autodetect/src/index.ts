@@ -27,16 +27,16 @@
  * @example
  * ```typescript
  * import { readTranscript, setProvider } from '@molecule/api-agent-transcript'
- * import {
- *   provider as anyTranscript,
- *   readTranscriptFiles,
- * } from '@molecule/api-agent-transcript-autodetect'
+ * import { createReader, harnessReaders, provider as anyTranscript } from '@molecule/api-agent-transcript-autodetect'
  *
  * setProvider(anyTranscript)
  *
- * const session = readTranscript({ text: '## User\nHi\n\n## Assistant\nHello\n', fileName: 'chat.md' })
- * const loaded = readTranscriptFiles('/path/to/transcripts', ['session.jsonl'])
- * console.log(session.turns.length, loaded.length)
+ * const session = readTranscript({
+ *   text: '# Codex conversation\nModel: gpt-6.2-sol\n\n## User\nHi\n\n## Assistant\nHello\n',
+ *   fileName: 'chat.md',
+ * })
+ * const harnessOnly = createReader(harnessReaders)
+ * console.log(session.format, session.turns.length, harnessOnly.name)
  * ```
  *
  * @example

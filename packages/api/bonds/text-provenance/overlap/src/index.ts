@@ -12,23 +12,23 @@
  *
  * @example
  * ```typescript
- * import { setProvider as setTranscriptReader } from '@molecule/api-agent-transcript'
- * import {
- *   provider as anyTranscript,
- *   readTranscriptFiles,
- * } from '@molecule/api-agent-transcript-autodetect'
+ * import { readTranscript, setProvider as setTranscriptReader } from '@molecule/api-agent-transcript'
+ * import { provider as anyTranscript } from '@molecule/api-agent-transcript-autodetect'
  * import { attributeText, setProvider as setAttribution } from '@molecule/api-text-provenance'
- * import { provider as wordOverlap } from '@molecule/api-text-provenance-overlap'
+ * import { createProvider, provider as wordOverlap } from '@molecule/api-text-provenance-overlap'
  *
  * setTranscriptReader(anyTranscript)
- * setAttribution(wordOverlap)
+ * setAttribution(createProvider() ?? wordOverlap)
  *
- * const loaded = readTranscriptFiles('/path/to/transcripts', ['session.jsonl'])
- * const result = attributeText({
- *   paragraphs: ['First paragraph.', 'Second paragraph drafted by AI.'],
- *   sessions: loaded.map((f) => f.session),
+ * const session = readTranscript({
+ *   text: '# Codex conversation\nModel: gpt-6.2-sol\n\n## User\nDraft the intro.\n\n## Assistant\nSecond paragraph drafted completely by AI.\n',
+ *   fileName: 'session.md',
  * })
- * console.log(result.aiShare, result.paragraphs)
+ * const result = attributeText({
+ *   paragraphs: ['First paragraph written by hand.', 'Second paragraph drafted completely by AI.'],
+ *   sessions: [session],
+ * })
+ * console.log(result.aiShare, result.aiWords, result.words)
  * ```
  *
  * @example
@@ -134,6 +134,13 @@
  *   `minAiShare` and becomes `human`.
  * - A paragraph shorter than three words is `ai` only when the whole phrase
  *   appears in an assistant text and in no user text.
+ * - **Word-count and share semantics:** `paragraph.aiWords` is the number of
+ *   matched assistant-only words inside that paragraph, while top-level
+ *   `result.aiWords` sums `p.words` across all paragraphs classified `origin === 'ai'`
+ *   and `result.aiShare = result.words ? result.aiWords / result.words : 0`.
+ *   An AI paragraph carries `prompt` (nearest preceding user turn) and `model`
+ *   (`turn.model ?? session.model`), either of which may be `undefined` if the
+ *   source transcript omits them.
  * - When several turns wrote the same words (a draft, then a revision), the
  *   turn with the most matching sequences wins, and the later one on a tie.
  *
