@@ -714,30 +714,41 @@ describe('webhooks', () => {
   })
 
   it('rejects a webhook older or newer than webhookMaxAgeMs', async () => {
-    const old = webhookBody([], Date.now() - 600_001)
-    await expect(pusher.handleWebhook(old, signedHeaders(old))).rejects.toMatchObject({
-      statusCode: 401,
-      message: 'Pusher webhook is too old to accept',
-    })
-    const future = webhookBody([], Date.now() + 600_001)
-    await expect(pusher.handleWebhook(future, signedHeaders(future))).rejects.toMatchObject({
-      statusCode: 401,
-    })
+    const fixedNow = 1_700_000_000_000
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(fixedNow)
+    try {
+      const old = webhookBody([], fixedNow - 600_001)
+      await expect(pusher.handleWebhook(old, signedHeaders(old))).rejects.toMatchObject({
+        statusCode: 401,
+        message: 'Pusher webhook is too old to accept',
+      })
+      const future = webhookBody([], fixedNow + 600_001)
+      await expect(pusher.handleWebhook(future, signedHeaders(future))).rejects.toMatchObject({
+        statusCode: 401,
+      })
+      const atEdge = webhookBody([], fixedNow + 600_000)
+      await expect(pusher.handleWebhook(atEdge, signedHeaders(atEdge))).resolves.toEqual({
+        timeMs: fixedNow + 600_000,
+        events: [],
+      })
 
-    const strict = createProvider({ webhookMaxAgeMs: 1000 })
-    const recent = webhookBody([], Date.now() - 5000)
-    await expect(strict.handleWebhook(recent, signedHeaders(recent))).rejects.toMatchObject({
-      statusCode: 401,
-    })
-    await strict.close()
+      const strict = createProvider({ webhookMaxAgeMs: 1000 })
+      const recent = webhookBody([], fixedNow - 5000)
+      await expect(strict.handleWebhook(recent, signedHeaders(recent))).rejects.toMatchObject({
+        statusCode: 401,
+      })
+      await strict.close()
 
-    const unchecked = createProvider({ webhookMaxAgeMs: 0 })
-    const ancient = webhookBody([], 0)
-    await expect(unchecked.handleWebhook(ancient, signedHeaders(ancient))).resolves.toEqual({
-      timeMs: 0,
-      events: [],
-    })
-    await unchecked.close()
+      const unchecked = createProvider({ webhookMaxAgeMs: 0 })
+      const ancient = webhookBody([], 0)
+      await expect(unchecked.handleWebhook(ancient, signedHeaders(ancient))).resolves.toEqual({
+        timeMs: 0,
+        events: [],
+      })
+      await unchecked.close()
+    } finally {
+      nowSpy.mockRestore()
+    }
   })
 
   it('delivers a client event on a room channel to onMessage without its prefix', async () => {
