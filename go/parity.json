@@ -8965,7 +8965,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/content/markdown",
       "sourceSha256": "b36f7827ba6328d572dac08e00e8cf838b8a58d3f2c275ada1f9ea52e6319017",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "dependencies": [
         "@molecule/api-content"
       ],
@@ -26462,7 +26462,7 @@
       "group": "infrastructure",
       "source": "packages/api/infrastructure/resource",
       "sourceSha256": "1ae0c49f24965a2410d1201e6e4989df140d40293c4588f7d287b3ee275ce8a7",
-      "version": "1.7.1",
+      "version": "1.7.2",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-database",
@@ -31351,7 +31351,7 @@
       "group": "resources",
       "source": "packages/api/resources/user",
       "sourceSha256": "926b6a51b1aa042bbf76cb0c749953bb81581e3a8772ec4aff22e1d4ca4a8fc3",
-      "version": "1.15.0",
+      "version": "1.15.1",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",

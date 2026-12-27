@@ -1,5 +1,11 @@
 # @molecule/app-margin-notes-html
 
+## 1.3.1
+
+### Patch Changes
+
+- Clarify package Quick Starts, configuration options, CSS custom properties, and browser behavior documentation.
+
 ## 1.3.0
 
 ### Minor Changes

@@ -19630,7 +19630,7 @@
       "group": "features",
       "source": "packages/app/features/margin-notes-html",
       "sourceSha256": "1a570985b1288d6e9dc3b6d00e5eb1a7c4a5e715b65df8778fe3858306e76d93",
-      "version": "1.3.0",
+      "version": "1.3.1",
       "status": "verified",
       "browserEvidence": [
         {
@@ -29849,7 +29849,7 @@
       "group": "features",
       "source": "packages/app/features/tag-input-react",
       "sourceSha256": "117478ce6cb8feb925749f86dc79f4188c25fa23f3e095ccb9ce6cfe7ad7ca05",
-      "version": "5.2.1",
+      "version": "5.2.2",
       "status": "partial",
       "implementation": [
         "packages/molecule_ui/lib/src/editing.dart"
@@ -31934,7 +31934,7 @@
       "group": "bonds",
       "source": "packages/app/bonds/ui/tailwind",
       "sourceSha256": "ac56ef287255d10ea1c05ab17a42f521a2d9ad54785e000a7c6628a8589f06ad",
-      "version": "1.8.4",
+      "version": "1.8.5",
       "status": "partial",
       "implementation": [
         "packages/molecule_core/lib/src/color_tokens.dart",

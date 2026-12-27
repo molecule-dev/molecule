@@ -62,7 +62,7 @@
     "@molecule/app-solid": "4.0.5",
     "@molecule/app-ui": "1.24.0",
     "@molecule/app-ui-solid": "1.16.2",
-    "@molecule/app-ui-tailwind": "1.8.4",
+    "@molecule/app-ui-tailwind": "1.8.5",
     "@testing-library/dom": "10.4.2",
     "@types/node": "26.6.5",
     "jsdom": "31.0.1",

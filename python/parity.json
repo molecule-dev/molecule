@@ -3972,7 +3972,7 @@
     "@molecule/api-content-markdown": {
       "group": "bonds",
       "source": "packages/api/bonds/content/markdown",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "dependencies": [
         "@molecule/api-content"
       ],
@@ -11209,7 +11209,7 @@
     "@molecule/api-resource": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/resource",
-      "version": "1.7.1",
+      "version": "1.7.2",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-database",
@@ -12616,7 +12616,7 @@
     "@molecule/api-resource-user": {
       "group": "resources",
       "source": "packages/api/resources/user",
-      "version": "1.15.0",
+      "version": "1.15.1",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",

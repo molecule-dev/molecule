@@ -1,5 +1,11 @@
 # @molecule/api-resource-user
 
+## 1.15.1
+
+### Patch Changes
+
+- Clarify package Quick Starts, configuration options, CSS custom properties, and browser behavior documentation.
+
 ## 1.15.0
 
 ### Minor Changes

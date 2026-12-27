@@ -1,5 +1,11 @@
 # @molecule/app-ui-tailwind
 
+## 1.8.5
+
+### Patch Changes
+
+- Clarify package Quick Starts, configuration options, CSS custom properties, and browser behavior documentation.
+
 ## 1.8.4
 
 ### Patch Changes

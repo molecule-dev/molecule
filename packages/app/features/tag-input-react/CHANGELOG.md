@@ -1,5 +1,11 @@
 # @molecule/app-tag-input-react
 
+## 5.2.2
+
+### Patch Changes
+
+- Clarify package Quick Starts, configuration options, CSS custom properties, and browser behavior documentation.
+
 ## 5.2.1
 
 ### Patch Changes
