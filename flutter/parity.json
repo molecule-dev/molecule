@@ -19629,7 +19629,7 @@
     "@molecule/app-margin-notes-html": {
       "group": "features",
       "source": "packages/app/features/margin-notes-html",
-      "sourceSha256": "f08de5a37900a58a7bc4691011089f56ead6d9b8c032a307781cdc811e391edc",
+      "sourceSha256": "1a570985b1288d6e9dc3b6d00e5eb1a7c4a5e715b65df8778fe3858306e76d93",
       "version": "1.3.0",
       "status": "verified",
       "browserEvidence": [
@@ -29848,7 +29848,7 @@
     "@molecule/app-tag-input-react": {
       "group": "features",
       "source": "packages/app/features/tag-input-react",
-      "sourceSha256": "f44b6967810cb70cc9df83490c3a665857d9f0d66d9c3156a1cbf959b845600d",
+      "sourceSha256": "117478ce6cb8feb925749f86dc79f4188c25fa23f3e095ccb9ce6cfe7ad7ca05",
       "version": "5.2.1",
       "status": "partial",
       "implementation": [
@@ -31933,7 +31933,7 @@
     "@molecule/app-ui-tailwind": {
       "group": "bonds",
       "source": "packages/app/bonds/ui/tailwind",
-      "sourceSha256": "35a7cf8b11c9723b607cb95a05b58ef64a195d541abf40c2395d82d2b4a4ba11",
+      "sourceSha256": "ac56ef287255d10ea1c05ab17a42f521a2d9ad54785e000a7c6628a8589f06ad",
       "version": "1.8.4",
       "status": "partial",
       "implementation": [

@@ -147,8 +147,9 @@
  *
  * **Exact responses of the sign-up and sign-in handlers** (the body shapes the routes send;
  * a handler returns `{ statusCode, body }` and the mount applies it):
- * - `create` (`POST /api/users`, flat body): 201 `{ props, accessToken, user }` (`user` equals
- *   `props`, secret columns stripped); 400 `user.error.usernameInvalid` /
+ * - `create` (`POST /api/users`, flat body `{ email, password, username?, name? }` — `username` is
+ *   optional, trimmed and checked for uniqueness when provided): 201 `{ props, accessToken, user }`
+ *   (`user` equals `props`, secret columns stripped); 400 `user.error.usernameInvalid` /
  *   `user.error.bodyNestedUnderUser` / `user.error.passwordRequired` /
  *   `user.error.passwordTooLong` / `user.error.passwordTooShort` / `user.error.emailInvalid` /
  *   `user.error.badRequest`, or `resource.error.unknownError` when props fail the schema;

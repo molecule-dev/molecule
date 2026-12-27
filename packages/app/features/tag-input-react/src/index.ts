@@ -18,25 +18,25 @@
  * ```tsx
  * import { useState } from 'react'
  *
- * import { useTranslation } from '@molecule/app-react'
- * import { TagChip, TagInput, TagList, useTagInput } from '@molecule/app-tag-input-react'
+ * import { TagInput, TagList } from '@molecule/app-tag-input-react'
  *
  * function TagEditor() {
  *   const [tags, setTags] = useState<string[]>(['react'])
  *   return (
  *     <>
  *       <TagInput value={tags} onChange={setTags} maxTags={10} aria-label="Tags" />
- *       <TagChip onRemove={() => setTags(tags.filter((t) => t !== 'react'))}>react</TagChip>
+ *       <TagList value={tags} />
  *     </>
  *   )
  * }
+ * ```
  *
- * // Render the saved record's tags on the destination screen as well as in its editor.
- * function RecordLabels({ record }: { record: { labels: string[] } }) {
- *   return <TagList value={record.labels} />
- * }
+ * @example
+ * ```tsx
+ * // App-owned markup with TagChip and useTagInput:
+ * import { useTranslation } from '@molecule/app-react'
+ * import { TagChip, useTagInput } from '@molecule/app-tag-input-react'
  *
- * // App-owned markup: the input and the tag list are siblings.
  * function ArticleTags({ tags, setTags }: { tags: string[]; setTags: (t: string[]) => void }) {
  *   const { t } = useTranslation()
  *   const { inputProps, remove } = useTagInput({ value: tags, onChange: setTags })
@@ -46,9 +46,10 @@
  *       <ul>
  *         {tags.map((tag, i) => (
  *           <li key={tag}>
+ *             <TagChip onRemove={() => remove(i)}>{tag}</TagChip>
  *             <button type="button" onClick={() => remove(i)}>
  *               {t('tagChip.remove', {}, { defaultValue: 'Remove' })}
- *             </button> {tag}
+ *             </button>
  *           </li>
  *         ))}
  *       </ul>

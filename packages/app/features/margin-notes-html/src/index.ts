@@ -155,6 +155,40 @@
  * - **Order the stylesheet BEFORE your site's CSS.** Its rules are plain
  *   attribute selectors, so whichever sheet comes last wins a tie: put
  *   `marginNotesCss` first and your overrides (tokens or rules) after it.
+ *
+ * ### Styling & CSS variables
+ *
+ * `marginNotesCss` selects exclusively on `data-mn-*` attributes and exposes
+ * these `:root` / `[data-mn-root]` custom properties (breakpoint fixed at 768px):
+ *
+ * | property | default | purpose |
+ * |---|---|---|
+ * | `--mn-measure` | `36rem` | prose column width |
+ * | `--mn-gutter` | `18rem` | desktop notes column width |
+ * | `--mn-gap` | `2.5rem` | space between prose and gutter |
+ * | `--mn-prose-size` / `--mn-prose-size-phone` | `1.25rem` / `1.125rem` | prose font size |
+ * | `--mn-line-height` | `1.6` | prose line height |
+ * | `--mn-note-scale` / `--mn-panel-scale` | `0.75` / `0.8` | note text scale (desktop / phone) |
+ * | `--mn-accent-1`, `--mn-accent-2`, `--mn-accent-3` | `#2563eb`, `#b45309`, `#047857` | kind colors (auto dark-mode overrides) |
+ * | `--mn-sticky-top` | `1rem` | sticky gutter offset and phone reading line (set to your fixed header height) |
+ * | `--mn-surface` | `Canvas` | phone bottom bar background |
+ *
+ * ### Browser Behavior
+ *
+ * Include `marginNotesScriptTag()` once at the end of `<body>` (no custom JS
+ * controller needed):
+ * - Synchronizes desktop `[data-mn-switches="side"]` and phone `[data-mn-switches="bar"]`
+ *   `role="switch"` buttons (`aria-checked`) and persists kind visibility.
+ * - Hovering or keyboard-focusing a `[data-mn-block]` highlights linked notes
+ *   independently (`hover` and `focus` never clobber each other); clicking or
+ *   tapping pins that block's notes (including `panel: 'tap'` kinds) and shows
+ *   `[data-mn-dismiss]` ("Hide notes") and `Escape` dismissal.
+ * - On viewports `< 768px`, moves each active section's single canonical
+ *   `[data-mn-note]` element from its gutter slot into `[data-mn-panel]`
+ *   (tracking scroll relative to `--mn-sticky-top`) and restores exact original
+ *   gutter order on resize to desktop or dismissal. Without JS, default-on
+ *   notes remain visible inline beneath their section.
+ *
  * - **Selectors for tests** — every piece carries a `data-mol-id` (placement
  *   is `side` for the desktop switches, `bar` for the phone bar):
  *

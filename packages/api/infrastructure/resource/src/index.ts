@@ -49,6 +49,22 @@
  *
  * @example
  * ```typescript
+ * import { createRequestHandler, getUserId, requireUser } from '@molecule/api-resource'
+ * import { Router } from 'express'
+ *
+ * const router = Router()
+ * router.get(
+ *   '/me',
+ *   createRequestHandler(async (_req, res) => {
+ *     const userId = requireUser(res)
+ *     if (!userId) return { statusCode: 401, body: { error: 'Unauthorized' } }
+ *     return { statusCode: 200, body: { userId, optionalViewer: getUserId(res) } }
+ *   }),
+ * )
+ * ```
+ *
+ * @example
+ * ```typescript
  * import { z } from 'zod'
  *
  * import {

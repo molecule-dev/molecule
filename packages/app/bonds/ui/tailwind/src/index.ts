@@ -46,9 +46,14 @@
  *
  * To recolor a scaffolded app: edit `app/src/theme.css` (the `--color-*`
  * variables, `:root` = light, `[data-mol-mode='dark']` = dark) when it exists —
- * it overrides everything here. Only when there is no `theme.css` do the
- * `--mol-color-*` from the theme bond drive the palette. NEVER hardcode a literal
- * Tailwind color class in a component — it breaks theming and the safelist.
+ * it overrides everything here. Core palette variables: `--color-background`,
+ * `--color-background-secondary`, `--color-surface`, `--color-surface-secondary`,
+ * `--color-input-background`, `--color-foreground`, `--color-foreground-secondary`,
+ * `--color-primary`, `--color-primary-hover`, `--color-secondary`, `--color-border`,
+ * `--color-success`, `--color-error`, `--font-sans`, `--font-mono`. Only when
+ * there is no `theme.css` do the `--mol-color-*` from the theme bond drive the
+ * palette. NEVER hardcode a literal Tailwind color class in a component — it
+ * breaks theming and the safelist.
  *
  * Two stylesheets ship. `theme.css` is the molecule theme: the tokens, the dark variant, the base
  * styles and the animations, and the classes of the component helpers. `base.css` imports it and

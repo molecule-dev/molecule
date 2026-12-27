@@ -40,8 +40,10 @@
  *   throws a `ContentValidationError` naming the file. The build that reads
  *   the content should let it fail.
  * - **Slug.** From the front matter's `slug` when present, else the file
- *   name without its extension, lowercased (`slugFrom: 'filename'` ignores
- *   the front matter). It is the URL, so it is validated.
+ *   name without its extension, lowercased. To ignore front-matter `slug` and
+ *   always derive slugs from filenames, configure the provider via
+ *   `createProvider({ slugFrom: 'filename' })` (`slugFrom` is a provider config
+ *   option, not a `readContentDirectory` option). It is the URL, so it is validated.
  * - **Date.** `date` may be a YAML date or a string; it is normalized to an
  *   ISO-8601 string on the record (`record.date`), and the raw value stays in
  *   `frontMatter.date`. Records without a date sort last.
