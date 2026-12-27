@@ -9340,6 +9340,9 @@
         "deno": "needs-validation"
       },
       "evidence": {
+        "globals": [
+          "Buffer"
+        ],
         "moleculeImports": [
           "@molecule/api-database",
           "@molecule/api-i18n",
