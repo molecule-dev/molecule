@@ -10,6 +10,11 @@ import { join } from 'node:path'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
+import { readTranscript, setProvider as setReader } from '@molecule/api-agent-transcript'
+import { provider as autodetect } from '@molecule/api-agent-transcript-autodetect'
+import { attributeText, setProvider as setAttribution } from '@molecule/api-text-provenance'
+
+import { createProvider } from '../provider.js'
 import { postProvenance, writeProvenance } from './readme-example.js'
 
 /** All `@example` code fences of a file's module JSDoc, `*` gutters removed. */
@@ -45,6 +50,57 @@ describe('the README example', () => {
     const examples = moduleExamples(join(PACKAGES, dir, 'src/index.ts'))
     expect(examples).toContain(EXAMPLE)
     expect(examples[0].length).toBeLessThan(750)
+  })
+})
+
+describe('the Quick Start worked example in src/index.ts', () => {
+  it('matches exact verified numbers, keeps user-echoed text human, and attributes AI prompt and model', () => {
+    const indexPath = join(__dirname, '..', 'index.ts')
+    const indexSource = readFileSync(indexPath, 'utf8')
+    const [quickStart] = moduleExamples(indexPath)
+    expect(quickStart.length).toBeLessThan(750)
+    expect(quickStart).toContain(
+      "text: '## User\\nUse: Why logs first.\\n\\n## Assistant (gpt-5.4)\\nWhy logs first.\\n\\nLogs show what really ran.\\n'",
+    )
+    expect(quickStart).toContain(
+      "paragraphs: ['My lead.', 'Why logs first.', 'Logs show what really ran.']",
+    )
+    expect(quickStart).toContain('// 0.5 5 10')
+
+    const remarksStart = indexSource.indexOf('@remarks')
+    const remarksEnd = indexSource.indexOf('@module')
+    expect(remarksStart).toBeGreaterThan(0)
+    expect(indexSource.slice(remarksStart, remarksEnd)).not.toContain('—')
+    expect(quickStart).not.toContain('—')
+
+    setReader(autodetect)
+    setAttribution(createProvider())
+
+    const session = readTranscript({
+      text: '## User\nUse: Why logs first.\n\n## Assistant (gpt-5.4)\nWhy logs first.\n\nLogs show what really ran.\n',
+    })
+    const res = attributeText({
+      paragraphs: ['My lead.', 'Why logs first.', 'Logs show what really ran.'],
+      sessions: [session],
+    })
+
+    expect(res.words).toBe(10)
+    expect(res.aiWords).toBe(5)
+    expect(res.aiShare).toBe(0.5)
+    expect(res.prompts).toEqual(['Use: Why logs first.'])
+    expect(res.paragraphs).toEqual([
+      { index: 0, origin: 'human', words: 2, aiWords: 0 },
+      { index: 1, origin: 'human', words: 3, aiWords: 0 },
+      {
+        index: 2,
+        origin: 'ai',
+        words: 5,
+        aiWords: 5,
+        prompt: 'Use: Why logs first.',
+        model: 'gpt-5.4',
+        source: { session: 0, turn: 1 },
+      },
+    ])
   })
 })
 

@@ -25,27 +25,32 @@ import type {
 import { t } from '@molecule/api-i18n'
 
 /**
- * Collects a non-streaming chat completion into a single string + usage.
+ * Collects a non-streaming chat completion into a single string, usage, and
+ * provider-reported model id.
  *
- * Shared shape for AI-composed providers (summarization, translation, …):
+ * Shared shape for AI-composed providers (summarization, translation, ...):
  * iterate the provider's event stream, concatenate `text` events, capture the
- * final `done` event's usage, and surface an `error` event as a thrown error.
+ * final `done` event's usage and `provider.model`, and surface an `error` event
+ * as a thrown error.
  *
  * @param ai - The resolved AI provider to drive.
  * @param params - Chat parameters (the caller forces non-streaming).
- * @returns The concatenated text and the final token usage (when reported).
+ * @returns The concatenated text, final token usage, and reported model id (when available).
  */
 async function complete(
   ai: AIProvider,
   params: ChatParams,
-): Promise<{ text: string; usage?: TokenUsage }> {
+): Promise<{ text: string; usage?: TokenUsage; model?: string }> {
   let text = ''
   let usage: TokenUsage | undefined
+  let model: string | undefined
   for await (const event of ai.chat(params)) {
     if (event.type === 'text') {
       text += event.content
     } else if (event.type === 'done') {
       usage = event.usage
+      const reportedModel = event.provider?.model?.trim()
+      if (reportedModel) model = reportedModel
     } else if (event.type === 'error') {
       throw new Error(
         t(
@@ -56,7 +61,7 @@ async function complete(
       )
     }
   }
-  return { text, usage }
+  return { text, usage, model }
 }
 
 /**
@@ -137,7 +142,8 @@ export function createProvider(config: LlmSummarizationConfig = {}): AISummariza
         )
       }
 
-      const resolved = { ...input, model: input.model ?? config.model }
+      const requestedModel = input.model?.trim() || config.model?.trim() || undefined
+      const resolved = { ...input, model: requestedModel }
       const sentences = resolved.sentences ?? (resolved.format === 'tldr' ? 1 : undefined)
       if (!resolved.maxWords && !sentences) {
         const params: ChatParams = {
@@ -147,8 +153,14 @@ export function createProvider(config: LlmSummarizationConfig = {}): AISummariza
           stream: false,
           signal: resolved.signal,
         }
-        const { text, usage } = await complete(ai, params)
-        return { summary: text.trim(), usage }
+        const { text, usage, model } = await complete(ai, params)
+        const effectiveModel = model ?? resolved.model
+        return {
+          summary: text.trim(),
+          attempts: 1,
+          ...(effectiveModel ? { model: effectiveModel } : {}),
+          usage,
+        }
       }
       return summarizeCapped(ai, resolved, sentences ?? 1)
     },
@@ -207,6 +219,41 @@ export function cleanSummary(raw: string): string {
   return s.trim()
 }
 
+/** Common abbreviations that introduce a continuation rather than ending a sentence. */
+const NON_TERMINAL_ABBREVIATION =
+  /(?:^|[\s(])(?:(?:[Ee]\.[Gg]|[Ii]\.[Ee]|[Vv][Ss])|(?:Dr|Mr|Mrs|Ms|Prof))\.$/
+
+const sentenceSegmenter =
+  typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter('en', { granularity: 'sentence' })
+    : null
+
+/**
+ * Splits text into candidate sentence segments using `Intl.Segmenter` when
+ * available (falling back to a punctuation regex otherwise), and rejoins
+ * non-terminal abbreviations such as `e.g.` or `Dr.` with the following segment.
+ *
+ * @param s - Cleaned summary text.
+ * @returns Trimmed sentence segments in order.
+ */
+function segmentSentences(s: string): string[] {
+  const rawParts = sentenceSegmenter
+    ? Array.from(sentenceSegmenter.segment(s), (entry) => entry.segment)
+    : s.split(/(?<=[.!?]["')\]”’]*)\s+(?=["'(“‘]?[A-Z0-9])/)
+  const merged: string[] = []
+  for (const part of rawParts) {
+    const trimmed = part.trim()
+    if (!trimmed) continue
+    const prev = merged[merged.length - 1]
+    if (prev && NON_TERMINAL_ABBREVIATION.test(prev)) {
+      merged[merged.length - 1] = `${prev} ${trimmed}`
+    } else {
+      merged.push(trimmed)
+    }
+  }
+  return merged
+}
+
 /**
  * The first `n` complete sentences of a text. A trailing fragment with no
  * terminal punctuation is dropped, never kept or given a full stop.
@@ -216,7 +263,8 @@ export function cleanSummary(raw: string): string {
  * @returns Those sentences, or `''` when the text holds no complete sentence.
  */
 export function firstSentences(s: string, n: number): string {
-  const parts = s.split(/(?<=[.!?]["')\]”’]*)\s+(?=["'(“‘]?[A-Z0-9])/)
+  if (!s.trim() || n <= 0) return ''
+  const parts = segmentSentences(s)
   // Only the leading run of complete sentences counts: a fragment ends it.
   const out: string[] = []
   for (const p of parts) {
@@ -273,8 +321,9 @@ async function summarizeCapped(
     .filter(Boolean)
     .join('\n')
   const messages: ChatParams['messages'] = [{ role: 'user', content: input.text }]
-  const candidates: string[] = []
+  const candidates: Array<{ text: string; model?: string }> = []
   let usage: TokenUsage | undefined
+  let lastModel: string | undefined = input.model?.trim() || undefined
   for (let i = 0; i < attempts; i++) {
     // No temperature (several current models reject it) and a generous output
     // budget: a model that reasons before answering can spend a small budget
@@ -288,10 +337,20 @@ async function summarizeCapped(
       signal: input.signal,
     })
     usage = addUsage(usage, r.usage)
+    const attemptModel = r.model ?? (input.model?.trim() || undefined)
+    if (attemptModel) lastModel = attemptModel
     const cleaned = cleanSummary(r.text)
     const kept = firstSentences(cleaned, sentences)
-    if (kept) candidates.push(kept)
-    if (meetsCap(kept, cap)) return { summary: kept, withinCap: true, attempts: i + 1, usage }
+    if (kept) candidates.push({ text: kept, model: attemptModel })
+    if (meetsCap(kept, cap)) {
+      return {
+        summary: kept,
+        withinCap: true,
+        attempts: i + 1,
+        ...(attemptModel ? { model: attemptModel } : {}),
+        usage,
+      }
+    }
     messages.push({ role: 'assistant', content: cleaned || '(no answer)' })
     messages.push({
       role: 'user',
@@ -302,11 +361,29 @@ async function summarizeCapped(
   }
   // Every attempt ran long: the first single sentence that fits, else the shortest answer.
   for (const c of candidates) {
-    const one = firstSentences(c, 1)
-    if (meetsCap(one, cap)) return { summary: one, withinCap: true, attempts, usage }
+    const one = firstSentences(c.text, 1)
+    if (meetsCap(one, cap)) {
+      const model = c.model ?? lastModel
+      return {
+        summary: one,
+        withinCap: true,
+        attempts,
+        ...(model ? { model } : {}),
+        usage,
+      }
+    }
   }
-  const shortest = [...candidates].sort((a, b) => countWords(a) - countWords(b))[0]
+  const shortest = [...candidates].sort((a, b) => countWords(a.text) - countWords(b.text))[0]
   if (!shortest) {
+    if (input.onCapFailure === 'empty') {
+      return {
+        summary: '',
+        withinCap: false,
+        attempts,
+        ...(lastModel ? { model: lastModel } : {}),
+        usage,
+      }
+    }
     throw new Error(
       t(
         'ai-summarization.error.noText',
@@ -315,7 +392,14 @@ async function summarizeCapped(
       ),
     )
   }
-  return { summary: shortest, withinCap: false, attempts, usage }
+  const shortestModel = shortest.model ?? lastModel
+  return {
+    summary: shortest.text,
+    withinCap: false,
+    attempts,
+    ...(shortestModel ? { model: shortestModel } : {}),
+    usage,
+  }
 }
 
 /**

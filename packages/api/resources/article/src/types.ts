@@ -173,6 +173,17 @@ export interface ListArticlesOptions {
 }
 
 /**
+ * Public HTTP query parameter DTO for `GET /articles`.
+ *
+ * Exposes the non-nullable client filter and pagination fields (`tag`,
+ * `authorId`, `favoritedBy`, `status`, `q`, `limit`, `offset`) without
+ * `viewerId`. Use {@link ListArticlesOptions} for server-side calls to
+ * {@link listArticles}, which also accepts the authenticated session's
+ * `viewerId`.
+ */
+export type ArticleListQuery = Omit<ListArticlesOptions, 'viewerId'>
+
+/**
  * A page of articles.
  */
 export interface PaginatedArticles {

@@ -143,6 +143,7 @@ export const createProvider = (config: XmlSitemapConfig = {}): SitemapProvider =
         xmlElement('description', feed.description),
         xmlElement('link', feed.link),
         feed.language ? xmlElement('language', feed.language) : '',
+        feed.lastBuildDate ? xmlElement('lastBuildDate', toRFC822(feed.lastBuildDate)) : '',
       ]
 
       const channelContent = joinLines(channelLines, indent, config.pretty ? 2 : 0)

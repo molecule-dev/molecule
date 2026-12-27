@@ -30,6 +30,14 @@ export interface SummarizeInput {
   sentences?: number
   /** Model calls allowed to reach the caps (default 3). */
   attempts?: number
+  /**
+   * Behavior when capped summarization (`maxWords` or `sentences`) exhausts all
+   * attempts with zero complete sentences.
+   * - `'throw'` (default): throws an error.
+   * - `'empty'`: returns `{ summary: '', withinCap: false, attempts, model, usage }`
+   *   instead of throwing.
+   */
+  onCapFailure?: 'throw' | 'empty'
   /** Output shape. Defaults to `'paragraph'`. */
   format?: 'paragraph' | 'bullets' | 'tldr'
   /** Optional angle or extra instructions to steer the summary. */
@@ -58,6 +66,11 @@ export interface SummarizeResult {
   withinCap?: boolean
   /** Model calls made. */
   attempts?: number
+  /**
+   * Actual model id reported by the AI provider's `done` event, or the
+   * requested model when the provider omits `provider.model`.
+   */
+  model?: string
 }
 
 /**

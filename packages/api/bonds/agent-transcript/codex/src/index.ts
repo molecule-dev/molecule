@@ -17,6 +17,48 @@
  * const session = readTranscript({ text: readFileSync('codex-session.md', 'utf8'), fileName: 'codex-session.md' })
  * ```
  *
+ * @example
+ * ```typescript
+ * import { readTranscript, setProvider } from '@molecule/api-agent-transcript'
+ * import { provider } from '@molecule/api-agent-transcript-codex'
+ *
+ * setProvider(provider)
+ *
+ * const text = [
+ *   '# Codex conversation',
+ *   'Model: gpt-6.2-sol',
+ *   '',
+ *   '## User',
+ *   'Create notes.md and refine its heading.',
+ *   '',
+ *   '## Assistant',
+ *   'Created notes.md.',
+ *   '',
+ *   '## Activity',
+ *   '    file changes: Completed · 1 changes',
+ *   '    Add: notes.md',
+ *   '    # Notes',
+ *   '',
+ *   '---',
+ *   '',
+ *   '## Assistant (gpt-6.3-astra)',
+ *   'Updated the heading.',
+ *   '',
+ *   '## Activity',
+ *   '    *** Begin Patch',
+ *   '    *** Update File: notes.md',
+ *   '    @@',
+ *   '    -# Notes',
+ *   '    +# Field notes',
+ *   '    *** End Patch',
+ * ].join('\n')
+ *
+ * const session = readTranscript({ text, fileName: 'codex-session.md' })
+ * // session.model === 'gpt-6.2-sol'
+ * // session.turns[1].model === 'gpt-6.2-sol', files: [{ path: 'notes.md', kind: 'create', text: '# Notes', complete: true }]
+ * // session.turns[2].model === 'gpt-6.3-astra', files: [{ path: 'notes.md', kind: 'edit', text: '# Field notes', complete: true }]
+ * ```
+ *
  * @remarks
  * - **Model and timestamp metadata:** standard `/export` Markdown omits model
  *   and times, while rollout `.jsonl` carries `turn_context.model` and per-line
@@ -26,13 +68,17 @@
  *   `session.startedAt`, and `turn.model` (turn heading overrides preamble).
  * - Only the section headers `## User`, `## Assistant` (with optional model
  *   tag) and `## Activity` outside fenced code blocks split the export; the
- *   assistant's own `##` headings stay part of its reply.
+ *   assistant's own `##` headings stay part of its reply, and trailing `---`
+ *   horizontal rules between turns are stripped while mid-turn rules stay.
  * - Dropped from user turns: the context Codex injects as whole-tag blocks
  *   (`<environment_context>`, `<user_instructions>` …) and developer messages.
  * - Files: an `Add` (export) / `*** Add File` (patch) is the whole file; an
- *   `Update` contributes the lines it added. Patches are found wherever the
- *   call carries them — a raw `apply_patch` input, JSON arguments, or the
- *   string passed to `tools.apply_patch(...)` in code mode.
+ *   `Update` contributes the lines it added. `## Activity` sections read both
+ *   rendered `Add:` / `Update:` / `Delete:` output and raw `*** Begin Patch`
+ *   blocks (indented or unindented), while `## User` messages are never
+ *   scanned for patches. In rollout logs, patches are found wherever the call
+ *   carries them: a raw `apply_patch` input, JSON arguments, or the string
+ *   passed to `tools.apply_patch(...)` in code mode.
  * - Verified against Codex CLI 0.156.1's own files.
  *
  * @module

@@ -91,6 +91,7 @@ describe('sitemap provider', () => {
         title: 'Test',
         description: 'Test feed',
         link: 'https://example.com',
+        lastBuildDate: '2026-03-28T12:00:00Z',
         items: [],
       }
       const result = await rss(feed)

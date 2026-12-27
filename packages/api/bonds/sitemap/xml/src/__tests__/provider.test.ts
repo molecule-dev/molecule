@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { SitemapProvider } from '@molecule/api-sitemap'
 
@@ -257,6 +257,147 @@ describe('xml sitemap provider', () => {
         ],
       })
       expect(xml).toContain('<author>author@example.com</author>')
+    })
+
+    it('should omit lastBuildDate when not provided and emit it formatted as RFC 822 when provided', async () => {
+      const p = createProvider()
+      const withoutDate = await p.rss({
+        title: 'Test',
+        description: 'Test',
+        link: 'https://example.com',
+        items: [],
+      })
+      expect(withoutDate).not.toContain('<lastBuildDate>')
+
+      const withIsoDate = await p.rss({
+        title: 'Test',
+        description: 'Test',
+        link: 'https://example.com',
+        lastBuildDate: '2026-03-28T12:00:00Z',
+        items: [],
+      })
+      expect(withIsoDate).toContain('<lastBuildDate>Sat, 28 Mar 2026 12:00:00 GMT</lastBuildDate>')
+
+      const withDateObject = await p.rss({
+        title: 'Test',
+        description: 'Test',
+        link: 'https://example.com',
+        lastBuildDate: new Date('2026-03-28T12:00:00Z'),
+        items: [],
+      })
+      expect(withDateObject).toBe(withIsoDate)
+    })
+  })
+
+  describe('determinism', () => {
+    it('produces byte-identical sitemap, index, RSS, and Atom output across repeated calls and changing wall-clock time', async () => {
+      vi.useFakeTimers()
+      try {
+        vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
+        const p1 = createProvider({ pretty: true })
+        p1.addUrl({ loc: 'https://example.com/' })
+        p1.addUrl({ loc: 'https://example.com/about', lastmod: '2026-01-01T00:00:00Z' })
+        const sitemap1 = await p1.generate()
+        const index1 = await p1.generateIndex(['https://example.com/sitemap-1.xml'])
+        const rssNoDates1 = await p1.rss({
+          title: 'Blog',
+          description: 'Posts',
+          link: 'https://example.com',
+          items: [{ title: 'One', description: 'Body', link: 'https://example.com/one' }],
+        })
+        const rssWithDates1 = await p1.rss({
+          title: 'Blog',
+          description: 'Posts',
+          link: 'https://example.com',
+          lastBuildDate: '2026-03-28T12:00:00Z',
+          items: [
+            {
+              title: 'One',
+              description: 'Body',
+              link: 'https://example.com/one',
+              pubDate: '2026-03-28T12:00:00Z',
+            },
+          ],
+        })
+        const atomNoDates1 = await p1.atom({
+          title: 'Blog',
+          link: 'https://example.com',
+          id: 'https://example.com/atom.xml',
+          entries: [{ title: 'One', link: 'https://example.com/one' }],
+        })
+        const atomWithDates1 = await p1.atom({
+          title: 'Blog',
+          link: 'https://example.com',
+          id: 'https://example.com/atom.xml',
+          updated: '2026-03-28T12:00:00Z',
+          entries: [
+            {
+              title: 'One',
+              link: 'https://example.com/one',
+              updated: '2026-03-28T12:00:00Z',
+            },
+          ],
+        })
+
+        // Advance system clock by more than a year; deterministic XML must not change.
+        vi.setSystemTime(new Date('2027-06-15T18:30:45Z'))
+        const p2 = createProvider({ pretty: true })
+        p2.addUrl({ loc: 'https://example.com/' })
+        p2.addUrl({ loc: 'https://example.com/about', lastmod: '2026-01-01T00:00:00Z' })
+        const sitemap2 = await p2.generate()
+        const index2 = await p2.generateIndex(['https://example.com/sitemap-1.xml'])
+        const rssNoDates2 = await p2.rss({
+          title: 'Blog',
+          description: 'Posts',
+          link: 'https://example.com',
+          items: [{ title: 'One', description: 'Body', link: 'https://example.com/one' }],
+        })
+        const rssWithDates2 = await p2.rss({
+          title: 'Blog',
+          description: 'Posts',
+          link: 'https://example.com',
+          lastBuildDate: '2026-03-28T12:00:00Z',
+          items: [
+            {
+              title: 'One',
+              description: 'Body',
+              link: 'https://example.com/one',
+              pubDate: '2026-03-28T12:00:00Z',
+            },
+          ],
+        })
+        const atomNoDates2 = await p2.atom({
+          title: 'Blog',
+          link: 'https://example.com',
+          id: 'https://example.com/atom.xml',
+          entries: [{ title: 'One', link: 'https://example.com/one' }],
+        })
+        const atomWithDates2 = await p2.atom({
+          title: 'Blog',
+          link: 'https://example.com',
+          id: 'https://example.com/atom.xml',
+          updated: '2026-03-28T12:00:00Z',
+          entries: [
+            {
+              title: 'One',
+              link: 'https://example.com/one',
+              updated: '2026-03-28T12:00:00Z',
+            },
+          ],
+        })
+
+        expect(sitemap2).toBe(sitemap1)
+        expect(index2).toBe(index1)
+        expect(rssNoDates2).toBe(rssNoDates1)
+        expect(rssNoDates1).not.toContain('<lastBuildDate>')
+        expect(rssNoDates1).not.toContain('<pubDate>')
+        expect(rssWithDates2).toBe(rssWithDates1)
+        expect(atomNoDates2).toBe(atomNoDates1)
+        expect(atomNoDates1).not.toContain('<updated>')
+        expect(atomWithDates2).toBe(atomWithDates1)
+      } finally {
+        vi.useRealTimers()
+      }
     })
   })
 

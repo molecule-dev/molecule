@@ -149,6 +149,15 @@
  *   column (0-based). An app that reads the join table itself must order by
  *   `position` — a submission-order assertion (`tagList[0]`, `tagList[1]`) reads
  *   the wrong tag otherwise. `Article.tagList` is already in that order.
+ * - **Built-in tags**: `articles` already includes built-in tags (`tagList`,
+ *   `allTags()`, `GET /articles/tags`), so blog and publishing apps do not need
+ *   `@molecule/api-resource-tag` unless they need standalone cross-resource
+ *   tagging.
+ * - **Validation limits and query DTO**: import `ARTICLE_LIMITS` to reuse the
+ *   exact field length, tag count, and metadata byte limits enforced by
+ *   `createArticleSchema` and `updateArticleSchema`. Use `ArticleListQuery` for
+ *   the public `GET /articles` query parameters and `ListArticlesOptions` for
+ *   server-side `listArticles()` calls that include `viewerId`.
  * - **Tags: `allTags()` is every tag in use; `popularTags(limit)` is the top 20
  *   by default.** A `GET /tags` endpoint (RealWorld's `GET /api/tags`, which
  *   returns the whole list) built on `popularTags()` with no argument drops

@@ -143,6 +143,55 @@ describe('attribute', () => {
       'human',
     )
   })
+
+  it('distinguishes paragraph.aiWords from top-level result.aiWords on partial and lightly edited paragraphs', () => {
+    const belowThreshold = `${DRAFT.slice(0, 69)} ${HUMAN} ${HUMAN}`
+    const editedAi = DRAFT.replace('ended the search', 'finished the hunt')
+    const r = provider.attribute({ paragraphs: [belowThreshold, editedAi], sessions: [session] })
+
+    const partial = r.paragraphs[0]
+    expect(partial.origin).toBe('human')
+    expect(partial.aiWords).toBeGreaterThan(0)
+    expect(partial.aiWords).toBeLessThan(partial.words / 2)
+    expect(partial.prompt).toBeUndefined()
+    expect(partial.model).toBeUndefined()
+    expect(partial.source).toBeUndefined()
+
+    const aiPara = r.paragraphs[1]
+    expect(aiPara.origin).toBe('ai')
+    expect(aiPara.aiWords).toBeGreaterThan(aiPara.words / 2)
+    expect(aiPara.aiWords).toBeLessThan(aiPara.words)
+    expect(aiPara.prompt).toBe('Write the section about the 500 errors, one incident only.')
+    expect(aiPara.model).toBe('model-b')
+
+    expect(r.words).toBe(partial.words + aiPara.words)
+    expect(r.aiWords).toBe(aiPara.words)
+    expect(r.aiShare).toBeCloseTo(aiPara.words / r.words)
+  })
+
+  it('breaks ties across turns in favor of the later revision', () => {
+    const repeated = 'Logs reveal the exact execution path before anything else.'
+    const revisedSession: AgentSession = {
+      format: 'test',
+      harness: 'Test',
+      turns: [
+        { role: 'user', text: 'First draft prompt.', files: [] },
+        { role: 'assistant', text: repeated, model: 'model-draft', files: [] },
+        { role: 'user', text: 'Revision prompt.', files: [] },
+        { role: 'assistant', text: repeated, model: 'model-revision', files: [] },
+      ],
+    }
+    const r = provider.attribute({ paragraphs: [repeated], sessions: [revisedSession] })
+    expect(r.paragraphs[0]).toEqual({
+      index: 0,
+      origin: 'ai',
+      words: words(repeated).length,
+      aiWords: words(repeated).length,
+      prompt: 'Revision prompt.',
+      model: 'model-revision',
+      source: { session: 0, turn: 3 },
+    })
+  })
 })
 
 describe('against a real Claude Code session', () => {

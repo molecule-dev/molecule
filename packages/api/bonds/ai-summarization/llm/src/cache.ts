@@ -22,7 +22,7 @@ import { requireProvider } from '@molecule/api-ai-summarization'
 export interface CachedSummary {
   summary: string
   withinCap?: boolean
-  /** The model id that produced this summary, when supplied in the request. */
+  /** The model id that produced this summary, from the provider response or request. */
   model?: string
   /**
    * Model-agnostic content key (`summaryContentKey(input)`) so offline/keyless
@@ -150,17 +150,18 @@ export function createFileSummaryCache(file: string): SummaryCache {
  * return `{ summary: '', withinCap: false, cached: false, key }` instead of
  * calling a provider.
  *
- * Pass `strictCap: true` when an over-cap result must never be published:
- * if `withinCap === false` after retries, `summary` is cleared to `''` so
- * callers treat it as unavailable rather than publishing an over-cap or
- * truncated sentence.
+ * Pass `strictCap: true` when an over-cap or unusable result must never be
+ * published or crash a build: `onCapFailure` defaults to `'empty'` (unless
+ * overridden on `input`), and if `withinCap === false` after retries, `summary`
+ * is cleared to `''` so callers treat it as unavailable rather than publishing
+ * an over-cap or truncated sentence.
  *
  * @param input - The summarize request.
  * @param options - The cache, optional provider override, offline flag, and strictCap flag.
  * @param options.cache - The cache to read and fill.
  * @param options.summarizer - A provider to use instead of the bonded one.
  * @param options.offline - Return cache hits only; never call a provider on miss.
- * @param options.strictCap - Clear `summary` to `''` when `withinCap === false`.
+ * @param options.strictCap - Clear `summary` to `''` when `withinCap === false` and default `onCapFailure` to `'empty'`.
  * @returns The result, with `cached: true` on a hit, `model` when known, and `key` for publishing.
  */
 export async function summarizeCached(
@@ -234,12 +235,18 @@ export async function summarizeCached(
     }
     return { summary: '', withinCap: false, cached: false, key }
   }
-  const result = await (options.summarizer ?? requireProvider()).summarize(normalizedInput)
+  const onCapFailure = normalizedInput.onCapFailure ?? (options.strictCap ? 'empty' : undefined)
+  const summarizeInput =
+    onCapFailure && onCapFailure !== normalizedInput.onCapFailure
+      ? { ...normalizedInput, onCapFailure }
+      : normalizedInput
+  const result = await (options.summarizer ?? requireProvider()).summarize(summarizeInput)
+  const effectiveModel = normalizeModel(result.model) ?? model
   if (result.withinCap !== false && result.summary) {
     options.cache.set(key, {
       summary: result.summary,
       withinCap: result.withinCap,
-      ...(model ? { model } : {}),
+      ...(effectiveModel ? { model: effectiveModel } : {}),
       contentKey,
     })
   } else if (options.strictCap) {
@@ -247,10 +254,10 @@ export async function summarizeCached(
       ...result,
       summary: '',
       withinCap: false,
-      ...(model ? { model } : {}),
+      ...(effectiveModel ? { model: effectiveModel } : {}),
       cached: false,
       key,
     }
   }
-  return { ...result, ...(model ? { model } : {}), cached: false, key }
+  return { ...result, ...(effectiveModel ? { model: effectiveModel } : {}), cached: false, key }
 }

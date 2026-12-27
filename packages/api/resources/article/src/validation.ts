@@ -6,8 +6,22 @@
 
 import { z } from 'zod'
 
-/** Tag names: trimmed, non-empty, at most 50 characters, at most 20 of them. */
-const tagList = z.array(z.string().trim().min(1).max(50)).max(20)
+/**
+ * Validation limits enforced by the article input schemas.
+ */
+export const ARTICLE_LIMITS = {
+  titleMax: 300,
+  descriptionMax: 1_000,
+  bodyMax: 200_000,
+  tagMaxLength: 50,
+  tagMaxCount: 20,
+  metadataMaxBytes: 16_384,
+} as const
+
+/** Tag names: trimmed, non-empty, bounded by {@link ARTICLE_LIMITS}. */
+const tagList = z
+  .array(z.string().trim().min(1).max(ARTICLE_LIMITS.tagMaxLength))
+  .max(ARTICLE_LIMITS.tagMaxCount)
 
 /** Publication state for creating or updating an article. */
 export const articleStatusSchema = z.enum(['draft', 'published'])
@@ -18,7 +32,7 @@ export const articleStatusFilterSchema = z.enum(['draft', 'published', 'all'])
 /** Optional custom JSON metadata object (e.g. `{ coverImageUrl }`), bounded to 16 KB serialized. */
 export const articleMetadataSchema = z
   .record(z.string(), z.unknown())
-  .refine((value) => JSON.stringify(value).length <= 16_384, {
+  .refine((value) => JSON.stringify(value).length <= ARTICLE_LIMITS.metadataMaxBytes, {
     message: 'metadata must be at most 16 KB serialized',
   })
 
@@ -26,9 +40,9 @@ export const articleMetadataSchema = z
  * Schema for creating an article.
  */
 export const createArticleSchema = z.object({
-  title: z.string().trim().min(1).max(300),
-  description: z.string().max(1_000).optional(),
-  body: z.string().trim().min(1).max(200_000),
+  title: z.string().trim().min(1).max(ARTICLE_LIMITS.titleMax),
+  description: z.string().max(ARTICLE_LIMITS.descriptionMax).optional(),
+  body: z.string().trim().min(1).max(ARTICLE_LIMITS.bodyMax),
   tagList: tagList.optional(),
   status: articleStatusSchema.optional(),
   metadata: articleMetadataSchema.optional(),
@@ -38,9 +52,9 @@ export const createArticleSchema = z.object({
  * Schema for updating an article (every field optional).
  */
 export const updateArticleSchema = z.object({
-  title: z.string().trim().min(1).max(300).optional(),
-  description: z.string().max(1_000).optional(),
-  body: z.string().trim().min(1).max(200_000).optional(),
+  title: z.string().trim().min(1).max(ARTICLE_LIMITS.titleMax).optional(),
+  description: z.string().max(ARTICLE_LIMITS.descriptionMax).optional(),
+  body: z.string().trim().min(1).max(ARTICLE_LIMITS.bodyMax).optional(),
   tagList: tagList.optional(),
   status: articleStatusSchema.optional(),
   preserveSlug: z.union([z.boolean(), z.literal('published')]).optional(),

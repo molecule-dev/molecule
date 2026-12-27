@@ -108,7 +108,18 @@
  * stop. If every attempt runs long it returns `withinCap: false` and
  * `summarizeCached` does not store it; pass `strictCap: true` so `r.summary`
  * is cleared to `''` and callers mark the row unavailable instead of
- * publishing an over-cap sentence.
+ * publishing an over-cap sentence. Passing `onCapFailure: 'empty'` returns
+ * `{ summary: '', withinCap: false, attempts, model, usage }` instead of
+ * throwing when all capped attempts return zero complete sentences (for
+ * example, empty reasoning replies or truncated fragments), and
+ * `summarizeCached` automatically defaults `onCapFailure` to `'empty'` when
+ * `strictCap: true` (unless explicitly overridden on `input`) so static builds
+ * never crash on unusable completions.
+ *
+ * `SummarizeResult.model` records the actual model id reported by the provider
+ * `done` event (`event.provider?.model`), falling back to the requested or
+ * configured `model` when the provider omits it. `summarizeCached` persists
+ * this resolved `model` in the cache entry even when `input.model` was omitted.
  *
  * Model quirks it already handles: it sends no `temperature` (several current
  * models reject it), and it asks for a large output budget, because a model

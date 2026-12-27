@@ -21,11 +21,13 @@
  * setAttribution(createProvider())
  *
  * const session = readTranscript({
- *   text: '## User\nDraft intro.\n\n## Assistant\nSecond paragraph drafted by AI.\n',
- *   fileName: 'session.md',
+ *   text: '## User\nUse: Why logs first.\n\n## Assistant (gpt-5.4)\nWhy logs first.\n\nLogs show what really ran.\n',
  * })
- * const res = attributeText({ paragraphs: ['Human intro.', 'Second paragraph drafted by AI.'], sessions: [session] })
- * console.log(res.aiShare, res.aiWords, res.words)
+ * const res = attributeText({
+ *   paragraphs: ['My lead.', 'Why logs first.', 'Logs show what really ran.'],
+ *   sessions: [session],
+ * })
+ * console.log(res.aiShare, res.aiWords, res.words) // 0.5 5 10
  * ```
  *
  * @example
@@ -111,7 +113,7 @@
  * - **Do NOT import these from page or client code.** They are server-only and
  *   throw in a browser bundle. Run the example at build time; the page reads
  *   its output (the file, or the spans handed to the prerender).
- * - **Do NOT write into `dist/` before the site's own build** — Vite empties
+ * - **Do NOT write into `dist/` before the site's own build:** Vite empties
  *   it. Write after the build, or emit the JSON from a Vite plugin:
  *   `this.emitFile({ type: 'asset', fileName: 'my-post/provenance.json', source: JSON.stringify(map) })`.
  * - **Do NOT look a span's prompt up in `prompts` by position.** Every `ai`
@@ -120,26 +122,36 @@
  * - `spans[i]` is block `i` of `markdownBlocks(file)`. Render the page from
  *   these same spans (see `@molecule/app-margin-notes-react`, whose example
  *   takes this file as its input) so the page and the map always agree.
- * - A block made of words the person typed — a heading copied from the prompt,
- *   a paragraph pasted into it — is `human`. That is correct, not a miss.
+ * - **Unmatched and user-echoed blocks:** a paragraph with no matching
+ *   assistant sequences (or zero words) stays `human` with `aiWords: 0` and no
+ *   `prompt`, `model`, or `source`. Any word covered by a sequence the person
+ *   typed (a heading dictated in the prompt, or prose pasted into it and
+ *   echoed by the assistant or written into a file) is excluded from
+ *   `aiWords`, so user-echoed blocks stay `human`. That is intentional, not a
+ *   miss.
  * - Compares words only (letters and digits, lowercase), so markdown in the
  *   session (`**bold**`, `## heading`, links) matches the rendered prose, and
  *   a Claude Code `/export`'s re-wrapped text matches too. Pass the markdown
  *   blocks as they are; do not strip or render them first.
- * - Tolerates light edits: changing a word breaks at most three sequences, so
- *   a paragraph with a few words changed stays `ai`. A rewrite falls below
- *   `minAiShare` and becomes `human`.
+ * - **Ambiguous and partial overlap:** changing a word breaks at most three
+ *   sequences, so a lightly edited AI paragraph stays `ai`. When overlap falls
+ *   below `minAiShare` (default `0.5`), the paragraph stays `human` with its
+ *   partial `paragraph.aiWords` reported, contributes `0` to top-level
+ *   `result.aiWords`, and carries no `prompt`, `model`, or `source`. When
+ *   several assistant turns wrote the same words (a draft, then a revision),
+ *   the turn with the most matching sequences wins, and the later session or
+ *   turn breaks ties.
  * - A paragraph shorter than three words is `ai` only when the whole phrase
  *   appears in an assistant text and in no user text.
- * - **Word-count and share semantics:** `paragraph.aiWords` is the number of
- *   matched assistant-only words inside that paragraph, while top-level
- *   `result.aiWords` sums `p.words` across all paragraphs classified `origin === 'ai'`
- *   and `result.aiShare = result.words ? result.aiWords / result.words : 0`.
+ * - **Word-count and share semantics:** `paragraph.aiWords` counts matched
+ *   assistant-only words inside that paragraph (which may be non-zero on a
+ *   below-threshold `human` paragraph, or smaller than `paragraph.words` on a
+ *   lightly edited `ai` paragraph). Top-level `result.aiWords` sums whole
+ *   `p.words` across all paragraphs classified `origin === 'ai'`, and
+ *   `result.aiShare = result.words ? result.aiWords / result.words : 0`.
  *   An AI paragraph carries `prompt` (nearest preceding user turn) and `model`
- *   (`turn.model ?? session.model`), either of which may be `undefined` if the
+ *   (`turn.model ?? session.model`), either of which is `undefined` if the
  *   source transcript omits them.
- * - When several turns wrote the same words (a draft, then a revision), the
- *   turn with the most matching sequences wins, and the later one on a tie.
  *
  * @module
  */

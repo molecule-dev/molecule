@@ -140,6 +140,242 @@ describe('the Markdown export', () => {
     expect(parsed.turns[0].text).toContain('---\n\n## Section detail')
     expect(parsed.turns[1].text).toContain('First reply block.\n\n---\n\nSecond reply block.')
   })
+
+  it('reads raw *** Begin Patch blocks inside ## Activity (indented, unindented, fenced, and quoted) without double-counting', () => {
+    const quotedPatch = '*** Begin Patch\n*** Add File: quoted.md\n+From JSON call\n*** End Patch'
+    const text = [
+      '# Codex conversation',
+      '',
+      '## User',
+      '',
+      'Write the files.',
+      '',
+      '## Assistant',
+      '',
+      'Done.',
+      '',
+      '## Activity',
+      '',
+      '    *** Begin Patch',
+      '    *** Add File: indented.md',
+      '    +# Indented',
+      '    +Line two',
+      '    *** Update File: edited.ts',
+      '    @@',
+      '    -oldValue',
+      '    +newValue',
+      '    *** Delete File: removed.txt',
+      '    *** End Patch',
+      '',
+      '## Activity',
+      '',
+      '*** Begin Patch',
+      '*** Add File: unindented.md',
+      '+Plain block',
+      '*** End Patch',
+      '',
+      '## Activity',
+      '',
+      '```patch',
+      '*** Begin Patch',
+      '*** Update File: fenced.ts',
+      '@@',
+      '-before',
+      '+after',
+      '*** End Patch',
+      '```',
+      '',
+      '## Activity',
+      '',
+      `    apply_patch(${JSON.stringify({ input: quotedPatch })})`,
+    ].join('\n')
+
+    const parsed = provider.read({ text })
+    expect(parsed.turns).toHaveLength(2)
+    expect(parsed.turns[1].files).toEqual([
+      { path: 'indented.md', kind: 'create', text: '# Indented\nLine two', complete: true },
+      { path: 'edited.ts', kind: 'edit', text: 'newValue', complete: true },
+      { path: 'unindented.md', kind: 'create', text: 'Plain block', complete: true },
+      { path: 'fenced.ts', kind: 'edit', text: 'after', complete: true },
+      { path: 'quoted.md', kind: 'create', text: 'From JSON call', complete: true },
+    ])
+  })
+
+  it('reads mixed rendered Add:/Update: and raw *** Begin Patch blocks inside one ## Activity', () => {
+    const text = [
+      '# Codex conversation',
+      '',
+      '## User',
+      '',
+      'Create a.md, edit b.md, and update c.md.',
+      '',
+      '## Assistant',
+      '',
+      'Updated all three.',
+      '',
+      '## Activity',
+      '',
+      '    file changes: Completed · 1 changes',
+      '    Add: a.md',
+      '    # File A',
+      '',
+      '    *** Begin Patch',
+      '    *** Update File: b.md',
+      '    @@',
+      '    -old b',
+      '    +new b',
+      '    *** End Patch',
+      '',
+      '    file changes: Completed · 1 changes',
+      '    Update { move_path: None }: c.md',
+      '    @@ -1 +1 @@',
+      '    -old c',
+      '    +new c',
+    ].join('\n')
+
+    const parsed = provider.read({ text })
+    expect(parsed.turns[1].files).toEqual([
+      { path: 'a.md', kind: 'create', text: '# File A', complete: true },
+      { path: 'b.md', kind: 'edit', text: 'new b', complete: true },
+      { path: 'c.md', kind: 'edit', text: 'new c', complete: true },
+    ])
+  })
+
+  it('never attributes example *** Begin Patch blocks pasted inside ## User to assistant files', () => {
+    const text = [
+      '# Codex conversation',
+      '',
+      '## User',
+      '',
+      'Here is an example patch format I want you to explain:',
+      '',
+      '*** Begin Patch',
+      '*** Add File: user-example.md',
+      '+Do not attribute this to the assistant.',
+      '*** End Patch',
+      '',
+      '    *** Begin Patch',
+      '    *** Update File: indented-user-example.ts',
+      '    @@',
+      '    -a',
+      '    +b',
+      '    *** End Patch',
+      '',
+      '## Assistant',
+      '',
+      'That format wraps file additions and hunks between Begin Patch and End Patch.',
+    ].join('\n')
+
+    const parsed = provider.read({ text })
+    expect(parsed.turns).toHaveLength(2)
+    expect(parsed.turns[0].role).toBe('user')
+    expect(parsed.turns[0].files).toEqual([])
+    expect(parsed.turns[0].text).toContain('*** Add File: user-example.md')
+    expect(parsed.turns[1].role).toBe('assistant')
+    expect(parsed.turns[1].files).toEqual([])
+  })
+
+  it('strips trailing --- turn separators cleanly while preserving indented rules inside Activity files', () => {
+    const text = [
+      '# Codex conversation',
+      '',
+      '## User',
+      '',
+      '',
+      'First prompt.',
+      '',
+      '---',
+      '',
+      '## Assistant',
+      '',
+      'First reply.',
+      '',
+      '----',
+      '',
+      '## Activity',
+      '',
+      '    file changes: Completed · 1 changes',
+      '    Add: rules.md',
+      '    # Section',
+      '    ---',
+      '',
+      '---',
+      '',
+      '## User',
+      '',
+      'Follow-up prompt.',
+      '',
+      '---',
+      '',
+      '## Assistant',
+      '',
+      'Follow-up reply.',
+      '',
+      '---',
+      '',
+    ].join('\n')
+
+    const parsed = provider.read({ text })
+    expect(parsed.turns.map((t) => ({ role: t.role, text: t.text }))).toEqual([
+      { role: 'user', text: 'First prompt.' },
+      { role: 'assistant', text: 'First reply.' },
+      { role: 'user', text: 'Follow-up prompt.' },
+      { role: 'assistant', text: 'Follow-up reply.' },
+    ])
+    expect(parsed.turns[1].files).toEqual([
+      { path: 'rules.md', kind: 'create', text: '# Section\n---', complete: true },
+    ])
+  })
+
+  it('matches the worked Activity and model-tag example in src/index.ts', () => {
+    const indexSrc = readFileSync(join(__dirname, '..', 'index.ts'), 'utf8')
+    expect(indexSrc).not.toContain('—')
+
+    const text = [
+      '# Codex conversation',
+      'Model: gpt-6.2-sol',
+      '',
+      '## User',
+      'Create notes.md and refine its heading.',
+      '',
+      '## Assistant',
+      'Created notes.md.',
+      '',
+      '## Activity',
+      '    file changes: Completed · 1 changes',
+      '    Add: notes.md',
+      '    # Notes',
+      '',
+      '---',
+      '',
+      '## Assistant (gpt-6.3-astra)',
+      'Updated the heading.',
+      '',
+      '## Activity',
+      '    *** Begin Patch',
+      '    *** Update File: notes.md',
+      '    @@',
+      '    -# Notes',
+      '    +# Field notes',
+      '    *** End Patch',
+    ].join('\n')
+
+    const parsed = provider.read({ text, fileName: 'codex-session.md' })
+    expect(parsed.model).toBe('gpt-6.2-sol')
+    expect(parsed.turns).toHaveLength(3)
+    expect(parsed.turns[1]).toEqual({
+      role: 'assistant',
+      model: 'gpt-6.2-sol',
+      text: 'Created notes.md.',
+      files: [{ path: 'notes.md', kind: 'create', text: '# Notes', complete: true }],
+    })
+    expect(parsed.turns[2]).toEqual({
+      role: 'assistant',
+      model: 'gpt-6.3-astra',
+      text: 'Updated the heading.',
+      files: [{ path: 'notes.md', kind: 'edit', text: '# Field notes', complete: true }],
+    })
+  })
 })
 
 describe('the rollout', () => {

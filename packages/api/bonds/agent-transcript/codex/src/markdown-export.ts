@@ -34,6 +34,8 @@
 
 import type { AgentFileWrite, AgentSession, AgentTurn } from '@molecule/api-agent-transcript'
 
+import { findPatches, writesOfPatch } from './patch.js'
+
 const ASSISTANT_MODEL_TAG =
   '(?:\\s*(?:\\(([^()\\n]+)\\)|\\[([^\\[\\]\\n]+)\\]|(?:·|—|–|\\|| - )\\s*([A-Za-z0-9][A-Za-z0-9._:/-]*)))?'
 const BARE_ROLE = /^## (User|Activity)\s*$/
@@ -102,13 +104,33 @@ export function looksLikeMarkdownExport(text: string): boolean {
 }
 
 /**
- * The files an Activity section shows being written.
+ * Strip a trailing unindented Markdown horizontal-rule separator (`---`) from
+ * raw Activity lines without touching 4-space indented file content lines.
+ *
+ * @param body - The section's raw lines.
+ * @returns The lines without a trailing unindented separator.
+ */
+function trimTrailingActivitySeparator(body: string[]): string[] {
+  const lines = [...body]
+  while (lines.length > 0 && !lines[lines.length - 1].trim()) lines.pop()
+  if (lines.length > 0 && /^-{3,}\s*$/.test(lines[lines.length - 1])) {
+    lines.pop()
+    while (lines.length > 0 && !lines[lines.length - 1].trim()) lines.pop()
+  }
+  return lines
+}
+
+/**
+ * The files an Activity section shows being written, supporting both Codex's
+ * rendered `Add:` / `Update:` / `Delete:` output and raw `*** Begin Patch`
+ * blocks (indented or unindented).
  *
  * @param body - The section's lines.
  * @returns The writes.
  */
 function writesOfActivity(body: string[]): AgentFileWrite[] {
   const writes: AgentFileWrite[] = []
+  const dedented = trimTrailingActivitySeparator(body).map((raw) => raw.replace(/^ {4}/, ''))
   let cur: { path: string; kind: 'create' | 'edit'; lines: string[] } | null = null
   const close = (): void => {
     if (cur) {
@@ -117,8 +139,31 @@ function writesOfActivity(body: string[]): AgentFileWrite[] {
     }
     cur = null
   }
-  for (const raw of body) {
-    const line = raw.replace(/^ {4}/, '')
+  for (let i = 0; i < dedented.length; i++) {
+    const line = dedented[i]
+    const patchStart = /^( *)\*\*\* Begin Patch\s*$/.exec(line)
+    if (patchStart) {
+      const indent = patchStart[1]
+      let end = i + 1
+      while (end < dedented.length && dedented[end].trim() !== '*** End Patch') end++
+      if (end < dedented.length) {
+        close()
+        const block = dedented
+          .slice(i, end + 1)
+          .map((l) => (indent && l.startsWith(indent) ? l.slice(indent.length) : l))
+          .join('\n')
+        for (const patch of findPatches(block)) writes.push(...writesOfPatch(patch))
+        i = end
+        continue
+      }
+    }
+    if (!cur && line.includes('*** Begin Patch')) {
+      const patches = findPatches(line)
+      if (patches.length > 0) {
+        for (const patch of patches) writes.push(...writesOfPatch(patch))
+        continue
+      }
+    }
     const add = /^Add: (.+)$/.exec(line)
     const upd = /^Update(?: \{[^}]*\})?: (.+)$/.exec(line)
     if (add || upd) {
@@ -156,7 +201,11 @@ export function readMarkdownExport(text: string): AgentSession {
   let section: { role: string; model?: string; body: string[] } | null = null
   const close = (): void => {
     if (!section) return
-    const body = section.body.join('\n').trim()
+    const body = section.body
+      .join('\n')
+      .trim()
+      .replace(/(?:^|\n+)-{3,}\s*$/, '')
+      .trim()
     if (section.role === 'User') {
       if (body) turns.push({ role: 'user', text: body, files: [] })
       assistant = null

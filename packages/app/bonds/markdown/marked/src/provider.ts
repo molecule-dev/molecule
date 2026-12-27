@@ -137,10 +137,51 @@ function decodeEntities(text: string): string {
 }
 
 /** Matches an image tag so its alt text survives when markup is stripped. */
-const IMAGE_TAG = /<img\b[^>]*\balt="([^"]*)"[^>]*>/g
+const IMAGE_TAG = /<img\b[^>]*\balt="([^"]*)"[^>]*>/gi
 
-/** Matches any HTML tag. */
+/** Matches any HTML tag (used by `headingText` where all tags are inline). */
 const TAG = /<[^>]+>/g
+
+/**
+ * Inline phrasing elements whose tags should be removed without inserting
+ * whitespace so adjacent punctuation stays tight (for example,
+ * `<code>foo()</code>,` becomes `foo(),`).
+ */
+const INLINE_HTML_TAGS = new Set([
+  'a',
+  'abbr',
+  'b',
+  'bdi',
+  'bdo',
+  'cite',
+  'code',
+  'data',
+  'del',
+  'dfn',
+  'em',
+  'i',
+  'ins',
+  'kbd',
+  'mark',
+  'q',
+  's',
+  'samp',
+  'small',
+  'span',
+  'strong',
+  'sub',
+  'sup',
+  'time',
+  'u',
+  'var',
+  'wbr',
+])
+
+/** Matches an HTML tag, capturing its element name when present. */
+const HTML_TAG = /<\/?([a-zA-Z][a-zA-Z0-9:-]*)(?=[\s/>]|$)[^>]*>|<[^>]*>/g
+
+/** Matches `<pre>...</pre>` block code regions so prose extraction can exclude them. */
+const PRE_BLOCK = /<pre\b[^>]*>[\s\S]*?<\/pre>/gi
 
 /**
  * Reduces a heading's rendered inline HTML to the text a reader sees: image
@@ -377,6 +418,29 @@ export type MarkdownBlockKind =
   | 'other'
 
 /**
+ * Kind of a nested annotatable piece inside a {@link MarkdownBlock}.
+ */
+export type MarkdownBlockPieceKind =
+  'heading' | 'paragraph' | 'blockquote-paragraph' | 'list-item' | 'table-row' | 'code' | 'other'
+
+/**
+ * One nested annotatable unit inside a {@link MarkdownBlock}, derived directly
+ * from `marked`'s token tree without post-hoc HTML parsing.
+ */
+export interface MarkdownBlockPiece {
+  /** Stable deterministic piece identifier (the block id for leaf blocks, or `<block.id>-p<index>` for nested children). */
+  id: string
+  /** Piece kind. */
+  kind: MarkdownBlockPieceKind
+  /** Rendered (and sanitized when `sanitize !== false`) HTML of this piece. */
+  html: string
+  /** Plain readable text extracted from the rendered HTML (decoded entities). */
+  text: string
+  /** Readable prose text with `<pre>...</pre>` block code excluded (inline `<code>` spans stay part of prose). */
+  proseText: string
+}
+
+/**
  * One top-level block from a single Markdown parse, with both its sanitized
  * HTML and its plain readable text so articles, feeds, provenance spans, and
  * section summaries all derive from the exact same AST parse.
@@ -386,7 +450,7 @@ export interface MarkdownBlock {
   id: string
   /** Top-level block kind. */
   kind: MarkdownBlockKind
-  /** Heading level (1–6), present when `kind === 'heading'`. */
+  /** Heading level (1-6), present when `kind === 'heading'`. */
   depth?: number
   /** Trimmed raw Markdown source of this block. */
   markdown: string
@@ -394,6 +458,10 @@ export interface MarkdownBlock {
   html: string
   /** Plain readable text extracted from the rendered HTML (decoded entities). */
   text: string
+  /** Readable prose text with `<pre>...</pre>` block code excluded (inline `<code>` spans stay part of prose). */
+  proseText: string
+  /** Nested annotatable units derived directly from `marked`'s token tree. */
+  pieces: MarkdownBlockPiece[]
 }
 
 /**
@@ -406,13 +474,27 @@ export interface ParsedMarkdownBlocks extends RenderedMarkdown {
 }
 
 /**
+ * Optional render-time capture maps populated during a single `marked.parser()`
+ * pass so nested pieces reuse the exact rendered HTML without re-running
+ * stateful renderers (heading slugging, `toc`, or loose task-list checkboxes).
+ */
+interface RenderCapture {
+  tokenHtml: WeakMap<object, string>
+  tableRows: WeakMap<Tokens.Table, string[]>
+}
+
+/**
  * Creates a fresh `Marked` instance with all Molecule sanitization, heading-id,
  * element-attribute, and GFM footnote extensions wired.
  *
  * @param opts - Resolved options.
+ * @param capture - Optional capture maps populated during rendering.
  * @returns The `Marked` instance and its per-document `toc` accumulator.
  */
-function createMarkedInstance(opts: ResolvedOptions): { marked: Marked; toc: TocEntry[] } {
+function createMarkedInstance(
+  opts: ResolvedOptions,
+  capture?: RenderCapture,
+): { marked: Marked; toc: TocEntry[] } {
   const toc: TocEntry[] = []
   // One slugger per document: core's rule, or the configured `slugify` as the base, with the
   // same unique suffixes either way.
@@ -425,30 +507,40 @@ function createMarkedInstance(opts: ResolvedOptions): { marked: Marked; toc: Toc
     breaks: opts.breaks,
     async: false,
     renderer: {
-      html({ text }: Tokens.HTML | Tokens.Tag): string {
-        return opts.sanitize ? escapeHtml(text) : text
+      html(token: Tokens.HTML | Tokens.Tag): string {
+        const out = opts.sanitize ? escapeHtml(token.text) : token.text
+        capture?.tokenHtml.set(token, out)
+        return out
       },
       heading(this: Renderer, token: Tokens.Heading): string {
         const inner = this.parser.parseInline(token.tokens ?? [])
         const text = headingText(inner)
         const attributes = attributesFor(headingElement(token.depth), elementAttributes)
+        let out: string
         if (!opts.headingIds) {
-          return `<h${token.depth}${attributes}>${inner}</h${token.depth}>\n`
+          out = `<h${token.depth}${attributes}>${inner}</h${token.depth}>\n`
+        } else {
+          const id = uniqueSlug(text)
+          toc.push({ id, text, level: token.depth })
+          out = `<h${token.depth} id="${escapeAttributeValue(id)}"${attributes}>${inner}</h${token.depth}>\n`
         }
-        const id = uniqueSlug(text)
-        toc.push({ id, text, level: token.depth })
-        return `<h${token.depth} id="${escapeAttributeValue(id)}"${attributes}>${inner}</h${token.depth}>\n`
+        capture?.tokenHtml.set(token, out)
+        return out
       },
       paragraph(this: Renderer, token: Tokens.Paragraph): string {
         const inner = this.parser.parseInline(token.tokens ?? [])
-        return `<p${attributesFor('p', elementAttributes)}>${inner}</p>\n`
+        const out = `<p${attributesFor('p', elementAttributes)}>${inner}</p>\n`
+        capture?.tokenHtml.set(token, out)
+        return out
       },
       blockquote(this: Renderer, token: Tokens.Blockquote): string {
         const body = this.parser.parse(token.tokens ?? [])
         return `<blockquote${attributesFor('blockquote', elementAttributes)}>\n${body}</blockquote>\n`
       },
-      hr(): string {
-        return `<hr${attributesFor('hr', elementAttributes)}>\n`
+      hr(token: Tokens.Hr): string {
+        const out = `<hr${attributesFor('hr', elementAttributes)}>\n`
+        capture?.tokenHtml.set(token, out)
+        return out
       },
       strong(this: Renderer, token: Tokens.Strong): string {
         const inner = this.parser.parseInline(token.tokens ?? [])
@@ -493,7 +585,9 @@ function createMarkedInstance(opts: ResolvedOptions): { marked: Marked; toc: Toc
         const body = token.escaped ? token.text : escapeHtml(token.text)
         const preAttributes = attributesFor('pre', elementAttributes)
         const codeAttributes = attributesFor('code', elementAttributes, 'class')
-        return `<pre${preAttributes}><code${cls}${codeAttributes}>${body}\n</code></pre>\n`
+        const out = `<pre${preAttributes}><code${cls}${codeAttributes}>${body}\n</code></pre>\n`
+        capture?.tokenHtml.set(token, out)
+        return out
       },
       list(this: Renderer, token: Tokens.List): string {
         const tag = token.ordered ? 'ol' : 'ul'
@@ -504,11 +598,13 @@ function createMarkedInstance(opts: ResolvedOptions): { marked: Marked; toc: Toc
         )
       },
       listitem(this: Renderer, item: Tokens.ListItem): string {
-        return withOpeningAttributes(
+        const out = withOpeningAttributes(
           defaultRenderer.listitem.call(this, item),
           'li',
           attributesFor('li', elementAttributes),
         )
+        capture?.tokenHtml.set(item, out)
+        return out
       },
       checkbox(token: Tokens.Checkbox): string {
         const checked = token.checked ? 'checked="" ' : ''
@@ -520,9 +616,11 @@ function createMarkedInstance(opts: ResolvedOptions): { marked: Marked; toc: Toc
         const header = this.tablerow({
           text: token.header.map((cell) => this.tablecell(cell)).join(''),
         })
-        const rows = token.rows
-          .map((row) => this.tablerow({ text: row.map((cell) => this.tablecell(cell)).join('') }))
-          .join('')
+        const bodyRows = token.rows.map((row) =>
+          this.tablerow({ text: row.map((cell) => this.tablecell(cell)).join('') }),
+        )
+        capture?.tableRows.set(token, [header, ...bodyRows])
+        const rows = bodyRows.join('')
         const body = rows
           ? `<tbody${attributesFor('tbody', elementAttributes)}>${rows}</tbody>`
           : ''
@@ -636,20 +734,230 @@ const KNOWN_BLOCK_KINDS = new Set<MarkdownBlockKind>([
 
 /**
  * Converts rendered block HTML to readable plain text, preserving image alt
- * text and decoding HTML entities.
+ * text, stripping inline tags without adding spurious spaces around adjacent
+ * punctuation, separating block and line-break elements with a space, and
+ * decoding HTML entities.
  *
  * @param html - Rendered HTML fragment.
  * @returns Plain readable text.
  */
 function plainTextFromHtml(html: string): string {
   const withAlt = html.replace(IMAGE_TAG, '$1')
-  const stripped = withAlt.replace(/<[^>]*>/g, ' ')
+  const stripped = withAlt.replace(HTML_TAG, (_match, tagName: string | undefined) =>
+    tagName && INLINE_HTML_TAGS.has(tagName.toLowerCase()) ? '' : ' ',
+  )
   return decodeEntities(stripped).replace(/\s+/g, ' ').trim()
 }
 
 /**
+ * Extracts readable prose from rendered HTML with `<pre>...</pre>` block code
+ * excluded while keeping inline `<code>` spans part of prose.
+ *
+ * @param html - Rendered HTML fragment.
+ * @returns Readable prose text.
+ */
+function proseTextFromHtml(html: string): string {
+  return plainTextFromHtml(html.replace(PRE_BLOCK, ' '))
+}
+
+/**
+ * Maps a top-level leaf block kind to its corresponding piece kind.
+ *
+ * @param kind - Top-level block kind.
+ * @returns Matching piece kind.
+ */
+function leafPieceKind(kind: MarkdownBlockKind): MarkdownBlockPieceKind {
+  if (kind === 'heading' || kind === 'paragraph' || kind === 'code') return kind
+  return 'other'
+}
+
+type RawBlockPiece = Omit<MarkdownBlockPiece, 'id'>
+
+/**
+ * Walks nested tokens inside a container block (`blockquote`, `list`, `table`)
+ * and appends annotatable pieces using HTML already captured during the single
+ * document render pass.
+ *
+ * @param tokens - Child tokens to walk.
+ * @param inBlockquote - Whether these tokens sit inside a blockquote.
+ * @param capture - Render-time HTML capture maps.
+ * @param marked - Configured `Marked` instance for fallback extension tokens.
+ * @param links - Shared reference link definitions from the document lex pass.
+ * @param out - Accumulator for collected pieces.
+ */
+function collectNestedPieces(
+  tokens: Token[],
+  inBlockquote: boolean,
+  capture: RenderCapture,
+  marked: Marked,
+  links: TokensList['links'],
+  out: RawBlockPiece[],
+): void {
+  for (const child of tokens) {
+    if (child.type === 'space' || child.type === 'def') continue
+    if (child.type === 'blockquote') {
+      collectNestedPieces(
+        (child as Tokens.Blockquote).tokens ?? [],
+        true,
+        capture,
+        marked,
+        links,
+        out,
+      )
+      continue
+    }
+    if (child.type === 'list') {
+      for (const item of (child as Tokens.List).items) {
+        const itemHtml = capture.tokenHtml.get(item) ?? ''
+        if (!itemHtml.trim()) continue
+        out.push({
+          kind: 'list-item',
+          html: itemHtml,
+          text: plainTextFromHtml(itemHtml),
+          proseText: proseTextFromHtml(itemHtml),
+        })
+      }
+      continue
+    }
+    if (child.type === 'table') {
+      for (const rowHtml of capture.tableRows.get(child as Tokens.Table) ?? []) {
+        if (!rowHtml.trim()) continue
+        out.push({
+          kind: 'table-row',
+          html: rowHtml,
+          text: plainTextFromHtml(rowHtml),
+          proseText: proseTextFromHtml(rowHtml),
+        })
+      }
+      continue
+    }
+    if (child.type === 'paragraph') {
+      const childHtml = capture.tokenHtml.get(child) ?? ''
+      if (!childHtml.trim()) continue
+      out.push({
+        kind: inBlockquote ? 'blockquote-paragraph' : 'paragraph',
+        html: childHtml,
+        text: plainTextFromHtml(childHtml),
+        proseText: proseTextFromHtml(childHtml),
+      })
+      continue
+    }
+    if (child.type === 'heading') {
+      const childHtml = capture.tokenHtml.get(child) ?? ''
+      if (!childHtml.trim()) continue
+      out.push({
+        kind: 'heading',
+        html: childHtml,
+        text: plainTextFromHtml(childHtml),
+        proseText: proseTextFromHtml(childHtml),
+      })
+      continue
+    }
+    if (child.type === 'code') {
+      const childHtml = capture.tokenHtml.get(child) ?? ''
+      if (!childHtml.trim()) continue
+      out.push({
+        kind: 'code',
+        html: childHtml,
+        text: plainTextFromHtml(childHtml),
+        proseText: '',
+      })
+      continue
+    }
+    const childHtml =
+      capture.tokenHtml.get(child) ?? marked.parser(Object.assign([child], { links }))
+    if (!childHtml.trim()) continue
+    out.push({
+      kind: 'other',
+      html: childHtml,
+      text: plainTextFromHtml(childHtml),
+      proseText: proseTextFromHtml(childHtml),
+    })
+  }
+}
+
+/**
+ * Extracts annotatable pieces for one top-level block from `marked`'s token tree.
+ *
+ * @param token - Top-level token.
+ * @param id - Block identifier.
+ * @param kind - Top-level block kind.
+ * @param html - Rendered block HTML.
+ * @param text - Block plain text.
+ * @param proseText - Block prose text.
+ * @param capture - Render-time HTML capture maps.
+ * @param marked - Configured `Marked` instance.
+ * @param links - Shared reference link definitions.
+ * @returns Ordered list of pieces for the block.
+ */
+function extractBlockPieces(
+  token: Token,
+  id: string,
+  kind: MarkdownBlockKind,
+  html: string,
+  text: string,
+  proseText: string,
+  capture: RenderCapture,
+  marked: Marked,
+  links: TokensList['links'],
+): MarkdownBlockPiece[] {
+  if (kind === 'blockquote' || kind === 'list' || kind === 'table') {
+    const rawPieces: RawBlockPiece[] = []
+    if (kind === 'blockquote') {
+      collectNestedPieces(
+        (token as Tokens.Blockquote).tokens ?? [],
+        true,
+        capture,
+        marked,
+        links,
+        rawPieces,
+      )
+    } else if (kind === 'list') {
+      for (const item of (token as Tokens.List).items) {
+        const itemHtml = capture.tokenHtml.get(item) ?? ''
+        if (!itemHtml.trim()) continue
+        rawPieces.push({
+          kind: 'list-item',
+          html: itemHtml,
+          text: plainTextFromHtml(itemHtml),
+          proseText: proseTextFromHtml(itemHtml),
+        })
+      }
+    } else {
+      for (const rowHtml of capture.tableRows.get(token as Tokens.Table) ?? []) {
+        if (!rowHtml.trim()) continue
+        rawPieces.push({
+          kind: 'table-row',
+          html: rowHtml,
+          text: plainTextFromHtml(rowHtml),
+          proseText: proseTextFromHtml(rowHtml),
+        })
+      }
+    }
+    if (rawPieces.length > 0) {
+      return rawPieces.map((piece, index) => ({
+        id: `${id}-p${index}`,
+        ...piece,
+      }))
+    }
+    return [{ id, kind: 'other', html, text, proseText }]
+  }
+
+  return [
+    {
+      id,
+      kind: leafPieceKind(kind),
+      html,
+      text,
+      proseText,
+    },
+  ]
+}
+
+/**
  * Parses a Markdown document ONCE into canonical top-level blocks with
- * sanitized HTML, plain text, heading ids, and full document `html` + `toc`.
+ * sanitized HTML, plain text, code-free `proseText`, nested `pieces`, heading
+ * ids, and full document `html` + `toc`.
  *
  * Reference link definitions (`[id]: url`) and footnote definitions stay
  * resolved across every block because `tokens.links` is preserved during
@@ -677,7 +985,11 @@ export function parseMarkdownBlocks(
     )
   }
   const opts = resolve(config, options)
-  const { marked, toc } = createMarkedInstance(opts)
+  const capture: RenderCapture = {
+    tokenHtml: new WeakMap(),
+    tableRows: new WeakMap(),
+  }
+  const { marked, toc } = createMarkedInstance(opts, capture)
   const tokens = marked.lexer(String(markdown ?? ''))
   if (marked.defaults.walkTokens) {
     marked.walkTokens(tokens, marked.defaults.walkTokens)
@@ -708,13 +1020,28 @@ export function parseMarkdownBlocks(
     const headingId =
       kind === 'heading' && toc.length > tocBefore ? toc[toc.length - 1]?.id : undefined
     const id = headingId ?? `block-${blocks.length}`
+    const text = plainTextFromHtml(html)
+    const proseText = kind === 'code' ? '' : proseTextFromHtml(html)
+    const pieces = extractBlockPieces(
+      token,
+      id,
+      kind,
+      html,
+      text,
+      proseText,
+      capture,
+      marked,
+      tokens.links,
+    )
     blocks.push({
       id,
       kind,
       ...(depth !== undefined ? { depth } : {}),
       markdown: String(token.raw ?? '').trim(),
       html,
-      text: plainTextFromHtml(html),
+      text,
+      proseText,
+      pieces,
     })
   }
 

@@ -74,6 +74,9 @@ export interface RSSFeed {
   /** BCP 47 language code (e.g., `'en-us'`). */
   language?: string
 
+  /** Last build date for the channel (ISO 8601 string or Date). Emitted only when explicitly provided. */
+  lastBuildDate?: string | Date
+
   /** Feed items. */
   items: RSSItem[]
 }

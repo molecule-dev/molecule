@@ -4,9 +4,11 @@ import { join } from 'node:path'
 
 import { describe, expect, it, vi } from 'vitest'
 
+import type { AIProvider } from '@molecule/api-ai'
 import type { AISummarizationProvider } from '@molecule/api-ai-summarization'
 
 import { createFileSummaryCache, summarizeCached, summaryKey } from '../cache.js'
+import { createProvider } from '../provider.js'
 
 describe('summary cache', () => {
   const file = () => join(mkdtempSync(join(tmpdir(), 'mol-sum-')), 'nested', 'summaries.json')
@@ -157,6 +159,112 @@ describe('summary cache', () => {
       model: 'deepseek-chat',
     })
     expect(cache.entries()).toEqual({})
+  })
+
+  it('persists provider-reported model in the cache even when input.model is omitted', async () => {
+    const f = file()
+    const ai: AIProvider = {
+      name: 'reported',
+      async *chat() {
+        yield { type: 'text' as const, content: 'Provider reported model summary.' }
+        yield {
+          type: 'done' as const,
+          usage: { inputTokens: 8, outputTokens: 4 },
+          provider: { model: 'actual-model-v2' },
+        }
+      },
+    }
+    const summarizer = createProvider({ aiProvider: ai })
+    const cache = createFileSummaryCache(f)
+
+    const live = await summarizeCached(
+      { text: 'section prose without explicit model', format: 'tldr', maxWords: 25 },
+      { cache, summarizer },
+    )
+    expect(live).toMatchObject({
+      summary: 'Provider reported model summary.',
+      withinCap: true,
+      model: 'actual-model-v2',
+      cached: false,
+    })
+    expect(cache.get(live.key)?.model).toBe('actual-model-v2')
+    cache.save()
+
+    const reopened = createFileSummaryCache(f)
+    const offlineHit = await summarizeCached(
+      { text: 'section prose without explicit model', format: 'tldr', maxWords: 25 },
+      { cache: reopened, offline: true },
+    )
+    expect(offlineHit).toMatchObject({
+      summary: 'Provider reported model summary.',
+      model: 'actual-model-v2',
+      cached: true,
+    })
+  })
+
+  it('prefers provider-reported result.model over requested input.model in cache entries', async () => {
+    const cache = createFileSummaryCache(file())
+    const summarizer: AISummarizationProvider = {
+      name: 'fake',
+      summarize: async () => ({
+        summary: 'Short sentence.',
+        withinCap: true,
+        model: 'actual-model-v2',
+      }),
+    }
+    const res = await summarizeCached(
+      { text: 'aliased request', maxWords: 25, model: 'alias-model' },
+      { cache, summarizer },
+    )
+    expect(res).toMatchObject({
+      summary: 'Short sentence.',
+      model: 'actual-model-v2',
+      cached: false,
+    })
+    expect(cache.get(res.key)?.model).toBe('actual-model-v2')
+  })
+
+  it('strictCap defaults onCapFailure to empty so unusable capped completions do not throw', async () => {
+    const cache = createFileSummaryCache(file())
+    const unusableAI: AIProvider = {
+      name: 'unusable',
+      async *chat() {
+        yield { type: 'text' as const, content: 'Unfinished fragment without period' }
+        yield {
+          type: 'done' as const,
+          usage: { inputTokens: 3, outputTokens: 2 },
+          provider: { model: 'actual-model-v2' },
+        }
+      },
+    }
+    const summarizer = createProvider({ aiProvider: unusableAI })
+
+    const res = await summarizeCached(
+      { text: 'some prose', format: 'tldr', maxWords: 25, attempts: 2 },
+      { cache, summarizer, strictCap: true },
+    )
+    expect(res).toMatchObject({
+      summary: '',
+      withinCap: false,
+      attempts: 2,
+      model: 'actual-model-v2',
+      cached: false,
+    })
+    expect(cache.entries()).toEqual({})
+
+    // Explicit caller override on input.onCapFailure is still respected.
+    await expect(
+      summarizeCached(
+        {
+          text: 'some prose',
+          format: 'tldr',
+          maxWords: 25,
+          attempts: 1,
+          onCapFailure: 'throw',
+        },
+        { cache, summarizer, strictCap: true },
+      ),
+    ).rejects.toThrow(/no usable summary/)
   })
 
   it('skips rewriting the cache file when save() is called with unchanged entries and still writes on mutation or corruption', () => {

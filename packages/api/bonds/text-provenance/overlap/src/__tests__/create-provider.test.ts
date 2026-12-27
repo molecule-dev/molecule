@@ -11,6 +11,7 @@ describe('createProvider', () => {
       sessions: [
         {
           format: 'codex',
+          harness: 'Codex CLI',
           model: 'gpt-6.2-sol',
           turns: [
             { role: 'user', text: 'Draft sentence.', files: [] },

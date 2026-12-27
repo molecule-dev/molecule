@@ -30,7 +30,7 @@
   ],
   "license": "Apache-2.0",
   "peerDependencies": {
-    "@molecule/api-sitemap": "^1.0.1"
+    "@molecule/api-sitemap": "^1.1.0"
   },
   "devDependencies": {
     "@molecule/api-sitemap": "1.0.4",

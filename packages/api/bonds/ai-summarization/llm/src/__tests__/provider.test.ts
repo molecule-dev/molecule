@@ -25,7 +25,11 @@ import {
  * Builds a fake AIProvider that yields the given text chunks then a `done`
  * event, capturing the ChatParams it was called with.
  */
-function makeFakeAI(chunks: string[], usage = { inputTokens: 10, outputTokens: 5 }) {
+function makeFakeAI(
+  chunks: string[],
+  usage = { inputTokens: 10, outputTokens: 5 },
+  providerMeta?: { model?: string },
+) {
   const captured: { params?: ChatParams } = {}
   const ai: AIProvider = {
     name: 'fake',
@@ -34,7 +38,7 @@ function makeFakeAI(chunks: string[], usage = { inputTokens: 10, outputTokens: 5
       for (const content of chunks) {
         yield { type: 'text' as const, content }
       }
-      yield { type: 'done' as const, usage }
+      yield { type: 'done' as const, usage, ...(providerMeta ? { provider: providerMeta } : {}) }
     },
   }
   return { ai, captured }
@@ -99,6 +103,39 @@ describe('ai-summarization-llm provider', () => {
     expect(captured.params?.messages).toEqual([{ role: 'user', content: 'source text' }])
   })
 
+  it('propagates provider-reported done model and attempts in uncapped mode, falling back to requested model', async () => {
+    const { ai: reportedAI } = makeFakeAI(
+      ['Summary text.'],
+      { inputTokens: 12, outputTokens: 4 },
+      { model: 'actual-model-v2' },
+    )
+    setAIProvider(reportedAI)
+
+    const withoutInputModel = await provider.summarize({ text: 'source' })
+    expect(withoutInputModel).toMatchObject({
+      summary: 'Summary text.',
+      attempts: 1,
+      model: 'actual-model-v2',
+    })
+
+    const withAliasModel = await provider.summarize({ text: 'source', model: 'requested-alias' })
+    expect(withAliasModel).toMatchObject({
+      summary: 'Summary text.',
+      attempts: 1,
+      model: 'actual-model-v2',
+    })
+
+    const { ai: silentAI } = makeFakeAI(['Fallback text.'])
+    setAIProvider(silentAI)
+
+    const fallback = await provider.summarize({ text: 'source', model: 'requested-model' })
+    expect(fallback).toMatchObject({
+      summary: 'Fallback text.',
+      attempts: 1,
+      model: 'requested-model',
+    })
+  })
+
   it('throws when no AI provider is bonded', async () => {
     await expect(provider.summarize({ text: 'x' })).rejects.toThrow(/AI provider/)
   })
@@ -130,7 +167,7 @@ describe('ai-summarization-llm provider', () => {
 
   describe('hard caps (maxWords / sentences)', () => {
     /** A fake AI that answers each call with the next scripted reply. */
-    function scripted(replies: string[]) {
+    function scripted(replies: string[], providerMeta?: { model?: string }) {
       const calls: ChatParams[] = []
       const ai: AIProvider = {
         name: 'scripted',
@@ -140,7 +177,11 @@ describe('ai-summarization-llm provider', () => {
             type: 'text' as const,
             content: replies[Math.min(calls.length - 1, replies.length - 1)],
           }
-          yield { type: 'done' as const, usage: { inputTokens: 1, outputTokens: 1 } }
+          yield {
+            type: 'done' as const,
+            usage: { inputTokens: 1, outputTokens: 1 },
+            ...(providerMeta ? { provider: providerMeta } : {}),
+          }
         },
       }
       return { ai, calls }
@@ -203,6 +244,91 @@ describe('ai-summarization-llm provider', () => {
       await expect(provider.summarize({ text: 'x', format: 'tldr', maxWords: 25 })).rejects.toThrow(
         /no usable summary/,
       )
+    })
+
+    it('returns an empty result instead of throwing when onCapFailure is empty', async () => {
+      const { ai: emptyAI } = scripted(['<think>long reasoning</think>'], {
+        model: 'actual-model-v2',
+      })
+      setAIProvider(emptyAI)
+      const emptyResult = await provider.summarize({
+        text: 'x',
+        format: 'tldr',
+        maxWords: 25,
+        attempts: 2,
+        onCapFailure: 'empty',
+      })
+      expect(emptyResult).toEqual({
+        summary: '',
+        withinCap: false,
+        attempts: 2,
+        model: 'actual-model-v2',
+        usage: { inputTokens: 2, outputTokens: 2 },
+      })
+
+      const { ai: fragmentAI } = scripted(['Truncated fragment without terminal punctuation'], {
+        model: 'actual-model-v2',
+      })
+      setAIProvider(fragmentAI)
+      const fragmentResult = await provider.summarize({
+        text: 'x',
+        format: 'tldr',
+        maxWords: 25,
+        attempts: 2,
+        onCapFailure: 'empty',
+      })
+      expect(fragmentResult).toMatchObject({
+        summary: '',
+        withinCap: false,
+        attempts: 2,
+        model: 'actual-model-v2',
+      })
+    })
+
+    it('propagates provider-reported done model in capped mode (compliant and over-cap)', async () => {
+      const { ai: fitAI } = scripted(['Concise complete sentence.'], { model: 'actual-model-v2' })
+      setAIProvider(fitAI)
+      const fit = await provider.summarize({ text: 'x', format: 'tldr', maxWords: 25 })
+      expect(fit).toMatchObject({
+        summary: 'Concise complete sentence.',
+        withinCap: true,
+        attempts: 1,
+        model: 'actual-model-v2',
+      })
+
+      const { ai: overAI } = scripted([long], { model: 'actual-model-v2' })
+      setAIProvider(overAI)
+      const over = await provider.summarize({
+        text: 'x',
+        format: 'tldr',
+        maxWords: 25,
+        attempts: 2,
+      })
+      expect(over).toMatchObject({
+        summary: long,
+        withinCap: false,
+        attempts: 2,
+        model: 'actual-model-v2',
+      })
+    })
+
+    it('firstSentences preserves abbreviations and version numbers while dropping trailing fragments', () => {
+      expect(firstSentences('Uses v1.2 for routing. Supports v2.0 too.', 1)).toBe(
+        'Uses v1.2 for routing.',
+      )
+      expect(firstSentences('Shipped v1.2. Next release is v2.0.', 1)).toBe('Shipped v1.2.')
+      expect(firstSentences('It works for e.g. blogs. Next sentence.', 1)).toBe(
+        'It works for e.g. blogs.',
+      )
+      expect(firstSentences('It works for e.g. React apps. Next sentence.', 1)).toBe(
+        'It works for e.g. React apps.',
+      )
+      expect(firstSentences('Dr. Smith shipped the fix. Tests passed.', 1)).toBe(
+        'Dr. Smith shipped the fix.',
+      )
+      expect(firstSentences('Latency is 10 ms. Throughput is high.', 1)).toBe('Latency is 10 ms.')
+      expect(firstSentences('Dr. Smith shipped without ending', 1)).toBe('')
+      expect(firstSentences('First sentence. Dr. Smith cut off', 2)).toBe('First sentence.')
     })
 
     it('helpers: countWords, cleanSummary, firstSentences, meetsCap', () => {

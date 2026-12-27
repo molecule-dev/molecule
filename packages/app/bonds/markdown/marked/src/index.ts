@@ -18,8 +18,16 @@
  *
  * // Single-parse canonical top-level blocks (articles, feeds, provenance, summaries):
  * // handles irregular fences, indented code, nested lists, reference links, and footnotes.
- * const doc = parseMarkdownBlocks('## Intro\n\nSee [docs][ref].\n\n[ref]: https://example.com')
- * // doc.blocks => [{ id: 'intro', kind: 'heading', depth: 2, ... }, { id: 'block-1', kind: 'paragraph', ... }]
+ * // Each block also exposes `proseText` (excluding `<pre>` code blocks while keeping inline
+ * // `<code>`) and nested `pieces` (blockquote paragraphs, list items, table rows) directly
+ * // from `marked`'s token tree.
+ * const doc = parseMarkdownBlocks(
+ *   '## Intro\n\n> Quoted line one.\n>\n> Quoted line two.\n\nSee [docs][ref].\n\n[ref]: https://example.com',
+ * )
+ * // doc.blocks[1].pieces => [
+ * //   { id: 'block-1-p0', kind: 'blockquote-paragraph', proseText: 'Quoted line one.', ... },
+ * //   { id: 'block-1-p1', kind: 'blockquote-paragraph', proseText: 'Quoted line two.', ... },
+ * // ]
  * ```
  *
  * @remarks
@@ -54,6 +62,14 @@
  *   …) and `result.toc` lists them, so anchors resolve; `headingIds: false` in
  *   the config turns both off. Fenced code carries a `language-*` class,
  *   highlighter-ready; colorizing is the app's concern.
+ * - **Single-parse blocks, `proseText`, and nested `pieces`.** `parseMarkdownBlocks()`
+ *   returns canonical top-level blocks alongside the full document `html` and `toc`
+ *   from one `marked` parse. Every block provides `text` (plain text with inline tags
+ *   stripped cleanly so punctuation stays tight), `proseText` (readable prose with
+ *   `<pre>...</pre>` block code excluded while inline `<code>` spans remain part of
+ *   prose), and `pieces` (nested annotatable units such as `blockquote-paragraph`,
+ *   `list-item`, and `table-row` with stable deterministic ids derived directly from
+ *   the token tree).
  * - **Malformed markdown never throws.** An unclosed `**`, a broken `[link](`
  *   or a half-open code fence renders as readable text.
  *
