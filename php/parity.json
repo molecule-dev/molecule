@@ -1801,8 +1801,8 @@
     "@molecule/api-ai-summarization-llm": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-summarization/llm",
-      "version": "1.3.3",
-      "digest": "a2a7b1bfd4bf793485c88d2083bfc3e8613e31bbeac03b46773d4730bd392169",
+      "version": "1.3.4",
+      "digest": "756c1f4e3149673f9bcc8ab492beb7c166bc969df8c3625368392553bca19b72",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-ai-summarization",
@@ -10304,7 +10304,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/realtime/pusher",
       "version": "1.0.0",
-      "digest": "0fa79ea9699e65b6c3529e6ebe738400aabeebae2d92292664762d57b9103295",
+      "digest": "dd33d14d91a4300d3164cd6bf6a4b078f9676a090023e3e05013724665e611d9",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -13114,8 +13114,8 @@
     "@molecule/api-text-provenance-overlap": {
       "group": "bonds",
       "source": "packages/api/bonds/text-provenance/overlap",
-      "version": "1.1.0",
-      "digest": "2315288f266f6d6e97763590352b4726b0e405d95ff977c4868a6a43eb372f1d",
+      "version": "1.1.1",
+      "digest": "0ec83920a8cde7fada027f281bb228e506ced2a47fb0d28d4b80436617c1b8a9",
       "dependencies": [
         "@molecule/api-agent-transcript",
         "@molecule/api-text-provenance"

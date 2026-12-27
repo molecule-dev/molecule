@@ -1,5 +1,11 @@
 # @molecule/api-ai-summarization-llm
 
+## 1.3.4
+
+### Patch Changes
+
+- Skip redundant file writes in `createFileSummaryCache.save()` when cached summaries have not changed.
+
 ## 1.3.3
 
 ### Patch Changes

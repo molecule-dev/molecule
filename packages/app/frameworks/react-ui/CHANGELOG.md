@@ -1,5 +1,13 @@
 # @molecule/app-ui-react
 
+## 4.19.4
+
+### Patch Changes
+
+- Separate switch touch target sizing (`switchBase`) from the painted pill track (`switchTrack`) across all UI frameworks so switches maintain a 44x44px hit area with a crisp compact pill.
+- Updated dependencies
+  - @molecule/app-react-ui-kit-components@1.3.4
+
 ## 4.19.3
 
 ### Patch Changes

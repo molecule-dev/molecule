@@ -1,5 +1,11 @@
 # @molecule/api-text-provenance-overlap
 
+## 1.1.1
+
+### Patch Changes
+
+- Shorten the Quick Start example in package documentation for concise usage reference.
+
 ## 1.1.0
 
 ### Minor Changes

@@ -1,5 +1,11 @@
 # @molecule/app-margin-notes-react
 
+## 5.2.3
+
+### Patch Changes
+
+- Align desktop margin-note gutters with `marginTop` instead of `paddingTop` and drop redundant switch touch-target overrides.
+
 ## 5.2.2
 
 ### Patch Changes

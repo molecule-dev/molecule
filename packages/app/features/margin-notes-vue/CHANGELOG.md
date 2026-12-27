@@ -1,5 +1,11 @@
 # @molecule/app-margin-notes-vue
 
+## 1.4.3
+
+### Patch Changes
+
+- Align desktop margin-note gutters with `marginTop` instead of `paddingTop` and drop redundant switch touch-target overrides.
+
 ## 1.4.2
 
 ### Patch Changes

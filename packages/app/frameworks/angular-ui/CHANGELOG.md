@@ -1,5 +1,11 @@
 # @molecule/app-ui-angular
 
+## 1.17.3
+
+### Patch Changes
+
+- Separate switch touch target sizing (`switchBase`) from the painted pill track (`switchTrack`) across all UI frameworks so switches maintain a 44x44px hit area with a crisp compact pill.
+
 ## 1.17.2
 
 ### Patch Changes
