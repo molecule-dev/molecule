@@ -22,8 +22,8 @@
  * where supported, and returns one of five states with NO device, JWT or session:
  * `{ status: 'created' | 'completed' | 'existing', id, props, hasPassword }`,
  * `{ status: 'partial', reason: 'credentialsFailed', errorKey, error, id, recovery: { id, passwordRequired } }`
- * (on non-transactional stores like D1; finish with `completeId: id`, because a retry without
- * `completeId` answers `existing` and repairs nothing), or
+ * (on non-transactional stores like D1; finish with `completeId: id`, because
+ * a retry without `completeId` answers `existing` and repairs nothing), or
  * `{ status: 'failed', reason, errorKey, error, id? }`. Omit `password` for a content-only
  * author that cannot log in (no `passwordHash` written). Idempotent by `username`/`email`; never
  * overwrites an existing account's credentials. **TRUSTED SERVER CALLERS ONLY:** takes props
