@@ -53,6 +53,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
       'sp',
       'stack',
       'switchBase',
+      'switchTrack',
       'switchThumb',
       'textSize',
       'toast',
@@ -215,11 +216,11 @@ describe('Switch (React root: a fragment of input and label)', () => {
   it("renders React's elements with no host or capture element of its own", async () => {
     const m = await mount(around(`<mol-switch label="L"></mol-switch>`), [Switch], {})
     expect(shape(m.root)).toBe(
-      '<i>a</i><input></input><label><button><span></span></button><span>L</span></label><i>b</i>',
+      '<i>a</i><input></input><label><button><span><span></span></span></button><span>L</span></label><i>b</i>',
     )
     m.set({})
     expect(shape(m.root)).toBe(
-      '<i>a</i><input></input><label><button><span></span></button><span>L</span></label><i>b</i>',
+      '<i>a</i><input></input><label><button><span><span></span></span></button><span>L</span></label><i>b</i>',
     )
   })
 })

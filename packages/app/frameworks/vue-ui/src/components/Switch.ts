@@ -165,7 +165,16 @@ export const Switch = defineComponent({
               'data-testid': props.testId,
               ...restAttrs(attrs),
             },
-            [h('span', { 'data-state': state, class: cm.switchThumb({ size: props.size }) })],
+            [
+              h(
+                'span',
+                {
+                  'data-state': state,
+                  class: cm.switchTrack({ size: props.size, color: props.color }),
+                },
+                [h('span', { 'data-state': state, class: cm.switchThumb({ size: props.size }) })],
+              ),
+            ],
           ),
           !!label && h('span', { class: cm.controlText }, [label]),
         ]),

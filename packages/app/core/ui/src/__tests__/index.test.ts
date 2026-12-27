@@ -1470,6 +1470,7 @@ describe('@molecule/app-ui', () => {
         checkbox: () => 'checkbox',
         radio: () => 'radio',
         switchBase: () => 'switch',
+        switchTrack: () => 'switch-track',
         switchThumb: () => 'switch-thumb',
         label: () => 'label',
         card: () => 'card',

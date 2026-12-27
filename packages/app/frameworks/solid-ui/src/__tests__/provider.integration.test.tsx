@@ -73,6 +73,7 @@ const FUNCTION_MEMBERS = new Set([
   'checkbox',
   'radio',
   'switchBase',
+  'switchTrack',
   'switchThumb',
   'label',
   'fieldLabelInside',
@@ -127,7 +128,13 @@ const flattenClassValue = (value: ClassMapValue): string[] => {
 // of FUNCTION_MEMBERS (which just echo their own token name), these encode
 // whichever opts they were called with, so a render test can assert the
 // PROPS actually reached the ClassMap call, not just that a class exists.
-const OPTS_AWARE_MEMBERS = new Set(['tabsList', 'tabsTrigger', 'tabsContent', 'switchBase'])
+const OPTS_AWARE_MEMBERS = new Set([
+  'tabsList',
+  'tabsTrigger',
+  'tabsContent',
+  'switchBase',
+  'switchTrack',
+])
 
 const classMap = new Proxy(
   {},

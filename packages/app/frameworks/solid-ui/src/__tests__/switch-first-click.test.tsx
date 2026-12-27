@@ -21,7 +21,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ChangeEventHandler, MouseEventHandler } from '@molecule/app-ui'
 
 vi.mock('@molecule/app-ui', async (importOriginal) => {
-  const FUNCTIONS = new Set(['switchBase', 'switchThumb'])
+  const FUNCTIONS = new Set(['switchBase', 'switchTrack', 'switchThumb'])
   const handler: ProxyHandler<Record<string, unknown>> = {
     get(_target, prop) {
       if (prop === 'cn') {

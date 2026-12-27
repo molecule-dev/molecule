@@ -29,7 +29,9 @@ import { getClassMap } from '@molecule/app-ui'
         [attr.data-testid]="testId"
         (click)="onToggle()"
       >
-        <span [attr.data-state]="state" [class]="thumbClasses"></span>
+        <span [attr.data-state]="state" [class]="trackClasses">
+          <span [attr.data-state]="state" [class]="thumbClasses"></span>
+        </span>
       </button>
       @if (label) {
         <span [class]="cm.controlText">{{ label }}</span>
@@ -82,7 +84,15 @@ export class MoleculeSwitch {
    * @returns The switch class name string.
    */
   get switchClasses(): string {
-    return this.cm.cn(this.cm.switchBase({ size: this.size }), this.className)
+    return this.cm.cn(this.cm.switchBase({ size: this.size, color: this.color }), this.className)
+  }
+
+  /**
+   * Computes the CSS classes for the painted switch pill track.
+   * @returns The track class name string.
+   */
+  get trackClasses(): string {
+    return this.cm.switchTrack({ size: this.size, color: this.color })
   }
 
   /**

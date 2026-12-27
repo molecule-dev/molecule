@@ -87,7 +87,15 @@ import { MolControlledChecked } from './controlled-checked.directive.js'
         [attr.data-mol-id]="molId()"
         #trigger
       >
-        <span [attr.data-state]="state()" [class]="cm().switchThumb({ size: size ?? 'md' })"></span>
+        <span
+          [attr.data-state]="state()"
+          [class]="cm().switchTrack({ size: size ?? 'md', color: color })"
+        >
+          <span
+            [attr.data-state]="state()"
+            [class]="cm().switchThumb({ size: size ?? 'md' })"
+          ></span>
+        </span>
       </button>
       <span [class]="cm().controlText" #labelSlot
         >{{ label }}<ng-content select="[slot=label]"></ng-content

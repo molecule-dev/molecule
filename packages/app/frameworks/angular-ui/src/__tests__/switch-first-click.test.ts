@@ -35,7 +35,7 @@ import { provideDomPlacement } from '@molecule/app-angular'
 vi.mock('@molecule/app-ui', async (importOriginal) => {
   // Tokens the switch template CALLS; every other token is a plain string
   // (Angular's class binding rejects function values).
-  const CALLABLE = new Set(['switchBase', 'switchThumb'])
+  const CALLABLE = new Set(['switchBase', 'switchTrack', 'switchThumb'])
   const handler: ProxyHandler<Record<string, unknown>> = {
     get(_t, prop) {
       if (prop === 'cn') {

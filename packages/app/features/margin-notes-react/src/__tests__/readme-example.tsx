@@ -51,14 +51,13 @@ export function PostBody({
   const notes: MarginNote[] = []
   const promptNoteIds = new Map<string, string>()
 
+  let currentSummaryId: string | undefined
   const blocks: MarginNotesBlock[] = provenance.spans.map((span, i) => {
-    // The section summary, if this span starts one; only this iteration reads it.
-    let summaryId: string | undefined
     if (starts.has(i)) {
-      summaryId = summaries[i] ? `summary-${i}` : undefined
-      if (summaryId) {
+      currentSummaryId = summaries[i] ? `summary-${i}` : undefined
+      if (currentSummaryId) {
         notes.push({
-          id: summaryId,
+          id: currentSummaryId,
           kind: 'summary',
           content: (
             <>
@@ -69,7 +68,7 @@ export function PostBody({
         })
       }
     }
-    const noteIds = summaryId ? [summaryId] : []
+    const noteIds = currentSummaryId ? [currentSummaryId] : []
     if (span.origin === 'ai' && span.prompt) {
       let id = promptNoteIds.get(span.prompt)
       if (!id) {

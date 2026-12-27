@@ -332,7 +332,6 @@ export const MarginNotes = defineComponent({
                 setShown(kind.id, target.checked)
               }
             },
-            className: placement === 'bar' ? cm.touchTarget : cm.touchTargetCompact,
             'data-mol-id': `margin-notes-switch-${placement}-${kind.id}`,
           }),
         ),
@@ -534,7 +533,7 @@ export const MarginNotes = defineComponent({
                           style: {
                             width: props.gutterWidth,
                             flexShrink: 0,
-                            paddingTop:
+                            marginTop:
                               noteOffsets.value[row.id] !== undefined
                                 ? `${noteOffsets.value[row.id]}px`
                                 : undefined,

@@ -305,7 +305,6 @@ export const MarginNotes: Component<MarginNotesProps> = (props) => {
                   setShown(kind.id, target.checked)
                 }
               }}
-              className={placement === 'bar' ? cm.touchTarget : cm.touchTargetCompact}
               data-mol-id={`margin-notes-switch-${placement}-${kind.id}`}
             />
           )}
@@ -492,7 +491,7 @@ export const MarginNotes: Component<MarginNotesProps> = (props) => {
                       {
                         width: props.gutterWidth ?? '18rem',
                         flexShrink: 0,
-                        paddingTop: noteOffsets()[row.id],
+                        marginTop: noteOffsets()[row.id],
                       },
                       ' ',
                     )}

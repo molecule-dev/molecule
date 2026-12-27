@@ -20,7 +20,7 @@ import { setClassMap } from '@molecule/app-ui'
 
 import { Switch } from '../components/Switch.js'
 
-const FUNCTIONS = new Set(['switchBase', 'switchThumb'])
+const FUNCTIONS = new Set(['switchBase', 'switchTrack', 'switchThumb'])
 const classMap = new Proxy(
   {},
   {

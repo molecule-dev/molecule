@@ -224,36 +224,63 @@ export const radio = cva(
 )
 
 /**
- * Switch component classes.
+ * Switch interactive hit-area button classes (`<button role="switch">`).
+ *
+ * Owns the >=44x44px accessible hit target (`min-h-11 min-w-11`) with a
+ * transparent background so the inner painted pill (`switchTrack`) never
+ * stretches into a 44x44 circle and callers never need pseudo-element or
+ * `!important` overrides to satisfy touch-target floors.
+ */
+export const switchBase = cva(
+  'group peer relative inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-transparent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',
+  {
+    variants: {
+      color: {
+        primary: '',
+        secondary: '',
+        success: '',
+        warning: '',
+        error: '',
+        info: '',
+      },
+      size: {
+        sm: '',
+        md: '',
+        lg: '',
+      },
+    },
+    defaultVariants: {
+      color: 'primary',
+      size: 'md',
+    },
+  },
+)
+
+/**
+ * Switch painted pill track classes (`<span data-state="...">` inside `<button role="switch">`).
  *
  * The `color` axis maps 1:1 to the semantic `ColorVariant` scale (same
  * `primary`/`secondary`/`success`/`warning`/`error`/`info` tokens
- * `progressColor` already uses) — no lookup table needed, unlike `button`'s
- * differently-named CVA variants.
+ * `progressColor` already uses). Unchecked track uses `foreground/45` to meet
+ * WCAG 3:1 non-text contrast against both panel surfaces and the white thumb
+ * in light and dark themes.
  */
-export const switchBase = cva(
-  // Unchecked track: `foreground/45` — meets WCAG 3:1 non-text contrast against
-  // both the panel surface and the white thumb in light and dark themes (the old
-  // `foreground/20` measured only ~1.57:1 against white).
-  // Touch hit-area: the visual track is 20-28px tall (sm/md/lg), below every
-  // touch-target floor. The after: pseudo expands the clickable area to a
-  // 40x40 box centered on the track WITHOUT changing the visual size - the
-  // pseudo is part of the <button>, so clicks there drive the same control.
-  'peer relative inline-flex shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent shadow-sm transition-colors after:absolute after:left-1/2 after:top-1/2 after:h-10 after:w-10 after:-translate-x-1/2 after:-translate-y-1/2 after:content-[""] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
+export const switchTrack = cva(
+  'pointer-events-none inline-flex shrink-0 items-center rounded-full border-2 border-transparent shadow-sm transition-colors group-focus-visible:ring-2 group-focus-visible:ring-offset-2',
   {
     variants: {
       color: {
         primary:
-          'data-[state=checked]:bg-primary data-[state=unchecked]:bg-foreground/45 focus-visible:ring-primary',
+          'data-[state=checked]:bg-primary data-[state=unchecked]:bg-foreground/45 group-focus-visible:ring-primary',
         secondary:
-          'data-[state=checked]:bg-secondary data-[state=unchecked]:bg-foreground/45 focus-visible:ring-secondary',
+          'data-[state=checked]:bg-secondary data-[state=unchecked]:bg-foreground/45 group-focus-visible:ring-secondary',
         success:
-          'data-[state=checked]:bg-success data-[state=unchecked]:bg-foreground/45 focus-visible:ring-success',
+          'data-[state=checked]:bg-success data-[state=unchecked]:bg-foreground/45 group-focus-visible:ring-success',
         warning:
-          'data-[state=checked]:bg-warning data-[state=unchecked]:bg-foreground/45 focus-visible:ring-warning',
+          'data-[state=checked]:bg-warning data-[state=unchecked]:bg-foreground/45 group-focus-visible:ring-warning',
         error:
-          'data-[state=checked]:bg-error data-[state=unchecked]:bg-foreground/45 focus-visible:ring-error',
-        info: 'data-[state=checked]:bg-info data-[state=unchecked]:bg-foreground/45 focus-visible:ring-info',
+          'data-[state=checked]:bg-error data-[state=unchecked]:bg-foreground/45 group-focus-visible:ring-error',
+        info: 'data-[state=checked]:bg-info data-[state=unchecked]:bg-foreground/45 group-focus-visible:ring-info',
       },
       size: {
         sm: 'h-5 w-9',

@@ -132,7 +132,6 @@ export function MarginNotes(props: MarginNotesProps): JSX.Element {
                 setShown(kind.id, target.checked)
               }
             }}
-            className={placement === 'bar' ? cm.touchTarget : cm.touchTargetCompact}
             data-mol-id={`margin-notes-switch-${placement}-${kind.id}`}
           />
         ))}
@@ -292,7 +291,7 @@ export function MarginNotes(props: MarginNotesProps): JSX.Element {
                 webStyle={{
                   width: gutterWidth,
                   flexShrink: 0,
-                  paddingTop: noteOffsets.get(row.id),
+                  marginTop: noteOffsets.get(row.id),
                 }}
                 aria-label={t('marginNotes.aria.notes', undefined, { defaultValue: 'Notes' })}
                 role="complementary"

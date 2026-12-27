@@ -94,7 +94,9 @@ export function createSwitch(
             data-testid={testId}
             {...rootProps(rest)}
           >
-            <Box as="span" data-state={state} className={cm.switchThumb({ size })} />
+            <Box as="span" data-state={state} className={cm.switchTrack({ size, color })}>
+              <Box as="span" data-state={state} className={cm.switchThumb({ size })} />
+            </Box>
           </SwitchButton>
           {!!label && (
             <Text as="span" className={cm.controlText}>

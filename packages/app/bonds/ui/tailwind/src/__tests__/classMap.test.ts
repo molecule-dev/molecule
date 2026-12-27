@@ -302,40 +302,41 @@ describe('classMap', () => {
     })
   })
 
-  describe('switchBase() / switchThumb()', () => {
-    it('should return switch base classes', () => {
+  describe('switchBase() / switchTrack() / switchThumb()', () => {
+    it('should return switch base, track, and thumb classes', () => {
       expect(classMap.switchBase()).toBeTruthy()
-    })
-
-    it('should return switch thumb classes', () => {
+      expect(classMap.switchTrack()).toBeTruthy()
       expect(classMap.switchThumb()).toBeTruthy()
     })
 
-    it('should map size for switch', () => {
-      const sm = classMap.switchBase({ size: 'sm' })
-      const lg = classMap.switchBase({ size: 'lg' })
+    it('gives switchBase a transparent >=44x44px hit area and maps size on switchTrack', () => {
+      expect(classMap.switchBase()).toContain('min-h-11')
+      expect(classMap.switchBase()).toContain('min-w-11')
+      expect(classMap.switchBase()).toContain('bg-transparent')
+      const sm = classMap.switchTrack({ size: 'sm' })
+      const lg = classMap.switchTrack({ size: 'lg' })
       expect(sm).toContain('h-5')
       expect(lg).toContain('h-7')
     })
 
-    it('defaults to the primary color, reproducing the exact expected classes', () => {
-      // The unchecked track is foreground/45 so it meets WCAG 3:1 contrast against
-      // both the panel surface and the white thumb in light and dark themes.
-      // 2026-09: + `relative` and the after: 40x40 touch hit-area expansion —
-      // the visual track is 20-28px tall, below the touch-target floor; the
-      // pseudo is part of the button so taps there drive the same control.
+    it('defaults switchBase and switchTrack to the expected classes', () => {
       const EXPECTED_SWITCH_BASE =
-        'peer relative inline-flex shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent shadow-sm transition-colors after:absolute after:left-1/2 after:top-1/2 after:h-10 after:w-10 after:-translate-x-1/2 after:-translate-y-1/2 after:content-[""] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-foreground/45 focus-visible:ring-primary h-6 w-11'
+        'group peer relative inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-transparent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50'
+      const EXPECTED_SWITCH_TRACK =
+        'pointer-events-none inline-flex shrink-0 items-center rounded-full border-2 border-transparent shadow-sm transition-colors group-focus-visible:ring-2 group-focus-visible:ring-offset-2 data-[state=checked]:bg-primary data-[state=unchecked]:bg-foreground/45 group-focus-visible:ring-primary h-6 w-11'
       const tokens = (s: string): string[] => s.split(/\s+/).filter(Boolean).sort()
       expect(tokens(classMap.switchBase())).toEqual(tokens(EXPECTED_SWITCH_BASE))
+      expect(tokens(classMap.switchTrack())).toEqual(tokens(EXPECTED_SWITCH_TRACK))
     })
 
-    it('maps every ColorVariant to a distinct switchBase class string', () => {
+    it('maps every ColorVariant to a distinct switchTrack class string', () => {
       const colors = ['primary', 'secondary', 'success', 'warning', 'error', 'info'] as const
-      const results = colors.map((color) => classMap.switchBase({ color }))
+      const results = colors.map((color) => classMap.switchTrack({ color }))
       expect(new Set(results).size).toBe(colors.length)
-      expect(classMap.switchBase({ color: 'success' })).toContain('data-[state=checked]:bg-success')
-      expect(classMap.switchBase({ color: 'error' })).toContain('data-[state=checked]:bg-error')
+      expect(classMap.switchTrack({ color: 'success' })).toContain(
+        'data-[state=checked]:bg-success',
+      )
+      expect(classMap.switchTrack({ color: 'error' })).toContain('data-[state=checked]:bg-error')
     })
   })
 

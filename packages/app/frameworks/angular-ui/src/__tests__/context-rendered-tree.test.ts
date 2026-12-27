@@ -59,6 +59,7 @@ vi.mock('@molecule/app-ui', async (actual) => {
     'spinner',
     'stack',
     'switchBase',
+    'switchTrack',
     'switchThumb',
     'tabsContent',
     'tabsList',

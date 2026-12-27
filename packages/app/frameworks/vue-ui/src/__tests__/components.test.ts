@@ -235,6 +235,9 @@ const classMapTokens = {
   switchBase: vi.fn(
     (opts?: Record<string, unknown>) => `switch-base-classes cm-size-${opts?.size || 'md'}`,
   ),
+  switchTrack: vi.fn(
+    (opts?: Record<string, unknown>) => `switch-track-classes cm-size-${opts?.size || 'md'}`,
+  ),
   switchThumb: vi.fn(
     (opts?: Record<string, unknown>) => `switch-thumb-classes cm-size-${opts?.size || 'md'}`,
   ),

@@ -241,6 +241,7 @@ import {
   surfaceSecondary,
   switchBase as switchBaseCva,
   switchThumb as switchThumbCva,
+  switchTrack as switchTrackCva,
   table,
   tableBody,
   tableBordered,
@@ -563,6 +564,11 @@ export const classMap: UIClassMap = {
   switchBase(opts?: SwitchClassOptions): string {
     const size = opts?.size ? size3Map[opts.size] : 'md'
     return switchBaseCva({ color: opts?.color || 'primary', size })
+  },
+
+  switchTrack(opts?: SwitchClassOptions): string {
+    const size = opts?.size ? size3Map[opts.size] : 'md'
+    return switchTrackCva({ color: opts?.color || 'primary', size })
   },
 
   switchThumb(opts?: SwitchClassOptions): string {

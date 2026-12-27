@@ -14,7 +14,15 @@ import { Select } from '../components/Select.js'
 import { Switch } from '../components/Switch.js'
 import { Textarea } from '../components/Textarea.js'
 
-const functions = new Set(['input', 'textarea', 'select', 'checkbox', 'switchBase', 'switchThumb'])
+const functions = new Set([
+  'input',
+  'textarea',
+  'select',
+  'checkbox',
+  'switchBase',
+  'switchTrack',
+  'switchThumb',
+])
 
 beforeEach(() => {
   setIconSet({

@@ -66,8 +66,8 @@
  * - **`tabsList`/`tabsTrigger`/`tabsContent` are resolver functions**, not static strings —
  *   call `cm.tabsList(opts)`/`cm.tabsTrigger(opts)`/`cm.tabsContent(opts)` with an optional
  *   {@link TabsClassOptions} (`variant`/`size`). Active-tab styling stays a `data-state`
- *   attribute selector the caller sets, not one of these options. `cm.switchBase(opts)` also
- *   accepts a `color` ({@link SwitchClassOptions}) alongside `size`.
+ *   attribute selector the caller sets, not one of these options. `cm.switchBase(opts)` and
+ *   `cm.switchTrack(opts)` also accept a `color` ({@link SwitchClassOptions}) alongside `size`.
  *
  * @example
  * ```tsx

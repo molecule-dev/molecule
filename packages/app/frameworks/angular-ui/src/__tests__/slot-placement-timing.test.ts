@@ -56,6 +56,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
       'sp',
       'stack',
       'switchBase',
+      'switchTrack',
       'switchThumb',
       'textSize',
       'toast',

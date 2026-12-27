@@ -83,7 +83,9 @@
     {...reactAttrs(withoutEvents(rest))}
     use:spreadEvents={rest}
   >
-    <span data-state={dataState} class={cm.switchThumb({ size })}></span>
+    <span data-state={dataState} class={cm.switchTrack({ size, color })}>
+      <span data-state={dataState} class={cm.switchThumb({ size })}></span>
+    </span>
   </button>
   {#if label}
     <PresentWhileContent tag="span" class={cm.controlText}

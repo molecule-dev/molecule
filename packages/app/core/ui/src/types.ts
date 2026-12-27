@@ -2381,6 +2381,7 @@ export interface UIClassMap extends UIClassMapNativeSplit, UIClassMapPrimitives 
     controlClasses?: string,
   ) => { path: string; className: string }
   switchBase(opts?: SwitchClassOptions): string
+  switchTrack(opts?: SwitchClassOptions): string
   switchThumb(opts?: SwitchClassOptions): string
   label(opts?: LabelClassOptions): string
   /** Inside label anchored at top-left inside an Input, Select, or Textarea. */

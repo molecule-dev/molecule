@@ -62,6 +62,7 @@ import {
   stack,
   switchBase,
   switchThumb,
+  switchTrack,
   table,
   tableBody,
   tableCaption,
@@ -415,8 +416,18 @@ describe('radio component', () => {
 
 describe('switch components', () => {
   describe('switchBase', () => {
-    it('should return base classes with default variants', () => {
+    it('should return transparent >=44x44 hit-area button classes', () => {
       const result = switchBase()
+      expect(result).toContain('inline-flex')
+      expect(result).toContain('min-h-11')
+      expect(result).toContain('min-w-11')
+      expect(result).toContain('bg-transparent')
+    })
+  })
+
+  describe('switchTrack', () => {
+    it('should return painted pill track classes with default variants', () => {
+      const result = switchTrack()
       expect(result).toContain('inline-flex')
       expect(result).toContain('rounded-full')
       expect(result).toContain('h-6') // md size
@@ -424,14 +435,14 @@ describe('switch components', () => {
     })
 
     it('should apply size variants', () => {
-      expect(switchBase({ size: 'sm' })).toContain('h-5')
-      expect(switchBase({ size: 'lg' })).toContain('h-7')
+      expect(switchTrack({ size: 'sm' })).toContain('h-5')
+      expect(switchTrack({ size: 'lg' })).toContain('h-7')
     })
 
     it('should apply color variants', () => {
-      expect(switchBase({ color: 'primary' })).toContain('data-[state=checked]:bg-primary')
-      expect(switchBase({ color: 'success' })).toContain('data-[state=checked]:bg-success')
-      expect(switchBase({ color: 'error' })).toContain('data-[state=checked]:bg-error')
+      expect(switchTrack({ color: 'primary' })).toContain('data-[state=checked]:bg-primary')
+      expect(switchTrack({ color: 'success' })).toContain('data-[state=checked]:bg-success')
+      expect(switchTrack({ color: 'error' })).toContain('data-[state=checked]:bg-error')
     })
   })
 

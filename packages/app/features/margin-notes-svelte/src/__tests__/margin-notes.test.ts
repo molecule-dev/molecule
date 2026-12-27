@@ -61,9 +61,13 @@ describe('<MarginNotes>', () => {
       mountNotes({ blocks: [block('First heading')], notes }, first)
       mountNotes({ blocks: [block('Second heading')], notes }, second)
       const offset = (documentId: string) =>
+        byTestId(documentId).querySelector<HTMLElement>('[role="complementary"]')?.style.marginTop
+      const padding = (documentId: string) =>
         byTestId(documentId).querySelector<HTMLElement>('[role="complementary"]')?.style.paddingTop
       expect(offset('first-document')).toBe('20px')
       expect(offset('second-document')).toBe('44px')
+      expect(padding('first-document')).toBe('')
+      expect(padding('second-document')).toBe('')
     } finally {
       rect.mockRestore()
     }
@@ -104,14 +108,14 @@ describe('<MarginNotes>', () => {
     })
     try {
       mountNotes(makeSections())
-      expect(gutterOf('h1').style.paddingTop).toBe('20px')
+      expect(gutterOf('h1').style.marginTop).toBe('20px')
       headingTop = 56
       window.dispatchEvent(new Event('resize'))
       settle()
-      expect(gutterOf('h1').style.paddingTop).toBe('20px')
+      expect(gutterOf('h1').style.marginTop).toBe('20px')
       vi.advanceTimersToNextFrame()
       settle()
-      expect(gutterOf('h1').style.paddingTop).toBe('44px')
+      expect(gutterOf('h1').style.marginTop).toBe('44px')
     } finally {
       rect.mockRestore()
       vi.useRealTimers()
@@ -381,7 +385,8 @@ describe('<MarginNotes>', () => {
       })
       settle()
       const gutter = document.querySelector<HTMLElement>('[role="complementary"]')
-      expect(gutter?.style.paddingTop).toBe('60px')
+      expect(gutter?.style.marginTop).toBe('60px')
+      expect(gutter?.style.paddingTop).toBe('')
     } finally {
       rect.mockRestore()
     }

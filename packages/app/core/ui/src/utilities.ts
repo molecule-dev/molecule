@@ -243,6 +243,7 @@ const ECHO_CALLABLE_KEYS: Record<RequiredCallableKey, true> = {
   strokeColor: true,
   strokeWidth: true,
   switchBase: true,
+  switchTrack: true,
   switchThumb: true,
   tableBorders: true,
   tabsContent: true,

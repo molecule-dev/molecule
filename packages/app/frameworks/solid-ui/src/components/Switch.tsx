@@ -122,7 +122,12 @@ export const Switch = withDisplayName<WithRef<SwitchProps, HTMLButtonElement>>((
           data-testid={local.testId}
           {...reactDomProps(rest)}
         >
-          <span data-state={state()} class={cm.switchThumb({ size: local.size ?? 'md' })} />
+          <span
+            data-state={state()}
+            class={cm.switchTrack({ size: local.size ?? 'md', color: local.color })}
+          >
+            <span data-state={state()} class={cm.switchThumb({ size: local.size ?? 'md' })} />
+          </span>
         </button>
         {/* React's `slot(label)`: a label that renders nothing adds no text. */}
         <PresentWhileNode node={local.label}>

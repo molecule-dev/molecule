@@ -484,12 +484,12 @@ describe('@molecule/app-ui-nativewind classMap', () => {
       })
     })
 
-    describe('switchBase() color option (inherited via spread)', () => {
+    describe('switchTrack() color option (inherited via spread)', () => {
       it('should map color to a distinct data-[state=checked] background', () => {
-        expect(classMap.switchBase({ color: 'success' })).toContain(
+        expect(classMap.switchTrack({ color: 'success' })).toContain(
           'data-[state=checked]:bg-success',
         )
-        expect(classMap.switchBase({ color: 'error' })).toContain('data-[state=checked]:bg-error')
+        expect(classMap.switchTrack({ color: 'error' })).toContain('data-[state=checked]:bg-error')
       })
     })
   })

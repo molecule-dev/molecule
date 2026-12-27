@@ -53,9 +53,13 @@ describe('<MarginNotes>', () => {
       firstDocument.host.dataset.testid = 'first-document'
       secondDocument.host.dataset.testid = 'second-document'
       const offset = (documentId: string) =>
+        byTestId(documentId).querySelector<HTMLElement>('[role="complementary"]')?.style.marginTop
+      const padding = (documentId: string) =>
         byTestId(documentId).querySelector<HTMLElement>('[role="complementary"]')?.style.paddingTop
       expect(offset('first-document')).toBe('20px')
       expect(offset('second-document')).toBe('44px')
+      expect(padding('first-document')).toBe('')
+      expect(padding('second-document')).toBe('')
     } finally {
       rect.mockRestore()
     }
@@ -96,14 +100,14 @@ describe('<MarginNotes>', () => {
     })
     try {
       const m = await mountNotes(await makeSections())
-      expect(gutterOf('h1').style.paddingTop).toBe('20px')
+      expect(gutterOf('h1').style.marginTop).toBe('20px')
       headingTop = 56
       window.dispatchEvent(new Event('resize'))
       await m.flush()
-      expect(gutterOf('h1').style.paddingTop).toBe('20px')
+      expect(gutterOf('h1').style.marginTop).toBe('20px')
       vi.advanceTimersToNextFrame()
       await m.flush()
-      expect(gutterOf('h1').style.paddingTop).toBe('44px')
+      expect(gutterOf('h1').style.marginTop).toBe('44px')
     } finally {
       rect.mockRestore()
       vi.useRealTimers()
@@ -119,15 +123,15 @@ describe('<MarginNotes>', () => {
     try {
       const sections = await makeSections()
       const m = await mountNotes(sections)
-      expect(gutterOf('h1').style.paddingTop).toBe('20px')
+      expect(gutterOf('h1').style.marginTop).toBe('20px')
       // A hover re-renders the emphasis; it does not move a note.
       headingTop = 56
       enter(byMol('margin-notes-block-b1'))
       await m.flush()
-      expect(gutterOf('h1').style.paddingTop).toBe('20px')
+      expect(gutterOf('h1').style.marginTop).toBe('20px')
       // A new document does.
       await m.set({ blocks: [...sections.blocks], notes: [...sections.notes] })
-      expect(gutterOf('h1').style.paddingTop).toBe('44px')
+      expect(gutterOf('h1').style.marginTop).toBe('44px')
     } finally {
       rect.mockRestore()
     }
@@ -408,7 +412,8 @@ describe('<MarginNotes>', () => {
         markLabel: 'Written with AI',
       })
       const gutter = document.querySelector<HTMLElement>('[role="complementary"]')
-      expect(gutter?.style.paddingTop).toBe('60px')
+      expect(gutter?.style.marginTop).toBe('60px')
+      expect(gutter?.style.paddingTop).toBe('')
     } finally {
       rect.mockRestore()
     }

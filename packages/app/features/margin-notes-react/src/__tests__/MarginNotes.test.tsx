@@ -44,9 +44,14 @@ describe('<MarginNotes>', () => {
       )
       const offset = (documentId: string) =>
         getByTestId(documentId).querySelector<HTMLElement>('[role="complementary"]')?.style
+          .marginTop
+      const padding = (documentId: string) =>
+        getByTestId(documentId).querySelector<HTMLElement>('[role="complementary"]')?.style
           .paddingTop
       expect(offset('first-document')).toBe('20px')
       expect(offset('second-document')).toBe('44px')
+      expect(padding('first-document')).toBe('')
+      expect(padding('second-document')).toBe('')
     } finally {
       rect.mockRestore()
     }
@@ -236,7 +241,8 @@ describe('<MarginNotes>', () => {
         ),
       )
       const gutter = container.querySelector<HTMLElement>('[role="complementary"]')
-      expect(gutter?.style.paddingTop).toBe('60px')
+      expect(gutter?.style.marginTop).toBe('60px')
+      expect(gutter?.style.paddingTop).toBe('')
     } finally {
       rect.mockRestore()
     }

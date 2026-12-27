@@ -32,6 +32,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
       'checkbox',
       'radio',
       'switchBase',
+      'switchTrack',
       'switchThumb',
       'label',
       'fieldLabelInside',
