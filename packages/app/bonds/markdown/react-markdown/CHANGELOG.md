@@ -1,5 +1,11 @@
 # @molecule/app-markdown-react-markdown
 
+## 2.2.0
+
+### Minor Changes
+
+- Ignore generated Playwright, coverage, cache, and staging directories in ESLint config, make Vite dev-server auto-open headless-safe, add browser-only `/component` and code-split `/lazy` entries to `@molecule/app-markdown-react-markdown`, add `createProvider()` to `@molecule/api-text-provenance-overlap`, and clarify runnable examples and JSDoc contracts across transcript, provenance, and margin-notes packages.
+
 ## 2.1.2
 
 ### Patch Changes

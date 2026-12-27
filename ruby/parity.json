@@ -166,8 +166,8 @@
   "@molecule/api-agent-transcript-autodetect": {
     "group": "bonds",
     "source": "packages/api/bonds/agent-transcript/autodetect",
-    "version": "1.3.5",
-    "sha256": "2b2f1d9fbbed9d5065ef9f6b1a577825bcc9df46060409f66cae59ad8d242992",
+    "version": "1.3.6",
+    "sha256": "e0ffd605e81cd682f717f60c39d933e4d5a0329e488a1f826d4c045615f7db21",
     "dependencies": [
       "@molecule/api-agent-transcript",
       "@molecule/api-agent-transcript-aider",
@@ -203,8 +203,8 @@
   "@molecule/api-agent-transcript-codex": {
     "group": "bonds",
     "source": "packages/api/bonds/agent-transcript/codex",
-    "version": "1.1.1",
-    "sha256": "4b7b1e7105d6c40f546e7bda940f29c9919305802ac38ee90479b37ec69d0e24",
+    "version": "1.1.2",
+    "sha256": "ed25829b36ef968523e63bb39eb61a875efa31cb3489c35d4c68c544d11e4899",
     "dependencies": ["@molecule/api-agent-transcript"],
     "status": "verified"
   },
@@ -3707,8 +3707,8 @@
   "@molecule/api-text-provenance-overlap": {
     "group": "bonds",
     "source": "packages/api/bonds/text-provenance/overlap",
-    "version": "1.0.4",
-    "sha256": "b42dfea07d36e3aed42c3ccda4b333060014671183aafc915130e03951cfba24",
+    "version": "1.1.0",
+    "sha256": "419ae872f96b50f3c2f70e998087f647163e80b7ac8fb34335a0e78f6d3e508a",
     "dependencies": ["@molecule/api-agent-transcript", "@molecule/api-text-provenance"],
     "status": "verified"
   },
