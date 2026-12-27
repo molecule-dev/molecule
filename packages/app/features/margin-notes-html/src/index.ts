@@ -15,7 +15,25 @@
  *
  * @example
  * ```typescript
- * // A static-site build step: one post page, notes from provenance + summaries.
+ * import { escapeHtml, marginNotesCss, marginNotesScriptTag, renderMarginNotes } from '@molecule/app-margin-notes-html'
+ *
+ * const { html, switchesHtml } = renderMarginNotes({
+ *   blocks: [{ id: 'b0', html: '<p>Draft prose.</p>', noteIds: ['s0', 'p0'], marked: true }],
+ *   notes: [
+ *     { id: 's0', kind: 'summary', label: 'TL;DR', html: `<p>${escapeHtml('Short summary.')}</p>`, groupKey: 'sec-0' },
+ *     { id: 'p0', kind: 'prompt', label: 'Prompt', html: `<p>${escapeHtml('Draft intro.')}</p>`, merge: false },
+ *   ],
+ *   kinds: [
+ *     { id: 'summary', label: 'Summaries', barLabel: 'Summary', defaultOn: true },
+ *     { id: 'prompt', label: 'Prompts', barLabel: 'Prompt', defaultOn: false, panel: 'tap' },
+ *   ],
+ * })
+ * // Include marginNotesCss before site.css and marginNotesScriptTag() before </body>.
+ * ```
+ *
+ * @example
+ * ```typescript
+ * // Full static-site build helper: one post page with section summaries and provenance prompts.
  * import {
  *   escapeHtml,
  *   marginNotesCss,

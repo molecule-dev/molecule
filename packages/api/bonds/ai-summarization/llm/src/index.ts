@@ -8,13 +8,32 @@
  *
  * @example
  * ```typescript
- * import { provider as anthropic } from '@molecule/api-ai-anthropic'
+ * import { createProvider as createOpenai } from '@molecule/api-ai-openai'
+ * import {
+ *   createFileSummaryCache,
+ *   createProvider as createSummarizer,
+ *   summarizeCached,
+ * } from '@molecule/api-ai-summarization-llm'
+ *
+ * const apiKey = process.env.OPENAI_API_KEY?.trim()
+ * const summarizer = apiKey ? createSummarizer({ aiProvider: createOpenai({ apiKey }) }) : undefined
+ * const cache = createFileSummaryCache('.cache/summaries.json')
+ * const res = await summarizeCached(
+ *   { text: sectionProse, format: 'tldr', maxWords: 25 },
+ *   { cache, summarizer, offline: !apiKey, strictCap: true },
+ * )
+ * cache.save()
+ * ```
+ *
+ * @example
+ * ```typescript
+ * import { provider as openai } from '@molecule/api-ai-openai'
  * import { requireProvider } from '@molecule/api-ai-summarization'
  * import { provider as summarization } from '@molecule/api-ai-summarization-llm'
  * import { bond } from '@molecule/api-bond'
  *
- * // Wire the AI chat provider this composes, then bond the summarizer.
- * bond('ai', anthropic)
+ * // Wire any @molecule/api-ai-* chat provider, then bond the summarizer.
+ * bond('ai', openai)
  * bond('ai-summarization', summarization)
  *
  * // Use anywhere after startup.

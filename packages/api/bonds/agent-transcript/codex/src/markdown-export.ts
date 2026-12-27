@@ -32,7 +32,31 @@
 
 import type { AgentFileWrite, AgentSession, AgentTurn } from '@molecule/api-agent-transcript'
 
-const ROLE = /^## (User|Assistant|Activity)\s*$/
+const MODEL_TAG =
+  '(?:\\s*(?:\\(([^()\\n]+)\\)|\\[([^\\[\\]\\n]+)\\]|(?:·|—|–|\\|| - )\\s*([A-Za-z0-9][A-Za-z0-9._:/-]*)))?'
+const ROLE = new RegExp(`^## (User|Assistant|Activity)${MODEL_TAG}\\s*$`)
+
+/** Optional header metadata before the first `## User` / `## Assistant` heading. */
+function parseHeaderMeta(lines: string[]): { model?: string; startedAt?: string } {
+  const meta: { model?: string; startedAt?: string } = {}
+  for (const raw of lines) {
+    const cleaned = raw
+      .trim()
+      .replace(/^[-*]\s+/, '')
+      .replace(/^\*\*([^*]+)\*\*/, '$1')
+    const kv = /^(model|started|started_at|started at|date)\s*:\s*(.+)$/i.exec(cleaned)
+    if (!kv) continue
+    const key = kv[1].toLowerCase()
+    const val = kv[2]
+      .trim()
+      .replace(/^["'`]+|["'`]+$/g, '')
+      .trim()
+    if (!val) continue
+    if (key === 'model' && !meta.model) meta.model = val
+    else if (key !== 'model' && !meta.startedAt) meta.startedAt = val
+  }
+  return meta
+}
 
 /**
  * Whether a text is a Codex Markdown export.
@@ -42,7 +66,10 @@ const ROLE = /^## (User|Assistant|Activity)\s*$/
  */
 export function looksLikeMarkdownExport(text: string): boolean {
   const first = text.split('\n').find((l) => l.trim())
-  return /^# Codex conversation\s*$/.test(first ?? '') && /^## (User|Assistant)\s*$/m.test(text)
+  return (
+    /^# Codex conversation\s*$/.test(first ?? '') &&
+    new RegExp(`^## (User|Assistant)${MODEL_TAG}\\s*$`, 'm').test(text)
+  )
 }
 
 /**
@@ -87,9 +114,18 @@ function writesOfActivity(body: string[]): AgentFileWrite[] {
  * @returns The normalized session.
  */
 export function readMarkdownExport(text: string): AgentSession {
+  const lines = text.replace(/\r\n?/g, '\n').split('\n')
+  const preamble: string[] = []
+  for (const line of lines) {
+    if (ROLE.test(line)) break
+    preamble.push(line)
+  }
+  const meta = parseHeaderMeta(preamble)
+
   const turns: AgentTurn[] = []
+  const models = new Set<string>()
   let assistant: AgentTurn | null = null
-  let section: { role: string; body: string[] } | null = null
+  let section: { role: string; model?: string; body: string[] } | null = null
   const close = (): void => {
     if (!section) return
     const body = section.body.join('\n').trim()
@@ -97,8 +133,15 @@ export function readMarkdownExport(text: string): AgentSession {
       if (body) turns.push({ role: 'user', text: body, files: [] })
       assistant = null
     } else {
-      if (!assistant) {
-        assistant = { role: 'assistant', text: '', files: [] }
+      const turnModel = section.model ?? meta.model
+      if (turnModel) models.add(turnModel)
+      if (!assistant || (section.role === 'Assistant' && assistant.model !== turnModel)) {
+        assistant = {
+          role: 'assistant',
+          text: '',
+          files: [],
+          ...(turnModel ? { model: turnModel } : {}),
+        }
         turns.push(assistant)
       }
       if (section.role === 'Assistant') {
@@ -109,19 +152,23 @@ export function readMarkdownExport(text: string): AgentSession {
     }
     section = null
   }
-  for (const line of text.replace(/\r\n?/g, '\n').split('\n')) {
+  for (const line of lines) {
     const m = ROLE.exec(line)
     if (m) {
       close()
-      section = { role: m[1], body: [] }
+      const headingModel = (m[2] ?? m[3] ?? m[4])?.trim()
+      section = { role: m[1], ...(headingModel ? { model: headingModel } : {}), body: [] }
     } else if (section) {
       section.body.push(line)
     }
   }
   close()
+  const sessionModel = meta.model ?? (models.size === 1 ? [...models][0] : undefined)
   return {
     format: 'codex',
     harness: 'Codex CLI',
+    ...(sessionModel ? { model: sessionModel } : {}),
+    ...(meta.startedAt ? { startedAt: meta.startedAt } : {}),
     turns: turns.filter((t) => t.role === 'user' || t.text || t.files.length),
   }
 }

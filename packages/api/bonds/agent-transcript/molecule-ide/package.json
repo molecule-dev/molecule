@@ -1,7 +1,7 @@
 {
   "name": "@molecule/api-agent-transcript-molecule-ide",
   "version": "1.1.0",
-  "description": "Reads a Molecule IDE conversation (its stored JSON) into a normalized agent session",
+  "description": "Reads a Molecule IDE conversation export (JSON or Markdown) into a normalized agent session",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

@@ -58,6 +58,32 @@ describe('the Markdown export', () => {
       },
     ])
   })
+
+  it('extracts optional Model header metadata and per-turn Assistant (model) tags', () => {
+    const withModel = [
+      '# Codex conversation',
+      '',
+      'Model: gpt-6.2-sol',
+      '',
+      '## User',
+      '',
+      'Draft the intro.',
+      '',
+      '## Assistant',
+      '',
+      'First paragraph.',
+      '',
+      '## Assistant (gpt-6.3-astra)',
+      '',
+      'Refined paragraph.',
+    ].join('\n')
+    expect(provider.detect({ text: withModel })).toBe(true)
+    const parsed = provider.read({ text: withModel })
+    expect(parsed.model).toBe('gpt-6.2-sol')
+    expect(parsed.turns).toHaveLength(3)
+    expect(parsed.turns[1].model).toBe('gpt-6.2-sol')
+    expect(parsed.turns[2].model).toBe('gpt-6.3-astra')
+  })
 })
 
 describe('the rollout', () => {
