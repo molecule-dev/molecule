@@ -5,8 +5,8 @@
  * and browser previews).
  *
  * Exports `provider`, `createProvider(config?)`, `parseMarkdownBlocks(markdown, options?, config?)`,
- * `escapeHtml(text)`, and types `MarkedConfig`, `ParsedMarkdownBlocks`,
- * `MarkdownBlock`, `MarkdownBlockKind`, `MarkdownBlockPiece`, and
+ * `escapeHtml(text)`, and types `MarkedConfig`, `MarkedRenderOptions`, `MarkedProvider`,
+ * `ParsedMarkdownBlocks`, `MarkdownBlock`, `MarkdownBlockKind`, `MarkdownBlockPiece`, and
  * `MarkdownBlockPieceKind`.
  *
  * `parseMarkdownBlocks(markdown, options?, config?)` parses a document once and
@@ -78,12 +78,18 @@
  *   `sanitize: false` passes raw HTML and other schemes through (for trusted
  *   app-authored content only), while `javascript:` and `vbscript:` links and
  *   images are still refused.
- * - **Links and HTML rendering:** `linkTarget: '_blank'` adds
+ * - **Links, `basePath`, and HTML rendering:** `linkTarget: '_blank'` adds
  *   `target="_blank" rel="noopener noreferrer"`; `'_self'` or unset emits no
- *   `target`. Reference link definitions (`[id]: url`) and GFM footnotes
- *   (`[^1]` / `[^1]: note`) resolve across every block in `parseMarkdownBlocks`
- *   because `tokens.links` is preserved during per-block rendering, and the
- *   `footnotes` block is placed last so `doc.html` matches `provider.render()`.
+ *   `target`. Passing `basePath` (for example `'/docs/'` or `'/team/blog/'`) on
+ *   `createProvider`, `render`, or `parseMarkdownBlocks` prefixes root-relative
+ *   Markdown links and images (`/about/` -> `/docs/about/`) across `html`,
+ *   `blocks`, and `pieces` without double-prefixing paths that already start
+ *   with `basePath`, and leaves external URLs, protocol-relative URLs,
+ *   relative paths, fragments, and `mailto:`/`tel:` links untouched. Reference
+ *   link definitions (`[id]: url`) and GFM footnotes (`[^1]` / `[^1]: note`)
+ *   resolve across every block in `parseMarkdownBlocks` because `tokens.links`
+ *   is preserved during per-block rendering, and the `footnotes` block is
+ *   placed last so `doc.html` matches `provider.render()`.
  * - **GFM and footnotes:** GFM is enabled by default (tables, strikethrough,
  *   task lists, autolinks; disable with `gfm: false`). Footnotes render one
  *   `<section data-footnotes>` whose section and back-link labels come from

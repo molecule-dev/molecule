@@ -273,6 +273,75 @@ describe('@molecule/app-markdown-marked', () => {
     })
   })
 
+  describe('basePath', () => {
+    it('prefixes root-relative links and images while preserving external, relative, fragment, and already-prefixed URLs', () => {
+      const p = createProvider({ basePath: '/docs/' })
+      const md = [
+        '[Home](/)',
+        '[Guide](/guide/?v=1#intro)',
+        '[Already](/docs/guide/)',
+        '[RootNoSlash](/docs?tab=1)',
+        '[RootHash](/docs#top)',
+        '[Sibling](/docs-extra/)',
+        '[External](https://example.com/pricing)',
+        '[Proto](//cdn.example.com/lib.js)',
+        '[Rel](sub/page.html)',
+        '[Parent](../up/)',
+        '[Frag](#intro)',
+        '[Mail](mailto:dev@example.com)',
+        '[Tel](tel:+15551234567)',
+        '![Pic](/img/a.png)',
+        '![Done](/docs/img/b.png)',
+      ].join(' ')
+      const { html } = p.render(md)
+      expect(html).toContain('href="/docs/"')
+      expect(html).toContain('href="/docs/guide/?v=1#intro"')
+      expect(html).toContain('href="/docs/guide/"')
+      expect(html).toContain('href="/docs?tab=1"')
+      expect(html).toContain('href="/docs#top"')
+      expect(html).toContain('href="/docs/docs-extra/"')
+      expect(html).toContain('href="https://example.com/pricing"')
+      expect(html).toContain('href="//cdn.example.com/lib.js"')
+      expect(html).toContain('href="sub/page.html"')
+      expect(html).toContain('href="../up/"')
+      expect(html).toContain('href="#intro"')
+      expect(html).toContain('href="mailto:dev@example.com"')
+      expect(html).toContain('href="tel:+15551234567"')
+      expect(html).toContain('src="/docs/img/a.png"')
+      expect(html).toContain('src="/docs/img/b.png"')
+      expect(html).not.toContain('/docs/docs/')
+    })
+
+    it('supports per-call basePath overrides, encoded paths, and still refuses unsafe URLs', () => {
+      expect(
+        provider.render('[A](/a/) [B](javascript:alert(1))', { basePath: '/my docs/' }).html,
+      ).toBe('<p><a href="/my%20docs/a/">A</a> B</p>\n')
+      expect(createProvider({ basePath: '/@alice/' }).render('[A](/a/)').html).toBe(
+        '<p><a href="/@alice/a/">A</a></p>\n',
+      )
+      expect(
+        createProvider({ basePath: '/docs/' }).render('[A](/a/)', { basePath: '/' }).html,
+      ).toBe('<p><a href="/a/">A</a></p>\n')
+    })
+
+    it('rejects invalid basePath values with traversal, schemes, or control characters', () => {
+      for (const bad of [
+        '/../escape/',
+        '/a/../b/',
+        'javascript:alert(1)',
+        'https://example.com/docs',
+        '//cdn.example.com/docs',
+        '/bad\\slash/',
+        '/bad%ZZ/',
+      ]) {
+        expect(() => createProvider({ basePath: bad }), bad).toThrow(/Invalid markdown basePath/)
+        expect(() => provider.render('[A](/a/)', { basePath: bad }), bad).toThrow(
+          /Invalid markdown basePath/,
+        )
+      }
+    })
+  })
+
   describe('footnotes', () => {
     it('restarts reference numbering for each render', () => {
       const source = 'x[^1] and y[^2]\n\n[^1]: one\n[^2]: two'

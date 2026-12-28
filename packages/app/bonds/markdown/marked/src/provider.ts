@@ -37,12 +37,11 @@ import {
   isSafeMarkdownUrl,
   type MarkdownElement,
   type MarkdownOptions,
-  type MarkdownProvider,
   type RenderedMarkdown,
   type TocEntry,
 } from '@molecule/app-markdown'
 
-import type { MarkedConfig } from './types.js'
+import type { MarkedConfig, MarkedProvider, MarkedRenderOptions } from './types.js'
 
 // ---------------------------------------------------------------------------
 // Escaping, slugs, URLs
@@ -102,6 +101,125 @@ export function isSafeUrl(href: string): boolean {
  */
 function encodeUrl(href: string): string {
   return href.replace(/ /g, '%20')
+}
+
+interface NormalizedBasePath {
+  /** Canonical base path without trailing slash (e.g. `'/blog'` or `'/team/docs'`), or `''` for root. */
+  prefix: string
+  /** Decoded path segments of the normalized base path (e.g. `['team', 'docs']`). */
+  segments: readonly string[]
+}
+
+const ROOT_BASE_PATH: NormalizedBasePath = { prefix: '', segments: [] }
+
+/**
+ * Decodes a single URL path segment and refuses malformed percent-encoding or
+ * encoded path separators (`/` or `\`).
+ *
+ * @param segment - One raw path segment.
+ * @returns The decoded segment, or `null` when invalid.
+ */
+function decodePathSegmentStrict(segment: string): string | null {
+  try {
+    const decoded = decodeURIComponent(segment)
+    if (decoded.includes('/') || decoded.includes('\\')) return null
+    return decoded
+  } catch (_error) {
+    return null
+  }
+}
+
+/**
+ * Normalizes an optional deployment `basePath` (such as `'/docs/'`, `'/team/blog'`,
+ * or `'/my docs/'`) into a canonical URL-encoded prefix without trailing slash.
+ * Rejects schemes, protocol-relative prefixes, control characters, backslashes,
+ * malformed percent-encoding, and dot or traversal segments.
+ *
+ * @param raw - The configured `basePath` string, if any.
+ * @returns The normalized prefix and decoded segments, or an empty prefix for root.
+ */
+function normalizeMarkdownBasePath(raw: string | undefined): NormalizedBasePath {
+  const cleaned = (raw ?? '').trim()
+  if (!cleaned || cleaned === '/') return ROOT_BASE_PATH
+  if ([...cleaned].some((ch) => ch.charCodeAt(0) < 32 || ch === '\\')) {
+    throw new Error(
+      `Invalid markdown basePath "${cleaned}": control characters and backslashes are not allowed`,
+    )
+  }
+  if (
+    cleaned.startsWith('//') ||
+    (!cleaned.startsWith('/') && /^[a-z][a-z0-9+.-]*:/i.test(cleaned))
+  ) {
+    throw new Error(
+      `Invalid markdown basePath "${cleaned}": expected a URL path prefix, not an absolute or protocol-relative URL`,
+    )
+  }
+  const rawSegments = cleaned.replace(/^\/+|\/+$/g, '').split('/')
+  const encodedSegments: string[] = []
+  const decodedSegments: string[] = []
+  for (const seg of rawSegments) {
+    let decoded: string
+    try {
+      decoded = decodeURIComponent(seg)
+    } catch (error) {
+      throw new Error(`Invalid markdown basePath "${cleaned}": malformed percent-encoding`, {
+        cause: error,
+      })
+    }
+    if (
+      !decoded ||
+      decoded === '.' ||
+      decoded === '..' ||
+      decoded.includes('/') ||
+      decoded.includes('\\') ||
+      [...decoded].some((ch) => ch.charCodeAt(0) < 32)
+    ) {
+      throw new Error(
+        `Invalid markdown basePath "${cleaned}": dot, empty, or traversal path segments are not allowed`,
+      )
+    }
+    const preEscaped = decoded
+      .replace(/%/g, '%25')
+      .replace(/ /g, '%20')
+      .replace(/\?/g, '%3F')
+      .replace(/#/g, '%23')
+    encodedSegments.push(new URL(`http://example.invalid/${preEscaped}`).pathname.slice(1))
+    decodedSegments.push(decoded)
+  }
+  return {
+    prefix: `/${encodedSegments.join('/')}`,
+    segments: decodedSegments,
+  }
+}
+
+/**
+ * Prefixes a root-relative URL (`/about/`, `/images/a.png`, `/`) with the
+ * normalized deployment `basePath` while leaving external URLs, protocol-relative
+ * URLs, relative paths, fragments, queries, `mailto:`/`tel:` links, and paths
+ * already carrying the `basePath` prefix untouched.
+ *
+ * @param href - The encoded URL from a Markdown link or image token.
+ * @param base - Normalized base path configuration.
+ * @returns The base-path-aware URL.
+ */
+function applyBasePath(href: string, base: NormalizedBasePath): string {
+  if (!base.prefix) return href
+  if (!href.startsWith('/') || href.startsWith('//') || href.startsWith('/\\')) return href
+  const pathOnly = href.split(/[?#]/, 1)[0] ?? ''
+  if (pathOnly === base.prefix || pathOnly.startsWith(`${base.prefix}/`)) return href
+  const pathSegments = pathOnly.slice(1).split('/')
+  if (pathSegments.length >= base.segments.length) {
+    let allMatch = true
+    for (let i = 0; i < base.segments.length; i++) {
+      const decoded = decodePathSegmentStrict(pathSegments[i] ?? '')
+      if (decoded === null || decoded !== base.segments[i]) {
+        allMatch = false
+        break
+      }
+    }
+    if (allMatch) return href
+  }
+  return `${base.prefix}${href}`
 }
 
 // ---------------------------------------------------------------------------
@@ -381,6 +499,7 @@ interface ResolvedOptions {
   headingIds: boolean
   slugOverride: ((text: string) => string) | undefined
   elementAttributes: ElementAttributes | undefined
+  basePath: NormalizedBasePath
 }
 
 /**
@@ -390,7 +509,8 @@ interface ResolvedOptions {
  * @param options - Per-call options, if any.
  * @returns The fully resolved options.
  */
-function resolve(config: MarkedConfig, options: MarkdownOptions | undefined): ResolvedOptions {
+function resolve(config: MarkedConfig, options: MarkedRenderOptions | undefined): ResolvedOptions {
+  const rawBasePath = options?.basePath !== undefined ? options.basePath : config.basePath
   return {
     sanitize: options?.sanitize ?? config.sanitize ?? true,
     gfm: options?.gfm ?? config.gfm ?? true,
@@ -399,6 +519,7 @@ function resolve(config: MarkedConfig, options: MarkdownOptions | undefined): Re
     headingIds: config.headingIds ?? true,
     slugOverride: config.slugify,
     elementAttributes: options?.elementAttributes,
+    basePath: normalizeMarkdownBasePath(rawBasePath),
   }
 }
 
@@ -559,8 +680,9 @@ function createMarkedInstance(
       },
       link(this: Renderer, token: Tokens.Link): string {
         const inner = this.parser.parseInline(token.tokens ?? [])
-        const href = encodeUrl(token.href)
-        if (isRefusedMarkdownUrl(href, opts.sanitize)) return inner
+        const encoded = encodeUrl(token.href)
+        if (isRefusedMarkdownUrl(encoded, opts.sanitize)) return inner
+        const href = applyBasePath(encoded, opts.basePath)
         // `token.title` is already HTML-escaped by the marked lexer; escaping it
         // again would show `&amp;quot;` to the reader.
         const title = token.title ? ` title="${token.title}"` : ''
@@ -568,9 +690,10 @@ function createMarkedInstance(
         return `<a href="${escapeAttributeValue(href)}"${title}${linkAttrs}${attributes}>${inner}</a>`
       },
       image(token: Tokens.Image): string {
-        const href = encodeUrl(token.href)
+        const encoded = encodeUrl(token.href)
         // `token.text` is the already-escaped alt text.
-        if (isRefusedMarkdownUrl(href, opts.sanitize)) return token.text
+        if (isRefusedMarkdownUrl(encoded, opts.sanitize)) return token.text
+        const href = applyBasePath(encoded, opts.basePath)
         const title = token.title ? ` title="${token.title}"` : ''
         const attributes = attributesFor('img', elementAttributes)
         return `<img src="${escapeAttributeValue(href)}" alt="${token.text}"${title}${attributes}>`
@@ -1013,7 +1136,7 @@ function extractBlockPieces(
  */
 export function parseMarkdownBlocks(
   markdown: string,
-  options?: MarkdownOptions,
+  options?: MarkedRenderOptions,
   config: MarkedConfig = {},
 ): ParsedMarkdownBlocks {
   checkElementAttributes(options?.elementAttributes)
@@ -1135,13 +1258,14 @@ export function parseMarkdownBlocks(
 /**
  * Creates a markdown provider backed by `marked`.
  *
- * @param config - Provider defaults; per-call `MarkdownOptions` override the shared ones.
- * @returns A `MarkdownProvider` for `@molecule/app-markdown`.
+ * @param config - Provider defaults; per-call {@link MarkedRenderOptions} override the shared ones.
+ * @returns A {@link MarkedProvider} compatible with `@molecule/app-markdown`'s `MarkdownProvider`.
  */
-export function createProvider(config: MarkedConfig = {}): MarkdownProvider {
+export function createProvider(config: MarkedConfig = {}): MarkedProvider {
+  normalizeMarkdownBasePath(config.basePath)
   return {
     name: 'marked',
-    render(markdown: string, options?: MarkdownOptions): RenderedMarkdown {
+    render(markdown: string, options?: MarkedRenderOptions): RenderedMarkdown {
       checkElementAttributes(options?.elementAttributes)
       if (options?.components !== undefined) {
         throw new I18nError(
@@ -1155,5 +1279,5 @@ export function createProvider(config: MarkedConfig = {}): MarkdownProvider {
   }
 }
 
-/** The default provider: sanitize on, GFM on, no `target`, heading ids on. */
-export const provider: MarkdownProvider = createProvider()
+/** The default provider: sanitize on, GFM on, no `target`, heading ids on, root `basePath`. */
+export const provider: MarkedProvider = createProvider()

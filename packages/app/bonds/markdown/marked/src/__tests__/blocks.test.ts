@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { parseMarkdownBlocks, provider } from '../provider.js'
+import { createProvider, parseMarkdownBlocks, provider } from '../provider.js'
 
 describe('parseMarkdownBlocks', () => {
   it('parses headings, paragraphs, irregular fences, indented code, lists, reference links, and footnotes in one pass', () => {
@@ -352,5 +352,104 @@ describe('parseMarkdownBlocks', () => {
     for (const pieceId of multiPieceIds) {
       expect(headingIds.has(pieceId)).toBe(false)
     }
+  })
+
+  it('prefixes root-relative links and images across blocks, pieces, references, and footnotes without double-prefixing', () => {
+    const md = [
+      '## Guide',
+      '',
+      'Read [about](/about/), [home](/), [already](/blog/posts/a/), [sibling](/blog-notes/), [ext](https://example.com/pricing), [proto](//cdn.example.com/a.js), [frag](#guide), [query](?page=2), [rel](./local/), [mail](mailto:hi@example.com), [tel](tel:+15551234567), and [ref][r][^1].',
+      '',
+      '![Hero](/images/hero.png) ![Prefixed](/blog/images/done.png) ![Ext](https://example.com/logo.png)',
+      '',
+      '> Quoted [inside](/quote/) and [prefixed](/blog/quote/).',
+      '',
+      '- List [item](/list-item/?q=1#top)',
+      '',
+      '| Link | Target |',
+      '| --- | --- |',
+      '| [Cell](/cell/) | [Done](/blog/cell/) |',
+      '',
+      '[r]: /ref-target/#sec',
+      '[^1]: Footnote [link](/fn-target/) and [done](/blog/fn-target/).',
+    ].join('\n')
+
+    const parsed = parseMarkdownBlocks(md, { gfm: true, basePath: '/blog/' })
+    expect(parsed.html).toBe(createProvider({ basePath: '/blog/' }).render(md, { gfm: true }).html)
+
+    // Paragraph links: root-relative prefixed, already-prefixed untouched, external/relative/special untouched.
+    const para = parsed.blocks[1]!
+    expect(para.html).toContain('href="/blog/about/"')
+    expect(para.html).toContain('href="/blog/"')
+    expect(para.html).toContain('href="/blog/posts/a/"')
+    expect(para.html).not.toContain('/blog/blog/')
+    expect(para.html).toContain('href="/blog/blog-notes/"')
+    expect(para.html).toContain('href="https://example.com/pricing"')
+    expect(para.html).toContain('href="//cdn.example.com/a.js"')
+    expect(para.html).toContain('href="#guide"')
+    expect(para.html).toContain('href="?page=2"')
+    expect(para.html).toContain('href="./local/"')
+    expect(para.html).toContain('href="mailto:hi@example.com"')
+    expect(para.html).toContain('href="tel:+15551234567"')
+    expect(para.html).toContain('href="/blog/ref-target/#sec"')
+    expect(para.html).toContain('href="#fn-1"')
+
+    // Images: root-relative prefixed, already-prefixed untouched, external untouched.
+    const imgPara = parsed.blocks[2]!
+    expect(imgPara.html).toContain('src="/blog/images/hero.png"')
+    expect(imgPara.html).toContain('src="/blog/images/done.png"')
+    expect(imgPara.html).toContain('src="https://example.com/logo.png"')
+
+    // Container pieces (blockquote, list, table) carry the exact prefixed HTML.
+    const quote = parsed.blocks[3]!
+    expect(quote.pieces[0]!.html).toContain('href="/blog/quote/"')
+    expect(quote.pieces[0]!.html).not.toContain('/blog/blog/')
+
+    const list = parsed.blocks[4]!
+    expect(list.pieces[0]!.html).toContain('href="/blog/list-item/?q=1#top"')
+
+    const table = parsed.blocks[5]!
+    expect(table.pieces[1]!.html).toContain('href="/blog/cell/"')
+    expect(table.pieces[1]!.html).not.toContain('/blog/blog/')
+
+    // Footnotes prefix root-relative links while keeping #fnref-1 fragments untouched.
+    const footnotes = parsed.blocks[6]!
+    expect(footnotes.kind).toBe('footnotes')
+    expect(footnotes.html).toContain('href="/blog/fn-target/"')
+    expect(footnotes.html).not.toContain('/blog/blog/')
+    expect(footnotes.html).toContain('href="#fnref-1"')
+  })
+
+  it('handles nested mounts, encoded base paths, config-level basePath, and per-call overrides in parseMarkdownBlocks', () => {
+    const nested = parseMarkdownBlocks(
+      '[Guide](/guide/) [Exact](/team/docs) [Done](/team/docs/a/) [Other](/team/other/)',
+      { gfm: true },
+      { basePath: '/team/docs/' },
+    )
+    expect(nested.html).toContain('href="/team/docs/guide/"')
+    expect(nested.html).toContain('href="/team/docs"')
+    expect(nested.html).toContain('href="/team/docs/a/"')
+    expect(nested.html).toContain('href="/team/docs/team/other/"')
+    expect(nested.html).not.toContain('/team/docs/team/docs')
+
+    const encoded = parseMarkdownBlocks(
+      '[About](/about/) [Already](/my%20docs/about/) [Cafe](/caf%c3%a9/about/)',
+      { basePath: '/my docs/' },
+    )
+    expect(encoded.html).toContain('href="/my%20docs/about/"')
+    expect(encoded.html).not.toContain('/my%20docs/my%20docs/')
+
+    const unicodeBase = parseMarkdownBlocks(
+      '[New](/menu/) [Lower](/caf%c3%a9/menu/) [Raw](/café/menu/)',
+      { basePath: '/café/' },
+    )
+    expect(unicodeBase.html).toContain('href="/caf%C3%A9/menu/"')
+    expect(unicodeBase.html).toContain('href="/caf%c3%a9/menu/"')
+    expect(unicodeBase.html).toContain('href="/café/menu/"')
+    expect(unicodeBase.html).not.toContain('/caf%C3%A9/caf')
+
+    // Per-call basePath overrides config basePath (including resetting to root '/').
+    const overridden = parseMarkdownBlocks('[A](/a/)', { basePath: '/' }, { basePath: '/docs/' })
+    expect(overridden.html).toBe('<p><a href="/a/">A</a></p>\n')
   })
 })
