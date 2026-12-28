@@ -11,10 +11,10 @@
  *
  * @example
  * ```typescript
- * import { bond } from '@molecule/api-bond'
+ * import { setProvider } from '@molecule/api-code-sandbox'
  * import { provider } from '@molecule/api-code-sandbox-flyio-sprites'
  *
- * bond('codeSandbox', provider)
+ * setProvider(provider)
  * // Requires SPRITE_TOKEN (or SPRITES_TOKEN) in the environment.
  * ```
  *

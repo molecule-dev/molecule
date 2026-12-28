@@ -22,10 +22,10 @@
  *
  * @example
  * ```typescript
- * import { bond } from '@molecule/api-bond'
+ * import { setProvider } from '@molecule/api-code-sandbox'
  * import { provider } from '@molecule/api-code-sandbox-e2b'
  *
- * bond('codeSandbox', provider)
+ * setProvider(provider)
  * // Requires E2B_API_KEY (and E2B_TEMPLATE_ID for the golden superset template).
  * ```
  *
