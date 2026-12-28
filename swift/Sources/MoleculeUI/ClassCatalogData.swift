@@ -888,6 +888,7 @@ enum ClassCatalogData {
         "radio",
         "checkFieldMark",
         "switchBase",
+        "switchTrack",
         "switchThumb",
         "label",
         "fieldLabelInside",
@@ -1500,25 +1501,25 @@ enum ClassCatalogData {
           "compounds": []
         },
         "switchBase": {
-          "base": "peer relative inline-flex shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent shadow-sm transition-colors after:absolute after:left-1/2 after:top-1/2 after:h-10 after:w-10 after:-translate-x-1/2 after:-translate-y-1/2 after:content-[\"\"] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
+          "base": "group peer relative inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-transparent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
           "variants": [
             {
               "name": "color",
               "choices": {
-                "primary": "data-[state=checked]:bg-primary data-[state=unchecked]:bg-foreground/45 focus-visible:ring-primary",
-                "secondary": "data-[state=checked]:bg-secondary data-[state=unchecked]:bg-foreground/45 focus-visible:ring-secondary",
-                "success": "data-[state=checked]:bg-success data-[state=unchecked]:bg-foreground/45 focus-visible:ring-success",
-                "warning": "data-[state=checked]:bg-warning data-[state=unchecked]:bg-foreground/45 focus-visible:ring-warning",
-                "error": "data-[state=checked]:bg-error data-[state=unchecked]:bg-foreground/45 focus-visible:ring-error",
-                "info": "data-[state=checked]:bg-info data-[state=unchecked]:bg-foreground/45 focus-visible:ring-info"
+                "primary": "",
+                "secondary": "",
+                "success": "",
+                "warning": "",
+                "error": "",
+                "info": ""
               }
             },
             {
               "name": "size",
               "choices": {
-                "sm": "h-5 w-9",
-                "md": "h-6 w-11",
-                "lg": "h-7 w-14"
+                "sm": "",
+                "md": "",
+                "lg": ""
               }
             }
           ],
@@ -1541,6 +1542,35 @@ enum ClassCatalogData {
             }
           ],
           "defaults": {
+            "size": "md"
+          },
+          "compounds": []
+        },
+        "switchTrack": {
+          "base": "pointer-events-none inline-flex shrink-0 items-center rounded-full border-2 border-transparent shadow-sm transition-colors group-focus-visible:ring-2 group-focus-visible:ring-offset-2",
+          "variants": [
+            {
+              "name": "color",
+              "choices": {
+                "primary": "data-[state=checked]:bg-primary data-[state=unchecked]:bg-foreground/45 group-focus-visible:ring-primary",
+                "secondary": "data-[state=checked]:bg-secondary data-[state=unchecked]:bg-foreground/45 group-focus-visible:ring-secondary",
+                "success": "data-[state=checked]:bg-success data-[state=unchecked]:bg-foreground/45 group-focus-visible:ring-success",
+                "warning": "data-[state=checked]:bg-warning data-[state=unchecked]:bg-foreground/45 group-focus-visible:ring-warning",
+                "error": "data-[state=checked]:bg-error data-[state=unchecked]:bg-foreground/45 group-focus-visible:ring-error",
+                "info": "data-[state=checked]:bg-info data-[state=unchecked]:bg-foreground/45 group-focus-visible:ring-info"
+              }
+            },
+            {
+              "name": "size",
+              "choices": {
+                "sm": "h-5 w-9",
+                "md": "h-6 w-11",
+                "lg": "h-7 w-14"
+              }
+            }
+          ],
+          "defaults": {
+            "color": "primary",
             "size": "md"
           },
           "compounds": []

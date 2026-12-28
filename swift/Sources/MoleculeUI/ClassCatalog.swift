@@ -273,8 +273,8 @@ public struct ClassCatalog: Sendable {
     var extra = ""
     if let fixed = data.fixed[key] { return fixed }
     if [
-      "button", "input", "textarea", "select", "switchBase", "switchThumb", "pagination",
-      "tabsList", "tabsTrigger", "fieldLabelInside",
+      "button", "input", "textarea", "select", "switchBase", "switchTrack", "switchThumb",
+      "pagination", "tabsList", "tabsTrigger", "fieldLabelInside",
     ].contains(key) {
       options["size"] = ["xs": "sm", "xl": "lg"][size] ?? size
     }

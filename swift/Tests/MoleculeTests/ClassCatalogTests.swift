@@ -26,7 +26,7 @@ final class ClassCatalogTests: XCTestCase {
     XCTAssertEqual(
       Set(vectors.map(\.name)), cs.methods.subtracting(["when", "cn", "checkFieldMark"]))
     XCTAssertEqual(cs.primitives.count, 147)
-    XCTAssertEqual(cs.methods.count, 179)
+    XCTAssertEqual(cs.methods.count, 180)
     XCTAssertGreaterThan(vectors.count, 5300)
     for sample in vectors {
       let actual = try cs.call(sample.name, arguments: sample.args)
