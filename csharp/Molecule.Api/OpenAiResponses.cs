@@ -126,7 +126,9 @@ internal static class OpenAiResponses
       : null;
     if (provider == "moonshot")
     {
-      if (effort is "low" or "high" or "max")
+      // Only a level the CATALOG model documents is sent (see ChatCompletions.MoonshotEffortLevels).
+      var catalogModel = requestOptions["model"]?.GetValue<string>() ?? model;
+      if (!string.IsNullOrEmpty(effort) && ChatCompletions.MoonshotEffortLevels(catalogModel).Contains(effort))
         body["reasoning"] = new JsonObject { ["effort"] = effort };
     }
     else if (!string.IsNullOrEmpty(effort))

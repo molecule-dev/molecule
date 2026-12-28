@@ -9,9 +9,10 @@
  * by the vendor. Documented at https://platform.kimi.ai/docs/api/responses
  * (international; the CN platform documents the same shape on
  * https://platform.kimi.com/docs/api/responses, host `api.moonshot.cn`).
- * The endpoint serves `kimi-k3.1-pro`, `kimi-k3.1-pro-highspeed` and
- * `kimi-k3`. Requests without server tools keep taking the existing
- * chat-completions transport unchanged.
+ * The endpoint serves `kimi-k3.2-flash` (added to its request schema by
+ * 2026-12-28, when a real search beside a function tool also ran live on it),
+ * `kimi-k3.1-pro`, `kimi-k3.1-pro-highspeed` and `kimi-k3`. Requests without
+ * server tools keep taking the existing chat-completions transport unchanged.
  *
  * Wire facts verified LIVE on `api.moonshot.ai` / `kimi-k3.1-pro`,
  * 2026-12-06 (probes in `.agent-scratch-security-audit/moonshot-*`):
@@ -19,6 +20,21 @@
  * - Streaming search + function call + text all work in one stream
  *   (`web_search_call` item events, `function_call_arguments.delta`,
  *   `output_text.delta`, terminal `response.completed`).
+ * - `input` message items carry their text as `input_text` / `output_text`
+ *   PARTS, never a bare `content` string: re-probed 2026-12-28 on
+ *   kimi-k3.2-flash and kimi-k3.1-pro, a bare-string item came back with no
+ *   search on 8 of 8 sends (the model saying it has no web search access)
+ *   while the parts form searched on 8 of 8. The 2026-12-06 recording was
+ *   made with the bare-string form, which still searched then. See
+ *   `formatResponsesInput`.
+ * - A searched turn is not a reliable answer (re-measured 2026-12-28): with a
+ *   function tool beside the search tool, 10 of 18 turns on kimi-k3.1-pro and
+ *   6 of 18 on kimi-k3.2-flash at reasoning_effort `high` came back
+ *   `completed` holding only a `web_search_call` and a `reasoning` item, with
+ *   no message. That is the vendor's reply (status `completed`, no error), so
+ *   it is streamed as a `done` with no text. The catalog therefore carries no
+ *   `webSearchToolType` for any Kimi model until that changes; a caller that
+ *   passes `serverTools` itself still gets this transport.
  * - The terminal `usage` object carries NO search count —
  *   `{input_tokens, input_tokens_details:{cached_tokens, cache_write_tokens},
  *   output_tokens, output_tokens_details:{reasoning_tokens}, total_tokens}`.
@@ -38,9 +54,10 @@
  *   replayed alongside the reasoning so the model can see it already
  *   searched.
  * - Accepted verbatim: `store: false` (the response reports `store: false`
- *   always), `instructions`, `reasoning.effort` (`low|high|max`),
- *   `max_output_tokens`, `safety_identifier`, `strict: false` on function
- *   tools. REJECTED with 400 `invalid_request_error`: `tool_choice:
+ *   always), `instructions`, `reasoning.effort` (`low|high|max`; the five
+ *   levels `low|medium|high|xhigh|max` on `kimi-k3.2-flash`, each served live
+ *   2026-12-28 — see effort.ts), `max_output_tokens`, `safety_identifier`,
+ *   `strict: false` on function tools. REJECTED with 400 `invalid_request_error`: `tool_choice:
  *   'required'` ("unsupported tool_choice value") and a named
  *   `tool_choice` ("incompatible with thinking enabled" — K3 thinking is
  *   forced on), so NO `tool_choice` is ever sent on this transport; only
@@ -74,6 +91,8 @@ import type {
   TokenUsage,
 } from '@molecule/api-ai'
 import { getLogger } from '@molecule/api-bond'
+
+import { acceptsEffort } from './effort.js'
 
 const logger = getLogger()
 
@@ -171,6 +190,8 @@ interface ResponsesUsage {
  * @param model - The resolved model id.
  * @param maxTokens - The resolved output-token limit.
  * @param useStream - Whether to request an SSE stream.
+ * @param canonicalModel - The CATALOG id the effort levels are read for (`model`
+ *   itself when omitted; it differs only under a `modelMap`).
  * @returns The JSON request body.
  */
 export function buildResponsesBody(
@@ -178,6 +199,7 @@ export function buildResponsesBody(
   model: string,
   maxTokens: number,
   useStream: boolean,
+  canonicalModel = model,
 ): Record<string, unknown> {
   const body: Record<string, unknown> = {
     // Provider-native tunables first (e.g. `prompt_cache_key`,
@@ -193,8 +215,10 @@ export function buildResponsesBody(
     store: false,
   }
   if (params.system) body.instructions = params.system
+  // Only a level the model documents rides here (see effort.ts): the endpoint
+  // ignores an undocumented one and would run the turn at its default, `max`.
   const effort = params.thinking?.effort
-  if (effort === 'low' || effort === 'high' || effort === 'max') {
+  if (acceptsEffort(canonicalModel, effort)) {
     body.reasoning = { effort }
   }
   const tools = formatResponsesTools(params.tools ?? [], params.serverTools ?? [])
@@ -214,6 +238,21 @@ export function buildResponsesBody(
  * `tool_result` blocks `function_call_output` items, in block order. A tool
  * call's replay items (see the module docs) go immediately before it.
  *
+ * A message's text is ALWAYS sent as `input_text` / `output_text` content
+ * parts, never as the item's bare `content` string. Both forms are accepted,
+ * but only the parts form lets the server-side `web_search` tool run: probed
+ * live 2026-12-28 on kimi-k3.2-flash and kimi-k3.1-pro, an item such as
+ * `{ role: 'user', content: '…' }` came back with no search every time (0 of
+ * 8 sends, the model answering that it has no web search access) while the
+ * same words in a `[{ type: 'input_text', text }]` part searched every time
+ * (8 of 8), with a system message, prior assistant text and a tool round-trip
+ * in front of it. Until then the bare string was sent for a string-content
+ * message, so no Synthase turn on a flagged Kimi model ever searched.
+ *
+ * Empty text is dropped rather than sent: the endpoint rejects a text part
+ * with no text ("text content is empty") and a message with nothing in it
+ * ("the message … must not be empty"), each with HTTP 400 (same probes).
+ *
  * @param messages - The conversation.
  * @param model - The model this request targets.
  * @returns The `input` array.
@@ -229,7 +268,12 @@ export function formatResponsesInput(
     // or flattened to an empty message (the `system` parameter, when set,
     // still rides as `instructions`).
     if (typeof m.content === 'string') {
-      out.push({ role: m.role, content: m.content })
+      if (m.content.length > 0) {
+        out.push({
+          role: m.role,
+          content: [formatResponsesPart({ type: 'text', text: m.content }, m.role)],
+        })
+      }
       continue
     }
 
@@ -261,6 +305,10 @@ export function formatResponsesInput(
             output:
               typeof block.content === 'string' ? block.content : JSON.stringify(block.content),
           })
+          break
+        case 'text':
+          // No empty text part: the endpoint refuses one (see the doc comment).
+          if (block.text.length > 0) parts.push(formatResponsesPart(block, m.role))
           break
         default:
           parts.push(formatResponsesPart(block, m.role))

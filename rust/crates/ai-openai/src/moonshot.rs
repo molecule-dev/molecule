@@ -104,7 +104,7 @@ pub(crate) fn configure_chat(body: &mut Value, model: &str, params: &Chat) {
     body.remove("thinking");
     body.remove("reasoning_effort");
     if model.starts_with("kimi-k3") {
-        if let Some(effort) = model_effort(params) {
+        if let Some(effort) = model_effort(params, model) {
             body.insert("reasoning_effort".to_owned(), effort.into());
         }
         return;
@@ -136,12 +136,44 @@ pub(crate) fn configure_chat(body: &mut Value, model: &str, params: &Chat) {
     }
 }
 
-pub(crate) fn model_effort(params: &Chat) -> Option<&str> {
+/// Set `reasoning.effort` on a `/v1/responses` body to the caller's level, when the
+/// CATALOG model accepts it. A level the model does not document is never sent; the
+/// vendor ignores one and would run the turn at its default, `max`.
+pub(crate) fn configure_responses(body: &mut Value, model: &str, params: &Chat) {
+    let body = body
+        .as_object_mut()
+        .expect("responses request is an object");
+    if let Some(effort) = model_effort(params, model) {
+        body.insert("reasoning".to_owned(), json!({"effort":effort}));
+    }
+}
+
+/// The `reasoning_effort` level a Kimi K3 request carries, when the model accepts the caller's.
+///
+/// `model` is the CATALOG id, not a mapped upstream one. Only a level the model
+/// documents is returned: the endpoint answers an undocumented level with 200
+/// and ignores it, so the turn would run at the upstream default, `max`, instead
+/// of the one the caller picked.
+pub(crate) fn model_effort<'a>(params: &'a Chat, model: &str) -> Option<&'a str> {
     params
         .thinking
         .as_ref()
         .and_then(|value| value.effort.as_deref())
-        .filter(|value| matches!(*value, "low" | "high" | "max"))
+        .filter(|value| effort_levels(model).contains(value))
+}
+
+/// The `reasoning_effort` levels a Kimi K3 model accepts, ascending.
+///
+/// Source: the provider's own Model Parameter Reference
+/// (platform.kimi.ai/docs/api/models-overview), read 2026-12-28; every level
+/// served live the same day. `kimi-k3.2-flash` adds `medium` and `xhigh` to the
+/// three levels of every other `kimi-k3*` id.
+fn effort_levels(catalog_model: &str) -> &'static [&'static str] {
+    if catalog_model == "kimi-k3.2-flash" {
+        &["low", "medium", "high", "xhigh", "max"]
+    } else {
+        &["low", "high", "max"]
+    }
 }
 
 #[cfg(test)]
@@ -254,6 +286,206 @@ mod tests {
         assert_eq!(replay["input"][0]["type"], "reasoning");
         assert_eq!(replay["input"][1]["type"], "web_search_call");
         assert_eq!(replay["input"][2]["call_id"], "rust-lookup");
+        server.abort();
+    }
+
+    async fn chat_respond(
+        State(outgoing): State<mpsc::UnboundedSender<Value>>,
+        Json(body): Json<Value>,
+    ) -> Json<Value> {
+        outgoing.send(body).unwrap();
+        Json(json!({
+            "id":"rust-chat",
+            "choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],
+            "usage":{"prompt_tokens":3,"completion_tokens":1}
+        }))
+    }
+
+    async fn fixture_provider() -> (
+        Moonshot,
+        mpsc::UnboundedReceiver<Value>,
+        tokio::task::JoinHandle<()>,
+    ) {
+        let (sender, outgoing) = mpsc::unbounded_channel();
+        let app = Router::new()
+            .route("/v1/responses", post(respond))
+            .route("/v1/chat/completions", post(chat_respond))
+            .with_state(sender);
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base_url = format!("http://{}", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let mut provider = Moonshot::new(
+            Some("rust-kimi-fixture"),
+            MoonshotOptions {
+                base_url,
+                model_map: BTreeMap::from([(
+                    "kimi-k3.2-flash".to_owned(),
+                    "rust-upstream".to_owned(),
+                )]),
+                ..MoonshotOptions::default()
+            },
+        )
+        .unwrap();
+        provider.0.official = true;
+        (provider, outgoing, server)
+    }
+
+    #[tokio::test]
+    async fn moonshot_k3_sends_only_the_effort_levels_each_model_documents() {
+        // kimi-k3.2-flash adds medium and xhigh to the three levels of the other K3
+        // ids, on both transports. The allow-list is read from the CATALOG id although
+        // the wire carries the mapped one.
+        let (provider, mut outgoing, server) = fixture_provider().await;
+        let cases: &[(&str, &str, Option<&str>)] = &[
+            ("kimi-k3.2-flash", "low", Some("low")),
+            ("kimi-k3.2-flash", "medium", Some("medium")),
+            ("kimi-k3.2-flash", "high", Some("high")),
+            ("kimi-k3.2-flash", "xhigh", Some("xhigh")),
+            ("kimi-k3.2-flash", "max", Some("max")),
+            ("kimi-k3.1-pro", "medium", None),
+            ("kimi-k3.1-pro-highspeed", "xhigh", None),
+            ("kimi-k3", "medium", None),
+        ];
+        for search in [false, true] {
+            for (model, effort, sent) in cases {
+                let input = Chat {
+                    model: Some((*model).to_owned()),
+                    messages: vec![Message {
+                        role: Role::User,
+                        reasoning: None,
+                        content: Content::Text("hello".to_owned()),
+                    }],
+                    stream: false,
+                    thinking: Some(Thinking {
+                        budget_tokens: 8_000,
+                        effort: Some((*effort).to_owned()),
+                    }),
+                    server_tools: if search {
+                        vec![ServerTool {
+                            kind: "web_search".to_owned(),
+                            name: "search".to_owned(),
+                            options: Map::new(),
+                        }]
+                    } else {
+                        Vec::new()
+                    },
+                    ..Chat::default()
+                };
+                provider
+                    .chat(input)
+                    .for_each(|item| async {
+                        item.unwrap();
+                    })
+                    .await;
+                let body = outgoing.try_recv().unwrap();
+                assert_eq!(
+                    body["model"],
+                    if *model == "kimi-k3.2-flash" {
+                        "rust-upstream"
+                    } else {
+                        *model
+                    }
+                );
+                if search {
+                    assert_eq!(
+                        body.get("reasoning")
+                            .and_then(|value| value.get("effort"))
+                            .and_then(Value::as_str),
+                        *sent,
+                        "{model} {effort} on /v1/responses"
+                    );
+                } else {
+                    assert_eq!(
+                        body.get("reasoning_effort").and_then(Value::as_str),
+                        *sent,
+                        "{model} {effort} on /v1/chat/completions"
+                    );
+                }
+            }
+        }
+        server.abort();
+    }
+
+    #[tokio::test]
+    async fn moonshot_responses_input_carries_text_as_parts_and_no_empty_text() {
+        // Moonshot's server-side web_search runs only for a message item whose content
+        // is input_text / output_text parts (probed live 2026-12-28: a bare content
+        // string never searched), and the endpoint refuses empty text with 400.
+        let (provider, mut outgoing, server) = fixture_provider().await;
+        let input = Chat {
+            model: Some("kimi-k3.2-flash".to_owned()),
+            messages: vec![
+                Message {
+                    role: Role::System,
+                    reasoning: None,
+                    content: Content::Text("Answer briefly.".to_owned()),
+                },
+                Message {
+                    role: Role::User,
+                    reasoning: None,
+                    content: Content::Text(String::new()),
+                },
+                Message {
+                    role: Role::User,
+                    reasoning: None,
+                    content: Content::Text("First question".to_owned()),
+                },
+                Message {
+                    role: Role::Assistant,
+                    reasoning: None,
+                    content: Content::Text("First answer".to_owned()),
+                },
+                Message {
+                    role: Role::User,
+                    reasoning: None,
+                    content: Content::Blocks(vec![
+                        Block::Text {
+                            text: String::new(),
+                        },
+                        Block::Text {
+                            text: "Second question".to_owned(),
+                        },
+                    ]),
+                },
+                Message {
+                    role: Role::Assistant,
+                    reasoning: None,
+                    content: Content::Blocks(vec![Block::Text {
+                        text: String::new(),
+                    }]),
+                },
+            ],
+            stream: false,
+            system: Some("rust instructions".to_owned()),
+            thinking: Some(Thinking {
+                budget_tokens: 8_000,
+                effort: Some("xhigh".to_owned()),
+            }),
+            server_tools: vec![ServerTool {
+                kind: "web_search".to_owned(),
+                name: "search".to_owned(),
+                options: Map::new(),
+            }],
+            ..Chat::default()
+        };
+        provider
+            .chat(input)
+            .for_each(|item| async {
+                item.unwrap();
+            })
+            .await;
+        let body = outgoing.try_recv().unwrap();
+        assert_eq!(body["instructions"], "rust instructions");
+        assert_eq!(body["reasoning"], json!({"effort":"xhigh"}));
+        assert_eq!(
+            body["input"],
+            json!([
+                {"role":"system","content":[{"type":"input_text","text":"Answer briefly."}]},
+                {"role":"user","content":[{"type":"input_text","text":"First question"}]},
+                {"role":"assistant","content":[{"type":"output_text","text":"First answer"}]},
+                {"role":"user","content":[{"type":"input_text","text":"Second question"}]},
+            ])
+        );
         server.abort();
     }
 }

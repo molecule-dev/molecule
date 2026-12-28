@@ -108,6 +108,10 @@ export const DEFAULT_MODEL_MAP: Readonly<Record<string, string>> = {
   // is served (verified on Moonshot's own models page 2026-10-23).
   'kimi-k3.1-pro-highspeed': 'moonshotai/kimi-k3.1-pro-highspeed',
   'kimi-k3.1-pro': 'moonshotai/kimi-k3.1-pro',
+  // Released 2026-12-22, after pi 1.0.0's bundled catalog; a passthrough row
+  // like the K3.1 pair above (the id is on Moonshot's own models page, read
+  // 2026-12-28).
+  'kimi-k3.2-flash': 'moonshotai/kimi-k3.2-flash',
   'kimi-k2.7-code': 'moonshotai/kimi-k2.7-code',
   'kimi-k2.6': 'moonshotai/kimi-k2.6',
   'minimax-m3': 'minimax/MiniMax-M3',

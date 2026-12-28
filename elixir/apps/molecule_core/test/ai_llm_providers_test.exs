@@ -408,6 +408,81 @@ defmodule Molecule.AiLlmProvidersTest do
     assert List.last(len_evs).errorKey == "ai.error.responseTokenLimit"
   end
 
+  test "Moonshot K3 models are sent only the reasoning_effort levels they document" do
+    # kimi-k3.2-flash adds medium and xhigh to the three levels of the other Kimi K3 ids, on both
+    # transports. Moonshot answers an undocumented one with 200 and ignores it, so the turn would run
+    # at the upstream default, max. The allow-list is read from the CATALOG id although the wire
+    # carries the mapped one.
+    cases = [
+      {"kimi-k3.2-flash", "low", "low"},
+      {"kimi-k3.2-flash", "medium", "medium"},
+      {"kimi-k3.2-flash", "high", "high"},
+      {"kimi-k3.2-flash", "xhigh", "xhigh"},
+      {"kimi-k3.2-flash", "max", "max"},
+      {"kimi-k3.1-pro", "medium", nil},
+      {"kimi-k3.1-pro-highspeed", "xhigh", nil},
+      {"kimi-k3", "medium", nil}
+    ]
+
+    chat_reply = %{
+      "id" => "ex_chat",
+      "choices" => [
+        %{"message" => %{"role" => "assistant", "content" => "ok"}, "finish_reason" => "stop"}
+      ],
+      "usage" => %{"prompt_tokens" => 3, "completion_tokens" => 1}
+    }
+
+    search_reply = %{
+      "id" => "ex_search",
+      "status" => "completed",
+      "output" => [],
+      "usage" => %{"input_tokens" => 5, "output_tokens" => 1}
+    }
+
+    for search <- [false, true], {model, effort, sent} <- cases do
+      plug = fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+        send(self(), {:req, conn.request_path, Jason.decode!(raw)})
+
+        Req.Test.json(
+          conn,
+          if(conn.request_path == "/v1/responses", do: search_reply, else: chat_reply)
+        )
+      end
+
+      events =
+        Moonshot.chat(
+          [
+            api_key: "k",
+            base_url: "https://api.moonshot.ai",
+            plug: plug,
+            model_map: %{"kimi-k3.2-flash" => "ex-upstream"}
+          ],
+          %{
+            messages: [%{role: "user", content: "hi"}],
+            requestId: "req-ex-effort",
+            model: model,
+            stream: false,
+            thinking: %{type: "enabled", budgetTokens: 8000, effort: effort},
+            serverTools: if(search, do: [%{type: "web_search", name: "search"}], else: [])
+          }
+        )
+        |> Enum.to_list()
+
+      assert_received {:req, path, body}
+      assert path == if(search, do: "/v1/responses", else: "/v1/chat/completions")
+      assert body["model"] == if(model == "kimi-k3.2-flash", do: "ex-upstream", else: model)
+
+      assert if(search,
+               do: body["reasoning"] && body["reasoning"]["effort"],
+               else: body["reasoning_effort"]
+             ) ==
+               sent
+
+      refute Enum.any?(events, &(&1.type == "error"))
+    end
+  end
+
   test "published Alibaba, Moonshot, xAI and Zhipu SSE usage, retries and identity guards match npm",
        %{ref: ref} do
     for {key, mod} <- [

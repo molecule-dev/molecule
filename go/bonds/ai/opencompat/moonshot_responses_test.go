@@ -218,6 +218,88 @@ func TestMoonshotNativeResponsesSearchAndReplay(t *testing.T) {
 	})
 }
 
+func TestMoonshotK3EffortLevels(t *testing.T) {
+	// kimi-k3.2-flash adds medium and xhigh to the three levels of the other K3 ids,
+	// on both transports. Only a level the model documents is sent: Moonshot answers
+	// an undocumented one with 200 and ignores it, so the turn would run at the
+	// upstream default, max. The allow-list is read from the CATALOG id although the
+	// wire carries the mapped one.
+	cases := []struct {
+		model, effort string
+		sent          any
+	}{
+		{"kimi-k3.2-flash", "low", "low"},
+		{"kimi-k3.2-flash", "medium", "medium"},
+		{"kimi-k3.2-flash", "high", "high"},
+		{"kimi-k3.2-flash", "xhigh", "xhigh"},
+		{"kimi-k3.2-flash", "max", "max"},
+		{"kimi-k3.1-pro", "medium", nil},
+		{"kimi-k3.1-pro-highspeed", "xhigh", nil},
+		{"kimi-k3", "medium", nil},
+	}
+	const chatReply = `{"id":"go-chat","choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":3,"completion_tokens":1}}`
+	const searchReply = `{"id":"go-done","status":"completed","output":[],"usage":{"input_tokens":5,"output_tokens":1}}`
+	for _, search := range []bool{false, true} {
+		for _, test := range cases {
+			label := test.model + "/" + test.effort
+			if search {
+				label += " (responses)"
+			} else {
+				label += " (chat completions)"
+			}
+			var captured map[string]any
+			transport := moonshotResponsesFixture{
+				open: func(request httpclient.Request) (httpclient.StreamResponse, error) {
+					captured = request.Body.(map[string]any)
+					return httpclient.StreamResponse{Status: http.StatusOK, Header: http.Header{"Content-Type": {"text/event-stream"}},
+						Body: io.NopCloser(strings.NewReader("data: " + searchReply + "\n\n"))}, nil
+				},
+				do: func(request httpclient.Request) (httpclient.Response, error) {
+					captured = request.Body.(map[string]any)
+					body := chatReply
+					if strings.HasSuffix(request.URL, "/v1/responses") {
+						body = searchReply
+					}
+					return httpclient.Response{Status: http.StatusOK, Body: []byte(body)}, nil
+				},
+			}
+			provider, err := opencompat.New(opencompat.Config{Name: "moonshot", Endpoint: "https://api.moonshot.ai/v1/chat/completions",
+				DefaultModel: "go-model", APIKey: "go-test-only", Client: transport,
+				ModelAliases: map[string]string{"kimi-k3.2-flash": "go-upstream"}})
+			if err != nil {
+				t.Fatal("could not configure the Moonshot effort fixture")
+			}
+			question := "go-effort-question"
+			input := ai.Chat{RequestID: "go-moonshot-effort", NonStreaming: true, Model: test.model,
+				Messages: []ai.Message{{Role: ai.User, Text: &question}}, Thinking: &ai.Thinking{Effort: test.effort}}
+			if search {
+				input.ServerTools = []ai.ServerTool{{Type: "web_search", Name: "go-web-search"}}
+			}
+			if err := provider.Chat(t.Context(), input, func(ai.Event) error { return nil }); err != nil {
+				t.Fatalf("%s: %v", label, err)
+			}
+			wantModel := test.model
+			if test.model == "kimi-k3.2-flash" {
+				wantModel = "go-upstream"
+			}
+			if captured["model"] != wantModel {
+				t.Fatalf("%s: the outbound model is %v, want %s", label, captured["model"], wantModel)
+			}
+			if search {
+				var got any
+				if reasoning, ok := captured["reasoning"].(map[string]string); ok {
+					got = reasoning["effort"]
+				}
+				if got != test.sent {
+					t.Fatalf("%s: reasoning.effort is %v, want %v", label, got, test.sent)
+				}
+			} else if captured["reasoning_effort"] != test.sent {
+				t.Fatalf("%s: reasoning_effort is %v, want %v", label, captured["reasoning_effort"], test.sent)
+			}
+		}
+	}
+}
+
 const publishedMoonshotResponses = `
 import assert from 'node:assert/strict';
 import {createProvider} from '@molecule/api-ai-moonshot';

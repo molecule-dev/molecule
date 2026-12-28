@@ -472,6 +472,17 @@ describe('resolvePiModel', () => {
     })
   })
 
+  it('maps kimi-k3.2-flash to the moonshotai provider', () => {
+    // The catalog id is also the native id on Moonshot's own API (pi 1.0.0's
+    // bundled catalog predates the model), so the row passes it through
+    // unchanged; without a row the runtime refuses the id.
+    expect(resolvePiModel('kimi-k3.2-flash', DEFAULT_MODEL_MAP, PI_PROVIDERS)).toMatchObject({
+      provider: 'moonshotai',
+      model: 'kimi-k3.2-flash',
+      access: { keyEnv: 'MOONSHOT_API_KEY', host: 'api.moonshot.ai' },
+    })
+  })
+
   it('maps the Anthropic models released after pi 1.0.0 to the anthropic provider', () => {
     // Catalog ids that are also the native id on Anthropic's own API, so each
     // row passes the id through unchanged; without a row the runtime refuses

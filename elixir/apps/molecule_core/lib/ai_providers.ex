@@ -1112,6 +1112,14 @@ defmodule Molecule.AI.Compatible do
     "minimax" => "minimax-m4"
   }
 
+  # The reasoning_effort levels a Kimi K3 model accepts. Source: the provider's own Model
+  # Parameter Reference (platform.kimi.ai/docs/api/models-overview), read 2026-12-28:
+  # kimi-k3.2-flash adds medium and xhigh to the three levels of every other kimi-k3 id.
+  # Only a listed level is sent: Moonshot answers an undocumented one with 200 and ignores it,
+  # so the turn would run at the upstream default, max.
+  @kimi_k3_effort_levels ["low", "high", "max"]
+  @kimi_k3_2_flash_effort_levels ["low", "medium", "high", "xhigh", "max"]
+
   @openai_quota_codes MapSet.new([
                         "insufficient_quota",
                         "credit_balance_exhausted",
@@ -1247,6 +1255,11 @@ defmodule Molecule.AI.Compatible do
   defp resolve_provider_model(provider, opts, params) do
     Transport.resolve_model(opts, params, Map.fetch!(@defaults, provider))
   end
+
+  # The catalog id decides which reasoning_effort levels a Kimi K3 model is sent (see the
+  # module attributes above).
+  defp moonshot_effort_levels("kimi-k3.2-flash"), do: @kimi_k3_2_flash_effort_levels
+  defp moonshot_effort_levels(_catalog_model), do: @kimi_k3_effort_levels
 
   defp resolve_endpoints("openai", opts) do
     base = opts[:base_url] || System.get_env("OPENAI_BASE_URL") || "https://api.openai.com"
@@ -1398,6 +1411,12 @@ defmodule Molecule.AI.Compatible do
         headers =
           if token not in [nil, ""], do: [{"authorization", "Bearer #{token}"}], else: []
 
+        # The Kimi K3 effort allow-list is read from the CATALOG id; only the mapped one rides the wire.
+        moonshot_effort_filter =
+          if provider == "moonshot",
+            do: moonshot_effort_levels(elem(resolve_provider_model(provider, opts, params), 0)),
+            else: nil
+
         cfg =
           case provider do
             "openai" ->
@@ -1452,7 +1471,7 @@ defmodule Molecule.AI.Compatible do
                 user_field: :safety_identifier,
                 allow_temperature: false,
                 allow_tool_choice: false,
-                effort_filter: ["low", "high", "max"],
+                effort_filter: moonshot_effort_filter,
                 timeout: 900_000,
                 trace_headers: ["x-ds-trace-id"],
                 non_retryable?: non_retryable_fn("moonshot", opts, base_url)
@@ -1811,7 +1830,7 @@ defmodule Molecule.AI.Compatible do
               String.starts_with?(lower, "kimi-k3") ->
                 effort = is_map(thinking) && Transport.get(thinking, :effort)
 
-                if effort in ["low", "high", "max"],
+                if effort in moonshot_effort_levels(lower),
                   do: Map.put(body, "reasoning_effort", effort),
                   else: body
 

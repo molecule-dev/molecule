@@ -34,6 +34,7 @@ from molecule_api.bonds.chat_completions import (
     chat_usage,
     nonstream_chat,
     object_fields,
+    objects,
 )
 from molecule_api.bonds.chat_liveness import ChatLiveness
 from molecule_api.bonds.json_http import _retry_after
@@ -178,16 +179,19 @@ class HostedChatWithResponses(HostedChatCompletions):
         host = urlsplit(self._base_url).hostname or ""
         return host.rstrip(".") in self.response_hosts
 
+    def _responses_params(self, params: ChatParams, model: str) -> ChatParams:
+        """The native Responses transport's parameters; ``model`` is the catalog id."""
+        return {
+            **params,
+            "requestId": params.get("requestId") or uuid4().hex,
+            "model": self._model_map.get(model, model),
+        }
+
     async def chat(self, params: ChatParams) -> AsyncIterator[ChatEvent]:
         if params.get("serverTools") and self._supports_server_tools:
             if self._supports_responses():
-                model = params.get("model", self._model)
                 events = self._native_responses.chat(
-                    {
-                        **params,
-                        "requestId": params.get("requestId") or uuid4().hex,
-                        "model": self._model_map.get(model, model),
-                    }
+                    self._responses_params(params, params.get("model", self._model))
                 )
             else:
                 logging.getLogger(__name__).warning(
@@ -251,9 +255,7 @@ class _VendorResponses(OpenAICompatible):
             }
         elif self.name == "moonshot":
             body.pop("tool_choice", None)
-            effort = params.get("thinking", {}).get("effort")
-            if effort not in {"low", "high", "max"}:
-                body.pop("reasoning", None)
+            body["input"] = _moonshot_search_input(body["input"])
         return body
 
     def _usage(self, data: Mapping[str, object], searches: int) -> TokenUsage:
@@ -582,6 +584,55 @@ class ZhipuAI(HostedChatCompletions):
         return body
 
 
+# The reasoning_effort levels each Kimi K3 model accepts on Moonshot's own API
+# (platform.kimi.ai/docs/api/models-overview, read 2026-12-28; every level served
+# live the same day). kimi-k3.2-flash adds medium and xhigh to the three levels of
+# every other kimi-k3 id. This is an allow-list, not a pass-through: the endpoint
+# answers a level a model does not document with 200 and ignores it, so the turn
+# would run at the upstream default, max, instead of the one the caller picked.
+_KIMI_K3_EFFORT_LEVELS = frozenset({"low", "high", "max"})
+_KIMI_K3_2_FLASH_EFFORT_LEVELS = frozenset({"low", "medium", "high", "xhigh", "max"})
+
+
+def _kimi_effort_levels(catalog_model: str) -> frozenset[str]:
+    if catalog_model == "kimi-k3.2-flash":
+        return _KIMI_K3_2_FLASH_EFFORT_LEVELS
+    return _KIMI_K3_EFFORT_LEVELS
+
+
+def _moonshot_search_input(items: object) -> list[Mapping[str, object]]:
+    """Moonshot's Responses ``input`` with every message text as content parts.
+
+    Moonshot's server-side ``web_search`` runs only for a message item whose
+    content is ``input_text`` / ``output_text`` parts: probed live 2026-12-28 on
+    kimi-k3.2-flash and kimi-k3.1-pro, an item with a bare ``content`` string
+    came back with no search on every send while the parts form searched every
+    time. Empty text is dropped: the endpoint refuses an empty text part ("text
+    content is empty") and an empty message ("must not be empty") with 400.
+    Items that are not messages (function calls, their outputs, replayed search
+    and reasoning items) pass through unchanged.
+    """
+    output: list[Mapping[str, object]] = []
+    for item in objects(items):
+        role = item.get("role")
+        if not isinstance(role, str):
+            output.append(item)
+            continue
+        text_type = "output_text" if role == "assistant" else "input_text"
+        content = item.get("content")
+        if isinstance(content, str):
+            parts = [{"type": text_type, "text": content}] if content else []
+        else:
+            parts = [
+                part
+                for part in objects(content)
+                if part.get("type") not in ("input_text", "output_text") or part.get("text")
+            ]
+        if parts:
+            output.append({**item, "content": parts})
+    return output
+
+
 class MoonshotAI(HostedChatWithResponses):
     name = "moonshot"
     environments = ("MOONSHOT_API_KEY",)
@@ -597,8 +648,9 @@ class MoonshotAI(HostedChatWithResponses):
         body.pop("reasoning_effort", None)
         thinking = params.get("thinking")
         if model.startswith("kimi-k3"):
-            if thinking and thinking.get("effort") in {"low", "high", "max"}:
-                body["reasoning_effort"] = thinking["effort"]
+            effort = thinking.get("effort") if thinking else None
+            if effort in _kimi_effort_levels(model):
+                body["reasoning_effort"] = effort
         elif not model.startswith("kimi-k2.7-code"):
             if thinking:
                 body["reasoning_effort"] = _effort(thinking)
@@ -609,6 +661,19 @@ class MoonshotAI(HostedChatWithResponses):
                 else:
                     body["thinking"] = {"type": "disabled"}
         return body
+
+    def _responses_params(self, params: ChatParams, model: str) -> ChatParams:
+        # The catalog id is still known here (the transport only sees the mapped
+        # one), so the effort allow-list is applied to it.
+        responses = super()._responses_params(params, model)
+        thinking = responses.get("thinking")
+        if (
+            model.startswith("kimi-k3")
+            and thinking
+            and thinking.get("effort") not in _kimi_effort_levels(model)
+        ):
+            responses["thinking"] = {k: v for k, v in thinking.items() if k != "effort"}
+        return responses
 
 
 class DeepSeekAI(HostedChatCompletions):

@@ -892,6 +892,10 @@
       "replacement": "deepseek-v4-flash-vision-exp"
     },
     {
+      "id": "kimi-k3.2-flash",
+      "replacement": "kimi-k3.2-flash"
+    },
+    {
       "id": "kimi-k3.1-pro",
       "replacement": "kimi-k3.1-pro"
     },

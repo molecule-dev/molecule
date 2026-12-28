@@ -224,7 +224,7 @@ final readonly class Moonshot implements ChatProvider
         }
         if (str_starts_with($canonicalModel, 'kimi-k3')) {
             $effort = $params['thinking']['effort'] ?? null;
-            if (in_array($effort, ['low', 'high', 'max'], true)) {
+            if (in_array($effort, self::effortLevels($canonicalModel), true)) {
                 $body['reasoning_effort'] = $effort;
             }
         } elseif (! str_starts_with($canonicalModel, 'kimi-k2.7-code')) {
@@ -246,6 +246,25 @@ final readonly class Moonshot implements ChatProvider
         }
 
         return $body;
+    }
+
+    /**
+     * The reasoning_effort levels a Kimi K3 model accepts, ascending. The id is the catalog one,
+     * not a mapped upstream id.
+     *
+     * Source: the provider's own Model Parameter Reference
+     * (platform.kimi.ai/docs/api/models-overview), read 2026-12-28. kimi-k3.2-flash adds medium
+     * and xhigh to the three levels of every other kimi-k3 id. Only a listed level is sent:
+     * Moonshot answers an undocumented one with 200 and ignores it, so the turn would run at the
+     * upstream default, max, instead of the one the caller picked.
+     *
+     * @return list<string>
+     */
+    private static function effortLevels(string $catalogModel): array
+    {
+        return $catalogModel === 'kimi-k3.2-flash'
+            ? ['low', 'medium', 'high', 'xhigh', 'max']
+            : ['low', 'high', 'max'];
     }
 
     private static function normalizeReasoningSummaryStream(StreamInterface $stream): StreamInterface

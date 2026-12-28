@@ -309,6 +309,62 @@ describe('chat() — request shape', () => {
     expect(body.thinking).toBeUndefined()
   })
 
+  it('sends only the effort levels each K3 model documents', async () => {
+    // kimi-k3.2-flash adds medium and xhigh to the three levels of the other
+    // K3 ids. The endpoint answers an undocumented level with HTTP 200 and
+    // ignores it (live 2026-12-28), so sending one there would run the turn at
+    // the upstream default, max, instead of leaving the choice to the caller.
+    const cases: Array<[model: string, effort: string, sent: string | undefined]> = [
+      ['kimi-k3.2-flash', 'low', 'low'],
+      ['kimi-k3.2-flash', 'medium', 'medium'],
+      ['kimi-k3.2-flash', 'high', 'high'],
+      ['kimi-k3.2-flash', 'xhigh', 'xhigh'],
+      ['kimi-k3.2-flash', 'max', 'max'],
+      ['kimi-k3.1-pro', 'medium', undefined],
+      ['kimi-k3.1-pro-highspeed', 'xhigh', undefined],
+      ['kimi-k3', 'medium', undefined],
+      ['kimi-k3', 'xhigh', undefined],
+    ]
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(
+      jsonResponse(200, { choices: [{ message: { content: 'h' } }], usage: {} }),
+    )
+    const provider = createProvider({ apiKey: 'k' })
+    for (const [model, effort, sent] of cases) {
+      fetch.mockClear()
+      for await (const _ of provider.chat({
+        messages: [{ role: 'user', content: 'h' }],
+        model,
+        stream: false,
+        thinking: { type: 'enabled', budgetTokens: 8000, effort },
+      })) {
+        // drain
+      }
+      const body = JSON.parse((fetch.mock.calls[0][1] as RequestInit).body as string)
+      expect(body.reasoning_effort, `${model} ${effort}`).toBe(sent)
+      expect(body.thinking, `${model} ${effort}`).toBeUndefined()
+    }
+  })
+
+  it('reads the effort levels from the CATALOG id, not a re-host alias', async () => {
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(
+      jsonResponse(200, { choices: [{ message: { content: 'h' } }], usage: {} }),
+    )
+    const provider = createProvider({ apiKey: 'k', modelMap: { 'kimi-k3.2-flash': 'k32-alias' } })
+    for await (const _ of provider.chat({
+      messages: [{ role: 'user', content: 'h' }],
+      model: 'kimi-k3.2-flash',
+      stream: false,
+      thinking: { type: 'enabled', budgetTokens: 8000, effort: 'xhigh' },
+    })) {
+      // drain
+    }
+    const body = JSON.parse((fetch.mock.calls[0][1] as RequestInit).body as string)
+    expect(body.model).toBe('k32-alias')
+    expect(body.reasoning_effort).toBe('xhigh')
+  })
+
   it('kimi-k2.7-code: sends neither thinking nor reasoning_effort (forced thinking, no knob)', async () => {
     const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
     fetch.mockResolvedValue(

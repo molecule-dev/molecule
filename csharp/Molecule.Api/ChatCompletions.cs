@@ -320,6 +320,19 @@ public sealed class ChatCompletions : IChatProvider
     return "m2";
   }
 
+  private static readonly string[] K3EffortLevels = ["low", "high", "max"];
+  private static readonly string[] K32FlashEffortLevels = ["low", "medium", "high", "xhigh", "max"];
+
+  /// <summary>
+  ///   The reasoning_effort levels a Kimi K3 model accepts, ascending. <paramref name="catalogModel" /> is the
+  ///   catalog id, not a mapped upstream one. Source: the provider's own Model Parameter Reference
+  ///   (platform.kimi.ai/docs/api/models-overview), read 2026-12-28; kimi-k3.2-flash adds medium and xhigh to
+  ///   the three levels of every other kimi-k3 id. Only a listed level is sent: Moonshot answers an
+  ///   undocumented one with 200 and ignores it, so the turn would run at the upstream default, max.
+  /// </summary>
+  internal static IReadOnlyList<string> MoonshotEffortLevels(string catalogModel) =>
+    catalogModel == "kimi-k3.2-flash" ? K32FlashEffortLevels : K3EffortLevels;
+
   private bool ShouldUseResponsesApi(ResolvedProviderConfig cfg, JsonArray? serverTools)
   {
     if (Name == "openai") return cfg.Api == "responses";
@@ -849,7 +862,8 @@ public sealed class ChatCompletions : IChatProvider
       case "moonshot":
         if (canonicalModel.StartsWith("kimi-k3", StringComparison.Ordinal))
         {
-          if (thinkingEffort is "low" or "high" or "max") body["reasoning_effort"] = thinkingEffort;
+          if (thinkingEffort is not null && MoonshotEffortLevels(canonicalModel).Contains(thinkingEffort))
+            body["reasoning_effort"] = thinkingEffort;
         }
         else if (canonicalModel.StartsWith("kimi-k2.7-code", StringComparison.Ordinal))
         {

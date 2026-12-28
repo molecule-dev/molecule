@@ -139,8 +139,10 @@ pub(crate) fn body(
             {
                 body.insert("instructions".to_owned(), system.into());
             }
+            // Moonshot's effort is set after this body is built, from the CATALOG id
+            // (moonshot::configure_responses): only the mapped one is known here.
             let effort = if vendor == Vendor::Moonshot {
-                crate::moonshot::model_effort(params)
+                None
             } else {
                 effort
             };
@@ -301,7 +303,22 @@ fn responses_input(params: &Chat, model: &str, vendor: Vendor) -> Vec<Value> {
     for message in &params.messages {
         let role = message.role;
         let Content::Blocks(blocks) = &message.content else {
-            items.push(json!({"role":role,"content":message.content}));
+            let Content::Text(text) = &message.content else {
+                unreachable!("message content is text or blocks");
+            };
+            if vendor == Vendor::Moonshot {
+                // Moonshot's server-side web_search runs only for a message item whose
+                // content is input_text / output_text PARTS: probed live 2026-12-28, an
+                // item with a bare content string never searched while the parts form
+                // always did. Empty text is dropped: the endpoint refuses it with 400.
+                if !text.is_empty() {
+                    items.push(json!({"role":role,"content":[part(
+                        &Block::Text { text: text.clone() }, role, Api::Responses
+                    )]}));
+                }
+            } else {
+                items.push(json!({"role":role,"content":message.content}));
+            }
             continue;
         };
         let mut parts = Vec::new();
@@ -326,6 +343,9 @@ fn responses_input(params: &Chat, model: &str, vendor: Vendor) -> Vec<Value> {
                     flush(role, &mut parts, &mut items);
                     items.push(json!({"type":"function_call_output","call_id":tool_use_id,"output":stringify(content)}));
                 }
+                // No empty text part for Moonshot: the endpoint refuses one ("text
+                // content is empty"), live 2026-12-28.
+                Block::Text { text } if vendor == Vendor::Moonshot && text.is_empty() => {}
                 _ => parts.push(part(block, role, Api::Responses)),
             }
         }

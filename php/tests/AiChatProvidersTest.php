@@ -789,6 +789,49 @@ final class AiChatProvidersTest extends TestCase
         );
     }
 
+    public function test_ai_moonshot_k3_effort_levels(): void
+    {
+        // kimi-k3.2-flash adds medium and xhigh to the three levels of the other Kimi K3 ids. Only
+        // a level the CATALOG model documents is sent: Moonshot answers an undocumented one with 200
+        // and ignores it, so the turn would run at the upstream default, max. The allow-list is read
+        // from the catalog id although the wire carries the mapped one.
+        $cases = [
+            ['kimi-k3.2-flash', 'low', 'low'],
+            ['kimi-k3.2-flash', 'medium', 'medium'],
+            ['kimi-k3.2-flash', 'high', 'high'],
+            ['kimi-k3.2-flash', 'xhigh', 'xhigh'],
+            ['kimi-k3.2-flash', 'max', 'max'],
+            ['kimi-k3.1-pro', 'medium', null],
+            ['kimi-k3.1-pro-highspeed', 'xhigh', null],
+            ['kimi-k3', 'medium', null],
+        ];
+        foreach ($cases as [$model, $effort, $sent]) {
+            $mock = new MockHandler([
+                new Response(200, ['content-type' => 'application/json'], (string) json_encode(self::chatNonStreamJson(), JSON_THROW_ON_ERROR)),
+            ]);
+            $history = [];
+            $stack = HandlerStack::create($mock);
+            $stack->push(Middleware::history($history));
+            $client = new Client(['handler' => $stack]);
+            $provider = new Moonshot($client, 'ms-key', 'https://ms.invalid', modelMap: ['kimi-k3.2-flash' => 'ms-upstream']);
+
+            iterator_to_array($provider->chat([
+                'requestId' => 'req-ms-effort',
+                'model' => $model,
+                'stream' => false,
+                'messages' => [['role' => 'user', 'content' => 'hi']],
+                'thinking' => ['type' => 'enabled', 'budgetTokens' => 8000, 'effort' => $effort],
+            ]), false);
+
+            self::assertIsArray($history);
+            self::assertCount(1, $history);
+            $body = json_decode((string) $history[0]['request']->getBody(), true, flags: JSON_THROW_ON_ERROR);
+            self::assertSame($model === 'kimi-k3.2-flash' ? 'ms-upstream' : $model, $body['model']);
+            self::assertSame($sent, $body['reasoning_effort'] ?? null);
+            self::assertArrayNotHasKey('thinking', $body);
+        }
+    }
+
     public function test_ai_zhipu(): void
     {
         $c = self::reference()['zhipu'];

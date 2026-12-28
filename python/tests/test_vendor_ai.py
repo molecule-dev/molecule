@@ -523,6 +523,111 @@ async def test_hosted_vendor_responses_wire_replay_and_attribution(
         await provider.close()
 
 
+@pytest.mark.parametrize("search", [False, True])
+@pytest.mark.parametrize(
+    ("model", "effort", "sent"),
+    [
+        ("kimi-k3.2-flash", "low", "low"),
+        ("kimi-k3.2-flash", "medium", "medium"),
+        ("kimi-k3.2-flash", "high", "high"),
+        ("kimi-k3.2-flash", "xhigh", "xhigh"),
+        ("kimi-k3.2-flash", "max", "max"),
+        ("kimi-k3.1-pro", "medium", None),
+        ("kimi-k3.1-pro-highspeed", "xhigh", None),
+        ("kimi-k3", "medium", None),
+    ],
+)
+async def test_moonshot_k3_effort_levels(model, effort, sent, search, vendor_receiver, monkeypatch):
+    """Only a level the Kimi K3 model documents is sent, on both transports.
+
+    kimi-k3.2-flash adds medium and xhigh to the three levels of the other K3 ids.
+    Moonshot answers an undocumented level with 200 and ignores it, so the turn
+    would run at the upstream default, max, instead of the one the caller picked.
+    The allow-list is read from the CATALOG id although the wire carries the
+    mapped one.
+    """
+    origin, key, calls = vendor_receiver
+    # The receiver is not an official host; route the search turn to /v1/responses anyway.
+    monkeypatch.setattr(HostedChatWithResponses, "_supports_responses", lambda self: True)
+    provider = MoonshotAI(api_key=key, base_url=origin, model_map={model: "remote-model"})
+    params = {
+        "model": model,
+        "stream": True,
+        "maxTokens": 64,
+        "requestId": "effort-levels",
+        "messages": [{"role": "user", "content": "Fixture"}],
+        "thinking": {"type": "enabled", "budgetTokens": 8_000, "effort": effort},
+        "tools": [
+            {"name": "lookup", "description": "Fixture", "parameters": {"type": "object"}, "execute": _noop}
+        ],
+    }
+    if search:
+        params["serverTools"] = [{"type": "web_search", "name": "search"}]
+    try:
+        [event async for event in provider.chat(params)]
+    finally:
+        await provider.close()
+    path, authenticated, body = calls[0]
+    assert authenticated and body["model"] == "remote-model"
+    if search:
+        assert path == "/v1/responses"
+        assert body.get("reasoning") == (None if sent is None else {"effort": sent})
+    else:
+        assert path == "/v1/chat/completions"
+        assert body.get("reasoning_effort") == sent
+
+
+@pytest.mark.parametrize("stream", [True, False])
+async def test_moonshot_responses_input_sends_text_as_parts(stream, vendor_receiver, monkeypatch):
+    """Moonshot's Responses input carries every text as content parts, and no empty text.
+
+    The vendor's server-side web_search runs only for the parts form: probed live
+    2026-12-28, an item with a bare ``content`` string never searched while the
+    parts form always did. Empty text is dropped because the endpoint refuses it
+    with 400.
+    """
+    origin, key, calls = vendor_receiver
+    monkeypatch.setattr(HostedChatWithResponses, "_supports_responses", lambda self: True)
+    provider = MoonshotAI(api_key=key, base_url=origin)
+    params = {
+        "model": "kimi-k3.2-flash",
+        "stream": stream,
+        "maxTokens": 64,
+        "requestId": "parts-input",
+        "system": "Fixture instructions",
+        "messages": [
+            {"role": "system", "content": "Answer briefly."},
+            {"role": "user", "content": ""},
+            {"role": "user", "content": "First question"},
+            {"role": "assistant", "content": "First answer"},
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": ""},
+                    {"type": "text", "text": "Second question"},
+                ],
+            },
+            {"role": "assistant", "content": [{"type": "text", "text": ""}]},
+        ],
+        "tools": [
+            {"name": "lookup", "description": "Fixture", "parameters": {"type": "object"}, "execute": _noop}
+        ],
+        "serverTools": [{"type": "web_search", "name": "search"}],
+    }
+    try:
+        [event async for event in provider.chat(params)]
+    finally:
+        await provider.close()
+    assert calls[0][0] == "/v1/responses"
+    assert calls[0][2]["instructions"] == "Fixture instructions"
+    assert calls[0][2]["input"] == [
+        {"role": "system", "content": [{"type": "input_text", "text": "Answer briefly."}]},
+        {"role": "user", "content": [{"type": "input_text", "text": "First question"}]},
+        {"role": "assistant", "content": [{"type": "output_text", "text": "First answer"}]},
+        {"role": "user", "content": [{"type": "input_text", "text": "Second question"}]},
+    ]
+
+
 def _completed_events(events):
     return [
         {key: value for key, value in event.items() if key != "provider"}

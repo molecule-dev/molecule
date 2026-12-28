@@ -48,6 +48,13 @@
  * `reasoning_effort`. Note: on kimi-k2.6 even `minimal` produces ~1000 chars of reasoning
  * per turn (~5x slower than `disabled`, but more reliable for complex multi-step tasks).
  *
+ * **Reasoning depth on Kimi K3 models**: `kimi-k3`, `kimi-k3.1-pro`,
+ * `kimi-k3.1-pro-highspeed` and `kimi-k3.2-flash` always think. A call's
+ * `params.thinking.effort` is sent as the API's `reasoning_effort` when the model
+ * accepts that level: `low` | `high` | `max` on all four, plus `medium` | `xhigh` on
+ * `kimi-k3.2-flash`. Any other value is left out, so the model's own default
+ * (`max`) applies.
+ *
  * @module
  */
 

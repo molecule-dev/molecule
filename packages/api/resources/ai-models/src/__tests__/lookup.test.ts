@@ -100,17 +100,15 @@ describe('webSearchToolType', () => {
     }
   })
 
-  it('is set, with the vendor price, on the xAI, MiniMax and Moonshot models whose search ran live', () => {
+  it('is set, with the vendor price, on the xAI and MiniMax models whose search ran live', () => {
     // Each entry ran a real search beside a function tool on a streaming
-    // request through its bond (2026-12-06) on the host the platform
-    // dispatches it to — the rule the field's own doc states. The prices are
-    // the vendors' list prices per 1,000 searches.
+    // request through its bond (2026-12-06) on the host the platform dispatches
+    // it to — the rule the field's own doc states. The prices are the vendors'
+    // list prices per 1,000 searches.
     const proven = {
       'grok-4.7': 5, // "$5" per 1k calls (docs.grok.com/developers/pricing)
       'minimax-m4': 10, // "$0.01 / request" (platform.minimax.io/docs/pricing/overview)
       'minimax-m3.1-flash': 10,
-      'kimi-k3.1-pro': 5, // "$0.005 per call" (platform.kimi.ai/docs/api/responses)
-      'kimi-k3.1-pro-highspeed': 5,
     }
     for (const [id, price] of Object.entries(proven)) {
       const model = MODELS.find((m) => m.id === id)
@@ -121,9 +119,27 @@ describe('webSearchToolType', () => {
     // No other model of these providers carries it: a model with a re-host
     // region is served there by a host with no server tools, and the rest
     // were never proven live.
-    for (const m of MODELS.filter((m) => ['xai', 'minimax', 'moonshot'].includes(m.provider))) {
+    for (const m of MODELS.filter((m) => ['xai', 'minimax'].includes(m.provider))) {
       if (Object.hasOwn(proven, m.id)) continue
       expect(m.webSearchToolType, m.id).toBeUndefined()
+    }
+  })
+
+  it('is set on NO Kimi model: a Moonshot search turn does not reliably answer', () => {
+    // kimi-k3.1-pro and kimi-k3.1-pro-highspeed were flagged on 2026-12-06
+    // after a live search. Re-measured 2026-12-28: through the bond no search
+    // ran at all (Moonshot's Responses endpoint had stopped searching for a
+    // message with a bare content string), and with the content-parts shape
+    // that makes it run, 10 of 18 turns on kimi-k3.1-pro and 6 of 18 on
+    // kimi-k3.2-flash at reasoning_effort high (the catalog default) completed
+    // holding a search and reasoning but no message. kimi-k3.2-flash was added
+    // that day and never flagged. Re-flag only after a search turn answers
+    // reliably beside a function tool.
+    const kimi = MODELS.filter((m) => m.provider === 'moonshot')
+    expect(kimi.length).toBeGreaterThan(0)
+    for (const m of kimi) {
+      expect(m.webSearchToolType, m.id).toBeUndefined()
+      expect(m.webSearchPricePer1k, m.id).toBeUndefined()
     }
   })
 
@@ -1240,6 +1256,32 @@ const INTENTIONAL_FAMILY_OVERLAPS: { older: string; newer: string; why: string }
     older: 'kimi-k2.7-code',
     newer: 'kimi-k3.1-pro',
     why: 'Coding specialist and the only cheap Moonshot tier ($0.95/$4 vs $2/$10).',
+  },
+  // kimi-k3.2-flash is Kimi's FIRST Flash tier, a new line beside the flagship
+  // rather than a newer generation of it: the quickstart says it "complements
+  // rather than replaces K3.1 Pro" (K3.1 Pro stays stronger for planning and
+  // review), so the K3.1 pair keeps the flagship tier and flash keeps the
+  // cheap tier ($0.30/$1.20). All three stay selectable.
+  {
+    older: 'kimi-k3.1-pro',
+    newer: 'kimi-k3.2-flash',
+    why:
+      "Moonshot's flagship tier ($2/$10); K3.2 Flash is the new cheap Flash tier " +
+      '($0.30/$1.20) that complements it, not a pro successor — hiding pro would leave no flagship.',
+  },
+  {
+    older: 'kimi-k3.1-pro-highspeed',
+    newer: 'kimi-k3.2-flash',
+    why:
+      "Moonshot's flagship speed tier ($4/$20); K3.2 Flash is the new cheap Flash " +
+      'tier ($0.30/$1.20), not a highspeed successor.',
+  },
+  {
+    older: 'kimi-k2.7-code',
+    newer: 'kimi-k3.2-flash',
+    why:
+      'Coding specialist ($0.95/$4) with no newer coder id; K3.2 Flash is a ' +
+      'general-purpose Flash tier, not a coding successor.',
   },
   {
     older: 'qwen3-coder-plus',

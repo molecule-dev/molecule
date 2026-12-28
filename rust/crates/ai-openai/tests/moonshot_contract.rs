@@ -6,7 +6,9 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
 use futures_util::StreamExt;
-use molecule_api::ai::{AiProvider, Chat, Content, Event, Message, Role, ServerTool, Thinking};
+use molecule_api::ai::{
+    AiProvider, Chat, Content, Event, Message, Role, ServerTool, Thinking, Tool,
+};
 use molecule_api_ai_openai::{Moonshot, MoonshotOptions};
 use serde_json::{Map, Value, json};
 use tokio::net::TcpListener;
@@ -165,6 +167,54 @@ async fn moonshot_live_responses_reports_text_and_native_usage() {
     assert!(
         matches!(result.last(), Some(Event::Done {usage,provider:Some(meta)}) if usage.input_tokens > 0 && usage.output_tokens > 0 && usage.web_search_requests.is_none_or(|count| count > 0) && meta.endpoint.as_deref().is_some_and(|endpoint| endpoint.ends_with("/v1/responses"))),
         "Moonshot did not report usage for a native Responses request"
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires configured Moonshot credentials for up to two public web searches"]
+async fn moonshot_live_responses_runs_a_web_search_beside_a_function_tool() {
+    let provider =
+        Moonshot::from_env().unwrap_or_else(|_| panic!("Moonshot configuration unavailable"));
+    // Whether the model searches stays its choice, so one searched turn is accepted
+    // out of two sends. A turn that never searched is what went unnoticed until
+    // 2026-12-28: a text message went out as a bare content string, a form this
+    // endpoint never searches for (request::responses_input).
+    let mut searched = false;
+    for _ in 0..2 {
+        let result = events(
+            &provider,
+            Chat {
+                max_tokens: Some(1_024),
+                thinking: Some(Thinking {
+                    budget_tokens: 2_000,
+                    effort: Some("low".to_owned()),
+                }),
+                tools: vec![Tool {
+                    name: "get_weather".to_owned(),
+                    description: "Get the current weather for a city.".to_owned(),
+                    input_schema: json!({"type":"object","properties":{"city":{"type":"string"}}}),
+                }],
+                server_tools: vec![search()],
+                ..chat(
+                    "kimi-k3.2-flash",
+                    "Use web search to find one top technology news headline from today. State it in one sentence.",
+                )
+            },
+        )
+        .await;
+        assert!(
+            matches!(result.last(), Some(Event::Done {usage,provider:Some(meta)}) if usage.input_tokens > 0 && usage.output_tokens > 0 && meta.endpoint.as_deref().is_some_and(|endpoint| endpoint.ends_with("/v1/responses"))),
+            "Moonshot did not report usage for a native Responses request"
+        );
+        if matches!(result.last(), Some(Event::Done {usage,..}) if usage.web_search_requests.is_some_and(|count| count > 0))
+        {
+            searched = true;
+            break;
+        }
+    }
+    assert!(
+        searched,
+        "Moonshot completed two search requests without running a web search"
     );
 }
 

@@ -1356,6 +1356,7 @@ defmodule Molecule.AgentRuntime.Pi do
     "kimi-k3" => "moonshotai/kimi-k3",
     "kimi-k3.1-pro-highspeed" => "moonshotai/kimi-k3.1-pro-highspeed",
     "kimi-k3.1-pro" => "moonshotai/kimi-k3.1-pro",
+    "kimi-k3.2-flash" => "moonshotai/kimi-k3.2-flash",
     "kimi-k2.7-code" => "moonshotai/kimi-k2.7-code",
     "kimi-k2.6" => "moonshotai/kimi-k2.6",
     "minimax-m3" => "minimax/MiniMax-M3",

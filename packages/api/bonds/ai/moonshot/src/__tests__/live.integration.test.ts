@@ -1,5 +1,6 @@
 /**
- * LIVE integration tests against the real Moonshot API (`kimi-k3.1-pro`).
+ * LIVE integration tests against the real Moonshot API (`kimi-k3.1-pro`, and
+ * `kimi-k3.2-flash` in the last block).
  *
  * These make real, billable vendor calls (short prompts, small `maxTokens`).
  * They run ONLY through `vitest.live.config.ts` (`npm run test:live`) with
@@ -18,7 +19,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import type { ChatEvent, ChatMessage } from '@molecule/api-ai'
+import type { ChatEvent, ChatMessage, ChatParams } from '@molecule/api-ai'
 
 import { createProvider } from '../provider.js'
 
@@ -336,40 +337,74 @@ const LIVE_WEATHER_TOOL = {
 const NEWS_PROMPT =
   'Use web search to find one top technology news headline from today (2026-12-06), then state it in one sentence.'
 
+/**
+ * Send one search-bearing STREAMING turn and report how many searches the
+ * vendor ran for it (0 when it ran none). The turn itself must come back clean.
+ *
+ * @param label - Short check name for the log line.
+ * @param params - The chat parameters (`stream` is forced on).
+ * @returns The drained events and the search count.
+ */
+async function searchedTurn(
+  label: string,
+  params: ChatParams,
+): Promise<{ events: ChatEvent[]; searches: number }> {
+  const { events } = await timedCollect(
+    label,
+    createProvider({ apiKey }).chat({ ...params, stream: true }),
+  )
+  expect(errorsOf(events), label).toEqual([])
+  expect(doneOf(events), label).toBeDefined()
+  return { events, searches: doneOf(events)?.usage.webSearchRequests ?? 0 }
+}
+
+/**
+ * How many searches ran in a search-bearing streaming turn, sending it a
+ * second time when the model chose not to search the first.
+ *
+ * Whether the model searches stays its choice, so one searched turn is accepted
+ * out of two sends. A model that never searched here would be advertising a
+ * tool it does not use: that is what the catalog's `webSearchToolType` promises,
+ * and it is what broke silently until 2026-12-28, when a string message still
+ * went out as a bare `content` string and no turn searched (see
+ * `formatResponsesInput`).
+ *
+ * @param label - Short check name for the log line.
+ * @param params - The chat parameters, without the user prompt.
+ * @param prompt - The user message.
+ * @returns The searches of the first send that searched (0 when none did).
+ */
+async function expectLiveSearch(
+  label: string,
+  params: Omit<ChatParams, 'messages'>,
+  prompt: string,
+): Promise<number> {
+  let searches = 0
+  for (let attempt = 1; attempt <= 2 && searches === 0; attempt++) {
+    ;({ searches } = await searchedTurn(`${label} (attempt ${attempt})`, {
+      ...params,
+      messages: [{ role: 'user', content: prompt }],
+    }))
+  }
+  return searches
+}
+
 describe('Moonshot live API — Responses path (server-side web search)', () => {
-  it('h1. streaming search + function tool: no error, a done, and the reported search count recorded', async () => {
-    const provider = createProvider({ apiKey })
-    const { events, ms } = await timedCollect(
+  it('h1. streaming search + function tool: a real search runs beside the function tool', async () => {
+    const searches = await expectLiveSearch(
       'h1 responses streaming search',
-      provider.chat({
+      {
         model: MODEL,
-        messages: [
-          {
-            role: 'user',
-            content: `${NEWS_PROMPT} Then call the get_weather tool for Paris.`,
-          },
-        ],
         tools: [LIVE_WEATHER_TOOL],
         serverTools: SEARCH_SERVER_TOOL,
-        stream: true,
         maxTokens: 2048,
         thinking: LOW_THINKING,
-      }),
+      },
+      `${NEWS_PROMPT} Then call the get_weather tool for Paris.`,
     )
-    expect(errorsOf(events)).toEqual([])
-    const done = doneOf(events)
-    expect(done).toBeDefined()
-    const searches = done?.usage.webSearchRequests
     // The vendor reports searches as web_search_call items (its billing unit
-    // — the usage object itself carries no count field). Asserted only when
-    // the vendor actually ran one for this prompt.
-    if (searches !== undefined) {
-      expect(searches).toBeGreaterThanOrEqual(1)
-    }
-    console.info(
-      `[moonshot-live] h1 usage: ${JSON.stringify(done?.usage)} (${ms} ms, ` +
-        `${events.some((e) => e.type === 'tool_use') ? 'tool_use seen' : 'no tool_use'})`,
-    )
+    // — the usage object itself carries no count field).
+    expect(searches).toBeGreaterThanOrEqual(1)
   })
 
   it('h2. non-streaming search + function tool: no error, a done, search count recorded', async () => {
@@ -469,30 +504,47 @@ describe('Moonshot live API — Responses path (server-side web search)', () => 
     // call is not an identical repeat — that one is the loop signature).
     const RESULT_1 =
       'Paris weather: Sunny, 18C. Answer now in one short sentence using this result.'
-    const turn2 = await timedCollect(
-      'h3 t2',
-      provider.chat({
-        model: MODEL,
-        messages: turn2Messages([{ use: firstUse!, result: RESULT_1 }]),
-        tools: [LIVE_WEATHER_TOOL],
-        serverTools: SEARCH_SERVER_TOOL,
-        stream: true,
-        maxTokens: 2048,
-        thinking: LOW_THINKING,
-      }),
-    )
-    expect(errorsOf(turn2.events)).toEqual([])
-    expect(doneOf(turn2.events)).toBeDefined()
+    let turn2Sends = 0
+    const sendTurn2 = async () => {
+      turn2Sends++
+      const run = await timedCollect(
+        `h3 t2 (send ${turn2Sends})`,
+        provider.chat({
+          model: MODEL,
+          messages: turn2Messages([{ use: firstUse!, result: RESULT_1 }]),
+          tools: [LIVE_WEATHER_TOOL],
+          serverTools: SEARCH_SERVER_TOOL,
+          stream: true,
+          maxTokens: 2048,
+          thinking: LOW_THINKING,
+        }),
+      )
+      expect(errorsOf(run.events)).toEqual([])
+      expect(doneOf(run.events)).toBeDefined()
+      return run
+    }
+    // The loop signature: a name+input IDENTICAL to an earlier call. A
+    // different call (e.g. a refined city) is model choice, not the loop.
+    const repeatedCall = (events: ChatEvent[]): ToolUseEvent | undefined =>
+      events.find(
+        (event): event is ToolUseEvent =>
+          event.type === 'tool_use' && seenCalls.includes(callKey(event)),
+      )
+    // The model repeats its own call on about one turn in six (1 of 6 sends,
+    // 2026-12-28): that is the model's turn, not a failed replay, which
+    // repeats on EVERY send (live 2026-12-06, without the reasoning items).
+    // One repeat is tolerated by sending the turn once more; a second fails.
+    let turn2 = await sendTurn2()
+    let repeatIn2 = repeatedCall(turn2.events)
+    if (repeatIn2) {
+      console.info('[moonshot-live] h3 t2 repeated an earlier call; sending the turn once more')
+      turn2 = await sendTurn2()
+      repeatIn2 = repeatedCall(turn2.events)
+    }
     let answerText = textOf(turn2.events)
     const secondUse = turn2.events.find(
       (event): event is ToolUseEvent =>
         event.type === 'tool_use' && !seenCalls.includes(callKey(event)),
-    )
-    // The loop signature: a name+input IDENTICAL to an earlier call. A
-    // different call (e.g. a refined city) is model choice, not the loop.
-    const repeatIn2 = turn2.events.find(
-      (event): event is ToolUseEvent =>
-        event.type === 'tool_use' && seenCalls.includes(callKey(event)),
     )
     expect(repeatIn2).toBeUndefined()
     if (secondUse) {
@@ -639,4 +691,68 @@ describe('Moonshot live API — Responses path (server-side web search)', () => 
     expect(reply.toUpperCase()).toContain('PINEAPPLE')
     console.info(`[moonshot-live] m2 reply: ${JSON.stringify(reply)}`)
   })
+})
+
+// ---------------------------------------------------------------------------
+// kimi-k3.2-flash (catalog add 2026-12-28): the first Kimi id with five
+// reasoning_effort levels, and the catalog flags its web search. These prove
+// through the bond what that catalog entry rests on. K3.2 Flash always thinks
+// (upstream default max), so every call names an effort.
+// ---------------------------------------------------------------------------
+
+const FLASH_MODEL = 'kimi-k3.2-flash'
+const FLASH_NEWS_PROMPT =
+  'Use web search to find one top technology news headline from today. State it in one sentence.'
+
+describe('Moonshot live API (kimi-k3.2-flash)', () => {
+  it('k1. a real search runs beside a function tool on a streaming request', async () => {
+    // The catalog sets `webSearchToolType` only for a model whose search ran
+    // live beside a function tool on a stream.
+    const searches = await expectLiveSearch(
+      'k1 flash streaming search',
+      {
+        model: FLASH_MODEL,
+        tools: [LIVE_WEATHER_TOOL],
+        serverTools: SEARCH_SERVER_TOOL,
+        maxTokens: 2048,
+        thinking: LOW_THINKING,
+      },
+      FLASH_NEWS_PROMPT,
+    )
+    expect(searches).toBeGreaterThanOrEqual(1)
+  })
+
+  it.each(['medium', 'xhigh'])(
+    'k2. reasoning_effort %s is served on chat completions and beside a search',
+    async (effort) => {
+      // The two levels K3.2 Flash adds to the K3 series. The endpoint answers
+      // an undocumented level with HTTP 200 and ignores it, so this proves only
+      // that each level is accepted on both transports; that the bond SENDS it
+      // is asserted on the request bodies in provider.test.ts and responses.test.ts.
+      const provider = createProvider({ apiKey })
+      const thinking = { type: 'enabled' as const, budgetTokens: 8_000, effort }
+      const run = (label: string, serverTools?: typeof SEARCH_SERVER_TOOL): Promise<ChatEvent[]> =>
+        timedCollect(
+          `k2 flash ${effort} (${label})`,
+          provider.chat({
+            model: FLASH_MODEL,
+            messages: [{ role: 'user', content: 'What is 2+2? Answer with just the number.' }],
+            tools: [LIVE_WEATHER_TOOL],
+            ...(serverTools ? { serverTools } : {}),
+            stream: true,
+            maxTokens: 1024,
+            thinking,
+          }),
+        ).then((run) => run.events)
+      for (const [label, events] of [
+        ['chat completions', await run('chat completions')],
+        ['responses + search', await run('responses + search', SEARCH_SERVER_TOOL)],
+      ] as const) {
+        expect(errorsOf(events), `${effort} ${label}`).toEqual([])
+        const done = doneOf(events)
+        expect(done, `${effort} ${label}`).toBeDefined()
+        expect(done?.usage.outputTokens, `${effort} ${label}`).toBeGreaterThan(0)
+      }
+    },
+  )
 })

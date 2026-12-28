@@ -309,6 +309,64 @@ public sealed class ChatTests
   }
 
   [Fact]
+  public async Task MoonshotK3EffortLevels()
+  {
+    // kimi-k3.2-flash adds medium and xhigh to the three levels of the other Kimi K3 ids, on both
+    // transports. Only a level the model documents is sent: Moonshot answers an undocumented one with
+    // 200 and ignores it, so the turn would run at the upstream default, max. The allow-list is read
+    // from the CATALOG id although the wire carries the mapped one.
+    var cases = new (string Model, string Effort, string? Sent)[]
+    {
+      ("kimi-k3.2-flash", "low", "low"),
+      ("kimi-k3.2-flash", "medium", "medium"),
+      ("kimi-k3.2-flash", "high", "high"),
+      ("kimi-k3.2-flash", "xhigh", "xhigh"),
+      ("kimi-k3.2-flash", "max", "max"),
+      ("kimi-k3.1-pro", "medium", null),
+      ("kimi-k3.1-pro-highspeed", "xhigh", null),
+      ("kimi-k3", "medium", null)
+    };
+    var cfg = new JsonObject
+    {
+      ["apiKey"] = "cs-fixture",
+      ["baseUrl"] = "https://api.moonshot.ai",
+      ["defaultModel"] = "kimi-k3.1-pro-highspeed",
+      ["maxTokens"] = 64,
+      ["modelMap"] = new JsonObject { ["kimi-k3.2-flash"] = "cs-upstream" }
+    };
+    const string chatReply = "{\"id\":\"cs\",\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"ok\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":1}}";
+    const string searchReply = "{\"id\":\"cs\",\"status\":\"completed\",\"output\":[],\"usage\":{\"input_tokens\":5,\"output_tokens\":1}}";
+    foreach (var search in new[] { false, true })
+    {
+      foreach (var (model, effort, sent) in cases)
+      {
+        var handler = new ScriptedHandler(new JsonArray(new JsonObject { ["payload"] = search ? searchReply : chatReply }));
+        using var client = new HttpClient(handler);
+        var provider = new ChatCompletions(client, new ConfigurationBuilder().Build(), "moonshot", BuildOptions(cfg, null, _ => { }));
+        var options = new JsonObject
+        {
+          ["requestId"] = "cs-moonshot-effort",
+          ["model"] = model,
+          ["stream"] = false,
+          ["messages"] = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = "hi" }),
+          ["thinking"] = new JsonObject { ["type"] = "enabled", ["budgetTokens"] = 8000, ["effort"] = effort }
+        };
+        if (search) options["serverTools"] = new JsonArray(new JsonObject { ["type"] = "web_search", ["name"] = "search" });
+        await foreach (var _ in provider.ChatAsync(options))
+        {
+        }
+
+        var request = Assert.Single(handler.Requests)!;
+        Assert.Equal(search ? "https://api.moonshot.ai/v1/responses" : "https://api.moonshot.ai/v1/chat/completions", request["url"]!.GetValue<string>());
+        var body = request["body"]!;
+        Assert.Equal(model == "kimi-k3.2-flash" ? "cs-upstream" : model, body["model"]!.GetValue<string>());
+        JsonNode? got = search ? body["reasoning"]?["effort"] : body["reasoning_effort"];
+        Assert.True(JsonNode.DeepEquals(sent is null ? null : JsonValue.Create(sent), got), $"{model} {effort} (search={search}): {body.ToJsonString()}");
+      }
+    }
+  }
+
+  [Fact]
   public async Task DeepseekStreamStallWatchdogsAndCallerAbort()
   {
     // 1. before_content stall (dripping keep-alive, no content) -> retries once and recovers

@@ -750,6 +750,21 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   (only Kimi-K3 / Kimi-K2.6), so the new model is native-only. Banner:
  *   K2-series stops for new signups 2026-10-31, full retirement planned end
  *   of December 2026 — kimi-k2.6/k2.7-code/k2.5 need a retirement pass then.)
+ *   (re-verified 2026-12-28 on platform.kimi.ai: docs/models,
+ *   docs/pricing/chat, docs/guide/kimi-k3-2-flash-quickstart,
+ *   docs/api/models-overview, docs/guide/use-reasoning-effort,
+ *   docs/api/responses and docs/pricing/websearch. kimi-k3.2-flash added:
+ *   Kimi's first Flash tier at $0.30/$1.20, cached input $0.006, cache writes
+ *   $0.30 (5m) / $0.60 (1h); 1M ctx; image + video input; reasoning_effort
+ *   low|medium|high|xhigh|max. Every level and a forced tool call served live
+ *   on api.moonshot.ai the same day. It complements K3.1 Pro (the flagship
+ *   tier stays selectable), so nothing is superseded by it. K3.1 rates
+ *   unchanged. No Kimi entry carries `webSearchToolType` since that day:
+ *   through the bond no search ran any more, and with the request shape that
+ *   makes it run, 6 of 18 (K3.2 Flash) and 10 of 18 (K3.1 Pro) search turns at
+ *   effort high ended with no answer (measured on the kimi-k3.1-pro entry).
+ *   DeepInfra now lists a Kimi-K3.1-Pro deployment and still no K3.2 Flash
+ *   re-host.)
  * - MiniMax: https://platform.minimax.io/docs/guides/pricing-paygo
  *   (unchanged; minimax-m3 $0.30/$1.20 is a "permanent 50% off" list rate)
  *   (re-verified 2026-10-19 across platform.minimax.io — pricing-paygo,
@@ -3671,7 +3686,16 @@ export const MODELS: readonly ModelDefinition[] = [
   //           max; temperature fixed 1.0; tool_choice 'required' supported;
   //           DeepInfra live-checked — no K3.1 re-host). Earlier:
   //           /docs/models + /docs/guide/use-kimi-k2-thinking-model
-  //           (2026-07-28).
+  //           (2026-07-28). Re-verified 2026-12-28 for the kimi-k3.2-flash
+  //           add: /docs/guide/kimi-k3-2-flash-quickstart +
+  //           /docs/guide/use-reasoning-effort + /docs/models +
+  //           /docs/api/responses + /docs/pricing/websearch (exact id;
+  //           $0.30/$1.20, cache read $0.006, cache write $0.30 (5m, default
+  //           TTL) / $0.60 (1h); 1M context; max_completion_tokens default
+  //           131072; text+image+video input; reasoning_effort
+  //           low|medium|high|xhigh|max default max; temperature fixed 1.0;
+  //           tool_choice 'required' supported; search $0.005 per call;
+  //           DeepInfra live-checked — no K3.2 Flash re-host).
   // 2026-10-23: K3.1 series released (kimi-k3.1-pro + the -highspeed speed
   // tier, same intelligence at 2-3× the speed). Both variants are cataloged
   // (owner ✅, one card each): the provider's Model Parameter Reference states
@@ -3679,6 +3703,19 @@ export const MODELS: readonly ModelDefinition[] = [
   // low|high|max (default max), temperature/top_p/n/penalties fixed, and
   // tool_choice 'required' supported. Native-only for now (no DeepInfra
   // re-host yet).
+  // 2026-12-28: kimi-k3.2-flash added, Kimi's first Flash tier ($0.30/$1.20,
+  // cache read $0.006, cache writes $0.30 for 5m / $0.60 for 1h; 1M context;
+  // image + video input; reasoning_effort low|medium|high|xhigh|max, the first
+  // Kimi id with five levels). It COMPLEMENTS K3.1 Pro rather than replacing
+  // it (the quickstart: "K3.1 Pro remains stronger for complex planning, code
+  // review, and demanding tasks"), so it supersedes nothing: the K3.1 pair is
+  // the flagship tier and stays selectable (a documented tier split in
+  // __tests__/lookup.test.ts INTENTIONAL_FAMILY_OVERLAPS). Native-only:
+  // DeepInfra listed no K3.2 Flash re-host.
+  // The same day the web search flag came OFF the K3.1 pair and is not set on
+  // K3.2 Flash: through the bond no search ran any more, and with the request
+  // shape that makes it run, 6 of 18 (K3.2 Flash) and 10 of 18 (K3.1 Pro)
+  // search turns at effort high ended with no answer (see kimi-k3.1-pro).
   // The moonshot bond now supports PRESERVED THINKING (ChatMessage.reasoning →
   // reasoning_content replay through tool loops), which unblocked the two
   // previously-excluded models: kimi-k3 (2026-07-16 flagship — 2.8T MoE, 1M
@@ -3693,6 +3730,81 @@ export const MODELS: readonly ModelDefinition[] = [
   // region-re-host coverage check fails on exactly that (a us-region moonshot
   // model missing from the bond's modelMap).
   // ---------------------------------------------------------------------------
+  {
+    id: 'kimi-k3.2-flash',
+    provider: 'moonshot',
+    // Verified 2026-12-28 on platform.kimi.ai (docs/guide/
+    // kimi-k3-2-flash-quickstart, docs/api/models-overview, docs/guide/
+    // use-reasoning-effort, docs/pricing/chat, docs/models, docs/api/responses
+    // and docs/pricing/websearch), then live on api.moonshot.ai the same day.
+    // Same fixed sampling as the rest of the K3 series (the parameter
+    // reference names this id): temperature is fixed at 1.0 ("passing any
+    // other value returns an error"), and a tool-less call with temperature 0
+    // answered 400 "invalid temperature: only 1 is allowed for this model".
+    // Callers omit it. tool_choice 'required' is supported (the reference
+    // lists auto / none / required for this id, and a forced call answered a
+    // tool call live), so no rejectsForcedToolChoice. Only a NAMED tool choice
+    // is refused (400 "tool_choice 'specified' is incompatible with thinking
+    // enabled"), as on every K3 model, and Synthase never sends one.
+    rejectsTemperature: true,
+    label: 'Kimi K3.2 Flash',
+    description:
+      "Moonshot's fast, low-cost Flash tier for high-volume agent work (1M context, image and video input)",
+    contextWindow: 1_000_000,
+    // Docs (quickstart, "Important limits"): max_completion_tokens defaults to
+    // 131072 and can be set up to 1048576. Cap at the documented default like
+    // the other K3 entries, so a request never reserves the whole window for
+    // output.
+    maxOutputTokens: 131_072,
+    supportsThinking: true,
+    thinkingBudgetTokens: 8_000,
+    // Thinking is FORCED ON ("K3.2 Flash always has thinking mode enabled";
+    // the quickstart's FAQ on turning it off: "You can't"). Depth rides
+    // reasoning_effort on FIVE levels, low|medium|high|xhigh|max, where
+    // kimi-k3 and the K3.1 pair take three (parameter reference + Reasoning
+    // Effort guide). Each of the five served live 2026-12-28 on
+    // /v1/chat/completions and beside a web search on /v1/responses. The bond
+    // forwards a level only for an id that documents it (src/effort.ts): the
+    // endpoint answers an undocumented level with 200 and ignores it, which
+    // would run the turn at the upstream default, max.
+    // Upstream default is max. The quickstart says the model "tends to
+    // overthink at max" and to keep everyday work on low, medium or high. We
+    // default to high like the other K3 entries: the top of the everyday range.
+    thinkingConfigurable: true,
+    supportedEffortLevels: ['low', 'medium', 'high', 'xhigh', 'max'],
+    defaultEffortLevel: 'high',
+    // Text + image + video input (the quickstart's vision section: base64 or
+    // an ms:// file id; public image URLs are not accepted).
+    supportsVision: true,
+    supportsPromptCaching: true,
+    supportsTools: true,
+    // Verified 2026-12-28 on platform.kimi.ai/docs/pricing/chat (K3 series
+    // table) and restated in the quickstart: $0.30/$1.20 flat across the full
+    // 1M window ("billing is not tiered by context length"), cached input
+    // $0.006. Cache writes are billed by TTL: $0.30 (5m, the default tier when
+    // no TTL is set) / $0.60 (1h). cacheWritePricePerMTok carries the default
+    // 5m tier, the convention of the other K3 entries.
+    inputPricePerMTok: 0.3,
+    outputPricePerMTok: 1.2,
+    cacheReadPricePerMTok: 0.006,
+    cacheWritePricePerMTok: 0.3,
+    // Native-only: DeepInfra had no K3.2 Flash re-host on 2026-12-28 (its live
+    // /models/list shows Kimi-K3 and Kimi-K3.1-Pro, and the detail page
+    // /models/moonshotai/Kimi-K3.2-Flash answered 404), so no regionPricing and
+    // no bond modelMap entry (a us-region moonshot model missing from the map
+    // would 404 at dispatch).
+    regions: ['cn'],
+    // NO web search. Moonshot documents `web_search` on its Responses API for
+    // this id (docs/api/responses) and bills it at $0.005 per call, but a live
+    // search turn is not a working capability today (probed 2026-12-28, see
+    // kimi-k3.1-pro for the same measurement): with a function tool beside the
+    // search tool and reasoning_effort high, 6 of 18 turns came back
+    // `completed` holding only a web_search_call and a reasoning item, with no
+    // message and no text. It stays off until a search turn answers reliably.
+    // Not published — best-effort estimate: the same release-to-cutoff lag
+    // the K3.1 entries carry (released 2026-12-22).
+    knowledgeCutoff: '2026-07-01',
+  },
   {
     id: 'kimi-k3.1-pro',
     provider: 'moonshot',
@@ -3740,14 +3852,20 @@ export const MODELS: readonly ModelDefinition[] = [
     // bond modelMap entry (a us-region moonshot model missing from the map
     // would 404 at dispatch).
     regions: ['cn'],
-    // Server-side web search. Moonshot serves it only on its Responses API,
-    // where the bond sends a request that carries the search tool (a forced
-    // tool choice, which that endpoint rejects, is never sent with one, and
-    // Synthase's forced turns carry no search tool); "$0.005 per call"
-    // (platform.kimi.ai/docs/api/responses). Ran a real search beside a
-    // function tool on a streaming request, live 2026-12-06.
-    webSearchToolType: 'web_search',
-    webSearchPricePer1k: 5,
+    // NO web search since 2026-12-28. This entry and the highspeed one were
+    // flagged on 2026-12-06 after a real search ran beside a function tool
+    // through the bond. Re-probed 2026-12-28: through the bond as it stood no
+    // search ran at all (Moonshot's Responses endpoint had stopped searching
+    // for a message whose content is a bare string, the shape the bond sent; 0
+    // of about 20 sends on this model), and once the bond sends the content
+    // parts the endpoint does search for, the turn is not reliable: with a
+    // function tool beside the search tool, 10 of 18 turns at reasoning_effort
+    // high (the catalog default) and 2 of 18 at low came back `completed`
+    // holding only a web_search_call and a reasoning item, with no message and
+    // no text. The vendor's own quickstart says "Web search is being updated
+    // and is not recommended for production workflows in the near term". Off
+    // until a search turn answers reliably; the bond's Responses transport
+    // (src/responses.ts) is kept and live-tested for that.
     // Not published — best-effort estimate (mirrors the highspeed entry: same
     // weights generation, same intelligence).
     knowledgeCutoff: '2026-05-01',
@@ -3798,11 +3916,8 @@ export const MODELS: readonly ModelDefinition[] = [
     // bond modelMap entry (a us-region moonshot model missing from the map
     // would 404 at dispatch).
     regions: ['cn'],
-    // Server-side web search, on the same Responses endpoint and at the same
-    // per-call price as kimi-k3.1-pro (platform.kimi.ai/docs/api/responses
-    // names both models for the endpoint).
-    webSearchToolType: 'web_search',
-    webSearchPricePer1k: 5,
+    // NO web search since 2026-12-28, for the reasons measured on
+    // kimi-k3.1-pro (the same Responses endpoint serves both ids).
     // Not published — best-effort estimate.
     knowledgeCutoff: '2026-05-01',
   },

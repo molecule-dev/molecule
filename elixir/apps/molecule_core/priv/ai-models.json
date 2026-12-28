@@ -1626,6 +1626,29 @@
     "deprecatedAt": "2026-09-10"
   },
   {
+    "id": "kimi-k3.2-flash",
+    "provider": "moonshot",
+    "rejectsTemperature": true,
+    "label": "Kimi K3.2 Flash",
+    "description": "Moonshot's fast, low-cost Flash tier for high-volume agent work (1M context, image and video input)",
+    "contextWindow": 1000000,
+    "maxOutputTokens": 131072,
+    "supportsThinking": true,
+    "thinkingBudgetTokens": 8000,
+    "thinkingConfigurable": true,
+    "supportedEffortLevels": ["low", "medium", "high", "xhigh", "max"],
+    "defaultEffortLevel": "high",
+    "supportsVision": true,
+    "supportsPromptCaching": true,
+    "supportsTools": true,
+    "inputPricePerMTok": 0.3,
+    "outputPricePerMTok": 1.2,
+    "cacheReadPricePerMTok": 0.006,
+    "cacheWritePricePerMTok": 0.3,
+    "regions": ["cn"],
+    "knowledgeCutoff": "2026-07-01"
+  },
+  {
     "id": "kimi-k3.1-pro",
     "provider": "moonshot",
     "rejectsTemperature": true,
@@ -1646,8 +1669,6 @@
     "cacheReadPricePerMTok": 0.2,
     "cacheWritePricePerMTok": 2,
     "regions": ["cn"],
-    "webSearchToolType": "web_search",
-    "webSearchPricePer1k": 5,
     "knowledgeCutoff": "2026-05-01"
   },
   {
@@ -1671,8 +1692,6 @@
     "cacheReadPricePerMTok": 0.2,
     "cacheWritePricePerMTok": 4,
     "regions": ["cn"],
-    "webSearchToolType": "web_search",
-    "webSearchPricePer1k": 5,
     "knowledgeCutoff": "2026-05-01"
   },
   {

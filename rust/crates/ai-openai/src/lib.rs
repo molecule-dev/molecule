@@ -370,8 +370,11 @@ impl OpenAi {
             // Zhipu allocates an upstream request ID unless the body supplies the caller ID.
             body["request_id"] = request_id.clone().into();
         }
-        if self.vendor == Vendor::Moonshot && api == Api::ChatCompletions {
-            moonshot::configure_chat(&mut body, &model, &params);
+        if self.vendor == Vendor::Moonshot {
+            match api {
+                Api::ChatCompletions => moonshot::configure_chat(&mut body, &model, &params),
+                Api::Responses => moonshot::configure_responses(&mut body, &model, &params),
+            }
         }
         if self.vendor == Vendor::Alibaba && api == Api::ChatCompletions {
             alibaba::configure_chat(&mut body, &params);

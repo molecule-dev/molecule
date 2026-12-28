@@ -202,7 +202,8 @@ describe('Responses request shape', () => {
       store: false,
       reasoning: { effort: 'low' },
       safety_identifier: 'mol-hash-1',
-      input: [{ role: 'user', content: 'hi' }],
+      // A string message rides as one input_text part (see formatResponsesInput).
+      input: [{ role: 'user', content: [{ type: 'input_text', text: 'hi' }] }],
     })
     // Encrypted reasoning is NOT an accepted include on this vendor (live
     // 2026-12-06: the reasoning item carries no encrypted_content; the enum is
@@ -213,6 +214,51 @@ describe('Responses request shape', () => {
     expect(body).not.toHaveProperty('reasoning_effort')
     // Temperature: kimi-k3 models fix it upstream (catalog rejectsTemperature).
     expect(body).not.toHaveProperty('temperature')
+  })
+
+  it('sends reasoning.effort only for a level the model documents', async () => {
+    // kimi-k3.2-flash takes five levels on this endpoint too (each served live
+    // beside a web search on 2026-12-28); the other K3 ids keep the three they
+    // document, because the endpoint ignores an undocumented level and would
+    // run the turn at the upstream default, max.
+    const cases: Array<[model: string, effort: string, sent: string | undefined]> = [
+      ['kimi-k3.2-flash', 'low', 'low'],
+      ['kimi-k3.2-flash', 'medium', 'medium'],
+      ['kimi-k3.2-flash', 'high', 'high'],
+      ['kimi-k3.2-flash', 'xhigh', 'xhigh'],
+      ['kimi-k3.2-flash', 'max', 'max'],
+      ['kimi-k3.1-pro', 'medium', undefined],
+      ['kimi-k3.1-pro-highspeed', 'xhigh', undefined],
+      ['kimi-k3', 'medium', undefined],
+    ]
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    for (const [model, effort, sent] of cases) {
+      fetch.mockClear()
+      await run({
+        stream: false,
+        serverTools: [SEARCH_TOOL_MARKER],
+        model,
+        thinking: { type: 'enabled', budgetTokens: 8_000, effort },
+      })
+      const body = sentBody()
+      expect(body.reasoning, `${model} ${effort}`).toEqual(
+        sent === undefined ? undefined : { effort: sent },
+      )
+      expect(body).not.toHaveProperty('reasoning_effort')
+    }
+  })
+
+  it('reads the effort levels from the CATALOG id, not a re-host alias', async () => {
+    await run(
+      {
+        stream: false,
+        serverTools: [SEARCH_TOOL_MARKER],
+        model: 'kimi-k3.2-flash',
+        thinking: { type: 'enabled', budgetTokens: 8_000, effort: 'xhigh' },
+      },
+      { modelMap: { 'kimi-k3.2-flash': 'k32-alias' } },
+    )
+    expect(sentBody()).toMatchObject({ model: 'k32-alias', reasoning: { effort: 'xhigh' } })
   })
 
   describe('system-role input delivery', () => {
@@ -228,8 +274,8 @@ describe('Responses request shape', () => {
       const body = sentBody()
       expect(body.instructions).toBeUndefined()
       expect(body.input).toEqual([
-        { role: 'system', content: 'Answer with one word.' },
-        { role: 'user', content: 'hello' },
+        { role: 'system', content: [{ type: 'input_text', text: 'Answer with one word.' }] },
+        { role: 'user', content: [{ type: 'input_text', text: 'hello' }] },
       ])
     })
 
@@ -247,9 +293,9 @@ describe('Responses request shape', () => {
       const body = sentBody()
       expect(body.instructions).toBe('Be brief.')
       expect(body.input).toEqual([
-        { role: 'user', content: 'pick a color' },
-        { role: 'system', content: 'Answer only in French.' },
-        { role: 'user', content: 'hello' },
+        { role: 'user', content: [{ type: 'input_text', text: 'pick a color' }] },
+        { role: 'system', content: [{ type: 'input_text', text: 'Answer only in French.' }] },
+        { role: 'user', content: [{ type: 'input_text', text: 'hello' }] },
       ])
     })
 
@@ -278,7 +324,63 @@ describe('Responses request shape', () => {
             },
           ],
         },
-        { role: 'user', content: 'hello' },
+        { role: 'user', content: [{ type: 'input_text', text: 'hello' }] },
+      ])
+    })
+
+    it('never sends a bare content string: every text message rides as parts, the only form the web search runs for', () => {
+      // Live 2026-12-28 on api.moonshot.ai (kimi-k3.2-flash and kimi-k3.1-pro): a
+      // message item whose content is a bare string came back with no search on
+      // every send; the same words as an input_text / output_text part searched
+      // every time.
+      const input = formatResponsesInput(
+        [
+          { role: 'system', content: 'Be terse.' },
+          { role: 'user', content: 'top news today?' },
+          { role: 'assistant', content: 'Here is one headline.' },
+          { role: 'user', content: [{ type: 'text', text: 'another one' }] },
+        ],
+        'kimi-k3.2-flash',
+      )
+      expect(input).toEqual([
+        { role: 'system', content: [{ type: 'input_text', text: 'Be terse.' }] },
+        { role: 'user', content: [{ type: 'input_text', text: 'top news today?' }] },
+        { role: 'assistant', content: [{ type: 'output_text', text: 'Here is one headline.' }] },
+        { role: 'user', content: [{ type: 'input_text', text: 'another one' }] },
+      ])
+    })
+
+    it('drops empty text instead of sending it: the endpoint refuses an empty part and an empty message with 400', () => {
+      // Live 2026-12-28: `{ type: 'input_text', text: '' }` → 400 "text content
+      // is empty"; a message with nothing in it → 400 "the message at position 0
+      // with role 'user' must not be empty".
+      const input = formatResponsesInput(
+        [
+          { role: 'user', content: '' },
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: '' },
+              { type: 'text', text: 'real' },
+            ],
+          },
+          { role: 'assistant', content: [{ type: 'text', text: '' }] },
+          {
+            role: 'assistant',
+            content: [
+              { type: 'text', text: '' },
+              { type: 'image', mediaType: 'image/png', data: 'AAA' },
+            ],
+          },
+        ],
+        'kimi-k3.2-flash',
+      )
+      expect(input).toEqual([
+        { role: 'user', content: [{ type: 'input_text', text: 'real' }] },
+        {
+          role: 'assistant',
+          content: [{ type: 'input_image', image_url: 'data:image/png;base64,AAA' }],
+        },
       ])
     })
   })
@@ -363,7 +465,7 @@ describe('Responses request shape', () => {
       ],
     })
     expect(sentBody().input).toEqual([
-      { role: 'user', content: 'weather?' },
+      { role: 'user', content: [{ type: 'input_text', text: 'weather?' }] },
       { role: 'assistant', content: [{ type: 'output_text', text: 'Checking.' }] },
       {
         type: 'function_call',
@@ -819,7 +921,7 @@ describe('replaying reasoning and search items (no re-search loop)', () => {
       messages: history(sig('kimi-k3.1-pro-highspeed', [reasoningItem, searchItem])),
     })
     expect(sentBody().input).toEqual([
-      { role: 'user', content: 'search then write' },
+      { role: 'user', content: [{ type: 'input_text', text: 'search then write' }] },
       reasoningItem,
       searchItem,
       { type: 'function_call', call_id: 'call_1', name: 'write_file', arguments: '{"p":1}' },

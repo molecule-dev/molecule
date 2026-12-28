@@ -3,6 +3,7 @@ package opencompat
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/molecule-dev/molecule/go/core/ai"
@@ -53,7 +54,8 @@ func responsesBody(input ai.Chat, model, provider string) (map[string]any, error
 		body["temperature"] = *input.Temperature
 	}
 	if input.Thinking != nil {
-		if effort := input.Thinking.Effort; effort != "" && (!moonshot || effort == "low" || effort == "high" || effort == "max") {
+		// Moonshot takes only a level the CATALOG model documents (see moonshotEffortLevels).
+		if effort := input.Thinking.Effort; effort != "" && (!moonshot || slices.Contains(moonshotEffortLevels(input.Model), effort)) {
 			body["reasoning"] = map[string]string{"effort": effort}
 		}
 	}

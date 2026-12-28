@@ -710,6 +710,22 @@ func (p *Provider) postRequest(input ai.Chat, payload map[string]any) httpclient
 	return httpclient.Request{URL: p.cfg.Endpoint, Method: http.MethodPost, Body: payload, Header: header, Timeout: p.cfg.Timeout}
 }
 
+// moonshotEffortLevels returns the reasoning_effort levels a Kimi K3 model accepts,
+// ascending. catalogModel is the catalog id, not a mapped upstream one.
+//
+// Source: the provider's own Model Parameter Reference
+// (platform.kimi.ai/docs/api/models-overview), read 2026-12-28; every level served
+// live the same day. kimi-k3.2-flash adds medium and xhigh to the three levels of
+// every other kimi-k3 id. Only a listed level is ever sent: the endpoint answers an
+// undocumented level with 200 and ignores it, so the turn would run at the upstream
+// default, max, instead of the one the caller picked.
+func moonshotEffortLevels(catalogModel string) []string {
+	if catalogModel == "kimi-k3.2-flash" {
+		return []string{"low", "medium", "high", "xhigh", "max"}
+	}
+	return []string{"low", "high", "max"}
+}
+
 func applyMoonshotReasoning(payload map[string]any, input ai.Chat) {
 	// Model aliases only affect the outbound ID. Apply capability rules to the catalog model.
 	delete(payload, "thinking")
@@ -720,7 +736,7 @@ func applyMoonshotReasoning(payload map[string]any, input ai.Chat) {
 	}
 	switch {
 	case strings.HasPrefix(input.Model, "kimi-k3"):
-		supported := []string{"low", "high", "max"}
+		supported := moonshotEffortLevels(input.Model)
 		if !slices.Contains(supported, effort) {
 			var native string
 			if json.Unmarshal(input.ExtraBody["reasoning_effort"], &native) == nil {

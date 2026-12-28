@@ -33,6 +33,7 @@ const logger = getLogger()
 // (not through the package barrel).
 import './secrets.js'
 
+import { acceptsEffort, isK3Model } from './effort.js'
 import {
   buildResponsesBody,
   parseResponsesNonStreaming,
@@ -273,7 +274,7 @@ class MoonshotAIProvider implements AIProvider {
     }
 
     const body = responses
-      ? buildResponsesBody(params, model, maxTokens, params.stream !== false)
+      ? buildResponsesBody(params, model, maxTokens, params.stream !== false, canonicalModel)
       : this.buildChatCompletionsBody(params, canonicalModel, model, maxTokens)
 
     // Per-call correlation (see ChatParams.requestId): a header rather than the
@@ -588,10 +589,12 @@ class MoonshotAIProvider implements AIProvider {
       }
     }
 
-    // Model-family thinking rules (platform.kimi.ai docs, verified 2026-07-28):
-    // - kimi-k3: thinking is ALWAYS ON and the K2.x `thinking` param is
+    // Model-family thinking rules (platform.kimi.ai docs, verified 2026-07-28;
+    // effort levels re-read 2026-12-28, see effort.ts):
+    // - kimi-k3*: thinking is ALWAYS ON and the K2.x `thinking` param is
     //   unsupported (sending {type:"disabled"} is explicitly rejected). Depth
-    //   rides the top-level reasoning_effort: low | high | max (default max).
+    //   rides the top-level reasoning_effort: low | high | max (default max);
+    //   kimi-k3.2-flash adds medium and xhigh.
     // - kimi-k2.7-code: thinking always on, no reasoning_effort — send neither.
     // - other kimi-k2.x: thinking on/off via `thinking: {type:"disabled"}`;
     //   reasoning_effort (minimal..high) is accepted though undocumented.
@@ -600,9 +603,9 @@ class MoonshotAIProvider implements AIProvider {
     // every US turn fell into the env-default branch and sent
     // `thinking: {type:"disabled"}` to forced-thinking models, a param the
     // native API explicitly rejects (DeepInfra merely ignores it today).
-    if (canonicalModel.startsWith('kimi-k3')) {
+    if (isK3Model(canonicalModel)) {
       const effort = params.thinking?.effort
-      if (effort === 'low' || effort === 'high' || effort === 'max') {
+      if (acceptsEffort(canonicalModel, effort)) {
         body.reasoning_effort = effort
       }
       // No effort resolved → omit and let the upstream default (max) apply.

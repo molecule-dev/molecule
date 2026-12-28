@@ -11,13 +11,15 @@ module Molecule
       module VendorRules
         module_function
 
+        # Capability rules read the CATALOG id (the request's own model, when it names one), never a
+        # re-host's mapped one: `model` is the outbound id.
         def apply_thinking(vendor, body, params, model)
           thinking = params[:thinking]
           case vendor
           when 'deepseek' then deepseek_thinking(body, thinking)
           when 'alibaba' then alibaba_thinking(body, thinking, params[:toolChoice])
           when 'minimax' then minimax_thinking(body, thinking, model)
-          when 'moonshot' then moonshot_thinking(body, thinking, model)
+          when 'moonshot' then moonshot_thinking(body, thinking, params[:model] || model)
           else
             effort = thinking_effort(thinking)
             body[:reasoning_effort] = effort if effort
@@ -62,16 +64,34 @@ module Molecule
           body[:reasoning_effort] = thinking[:effort] if thinking&.dig(:effort)
         end
 
-        def moonshot_thinking(body, thinking, model)
-          return if model.start_with?('kimi-k2.7-code')
+        def moonshot_thinking(body, thinking, catalog_model)
+          # The family gates read the CATALOG id, never a re-host's mapped one.
+          return if catalog_model.start_with?('kimi-k2.7-code')
 
-          if model.start_with?('kimi-k3')
+          if catalog_model.start_with?('kimi-k3')
             effort = thinking&.dig(:effort)
-            body[:reasoning_effort] = effort if %w[low high max].include?(effort)
+            body[:reasoning_effort] = effort if moonshot_effort_levels(catalog_model).include?(effort)
           elsif thinking
             body[:reasoning_effort] = thinking_effort(thinking)
           else
             body[:thinking] = { type: 'disabled' }
+          end
+        end
+
+        # Only a level the CATALOG model documents is sent (the provider's own Model
+        # Parameter Reference, platform.kimi.ai/docs/api/models-overview, read 2026-12-28):
+        # Moonshot answers an undocumented one with 200 and ignores it, so the turn would run
+        # at the upstream default, max, instead of the one the caller picked.
+        # The reasoning_effort levels every kimi-k3 id accepts.
+        KIMI_K3_EFFORT_LEVELS = %w[low high max].freeze
+        # The levels kimi-k3.2-flash adds medium and xhigh to.
+        KIMI_K3_2_FLASH_EFFORT_LEVELS = %w[low medium high xhigh max].freeze
+
+        def moonshot_effort_levels(catalog_model)
+          if catalog_model == 'kimi-k3.2-flash'
+            KIMI_K3_2_FLASH_EFFORT_LEVELS
+          else
+            KIMI_K3_EFFORT_LEVELS
           end
         end
 
