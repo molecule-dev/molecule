@@ -1,5 +1,11 @@
 # @molecule/app-markdown-marked
 
+## 1.4.0
+
+### Minor Changes
+
+- Add optional `basePath` support to prefix root-relative Markdown links and images without double-prefixing.
+
 ## 1.3.1
 
 ### Patch Changes

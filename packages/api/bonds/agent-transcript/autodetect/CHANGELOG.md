@@ -1,5 +1,11 @@
 # @molecule/api-agent-transcript-autodetect
 
+## 1.3.10
+
+### Patch Changes
+
+- Shorten the Quick Start example in package documentation while preserving multi-harness format and label details.
+
 ## 1.3.9
 
 ### Patch Changes

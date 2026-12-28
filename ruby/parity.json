@@ -166,8 +166,8 @@
   "@molecule/api-agent-transcript-autodetect": {
     "group": "bonds",
     "source": "packages/api/bonds/agent-transcript/autodetect",
-    "version": "1.3.9",
-    "sha256": "db08f82f780e6a85e7d7c2ba9163e0f5b48ffa89582c6f747a9fd323a289576d",
+    "version": "1.3.10",
+    "sha256": "cd2084fec25fd43580999bfe704c1d196e34be575ecba55d77736bf07aa09bd0",
     "dependencies": [
       "@molecule/api-agent-transcript",
       "@molecule/api-agent-transcript-aider",
@@ -3708,7 +3708,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/text-provenance/overlap",
     "version": "1.1.3",
-    "sha256": "387e1b425bea85550b5263330a2b02dd0662eb9ef99b83e44b09d2a92a655cc5",
+    "sha256": "1dd0ecda940651f90fae0d66345dd5d818e572ac2b1361096c6e6ee816f39904",
     "dependencies": ["@molecule/api-agent-transcript", "@molecule/api-text-provenance"],
     "status": "verified"
   },
