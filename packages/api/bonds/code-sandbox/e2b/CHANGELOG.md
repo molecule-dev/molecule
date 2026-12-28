@@ -1,5 +1,11 @@
 # @molecule/api-code-sandbox-e2b
 
+## 1.5.1
+
+### Patch Changes
+
+- Use setProvider from @molecule/api-code-sandbox in Quick Start examples so sandbox providers register under the code-sandbox bond category.
+
 ## 1.5.0
 
 ### Minor Changes

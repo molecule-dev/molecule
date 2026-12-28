@@ -1,5 +1,12 @@
 # @molecule/app-ui-react-native
 
+## 2.8.4
+
+### Patch Changes
+
+- Updated dependencies
+  - @molecule/app-react-ui-kit-components@1.3.5
+
 ## 2.8.3
 
 ### Patch Changes

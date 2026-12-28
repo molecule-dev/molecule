@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-tag-input-react",
-  "version": "5.2.3",
+  "version": "5.3.0",
   "description": "React tags/labels/keywords input — a tag-token (chip) input, a markup-free useTagInput hook for app-owned markup, and tag-chip display",
   "homepage": "https://www.molecule.dev/packages/app-tag-input-react",
   "type": "module",
@@ -40,8 +40,8 @@
   },
   "devDependencies": {
     "@molecule/app-react": "5.0.5",
-    "@molecule/app-ui": "1.25.0",
-    "@molecule/app-ui-react": "4.19.4",
+    "@molecule/app-ui": "1.26.0",
+    "@molecule/app-ui-react": "4.20.0",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",

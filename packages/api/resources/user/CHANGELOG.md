@@ -1,5 +1,11 @@
 # @molecule/api-resource-user
 
+## 1.15.3
+
+### Patch Changes
+
+- Clarify README overview documentation formatting for retry behavior.
+
 ## 1.15.2
 
 ### Patch Changes

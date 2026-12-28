@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-shell-layout-solid",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Top-level app shell layout: header slot + main content + footer slot",
   "homepage": "https://www.molecule.dev/packages/app-shell-layout-solid",
   "type": "module",
@@ -53,8 +53,8 @@
     "@molecule/app-i18n": "1.4.1",
     "@molecule/app-icons": "1.0.5",
     "@molecule/app-solid": "4.0.5",
-    "@molecule/app-ui": "1.25.0",
-    "@molecule/app-ui-solid": "1.16.3",
+    "@molecule/app-ui": "1.26.0",
+    "@molecule/app-ui-solid": "1.17.0",
     "@types/node": "26.6.5",
     "jsdom": "31.0.1",
     "solid-js": "1.9.17",

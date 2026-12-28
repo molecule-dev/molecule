@@ -1,5 +1,11 @@
 # @molecule/app-margin-notes-react
 
+## 5.3.0
+
+### Minor Changes
+
+- Add first-target desktop alignment across HTML and framework margin notes packages plus clean disposal lifecycle in margin-notes-html, project-scoped browser readiness checks and structured launch diagnostics to Playwright E2E and fixtures, and hardened header model extraction plus verified transcript format examples across agent transcript readers.
+
 ## 5.2.3
 
 ### Patch Changes

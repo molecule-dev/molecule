@@ -1,5 +1,11 @@
 # @molecule/app-ui-solid
 
+## 1.17.0
+
+### Minor Changes
+
+- Pass clicked submitter data and metadata to Form and FormArea handlers, fix Pagination navigation on empty pages past totalPages, forward FormField ARIA attributes in TagInput across all frameworks, add containerClassName to AppShellLayout across all frameworks, and expand UI styling and composition docs.
+
 ## 1.16.3
 
 ### Patch Changes

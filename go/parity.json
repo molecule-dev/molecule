@@ -392,7 +392,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/autodetect",
       "sourceSha256": "15224b3a96a8272ddc7756dff3c6dc0b68489897ad43031bd05751bcc178f017",
-      "version": "1.3.8",
+      "version": "1.3.9",
       "dependencies": [
         "@molecule/api-agent-transcript",
         "@molecule/api-agent-transcript-aider",
@@ -433,7 +433,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/claude-code",
       "sourceSha256": "b39bbd83fa786882c391a70d07d2685018a1077b9e0ead1e61a8dcedd7db5442",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
@@ -488,7 +488,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/codex",
       "sourceSha256": "76a69843fd65b8676339ef6f683bc9edefb10bb496216a835da91717bf444a1c",
-      "version": "1.1.4",
+      "version": "1.1.5",
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
@@ -616,7 +616,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/molecule-ide",
       "sourceSha256": "3f08bc25aa37965b1bba9a431bd50a7a8cf900591383aed536f82e0338b1804b",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
@@ -8309,7 +8309,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/code-sandbox/e2b",
       "sourceSha256": "c9ea1c1a543536a1cdc677ae95ce91eef7e70b33ccc43b4a2e410d292e878d93",
-      "version": "1.5.0",
+      "version": "1.5.1",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-code-sandbox",
@@ -8701,7 +8701,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/code-sandbox/flyio-sprites",
       "sourceSha256": "111df39cffcec97b38f7e539e78af4ad37fb9ba5749419ee60276031f3fea0d6",
-      "version": "1.1.4",
+      "version": "1.1.5",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-code-sandbox",
@@ -27144,7 +27144,7 @@
       "group": "resources",
       "source": "packages/api/resources/article",
       "sourceSha256": "3df2cddea967265321e827433c83701770b7f6d454fcefb3e4f9b677295adcae",
-      "version": "1.11.1",
+      "version": "1.12.0",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -27641,7 +27641,7 @@
       "group": "resources",
       "source": "packages/api/resources/comment",
       "sourceSha256": "f310ded11b5e86472c588de0f8f0d3aa7d8339c702d9910fcb88c7119440ff7c",
-      "version": "1.7.3",
+      "version": "1.8.0",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -31351,7 +31351,7 @@
       "group": "resources",
       "source": "packages/api/resources/user",
       "sourceSha256": "5182fc0dc83cf3ae840efe21282581beb9e85f9e3fa796a301b6bd37bd9e58c9",
-      "version": "1.15.2",
+      "version": "1.15.3",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",

@@ -1,5 +1,11 @@
 # @molecule/app-tag-input-react
 
+## 5.3.0
+
+### Minor Changes
+
+- Pass clicked submitter data and metadata to Form and FormArea handlers, fix Pagination navigation on empty pages past totalPages, forward FormField ARIA attributes in TagInput across all frameworks, add containerClassName to AppShellLayout across all frameworks, and expand UI styling and composition docs.
+
 ## 5.2.3
 
 ### Patch Changes

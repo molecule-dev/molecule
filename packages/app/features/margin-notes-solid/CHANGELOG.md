@@ -1,5 +1,11 @@
 # @molecule/app-margin-notes-solid
 
+## 1.5.0
+
+### Minor Changes
+
+- Add first-target desktop alignment across HTML and framework margin notes packages plus clean disposal lifecycle in margin-notes-html, project-scoped browser readiness checks and structured launch diagnostics to Playwright E2E and fixtures, and hardened header model extraction plus verified transcript format examples across agent transcript readers.
+
 ## 1.4.3
 
 ### Patch Changes

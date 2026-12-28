@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-agent-transcript-claude-code",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Reads Claude Code sessions — the /export text and the session .jsonl — into a normalized agent session",
   "type": "module",
   "main": "dist/index.js",

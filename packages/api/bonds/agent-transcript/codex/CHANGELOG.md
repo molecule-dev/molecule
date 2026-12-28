@@ -1,5 +1,11 @@
 # @molecule/api-agent-transcript-codex
 
+## 1.1.5
+
+### Patch Changes
+
+- Add first-target desktop alignment across HTML and framework margin notes packages plus clean disposal lifecycle in margin-notes-html, project-scoped browser readiness checks and structured launch diagnostics to Playwright E2E and fixtures, and hardened header model extraction plus verified transcript format examples across agent transcript readers.
+
 ## 1.1.4
 
 ### Patch Changes

@@ -166,8 +166,8 @@
   "@molecule/api-agent-transcript-autodetect": {
     "group": "bonds",
     "source": "packages/api/bonds/agent-transcript/autodetect",
-    "version": "1.3.8",
-    "sha256": "ca6818e344b2181acba1d946b230d7ad004202a6bd596a9e164788db06907bf4",
+    "version": "1.3.9",
+    "sha256": "db08f82f780e6a85e7d7c2ba9163e0f5b48ffa89582c6f747a9fd323a289576d",
     "dependencies": [
       "@molecule/api-agent-transcript",
       "@molecule/api-agent-transcript-aider",
@@ -187,8 +187,8 @@
   "@molecule/api-agent-transcript-claude-code": {
     "group": "bonds",
     "source": "packages/api/bonds/agent-transcript/claude-code",
-    "version": "1.0.3",
-    "sha256": "0a964cc0fd0d24251d97f95f9935e08e463ae97b8eee019d8a19e6319eb50f3d",
+    "version": "1.0.4",
+    "sha256": "4ba006b8c763d5998df217bc95f81aedbd4e3389d24968a3feaf2c62a9db6cbf",
     "dependencies": ["@molecule/api-agent-transcript"],
     "status": "verified"
   },
@@ -203,8 +203,8 @@
   "@molecule/api-agent-transcript-codex": {
     "group": "bonds",
     "source": "packages/api/bonds/agent-transcript/codex",
-    "version": "1.1.4",
-    "sha256": "0e02b96fbcefc2e5628e391caf2b84dfe728a2ffc62b4e0ea299b1f4e969238a",
+    "version": "1.1.5",
+    "sha256": "07ec32ee2de5e7e237a744ba6b9dd937be1bc40096fc5f2330efbf5b98cadf06",
     "dependencies": ["@molecule/api-agent-transcript"],
     "status": "verified"
   },
@@ -243,8 +243,8 @@
   "@molecule/api-agent-transcript-molecule-ide": {
     "group": "bonds",
     "source": "packages/api/bonds/agent-transcript/molecule-ide",
-    "version": "1.1.1",
-    "sha256": "b04984004fe8d9b967d341d81c6e83290d1ee542183284c9c05887a155105906",
+    "version": "1.1.2",
+    "sha256": "fb4c30e722e9d36d45c0e2c1aa485d6e968b6c4ba559d11d9714b5ca52a6f5ba",
     "dependencies": ["@molecule/api-agent-transcript"],
     "status": "verified"
   },
@@ -1214,16 +1214,16 @@
   "@molecule/api-code-sandbox-e2b": {
     "group": "bonds",
     "source": "packages/api/bonds/code-sandbox/e2b",
-    "version": "1.5.0",
-    "sha256": "4605ddc27f6bffd524c2adb79b70231207c75697a4e9790b6f043f2a71df3800",
+    "version": "1.5.1",
+    "sha256": "68b49c8377dad2186a3358caae0e8c5a23f96eaa55994d6532678d2f842fbe38",
     "dependencies": ["@molecule/api-bond", "@molecule/api-code-sandbox", "@molecule/api-i18n"],
     "status": "verified"
   },
   "@molecule/api-code-sandbox-flyio-sprites": {
     "group": "bonds",
     "source": "packages/api/bonds/code-sandbox/flyio-sprites",
-    "version": "1.1.4",
-    "sha256": "5b2632118d2a74c38f47e3853fef9caccfbff76edfc41e0dd4be7a3931c242e6",
+    "version": "1.1.5",
+    "sha256": "985095c5bd353b45033995b5697a6cf8b3741f6de803c50cf2600a836e6df3db",
     "dependencies": ["@molecule/api-bond", "@molecule/api-code-sandbox", "@molecule/api-i18n"],
     "status": "verified"
   },
@@ -3708,7 +3708,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/text-provenance/overlap",
     "version": "1.1.3",
-    "sha256": "c061ea78673afbce9036e3d98df31e0ed7a40921daeed02077e72994720e5d0b",
+    "sha256": "387e1b425bea85550b5263330a2b02dd0662eb9ef99b83e44b09d2a92a655cc5",
     "dependencies": ["@molecule/api-agent-transcript", "@molecule/api-text-provenance"],
     "status": "verified"
   },
@@ -5125,7 +5125,7 @@
     "group": "infrastructure",
     "source": "packages/api/infrastructure/bonds-default-express",
     "version": "1.3.2",
-    "sha256": "75b3a79db621421e33054a7ad0d505f14ed035cae6b0be570980fe672a5677ac",
+    "sha256": "481d3d89bd11f3c0336bc71df95a1f3c9f84cee022ecffb221f54ae983c519a5",
     "dependencies": [
       "@molecule/api-ai",
       "@molecule/api-ai-anthropic",
@@ -5232,7 +5232,7 @@
     "group": "infrastructure",
     "source": "packages/api/infrastructure/bonds-default-fastify",
     "version": "1.1.0",
-    "sha256": "2273322a82938f6c4e5c318bad3ac70e522a26066d9b6e54da4eca1e0c85f9b5",
+    "sha256": "58759590c4c7bad5ca79f4704e65f0ea69375c2427641e082117a2d960d2e212",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-config",
@@ -5264,7 +5264,7 @@
     "group": "infrastructure",
     "source": "packages/api/infrastructure/bonds-default-hono",
     "version": "1.0.0",
-    "sha256": "3c8b2f305a9aeeae37c008ef13f685dbdfac512d086a252ec59d36431156915e",
+    "sha256": "e28672c00b57552ce3fa20c8207548d81120937bf220f62581db29977efb2943",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-config",
@@ -5296,7 +5296,7 @@
     "group": "infrastructure",
     "source": "packages/api/infrastructure/bonds-default-nestjs",
     "version": "1.1.0",
-    "sha256": "6b70d76ed8120710abb03976c3c3e63586954cad23c5338bfd4f4e891f0c4b82",
+    "sha256": "f3eb8c608f9234bf23e8782de874976fcd1eb2b39caa56ee79b50ef101510beb",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-config",
@@ -5830,8 +5830,8 @@
   "@molecule/api-resource-article": {
     "group": "resources",
     "source": "packages/api/resources/article",
-    "version": "1.11.1",
-    "sha256": "32aeb6939232ad5d6f9dc0775a6f016e12480cd1d4a12eec31c3fce0ebfd4bbb",
+    "version": "1.12.0",
+    "sha256": "db2add569974a0c96f681f2acc6d7760552609a94e00edf8fd8341ec224eb615",
     "dependencies": [
       "@molecule/api-database",
       "@molecule/api-i18n",
@@ -5886,8 +5886,8 @@
   "@molecule/api-resource-comment": {
     "group": "resources",
     "source": "packages/api/resources/comment",
-    "version": "1.7.3",
-    "sha256": "2336e3b817e58617721f9b48613885bafc3cf60e0c5a0dec553001b0170a9bb8",
+    "version": "1.8.0",
+    "sha256": "b05bd7fce0ea1e3d51b2109d4b99d8598b14e43d9cc0eaa2e0a41175381e6b66",
     "dependencies": [
       "@molecule/api-database",
       "@molecule/api-i18n",
@@ -6401,8 +6401,8 @@
   "@molecule/api-resource-user": {
     "group": "resources",
     "source": "packages/api/resources/user",
-    "version": "1.15.2",
-    "sha256": "b241c0990728ed39697b3edba4689e52ad7139eccd784ff66b0e9da9e949059e",
+    "version": "1.15.3",
+    "sha256": "40d298ad8b7f8d6cd73e76eb1393c82b43a352055d9a360043080fe493999ff0",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-config",
