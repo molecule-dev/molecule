@@ -233,7 +233,7 @@
     "@molecule/app-onboarding-modal-react": "4.2.0",
     "@molecule/app-order-timeline-react": "4.2.0",
     "@molecule/app-page-chrome-react": "4.2.0",
-    "@molecule/app-pagination-bar-react": "4.3.0",
+    "@molecule/app-pagination-bar-react": "4.3.1",
     "@molecule/app-password-generator-react": "4.3.0",
     "@molecule/app-password-strength-meter-react": "4.2.0",
     "@molecule/app-photo-lightbox-react": "4.2.0",

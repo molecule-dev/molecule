@@ -1,5 +1,11 @@
 # @molecule/app-margin-notes-html
 
+## 1.6.0
+
+### Minor Changes
+
+- Resolve dense-annotation desktop alignment collisions with target spacing (`collision: 'space-targets' | 'stack'`) and document the concise runtime contract.
+
 ## 1.5.0
 
 ### Minor Changes

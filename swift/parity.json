@@ -6412,7 +6412,7 @@
       "group": "bonds",
       "source": "packages/app/bonds/e2e/playwright",
       "sourceSha256": "2026f90f5ad3852b7c14b2718eae3ded4756eddfbce847e7f7e8cfa3966c3340",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "status": "verified",
       "implementation": [
         "Sources/MoleculeFeatures/TestHarness.swift",
@@ -18211,7 +18211,7 @@
       "group": "features",
       "source": "packages/app/features/margin-notes-html",
       "sourceSha256": "26dfca1819528923194865f5e622543266e7df24654459a8093058a6db7fcafa",
-      "version": "1.5.0",
+      "version": "1.6.0",
       "status": "verified",
       "implementation": [
         "Sources/MoleculeFeatures/Spatial.swift"
@@ -20415,7 +20415,7 @@
       "group": "features",
       "source": "packages/app/features/pagination-bar-react",
       "sourceSha256": "c0b7f22cb8fc5141eb1583ef47f37809c166040075f0092eed15585c27faad82",
-      "version": "4.3.0",
+      "version": "4.3.1",
       "status": "partial",
       "implementation": [
         "Sources/MoleculeFeatures/ListControls.swift"

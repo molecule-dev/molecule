@@ -1,5 +1,11 @@
 # @molecule/app-e2e-playwright
 
+## 1.2.1
+
+### Patch Changes
+
+- Format missing Linux shared library errors as a bounded 3-line remediation message and support invocation-scoped browser readiness sharing via `MOL_E2E_BROWSER_READY`.
+
 ## 1.2.0
 
 ### Minor Changes

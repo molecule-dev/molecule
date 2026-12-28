@@ -1777,8 +1777,8 @@
     "@molecule/api-ai-summarization": {
       "group": "core",
       "source": "packages/api/core/ai-summarization",
-      "version": "1.2.0",
-      "digest": "a95898e07f1fbcec6f20be69bd2ec520ff29d9f7de3b0a7df0dbc27b613c0e81",
+      "version": "1.3.0",
+      "digest": "266dd039a09cdb264642bda76a826695c23fbffed7124454d339017a06134185",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-bond",
@@ -1801,8 +1801,8 @@
     "@molecule/api-ai-summarization-llm": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-summarization/llm",
-      "version": "1.4.1",
-      "digest": "3f25157d4cd36ee21231b832c739432bb9d6fa89ce89ab98fc23df58e7c56071",
+      "version": "1.5.0",
+      "digest": "a9d305f57b32268e82aa797b1908afeaca7020fd8aa862505d0a729ec5d446a3",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-ai-summarization",
@@ -1825,7 +1825,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai-summarization/molecule",
       "version": "1.1.2",
-      "digest": "c055f10f07af2483dd5b64def9ce015bf17be009466e76dd599df63f113a8d61",
+      "digest": "78190e41d0b7b21e266f4b21a3a19951df7a11fc0e534f1c3a602e4d8c814c15",
       "dependencies": [
         "@molecule/api-ai-summarization",
         "@molecule/api-secrets"
@@ -12871,6 +12871,14 @@
         }
       ],
       "composer": "molecule/api-staging-state"
+    },
+    "@molecule/api-static-verify": {
+      "group": "utilities",
+      "source": "packages/api/utilities/static-verify",
+      "version": "1.1.0",
+      "digest": "787305cd6341935b6d7cce5dc55ca00b48257d7e39948ed7647c5fcf0178455d",
+      "dependencies": [],
+      "status": "unported"
     },
     "@molecule/api-store-credit": {
       "group": "core",

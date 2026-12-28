@@ -1,5 +1,11 @@
 # @molecule/api-ai-summarization-llm
 
+## 1.5.0
+
+### Minor Changes
+
+- Add hard `maxCharacters` constraint enforcement, Unicode code point counting, cache key invalidation, and effective constraint reporting for AI summarization.
+
 ## 1.4.1
 
 ### Patch Changes

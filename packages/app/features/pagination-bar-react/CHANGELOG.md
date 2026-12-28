@@ -1,5 +1,11 @@
 # @molecule/app-pagination-bar-react
 
+## 4.3.1
+
+### Patch Changes
+
+- Update the PaginationBar Quick Start example to use URL-backed `useListRoute()` on routable list pages while noting local state is only for embedded non-route controls.
+
 ## 4.3.0
 
 ### Minor Changes
