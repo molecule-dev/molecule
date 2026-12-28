@@ -11361,6 +11361,28 @@
         ]
       }
     },
+    "@molecule/api-static-verify": {
+      "path": "packages/api/utilities/static-verify",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto",
+          "fs",
+          "fs/promises",
+          "path",
+          "zlib"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ]
+      }
+    },
     "@molecule/api-store-credit": {
       "path": "packages/api/core/store-credit",
       "runtimes": {

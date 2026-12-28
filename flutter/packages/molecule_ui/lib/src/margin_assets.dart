@@ -161,6 +161,9 @@ const marginNotesStyleTag = r'''<style data-mn-style>
   [data-mn-root][data-mn-align="first-target"] [data-mn-sticky] [data-mn-note] {
     margin-top: var(--mn-note-offset, 0px);
   }
+  [data-mn-root][data-mn-align="first-target"] [data-mn-target-spaced] {
+    margin-top: var(--mn-target-offset);
+  }
   [data-mn-mark] { display: block; }
   [data-mn-target][data-mn-marked]::before {
     content: '';
@@ -201,6 +204,7 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
     }
 
     const isFirstTarget = root.dataset.mnAlign === 'first-target'
+    const spaceCollidingTargets = isFirstTarget && root.dataset.mnCollision !== 'stack'
     const words = (s               )           => (s ?? '').split(' ').filter(Boolean)
     const kinds = words(root.getAttribute('data-mn-kinds'))
     const tapKinds = new Set(words(root.getAttribute('data-mn-tap-kinds')))
@@ -266,6 +270,14 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
     }
     const clearCssProp = (el             , prop        )       => {
       if (el.style.getPropertyValue(prop)) el.style.removeProperty(prop)
+    }
+    const clearTargetSpacing = (scope            )       => {
+      for (const spaced of Array.from(
+        scope.querySelectorAll             ('[data-mn-target-spaced]'),
+      )) {
+        spaced.removeAttribute('data-mn-target-spaced')
+        clearCssProp(spaced, '--mn-target-offset')
+      }
     }
 
     const preserveFocus = (note             , move            )       => {
@@ -387,6 +399,7 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
         block.removeAttribute('data-mn-pinned')
         block.style.removeProperty('--mn-tint-color')
       }
+      clearTargetSpacing(root)
       if (panel) panel.removeAttribute('data-mn-open')
       if (dismiss) dismiss.hidden = true
       root.removeAttribute('data-mn-attached')
@@ -623,6 +636,7 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
         }
 
         if (isPhone()) {
+          clearTargetSpacing(root)
           for (const row of rows) {
             const sticky = row.querySelector             ('[data-mn-sticky]')
             if (sticky) {
@@ -638,8 +652,47 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
           typeof win.getComputedStyle === 'function'
             ? parseFloat(win.getComputedStyle(doc.documentElement).fontSize) || 16
             : 16
+        const computedMarginPx = (
+          el                ,
+          side                              ,
+        )         => {
+          if (!el || typeof win.getComputedStyle !== 'function') return 0
+          return parseCssPx(win.getComputedStyle(el)[side], rootFontSize) ?? 0
+        }
+        const trailingCollapsedMargin = (prevEl                )         => {
+          let maxMargin = 0
+          let cur                 = prevEl
+          for (let depth = 0; cur && depth < 8; depth++) {
+            const m = computedMarginPx(cur, 'marginBottom')
+            if (m > maxMargin) maxMargin = m
+            cur = cur.lastElementChild
+          }
+          return maxMargin
+        }
+        const resolveClearableTarget = (
+          target             ,
+          prevTarget             ,
+          row             ,
+        )                     => {
+          if (target === prevTarget || target.contains(prevTarget) || prevTarget.contains(target)) {
+            return null
+          }
+          const targetBlock = target.closest             ('[data-mn-block]')
+          if (targetBlock && row.contains(targetBlock) && !targetBlock.contains(prevTarget)) {
+            return targetBlock
+          }
+          const display =
+            typeof win.getComputedStyle === 'function'
+              ? win.getComputedStyle(target).display
+              : 'block'
+          return display !== 'inline' ? target : null
+        }
+
+        const savedScrollX = typeof win.scrollX === 'number' ? win.scrollX : 0
+        const savedScrollY = typeof win.scrollY === 'number' ? win.scrollY : 0
 
         for (const row of rows) {
+          clearTargetSpacing(row)
           const sticky = row.querySelector             ('[data-mn-sticky]')
           if (!sticky) continue
           const homeOrder = homeOrderBySticky.get(sticky) ?? []
@@ -708,7 +761,7 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
               : 0
             const noteRect = note.getBoundingClientRect()
             const noteHeight = Math.max(0, Math.round(noteRect.height || note.offsetHeight || 0))
-            return { note, desired, noteHeight, homeIndex: homeIndexOf(note), domIndex }
+            return { note, target, desired, noteHeight, homeIndex: homeIndexOf(note), domIndex }
           })
           // Stably order visible notes by measured first-target vertical top position
           // (preserving original DOM order as tie-breaker) before collision stacking.
@@ -733,19 +786,74 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
           }
 
           let prevBottom                = null
-          for (const { note, desired, noteHeight } of measured) {
+          let prevTarget                     = null
+          for (const { note, target, desired, noteHeight } of measured) {
             if (prevBottom === null) {
               setCssProp(sticky, '--mn-offset', `${desired}px`)
               setCssProp(note, '--mn-note-offset', '0px')
               prevBottom = desired + noteHeight
+              prevTarget = target
             } else {
+              let liveDesired =
+                spaceCollidingTargets && target
+                  ? Math.max(
+                      0,
+                      Math.round(
+                        target.getBoundingClientRect().top - row.getBoundingClientRect().top,
+                      ),
+                    )
+                  : desired
               const naturalTop = prevBottom + flexGap
               const minTop = prevBottom + minGap
-              const placed = Math.max(desired, minTop)
+              if (spaceCollidingTargets && liveDesired < minTop && target && prevTarget) {
+                const clearEl = resolveClearableTarget(target, prevTarget, row)
+                if (clearEl) {
+                  const needed = minTop - liveDesired
+                  const baseMarginTop = computedMarginPx(clearEl, 'marginTop')
+                  const childMarginTop =
+                    target !== clearEl ? computedMarginPx(target, 'marginTop') : 0
+                  const prevSibMargin = trailingCollapsedMargin(clearEl.previousElementSibling)
+                  const existingCollapsed = Math.max(baseMarginTop, childMarginTop, prevSibMargin)
+                  let applied = Math.round(existingCollapsed + needed)
+                  clearEl.setAttribute('data-mn-target-spaced', '')
+                  setCssProp(clearEl, '--mn-target-offset', `${applied}px`)
+                  const afterTop = Math.max(
+                    0,
+                    Math.round(
+                      target.getBoundingClientRect().top - row.getBoundingClientRect().top,
+                    ),
+                  )
+                  const moved = afterTop - liveDesired
+                  if (moved > 0) {
+                    if (afterTop !== minTop) {
+                      applied = Math.round(Math.max(baseMarginTop, applied + (minTop - afterTop)))
+                      setCssProp(clearEl, '--mn-target-offset', `${applied}px`)
+                      liveDesired = Math.max(
+                        0,
+                        Math.round(
+                          target.getBoundingClientRect().top - row.getBoundingClientRect().top,
+                        ),
+                      )
+                    } else {
+                      liveDesired = afterTop
+                    }
+                  }
+                }
+              }
+              const placed = Math.max(liveDesired, minTop)
               const extraMargin = Math.max(0, placed - naturalTop)
               setCssProp(note, '--mn-note-offset', `${extraMargin}px`)
               prevBottom = placed + noteHeight
+              prevTarget = target
             }
+          }
+        }
+
+        if (typeof win.scrollY === 'number' && win.scrollY !== savedScrollY) {
+          try {
+            win.scrollTo?.(savedScrollX, savedScrollY)
+          } catch (_error) {
+            // Non-browser DOM environments may not implement window.scrollTo.
           }
         }
       } finally {
