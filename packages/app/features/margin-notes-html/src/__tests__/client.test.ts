@@ -504,3 +504,798 @@ describe('the phone bar reserves its space at the end of the page', () => {
     vi.unstubAllGlobals()
   })
 })
+
+describe('align: "first-target" desktop alignment mode', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals()
+    vi.stubGlobal('innerHeight', 900)
+    setViewportWidth(1280)
+  })
+
+  it('keeps default align: "row" behavior untouched without per-note offsets', () => {
+    const rowLayout = renderMarginNotes({
+      blocks: [
+        { id: 'r0', section: 's', html: '<div><h2>Heading</h2></div>', noteIds: ['s1'] },
+        { id: 'r1', section: 's', html: '<p>Para far down.</p>', noteIds: ['s1', 'p1'] },
+      ],
+      notes: [
+        { id: 's1', kind: 'summary', label: 'TL;DR', html: '<p>Summary.</p>' },
+        { id: 'p1', kind: 'prompt', label: 'Prompt', html: '<p>Prompt.</p>' },
+      ],
+      kinds: [
+        { id: 'summary', label: 'Summaries', defaultOn: true },
+        { id: 'prompt', label: 'Prompts', defaultOn: true },
+      ],
+    })
+    document.body.innerHTML = `<header>${rowLayout.switchesHtml}</header>${rowLayout.html}`
+    const row = $<HTMLElement>('[data-mn-row="r0"]')
+    const heading = $<HTMLElement>('h2')
+    const para = $<HTMLElement>('#r1 > p')
+    row.getBoundingClientRect = () => new DOMRect(0, 100, 900, 600)
+    heading.getBoundingClientRect = () => new DOMRect(0, 130, 600, 40)
+    para.getBoundingClientRect = () => new DOMRect(0, 400, 600, 50)
+    attachMarginNotes(document)
+
+    expect($<HTMLElement>('[data-mn-root]').dataset.mnAlign).toBeUndefined()
+    expect($<HTMLElement>('[data-mn-sticky]').style.getPropertyValue('--mn-offset')).toBe('30px')
+    expect($<HTMLElement>('[data-mn-note="s1"]').style.getPropertyValue('--mn-note-offset')).toBe(
+      '',
+    )
+    expect($<HTMLElement>('[data-mn-note="p1"]').style.getPropertyValue('--mn-note-offset')).toBe(
+      '',
+    )
+  })
+
+  it('aligns each visible note beside its first matching block or inner target (unwrapping bare divs)', () => {
+    const firstTarget = renderMarginNotes({
+      align: 'first-target',
+      blocks: [
+        { id: 'h0', section: 'sec', html: '<div><h2>Heading</h2></div>', noteIds: ['s1'] },
+        {
+          id: 'q1',
+          section: 'sec',
+          targetsInHtml: true,
+          noteIds: ['s1', 'p1'],
+          html:
+            '<blockquote>' +
+            '<p id="human-line">Human quote.</p>' +
+            '<p id="ai-target" data-mn-target data-mn-notes="p1" tabindex="0">AI quote.</p>' +
+            '</blockquote>',
+        },
+        {
+          id: 'p2-blk',
+          section: 'sec',
+          html: '<p id="p2-text">Later AI.</p>',
+          noteIds: ['s1', 'p1', 'p2'],
+        },
+      ],
+      notes: [
+        { id: 's1', kind: 'summary', label: 'TL;DR', html: '<p>Summary.</p>' },
+        { id: 'p1', kind: 'prompt', label: 'Prompt 1', html: '<p>Prompt 1.</p>' },
+        { id: 'p2', kind: 'prompt', label: 'Prompt 2', html: '<p>Prompt 2.</p>' },
+      ],
+      kinds: [
+        { id: 'summary', label: 'Summaries', defaultOn: true },
+        { id: 'prompt', label: 'Prompts', defaultOn: true },
+      ],
+    })
+    document.body.innerHTML = `<header>${firstTarget.switchesHtml}</header>${firstTarget.html}`
+    const row = $<HTMLElement>('[data-mn-row="h0"]')
+    const sticky = $<HTMLElement>('[data-mn-sticky]')
+    // Simulate computed flex row-gap of 12px on the sticky container.
+    sticky.style.rowGap = '12px'
+    row.getBoundingClientRect = () => new DOMRect(0, 100, 900, 800)
+    $<HTMLElement>('h2').getBoundingClientRect = () => new DOMRect(0, 124, 600, 40) // desired 24
+    $<HTMLElement>('#ai-target').getBoundingClientRect = () => new DOMRect(0, 400, 600, 40) // desired 300
+    $<HTMLElement>('#p2-text').getBoundingClientRect = () => new DOMRect(0, 650, 600, 40) // desired 550
+    $<HTMLElement>('[data-mn-note="s1"]').getBoundingClientRect = () => new DOMRect(0, 0, 260, 80)
+    $<HTMLElement>('[data-mn-note="p1"]').getBoundingClientRect = () => new DOMRect(0, 0, 260, 100)
+    $<HTMLElement>('[data-mn-note="p2"]').getBoundingClientRect = () => new DOMRect(0, 0, 260, 60)
+
+    attachMarginNotes(document)
+
+    // s1 desired=24, height=80 -> bottom=104, sticky --mn-offset=24px, s1 --mn-note-offset=0px
+    expect(sticky.style.getPropertyValue('--mn-offset')).toBe('24px')
+    expect($<HTMLElement>('[data-mn-note="s1"]').style.getPropertyValue('--mn-note-offset')).toBe(
+      '0px',
+    )
+    // p1 targets #ai-target (not #p2-blk): desired=300, naturalTop=104+12=116 -> extra=184px, bottom=400
+    expect($<HTMLElement>('[data-mn-note="p1"]').style.getPropertyValue('--mn-note-offset')).toBe(
+      '184px',
+    )
+    // p2 targets #p2-blk: desired=550, naturalTop=400+12=412 -> extra=138px
+    expect($<HTMLElement>('[data-mn-note="p2"]').style.getPropertyValue('--mn-note-offset')).toBe(
+      '138px',
+    )
+  })
+
+  it('stacks colliding notes downward with at least the sticky gap (and fallback 12px) so notes never overlap', () => {
+    const colliding = renderMarginNotes({
+      align: 'first-target',
+      blocks: [
+        { id: 'c0', section: 's', html: '<p id="t0">First.</p>', noteIds: ['n0'] },
+        { id: 'c1', section: 's', html: '<p id="t1">Close second.</p>', noteIds: ['n0', 'n1'] },
+        { id: 'c2', section: 's', html: '<p id="t2">Third far below.</p>', noteIds: ['n0', 'n2'] },
+      ],
+      notes: [
+        { id: 'n0', kind: 'summary', label: 'A', html: '<p>A</p>' },
+        { id: 'n1', kind: 'prompt', label: 'B', html: '<p>B</p>' },
+        { id: 'n2', kind: 'prompt', label: 'C', html: '<p>C</p>' },
+      ],
+      kinds: [
+        { id: 'summary', label: 'Summaries', defaultOn: true },
+        { id: 'prompt', label: 'Prompts', defaultOn: true },
+      ],
+    })
+    document.body.innerHTML = `<header>${colliding.switchesHtml}</header>${colliding.html}`
+    const row = $<HTMLElement>('[data-mn-row="c0"]')
+    const sticky = $<HTMLElement>('[data-mn-sticky]')
+    // No CSS gap set on sticky -> flexGap=0, fallback minGap=12px!
+    row.getBoundingClientRect = () => new DOMRect(0, 0, 900, 600)
+    $<HTMLElement>('#t0').getBoundingClientRect = () => new DOMRect(0, 10, 600, 20) // desired 10
+    $<HTMLElement>('#t1').getBoundingClientRect = () => new DOMRect(0, 40, 600, 20) // desired 40 (collides with n0 bottom 110)
+    $<HTMLElement>('#t2').getBoundingClientRect = () => new DOMRect(0, 300, 600, 20) // desired 300
+    $<HTMLElement>('[data-mn-note="n0"]').getBoundingClientRect = () => new DOMRect(0, 0, 260, 100)
+    $<HTMLElement>('[data-mn-note="n1"]').getBoundingClientRect = () => new DOMRect(0, 0, 260, 80)
+    $<HTMLElement>('[data-mn-note="n2"]').getBoundingClientRect = () => new DOMRect(0, 0, 260, 50)
+
+    attachMarginNotes(document)
+
+    // n0 placed at 10..110. n1 desired=40 < minTop(122) -> pushed to 122 (margin 12px, zero overlap), ends at 202.
+    // n2 desired=300 >= minTop(214) -> placed at 300 (margin 300 - 202 = 98px).
+    expect(sticky.style.getPropertyValue('--mn-offset')).toBe('10px')
+    expect($<HTMLElement>('[data-mn-note="n0"]').style.getPropertyValue('--mn-note-offset')).toBe(
+      '0px',
+    )
+    expect($<HTMLElement>('[data-mn-note="n1"]').style.getPropertyValue('--mn-note-offset')).toBe(
+      '12px',
+    )
+    expect($<HTMLElement>('[data-mn-note="n2"]').style.getPropertyValue('--mn-note-offset')).toBe(
+      '98px',
+    )
+
+    // When sticky has computed row-gap: 16px, flex supplies the 16px gap and n2 accounts for it.
+    sticky.style.rowGap = '16px'
+    window.dispatchEvent(new Event('resize'))
+    // n0: 10..110. n1: minTop=126, naturalTop=126 -> extra=0px, ends at 206.
+    // n2: naturalTop=206+16=222, desired=300 -> extra=78px.
+    expect($<HTMLElement>('[data-mn-note="n1"]').style.getPropertyValue('--mn-note-offset')).toBe(
+      '0px',
+    )
+    expect($<HTMLElement>('[data-mn-note="n2"]').style.getPropertyValue('--mn-note-offset')).toBe(
+      '78px',
+    )
+  })
+
+  it('skips hidden notes from collision stacking and recomputes offsets on switch toggle', () => {
+    const toggleable = renderMarginNotes({
+      align: 'first-target',
+      blocks: [
+        { id: 'b0', section: 's', html: '<p id="p-top">Top.</p>', noteIds: ['s0'] },
+        { id: 'b1', section: 's', html: '<p id="p-mid">Middle.</p>', noteIds: ['s0', 'pr0'] },
+        { id: 'b2', section: 's', html: '<p id="p-bot">Bottom.</p>', noteIds: ['s0', 'pr1'] },
+      ],
+      notes: [
+        { id: 's0', kind: 'summary', label: 'TL;DR', html: '<p>Sum</p>' },
+        { id: 'pr0', kind: 'prompt', label: 'Prompt 0', html: '<p>P0</p>' },
+        { id: 'pr1', kind: 'prompt', label: 'Prompt 1', html: '<p>P1</p>' },
+      ],
+      kinds: [
+        { id: 'summary', label: 'Summaries', defaultOn: true },
+        { id: 'prompt', label: 'Prompts', defaultOn: false, panel: 'tap' },
+      ],
+    })
+    document.body.innerHTML = `<header>${toggleable.switchesHtml}</header>${toggleable.html}`
+    const row = $<HTMLElement>('[data-mn-row="b0"]')
+    const sticky = $<HTMLElement>('[data-mn-sticky]')
+    sticky.style.rowGap = '12px'
+    row.getBoundingClientRect = () => new DOMRect(0, 0, 900, 600)
+    $<HTMLElement>('#p-top').getBoundingClientRect = () => new DOMRect(0, 0, 600, 30)
+    $<HTMLElement>('#p-mid').getBoundingClientRect = () => new DOMRect(0, 200, 600, 30)
+    $<HTMLElement>('#p-bot').getBoundingClientRect = () => new DOMRect(0, 220, 600, 30)
+    $<HTMLElement>('[data-mn-note="s0"]').getBoundingClientRect = () => new DOMRect(0, 0, 260, 80)
+    $<HTMLElement>('[data-mn-note="pr0"]').getBoundingClientRect = () => new DOMRect(0, 0, 260, 90)
+    $<HTMLElement>('[data-mn-note="pr1"]').getBoundingClientRect = () => new DOMRect(0, 0, 260, 70)
+
+    attachMarginNotes(document)
+
+    // Initially only s0 is visible; hidden prompts have no offset.
+    expect(sticky.style.getPropertyValue('--mn-offset')).toBe('0px')
+    expect($<HTMLElement>('[data-mn-note="pr0"]').style.getPropertyValue('--mn-note-offset')).toBe(
+      '',
+    )
+    expect($<HTMLElement>('[data-mn-note="pr1"]').style.getPropertyValue('--mn-note-offset')).toBe(
+      '',
+    )
+
+    // Turn Prompts ON -> pr0 aligns at 200 (extra = 200 - 92 = 108px), pr1 collides (220 < 302) -> extra 0px.
+    $('[data-mn-switches="side"] [data-mn-kind="prompt"]').click()
+    expect($<HTMLElement>('[data-mn-note="pr0"]').style.getPropertyValue('--mn-note-offset')).toBe(
+      '108px',
+    )
+    expect($<HTMLElement>('[data-mn-note="pr1"]').style.getPropertyValue('--mn-note-offset')).toBe(
+      '0px',
+    )
+
+    // Turn Summaries OFF -> s0 is hidden and cleared, pr0 becomes first visible so sticky moves to 200px!
+    $('[data-mn-switches="side"] [data-mn-kind="summary"]').click()
+    expect($<HTMLElement>('[data-mn-note="s0"]').style.getPropertyValue('--mn-note-offset')).toBe(
+      '',
+    )
+    expect(sticky.style.getPropertyValue('--mn-offset')).toBe('200px')
+    expect($<HTMLElement>('[data-mn-note="pr0"]').style.getPropertyValue('--mn-note-offset')).toBe(
+      '0px',
+    )
+  })
+
+  it('resets per-note and sticky offsets on narrow/mobile viewports and restores them on desktop', () => {
+    const responsive = renderMarginNotes({
+      align: 'first-target',
+      blocks: [
+        { id: 'm0', section: 's', html: '<p id="mp0">Top.</p>', noteIds: ['ms0'] },
+        { id: 'm1', section: 's', html: '<p id="mp1">Lower.</p>', noteIds: ['ms0', 'mp-note'] },
+      ],
+      notes: [
+        { id: 'ms0', kind: 'summary', label: 'TL;DR', html: '<p>Sum</p>' },
+        { id: 'mp-note', kind: 'prompt', label: 'Prompt', html: '<p>Pr</p>' },
+      ],
+      kinds: [
+        { id: 'summary', label: 'Summaries', defaultOn: true },
+        { id: 'prompt', label: 'Prompts', defaultOn: true },
+      ],
+    })
+    document.body.innerHTML = `<header>${responsive.switchesHtml}</header>${responsive.html}`
+    const row = $<HTMLElement>('[data-mn-row="m0"]')
+    const sticky = $<HTMLElement>('[data-mn-sticky]')
+    sticky.style.rowGap = '12px'
+    row.getBoundingClientRect = () => new DOMRect(0, 0, 900, 600)
+    $<HTMLElement>('#mp0').getBoundingClientRect = () => new DOMRect(0, 20, 600, 30)
+    $<HTMLElement>('#mp1').getBoundingClientRect = () => new DOMRect(0, 300, 600, 30)
+    $<HTMLElement>('[data-mn-note="ms0"]').getBoundingClientRect = () => new DOMRect(0, 0, 260, 80)
+    $<HTMLElement>('[data-mn-note="mp-note"]').getBoundingClientRect = () =>
+      new DOMRect(0, 0, 260, 80)
+
+    attachMarginNotes(document)
+    expect(sticky.style.getPropertyValue('--mn-offset')).toBe('20px')
+    expect(
+      $<HTMLElement>('[data-mn-note="mp-note"]').style.getPropertyValue('--mn-note-offset'),
+    ).toBe('188px')
+
+    // Switch to phone width (< 768px): all alignment offsets must be cleared.
+    setViewportWidth(390)
+    window.dispatchEvent(new Event('resize'))
+    expect(sticky.style.getPropertyValue('--mn-offset')).toBe('')
+    expect($<HTMLElement>('[data-mn-note="ms0"]').style.getPropertyValue('--mn-note-offset')).toBe(
+      '',
+    )
+    expect(
+      $<HTMLElement>('[data-mn-note="mp-note"]').style.getPropertyValue('--mn-note-offset'),
+    ).toBe('')
+
+    // Switch back to desktop: offsets recompute accurately.
+    setViewportWidth(1280)
+    window.dispatchEvent(new Event('resize'))
+    expect(sticky.style.getPropertyValue('--mn-offset')).toBe('20px')
+    expect(
+      $<HTMLElement>('[data-mn-note="mp-note"]').style.getPropertyValue('--mn-note-offset'),
+    ).toBe('188px')
+  })
+
+  it('recomputes via ResizeObserver and visibilitychange, and cleans up both on detach', () => {
+    const roInstances: Array<{
+      cb: () => void
+      observed: Element[]
+      disconnected: boolean
+    }> = []
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        entry: (typeof roInstances)[number]
+        constructor(cb: () => void) {
+          this.entry = { cb, observed: [], disconnected: false }
+          roInstances.push(this.entry)
+        }
+        observe(el: Element): void {
+          this.entry.observed.push(el)
+        }
+        disconnect(): void {
+          this.entry.disconnected = true
+        }
+      },
+    )
+
+    const removeDocListener = vi.spyOn(document, 'removeEventListener')
+    const dynamic = renderMarginNotes({
+      align: 'first-target',
+      blocks: [
+        { id: 'd0', section: 's', html: '<p id="dp0">Top.</p>', noteIds: ['ds0'] },
+        { id: 'd1', section: 's', html: '<p id="dp1">Lower.</p>', noteIds: ['ds0', 'dp-note'] },
+      ],
+      notes: [
+        { id: 'ds0', kind: 'summary', label: 'TL;DR', html: '<p>Sum</p>' },
+        { id: 'dp-note', kind: 'prompt', label: 'Prompt', html: '<p>Pr</p>' },
+      ],
+      kinds: [
+        { id: 'summary', label: 'Summaries', defaultOn: true },
+        { id: 'prompt', label: 'Prompts', defaultOn: true },
+      ],
+    })
+    document.body.innerHTML = `<header>${dynamic.switchesHtml}</header>${dynamic.html}`
+    const root = $<HTMLElement>('[data-mn-root]')
+    const row = $<HTMLElement>('[data-mn-row="d0"]')
+    const prose = $<HTMLElement>('[data-mn-prose]')
+    const sticky = $<HTMLElement>('[data-mn-sticky]')
+    sticky.style.rowGap = '12px'
+    row.getBoundingClientRect = () => new DOMRect(0, 0, 900, 600)
+    let dp1Top = 250
+    $<HTMLElement>('#dp0').getBoundingClientRect = () => new DOMRect(0, 0, 600, 30)
+    $<HTMLElement>('#dp1').getBoundingClientRect = () => new DOMRect(0, dp1Top, 600, 30)
+    $<HTMLElement>('[data-mn-note="ds0"]').getBoundingClientRect = () => new DOMRect(0, 0, 260, 80)
+    $<HTMLElement>('[data-mn-note="dp-note"]').getBoundingClientRect = () =>
+      new DOMRect(0, 0, 260, 80)
+
+    attachMarginNotes(document)
+
+    // Both bar observer and layout observer are registered, and layout observer watches prose & row.
+    const layoutRo = roInstances.find((r) => r.observed.includes(prose))
+    expect(layoutRo).toBeDefined()
+    expect(layoutRo!.observed).toContain(row)
+    expect(
+      $<HTMLElement>('[data-mn-note="dp-note"]').style.getPropertyValue('--mn-note-offset'),
+    ).toBe('158px')
+
+    // Layout shift triggers ResizeObserver -> recomputes alignment.
+    dp1Top = 340
+    layoutRo!.cb()
+    expect(
+      $<HTMLElement>('[data-mn-note="dp-note"]').style.getPropertyValue('--mn-note-offset'),
+    ).toBe('248px')
+
+    // Tab becoming visible triggers visibilitychange -> recomputes alignment.
+    dp1Top = 400
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(
+      $<HTMLElement>('[data-mn-note="dp-note"]').style.getPropertyValue('--mn-note-offset'),
+    ).toBe('308px')
+
+    // Detach root and trigger visibilitychange -> disconnects observers & removes listener cleanly.
+    root.remove()
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(roInstances.every((r) => r.disconnected)).toBe(true)
+    expect(removeDocListener).toHaveBeenCalledWith('visibilitychange', expect.any(Function))
+    removeDocListener.mockRestore()
+    vi.unstubAllGlobals()
+  })
+
+  it('shipped marginNotesScript works standalone in align: "first-target" mode', () => {
+    const standalone = renderMarginNotes({
+      align: 'first-target',
+      blocks: [
+        { id: 'x0', section: 's', html: '<p id="xp0">First.</p>', noteIds: ['xs0'] },
+        { id: 'x1', section: 's', html: '<p id="xp1">Second.</p>', noteIds: ['xs0', 'xp-note'] },
+      ],
+      notes: [
+        { id: 'xs0', kind: 'summary', label: 'TL;DR', html: '<p>Sum</p>' },
+        { id: 'xp-note', kind: 'prompt', label: 'Prompt', html: '<p>Pr</p>' },
+      ],
+      kinds: [
+        { id: 'summary', label: 'Summaries', defaultOn: true },
+        { id: 'prompt', label: 'Prompts', defaultOn: true },
+      ],
+    })
+    document.body.innerHTML = `<header>${standalone.switchesHtml}</header>${standalone.html}`
+    $<HTMLElement>('[data-mn-row="x0"]').getBoundingClientRect = () => new DOMRect(0, 0, 900, 600)
+    $<HTMLElement>('#xp0').getBoundingClientRect = () => new DOMRect(0, 0, 600, 30)
+    $<HTMLElement>('#xp1').getBoundingClientRect = () => new DOMRect(0, 300, 600, 30)
+    $<HTMLElement>('[data-mn-note="xs0"]').getBoundingClientRect = () => new DOMRect(0, 0, 260, 80)
+    $<HTMLElement>('[data-mn-note="xp-note"]').getBoundingClientRect = () =>
+      new DOMRect(0, 0, 260, 80)
+    new Function(marginNotesScript)()
+    expect(
+      $<HTMLElement>('[data-mn-note="xp-note"]').style.getPropertyValue('--mn-note-offset'),
+    ).toBe('220px')
+  })
+
+  it('stably sorts visible notes by measured first-target vertical top before collision stacking and preserves DOM order on ties', () => {
+    // Note n1 is declared before n2 in block.noteIds, but n2 targets an earlier inner paragraph (top=100)
+    // while n1 targets a later inner paragraph (top=350), and n3 ties with n1 (top=350).
+    const reversed = renderMarginNotes({
+      align: 'first-target',
+      blocks: [
+        {
+          id: 'rev-blk',
+          section: 's',
+          targetsInHtml: true,
+          noteIds: ['n1', 'n2', 'n3'],
+          html:
+            '<div>' +
+            '<p id="early-p" data-mn-target data-mn-notes="n2" tabindex="0">Earlier passage.</p>' +
+            '<p id="late-p" data-mn-target data-mn-notes="n1 n3" tabindex="0">Later passage.</p>' +
+            '</div>',
+        },
+      ],
+      notes: [
+        { id: 'n1', kind: 'prompt', label: 'Late 1', html: '<p>Late 1</p>' },
+        { id: 'n2', kind: 'prompt', label: 'Early', html: '<p>Early</p>' },
+        { id: 'n3', kind: 'prompt', label: 'Late 2', html: '<p>Late 2</p>' },
+      ],
+      kinds: [{ id: 'prompt', label: 'Prompts', defaultOn: true }],
+    })
+    document.body.innerHTML = `<header>${reversed.switchesHtml}</header>${reversed.html}`
+    const row = $<HTMLElement>('[data-mn-row="rev-blk"]')
+    const sticky = $<HTMLElement>('[data-mn-sticky]')
+    sticky.style.rowGap = '12px'
+    row.getBoundingClientRect = () => new DOMRect(0, 0, 900, 700)
+    $<HTMLElement>('#early-p').getBoundingClientRect = () => new DOMRect(0, 100, 600, 30)
+    $<HTMLElement>('#late-p').getBoundingClientRect = () => new DOMRect(0, 350, 600, 30)
+    $<HTMLElement>('[data-mn-note="n1"]').getBoundingClientRect = () => new DOMRect(0, 0, 260, 80)
+    $<HTMLElement>('[data-mn-note="n2"]').getBoundingClientRect = () => new DOMRect(0, 0, 260, 80)
+    $<HTMLElement>('[data-mn-note="n3"]').getBoundingClientRect = () => new DOMRect(0, 0, 260, 60)
+
+    attachMarginNotes(document)
+
+    // Visual and DOM order inside sticky must be [n2, n1, n3]: n2 (100) before n1 (350),
+    // and n1 before n3 on the tie at 350 (original DOM order preserved).
+    const orderDesktop = [...sticky.querySelectorAll('[data-mn-note]')].map((n) =>
+      n.getAttribute('data-mn-note'),
+    )
+    expect(orderDesktop).toEqual(['n2', 'n1', 'n3'])
+    // n2 aligns at 100 (bottom=180); naturalTop for n1 is 192 -> extra=350-192=158px (bottom=430).
+    // n3 desires 350 but collides with n1 (minTop=442, naturalTop=442) -> extra=0px.
+    expect(sticky.style.getPropertyValue('--mn-offset')).toBe('100px')
+    expect($<HTMLElement>('[data-mn-note="n2"]').style.getPropertyValue('--mn-note-offset')).toBe(
+      '0px',
+    )
+    expect($<HTMLElement>('[data-mn-note="n1"]').style.getPropertyValue('--mn-note-offset')).toBe(
+      '158px',
+    )
+    expect($<HTMLElement>('[data-mn-note="n3"]').style.getPropertyValue('--mn-note-offset')).toBe(
+      '0px',
+    )
+
+    // Resizing to mobile resets offsets and restores original SSR order [n1, n2, n3] in gutter.
+    setViewportWidth(390)
+    window.dispatchEvent(new Event('resize'))
+    expect(sticky.style.getPropertyValue('--mn-offset')).toBe('')
+    expect($<HTMLElement>('[data-mn-note="n1"]').style.getPropertyValue('--mn-note-offset')).toBe(
+      '',
+    )
+    // Switch back to desktop and verify target order is re-applied cleanly.
+    setViewportWidth(1280)
+    window.dispatchEvent(new Event('resize'))
+    const orderRestored = [...sticky.querySelectorAll('[data-mn-note]')].map((n) =>
+      n.getAttribute('data-mn-note'),
+    )
+    expect(orderRestored).toEqual(['n2', 'n1', 'n3'])
+  })
+
+  it('disposes all listeners (including external switches), observers, rAF and fonts.ready cleanly and supports reattach without duplicate handlers', async () => {
+    const roInstances: Array<{ disconnected: boolean }> = []
+    const ioInstances: Array<{ disconnected: boolean }> = []
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        entry = { disconnected: false }
+        constructor() {
+          roInstances.push(this.entry)
+        }
+        observe(): void {}
+        disconnect(): void {
+          this.entry.disconnected = true
+        }
+      },
+    )
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        entry = { disconnected: false }
+        constructor() {
+          ioInstances.push(this.entry)
+        }
+        observe(): void {}
+        disconnect(): void {
+          this.entry.disconnected = true
+        }
+      },
+    )
+
+    let resolveFonts: (() => void) | undefined
+    const fontsReady = new Promise<void>((resolve) => {
+      resolveFonts = resolve
+    })
+    Object.defineProperty(document, 'fonts', {
+      configurable: true,
+      value: { ready: fontsReady },
+    })
+
+    const mqListeners = new Set<EventListenerOrEventListenerObject>()
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: (_type: string, fn: EventListenerOrEventListenerObject) => {
+        mqListeners.add(fn)
+      },
+      removeEventListener: (_type: string, fn: EventListenerOrEventListenerObject) => {
+        mqListeners.delete(fn)
+      },
+    }))
+
+    let nextFrameId = 10
+    const cancelledFrames: number[] = []
+    const queuedFrames = new Map<number, FrameRequestCallback>()
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      const id = ++nextFrameId
+      queuedFrames.set(id, cb)
+      return id
+    })
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => {
+      cancelledFrames.push(id)
+      queuedFrames.delete(id)
+    })
+
+    const cleanLayout = renderMarginNotes({
+      align: 'first-target',
+      blocks: [
+        { id: 'c0', section: 's', html: '<p id="cp0">Top.</p>', noteIds: ['cs0'] },
+        { id: 'c1', section: 's', html: '<p id="cp1">Bottom.</p>', noteIds: ['cs0', 'cp-note'] },
+      ],
+      notes: [
+        { id: 'cs0', kind: 'summary', label: 'TL;DR', html: '<p>Sum</p>' },
+        { id: 'cp-note', kind: 'prompt', label: 'Prompt', html: '<p>Pr</p>' },
+      ],
+      kinds: [
+        { id: 'summary', label: 'Summaries', defaultOn: true },
+        { id: 'prompt', label: 'Prompts', defaultOn: false, panel: 'tap' },
+      ],
+    })
+    document.body.innerHTML = `<header>${cleanLayout.switchesHtml}</header><main>${cleanLayout.html}</main>`
+    const root = $<HTMLElement>('[data-mn-root]')
+    const row = $<HTMLElement>('[data-mn-row="c0"]')
+    const sideSwitch = $<HTMLElement>('[data-mn-switches="side"] [data-mn-kind="prompt"]')
+    const promptNote = $<HTMLElement>('[data-mn-note="cp-note"]')
+    row.getBoundingClientRect = () => new DOMRect(0, 0, 900, 600)
+    $<HTMLElement>('#cp0').getBoundingClientRect = () => new DOMRect(0, 0, 600, 30)
+    $<HTMLElement>('#cp1').getBoundingClientRect = () => new DOMRect(0, 260, 600, 30)
+    $<HTMLElement>('[data-mn-note="cs0"]').getBoundingClientRect = () => new DOMRect(0, 0, 260, 80)
+    promptNote.getBoundingClientRect = () => new DOMRect(0, 0, 260, 80)
+
+    const removeSwitchListener = vi.spyOn(sideSwitch, 'removeEventListener')
+    const dispose = attachMarginNotes(document)
+    expect(root.hasAttribute('data-mn-attached')).toBe(true)
+    expect(mqListeners.size).toBe(1)
+
+    // Schedule a pending animation frame before disposing.
+    queuedFrames.clear()
+    cancelledFrames.length = 0
+    window.dispatchEvent(new Event('scroll'))
+    expect(queuedFrames.size).toBeGreaterThanOrEqual(1)
+    const scheduledIds = [...queuedFrames.keys()]
+
+    // Dispose cleans up everything, including external switch listeners and attachment state.
+    dispose()
+    expect(root.hasAttribute('data-mn-attached')).toBe(false)
+    expect(root.dataset.mnAttached).toBeUndefined()
+    expect(removeSwitchListener).toHaveBeenCalledWith('click', expect.any(Function))
+    expect(roInstances.every((r) => r.disconnected)).toBe(true)
+    expect(ioInstances.every((i) => i.disconnected)).toBe(true)
+    expect(mqListeners.size).toBe(0)
+    expect(cancelledFrames).toEqual(expect.arrayContaining(scheduledIds))
+
+    // Resolving fonts.ready after disposal must NOT re-apply offsets.
+    resolveFonts?.()
+    await fontsReady
+    expect($<HTMLElement>('[data-mn-sticky]').style.getPropertyValue('--mn-offset')).toBe('')
+
+    // Clicking the external switch after disposal does nothing.
+    expect(sideSwitch.getAttribute('aria-checked')).toBe('false')
+    sideSwitch.click()
+    expect(sideSwitch.getAttribute('aria-checked')).toBe('false')
+    expect(promptNote.hidden).toBe(true)
+
+    // Reattaching re-binds cleanly with no duplicate switch handlers.
+    const dispose2 = attachMarginNotes(document)
+    expect(root.hasAttribute('data-mn-attached')).toBe(true)
+    sideSwitch.click()
+    expect(sideSwitch.getAttribute('aria-checked')).toBe('true')
+    expect(promptNote.hidden).toBe(false)
+
+    // Detaching root from DOM and clicking external switch auto-disposes the detached binding
+    // without mutating the switch, and re-inserting + reattaching works cleanly.
+    const main = $<HTMLElement>('main')
+    root.remove()
+    sideSwitch.click()
+    expect(root.hasAttribute('data-mn-attached')).toBe(false)
+    expect(sideSwitch.getAttribute('aria-checked')).toBe('true')
+
+    main.appendChild(root)
+    const dispose3 = attachMarginNotes(document)
+    expect(root.hasAttribute('data-mn-attached')).toBe(true)
+    sideSwitch.click()
+    expect(sideSwitch.getAttribute('aria-checked')).toBe('false')
+    expect(promptNote.hidden).toBe(true)
+
+    dispose2()
+    dispose3()
+    removeSwitchListener.mockRestore()
+    delete (document as Document & { fonts?: unknown }).fonts
+    vi.unstubAllGlobals()
+  })
+
+  it('restores or removes document-level --mn-bar-space on dispose when no other attached layouts remain', () => {
+    // Case 1: no prior --mn-bar-space -> removed on dispose.
+    document.documentElement.style.removeProperty('--mn-bar-space')
+    delete (document as Document & { __mnBarSpace?: unknown }).__mnBarSpace
+    const one = renderMarginNotes({
+      id: 'mn-one',
+      blocks: [{ id: 'o0', html: '<p>One.</p>', noteIds: ['on0'] }],
+      notes: [{ id: 'on0', kind: 'summary', label: 'TL;DR', html: '<p>Sum.</p>' }],
+      kinds: [{ id: 'summary', label: 'Summaries', defaultOn: true }],
+    })
+    document.body.innerHTML = one.html
+    const disposeOne = attachMarginNotes(document)
+    expect(document.documentElement.style.getPropertyValue('--mn-bar-space')).toMatch(/px$/)
+    disposeOne()
+    expect(document.documentElement.style.getPropertyValue('--mn-bar-space')).toBe('')
+
+    // Case 2: pre-existing --mn-bar-space -> preserved while a second layout stays attached,
+    // and restored to the original value once the last layout disposes.
+    document.documentElement.style.setProperty('--mn-bar-space', '12rem', 'important')
+    const two = renderMarginNotes({
+      id: 'mn-two',
+      blocks: [{ id: 't0', html: '<p>Two.</p>', noteIds: ['tn0'] }],
+      notes: [{ id: 'tn0', kind: 'summary', label: 'TL;DR', html: '<p>Sum 2.</p>' }],
+      kinds: [{ id: 'summary', label: 'Summaries', defaultOn: true }],
+    })
+    document.body.innerHTML = `${one.html}${two.html}`
+    const disposeFirst = attachMarginNotes(document)
+    expect(document.documentElement.style.getPropertyValue('--mn-bar-space')).toMatch(/px$/)
+    disposeFirst()
+    expect(document.documentElement.style.getPropertyValue('--mn-bar-space')).toBe('12rem')
+    expect(document.documentElement.style.getPropertyPriority('--mn-bar-space')).toBe('important')
+
+    // Mount two layouts independently so each gets its own disposer.
+    document.body.innerHTML = one.html
+    const d1 = attachMarginNotes(document)
+    document.body.insertAdjacentHTML('beforeend', two.html)
+    const d2 = attachMarginNotes(document)
+    expect(document.documentElement.style.getPropertyValue('--mn-bar-space')).toMatch(/px$/)
+    d1()
+    // Second layout is still attached, so --mn-bar-space remains active.
+    expect(document.documentElement.style.getPropertyValue('--mn-bar-space')).toMatch(/px$/)
+    d2()
+    // All layouts disposed: original caller value + priority are restored.
+    expect(document.documentElement.style.getPropertyValue('--mn-bar-space')).toBe('12rem')
+    expect(document.documentElement.style.getPropertyPriority('--mn-bar-space')).toBe('important')
+
+    // Case 3: detach BOTH roots from the DOM BEFORE calling dispose() on each.
+    // Disposing the second root must NOT remove or clobber the restored original value!
+    document.body.innerHTML = one.html
+    const detachedDispose1 = attachMarginNotes(document)
+    document.body.insertAdjacentHTML('beforeend', two.html)
+    const detachedDispose2 = attachMarginNotes(document)
+    const root1 = $<HTMLElement>('#mn-one')
+    const root2 = $<HTMLElement>('#mn-two')
+    root1.remove()
+    root2.remove()
+    detachedDispose1()
+    // Still one active reservation held by root2, so original value waits until count hits 0.
+    expect(document.documentElement.style.getPropertyValue('--mn-bar-space')).toMatch(/px$/)
+    detachedDispose2()
+    expect(document.documentElement.style.getPropertyValue('--mn-bar-space')).toBe('12rem')
+    expect(document.documentElement.style.getPropertyPriority('--mn-bar-space')).toBe('important')
+    // Repeated dispose calls stay idempotent.
+    detachedDispose1()
+    detachedDispose2()
+    expect(document.documentElement.style.getPropertyValue('--mn-bar-space')).toBe('12rem')
+    expect(document.documentElement.style.getPropertyPriority('--mn-bar-space')).toBe('important')
+
+    // Case 4: two differently sized bars on the same document -> disposing the taller bar
+    // immediately recomputes --mn-bar-space for the surviving bar, then restores original on final dispose.
+    document.documentElement.style.setProperty('--mn-bar-space', '10rem')
+    document.body.innerHTML = one.html
+    const tallBar = $<HTMLElement>('#mn-one [data-mn-bar]')
+    Object.defineProperty(tallBar, 'offsetHeight', { configurable: true, value: 100 })
+    const disposeTall = attachMarginNotes(document)
+    expect(document.documentElement.style.getPropertyValue('--mn-bar-space')).toBe('116px')
+
+    document.body.insertAdjacentHTML('beforeend', two.html)
+    const shortBar = $<HTMLElement>('#mn-two [data-mn-bar]')
+    Object.defineProperty(shortBar, 'offsetHeight', { configurable: true, value: 40 })
+    const disposeShort = attachMarginNotes(document)
+    // Taller bar still determines the reserved height (max of surviving bars).
+    expect(document.documentElement.style.getPropertyValue('--mn-bar-space')).toBe('116px')
+
+    // Disposing the taller bar recomputes immediately to the surviving shorter bar (40 + 16 = 56px).
+    disposeTall()
+    expect(document.documentElement.style.getPropertyValue('--mn-bar-space')).toBe('56px')
+
+    // Disposing the last bar restores the original caller value.
+    disposeShort()
+    expect(document.documentElement.style.getPropertyValue('--mn-bar-space')).toBe('10rem')
+    document.documentElement.style.removeProperty('--mn-bar-space')
+  })
+
+  it('skips hidden children preceding visible prose during first-target alignment', () => {
+    const rendered = renderMarginNotes({
+      align: 'first-target',
+      blocks: [
+        {
+          id: 'h0',
+          section: 's',
+          html: '<span id="hid-a" hidden>hidden</span><span id="hid-b" style="display: none">none</span><span id="hid-c" aria-hidden="true">aria</span><p id="vis-p">Visible prose.</p>',
+          noteIds: ['hn0'],
+        },
+      ],
+      notes: [{ id: 'hn0', kind: 'summary', label: 'TL;DR', html: '<p>Sum.</p>' }],
+      kinds: [{ id: 'summary', label: 'Summaries', defaultOn: true }],
+    })
+    document.body.innerHTML = rendered.html
+    $<HTMLElement>('[data-mn-row="h0"]').getBoundingClientRect = () => new DOMRect(0, 0, 900, 400)
+    $<HTMLElement>('[data-mn-block]').getBoundingClientRect = () => new DOMRect(0, 0, 600, 140)
+    $<HTMLElement>('#hid-a').getBoundingClientRect = () => new DOMRect(0, 0, 0, 0)
+    $<HTMLElement>('#hid-b').getBoundingClientRect = () => new DOMRect(0, 0, 0, 0)
+    $<HTMLElement>('#hid-c').getBoundingClientRect = () => new DOMRect(0, 0, 0, 0)
+    $<HTMLElement>('#vis-p').getBoundingClientRect = () => new DOMRect(0, 105, 600, 24)
+    $<HTMLElement>('[data-mn-note="hn0"]').getBoundingClientRect = () => new DOMRect(0, 0, 260, 60)
+
+    const dispose = attachMarginNotes(document)
+    expect($<HTMLElement>('[data-mn-sticky]').style.getPropertyValue('--mn-offset')).toBe('105px')
+    dispose()
+  })
+
+  it('skips visibility:hidden children, pin-only wrappers, and targets inside hidden ancestors', () => {
+    // Case 1: visibility:hidden child and nested pin-only wrapper before visible prose.
+    const pinAndVis = renderMarginNotes({
+      align: 'first-target',
+      blocks: [
+        {
+          id: 'pv0',
+          section: 's',
+          html: '<span id="vis-hid" style="visibility: hidden">ghost</span><div id="pin-wrap"><div><div><div><div><div><div><button data-mn-pin type="button">1</button></div></div></div></div></div></div></div><p id="pv-p">Visible prose.</p>',
+          noteIds: ['pvn0'],
+        },
+      ],
+      notes: [{ id: 'pvn0', kind: 'summary', label: 'TL;DR', html: '<p>Sum.</p>' }],
+      kinds: [{ id: 'summary', label: 'Summaries', defaultOn: true }],
+    })
+    document.body.innerHTML = pinAndVis.html
+    $<HTMLElement>('[data-mn-row="pv0"]').getBoundingClientRect = () => new DOMRect(0, 0, 900, 400)
+    $<HTMLElement>('[data-mn-block]').getBoundingClientRect = () => new DOMRect(0, 0, 600, 140)
+    $<HTMLElement>('#vis-hid').getBoundingClientRect = () => new DOMRect(0, 0, 0, 0)
+    $<HTMLElement>('#pin-wrap').getBoundingClientRect = () => new DOMRect(0, 0, 0, 0)
+    $<HTMLElement>('#pv-p').getBoundingClientRect = () => new DOMRect(0, 105, 600, 24)
+    $<HTMLElement>('[data-mn-note="pvn0"]').getBoundingClientRect = () => new DOMRect(0, 0, 260, 60)
+
+    const dispose1 = attachMarginNotes(document)
+    expect($<HTMLElement>('[data-mn-sticky]').style.getPropertyValue('--mn-offset')).toBe('105px')
+    dispose1()
+
+    // Case 2: [data-mn-target] inside hidden/display:none/visibility:hidden ancestors.
+    const hiddenAnc = renderMarginNotes({
+      align: 'first-target',
+      blocks: [
+        {
+          id: 'ha0',
+          section: 's',
+          html: '<div hidden><span id="t-hid" data-mn-target data-mn-notes="han0">Hidden</span></div><div style="display: none"><span id="t-none" data-mn-target data-mn-notes="han0">None</span></div><div style="visibility: hidden"><span id="t-vis" data-mn-target data-mn-notes="han0">Invis</span></div><p id="ha-p">Visible prose.</p>',
+          noteIds: ['han0'],
+        },
+      ],
+      notes: [{ id: 'han0', kind: 'summary', label: 'TL;DR', html: '<p>Sum.</p>' }],
+      kinds: [{ id: 'summary', label: 'Summaries', defaultOn: true }],
+    })
+    document.body.innerHTML = hiddenAnc.html
+    $<HTMLElement>('[data-mn-row="ha0"]').getBoundingClientRect = () => new DOMRect(0, 0, 900, 400)
+    $<HTMLElement>('[data-mn-block]').getBoundingClientRect = () => new DOMRect(0, 0, 600, 140)
+    $<HTMLElement>('#t-hid').getBoundingClientRect = () => new DOMRect(0, 0, 0, 0)
+    $<HTMLElement>('#t-none').getBoundingClientRect = () => new DOMRect(0, 0, 0, 0)
+    $<HTMLElement>('#t-vis').getBoundingClientRect = () => new DOMRect(0, 0, 0, 0)
+    $<HTMLElement>('#ha-p').getBoundingClientRect = () => new DOMRect(0, 105, 600, 24)
+    $<HTMLElement>('[data-mn-note="han0"]').getBoundingClientRect = () => new DOMRect(0, 0, 260, 60)
+
+    const dispose2 = attachMarginNotes(document)
+    expect($<HTMLElement>('[data-mn-sticky]').style.getPropertyValue('--mn-offset')).toBe('105px')
+    dispose2()
+  })
+})

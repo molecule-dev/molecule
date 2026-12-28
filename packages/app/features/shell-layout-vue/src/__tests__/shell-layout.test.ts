@@ -42,10 +42,18 @@ vi.mock('@molecule/app-ui-vue', async (importOriginal) => {
     ...(await importOriginal<Record<string, unknown>>()),
     Container: defineComponent({
       name: 'Container',
-      props: { maxWidth: { type: String, default: 'lg' } },
+      props: { maxWidth: { type: String, default: 'lg' }, className: String },
       setup(props, { slots }) {
         return () =>
-          h('div', { 'data-container': '', 'data-max-width': props.maxWidth }, slots.default?.())
+          h(
+            'div',
+            {
+              'data-container': '',
+              'data-max-width': props.maxWidth,
+              ...(props.className ? { class: props.className } : {}),
+            },
+            slots.default?.(),
+          )
       },
     }),
   }
@@ -125,6 +133,15 @@ describe('AppShellLayout', () => {
   it('forwards mainClassName onto the inner <main> element', () => {
     const markup = render({ mainClassName: 'main-pad-y' }, { default: () => ['x'] })
     expect(markup).toContain('<main class="main-pad-y">')
+  })
+
+  it('forwards containerClassName onto the inner Container and omits it by default', () => {
+    const withoutClass = render({}, { default: () => ['x'] })
+    expect(withoutClass).toContain('<div data-container="" data-max-width="xl">x</div>')
+    const withClass = render({ containerClassName: 'container-pad-x' }, { default: () => ['x'] })
+    expect(withClass).toContain(
+      '<div data-container="" data-max-width="xl" class="container-pad-x">x</div>',
+    )
   })
 
   it('applies the page frame tokens to the outer wrapper', () => {

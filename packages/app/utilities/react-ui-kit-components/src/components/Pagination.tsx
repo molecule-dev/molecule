@@ -26,6 +26,8 @@ function generatePaginationRange(
   siblings: number,
   boundaries: number,
 ): (number | 'ellipsis')[] {
+  if (totalPages <= 0) return []
+  const clampedPage = Math.max(1, Math.min(currentPage, totalPages))
   const range: (number | 'ellipsis')[] = []
 
   // Always show first boundary pages
@@ -34,8 +36,8 @@ function generatePaginationRange(
   }
 
   // Calculate sibling range
-  const siblingStart = Math.max(boundaries + 1, currentPage - siblings)
-  const siblingEnd = Math.min(totalPages - boundaries, currentPage + siblings)
+  const siblingStart = Math.max(boundaries + 1, clampedPage - siblings)
+  const siblingEnd = Math.min(totalPages - boundaries, clampedPage + siblings)
 
   // Add ellipsis after boundary if needed
   if (siblingStart > boundaries + 1) {
@@ -107,14 +109,18 @@ export function createPagination(
       const { t } = useTranslation()
       const cm = getClassMap()
 
+      const effectiveTotal = Math.max(1, totalPages)
+
       const range = useMemo(
         () => generatePaginationRange(page, totalPages, siblings, boundaries),
         [page, totalPages, siblings, boundaries],
       )
 
       const handlePageChange = (newPage: number): void => {
-        if (newPage >= 1 && newPage <= totalPages && newPage !== page && !disabled) {
-          onChange(newPage)
+        if (disabled || newPage < 1) return
+        const targetPage = Math.min(newPage, effectiveTotal)
+        if (targetPage !== page && (newPage <= effectiveTotal || newPage < page)) {
+          onChange(targetPage)
         }
       }
 
@@ -143,7 +149,7 @@ export function createPagination(
                   type="button"
                   className={buttonClasses(false)}
                   onClick={() => handlePageChange(1)}
-                  disabled={page === 1 || disabled}
+                  disabled={page <= 1 || disabled}
                   aria-label={
                     labels?.first ??
                     t('ui.pagination.first', undefined, { defaultValue: 'Go to first page' })
@@ -162,7 +168,7 @@ export function createPagination(
                   type="button"
                   className={buttonClasses(false)}
                   onClick={() => handlePageChange(page - 1)}
-                  disabled={page === 1 || disabled}
+                  disabled={page <= 1 || disabled}
                   aria-label={
                     labels?.previous ??
                     t('ui.pagination.previous', undefined, { defaultValue: 'Go to previous page' })
@@ -211,7 +217,7 @@ export function createPagination(
                   type="button"
                   className={buttonClasses(false)}
                   onClick={() => handlePageChange(page + 1)}
-                  disabled={page === totalPages || disabled}
+                  disabled={page >= effectiveTotal || disabled}
                   aria-label={
                     labels?.next ??
                     t('ui.pagination.next', undefined, { defaultValue: 'Go to next page' })
@@ -229,8 +235,10 @@ export function createPagination(
                   as="button"
                   type="button"
                   className={buttonClasses(false)}
-                  onClick={() => handlePageChange(totalPages)}
-                  disabled={page === totalPages || disabled}
+                  onClick={() => {
+                    if (page < effectiveTotal) handlePageChange(effectiveTotal)
+                  }}
+                  disabled={page >= effectiveTotal || disabled}
                   aria-label={
                     labels?.last ??
                     t('ui.pagination.last', undefined, { defaultValue: 'Go to last page' })

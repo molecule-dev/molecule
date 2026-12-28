@@ -4,13 +4,24 @@
  * `follows` tables it reads), applied the way a scaffolded app applies them on
  * boot.
  */
-import { copyFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { findMany, setStore } from '@molecule/api-database'
+import {
+  create as dbCreate,
+  type DatabasePool,
+  type DatabaseTransaction,
+  type DataStore,
+  findById,
+  findMany,
+  getActiveTransaction,
+  setPool,
+  setStore,
+} from '@molecule/api-database'
 import { createMigrator, createPool, createStore } from '@molecule/api-database-sqlite'
 
 import {
@@ -22,9 +33,12 @@ import {
   getArticleBySlug,
   getFeed,
   listArticles,
+  migrateArticleCommentResourceIds,
   popularTags,
   registerArticleResourceAccess,
+  resolveArticleResourceId,
   setFavorite,
+  uniqueArticleSlug,
   updateArticle,
 } from '../service.js'
 
@@ -576,5 +590,873 @@ describe('articles', () => {
     ).rejects.toThrow(/16 KB/)
 
     await deleteArticle(created.slug, ALICE)
+  })
+
+  it('resolves article slugs and UUIDs to immutable UUIDs and migrates legacy slug-keyed comments (H2)', async () => {
+    const article = await createArticle(ALICE, {
+      title: 'Canonical ID Story',
+      body: 'Body text',
+    })
+    expect(await resolveArticleResourceId({ resourceId: article.slug })).toBe(article.id)
+    expect(await resolveArticleResourceId({ resourceId: article.id })).toBe(article.id)
+    expect(await resolveArticleResourceId({ resourceId: 'non-existent-slug' })).toBeNull()
+
+    // No-op safely when comments table is absent.
+    expect(await migrateArticleCommentResourceIds()).toBe(0)
+
+    await deleteArticle(article.slug, ALICE)
+  })
+
+  it('detaches cross-resource child comments on legacy DBs when deleting an article (H1)', async () => {
+    const legacyDir = mkdtempSync(join(tmpdir(), 'article-legacy-delete-h1-'))
+    const legacyMigrations = join(legacyDir, 'migrations')
+    mkdirSync(legacyMigrations)
+    const setupDir = join(new URL('.', import.meta.url).pathname, '../__setup__')
+    readdirSync(setupDir)
+      .filter((f) => f.endsWith('.sql'))
+      .sort()
+      .forEach((f, idx) => {
+        copyFileSync(join(setupDir, f), join(legacyMigrations, `${idx + 1}-${f}`))
+      })
+    // Legacy single-column FK schema (before composite FK hardening).
+    writeFileSync(
+      join(legacyMigrations, '99_legacy_comments.sql'),
+      `CREATE TABLE IF NOT EXISTS "comments" (
+        "id" UUID PRIMARY KEY NOT NULL DEFAULT gen_random_uuid(),
+        "resourceType" VARCHAR(255) NOT NULL,
+        "resourceId" VARCHAR(255) NOT NULL,
+        "userId" UUID,
+        "authorName" VARCHAR(120),
+        "parentId" UUID REFERENCES "comments"("id") ON DELETE CASCADE,
+        "body" TEXT NOT NULL,
+        "editedAt" TIMESTAMPTZ,
+        "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
+        "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT now()
+      );`,
+    )
+    const legacyDb = join(legacyDir, 'legacy.db')
+    const prevPath = process.env.SQLITE_PATH
+    process.env.SQLITE_PATH = legacyDb
+    let legacyPool: ReturnType<typeof createPool> | undefined
+    try {
+      await createMigrator(legacyMigrations)()
+      legacyPool = createPool({ path: legacyDb })
+      setPool(legacyPool)
+      setStore(createStore(legacyPool))
+
+      const article = await createArticle(ALICE, {
+        title: 'Legacy Cascade Target',
+        body: 'Body text',
+      })
+      const topCommentId = randomUUID()
+      const nestedReplyId = randomUUID()
+      const rogueDirectId = randomUUID()
+      const rogueNestedId = randomUUID()
+
+      await dbCreate('comments', {
+        id: topCommentId,
+        resourceType: 'article',
+        resourceId: article.id,
+        userId: BOB,
+        parentId: null,
+        body: 'Top comment on article',
+        editedAt: null,
+      })
+      await dbCreate('comments', {
+        id: nestedReplyId,
+        resourceType: 'article',
+        resourceId: article.id,
+        userId: CAROL,
+        parentId: topCommentId,
+        body: 'Reply on article',
+        editedAt: null,
+      })
+      await dbCreate('comments', {
+        id: rogueDirectId,
+        resourceType: 'secret',
+        resourceId: 'private-doc-1',
+        userId: BOB,
+        parentId: topCommentId,
+        body: 'Cross-resource child attached to top comment',
+        editedAt: null,
+      })
+      await dbCreate('comments', {
+        id: rogueNestedId,
+        resourceType: 'secret',
+        resourceId: 'private-doc-2',
+        userId: CAROL,
+        parentId: nestedReplyId,
+        body: 'Cross-resource child attached to nested reply',
+        editedAt: null,
+      })
+
+      expect((await deleteArticle(article.slug, ALICE)).status).toBe('ok')
+
+      // Article comments are deleted, while both cross-resource comments survive detached.
+      expect(await findById('comments', topCommentId)).toBeNull()
+      expect(await findById('comments', nestedReplyId)).toBeNull()
+      expect(await findById('comments', rogueDirectId)).toMatchObject({
+        id: rogueDirectId,
+        resourceType: 'secret',
+        parentId: null,
+      })
+      expect(await findById('comments', rogueNestedId)).toMatchObject({
+        id: rogueNestedId,
+        resourceType: 'secret',
+        parentId: null,
+      })
+    } finally {
+      setPool(pool)
+      setStore(createStore(pool))
+      if (prevPath === undefined) delete process.env.SQLITE_PATH
+      else process.env.SQLITE_PATH = prevPath
+      if (legacyPool) await legacyPool.end()
+      rmSync(legacyDir, { recursive: true, force: true })
+    }
+  })
+
+  it('aborts article rename when legacy comment migration fails so the old slug is never freed (H2)', async () => {
+    const migDir = mkdtempSync(join(tmpdir(), 'article-mig-fail-h2-'))
+    const migMigrations = join(migDir, 'migrations')
+    mkdirSync(migMigrations)
+    const setupDir = join(new URL('.', import.meta.url).pathname, '../__setup__')
+    readdirSync(setupDir)
+      .filter((f) => f.endsWith('.sql'))
+      .sort()
+      .forEach((f, idx) => {
+        copyFileSync(join(setupDir, f), join(migMigrations, `${idx + 1}-${f}`))
+      })
+    copyFileSync(
+      join(new URL('.', import.meta.url).pathname, '../../../comment/src/__setup__/comments.sql'),
+      join(migMigrations, '98_comments.sql'),
+    )
+    const migDb = join(migDir, 'mig.db')
+    const prevPath = process.env.SQLITE_PATH
+    process.env.SQLITE_PATH = migDb
+    let migPool: ReturnType<typeof createPool> | undefined
+    try {
+      await createMigrator(migMigrations)()
+      migPool = createPool({ path: migDb })
+      setPool(migPool)
+      setStore(createStore(migPool))
+
+      const article = await createArticle(ALICE, {
+        title: 'Protected Slug Title',
+        body: 'Original body',
+      })
+      await dbCreate('comments', {
+        id: randomUUID(),
+        resourceType: 'article',
+        resourceId: article.slug,
+        userId: BOB,
+        parentId: null,
+        body: 'Legacy slug comment',
+        editedAt: null,
+      })
+
+      // Simulate a real database failure during comment migration.
+      await migPool.query(`
+        CREATE TRIGGER block_comment_migration
+        BEFORE UPDATE ON "comments"
+        BEGIN
+          SELECT RAISE(ABORT, 'simulated comment migration failure');
+        END;
+      `)
+
+      await expect(
+        updateArticle(article.slug, ALICE, {
+          title: 'Renamed Title That Must Not Commit',
+          preserveSlug: false,
+        }),
+      ).rejects.toThrow(/simulated comment migration failure/i)
+
+      // Article keeps its original slug and title; old slug was NOT freed.
+      const stillOriginal = await getArticleBySlug(article.slug)
+      expect(stillOriginal?.id).toBe(article.id)
+      expect(stillOriginal?.title).toBe('Protected Slug Title')
+    } finally {
+      setPool(pool)
+      setStore(createStore(pool))
+      if (prevPath === undefined) delete process.env.SQLITE_PATH
+      else process.env.SQLITE_PATH = prevPath
+      if (migPool) await migPool.end()
+      rmSync(migDir, { recursive: true, force: true })
+    }
+  })
+
+  it('detaches unrelated cross-resource replies past the 10,000-row cap on large legacy threads (H1)', async () => {
+    const bigDir = mkdtempSync(join(tmpdir(), 'article-big-legacy-h1-'))
+    const bigMigrations = join(bigDir, 'migrations')
+    mkdirSync(bigMigrations)
+    const setupDir = join(new URL('.', import.meta.url).pathname, '../__setup__')
+    readdirSync(setupDir)
+      .filter((f) => f.endsWith('.sql'))
+      .sort()
+      .forEach((f, idx) => {
+        copyFileSync(join(setupDir, f), join(bigMigrations, `${idx + 1}-${f}`))
+      })
+    writeFileSync(
+      join(bigMigrations, '99_legacy_comments.sql'),
+      `CREATE TABLE IF NOT EXISTS "comments" (
+        "id" UUID PRIMARY KEY NOT NULL DEFAULT gen_random_uuid(),
+        "resourceType" VARCHAR(255) NOT NULL,
+        "resourceId" VARCHAR(255) NOT NULL,
+        "userId" UUID,
+        "authorName" VARCHAR(120),
+        "parentId" UUID REFERENCES "comments"("id") ON DELETE CASCADE,
+        "body" TEXT NOT NULL,
+        "editedAt" TIMESTAMPTZ,
+        "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
+        "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT now()
+      );`,
+    )
+    const bigDb = join(bigDir, 'big.db')
+    const prevPath = process.env.SQLITE_PATH
+    process.env.SQLITE_PATH = bigDb
+    let bigPool: ReturnType<typeof createPool> | undefined
+    try {
+      await createMigrator(bigMigrations)()
+      bigPool = createPool({ path: bigDb })
+      setPool(bigPool)
+      setStore(createStore(bigPool))
+
+      const article = await createArticle(ALICE, {
+        title: 'Large Thread Legacy Delete',
+        body: 'Body text',
+      })
+      const parentId = '00000000-0000-4000-8000-000000000000'
+      await dbCreate('comments', {
+        id: parentId,
+        resourceType: 'article',
+        resourceId: article.id,
+        userId: BOB,
+        parentId: null,
+        body: 'Root comment',
+        editedAt: null,
+      })
+
+      // Seed 10,005 same-resource replies whose UUIDs sort ahead of the cross-resource reply.
+      await bigPool.query(
+        `WITH RECURSIVE seq(n) AS (
+          SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < 10005
+        ) INSERT INTO "comments" ("id", "resourceType", "resourceId", "userId", "parentId", "body")
+          SELECT printf('00000000-0000-4000-8000-%012d', n), 'article', $1, $2, $3, 'reply ' || n FROM seq`,
+        [article.id, BOB, parentId],
+      )
+      const rogueReplyId = 'ffffffff-ffff-4fff-8fff-ffffffffffff'
+      await dbCreate('comments', {
+        id: rogueReplyId,
+        resourceType: 'secret',
+        resourceId: 'unrelated-doc',
+        userId: CAROL,
+        parentId,
+        body: 'Unrelated reply past 10k cap',
+        editedAt: null,
+      })
+
+      expect((await deleteArticle(article.slug, ALICE)).status).toBe('ok')
+      expect(await findById('comments', parentId)).toBeNull()
+      expect(await findById('comments', rogueReplyId)).toMatchObject({
+        id: rogueReplyId,
+        resourceType: 'secret',
+        resourceId: 'unrelated-doc',
+        parentId: null,
+      })
+    } finally {
+      setPool(pool)
+      setStore(createStore(pool))
+      if (prevPath === undefined) delete process.env.SQLITE_PATH
+      else process.env.SQLITE_PATH = prevPath
+      if (bigPool) await bigPool.end()
+      rmSync(bigDir, { recursive: true, force: true })
+    }
+  }, 30_000)
+
+  it('does not mistake a trigger missing-audit-table error for a missing comments table during rename (H2)', async () => {
+    const trigDir = mkdtempSync(join(tmpdir(), 'article-audit-trigger-h2-'))
+    const trigMigrations = join(trigDir, 'migrations')
+    mkdirSync(trigMigrations)
+    const setupDir = join(new URL('.', import.meta.url).pathname, '../__setup__')
+    readdirSync(setupDir)
+      .filter((f) => f.endsWith('.sql'))
+      .sort()
+      .forEach((f, idx) => {
+        copyFileSync(join(setupDir, f), join(trigMigrations, `${idx + 1}-${f}`))
+      })
+    copyFileSync(
+      join(new URL('.', import.meta.url).pathname, '../../../comment/src/__setup__/comments.sql'),
+      join(trigMigrations, '98_comments.sql'),
+    )
+    const trigDb = join(trigDir, 'trig.db')
+    const prevPath = process.env.SQLITE_PATH
+    process.env.SQLITE_PATH = trigDb
+    let trigPool: ReturnType<typeof createPool> | undefined
+    try {
+      await createMigrator(trigMigrations)()
+      trigPool = createPool({ path: trigDb })
+      setPool(trigPool)
+      setStore(createStore(trigPool))
+
+      const article = await createArticle(ALICE, {
+        title: 'Audit Protected Slug',
+        body: 'Body text',
+      })
+      await dbCreate('comments', {
+        id: randomUUID(),
+        resourceType: 'article',
+        resourceId: article.slug,
+        userId: BOB,
+        parentId: null,
+        body: 'Legacy comment needing audit trigger',
+        editedAt: null,
+      })
+
+      // Trigger references a missing `audit_log` table: SQLite appends `in: UPDATE "comments" ...`
+      // to the error message, which must NOT be confused with a missing `comments` table.
+      await trigPool.query(`
+        CREATE TRIGGER log_comment_updates
+        AFTER UPDATE ON "comments"
+        BEGIN
+          INSERT INTO "audit_log" ("event") VALUES ('updated');
+        END;
+      `)
+
+      await expect(
+        updateArticle(article.slug, ALICE, {
+          title: 'Must Not Free Old Slug',
+          preserveSlug: false,
+        }),
+      ).rejects.toThrow(/audit_log/i)
+
+      const unchanged = await getArticleBySlug(article.slug)
+      expect(unchanged?.id).toBe(article.id)
+      expect(unchanged?.title).toBe('Audit Protected Slug')
+    } finally {
+      setPool(pool)
+      setStore(createStore(pool))
+      if (prevPath === undefined) delete process.env.SQLITE_PATH
+      else process.env.SQLITE_PATH = prevPath
+      if (trigPool) await trigPool.end()
+      rmSync(trigDir, { recursive: true, force: true })
+    }
+  })
+
+  it('rolls back earlier articles atomically when migrateArticleCommentResourceIds fails partway through (H2)', async () => {
+    const txDir = mkdtempSync(join(tmpdir(), 'article-mig-tx-h2-'))
+    const txMigrations = join(txDir, 'migrations')
+    mkdirSync(txMigrations)
+    const setupDir = join(new URL('.', import.meta.url).pathname, '../__setup__')
+    readdirSync(setupDir)
+      .filter((f) => f.endsWith('.sql'))
+      .sort()
+      .forEach((f, idx) => {
+        copyFileSync(join(setupDir, f), join(txMigrations, `${idx + 1}-${f}`))
+      })
+    copyFileSync(
+      join(new URL('.', import.meta.url).pathname, '../../../comment/src/__setup__/comments.sql'),
+      join(txMigrations, '98_comments.sql'),
+    )
+    const txDb = join(txDir, 'tx.db')
+    const prevPath = process.env.SQLITE_PATH
+    process.env.SQLITE_PATH = txDb
+    let txPool: ReturnType<typeof createPool> | undefined
+    try {
+      await createMigrator(txMigrations)()
+      txPool = createPool({ path: txDb })
+      setPool(txPool)
+      setStore(createStore(txPool))
+
+      const a1 = await createArticle(ALICE, { title: 'Atomic One', body: 'One' })
+      const a2 = await createArticle(ALICE, { title: 'Atomic Two', body: 'Two' })
+      const [first, second] = [a1, a2].sort((x, y) => x.id.localeCompare(y.id))
+
+      const c1Id = randomUUID()
+      const c2Id = randomUUID()
+      await dbCreate('comments', {
+        id: c1Id,
+        resourceType: 'article',
+        resourceId: first!.slug,
+        userId: BOB,
+        parentId: null,
+        body: 'Legacy comment 1',
+        editedAt: null,
+      })
+      await dbCreate('comments', {
+        id: c2Id,
+        resourceType: 'article',
+        resourceId: second!.slug,
+        userId: BOB,
+        parentId: null,
+        body: 'Legacy comment 2',
+        editedAt: null,
+      })
+
+      await txPool.query(`
+        CREATE TRIGGER fail_second_article_backfill
+        BEFORE UPDATE ON "comments"
+        WHEN OLD."resourceId" = '${second!.slug}'
+        BEGIN
+          SELECT RAISE(ABORT, 'second migration rejected');
+        END;
+      `)
+
+      await expect(migrateArticleCommentResourceIds()).rejects.toThrow(/second migration rejected/i)
+
+      // Both articles' comments remain unmigrated because the transaction rolled back atomically.
+      expect((await findById<{ resourceId: string }>('comments', c1Id))?.resourceId).toBe(
+        first!.slug,
+      )
+      expect((await findById<{ resourceId: string }>('comments', c2Id))?.resourceId).toBe(
+        second!.slug,
+      )
+    } finally {
+      setPool(pool)
+      setStore(createStore(pool))
+      if (prevPath === undefined) delete process.env.SQLITE_PATH
+      else process.env.SQLITE_PATH = prevPath
+      if (txPool) await txPool.end()
+      rmSync(txDir, { recursive: true, force: true })
+    }
+  })
+
+  it('uses SQL SAVEPOINTs so PostgreSQL transactions never enter 25P02 when optional tables are absent (H2)', async () => {
+    const articleId = randomUUID()
+    let storedRow: Record<string, unknown> | null = {
+      id: articleId,
+      slug: 'pg-standalone-post',
+      title: 'PG Standalone Post',
+      description: '',
+      body: 'Original body',
+      tagList: '[]',
+      authorId: ALICE,
+      status: 'published',
+      publishedAt: '2026-01-01T00:00:00.000Z',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    }
+    let aborted = false
+    const savepoints: string[] = []
+    const observedSql: string[] = []
+
+    const assertHealthyTx = () => {
+      if (aborted) {
+        const err = new Error(
+          'current transaction is aborted, commands ignored until end of transaction block',
+        )
+        Object.assign(err, { code: '25P02' })
+        throw err
+      }
+    }
+
+    const pgMissingTableError = (table: string) => {
+      if (getActiveTransaction()) aborted = true
+      const err = new Error(`relation "${table}" does not exist`)
+      Object.assign(err, { code: '42P01' })
+      return err
+    }
+
+    const mockTx: DatabaseTransaction = {
+      async query(text: string) {
+        observedSql.push(text)
+        const save = /^SAVEPOINT\s+(\w+)$/i.exec(text)
+        if (save) {
+          assertHealthyTx()
+          savepoints.push(save[1]!)
+          return { rows: [], rowCount: 0 }
+        }
+        const rollbackTo = /^ROLLBACK TO SAVEPOINT\s+(\w+)$/i.exec(text)
+        if (rollbackTo) {
+          const idx = savepoints.lastIndexOf(rollbackTo[1]!)
+          if (idx === -1) throw new Error(`Unknown savepoint ${rollbackTo[1]}`)
+          aborted = false
+          return { rows: [], rowCount: 0 }
+        }
+        const release = /^RELEASE SAVEPOINT\s+(\w+)$/i.exec(text)
+        if (release) {
+          assertHealthyTx()
+          const idx = savepoints.lastIndexOf(release[1]!)
+          if (idx !== -1) savepoints.splice(idx)
+          return { rows: [], rowCount: 0 }
+        }
+        assertHealthyTx()
+        return { rows: [], rowCount: 0 }
+      },
+      async commit() {
+        assertHealthyTx()
+        savepoints.length = 0
+      },
+      async rollback() {
+        aborted = false
+        savepoints.length = 0
+      },
+      release() {},
+    }
+
+    const mockPgPool: DatabasePool = {
+      query: mockTx.query.bind(mockTx),
+      connect: async () => mockTx,
+      transaction: async () => {
+        aborted = false
+        savepoints.length = 0
+        return mockTx
+      },
+      end: async () => {},
+    }
+
+    const mockPgStore: DataStore = {
+      async findById<T>(table: string, id: string | number): Promise<T | null> {
+        assertHealthyTx()
+        if (table === 'articles' && storedRow && storedRow.id === id) return storedRow as T
+        return null
+      },
+      async findOne<T>(
+        table: string,
+        where: Array<{ field: string; operator: string; value?: unknown }>,
+      ): Promise<T | null> {
+        assertHealthyTx()
+        if (table === 'articles' && storedRow) {
+          const slugFilter = where.find((w) => w.field === 'slug')
+          if (slugFilter && slugFilter.value === storedRow.slug) return storedRow as T
+        }
+        return null
+      },
+      async findMany<T>(table: string): Promise<T[]> {
+        assertHealthyTx()
+        if (table === 'comments' || table === 'reactions' || table === 'follows') {
+          throw pgMissingTableError(table)
+        }
+        return []
+      },
+      async count(): Promise<number> {
+        assertHealthyTx()
+        return 0
+      },
+      async create<T>(): Promise<{ data: T | null; affected: number }> {
+        assertHealthyTx()
+        return { data: null, affected: 1 }
+      },
+      async updateById<T>(table: string, id: string | number, data: Record<string, unknown>) {
+        assertHealthyTx()
+        if (table === 'articles' && storedRow && storedRow.id === id) {
+          storedRow = { ...storedRow, ...data }
+          return { data: storedRow as T, affected: 1 }
+        }
+        return { data: null, affected: 0 }
+      },
+      async updateMany(table: string) {
+        assertHealthyTx()
+        if (table === 'comments') throw pgMissingTableError('comments')
+        return { data: null, affected: 0 }
+      },
+      async deleteById(table: string, id: string | number) {
+        assertHealthyTx()
+        if (table === 'articles' && storedRow && storedRow.id === id) {
+          storedRow = null
+          return { data: null, affected: 1 }
+        }
+        return { data: null, affected: 0 }
+      },
+      async deleteMany(table: string) {
+        assertHealthyTx()
+        if (table === 'comments' || table === 'reactions') throw pgMissingTableError(table)
+        return { data: null, affected: 0 }
+      },
+    }
+
+    try {
+      setPool(mockPgPool)
+      setStore(mockPgStore)
+
+      const renamed = await updateArticle('pg-standalone-post', ALICE, {
+        title: 'PG Renamed Standalone',
+        preserveSlug: false,
+      })
+      expect(renamed.status).toBe('ok')
+      if (renamed.status === 'ok') {
+        expect(renamed.article.slug).toBe('pg-renamed-standalone')
+      }
+
+      const deleted = await deleteArticle('pg-renamed-standalone', ALICE)
+      expect(deleted).toEqual({ status: 'ok', article: true })
+      expect(observedSql.some((sql) => sql.startsWith('SAVEPOINT '))).toBe(true)
+      expect(observedSql.some((sql) => sql.startsWith('ROLLBACK TO SAVEPOINT '))).toBe(true)
+    } finally {
+      setPool(pool)
+      setStore(createStore(pool))
+    }
+  })
+
+  it('rejects missing-table identifier prefixes like main.comments-audit instead of matching comments (H3)', async () => {
+    await pool.query(
+      `CREATE TABLE IF NOT EXISTS "comments" (
+        "id" TEXT PRIMARY KEY,
+        "resourceType" TEXT NOT NULL,
+        "resourceId" TEXT NOT NULL,
+        "userId" TEXT,
+        "authorName" TEXT,
+        "parentId" TEXT,
+        "body" TEXT NOT NULL,
+        "editedAt" TEXT,
+        "createdAt" TEXT NOT NULL DEFAULT (datetime('now')),
+        "updatedAt" TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+    )
+    const a = await createArticle(ALICE, {
+      title: 'Prefix Trigger Guard Post',
+      body: 'Body text',
+    })
+    await dbCreate('comments', {
+      id: randomUUID(),
+      resourceType: 'article',
+      resourceId: a.slug,
+      userId: BOB,
+      body: 'Legacy slug comment protected from prefix false-match',
+    })
+
+    // Trigger fails on `"comments-audit"` (SQLite itself prefixes `main.`, emitting
+    // `no such table: main.comments-audit`). Exact identifier parsing must NOT treat
+    // `comments-audit` as `comments`.
+    await pool.query(
+      `CREATE TRIGGER fail_comments_prefix_audit
+       AFTER UPDATE ON "comments"
+       BEGIN
+         INSERT INTO "comments-audit"(msg) VALUES (NEW.id);
+       END`,
+    )
+    try {
+      await expect(
+        updateArticle(a.slug, ALICE, {
+          title: 'Prefix Trigger Renamed Post',
+          preserveSlug: false,
+        }),
+      ).rejects.toThrow(/comments-audit/i)
+
+      const stillOriginal = await getArticleBySlug(a.slug)
+      expect(stillOriginal).not.toBeNull()
+      expect(stillOriginal!.id).toBe(a.id)
+      expect(stillOriginal!.slug).toBe(a.slug)
+    } finally {
+      await pool.query('DROP TRIGGER IF EXISTS fail_comments_prefix_audit')
+      await deleteArticle(a.slug, ALICE)
+      await pool.query('DROP TABLE IF EXISTS "comments"')
+    }
+  })
+
+  it('preserves a custom resolver registered under articles before registerArticleResourceAccess (M5)', async () => {
+    const POLICIES_KEY = Symbol.for('@molecule/api-resource/access-policies')
+    const RESOLVERS_KEY = Symbol.for('@molecule/api-resource/id-resolvers')
+    const ALIASES_KEY = Symbol.for('@molecule/api-resource/type-aliases')
+    const holder = globalThis as Record<symbol, Map<string, unknown> | undefined>
+
+    const prevPolicies = new Map(holder[POLICIES_KEY] ?? [])
+    const prevResolvers = new Map(holder[RESOLVERS_KEY] ?? [])
+    const prevAliases = new Map(holder[ALIASES_KEY] ?? [])
+
+    try {
+      holder[POLICIES_KEY]?.clear()
+      holder[RESOLVERS_KEY]?.clear()
+      holder[ALIASES_KEY]?.clear()
+
+      const customPluralResolver = vi.fn(async ({ resourceId }: { resourceId: string }) => {
+        return `custom:${resourceId}`
+      })
+      holder[RESOLVERS_KEY] ??= new Map()
+      holder[RESOLVERS_KEY].set('articles', customPluralResolver)
+
+      registerArticleResourceAccess()
+
+      expect(holder[RESOLVERS_KEY].get('article')).toBe(customPluralResolver)
+      expect(holder[RESOLVERS_KEY].get('articles')).toBe(customPluralResolver)
+    } finally {
+      holder[POLICIES_KEY] = prevPolicies
+      holder[RESOLVERS_KEY] = prevResolvers
+      holder[ALIASES_KEY] = prevAliases
+    }
+  })
+
+  it('migrates, renames, deletes, and guards collisions for UUID-shaped slugs (M7)', async () => {
+    await pool.query(
+      `CREATE TABLE IF NOT EXISTS "comments" (
+        "id" TEXT PRIMARY KEY,
+        "resourceType" TEXT NOT NULL,
+        "resourceId" TEXT NOT NULL,
+        "userId" TEXT,
+        "authorName" TEXT,
+        "parentId" TEXT,
+        "body" TEXT NOT NULL,
+        "editedAt" TEXT,
+        "createdAt" TEXT NOT NULL DEFAULT (datetime('now')),
+        "updatedAt" TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+    )
+    const uuidSlugA = '11111111-1111-4111-8111-111111111111'
+    const uuidSlugB = '22222222-2222-4222-8222-222222222222'
+    try {
+      const a = await createArticle(ALICE, {
+        title: uuidSlugA,
+        body: 'Article with UUID-shaped slug A',
+      })
+      expect(a.slug).toBe(uuidSlugA)
+      expect(a.id).not.toBe(uuidSlugA)
+
+      // A new article titled with an existing article's UUID id cannot steal that UUID as its slug.
+      const nonCollidingSlug = await uniqueArticleSlug(a.id)
+      expect(nonCollidingSlug).not.toBe(a.id)
+
+      // 1. Legacy backfill migrates comments stored under the distinct UUID-shaped slug.
+      const legacyCommentId = randomUUID()
+      await dbCreate('comments', {
+        id: legacyCommentId,
+        resourceType: 'article',
+        resourceId: uuidSlugA,
+        userId: BOB,
+        body: 'Legacy comment keyed by UUID-shaped slug',
+      })
+      const migrated = await migrateArticleCommentResourceIds()
+      expect(migrated).toBeGreaterThanOrEqual(1)
+      const afterMigrate = await findById<{ resourceType: string; resourceId: string }>(
+        'comments',
+        legacyCommentId,
+      )
+      expect(afterMigrate).toMatchObject({ resourceType: 'article', resourceId: a.id })
+
+      // 2. Rename migrates any remaining comment stored under a UUID-shaped slug before freeing it.
+      const renameCommentId = randomUUID()
+      await dbCreate('comments', {
+        id: renameCommentId,
+        resourceType: 'article',
+        resourceId: uuidSlugA,
+        userId: BOB,
+        body: 'Comment keyed by UUID-shaped slug before rename',
+      })
+      const renamed = await updateArticle(uuidSlugA, ALICE, {
+        title: 'Human Slug After UUID Rename',
+        preserveSlug: false,
+      })
+      expect(renamed.status).toBe('ok')
+      const afterRename = await findById<{ resourceType: string; resourceId: string }>(
+        'comments',
+        renameCommentId,
+      )
+      expect(afterRename).toMatchObject({ resourceType: 'article', resourceId: a.id })
+
+      // 3. Delete cleans up legacy comments keyed by a distinct UUID-shaped slug.
+      const b = await createArticle(ALICE, {
+        title: uuidSlugB,
+        body: 'Article with UUID-shaped slug B',
+      })
+      expect(b.slug).toBe(uuidSlugB)
+      const deleteCommentId = randomUUID()
+      await dbCreate('comments', {
+        id: deleteCommentId,
+        resourceType: 'article',
+        resourceId: uuidSlugB,
+        userId: BOB,
+        body: 'Legacy comment keyed by UUID-shaped slug to delete',
+      })
+      expect(await deleteArticle(uuidSlugB, ALICE)).toEqual({ status: 'ok', article: true })
+      expect(await findById('comments', deleteCommentId)).toBeNull()
+
+      await deleteArticle('human-slug-after-uuid-rename', ALICE)
+    } finally {
+      await pool.query('DROP TABLE IF EXISTS "comments"')
+    }
+  })
+
+  it('propagates ROLLBACK TO SAVEPOINT failures instead of suppressing them as optional absence (M8)', async () => {
+    const rowId = randomUUID()
+    let storedRow: Record<string, unknown> | null = {
+      id: rowId,
+      slug: 'savepoint-fail-post',
+      title: 'Savepoint Fail Post',
+      description: '',
+      body: 'Body',
+      tagList: '[]',
+      authorId: ALICE,
+      status: 'published',
+      publishedAt: new Date().toISOString(),
+      metadata: null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+
+    const mockTx: DatabaseTransaction = {
+      async query(sql: string) {
+        if (sql.startsWith('ROLLBACK TO SAVEPOINT ')) {
+          throw new Error('savepoint rollback failed on broken connection')
+        }
+        return { rows: [], rowCount: 0 }
+      },
+      async commit() {},
+      async rollback() {},
+      release() {},
+    }
+
+    const mockPool: DatabasePool = {
+      query: async () => ({ rows: [], rowCount: 0 }),
+      connect: async () => ({ query: async () => ({ rows: [], rowCount: 0 }), release: () => {} }),
+      transaction: async () => mockTx,
+      end: async () => {},
+    }
+
+    const mockStore: DataStore = {
+      async findById<T>(table: string, id: string | number): Promise<T | null> {
+        return table === 'articles' && storedRow && storedRow.id === id ? (storedRow as T) : null
+      },
+      async findOne<T>(
+        table: string,
+        where: Array<{ field: string; operator: string; value?: unknown }>,
+      ): Promise<T | null> {
+        const slugFilter = where.find((w) => w.field === 'slug')
+        if (table === 'articles' && storedRow && slugFilter?.value === storedRow.slug) {
+          return storedRow as T
+        }
+        return null
+      },
+      async findMany<T>(table: string): Promise<T[]> {
+        if (table === 'comments') throw new Error('relation "comments" does not exist')
+        return []
+      },
+      async count(): Promise<number> {
+        return 0
+      },
+      async create<T>(): Promise<{ data: T | null; affected: number }> {
+        return { data: null, affected: 1 }
+      },
+      async updateById<T>(table: string, id: string | number, data: Record<string, unknown>) {
+        if (table === 'articles' && storedRow && storedRow.id === id) {
+          storedRow = { ...storedRow, ...data }
+          return { data: storedRow as T, affected: 1 }
+        }
+        return { data: null, affected: 0 }
+      },
+      async updateMany(table: string) {
+        if (table === 'comments') throw new Error('relation "comments" does not exist')
+        return { data: null, affected: 0 }
+      },
+      async deleteById() {
+        return { data: null, affected: 1 }
+      },
+      async deleteMany(table: string) {
+        if (table === 'comments') throw new Error('relation "comments" does not exist')
+        return { data: null, affected: 0 }
+      },
+    }
+
+    try {
+      setPool(mockPool)
+      setStore(mockStore)
+
+      await expect(
+        updateArticle('savepoint-fail-post', ALICE, {
+          title: 'Should Not Commit After Broken Savepoint',
+          preserveSlug: false,
+        }),
+      ).rejects.toThrow(/savepoint rollback failed/i)
+      expect(storedRow?.slug).toBe('savepoint-fail-post')
+    } finally {
+      setPool(pool)
+      setStore(createStore(pool))
+    }
   })
 })

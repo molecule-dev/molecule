@@ -41,11 +41,21 @@ import { setProvider } from ${JSON.stringify(core)}
 import { test as base, expect } from ${JSON.stringify(fixtures)}
 
 const record = (event) => appendFileSync(process.env.EVENT_LOG, JSON.stringify(event) + '\\n')
-const page = Object.assign(new EventEmitter(), { evaluate: async () => undefined, close: async () => {} })
+const page = Object.assign(new EventEmitter(), {
+  evaluate: async () => undefined,
+  video: () => null,
+  close: async () => {},
+})
 const browser = {
   _connection: {},
   async close() {},
-  async newContext() { return { newPage: async () => page, close: async () => {} } },
+  async newContext() {
+    return Object.assign(new EventEmitter(), {
+      newPage: async () => page,
+      pages: () => [page],
+      close: async () => {},
+    })
+  },
 }
 if (process.env.MOL_E2E_PROVIDER === 'preview') {
   setProvider({ name: 'preview', async connect() { record({ kind: 'preview' }); return page } })
@@ -54,7 +64,21 @@ const test = base.extend({
   playwright: [async ({ playwright }, use, { workerIndex }) => {
     for (const name of ['chromium', 'firefox', 'webkit']) {
       for (const kind of ['launch', 'connect']) {
-        playwright[name][kind] = async () => { record({ kind, name, workerIndex }); return browser }
+        playwright[name][kind] = async () => {
+          record({ kind, name, workerIndex })
+          if (kind === 'launch' && process.env.SIMULATE_MISSING_LIBS === '1') {
+            throw new Error([
+              'browserType.launch: Target page, context or browser has been closed',
+              '╔══════════════════════════════════════════════════════════╗',
+              '║ Host system is missing dependencies to run browsers.     ║',
+              '║ Missing libraries:                                       ║',
+              '║     libnspr4.so                                          ║',
+              '║     libnss3.so                                           ║',
+              '╚══════════════════════════════════════════════════════════╝',
+            ].join('\\n'))
+          }
+          return browser
+        }
       }
     }
     await use(playwright)
@@ -78,7 +102,7 @@ interface Event {
 }
 
 interface RunOptions {
-  use?: Partial<PlaywrightWorkerOptions>
+  use?: Partial<PlaywrightWorkerOptions> & { video?: unknown }
   env?: NodeJS.ProcessEnv
   workers?: number
   retries?: number
@@ -89,6 +113,12 @@ interface RunOptions {
   readOnlyCache?: 'complete' | 'incomplete'
   /** Pre-populate a writable cache with playwright-core browsers.json and completion markers. */
   preInstalledCache?: boolean
+  /** Include ffmpeg in browsers.json: missing, stale marker without binary, or complete with binary. */
+  ffmpegCache?: 'missing' | 'stale' | 'present'
+  /** Provide a project-local playwright-core runtime whose launch succeeds (to test preflight fast path). */
+  preflightReadyBrowser?: boolean
+  /** Provide a project-local playwright-core runtime whose launch reports missing Linux shared libraries. */
+  preflightMissingLibs?: boolean
   /** Call the bond directly with arguments outside the fixture's browser selection. */
   installArgs?: string[]
 }
@@ -106,6 +136,9 @@ function run(
     cliInProject = false,
     readOnlyCache,
     preInstalledCache = false,
+    ffmpegCache,
+    preflightReadyBrowser = false,
+    preflightMissingLibs = false,
     installArgs,
   }: RunOptions = {},
 ) {
@@ -124,20 +157,51 @@ function run(
   mkdirSync(invocation, { recursive: true })
   mkdirSync(dir, { recursive: true })
   mkdirSync(playable, { recursive: true })
-  if (env?.PLAYWRIGHT_BROWSERS_PATH === '0' || preInstalledCache) {
+  if (
+    env?.PLAYWRIGHT_BROWSERS_PATH === '0' ||
+    preInstalledCache ||
+    preflightReadyBrowser ||
+    preflightMissingLibs
+  ) {
     mkdirSync(localCore, { recursive: true })
     writeFileSync(join(localPlaywright, 'package.json'), '{}')
-    writeFileSync(join(localCore, 'package.json'), '{}')
-    if (preInstalledCache) {
+    writeFileSync(
+      join(localCore, 'package.json'),
+      preflightMissingLibs || preflightReadyBrowser
+        ? JSON.stringify({ main: './index.cjs' })
+        : '{}',
+    )
+    if (preflightMissingLibs) {
       writeFileSync(
-        join(localCore, 'browsers.json'),
-        JSON.stringify({
-          browsers: [
-            { name: 'chromium', revision: '1248' },
-            { name: 'chromium-headless-shell', revision: '1248' },
-          ],
-        }),
+        join(localCore, 'index.cjs'),
+        `const err = () => new Error([
+          'browserType.launch: Target page, context or browser has been closed',
+          '╔══════════════════════════════════════════════════════════╗',
+          '║ Host system is missing dependencies to run browsers.     ║',
+          '║ Missing libraries:                                       ║',
+          '║     libnspr4.so                                          ║',
+          '║     libnss3.so                                           ║',
+          '╚══════════════════════════════════════════════════════════╝',
+        ].join('\\n'));
+        const b = { executablePath: () => '/cache/headless_shell', async launch() { throw err(); } };
+        module.exports = { chromium: b, firefox: b, webkit: b };`,
       )
+    } else if (preflightReadyBrowser) {
+      writeFileSync(
+        join(localCore, 'index.cjs'),
+        `const b = { executablePath: () => process.execPath, async launch() { return { async close() {} }; } };
+        module.exports = { chromium: b, firefox: b, webkit: b };`,
+      )
+    }
+    if (preInstalledCache || ffmpegCache) {
+      const browsers: Array<{ name: string; revision: string; installByDefault?: boolean }> = [
+        { name: 'chromium', revision: '1248' },
+        { name: 'chromium-headless-shell', revision: '1248' },
+      ]
+      if (ffmpegCache) {
+        browsers.push({ name: 'ffmpeg', revision: '1013', installByDefault: true })
+      }
+      writeFileSync(join(localCore, 'browsers.json'), JSON.stringify({ browsers }))
     }
   }
   writeFileSync(
@@ -149,7 +213,7 @@ function run(
   )
   writeFileSync(
     join(playable, 'cli.cjs'),
-    `const { appendFileSync } = require('node:fs')
+    `const { appendFileSync, chmodSync, existsSync, mkdirSync, writeFileSync } = require('node:fs')
     const { join } = require('node:path')
     const args = process.argv.slice(2)
     const dryRun = args.includes('--dry-run')
@@ -188,6 +252,17 @@ function run(
       return
     }
     console.log('Recording download progress')
+    if (args.includes('ffmpeg') && process.env.FAIL_INSTALL !== '1' && process.env.PLAYWRIGHT_BROWSERS_PATH) {
+      const ffmpegDir = join(process.env.PLAYWRIGHT_BROWSERS_PATH, 'ffmpeg-1013')
+      const marker = join(ffmpegDir, 'INSTALLATION_COMPLETE')
+      if (!existsSync(marker) || args.includes('--force')) {
+        mkdirSync(ffmpegDir, { recursive: true })
+        writeFileSync(marker, '')
+        const bin = process.platform === 'darwin' ? 'ffmpeg-mac' : process.platform === 'win32' ? 'ffmpeg-win64.exe' : 'ffmpeg-linux'
+        writeFileSync(join(ffmpegDir, bin), '#!/bin/sh\\n')
+        if (process.platform !== 'win32') chmodSync(join(ffmpegDir, bin), 0o755)
+      }
+    }
     setTimeout(() => {
       if (process.env.FAIL_INSTALL !== '1') return
       console.error('Error: CDN unavailable\\n    at mockDownload (cli.cjs:1:1)')
@@ -208,6 +283,21 @@ function run(
     const siblingChromium = join(cache, 'chromium-1248')
     mkdirSync(siblingChromium, { recursive: true })
     writeFileSync(join(siblingChromium, 'chrome'), 'sentinel')
+  }
+  if (ffmpegCache === 'present' || ffmpegCache === 'stale') {
+    const ffmpegLoc = join(cache, 'ffmpeg-1013')
+    mkdirSync(ffmpegLoc, { recursive: true })
+    writeFileSync(join(ffmpegLoc, 'INSTALLATION_COMPLETE'), '')
+    if (ffmpegCache === 'present') {
+      const ffmpegBin =
+        process.platform === 'darwin'
+          ? 'ffmpeg-mac'
+          : process.platform === 'win32'
+            ? 'ffmpeg-win64.exe'
+            : 'ffmpeg-linux'
+      writeFileSync(join(ffmpegLoc, ffmpegBin), '#!/bin/sh\n')
+      if (process.platform !== 'win32') chmodSync(join(ffmpegLoc, ffmpegBin), 0o755)
+    }
   }
   if (readOnlyCache) {
     mkdirSync(location, { recursive: true })
@@ -557,4 +647,130 @@ it('still runs playwright install when --force is passed on a pre-installed writ
   expect(status, output).toBe(0)
   expect(events.map(({ kind }) => kind)).toEqual(['install'])
   expect(events[0]?.args).toEqual(['install', '--force', ...SHELL])
+})
+
+it('reports a structured actionable diagnostic when Linux shared libraries are missing before any test runs', () => {
+  const { status, events, output } = run([PAGE], {
+    preInstalledCache: true,
+    env: { SIMULATE_MISSING_LIBS: '1' },
+  })
+  expect(status, output).toBe(1)
+  expect(events.map(({ kind }) => kind)).toEqual(['launch'])
+  expect(output).toContain('MOL_E2E_BROWSER_SETUP_FAILED')
+  expect(output).toContain('libnspr4.so')
+  expect(output).toContain('libnss3.so')
+  expect(output).toContain('npx playwright install-deps chromium')
+})
+
+it('fails fast during browserReady preflight on missing Linux shared libraries before spawning playwright install', () => {
+  const { status, events, output } = run([PAGE], {
+    preflightMissingLibs: true,
+  })
+  expect(status, output).toBe(1)
+  expect(events).toEqual([])
+  expect(output).toContain('MOL_E2E_BROWSER_SETUP_FAILED')
+  expect(output).toContain('libnspr4.so')
+  expect(output).toContain('libnss3.so')
+  expect(output).toContain('npx playwright install-deps chromium')
+})
+
+it('installs ffmpeg on a browser-only cache when video recording is enabled and skips it when video is off', () => {
+  // Browser-only cache without ffmpeg: video 'off' uses the fast path without requiring ffmpeg.
+  const videoOff = run([PAGE], {
+    preInstalledCache: true,
+    ffmpegCache: 'missing',
+    use: { video: 'off' },
+  })
+  expect(videoOff.status, videoOff.output).toBe(0)
+  expect(videoOff.events.map(({ kind }) => kind)).toEqual(['launch', 'page'])
+
+  // Browser-only cache without ffmpeg: video 'on' must NOT skip installation and includes ffmpeg.
+  const videoOn = run([PAGE], {
+    preInstalledCache: true,
+    ffmpegCache: 'missing',
+    use: { video: 'on' },
+  })
+  expect(videoOn.status, videoOn.output).toBe(0)
+  expect(videoOn.events.map(({ kind }) => kind)).toEqual(['install', 'launch', 'page'])
+  expect(videoOn.events[0]?.args).toEqual(['install', ...SHELL, 'ffmpeg'])
+
+  // Cache holding both browser and ffmpeg: video 'retain-on-failure' stays on the fast path.
+  const videoPresent = run([PAGE], {
+    preInstalledCache: true,
+    ffmpegCache: 'present',
+    use: { video: 'retain-on-failure' },
+  })
+  expect(videoPresent.status, videoPresent.output).toBe(0)
+  expect(videoPresent.events.map(({ kind }) => kind)).toEqual(['launch', 'page'])
+})
+
+it('does not skip ffmpeg install during browserReady preflight when video recording is enabled and ffmpeg is missing', () => {
+  // Preflight browser succeeds, video is off -> skips install cleanly.
+  const off = run([PAGE], {
+    preflightReadyBrowser: true,
+    ffmpegCache: 'missing',
+    use: { video: 'off' },
+  })
+  expect(off.status, off.output).toBe(0)
+  expect(off.events.map(({ kind }) => kind)).toEqual(['launch', 'page'])
+
+  // Preflight browser succeeds, video is on and ffmpeg is missing -> installs ffmpeg!
+  const on = run([PAGE], {
+    preflightReadyBrowser: true,
+    ffmpegCache: 'missing',
+    use: { video: { mode: 'on' } },
+  })
+  expect(on.status, on.output).toBe(0)
+  expect(on.events.map(({ kind }) => kind)).toEqual(['install', 'launch', 'page'])
+  expect(on.events[0]?.args).toEqual(['install', 'ffmpeg'])
+
+  // Stale INSTALLATION_COMPLETE marker without ffmpeg executable must NOT skip install!
+  const stale = run([PAGE], {
+    preflightReadyBrowser: true,
+    ffmpegCache: 'stale',
+    use: { video: 'on' },
+  })
+  expect(stale.status, stale.output).toBe(0)
+  expect(stale.events.map(({ kind }) => kind)).toEqual(['install', 'launch', 'page'])
+  expect(stale.events[0]?.args).toEqual(['install', '--force', 'ffmpeg'])
+})
+
+it('respects file-level test.use({ video }) overrides over project video configuration', () => {
+  // Project video is 'off', spec overrides with test.use({ video: 'on' }) -> must install ffmpeg.
+  const fileEnablesVideo = run([`test.use({ video: 'on' })\n${PAGE}`], {
+    preInstalledCache: true,
+    ffmpegCache: 'missing',
+    use: { video: 'off' },
+  })
+  expect(fileEnablesVideo.status, fileEnablesVideo.output).toBe(0)
+  expect(fileEnablesVideo.events.map(({ kind }) => kind)).toEqual(['install', 'launch', 'page'])
+  expect(fileEnablesVideo.events[0]?.args).toEqual(['install', ...SHELL, 'ffmpeg'])
+
+  // Project video is 'on', spec overrides with test.use({ video: 'off' }) -> must NOT force ffmpeg.
+  const fileDisablesVideo = run([`test.use({ video: 'off' })\n${PAGE}`], {
+    preInstalledCache: true,
+    ffmpegCache: 'missing',
+    use: { video: 'on' },
+  })
+  expect(fileDisablesVideo.status, fileDisablesVideo.output).toBe(0)
+  expect(fileDisablesVideo.events.map(({ kind }) => kind)).toEqual(['launch', 'page'])
+})
+
+it('clears a stale ffmpeg INSTALLATION_COMPLETE marker before combined browser+ffmpeg install', () => {
+  // Both browser AND ffmpeg binary are missing, while a stale ffmpeg INSTALLATION_COMPLETE marker exists.
+  const combined = run([PAGE], {
+    preInstalledCache: false,
+    ffmpegCache: 'stale',
+    use: { video: 'on' },
+  })
+  expect(combined.status, combined.output).toBe(0)
+  expect(combined.events.map(({ kind }) => kind)).toEqual(['install', 'launch', 'page'])
+  expect(combined.events[0]?.args).toEqual(['install', ...SHELL, 'ffmpeg'])
+  const expectedFfmpegBin =
+    process.platform === 'darwin'
+      ? 'ffmpeg-mac'
+      : process.platform === 'win32'
+        ? 'ffmpeg-win64.exe'
+        : 'ffmpeg-linux'
+  expect(existsSync(join(combined.cache, 'ffmpeg-1013', expectedFfmpegBin))).toBe(true)
 })

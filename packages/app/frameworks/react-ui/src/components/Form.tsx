@@ -7,7 +7,13 @@
 import React, { forwardRef, useEffect, useId, useRef, useState } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
-import type { AriaBoolean, ElementRole, FormEntries, KitEvent } from '@molecule/app-ui'
+import type {
+  AriaBoolean,
+  ElementRole,
+  FormEntries,
+  FormSubmitMeta,
+  KitEvent,
+} from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { Box, Fieldset, FormArea, Text } from '@molecule/app-ui-react/elements'
 
@@ -55,7 +61,11 @@ export const Form = forwardRef<HTMLFormElement, ReactFormProps>((props, ref) => 
     },
     [],
   )
-  const handleSubmit = async (e: KitEvent, entries: FormEntries): Promise<void> => {
+  const handleSubmit = async (
+    e: KitEvent,
+    entries: FormEntries,
+    meta?: FormSubmitMeta,
+  ): Promise<void> => {
     if (!onFormSubmit && !onSubmit) return
     const current = ++attempt.current
     setFailure(null)
@@ -77,7 +87,7 @@ export const Form = forwardRef<HTMLFormElement, ReactFormProps>((props, ref) => 
             'Form.onFormSubmit received repeated field names and keeps only their last values. Use FormArea.onSubmit for repeated entries.',
           )
         }
-        call(() => onFormSubmit(data))
+        call(() => (meta ? onFormSubmit(data, meta) : onFormSubmit(data)))
       }
       // Call both handlers before yielding: the native event's currentTarget is still valid.
       call(() => onSubmit?.(e))

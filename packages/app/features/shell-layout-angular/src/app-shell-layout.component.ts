@@ -25,14 +25,16 @@ import { Container } from '@molecule/app-ui-angular'
   selector: 'div[mol-shell-layout]',
   standalone: true,
   imports: [Container],
-  inputs: ['maxWidth', 'className', 'mainClassName', 'dataMolId'],
+  inputs: ['maxWidth', 'className', 'mainClassName', 'containerClassName', 'dataMolId'],
   host: {
     '[class]': 'classes()',
     '[attr.data-mol-id]': 'dataMolId ?? null',
   },
   template: `<ng-content select="[slot=header]"></ng-content>
     <main [class]="mainClassName">
-      <div mol-container [maxWidth]="containerWidth()"><ng-content></ng-content></div>
+      <div mol-container [maxWidth]="containerWidth()" [className]="containerClassName">
+        <ng-content></ng-content>
+      </div>
     </main>
     <ng-content select="[slot=footer]"></ng-content>`,
 })
@@ -43,6 +45,8 @@ export class AppShellLayout {
   className?: string
   /** Extra classes on the inner `<main>` element (no padding by default). */
   mainClassName?: string
+  /** Extra classes forwarded to the inner `<Container>` element. */
+  containerClassName?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
 

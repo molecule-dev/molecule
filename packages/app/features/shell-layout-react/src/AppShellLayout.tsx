@@ -23,17 +23,19 @@ export interface AppShellLayoutProps {
    * the `<main>` carries no padding.
    */
   mainClassName?: string
+  /** Extra classes forwarded to the inner `<Container>` element. */
+  containerClassName?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
 }
 
 /**
- * Top-level page scaffold: header → main (constrained by Container) → footer.
+ * Top-level page scaffold: header, main (constrained by Container), and footer.
  *
- * The page frame uses ClassMap tokens (`cm.page`, `cm.appLayout`) so the
- * styling library can be swapped without touching consumers. The header and
- * footer are slot props so consumers retain full control over branding,
- * navigation, and footer copy.
+ * Renders `<Box as="div" className={cm.cn(cm.page, cm.appLayout, className)} data-mol-id={dataMolId}>`
+ * containing `{header}`, `<main className={mainClassName}><Container maxWidth={maxWidth} className={containerClassName}>{children}</Container></main>`,
+ * and `{footer}`. `maxWidth` defaults to `'xl'`, and `<main>` has no padding by default unless
+ * `mainClassName` is passed.
  *
  * @param props - Component props (see {@link AppShellLayoutProps}).
  */
@@ -44,6 +46,7 @@ export function AppShellLayout({
   maxWidth = 'xl',
   className,
   mainClassName,
+  containerClassName,
   dataMolId,
 }: AppShellLayoutProps): JSX.Element {
   const cm = getClassMap()
@@ -51,7 +54,9 @@ export function AppShellLayout({
     <Box as="div" className={cm.cn(cm.page, cm.appLayout, className)} data-mol-id={dataMolId}>
       {header}
       <Box as="main" className={mainClassName}>
-        <Container maxWidth={maxWidth}>{children}</Container>
+        <Container maxWidth={maxWidth} className={containerClassName}>
+          {children}
+        </Container>
       </Box>
       {footer}
     </Box>

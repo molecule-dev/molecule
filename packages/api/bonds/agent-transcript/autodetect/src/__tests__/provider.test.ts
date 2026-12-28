@@ -1,11 +1,19 @@
-import { readFileSync } from 'node:fs'
-import { readdirSync } from 'node:fs'
+import * as nodeFs from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import * as nodePath from 'node:path'
 import { join } from 'node:path'
+import { runInNewContext } from 'node:vm'
 
+import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
 import type { AgentTranscriptReader } from '@molecule/api-agent-transcript'
+import * as agentTranscript from '@molecule/api-agent-transcript'
+import * as textProvenance from '@molecule/api-text-provenance'
+import * as textProvenanceOverlap from '@molecule/api-text-provenance-overlap'
 
+import * as autodetectModule from '../index.js'
 import { createReader, harnessReaders, provider } from '../provider.js'
 
 // The real fixtures each reader is tested against.
@@ -102,5 +110,163 @@ describe('createReader', () => {
     expect(r.read({ text: 'x' }).format).toBe('a')
     expect(r.read({ text: 'y' }).format).toBe('c')
     expect(r.detect({ text: 'z' })).toBe(false)
+  })
+})
+
+describe('documented JSDoc examples', () => {
+  it('compiles and executes every @example block in src/index.ts with real declarations', () => {
+    const indexPath = join(__dirname, '..', 'index.ts')
+    const src = readFileSync(indexPath, 'utf8')
+    const examples: string[] = []
+    const re = /@example\s*\n\s*\*\s*```(?:typescript|ts)\n([\s\S]*?)```/g
+    let match: RegExpExecArray | null
+    while ((match = re.exec(src)) !== null) {
+      examples.push(
+        match[1]
+          .split('\n')
+          .map((line) => line.replace(/^\s*\*\s?/, ''))
+          .join('\n')
+          .trim(),
+      )
+    }
+    expect(examples).toHaveLength(2)
+
+    const options: ts.CompilerOptions = {
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.NodeNext,
+      moduleResolution: ts.ModuleResolutionKind.NodeNext,
+      types: ['node'],
+      strict: true,
+      noEmit: true,
+      skipLibCheck: true,
+    }
+    const baseHost = ts.createCompilerHost(options)
+    for (let i = 0; i < examples.length; i++) {
+      const virtualPath = join(__dirname, '..', `__doc_example_${i}.ts`)
+      const rewritten = examples[i]!.replaceAll(
+        "'@molecule/api-agent-transcript-autodetect'",
+        "'./index.js'",
+      )
+      const host: ts.CompilerHost = {
+        ...baseHost,
+        fileExists: (f) => f === virtualPath || baseHost.fileExists(f),
+        readFile: (f) => (f === virtualPath ? rewritten : baseHost.readFile(f)),
+        getSourceFile: (f, lang) =>
+          f === virtualPath
+            ? ts.createSourceFile(f, rewritten, lang, true)
+            : baseHost.getSourceFile(f, lang),
+      }
+      const program = ts.createProgram([virtualPath], options, host)
+      const diags = ts
+        .getPreEmitDiagnostics(program, program.getSourceFile(virtualPath))
+        .map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'))
+      expect(diags, `example ${i} diagnostics`).toEqual([])
+    }
+
+    // Execute Example 0: multi-harness autodetect + createReader(harnessReaders).
+    const logs: unknown[][] = []
+    const { outputText: out0 } = ts.transpileModule(
+      `${examples[0]!}\nmodule.exports = { claude, codex, ide, harnessOnly }\n`,
+      { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
+    )
+    const mod0: {
+      exports: {
+        claude?: agentTranscript.AgentSession
+        codex?: agentTranscript.AgentSession
+        ide?: agentTranscript.AgentSession
+        harnessOnly?: AgentTranscriptReader
+      }
+    } = { exports: {} }
+    const req = (spec: string): unknown => {
+      if (spec === 'node:fs') return nodeFs
+      if (spec === 'node:path') return nodePath
+      if (spec === '@molecule/api-agent-transcript') return agentTranscript
+      if (spec === '@molecule/api-agent-transcript-autodetect') return autodetectModule
+      if (spec === '@molecule/api-text-provenance') return textProvenance
+      if (spec === '@molecule/api-text-provenance-overlap') return textProvenanceOverlap
+      throw new Error(`Unexpected import: ${spec}`)
+    }
+    runInNewContext(out0, {
+      require: req,
+      module: mod0,
+      exports: mod0.exports,
+      console: { log: (...args: unknown[]) => logs.push(args) },
+    })
+    expect(mod0.exports.claude?.format).toBe('claude-code')
+    expect(mod0.exports.claude?.model).toBe('claude-haiku-4-5')
+    expect(mod0.exports.codex?.format).toBe('codex')
+    expect(mod0.exports.ide?.format).toBe('molecule-ide')
+    expect(mod0.exports.harnessOnly?.format).toBe('autodetect')
+    expect(mod0.exports.harnessOnly?.label).toContain('Claude Code')
+    expect(logs[0]).toEqual([
+      'claude-code',
+      'codex',
+      'molecule-ide',
+      'autodetect',
+      mod0.exports.harnessOnly?.label,
+    ])
+
+    // Execute Example 1: build-time provenance pipeline (`postProvenance` + `writeProvenance`).
+    const { outputText: out1 } = ts.transpileModule(examples[1]!, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    })
+    const mod1: {
+      exports: {
+        postProvenance?: (
+          blocks: string[],
+          transcriptDir: string,
+          declaredFiles: readonly string[],
+        ) => {
+          aiShare: number
+          words: number
+          aiWords: number
+          prompts: string[]
+          spans: Array<
+            | { text: string; origin: 'human' }
+            | { text: string; origin: 'ai'; prompt: string; model: string }
+          >
+        }
+        writeProvenance?: (outFile: string, provenance: unknown) => void
+      }
+    } = { exports: {} }
+    runInNewContext(out1, { require: req, module: mod1, exports: mod1.exports })
+    expect(typeof mod1.exports.postProvenance).toBe('function')
+    expect(typeof mod1.exports.writeProvenance).toBe('function')
+
+    const dir = mkdtempSync(join(tmpdir(), 'mol-autodetect-doc-'))
+    try {
+      const aiParagraph =
+        'Reading logs before source code reveals the exact execution path and state transitions leading up to a failure.'
+      const humanParagraph = 'I kept a short notebook beside my keyboard while investigating.'
+      writeFileSync(
+        join(dir, 'claude.txt'),
+        [
+          'Claude Code v2.1.281',
+          'Model: claude-haiku-4-5',
+          '',
+          '❯ Explain why engineers should read logs before source code.',
+          '',
+          `● ${aiParagraph}`,
+        ].join('\n'),
+      )
+      const provenance = mod1.exports.postProvenance!([humanParagraph, aiParagraph], dir, [
+        'claude.txt',
+      ])
+      expect(provenance.spans[0]).toEqual({ text: humanParagraph, origin: 'human' })
+      expect(provenance.spans[1]).toEqual({
+        text: aiParagraph,
+        origin: 'ai',
+        prompt: 'Explain why engineers should read logs before source code.',
+        model: 'claude-haiku-4-5',
+      })
+      expect(provenance.aiShare).toBeGreaterThan(0)
+
+      const outFile = join(dir, 'out', 'provenance.json')
+      mod1.exports.writeProvenance!(outFile, provenance)
+      const written = JSON.parse(readFileSync(outFile, 'utf8')) as typeof provenance
+      expect(written.spans).toEqual(provenance.spans)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

@@ -34,6 +34,8 @@ export interface AppShellLayoutProps {
    * the `<main>` carries no padding.
    */
   mainClassName?: string
+  /** Extra classes forwarded to the inner `<Container>` element. */
+  containerClassName?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
 }

@@ -26,6 +26,7 @@
     markLabel,
     measure = '38rem',
     gutterWidth = '18rem',
+    align = 'row',
     shownKinds,
     onShownKindsChange,
     className,
@@ -87,11 +88,34 @@
   // svelte-ignore state_referenced_locally
   let readingRow = $state<string | null>(firstWithNotes)
   let pinnedBlock = $state<string | null>(null)
-  const rowRefs: Record<string, HTMLElement> = {}
+  /**
+   * Creates a null-prototype dictionary immune to Object.prototype key collisions
+   * (such as block or note ids named `'constructor'` or `'toString'`).
+   *
+   * @returns A null-prototype record.
+   */
+  function nullRecord<T>(): Record<string, T> {
+    return Object.create(null) as Record<string, T>
+  }
+
+  /**
+   * Safely reads an own key from a record without consulting Object.prototype.
+   *
+   * @param record - The lookup record.
+   * @param key - The key to read.
+   * @returns The own value, or undefined.
+   */
+  function ownGet<T>(record: Record<string, T>, key: string): T | undefined {
+    return Object.hasOwn(record, key) ? record[key] : undefined
+  }
+
+  const rowRefs: Record<string, HTMLElement> = nullRecord()
   // Each block registers the element this component rendered for it: two
   // documents on a page can repeat block ids, and a lookup by id in the whole
   // document answers with the first one's.
-  const blockRefs: Record<string, HTMLElement> = {}
+  const blockRefs: Record<string, HTMLElement> = nullRecord()
+  const gutterRefs: Record<string, HTMLElement> = nullRecord()
+  const noteRefs: Record<string, HTMLElement> = nullRecord()
 
   /**
    * Tracks a row element for measurement, and drops it when the row goes.
@@ -118,6 +142,34 @@
   }
 
   /**
+   * Tracks a gutter element for gap measurement, and drops it when the row goes.
+   *
+   * @param node - The gutter element.
+   * @param id - The row's id.
+   * @returns The action's lifecycle hooks.
+   */
+  function trackGutter(node: HTMLElement, id: string): { destroy: () => void } {
+    gutterRefs[id] = node
+    return { destroy: () => delete gutterRefs[id] }
+  }
+
+  /**
+   * Tracks a gutter note element for height measurement, and drops it when the note goes.
+   *
+   * @param node - The note element.
+   * @param id - The note's id (only set for gutter notes).
+   * @returns The action's lifecycle hooks.
+   */
+  function trackNote(node: HTMLElement, id: string | undefined): { destroy: () => void } {
+    if (id) noteRefs[id] = node
+    return {
+      destroy: () => {
+        if (id) delete noteRefs[id]
+      },
+    }
+  }
+
+  /**
    * Reads the section being read: the last row whose top is at or above the
    * reading line (tracking unnoted rows when real layout exists so scrolling
    * into an unnoted section clears the phone panel).
@@ -126,9 +178,9 @@
     if (!hasNotes) return
     const line = window.innerHeight * READING_LINE
     let hasRealLayout = false
-    const rects: Record<string, DOMRect> = {}
+    const rects: Record<string, DOMRect> = nullRecord()
     for (const row of rows) {
-      const el = rowRefs[row.id]
+      const el = ownGet(rowRefs, row.id)
       if (!el) continue
       const r = el.getBoundingClientRect()
       rects[row.id] = r
@@ -136,7 +188,7 @@
     }
     let current: string | null = null
     for (const row of rows) {
-      const r = rects[row.id]
+      const r = ownGet(rects, row.id)
       if (!r) continue
       if (r.top > line) break
       if (hasRealLayout || row.noteIds.length > 0) current = row.id
@@ -165,33 +217,128 @@
   // A row that opens on a heading (or any block with a top margin) starts its
   // text below the row's top; push the notes down by the same distance so a
   // note lines up with the first line it covers, not the margin above it.
-  let noteOffsets = $state<Record<string, number>>({})
+  let noteOffsets = $state<Record<string, number>>(nullRecord())
+  let perNoteOffsets = $state<Record<string, number>>(nullRecord())
+  let noteOrders = $state<Record<string, string[]>>(nullRecord())
+
+  /**
+   * Parses a non-negative CSS pixel or rem length token into pixels.
+   *
+   * @param raw - Computed CSS gap value.
+   * @param rootFontSize - Root document font size in pixels.
+   * @returns Parsed pixel length, or null when unset.
+   */
+  function parseCssPx(raw: string | undefined, rootFontSize: number): number | null {
+    const token = (raw ?? '').trim().split(/\s+/)[0] ?? ''
+    if (!token || token === 'normal') return null
+    if (token === '0') return 0
+    if (token.endsWith('px')) {
+      const n = parseFloat(token)
+      return Number.isFinite(n) && n >= 0 ? n : null
+    }
+    if (token.endsWith('rem')) {
+      const n = parseFloat(token)
+      return Number.isFinite(n) && n >= 0 ? n * rootFontSize : null
+    }
+    return null
+  }
+
+  /**
+   * Whether the current browser viewport is below the desktop breakpoint (`768px`).
+   *
+   * @returns True on phone viewports.
+   */
+  function isPhoneViewport(): boolean {
+    if (typeof window === 'undefined') return false
+    if (window.innerWidth > 0 && window.innerWidth < 768) return true
+    return Boolean(window.matchMedia?.('(max-width: 767px)')?.matches)
+  }
+
+  /**
+   * Whether `node` has a direct non-whitespace text child.
+   *
+   * @param node - The element to inspect.
+   * @returns True when direct non-whitespace text is present.
+   */
+  function hasDirectText(node: Element): boolean {
+    return Array.from(node.childNodes).some(
+      (n) => n.nodeType === 3 && (n.textContent ?? '').trim().length > 0,
+    )
+  }
+
+  /**
+   * Whether `child` is a decorative marker, hidden element, or mobile pin control/wrapper.
+   *
+   * @param child - Candidate child element.
+   * @param depth - Recursion depth for nested wrappers.
+   * @returns True when the element should be skipped for content alignment.
+   */
+  function isIgnoredContentChild(child: Element, depth = 0): boolean {
+    if (child.getAttribute('aria-hidden') === 'true' || child.hasAttribute('hidden')) return true
+    const molId = child.getAttribute('data-mol-id')
+    if (molId?.startsWith('margin-notes-mark-') || molId?.startsWith('margin-notes-pin-'))
+      return true
+    if (child.hasAttribute('data-mn-mark') || child.hasAttribute('data-mn-pin')) return true
+    if ('style' in child) {
+      const style = (child as HTMLElement).style
+      if (
+        style?.position === 'absolute' ||
+        style?.display === 'none' ||
+        style?.visibility === 'hidden'
+      ) {
+        return true
+      }
+    }
+    const view = child.ownerDocument?.defaultView
+    if (view && typeof view.getComputedStyle === 'function') {
+      const computed = view.getComputedStyle(child)
+      if (computed.display === 'none' || computed.visibility === 'hidden') return true
+    }
+    if (
+      depth < 64 &&
+      !hasDirectText(child) &&
+      child.children.length > 0 &&
+      Array.from(child.children).every((grandChild) => isIgnoredContentChild(grandChild, depth + 1))
+    ) {
+      return true
+    }
+    return false
+  }
+
+  /**
+   * Walks `container.childNodes` in DOM order to find the first visible flow
+   * element, returning `null` if non-whitespace leading text appears first.
+   *
+   * @param container - The container element to scan.
+   * @returns The first visible child element, or null.
+   */
+  function firstVisibleContentChild(container: HTMLElement): HTMLElement | null {
+    for (const node of Array.from(container.childNodes)) {
+      if (node.nodeType === 3) {
+        if ((node.nodeValue ?? '').trim().length > 0) return null
+        continue
+      }
+      if (node.nodeType === 1 && node instanceof HTMLElement) {
+        if (isIgnoredContentChild(node)) continue
+        return node
+      }
+    }
+    return null
+  }
 
   /**
    * Pushes each row's notes down to the first line of the block the row opens
    * with, the block this component registered (React's `alignGutter`).
+   *
+   * @param root - The block wrapper element.
+   * @returns The element whose top represents the block's visible content start.
    */
   function firstContentOf(root: HTMLElement): HTMLElement {
     let current = root
-    for (let depth = 0; depth < 6; depth++) {
-      let next: HTMLElement | null = null
-      for (const child of Array.from(current.children)) {
-        if (!(child instanceof HTMLElement)) continue
-        if (
-          child.getAttribute('aria-hidden') === 'true' ||
-          child.getAttribute('data-mol-id')?.startsWith('margin-notes-mark-') ||
-          child.style.position === 'absolute'
-        )
-          continue
-        next = child
-        break
-      }
+    for (let depth = 0; depth < 64; depth++) {
+      const next = firstVisibleContentChild(current)
       if (!next) break
-      const hasDirectText = Array.from(next.childNodes).some(
-        (n) => n.nodeType === 3 && (n.textContent ?? '').trim().length > 0,
-      )
       current = next
-      if (hasDirectText || next.children.length === 0) break
       const tag = next.tagName.toUpperCase()
       if (tag !== 'DIV' && tag !== 'SPAN') break
     }
@@ -199,21 +346,134 @@
   }
 
   /**
-   * Aligns each row's gutter notes to the first content element of its opening block.
+   * Aligns each row's gutter notes either to the opening block (`'row'`) or
+   * individually to each visible note's first target (`'first-target'`).
    */
   function alignGutter(): void {
-    const next: Record<string, number> = {}
+    const next: Record<string, number> = nullRecord()
+    const nextPerNote: Record<string, number> = nullRecord()
+    const nextOrders: Record<string, string[]> = nullRecord()
+
+    if (align !== 'first-target') {
+      for (const row of rows) {
+        if (row.notes.length === 0) continue
+        const rowEl = ownGet(rowRefs, row.id)
+        const blockEl = ownGet(blockRefs, row.blocks[0].id)
+        if (!rowEl || !blockEl) continue
+        const first = firstContentOf(blockEl)
+        const top = first.getBoundingClientRect().top - rowEl.getBoundingClientRect().top
+        const offset = Math.max(0, Math.round(top))
+        if (offset) next[row.id] = offset
+      }
+      if (JSON.stringify(noteOffsets) !== JSON.stringify(next)) noteOffsets = next
+      if (Object.keys(perNoteOffsets).length > 0) perNoteOffsets = nextPerNote
+      if (Object.keys(noteOrders).length > 0) noteOrders = nextOrders
+      return
+    }
+
+    if (isPhoneViewport()) {
+      if (Object.keys(noteOffsets).length > 0) noteOffsets = next
+      if (Object.keys(perNoteOffsets).length > 0) perNoteOffsets = nextPerNote
+      if (Object.keys(noteOrders).length > 0) noteOrders = nextOrders
+      return
+    }
+
+    const rootFontSize =
+      typeof window !== 'undefined' &&
+      typeof document !== 'undefined' &&
+      typeof window.getComputedStyle === 'function'
+        ? parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16
+        : 16
+
     for (const row of rows) {
       if (row.notes.length === 0) continue
-      const rowEl = rowRefs[row.id]
-      const blockEl = blockRefs[row.blocks[0].id]
-      if (!rowEl || !blockEl) continue
-      const first = firstContentOf(blockEl)
-      const top = first.getBoundingClientRect().top - rowEl.getBoundingClientRect().top
-      const offset = Math.max(0, Math.round(top))
-      if (offset) next[row.id] = offset
+      const rowEl = ownGet(rowRefs, row.id)
+      if (!rowEl) continue
+
+      const visible: Array<{ note: MarginNote; homeIndex: number }> = []
+      const hidden: MarginNote[] = []
+      row.notes.forEach((note, homeIndex) => {
+        if (isShown(note)) visible.push({ note, homeIndex })
+        else hidden.push(note)
+      })
+      if (visible.length === 0) continue
+
+      const rowTop = rowEl.getBoundingClientRect().top
+      const gutterEl = ownGet(gutterRefs, row.id)
+      const gutterStyle =
+        gutterEl && typeof window.getComputedStyle === 'function'
+          ? window.getComputedStyle(gutterEl)
+          : null
+      const cssGap = gutterStyle
+        ? (parseCssPx(gutterStyle.rowGap, rootFontSize) ??
+          parseCssPx(gutterStyle.gap, rootFontSize))
+        : null
+      const flexGap = cssGap ?? 0
+      const minGap = cssGap !== null && cssGap > 0 ? cssGap : 12
+
+      const measured = visible.map(({ note, homeIndex }) => {
+        const targetBlock =
+          row.blocks.find((b) => (b.noteIds ?? []).includes(note.id)) ?? row.blocks[0]
+        const blockEl = targetBlock ? ownGet(blockRefs, targetBlock.id) : undefined
+        const targetEl = blockEl ? firstContentOf(blockEl) : undefined
+        const desired = targetEl
+          ? Math.max(0, Math.round(targetEl.getBoundingClientRect().top - rowTop))
+          : 0
+        const noteEl = ownGet(noteRefs, note.id)
+        const noteRect = noteEl?.getBoundingClientRect()
+        const noteHeight = Math.max(0, Math.round((noteRect?.height || noteEl?.offsetHeight) ?? 0))
+        return { note, homeIndex, desired, noteHeight }
+      })
+
+      measured.sort((a, b) => a.desired - b.desired || a.homeIndex - b.homeIndex)
+      if (measured.some((entry, idx) => entry.note.id !== visible[idx]!.note.id)) {
+        nextOrders[row.id] = [...measured.map((entry) => entry.note.id), ...hidden.map((n) => n.id)]
+      }
+
+      let prevBottom: number | null = null
+      for (const { note, desired, noteHeight } of measured) {
+        if (prevBottom === null) {
+          if (desired > 0) next[row.id] = desired
+          prevBottom = desired + noteHeight
+        } else {
+          const naturalTop = prevBottom + flexGap
+          const minTop = prevBottom + minGap
+          const placed = Math.max(desired, minTop)
+          const extraMargin = Math.max(0, placed - naturalTop)
+          if (extraMargin > 0) nextPerNote[note.id] = extraMargin
+          prevBottom = placed + noteHeight
+        }
+      }
     }
+
     if (JSON.stringify(noteOffsets) !== JSON.stringify(next)) noteOffsets = next
+    if (JSON.stringify(perNoteOffsets) !== JSON.stringify(nextPerNote)) perNoteOffsets = nextPerNote
+    if (JSON.stringify(noteOrders) !== JSON.stringify(nextOrders)) noteOrders = nextOrders
+  }
+
+  /**
+   * Returns a row's gutter notes ordered by measured target top in `'first-target'` mode.
+   *
+   * @param row - The layout row.
+   * @returns Ordered notes for the gutter.
+   */
+  function orderedGutterNotes(row: (typeof rows)[number]): MarginNote[] {
+    const order = ownGet(noteOrders, row.id)
+    if (!order || order.length === 0) return row.notes
+    const byId = new Map(row.notes.map((n) => [n.id, n]))
+    const ordered: MarginNote[] = []
+    const seen: Record<string, true> = nullRecord()
+    for (const id of order) {
+      const found = byId.get(id)
+      if (found && !ownGet(seen, id)) {
+        seen[id] = true
+        ordered.push(found)
+      }
+    }
+    for (const note of row.notes) {
+      if (!ownGet(seen, note.id)) ordered.push(note)
+    }
+    return ordered
   }
 
   // The section being read follows every scroll in the document, once per
@@ -222,6 +482,9 @@
   // the viewport's size is what a note was aligned to. Exactly as React's
   // `useReadingPosition` does.
   $effect(() => {
+    void align
+    void shown
+    void rows
     if (typeof window === 'undefined') return
     let frame = 0
     let resized = true
@@ -329,6 +592,7 @@
   }}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <aside
+    use:trackNote={where === 'gutter' ? note.id : undefined}
     hidden={where === 'panel' ? !inPanel(note) : !isShown(note)}
     tabindex={where === 'gutter' ? 0 : -1}
     data-note-kind={note.kind}
@@ -336,6 +600,9 @@
       ? 'true'
       : undefined}
     data-mol-id={`margin-note-${where}-${note.id}`}
+    style={where === 'gutter' && ownGet(perNoteOffsets, note.id) !== undefined
+      ? reactStyleText({ marginTop: ownGet(perNoteOffsets, note.id) }, ' ')
+      : undefined}
     use:webHover={where === 'gutter' ? { onEnter, onLeave } : undefined}
     onfocusin={where === 'gutter' ? onEnter : undefined}
     onfocusout={where === 'gutter' ? onLeave : undefined}
@@ -357,6 +624,7 @@
   style={containerStyle}
   data-mol-id="margin-notes"
   data-has-notes={hasNotes ? 'true' : 'false'}
+  data-align={align === 'first-target' ? 'first-target' : undefined}
 >
   {#if hasNotes && kinds.length > 0}
     <div class={cm.cn(cm.hiddenBelow('md'), cm.sp('mb', 6))}>{@render switches('side')}</div>
@@ -437,19 +705,23 @@
         </div>
         {#if hasNotes}
           <div
+            use:trackGutter={row.id}
             class={cm.cn(cm.hiddenBelow('md'), cm.stack(3))}
             style={reactStyleText(
               {
                 width: gutterWidth,
                 flexShrink: 0,
-                marginTop: noteOffsets[row.id],
+                marginTop: ownGet(noteOffsets, row.id),
               },
               ' ',
             )}
             aria-label={notesLabel}
             role="complementary"
           >
-            {#each row.notes as note (note.id)}{@render noteView(note, 'gutter')}{/each}
+            {#each orderedGutterNotes(row) as note (note.id)}{@render noteView(
+                note,
+                'gutter',
+              )}{/each}
           </div>
         {/if}
       </div>

@@ -10,29 +10,15 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-// A ClassMap proxy echoing each accessed member back as its token (e.g.
-// `roundedFull`), so tests can assert which cm.* class was applied without a
-// real bond — the same mock the React tests use.
-vi.mock('@molecule/app-ui', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  getClassMap: () => {
-    const handler: ProxyHandler<Record<string, unknown>> = {
-      get(_t, prop) {
-        if (prop === 'cn') {
-          return (...cls: unknown[]) =>
-            cls
-              .flat(Infinity)
-              .map((c) => (typeof c === 'function' ? c() : c))
-              .filter((c) => typeof c === 'string' && c.length > 0)
-              .join(' ')
-        }
-        const token = String(prop)
-        return (..._args: unknown[]) => token
-      },
-    }
-    return new Proxy({}, handler)
-  },
-}))
+import type * as AppUi from '@molecule/app-ui'
+
+vi.mock('@molecule/app-ui', async (importOriginal) => {
+  const actual = await importOriginal<typeof AppUi>()
+  return {
+    ...actual,
+    getClassMap: () => actual.createEchoClassMap(),
+  }
+})
 
 vi.mock('@molecule/app-angular', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -45,6 +31,7 @@ vi.mock('@molecule/app-angular', async (importOriginal) => ({
 // The compiler first: TagInput imports `@angular/common`, whose partially
 // compiled injectables need the JIT compiler at module-evaluation time.
 const { mountHost } = await import('./mount.js')
+const { FormField } = await import('@molecule/app-ui-angular')
 const { TagChip } = await import('../tag-chip.component.js')
 const { TagInput } = await import('../tag-input.component.js')
 
@@ -205,10 +192,10 @@ describe('TagInput', () => {
     expect(markup).toContain('ti-cls')
   })
 
-  it('forwards id, aria-label, and aria-labelledby onto the text input', async () => {
+  it('forwards id, aria-label, aria-labelledby, aria-describedby, and aria-invalid onto the text input', async () => {
     const markup = await render(
       input(
-        `[value]="p['value']" [onChange]="p['onChange']" [id]="p['id']" [aria-label]="p['ariaLabel']" [aria-labelledby]="p['ariaLabelledBy']"`,
+        `[value]="p['value']" [onChange]="p['onChange']" [id]="p['id']" [aria-label]="p['ariaLabel']" [aria-labelledby]="p['ariaLabelledBy']" [aria-describedby]="p['ariaDescribedBy']" [aria-invalid]="p['ariaInvalid']"`,
       ),
       [TagInput],
       {
@@ -217,11 +204,46 @@ describe('TagInput', () => {
         id: 'post-tags',
         ariaLabel: 'Post tags',
         ariaLabelledBy: 'tags-heading',
+        ariaDescribedBy: 'tags-help',
+        ariaInvalid: true,
       },
     )
     expect(markup).toMatch(/<input[^>]*id="post-tags"/)
     expect(markup).toMatch(/<input[^>]*aria-label="Post tags"/)
     expect(markup).toMatch(/<input[^>]*aria-labelledby="tags-heading"/)
+    expect(markup).toMatch(/<input[^>]*aria-describedby="tags-help"/)
+    expect(markup).toMatch(/<input[^>]*aria-invalid="true"/)
+  })
+
+  it('receives id, aria-describedby, and aria-invalid automatically from FormField', async () => {
+    const markup = await render(
+      `<div mol-form-field [label]="p['label']" [error]="p['error']"><div mol-tag-input [value]="p['value']" [onChange]="p['onChange']"></div></div>`,
+      [FormField, TagInput],
+      { label: 'Tags', error: 'Add at least one tag', value: [], onChange: () => {} },
+    )
+    const labelFor = markup.match(/<label[^>]*for="([^"]+)"/)?.[1]
+    const errorId = markup.match(/<p[^>]*id="([^"]+)"[^>]*>Add at least one tag<\/p>/)?.[1]
+    expect(labelFor).toBeTruthy()
+    expect(errorId).toBeTruthy()
+    expect(markup).toMatch(new RegExp(`<input[^>]*id="${labelFor}"`))
+    expect(markup).toMatch(new RegExp(`<input[^>]*aria-describedby="${errorId}"`))
+    expect(markup).toMatch(/<input[^>]*aria-invalid="true"/)
+
+    const hintMarkup = await render(
+      `<div mol-form-field [label]="p['label']" [hint]="p['hint']"><div mol-tag-input [value]="p['value']" [onChange]="p['onChange']" [aria-describedby]="p['ariaDescribedBy']"></div></div>`,
+      [FormField, TagInput],
+      {
+        label: 'Tags',
+        hint: 'Press Enter to add',
+        value: [],
+        onChange: () => {},
+        ariaDescribedBy: 'extra-note',
+      },
+    )
+    const hintId = hintMarkup.match(/<p[^>]*id="([^"]+)"[^>]*>Press Enter to add<\/p>/)?.[1]
+    expect(hintId).toBeTruthy()
+    expect(hintMarkup).toMatch(new RegExp(`<input[^>]*aria-describedby="extra-note ${hintId}"`))
+    expect(hintMarkup).not.toMatch(/<input[^>]*aria-invalid="true"/)
   })
 
   it('applies classNames to root, input, and chips', async () => {

@@ -26,8 +26,16 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 
 vi.mock('@molecule/app-ui-react', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  Container: ({ children, maxWidth }: { children?: ReactNode; maxWidth?: string }) =>
-    createElement('div', { 'data-container': '', 'data-max-width': maxWidth }, children),
+  Container: ({
+    children,
+    maxWidth,
+    className,
+  }: {
+    children?: ReactNode
+    maxWidth?: string
+    className?: string
+  }) =>
+    createElement('div', { 'data-container': '', 'data-max-width': maxWidth, className }, children),
 }))
 
 const { AppShellLayout } = await import('../AppShellLayout.js')
@@ -78,6 +86,17 @@ describe('AppShellLayout', () => {
       createElement(AppShellLayout, { children: 'x', mainClassName: 'main-pad-y' }),
     )
     expect(markup).toContain('<main class="main-pad-y">')
+  })
+
+  it('forwards containerClassName onto the inner Container and omits it by default', () => {
+    const withoutClass = html(createElement(AppShellLayout, { children: 'x' }))
+    expect(withoutClass).toContain('<div data-container="" data-max-width="xl">x</div>')
+    const withClass = html(
+      createElement(AppShellLayout, { children: 'x', containerClassName: 'container-pad-x' }),
+    )
+    expect(withClass).toContain(
+      '<div data-container="" data-max-width="xl" class="container-pad-x">x</div>',
+    )
   })
 
   it('sets data-mol-id and forwards className', () => {

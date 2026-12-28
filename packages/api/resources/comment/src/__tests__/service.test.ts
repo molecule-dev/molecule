@@ -32,6 +32,7 @@ vi.mock('@molecule/api-database', async (importOriginal) => ({
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { CommentParentError } from '../authorizers/index.js'
 import {
   createComment,
   deleteComment,
@@ -41,6 +42,7 @@ import {
   getReplies,
   updateComment,
 } from '../service.js'
+import { COMMENT_LIMITS } from '../validation.js'
 
 describe('@molecule/api-resource-comment service', () => {
   beforeEach(() => {
@@ -73,6 +75,7 @@ describe('@molecule/api-resource-comment service', () => {
 
     it('creates a reply with parentId, numbered like any other comment', async () => {
       const reply = { id: 'c2', body: 'Reply', parentId: 'c1' }
+      mockFindById.mockResolvedValue({ id: 'c1', resourceType: 'post', resourceId: 'p1' })
       mockCreate.mockResolvedValue({ data: reply })
 
       const result = await createComment('post', 'p1', 'user-1', {
@@ -85,6 +88,24 @@ describe('@molecule/api-resource-comment service', () => {
         expect.objectContaining({ parentId: 'c1' }),
       )
       expect(result).toEqual({ ...reply, number: 1 })
+    })
+
+    it('rejects a reply when parentId is missing or belongs to another resource (H1)', async () => {
+      mockFindById.mockResolvedValueOnce(null)
+      await expect(
+        createComment('post', 'p1', 'user-1', { body: 'Orphan', parentId: 'missing' }),
+      ).rejects.toBeInstanceOf(CommentParentError)
+
+      mockFindById.mockResolvedValueOnce({ id: 'c1', resourceType: 'post', resourceId: 'other' })
+      await expect(
+        createComment('post', 'p1', 'user-1', { body: 'Cross id', parentId: 'c1' }),
+      ).rejects.toBeInstanceOf(CommentParentError)
+
+      mockFindById.mockResolvedValueOnce({ id: 'c1', resourceType: 'article', resourceId: 'p1' })
+      await expect(
+        createComment('post', 'p1', 'user-1', { body: 'Cross type', parentId: 'c1' }),
+      ).rejects.toBeInstanceOf(CommentParentError)
+      expect(mockCreate).not.toHaveBeenCalled()
     })
 
     it('removes the comment it just wrote when numbering fails', async () => {
@@ -184,6 +205,16 @@ describe('@molecule/api-resource-comment service', () => {
       expect(await updateComment('c1', 'user-1', { body: 'Updated' })).toBeNull()
       expect(mockUpdateById).not.toHaveBeenCalled()
     })
+
+    it('rejects blank or oversized update bodies (M9)', async () => {
+      await expect(updateComment('c1', 'user-1', { body: '   ' })).rejects.toThrow(
+        /Comment body is required/,
+      )
+      await expect(
+        updateComment('c1', 'user-1', { body: 'x'.repeat(COMMENT_LIMITS.bodyMax + 1) }),
+      ).rejects.toThrow(/at most/)
+      expect(mockUpdateById).not.toHaveBeenCalled()
+    })
   })
 
   describe('deleteComment', () => {
@@ -210,8 +241,9 @@ describe('@molecule/api-resource-comment service', () => {
   })
 
   describe('getReplies', () => {
-    it('should return paginated replies', async () => {
+    it('should return paginated replies scoped to the parent resource', async () => {
       const replyComments = [{ id: 'r1' }]
+      mockFindById.mockResolvedValue({ id: 'c1', resourceType: 'post', resourceId: 'p1' })
       mockFindMany.mockResolvedValue(replyComments)
       mockCount.mockResolvedValue(1)
 
@@ -219,7 +251,11 @@ describe('@molecule/api-resource-comment service', () => {
 
       expect(result).toEqual({ data: replyComments, total: 1, limit: 5, offset: 0 })
       expect(mockFindMany).toHaveBeenCalledWith('comments', {
-        where: [{ field: 'parentId', operator: '=', value: 'c1' }],
+        where: [
+          { field: 'parentId', operator: '=', value: 'c1' },
+          { field: 'resourceType', operator: '=', value: 'post' },
+          { field: 'resourceId', operator: '=', value: 'p1' },
+        ],
         orderBy: [{ field: 'createdAt', direction: 'asc' }],
         limit: 5,
         offset: 0,
@@ -227,6 +263,7 @@ describe('@molecule/api-resource-comment service', () => {
     })
 
     it('supports explicit order direction on getCommentsByResource and getReplies', async () => {
+      mockFindById.mockResolvedValue({ id: 'c1', resourceType: 'article', resourceId: 'a1' })
       mockFindMany.mockResolvedValue([])
       mockCount.mockResolvedValue(0)
 
@@ -244,7 +281,11 @@ describe('@molecule/api-resource-comment service', () => {
 
       await getReplies('c1', { limit: 10, offset: 0, order: 'desc' })
       expect(mockFindMany).toHaveBeenLastCalledWith('comments', {
-        where: [{ field: 'parentId', operator: '=', value: 'c1' }],
+        where: [
+          { field: 'parentId', operator: '=', value: 'c1' },
+          { field: 'resourceType', operator: '=', value: 'article' },
+          { field: 'resourceId', operator: '=', value: 'a1' },
+        ],
         orderBy: [{ field: 'createdAt', direction: 'desc' }],
         limit: 10,
         offset: 0,

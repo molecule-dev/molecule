@@ -15,7 +15,9 @@
  * | `--mn-accent-1`, `--mn-accent-2`, … | blue, amber | each kind's colour, by position |
  * | `--mn-sticky-top` | `1rem` | how far below the viewport top a note sticks (your header's height) |
  * | `--mn-surface` | `Canvas` | the phone bar's background |
- * | `--mn-breakpoint` | — | fixed at 768px (media queries cannot read custom properties) |
+ * | `--mn-offset` | `0px` | runtime top offset set on `[data-mn-sticky]` by `attachMarginNotes` |
+ * | `--mn-note-offset` | `0px` | runtime per-note extra vertical offset set in `align: 'first-target'` mode |
+ * | `--mn-breakpoint` | `768px` | fixed at 768px (media queries cannot read custom properties) |
  */
 export const marginNotesCss = `
 :where(:root) {
@@ -176,6 +178,9 @@ export const marginNotesCss = `
     column-gap: var(--mn-gap);
   }
   [data-mn-gutter] { display: block; }
+  [data-mn-root][data-mn-align="first-target"] [data-mn-sticky] [data-mn-note] {
+    margin-top: var(--mn-note-offset, 0px);
+  }
   [data-mn-mark] { display: block; }
   [data-mn-target][data-mn-marked]::before {
     content: '';

@@ -8,7 +8,7 @@ import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
-import { canAccessCommentResource } from '../authorizers/index.js'
+import { authorizeCommentResource } from '../authorizers/index.js'
 import { getCommentById } from '../service.js'
 
 /**
@@ -31,10 +31,20 @@ export async function read(req: MoleculeRequest, res: MoleculeResponse): Promise
 
   try {
     const comment = await getCommentById(commentId)
-    if (
-      !comment ||
-      !(await canAccessCommentResource(comment.resourceType, comment.resourceId, 'read', viewerId))
-    ) {
+    if (!comment) {
+      res.status(404).json({
+        error: t('resource.error.notFound', undefined, { defaultValue: 'Not found.' }),
+        errorKey: 'resource.error.notFound',
+      })
+      return
+    }
+    const target = await authorizeCommentResource(
+      comment.resourceType,
+      comment.resourceId,
+      'read',
+      viewerId,
+    )
+    if (!target) {
       res.status(404).json({
         error: t('resource.error.notFound', undefined, { defaultValue: 'Not found.' }),
         errorKey: 'resource.error.notFound',

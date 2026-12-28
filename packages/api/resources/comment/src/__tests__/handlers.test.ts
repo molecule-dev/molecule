@@ -169,6 +169,11 @@ describe('@molecule/api-resource-comment handlers', () => {
         parentId: parentUuid,
         body: 'Thanks!',
       }
+      mockFindById.mockResolvedValue({
+        id: parentUuid,
+        resourceType: 'post',
+        resourceId: 'p1',
+      })
       mockCreate.mockResolvedValue({ data: reply })
 
       const req = mockReq({
@@ -184,6 +189,46 @@ describe('@molecule/api-resource-comment handlers', () => {
         'comments',
         expect.objectContaining({ parentId: parentUuid }),
       )
+    })
+
+    it('should return 400 when parentId belongs to a different resource', async () => {
+      const parentUuid = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'
+      mockFindById.mockResolvedValue({
+        id: parentUuid,
+        resourceType: 'post',
+        resourceId: 'other-post',
+      })
+      const req = mockReq({
+        params: { resourceType: 'post', resourceId: 'p1' },
+        body: { body: 'Cross reply', parentId: parentUuid },
+      })
+      const res = mockRes()
+
+      await create(req, res)
+
+      expect(res.status).toHaveBeenCalledWith(400)
+      expect(mockCreate).not.toHaveBeenCalled()
+    })
+
+    it('strips invalid authorName before validation for authenticated callers (L1)', async () => {
+      const comment = {
+        id: 'c1',
+        resourceType: 'post',
+        resourceId: 'p1',
+        userId: 'user-1',
+        parentId: null,
+        body: 'Valid comment',
+      }
+      mockCreate.mockResolvedValue({ data: comment })
+      const req = mockReq({
+        params: { resourceType: 'post', resourceId: 'p1' },
+        body: { body: 'Valid comment', authorName: '   ' },
+      })
+      const res = mockRes()
+
+      await create(req, res)
+
+      expect(res.status).toHaveBeenCalledWith(201)
     })
 
     it('should return 400 when parentId is not a UUID', async () => {
@@ -416,6 +461,7 @@ describe('@molecule/api-resource-comment handlers', () => {
 
     it('should return paginated replies', async () => {
       const replyComments = [{ id: 'r1', parentId: 'c1', body: 'Reply' }]
+      mockFindById.mockResolvedValue({ id: 'c1', resourceType: 'post', resourceId: 'p1' })
       mockFindMany.mockResolvedValue(replyComments)
       mockCount.mockResolvedValue(1)
 
@@ -436,6 +482,7 @@ describe('@molecule/api-resource-comment handlers', () => {
     })
 
     it('clamps the limit query into 1..500 (uncapped limit is a table-dump primitive)', async () => {
+      mockFindById.mockResolvedValue({ id: 'c1', resourceType: 'post', resourceId: 'p1' })
       mockFindMany.mockResolvedValue([])
       mockCount.mockResolvedValue(0)
 
@@ -451,6 +498,7 @@ describe('@molecule/api-resource-comment handlers', () => {
     })
 
     it('clamps negative offset to 0 on list and replies', async () => {
+      mockFindById.mockResolvedValue({ id: 'c1', resourceType: 'post', resourceId: 'p1' })
       mockFindMany.mockResolvedValue([])
       mockCount.mockResolvedValue(0)
 

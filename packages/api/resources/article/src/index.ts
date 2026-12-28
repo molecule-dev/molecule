@@ -16,9 +16,15 @@
  * `@molecule/api-resource-follow` when those packages are installed; without them, articles run
  * standalone with zero unused tables or routes.
  *
- * **Edit the scaffold's Express routes in `api/src/handlers/articles.ts`.** Adjust paths,
- * request fields and JSON there. Use `createArticle`, `updateArticle`, `deleteArticle`,
- * `setFavorite` and the read services for validation, ownership and storage.
+ * **Configure the Express router in `api/src/handlers/articles.ts` with `createArticleRouter(options?)`
+ * from `@molecule/api-resource-article/express`.**
+ * Pass `metadataSchema` to allowlist custom client metadata fields (for example
+ * `{ coverImage, subtitle }`), override `createSchema`/`updateSchema` or `preserveSlug`,
+ * opt into `enableFeed`/`enableFavorites` when `@molecule/api-resource-follow` or
+ * `@molecule/api-resource-reaction` is installed, or use `beforeSlugRoutes` to register
+ * custom static `/articles/*` routes before `/articles/:slug`. Use `createArticle`,
+ * `updateArticle`, `deleteArticle`, `setFavorite` and the read services directly from
+ * `@molecule/api-resource-article` for portable or custom endpoints.
  *
  * Apps using the package's own handler map can call `createArticleHandlers({ mapRequest, mapResponse })`.
  * `mapRequest` can unwrap bodies and resolve query filters. For a list, put resolved user
@@ -88,10 +94,34 @@
  * @module
  * @example
  * ```typescript
+ * // Quick Start: mount the secure Express router with an explicit metadata allowlist
+ * import { z } from 'zod'
+ * import { createArticleRouter } from '@molecule/api-resource-article/express'
+ *
+ * const router = createArticleRouter({
+ *   metadataSchema: z
+ *     .object({
+ *       coverImage: z.string().url().optional(),
+ *       subtitle: z.string().max(300).optional(),
+ *     })
+ *     .strict(),
+ *   // Pass enableFeed: true / enableFavorites: true when follow/reaction packages are installed.
+ *   // Register custom static /articles/* routes in beforeSlugRoutes so /articles/:slug does not shadow them:
+ *   beforeSlugRoutes: (r) => {
+ *     r.get('/articles/featured', (_req, res) => res.json({ data: [] }))
+ *   },
+ * })
+ *
+ * // Mounts POST/GET /articles, GET /articles/tags, and GET/PUT/DELETE /articles/:slug by default.
+ * export default router
+ * ```
+ *
+ * @example
+ * ```typescript
  * import { randomUUID } from 'node:crypto'
  * import { createArticle, listArticles } from '@molecule/api-resource-article'
  *
- * // Mounted by mlcl inject: POST/GET /articles, GET/PUT/DELETE /articles/:slug, /articles/tags.
+ * // Direct service usage (validation, slugs, tags, search indexing, and storage):
  * await createArticle(randomUUID(), {
  *   title: 'Release Notes',
  *   body: 'Article markdown body.',
@@ -149,21 +179,44 @@
  *   column (0-based). An app that reads the join table itself must order by
  *   `position`; a submission-order assertion (`tagList[0]`, `tagList[1]`) reads
  *   the wrong tag otherwise. `Article.tagList` is already in that order.
+ * - **Express router factory (`@molecule/api-resource-article/express`):**
+ *   Import `createArticleRouter` from the dedicated `/express` subpath so the root
+ *   `@molecule/api-resource-article` entry point stays free of runtime Express imports.
+ *   `createArticleRouter(options?)` returns a complete Express `Router` with write-route
+ *   rate limiting (`rateLimit`: default `true` via `rateLimitResourceRoute('article:write', getUserId)`,
+ *   or pass `false` or a custom `RequestHandler`), explicit resource access policy registration
+ *   (`registerAccessPolicy`: default `true`, calling `registerArticleResourceAccess()` without
+ *   overwriting existing custom policies), static `/articles/tags` (and optional `/articles/feed`)
+ *   routes plus optional `beforeSlugRoutes(router)` mounted before `/articles/:slug`, opt-in
+ *   feature toggles (`enableFeed`: default `false`, `enableFavorites`: default `false`,
+ *   `enableFavoritesFilter`: defaults to `enableFavorites`), `preserveSlug` (default `'published'`),
+ *   optional `metadataSchema` allowlisting (validating plain JSON-compatible records within 16 KB
+ *   UTF-8), and optional `createSchema`/`updateSchema` overrides. Enabling `enableFeed`,
+ *   `enableFavorites`, or `enableFavoritesFilter` validates optional peer package availability
+ *   at factory creation and returns HTTP `503` (`article.error.featureUnavailable`) if the backing
+ *   storage table is absent (call `verifyArticleFeatureAvailability({ follows, reactions })` at
+ *   async startup to fail fast before listening). Standalone sub-router factories
+ *   `createArticleRouter.follows()` (`createArticleFollowsRouter`) and
+ *   `createArticleRouter.reactions()` (`createArticleReactionsRouter`) let scaffolds mount optional
+ *   feature routers separately.
  * - **Validation limits (`ARTICLE_LIMITS`)**: exact limits enforced by
  *   `createArticleSchema` and `updateArticleSchema`:
  *   `titleMax: 300`, `descriptionMax: 1_000`, `bodyMax: 200_000`,
  *   `tagMaxLength: 50`, `tagMaxCount: 20`, and `metadataMaxBytes: 16_384`
  *   (serialized UTF-8 bytes via `Buffer.byteLength`). `title` and `body` are
- *   trimmed and must be non-empty (`min(1)`).
+ *   trimmed and must be non-empty (`min(1)`); blank titles or bodies are rejected
+ *   with HTTP `400` (`article.error.validationFailed`).
  * - **Public HTTP schema vs service input (`metadata` allowlisting):**
  *   `createArticleSchema` and `updateArticleSchema` accept optional `metadata`
- *   (up to `16_384` UTF-8 bytes), but the scaffolded Express routes
- *   (`api/src/handlers/articles.ts`) strip it via `.omit({ metadata: true })` so
- *   unconstrained client metadata is not accepted by default. Extend the route
- *   schemas with an explicit key allowlist before exposing client metadata over
- *   HTTP. Direct service calls (`createArticle`, `updateArticle`) accept `metadata`
- *   (up to `16_384` UTF-8 bytes) and relax `tagList` to `string[]` (trimmed and
- *   deduplicated, without the HTTP 20-tag cap) for bulk imports.
+ *   (up to `16_384` UTF-8 bytes), but `createArticleRouter()` omits `metadata` at
+ *   the public HTTP boundary by default (`.omit({ metadata: true })`) so
+ *   unconstrained client metadata is not accepted. Pass `metadataSchema` to
+ *   `createArticleRouter({ metadataSchema })` to allowlist specific metadata keys
+ *   on both `POST /articles` and `PUT /articles/:slug` while keeping the 16 KB
+ *   serialized UTF-8 ceiling enforced at the HTTP boundary. Direct service calls
+ *   (`createArticle`, `updateArticle`) accept `metadata` (up to `16_384` UTF-8
+ *   bytes) and relax `tagList` to `string[]` (trimmed and deduplicated, without
+ *   the HTTP 20-tag cap) for bulk imports.
  * - **Built-in tags and `GET /articles/tags`:** `articles` already includes
  *   built-in tags (`tagList`, `allTags()`, `popularTags(limit)`, `GET /articles/tags`),
  *   so blog and publishing apps do not need `@molecule/api-resource-tag` unless
@@ -217,11 +270,15 @@
  * - Article bodies are stored as given. Render markdown with
  *   `@molecule/app-markdown` + a provider (sanitized HTML) on the client.
  * - Comments on articles: `@molecule/api-resource-comment` with resource type
- *   `'article'` and the article id. Importing this package automatically registers
- *   `checkArticleResourceAccess` with `@molecule/api-resource-comment` (under
- *   `'article'` and `'articles'`) so draft articles cannot receive comments, draft
- *   comments stay hidden from non-authors, and article authors can moderate comments
- *   on their own articles. An API whose comment ids are integers creates them with
+ *   `'article'` (or alias `'articles'`, normalized to `'article'`) and the article id (or
+ *   slug, which resolves to the immutable article UUID when the article policy is registered).
+ *   Calling `createArticleRouter()`, `createArticleHandlers()`, invoking any default portable
+ *   handler, or calling `registerArticleResourceAccess()` registers
+ *   `checkArticleResourceAccess`, `resolveArticleResourceId`, and the `'articles' -> 'article'`
+ *   alias without mutating state on bare import, so draft articles cannot receive comments,
+ *   draft comments stay hidden from non-authors, comments are stored under `('article', uuid)`
+ *   even when posted by slug or plural alias, and article authors can moderate comments on
+ *   their own articles. An API whose comment ids are integers creates them with
  *   `createNumberedComment` and finds them with `getCommentByNumber`.
  *
  * @e2e

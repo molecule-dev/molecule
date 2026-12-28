@@ -9340,6 +9340,9 @@
         "deno": "needs-validation"
       },
       "evidence": {
+        "nodeImports": [
+          "async_hooks"
+        ],
         "globals": [
           "Buffer"
         ],
@@ -9358,9 +9361,36 @@
         "scaffoldFiles": [
           "src/scaffold-router.ts"
         ],
+        "expressSubpathFiles": [
+          "src/router.ts"
+        ],
         "otherDeclaredDependencies": [
           "express"
         ]
+      },
+      "subpaths": {
+        "./express": {
+          "runtimes": {
+            "node": "needs-validation",
+            "bun": "needs-validation",
+            "cloudflare-workers": "unsupported",
+            "deno": "needs-validation"
+          },
+          "evidence": {
+            "expressImports": [
+              "express"
+            ],
+            "moleculeImports": [
+              "@molecule/api-database",
+              "@molecule/api-logger",
+              "@molecule/api-resource",
+              "@molecule/api-resource-article"
+            ],
+            "externalImports": [
+              "zod"
+            ]
+          }
+        }
       }
     },
     "@molecule/api-resource-booking": {
@@ -9427,6 +9457,9 @@
         "deno": "needs-validation"
       },
       "evidence": {
+        "nodeImports": [
+          "async_hooks"
+        ],
         "moleculeImports": [
           "@molecule/api-database",
           "@molecule/api-i18n",
@@ -9439,9 +9472,34 @@
         "scaffoldFiles": [
           "src/scaffold-router.ts"
         ],
+        "expressSubpathFiles": [
+          "src/router.ts"
+        ],
         "otherDeclaredDependencies": [
           "express"
         ]
+      },
+      "subpaths": {
+        "./express": {
+          "runtimes": {
+            "node": "needs-validation",
+            "bun": "needs-validation",
+            "cloudflare-workers": "unsupported",
+            "deno": "needs-validation"
+          },
+          "evidence": {
+            "expressImports": [
+              "express"
+            ],
+            "moleculeImports": [
+              "@molecule/api-resource",
+              "@molecule/api-resource-comment"
+            ],
+            "externalImports": [
+              "zod"
+            ]
+          }
+        }
       }
     },
     "@molecule/api-resource-course": {

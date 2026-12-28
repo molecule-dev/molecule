@@ -53,6 +53,24 @@
  * - **`Button` defaults to `type="button"`.** A form's primary action needs
  *   `type="submit"`, or Enter does nothing and tests that select `button[type="submit"]`
  *   miss it (X1 RealWorld runs failed 15 browser tests on one Settings button).
+ * - **Multi-button `Form` submission includes the clicked submitter.** `Form` and `FormArea`
+ *   build `FormData(form, submitter)` so a clicked `<Button type="submit" name="intent" value="draft">`
+ *   appears in `data` (`data.intent === 'draft'`). Both `onFormSubmit(data, meta)` and
+ *   `FormArea.onSubmit(event, entries, meta)` also receive `meta?.submitter` (`{ name, value }`)
+ *   when a submit button initiated the submission.
+ * - **`FormField` wires accessibility attributes onto its child control.** Wrapping a single
+ *   control (including custom controls like `TagInput`) in `<FormField label={...} error={...}>`
+ *   automatically forwards `id`, `aria-describedby` (pointing at the error or hint message),
+ *   and `aria-invalid` onto the child.
+ * - **`Pagination` recovers from out-of-range empty pages.** When `page` is greater than
+ *   `Math.max(1, totalPages)` (for example, `page = 2` with `totalPages = 0`, or `page = 3`
+ *   with `totalPages = 1`), Previous and First remain enabled so the user can step back to a
+ *   valid page (`Math.min(page - 1, Math.max(1, totalPages))` or `1`), while Next and Last
+ *   are disabled.
+ * - **`Container` `maxWidth` values:** named sizes `'sm'`, `'md'`, `'lg'`, `'xl'`, `'2xl'`,
+ *   and `'full'` map to `cm.container({ size })` (`Container` defaults to `'lg'`;
+ *   `AppShellLayout` defaults to `'xl'`). Any other CSS length string (such as `'960px'` or
+ *   `'64rem'`) applies as inline `maxWidth`.
  * - **Inline styles must not fight ClassMap.** An inline `style` has higher specificity and
  *   SILENTLY overrides the class controlling the same property (e.g. `style={{ background }}`
  *   kills `cm.surface`). Use inline only for what no member expresses: an SVG attribute, or a
@@ -93,6 +111,7 @@ export * from './components.js'
 export * from './elements.js'
 export * from './field-change.js'
 export * from './field-layout.js'
+export * from './form-submission.js'
 export type * from './overlay.js'
 export * from './overlay-position.js'
 export type * from './primitives.js'

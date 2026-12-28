@@ -24,6 +24,7 @@ import type {
   ColorVariant,
   ElementProps,
   FlexProps as KitFlexProps,
+  FormSubmitMeta,
   InputProps as KitInputProps,
   KeyboardEventHandler,
   KitFieldChangeEvent,
@@ -52,6 +53,8 @@ export type {
   FocusEventHandler,
   FormElementProps,
   FormEventHandler,
+  FormSubmitMeta,
+  FormSubmitter,
   HTMLElementProps,
   InputElementProps,
   InputType,
@@ -682,8 +685,8 @@ export interface FloatingInputProps extends WithElementRef<object, HTMLInputElem
 export interface FormProps extends WithElementRef<object, HTMLFormElement> {
   /** Form content. */
   children?: Snippet
-  /** Async submit handler receiving the collected form data. */
-  onFormSubmit?: (data: Record<string, unknown>) => void | Promise<void>
+  /** Async submit handler receiving the collected form data and optional submit metadata. */
+  onFormSubmit?: (data: Record<string, unknown>, meta?: FormSubmitMeta) => void | Promise<void>
   /** Disables the fieldset while true. */
   submitting?: boolean
   /** Extra class names. */

@@ -6,10 +6,13 @@ import type { PlaywrightBrowserName, PlaywrightConnectOptions } from '../types.j
 describe('the playwright bond', () => {
   it('is named playwright and rejects an unknown browser before launching', async () => {
     expect(provider.name).toBe('playwright')
-    // 'edge' is deliberately invalid input: the bond must reject it before launching.
+    // 'edge' and inherited prototype keys are invalid: the bond must reject them before launching.
     const browser = 'edge' as PlaywrightBrowserName
     const options: PlaywrightConnectOptions = { browser }
     await expect(provider.connect(options)).rejects.toThrow(/unknown browser "edge"/)
+    await expect(
+      provider.connect({ browser: 'toString' as PlaywrightBrowserName }),
+    ).rejects.toThrow(/unknown browser "toString"/)
   })
 
   it('opens a real page when a browser is installed, closing browser + context with the page', async ({

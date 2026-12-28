@@ -28,6 +28,8 @@ export interface AppShellLayoutProps {
    * shell. Omitted by default so the `<main>` carries no padding.
    */
   mainClassName?: string
+  /** Extra classes forwarded to the inner `<Container>` element. */
+  containerClassName?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
 }

@@ -36,12 +36,16 @@
     labels?.goToPage?.(item) ??
     t('ui.pagination.goToPage', { page: item }, { defaultValue: 'Go to page {{page}}' })
 
+  const effectiveTotal = $derived(Math.max(1, totalPages))
+
   /** Generates the page range with ellipsis markers. */
   const range = $derived.by(() => {
+    if (totalPages <= 0) return []
+    const clampedPage = Math.max(1, Math.min(page, totalPages))
     const out: (number | 'ellipsis')[] = []
     for (let i = 1; i <= Math.min(boundaries, totalPages); i++) out.push(i)
-    const siblingStart = Math.max(boundaries + 1, page - siblings)
-    const siblingEnd = Math.min(totalPages - boundaries, page + siblings)
+    const siblingStart = Math.max(boundaries + 1, clampedPage - siblings)
+    const siblingEnd = Math.min(totalPages - boundaries, clampedPage + siblings)
     if (siblingStart > boundaries + 1) out.push('ellipsis')
     for (let i = siblingStart; i <= siblingEnd; i++) {
       if (!out.includes(i)) out.push(i)
@@ -54,8 +58,10 @@
   })
 
   const handlePageChange = (newPage: number): void => {
-    if (newPage >= 1 && newPage <= totalPages && newPage !== page && !disabled) {
-      onChange(newPage)
+    if (disabled || newPage < 1) return
+    const targetPage = Math.min(newPage, effectiveTotal)
+    if (targetPage !== page && (newPage <= effectiveTotal || newPage < page)) {
+      onChange(targetPage)
     }
   }
 
@@ -85,7 +91,7 @@
           type="button"
           class={buttonClasses(false)}
           onclick={() => handlePageChange(1)}
-          disabled={page === 1 || disabled}
+          disabled={page <= 1 || disabled}
           aria-label={labels?.first ??
             t('ui.pagination.first', undefined, { defaultValue: 'Go to first page' })}
         >
@@ -100,7 +106,7 @@
           type="button"
           class={buttonClasses(false)}
           onclick={() => handlePageChange(page - 1)}
-          disabled={page === 1 || disabled}
+          disabled={page <= 1 || disabled}
           aria-label={labels?.previous ??
             t('ui.pagination.previous', undefined, { defaultValue: 'Go to previous page' })}
         >
@@ -138,7 +144,7 @@
           type="button"
           class={buttonClasses(false)}
           onclick={() => handlePageChange(page + 1)}
-          disabled={page === totalPages || disabled}
+          disabled={page >= effectiveTotal || disabled}
           aria-label={labels?.next ??
             t('ui.pagination.next', undefined, { defaultValue: 'Go to next page' })}
         >
@@ -152,8 +158,10 @@
         <button
           type="button"
           class={buttonClasses(false)}
-          onclick={() => handlePageChange(totalPages)}
-          disabled={page === totalPages || disabled}
+          onclick={() => {
+            if (page < effectiveTotal) handlePageChange(effectiveTotal)
+          }}
+          disabled={page >= effectiveTotal || disabled}
           aria-label={labels?.last ??
             t('ui.pagination.last', undefined, { defaultValue: 'Go to last page' })}
         >

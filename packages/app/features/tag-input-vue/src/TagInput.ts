@@ -50,6 +50,11 @@ export const TagInput = defineComponent({
     id: String,
     ariaLabel: String,
     ariaLabelledby: String,
+    ariaDescribedby: String,
+    ariaInvalid: {
+      type: [Boolean, String] as PropType<boolean | 'true' | 'false'>,
+      default: undefined,
+    },
   },
   setup(props, { slots }) {
     const cm = getClassMap()
@@ -96,6 +101,10 @@ export const TagInput = defineComponent({
             ...(props.id ? { id: props.id } : {}),
             ...(props.ariaLabel ? { 'aria-label': props.ariaLabel } : {}),
             ...(props.ariaLabelledby ? { 'aria-labelledby': props.ariaLabelledby } : {}),
+            ...(props.ariaDescribedby ? { 'aria-describedby': props.ariaDescribedby } : {}),
+            ...(props.ariaInvalid !== undefined
+              ? { 'aria-invalid': String(props.ariaInvalid) }
+              : {}),
             value: draft.value,
             onInput: inputProps.value.onChange,
             onKeydown: inputProps.value.onKeyDown,

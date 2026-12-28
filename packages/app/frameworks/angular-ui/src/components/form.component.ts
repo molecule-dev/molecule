@@ -8,7 +8,7 @@ import { Component, ElementRef, inject, isDevMode, signal } from '@angular/core'
 
 import { useTranslation } from '@molecule/app-angular'
 import type { FormProps, UIClassMap } from '@molecule/app-ui'
-import { getClassMap } from '@molecule/app-ui'
+import { collectFormSubmission, getClassMap } from '@molecule/app-ui'
 
 import { type HasElement, hostElement } from '../utilities/element.js'
 import { formSubmitErrorMessages } from '../utilities/form-submit-error.js'
@@ -225,7 +225,8 @@ export class Form implements HasElement<HTMLFormElement> {
       const form = event.currentTarget instanceof HTMLFormElement ? event.currentTarget : null
       if (this.onFormSubmit) {
         event.preventDefault()
-        const entries = Array.from(new FormData(form ?? undefined))
+        const rawSubmitter = (event as SubmitEvent).submitter
+        const { entries, meta } = collectFormSubmission(form, rawSubmitter)
         // `Object.fromEntries` defines every name as an own key: a repeated name
         // keeps its last value, and `__proto__` stays an ordinary field instead
         // of replacing the object's prototype.
@@ -237,7 +238,7 @@ export class Form implements HasElement<HTMLFormElement> {
             "Form.onFormSubmit received repeated field names and keeps only their last values. Use the form's onSubmit handler for repeated entries.",
           )
         }
-        call(() => this.onFormSubmit?.(data))
+        call(() => (meta ? this.onFormSubmit?.(data, meta) : this.onFormSubmit?.(data)))
       }
       call(() => this.onSubmit?.(event))
       await Promise.all(submissions)

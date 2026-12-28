@@ -1,16 +1,17 @@
 /**
- * Long-form reading layout with notes beside each paragraph, as plain HTML —
+ * Long-form reading layout with notes beside each paragraph, as plain HTML,
  * for static sites and server-rendered pages that have no React.
  *
  * `renderMarginNotes()` renders each canonical referenced note ONCE in the HTML
  * (zero duplicate DOM nodes): on desktop a prose column with a sticky gutter
- * column beside it, each note lined up with its section; on phones without JS
- * each section's default-on notes read inline beneath its prose; with
- * `marginNotesScript`, a fixed bottom bar moves the active section's single
- * note element(s) into the panel and restores them to their original gutter
- * positions on resize or dismissal. Pass `section` on blocks for explicit
- * section boundaries (including empty sections). `marginNotesCss` styles it.
- * For React apps, use `@molecule/app-margin-notes-react`.
+ * column beside it, each note lined up with its section (or with its first
+ * matching target element when `align: 'first-target'` is enabled); on phones
+ * without JS each section's default-on notes read inline beneath its prose;
+ * with `marginNotesScript`, a fixed bottom bar moves the active section's
+ * single note element(s) into the panel and restores them to their original
+ * gutter positions on resize or dismissal. Pass `section` on blocks for
+ * explicit section boundaries (including empty sections). `marginNotesCss`
+ * styles it. For React apps, use `@molecule/app-margin-notes-react`.
  *
  * @example
  * ```typescript
@@ -23,6 +24,7 @@
  * } from '@molecule/app-margin-notes-html'
  *
  * const layout = renderMarginNotes({
+ *   align: 'first-target',
  *   blocks: [
  *     { id: 'b0', section: 'intro', html: '<p>Prose.</p>', noteIds: ['s0', 'p0'], marked: true },
  *   ],
@@ -46,6 +48,44 @@
  *
  * @example
  * ```typescript
+ * // Composite block with `targetsInHtml: true` and `marginNotesTargetAttrs()` plus `align: 'first-target'`.
+ * import {
+ *   escapeHtml,
+ *   marginNotesTargetAttrs,
+ *   renderMarginNotes,
+ * } from '@molecule/app-margin-notes-html'
+ *
+ * const aiAttrs = marginNotesTargetAttrs({
+ *   noteIds: ['p1'],
+ *   marked: true,
+ *   markLabel: 'Written with AI',
+ * })
+ *
+ * const layout = renderMarginNotes({
+ *   align: 'first-target',
+ *   blocks: [
+ *     {
+ *       id: 'sec-1-quote',
+ *       section: 'sec-1',
+ *       targetsInHtml: true,
+ *       noteIds: ['s1', 'p1'],
+ *       html: `<blockquote><p>Human quote.</p><p ${aiAttrs}>AI quote.</p></blockquote>`,
+ *     },
+ *   ],
+ *   notes: [
+ *     { id: 's1', kind: 'summary', label: 'TL;DR', html: `<p>${escapeHtml('Section summary.')}</p>` },
+ *     { id: 'p1', kind: 'prompt', label: 'Prompt', html: `<p>${escapeHtml('Write the quote.')}</p>` },
+ *   ],
+ *   kinds: [
+ *     { id: 'summary', label: 'Summaries', defaultOn: true },
+ *     { id: 'prompt', label: 'Prompts', defaultOn: false, panel: 'tap' },
+ *   ],
+ * })
+ * void layout
+ * ```
+ *
+ * @example
+ * ```typescript
  * // Full static-site build helper: one post page with section summaries and provenance prompts.
  * import {
  *   escapeHtml,
@@ -60,7 +100,7 @@
  *
  * // spans: one per top-level markdown block, in page order (e.g. provenance.json).
  * // summaries: TL;DR text keyed by the index of the span that starts each section.
- * // renderBlock: your sanitized markdown renderer, one block → HTML.
+ * // renderBlock: your sanitized markdown renderer, one block -> HTML.
  * export function postBody(
  *   spans: Span[],
  *   summaries: Record<number, string>,
@@ -114,11 +154,44 @@
  * // In the page template: the switches under the title, the body, then the
  * // stylesheet (once, BEFORE your site CSS so your own rules win a tie) and
  * // the script (once, end of <body>):
- * //   <header><h1>…</h1>${switches}</header>${body}${marginNotesScriptTag()}
+ * //   <header><h1>...</h1>${switches}</header>${body}${marginNotesScriptTag()}
  * //   fs.writeFileSync('dist/styles.css', marginNotesCss + siteCss)
  * ```
  *
  * @remarks
+ * - **Desktop alignment modes (`align: 'row'` vs `align: 'first-target'`):**
+ *   - Default (`align: 'row'`): `attachMarginNotes()` measures the first content
+ *     element inside each row's opening `[data-mn-block]` (descending through
+ *     bare `<div>` / `<span>` wrappers) and sets `--mn-offset` on
+ *     `[data-mn-sticky]` so the note stack starts level with the first line of
+ *     the section.
+ *   - Per-note alignment (`align: 'first-target'`): `renderMarginNotes()` emits
+ *     `data-mn-align="first-target"` on `[data-mn-root]`. On desktop viewports
+ *     (`>= 768px`), `attachMarginNotes()` locates the first target element in
+ *     each row referencing each visible note's ID (`[data-mn-target][data-mn-notes]`
+ *     or `[data-mn-block][data-mn-notes]`, descending past bare wrapper divs,
+ *     falling back to the row's first `[data-mn-block]`). Visible notes are
+ *     stably ordered by their measured first-target vertical position (using
+ *     original DOM order as tie-breaker) before collision stacking so an
+ *     earlier target is never pushed below a later one. The first visible note
+ *     sets `--mn-offset` on `[data-mn-sticky]` (so sticky positioning stays
+ *     flush with `--mn-sticky-top` when scrolled), and subsequent visible notes
+ *     receive collision-aware `--mn-note-offset` (`margin-top`) values so
+ *     closely spaced targets stack downward with at least the sticky
+ *     container's computed `row-gap` / `gap` (fallback `12px`) and never
+ *     overlap or overflow the row. Hidden notes are excluded from stacking and
+ *     cleared automatically.
+ *   - Dynamic recomputation and lifecycle: `first-target` alignment recomputes
+ *     on `document.fonts.ready`, `window.resize`, `document.visibilitychange`,
+ *     media-query breakpoint changes, switch toggles, and `ResizeObserver`
+ *     notifications on rows, prose containers, and notes. `attachMarginNotes()`
+ *     returns a disposal callback (and auto-disposes when the root detaches)
+ *     that removes all listeners including external switches, disconnects
+ *     observers, cancels pending animation frames and timers, and clears
+ *     `data-mn-attached` for clean reattachment.
+ *   - Mobile / narrow viewports (`< 768px`): all `--mn-offset` and
+ *     `--mn-note-offset` inline values are reset so the mobile bottom panel and
+ *     no-JS inline presentation are completely unaffected.
  * - **Single-node guarantee (do NOT wrap or rewrite the HTML):** every
  *   canonical referenced note renders ONCE in the DOM (never duplicated into
  *   the bottom panel). On phones, `marginNotesScript` moves that exact element
@@ -144,26 +217,26 @@
  *   anchors the row and places `block.noteIds` in the gutter without duplicating
  *   focusable attributes, and consecutive-note merging keeps embedded
  *   `data-mn-notes` IDs synchronized automatically.
- * - **Do NOT hand-build any of it** — no grid of your own, no hover, scroll or
+ * - **Do NOT hand-build any of it:** no grid of your own, no hover, scroll or
  *   IntersectionObserver script, no margin dots, no bottom bar, no switch
  *   markup or toggle state. `renderMarginNotes` + `marginNotesCss` +
  *   `marginNotesScript` are all of it.
  * - **Put `switchesHtml` where the page's toggles go** (e.g. centred under the
- *   title). It is `''` when no block has a note — then there is no gutter, no
- *   bar and nothing to toggle, and the prose is centred at the reading
- *   measure. At phone width the side switches are hidden and the bar's
+ *   title). It is `''` when no block has a note (then there is no gutter, no
+ *   bar, and nothing to toggle, and the prose is centred at the reading
+ *   measure). At phone width the side switches are hidden and the bar's
  *   switches are the only ones: never render a second set yourself.
- * - **Defaults live in `kinds[].defaultOn`, not in CSS or a script**: a
+ * - **Defaults live in `kinds[].defaultOn`, not in CSS or a script:** a
  *   default-off kind's notes are rendered with the `hidden` attribute and its
  *   switches read `aria-checked="false"` in the HTML.
  * - **One block per top-level markdown block** (paragraph, heading, list,
  *   code), each with a stable `id`; ONE note per prompt or per section summary,
- *   its id in the `noteIds` of every block it covers — it shows once, beside
- *   the first. Consecutive blocks with the same `noteIds` form one row.
+ *   its id in the `noteIds` of every block it covers (it shows once, beside
+ *   the first). Consecutive blocks with the same `noteIds` form one row.
  * - Kinds are told apart by colour alone (same font, same size): each kind
  *   gets `--mn-accent-<position>` or its own `accent`. A note's `label` is a
  *   small uppercase line above it (e.g. `TL;DR`, `Prompt · <model>`).
- * - `html` on blocks and notes is inserted as is — pass HTML from your own
+ * - `html` on blocks and notes is inserted as is: pass HTML from your own
  *   renderer, and escape any plain text you put in it (`escapeHtml`).
  * - Style by overriding the `--mn-*` custom properties (see `marginNotesCss`):
  *   measure, gutter, prose size, note scale, accents, and `--mn-sticky-top`
@@ -182,7 +255,8 @@
  * ### Styling & CSS variables
  *
  * `marginNotesCss` selects exclusively on `data-mn-*` attributes and exposes
- * these `:root` / `[data-mn-root]` custom properties (breakpoint fixed at 768px):
+ * these `:root` / `[data-mn-root]` custom properties (mobile breakpoint fixed
+ * at `768px`):
  *
  * | property | default | purpose |
  * |---|---|---|
@@ -195,44 +269,51 @@
  * | `--mn-accent-1`, `--mn-accent-2`, `--mn-accent-3` | `#2563eb`, `#b45309`, `#047857` | kind colors (auto dark-mode overrides) |
  * | `--mn-sticky-top` | `1rem` | sticky gutter offset and phone reading line (set to your fixed header height) |
  * | `--mn-surface` | `Canvas` | phone bottom bar background |
+ * | `--mn-offset` | `0px` (runtime) | top offset set on `[data-mn-sticky]` by `attachMarginNotes` |
+ * | `--mn-note-offset` | `0px` (runtime) | per-note extra vertical offset set on `[data-mn-note]` in `align: 'first-target'` mode |
+ * | `--mn-bar-space` | `9rem` (runtime) | bottom document padding reserved for the fixed mobile bar |
  *
- * ### Browser Behavior
+ * ### Browser Behavior (Switches, Alignment, and Mobile Panel)
  *
  * Include `marginNotesScriptTag()` once at the end of `<body>` (no custom JS
  * controller needed):
- * - Synchronizes desktop `[data-mn-switches="side"]` and phone `[data-mn-switches="bar"]`
+ * - Synchronizes desktop `[data-mn-switches="side"]` and mobile `[data-mn-switches="bar"]`
  *   `role="switch"` buttons (`aria-checked`) and tracks active kind visibility in memory
- *   for the current page session.
+ *   for the current page session. Toggling a switch immediately recalculates
+ *   `first-target` note positions on desktop.
  * - Hovering or keyboard-focusing a `[data-mn-block]` or `[data-mn-target]`
  *   highlights linked notes independently (`hover` and `focus` never clobber
- *   each other); clicking or tapping pins that target's notes alongside its
- *   section's active `follow` notes (even when `data-mn-notes` lists only its
- *   `panel: 'tap'` note), supports second-tap dismissal even while a tap-kind
- *   switch is ON, preserves the pinned note if `reveal()` scrolls inside the
- *   same section, and supports `[data-mn-dismiss]` ("Hide notes") and `Escape`
- *   dismissal.
- * - On viewports `< 768px`, moves each active section's single canonical
+ *   each other); clicking or tapping on mobile pins that target's notes
+ *   alongside its section's active `follow` notes (even when `data-mn-notes`
+ *   lists only its `panel: 'tap'` note), supports second-tap dismissal even
+ *   while a tap-kind switch is ON, preserves the pinned note if `reveal()`
+ *   scrolls inside the same section, and supports `[data-mn-dismiss]` ("Hide
+ *   notes") and `Escape` dismissal.
+ * - On mobile viewports (`< 768px`), resets desktop `--mn-offset` and
+ *   `--mn-note-offset` styles, moves each active section's single canonical
  *   `[data-mn-note]` element from its gutter slot into `[data-mn-panel]`
- *   (tracking scroll relative to `--mn-sticky-top`) and restores exact original
- *   gutter order on resize to desktop or dismissal. Without JS, default-on
- *   notes remain visible inline beneath their section.
+ *   (tracking scroll relative to `--mn-sticky-top`), and restores exact
+ *   original gutter order on resize to desktop or dismissal. Without JS,
+ *   default-on notes remain visible inline beneath their section.
  *
- * - **Selectors for tests** — every piece carries a `data-mol-id` (placement
- *   is `side` for the desktop switches, `bar` for the phone bar):
+ * ### Selectors for tests
  *
- *   | Element | `data-mol-id` | also |
- *   |---|---|---|
- *   | the layout root | `margin-notes` | `[data-mn-root]` |
- *   | a switch group | `margin-notes-switches-<placement>` | `[data-mn-switches]` |
- *   | one switch (the button to click) | `margin-notes-switch-<placement>-<kind>` | `[data-mn-switch][data-mn-kind=<kind>]`, `aria-checked` |
- *   | a row | `margin-notes-row-<blockId>` | `[data-mn-row]` |
- *   | a block | `margin-notes-block-<blockId>` | `[data-mn-block]`, `[data-mn-notes]` |
- *   | an inner target (`targetsInHtml`) | (caller element) | `[data-mn-target]`, `[data-mn-notes]`, `[data-mn-marked]` |
- *   | a note | `margin-note-<gutter\|panel>-<noteId>` | `[data-mn-note]`, `hidden` when off |
- *   | the phone bar / its panel | `margin-notes-bar` / `margin-notes-panel` | `[data-mn-open]` when showing notes |
- *   | "Hide notes" | `margin-notes-dismiss` | shown while a block is pinned |
+ * Every piece carries a `data-mol-id` (placement is `side` for desktop
+ * switches and `bar` for the mobile bar):
  *
- *   At phone width the `side` switches are hidden: click the `bar` ones.
+ * | Element | `data-mol-id` | also |
+ * |---|---|---|
+ * | the layout root | `margin-notes` | `[data-mn-root]`, `[data-mn-align="first-target"]` when enabled |
+ * | a switch group | `margin-notes-switches-<placement>` | `[data-mn-switches]` |
+ * | one switch (the button to click) | `margin-notes-switch-<placement>-<kind>` | `[data-mn-switch][data-mn-kind=<kind>]`, `aria-checked` |
+ * | a row | `margin-notes-row-<blockId>` | `[data-mn-row]` |
+ * | a block | `margin-notes-block-<blockId>` | `[data-mn-block]`, `[data-mn-notes]` |
+ * | an inner target (`targetsInHtml`) | (caller element) | `[data-mn-target]`, `[data-mn-notes]`, `[data-mn-marked]` |
+ * | a note | `margin-note-<gutter\|panel>-<noteId>` | `[data-mn-note]`, `hidden` when off |
+ * | the mobile bar / its panel | `margin-notes-bar` / `margin-notes-panel` | `[data-mn-open]` when showing notes |
+ * | "Hide notes" | `margin-notes-dismiss` | shown while a block is pinned |
+ *
+ * At mobile width (`< 768px`), the `side` switches are hidden: click the `bar` ones.
  *
  * @module
  */

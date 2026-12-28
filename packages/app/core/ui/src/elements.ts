@@ -1099,6 +1099,20 @@ export type FormEntryValue = string | Blob
 /** A form's successful controls in order, with repeated names preserved. */
 export type FormEntries = ReadonlyArray<readonly [name: string, value: FormEntryValue]>
 
+/** The submit button or input that triggered form submission, when known. */
+export interface FormSubmitter {
+  /** The submitter control's `name` attribute, when non-empty. */
+  readonly name?: string
+  /** The submitter control's `value` attribute, when present. */
+  readonly value?: string
+}
+
+/** Metadata accompanying a form submission. */
+export interface FormSubmitMeta {
+  /** The control that initiated submission (for example, a clicked submit button). */
+  readonly submitter?: FormSubmitter
+}
+
 /** The form element's focus and submission methods. */
 export interface FormAreaHandle extends ElementHandle {
   /** Attempts submission through normal form validation. */
@@ -1117,8 +1131,11 @@ export interface FormAreaProps<Node = unknown> extends ElementProps {
   noValidate?: boolean
   /** Whether browser autofill is enabled for the form. */
   autoComplete?: 'on' | 'off'
-  /** Receives the event and the same entries as `new FormData(form)` on the web. */
-  onSubmit?: (event: KitEvent, entries: FormEntries) => void
+  /**
+   * Receives the event, the same entries as `new FormData(form, submitter)` on the web
+   * (including any clicked named submit button), and optional submission metadata.
+   */
+  onSubmit?: (event: KitEvent, entries: FormEntries, meta?: FormSubmitMeta) => void
   /** Fires before uncontrolled fields return to their defaults. Calling preventDefault cancels reset. */
   onReset?: FormEventHandler
   /** Layout and paint both renderers apply. */

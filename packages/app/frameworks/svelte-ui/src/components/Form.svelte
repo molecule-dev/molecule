@@ -9,7 +9,7 @@
 
 <script lang="ts">
   import { useTranslation } from '@molecule/app-svelte'
-  import { getClassMap } from '@molecule/app-ui'
+  import { collectFormSubmission, getClassMap } from '@molecule/app-ui'
 
   import { reactAttrs, withoutEvents } from '../attrs.js'
   import { spreadEvents } from '../dom.js'
@@ -61,7 +61,7 @@
         }
         if (onFormSubmit) {
           e.preventDefault()
-          const entries = Array.from(new FormData(e.currentTarget))
+          const { entries, meta } = collectFormSubmission(e.currentTarget, e.submitter)
           // `Object.fromEntries` defines every name as an own key: a repeated name
           // keeps its last value, and `__proto__` stays an ordinary field instead
           // of replacing the object's prototype.
@@ -71,7 +71,7 @@
               "Form.onFormSubmit received repeated field names and keeps only their last values. Use the form's onSubmit handler for repeated entries.",
             )
           }
-          call(() => onFormSubmit(data))
+          call(() => (meta ? onFormSubmit(data, meta) : onFormSubmit(data)))
         }
         // Call both handlers before yielding: the native event's currentTarget is still valid.
         call(() => onSubmit?.(e))

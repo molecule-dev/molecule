@@ -1,11 +1,13 @@
 import { log } from 'node:console'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { builtinModules } from 'node:module'
-import { dirname, join, relative } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath, URL } from 'node:url'
 
 import ts from 'typescript'
+
+import { isMainModule } from './lib/is-main.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const api = join(root, 'packages/api')
@@ -115,10 +117,117 @@ function inspectSource(file, evidence) {
   visit(tree)
 }
 
-/** Collects audit evidence for one API package. */
-function scan(file) {
-  const manifest = JSON.parse(readFileSync(file, 'utf8'))
-  const evidence = Object.fromEntries(
+/** Resolves a `package.json` export target string (e.g. `./dist/router.js`) to matching `src/` files. */
+function exportTargetToSources(dir, target, sourceSet) {
+  if (typeof target !== 'string') return []
+  const normalized = target.replace(/^\.\//, '')
+  if (!normalized.startsWith('dist/')) return []
+  const stem = `src/${normalized.slice('dist/'.length)}`.replace(/\.(?:[cm]?js|d\.[cm]?ts)$/, '')
+  const candidates = ['.ts', '.tsx', '.mts', '.cts', '.js', '.mjs', '.cjs'].map(
+    (ext) => `${stem}${ext}`,
+  )
+  return candidates.map((rel) => join(dir, rel)).filter((abs) => sourceSet.has(abs))
+}
+
+/** Collects all runtime relative import/re-export targets referenced by a source file. */
+function relativeRuntimeTargets(file, sourceSet) {
+  const tree = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true)
+  const baseDir = dirname(file)
+  const targets = new Set()
+  const addSpecifier = (specifier) => {
+    if (!specifier.startsWith('.')) return
+    const raw = resolve(baseDir, specifier)
+    const stem = raw.replace(/\.(?:[cm]?js|[cm]?tsx?)$/, '')
+    for (const candidate of [
+      raw,
+      `${stem}.ts`,
+      `${stem}.tsx`,
+      `${stem}.mts`,
+      `${stem}.cts`,
+      `${stem}.js`,
+      `${stem}.mjs`,
+      `${stem}.cjs`,
+      join(raw, 'index.ts'),
+      join(raw, 'index.tsx'),
+      join(raw, 'index.js'),
+    ]) {
+      if (sourceSet.has(candidate)) targets.add(candidate)
+    }
+  }
+  /** Inspects runtime relative imports and re-exports in the syntax tree. */
+  function visit(node) {
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      node.moduleSpecifier &&
+      ts.isStringLiteral(node.moduleSpecifier) &&
+      !isTypeOnly(node)
+    ) {
+      addSpecifier(node.moduleSpecifier.text)
+    }
+    if (
+      ts.isCallExpression(node) &&
+      (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        (ts.isIdentifier(node.expression) && node.expression.text === 'require'))
+    ) {
+      const arg = node.arguments[0]
+      if (arg && ts.isStringLiteralLike(arg)) addSpecifier(arg.text)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(tree)
+  return targets
+}
+
+/** Finds all source files declared as the target of `package.json` `exports['./express']`. */
+function declaredExpressSubpathFiles(dir, manifest, sources) {
+  const expressExport = manifest.exports?.['./express']
+  if (!expressExport) return new Set()
+  const sourceSet = new Set(sources)
+  const expressTargets =
+    typeof expressExport === 'string'
+      ? [expressExport]
+      : [expressExport.import, expressExport.default, expressExport.require].filter(Boolean)
+  return new Set(expressTargets.flatMap((target) => exportTargetToSources(dir, target, sourceSet)))
+}
+
+/**
+ * Finds the subset of declared `./express` subpath adapter source files that are NOT
+ * exported by `.` and NOT runtime-imported or re-exported by any other non-scaffold source
+ * file in the package.
+ */
+function isolatedExpressSubpathFiles(dir, manifest, sources, scaffoldSet, declaredExpressFiles) {
+  if (declaredExpressFiles.size === 0) return new Set()
+  const sourceSet = new Set(sources)
+  const candidates = new Set(declaredExpressFiles)
+
+  // Never exclude a file from root evidence if the root `.` export also points to it directly.
+  const rootExport = manifest.exports?.['.']
+  const rootTargets =
+    typeof rootExport === 'string'
+      ? [rootExport]
+      : [rootExport?.import, rootExport?.default, rootExport?.require, manifest.main].filter(
+          Boolean,
+        )
+  for (const rootFile of rootTargets.flatMap((target) =>
+    exportTargetToSources(dir, target, sourceSet),
+  )) {
+    candidates.delete(rootFile)
+  }
+  if (candidates.size === 0) return new Set()
+
+  // Exclude candidates from root evidence only when no other non-scaffold source file runtime-imports them.
+  for (const source of sources) {
+    if (scaffoldSet.has(source) || candidates.has(source)) continue
+    for (const target of relativeRuntimeTargets(source, sourceSet)) {
+      candidates.delete(target)
+    }
+  }
+  return candidates
+}
+
+/** Creates an empty mutable evidence collector. */
+function emptyEvidence() {
+  return Object.fromEntries(
     [
       'nodeImports',
       'nodeTypes',
@@ -131,25 +240,77 @@ function scan(file) {
       'externalImports',
       'dynamicImports',
       'scaffoldFiles',
+      'expressSubpathFiles',
     ].map((key) => [key, new Set()]),
   )
-  const dir = dirname(file)
+}
+
+/** Converts a mutable evidence collector into a sorted, sparse plain object. */
+function finalizeEvidence(evidence) {
+  return Object.fromEntries(
+    Object.entries(evidence)
+      .filter(([, values]) => values.size)
+      .map(([key, values]) => [key, sort(values)]),
+  )
+}
+
+/** Collects audit evidence for one API package, including isolated `./express` subpaths. */
+export function scan(file) {
+  const absFile = resolve(file)
+  const manifest = JSON.parse(readFileSync(absFile, 'utf8'))
+  const evidence = emptyEvidence()
+  const dir = dirname(absFile)
   const skip = (name) =>
     ['__tests__', '__mocks__', '__fixtures__', 'dist', 'node_modules'].includes(name)
-  for (const source of filesUnder(dir, skip)) {
-    if (
+  const sources = filesUnder(dir, skip).filter(
+    (source) =>
       /[/\\]src[/\\].+\.[cm]?[jt]sx?$/.test(source) &&
-      !/\.(?:test|spec|d)\.[cm]?[jt]sx?$/.test(source)
-    ) {
-      if (
+      !/\.(?:test|spec|d)\.[cm]?[jt]sx?$/.test(source),
+  )
+  const sourceSet = new Set(sources)
+  const scaffoldSet = new Set(
+    sources.filter(
+      (source) =>
         relative(dir, source) === 'src/scaffold-router.ts' &&
         manifest.files?.includes('src/scaffold-router.ts') &&
-        !Object.keys(manifest.exports ?? {}).some((key) => key.includes('scaffold-router'))
-      ) {
-        // This editable source is copied exclusively by Express scaffolds.
-        evidence.scaffoldFiles.add('src/scaffold-router.ts')
-      } else {
-        inspectSource(source, evidence)
+        !Object.keys(manifest.exports ?? {}).some((key) => key.includes('scaffold-router')),
+    ),
+  )
+  const declaredExpressFiles = declaredExpressSubpathFiles(dir, manifest, sources)
+  const expressAdapters = isolatedExpressSubpathFiles(
+    dir,
+    manifest,
+    sources,
+    scaffoldSet,
+    declaredExpressFiles,
+  )
+  const expressSubpathEvidence = declaredExpressFiles.size > 0 ? emptyEvidence() : null
+  let expressImportsLocalRoot = false
+
+  for (const source of sources) {
+    if (scaffoldSet.has(source)) {
+      // This editable source is copied exclusively by Express scaffolds.
+      evidence.scaffoldFiles.add('src/scaffold-router.ts')
+    } else if (expressAdapters.has(source)) {
+      // Dedicated `./express` adapter not loaded by the package's root entry point.
+      evidence.expressSubpathFiles.add(relative(dir, source).replaceAll('\\', '/'))
+      inspectSource(source, expressSubpathEvidence)
+      for (const localTarget of relativeRuntimeTargets(source, sourceSet)) {
+        if (!declaredExpressFiles.has(localTarget) && !scaffoldSet.has(localTarget)) {
+          expressImportsLocalRoot = true
+        }
+      }
+    } else {
+      inspectSource(source, evidence)
+      // Still classify declared `./express` subpaths independently even when root re-exports them,
+      // so consumers importing `<pkg>/express` always inherit the subpath's runtime restrictions.
+      if (declaredExpressFiles.has(source)) {
+        inspectSource(source, expressSubpathEvidence)
+        for (const localTarget of relativeRuntimeTargets(source, sourceSet)) {
+          if (!declaredExpressFiles.has(localTarget) && !scaffoldSet.has(localTarget)) {
+            expressImportsLocalRoot = true
+          }
+        }
       }
     }
   }
@@ -173,20 +334,30 @@ function scan(file) {
   const entry = {
     path: relative(root, dir).replaceAll('\\', '/'),
     runtimes: {},
-    evidence: Object.fromEntries(
-      Object.entries(evidence)
-        .filter(([, values]) => values.size)
-        .map(([key, values]) => [key, sort(values)]),
-    ),
+    evidence: finalizeEvidence(evidence),
   }
   if (nativeDependencies.length) entry.evidence.nativeDependencies = nativeDependencies
   if (externalDependencies.length) entry.evidence.otherDeclaredDependencies = externalDependencies
   if (bindings.has(manifest.name)) entry.evidence.workersIntegration = bindings.get(manifest.name)
+  if (expressSubpathEvidence) {
+    const subEvidence = finalizeEvidence(expressSubpathEvidence)
+    if (expressImportsLocalRoot) {
+      subEvidence.moleculeImports = sort(
+        new Set([...(subEvidence.moleculeImports ?? []), manifest.name]),
+      )
+    }
+    entry.subpaths = {
+      './express': {
+        runtimes: {},
+        evidence: subEvidence,
+      },
+    }
+  }
   return [manifest.name, entry]
 }
 
 /** Classifies a package for the runtime based on its direct evidence. */
-function classify(name, entry, runtime) {
+export function classify(name, entry, runtime) {
   const {
     nodeImports = [],
     expressImports = [],
@@ -229,53 +400,86 @@ function classify(name, entry, runtime) {
   return 'portable-candidate'
 }
 
-const packages = new Map()
-const manifests = filesUnder(api, (name) =>
-  ['node_modules', 'dist', 'src', 'test', 'fixtures', '__fixtures__'].includes(name),
-).filter((file) => file.endsWith('/package.json'))
-
-for (const file of sort(manifests)) {
-  const manifest = JSON.parse(readFileSync(file, 'utf8'))
-  if (!manifest.name?.startsWith('@molecule/api-')) continue
-  if (packages.has(manifest.name)) throw new Error(`Duplicate API package: ${manifest.name}`)
-  packages.set(...scan(file))
+/** Resolves a package or subpath import specifier to its classified runtime status map. */
+function lookupRuntimes(packages, specifier) {
+  if (packages.has(specifier)) return packages.get(specifier).runtimes
+  const pkg = packageName(specifier)
+  if (pkg === specifier || !packages.has(pkg)) return null
+  const subpath = `./${specifier.slice(pkg.length + 1)}`
+  return packages.get(pkg).subpaths?.[subpath]?.runtimes ?? null
 }
 
-for (const [name, entry] of packages) {
-  for (const runtime of runtimes) entry.runtimes[runtime] = classify(name, entry, runtime)
-}
-
-// Propagate dependency restrictions for bare imports. A subpath can export a
-// portable module even when the package's main entry depends on native addons.
-let changed
-do {
-  changed = false
-  for (const entry of packages.values()) {
-    for (const dependency of entry.evidence.moleculeImports ?? []) {
-      if (!packages.has(dependency)) continue
+/**
+ * Classifies every package and declared subpath surface and propagates dependency
+ * restrictions across both bare package imports and classified subpath imports.
+ */
+export function classifyAndPropagate(packages) {
+  for (const [name, entry] of packages) {
+    for (const runtime of runtimes) entry.runtimes[runtime] = classify(name, entry, runtime)
+    for (const [subpath, subEntry] of Object.entries(entry.subpaths ?? {})) {
+      const surfaceName = `${name}/${subpath.slice(2)}`
       for (const runtime of runtimes) {
-        const status = packages.get(dependency).runtimes[runtime]
-        if (order.indexOf(status) <= order.indexOf(entry.runtimes[runtime])) continue
-        entry.runtimes[runtime] = status
-        changed = true
+        subEntry.runtimes[runtime] = classify(surfaceName, subEntry, runtime)
       }
     }
   }
-} while (changed)
 
-const matrix = {
-  schemaVersion: 1,
-  runtimes,
-  packages: Object.fromEntries([...packages].sort(([a], [b]) => a.localeCompare(b, 'en'))),
+  const surfaces = []
+  for (const entry of packages.values()) {
+    surfaces.push(entry)
+    for (const subEntry of Object.values(entry.subpaths ?? {})) surfaces.push(subEntry)
+  }
+
+  // Propagate dependency restrictions across bare package imports and classified subpaths
+  // (such as `@molecule/api-resource-article/express`). Unclassified subpaths keep their
+  // existing isolation so a portable subpath on a native-addon package is not over-restricted.
+  let changed
+  do {
+    changed = false
+    for (const surface of surfaces) {
+      for (const dependency of surface.evidence.moleculeImports ?? []) {
+        const depRuntimes = lookupRuntimes(packages, dependency)
+        if (!depRuntimes) continue
+        for (const runtime of runtimes) {
+          const status = depRuntimes[runtime]
+          if (order.indexOf(status) <= order.indexOf(surface.runtimes[runtime])) continue
+          surface.runtimes[runtime] = status
+          changed = true
+        }
+      }
+    }
+  } while (changed)
 }
-const expected = JSON.stringify(matrix, null, 2) + '\n'
-if (process.argv[2] === '--write' && process.argv.length === 3) {
-  writeFileSync(output, expected)
-} else if (process.argv.length !== 2) {
-  throw new Error('Usage: node scripts/check-api-runtime-matrix.mjs [--write]')
-} else if (readFileSync(output, 'utf8') !== expected) {
-  throw new Error(
-    'API runtime matrix is stale. Review the changes, then regenerate with npm run check:api-runtime-matrix -- --write.',
-  )
+
+if (isMainModule(import.meta.url)) {
+  const packages = new Map()
+  const manifests = filesUnder(api, (name) =>
+    ['node_modules', 'dist', 'src', 'test', 'fixtures', '__fixtures__'].includes(name),
+  ).filter((file) => file.endsWith('/package.json'))
+
+  for (const file of sort(manifests)) {
+    const manifest = JSON.parse(readFileSync(file, 'utf8'))
+    if (!manifest.name?.startsWith('@molecule/api-')) continue
+    if (packages.has(manifest.name)) throw new Error(`Duplicate API package: ${manifest.name}`)
+    packages.set(...scan(file))
+  }
+
+  classifyAndPropagate(packages)
+
+  const matrix = {
+    schemaVersion: 1,
+    runtimes,
+    packages: Object.fromEntries([...packages].sort(([a], [b]) => a.localeCompare(b, 'en'))),
+  }
+  const expected = JSON.stringify(matrix, null, 2) + '\n'
+  if (process.argv[2] === '--write' && process.argv.length === 3) {
+    writeFileSync(output, expected)
+  } else if (process.argv.length !== 2) {
+    throw new Error('Usage: node scripts/check-api-runtime-matrix.mjs [--write]')
+  } else if (readFileSync(output, 'utf8') !== expected) {
+    throw new Error(
+      'API runtime matrix is stale. Review the changes, then regenerate with npm run check:api-runtime-matrix -- --write.',
+    )
+  }
+  log(`Classified ${packages.size} API packages on ${runtimes.length} runtimes.`)
 }
-log(`Classified ${packages.size} API packages on ${runtimes.length} runtimes.`)

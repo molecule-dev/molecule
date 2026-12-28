@@ -18,6 +18,7 @@
     maxWidth = 'xl',
     className,
     mainClassName,
+    containerClassName,
     dataMolId,
   }: AppShellLayoutProps = $props()
 
@@ -27,7 +28,7 @@
 <div class={cm.cn(cm.page, cm.appLayout, className)} data-mol-id={dataMolId}>
   {#if header}{@render header?.()}{/if}
   <main class={mainClassName}>
-    <Container {maxWidth}>{@render children?.()}</Container>
+    <Container {maxWidth} className={containerClassName}>{@render children?.()}</Container>
   </main>
   {#if footer}{@render footer?.()}{/if}
 </div>

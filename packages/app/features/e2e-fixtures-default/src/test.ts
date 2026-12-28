@@ -6,7 +6,10 @@
  * @module
  */
 
-import { dirname } from 'node:path'
+import { constants } from 'node:fs'
+import { access, readdir } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
 
 import {
   type Page,
@@ -48,6 +51,17 @@ const bondByName = async (name: string): Promise<void> => {
   }
 }
 
+/** Whether Playwright video recording is enabled by the project's `use.video` setting. */
+function isVideoRecordingEnabled(video: unknown): boolean {
+  if (!video || video === 'off') return false
+  if (typeof video === 'string') return true
+  if (typeof video === 'object' && 'mode' in video) {
+    const mode = (video as { mode?: unknown }).mode
+    return typeof mode === 'string' && mode !== 'off'
+  }
+  return false
+}
+
 /** The installer arguments for the local browser Playwright will launch, if it manages it. */
 function browserInstallArgs({
   browserName,
@@ -55,27 +69,89 @@ function browserInstallArgs({
   channel,
   launchOptions,
   connectOptions,
+  video,
 }: Pick<
   PlaywrightWorkerOptions,
   'browserName' | 'headless' | 'channel' | 'launchOptions' | 'connectOptions'
->): string[] | undefined {
+> & { video?: unknown }): string[] | undefined {
   const launchChannel = channel ?? launchOptions.channel
+  const needFfmpeg = isVideoRecordingEnabled(video)
   if (
     process.env.MOL_E2E_SKIP_BROWSER_INSTALL === '1' ||
     connectOptions ||
     process.env.PW_TEST_CONNECT_WS_ENDPOINT ||
-    process.env.SELENIUM_REMOTE_URL ||
-    launchOptions.executablePath ||
-    (launchChannel && launchChannel !== 'chromium')
+    process.env.SELENIUM_REMOTE_URL
   )
     return
-  if (browserName === 'firefox' || browserName === 'webkit') return [browserName]
+  if (launchOptions.executablePath || (launchChannel && launchChannel !== 'chromium')) {
+    return needFfmpeg ? ['ffmpeg'] : undefined
+  }
+  const withFfmpeg = (baseArgs: string[]): string[] =>
+    needFfmpeg ? [...baseArgs, 'ffmpeg'] : baseArgs
+  if (browserName === 'firefox' || browserName === 'webkit') return withFfmpeg([browserName])
   if (browserName !== 'chromium') return
   const debug =
     process.env.PWDEBUG ?? process.env.npm_config_pwdebug ?? process.env.npm_package_config_pwdebug
   const inspector = debug && !['0', 'false', 'console'].includes(debug)
   const headed = !(headless ?? launchOptions.headless ?? true) || inspector
-  return [headed || launchChannel === 'chromium' ? '--no-shell' : '--only-shell', 'chromium']
+  return withFfmpeg([
+    headed || launchChannel === 'chromium' ? '--no-shell' : '--only-shell',
+    'chromium',
+  ])
+}
+
+/** Whether a browser binary is already present on disk or `configDir` provides its own Playwright runtime. */
+async function shouldPreflightBrowser(
+  browserName: string,
+  configDir: string,
+  execPath: string | undefined,
+  effectiveHeadless: boolean,
+): Promise<boolean> {
+  if (execPath) {
+    try {
+      await access(execPath, constants.F_OK)
+      return true
+    } catch (_error) {
+      // Check sibling headless-shell install under the same browser cache for headless Chromium.
+      if (browserName === 'chromium' && effectiveHeadless) {
+        const cacheRoot = dirname(dirname(dirname(execPath)))
+        try {
+          const entries = await readdir(cacheRoot)
+          for (const entry of entries) {
+            if (!entry.startsWith('chromium_headless_shell-')) continue
+            const subEntries = await readdir(join(cacheRoot, entry)).catch((_subError) => {
+              // Unreadable or removed cache subdirectory: treat as no binary present.
+              return [] as string[]
+            })
+            if (subEntries.some((sub) => sub.startsWith('chrome-'))) return true
+          }
+        } catch (_cacheError) {
+          // Cache directory does not exist yet.
+        }
+      }
+    }
+  }
+  try {
+    const localCore = createRequire(import.meta.url).resolve('playwright-core')
+    const dirReq = createRequire(join(configDir, 'package.json'))
+    let projectCore: string | undefined
+    try {
+      const cli = dirReq.resolve('@playwright/test/cli')
+      const fromCli = createRequire(cli)
+      try {
+        const fromPw = createRequire(fromCli.resolve('playwright/package.json'))
+        projectCore = createRequire(fromPw.resolve('playwright-core/package.json')).resolve('.')
+      } catch (_error) {
+        projectCore = createRequire(fromCli.resolve('playwright-core/package.json')).resolve('.')
+      }
+    } catch (_error) {
+      projectCore = dirReq.resolve('playwright-core')
+    }
+    if (projectCore && projectCore !== localCore) return true
+  } catch (_error) {
+    // No separate project-local playwright-core runtime.
+  }
+  return false
 }
 
 /** Playwright's native browser with a lazy preparatory fixture, or a page from the bonded provider. */
@@ -87,23 +163,166 @@ const providerAware: TestType<
     ? base.extend<object, { browserReady: void }>({
         browserReady: [
           async (
-            { browserName, headless, channel, launchOptions, connectOptions },
+            { playwright, browserName, headless, channel, launchOptions, connectOptions, video },
             use,
             workerInfo,
           ) => {
+            const requireFfmpeg = isVideoRecordingEnabled(video)
             const args = browserInstallArgs({
               browserName,
               headless,
               channel,
               launchOptions,
               connectOptions,
+              video,
             })
-            if (args) {
-              const { installPlaywrightBrowser } = await import('@molecule/app-e2e-playwright')
-              const config = workerInfo.config.configFile
-              await installPlaywrightBrowser(args, config ? dirname(config) : process.cwd())
+            interface PlaywrightReadinessSummary {
+              ready: boolean
+              browser: 'chromium' | 'firefox' | 'webkit'
+              missingLibs?: string[]
+              fixCommand?: string
+              summary: string
+              error?: string
             }
-            await use()
+            interface PlaywrightBondModule {
+              installPlaywrightBrowser: (args: readonly string[], cwd?: string) => Promise<void>
+              checkBrowserReady?: (options?: {
+                browser?: 'chromium' | 'firefox' | 'webkit'
+                cwd?: string
+                requireFfmpeg?: boolean
+                launchOptions?: PlaywrightWorkerOptions['launchOptions']
+              }) => Promise<PlaywrightReadinessSummary>
+              diagnoseBrowserLaunchError?: (
+                browser: 'chromium' | 'firefox' | 'webkit',
+                error: unknown,
+                options?: { executablePath?: string; headless?: boolean },
+              ) => PlaywrightReadinessSummary
+              formatBrowserReadinessError?: (result: PlaywrightReadinessSummary) => string
+            }
+            const isRemote = Boolean(
+              connectOptions ||
+              process.env.PW_TEST_CONNECT_WS_ENDPOINT ||
+              process.env.SELENIUM_REMOTE_URL,
+            )
+            const isManagedEngine =
+              browserName === 'chromium' || browserName === 'firefox' || browserName === 'webkit'
+            const browserType = !isRemote && isManagedEngine ? playwright[browserName] : undefined
+            let pwBond: PlaywrightBondModule | undefined
+            if (args) {
+              pwBond = await import('@molecule/app-e2e-playwright')
+              const config = workerInfo.config.configFile
+              const configDir = config ? dirname(config) : process.cwd()
+              let alreadyReady = false
+              let installArgs = args
+              if (
+                isManagedEngine &&
+                typeof pwBond.checkBrowserReady === 'function' &&
+                typeof pwBond.formatBrowserReadinessError === 'function'
+              ) {
+                const debug =
+                  process.env.PWDEBUG ??
+                  process.env.npm_config_pwdebug ??
+                  process.env.npm_package_config_pwdebug
+                const inspector = Boolean(debug && !['0', 'false', 'console'].includes(debug))
+                const effectiveHeadless = (headless ?? launchOptions.headless ?? true) && !inspector
+                const launchChannel = channel ?? launchOptions.channel
+                let execPath = launchOptions.executablePath
+                if (!execPath && typeof browserType?.executablePath === 'function') {
+                  try {
+                    execPath = browserType.executablePath()
+                  } catch (_execError) {
+                    execPath = undefined
+                  }
+                }
+                if (
+                  await shouldPreflightBrowser(browserName, configDir, execPath, effectiveHeadless)
+                ) {
+                  const preflight = await pwBond.checkBrowserReady({
+                    browser: browserName,
+                    cwd: configDir,
+                    requireFfmpeg,
+                    launchOptions: {
+                      ...launchOptions,
+                      headless: effectiveHeadless,
+                      ...(launchChannel ? { channel: launchChannel } : {}),
+                    },
+                  })
+                  if (preflight.ready) {
+                    alreadyReady = true
+                  } else if (
+                    preflight.missingLibs?.length ||
+                    preflight.fixCommand?.includes('install-deps')
+                  ) {
+                    const setupError = new Error(pwBond.formatBrowserReadinessError(preflight))
+                    Object.assign(setupError, { readiness: preflight })
+                    throw setupError
+                  } else if (preflight.fixCommand === 'npx playwright install --force ffmpeg') {
+                    installArgs = ['--force', 'ffmpeg']
+                  } else if (preflight.fixCommand === 'npx playwright install ffmpeg') {
+                    installArgs = ['ffmpeg']
+                  }
+                }
+              }
+              if (!alreadyReady) {
+                await pwBond.installPlaywrightBrowser(installArgs, configDir)
+              }
+            }
+            const originalLaunch = browserType?.launch
+            let restored = false
+            if (browserType && typeof originalLaunch === 'function') {
+              const wrappedLaunch: typeof originalLaunch = async (opts) => {
+                try {
+                  return await originalLaunch.call(browserType, opts)
+                } catch (error) {
+                  const bond =
+                    pwBond ??
+                    (await import('@molecule/app-e2e-playwright').catch(
+                      (_importError) => undefined,
+                    ))
+                  if (
+                    bond &&
+                    typeof bond.diagnoseBrowserLaunchError === 'function' &&
+                    typeof bond.formatBrowserReadinessError === 'function'
+                  ) {
+                    let execPath = opts?.executablePath ?? launchOptions.executablePath
+                    if (!execPath && typeof browserType.executablePath === 'function') {
+                      try {
+                        execPath = browserType.executablePath()
+                      } catch (_execError) {
+                        execPath = undefined
+                      }
+                    }
+                    const effectiveHeadless =
+                      (opts?.headless ?? headless ?? launchOptions.headless) !== false
+                    const readiness = bond.diagnoseBrowserLaunchError(browserName, error, {
+                      executablePath: execPath,
+                      headless: effectiveHeadless,
+                    })
+                    if (readiness.missingLibs?.length || readiness.fixCommand) {
+                      const setupError = new Error(bond.formatBrowserReadinessError(readiness), {
+                        cause: error,
+                      })
+                      Object.assign(setupError, { readiness })
+                      throw setupError
+                    }
+                  }
+                  throw error
+                }
+              }
+              try {
+                browserType.launch = wrappedLaunch
+              } catch (_assignError) {
+                // Non-writable browserType.launch: leave Playwright's default launch intact.
+                restored = true
+              }
+            }
+            try {
+              await use()
+            } finally {
+              if (browserType && typeof originalLaunch === 'function' && !restored) {
+                browserType.launch = originalLaunch
+              }
+            }
           },
           { scope: 'worker', title: 'Molecule browser setup', timeout: 270_000 },
         ],

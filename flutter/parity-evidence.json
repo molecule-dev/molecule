@@ -6530,7 +6530,7 @@
         "case": "Shared fixtures install the synced runtime, enforce strict targets and recover after reload"
       }
     ],
-    "sourceSha256": "5d28c70244e163b68cece5c9269c3c0f6f28051d230e6b124fe3d0834ecafe59"
+    "sourceSha256": "de977abbe0cb7b2394acdf6d4237c182e07eea0c7f0c9cad0b6c02815142c2e0"
   },
   "@molecule/app-e2e-playwright": {
     "status": "verified",
@@ -6543,7 +6543,7 @@
         "case": "Playwright bond validates the configured engine before launching a process"
       }
     ],
-    "sourceSha256": "196735f548954d68b8c6b5a7f47c34541fd8008e1790ff79bf37ef91e40b199b",
+    "sourceSha256": "581c385c83e8cfd5c431de3075c12b2db0ef016a2ed1448cbef4af416b82168a",
     "browserEvidence": [
       {
         "path": "packages/molecule_providers/test/playwright_chromium.dart",
@@ -16860,7 +16860,7 @@
         "case": "margin wide gutters render markers and controlled filters wait for the owner"
       }
     ],
-    "sourceSha256": "4f4920f19c085eb266dd7cacc4418b7990054b759762a0ce9dcae8d92dc128ed"
+    "sourceSha256": "c9e084e6e9f983b776091364298db505a501194dd9ac3057bd679114b8120e2d"
   },
   "@molecule/app-margin-notes-html": {
     "status": "verified",
@@ -16879,7 +16879,7 @@
         "case": "HTML margin notes merge repeated content and separate tap-only notes without losing section references"
       }
     ],
-    "sourceSha256": "9f0c0138771f2dfe67a73e94b9b1d45811d409ab31f84c44f7bd9650984a999b",
+    "sourceSha256": "6f40fe012b219f0d7d0606ae791d7168fef842adfbed5a4d72618ab57aab72d3",
     "browserEvidence": [
       {
         "path": "packages/molecule_ui/test/margin_chrome.dart",
@@ -16906,7 +16906,7 @@
         "case": "margin wide gutters render markers and controlled filters wait for the owner"
       }
     ],
-    "sourceSha256": "99895bedc5bd37bb2ee1a181b388bd33ee32e8b13d15d4bdd2f49f681974a20d"
+    "sourceSha256": "8c2ae36f7e7d5317746a7a4e4902e1de133198daabbd724c91c28fc7e12025be"
   },
   "@molecule/app-margin-notes-solid": {
     "status": "partial",
@@ -16927,7 +16927,7 @@
         "case": "margin wide gutters render markers and controlled filters wait for the owner"
       }
     ],
-    "sourceSha256": "a9112ee966da3f57ace4565841c860532abed7dfe4f5e866827aab831cbe6da1"
+    "sourceSha256": "6d21fd2502c99d7f37d20972450a26e8e802128baab9e6ab61727eff0c117cfc"
   },
   "@molecule/app-margin-notes-svelte": {
     "status": "partial",
@@ -16948,7 +16948,7 @@
         "case": "margin wide gutters render markers and controlled filters wait for the owner"
       }
     ],
-    "sourceSha256": "336cc570435be04ba36c5a84ea2d54ccf03dedc74c742944b8850c01f974edec"
+    "sourceSha256": "3fed58838271df417141f392b669366c6c4704cbaff5e3faf584d9f675268f5f"
   },
   "@molecule/app-margin-notes-vue": {
     "status": "partial",
@@ -16969,7 +16969,7 @@
         "case": "margin wide gutters render markers and controlled filters wait for the owner"
       }
     ],
-    "sourceSha256": "d6c03a7a728646c82fa7943bf6c1f0294d64f9af72ce221e0639ac9042914b3a"
+    "sourceSha256": "fd659e22de9eb59a4e987bf8585bdae8d5c8ff3e5eb9de6385ff3c48120e7f7e"
   },
   "@molecule/app-markdown": {
     "status": "verified",
@@ -21199,7 +21199,7 @@
         "case": "PanelCloseScope no-op default, SidebarUserCard auth fallback and UserMenuPopover dismiss flows work"
       }
     ],
-    "sourceSha256": "900e64223f69f9e6431e9894abb10045e9afe403240bf0dc56ec832621ababd1"
+    "sourceSha256": "ca561823a5a250a758ba13bd4060cd210e7c70ebe190967f85c52292126479a3"
   },
   "@molecule/app-reading-progress-bar-angular": {
     "status": "partial",
@@ -23098,7 +23098,7 @@
         "case": "application shell bounds content while retaining full header and footer"
       }
     ],
-    "sourceSha256": "6e57b9e508f8f41d2998b0fd8a8005cc1adf4b6d0f4a58cb5261787f831c2e16"
+    "sourceSha256": "f54e85ccb2b91349d510be5908e5f14a4019695d3d205d8589c14635c2ba03b5"
   },
   "@molecule/app-shell-layout-react": {
     "status": "verified",
@@ -23111,7 +23111,7 @@
         "case": "application shell bounds content while retaining full header and footer"
       }
     ],
-    "sourceSha256": "644a11dffff34ab17bf6d9e4ed012239fa216b71e8a9f3928e88d8d99878a123"
+    "sourceSha256": "8d470452db336e4102e7b7a9f28aa89283ff3890cb4fb8ea2f6d84bfa2f7fa1f"
   },
   "@molecule/app-shell-layout-solid": {
     "status": "verified",
@@ -23124,7 +23124,7 @@
         "case": "application shell bounds content while retaining full header and footer"
       }
     ],
-    "sourceSha256": "cd5a67cb8640fe5adfe6c17d079322686ff030469b0927d5086b9b80cc360538"
+    "sourceSha256": "93e952ba13d290a97ee6e0828ae868d6287ffecddf298412192fc8f5f36463b9"
   },
   "@molecule/app-shell-layout-svelte": {
     "status": "verified",
@@ -23137,7 +23137,7 @@
         "case": "application shell bounds content while retaining full header and footer"
       }
     ],
-    "sourceSha256": "a5c8fe71be25aba29e0da81ace9865fa128103e0b39ae0bd847e4d883afe4908"
+    "sourceSha256": "b667e3cf006553e4058e0e1754391d629e8c552715f8e0e728552e921a84d32f"
   },
   "@molecule/app-shell-layout-vue": {
     "status": "verified",
@@ -23150,7 +23150,7 @@
         "case": "application shell bounds content while retaining full header and footer"
       }
     ],
-    "sourceSha256": "d8373b8756eb3d973d1b2d66945adee016c14cf201faf3f77e07ce62a2c8905b"
+    "sourceSha256": "416eba8c00442753e67c04b5b2c51b1830a307cd462df876be54146161088f91"
   },
   "@molecule/app-sidebar-layout-angular": {
     "status": "verified",
@@ -25747,7 +25747,7 @@
         "case": "tag list uses custom chips and controller normalization can reject input"
       }
     ],
-    "sourceSha256": "837f7248a037d93313c7d0ccbad532e35d82fc0d07254d19630fd26f8caa47b4"
+    "sourceSha256": "fbdf56708489163514c48a4241dcd5406f70596023dbb5f2dc3f0cf3639d46bf"
   },
   "@molecule/app-tag-input-react": {
     "status": "partial",
@@ -25764,7 +25764,7 @@
         "case": "tag list uses custom chips and controller normalization can reject input"
       }
     ],
-    "sourceSha256": "32c82096527216279acf3d49bd1ea8d106d7f3864887d210c3c443623b3f8a73"
+    "sourceSha256": "087f732ccd92ea51a16377d0736f2ef8f8a8224dd98ccc4fe9f7c3f621a0d30f"
   },
   "@molecule/app-tag-input-solid": {
     "status": "partial",
@@ -25781,7 +25781,7 @@
         "case": "tag list uses custom chips and controller normalization can reject input"
       }
     ],
-    "sourceSha256": "29082b3a912e2bc4d194e592beb3ad1006a608ec1296571546c48251b06e5667"
+    "sourceSha256": "a382c72b8fbaa1bfc53ad239ab2ecdaf684d2cfece27480c54695611251007e9"
   },
   "@molecule/app-tag-input-svelte": {
     "status": "partial",
@@ -25798,7 +25798,7 @@
         "case": "tag list uses custom chips and controller normalization can reject input"
       }
     ],
-    "sourceSha256": "a537ddf98d9db8bc403a52f2c559dce3188587d9fab27d8d430d11f7e3eef004"
+    "sourceSha256": "300577dced1cea29678bef3c543dd098825d84f44a7a65449ae558ccdcad1d60"
   },
   "@molecule/app-tag-input-vue": {
     "status": "partial",
@@ -25815,7 +25815,7 @@
         "case": "tag list uses custom chips and controller normalization can reject input"
       }
     ],
-    "sourceSha256": "62b08c0038d6f287bc6ae857daf9f9dde5c8bcdfa1a0e9897f61329599be5864"
+    "sourceSha256": "f5c0fc8b3302a12179994e6028af4f6ca17c40377752251f0240e69a00508ba4"
   },
   "@molecule/app-theme": {
     "status": "verified",
@@ -27013,7 +27013,7 @@
         "case": "PanelCloseScope no-op default, SidebarUserCard auth fallback and UserMenuPopover dismiss flows work"
       }
     ],
-    "sourceSha256": "4a4f02288e867bd3d085d5ede75696648c716e4068cb60c07fda180cee0c40ea"
+    "sourceSha256": "6703ff56559c69fdacefbe7d6f50d8791b9fb112ce034c517030c8b35ae92729"
   },
   "@molecule/app-ui-angular": {
     "status": "partial",
@@ -27129,7 +27129,7 @@
         "case": "PanelCloseScope no-op default, SidebarUserCard auth fallback and UserMenuPopover dismiss flows work"
       }
     ],
-    "sourceSha256": "1d8266e20b9aa4847388281f1911cef5006c347c371437380c1ebf5712e61d87"
+    "sourceSha256": "8c8a5f10e74754777fcde473abbacae5f62c496aef03370ce447e7e087243d7d"
   },
   "@molecule/app-ui-nativewind": {
     "status": "partial",
@@ -27265,7 +27265,7 @@
         "case": "PanelCloseScope no-op default, SidebarUserCard auth fallback and UserMenuPopover dismiss flows work"
       }
     ],
-    "sourceSha256": "936839bc63dd1438a277c4dafd56ee2fc594e41784769dcccef896d548376022"
+    "sourceSha256": "a6b4c910dd5d93f29e628f062c8cfb354856fa6eea84503e1dd2cdb5dca2c953"
   },
   "@molecule/app-ui-react-native": {
     "status": "partial",
@@ -27515,7 +27515,7 @@
         "case": "PanelCloseScope no-op default, SidebarUserCard auth fallback and UserMenuPopover dismiss flows work"
       }
     ],
-    "sourceSha256": "502cc0649dbebad045dd3f4389a0951ccb51e723645fc810c7276be9abd10378"
+    "sourceSha256": "53756e5cbf40551c183838f532210b2f7efece56922c47eec2195de3eb06078a"
   },
   "@molecule/app-ui-svelte": {
     "status": "partial",
@@ -27631,7 +27631,7 @@
         "case": "PanelCloseScope no-op default, SidebarUserCard auth fallback and UserMenuPopover dismiss flows work"
       }
     ],
-    "sourceSha256": "972ebbb5b14e979aa79c630f4d517e23658d3f0952de27f6082a72dbc3fe737a"
+    "sourceSha256": "23e548141c205814b953601fa49e5aafa6c10f4aaf21df1415798e5b8cba4b40"
   },
   "@molecule/app-ui-tailwind": {
     "status": "partial",
@@ -27659,7 +27659,7 @@
         "case": "responsive helpers, CVA presets, tailwindClassMerger and mode marker work together"
       }
     ],
-    "sourceSha256": "89c42b2d71d3aed18b7b500405b4fc0fe7ef905f8e4c7772dee7c66e0d0c1699"
+    "sourceSha256": "223c9d44655ab8f30baaa7ebde73c1a6c59ede5e934cc7afc802c51737f7bd7d"
   },
   "@molecule/app-ui-tailwind-glass": {
     "status": "verified",
@@ -27796,7 +27796,7 @@
         "case": "PanelCloseScope no-op default, SidebarUserCard auth fallback and UserMenuPopover dismiss flows work"
       }
     ],
-    "sourceSha256": "749669ee6b385e09830af66a9e9d498b23e49b26d51b64622238b90b7a150be8"
+    "sourceSha256": "3bfc6a59c5e6b8f0084c6d1a1a152f59b736ef09f25ef3c6eaac7b3e513d1ad1"
   },
   "@molecule/app-utilities": {
     "status": "partial",

@@ -129,6 +129,7 @@ const notesTemplate = `<div mol-margin-notes
   [markLabel]="p['markLabel']"
   [measure]="p['measure']"
   [gutterWidth]="p['gutterWidth']"
+  [align]="p['align']"
   [shownKinds]="p['shownKinds']"
   [onShownKindsChange]="p['onShownKindsChange']"
   [className]="p['className']"

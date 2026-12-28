@@ -47,10 +47,12 @@ function generatePaginationRange(
   siblings: number,
   boundaries: number,
 ): (number | 'ellipsis')[] {
+  if (totalPages <= 0) return []
+  const clampedPage = Math.max(1, Math.min(currentPage, totalPages))
   const range: (number | 'ellipsis')[] = []
   for (let i = 1; i <= Math.min(boundaries, totalPages); i++) range.push(i)
-  const siblingStart = Math.max(boundaries + 1, currentPage - siblings)
-  const siblingEnd = Math.min(totalPages - boundaries, currentPage + siblings)
+  const siblingStart = Math.max(boundaries + 1, clampedPage - siblings)
+  const siblingEnd = Math.min(totalPages - boundaries, clampedPage + siblings)
   if (siblingStart > boundaries + 1) range.push('ellipsis')
   for (let i = siblingStart; i <= siblingEnd; i++) if (!range.includes(i)) range.push(i)
   if (siblingEnd < totalPages - boundaries) range.push('ellipsis')
@@ -101,7 +103,7 @@ function generatePaginationRange(
           type="button"
           [class]="buttonClasses(false)"
           (click)="handlePageChange(1)"
-          [disabled]="page === 1 || !!disabled"
+          [disabled]="page <= 1 || !!disabled"
           [attr.aria-label]="firstLabel()"
         >
           <svg mol-icon [data]="icon('chevrons-left')" />
@@ -114,7 +116,7 @@ function generatePaginationRange(
           type="button"
           [class]="buttonClasses(false)"
           (click)="handlePageChange(page - 1)"
-          [disabled]="page === 1 || !!disabled"
+          [disabled]="page <= 1 || !!disabled"
           [attr.aria-label]="previousLabel()"
         >
           <svg mol-icon [data]="icon('chevron-left')" />
@@ -149,7 +151,7 @@ function generatePaginationRange(
           type="button"
           [class]="buttonClasses(false)"
           (click)="handlePageChange(page + 1)"
-          [disabled]="page === totalPages || !!disabled"
+          [disabled]="page >= effectiveTotal() || !!disabled"
           [attr.aria-label]="nextLabel()"
         >
           <svg mol-icon [data]="icon('chevron-right')" />
@@ -161,8 +163,8 @@ function generatePaginationRange(
         <button
           type="button"
           [class]="buttonClasses(false)"
-          (click)="handlePageChange(totalPages)"
-          [disabled]="page === totalPages || !!disabled"
+          (click)="page < effectiveTotal() && handlePageChange(effectiveTotal())"
+          [disabled]="page >= effectiveTotal() || !!disabled"
           [attr.aria-label]="lastLabel()"
         >
           <svg mol-icon [data]="icon('chevrons-right')" />
@@ -357,12 +359,23 @@ export class Pagination implements HasElement<HTMLElement> {
   }
 
   /**
+   * The effective upper page bound (at least 1).
+   * @returns The effective total page count.
+   */
+  effectiveTotal(): number {
+    return Math.max(1, this.totalPages)
+  }
+
+  /**
    * Requests a page change (React's `handlePageChange`).
    * @param newPage - The requested page.
    */
   handlePageChange(newPage: number): void {
-    if (newPage >= 1 && newPage <= this.totalPages && newPage !== this.page && !this.disabled) {
-      this.change.emit(newPage)
+    if (this.disabled || newPage < 1) return
+    const limit = this.effectiveTotal()
+    const targetPage = Math.min(newPage, limit)
+    if (targetPage !== this.page && (newPage <= limit || newPage < this.page)) {
+      this.change.emit(targetPage)
     }
   }
 }

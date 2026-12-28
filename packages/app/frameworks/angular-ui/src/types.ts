@@ -43,6 +43,8 @@ export type {
   FormFieldProps,
   // Form
   FormProps,
+  FormSubmitMeta,
+  FormSubmitter,
   GridProps,
   HTMLElementProps,
   InputElementProps,

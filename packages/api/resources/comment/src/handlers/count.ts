@@ -8,7 +8,7 @@ import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
-import { canAccessCommentResource } from '../authorizers/index.js'
+import { authorizeCommentResource } from '../authorizers/index.js'
 import { getCommentCount } from '../service.js'
 
 /**
@@ -32,14 +32,15 @@ export async function commentCount(req: MoleculeRequest, res: MoleculeResponse):
   const viewerId = (res.locals.session as { userId?: string } | undefined)?.userId
 
   try {
-    if (!(await canAccessCommentResource(resourceType, resourceId, 'read', viewerId))) {
+    const target = await authorizeCommentResource(resourceType, resourceId, 'read', viewerId)
+    if (!target) {
       res.status(404).json({
         error: t('resource.error.notFound', undefined, { defaultValue: 'Not found.' }),
         errorKey: 'resource.error.notFound',
       })
       return
     }
-    const total = await getCommentCount(resourceType, resourceId)
+    const total = await getCommentCount(target.resourceType, target.resourceId, { resolved: true })
     res.json({ count: total })
   } catch (error) {
     logger.error('Failed to count comments', { resourceType, resourceId, error })

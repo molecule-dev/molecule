@@ -33,6 +33,8 @@ function generatePaginationRange(
   siblings: number,
   boundaries: number,
 ): (number | 'ellipsis')[] {
+  if (totalPages <= 0) return []
+  const clampedPage = Math.max(1, Math.min(currentPage, totalPages))
   const range: (number | 'ellipsis')[] = []
 
   // Always show first boundary pages
@@ -41,8 +43,8 @@ function generatePaginationRange(
   }
 
   // Calculate sibling range
-  const siblingStart = Math.max(boundaries + 1, currentPage - siblings)
-  const siblingEnd = Math.min(totalPages - boundaries, currentPage + siblings)
+  const siblingStart = Math.max(boundaries + 1, clampedPage - siblings)
+  const siblingEnd = Math.min(totalPages - boundaries, clampedPage + siblings)
 
   // Add ellipsis after boundary if needed
   if (siblingStart > boundaries + 1) {
@@ -128,18 +130,18 @@ export const Pagination = defineComponent({
     const { t } = useTranslation()
     const element = useElementRef<HTMLElement>(expose)
 
+    const effectiveTotal = computed(() => Math.max(1, props.totalPages))
+
     const range = computed(() =>
       generatePaginationRange(props.page, props.totalPages, props.siblings, props.boundaries),
     )
 
     const handlePageChange = (newPage: number): void => {
-      if (
-        newPage >= 1 &&
-        newPage <= props.totalPages &&
-        newPage !== props.page &&
-        !props.disabled
-      ) {
-        emit('change', newPage)
+      if (props.disabled || newPage < 1) return
+      const limit = effectiveTotal.value
+      const targetPage = Math.min(newPage, limit)
+      if (targetPage !== props.page && (newPage <= limit || newPage < props.page)) {
+        emit('change', targetPage)
       }
     }
 
@@ -171,7 +173,7 @@ export const Pagination = defineComponent({
                     type: 'button',
                     class: buttonClasses(false),
                     onClick: () => handlePageChange(1),
-                    disabled: props.page === 1 || props.disabled,
+                    disabled: props.page <= 1 || props.disabled,
                     'aria-label':
                       props.labels?.first ??
                       t('ui.pagination.first', undefined, { defaultValue: 'Go to first page' }),
@@ -190,7 +192,7 @@ export const Pagination = defineComponent({
                     type: 'button',
                     class: buttonClasses(false),
                     onClick: () => handlePageChange(props.page - 1),
-                    disabled: props.page === 1 || props.disabled,
+                    disabled: props.page <= 1 || props.disabled,
                     'aria-label':
                       props.labels?.previous ??
                       t('ui.pagination.previous', undefined, {
@@ -248,7 +250,7 @@ export const Pagination = defineComponent({
                     type: 'button',
                     class: buttonClasses(false),
                     onClick: () => handlePageChange(props.page + 1),
-                    disabled: props.page === props.totalPages || props.disabled,
+                    disabled: props.page >= effectiveTotal.value || props.disabled,
                     'aria-label':
                       props.labels?.next ??
                       t('ui.pagination.next', undefined, { defaultValue: 'Go to next page' }),
@@ -266,8 +268,10 @@ export const Pagination = defineComponent({
                   {
                     type: 'button',
                     class: buttonClasses(false),
-                    onClick: () => handlePageChange(props.totalPages),
-                    disabled: props.page === props.totalPages || props.disabled,
+                    onClick: () => {
+                      if (props.page < effectiveTotal.value) handlePageChange(effectiveTotal.value)
+                    },
+                    disabled: props.page >= effectiveTotal.value || props.disabled,
                     'aria-label':
                       props.labels?.last ??
                       t('ui.pagination.last', undefined, { defaultValue: 'Go to last page' }),

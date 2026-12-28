@@ -170,6 +170,11 @@ export interface ListArticlesOptions {
   offset?: number
   /** The viewing user, for `favorited` and viewing own drafts; null or omitted means an anonymous reader. */
   viewerId?: string | null
+  /**
+   * When `true` and `favoritedBy` is supplied, throws {@link ArticleFeatureUnavailableError}
+   * if the `reactions` table is missing instead of returning an empty page.
+   */
+  requireFavoritesStorage?: boolean
 }
 
 /**
@@ -181,7 +186,7 @@ export interface ListArticlesOptions {
  * {@link listArticles}, which also accepts the authenticated session's
  * `viewerId`.
  */
-export type ArticleListQuery = Omit<ListArticlesOptions, 'viewerId'>
+export type ArticleListQuery = Omit<ListArticlesOptions, 'viewerId' | 'requireFavoritesStorage'>
 
 /**
  * A page of articles.

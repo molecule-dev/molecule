@@ -8,7 +8,7 @@ import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
-import { canAccessCommentResource } from '../authorizers/index.js'
+import { authorizeCommentResource } from '../authorizers/index.js'
 import { getCommentsByResource } from '../service.js'
 
 /** Upper bound for the list page size — an uncapped `limit` is a table-dump primitive (e.g. `?limit=999999999`). */
@@ -38,14 +38,19 @@ export async function list(req: MoleculeRequest, res: MoleculeResponse): Promise
   const viewerId = (res.locals.session as { userId?: string } | undefined)?.userId
 
   try {
-    if (!(await canAccessCommentResource(resourceType, resourceId, 'read', viewerId))) {
+    const target = await authorizeCommentResource(resourceType, resourceId, 'read', viewerId)
+    if (!target) {
       res.status(404).json({
         error: t('resource.error.notFound', undefined, { defaultValue: 'Not found.' }),
         errorKey: 'resource.error.notFound',
       })
       return
     }
-    const result = await getCommentsByResource(resourceType, resourceId, { limit, offset })
+    const result = await getCommentsByResource(target.resourceType, target.resourceId, {
+      limit,
+      offset,
+      resolved: true,
+    })
     res.json(result)
   } catch (error) {
     logger.error('Failed to list comments', { resourceType, resourceId, error })

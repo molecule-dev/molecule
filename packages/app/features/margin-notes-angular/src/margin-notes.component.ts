@@ -7,6 +7,7 @@
 import { NgTemplateOutlet } from '@angular/common'
 import {
   type AfterViewInit,
+  ChangeDetectorRef,
   Component,
   ElementRef,
   inject,
@@ -74,6 +75,7 @@ const textOf = (value: unknown): string | null =>
     'markLabel',
     'measure',
     'gutterWidth',
+    'align',
     'shownKinds',
     'onShownKindsChange',
     'className',
@@ -85,9 +87,10 @@ const textOf = (value: unknown): string | null =>
     '[style]': 'hostStyleMap()',
     'data-mol-id': 'margin-notes',
     '[attr.data-has-notes]': "hasNotes() ? 'true' : 'false'",
+    '[attr.data-align]': "align === 'first-target' ? 'first-target' : null",
   },
   // prettier-ignore
-  template: `@if (hasNotes() && kindsCount() > 0) {<div [class]="sideSwitchesClasses()"><ng-container [ngTemplateOutlet]="switchesTpl" [ngTemplateOutletContext]="{ placement: 'side' }"></ng-container></div>}<div [class]="textClasses()">@for (row of rows(); track row.id) {<div [class]="rowClasses()" [attr.data-mol-id]="'margin-notes-row-' + row.id"><div [class]="cm().flex1" [style]="blockColumnStyle()">@for (block of row.blocks; track block.id) {<div [attr.id]="block.id" [attr.data-mol-id]="'margin-notes-block-' + block.id" [attr.data-block-marked]="block.marked ? 'true' : null" [attr.data-block-pinned]="pinnedBlock() === block.id ? 'true' : null" [molHover]="isInteractive(block)" (molHoverEnter)="activateBlock(block)" (molHoverLeave)="clearBlock()" (click)="onBlockClick(block, $event)" (focusin)="activateBlock(block)" (focusout)="clearBlock()" [class]="blockClasses(block)">@if (block.marked) {<span [attr.role]="markNamed() ? 'img' : null" [attr.aria-label]="markNamed() ? markLabel : null" [attr.aria-hidden]="markNamed() ? null : 'true'" [attr.data-mol-id]="'margin-notes-mark-' + block.id" [class]="markClasses()" [style]="markStyle()"></span>}@if (templateOf(block.content); as contentTpl) {<ng-container [ngTemplateOutlet]="contentTpl"></ng-container>} @else if (textOf(block.content) !== null) {{{ textOf(block.content) }}}@if (isInteractive(block)) {<div [class]="pinRowClasses()"><button type="button" [attr.aria-pressed]="pinnedBlock() === block.id ? 'true' : 'false'" [attr.aria-label]="pinLabel()" [attr.data-mol-id]="'margin-notes-pin-' + block.id" (click)="togglePin(block.id)" [class]="pinButtonClasses()"><svg mol-icon-root [name]="'pin'" [size]="16" [ariaHidden]="'true'"></svg></button></div>}</div>}</div>@if (hasNotes()) {<div [class]="gutterClasses()" [style]="gutterStyle(row)" [attr.aria-label]="notesLabel()" role="complementary">@for (note of row.notes; track note.id) {<ng-container [ngTemplateOutlet]="noteTpl" [ngTemplateOutletContext]="{ note: note, where: 'gutter' }"></ng-container>}</div>}</div>}</div><ng-content></ng-content>@if (hasNotes()) {<div [class]="cm().hiddenFrom('md')" [style]="spacerStyle()" aria-hidden="true"></div><div [class]="barClasses()" [style]="barStyle()" data-mol-id="margin-notes-bar"><div role="region" aria-live="polite" [attr.aria-label]="panelLabel()" [style]="panelStyle()" data-mol-id="margin-notes-panel">@for (note of panelNotes(); track note.id) {<ng-container [ngTemplateOutlet]="noteTpl" [ngTemplateOutletContext]="{ note: note, where: 'panel' }"></ng-container>}@if (pinnedBlock()) {<button type="button" (click)="unpin()" [class]="dismissClasses()" data-mol-id="margin-notes-dismiss">{{ dismissLabel() }}</button>}</div><ng-container [ngTemplateOutlet]="switchesTpl" [ngTemplateOutletContext]="{ placement: 'bar' }"></ng-container></div>}<ng-template #switchesTpl let-placement="placement">@if (kindsCount() > 0) {<div role="group" [attr.aria-label]="togglesLabel()" [class]="switchesClasses(placement)" [attr.data-mol-id]="'margin-notes-switches-' + placement">@for (kind of kinds; track kind.id) {<mol-switch [label]="kind.label" [checked]="isKindShown(kind.id)" (change)="onSwitchChange(kind.id, $event)" [attr.data-mol-id]="'margin-notes-switch-' + placement + '-' + kind.id"></mol-switch>}</div>}</ng-template><ng-template #noteTpl let-note="note" let-where="where"><aside [attr.hidden]="hiddenFor(note, where)" [attr.tabindex]="where === 'gutter' ? 0 : -1" [attr.data-note-kind]="note.kind" [attr.data-note-emphasis]="isEmphasised(note) ? 'true' : null" [attr.data-mol-id]="'margin-note-' + where + '-' + note.id" [molHover]="where === 'gutter'" (molHoverEnter)="activateNote(note, where)" (molHoverLeave)="clearNote()" (focusin)="activateNote(note, where)" (focusout)="clearNote()" [class]="noteClasses(note)">@if (templateOf(note.content); as noteTplContent) {<ng-container [ngTemplateOutlet]="noteTplContent"></ng-container>} @else if (textOf(note.content) !== null) {{{ textOf(note.content) }}}</aside></ng-template>`,
+  template: `@if (hasNotes() && kindsCount() > 0) {<div [class]="sideSwitchesClasses()"><ng-container [ngTemplateOutlet]="switchesTpl" [ngTemplateOutletContext]="{ placement: 'side' }"></ng-container></div>}<div [class]="textClasses()">@for (row of rows(); track row.id) {<div [class]="rowClasses()" [attr.data-mol-id]="'margin-notes-row-' + row.id"><div [class]="cm().flex1" [style]="blockColumnStyle()">@for (block of row.blocks; track block.id) {<div [attr.id]="block.id" [attr.data-mol-id]="'margin-notes-block-' + block.id" [attr.data-block-marked]="block.marked ? 'true' : null" [attr.data-block-pinned]="pinnedBlock() === block.id ? 'true' : null" [molHover]="isInteractive(block)" (molHoverEnter)="activateBlock(block)" (molHoverLeave)="clearBlock()" (click)="onBlockClick(block, $event)" (focusin)="activateBlock(block)" (focusout)="clearBlock()" [class]="blockClasses(block)">@if (block.marked) {<span [attr.role]="markNamed() ? 'img' : null" [attr.aria-label]="markNamed() ? markLabel : null" [attr.aria-hidden]="markNamed() ? null : 'true'" [attr.data-mol-id]="'margin-notes-mark-' + block.id" [class]="markClasses()" [style]="markStyle()"></span>}@if (templateOf(block.content); as contentTpl) {<ng-container [ngTemplateOutlet]="contentTpl"></ng-container>} @else if (textOf(block.content) !== null) {{{ textOf(block.content) }}}@if (isInteractive(block)) {<div [class]="pinRowClasses()"><button type="button" [attr.aria-pressed]="pinnedBlock() === block.id ? 'true' : 'false'" [attr.aria-label]="pinLabel()" [attr.data-mol-id]="'margin-notes-pin-' + block.id" (click)="togglePin(block.id)" [class]="pinButtonClasses()"><svg mol-icon-root [name]="'pin'" [size]="16" [ariaHidden]="'true'"></svg></button></div>}</div>}</div>@if (hasNotes()) {<div [class]="gutterClasses()" [style]="gutterStyle(row)" [attr.aria-label]="notesLabel()" role="complementary">@for (note of orderedGutterNotes(row); track note.id) {<ng-container [ngTemplateOutlet]="noteTpl" [ngTemplateOutletContext]="{ note: note, where: 'gutter' }"></ng-container>}</div>}</div>}</div><ng-content></ng-content>@if (hasNotes()) {<div [class]="cm().hiddenFrom('md')" [style]="spacerStyle()" aria-hidden="true"></div><div [class]="barClasses()" [style]="barStyle()" data-mol-id="margin-notes-bar"><div role="region" aria-live="polite" [attr.aria-label]="panelLabel()" [style]="panelStyle()" data-mol-id="margin-notes-panel">@for (note of panelNotes(); track note.id) {<ng-container [ngTemplateOutlet]="noteTpl" [ngTemplateOutletContext]="{ note: note, where: 'panel' }"></ng-container>}@if (pinnedBlock()) {<button type="button" (click)="unpin()" [class]="dismissClasses()" data-mol-id="margin-notes-dismiss">{{ dismissLabel() }}</button>}</div><ng-container [ngTemplateOutlet]="switchesTpl" [ngTemplateOutletContext]="{ placement: 'bar' }"></ng-container></div>}<ng-template #switchesTpl let-placement="placement">@if (kindsCount() > 0) {<div role="group" [attr.aria-label]="togglesLabel()" [class]="switchesClasses(placement)" [attr.data-mol-id]="'margin-notes-switches-' + placement">@for (kind of kinds; track kind.id) {<mol-switch [label]="kind.label" [checked]="isKindShown(kind.id)" (change)="onSwitchChange(kind.id, $event)" [attr.data-mol-id]="'margin-notes-switch-' + placement + '-' + kind.id"></mol-switch>}</div>}</ng-template><ng-template #noteTpl let-note="note" let-where="where"><aside [attr.hidden]="hiddenFor(note, where)" [attr.tabindex]="where === 'gutter' ? 0 : -1" [attr.data-note-kind]="note.kind" [attr.data-note-emphasis]="isEmphasised(note) ? 'true' : null" [attr.data-mol-id]="'margin-note-' + where + '-' + note.id" [style]="noteStyle(note, where)" [molHover]="where === 'gutter'" (molHoverEnter)="activateNote(note, where)" (molHoverLeave)="clearNote()" (focusin)="activateNote(note, where)" (focusout)="clearNote()" [class]="noteClasses(note)">@if (templateOf(note.content); as noteTplContent) {<ng-container [ngTemplateOutlet]="noteTplContent"></ng-container>} @else if (textOf(note.content) !== null) {{{ textOf(note.content) }}}</aside></ng-template>`,
 })
 export class MarginNotes implements OnChanges, OnInit, AfterViewInit, OnDestroy {
   /** The text, in reading order. */
@@ -106,6 +109,8 @@ export class MarginNotes implements OnChanges, OnInit, AfterViewInit, OnDestroy 
   measure?: string
   /** Width of the notes column (defaults to `'18rem'` at read time). */
   gutterWidth?: string
+  /** Desktop gutter alignment strategy (`'row'` or `'first-target'`). */
+  align?: 'row' | 'first-target'
   /** Controlled: the ids of the kinds currently shown. */
   shownKinds?: string[]
   /** Called with the new list of shown kind ids whenever the reader flips a switch. */
@@ -131,12 +136,16 @@ export class MarginNotes implements OnChanges, OnInit, AfterViewInit, OnDestroy 
   private readonly i18n = useTranslation()
   /** The component host (React's root element). */
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef)
+  /** Change detector used to settle post-view first-target note measurements. */
+  private readonly cdr = inject(ChangeDetectorRef)
   /** Bumped when the blocks or the notes change: a new document is read and aligned afresh. */
   private readonly documentTick = signal(0)
   /** Bumped once per animation frame in which the document scrolled or the viewport was resized. */
   private readonly scrollTick = signal(0)
   /** Bumped once per animation frame that followed a resize, which also realigns the notes. */
   private readonly resizeTick = signal(0)
+  /** Bumped when first-target visibility or post-view DOM measurements change. */
+  private readonly alignTick = signal(0)
   /** The frame a queued read of the viewport waits for, or 0 when none is queued. */
   private frame = 0
   /** Whether the viewport was resized since the last read. */
@@ -150,6 +159,16 @@ export class MarginNotes implements OnChanges, OnInit, AfterViewInit, OnDestroy 
   private readonly offsets = new Map<
     string,
     { document: number; resize: number; offset: number | undefined }
+  >()
+  /** Cached per-row first-target alignment results keyed by row id. */
+  private readonly firstTargetCache = new Map<
+    string,
+    {
+      key: string
+      rowOffset: number | undefined
+      perNoteOffsets: Map<string, number>
+      order: string[] | undefined
+    }
   >()
 
   /** The reader's own switch state (React's `useState(() => defaultShownKinds(kinds))`). */
@@ -172,7 +191,14 @@ export class MarginNotes implements OnChanges, OnInit, AfterViewInit, OnDestroy 
    * @param changes - The changed inputs.
    */
   ngOnChanges(changes: SimpleChanges): void {
-    if ('blocks' in changes || 'notes' in changes) this.documentTick.update((value) => value + 1)
+    if (
+      'blocks' in changes ||
+      'notes' in changes ||
+      'align' in changes ||
+      'shownKinds' in changes
+    ) {
+      this.documentTick.update((value) => value + 1)
+    }
   }
 
   /**
@@ -186,6 +212,13 @@ export class MarginNotes implements OnChanges, OnInit, AfterViewInit, OnDestroy 
     if (typeof document !== 'undefined' && document.fonts?.ready) {
       void document.fonts.ready.then(() => {
         if (!this.destroyed) this.onResize()
+      })
+    }
+    if (this.align === 'first-target') {
+      void Promise.resolve().then(() => {
+        if (this.destroyed) return
+        this.alignTick.update((value) => value + 1)
+        this.cdr.detectChanges()
       })
     }
   }
@@ -352,6 +385,7 @@ export class MarginNotes implements OnChanges, OnInit, AfterViewInit, OnDestroy 
   private setShown(kind: string, on: boolean): void {
     const next = on ? [...new Set([...this.shown(), kind])] : this.shown().filter((k) => k !== kind)
     if (this.shownKinds === undefined) this.ownShown.set(next)
+    this.alignTick.update((value) => value + 1)
     this.onShownKindsChange?.(next)
   }
 
@@ -612,6 +646,251 @@ export class MarginNotes implements OnChanges, OnInit, AfterViewInit, OnDestroy 
   }
 
   /**
+   * Whether `node` has a direct non-whitespace text node child.
+   * @param node - The element to inspect.
+   * @returns True when direct text is present.
+   */
+  private hasDirectText(node: Element): boolean {
+    return Array.from(node.childNodes).some(
+      (n) => n.nodeType === 3 && (n.textContent ?? '').trim().length > 0,
+    )
+  }
+
+  /**
+   * Whether `child` is a decorative marker, hidden element, or mobile pin control/wrapper.
+   * @param child - Candidate child element.
+   * @param depth - Recursion depth for nested wrappers.
+   * @returns True when the child should be skipped for content alignment.
+   */
+  private isIgnoredContentChild(child: Element, depth = 0): boolean {
+    if (child.getAttribute('aria-hidden') === 'true' || child.hasAttribute('hidden')) return true
+    const molId = child.getAttribute('data-mol-id')
+    if (molId?.startsWith('margin-notes-mark-') || molId?.startsWith('margin-notes-pin-'))
+      return true
+    if (child.hasAttribute('data-mn-mark') || child.hasAttribute('data-mn-pin')) return true
+    if ('style' in child) {
+      const style = (child as HTMLElement).style
+      if (
+        style?.position === 'absolute' ||
+        style?.display === 'none' ||
+        style?.visibility === 'hidden'
+      ) {
+        return true
+      }
+    }
+    const view = child.ownerDocument?.defaultView
+    if (view && typeof view.getComputedStyle === 'function') {
+      const computed = view.getComputedStyle(child)
+      if (computed.display === 'none' || computed.visibility === 'hidden') return true
+    }
+    if (
+      depth < 64 &&
+      !this.hasDirectText(child) &&
+      child.children.length > 0 &&
+      Array.from(child.children).every((grandChild) =>
+        this.isIgnoredContentChild(grandChild, depth + 1),
+      )
+    ) {
+      return true
+    }
+    return false
+  }
+
+  /**
+   * Walks `container.childNodes` in DOM order to find the first visible flow
+   * element, returning `null` if non-whitespace leading text appears first.
+   * @param container - The container element to scan.
+   * @returns The first visible child element, or null.
+   */
+  private firstVisibleContentChild(container: HTMLElement): HTMLElement | null {
+    for (const node of Array.from(container.childNodes)) {
+      if (node.nodeType === 3) {
+        if ((node.nodeValue ?? '').trim().length > 0) return null
+        continue
+      }
+      if (node.nodeType === 1 && node instanceof HTMLElement) {
+        if (this.isIgnoredContentChild(node)) continue
+        return node
+      }
+    }
+    return null
+  }
+
+  /**
+   * Finds the first non-mark, non-pin visible content element inside a block wrapper.
+   * @param blockEl - The block wrapper element.
+   * @returns The inner content element to measure.
+   */
+  private firstContentOf(blockEl: HTMLElement): HTMLElement {
+    let first: HTMLElement = blockEl
+    for (let depth = 0; depth < 64; depth++) {
+      const next = this.firstVisibleContentChild(first)
+      if (!next) break
+      first = next
+      const tag = next.tagName.toUpperCase()
+      if (tag !== 'DIV' && tag !== 'SPAN') break
+    }
+    return first
+  }
+
+  /**
+   * Parses a non-negative CSS pixel or rem length token into pixels.
+   * @param raw - Computed CSS gap value.
+   * @param rootFontSize - Root document font size in pixels.
+   * @returns Parsed pixel length, or null when unset.
+   */
+  private parseCssPx(raw: string | undefined, rootFontSize: number): number | null {
+    const token = (raw ?? '').trim().split(/\s+/)[0] ?? ''
+    if (!token || token === 'normal') return null
+    if (token === '0') return 0
+    if (token.endsWith('px')) {
+      const n = parseFloat(token)
+      return Number.isFinite(n) && n >= 0 ? n : null
+    }
+    if (token.endsWith('rem')) {
+      const n = parseFloat(token)
+      return Number.isFinite(n) && n >= 0 ? n * rootFontSize : null
+    }
+    return null
+  }
+
+  /**
+   * Whether the current browser viewport is below the desktop breakpoint.
+   * @returns True on phone viewports (`< 768px`).
+   */
+  private isPhoneViewport(): boolean {
+    if (typeof window === 'undefined') return false
+    if (window.innerWidth > 0 && window.innerWidth < 768) return true
+    return Boolean(window.matchMedia?.('(max-width: 767px)')?.matches)
+  }
+
+  /**
+   * Computes cached first-target alignment offsets and note order for a row.
+   * @param row - The layout row.
+   * @returns Row offset, per-note offsets, and optional reordered note ids.
+   */
+  private firstTargetForRow(row: MarginNotesRow): {
+    rowOffset: number | undefined
+    perNoteOffsets: Map<string, number>
+    order: string[] | undefined
+  } {
+    const key = `${this.documentTick()}:${this.resizeTick()}:${this.alignTick()}:${this.shown().join(',')}`
+    const cached = this.firstTargetCache.get(row.id)
+    if (cached && cached.key === key) return cached
+
+    const perNoteOffsets = new Map<string, number>()
+    if (row.notes.length === 0 || !this.hasNotes() || this.isPhoneViewport()) {
+      const empty = { key, rowOffset: undefined, perNoteOffsets, order: undefined }
+      this.firstTargetCache.set(row.id, empty)
+      return empty
+    }
+
+    const rowEl = this.rowElement(row.id)
+    if (!rowEl) {
+      const empty = { key, rowOffset: undefined, perNoteOffsets, order: undefined }
+      this.firstTargetCache.set(row.id, empty)
+      return empty
+    }
+
+    const visible: Array<{ note: MarginNote; homeIndex: number }> = []
+    const hidden: MarginNote[] = []
+    row.notes.forEach((note, homeIndex) => {
+      if (this.isShown(note)) visible.push({ note, homeIndex })
+      else hidden.push(note)
+    })
+    if (visible.length === 0) {
+      const empty = { key, rowOffset: undefined, perNoteOffsets, order: undefined }
+      this.firstTargetCache.set(row.id, empty)
+      return empty
+    }
+
+    const rootFontSize =
+      typeof window !== 'undefined' &&
+      typeof document !== 'undefined' &&
+      typeof window.getComputedStyle === 'function'
+        ? parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16
+        : 16
+    const gutterEl = rowEl.querySelector<HTMLElement>('[role="complementary"]')
+    const gutterStyle =
+      gutterEl && typeof window !== 'undefined' && typeof window.getComputedStyle === 'function'
+        ? window.getComputedStyle(gutterEl)
+        : null
+    const cssGap = gutterStyle
+      ? (this.parseCssPx(gutterStyle.rowGap, rootFontSize) ??
+        this.parseCssPx(gutterStyle.gap, rootFontSize))
+      : null
+    const flexGap = cssGap ?? 0
+    const minGap = cssGap !== null && cssGap > 0 ? cssGap : 12
+
+    const rowTop = rowEl.getBoundingClientRect().top
+    const measured = visible.map(({ note, homeIndex }) => {
+      const targetBlock =
+        row.blocks.find((b) => (b.noteIds ?? []).includes(note.id)) ?? row.blocks[0]
+      const blockEl = targetBlock ? this.blockElement(targetBlock.id) : null
+      const targetEl = blockEl ? this.firstContentOf(blockEl) : null
+      const desired = targetEl
+        ? Math.max(0, Math.round(targetEl.getBoundingClientRect().top - rowTop))
+        : 0
+      const noteEl = this.host.nativeElement.querySelector<HTMLElement>(
+        `[data-mol-id="margin-note-gutter-${note.id}"]`,
+      )
+      const noteRect = noteEl?.getBoundingClientRect()
+      const noteHeight = Math.max(0, Math.round((noteRect?.height || noteEl?.offsetHeight) ?? 0))
+      return { note, homeIndex, desired, noteHeight }
+    })
+
+    measured.sort((a, b) => a.desired - b.desired || a.homeIndex - b.homeIndex)
+    const order = measured.some((entry, idx) => entry.note.id !== visible[idx]!.note.id)
+      ? [...measured.map((entry) => entry.note.id), ...hidden.map((n) => n.id)]
+      : undefined
+
+    let rowOffset: number | undefined
+    let prevBottom: number | null = null
+    for (const { note, desired, noteHeight } of measured) {
+      if (prevBottom === null) {
+        if (desired > 0) rowOffset = desired
+        prevBottom = desired + noteHeight
+      } else {
+        const naturalTop = prevBottom + flexGap
+        const minTop = prevBottom + minGap
+        const placed = Math.max(desired, minTop)
+        const extraMargin = Math.max(0, placed - naturalTop)
+        if (extraMargin > 0) perNoteOffsets.set(note.id, extraMargin)
+        prevBottom = placed + noteHeight
+      }
+    }
+
+    const result = { key, rowOffset, perNoteOffsets, order }
+    this.firstTargetCache.set(row.id, result)
+    return result
+  }
+
+  /**
+   * Gutter notes for a row, ordered by measured target top in `'first-target'` mode.
+   * @param row - The row.
+   * @returns The notes to render in the gutter.
+   */
+  orderedGutterNotes(row: MarginNotesRow): MarginNote[] {
+    if (this.align !== 'first-target') return row.notes
+    const order = this.firstTargetForRow(row).order
+    if (!order || order.length === 0) return row.notes
+    const byId = new Map(row.notes.map((n) => [n.id, n]))
+    const ordered: MarginNote[] = []
+    const seen = new Set<string>()
+    for (const id of order) {
+      const found = byId.get(id)
+      if (found && !seen.has(id)) {
+        seen.add(id)
+        ordered.push(found)
+      }
+    }
+    for (const note of row.notes) {
+      if (!seen.has(note.id)) ordered.push(note)
+    }
+    return ordered
+  }
+
+  /**
    * Measures one row's note offset: its own registered block's first line
    * against the row's top.
    * @param row - The row.
@@ -622,29 +901,7 @@ export class MarginNotes implements OnChanges, OnInit, AfterViewInit, OnDestroy 
     const rowEl = this.rowElement(row.id)
     const blockEl = this.blockElement(row.blocks[0].id)
     if (!rowEl || !blockEl) return undefined
-    let first: HTMLElement = blockEl
-    for (let depth = 0; depth < 6; depth++) {
-      let next: HTMLElement | null = null
-      for (const child of Array.from(first.children)) {
-        if (!(child instanceof HTMLElement)) continue
-        if (
-          child.getAttribute('aria-hidden') === 'true' ||
-          child.getAttribute('data-mol-id')?.startsWith('margin-notes-mark-') ||
-          child.style.position === 'absolute'
-        )
-          continue
-        next = child
-        break
-      }
-      if (!next) break
-      const hasDirectText = Array.from(next.childNodes).some(
-        (n) => n.nodeType === 3 && (n.textContent ?? '').trim().length > 0,
-      )
-      first = next
-      if (hasDirectText || next.children.length === 0) break
-      const tag = next.tagName.toUpperCase()
-      if (tag !== 'DIV' && tag !== 'SPAN') break
-    }
+    const first = this.firstContentOf(blockEl)
     const top = first.getBoundingClientRect().top - rowEl.getBoundingClientRect().top
     const offset = Math.max(0, Math.round(top))
     return offset || undefined
@@ -783,11 +1040,30 @@ export class MarginNotes implements OnChanges, OnInit, AfterViewInit, OnDestroy 
    * @returns The `style` attribute text.
    */
   gutterStyle(row: MarginNotesRow): string | null {
+    const marginTop =
+      this.align === 'first-target' ? this.firstTargetForRow(row).rowOffset : this.noteOffset(row)
     return styleText({
       width: this.gutterWidth ?? '18rem',
       flexShrink: 0,
-      marginTop: this.noteOffset(row),
+      marginTop,
     })
+  }
+
+  /**
+   * Optional per-note inline style in `'first-target'` desktop mode.
+   * @param note - The note.
+   * @param where - Which surface renders it.
+   * @returns The `style` attribute text, or null when no offset applies.
+   */
+  noteStyle(note: MarginNote, where: NotePlacement): string | null {
+    if (where !== 'gutter' || this.align !== 'first-target') return null
+    for (const row of this.rows()) {
+      if (row.notes.some((n) => n.id === note.id)) {
+        const offset = this.firstTargetForRow(row).perNoteOffsets.get(note.id)
+        return offset !== undefined ? styleText({ marginTop: offset }) : null
+      }
+    }
+    return null
   }
 
   /**

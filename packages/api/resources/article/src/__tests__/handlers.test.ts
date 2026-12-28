@@ -13,6 +13,7 @@ const service = vi.hoisted(() => ({
   getFeed: vi.fn(),
   listArticles: vi.fn(),
   popularTags: vi.fn(),
+  registerArticleResourceAccess: vi.fn(),
   setFavorite: vi.fn(),
   updateArticle: vi.fn(),
 }))
@@ -101,6 +102,7 @@ describe('article handlers', () => {
       tag: 'x',
       authorId: 'a1',
       favoritedBy: 'b1',
+      requireFavoritesStorage: true,
       limit: 5,
       offset: undefined,
       viewerId: 'v1',

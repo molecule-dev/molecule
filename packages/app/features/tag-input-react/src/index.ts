@@ -17,7 +17,7 @@
  * - `classNames?: { root?: string; input?: string; chip?: string }`: per-slot class overrides.
  * - `renderTag?: (tag: string, index: number, remove: () => void) => ReactNode`: custom tag renderer replacing default `<TagChip>`.
  * - `children?: ReactNode`: extra content rendered inside the wrapper after the text input (for example, a tag count or suggestion buttons).
- * - `id?: string`, `'aria-label'?: string`, `'aria-labelledby'?: string`: forwarded to the underlying text input.
+ * - `id?: string`, `'aria-label'?: string`, `'aria-labelledby'?: string`, `'aria-describedby'?: string`, `'aria-invalid'?: boolean | 'true' | 'false'`: forwarded to the underlying text input. Wrapping `<TagInput>` in `<FormField label={...} error={...}>` automatically wires `id`, `aria-describedby`, and `aria-invalid`; standalone usage takes `aria-label` or `id` paired with `<Label htmlFor={id}>`.
  *
  * No `suggestions` or `disabled` prop on `TagInput`: to add suggestions or a
  * `disabled` input (or other native `<input>` props), use `useTagInput({ value, onChange, normalize, maxTags })`

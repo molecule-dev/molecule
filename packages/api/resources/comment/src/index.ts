@@ -13,33 +13,61 @@
  * @module
  * @example
  * ```typescript
- * import { routes, requestHandlerMap } from '@molecule/api-resource-comment'
+ * // Quick Start: configure the Express router in api/src/handlers/comments.ts
+ * import { createCommentRouter } from '@molecule/api-resource-comment/express'
  *
- * // Wire routes into your Express app via mlcl inject
+ * // Mounts:
  * // POST   /:resourceType/:resourceId/comments
  * // GET    /:resourceType/:resourceId/comments
+ * // GET    /:resourceType/:resourceId/comments/count
  * // GET    /comments/:commentId
  * // PUT    /comments/:commentId
  * // DELETE /comments/:commentId
  * // GET    /comments/:commentId/replies
- * // GET    /:resourceType/:resourceId/comments/count (cheap badge counts)
+ * export default createCommentRouter({
+ *   allowGuestComments: true, // default is false (401 for unauthenticated POST)
+ *   allowedResourceTypes: ['article'],
+ * })
+ * ```
+ *
+ * @example
+ * ```typescript
+ * // Declarative route wiring (for non-Express or custom route tables):
+ * import { routes, requestHandlerMap } from '@molecule/api-resource-comment'
  * ```
  *
  * @remarks
- * - **Validation limits (`createCommentSchema`, `updateCommentSchema`):**
- *   `body` is trimmed and must be `1..10_000` characters (`z.string().trim().min(1).max(10_000)`).
- *   `parentId` is an optional UUID for threaded replies. `authorName` is optional,
- *   trimmed, and `1..120` characters (`z.string().trim().min(1).max(120)`).
- * - **Guest comments (`ALLOW_GUEST_COMMENTS`) and `authorName` requirement:**
- *   In the scaffolded Express router (`api/src/handlers/comments.ts`),
- *   `ALLOW_GUEST_COMMENTS` defaults to `false` (unauthenticated `POST` returns `401`).
- *   Set `ALLOW_GUEST_COMMENTS = true` on public sites to allow rate-limited guest
+ * - **Express router factory (`@molecule/api-resource-comment/express`):**
+ *   Import `createCommentRouter` from the dedicated `/express` subpath so the root
+ *   `@molecule/api-resource-comment` entry point stays free of runtime Express imports.
+ *   `createCommentRouter(options?)` builds a complete Express `Router` with write-route
+ *   rate limiting (`rateLimit`: default `true`, using `'comment:create'` on POST and
+ *   `'comment:mutate'` on PUT/DELETE, or pass `false` or a custom `RequestHandler`),
+ *   polymorphic resource validation (`resourceTypePattern`: default `/^[a-z][a-z0-9_-]{0,63}$/i`,
+ *   optional `allowedResourceTypes` explicit allowlist), optional `createSchema`/`updateSchema`
+ *   overrides (with mandatory storage and security invariants always enforced after custom
+ *   parsing), configurable `defaultLimit` (integer `1..100`, default `20`, throwing `RangeError`
+ *   if invalid), optional `requireAccessPolicy` (set `true` to fail closed with `404` even when
+ *   zero policies are registered), same-resource parent verification on threaded replies
+ *   (`CommentParentError` mapped to `400`), sequential numbering, counts, and comment-author
+ *   plus parent-owner moderation.
+ * - **Validation limits (`COMMENT_LIMITS`, `createCommentSchema`, `updateCommentSchema`):**
+ *   `body` is trimmed and must be `1..10_000` characters (`COMMENT_LIMITS.bodyMax`).
+ *   `parentId` is an optional UUID for threaded replies and must reference an existing
+ *   comment on the exact same `resourceType` and canonical `resourceId`. `authorName` is
+ *   optional, trimmed, and `1..120` characters (`COMMENT_LIMITS.authorNameMax`).
+ * - **Guest comments (`allowGuestComments`) and `authorName` requirement:**
+ *   In `createCommentRouter(options?)` and the scaffolded router (`api/src/handlers/comments.ts`),
+ *   `allowGuestComments` defaults to `false` (unauthenticated `POST` returns `401`).
+ *   Pass `allowGuestComments: true` on public sites to allow rate-limited guest
  *   comments; unauthenticated callers must supply a non-empty `authorName` (1 to 120
  *   chars), or the route returns `400` (`comment.error.validationFailed`). Signed-in
  *   callers always post under their session `userId` and any client `authorName` is
- *   ignored to prevent spoofing. Calling `createComment(resourceType, resourceId, null, data)`
- *   directly enforces the same rule and throws when `data.authorName` is blank. The
- *   package's built-in `requestHandlerMap.create` always requires an authenticated session (`401`).
+ *   stripped before validation and ignored to prevent spoofing or false rejections. Calling
+ *   `createComment(resourceType, resourceId, null, data)` directly enforces the same rule
+ *   and throws when `data.authorName` is blank or exceeds `COMMENT_LIMITS.authorNameMax`.
+ *   The package's built-in `requestHandlerMap.create` always requires an authenticated
+ *   session (`401`).
  * - **List signature and paginated return shape (`getCommentsByResource`, `getReplies`):**
  *   `getCommentsByResource(resourceType, resourceId, { limit?, offset?, order? })`
  *   returns top-level comments (`parentId: null`) as
@@ -70,17 +98,26 @@
  *   `getCommentByNumber(n)`: never hand-build an id from the UUID, and never read a missing
  *   `commentNumbers(ids)` entry as `0` (a row inserted without `createComment()` has no number;
  *   `numberComment(id)` gives it one). Never build your own id-mapping table.
- * - **Parent-resource visibility and publication policies.** `list`, `read`,
- *   `replies`, `count`, and `create` enforce any policy registered via
- *   `registerResourceAccessPolicy(resourceType, check)` (or `'*'` as a fallback).
- *   When denied, handlers return `404` and `createComment` runs the access check
- *   and insert atomically inside a database transaction (when supported by the
- *   bonded pool) to prevent check-then-write races. Sibling resources such as
- *   `@molecule/api-resource-article` register their visibility rules automatically
- *   on import (rejecting comments on unpublished drafts and hiding draft comments
- *   from non-authors). For your own private resources, call
- *   `registerResourceAccessPolicy('my-type', ({ resourceId, action, viewerId }) => ...)`
- *   at startup. When no policy is registered for a type, reads remain public.
+ * - **Parent-resource visibility, canonical IDs, and policy behavior.** `list`, `read`,
+ *   `replies`, `count`, and `create` evaluate policies registered via
+ *   `registerResourceAccessPolicy(resourceType, check, { resolveResourceId })` (or `'*'` as a
+ *   wildcard fallback). When a `resolveResourceId` hook or resource type alias (such as
+ *   `'articles' -> 'article'` registered by `@molecule/api-resource-article`) is active,
+ *   requests resolve to their canonical `(resourceType, resourceId)` ONCE per operation and
+ *   pass that exact resolved identity from authorization directly into reads, counts, and writes.
+ *   Custom access policies preserve any already-registered canonical ID resolver unless they
+ *   explicitly supply their own or pass `{ resolveResourceId: null }`.
+ *   When denied, handlers return `404`, and `createComment` runs ID resolution, access checks,
+ *   parent-comment matching, and insertion atomically inside a database transaction (when
+ *   supported by the bonded pool).
+ *   Policy defaults are explicit: when zero policies are registered in the process, requests
+ *   are open unless `createCommentRouter({ requireAccessPolicy: true })` is set (which fails
+ *   closed with `404` even on an empty policy registry). Once any policy is registered in the
+ *   process, any unregistered resource type fails closed with `404` unless a `'*'` wildcard
+ *   policy explicitly allows it. For private resources, register policies explicitly at startup
+ *   before serving traffic (for example via `createArticleRouter()`, `createArticleHandlers()`,
+ *   `registerArticleResourceAccess()`, or
+ *   `registerResourceAccessPolicy('my-type', ({ resourceId, action, viewerId }) => ...)`).
  * - **Authorization for updates and deletions:**
  *   Updates (`PUT /comments/:commentId`, `updateComment`) require an authenticated
  *   comment author (`existing.userId !== null && existing.userId === userId`; guest

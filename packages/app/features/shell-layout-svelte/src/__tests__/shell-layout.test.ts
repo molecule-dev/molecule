@@ -101,6 +101,20 @@ describe('AppShellLayout', () => {
     expect(main?.getAttribute('class')).toBe('main-pad-y')
   })
 
+  it('forwards containerClassName onto the inner Container and omits it by default', async () => {
+    const withoutClass = await render()
+    expect(withoutClass.main?.firstElementChild?.getAttribute('class')).toBe(
+      cm.cn(cm.container({ size: 'xl' }), cm.mxAuto),
+    )
+    await unmount(withoutClass.instance)
+    document.body.innerHTML = ''
+    const withClass = await render({ containerClassName: 'container-pad-x' })
+    expect(withClass.main?.firstElementChild?.getAttribute('class')).toBe(
+      cm.cn(cm.container({ size: 'xl' }), cm.mxAuto, 'container-pad-x'),
+    )
+    await unmount(withClass.instance)
+  })
+
   it('sets data-mol-id and forwards className', async () => {
     const { wrapper } = await render({ dataMolId: 'shell-x', className: 'sl-cls' })
     expect(wrapper?.getAttribute('data-mol-id')).toBe('shell-x')

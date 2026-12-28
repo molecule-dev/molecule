@@ -14,6 +14,7 @@ const service = vi.hoisted(() => ({
   getFeed: vi.fn(),
   listArticles: vi.fn(),
   popularTags: vi.fn(),
+  registerArticleResourceAccess: vi.fn(),
   setFavorite: vi.fn(),
   updateArticle: vi.fn(),
 }))

@@ -1,8 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { runInNewContext } from 'node:vm'
 
+import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
+import * as agentTranscript from '@molecule/api-agent-transcript'
+
+import * as moleculeIdeModule from '../index.js'
 import { provider } from '../provider.js'
 
 // A stored molecule.dev conversation (a benchmark build, trimmed): a visible prompt, platform
@@ -188,5 +193,119 @@ describe('markdown export', () => {
       ['user', 'Hi', undefined],
       ['assistant', 'Hello', 'gpt-5.4-mini'],
     ])
+  })
+
+  it('strips trailing unindented --- separators after Activity while preserving indented rules inside files', () => {
+    const text = [
+      '# Molecule IDE conversation',
+      'Model: gpt-6.2-sol',
+      '',
+      '## User',
+      'Create notes.md.',
+      '',
+      '## Assistant',
+      'Created notes.md.',
+      '',
+      '## Activity',
+      '    Add: notes.md',
+      '    # Notes',
+      '    ---',
+      '',
+      '---',
+      '',
+      '## Assistant (gpt-6.3-astra)',
+      'Done.',
+    ].join('\n')
+    const session = provider.read({ text, fileName: 'conversation.md' })
+    expect(session.turns[1]?.files).toEqual([
+      { path: 'notes.md', kind: 'create', text: '# Notes\n---', complete: true },
+    ])
+  })
+})
+
+describe('documented JSDoc examples', () => {
+  it('compiles and executes every @example block in src/index.ts with exact documented output', () => {
+    const indexPath = join(__dirname, '..', 'index.ts')
+    const src = readFileSync(indexPath, 'utf8')
+    const examples: string[] = []
+    const re = /@example\s*\n\s*\*\s*```(?:typescript|ts)\n([\s\S]*?)```/g
+    let match: RegExpExecArray | null
+    while ((match = re.exec(src)) !== null) {
+      examples.push(
+        match[1]
+          .split('\n')
+          .map((line) => line.replace(/^\s*\*\s?/, ''))
+          .join('\n')
+          .trim(),
+      )
+    }
+    expect(examples).toHaveLength(2)
+
+    const options: ts.CompilerOptions = {
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.NodeNext,
+      moduleResolution: ts.ModuleResolutionKind.NodeNext,
+      types: ['node'],
+      strict: true,
+      noEmit: true,
+      skipLibCheck: true,
+    }
+    const baseHost = ts.createCompilerHost(options)
+    for (let i = 0; i < examples.length; i++) {
+      const virtualPath = join(__dirname, '..', `__doc_example_${i}.ts`)
+      const rewritten = examples[i]!.replaceAll(
+        "'@molecule/api-agent-transcript-molecule-ide'",
+        "'./index.js'",
+      )
+      const host: ts.CompilerHost = {
+        ...baseHost,
+        fileExists: (f) => f === virtualPath || baseHost.fileExists(f),
+        readFile: (f) => (f === virtualPath ? rewritten : baseHost.readFile(f)),
+        getSourceFile: (f, lang) =>
+          f === virtualPath
+            ? ts.createSourceFile(f, rewritten, lang, true)
+            : baseHost.getSourceFile(f, lang),
+      }
+      const program = ts.createProgram([virtualPath], options, host)
+      const diags = ts
+        .getPreEmitDiagnostics(program, program.getSourceFile(virtualPath))
+        .map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'))
+      expect(diags, `example ${i} diagnostics`).toEqual([])
+
+      const { outputText } = ts.transpileModule(`${examples[i]!}\nmodule.exports = { session }\n`, {
+        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+      })
+      const mod: { exports: { session?: agentTranscript.AgentSession } } = { exports: {} }
+      const req = (spec: string): unknown => {
+        if (spec === '@molecule/api-agent-transcript') return agentTranscript
+        if (spec === '@molecule/api-agent-transcript-molecule-ide') return moleculeIdeModule
+        throw new Error(`Unexpected import: ${spec}`)
+      }
+      runInNewContext(outputText, { require: req, module: mod, exports: mod.exports })
+      const session = mod.exports.session!
+      expect(session.format).toBe('molecule-ide')
+      if (i === 0) {
+        expect(session.model).toBe('gpt-6.2-sol')
+        expect(session.turns[1]?.files[0]).toEqual({
+          path: 'notes.md',
+          kind: 'create',
+          text: '# Notes\n',
+          complete: true,
+        })
+      } else {
+        expect(session.turns[1]).toEqual({
+          role: 'assistant',
+          model: 'gpt-6.2-sol',
+          text: 'Created notes.md.',
+          files: [{ path: 'notes.md', kind: 'create', text: '# Notes', complete: true }],
+        })
+        expect(session.turns[2]).toEqual({
+          role: 'assistant',
+          model: 'gpt-6.3-astra',
+          text: 'Updated the title.',
+          files: [{ path: 'notes.md', kind: 'edit', text: '# Field notes', complete: true }],
+        })
+      }
+    }
   })
 })

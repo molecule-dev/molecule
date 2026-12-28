@@ -79,6 +79,17 @@ export interface MarginNotesProps {
   measure?: string
   /** Width of the notes column (a CSS length). Default `18rem`. */
   gutterWidth?: string
+  /**
+   * Vertical alignment strategy for desktop margin notes.
+   *
+   * - `'row'` (default): aligns each row's gutter note stack with the first
+   *   content element of the row.
+   * - `'first-target'`: aligns each visible desktop note beside the first block
+   *   in its row that references its id, stably sorting visible notes by
+   *   measured target top position with collision-aware downward stacking, and
+   *   resets per-note offsets and home order on mobile viewports.
+   */
+  align?: 'row' | 'first-target'
   /** Controlled: the ids of the kinds currently shown. Omit to let the component own it. */
   shownKinds?: string[]
   /** Called with the new list of shown kind ids whenever the reader flips a switch. */

@@ -4,11 +4,16 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import express from 'express'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { setStore } from '@molecule/api-database'
 import { createMigrator, createPool, createStore } from '@molecule/api-database-sqlite'
 import type { RequestHandlerOptions } from '@molecule/api-resource'
+
+vi.mock('@molecule/api-resource-article/express', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  ...(await import('../router.js')),
+}))
 
 import * as handlers from '../handlers/index.js'
 import scaffoldRouter, { followsRouter, reactionsRouter } from '../scaffold-router.js'

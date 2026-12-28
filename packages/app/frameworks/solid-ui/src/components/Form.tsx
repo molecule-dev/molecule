@@ -17,7 +17,8 @@ import {
 } from 'solid-js'
 
 import { resolveNode, useTranslation } from '@molecule/app-solid'
-import { getClassMap } from '@molecule/app-ui'
+import type { FormSubmitMeta } from '@molecule/app-ui'
+import { collectFormSubmission, getClassMap } from '@molecule/app-ui'
 
 import type { FormFieldProps, FormProps } from '../types.js'
 import { fieldDescription, reactDomProps, toStyleProps, type WithRef } from '../utilities/dom.js'
@@ -87,9 +88,12 @@ export const Form = withDisplayName<WithRef<SolidFormProps, HTMLFormElement>>((p
     // Solid's signal update re-renders synchronously — reading after
     // `setPending(true)` would hand the caller an empty object.
     let data: Record<string, unknown> | undefined
+    let meta: FormSubmitMeta | undefined
     if (local.onFormSubmit) {
       e.preventDefault()
-      const entries = Array.from(new FormData(e.currentTarget))
+      const collectedSubmission = collectFormSubmission(e.currentTarget, e.submitter)
+      const { entries } = collectedSubmission
+      meta = collectedSubmission.meta
       // `Object.fromEntries` defines every name as an own key: a repeated name
       // keeps its last value, and `__proto__` stays an ordinary field instead
       // of replacing the object's prototype.
@@ -114,7 +118,7 @@ export const Form = withDisplayName<WithRef<SolidFormProps, HTMLFormElement>>((p
           }
         }
         if (local.onFormSubmit && data) {
-          call(() => local.onFormSubmit?.(data))
+          call(() => (meta ? local.onFormSubmit?.(data, meta) : local.onFormSubmit?.(data)))
         }
         // Call both handlers before yielding: the native event's currentTarget is still valid.
         call(() => local.onSubmit?.(e))

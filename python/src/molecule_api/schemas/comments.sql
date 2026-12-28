@@ -4,11 +4,13 @@ CREATE TABLE IF NOT EXISTS "comments" (
   "resourceId" VARCHAR(255) NOT NULL,
   "userId" UUID,
   "authorName" VARCHAR(120),
-  "parentId" UUID REFERENCES "comments"("id") ON DELETE CASCADE,
+  "parentId" UUID,
   "body" TEXT NOT NULL,
   "editedAt" TIMESTAMPTZ,
   "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
-  "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT now()
+  "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE ("id", "resourceType", "resourceId"),
+  FOREIGN KEY ("parentId", "resourceType", "resourceId") REFERENCES "comments"("id", "resourceType", "resourceId") ON UPDATE CASCADE ON DELETE CASCADE
 );
 
 CREATE INDEX IF NOT EXISTS "idx_comments_resource_created" ON "comments" ("resourceType", "resourceId", "createdAt");

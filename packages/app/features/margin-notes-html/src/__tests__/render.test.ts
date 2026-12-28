@@ -210,6 +210,19 @@ describe('renderMarginNotes', () => {
       'data-mn-target data-mn-notes="p0" tabindex="0"',
     )
   })
+
+  it('defaults to row alignment (no data-mn-align) and emits data-mn-align="first-target" when requested', () => {
+    const defaultDoc = parse(renderMarginNotes(post).html)
+    expect(defaultDoc.querySelector('[data-mn-root]')?.hasAttribute('data-mn-align')).toBe(false)
+
+    const rowDoc = parse(renderMarginNotes({ ...post, align: 'row' }).html)
+    expect(rowDoc.querySelector('[data-mn-root]')?.hasAttribute('data-mn-align')).toBe(false)
+
+    const firstTargetDoc = parse(renderMarginNotes({ ...post, align: 'first-target' }).html)
+    expect(firstTargetDoc.querySelector('[data-mn-root]')?.getAttribute('data-mn-align')).toBe(
+      'first-target',
+    )
+  })
 })
 
 describe('phone bar space', () => {

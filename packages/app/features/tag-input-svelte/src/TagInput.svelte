@@ -25,6 +25,8 @@
     id,
     'aria-label': ariaLabel,
     'aria-labelledby': ariaLabelledBy,
+    'aria-describedby': ariaDescribedBy,
+    'aria-invalid': ariaInvalid,
   }: TagInputProps = $props()
 
   const cm = $derived(getClassMap())
@@ -76,6 +78,8 @@
     {id}
     aria-label={ariaLabel}
     aria-labelledby={ariaLabelledBy}
+    aria-describedby={ariaDescribedBy}
+    aria-invalid={ariaInvalid}
     value={$draft}
     oninput={$inputProps.onChange}
     onkeydown={$inputProps.onKeyDown}

@@ -14,40 +14,45 @@ import { requestHandlerMap } from '../requestHandlerMap.js'
 import { routes } from '../routes.js'
 import { createComment } from '../service.js'
 
-vi.mock('@molecule/api-resource-comment', async (importOriginal) => ({
+vi.mock('@molecule/api-resource-comment/express', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  ...(await import('../index.js')),
+  ...(await import('../router.js')),
 }))
 
 describe('comment scaffold-router.ts', () => {
-  const source = readFileSync(join(import.meta.dirname, '..', 'scaffold-router.ts'), 'utf8')
+  const scaffoldSource = readFileSync(join(import.meta.dirname, '..', 'scaffold-router.ts'), 'utf8')
+  const routerSource = readFileSync(join(import.meta.dirname, '..', 'router.ts'), 'utf8')
 
-  it('has zero TypeScript as casts and delegates shared helpers to @molecule/api-resource', () => {
-    expect(source).not.toMatch(/\bas\s+\{/)
-    expect(source).not.toContain('as string')
-    expect(source).toContain("from '@molecule/api-resource'")
-    expect(source).toContain('RESOURCE_TYPE_PATTERN')
-    expect(source).toContain('queryOrder(')
-    expect(source).toContain('queryLimit(')
-    expect(source).toContain('ALLOW_GUEST_COMMENTS')
+  it('delegates scaffold-router.ts to createCommentRouter cleanly with zero as casts', () => {
+    expect(scaffoldSource).not.toMatch(/\bas\s+\{/)
+    expect(scaffoldSource).not.toContain('as string')
+    expect(scaffoldSource).toContain("from '@molecule/api-resource-comment/express'")
+    expect(scaffoldSource).toContain('createCommentRouter({')
+    expect(scaffoldSource).toContain('allowGuestComments: false')
+    expect(Buffer.byteLength(scaffoldSource, 'utf8')).toBeLessThan(700)
+
+    expect(routerSource).not.toMatch(/\bas\s+\{/)
+    expect(routerSource).not.toContain('as string')
+    expect(routerSource).toContain("from '@molecule/api-resource'")
+    expect(routerSource).toContain('DEFAULT_RESOURCE_TYPE_PATTERN')
+    expect(routerSource).toContain('queryOrder(')
+    expect(routerSource).toContain('queryLimit(')
+    expect(routerSource).toContain('allowGuestComments')
   })
 
   it('rate-limits comment creation and checks parent-resource access and moderation explicitly', () => {
     const create = routes.find((route) => route.handler === 'create')
     expect(create?.middlewares).toContain('rateLimitComments')
     expect(requestHandlerMap.rateLimitComments).toBeTypeOf('function')
-    expect(source).toContain("rateLimitResourceRoute('comment:create', getUserId)")
-    expect(source).toContain("rateLimitResourceRoute('comment:mutate', getUserId)")
-    expect(source).toContain(
-      "router.post('/:resourceType/:resourceId/comments', rateLimitComments,",
-    )
-    expect(source).toContain("router.put('/comments/:commentId', rateLimitCommentMutate,")
-    expect(source).toContain("router.delete('/comments/:commentId', rateLimitCommentMutate,")
-    expect(source).toContain('canAccessCommentResource(')
-    expect(source).toContain("'moderate'")
-    expect(source).toContain('sendForbidden(')
-    expect(source).toContain('CommentResourceAccessError')
-    expect(source).toContain('userId ? { ...parsed.data, authorName: undefined } : parsed.data')
+    expect(routerSource).toContain("rateLimitResourceRoute('comment:create', getUserId)")
+    expect(routerSource).toContain("rateLimitResourceRoute('comment:mutate', getUserId)")
+    expect(routerSource).toContain('...createRateLimit')
+    expect(routerSource).toContain('...mutateRateLimit')
+    expect(routerSource).toContain('canAccessCommentResource(')
+    expect(routerSource).toContain("'moderate'")
+    expect(routerSource).toContain('sendForbidden(')
+    expect(routerSource).toContain('CommentResourceAccessError')
+    expect(routerSource).toContain('{ ...data, authorName: undefined }')
   })
 
   describe('HTTP-boundary ownership and parent-resource moderation', () => {

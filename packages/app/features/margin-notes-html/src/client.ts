@@ -10,14 +10,36 @@
  * {@link marginNotesScript} ships it to the browser as a plain string.
  *
  * @param doc - The document to attach to (default: the global `document`).
+ * @returns A disposal callback that removes all listeners (including external
+ *   switches), disconnects observers, cancels pending animation frames and
+ *   timers, and clears attachment state so the layout can be cleanly reattached.
  */
-export function attachMarginNotes(doc: Document = document): void {
+export function attachMarginNotes(doc: Document = document): () => void {
   const win = doc.defaultView
-  if (!win) return
+  if (!win) return () => {}
+  const rootDisposers: Array<() => void> = []
   const roots = Array.from(doc.querySelectorAll<HTMLElement>('[data-mn-root][data-mn-has-notes]'))
   for (const root of roots) {
     if (root.hasAttribute('data-mn-attached')) continue
     root.setAttribute('data-mn-attached', '')
+    let disposed = false
+    const teardowns: Array<() => void> = []
+    const on = <K extends keyof HTMLElementEventMap>(
+      target: EventTarget,
+      type: K | string,
+      listener: EventListenerOrEventListenerObject,
+      options?: boolean | AddEventListenerOptions,
+    ): void => {
+      if (options === undefined) {
+        target.addEventListener(type, listener)
+        teardowns.push(() => target.removeEventListener(type, listener))
+      } else {
+        target.addEventListener(type, listener, options)
+        teardowns.push(() => target.removeEventListener(type, listener, options))
+      }
+    }
+
+    const isFirstTarget = root.dataset.mnAlign === 'first-target'
     const words = (s: string | null): string[] => (s ?? '').split(' ').filter(Boolean)
     const kinds = words(root.getAttribute('data-mn-kinds'))
     const tapKinds = new Set(words(root.getAttribute('data-mn-tap-kinds')))
@@ -66,11 +88,175 @@ export function attachMarginNotes(doc: Document = document): void {
     let pinned: HTMLElement | null = null
     let dismissed = new Set<string>()
     let reading: HTMLElement | null = rows[0] ?? null
+    let revealTimer: ReturnType<typeof setTimeout> | number = 0
+    let observer: IntersectionObserver | null = null
+    let barResizeObserver: ResizeObserver | null = null
+    let layoutResizeObserver: ResizeObserver | null = null
+    let observedMargin = ''
+    let frame = 0
 
     const hoveredBlocks = new Set<HTMLElement>()
     const focusedBlocks = new Set<HTMLElement>()
     const hoveredNotes = new Set<HTMLElement>()
     const focusedNotes = new Set<HTMLElement>()
+
+    const setCssProp = (el: HTMLElement, prop: string, value: string): void => {
+      if (el.style.getPropertyValue(prop) !== value) el.style.setProperty(prop, value)
+    }
+    const clearCssProp = (el: HTMLElement, prop: string): void => {
+      if (el.style.getPropertyValue(prop)) el.style.removeProperty(prop)
+    }
+
+    const preserveFocus = (note: HTMLElement, move: () => void): void => {
+      const active = doc.activeElement
+      const focusedEl =
+        active && typeof (active as HTMLElement).focus === 'function' && note.contains(active)
+          ? (active as HTMLElement)
+          : null
+      move()
+      if (focusedEl && !note.hidden && focusedEl.isConnected && doc.activeElement !== focusedEl) {
+        try {
+          focusedEl.focus({ preventScroll: true })
+        } catch (_error) {
+          // Older browsers reject options objects on focus(); fall back to plain focus.
+          focusedEl.focus()
+        }
+      }
+    }
+
+    const restoreStickyHomeOrder = (sticky: HTMLElement): void => {
+      const homeOrder = homeOrderBySticky.get(sticky)
+      if (!homeOrder || homeOrder.length < 2) return
+      const present = homeOrder.filter((n) => n.parentElement === sticky)
+      const current = Array.from(sticky.children).filter((el): el is HTMLElement =>
+        el.hasAttribute('data-mn-note'),
+      )
+      if (current.length === present.length && current.every((el, idx) => el === present[idx])) {
+        return
+      }
+      let cursor: ChildNode | null = null
+      for (let i = present.length - 1; i >= 0; i--) {
+        const note = present[i]!
+        if (note.nextSibling !== cursor) {
+          preserveFocus(note, () => {
+            sticky.insertBefore(note, cursor)
+          })
+        }
+        cursor = note
+      }
+    }
+
+    const restoreToGutter = (note: HTMLElement): void => {
+      const id = note.getAttribute('data-mn-note') ?? ''
+      const sticky = homeStickyById.get(id)
+      note.setAttribute('data-mn-where', 'gutter')
+      note.setAttribute('tabindex', '0')
+      note.setAttribute('data-mol-id', `margin-note-gutter-${id}`)
+      note.hidden = !isShown(note.getAttribute('data-mn-kind') ?? '')
+      if (!sticky || note.parentElement === sticky) return
+      preserveFocus(note, () => {
+        const order = homeOrderBySticky.get(sticky) ?? []
+        const idx = order.indexOf(note)
+        let before: HTMLElement | null = null
+        for (let i = idx + 1; i < order.length; i++) {
+          if (order[i]!.parentElement === sticky) {
+            before = order[i]!
+            break
+          }
+        }
+        sticky.insertBefore(note, before)
+      })
+    }
+
+    const ownerDoc = (root.ownerDocument ?? doc) as Document & {
+      __mnBarSpace?: {
+        active: Set<{ readonly bar: HTMLElement }>
+        originalValue: string
+        originalPriority: string
+      }
+    }
+    let barSpaceEntry: { readonly bar: HTMLElement } | null = null
+    const applyBarSpace = (state: { active: Set<{ readonly bar: HTMLElement }> }): void => {
+      let maxHeight = 0
+      for (const entry of state.active) {
+        const h = entry.bar.offsetHeight
+        if (h > maxHeight) maxHeight = h
+      }
+      ownerDoc.documentElement.style.setProperty('--mn-bar-space', `${maxHeight + 16}px`)
+    }
+
+    const dispose = (): void => {
+      if (disposed) return
+      disposed = true
+      observer?.disconnect()
+      observer = null
+      barResizeObserver?.disconnect()
+      barResizeObserver = null
+      layoutResizeObserver?.disconnect()
+      layoutResizeObserver = null
+      if (frame) {
+        win.cancelAnimationFrame?.(frame)
+        frame = 0
+      }
+      if (revealTimer) {
+        win.clearTimeout?.(revealTimer)
+        revealTimer = 0
+      }
+      for (const teardown of teardowns.splice(0)) teardown()
+      hoveredBlocks.clear()
+      focusedBlocks.clear()
+      hoveredNotes.clear()
+      focusedNotes.clear()
+      pinned = null
+      dismissed.clear()
+      for (const note of noteById.values()) {
+        restoreToGutter(note)
+        clearCssProp(note, '--mn-note-offset')
+        note.removeAttribute('data-mn-emphasis')
+      }
+      for (const row of rows) {
+        const sticky = row.querySelector<HTMLElement>('[data-mn-sticky]')
+        if (sticky) {
+          restoreStickyHomeOrder(sticky)
+          clearCssProp(sticky, '--mn-offset')
+        }
+      }
+      for (const block of blocks) {
+        block.removeAttribute('data-mn-tint')
+        block.removeAttribute('data-mn-pinned')
+        block.style.removeProperty('--mn-tint-color')
+      }
+      if (panel) panel.removeAttribute('data-mn-open')
+      if (dismiss) dismiss.hidden = true
+      root.removeAttribute('data-mn-attached')
+      if (barSpaceEntry) {
+        const entry = barSpaceEntry
+        barSpaceEntry = null
+        const state = ownerDoc.__mnBarSpace
+        if (state) {
+          state.active.delete(entry)
+          if (state.active.size <= 0) {
+            delete ownerDoc.__mnBarSpace
+            const docEl = ownerDoc.documentElement
+            if (state.originalValue) {
+              docEl.style.setProperty('--mn-bar-space', state.originalValue, state.originalPriority)
+            } else {
+              docEl.style.removeProperty('--mn-bar-space')
+            }
+          } else {
+            applyBarSpace(state)
+          }
+        }
+      }
+    }
+    rootDisposers.push(dispose)
+
+    const cleanupIfDetached = (): boolean => {
+      if (disposed) return true
+      if (root.isConnected) return false
+      dispose()
+      return true
+    }
 
     const syncEmphasis = (): void => {
       const active = new Set<string>()
@@ -109,56 +295,302 @@ export function attachMarginNotes(doc: Document = document): void {
       }
     }
 
-    const preserveFocus = (note: HTMLElement, move: () => void): void => {
-      const active = doc.activeElement
-      const focusedEl =
-        active && typeof (active as HTMLElement).focus === 'function' && note.contains(active)
-          ? (active as HTMLElement)
-          : null
-      move()
-      if (focusedEl && !note.hidden && focusedEl.isConnected && doc.activeElement !== focusedEl) {
-        try {
-          focusedEl.focus({ preventScroll: true })
-        } catch (_error) {
-          // Older browsers reject options objects on focus(); fall back to plain focus.
-          focusedEl.focus()
-        }
-      }
-    }
-
-    const restoreToGutter = (note: HTMLElement): void => {
-      const id = note.getAttribute('data-mn-note') ?? ''
-      const sticky = homeStickyById.get(id)
-      note.setAttribute('data-mn-where', 'gutter')
-      note.setAttribute('tabindex', '0')
-      note.setAttribute('data-mol-id', `margin-note-gutter-${id}`)
-      note.hidden = !isShown(note.getAttribute('data-mn-kind') ?? '')
-      if (!sticky || note.parentElement === sticky) return
-      preserveFocus(note, () => {
-        const order = homeOrderBySticky.get(sticky) ?? []
-        const idx = order.indexOf(note)
-        let before: HTMLElement | null = null
-        for (let i = idx + 1; i < order.length; i++) {
-          if (order[i]!.parentElement === sticky) {
-            before = order[i]!
-            break
-          }
-        }
-        sticky.insertBefore(note, before)
-      })
-    }
-
     // Room at the end of the PAGE for the bar and its open panel, so nothing
-    // below the text — the site's footer included — ends up under the bar. It
+    // below the text (the site's footer included) ends up under the bar. It
     // follows the bar's real size: the panel opens with a height transition, so
     // one measurement on the next frame caught it half open and reserved too
     // little (x291, 2026-09-28: the footer's last line sat under the open panel).
     const reserve = (): void => {
-      if (bar) doc.documentElement.style.setProperty('--mn-bar-space', `${bar.offsetHeight + 16}px`)
+      if (cleanupIfDetached()) return
+      if (!bar) return
+      const docEl = ownerDoc.documentElement
+      let state = ownerDoc.__mnBarSpace
+      if (!state) {
+        state = {
+          active: new Set(),
+          originalValue: docEl.style.getPropertyValue('--mn-bar-space'),
+          originalPriority: docEl.style.getPropertyPriority('--mn-bar-space'),
+        }
+        ownerDoc.__mnBarSpace = state
+      }
+      if (!barSpaceEntry) {
+        barSpaceEntry = { bar }
+        state.active.add(barSpaceEntry)
+      }
+      applyBarSpace(state)
     }
-    if (bar && typeof win.ResizeObserver === 'function')
-      new win.ResizeObserver(reserve).observe(bar)
-    bar?.addEventListener('transitionend', reserve)
+    if (bar && typeof win.ResizeObserver === 'function') {
+      barResizeObserver = new win.ResizeObserver(reserve)
+      barResizeObserver.observe(bar)
+    }
+    if (bar) on(bar, 'transitionend', reserve)
+
+    const hasDirectText = (node: HTMLElement): boolean =>
+      Array.from(node.childNodes).some(
+        (n) => n.nodeType === 3 && (n.nodeValue ?? '').trim().length > 0,
+      )
+
+    const isDirectMarkerOrPin = (child: HTMLElement): boolean => {
+      if (child.hasAttribute('data-mn-mark') || child.hasAttribute('data-mn-pin')) return true
+      const molId = child.getAttribute('data-mol-id')
+      return Boolean(
+        molId?.startsWith('margin-notes-mark-') || molId?.startsWith('margin-notes-pin-'),
+      )
+    }
+
+    const isHiddenOrIgnoredTarget = (
+      child: HTMLElement,
+      ancestorStop?: HTMLElement | null,
+      depth = 0,
+    ): boolean => {
+      if (isDirectMarkerOrPin(child)) return true
+      if (child.style.position === 'absolute') return true
+      let cur: HTMLElement | null = child
+      while (cur && cur !== ancestorStop && cur !== root) {
+        if (cur.hidden || cur.hasAttribute('hidden')) return true
+        if (cur.getAttribute('aria-hidden') === 'true') return true
+        if (cur.style.display === 'none' || cur.style.visibility === 'hidden') return true
+        if (typeof win.getComputedStyle === 'function') {
+          const cs = win.getComputedStyle(cur)
+          if (cs.display === 'none' || cs.visibility === 'hidden') return true
+        }
+        if (!ancestorStop) break
+        cur = cur.parentElement
+      }
+      if (
+        depth < 64 &&
+        !child.hasAttribute('data-mn-block') &&
+        !hasDirectText(child) &&
+        child.children.length > 0
+      ) {
+        const tag = child.tagName.toUpperCase()
+        const isGenericWrapper = tag === 'DIV' || tag === 'SPAN'
+        const childEls = Array.from(child.children) as HTMLElement[]
+        let sawPinOrMark = false
+        let allIgnored = true
+        for (const grandChild of childEls) {
+          if (
+            isDirectMarkerOrPin(grandChild) ||
+            Boolean(
+              grandChild.querySelector(
+                '[data-mn-pin], [data-mn-mark], [data-mol-id^="margin-notes-pin-"], [data-mol-id^="margin-notes-mark-"]',
+              ),
+            )
+          ) {
+            sawPinOrMark = true
+          }
+          if (!isHiddenOrIgnoredTarget(grandChild, null, depth + 1)) {
+            allIgnored = false
+            break
+          }
+        }
+        if (allIgnored && (sawPinOrMark || isGenericWrapper)) return true
+      }
+      return false
+    }
+
+    const firstVisibleContentChild = (container: HTMLElement): HTMLElement | null => {
+      for (const node of Array.from(container.childNodes)) {
+        if (node.nodeType === 3) {
+          if ((node.nodeValue ?? '').trim().length > 0) return null
+          continue
+        }
+        if (node.nodeType === 1) {
+          const child = node as HTMLElement
+          if (isHiddenOrIgnoredTarget(child)) continue
+          return child
+        }
+      }
+      return null
+    }
+
+    const unwrapTarget = (el: HTMLElement): HTMLElement => {
+      let target: HTMLElement = el
+      if (target.hasAttribute('data-mn-block')) {
+        const firstChild = firstVisibleContentChild(target)
+        if (!firstChild) return target
+        target = firstChild
+      }
+      for (let depth = 0; depth < 64; depth++) {
+        const tag = target.tagName.toUpperCase()
+        if (tag !== 'DIV' && tag !== 'SPAN') break
+        const inner = firstVisibleContentChild(target)
+        if (!inner) break
+        target = inner
+      }
+      return target
+    }
+
+    const parseCssPx = (raw: string | undefined, rootFontSize: number): number | null => {
+      const token = (raw ?? '').trim().split(/\s+/)[0] ?? ''
+      if (!token || token === 'normal') return null
+      if (token === '0') return 0
+      if (token.endsWith('px')) {
+        const n = parseFloat(token)
+        return Number.isFinite(n) && n >= 0 ? n : null
+      }
+      if (token.endsWith('rem')) {
+        const n = parseFloat(token)
+        return Number.isFinite(n) && n >= 0 ? n * rootFontSize : null
+      }
+      return null
+    }
+
+    let aligning = false
+    // Align notes beside the prose they cover. In default `'row'` mode, each
+    // row's sticky note stack aligns with the first content element of the row.
+    // In `'first-target'` mode, each visible desktop note aligns beside the
+    // first matching target element in its row with collision-aware downward
+    // stacking, and narrow/mobile viewports reset all per-note offsets.
+    const align = (): void => {
+      if (aligning || cleanupIfDetached()) return
+      aligning = true
+      try {
+        if (!isFirstTarget) {
+          for (const row of rows) {
+            const sticky = row.querySelector<HTMLElement>('[data-mn-sticky]')
+            const first = row.querySelector<HTMLElement>('[data-mn-block]')
+            if (!sticky || !first) continue
+            const target = unwrapTarget(first)
+            const offset = Math.max(
+              0,
+              Math.round(target.getBoundingClientRect().top - row.getBoundingClientRect().top),
+            )
+            setCssProp(sticky, '--mn-offset', `${offset}px`)
+          }
+          return
+        }
+
+        if (isPhone()) {
+          for (const row of rows) {
+            const sticky = row.querySelector<HTMLElement>('[data-mn-sticky]')
+            if (sticky) {
+              clearCssProp(sticky, '--mn-offset')
+              restoreStickyHomeOrder(sticky)
+            }
+          }
+          for (const note of noteById.values()) clearCssProp(note, '--mn-note-offset')
+          return
+        }
+
+        const rootFontSize =
+          typeof win.getComputedStyle === 'function'
+            ? parseFloat(win.getComputedStyle(doc.documentElement).fontSize) || 16
+            : 16
+
+        for (const row of rows) {
+          const sticky = row.querySelector<HTMLElement>('[data-mn-sticky]')
+          if (!sticky) continue
+          const homeOrder = homeOrderBySticky.get(sticky) ?? []
+          const homeIndexOf = (note: HTMLElement): number => {
+            const idx = homeOrder.indexOf(note)
+            return idx >= 0 ? idx : Number.MAX_SAFE_INTEGER
+          }
+          const rowNotes = Array.from(sticky.querySelectorAll<HTMLElement>('[data-mn-note]'))
+          const visibleNotes: HTMLElement[] = []
+          const hiddenNotes: HTMLElement[] = []
+          for (const note of rowNotes) {
+            if (note.hidden) {
+              clearCssProp(note, '--mn-note-offset')
+              hiddenNotes.push(note)
+            } else {
+              visibleNotes.push(note)
+            }
+          }
+          if (visibleNotes.length === 0) {
+            clearCssProp(sticky, '--mn-offset')
+            continue
+          }
+
+          const stickyStyle =
+            typeof win.getComputedStyle === 'function' ? win.getComputedStyle(sticky) : null
+          const cssGap = stickyStyle
+            ? (parseCssPx(stickyStyle.rowGap, rootFontSize) ??
+              parseCssPx(stickyStyle.gap, rootFontSize))
+            : null
+          const flexGap = cssGap ?? 0
+          const minGap = cssGap !== null && cssGap > 0 ? cssGap : 12
+
+          const rowTargets = Array.from(
+            row.querySelectorAll<HTMLElement>(
+              '[data-mn-target][data-mn-notes], [data-mn-block][data-mn-notes]',
+            ),
+          )
+          const fallbackBlock = row.querySelector<HTMLElement>('[data-mn-block]')
+          const findFirstTarget = (noteId: string): HTMLElement | null => {
+            const matches = rowTargets.filter((el) =>
+              words(el.getAttribute('data-mn-notes')).includes(noteId),
+            )
+            const matched = matches.find((el) => !isHiddenOrIgnoredTarget(el, row))
+            if (matched) {
+              if (matched.hasAttribute('data-mn-block')) {
+                const innerMatches = Array.from(
+                  matched.querySelectorAll<HTMLElement>('[data-mn-target][data-mn-notes]'),
+                ).filter((el) => words(el.getAttribute('data-mn-notes')).includes(noteId))
+                const innerTarget = innerMatches.find((el) => !isHiddenOrIgnoredTarget(el, matched))
+                if (innerTarget) return unwrapTarget(innerTarget)
+              }
+              return unwrapTarget(matched)
+            }
+            if (fallbackBlock && !isHiddenOrIgnoredTarget(fallbackBlock, row)) {
+              return unwrapTarget(fallbackBlock)
+            }
+            return matches[0] ? unwrapTarget(matches[0]) : null
+          }
+
+          const rowTop = row.getBoundingClientRect().top
+          const measured = visibleNotes.map((note, domIndex) => {
+            const noteId = note.getAttribute('data-mn-note') ?? ''
+            const target = findFirstTarget(noteId)
+            const desired = target
+              ? Math.max(0, Math.round(target.getBoundingClientRect().top - rowTop))
+              : 0
+            const noteRect = note.getBoundingClientRect()
+            const noteHeight = Math.max(0, Math.round(noteRect.height || note.offsetHeight || 0))
+            return { note, desired, noteHeight, homeIndex: homeIndexOf(note), domIndex }
+          })
+          // Stably order visible notes by measured first-target vertical top position
+          // (preserving original DOM order as tie-breaker) before collision stacking.
+          measured.sort(
+            (a, b) => a.desired - b.desired || a.homeIndex - b.homeIndex || a.domIndex - b.domIndex,
+          )
+
+          const orderedVisible = measured.map((entry) => entry.note)
+          if (visibleNotes.some((note, idx) => note !== orderedVisible[idx])) {
+            const hiddenInHomeOrder = hiddenNotes.sort((a, b) => homeIndexOf(a) - homeIndexOf(b))
+            const desiredOrder = [...orderedVisible, ...hiddenInHomeOrder]
+            let cursor: ChildNode | null = null
+            for (let i = desiredOrder.length - 1; i >= 0; i--) {
+              const note = desiredOrder[i]!
+              if (note.nextSibling !== cursor) {
+                preserveFocus(note, () => {
+                  sticky.insertBefore(note, cursor)
+                })
+              }
+              cursor = note
+            }
+          }
+
+          let prevBottom: number | null = null
+          for (const { note, desired, noteHeight } of measured) {
+            if (prevBottom === null) {
+              setCssProp(sticky, '--mn-offset', `${desired}px`)
+              setCssProp(note, '--mn-note-offset', '0px')
+              prevBottom = desired + noteHeight
+            } else {
+              const naturalTop = prevBottom + flexGap
+              const minTop = prevBottom + minGap
+              const placed = Math.max(desired, minTop)
+              const extraMargin = Math.max(0, placed - naturalTop)
+              setCssProp(note, '--mn-note-offset', `${extraMargin}px`)
+              prevBottom = placed + noteHeight
+            }
+          }
+        }
+      } finally {
+        aligning = false
+      }
+    }
 
     const render = (): void => {
       const phone = isPhone()
@@ -174,6 +606,7 @@ export function attachMarginNotes(doc: Document = document): void {
         for (const b of blocks) b.removeAttribute('data-mn-pinned')
         syncEmphasis()
         syncTint()
+        if (isFirstTarget) align()
         reserve()
         return
       }
@@ -242,6 +675,7 @@ export function attachMarginNotes(doc: Document = document): void {
       for (const b of blocks) b.toggleAttribute('data-mn-pinned', b === pinned)
       syncEmphasis()
       syncTint()
+      if (isFirstTarget) align()
       reserve()
     }
 
@@ -251,9 +685,14 @@ export function attachMarginNotes(doc: Document = document): void {
     // and the prompt could not be dismissed (x426, 2026-09-29). Measured after
     // the panel's height transition, and only if the block ended up under the bar.
     const reveal = (block: HTMLElement): void => {
-      if (!bar || !isPhone()) return
-      win.setTimeout(() => {
-        if (pinned !== block) return
+      if (!bar || !isPhone() || cleanupIfDetached()) return
+      if (revealTimer) {
+        win.clearTimeout?.(revealTimer)
+        revealTimer = 0
+      }
+      revealTimer = win.setTimeout(() => {
+        revealTimer = 0
+        if (cleanupIfDetached() || pinned !== block) return
         const barTop = bar.getBoundingClientRect().top
         const r = block.getBoundingClientRect()
         const reach = r.top + Math.min(r.height, 80)
@@ -262,7 +701,8 @@ export function attachMarginNotes(doc: Document = document): void {
     }
 
     for (const sw of switches) {
-      sw.addEventListener('click', () => {
+      on(sw, 'click', () => {
+        if (cleanupIfDetached()) return
         const kind = sw.getAttribute('data-mn-kind') ?? ''
         pinned = null
         dismissed.clear()
@@ -308,30 +748,35 @@ export function attachMarginNotes(doc: Document = document): void {
     // Hover and keyboard focus are tracked independently so moving the pointer
     // never clears an active focus state.
     for (const block of blocks) {
-      block.addEventListener('mouseenter', () => {
+      on(block, 'mouseenter', () => {
+        if (cleanupIfDetached()) return
         hoveredBlocks.add(block)
         syncEmphasis()
       })
-      block.addEventListener('mouseleave', () => {
+      on(block, 'mouseleave', () => {
+        if (cleanupIfDetached()) return
         hoveredBlocks.delete(block)
         syncEmphasis()
       })
-      block.addEventListener('focus', () => {
+      on(block, 'focus', () => {
+        if (cleanupIfDetached()) return
         focusedBlocks.add(block)
         syncEmphasis()
       })
-      block.addEventListener('blur', () => {
+      on(block, 'blur', () => {
+        if (cleanupIfDetached()) return
         focusedBlocks.delete(block)
         syncEmphasis()
       })
-      block.addEventListener('click', (event) => {
-        if (!isPhone()) return
+      on(block, 'click', (event) => {
+        if (cleanupIfDetached() || !isPhone()) return
         if ((event.target as Element | null)?.closest('a, button, input, select, textarea')) return
         if (win.getSelection?.()?.toString()) return
         togglePinned(block)
       })
-      block.addEventListener('keydown', (event) => {
-        if (!isPhone()) return
+      on(block, 'keydown', (rawEvent) => {
+        const event = rawEvent as KeyboardEvent
+        if (cleanupIfDetached() || !isPhone()) return
         if (event.key !== 'Enter' && event.key !== ' ') return
         if (event.altKey || event.ctrlKey || event.metaKey) return
         if (
@@ -344,26 +789,33 @@ export function attachMarginNotes(doc: Document = document): void {
       })
     }
     for (const note of noteById.values()) {
-      note.addEventListener('mouseenter', () => {
+      on(note, 'mouseenter', () => {
+        if (cleanupIfDetached()) return
         hoveredNotes.add(note)
         syncTint()
       })
-      note.addEventListener('mouseleave', () => {
+      on(note, 'mouseleave', () => {
+        if (cleanupIfDetached()) return
         hoveredNotes.delete(note)
         syncTint()
       })
-      note.addEventListener('focus', () => {
+      on(note, 'focus', () => {
+        if (cleanupIfDetached()) return
         focusedNotes.add(note)
         syncTint()
       })
-      note.addEventListener('blur', () => {
+      on(note, 'blur', () => {
+        if (cleanupIfDetached()) return
         focusedNotes.delete(note)
         syncTint()
       })
     }
-    dismiss?.addEventListener('click', () => {
-      dismissPinned()
-    })
+    if (dismiss) {
+      on(dismiss, 'click', () => {
+        if (cleanupIfDetached()) return
+        dismissPinned()
+      })
+    }
 
     // Phone: anchor each section by its first heading (or its prose container
     // for a heading-free lead). Track visible anchors via IntersectionObserver
@@ -401,18 +853,6 @@ export function attachMarginNotes(doc: Document = document): void {
       return Math.min(Math.round(h), Math.round(win.innerHeight * 0.35))
     }
     const intersecting = new Set<Element>()
-    let observer: IntersectionObserver | null = null
-    let observedMargin = ''
-    let frame = 0
-    const cleanupIfDetached = (): boolean => {
-      if (root.isConnected) return false
-      observer?.disconnect()
-      observer = null
-      win.removeEventListener('scroll', schedule)
-      win.removeEventListener('resize', onViewportChange)
-      mq?.removeEventListener?.('change', onViewportChange)
-      return true
-    }
     const read = (): void => {
       frame = 0
       if (cleanupIfDetached() || !isPhone()) return
@@ -498,36 +938,6 @@ export function attachMarginNotes(doc: Document = document): void {
     }
     ensureObserver()
 
-    // A row that opens on a heading starts its text below the row's top; push
-    // the notes down by the same distance so a note lines up with the first
-    // line it covers, not the margin above it. Descend through bare wrapper
-    // divs (e.g. rendered HTML containers) so the heading's real top is used.
-    const align = (): void => {
-      for (const row of rows) {
-        const sticky = row.querySelector<HTMLElement>('[data-mn-sticky]')
-        const first = row.querySelector<HTMLElement>('[data-mn-block]')
-        if (!sticky || !first) continue
-        let target: HTMLElement =
-          (first.querySelector(':scope > :not([data-mn-mark])') as HTMLElement | null) ?? first
-        for (let depth = 0; depth < 5; depth++) {
-          const tag = target.tagName.toUpperCase()
-          if (tag !== 'DIV' && tag !== 'SPAN') break
-          const hasDirectText = Array.from(target.childNodes).some(
-            (n) => n.nodeType === 3 && (n.textContent ?? '').trim().length > 0,
-          )
-          if (hasDirectText) break
-          const inner = target.querySelector<HTMLElement>(':scope > :not([data-mn-mark])')
-          if (!inner) break
-          target = inner
-        }
-        const offset = Math.max(
-          0,
-          Math.round(target.getBoundingClientRect().top - row.getBoundingClientRect().top),
-        )
-        sticky.style.setProperty('--mn-offset', `${offset}px`)
-      }
-    }
-
     const onViewportChange = (): void => {
       if (cleanupIfDetached()) return
       ensureObserver()
@@ -535,22 +945,50 @@ export function attachMarginNotes(doc: Document = document): void {
       schedule()
       align()
     }
-    const onDocKeydown = (event: KeyboardEvent): void => {
-      if (cleanupIfDetached()) {
-        doc.removeEventListener('keydown', onDocKeydown)
-        return
-      }
+    const onVisibilityChange = (): void => {
+      if (cleanupIfDetached()) return
+      if (doc.visibilityState !== 'hidden') align()
+    }
+    const onFontsReady = (): void => {
+      if (cleanupIfDetached()) return
+      align()
+    }
+    const onDocKeydown = (rawEvent: Event): void => {
+      const event = rawEvent as KeyboardEvent
+      if (cleanupIfDetached()) return
       if (event.key !== 'Escape' || pinned === null) return
       dismissPinned()
     }
-    doc.addEventListener('keydown', onDocKeydown)
-    mq?.addEventListener?.('change', onViewportChange)
-    win.addEventListener('scroll', schedule, { passive: true })
-    win.addEventListener('resize', onViewportChange)
+    if (isFirstTarget && typeof win.ResizeObserver === 'function') {
+      layoutResizeObserver = new win.ResizeObserver(() => {
+        if (cleanupIfDetached()) return
+        align()
+      })
+      for (const row of rows) {
+        const prose = row.querySelector<HTMLElement>('[data-mn-prose]')
+        if (prose) layoutResizeObserver.observe(prose)
+        layoutResizeObserver.observe(row)
+      }
+      for (const note of noteById.values()) layoutResizeObserver.observe(note)
+    }
+    on(doc, 'keydown', onDocKeydown)
+    on(doc, 'visibilitychange', onVisibilityChange)
+    if (mq && typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', onViewportChange)
+      teardowns.push(() => mq.removeEventListener?.('change', onViewportChange))
+    }
+    on(win, 'scroll', schedule, { passive: true })
+    on(win, 'resize', onViewportChange)
     align()
-    ;(doc as Document & { fonts?: { ready?: Promise<unknown> } }).fonts?.ready?.then(align, align)
+    ;(doc as Document & { fonts?: { ready?: Promise<unknown> } }).fonts?.ready?.then(
+      onFontsReady,
+      onFontsReady,
+    )
     read()
     render()
+  }
+  return (): void => {
+    for (const fn of rootDisposers.splice(0)) fn()
   }
 }
 

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { render } from '@testing-library/react'
-import { expect, it } from 'vitest'
+import { fireEvent, render } from '@testing-library/react'
+import { expect, it, vi } from 'vitest'
 
 import { setIconSet } from '@molecule/app-icons'
 import { createEchoClassMap, setClassMap } from '@molecule/app-ui'
@@ -52,6 +52,40 @@ it('keeps symmetric padding without inputPadRight/Left and centers the inside la
     expect(labelEl?.className).not.toContain('inputPadLeft')
     expect(labelEl?.className).not.toContain('inputPadRight')
     expect(labelEl?.className).toContain('textCenter')
+  } finally {
+    view.unmount()
+  }
+})
+
+it('Pagination recovers from out-of-range empty pages (page 2 with totalPages 0, page 3 with totalPages 1)', () => {
+  setClassMap(createEchoClassMap())
+  const glyph = { paths: [{ d: 'M0 0' }], viewBox: '0 0 16 16' }
+  setIconSet({
+    'chevron-left': glyph,
+    'chevron-right': glyph,
+    'chevrons-left': glyph,
+    'chevrons-right': glyph,
+    'ellipsis-horizontal': glyph,
+  })
+  const { Pagination } = createDomKit()
+  const onChange = vi.fn()
+  const view = render(<Pagination page={2} totalPages={0} onChange={onChange} showFirstLast />)
+  try {
+    const prev = view.getByRole('button', { name: 'Go to previous page' }) as HTMLButtonElement
+    const next = view.getByRole('button', { name: 'Go to next page' }) as HTMLButtonElement
+    expect(prev.disabled).toBe(false)
+    expect(next.disabled).toBe(true)
+    fireEvent.click(prev)
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(1)
+
+    onChange.mockClear()
+    view.rerender(<Pagination page={3} totalPages={1} onChange={onChange} showFirstLast />)
+    const prev3 = view.getByRole('button', { name: 'Go to previous page' }) as HTMLButtonElement
+    const next3 = view.getByRole('button', { name: 'Go to next page' }) as HTMLButtonElement
+    expect(prev3.disabled).toBe(false)
+    expect(next3.disabled).toBe(true)
+    fireEvent.click(prev3)
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(1)
   } finally {
     view.unmount()
   }

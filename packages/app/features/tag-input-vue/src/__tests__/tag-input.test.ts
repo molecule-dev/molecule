@@ -10,29 +10,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, type VNodeChild } from 'vue'
 
-// A ClassMap proxy echoing each accessed member back as its token (e.g.
-// `roundedFull`), so tests can assert which cm.* class was applied without a
-// real bond — the same mock the React tests use.
-vi.mock('@molecule/app-ui', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  getClassMap: () => {
-    const handler: ProxyHandler<Record<string, unknown>> = {
-      get(_t, prop) {
-        if (prop === 'cn') {
-          return (...cls: unknown[]) =>
-            cls
-              .flat(Infinity)
-              .map((c) => (typeof c === 'function' ? c() : c))
-              .filter((c) => typeof c === 'string' && c.length > 0)
-              .join(' ')
-        }
-        const token = String(prop)
-        return (..._args: unknown[]) => token
-      },
-    }
-    return new Proxy({}, handler)
-  },
-}))
+import type * as AppUi from '@molecule/app-ui'
+
+vi.mock('@molecule/app-ui', async (importOriginal) => {
+  const actual = await importOriginal<typeof AppUi>()
+  return {
+    ...actual,
+    getClassMap: () => actual.createEchoClassMap(),
+  }
+})
 
 vi.mock('@molecule/app-vue', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -41,6 +27,8 @@ vi.mock('@molecule/app-vue', async (importOriginal) => ({
       opts?.defaultValue ?? _key,
   }),
 }))
+
+import { FormField } from '@molecule/app-ui-vue'
 
 import { TagChip } from '../TagChip.js'
 import { TagInput } from '../TagInput.js'
@@ -116,7 +104,7 @@ describe('TagInput', () => {
     expect(markup).toContain('ti-cls')
   })
 
-  it('forwards id, aria-label, and aria-labelledby onto the text input', () => {
+  it('forwards id, aria-label, aria-labelledby, aria-describedby, and aria-invalid onto the text input', () => {
     const markup = render(() =>
       h(TagInput, {
         value: [],
@@ -124,11 +112,48 @@ describe('TagInput', () => {
         id: 'post-tags',
         'aria-label': 'Post tags',
         'aria-labelledby': 'tags-heading',
+        'aria-describedby': 'tags-help',
+        'aria-invalid': true,
       }),
     )
     expect(markup).toMatch(/<input[^>]*id="post-tags"/)
     expect(markup).toMatch(/<input[^>]*aria-label="Post tags"/)
     expect(markup).toMatch(/<input[^>]*aria-labelledby="tags-heading"/)
+    expect(markup).toMatch(/<input[^>]*aria-describedby="tags-help"/)
+    expect(markup).toMatch(/<input[^>]*aria-invalid="true"/)
+  })
+
+  it('receives id, aria-describedby, and aria-invalid automatically from FormField', () => {
+    const markup = render(() =>
+      h(
+        FormField,
+        { label: 'Tags', error: 'Add at least one tag' },
+        { default: () => [h(TagInput, { value: [], onChange: () => {} })] },
+      ),
+    )
+    const labelFor = markup.match(/<label[^>]*for="([^"]+)"/)?.[1]
+    const errorId = markup.match(/<p[^>]*id="([^"]+)"[^>]*>Add at least one tag<\/p>/)?.[1]
+    expect(labelFor).toBeTruthy()
+    expect(errorId).toBeTruthy()
+    expect(markup).toMatch(new RegExp(`<input[^>]*id="${labelFor}"`))
+    expect(markup).toMatch(new RegExp(`<input[^>]*aria-describedby="${errorId}"`))
+    expect(markup).toMatch(/<input[^>]*aria-invalid="true"/)
+
+    const hintMarkup = render(() =>
+      h(
+        FormField,
+        { label: 'Tags', hint: 'Press Enter to add' },
+        {
+          default: () => [
+            h(TagInput, { value: [], onChange: () => {}, 'aria-describedby': 'extra-note' }),
+          ],
+        },
+      ),
+    )
+    const hintId = hintMarkup.match(/<p[^>]*id="([^"]+)"[^>]*>Press Enter to add<\/p>/)?.[1]
+    expect(hintId).toBeTruthy()
+    expect(hintMarkup).toMatch(new RegExp(`<input[^>]*aria-describedby="extra-note ${hintId}"`))
+    expect(hintMarkup).not.toMatch(/<input[^>]*aria-invalid="true"/)
   })
 
   it('applies classNames to root, input, and chips', () => {

@@ -8,7 +8,7 @@ import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
-import { CommentResourceAccessError } from '../authorizers/index.js'
+import { CommentParentError, CommentResourceAccessError } from '../authorizers/index.js'
 import { createComment } from '../service.js'
 import { createCommentSchema } from '../validation.js'
 
@@ -39,7 +39,12 @@ export async function create(req: MoleculeRequest, res: MoleculeResponse): Promi
     return
   }
 
-  const parsed = createCommentSchema.safeParse(req.body)
+  const rawBody =
+    typeof req.body === 'object' && req.body !== null && !Array.isArray(req.body)
+      ? (({ authorName: _ignored, ...rest }) => rest)(req.body as Record<string, unknown>)
+      : req.body
+
+  const parsed = createCommentSchema.safeParse(rawBody)
   if (!parsed.success) {
     const errors = parsed.error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join(', ')
     res.status(400).json({ error: errors, errorKey: 'comment.error.validationFailed' })
@@ -54,6 +59,13 @@ export async function create(req: MoleculeRequest, res: MoleculeResponse): Promi
       res.status(404).json({
         error: t('resource.error.notFound', undefined, { defaultValue: 'Not found.' }),
         errorKey: 'resource.error.notFound',
+      })
+      return
+    }
+    if (error instanceof CommentParentError) {
+      res.status(error.statusCode).json({
+        error: t(error.errorKey, undefined, { defaultValue: error.message }),
+        errorKey: error.errorKey,
       })
       return
     }

@@ -50,6 +50,7 @@ export const AppShellLayout = defineComponent({
     },
     className: String,
     mainClassName: String,
+    containerClassName: String,
     dataMolId: String,
   },
   setup(props, { slots }) {
@@ -65,7 +66,14 @@ export const AppShellLayout = defineComponent({
         [
           ...slotOrProp(slots.header, props.header),
           h('main', props.mainClassName ? { class: props.mainClassName } : {}, [
-            h(Container, { maxWidth: props.maxWidth }, () => slotOrProp(slots.default, null)),
+            h(
+              Container,
+              {
+                maxWidth: props.maxWidth,
+                ...(props.containerClassName ? { className: props.containerClassName } : {}),
+              },
+              () => slotOrProp(slots.default, null),
+            ),
           ]),
           ...slotOrProp(slots.footer, props.footer),
         ],

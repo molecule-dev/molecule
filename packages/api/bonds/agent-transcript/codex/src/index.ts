@@ -59,6 +59,54 @@
  * // session.turns[2].model === 'gpt-6.3-astra', files: [{ path: 'notes.md', kind: 'edit', text: '# Field notes', complete: true }]
  * ```
  *
+ * @example
+ * ```typescript
+ * // Parse a Codex CLI rollout `.jsonl` log (`session_meta`, `turn_context`, `response_item`).
+ * import { readTranscript, setProvider } from '@molecule/api-agent-transcript'
+ * import { provider } from '@molecule/api-agent-transcript-codex'
+ *
+ * setProvider(provider)
+ *
+ * const rollout = [
+ *   JSON.stringify({
+ *     timestamp: '2026-09-24T12:00:00.000Z',
+ *     type: 'session_meta',
+ *     payload: { cli_version: '0.156.1', timestamp: '2026-09-24T12:00:00.000Z' },
+ *   }),
+ *   JSON.stringify({ type: 'turn_context', payload: { model: 'gpt-6.2-sol' } }),
+ *   JSON.stringify({
+ *     timestamp: '2026-09-24T12:00:01.000Z',
+ *     type: 'response_item',
+ *     payload: {
+ *       type: 'message',
+ *       role: 'user',
+ *       content: [{ type: 'input_text', text: 'Create notes.md.' }],
+ *     },
+ *   }),
+ *   JSON.stringify({
+ *     timestamp: '2026-09-24T12:00:03.000Z',
+ *     type: 'response_item',
+ *     payload: {
+ *       type: 'custom_tool_call',
+ *       input: '*** Begin Patch\n*** Add File: notes.md\n+# Notes\n*** End Patch',
+ *     },
+ *   }),
+ *   JSON.stringify({
+ *     timestamp: '2026-09-24T12:00:04.000Z',
+ *     type: 'response_item',
+ *     payload: {
+ *       type: 'message',
+ *       role: 'assistant',
+ *       content: [{ type: 'output_text', text: 'Created notes.md.' }],
+ *     },
+ *   }),
+ * ].join('\n')
+ *
+ * const session = readTranscript({ text: rollout, fileName: 'rollout.jsonl' })
+ * // session.format === 'codex', session.model === 'gpt-6.2-sol'
+ * // session.turns[1].files[0] === { path: 'notes.md', kind: 'create', text: '# Notes', complete: true }
+ * ```
+ *
  * @remarks
  * - **Model and timestamp metadata:** standard `/export` Markdown omits model
  *   and times, while rollout `.jsonl` carries `turn_context.model` and per-line

@@ -6447,7 +6447,7 @@
     "@molecule/app-e2e-fixtures-default": {
       "group": "features",
       "source": "packages/app/features/e2e-fixtures-default",
-      "sourceSha256": "5d28c70244e163b68cece5c9269c3c0f6f28051d230e6b124fe3d0834ecafe59",
+      "sourceSha256": "de977abbe0cb7b2394acdf6d4237c182e07eea0c7f0c9cad0b6c02815142c2e0",
       "version": "1.2.9",
       "status": "verified",
       "implementation": [
@@ -6463,7 +6463,7 @@
     "@molecule/app-e2e-playwright": {
       "group": "bonds",
       "source": "packages/app/bonds/e2e/playwright",
-      "sourceSha256": "196735f548954d68b8c6b5a7f47c34541fd8008e1790ff79bf37ef91e40b199b",
+      "sourceSha256": "581c385c83e8cfd5c431de3075c12b2db0ef016a2ed1448cbef4af416b82168a",
       "version": "1.1.2",
       "status": "verified",
       "implementation": [
@@ -16936,7 +16936,7 @@
     "@molecule/app-margin-notes-angular": {
       "group": "features",
       "source": "packages/app/features/margin-notes-angular",
-      "sourceSha256": "149b05e3d1d8081278b43844f56930d5c2291aa545f09664abe3e2aa3a56048e",
+      "sourceSha256": "c9e084e6e9f983b776091364298db505a501194dd9ac3057bd679114b8120e2d",
       "version": "1.4.1",
       "status": "partial",
       "implementation": [
@@ -16956,7 +16956,7 @@
     "@molecule/app-margin-notes-html": {
       "group": "features",
       "source": "packages/app/features/margin-notes-html",
-      "sourceSha256": "d7176f76b56c055dddc8df635f64c8b1cfedca10ca7636fb48c7792f77435a13",
+      "sourceSha256": "6f40fe012b219f0d7d0606ae791d7168fef842adfbed5a4d72618ab57aab72d3",
       "version": "1.1.0",
       "status": "verified",
       "implementation": [
@@ -16972,7 +16972,7 @@
     "@molecule/app-margin-notes-react": {
       "group": "features",
       "source": "packages/app/features/margin-notes-react",
-      "sourceSha256": "14ee21634c77ca7e3a9edd36ecb260a3b4d3ace9e0ffc42a292650718f0a0caa",
+      "sourceSha256": "8c2ae36f7e7d5317746a7a4e4902e1de133198daabbd724c91c28fc7e12025be",
       "version": "5.2.0",
       "status": "partial",
       "implementation": [
@@ -16992,7 +16992,7 @@
     "@molecule/app-margin-notes-solid": {
       "group": "features",
       "source": "packages/app/features/margin-notes-solid",
-      "sourceSha256": "edc575a0e6d33f3550281c5afd774de15692e1c47c1662cd5c2a7739df7e8087",
+      "sourceSha256": "6d21fd2502c99d7f37d20972450a26e8e802128baab9e6ab61727eff0c117cfc",
       "version": "1.4.1",
       "status": "partial",
       "implementation": [
@@ -17012,7 +17012,7 @@
     "@molecule/app-margin-notes-svelte": {
       "group": "features",
       "source": "packages/app/features/margin-notes-svelte",
-      "sourceSha256": "47613e86012685c67a6eed74271ab7e4249fca39aab83c9f3f923ae92f8f6d78",
+      "sourceSha256": "3fed58838271df417141f392b669366c6c4704cbaff5e3faf584d9f675268f5f",
       "version": "1.4.1",
       "status": "partial",
       "implementation": [
@@ -17032,7 +17032,7 @@
     "@molecule/app-margin-notes-vue": {
       "group": "features",
       "source": "packages/app/features/margin-notes-vue",
-      "sourceSha256": "36a20fcb76b3336a508f136681892b46aea15624d9ca9250484cd2ca10c24099",
+      "sourceSha256": "fd659e22de9eb59a4e987bf8585bdae8d5c8ff3e5eb9de6385ff3c48120e7f7e",
       "version": "1.4.1",
       "status": "partial",
       "implementation": [
@@ -21091,7 +21091,7 @@
     "@molecule/app-react-ui-kit-components": {
       "group": "utilities",
       "source": "packages/app/utilities/react-ui-kit-components",
-      "sourceSha256": "a6ff4466b2d428f260e6dbabeea48e86307affc179740b2a68d6f4fe080ef104",
+      "sourceSha256": "ca561823a5a250a758ba13bd4060cd210e7c70ebe190967f85c52292126479a3",
       "version": "1.3.2",
       "status": "partial",
       "implementation": [
@@ -22926,7 +22926,7 @@
     "@molecule/app-shell-layout-angular": {
       "group": "features",
       "source": "packages/app/features/shell-layout-angular",
-      "sourceSha256": "6e57b9e508f8f41d2998b0fd8a8005cc1adf4b6d0f4a58cb5261787f831c2e16",
+      "sourceSha256": "f54e85ccb2b91349d510be5908e5f14a4019695d3d205d8589c14635c2ba03b5",
       "version": "1.1.1",
       "status": "verified",
       "implementation": [
@@ -22942,7 +22942,7 @@
     "@molecule/app-shell-layout-react": {
       "group": "features",
       "source": "packages/app/features/shell-layout-react",
-      "sourceSha256": "dd3e1fac3c6ae0c1f79d1b7902505ea0fcb7fb68761fa54e028e2b67d3bbaf8c",
+      "sourceSha256": "8d470452db336e4102e7b7a9f28aa89283ff3890cb4fb8ea2f6d84bfa2f7fa1f",
       "version": "4.1.1",
       "status": "verified",
       "implementation": [
@@ -22958,7 +22958,7 @@
     "@molecule/app-shell-layout-solid": {
       "group": "features",
       "source": "packages/app/features/shell-layout-solid",
-      "sourceSha256": "cd5a67cb8640fe5adfe6c17d079322686ff030469b0927d5086b9b80cc360538",
+      "sourceSha256": "93e952ba13d290a97ee6e0828ae868d6287ffecddf298412192fc8f5f36463b9",
       "version": "1.1.1",
       "status": "verified",
       "implementation": [
@@ -22974,7 +22974,7 @@
     "@molecule/app-shell-layout-svelte": {
       "group": "features",
       "source": "packages/app/features/shell-layout-svelte",
-      "sourceSha256": "a5c8fe71be25aba29e0da81ace9865fa128103e0b39ae0bd847e4d883afe4908",
+      "sourceSha256": "b667e3cf006553e4058e0e1754391d629e8c552715f8e0e728552e921a84d32f",
       "version": "1.1.2",
       "status": "verified",
       "implementation": [
@@ -22990,7 +22990,7 @@
     "@molecule/app-shell-layout-vue": {
       "group": "features",
       "source": "packages/app/features/shell-layout-vue",
-      "sourceSha256": "d8373b8756eb3d973d1b2d66945adee016c14cf201faf3f77e07ce62a2c8905b",
+      "sourceSha256": "416eba8c00442753e67c04b5b2c51b1830a307cd462df876be54146161088f91",
       "version": "1.1.1",
       "status": "verified",
       "implementation": [
@@ -24895,7 +24895,7 @@
     "@molecule/app-tag-input-angular": {
       "group": "features",
       "source": "packages/app/features/tag-input-angular",
-      "sourceSha256": "e113ef9cfcb8385e3b81ce35bf68e1f642828cd8ecaebc93dffd3e327eafc7b2",
+      "sourceSha256": "fbdf56708489163514c48a4241dcd5406f70596023dbb5f2dc3f0cf3639d46bf",
       "version": "1.4.0",
       "status": "partial",
       "implementation": [
@@ -24911,7 +24911,7 @@
     "@molecule/app-tag-input-react": {
       "group": "features",
       "source": "packages/app/features/tag-input-react",
-      "sourceSha256": "4a0259f070c8a6a85fbe7738e0bd0cbc8e7f395048c9c2b2578b8f8c14ee676f",
+      "sourceSha256": "087f732ccd92ea51a16377d0736f2ef8f8a8224dd98ccc4fe9f7c3f621a0d30f",
       "version": "5.2.0",
       "status": "partial",
       "implementation": [
@@ -24927,7 +24927,7 @@
     "@molecule/app-tag-input-solid": {
       "group": "features",
       "source": "packages/app/features/tag-input-solid",
-      "sourceSha256": "e0e2682f236bfc78d6b263c150b34206730e619ca713181570c0d0c3263f6043",
+      "sourceSha256": "a382c72b8fbaa1bfc53ad239ab2ecdaf684d2cfece27480c54695611251007e9",
       "version": "1.4.0",
       "status": "partial",
       "implementation": [
@@ -24943,7 +24943,7 @@
     "@molecule/app-tag-input-svelte": {
       "group": "features",
       "source": "packages/app/features/tag-input-svelte",
-      "sourceSha256": "0c385aaa908cb86490452e45a9752e8c6eccb46bfeb9d56b4b53d3a487ffd725",
+      "sourceSha256": "300577dced1cea29678bef3c543dd098825d84f44a7a65449ae558ccdcad1d60",
       "version": "1.4.0",
       "status": "partial",
       "implementation": [
@@ -24959,7 +24959,7 @@
     "@molecule/app-tag-input-vue": {
       "group": "features",
       "source": "packages/app/features/tag-input-vue",
-      "sourceSha256": "9b4250807ec5f173df5c9967c17001931a0a688c5882839a631088a0af03f6fb",
+      "sourceSha256": "f5c0fc8b3302a12179994e6028af4f6ca17c40377752251f0240e69a00508ba4",
       "version": "1.4.0",
       "status": "partial",
       "implementation": [
@@ -25999,7 +25999,7 @@
     "@molecule/app-ui": {
       "group": "core",
       "source": "packages/app/core/ui",
-      "sourceSha256": "5bc2b1ddc04534597168e18b1b0f85a95b1c08ea8f11795f8d97f1a1be26252f",
+      "sourceSha256": "6703ff56559c69fdacefbe7d6f50d8791b9fb112ce034c517030c8b35ae92729",
       "version": "1.23.1",
       "status": "partial",
       "implementation": [
@@ -26033,7 +26033,7 @@
     "@molecule/app-ui-angular": {
       "group": "frameworks",
       "source": "packages/app/frameworks/angular-ui",
-      "sourceSha256": "c197bf808ebc3ffb8b5c0801a1d9c0980106a86723dd614117e075fab7942707",
+      "sourceSha256": "8c8a5f10e74754777fcde473abbacae5f62c496aef03370ce447e7e087243d7d",
       "version": "1.17.0",
       "status": "partial",
       "implementation": [
@@ -26069,7 +26069,7 @@
     "@molecule/app-ui-react": {
       "group": "frameworks",
       "source": "packages/app/frameworks/react-ui",
-      "sourceSha256": "0228b9932a4a14509bb4c4fc8a73c6bbd39e8d8e650ef9d8429167bd398ab50e",
+      "sourceSha256": "a6b4c910dd5d93f29e628f062c8cfb354856fa6eea84503e1dd2cdb5dca2c953",
       "version": "4.19.1",
       "status": "partial",
       "implementation": [
@@ -26129,7 +26129,7 @@
     "@molecule/app-ui-solid": {
       "group": "frameworks",
       "source": "packages/app/frameworks/solid-ui",
-      "sourceSha256": "eb259005bcfe72ac2f64968dcf457fb584f11f7d4b9a151a2953afc4068fe8dc",
+      "sourceSha256": "53756e5cbf40551c183838f532210b2f7efece56922c47eec2195de3eb06078a",
       "version": "1.16.0",
       "status": "partial",
       "implementation": [
@@ -26149,7 +26149,7 @@
     "@molecule/app-ui-svelte": {
       "group": "frameworks",
       "source": "packages/app/frameworks/svelte-ui",
-      "sourceSha256": "686a873da05b6ca2a77f0e0e5161ffcce29b500190c0d0c2d5c6eb9a35717e04",
+      "sourceSha256": "23e548141c205814b953601fa49e5aafa6c10f4aaf21df1415798e5b8cba4b40",
       "version": "1.16.0",
       "status": "partial",
       "implementation": [
@@ -26169,7 +26169,7 @@
     "@molecule/app-ui-tailwind": {
       "group": "bonds",
       "source": "packages/app/bonds/ui/tailwind",
-      "sourceSha256": "35a7cf8b11c9723b607cb95a05b58ef64a195d541abf40c2395d82d2b4a4ba11",
+      "sourceSha256": "223c9d44655ab8f30baaa7ebde73c1a6c59ede5e934cc7afc802c51737f7bd7d",
       "version": "1.8.4",
       "status": "partial",
       "implementation": [
@@ -26201,7 +26201,7 @@
     "@molecule/app-ui-vue": {
       "group": "frameworks",
       "source": "packages/app/frameworks/vue-ui",
-      "sourceSha256": "41565012d2b64ee3be01dc3a2cb6f5e04d4ac5b7e3fcb22247501d276975cdd8",
+      "sourceSha256": "3bfc6a59c5e6b8f0084c6d1a1a152f59b736ef09f25ef3c6eaac7b3e513d1ad1",
       "version": "1.15.0",
       "status": "partial",
       "implementation": [

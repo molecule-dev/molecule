@@ -60,6 +60,7 @@ vi.mock('@molecule/app-ui-angular', async (importOriginal) => {
       host: {
         'data-container': '',
         '[attr.data-max-width]': 'maxWidth ?? null',
+        '[class]': 'className ?? null',
       },
       template: `<ng-content></ng-content>`,
     })(
@@ -224,6 +225,21 @@ describe('AppShellLayout', () => {
       { mainClassName: 'main-pad-y' },
     )
     expect(mainEl(m.host).getAttribute('class')).toBe('main-pad-y')
+  })
+
+  it('forwards containerClassName onto the inner Container and omits it by default', async () => {
+    const withoutClass = await render(
+      `<div mol-shell-layout [maxWidth]="p['maxWidth']" [containerClassName]="p['containerClassName']">x</div>`,
+    )
+    const defaultContainer = withoutClass.host.querySelector('[data-container]')
+    expect(defaultContainer?.getAttribute('class') ?? '').toBe('')
+    const withClass = await render(
+      `<div mol-shell-layout [maxWidth]="p['maxWidth']" [containerClassName]="p['containerClassName']">x</div>`,
+      { containerClassName: 'container-pad-x' },
+    )
+    expect(withClass.host.querySelector('[data-container]')?.getAttribute('class')).toBe(
+      'container-pad-x',
+    )
   })
 
   it('sets data-mol-id and forwards className', async () => {

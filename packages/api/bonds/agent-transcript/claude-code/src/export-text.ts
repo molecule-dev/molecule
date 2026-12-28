@@ -38,6 +38,95 @@ const NUMBERED = /^\s{2,}(\d+) ?(.*)$/
 const MORE = /…\s*\+?\d+ lines?|ctrl\+o to expand/
 const COLLAPSED_ACTIVITY =
   /^\s*(?:Made \d+|Read \d+|Wrote \d+|Updated \d+|Edited \d+|Deleted \d+|Created \d+|Searched \d+|Ran \d+|Listed \d+|Fetched \d+|Checked \d+|Bash\(|Read\(|Write\(|Edit\(|Update\(|Grep\(|Glob\(|⎿|✻)/
+const BOX_AND_SPACE_PREFIX = /^[\s\u2500-\u259F]+/
+const BOX_AND_SPACE_SUFFIX = /[\s\u2500-\u259F]+$/
+const KEY_VALUE_PREFIX = /^(?:[-*]\s+)?(?:\*\*|__)?[A-Za-z][A-Za-z0-9 _-]{0,30}(?:\*\*|__)?\s*:/
+const DATE_OR_TIME_SEGMENT =
+  /^(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}(?:[T\s]\d{1,2}:\d{2}(?::\d{2})?)?|\d{1,2}[-/]\d{1,2}[-/]\d{2,4}|\d{1,2}:\d{2}(?::\d{2})?(?:\s*(?:AM|PM|UTC|GMT|Z|[+-]\d{2}:?\d{2}))?|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\s+\d{1,2}(?:,\s*\d{4})?)$/i
+const CLAUDE_BANNER_PLAN =
+  /\b(?:Claude\s+(?:Max|Pro|Team|Enterprise|Free|Code)|API\s+Usage(?:\s+Billing)?|Anthropic(?:\s+(?:API|Console))?|Amazon\s+Bedrock|AWS\s+Bedrock|Bedrock|Google\s+Vertex|Vertex\s+AI|Azure\s+AI\s+Foundry|Foundry)\b/i
+const CLAUDE_FAMILY_BANNER_MODEL =
+  /^(?:(?:Claude\s+)?(?:Opus|Sonnet|Haiku)\s+\d+(?:\.\d+)*|Claude\s+\d+(?:\.\d+)*(?:\s+(?:Opus|Sonnet|Haiku))?)(?:\s*\([^)]+\))?$/i
+const CONCRETE_MODEL_ID_BANNER =
+  /^(?:[a-z0-9._-]+\/)?(?:(?:[a-z]{2}\.)?(?:anthropic|openai|google|meta|deepseek|mistral|qwen)\.)?(?:claude|opus|sonnet|haiku|gpt|o\d|gemini|deepseek|llama|qwen|mistral|glm|kimi|minimax|grok|command|nova|titan|codex)[a-z0-9._:-]*\d[a-z0-9._:-]*(?:\s*\([^)]+\))?$/i
+
+/**
+ * Strip leading and trailing whitespace and terminal box-drawing / block-element
+ * art (plus paired ASCII `| ... |` box borders) from a header line.
+ *
+ * @param line - Raw header line.
+ * @returns The line with surrounding box decoration and whitespace removed.
+ */
+function stripHeaderDecoration(line: string): string {
+  let cleaned = line.replace(BOX_AND_SPACE_PREFIX, '').replace(BOX_AND_SPACE_SUFFIX, '')
+  if (/^\|.*\|$/.test(cleaned)) {
+    cleaned = cleaned.slice(1, -1).trim()
+  }
+  return cleaned
+}
+
+/**
+ * Extract the model name from a genuine Claude Code native banner line
+ * (for example `▝▜██████▀  Haiku 4.5 · Claude Max`), ignoring arbitrary
+ * preamble lines that merely contain a middle dot such as `2026-12-27 · 10:00`
+ * or `Key: Value · Note`.
+ *
+ * @param headerLines - Preamble lines before the first turn.
+ * @returns The banner model display name, or undefined when no native banner is present.
+ */
+function parseBannerModel(headerLines: string[]): string | undefined {
+  const cleaned = headerLines.slice(0, 6).map(stripHeaderDecoration)
+  const versionIdx = cleaned.findIndex((line) => /Claude Code v\d/i.test(line))
+  for (let i = 0; i < cleaned.length; i++) {
+    const line = cleaned[i]!
+    if (!line || !/ · /.test(line) || /Claude Code v\d/i.test(line)) continue
+    if (KEY_VALUE_PREFIX.test(line)) continue
+    const [rawLeft, ...rest] = line.split(' · ')
+    const left = (rawLeft ?? '').trim()
+    const right = rest.join(' · ').trim()
+    if (!left || !right) continue
+    if (/^[~./\\]/.test(left)) continue
+    if (DATE_OR_TIME_SEGMENT.test(left) || DATE_OR_TIME_SEGMENT.test(right)) continue
+    if (/^done\b/i.test(right)) continue
+    const nearVersion = versionIdx >= 0 && i > versionIdx && i <= versionIdx + 2
+    const isConcreteModel =
+      CLAUDE_FAMILY_BANNER_MODEL.test(left) || CONCRETE_MODEL_ID_BANNER.test(left)
+    if (!isConcreteModel) continue
+    if (versionIdx >= 0) {
+      if (!nearVersion) continue
+    } else if (!CLAUDE_BANNER_PLAN.test(right)) {
+      continue
+    }
+    return left
+  }
+  return undefined
+}
+
+/**
+ * Extract an explicit `Model: <value>` or `**Model:** <value>` header line from
+ * the preamble before the first conversation turn.
+ *
+ * @param headerLines - Preamble lines before the first turn (capped at 12 lines).
+ * @returns The extracted model identifier, or undefined when none is present.
+ */
+function parseHeaderModel(headerLines: string[]): string | undefined {
+  for (const raw of headerLines) {
+    const cleaned = stripHeaderDecoration(raw)
+      .trim()
+      .replace(/^[-*]\s+/, '')
+      .replace(/^\*\*([^*]+)\*\*/, '$1')
+      .replace(/^__([^_]+)__/, '$1')
+    const match = /^model\s*:\s*(.+)$/i.exec(cleaned)
+    if (!match) continue
+    const value = match[1]
+      .trim()
+      .replace(/^(?:\*\*|__|["'`])+/, '')
+      .replace(/(?:\*\*|__|["'`])+$/, '')
+      .trim()
+    if (value) return value
+  }
+  return undefined
+}
 
 /**
  * Whether a text looks like a Claude Code `/export`.
@@ -46,7 +135,7 @@ const COLLAPSED_ACTIVITY =
  * @returns True when it carries the export's header or both of its speaker markers.
  */
 export function looksLikeExportText(text: string): boolean {
-  if (/^\s*[▐▛█▜▝▘▀▄▌ ]*Claude Code v\d/m.test(text.slice(0, 600))) return true
+  if (/^\s*[\u2500-\u259F| ]*Claude Code v\d/m.test(text.slice(0, 600))) return true
   const lines = text.split('\n')
   return lines.some((l) => /^(?:❯|>) \S/.test(l)) && lines.some((l) => /^(?:●|⏺) \S/.test(l))
 }
@@ -147,13 +236,15 @@ function writeFrom(name: string, arg: string, body: string[]): AgentFileWrite | 
  */
 export function readExportText(text: string): AgentSession {
   const lines = text.replace(/\r\n?/g, '\n').split('\n')
-  const header = lines.slice(0, 8).join('\n')
+  const firstTurnIndex = lines.findIndex(
+    (l) => !/^\s/.test(l) && (USER.test(l) || ASSISTANT.test(l)),
+  )
+  const headerEnd = firstTurnIndex < 0 ? Math.min(lines.length, 12) : Math.min(firstTurnIndex, 12)
+  const headerLines = lines.slice(0, headerEnd)
+  const header = headerLines.slice(0, 8).join('\n')
   const version = /Claude Code v([\d.]+)/.exec(header)?.[1]
-  const modelLine = lines
-    .slice(0, 6)
-    .map((l) => l.replace(/^[\s▐▛█▜▝▘▀▄▌▗▖]+/, ''))
-    .find((l) => / · /.test(l) && !/Claude Code v/.test(l))
-  const model = modelLine?.split(' · ')[0]?.trim() || undefined
+  const headerModel = parseHeaderModel(headerLines)
+  const model = headerModel ?? parseBannerModel(headerLines)
 
   const turns: AgentTurn[] = []
   let assistant: AgentTurn | null = null

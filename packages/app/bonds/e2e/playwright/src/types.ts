@@ -20,3 +20,58 @@ export interface PlaywrightConnectOptions extends E2EConnectOptions {
   /** Extra launch options passed through to Playwright. */
   launchOptions?: LaunchOptions
 }
+
+/** Options for {@link checkBrowserReady}. */
+export interface CheckBrowserReadyOptions {
+  /** Browser to probe; default `'chromium'` (also `MOL_E2E_BROWSER`). */
+  browser?: PlaywrightBrowserName
+  /** Extra launch options passed to Playwright's headless launch probe. */
+  launchOptions?: LaunchOptions
+  /** Working directory containing the suite or project Playwright installation. */
+  cwd?: string
+  /**
+   * Also verify that Playwright's managed `ffmpeg` binary is installed in the
+   * active browser cache (required when video recording is enabled).
+   * Defaults to `false`.
+   */
+  requireFfmpeg?: boolean
+}
+
+/** Options for {@link ensureBrowserReady}. */
+export interface EnsureBrowserReadyOptions extends CheckBrowserReadyOptions {
+  /**
+   * For Chromium, install only the headless shell (`--only-shell`).
+   * Defaults to `true` unless `launchOptions.headless === false` or `launchOptions.channel === 'chromium'`.
+   */
+  onlyShell?: boolean
+  /**
+   * Explicit opt-in to run `playwright install-deps <browser>` when Linux host
+   * shared libraries are missing. Defaults to `false`. Never runs `sudo`
+   * silently: on POSIX systems when non-root (`process.getuid() !== 0`),
+   * `ensureBrowserReady` refuses to escalate privileges and returns the exact
+   * `fixCommand` instead.
+   */
+  installDeps?: boolean
+}
+
+/** Structured result returned by {@link checkBrowserReady} and {@link ensureBrowserReady}. */
+export interface BrowserReadinessResult {
+  /** Whether the browser binary exists and launched cleanly in the requested mode. */
+  ready: boolean
+  /** Browser engine that was checked (`'chromium'`, `'firefox'`, or `'webkit'`). */
+  browser: PlaywrightBrowserName
+  /** Whether the browser readiness probe ran headless (`true`) or headed (`false`). */
+  headless?: boolean
+  /** Resolved executable path when available. */
+  executablePath?: string
+  /** Missing Linux shared libraries parsed from launch errors (e.g. `['libnspr4.so', 'libnss3.so']`). */
+  missingLibs?: string[]
+  /** Suggested shell command to fix missing browser binaries or host libraries. */
+  fixCommand?: string
+  /** Concise error diagnostic when `ready` is `false`. */
+  error?: string
+  /** Concise one-line summary of the readiness check or install step. */
+  summary: string
+  /** Set by {@link ensureBrowserReady} to indicate whether an installation ran. */
+  installed?: boolean
+}

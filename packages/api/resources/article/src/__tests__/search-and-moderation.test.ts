@@ -126,16 +126,22 @@ describe('@molecule/api-resource-article bonded search & comment moderation', ()
     ).toBe(false)
   })
 
-  it('applies rate limiting to article write routes and documents reserved slugs in scaffold-router.ts', () => {
-    const routerSrc = readFileSync(new URL('../scaffold-router.ts', import.meta.url), 'utf-8')
-    expect(routerSrc).toContain("rateLimitResourceRoute('article:write'")
-    expect(routerSrc).toMatch(/router\.post\('\/articles',\s*rateLimitArticleWrite,/)
-    expect(routerSrc).toMatch(/router\.put\('\/articles\/:slug',\s*rateLimitArticleWrite,/)
-    expect(routerSrc).toMatch(/router\.delete\('\/articles\/:slug',\s*rateLimitArticleWrite,/)
-    expect(routerSrc).toContain("uniqueArticleSlug() reserves 'feed' and 'tags'")
-    expect(routerSrc).toContain('createArticleSchema.omit({ metadata: true })')
-    expect(routerSrc).toContain('updateArticleSchema.omit({ metadata: true })')
-    expect(routerSrc).toContain("preserveSlug: input.data.preserveSlug ?? 'published'")
+  it('applies rate limiting to article write routes and delegates scaffold-router.ts to createArticleRouter', () => {
+    const factorySrc = readFileSync(new URL('../router.ts', import.meta.url), 'utf-8')
+    expect(factorySrc).toContain("rateLimitResourceRoute('article:write'")
+    expect(factorySrc).toMatch(/router\.post\('\/articles',\s*\.\.\.writeRateLimit,/)
+    expect(factorySrc).toMatch(/router\.put\('\/articles\/:slug',\s*\.\.\.writeRateLimit,/)
+    expect(factorySrc).toMatch(/router\.delete\('\/articles\/:slug',\s*\.\.\.writeRateLimit,/)
+    expect(factorySrc).toContain("uniqueArticleSlug() reserves 'feed' and 'tags'")
+    expect(factorySrc).toContain('createArticleSchema.omit({ metadata: true })')
+    expect(factorySrc).toContain('updateArticleSchema.omit({ metadata: true })')
+    expect(factorySrc).toContain('preserveSlug: updateData.preserveSlug ?? defaultPreserveSlug')
+
+    const scaffoldSrc = readFileSync(new URL('../scaffold-router.ts', import.meta.url), 'utf-8')
+    expect(scaffoldSrc).toContain("from '@molecule/api-resource-article/express'")
+    expect(scaffoldSrc).toContain('createArticleRouter(')
+    expect(scaffoldSrc).toContain('// optional: reactions')
+    expect(Buffer.byteLength(scaffoldSrc, 'utf8')).toBeLessThan(750)
   })
 
   it("preserveSlug: 'published' keeps published permalinks stable while re-slugging drafts", async () => {

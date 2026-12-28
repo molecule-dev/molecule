@@ -5,13 +5,13 @@
  * Renders a top-header, main-content, footer page frame styled via the bonded
  * ClassMap:
  * ```tsx
- * <div className={cm.cn(cm.page, cm.appLayout, className)} data-mol-id={dataMolId}>
+ * <Box as="div" className={cm.cn(cm.page, cm.appLayout, className)} data-mol-id={dataMolId}>
  *   {header}
  *   <main className={mainClassName}>
- *     <Container maxWidth={maxWidth}>{children}</Container>
+ *     <Container maxWidth={maxWidth} className={containerClassName}>{children}</Container>
  *   </main>
  *   {footer}
- * </div>
+ * </Box>
  * ```
  *
  * `AppShellLayoutProps`:
@@ -21,6 +21,7 @@
  * - `maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'full' | string`: passed to `<Container>` from `@molecule/app-ui-react` (defaults to `'xl'`). Named widths (`'xs'`, `'sm'`, `'md'`, `'lg'`, `'xl'`, `'2xl'`, `'full'`) map to `cm.container({ size })`; any other CSS length string (such as `'960px'` or `'64rem'`) applies as inline `maxWidth`. `Container` centers horizontally by default.
  * - `className?: string`: extra classes merged onto the outer wrapper `<div>`.
  * - `mainClassName?: string`: extra classes on `<main>` (omitted by default, so `<main>` has no padding or class attribute).
+ * - `containerClassName?: string`: extra classes forwarded to the inner `<Container>` element.
  * - `dataMolId?: string`: sets `data-mol-id` on the outer wrapper `<div>`.
  *
  * @example

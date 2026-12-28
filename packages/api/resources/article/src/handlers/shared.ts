@@ -70,6 +70,18 @@ export const failed = (key: string, fallback: string): Response => ({
 })
 
 /**
+ * Answer 503 when an explicitly enabled optional article feature lacks its backing storage or peer package.
+ *
+ * @param key - The i18n key (`article.error.featureUnavailable`).
+ * @param fallback - The English diagnostic message.
+ * @returns The structured service-unavailable response.
+ */
+export const unavailable = (key: string, fallback: string): Response => ({
+  statusCode: 503,
+  body: { error: t(key, undefined, { defaultValue: fallback }), errorKey: key },
+})
+
+/**
  * Answer 400 for input that failed validation.
  *
  * @param issues - The schema's issues.

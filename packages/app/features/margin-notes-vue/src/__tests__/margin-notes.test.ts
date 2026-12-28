@@ -474,4 +474,394 @@ describe('<MarginNotes>', () => {
       rect.mockRestore()
     }
   })
+
+  it('align="first-target" sorts visible notes by target position, stacks without overlap, and recomputes on switch toggle', async () => {
+    const blockTops = { b0: 240, b1: 20, b2: 50 }
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    rect.mockImplementation(function (this: HTMLElement) {
+      const molId = this.getAttribute('data-mol-id') ?? ''
+      if (molId === 'margin-notes-row-b0') return new DOMRect(0, 0, 900, 600)
+      if (molId === 'margin-note-gutter-s0') return new DOMRect(0, 0, 260, 80)
+      if (molId === 'margin-note-gutter-p1') return new DOMRect(0, 0, 260, 80)
+      if (molId === 'margin-note-gutter-p2') return new DOMRect(0, 0, 260, 80)
+      if (molId === 'margin-note-gutter-p3') return new DOMRect(0, 0, 260, 50)
+      const blockMolId = this.closest?.('[data-mol-id^="margin-notes-block-"]')?.getAttribute(
+        'data-mol-id',
+      )
+      if (blockMolId === 'margin-notes-block-b0') return new DOMRect(0, blockTops.b0, 600, 20)
+      if (blockMolId === 'margin-notes-block-b1') return new DOMRect(0, blockTops.b1, 600, 20)
+      if (blockMolId === 'margin-notes-block-b2') return new DOMRect(0, blockTops.b2, 600, 20)
+      return new DOMRect(0, 0, 900, 600)
+    })
+    const origWidth = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1280 })
+    try {
+      mountNotes({
+        align: 'first-target',
+        blocks: [
+          { id: 'b0', content: h('p', 'Lower block'), noteIds: ['s0', 'p1'] },
+          { id: 'b1', content: h('p', 'Top block'), noteIds: ['s0', 'p2'] },
+          { id: 'b2', content: h('p', 'Near-top block'), noteIds: ['s0', 'p3'] },
+        ],
+        notes: [
+          { id: 's0', kind: 'summary', content: 'Summary' },
+          { id: 'p1', kind: 'prompt', content: 'Prompt' },
+          { id: 'p2', kind: 'note', content: 'Top note' },
+          { id: 'p3', kind: 'note', content: 'Colliding note' },
+        ],
+        kinds: [
+          { id: 'summary', label: 'Summaries', defaultOn: true },
+          { id: 'prompt', label: 'Prompts', defaultOn: false, panel: 'tap' },
+          { id: 'note', label: 'Notes', defaultOn: true },
+        ],
+      })
+      await nextTick()
+
+      expect(byMol('margin-notes').getAttribute('data-align')).toBe('first-target')
+      const gutter = gutterOf('b0')
+      const gutterIds = () =>
+        Array.from(gutter.querySelectorAll<HTMLElement>('aside')).map((el) =>
+          el.getAttribute('data-mol-id'),
+        )
+
+      expect(gutterIds().slice(0, 3)).toEqual([
+        'margin-note-gutter-p2',
+        'margin-note-gutter-p3',
+        'margin-note-gutter-s0',
+      ])
+      expect(gutter.style.marginTop).toBe('20px')
+      expect(byMol('margin-note-gutter-p2').style.marginTop).toBe('')
+      expect(byMol('margin-note-gutter-p3').style.marginTop).toBe('12px')
+      expect(byMol('margin-note-gutter-s0').style.marginTop).toBe('78px')
+      expect(byMol('margin-note-gutter-p1').style.marginTop).toBe('')
+
+      click(byMol('margin-notes-switch-side-prompt'))
+      await nextTick()
+      await nextTick()
+      expect(gutterIds()).toEqual([
+        'margin-note-gutter-p2',
+        'margin-note-gutter-p3',
+        'margin-note-gutter-s0',
+        'margin-note-gutter-p1',
+      ])
+      expect(byMol('margin-note-gutter-p1').style.marginTop).toBe('12px')
+
+      click(byMol('margin-notes-switch-side-note'))
+      await nextTick()
+      await nextTick()
+      expect(gutter.style.marginTop).toBe('240px')
+      expect(byMol('margin-note-gutter-s0').style.marginTop).toBe('')
+      expect(byMol('margin-note-gutter-p1').style.marginTop).toBe('12px')
+      expect(byMol('margin-note-gutter-p2').style.marginTop).toBe('')
+      expect(byMol('margin-note-gutter-p3').style.marginTop).toBe('')
+    } finally {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        writable: true,
+        value: origWidth,
+      })
+      rect.mockRestore()
+    }
+  })
+
+  it('align="first-target" resets offsets and note order on mobile viewports and restores them on desktop', async () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] })
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    rect.mockImplementation(function (this: HTMLElement) {
+      const molId = this.getAttribute('data-mol-id') ?? ''
+      if (molId === 'margin-notes-row-b0') return new DOMRect(0, 0, 900, 600)
+      if (molId === 'margin-note-gutter-s0') return new DOMRect(0, 0, 260, 80)
+      if (molId === 'margin-note-gutter-p2') return new DOMRect(0, 0, 260, 80)
+      const blockMolId = this.closest?.('[data-mol-id^="margin-notes-block-"]')?.getAttribute(
+        'data-mol-id',
+      )
+      if (blockMolId === 'margin-notes-block-b0') return new DOMRect(0, 240, 600, 20)
+      if (blockMolId === 'margin-notes-block-b1') return new DOMRect(0, 20, 600, 20)
+      return new DOMRect(0, 0, 900, 600)
+    })
+    const origWidth = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1280 })
+    try {
+      mountNotes({
+        align: 'first-target',
+        blocks: [
+          { id: 'b0', content: h('p', 'Lower'), noteIds: ['s0'] },
+          { id: 'b1', content: h('p', 'Upper'), noteIds: ['s0', 'p2'] },
+        ],
+        notes: [
+          { id: 's0', kind: 'summary', content: 'Summary' },
+          { id: 'p2', kind: 'note', content: 'Upper note' },
+        ],
+        kinds: [
+          { id: 'summary', label: 'Summaries', defaultOn: true },
+          { id: 'note', label: 'Notes', defaultOn: true },
+        ],
+      })
+      await nextTick()
+
+      const gutter = gutterOf('b0')
+      const gutterIds = () =>
+        Array.from(gutter.querySelectorAll<HTMLElement>('aside')).map((el) =>
+          el.getAttribute('data-mol-id'),
+        )
+
+      expect(gutterIds()).toEqual(['margin-note-gutter-p2', 'margin-note-gutter-s0'])
+      expect(gutter.style.marginTop).toBe('20px')
+      expect(byMol('margin-note-gutter-s0').style.marginTop).toBe('140px')
+
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        writable: true,
+        value: 390,
+      })
+      window.dispatchEvent(new Event('resize'))
+      vi.advanceTimersToNextFrame()
+      await nextTick()
+      expect(gutter.style.marginTop).toBe('')
+      expect(byMol('margin-note-gutter-s0').style.marginTop).toBe('')
+      expect(gutterIds()).toEqual(['margin-note-gutter-s0', 'margin-note-gutter-p2'])
+
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        writable: true,
+        value: 1280,
+      })
+      window.dispatchEvent(new Event('resize'))
+      vi.advanceTimersToNextFrame()
+      await nextTick()
+      expect(gutterIds()).toEqual(['margin-note-gutter-p2', 'margin-note-gutter-s0'])
+      expect(gutter.style.marginTop).toBe('20px')
+      expect(byMol('margin-note-gutter-s0').style.marginTop).toBe('140px')
+    } finally {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        writable: true,
+        value: origWidth,
+      })
+      rect.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+
+  it('align="first-target" measures plain-text blocks instead of hidden mobile pin buttons', async () => {
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    rect.mockImplementation(function (this: HTMLElement) {
+      const molId = this.getAttribute('data-mol-id') ?? ''
+      if (molId === 'margin-notes-row-b0') return new DOMRect(0, 0, 900, 600)
+      if (molId === 'margin-note-gutter-n0') return new DOMRect(0, 0, 260, 60)
+      if (molId === 'margin-note-gutter-n1') return new DOMRect(0, 0, 260, 60)
+      if (
+        molId.startsWith('margin-notes-pin-') ||
+        (this.querySelector?.('[data-mol-id^="margin-notes-pin-"]') &&
+          this.getAttribute('data-mol-id') === null)
+      ) {
+        return new DOMRect(0, 0, 0, 0)
+      }
+      if (molId === 'margin-notes-block-b0') return new DOMRect(0, 30, 600, 24)
+      if (molId === 'margin-notes-block-b1') return new DOMRect(0, 220, 600, 24)
+      return new DOMRect(0, 0, 900, 600)
+    })
+    const origWidth = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1280 })
+    try {
+      mountNotes({
+        align: 'first-target',
+        blocks: [
+          { id: 'b0', content: 'First plain-text block', noteIds: ['n0'] },
+          { id: 'b1', content: 'Second plain-text block', noteIds: ['n0', 'n1'] },
+        ],
+        notes: [
+          { id: 'n0', kind: 'summary', content: 'First note' },
+          { id: 'n1', kind: 'note', content: 'Second note' },
+        ],
+        kinds: [
+          { id: 'summary', label: 'Summaries', defaultOn: true },
+          { id: 'note', label: 'Notes', defaultOn: true },
+        ],
+      })
+      await nextTick()
+      const gutter = gutterOf('b0')
+      expect(gutter.style.marginTop).toBe('30px')
+      expect(byMol('margin-note-gutter-n0').style.marginTop).toBe('')
+      expect(byMol('margin-note-gutter-n1').style.marginTop).toBe('130px')
+    } finally {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        writable: true,
+        value: origWidth,
+      })
+      rect.mockRestore()
+    }
+  })
+
+  it('align="first-target" handles prototype-property block and note ids such as constructor', async () => {
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    rect.mockImplementation(function (this: HTMLElement) {
+      const molId = this.getAttribute('data-mol-id') ?? ''
+      if (molId === 'margin-notes-row-constructor') return new DOMRect(0, 0, 900, 600)
+      if (molId === 'margin-note-gutter-constructor') return new DOMRect(0, 0, 260, 60)
+      if (molId === 'margin-note-gutter-__proto__') return new DOMRect(0, 0, 260, 60)
+      const blockMolId = this.closest?.('[data-mol-id^="margin-notes-block-"]')?.getAttribute(
+        'data-mol-id',
+      )
+      if (blockMolId === 'margin-notes-block-constructor') return new DOMRect(0, 200, 600, 24)
+      if (blockMolId === 'margin-notes-block-toString') return new DOMRect(0, 20, 600, 24)
+      return new DOMRect(0, 0, 900, 600)
+    })
+    const origWidth = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1280 })
+    try {
+      mountNotes({
+        align: 'first-target',
+        blocks: [
+          { id: 'constructor', content: h('p', 'Lower block'), noteIds: ['constructor'] },
+          {
+            id: 'toString',
+            content: h('p', 'Upper block'),
+            noteIds: ['constructor', '__proto__'],
+          },
+        ],
+        notes: [
+          { id: 'constructor', kind: 'summary', content: 'Lower note' },
+          { id: '__proto__', kind: 'note', content: 'Upper note' },
+        ],
+        kinds: [
+          { id: 'summary', label: 'Summaries', defaultOn: true },
+          { id: 'note', label: 'Notes', defaultOn: true },
+        ],
+      })
+      await nextTick()
+      const gutter = gutterOf('constructor')
+      const ids = Array.from(gutter.querySelectorAll<HTMLElement>('aside')).map((el) =>
+        el.getAttribute('data-mol-id'),
+      )
+      expect(ids).toEqual(['margin-note-gutter-__proto__', 'margin-note-gutter-constructor'])
+      expect(gutter.style.marginTop).toBe('20px')
+      expect(byMol('margin-note-gutter-constructor').style.marginTop).toBe('120px')
+    } finally {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        writable: true,
+        value: origWidth,
+      })
+      rect.mockRestore()
+    }
+  })
+
+  it('align="first-target" descends into leading visible element even when trailing text follows', async () => {
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    rect.mockImplementation(function (this: HTMLElement) {
+      const molId = this.getAttribute('data-mol-id') ?? ''
+      if (molId === 'margin-notes-row-b0') return new DOMRect(0, 0, 900, 600)
+      if (molId === 'margin-note-gutter-n0') return new DOMRect(0, 0, 260, 60)
+      if (this.tagName === 'P') return new DOMRect(0, 205, 600, 24)
+      if (this.closest?.('[data-mol-id="margin-notes-block-b0"]')) {
+        return new DOMRect(0, 170, 600, 60)
+      }
+      return new DOMRect(0, 0, 900, 600)
+    })
+    const origWidth = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1280 })
+    try {
+      mountNotes({
+        align: 'first-target',
+        blocks: [
+          { id: 'b0', content: h('div', [h('p', 'Lead'), ' trailing text']), noteIds: ['n0'] },
+        ],
+        notes: [{ id: 'n0', kind: 'summary', content: 'Lead note' }],
+        kinds: [{ id: 'summary', label: 'Summaries', defaultOn: true }],
+      })
+      await nextTick()
+      expect(gutterOf('b0').style.marginTop).toBe('205px')
+    } finally {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        writable: true,
+        value: origWidth,
+      })
+      rect.mockRestore()
+    }
+  })
+
+  it('align="first-target" skips visibility:hidden children', async () => {
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    rect.mockImplementation(function (this: HTMLElement) {
+      const molId = this.getAttribute('data-mol-id') ?? ''
+      if (molId === 'margin-notes-row-b0') return new DOMRect(0, 0, 900, 600)
+      if (molId === 'margin-note-gutter-n0') return new DOMRect(0, 0, 260, 60)
+      if (this.tagName === 'P') return new DOMRect(0, 205, 600, 24)
+      return new DOMRect(0, 0, 600, 24)
+    })
+    const origWidth = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1280 })
+    try {
+      mountNotes({
+        align: 'first-target',
+        blocks: [
+          {
+            id: 'b0',
+            content: h('div', [
+              h('span', { style: { visibility: 'hidden' } }, 'Hidden'),
+              h('p', 'Visible'),
+            ]),
+            noteIds: ['n0'],
+          },
+        ],
+        notes: [{ id: 'n0', kind: 'summary', content: 'Visible note' }],
+        kinds: [{ id: 'summary', label: 'Summaries', defaultOn: true }],
+      })
+      await nextTick()
+      expect(gutterOf('b0').style.marginTop).toBe('205px')
+    } finally {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        writable: true,
+        value: origWidth,
+      })
+      rect.mockRestore()
+    }
+  })
+
+  it('align="first-target" skips nested pin-only and hidden-only wrappers', async () => {
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    rect.mockImplementation(function (this: HTMLElement) {
+      const molId = this.getAttribute('data-mol-id') ?? ''
+      if (molId === 'margin-notes-row-b0') return new DOMRect(0, 0, 900, 600)
+      if (molId === 'margin-note-gutter-n0') return new DOMRect(0, 0, 260, 60)
+      if (this.tagName === 'P') return new DOMRect(0, 105, 600, 24)
+      return new DOMRect(0, 0, 600, 24)
+    })
+    const origWidth = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1280 })
+    try {
+      let deepPin = h('button', { type: 'button', 'data-mol-id': 'margin-notes-pin-b0' }, '1')
+      for (let i = 0; i < 7; i++) deepPin = h('div', [deepPin])
+      mountNotes({
+        align: 'first-target',
+        blocks: [
+          {
+            id: 'b0',
+            content: h('div', [
+              deepPin,
+              h('div', [h('span', { hidden: true }, 'Hidden')]),
+              h('div', [h('span', { style: { visibility: 'hidden' } }, 'Invisible')]),
+              h('p', 'Visible'),
+            ]),
+            noteIds: ['n0'],
+          },
+        ],
+        notes: [{ id: 'n0', kind: 'summary', content: 'Visible note' }],
+        kinds: [{ id: 'summary', label: 'Summaries', defaultOn: true }],
+      })
+      await nextTick()
+      expect(gutterOf('b0').style.marginTop).toBe('105px')
+    } finally {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        writable: true,
+        value: origWidth,
+      })
+      rect.mockRestore()
+    }
+  })
 })

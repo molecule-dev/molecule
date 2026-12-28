@@ -32,7 +32,22 @@ import {
   queryString,
   sessionUserId,
   unauthorized,
+  unavailable,
 } from './shared.js'
+
+const FEATURE_UNAVAILABLE_SYMBOL = Symbol.for('@molecule/api-resource-article/feature-unavailable')
+
+/** Checks whether a thrown error signals an unavailable optional article feature (503). */
+function isFeatureUnavailableError(error: unknown): error is { errorKey: string; message: string } {
+  if (!error || typeof error !== 'object') return false
+  const candidate = error as Record<PropertyKey, unknown>
+  return (
+    (candidate[FEATURE_UNAVAILABLE_SYMBOL] === true ||
+      (error instanceof Error && error.name === 'ArticleFeatureUnavailableError')) &&
+    typeof candidate.errorKey === 'string' &&
+    typeof candidate.message === 'string'
+  )
+}
 
 /**
  * `POST /articles` — create an article as the signed-in user.
@@ -73,13 +88,15 @@ export async function list(req: MoleculeRequest, res: MoleculeResponse): Promise
     status = parsedStatus.data
   }
   const q = queryString(req.query.q)
+  const favoritedBy = queryString(req.query.favoritedBy)
   try {
     return {
       statusCode: 200,
       body: await listArticles({
         tag: queryString(req.query.tag),
         authorId: queryString(req.query.authorId) ?? queryString(req.query.author),
-        favoritedBy: queryString(req.query.favoritedBy),
+        favoritedBy,
+        ...(favoritedBy !== undefined ? { requireFavoritesStorage: true } : {}),
         ...(status !== undefined ? { status } : {}),
         ...(q !== undefined ? { q } : {}),
         limit: queryInt(req.query.limit),
@@ -88,6 +105,9 @@ export async function list(req: MoleculeRequest, res: MoleculeResponse): Promise
       }),
     }
   } catch (error) {
+    if (isFeatureUnavailableError(error)) {
+      return unavailable(error.errorKey, error.message)
+    }
     logger.error('Failed to list articles', { error })
     return failed('article.error.listFailed', 'Failed to list articles')
   }
@@ -109,9 +129,13 @@ export async function feed(req: MoleculeRequest, res: MoleculeResponse): Promise
       body: await getFeed(userId, {
         limit: queryInt(req.query.limit),
         offset: queryInt(req.query.offset),
+        requireStorage: true,
       }),
     }
   } catch (error) {
+    if (isFeatureUnavailableError(error)) {
+      return unavailable(error.errorKey, error.message)
+    }
     logger.error('Failed to read the article feed', { userId, error })
     return failed('article.error.feedFailed', 'Failed to load the feed')
   }
@@ -212,6 +236,9 @@ const favoriteHandler =
       if (!article) return notFound()
       return { statusCode: 200, body: article }
     } catch (error) {
+      if (isFeatureUnavailableError(error)) {
+        return unavailable(error.errorKey, error.message)
+      }
       logger.error('Failed to change an article favorite', { slug: req.params.slug, userId, error })
       return failed('article.error.favoriteFailed', 'Failed to update the favorite')
     }

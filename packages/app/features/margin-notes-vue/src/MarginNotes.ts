@@ -78,6 +78,10 @@ export const MarginNotes = defineComponent({
       type: String,
       default: '18rem',
     },
+    align: {
+      type: String as PropType<'row' | 'first-target'>,
+      default: 'row',
+    },
     shownKinds: {
       type: Array as PropType<string[]>,
       default: undefined,
@@ -146,6 +150,8 @@ export const MarginNotes = defineComponent({
     // documents on a page can repeat block ids, and a lookup by id in the whole
     // document answers with the first one's.
     const blockRefs = new Map<string, HTMLElement>()
+    const gutterRefs = new Map<string, HTMLElement>()
+    const noteRefs = new Map<string, HTMLElement>()
 
     /**
      * Reads the section being read: the last row whose top is at or above the
@@ -177,47 +183,216 @@ export const MarginNotes = defineComponent({
     // A row that opens on a heading (or any block with a top margin) starts its
     // text below the row's top; push the notes down by the same distance so a
     // note lines up with the first line it covers, not the margin above it.
+    const hasDirectText = (node: Element): boolean =>
+      Array.from(node.childNodes).some(
+        (n) => n.nodeType === 3 && (n.textContent ?? '').trim().length > 0,
+      )
+    const isIgnoredContentChild = (child: Element, depth = 0): boolean => {
+      if (child.getAttribute('aria-hidden') === 'true' || child.hasAttribute('hidden')) return true
+      const molId = child.getAttribute('data-mol-id')
+      if (molId?.startsWith('margin-notes-mark-') || molId?.startsWith('margin-notes-pin-'))
+        return true
+      if (child.hasAttribute('data-mn-mark') || child.hasAttribute('data-mn-pin')) return true
+      if ('style' in child) {
+        const style = (child as HTMLElement).style
+        if (
+          style?.position === 'absolute' ||
+          style?.display === 'none' ||
+          style?.visibility === 'hidden'
+        ) {
+          return true
+        }
+      }
+      const view = child.ownerDocument?.defaultView
+      if (view && typeof view.getComputedStyle === 'function') {
+        const computed = view.getComputedStyle(child)
+        if (computed.display === 'none' || computed.visibility === 'hidden') return true
+      }
+      if (
+        depth < 64 &&
+        !hasDirectText(child) &&
+        child.children.length > 0 &&
+        Array.from(child.children).every((grandChild) =>
+          isIgnoredContentChild(grandChild, depth + 1),
+        )
+      ) {
+        return true
+      }
+      return false
+    }
+    const firstVisibleContentChild = (container: HTMLElement): HTMLElement | null => {
+      for (const node of Array.from(container.childNodes)) {
+        if (node.nodeType === 3) {
+          if ((node.nodeValue ?? '').trim().length > 0) return null
+          continue
+        }
+        if (node.nodeType === 1 && node instanceof HTMLElement) {
+          if (isIgnoredContentChild(node)) continue
+          return node
+        }
+      }
+      return null
+    }
     const firstContentOf = (root: HTMLElement): HTMLElement => {
       let current = root
-      for (let depth = 0; depth < 6; depth++) {
-        let next: HTMLElement | null = null
-        for (const child of Array.from(current.children)) {
-          if (!(child instanceof HTMLElement)) continue
-          if (
-            child.getAttribute('aria-hidden') === 'true' ||
-            child.getAttribute('data-mol-id')?.startsWith('margin-notes-mark-') ||
-            child.style.position === 'absolute'
-          )
-            continue
-          next = child
-          break
-        }
+      for (let depth = 0; depth < 64; depth++) {
+        const next = firstVisibleContentChild(current)
         if (!next) break
-        const hasDirectText = Array.from(next.childNodes).some(
-          (n) => n.nodeType === 3 && (n.textContent ?? '').trim().length > 0,
-        )
         current = next
-        if (hasDirectText || next.children.length === 0) break
         const tag = next.tagName.toUpperCase()
         if (tag !== 'DIV' && tag !== 'SPAN') break
       }
       return current
     }
 
-    const noteOffsets = ref<Record<string, number>>({})
+    const parseCssPx = (raw: string | undefined, rootFontSize: number): number | null => {
+      const token = (raw ?? '').trim().split(/\s+/)[0] ?? ''
+      if (!token || token === 'normal') return null
+      if (token === '0') return 0
+      if (token.endsWith('px')) {
+        const n = parseFloat(token)
+        return Number.isFinite(n) && n >= 0 ? n : null
+      }
+      if (token.endsWith('rem')) {
+        const n = parseFloat(token)
+        return Number.isFinite(n) && n >= 0 ? n * rootFontSize : null
+      }
+      return null
+    }
+
+    const isPhoneViewport = (): boolean => {
+      if (typeof window === 'undefined') return false
+      if (window.innerWidth > 0 && window.innerWidth < 768) return true
+      return Boolean(window.matchMedia?.('(max-width: 767px)')?.matches)
+    }
+
+    const sameOffsetMap = (
+      a: ReadonlyMap<string, number>,
+      b: ReadonlyMap<string, number>,
+    ): boolean => a.size === b.size && [...b].every(([id, offset]) => a.get(id) === offset)
+    const sameOrderMap = (
+      a: ReadonlyMap<string, readonly string[]>,
+      b: ReadonlyMap<string, readonly string[]>,
+    ): boolean => {
+      if (a.size !== b.size) return false
+      for (const [id, order] of b) {
+        const prev = a.get(id)
+        if (!prev || prev.length !== order.length || prev.some((v, idx) => v !== order[idx])) {
+          return false
+        }
+      }
+      return true
+    }
+
+    const noteOffsets = ref<Map<string, number>>(new Map())
+    const perNoteOffsets = ref<Map<string, number>>(new Map())
+    const noteOrders = ref<Map<string, readonly string[]>>(new Map())
     const alignGutter = (): void => {
-      const next: Record<string, number> = {}
+      const next = new Map<string, number>()
+      const nextPerNote = new Map<string, number>()
+      const nextOrders = new Map<string, readonly string[]>()
+
+      if (props.align !== 'first-target') {
+        for (const row of rows.value) {
+          if (row.notes.length === 0) continue
+          const rowEl = rowRefs.get(row.id)
+          const blockEl = blockRefs.get(row.blocks[0].id)
+          if (!rowEl || !blockEl) continue
+          const first = firstContentOf(blockEl)
+          const top = first.getBoundingClientRect().top - rowEl.getBoundingClientRect().top
+          const offset = Math.max(0, Math.round(top))
+          if (offset) next.set(row.id, offset)
+        }
+        if (!sameOffsetMap(noteOffsets.value, next)) noteOffsets.value = next
+        if (perNoteOffsets.value.size > 0) perNoteOffsets.value = nextPerNote
+        if (noteOrders.value.size > 0) noteOrders.value = nextOrders
+        return
+      }
+
+      if (isPhoneViewport()) {
+        if (noteOffsets.value.size > 0) noteOffsets.value = next
+        if (perNoteOffsets.value.size > 0) perNoteOffsets.value = nextPerNote
+        if (noteOrders.value.size > 0) noteOrders.value = nextOrders
+        return
+      }
+
+      const rootFontSize =
+        typeof window !== 'undefined' &&
+        typeof document !== 'undefined' &&
+        typeof window.getComputedStyle === 'function'
+          ? parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16
+          : 16
+
       for (const row of rows.value) {
         if (row.notes.length === 0) continue
         const rowEl = rowRefs.get(row.id)
-        const blockEl = blockRefs.get(row.blocks[0].id)
-        if (!rowEl || !blockEl) continue
-        const first = firstContentOf(blockEl)
-        const top = first.getBoundingClientRect().top - rowEl.getBoundingClientRect().top
-        const offset = Math.max(0, Math.round(top))
-        if (offset) next[row.id] = offset
+        if (!rowEl) continue
+
+        const visible: Array<{ note: MarginNote; homeIndex: number }> = []
+        const hidden: MarginNote[] = []
+        row.notes.forEach((note, homeIndex) => {
+          if (isShown(note)) visible.push({ note, homeIndex })
+          else hidden.push(note)
+        })
+        if (visible.length === 0) continue
+
+        const rowTop = rowEl.getBoundingClientRect().top
+        const gutterEl = gutterRefs.get(row.id)
+        const gutterStyle =
+          gutterEl && typeof window.getComputedStyle === 'function'
+            ? window.getComputedStyle(gutterEl)
+            : null
+        const cssGap = gutterStyle
+          ? (parseCssPx(gutterStyle.rowGap, rootFontSize) ??
+            parseCssPx(gutterStyle.gap, rootFontSize))
+          : null
+        const flexGap = cssGap ?? 0
+        const minGap = cssGap !== null && cssGap > 0 ? cssGap : 12
+
+        const measured = visible.map(({ note, homeIndex }) => {
+          const targetBlock =
+            row.blocks.find((b) => (b.noteIds ?? []).includes(note.id)) ?? row.blocks[0]
+          const blockEl = targetBlock ? blockRefs.get(targetBlock.id) : undefined
+          const targetEl = blockEl ? firstContentOf(blockEl) : undefined
+          const desired = targetEl
+            ? Math.max(0, Math.round(targetEl.getBoundingClientRect().top - rowTop))
+            : 0
+          const noteEl = noteRefs.get(note.id)
+          const noteRect = noteEl?.getBoundingClientRect()
+          const noteHeight = Math.max(
+            0,
+            Math.round((noteRect?.height || noteEl?.offsetHeight) ?? 0),
+          )
+          return { note, homeIndex, desired, noteHeight }
+        })
+
+        measured.sort((a, b) => a.desired - b.desired || a.homeIndex - b.homeIndex)
+        if (measured.some((entry, idx) => entry.note.id !== visible[idx]!.note.id)) {
+          nextOrders.set(row.id, [
+            ...measured.map((entry) => entry.note.id),
+            ...hidden.map((n) => n.id),
+          ])
+        }
+
+        let prevBottom: number | null = null
+        for (const { note, desired, noteHeight } of measured) {
+          if (prevBottom === null) {
+            if (desired > 0) next.set(row.id, desired)
+            prevBottom = desired + noteHeight
+          } else {
+            const naturalTop = prevBottom + flexGap
+            const minTop = prevBottom + minGap
+            const placed = Math.max(desired, minTop)
+            const extraMargin = Math.max(0, placed - naturalTop)
+            if (extraMargin > 0) nextPerNote.set(note.id, extraMargin)
+            prevBottom = placed + noteHeight
+          }
+        }
       }
-      if (JSON.stringify(noteOffsets.value) !== JSON.stringify(next)) noteOffsets.value = next
+
+      if (!sameOffsetMap(noteOffsets.value, next)) noteOffsets.value = next
+      if (!sameOffsetMap(perNoteOffsets.value, nextPerNote)) perNoteOffsets.value = nextPerNote
+      if (!sameOrderMap(noteOrders.value, nextOrders)) noteOrders.value = nextOrders
     }
 
     /**
@@ -269,7 +444,7 @@ export const MarginNotes = defineComponent({
       uninstallObserver = installObserver()
     })
     watch(
-      [hasNotes, rows, firstWithNotes],
+      [hasNotes, rows, firstWithNotes, () => props.align, shown],
       () => {
         uninstallObserver?.()
         uninstallObserver = installObserver()
@@ -347,6 +522,7 @@ export const MarginNotes = defineComponent({
      */
     const noteView = (note: MarginNote, where: NotePlacement): VNode => {
       const emphasised = activeBlockNotes.value.has(note.id) || activeNote.value === note.id
+      const perNoteOffset = where === 'gutter' ? perNoteOffsets.value.get(note.id) : undefined
       const onEnter = (): void => {
         activeNote.value = note.id
       }
@@ -358,11 +534,19 @@ export const MarginNotes = defineComponent({
           'aside',
           {
             key: note.id,
+            ref:
+              where === 'gutter'
+                ? (el) => {
+                    if (el) noteRefs.set(note.id, el as HTMLElement)
+                    else noteRefs.delete(note.id)
+                  }
+                : undefined,
             hidden: where === 'panel' ? !inPanel(note) : !isShown(note),
             tabindex: where === 'gutter' ? 0 : -1,
             'data-note-kind': note.kind,
             'data-note-emphasis': emphasised ? 'true' : undefined,
             'data-mol-id': `margin-note-${where}-${note.id}`,
+            style: perNoteOffset !== undefined ? { marginTop: `${perNoteOffset}px` } : undefined,
             onFocusin: where === 'gutter' ? onEnter : undefined,
             onFocusout: where === 'gutter' ? onLeave : undefined,
             class: cm.cn(
@@ -377,6 +561,25 @@ export const MarginNotes = defineComponent({
         ),
         [[vWebHover, where === 'gutter' ? { onEnter, onLeave } : undefined]],
       )
+    }
+
+    const orderedGutterNotes = (row: (typeof rows.value)[number]): MarginNote[] => {
+      const order = noteOrders.value.get(row.id)
+      if (!order || order.length === 0) return row.notes
+      const byId = new Map(row.notes.map((n) => [n.id, n]))
+      const ordered: MarginNote[] = []
+      const seen = new Set<string>()
+      for (const id of order) {
+        const found = byId.get(id)
+        if (found && !seen.has(id)) {
+          seen.add(id)
+          ordered.push(found)
+        }
+      }
+      for (const note of row.notes) {
+        if (!seen.has(note.id)) ordered.push(note)
+      }
+      return ordered
     }
 
     /**
@@ -403,6 +606,7 @@ export const MarginNotes = defineComponent({
           style: styleOf(containerStyle(), attrs),
           'data-mol-id': 'margin-notes',
           'data-has-notes': hasNotes.value ? 'true' : 'false',
+          'data-align': props.align === 'first-target' ? 'first-target' : undefined,
         },
         [
           hasNotes.value && props.kinds.length > 0
@@ -529,13 +733,17 @@ export const MarginNotes = defineComponent({
                     ? h(
                         'div',
                         {
+                          ref: (el) => {
+                            if (el) gutterRefs.set(row.id, el as HTMLElement)
+                            else gutterRefs.delete(row.id)
+                          },
                           class: cm.cn(cm.hiddenBelow('md'), cm.stack(3)),
                           style: {
                             width: props.gutterWidth,
                             flexShrink: 0,
                             marginTop:
-                              noteOffsets.value[row.id] !== undefined
-                                ? `${noteOffsets.value[row.id]}px`
+                              noteOffsets.value.get(row.id) !== undefined
+                                ? `${noteOffsets.value.get(row.id)}px`
                                 : undefined,
                           },
                           'aria-label': t('marginNotes.aria.notes', undefined, {
@@ -543,7 +751,7 @@ export const MarginNotes = defineComponent({
                           }),
                           role: 'complementary',
                         },
-                        row.notes.map((note) => noteView(note, 'gutter')),
+                        orderedGutterNotes(row).map((note) => noteView(note, 'gutter')),
                       )
                     : null,
                 ],

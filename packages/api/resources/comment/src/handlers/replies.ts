@@ -36,18 +36,23 @@ export async function replies(req: MoleculeRequest, res: MoleculeResponse): Prom
   const viewerId = (res.locals.session as { userId?: string } | undefined)?.userId
 
   try {
-    if (hasResourceAccessPolicies()) {
-      const parent = await getCommentById(commentId)
-      if (
-        !parent ||
-        !(await canAccessCommentResource(parent.resourceType, parent.resourceId, 'read', viewerId))
-      ) {
+    const parent = await getCommentById(commentId)
+    if (!parent) {
+      if (hasResourceAccessPolicies()) {
         res.status(404).json({
           error: t('resource.error.notFound', undefined, { defaultValue: 'Not found.' }),
           errorKey: 'resource.error.notFound',
         })
         return
       }
+    } else if (
+      !(await canAccessCommentResource(parent.resourceType, parent.resourceId, 'read', viewerId))
+    ) {
+      res.status(404).json({
+        error: t('resource.error.notFound', undefined, { defaultValue: 'Not found.' }),
+        errorKey: 'resource.error.notFound',
+      })
+      return
     }
     const result = await getReplies(commentId, { limit, offset })
     res.json(result)

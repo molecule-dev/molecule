@@ -29,8 +29,8 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 
 vi.mock('@molecule/app-ui-solid', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  Container: (props: { children?: JSX.Element; maxWidth?: string }) => (
-    <div data-container="" data-max-width={props.maxWidth}>
+  Container: (props: { children?: JSX.Element; maxWidth?: string; className?: string }) => (
+    <div data-container="" data-max-width={props.maxWidth} class={props.className}>
       {props.children}
     </div>
   ),
@@ -96,6 +96,17 @@ describe('AppShellLayout', () => {
   it('forwards mainClassName onto the inner <main> element', () => {
     const container = mount(() => <AppShellLayout mainClassName="main-pad-y">x</AppShellLayout>)
     expect(container.querySelector('main')?.getAttribute('class')).toBe('main-pad-y')
+  })
+
+  it('forwards containerClassName onto the inner Container and omits it by default', () => {
+    const withoutClass = mount(() => <AppShellLayout>x</AppShellLayout>)
+    expect(withoutClass.querySelector('[data-container]')?.getAttribute('class')).toBeNull()
+    const withClass = mount(() => (
+      <AppShellLayout containerClassName="container-pad-x">x</AppShellLayout>
+    ))
+    expect(withClass.querySelector('[data-container]')?.getAttribute('class')).toBe(
+      'container-pad-x',
+    )
   })
 
   it('sets data-mol-id and forwards className', () => {

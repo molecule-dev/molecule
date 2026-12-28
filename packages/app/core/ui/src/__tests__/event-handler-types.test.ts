@@ -6,11 +6,13 @@
  */
 import { describe, expect, expectTypeOf, it } from 'vitest'
 
+import type { FormAreaProps, FormEntries, FormSubmitMeta, FormSubmitter } from '../elements.js'
 import type { KitFieldChangeEvent } from '../field-change.js'
 import type {
   ChangeEventHandler,
   FocusEventHandler,
   FormEventHandler,
+  FormProps,
   InputProps,
   KeyboardEventHandler,
   KitEvent,
@@ -72,5 +74,24 @@ describe('kit event handler types', () => {
     expectTypeOf<(event: KeyboardEvent) => void>().not.toExtend<MouseEventHandler>()
     expectTypeOf<(event: MouseEvent) => void>().not.toExtend<KeyboardEventHandler>()
     expectTypeOf<(event: { value: string }) => void>().not.toExtend<ChangeEventHandler>()
+  })
+
+  it('keeps FormProps.onFormSubmit and FormAreaProps.onSubmit backward-compatible with optional submit metadata', () => {
+    expectTypeOf<(data: Record<string, unknown>) => void>().toExtend<
+      NonNullable<FormProps['onFormSubmit']>
+    >()
+    expectTypeOf<
+      (data: Record<string, unknown>, meta?: FormSubmitMeta) => Promise<void>
+    >().toExtend<NonNullable<FormProps['onFormSubmit']>>()
+    expectTypeOf<NonNullable<FormProps['onFormSubmit']>>().toExtend<
+      (data: Record<string, unknown>) => void | Promise<void>
+    >()
+    expectTypeOf<(event: KitEvent, entries: FormEntries) => void>().toExtend<
+      NonNullable<FormAreaProps['onSubmit']>
+    >()
+    expectTypeOf<(event: KitEvent, entries: FormEntries, meta?: FormSubmitMeta) => void>().toExtend<
+      NonNullable<FormAreaProps['onSubmit']>
+    >()
+    expectTypeOf<FormSubmitMeta['submitter']>().toEqualTypeOf<FormSubmitter | undefined>()
   })
 })

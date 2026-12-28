@@ -253,7 +253,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/autodetect",
       "version": "1.3.8",
-      "digest": "466cb28092588e68d7d71ab8b418ee39c0e99957e15a24070098563181c40ecd",
+      "digest": "5db9f5bbc4083e41d29e7a251bafb12d8fba4b1172c7a6e40ef3a8597bc4073b",
       "dependencies": [
         "@molecule/api-agent-transcript",
         "@molecule/api-agent-transcript-aider",
@@ -285,7 +285,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/claude-code",
       "version": "1.0.3",
-      "digest": "e5a20686adde33773ed91609a5b93921a0be88d66da7758febf6e5be1c989926",
+      "digest": "69ba8b1d0553d81008104909dbba2876dc9f064635a5d144dc9aa014b1c5c4ce",
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
@@ -327,7 +327,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/codex",
       "version": "1.1.4",
-      "digest": "cde71fa16783f9e6894bc88e69860ccf0d266a82f633ff536fb23b66ba34bcc9",
+      "digest": "2abbef90912986ce40988d94f5e38f8820443360a6c80e468da5d9d9a5ea54a6",
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
@@ -432,7 +432,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/molecule-ide",
       "version": "1.1.1",
-      "digest": "2608f9fde20f11c3b46c3f9e64a8bd8b9008c2fb2272a424fa61d0cbaab7aea2",
+      "digest": "0c24a63f8e3d7bc8c62d9fcfe5de1a2eb0a6566af188f1e6e002fff703209701",
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
@@ -10711,7 +10711,7 @@
       "group": "resources",
       "source": "packages/api/resources/article",
       "version": "1.11.1",
-      "digest": "1a9c7a3ef803837515067e3cbcd0111ee62c3aebc013217eef7c09381cd6479b",
+      "digest": "4bb51381fadd7f7d62ebd7e7ecfba1a66d3dc0afe8b5d79f55001581c517a13e",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -10811,7 +10811,7 @@
       "group": "resources",
       "source": "packages/api/resources/comment",
       "version": "1.7.3",
-      "digest": "bc011d67e5041dd310ac0f87bbd0ece05e53621cee3456d6ab421913b140ad98",
+      "digest": "e0c9248793f6dd81b17e93915c61f06fed7b2072310aadb17ceb0514f7838cce",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",

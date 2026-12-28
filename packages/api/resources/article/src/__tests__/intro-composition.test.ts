@@ -5,7 +5,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
-const service = vi.hoisted(() => ({ createArticle: vi.fn(), listArticles: vi.fn() }))
+const service = vi.hoisted(() => ({
+  createArticle: vi.fn(),
+  listArticles: vi.fn(),
+  registerArticleResourceAccess: vi.fn(),
+}))
 vi.mock('../service.js', () => service)
 
 import * as article from '../index.js'

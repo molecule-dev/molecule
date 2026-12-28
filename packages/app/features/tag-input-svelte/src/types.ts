@@ -79,12 +79,16 @@ export interface TagInputProps {
   renderTag?: Snippet<[string, number, () => void]>
   /** Additional content rendered inside the tag input container after the text field. */
   children?: Snippet | string
-  /** HTML id forwarded to the underlying text input for `<Label htmlFor={id}>` association. */
+  /** HTML id forwarded to the underlying text input for `<Label htmlFor={id}>` or `<FormField>` association. */
   id?: string
   /** Accessible label forwarded to the underlying text input. */
   'aria-label'?: string
   /** Accessible labelled-by ID reference forwarded to the underlying text input. */
   'aria-labelledby'?: string
+  /** Accessible described-by ID reference forwarded to the underlying text input (auto-wired by `<FormField>`). */
+  'aria-describedby'?: string
+  /** Accessible invalid state forwarded to the underlying text input (auto-wired by `<FormField>`). */
+  'aria-invalid'?: boolean | 'true' | 'false'
 }
 
 /** Options for {@link useTagInput}. */

@@ -17,6 +17,7 @@ import type {
   DotPulseMotion,
   ElementProps,
   ElementRole,
+  FormSubmitMeta,
   TextFieldProps,
   UIClassMapNativeSplit,
 } from './elements.js'
@@ -1212,9 +1213,10 @@ export interface FormProps extends FormElementProps {
   children?: Children
 
   /**
-   * Submit handler with form data.
+   * Submit handler with collected form data (including any clicked named submit button
+   * via `new FormData(form, submitter)`) and optional submission metadata (`meta?.submitter`).
    */
-  onFormSubmit?: (data: Record<string, unknown>) => void | Promise<void>
+  onFormSubmit?: (data: Record<string, unknown>, meta?: FormSubmitMeta) => void | Promise<void>
 
   /**
    * Whether the form is submitting.

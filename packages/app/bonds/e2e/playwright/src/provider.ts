@@ -20,8 +20,8 @@ const browserName = (options: PlaywrightConnectOptions): PlaywrightBrowserName =
     options.browser ??
     (process.env['MOL_E2E_BROWSER'] as PlaywrightBrowserName | undefined) ??
     'chromium'
-  if (!(name in BROWSERS))
-    throw new Error(`unknown browser "${name}" — use chromium, firefox or webkit`)
+  if (typeof name !== 'string' || !Object.hasOwn(BROWSERS, name))
+    throw new Error(`unknown browser "${String(name)}": use chromium, firefox or webkit`)
   return name
 }
 

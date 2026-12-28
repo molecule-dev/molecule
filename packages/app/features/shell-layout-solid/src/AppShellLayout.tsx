@@ -27,7 +27,9 @@ export const AppShellLayout: Component<AppShellLayoutProps> = (props) => {
     <div class={cm.cn(cm.page, cm.appLayout, props.className)} data-mol-id={props.dataMolId}>
       {props.header}
       <main class={props.mainClassName}>
-        <Container maxWidth={maxWidth()}>{props.children}</Container>
+        <Container maxWidth={maxWidth()} className={props.containerClassName}>
+          {props.children}
+        </Container>
       </main>
       {props.footer}
     </div>

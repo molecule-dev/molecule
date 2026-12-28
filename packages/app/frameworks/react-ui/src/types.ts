@@ -105,6 +105,8 @@ export type {
   FocusEventHandler,
   FormElementProps,
   FormEventHandler,
+  FormSubmitMeta,
+  FormSubmitter,
   HTMLElementProps,
   InputElementProps,
   InputType,

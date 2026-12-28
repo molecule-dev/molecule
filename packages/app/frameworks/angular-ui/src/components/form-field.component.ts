@@ -285,6 +285,8 @@ export class FormField implements OnChanges, OnDestroy, HasElement<HTMLDivElemen
     if (this.patched?.control !== native) {
       this.unpatchNativeControl()
       if (native) this.patchNativeControl(native)
+    } else if (this.patched) {
+      this.syncNativeControl()
     }
     this.labelFor.set(control?.id || this.fieldId())
     setElementPresent(capture, false)

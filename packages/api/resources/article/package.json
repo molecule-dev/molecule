@@ -14,6 +14,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./express": {
+      "types": "./dist/router.d.ts",
+      "import": "./dist/router.js"
     }
   },
   "files": [
@@ -49,7 +53,7 @@
     "zod": "4.6.7"
   },
   "peerDependencies": {
-    "@molecule/api-database": "^1.0.1",
+    "@molecule/api-database": "^1.1.0",
     "@molecule/api-i18n": "^1.0.1",
     "@molecule/api-logger": "^1.0.1",
     "@molecule/api-resource": "^1.5.1",

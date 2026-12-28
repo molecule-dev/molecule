@@ -104,6 +104,23 @@ function extractDiffWrites(body: string): AgentFileWrite[] {
   return writes
 }
 
+/**
+ * Strip a trailing unindented Markdown horizontal-rule separator (`---`) from
+ * raw Activity lines without touching 4-space indented file content lines.
+ *
+ * @param body - The section's raw lines.
+ * @returns The lines without a trailing unindented separator.
+ */
+function trimTrailingActivitySeparator(body: string[]): string[] {
+  const lines = [...body]
+  while (lines.length > 0 && !lines[lines.length - 1].trim()) lines.pop()
+  if (lines.length > 0 && /^-{3,}\s*$/.test(lines[lines.length - 1])) {
+    lines.pop()
+    while (lines.length > 0 && !lines[lines.length - 1].trim()) lines.pop()
+  }
+  return lines
+}
+
 /** Extract file writes from an optional `## Activity` section. */
 function writesOfActivity(body: string[]): AgentFileWrite[] {
   const writes: AgentFileWrite[] = []
@@ -115,7 +132,7 @@ function writesOfActivity(body: string[]): AgentFileWrite[] {
     }
     cur = null
   }
-  for (const raw of body) {
+  for (const raw of trimTrailingActivitySeparator(body)) {
     const line = raw.replace(/^ {4}/, '')
     const add = /^(?:Add|write_file):\s*(.+)$/.exec(line)
     const upd = /^(?:Update(?: \{[^}]*\})?|edit_file):\s*(.+)$/.exec(line)
@@ -182,7 +199,7 @@ export function readMarkdownExport(text: string): AgentSession {
     const body = section.body
       .join('\n')
       .trim()
-      .replace(/\n+-{3,}\s*$/, '')
+      .replace(/(?:^|\n+)-{3,}\s*$/, '')
       .trim()
     if (section.role === 'user') {
       currentAssistant = null

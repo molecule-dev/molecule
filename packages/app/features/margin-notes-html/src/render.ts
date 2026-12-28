@@ -163,7 +163,7 @@ function renderNote(
  * @returns The layout, the desktop switches to place, and whether it has notes.
  */
 export function renderMarginNotes(options: RenderMarginNotesOptions): RenderedMarginNotes {
-  const { blocks, notes = [], kinds = [], markLabel, id = 'margin-notes' } = options
+  const { blocks, notes = [], kinds = [], markLabel, id = 'margin-notes', align = 'row' } = options
   const rows = buildRows(blocks, notes, kinds)
   const placedIds = new Set(rows.flatMap((r) => r.notes.map((n) => n.id)))
   const hasNotes = placedIds.size > 0
@@ -225,8 +225,9 @@ export function renderMarginNotes(options: RenderMarginNotesOptions): RenderedMa
       `${renderSwitches(kinds, shown, id, 'bar')}</div>`
   }
 
+  const alignAttr = align === 'first-target' ? ' data-mn-align="first-target"' : ''
   const html =
-    `<div data-mn-root id="${rootId}"${hasNotes ? ' data-mn-has-notes' : ''}` +
+    `<div data-mn-root id="${rootId}"${hasNotes ? ' data-mn-has-notes' : ''}${alignAttr}` +
     ` data-mn-kinds="${escapeHtml(kinds.map((k) => k.id).join(' '))}"` +
     ` data-mn-tap-kinds="${escapeHtml([...tapOnly].join(' '))}" data-mol-id="margin-notes">` +
     `<div data-mn-rows>${rows.map(renderRow).join('')}</div>${bar}</div>`

@@ -108,6 +108,17 @@ export interface RenderMarginNotesOptions {
    * title) find their layout by it. Default `'margin-notes'`.
    */
   id?: string
+  /**
+   * Vertical alignment strategy for desktop margin notes.
+   *
+   * - `'row'` (default): aligns each row's sticky note stack with the first
+   *   content element of the row (`--mn-offset`).
+   * - `'first-target'`: emits `data-mn-align="first-target"` on the root and
+   *   aligns each visible note beside the first target element in its row that
+   *   references its id (`[data-mn-target]` or `[data-mn-block]`), using
+   *   collision-aware downward stacking so consecutive notes never overlap.
+   */
+  align?: 'row' | 'first-target'
 }
 
 /** What {@link renderMarginNotes} returns. */

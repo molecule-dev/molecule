@@ -29,6 +29,8 @@ function generatePaginationRange(
   siblings: number,
   boundaries: number,
 ): (number | 'ellipsis')[] {
+  if (totalPages <= 0) return []
+  const clampedPage = Math.max(1, Math.min(currentPage, totalPages))
   const range: (number | 'ellipsis')[] = []
 
   // Always show first boundary pages
@@ -37,8 +39,8 @@ function generatePaginationRange(
   }
 
   // Calculate sibling range
-  const siblingStart = Math.max(boundaries + 1, currentPage - siblings)
-  const siblingEnd = Math.min(totalPages - boundaries, currentPage + siblings)
+  const siblingStart = Math.max(boundaries + 1, clampedPage - siblings)
+  const siblingEnd = Math.min(totalPages - boundaries, clampedPage + siblings)
 
   // Add ellipsis after boundary if needed
   if (siblingStart > boundaries + 1) {
@@ -107,6 +109,7 @@ export const Pagination = withDisplayName<WithRef<PaginationProps, HTMLElement>>
 
   const page = (): number => local.page
   const totalPages = (): number => local.totalPages
+  const effectiveTotal = (): number => Math.max(1, totalPages())
   const size = (): 'xs' | 'sm' | 'md' | 'lg' | 'xl' => local.size ?? 'md'
 
   const range = createMemo(() =>
@@ -122,8 +125,11 @@ export const Pagination = withDisplayName<WithRef<PaginationProps, HTMLElement>>
   )
 
   const handlePageChange = (newPage: number): void => {
-    if (newPage >= 1 && newPage <= totalPages() && newPage !== page() && !local.disabled) {
-      local.onChange(newPage)
+    if (local.disabled || newPage < 1) return
+    const limit = effectiveTotal()
+    const targetPage = Math.min(newPage, limit)
+    if (targetPage !== page() && (newPage <= limit || newPage < page())) {
+      local.onChange(targetPage)
     }
   }
 
@@ -149,7 +155,7 @@ export const Pagination = withDisplayName<WithRef<PaginationProps, HTMLElement>>
               type="button"
               class={buttonClasses(false)}
               onClick={() => handlePageChange(1)}
-              disabled={page() === 1 || local.disabled}
+              disabled={page() <= 1 || local.disabled}
               aria-label={
                 local.labels?.first ??
                 t('ui.pagination.first', undefined, { defaultValue: 'Go to first page' })
@@ -167,7 +173,7 @@ export const Pagination = withDisplayName<WithRef<PaginationProps, HTMLElement>>
               type="button"
               class={buttonClasses(false)}
               onClick={() => handlePageChange(page() - 1)}
-              disabled={page() === 1 || local.disabled}
+              disabled={page() <= 1 || local.disabled}
               aria-label={
                 local.labels?.previous ??
                 t('ui.pagination.previous', undefined, { defaultValue: 'Go to previous page' })
@@ -216,7 +222,7 @@ export const Pagination = withDisplayName<WithRef<PaginationProps, HTMLElement>>
               type="button"
               class={buttonClasses(false)}
               onClick={() => handlePageChange(page() + 1)}
-              disabled={page() === totalPages() || local.disabled}
+              disabled={page() >= effectiveTotal() || local.disabled}
               aria-label={
                 local.labels?.next ??
                 t('ui.pagination.next', undefined, { defaultValue: 'Go to next page' })
@@ -233,8 +239,10 @@ export const Pagination = withDisplayName<WithRef<PaginationProps, HTMLElement>>
             <button
               type="button"
               class={buttonClasses(false)}
-              onClick={() => handlePageChange(totalPages())}
-              disabled={page() === totalPages() || local.disabled}
+              onClick={() => {
+                if (page() < effectiveTotal()) handlePageChange(effectiveTotal())
+              }}
+              disabled={page() >= effectiveTotal() || local.disabled}
               aria-label={
                 local.labels?.last ??
                 t('ui.pagination.last', undefined, { defaultValue: 'Go to last page' })

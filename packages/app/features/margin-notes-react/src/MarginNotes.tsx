@@ -36,6 +36,7 @@ export function MarginNotes(props: MarginNotesProps): JSX.Element {
     markLabel,
     measure = '38rem',
     gutterWidth = '18rem',
+    align = 'row',
     shownKinds: shownKindsProp,
     onShownKindsChange,
     className,
@@ -83,8 +84,19 @@ export function MarginNotes(props: MarginNotesProps): JSX.Element {
 
   // Phone: the section being read, and a block the reader pinned.
   const [pinnedBlock, setPinnedBlock] = useState<string | null>(null)
-  const { rootRef, rowRefs, blockRefs, deviceHeight, readingRow, noteOffsets, onScroll } =
-    useReadingPosition(rows, hasNotes)
+  const {
+    rootRef,
+    rowRefs,
+    blockRefs,
+    gutterRefs,
+    noteRefs,
+    deviceHeight,
+    readingRow,
+    noteOffsets,
+    perNoteOffsets,
+    noteOrders,
+    onScroll,
+  } = useReadingPosition(rows, hasNotes, align, isShown)
   const device = deviceHeight !== undefined
 
   // Kinds that reach the panel only through a block's pin (notes about one paragraph).
@@ -140,10 +152,19 @@ export function MarginNotes(props: MarginNotesProps): JSX.Element {
 
   const noteView = (note: MarginNote, where: 'gutter' | 'panel'): JSX.Element => {
     const emphasised = activeBlockNotes.has(note.id) || activeNote === note.id
+    const perNoteOffset = where === 'gutter' ? perNoteOffsets.get(note.id) : undefined
     return (
       <Box
         as="aside"
         key={note.id}
+        ref={
+          where === 'gutter'
+            ? (el) => {
+                if (el) noteRefs.current.set(note.id, el)
+                else noteRefs.current.delete(note.id)
+              }
+            : undefined
+        }
         hidden={where === 'panel' ? !inPanel(note) : !isShown(note)}
         tabIndex={where === 'gutter' ? 0 : -1}
         data-note-kind={note.kind}
@@ -153,6 +174,7 @@ export function MarginNotes(props: MarginNotesProps): JSX.Element {
         onMouseLeave={where === 'gutter' ? () => setActiveNote(null) : undefined}
         onFocus={where === 'gutter' ? () => setActiveNote(note.id) : undefined}
         onBlur={where === 'gutter' ? () => setActiveNote(null) : undefined}
+        webStyle={perNoteOffset !== undefined ? { marginTop: perNoteOffset } : undefined}
         className={cm.cn(
           cm.sp('p', 3),
           cm.textSize('sm'),
@@ -164,6 +186,25 @@ export function MarginNotes(props: MarginNotesProps): JSX.Element {
         {note.content}
       </Box>
     )
+  }
+
+  const orderedGutterNotes = (row: (typeof rows)[number]): MarginNote[] => {
+    const order = noteOrders.get(row.id)
+    if (!order || order.length === 0) return row.notes
+    const byId = new Map(row.notes.map((n) => [n.id, n]))
+    const ordered: MarginNote[] = []
+    const seen = new Set<string>()
+    for (const id of order) {
+      const found = byId.get(id)
+      if (found && !seen.has(id)) {
+        seen.add(id)
+        ordered.push(found)
+      }
+    }
+    for (const note of row.notes) {
+      if (!seen.has(note.id)) ordered.push(note)
+    }
+    return ordered
   }
 
   return (
@@ -179,6 +220,7 @@ export function MarginNotes(props: MarginNotesProps): JSX.Element {
       }}
       data-mol-id="margin-notes"
       data-has-notes={hasNotes ? 'true' : 'false'}
+      data-align={align === 'first-target' ? 'first-target' : undefined}
     >
       {hasNotes && kinds.length > 0 && (
         <Box as="div" className={cm.cn(cm.hiddenBelow('md'), cm.sp('mb', 6))}>
@@ -287,6 +329,10 @@ export function MarginNotes(props: MarginNotesProps): JSX.Element {
             {hasNotes && (
               <Box
                 as="div"
+                ref={(el) => {
+                  if (el) gutterRefs.current.set(row.id, el)
+                  else gutterRefs.current.delete(row.id)
+                }}
                 className={cm.cn(cm.hiddenBelow('md'), cm.stack(3))}
                 webStyle={{
                   width: gutterWidth,
@@ -296,7 +342,7 @@ export function MarginNotes(props: MarginNotesProps): JSX.Element {
                 aria-label={t('marginNotes.aria.notes', undefined, { defaultValue: 'Notes' })}
                 role="complementary"
               >
-                {row.notes.map((note) => noteView(note, 'gutter'))}
+                {orderedGutterNotes(row).map((note) => noteView(note, 'gutter'))}
               </Box>
             )}
           </Box>

@@ -6,7 +6,7 @@
 
 import { createElement, type FormEvent, type ReactElement, type Ref } from 'react'
 
-import type { FormAreaHandle, FormAreaProps } from '@molecule/app-ui'
+import { collectFormSubmission, type FormAreaHandle, type FormAreaProps } from '@molecule/app-ui'
 
 import { useElementRef } from './ref.js'
 import { webElementAttributes } from './style.js'
@@ -31,7 +31,13 @@ export function FormArea({
       ref: useElementRef<HTMLFormElement>(ref),
       onSubmit: onSubmit
         ? (event: FormEvent<HTMLFormElement>): void => {
-            onSubmit(event, Array.from(new FormData(event.currentTarget)))
+            const rawSubmitter = (event.nativeEvent as SubmitEvent | undefined)?.submitter
+            const { entries, meta } = collectFormSubmission(event.currentTarget, rawSubmitter)
+            if (meta) {
+              onSubmit(event, entries, meta)
+            } else {
+              onSubmit(event, entries)
+            }
           }
         : undefined,
     }),
