@@ -9,6 +9,7 @@ from molecule_api.ai_text_tasks import (
     ClassifyInput,
     ClassifyResult,
     LabelScore,
+    SummarizeConstraints,
     SummarizeInput,
     SummarizeResult,
 )
@@ -198,6 +199,51 @@ def count_words(text: str) -> int:
     return len(text.split())
 
 
+def count_characters(text: str) -> int:
+    return len(text.strip())
+
+
+def _normalize_positive_int(value: int | float | None) -> int | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if not isfinite(value) or value <= 0:
+        return None
+    return floor(value)
+
+
+def resolve_effective_constraints(data: SummarizeInput) -> SummarizeConstraints:
+    max_length = _normalize_positive_int(data.get("maxLength"))
+    max_words = _normalize_positive_int(data.get("maxWords"))
+    max_characters = _normalize_positive_int(data.get("maxCharacters"))
+    explicit_sentences = _normalize_positive_int(data.get("sentences"))
+    has_hard_cap = bool(
+        max_words or max_characters or explicit_sentences or data.get("format") == "tldr"
+    )
+    sentences = (explicit_sentences or 1) if has_hard_cap else None
+    raw_attempts = data.get("attempts")
+    if has_hard_cap:
+        if (
+            not isinstance(raw_attempts, bool)
+            and isinstance(raw_attempts, (int, float))
+            and isfinite(raw_attempts)
+        ):
+            max_attempts = max(1, floor(raw_attempts))
+        else:
+            max_attempts = 3
+    else:
+        max_attempts = 1
+    constraints: SummarizeConstraints = {"maxAttempts": max_attempts}
+    if max_length is not None:
+        constraints["maxLength"] = max_length
+    if max_words is not None:
+        constraints["maxWords"] = max_words
+    if max_characters is not None:
+        constraints["maxCharacters"] = max_characters
+    if sentences is not None:
+        constraints["sentences"] = sentences
+    return constraints
+
+
 def clean_summary(raw: str) -> str:
     summary = re.sub(
         r"<think(?:ing)?>.*?</think(?:ing)?>", "", raw, flags=re.IGNORECASE | re.DOTALL
@@ -251,8 +297,16 @@ def first_sentences(text: str, maximum: int) -> str:
     return " ".join(out)
 
 
-def meets_cap(text: str, maximum: int | None = None) -> bool:
-    if not _COMPLETE.search(text) or (maximum and count_words(text) > maximum):
+def meets_cap(
+    text: str,
+    maximum: int | None = None,
+    max_characters: int | None = None,
+) -> bool:
+    if not _COMPLETE.search(text):
+        return False
+    if maximum and count_words(text) > maximum:
+        return False
+    if max_characters and count_characters(text) > max_characters:
         return False
     words = _TRAILING.sub("", text).lower().split()
     return bool(words and words[-1] not in _FUNCTION_WORDS)
@@ -298,9 +352,16 @@ class LlmSummarization(_RegistryChat):
         if "signal" in data:
             params["signal"] = data["signal"]
         style = data.get("format", "paragraph")
-        sentences = data.get("sentences", 1 if style == "tldr" else 0)
-        if data.get("maxWords") or sentences:
-            return await self._capped(provider, params, messages, data, sentences or 1)
+        constraints = resolve_effective_constraints(data)
+        if constraints.get("sentences") is not None:
+            return await self._capped(
+                provider,
+                params,
+                messages,
+                data,
+                constraints,
+                model,
+            )
         shape = {
             "paragraph": "a concise paragraph",
             "bullets": "a concise bulleted list",
@@ -309,8 +370,10 @@ class LlmSummarization(_RegistryChat):
         system = [
             f"You are an expert summarizer. Produce {shape} summary of the user's text."
         ]
-        if data.get("maxLength", 0) > 0:
-            system.append(f"Keep it to roughly {data['maxLength']} words max.")
+        if constraints.get("maxLength", 0) > 0:
+            system.append(
+                f"Keep it to roughly {constraints['maxLength']} words max."
+            )
         if data.get("focus"):
             system.append(f"Focus on: {data['focus']}")
         system.append(
@@ -319,7 +382,14 @@ class LlmSummarization(_RegistryChat):
         text, usage = await complete_chat(
             provider, {**params, "system": "\n".join(system)}
         )
-        result: SummarizeResult = {"summary": text.strip()}
+        result: SummarizeResult = {
+            "summary": text.strip(),
+            "attempts": 1,
+            "constraints": constraints,
+        }
+        effective_model = model.strip() if isinstance(model, str) and model.strip() else None
+        if effective_model:
+            result["model"] = effective_model
         if usage is not None:
             result["usage"] = usage
         return result
@@ -330,15 +400,29 @@ class LlmSummarization(_RegistryChat):
         params: ChatParams,
         messages: list[ChatMessage],
         data: SummarizeInput,
-        sentences: int,
+        constraints: SummarizeConstraints,
+        model: str | None,
     ) -> SummarizeResult:
-        cap, attempts = data.get("maxWords"), max(1, data.get("attempts", 3))
+        cap = constraints.get("maxWords")
+        char_cap = constraints.get("maxCharacters")
+        sentences = constraints.get("sentences", 1)
+        attempts = constraints["maxAttempts"]
+        effective_model = model.strip() if isinstance(model, str) and model.strip() else None
         shape = "one sentence" if sentences == 1 else f"at most {sentences} sentences"
-        target = (
-            f" of about {max(5, floor(cap * 0.7 + 0.5))} words (never more than {cap})"
-            if cap
-            else ""
-        )
+        cap_parts: list[str] = []
+        if cap:
+            cap_parts.append(
+                f"about {max(5, floor(cap * 0.7 + 0.5))} words (never more than {cap})"
+            )
+        if char_cap:
+            cap_parts.append(f"never more than {char_cap} characters")
+        target = f" of {' and '.join(cap_parts)}" if cap_parts else ""
+        retry_parts: list[str] = []
+        if cap:
+            retry_parts.append(f"at most {cap} words")
+        if char_cap:
+            retry_parts.append(f"at most {char_cap} characters")
+        length = f" of {' and '.join(retry_parts)}" if retry_parts else ""
         system = [
             f"Summarize the user's text in {shape}{target}, stating what the text does or says."
         ]
@@ -349,7 +433,7 @@ class LlmSummarization(_RegistryChat):
         )
         params["system"] = "\n".join(system)
         params["maxTokens"] = max(2048, (cap if cap is not None else 60) * 16)
-        candidates = []
+        candidates: list[str] = []
         usage = None
         for attempt in range(1, attempts + 1):
             text, sampled = await complete_chat(provider, params)
@@ -358,25 +442,48 @@ class LlmSummarization(_RegistryChat):
             kept = first_sentences(cleaned, sentences)
             if kept:
                 candidates.append(kept)
-            if meets_cap(kept, cap):
-                return _summary_result(kept, True, attempt, usage)
+            if meets_cap(kept, cap, char_cap):
+                return _summary_result(
+                    kept, True, attempt, usage, constraints, effective_model
+                )
             messages.append({"role": "assistant", "content": cleaned or "(no answer)"})
-            length = f" of at most {cap} words" if cap else ""
+            if cap and char_cap:
+                measured = (
+                    f"{count_words(kept)} words and {count_characters(kept)} characters"
+                )
+            elif char_cap:
+                measured = f"{count_characters(kept)} characters"
+            else:
+                measured = f"{count_words(kept)} words"
             reply = (
-                f"That is {count_words(kept)} words. Rewrite it as {shape}{length}, ending with a full stop. Reply with the summary only."
+                f"That is {measured}. Rewrite it as {shape}{length}, ending with a full stop. Reply with the summary only."
                 if kept
                 else f"Reply with the summary only, as {shape}{length}."
             )
             messages.append({"role": "user", "content": reply})
         for candidate in candidates:
-            first = first_sentences(candidate, 1)
-            if meets_cap(first, cap):
-                return _summary_result(first, True, attempts, usage)
+            for k in range(sentences - 1, 0, -1):
+                prefix = first_sentences(candidate, k)
+                if meets_cap(prefix, cap, char_cap):
+                    return _summary_result(
+                        prefix, True, attempts, usage, constraints, effective_model
+                    )
         if not candidates:
             raise ValueError(
                 f"The AI provider returned no usable summary after {attempts} attempts"
             )
-        return _summary_result(min(candidates, key=count_words), False, attempts, usage)
+        best = min(
+            candidates,
+            key=lambda c: (
+                (max(0, count_words(c) - cap) / cap if cap else 0.0)
+                + (max(0, count_characters(c) - char_cap) / char_cap if char_cap else 0.0),
+                count_characters(c),
+                count_words(c),
+            ),
+        )
+        return _summary_result(
+            best, False, attempts, usage, constraints, effective_model
+        )
 
 
 def _summary_result(
@@ -384,12 +491,17 @@ def _summary_result(
     within_cap: bool,
     attempts: int,
     usage: TokenUsage | None,
+    constraints: SummarizeConstraints,
+    model: str | None = None,
 ) -> SummarizeResult:
     result: SummarizeResult = {
         "summary": summary,
         "withinCap": within_cap,
         "attempts": attempts,
+        "constraints": constraints,
     }
+    if model:
+        result["model"] = model
     if usage is not None:
         result["usage"] = usage
     return result

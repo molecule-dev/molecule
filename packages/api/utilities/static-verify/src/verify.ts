@@ -18,7 +18,7 @@ import {
   sanitizeUrlForError,
   scanBufferForSecrets,
   scanPathForSecrets,
-} from './secrets.js'
+} from './secret-scan.js'
 import type { ConfiguredSecret, HtmlReference, VerifyStagedOutputOptions } from './types.js'
 
 const HTML_FILE_RE = /\.html?$/i

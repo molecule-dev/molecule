@@ -36,10 +36,19 @@ class ClassifyResult(TypedDict):
     usage: NotRequired[TokenUsage]
 
 
+class SummarizeConstraints(TypedDict):
+    maxLength: NotRequired[int]
+    maxWords: NotRequired[int]
+    maxCharacters: NotRequired[int]
+    sentences: NotRequired[int]
+    maxAttempts: int
+
+
 class SummarizeInput(TypedDict):
     text: str
     maxLength: NotRequired[int]
     maxWords: NotRequired[int]
+    maxCharacters: NotRequired[int]
     sentences: NotRequired[int]
     attempts: NotRequired[int]
     format: NotRequired[Literal["paragraph", "bullets", "tldr"]]
@@ -54,6 +63,8 @@ class SummarizeResult(TypedDict):
     usage: NotRequired[TokenUsage]
     withinCap: NotRequired[bool]
     attempts: NotRequired[int]
+    constraints: NotRequired[SummarizeConstraints]
+    model: NotRequired[str]
 
 
 @runtime_checkable

@@ -10,7 +10,7 @@ import { lstat, readdir, readFile, readlink, realpath } from 'node:fs/promises'
 import { join, relative, resolve, sep } from 'node:path'
 
 import { normalizeBasePath, resolveMountedDir } from './paths.js'
-import { collectConfiguredSecrets, redactSecrets, sanitizePathForError } from './secrets.js'
+import { collectConfiguredSecrets, redactSecrets, sanitizePathForError } from './secret-scan.js'
 import type {
   AssertDraftsExcludedOptions,
   AssertMountedAssetsOptions,

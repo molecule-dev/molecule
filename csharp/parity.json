@@ -11023,7 +11023,7 @@
       "group": "utilities",
       "source": "packages/api/utilities/static-verify",
       "version": "1.1.0",
-      "sourceSha256": "e18fc755e0be24ff78fbe9575baa384134d02fbe5a2a202f8d442f0bb9351939",
+      "sourceSha256": "5064e70f5b99ab6960b742dc80023b9c231797f77659f7ef599b3b6a51515d8c",
       "dependencies": [],
       "status": "unported"
     },
