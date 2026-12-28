@@ -8308,7 +8308,7 @@
     "@molecule/api-code-sandbox-e2b": {
       "group": "bonds",
       "source": "packages/api/bonds/code-sandbox/e2b",
-      "sourceSha256": "d9f4f83a1a4e4d276687e0fda69332ce57e046ed3df02de9f5ac3304b18dd4c6",
+      "sourceSha256": "c9ea1c1a543536a1cdc677ae95ce91eef7e70b33ccc43b4a2e410d292e878d93",
       "version": "1.5.0",
       "dependencies": [
         "@molecule/api-bond",
@@ -8700,7 +8700,7 @@
     "@molecule/api-code-sandbox-flyio-sprites": {
       "group": "bonds",
       "source": "packages/api/bonds/code-sandbox/flyio-sprites",
-      "sourceSha256": "9477d7c7856472b1153067048d28189f6ea59556b424f68eb6e6a82d7c7a402f",
+      "sourceSha256": "111df39cffcec97b38f7e539e78af4ad37fb9ba5749419ee60276031f3fea0d6",
       "version": "1.1.4",
       "dependencies": [
         "@molecule/api-bond",
