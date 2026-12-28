@@ -391,7 +391,7 @@
     "@molecule/api-agent-transcript-autodetect": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/autodetect",
-      "sourceSha256": "15224b3a96a8272ddc7756dff3c6dc0b68489897ad43031bd05751bcc178f017",
+      "sourceSha256": "e5a72ffcefc9e52b453a6bccf34ce28e2756945fff4526964abebd283f00c792",
       "version": "1.3.9",
       "dependencies": [
         "@molecule/api-agent-transcript",

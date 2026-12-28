@@ -25,7 +25,6 @@
  *
  * @example
  * ```typescript
- * // Autodetect Claude Code, Codex CLI, and Molecule IDE transcripts via readTranscript().
  * import { readTranscript, setProvider } from '@molecule/api-agent-transcript'
  * import {
  *   createReader,
@@ -35,32 +34,21 @@
  *
  * setProvider(anyTranscript)
  *
- * // 1. Claude Code `/export` text (native `Model · Plan` banner or `Model:` header, `❯` / `●` turns, `Write(path)` blocks)
  * const claude = readTranscript({
- *   text: 'Claude Code v2.1.281\nModel: claude-haiku-4-5\n\n❯ Write notes.md\n\n● Write(notes.md)\n  ⎿  Wrote 1 line to notes.md\n      1 # Notes\n\n● Done.\n',
+ *   text: 'Claude Code v2.1.281\nModel: claude-haiku-4-5\n\n❯ Hi\n\n● Done.\n',
  *   fileName: 'claude.txt',
  * })
- *
- * // 2. Codex CLI Markdown export (`# Codex conversation`, `Model:`, `## User` / `## Assistant` / `## Activity`)
  * const codex = readTranscript({
  *   text: '# Codex conversation\nModel: gpt-6.2-sol\n\n## User\nHi\n\n## Assistant\nHello\n',
  *   fileName: 'codex.md',
  * })
- *
- * // 3. Molecule IDE Markdown export (`# Molecule IDE conversation`) or stored JSON (`{ projectId, messages }`)
- * const ide = readTranscript({
- *   text: '# Molecule IDE conversation\nModel: gpt-6.2-sol\n\n## User\nHi\n\n## Assistant\nHello\n',
- *   fileName: 'ide.md',
- * })
- *
- * // Use createReader(harnessReaders) when generic `markdown-chat` logs should be rejected.
  * const harnessOnly = createReader(harnessReaders)
- * console.log(claude.format, codex.format, ide.format, harnessOnly.format, harnessOnly.label)
+ * console.log(claude.format, codex.format, harnessOnly.name)
  * ```
  *
  * @example
  * ```typescript
- * // provenance.ts: runs in Node at build time (a build script or a Vite plugin), never in the page.
+ * // provenance.ts — runs in Node at build time (a build script or a Vite plugin), never in the page.
  * import { mkdirSync, writeFileSync } from 'node:fs'
  * import { dirname } from 'node:path'
  *

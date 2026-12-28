@@ -18,10 +18,15 @@ from molecule_api.i18n import I18n
 from molecule_api.js_values import js_string
 from molecule_api.structured_chat import complete_chat, first_chat_object
 
-_ENDERS = r"""[.!?]["')\]”’]*"""
-_SENTENCE_SPLIT = re.compile(rf"""({_ENDERS})\s+(?=["'(“‘]?[A-Z0-9])""")
+_EXTRA_TERMINAL_PUNCT = "\u3002\uff01\uff1f\u0964\u061f"
+_EXTRA_CLOSING_CHARS = "\u201d\u2019\u300d\u300f\u3011\uff09"
+_ENDERS = rf"""[.!?{_EXTRA_TERMINAL_PUNCT}]["')\]{_EXTRA_CLOSING_CHARS}]*"""
+_NON_TERMINAL_ABBREVIATION = re.compile(
+    r"(?:^|[\s(])(?:(?:[Ee]\.[Gg]|[Ii]\.[Ee]|[Vv][Ss])|(?:Dr|Mr|Mrs|Ms|Prof))\.$"
+)
+_SENTENCE_SPLIT = re.compile(rf"({_ENDERS})\s+")
 _COMPLETE = re.compile(rf"{_ENDERS}$")
-_TRAILING = re.compile(r"""[.!?"')\]”’]+$""")
+_TRAILING = re.compile(rf"""[.!?"')\]{_EXTRA_TERMINAL_PUNCT}{_EXTRA_CLOSING_CHARS}]+$""")
 _FUNCTION_WORDS = frozenset(
     [
         "a",
@@ -214,19 +219,36 @@ def clean_summary(raw: str) -> str:
     return re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", summary).replace("`", "").strip()
 
 
-def first_sentences(text: str, maximum: int) -> str:
-    parts = []
+def _segment_sentences(text: str) -> list[str]:
+    raw_parts: list[str] = []
     start = 0
-    if maximum == 0:
-        return ""
     for boundary in _SENTENCE_SPLIT.finditer(text):
-        parts.append(text[start : boundary.end(1)])
+        raw_parts.append(text[start : boundary.end(1)])
         start = boundary.end()
-        if len(parts) == maximum:
-            return " ".join(parts)
-    if _COMPLETE.search(text[start:]):
-        parts.append(text[start:])
-    return " ".join(parts)
+    if start < len(text):
+        raw_parts.append(text[start:])
+    merged: list[str] = []
+    for part in raw_parts:
+        trimmed = part.strip()
+        if not trimmed:
+            continue
+        if merged and _NON_TERMINAL_ABBREVIATION.search(merged[-1]):
+            merged[-1] = f"{merged[-1]} {trimmed}"
+        else:
+            merged.append(trimmed)
+    return merged
+
+
+def first_sentences(text: str, maximum: int) -> str:
+    if not text.strip() or maximum <= 0:
+        return ""
+    parts = _segment_sentences(text)
+    out: list[str] = []
+    for part in parts:
+        if not _COMPLETE.search(part) or len(out) == maximum:
+            break
+        out.append(part)
+    return " ".join(out)
 
 
 def meets_cap(text: str, maximum: int | None = None) -> bool:
