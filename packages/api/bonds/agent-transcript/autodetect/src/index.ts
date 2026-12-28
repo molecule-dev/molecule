@@ -26,24 +26,14 @@
  * @example
  * ```typescript
  * import { readTranscript, setProvider } from '@molecule/api-agent-transcript'
- * import {
- *   createReader,
- *   harnessReaders,
- *   provider as anyTranscript,
- * } from '@molecule/api-agent-transcript-autodetect'
+ * import { createReader, harnessReaders, provider } from '@molecule/api-agent-transcript-autodetect'
  *
- * setProvider(anyTranscript)
- *
- * const claude = readTranscript({
- *   text: 'Claude Code v2.1.281\nModel: claude-haiku-4-5\n\n❯ Hi\n\n● Done.\n',
- *   fileName: 'claude.txt',
- * })
- * const codex = readTranscript({
- *   text: '# Codex conversation\nModel: gpt-6.2-sol\n\n## User\nHi\n\n## Assistant\nHello\n',
- *   fileName: 'codex.md',
- * })
+ * setProvider(provider)
+ * const claude = readTranscript({ text: 'Claude Code v2\nModel: claude-haiku-4-5\n\n❯ Hi\n\n● Ok.\n' })
+ * const codex = readTranscript({ text: '# Codex conversation\n## User\nHi\n## Assistant\nOk\n' })
+ * const ide = readTranscript({ text: '# Molecule IDE conversation\n## User\nHi\n## Assistant\nOk\n' })
  * const harnessOnly = createReader(harnessReaders)
- * console.log(claude.format, codex.format, harnessOnly.name)
+ * console.log(claude.format, codex.format, ide.format, harnessOnly.format, harnessOnly.label)
  * ```
  *
  * @example
