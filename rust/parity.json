@@ -24037,6 +24037,13 @@
         "rust/crates/utilities/src/staging_state.rs"
       ]
     },
+    "@molecule/api-static-verify": {
+      "group": "utilities",
+      "source": "packages/api/utilities/static-verify",
+      "version": "1.0.0",
+      "dependencies": [],
+      "status": "unported"
+    },
     "@molecule/api-store-credit": {
       "group": "core",
       "source": "packages/api/core/store-credit",

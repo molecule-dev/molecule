@@ -3651,7 +3651,7 @@
     "@molecule/api-ai-summarization": {
       "group": "core",
       "source": "packages/api/core/ai-summarization",
-      "sourceSha256": "31611c06871563bbe088c6f17192b789c45988deeea4c9eda54f2636ed179c56",
+      "sourceSha256": "e1f9bde75db6a757e4703d38b1251289f8df96a5c1794c5f4867c034a7741241",
       "version": "1.2.0",
       "dependencies": [
         "@molecule/api-ai",
@@ -3684,7 +3684,7 @@
     "@molecule/api-ai-summarization-llm": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-summarization/llm",
-      "sourceSha256": "182d6ffefb65d10598ae3ed353264004a50021915de251117e2e8f1a3d6734e9",
+      "sourceSha256": "4a1e9829b87a65c53c541b2c159007f123b2619dd6f7199169fa9d62e1fa4247",
       "version": "1.4.1",
       "dependencies": [
         "@molecule/api-ai",
@@ -35638,6 +35638,16 @@
         "go/utilities/stagingstate/state.go",
         "go/utilities/stagingstate/ports.go"
       ]
+    },
+    "@molecule/api-static-verify": {
+      "group": "utilities",
+      "source": "packages/api/utilities/static-verify",
+      "sourceSha256": "e18fc755e0be24ff78fbe9575baa384134d02fbe5a2a202f8d442f0bb9351939",
+      "version": "1.0.0",
+      "dependencies": [],
+      "status": "unported",
+      "evidence": [],
+      "implementation": []
     },
     "@molecule/api-store-credit": {
       "group": "core",

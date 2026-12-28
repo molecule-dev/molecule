@@ -17,8 +17,8 @@ Each inventory entry records a SHA-256 digest of the package's source files. Sou
 | resources | 51 | 51 | 0 | 0 |
 | staging | 1 | 1 | 0 | 0 |
 | testing | 2 | 2 | 0 | 0 |
-| utilities | 34 | 34 | 0 | 0 |
-| **All packages** | 679 | 519 | 10 | 150 |
+| utilities | 35 | 34 | 0 | 1 |
+| **All packages** | 680 | 519 | 10 | 151 |
 
 Evidence modes count packages and may overlap.
 
